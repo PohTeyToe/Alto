@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { DASHBOARD } from "./helpers";
+import { DASHBOARD, appFrame, activeTab, homeIcon, goHome } from "./helpers";
 
 const repo = resolve(import.meta.dirname, "../..");
 const run = promisify(execFile);
@@ -107,9 +107,9 @@ test("dev app: create, write index.html, render, edit, live update, logs, promot
   expect(promoted.updated).toBe(false);
   await tool(page, "open_app", { appId: promoted.installedAppId });
   await expect(page).toHaveURL(new RegExp(`/apps/${promoted.installedAppId}$`));
-  await expect(page.frameLocator("iframe.app-frame").locator("#h")).toHaveText("Version three");
-  await page.getByRole("link", { name: "← Apps" }).click();
-  await expect(page.getByRole("link", { name: "Live", exact: true })).toBeVisible();
+  await expect(appFrame(page).locator("#h")).toHaveText("Version three");
+  await goHome(page);
+  await expect(homeIcon(page, "Live")).toBeVisible();
 
   const listed = await tool<{ installed: { id: string }[]; dev: { id: string }[] }>(page, "list_apps");
   expect(listed.dev.map((d) => d.id)).toContain(appId);
@@ -143,20 +143,20 @@ test("appos push of the todo example installs it, pushing again updates it", asy
 
   const first = await run(process.execPath, ["scripts/appos.mjs", "push", "examples/todo"], { cwd: repo, env });
   expect(first.stdout).toMatch(/^Installed Todo → http:\/\/localhost:\d+\/apps\/[\w-]+/);
-  await expect(page.getByRole("link", { name: "Todo", exact: true })).toBeVisible();
+  await expect(homeIcon(page, "Todo")).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("Installed Todo");
 
   // The app runs from the pushed bundle, signed as the folder key's did:key.
   expect(first.stderr).toMatch(/Signed as did:key:z6Mk/);
-  await page.getByRole("link", { name: "Todo", exact: true }).click();
-  const frame = page.frameLocator("iframe.app-frame");
+  await homeIcon(page, "Todo").click();
+  const frame = appFrame(page);
   await expect(frame.getByText("Drop a bundle into appOS")).toBeVisible();
-  await expect(page.locator(".app-bar .app-source")).toHaveText("Made on this device");
-  const origin = await page.locator(".app-bar .app-source").getAttribute("data-sandbox-origin");
+  await expect(activeTab(page)).toHaveAttribute("data-publisher", "Made on this device");
+  const origin = await activeTab(page).getAttribute("data-sandbox-origin");
   await frame.getByLabel("New todo").fill("Survives the update");
   await frame.getByRole("button", { name: "Add" }).click();
   await expect(frame.getByText("Survives the update")).toBeVisible();
-  await page.getByRole("link", { name: "← Apps" }).click();
+  await goHome(page);
 
   // Same slot: the app is updated in place, not added twice.
   const second = await run(
@@ -166,13 +166,13 @@ test("appos push of the todo example installs it, pushing again updates it", asy
   );
   expect(second.stdout).toMatch(/^Updated Todo/);
   expect(second.stderr.match(/did:key:\w+/)?.[0]).toBe(first.stderr.match(/did:key:\w+/)?.[0]);
-  await expect(page.getByRole("link", { name: "Todo", exact: true })).toHaveCount(1);
+  await expect(homeIcon(page, "Todo")).toHaveCount(1);
 
   // Same key, same origin, same data.
-  await page.getByRole("link", { name: "Todo", exact: true }).click();
+  await homeIcon(page, "Todo").click();
   await expect(frame.getByText("Survives the update")).toBeVisible();
-  await expect(page.locator(".app-bar .app-source")).toHaveAttribute("data-sandbox-origin", origin!);
-  await page.getByRole("link", { name: "← Apps" }).click();
+  await expect(activeTab(page)).toHaveAttribute("data-sandbox-origin", origin!);
+  await goHome(page);
 
   // A bad token is refused.
   const bad = await run(process.execPath, ["scripts/appos.mjs", "push", "examples/todo.wbn"], {

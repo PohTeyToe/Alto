@@ -1,5 +1,5 @@
 import { expect, test, type FrameLocator } from "@playwright/test";
-import { installByDrop, openApp } from "./helpers";
+import { installByDrop, openApp, appFrame } from "./helpers";
 
 type RGB = [number, number, number];
 
@@ -44,7 +44,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.goto("/");
     await installByDrop(page);
     await openApp(page);
-    const frame = page.frameLocator("iframe.app-frame");
+    const frame = appFrame(page);
     await expect(frame.getByRole("button", { name: "Add" })).toBeVisible();
 
     for (const selector of ["button", "nav a.active", "nav a:not(.active)", "input[aria-label='New todo']", "li span"]) {

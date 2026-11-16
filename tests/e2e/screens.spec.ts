@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { join } from "node:path";
-import { dropFile, iconlessBundle, installByDrop } from "./helpers";
+import { dropFile, iconlessBundle, installByDrop, homeIcon } from "./helpers";
 
 // Screenshots of the home screen for a visual check. Written to
 // SCREENSHOT_DIR (default test-results/screens).
@@ -18,7 +18,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await installByDrop(page);
       for (const name of ["Notes", "Weather", "Calendar", "Mail", "Photos"]) {
         await dropFile(page, `${name.toLowerCase()}.wbn`, iconlessBundle(name));
-        await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
+        await expect(homeIcon(page, name)).toBeVisible();
       }
       await expect(page.getByRole("status")).toBeHidden({ timeout: 5000 });
       await page.screenshot({ path: join(dir, `home-${colorScheme}-${device}.png`) });
@@ -31,7 +31,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         expect(tops.filter((t) => t === tops[0])).toHaveLength(4);
       }
       if (device === "desktop") {
-        await page.getByRole("link", { name: "Todo", exact: true }).click({ button: "right" });
+        await homeIcon(page, "Todo").click({ button: "right" });
         await page.getByRole("menuitem", { name: "App info" }).click();
         await page.screenshot({ path: join(dir, `info-${colorScheme}.png`) });
       }

@@ -4,7 +4,7 @@ import { labelForId, didKeyFor } from "../../src/lib/swbn/identity";
 import { signBundle, webCryptoSigner, type Signer } from "../../src/lib/swbn/integrity";
 import { toMultikey } from "../../src/lib/swbn/keys";
 import { BundleBuilder } from "wbn";
-import { TODO_WBN, dropFile, iconlessBundle, openApp, originForLabel } from "./helpers";
+import { TODO_WBN, dropFile, iconlessBundle, openApp, originForLabel, appFrame, activeTab, appError, homeIcon, goHome } from "./helpers";
 
 // Signed apps against whichever sandbox the dashboard uses (the deployed one
 // with VITE_APPOS_SANDBOX_ORIGIN). did:web documents are mocked by routing
@@ -45,9 +45,9 @@ test("an unsigned .wbn is signed on this device and runs as its did:key", async 
   await page.goto("/");
   await dropFile(page, "todo.wbn", todoWbn());
   await openApp(page);
-  await expect(page.frameLocator("iframe.app-frame").getByText("Drop a bundle into appOS")).toBeVisible();
-  const source = page.locator(".app-bar .app-source");
-  await expect(source).toHaveText("Made on this device");
+  await expect(appFrame(page).getByText("Drop a bundle into appOS")).toBeVisible();
+  const source = activeTab(page);
+  await expect(source).toHaveAttribute("data-publisher", "Made on this device");
   const did = /DID: (did:key:\w+)/.exec((await source.getAttribute("title"))!)![1];
   expect(await source.getAttribute("data-sandbox-origin")).toBe(originForLabel(await labelForId(did)));
 });
@@ -58,13 +58,13 @@ test("a did:web app verifies through its DID document", async ({ page }) => {
   await page.goto("/");
   await dropFile(page, "todo.swbn", await signBundle(todoWbn(), WEB_DID, [signer]));
   await openApp(page);
-  await expect(page.frameLocator("iframe.app-frame").getByText("Drop a bundle into appOS")).toBeVisible();
-  const source = page.locator(".app-bar .app-source");
-  await expect(source).toHaveText("by appos-test.example.com ✓");
+  await expect(appFrame(page).getByText("Drop a bundle into appOS")).toBeVisible();
+  const source = activeTab(page);
+  await expect(source).toHaveAttribute("data-publisher", "by appos-test.example.com ✓");
   expect(await source.getAttribute("data-sandbox-origin")).toBe(originForLabel(await labelForId(WEB_DID)));
 
-  await page.getByRole("link", { name: "← Apps" }).click();
-  await page.getByRole("link", { name: "Todo", exact: true }).click({ button: "right" });
+  await goHome(page);
+  await homeIcon(page, "Todo").click({ button: "right" });
   await page.getByRole("menuitem", { name: "App info" }).click();
   const info = page.getByRole("dialog", { name: "Todo" });
   await expect(info.getByText(WEB_DID)).toBeVisible();
@@ -80,21 +80,21 @@ test("updates of a did:web app keep its data; a co-signed key rotation is accept
   await page.goto("/");
   await dropFile(page, "todo.swbn", await signBundle(todoWbn(), did, [first]));
   await openApp(page);
-  const frame = page.frameLocator("iframe.app-frame");
+  const frame = appFrame(page);
   await frame.getByLabel("New todo").fill("Kept across updates");
   await frame.getByRole("button", { name: "Add" }).click();
   await expect(frame.getByText("Kept across updates")).toBeVisible();
-  await page.getByRole("link", { name: "← Apps" }).click();
+  await goHome(page);
 
   // The publisher moves to a new key; the old key co-signs the handover.
   listed = [second];
   await dropFile(page, "todo-v2.swbn", await signBundle(todoWbn(), did, [second, first]));
-  await expect(page.getByRole("link", { name: "Todo", exact: true })).toHaveCount(1);
+  await expect(homeIcon(page, "Todo")).toHaveCount(1);
   await openApp(page);
   await expect(frame.getByText("Kept across updates")).toBeVisible();
-  await expect(page.locator(".app-bar .app-source")).toHaveAttribute("title", /Keys changed since install/);
-  await page.getByRole("link", { name: "← Apps" }).click();
-  await page.getByRole("link", { name: "Todo", exact: true }).click({ button: "right" });
+  await expect(activeTab(page)).toHaveAttribute("title", /Keys changed since install/);
+  await goHome(page);
+  await homeIcon(page, "Todo").click({ button: "right" });
   await page.getByRole("menuitem", { name: "App info" }).click();
   await expect(page.getByRole("dialog").getByText(/^Keys changed/)).toBeVisible();
 });
@@ -108,21 +108,21 @@ test("a new key nobody endorsed is blocked until the user replaces the app and e
   await page.goto("/");
   await dropFile(page, "todo.swbn", await signBundle(todoWbn(), did, [first]));
   await openApp(page);
-  const frame = page.frameLocator("iframe.app-frame");
+  const frame = appFrame(page);
   await frame.getByLabel("New todo").fill("Erased by takeover");
   await frame.getByRole("button", { name: "Add" }).click();
   await expect(frame.getByText("Erased by takeover")).toBeVisible();
-  await page.getByRole("link", { name: "← Apps" }).click();
+  await goHome(page);
 
   listed = [stranger];
   await dropFile(page, "todo-new.swbn", await signBundle(todoWbn(), did, [stranger]));
   await openApp(page);
-  await expect(page.locator(".app-bar .error")).toHaveText(/hasn't seen/);
+  await expect(appError(page)).toHaveText(/hasn't seen/);
   page.once("dialog", (d) => void d.accept());
   await page.getByRole("button", { name: "Replace and erase data" }).click();
   await expect(frame.getByText("Drop a bundle into appOS")).toBeVisible();
   await expect(frame.getByText("Erased by takeover")).toHaveCount(0);
-  await expect(page.locator(".app-bar .error")).toHaveCount(0);
+  await expect(appError(page)).toHaveCount(0);
 });
 
 function versioned(version: string, text: string) {
@@ -140,11 +140,11 @@ test("an older version is refused after a newer one ran", async ({ page }) => {
   await page.goto("/");
   await dropFile(page, "v2.swbn", await signBundle(versioned("2.0", "version two"), did, [signer]));
   await openApp(page, "Versions");
-  await expect(page.frameLocator("iframe.app-frame").getByText("version two")).toBeVisible();
-  await page.getByRole("link", { name: "← Apps" }).click();
+  await expect(appFrame(page).getByText("version two")).toBeVisible();
+  await goHome(page);
   await dropFile(page, "v1.swbn", await signBundle(versioned("1.9.9", "version one"), did, [signer]));
   await openApp(page, "Versions");
-  await expect(page.locator(".app-bar .error")).toHaveText(/older than 2\.0.*Downgrades are refused/);
+  await expect(appError(page)).toHaveText(/older than 2\.0.*Downgrades are refused/);
 });
 
 test("the shell refuses a tampered bundle at install", async ({ page }) => {
@@ -163,8 +163,8 @@ test("a did:web app signed by a key its document doesn't list shows why it can't
   await mockDid(page, did, () => didDocument(did, listed));
   await page.goto("/");
   await dropFile(page, "x.swbn", await signBundle(iconlessBundle("Wrong key"), did, [other]));
-  await page.getByRole("link", { name: "Wrong key", exact: true }).click();
-  await expect(page.locator(".app-bar .error")).toHaveText(/does not list the key that signed this bundle/);
+  await homeIcon(page, "Wrong key").click();
+  await expect(appError(page)).toHaveText(/does not list the key that signed this bundle/);
 });
 
 // A "malicious shell": an allowed parent page that skips every check in the
@@ -300,10 +300,10 @@ test("live: the demo did:web app verifies with no mocks", async ({ page }) => {
   const icon = page.locator(".app-grid a.app-icon").first();
   await expect(icon).toBeVisible();
   await icon.click();
-  const source = page.locator(".app-bar .app-source");
-  await expect(source).toHaveText("by simonfarshid.com ✓", { timeout: 20_000 });
+  const source = activeTab(page);
+  await expect(source).toHaveAttribute("data-publisher", "by simonfarshid.com ✓", { timeout: 20_000 });
   expect(await source.getAttribute("data-sandbox-origin")).toBe(
     originForLabel(await labelForId("did:web:simonfarshid.com:apps:notes")),
   );
-  await expect(page.locator(".app-bar .error")).toHaveCount(0);
+  await expect(appError(page)).toHaveCount(0);
 });

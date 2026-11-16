@@ -33,6 +33,25 @@ export const SANDBOX_BASE = TEMPLATE
   ? TEMPLATE.replace("{key}", "test")
   : `http://localhost:${SANDBOX_PORT}`;
 
+/** The iframe of the app tab on screen (others stay alive, hidden). */
+export const ACTIVE_FRAME = ".app-pane.active iframe.app-frame";
+export const appFrame = (page: Page) => page.frameLocator(ACTIVE_FRAME);
+/** The selected app tab in the header; it carries the app's test hooks. */
+export const activeTab = (page: Page) => page.locator(".app-tab.active");
+/** The full-pane error of the app on screen. */
+export const appError = (page: Page) => page.locator(".app-pane.active [role=alert] p");
+/** An app's icon on the home screen (its tab link has the same name). */
+export const homeIcon = (page: Page, name: string) =>
+  page.locator(".home").getByRole("link", { name, exact: true });
+/** Back to the home screen through the Dashboard system tab. */
+export async function goHome(page: Page) {
+  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
+}
+/** Closes the selected app tab. */
+export async function closeActiveTab(page: Page) {
+  await page.locator(".app-tab.active .app-tab-close").click();
+}
+
 /** Drops a file on the page the way a user would, through drag events. */
 export async function dropFile(page: Page, name: string, bytes: Uint8Array) {
   await page.evaluate(
@@ -56,12 +75,12 @@ export async function dropFile(page: Page, name: string, bytes: Uint8Array) {
 /** Drops a .wbn on the home screen and waits for its icon. */
 export async function installByDrop(page: Page, path = TODO_WBN, appName = "Todo") {
   await dropFile(page, basename(path), readFileSync(path));
-  await expect(page.getByRole("link", { name: appName, exact: true })).toBeVisible();
+  await expect(homeIcon(page, appName)).toBeVisible();
 }
 
 /** Opens an installed app from the home screen. */
 export async function openApp(page: Page, appName = "Todo") {
-  await page.getByRole("link", { name: appName, exact: true }).click();
+  await homeIcon(page, appName).click();
   await expect(page).toHaveURL(/\/apps\/[\w-]+$/);
 }
 

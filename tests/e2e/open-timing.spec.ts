@@ -1,6 +1,6 @@
 import { test } from "@playwright/test";
 import { resolve } from "node:path";
-import { installByDrop } from "./helpers";
+import { installByDrop, appFrame, homeIcon, goHome, closeActiveTab } from "./helpers";
 import { installTimingProbes, median, timeOpen } from "./timing";
 
 // Measures click-to-app-ready for an installed app. Uses only markup shared
@@ -20,17 +20,19 @@ test("click-to-ready timings for an installed app", async ({ page }) => {
     await input.setInputFiles(bundle);
   } else {
     await installByDrop(page);
-    await page.getByRole("link", { name: "Todo", exact: true }).click();
+    await homeIcon(page, "Todo").click();
   }
-  await page.frameLocator("iframe.app-frame").getByRole("button", { name: "Add" }).waitFor();
+  await appFrame(page).getByRole("button", { name: "Add" }).waitFor();
 
   const reopen: number[] = [];
   for (let i = 0; i < RUNS; i++) {
-    await page.getByRole("link", { name: "← Apps" }).click();
+    // Tabs keep apps alive; close it so the reopen starts a fresh frame.
+    await closeActiveTab(page);
     reopen.push(await timeOpen(page, "Todo"));
   }
   const cold: number[] = [];
   for (let i = 0; i < RUNS; i++) {
+    await closeActiveTab(page);
     await page.goto(baseURL);
     cold.push(await timeOpen(page, "Todo"));
   }

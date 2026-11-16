@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { inflateSync } from "node:zlib";
-import { SANDBOX_BASE, installByDrop, sandboxUrlRe } from "./helpers";
+import { SANDBOX_BASE, installByDrop, sandboxUrlRe, appFrame, homeIcon, ACTIVE_FRAME } from "./helpers";
 const WHITE = "rgb(255, 255, 255)";
 
 /** RGB of a 1x1 PNG. With a single pixel every PNG filter is a no-op. */
@@ -58,10 +58,10 @@ test("opening an app in dark mode never paints white", async ({ page }) => {
 
   await page.goto("/");
   await installByDrop(page);
-  await page.getByRole("link", { name: "Todo", exact: true }).click();
+  await homeIcon(page, "Todo").click();
   await expect(page.locator(".app-stage")).toBeVisible();
 
-  const frame = page.frameLocator("iframe.app-frame");
+  const frame = appFrame(page);
   const seen = { shots: 0, bootStyles: 0, appStyles: 0 };
   const deadline = Date.now() + 15_000;
   let appVisible = false;
@@ -87,7 +87,7 @@ test("opening an app in dark mode never paints white", async ({ page }) => {
   expect(seen.bootStyles, "sampled the boot page").toBeGreaterThan(0);
   expect(seen.appStyles, "sampled the app").toBeGreaterThan(0);
   expect(seen.shots).toBeGreaterThan(1);
-  await expect(page.locator("iframe.app-frame")).toHaveCSS("visibility", "visible");
+  await expect(page.locator(ACTIVE_FRAME)).toHaveCSS("visibility", "visible");
 });
 
 test("the boot page is dark on its own in dark mode", async ({ page }) => {

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installByDrop, openApp } from "./helpers";
+import { installByDrop, openApp, appFrame, activeTab, homeIcon, goHome, closeActiveTab } from "./helpers";
 import { installTimingProbes, median, timeOpen } from "./timing";
 
 // Click-to-ready before fast reopen (commit 31b4815), measured in-browser on
@@ -19,7 +19,7 @@ test("first open transfers the bundle; reopens skip the boot page", async ({ pag
   await page.goto("/");
   await installByDrop(page);
   const first = await timeOpen(page, "Todo");
-  const source = page.locator(".app-bar .app-source");
+  const source = activeTab(page);
   await expect(source).toHaveAttribute("data-open-path", "boot-transfer");
   const firstInternal = Number(await source.getAttribute("data-open-ms"));
   await expect(source).toHaveAttribute("title", /Opened in \d+ ms \(boot-transfer\)/);
@@ -27,12 +27,14 @@ test("first open transfers the bundle; reopens skip the boot page", async ({ pag
 
   const reopen: number[] = [];
   for (let i = 0; i < 5; i++) {
-    await page.getByRole("link", { name: "← Apps" }).click();
+    // Tabs keep apps alive; close it so the reopen starts a fresh frame.
+    await closeActiveTab(page);
     reopen.push(await timeOpen(page, "Todo"));
     await expect(source).toHaveAttribute("data-open-path", "direct");
   }
   const cold: number[] = [];
   for (let i = 0; i < 5; i++) {
+    await closeActiveTab(page);
     await page.goto("/");
     cold.push(await timeOpen(page, "Todo"));
     await expect(source).toHaveAttribute("data-open-path", "direct");
@@ -51,7 +53,7 @@ test("the service worker serves the boot page from its cache", async ({ page }) 
   await page.goto("/");
   await installByDrop(page);
   await openApp(page);
-  const source = page.locator(".app-bar .app-source");
+  const source = activeTab(page);
   await expect(source).toHaveAttribute("data-open-path", "boot-transfer");
   const origin = (await source.getAttribute("data-sandbox-origin"))!;
 
@@ -75,14 +77,14 @@ test("a direct open falls back to booting when the sandbox lost the app", async 
   await page.goto("/");
   await installByDrop(page);
   await openApp(page);
-  const source = page.locator(".app-bar .app-source");
+  const source = activeTab(page);
   await expect(source).toHaveAttribute("data-open-path", "boot-transfer");
   const origin = (await source.getAttribute("data-sandbox-origin"))!;
 
   // Wipe the sandbox origin's storage and service worker from inside the
   // frame, since storage is partitioned under the dashboard's site.
-  const appFrame = page.frames().find((f) => f.url().startsWith(origin))!;
-  await appFrame.evaluate(async () => {
+  const appDoc = page.frames().find((f) => f.url().startsWith(origin))!;
+  await appDoc.evaluate(async () => {
     for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
     await new Promise((res, rej) => {
       const del = indexedDB.deleteDatabase("appos-sandbox");
@@ -92,7 +94,7 @@ test("a direct open falls back to booting when the sandbox lost the app", async 
   });
 
   await page.goto("/");
-  await page.getByRole("link", { name: "Todo", exact: true }).click();
-  await expect(page.frameLocator("iframe.app-frame").getByRole("button", { name: "Add" })).toBeVisible();
+  await homeIcon(page, "Todo").click();
+  await expect(appFrame(page).getByRole("button", { name: "Add" })).toBeVisible();
   await expect(source).toHaveAttribute("data-open-path", "boot-transfer");
 });

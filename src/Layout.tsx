@@ -36,18 +36,9 @@ export function Layout() {
 function AppTabs() {
   const tabs = useTabs();
   const active = activeAppId(useLocation().pathname);
-  const strip = useRef<HTMLDivElement>(null);
-
-  // Keep the active tab in view when the strip scrolls.
-  useEffect(() => {
-    strip.current
-      ?.querySelector<HTMLElement>(".app-tab.active")
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [active, tabs]);
-
   if (tabs.length === 0) return null;
   return (
-    <div className="app-tabs" ref={strip} role="tablist" aria-label="Open apps">
+    <div className="app-tabs" role="tablist" aria-label="Open apps">
       {tabs.map((id) => (
         <AppTab key={id} id={id} active={id === active} />
       ))}
@@ -59,6 +50,12 @@ function AppTab({ id, active }: { id: string; active: boolean }) {
   const info = useTabInfo(id);
   const navigate = useNavigate();
   const name = info?.name ?? "…";
+  const ref = useRef<HTMLDivElement>(null);
+
+  // The selected tab scrolls into view, again once its name has loaded.
+  useEffect(() => {
+    if (active) ref.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [active, name]);
   const close = (e: MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -70,6 +67,7 @@ function AppTab({ id, active }: { id: string; active: boolean }) {
   };
   return (
     <div
+      ref={ref}
       className={`app-tab${active ? " active" : ""}${info?.error ? " has-error" : ""}`}
       role="tab"
       aria-selected={active}

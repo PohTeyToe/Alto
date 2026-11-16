@@ -1,25 +1,27 @@
 import { expect, test } from "@playwright/test";
-import { DASHBOARD, SANDBOX_ORIGIN_RE, dropFile, iconlessBundle, installByDrop, openApp } from "./helpers";
+import { DASHBOARD, SANDBOX_ORIGIN_RE, dropFile, iconlessBundle, installByDrop, openApp, appFrame, activeTab, homeIcon, goHome } from "./helpers";
 
 test("runs the todo bundle, its routes survive reload", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("Drag an app file here.")).toBeVisible();
   await installByDrop(page);
   await openApp(page);
-  const frame = page.frameLocator("iframe.app-frame");
+  const frame = appFrame(page);
 
   // Rendered from the bundle; todos.json came through fetch().
   await expect(frame.getByText("Drop a bundle into appOS")).toBeVisible();
 
-  // The header says who the app is by; an unsigned file was signed here.
-  // The DID, file and origin are in the tooltip.
-  const source = page.locator(".app-bar .app-source");
-  await expect(source).toHaveText("Made on this device");
+  // The app's tab is its only chrome: icon and name, with who it is by,
+  // the DID, file and origin in the tooltip. No bar above the app.
+  const source = activeTab(page);
+  await expect(source).toContainText("Todo");
+  await expect(page.locator(".app-bar")).toHaveCount(0);
+  await expect(source).toHaveAttribute("data-publisher", "Made on this device");
   const origin = await source.getAttribute("data-sandbox-origin");
   expect(origin).toMatch(SANDBOX_ORIGIN_RE);
   await expect(source).toHaveAttribute(
     "title",
-    new RegExp(`^DID: did:key:z6Mk\\w+\\nFrom: todo\\.wbn\\nOrigin: ${origin!.replace(/[.]/g, "\\.")}\\nOpened in \\d+ ms`),
+    new RegExp(`^Todo\\nMade on this device\\nDID: did:key:z6Mk\\w+\\nFrom: todo\\.wbn\\nOrigin: ${origin!.replace(/[.]/g, "\\.")}\\nOpened in \\d+ ms`),
   );
 
   // Lazy route: a separate ES module chunk.
@@ -28,9 +30,9 @@ test("runs the todo bundle, its routes survive reload", async ({ page }) => {
   await expect(frame.getByText(`Origin: ${origin}`)).toBeVisible();
 
   // Reload the frame on /about: the service worker serves index.html.
-  const appFrame = page.frames().find((f) => f.url().startsWith(origin!))!;
-  expect(new URL(appFrame.url()).pathname).toBe("/about");
-  await appFrame.evaluate(() => location.reload());
+  const appDoc = page.frames().find((f) => f.url().startsWith(origin!))!;
+  expect(new URL(appDoc.url()).pathname).toBe("/about");
+  await appDoc.evaluate(() => location.reload());
   await expect(frame.getByRole("heading", { name: "About" })).toBeVisible();
 
   // State written by the app persists on its own origin.
@@ -42,15 +44,15 @@ test("runs the todo bundle, its routes survive reload", async ({ page }) => {
   // The dashboard keeps the bundle across a reload of the whole page.
   await page.reload();
   await expect(frame.getByText("Written in the sandbox")).toBeVisible();
-  await page.getByRole("link", { name: "← Apps" }).click();
-  await expect(page.getByRole("link", { name: "Todo", exact: true })).toBeVisible();
+  await goHome(page);
+  await expect(homeIcon(page, "Todo")).toBeVisible();
 });
 
 test("home screen: icon from the manifest, App info and Remove", async ({ page }) => {
   await page.goto("/");
   await installByDrop(page);
 
-  const icon = page.getByRole("link", { name: "Todo", exact: true });
+  const icon = homeIcon(page, "Todo");
   await expect(icon.locator("img")).toHaveAttribute("src", /^data:image\/svg\+xml;base64,/);
 
   await icon.click({ button: "right" });
@@ -78,7 +80,7 @@ test("home screen: icon from the manifest, App info and Remove", async ({ page }
 test("apps without an icon get a monogram", async ({ page }) => {
   await page.goto("/");
   await dropFile(page, "notes.wbn", iconlessBundle("Notes"));
-  const icon = page.getByRole("link", { name: "Notes", exact: true });
+  const icon = homeIcon(page, "Notes");
   await expect(icon.locator(".monogram")).toHaveText("N");
   await expect(icon.locator("img")).toHaveCount(0);
 });
@@ -101,19 +103,19 @@ test("rejects files that are not Web Bundles", async ({ page }) => {
 
 test("?install=<url> installs from a URL", async ({ page }) => {
   await page.goto("/?install=/examples/todo.wbn");
-  const icon = page.getByRole("link", { name: "Todo", exact: true });
+  const icon = homeIcon(page, "Todo");
   await expect(icon).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 
   const url = `${DASHBOARD}/examples/todo.wbn`;
   await openApp(page);
   await expect(
-    page.frameLocator("iframe.app-frame").getByText("Drop a bundle into appOS"),
+    appFrame(page).getByText("Drop a bundle into appOS"),
   ).toBeVisible();
-  await expect(page.locator(".app-bar .app-source")).toHaveText("Made on this device");
-  await expect(page.locator(".app-bar .app-source")).toHaveAttribute("title", new RegExp(`From: ${url.replace(/[.]/g, "\\.")}`));
+  await expect(activeTab(page)).toHaveAttribute("data-publisher", "Made on this device");
+  await expect(activeTab(page)).toHaveAttribute("title", new RegExp(`From: ${url.replace(/[.]/g, "\\.")}`));
 
-  await page.getByRole("link", { name: "← Apps" }).click();
+  await goHome(page);
   await icon.click({ button: "right" });
   await page.getByRole("menuitem", { name: "App info" }).click();
   await expect(page.getByRole("dialog").getByText(url)).toBeVisible();
@@ -122,5 +124,5 @@ test("?install=<url> installs from a URL", async ({ page }) => {
 test("the Docs page documents the install route", async ({ page }) => {
   await page.goto("/docs/app-files");
   await page.getByRole("link", { name: "install Todo" }).click();
-  await expect(page.getByRole("link", { name: "Todo", exact: true })).toBeVisible();
+  await expect(homeIcon(page, "Todo")).toBeVisible();
 });

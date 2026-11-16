@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
-import { dropFile, iconlessBundle, installByDrop } from "./helpers";
+import { dropFile, iconlessBundle, installByDrop, homeIcon } from "./helpers";
 
 // Mid-drag screenshots go to SCREENSHOT_DIR (default test-results/screens).
 const dir = process.env.SCREENSHOT_DIR ?? "test-results/screens";
@@ -16,7 +16,7 @@ async function installApps(page: Page, names = ["Notes", "Weather", "Mail"]) {
   await expect(page.getByRole("status")).toBeHidden({ timeout: 5000 });
 }
 
-const icon = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
+const icon = (page: Page, name: string) => homeIcon(page, name);
 const labels = (page: Page) => page.locator(".app-grid .app-label").allTextContents();
 
 async function center(page: Page, name: string) {
