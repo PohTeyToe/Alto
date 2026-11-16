@@ -7,13 +7,19 @@ import { defineConfig, devices } from "@playwright/test";
 const port = Number(process.env.APPOS_PORT ?? 10031);
 const sandboxPort = Number(process.env.APPOS_SANDBOX_PORT ?? 10032);
 const custom = port !== 10031 || sandboxPort !== 10032;
+// A production build of the dashboard, for the PWA tests (service worker).
+const previewPort = Number(process.env.APPOS_PREVIEW_PORT ?? 10091);
 
 export default defineConfig({
   testDir: "tests/e2e",
   timeout: 30_000,
   use: { baseURL: `http://localhost:${port}`, ...devices["Desktop Chrome"] },
   projects: [
-    { name: "main", testIgnore: /dev\.spec\.ts$/ },
+    { name: "main", testIgnore: /(dev|layout|pwa)\.spec\.ts$/ },
+    // The installable app: manifest, service worker, offline, updates.
+    { name: "pwa", testMatch: /pwa\.spec\.ts$/ },
+    // iPhone Safari: the shell never scrolls (WebKit, iPhone screen and touch).
+    { name: "iphone", testMatch: /layout\.spec\.ts$/, use: { ...devices["iPhone 15"] } },
     // Every open dashboard connects to the dev relay, and pushes and MCP
     // calls go to the newest one. These tests run alone, after the rest.
     { name: "relay", testMatch: /dev\.spec\.ts$/, dependencies: ["main"], workers: 1 },
@@ -33,6 +39,13 @@ export default defineConfig({
       // For the build and for the preview server's /__appos/fetch-update.
       env: custom ? { VITE_APPOS_TEST_PARENTS: `http://localhost:${port},http://127.0.0.1:${port}` } : {},
       url: `http://localhost:${sandboxPort}/__appos/boot.html`,
+      reuseExistingServer: true,
+    },
+    {
+      // Its own outDir: the update test rewrites its sw.js.
+      command: `pnpm exec vite build --outDir dist-e2e --emptyOutDir && pnpm exec vite preview --outDir dist-e2e --port ${previewPort} --strictPort`,
+      env: { VITE_APPOS_SANDBOX_PORT: String(sandboxPort) },
+      url: `http://localhost:${previewPort}/manifest.webmanifest`,
       reuseExistingServer: true,
     },
   ],

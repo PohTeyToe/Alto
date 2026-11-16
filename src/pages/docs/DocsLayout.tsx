@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router";
+import { InstallEntry } from "../../components/PwaPrompts";
 
 export function DocsLayout() {
   return (
@@ -9,6 +10,7 @@ export function DocsLayout() {
         <NavLink to="/docs/updates">Updates</NavLink>
         <NavLink to="/docs/codex">Build with agents</NavLink>
         <NavLink to="/docs/hosting">Hosting</NavLink>
+        <InstallEntry />
       </aside>
       <article className="docs-body">
         <Outlet />

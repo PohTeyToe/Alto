@@ -60,6 +60,27 @@ The relay token is created in `.appos-token` (gitignored) and printed when
 `pnpm dev` starts. The Docs app at `/docs/codex` has copy-paste setup for
 Codex and Claude Code.
 
+## Install as an app
+
+appOS is a PWA. iPhone: open it in Safari, Share, Add to Home Screen (it
+then gets persistent storage). Desktop Chrome or Edge: the install icon in
+the address bar, or Docs, Install appOS. Installed on Chromium, it opens
+`.swbn`/`.wbn` files (`file_handlers`, then the drop-to-install path).
+
+- `public/manifest.webmanifest`, icons in `public/icons/` (redraw with
+  `node scripts/icons.ts`), iOS meta tags in `index.html`.
+- Service worker: `pwa/sw.js`, emitted into production builds by
+  `scripts/pwa.ts` with the precache list and a version hash. It precaches
+  the shell, goes network first for pages (the cached shell offline) and
+  cache first for `/assets/`, and leaves `/__appos/` alone. Dev never
+  registers it.
+- Updates: a new deploy installs in the background; appOS shows "Update
+  available, Reload", or switches once every window has closed. It checks
+  when appOS comes to the front, and hourly.
+- The document never scrolls: the shell is fixed to the visual viewport,
+  pages scroll in `.main`, apps in their frames, and the header pads for
+  the notch (`viewport-fit=cover`, `src/lib/viewport.ts`).
+
 ## Deploying the sandbox
 
 The sandbox runs as the Cloudflare Worker `appos-sandbox`, one origin per app
@@ -132,7 +153,8 @@ Every push to `main` deploys production
 (`.github/workflows/deploy.yml`; also runs from the Actions tab).
 
 1. `test`: `pnpm typecheck`, `pnpm test`, then `pnpm test:e2e` in headless
-   Chromium against local servers (retries 2). Tests that need the
+   Chromium (and WebKit for the iPhone layout) against local servers and a
+   production preview on :10091 (retries 2). Tests that need the
    deployed sandbox skip. Failures upload `test-results/`.
 2. `deploy`, after `test` passes, one run at a time: `pnpm sandbox:deploy`,
    then `pnpm deploy:dashboard`, then a check that

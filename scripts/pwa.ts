@@ -1,0 +1,57 @@
+// Emits the dashboard's service worker (pwa/sw.js) into production builds,
+// with the build's precache list and a version derived from it. Dev builds
+// get no sw.js, and src/lib/pwa.ts only registers it in production.
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import type { Plugin } from "vite";
+
+type OutputBundle = Record<string, { type: string; source?: string | Uint8Array }>;
+
+const SW_SOURCE = join(import.meta.dirname, "../pwa/sw.js");
+
+function walk(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((name) => !name.startsWith("."))
+    .flatMap((name) => {
+      const path = join(dir, name);
+      return statSync(path).isDirectory() ? walk(path) : [path];
+    });
+}
+
+/** The service worker's source for a build: its precache list and version. */
+export function serviceWorker(bundle: OutputBundle, publicDir: string): string {
+  const publicFiles = walk(publicDir).map((f) => relative(publicDir, f).split(sep).join("/"));
+  const built = Object.keys(bundle).filter((f) => f !== "index.html" && !f.endsWith(".map"));
+  const precache = ["/", ...[...built, ...publicFiles].map((f) => "/" + f).sort()];
+  // Changes whenever anything precached does: the hashed names, index.html
+  // (its asset links), the public files' contents and the worker itself.
+  const source = readFileSync(SW_SOURCE, "utf8");
+  const hash = createHash("sha256").update(source).update(precache.join("\n"));
+  const index = bundle["index.html"];
+  if (index?.type === "asset" && index.source) hash.update(index.source);
+  for (const f of publicFiles) hash.update(readFileSync(join(publicDir, f)));
+  const version = hash.digest("hex").slice(0, 12);
+  return source
+    .replace("self.__APPOS_VERSION__", JSON.stringify(version))
+    .replace("self.__APPOS_PRECACHE__", JSON.stringify(precache));
+}
+
+export function apposPwa(): Plugin {
+  let publicDir = "";
+  return {
+    name: "appos-pwa",
+    apply: "build",
+    configResolved(config) {
+      publicDir = config.publicDir;
+    },
+    generateBundle: {
+      // After Vite's own plugins have added index.html to the bundle.
+      order: "post",
+      handler(_options, bundle) {
+        this.emitFile({ type: "asset", fileName: "sw.js", source: serviceWorker(bundle, publicDir) });
+      },
+    },
+  };
+}

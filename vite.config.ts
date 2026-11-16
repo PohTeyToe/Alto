@@ -1,9 +1,10 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { apposPwa } from "./scripts/pwa.ts";
 import { apposRelay } from "./scripts/relay.ts";
 
 export default defineConfig({
-  plugins: [react(), apposRelay()],
+  plugins: [react(), apposRelay(), apposPwa()],
   server: {
     host: "0.0.0.0",
     port: 10031,

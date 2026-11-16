@@ -32,9 +32,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm exec playwright install --with-deps chromium
-      # Starts the dev dashboard (:10031) and the sandbox preview (:10032)
-      # itself; see playwright.config.ts. Retries absorb timing noise on
+      # WebKit for the iPhone layout tests.
+      - run: pnpm exec playwright install --with-deps chromium webkit
+      # Starts the dev dashboard (:10031), the sandbox preview (:10032) and a
+      # production build of the dashboard (:10091, PWA tests) itself; see
+      # playwright.config.ts. Retries absorb timing noise on
       # shared runners.
       - run: pnpm test:e2e --retries=2 --reporter=line
       - if: failure()

@@ -40,6 +40,9 @@ export default {
     if ((h.get("Content-Type") ?? "").startsWith("text/html")) {
       h.set("Content-Security-Policy", CSP);
       h.set("Cache-Control", "no-cache");
+    } else if (pathname === "/sw.js" || pathname === "/manifest.webmanifest") {
+      // The PWA's service worker and manifest: always checked for updates.
+      h.set("Cache-Control", "no-cache");
     } else if (pathname.startsWith("/assets/") && res.ok) {
       h.set("Cache-Control", "public, max-age=31536000, immutable");
     }

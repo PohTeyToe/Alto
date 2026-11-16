@@ -12,9 +12,13 @@ import { Signing } from "./pages/docs/Signing";
 import { Dev } from "./pages/Dev";
 import { Updates } from "./pages/docs/Updates";
 import { startUpdateChecks } from "./lib/updates";
+import { startPwa } from "./lib/pwa";
+import { pinViewport } from "./lib/viewport";
 import "./styles.css";
 
 startUpdateChecks();
+startPwa();
+pinViewport();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

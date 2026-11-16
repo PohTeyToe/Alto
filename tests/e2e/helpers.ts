@@ -9,6 +9,10 @@ export const TODO_WBN = resolve(import.meta.dirname, "../../examples/todo.wbn");
 export const PORT = process.env.APPOS_PORT ?? "10031";
 export const SANDBOX_PORT = process.env.APPOS_SANDBOX_PORT ?? "10032";
 export const DASHBOARD = `http://localhost:${PORT}`;
+/** A production build of the dashboard (vite preview), for the PWA tests. */
+export const PREVIEW_PORT = process.env.APPOS_PREVIEW_PORT ?? "10091";
+export const PREVIEW = `http://localhost:${PREVIEW_PORT}`;
+export const PREVIEW_DIR = resolve(import.meta.dirname, "../../dist-e2e");
 /**
  * The dashboard's sandbox origin template, when it runs against a deployed
  * sandbox: VITE_APPOS_SANDBOX_ORIGIN='https://{key}.apps.auiusercontent.com'.
