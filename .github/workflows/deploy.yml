@@ -94,5 +94,6 @@ jobs:
           }
           check https://appos.assistant-ui.workers.dev/
           check https://ci-smoke.apps.auiusercontent.com/__appos/boot.html
-          # The cloud, through the sandbox's service binding.
-          check https://ci-smoke.apps.auiusercontent.com/__appos/cloud/v1/health
+          # The cloud's AppEntry, through the dashboard's binding (what the
+          # backend handle uses; app origins have no path to it).
+          check https://appos.assistant-ui.workers.dev/api/cloud/app/v1/health

@@ -1,17 +1,22 @@
-// How a request from an app's frame names an instance, and the checks that
-// tie it to that app's origin. Pure functions; worker.ts wires them up.
+// How a request through an app's backend handle names an instance, and the
+// checks that tie it to that app. Pure functions; worker.ts wires them up.
 //
-// App paths, on the app's own origin (the sandbox worker forwards them):
-//   /__appos/cloud/v1/whoami                         who the token is for
-//   /__appos/cloud/v1/instance/<Class>/<rest>        the caller's own instance
-//   /__appos/cloud/v1/room/<Class>/<name>/<rest>     a shared room
+// No app origin serves these paths: an app reaches its backend only through
+// the appos-cloud handle (backend.fetch / backend.connect), a MessagePort to
+// the appOS shell. The shell adds the app's token and sends the request to
+// /api/cloud/app/* on its own origin; the dashboard worker passes it here
+// (AppEntry) without cookies. A URL an app fetches never reaches a backend.
+//
+//   /v1/whoami                         who the token is for
+//   /v1/instance/<Class>/<rest>        the caller's own instance
+//   /v1/room/<Class>/<name>/<rest>     a shared room
 // <rest> is one of the platform's own calls (_members, _invite, _join, _rpc)
 // or anything else, which goes to the app's fetch() as /<rest>.
 import { labelForId } from "../src/lib/swbn/identity";
-import { originLabel } from "../sandbox/src/config";
 
-export const CLOUD_PREFIX = "/__appos/cloud/";
-export const API_PREFIX = `${CLOUD_PREFIX}v1/`;
+/** Where the dashboard forwards handle requests: /api/cloud/app/<rest> becomes /<rest>. */
+export const SHELL_APP_PREFIX = "/api/cloud/app/";
+export const API_PREFIX = "/v1/";
 const CLASS_RE = /^[A-Z][A-Za-z0-9_]{0,63}$/;
 const ROOM_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const PLATFORM_CALLS = new Set(["_members", "_invite", "_join", "_rpc", "_info", "_upgrade"]);
@@ -68,26 +73,34 @@ export function bearerOf(request: Request): string | undefined {
   return undefined;
 }
 
+/**
+ * appOS's own hosts: app origins, the dashboard and its account's
+ * workers.dev names. Backends never fetch these by URL, even when listed.
+ */
+export function isPlatformHost(host: string): boolean {
+  return /(^|\.)(auiusercontent\.com|assistant-ui\.workers\.dev)$/.test(host);
+}
+
 export class OriginError extends Error {
   code = "origin";
 }
 
 /**
- * The request must come from the app's own origin: the host it arrived on
- * is <label>.<app suffix> with label = the token's label = label(app DID),
- * and a browser's Origin (sent on every POST, CORS and WebSocket request)
- * names that same origin. Sec-Fetch-Site, when sent, must be same-origin.
+ * A handle request must come from the appOS shell itself: the token's label
+ * is label(app DID), and a browser's Origin (sent on every POST, CORS and
+ * WebSocket request) is one of the shell origins, never an app's.
+ * Sec-Fetch-Site, when sent, must be same-origin (the shell's own page).
  */
-export async function checkOrigin(request: Request, claims: { aud: string; lbl: string }): Promise<string> {
-  const url = new URL(request.url);
-  const label = originLabel(url.hostname);
-  if (!label) throw new OriginError("This host is not an app origin.");
-  if (label !== claims.lbl) throw new OriginError("This token belongs to another app's origin.");
+export async function checkShell(
+  request: Request,
+  claims: { aud: string; lbl: string },
+  shellOrigins: readonly string[],
+): Promise<string> {
   const expected = await labelForId(claims.aud).catch(() => "");
-  if (expected !== label) throw new OriginError("This token's app does not run on this origin.");
+  if (!expected || expected !== claims.lbl) throw new OriginError("This token's app does not run on its origin.");
   const origin = request.headers.get("origin");
-  if (origin !== null && origin !== url.origin) throw new OriginError(`Requests from ${origin} are refused.`);
+  if (origin !== null && !shellOrigins.includes(origin)) throw new OriginError(`Requests from ${origin} are refused.`);
   const site = request.headers.get("sec-fetch-site");
-  if (site !== null && site !== "same-origin") throw new OriginError("Only same-origin requests are allowed.");
-  return label;
+  if (site !== null && site !== "same-origin") throw new OriginError("Only the appOS shell reaches app backends.");
+  return claims.lbl;
 }

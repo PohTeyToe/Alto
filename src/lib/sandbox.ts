@@ -1,14 +1,17 @@
-import { getApp, sha256Hex, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
+import { getApp, onAppsChanged, sha256Hex, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
+import { serveBackend } from "./backend";
 import {
   CloudError,
   appToken,
   bundleHash,
   ensureUploaded,
   fetchCloudBundle,
+  latestCloudBundle,
   loadAccount,
   shareLink,
   signIn,
 } from "./cloud";
+import { compareReleases } from "./swbn/release";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 import { installVerifiedUpdate } from "./updates";
 
@@ -28,14 +31,19 @@ async function cloudRequest(app: InstalledApp, msg: Record<string, unknown>): Pr
         ...(current.build !== undefined ? { build: current.build } : {}),
         hash: await bundleHash(current.bundle),
       };
-    case "appos:cloud-token": {
+    case "appos:cloud": {
       const acct = await loadAccount();
       if (acct.status === "unavailable") throw new CloudError("unavailable", "The appOS cloud is not available here.");
       if (acct.status !== "signed-in") throw new CloudError("signed-out", "Sign in with assistant-ui first.");
       await ensureUploaded(did, current.bundle);
-      const t = await appToken(did, msg.fresh === true);
-      return { token: t.token, exp: t.exp, user: t.user, did };
+      // The token stays here: the app reaches its backend through the handle.
+      const t = await appToken(did);
+      return { user: t.user, did };
     }
+    case "appos:cloud-token":
+      // SDKs from before the backend handle fetched a same-origin URL that
+      // no longer exists. Their "Update" button lands in update-from-cloud.
+      throw new CloudError("update-required", `This version of ${current.name} is out of date. Update it to use its cloud.`);
     case "appos:share-link": {
       const room = typeof msg.room === "string" ? msg.room : "";
       const key = typeof msg.key === "string" ? msg.key : "";
@@ -49,7 +57,15 @@ async function cloudRequest(app: InstalledApp, msg: Record<string, unknown>): Pr
       if ((await loadAccount()).status === "signed-out") signIn(launchLinks.get(app.id) ?? `/apps/${app.id}`);
       return {};
     case "appos:update-from-cloud": {
-      const hash = typeof msg.hash === "string" ? msg.hash : "";
+      let hash = typeof msg.hash === "string" ? msg.hash : "";
+      if (hash === "") {
+        // Old SDKs ask without a hash: the newest build the cloud holds.
+        const latest = await latestCloudBundle(did);
+        if (!latest || compareReleases(latest, { version: current.version ?? "0", build: current.build }) <= 0) {
+          throw new CloudError("update-failed", `No newer ${current.name} is available yet.`);
+        }
+        hash = latest.hash;
+      }
       if (!/^[0-9a-f]{128}$/.test(hash)) throw new CloudError("bad-request", "update-from-cloud needs a hash.");
       const result = await installVerifiedUpdate(app.id, await fetchCloudBundle(did, hash));
       if (result.status !== "updated") {
@@ -161,6 +177,12 @@ export function launch(
   let path: OpenPath = "boot-cached";
   let revealed = false;
   let hash = app.hash;
+  // Backend handle ports this frame opened, and the app record they use
+  // (re-read after an update replaces the bundle).
+  const backendPorts: (() => void)[] = [];
+  let latest: Promise<InstalledApp> | undefined;
+  const currentApp = () => (latest ??= getApp(app.id).then((a) => a ?? app));
+  const offApps = onAppsChanged(() => (latest = undefined));
 
   const reveal = () => {
     if (revealed || disposed) return;
@@ -259,7 +281,23 @@ export function launch(
       case "appos:location":
         if (typeof data.path === "string") onLocation?.(data.path);
         break;
+      case "appos:backend": {
+        // The backend handle: a port the frame made. Its requests carry the
+        // token only from here on (src/lib/backend.ts).
+        const port = event.ports[0];
+        const id = (event.data as { id?: unknown }).id;
+        if (!port) break;
+        backendPorts.push(
+          serveBackend(port, async () => {
+            const a = await currentApp();
+            return { did: a.bundleId, version: a.version, build: a.build, bundle: a.bundle };
+          }),
+        );
+        post({ type: "appos:backend:reply", id: typeof id === "string" ? id : "" });
+        break;
+      }
       case "appos:hello":
+      case "appos:cloud":
       case "appos:cloud-token":
       case "appos:share-link":
       case "appos:sign-in":
@@ -303,6 +341,8 @@ export function launch(
   return () => {
     disposed = true;
     unmark();
+    offApps();
+    for (const close of backendPorts) close();
     clearTimeout(timer);
     window.removeEventListener("message", onMessage);
     iframe.removeEventListener("load", onLoad);

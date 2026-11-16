@@ -2,7 +2,7 @@
 // backend declarations, and deploy verification (the sandbox's checks).
 import { describe, expect, it } from "vitest";
 import { generatePlatformKey, importSigningKey, importVerifyingKey, mintAppToken, verifyAppToken, TOKEN_LIFETIME_S } from "../../cloud/token";
-import { bearerOf, checkOrigin, instanceName, parseTarget } from "../../cloud/routing";
+import { bearerOf, checkShell, instanceName, isPlatformHost, parseTarget } from "../../cloud/routing";
 import { minRelease, releaseLess, verifyDeploy } from "../../cloud/deploy";
 import { backendModules } from "../../cloud/runtime";
 import { labelForId, updateFeedsFromDidDocument } from "../../src/lib/swbn/identity";
@@ -45,26 +45,26 @@ describe("app tokens", () => {
 
 describe("routing", () => {
   it("parses instance and room paths; underscore paths are the platform's", () => {
-    expect(parseTarget("/__appos/cloud/v1/whoami")).toEqual({ kind: "whoami" });
-    expect(parseTarget("/__appos/cloud/v1/instance/Notes/a/b")).toEqual({ kind: "user", className: "Notes", call: undefined, path: "/a/b" });
-    expect(parseTarget("/__appos/cloud/v1/room/Board/kitchen/_join")).toEqual({
+    expect(parseTarget("/v1/whoami")).toEqual({ kind: "whoami" });
+    expect(parseTarget("/v1/instance/Notes/a/b")).toEqual({ kind: "user", className: "Notes", call: undefined, path: "/a/b" });
+    expect(parseTarget("/v1/room/Board/kitchen/_join")).toEqual({
       kind: "room",
       className: "Board",
       name: "kitchen",
       call: "_join",
       path: "/",
     });
-    expect(parseTarget("/__appos/cloud/v1/room/Board/kitchen/sw/stream")).toMatchObject({ path: "/sw/stream" });
-    expect(parseTarget("/__appos/cloud/v1/room/Board/kitchen/_secret")).toBeUndefined();
-    expect(parseTarget("/__appos/cloud/v1/instance/lowercase")).toBeUndefined();
-    expect(parseTarget("/__appos/cloud/v1/room/Board/has space")).toBeUndefined();
+    expect(parseTarget("/v1/room/Board/kitchen/sw/stream")).toMatchObject({ path: "/sw/stream" });
+    expect(parseTarget("/v1/room/Board/kitchen/_secret")).toBeUndefined();
+    expect(parseTarget("/v1/instance/lowercase")).toBeUndefined();
+    expect(parseTarget("/v1/room/Board/has space")).toBeUndefined();
     expect(parseTarget("/elsewhere")).toBeUndefined();
   });
 
   it("names instances so users and rooms never collide", () => {
-    const t = parseTarget("/__appos/cloud/v1/instance/Notes") as Exclude<ReturnType<typeof parseTarget>, undefined | { kind: "whoami" }>;
+    const t = parseTarget("/v1/instance/Notes") as Exclude<ReturnType<typeof parseTarget>, undefined | { kind: "whoami" }>;
     expect(instanceName("did:key:a", t, "u1")).toBe("user\ndid:key:a\nNotes\nu1");
-    const r = parseTarget("/__appos/cloud/v1/room/Notes/u1") as typeof t;
+    const r = parseTarget("/v1/room/Notes/u1") as typeof t;
     expect(instanceName("did:key:a", r, "u2")).toBe("room\ndid:key:a\nNotes\nu1");
   });
 
@@ -74,21 +74,28 @@ describe("routing", () => {
     expect(bearerOf(new Request("https://x/"))).toBeUndefined();
   });
 
-  it("ties a token to its app's origin", async () => {
+  it("takes handle requests only from the shell's own page", async () => {
     const did = "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK";
     const lbl = await labelForId(did);
-    const at = (host: string, headers: Record<string, string> = {}) =>
-      checkOrigin(new Request(`https://${host}/__appos/cloud/v1/whoami`, { headers }), { aud: did, lbl });
-    await expect(at(`${lbl}.apps.auiusercontent.com`)).resolves.toBe(lbl);
-    await expect(at(`${lbl}.apps.auiusercontent.com`, { origin: `https://${lbl}.apps.auiusercontent.com`, "sec-fetch-site": "same-origin" })).resolves.toBe(lbl);
-    await expect(at(`${"b".repeat(52)}.apps.auiusercontent.com`)).rejects.toThrow("another app");
-    await expect(at(`${lbl}.apps.auiusercontent.com`, { origin: "https://evil.example" })).rejects.toThrow("refused");
-    await expect(at(`${lbl}.apps.auiusercontent.com`, { "sec-fetch-site": "cross-site" })).rejects.toThrow("same-origin");
-    await expect(at("appos.assistant-ui.workers.dev")).rejects.toThrow("not an app origin");
-    // A label that matches but a token for a DID that hashes elsewhere.
-    await expect(
-      checkOrigin(new Request(`https://${lbl}.apps.auiusercontent.com/`), { aud: "did:key:z6MkpTHR8VNsBxYAAWHut2Geadd9jSwuBV8xRoAnwWsdvktH", lbl }),
-    ).rejects.toThrow("does not run on this origin");
+    const shell = "https://appos.assistant-ui.workers.dev";
+    const at = (headers: Record<string, string> = {}, claims = { aud: did, lbl }) =>
+      checkShell(new Request("https://appos-cloud.internal/v1/whoami", { headers }), claims, [shell]);
+    await expect(at()).resolves.toBe(lbl);
+    await expect(at({ origin: shell, "sec-fetch-site": "same-origin" })).resolves.toBe(lbl);
+    // An app frame (another site) or any other page.
+    await expect(at({ origin: `https://${lbl}.apps.auiusercontent.com` })).rejects.toThrow("refused");
+    await expect(at({ origin: "https://evil.example" })).rejects.toThrow("refused");
+    await expect(at({ "sec-fetch-site": "cross-site" })).rejects.toThrow("shell");
+    // A token whose label is not its DID's.
+    await expect(at({}, { aud: "did:key:z6MkpTHR8VNsBxYAAWHut2Geadd9jSwuBV8xRoAnwWsdvktH", lbl })).rejects.toThrow("does not run");
+  });
+
+  it("never lets a backend fetch an appOS or private host", () => {
+    for (const h of ["x.apps.auiusercontent.com", "auiusercontent.com", "appos.assistant-ui.workers.dev", "appos-cloud.assistant-ui.workers.dev"]) {
+      expect(isPlatformHost(h)).toBe(true);
+    }
+    expect(isPlatformHost("api.example.com")).toBe(false);
+    expect(isPlatformHost("notauiusercontent.com")).toBe(false);
   });
 });
 

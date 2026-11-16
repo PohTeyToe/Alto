@@ -19,7 +19,11 @@
   // aui.json), and /api/cloud/* to the cloud worker's ShellEntry.
   "compatibility_flags": ["nodejs_compat"],
   "vars": { "AUI_ENV": "production" },
-  "services": [{ "binding": "CLOUD", "service": "appos-cloud", "entrypoint": "ShellEntry" }],
+  // CLOUD_APP: /api/cloud/app/*, what apps send through their backend handle.
+  "services": [
+    { "binding": "CLOUD", "service": "appos-cloud", "entrypoint": "ShellEntry" },
+    { "binding": "CLOUD_APP", "service": "appos-cloud", "entrypoint": "AppEntry" }
+  ],
   "observability": { "enabled": true },
   "env": {
     // Local e2e runs against a mock accounts issuer (tests/cloud/).
@@ -34,7 +38,10 @@
         "not_found_handling": "single-page-application"
       },
       "vars": { "AUI_ENV": "test", "AUI_ISSUER": "http://localhost:10125", "APPOS_APPS_SRC": "http://*.localhost:10072" },
-      "services": [{ "binding": "CLOUD", "service": "appos-cloud-test", "entrypoint": "ShellEntry" }]
+      "services": [
+        { "binding": "CLOUD", "service": "appos-cloud-test", "entrypoint": "ShellEntry" },
+        { "binding": "CLOUD_APP", "service": "appos-cloud-test", "entrypoint": "AppEntry" }
+      ]
     }
   }
 }

@@ -1,0 +1,186 @@
+// The shell's end of an app's backend handle (packages/appos-cloud,
+// `backend.fetch` / `backend.connect`). The app's frame hands the shell a
+// MessagePort; requests on it go to /api/cloud/app/v1/<path> on this origin
+// with the app's token and its running build, which the shell adds itself.
+// The frame never sees the token, and no URL an app fetches reaches a
+// backend: the sandbox has no cloud path (docs/backend.md, "No fetch path
+// to a backend").
+import { CloudError, appToken, bundleHash, ensureUploaded, loadAccount } from "./cloud";
+
+/** What the bridge needs to know about the app on the other end. */
+export interface BackendApp {
+  did: string;
+  version?: string;
+  build?: number;
+  bundle: ArrayBuffer;
+}
+
+const BASE = "/api/cloud/app/v1";
+const MAX_BODY = 1024 * 1024;
+const METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"]);
+/** Headers a frame may not set: credentials, identity, hop-by-hop, fetch metadata. */
+const DROPPED = /^(authorization|cookie|origin|referer|host|connection|content-length|transfer-encoding|upgrade|keep-alive|te|trailer|expect|x-appos-.*|sec-.*|proxy-.*)$/i;
+
+/**
+ * The URL a backend path goes to, or undefined if it leaves the app's
+ * backend namespace (after dot segments and %2e are resolved).
+ */
+export function backendUrl(path: unknown, origin = location.origin): URL | undefined {
+  if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//") || path.length > 4096) return undefined;
+  if (/[\\\u0000-\u001f]/.test(path)) return undefined;
+  let url: URL;
+  try {
+    url = new URL(BASE + path, origin);
+  } catch {
+    return undefined;
+  }
+  if (url.origin !== origin || !url.pathname.startsWith(`${BASE}/`)) return undefined;
+  return url;
+}
+
+type Message =
+  | { op: "fetch"; id: number; method: string; path: string; headers: [string, string][]; body?: ArrayBuffer }
+  | { op: "abort"; id: number }
+  | { op: "ws"; id: number; path: string; protocols: string[] }
+  | { op: "ws-send"; id: number; data: string | ArrayBuffer }
+  | { op: "ws-close"; id: number; code?: number; reason?: string };
+
+async function token(did: string, fresh = false) {
+  const acct = await loadAccount();
+  if (acct.status === "unavailable") throw new CloudError("unavailable", "The appOS cloud is not available here.");
+  if (acct.status !== "signed-in") throw new CloudError("signed-out", "Sign in with assistant-ui first.");
+  return (await appToken(did, fresh)).token;
+}
+
+const jsonError = (status: number, error: string, message: string) =>
+  new Response(JSON.stringify({ error, message }), { status, headers: { "content-type": "application/json" } });
+
+/**
+ * Serves one frame's handle port. `current` returns the app as it is now
+ * (an update can replace the bundle while it runs). Returns a cleanup.
+ */
+export function serveBackend(port: MessagePort, current: () => Promise<BackendApp>): () => void {
+  const aborts = new Map<number, AbortController>();
+  const sockets = new Map<number, WebSocket>();
+  const send = (m: unknown, transfer: Transferable[] = []) => port.postMessage(m, transfer);
+
+  async function clientHeaders(app: BackendApp, h: Headers) {
+    h.set("x-appos-client-version", encodeURIComponent(app.version ?? "0"));
+    if (app.build !== undefined) h.set("x-appos-client-build", String(app.build));
+    h.set("x-appos-client-hash", await bundleHash(app.bundle));
+  }
+
+  async function doFetch(m: Extract<Message, { op: "fetch" }>) {
+    const abort = new AbortController();
+    aborts.set(m.id, abort);
+    try {
+      const url = backendUrl(m.path);
+      const method = typeof m.method === "string" ? m.method.toUpperCase() : "";
+      let res: Response;
+      if (!url) res = jsonError(400, "bad-path", "Not a backend path.");
+      else if (!METHODS.has(method)) res = jsonError(405, "method", `${m.method} is not allowed.`);
+      else if (m.body !== undefined && (!(m.body instanceof ArrayBuffer) || m.body.byteLength > MAX_BODY)) {
+        res = jsonError(413, "too-big", "Request bodies are capped at 1 MB.");
+      } else {
+        const app = await current();
+        const headers = new Headers();
+        for (const [k, v] of Array.isArray(m.headers) ? m.headers : []) {
+          if (typeof k === "string" && typeof v === "string" && !DROPPED.test(k)) headers.set(k, v);
+        }
+        await clientHeaders(app, headers);
+        const body = method === "GET" || method === "HEAD" ? undefined : m.body;
+        const go = async (fresh: boolean) => {
+          headers.set("authorization", `Bearer ${await token(app.did, fresh)}`);
+          return fetch(url, { method, headers, body, credentials: "omit", cache: "no-store", redirect: "manual", signal: abort.signal });
+        };
+        try {
+          await ensureUploaded(app.did, app.bundle);
+          res = await go(false);
+          // An expired or rotated token: once more with a new one.
+          if (res.status === 401) res = await go(true);
+        } catch (e) {
+          if (abort.signal.aborted) throw e;
+          res = e instanceof CloudError ? jsonError(e.code === "signed-out" ? 401 : 503, e.code, e.message) : jsonError(502, "unavailable", String(e));
+        }
+      }
+      send({ op: "head", id: m.id, status: res.status, statusText: res.statusText, headers: [...res.headers] });
+      if (res.body) {
+        const reader = res.body.getReader();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          send({ op: "chunk", id: m.id, data: value }, [value.buffer]);
+        }
+      }
+      send({ op: "end", id: m.id });
+    } catch (e) {
+      if (!abort.signal.aborted) send({ op: "error", id: m.id, code: "network", message: e instanceof Error ? e.message : String(e) });
+    } finally {
+      aborts.delete(m.id);
+    }
+  }
+
+  async function doSocket(m: Extract<Message, { op: "ws" }>) {
+    try {
+      const url = backendUrl(m.path);
+      if (!url) throw new CloudError("bad-path", "Not a backend path.");
+      const app = await current();
+      await ensureUploaded(app.did, app.bundle);
+      url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+      url.searchParams.set("appos_v", encodeURIComponent(app.version ?? "0"));
+      if (app.build !== undefined) url.searchParams.set("appos_b", String(app.build));
+      url.searchParams.set("appos_h", await bundleHash(app.bundle));
+      const own = (Array.isArray(m.protocols) ? m.protocols : []).filter(
+        (p) => typeof p === "string" && /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/.test(p) && !p.startsWith("appos"),
+      );
+      const ws = new WebSocket(url, ["appos", `appos.bearer.${await token(app.did)}`, ...own]);
+      ws.binaryType = "arraybuffer";
+      sockets.set(m.id, ws);
+      ws.onopen = () => send({ op: "ws-open", id: m.id, protocol: ws.protocol === "appos" ? "" : ws.protocol });
+      ws.onmessage = (e) => send({ op: "ws-message", id: m.id, data: e.data });
+      ws.onclose = (e) => {
+        sockets.delete(m.id);
+        send({ op: "ws-close", id: m.id, code: e.code, reason: e.reason, clean: e.wasClean });
+      };
+    } catch (e) {
+      send({ op: "error", id: m.id, code: (e as { code?: string })?.code ?? "network", message: e instanceof Error ? e.message : String(e) });
+    }
+  }
+
+  port.onmessage = (e: MessageEvent<Message>) => {
+    const m = e.data;
+    if (!m || typeof m !== "object" || typeof m.id !== "number") return;
+    switch (m.op) {
+      case "fetch":
+        void doFetch(m);
+        break;
+      case "abort":
+        aborts.get(m.id)?.abort();
+        aborts.delete(m.id);
+        break;
+      case "ws":
+        void doSocket(m);
+        break;
+      case "ws-send": {
+        const ws = sockets.get(m.id);
+        if (ws?.readyState === WebSocket.OPEN && (typeof m.data === "string" || m.data instanceof ArrayBuffer)) ws.send(m.data);
+        break;
+      }
+      case "ws-close":
+        try {
+          sockets.get(m.id)?.close(typeof m.code === "number" ? m.code : undefined, typeof m.reason === "string" ? m.reason : undefined);
+        } catch {
+          sockets.get(m.id)?.close();
+        }
+        break;
+    }
+  };
+  port.start();
+  return () => {
+    for (const a of aborts.values()) a.abort();
+    for (const ws of sockets.values()) ws.close();
+    aborts.clear();
+    sockets.clear();
+    port.close();
+  };
+}

@@ -8,13 +8,15 @@
 //   await room.call("addStroke", stroke);        // RPC to a method of the class
 //   await room.fetch("/hello");                  // the class's fetch()
 //   const url = await cloud.shareLink(room);     // a link that lets others join
+//   await backend.fetch("/room/Board/kitchen/x"); // the handle under all of these
 //
-// The shell (appOS) hands the app a short-lived token over postMessage; the
-// app never sees an assistant-ui token or a key. Requests go to
-// /__appos/cloud/* on the app's own origin.
-const API = "/__appos/cloud/v1";
-const BEARER = "appos.bearer.";
+// The backend has no URL. `fetch()` never reaches it, whatever URL it is
+// given: requests go through the backend handle (`backend.fetch`,
+// `backend.connect`), a MessagePort to the appOS shell, which adds the app's
+// token and sends them on. The app never sees a token or a key.
 const VERSION_KEY = "appos:version";
+/** Request bodies through the handle, like the cloud's own cap. */
+const MAX_BODY = 1024 * 1024;
 
 export class CloudError extends Error {
   constructor(
@@ -47,7 +49,12 @@ function parentOrigin(): string | undefined {
 
 let seq = 0;
 /** Asks the appOS shell; it answers only frames it opened, on their own origin. */
-function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs = 20_000): Promise<T> {
+function ask<T>(
+  type: string,
+  data: Record<string, unknown> = {},
+  timeoutMs = 20_000,
+  transfer: Transferable[] = [],
+): Promise<T> {
   if (window.parent === window) return Promise.reject(new CloudError("no-shell", "Open this app from appOS."));
   const id = `${Date.now()}-${++seq}`;
   const origin = parentOrigin();
@@ -67,7 +74,7 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs = 20
     };
     addEventListener("message", onMessage);
     // The request carries nothing secret; the answer goes to this origin only.
-    window.parent.postMessage({ type, id, ...data }, origin ?? "*");
+    window.parent.postMessage({ type, id, ...data }, origin ?? "*", transfer);
   });
 }
 
@@ -205,11 +212,236 @@ export function explain(error: CloudError, room?: Room) {
   }
 }
 
+// --- The backend handle: a MessagePort to the shell, never a URL
+
+type Wire =
+  | { op: "head"; id: number; status: number; statusText: string; headers: [string, string][] }
+  | { op: "chunk"; id: number; data: Uint8Array }
+  | { op: "end"; id: number }
+  | { op: "error"; id: number; code: string; message: string }
+  | { op: "ws-open"; id: number; protocol: string }
+  | { op: "ws-message"; id: number; data: string | ArrayBuffer }
+  | { op: "ws-close"; id: number; code: number; reason: string; clean: boolean };
+
+interface Pending {
+  head?: (res: Response) => void;
+  fail?: (e: Error) => void;
+  stream?: ReadableStreamDefaultController<Uint8Array>;
+  socket?: BackendSocket;
+}
+
+let port: Promise<MessagePort> | undefined;
+let nextId = 0;
+const pending = new Map<number, Pending>();
+
+function onWire(e: MessageEvent) {
+  const m = e.data as Wire;
+  const p = pending.get(m?.id);
+  if (!p) return;
+  switch (m.op) {
+    case "head": {
+      const stream = new ReadableStream<Uint8Array>({
+        start: (c) => void (p.stream = c),
+        cancel: () => {
+          pending.delete(m.id);
+          void port?.then((pt) => pt.postMessage({ op: "abort", id: m.id }));
+        },
+      });
+      const nullBody = m.status === 204 || m.status === 205 || m.status === 304;
+      p.head?.(new Response(nullBody ? null : stream, { status: m.status, statusText: m.statusText, headers: m.headers }));
+      p.head = p.fail = undefined;
+      break;
+    }
+    case "chunk":
+      p.stream?.enqueue(m.data);
+      break;
+    case "end":
+      pending.delete(m.id);
+      try {
+        p.stream?.close();
+      } catch {
+        /* cancelled */
+      }
+      break;
+    case "error": {
+      pending.delete(m.id);
+      const err = new CloudError(m.code, m.message);
+      if (p.fail) p.fail(err);
+      else p.stream?.error(err);
+      p.socket?._closed(1006, m.message, false);
+      break;
+    }
+    case "ws-open":
+      p.socket?._opened(m.protocol);
+      break;
+    case "ws-message":
+      p.socket?._message(m.data);
+      break;
+    case "ws-close":
+      pending.delete(m.id);
+      p.socket?._closed(m.code, m.reason, m.clean);
+      break;
+  }
+}
+
+/** The port to the shell, set up on first use. */
+function bridge(): Promise<MessagePort> {
+  port ??= (async () => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = onWire;
+    await ask("appos:backend", {}, 20_000, [channel.port2]);
+    return channel.port1;
+  })().catch((e) => {
+    port = undefined;
+    throw e;
+  });
+  return port;
+}
+
+/** A backend path: "/instance/Notes/list", "/room/Board/kitchen/sw". Never a URL. */
+function backendPath(input: string | Request): string {
+  let path: string;
+  if (typeof input === "string") path = input;
+  else {
+    // A Request made from a path resolves against this page; only that is accepted.
+    const u = new URL(input.url);
+    if (u.origin !== location.origin) throw new TypeError("backend.fetch takes a backend path, not another site's URL.");
+    path = u.pathname + u.search;
+  }
+  if (!path.startsWith("/") || path.startsWith("//")) {
+    throw new TypeError(`backend.fetch takes a path like "/instance/Notes/list", not ${JSON.stringify(path)}.`);
+  }
+  return path;
+}
+
+async function bodyBytes(body: BodyInit | null | undefined): Promise<ArrayBuffer | undefined> {
+  if (body === null || body === undefined) return undefined;
+  const buf = await new Response(body).arrayBuffer();
+  if (buf.byteLength > MAX_BODY) throw new CloudError("too-big", "Request bodies are capped at 1 MB.", 413);
+  return buf;
+}
+
+/**
+ * The app's backend. It has no URL: `fetch()` can't reach it, so a URL that
+ * came from anywhere (a link, a message, another site) never becomes a call
+ * to it. Paths name an instance and what to send it:
+ *
+ *   /whoami
+ *   /instance/<Class>/<path>          the user's own instance
+ *   /room/<Class>/<name>/<path>       a shared room
+ */
+export const backend = {
+  /** Sends a request to the backend; resolves to its streamed response. */
+  async fetch(input: string | Request, init: RequestInit = {}): Promise<Response> {
+    const path = backendPath(input);
+    const req = typeof input === "string" ? undefined : input;
+    const method = (init.method ?? req?.method ?? "GET").toUpperCase();
+    const headers = new Headers(init.headers ?? req?.headers);
+    const body = await bodyBytes(init.body !== undefined ? init.body : req && !["GET", "HEAD"].includes(method) ? await req.arrayBuffer() : undefined);
+    const signal = init.signal ?? req?.signal;
+    signal?.throwIfAborted();
+    const pt = await bridge();
+    const id = ++nextId;
+    return new Promise<Response>((resolve, reject) => {
+      pending.set(id, { head: resolve, fail: reject });
+      signal?.addEventListener(
+        "abort",
+        () => {
+          const p = pending.get(id);
+          pending.delete(id);
+          pt.postMessage({ op: "abort", id });
+          const reason = signal.reason ?? new DOMException("Aborted", "AbortError");
+          if (p?.fail) p.fail(reason);
+          else {
+            try {
+              p?.stream?.error(reason);
+            } catch {
+              /* already closed */
+            }
+          }
+        },
+        { once: true },
+      );
+      pt.postMessage({ op: "fetch", id, method, path, headers: [...headers], body }, body ? [body] : []);
+    });
+  },
+
+  /** A WebSocket to the backend, relayed by the shell. */
+  async connect(path: string, protocols: string | string[] = []): Promise<BackendSocket> {
+    const p = backendPath(path);
+    const pt = await bridge();
+    const id = ++nextId;
+    const socket = new BackendSocket(pt, id);
+    pending.set(id, { socket });
+    pt.postMessage({ op: "ws", id, path: p, protocols: typeof protocols === "string" ? [protocols] : protocols });
+    return socket;
+  },
+};
+
+/** A WebSocket-like socket over the handle: send, close, open/message/close/error events. */
+export class BackendSocket extends EventTarget {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSING = 2;
+  static readonly CLOSED = 3;
+  readyState = 0;
+  protocol = "";
+  binaryType: "arraybuffer" = "arraybuffer";
+  onopen: ((e: Event) => void) | null = null;
+  onmessage: ((e: MessageEvent) => void) | null = null;
+  onclose: ((e: CloseEvent) => void) | null = null;
+  onerror: ((e: Event) => void) | null = null;
+  constructor(
+    private readonly port: MessagePort,
+    private readonly id: number,
+  ) {
+    super();
+  }
+  send(data: string | ArrayBuffer | ArrayBufferView) {
+    if (this.readyState !== 1) throw new DOMException("The socket is not open.", "InvalidStateError");
+    const out =
+      typeof data === "string" || data instanceof ArrayBuffer
+        ? data
+        : (data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer);
+    this.port.postMessage({ op: "ws-send", id: this.id, data: out });
+  }
+  close(code?: number, reason?: string) {
+    if (this.readyState >= 2) return;
+    this.readyState = 2;
+    this.port.postMessage({ op: "ws-close", id: this.id, code, reason });
+  }
+  #emit(e: Event) {
+    this.dispatchEvent(e);
+    const handler = (this as unknown as Record<string, ((e: Event) => void) | null>)[`on${e.type}`];
+    handler?.call(this, e);
+  }
+  /** @internal */
+  _opened(protocol: string) {
+    this.readyState = 1;
+    this.protocol = protocol;
+    this.#emit(new Event("open"));
+  }
+  /** @internal */
+  _message(data: string | ArrayBuffer) {
+    this.#emit(new MessageEvent("message", { data }));
+  }
+  /** @internal */
+  _closed(code: number, reason: string, clean: boolean) {
+    if (this.readyState === 3) return;
+    const wasOpen = this.readyState === 1 || this.readyState === 2;
+    this.readyState = 3;
+    pending.delete(this.id);
+    if (!clean && !wasOpen) this.#emit(new Event("error"));
+    this.#emit(new CloseEvent("close", { code, reason, wasClean: clean }));
+  }
+}
+
 // --- Instances
 
 type Init = RequestInit & { json?: unknown };
 
 export class Instance {
+  /** The instance's path through the backend handle, like "/room/Board/kitchen". */
   readonly path: string;
   constructor(
     readonly cloud: Cloud,
@@ -218,37 +450,20 @@ export class Instance {
     this.path = path;
   }
 
-  /** The instance's base URL on this origin. */
-  get url() {
-    return new URL(this.path, location.origin).href;
-  }
-
-  /** Headers every request needs: the token and this build's version. */
-  async headers(stale = false): Promise<Headers> {
-    const [token, h] = await Promise.all([this.cloud.token(stale), getHello()]);
-    return new Headers({
-      Authorization: `Bearer ${token}`,
-      // Display versions may be any text; headers carry bytes, so it is percent-encoded.
-      "x-appos-client-version": encodeURIComponent(h.version),
-      ...(h.build !== undefined ? { "x-appos-client-build": String(h.build) } : {}),
-      "x-appos-client-hash": h.hash,
-    });
-  }
-
-  /** fetch() to the class's own fetch handler, at `sub` under the instance. */
+  /** backend.fetch() to the class's own fetch handler, at `sub` under the instance. */
   async fetch(sub = "/", init: Init = {}): Promise<Response> {
-    const send = async (stale: boolean) => {
-      const headers = await this.headers(stale);
-      new Headers(init.headers).forEach((v, k) => headers.set(k, v));
-      let body = init.body;
-      if (init.json !== undefined) {
-        body = JSON.stringify(init.json);
-        headers.set("content-type", "application/json");
-      }
-      return fetch(this.path + (sub.startsWith("/") ? sub : `/${sub}`).replace(/^\/$/, ""), { ...init, headers, body });
-    };
-    let res = await send(false);
-    if (res.status === 401) res = await send(true);
+    const headers = new Headers(init.headers);
+    let body = init.body;
+    if (init.json !== undefined) {
+      body = JSON.stringify(init.json);
+      headers.set("content-type", "application/json");
+    }
+    const { json: _, ...rest } = init;
+    const res = await backend.fetch(this.path + (sub.startsWith("/") ? sub : `/${sub}`).replace(/^\/$/, ""), {
+      ...rest,
+      headers,
+      body,
+    });
     if (!res.ok && this.cloud.ui) {
       const err = await errorOf(res.clone());
       if (err) explain(err, this instanceof Room ? this : undefined);
@@ -268,15 +483,9 @@ export class Instance {
     return this.#platform<InstanceInfo>("/_info", { method: "GET" });
   }
 
-  /** A WebSocket to the class's fetch handler (the token rides the subprotocol). */
-  async websocket(sub = "/"): Promise<WebSocket> {
-    const [token, h] = await Promise.all([this.cloud.token(), getHello()]);
-    const url = new URL(this.path + sub, location.href);
-    url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
-    url.searchParams.set("appos_v", encodeURIComponent(h.version));
-    if (h.build !== undefined) url.searchParams.set("appos_b", String(h.build));
-    url.searchParams.set("appos_h", h.hash);
-    return new WebSocket(url, ["appos", BEARER + token]);
+  /** A WebSocket to the class's fetch handler, through the backend handle. */
+  websocket(sub = "/", protocols: string | string[] = []): Promise<BackendSocket> {
+    return backend.connect(this.path + (sub.startsWith("/") ? sub : `/${sub}`), protocols);
   }
 
   async #platform<T>(sub: string, init: Init): Promise<T> {
@@ -306,7 +515,7 @@ export class Room extends Instance {
     readonly className: string,
     readonly name: string,
   ) {
-    super(cloud, `${API}/room/${className}/${encodeURIComponent(name)}`);
+    super(cloud, `/room/${className}/${encodeURIComponent(name)}`);
   }
   /** Joins with a share link's key; afterwards the user is a member. */
   async join(key: string): Promise<void> {
@@ -369,33 +578,15 @@ async function errorOf(res: Response): Promise<CloudError | undefined> {
 // --- The cloud
 
 export class Cloud {
-  #token?: { token: string; exp: number };
-  #pending?: Promise<string>;
   constructor(
     readonly user: string,
     readonly app: string,
-    token: { token: string; exp: number },
     readonly ui: boolean,
-  ) {
-    this.#token = token;
-  }
-
-  /** A fresh app token (cached until a minute before it expires). */
-  token(stale = false): Promise<string> {
-    const t = this.#token;
-    if (!stale && t && t.exp * 1000 - Date.now() > 60_000) return Promise.resolve(t.token);
-    this.#pending ??= ask<{ token: string; exp: number }>("appos:cloud-token")
-      .then((r) => {
-        this.#token = r;
-        return r.token;
-      })
-      .finally(() => (this.#pending = undefined));
-    return this.#pending;
-  }
+  ) {}
 
   /** This user's own instance of a class (one per user per app). */
   instance(className: string): Instance {
-    return new Instance(this, `${API}/instance/${className}`);
+    return new Instance(this, `/instance/${className}`);
   }
 
   /** A shared room. Whoever opens it first owns it. */
@@ -418,8 +609,8 @@ export class Cloud {
 async function connect({ ui = true }: { ui?: boolean } = {}): Promise<Cloud> {
   await ready().catch(() => undefined);
   try {
-    const r = await ask<{ token: string; exp: number; user: string; did: string }>("appos:cloud-token");
-    return new Cloud(r.user, r.did, r, ui);
+    const r = await ask<{ user: string; did: string }>("appos:cloud");
+    return new Cloud(r.user, r.did, ui);
   } catch (e) {
     if (ui && e instanceof CloudError) explain(e);
     throw e;
@@ -439,6 +630,8 @@ let launched = launchRoom();
 export const appos = {
   /** Connects to the appOS cloud as the signed-in user. */
   cloud: connect,
+  /** The app's backend: backend.fetch(path), backend.connect(path). No URL reaches it. */
+  backend,
   /** { version, previousVersion }: previousVersion only on the first launch after an update. */
   ready,
   /** This build's manifest version (after ready()). */

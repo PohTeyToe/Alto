@@ -11,13 +11,16 @@
 // step registers and writes. Tokens live in host-only cookies page scripts
 // never see. /api/cloud/* goes to the cloud worker's ShellEntry with the
 // person's access token as a bearer, so the cloud verifies who they are
-// itself (docs/backend.md, "Sign-in").
+// itself (docs/backend.md, "Sign-in"). /api/cloud/app/* goes to the cloud's
+// AppEntry: app backend requests the shell relays from an app's handle.
 import { createAuth, resolveEnvironment } from "aui-auth";
 import aui from "../aui.json";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   CLOUD?: { fetch(request: Request): Promise<Response> };
+  /** The cloud's AppEntry: app backend requests from this page's handle bridge. */
+  CLOUD_APP?: { fetch(request: Request): Promise<Response> };
   AUI_ENV?: string;
   AUI_ISSUER?: string;
   /** The origin client's key (a secret the worker-key job writes). */
@@ -72,6 +75,32 @@ function withCookies(res: Response, cookies: string[]): Response {
   return out;
 }
 
+/**
+ * /api/cloud/app/* to the cloud's AppEntry: what apps send through their
+ * backend handle, relayed by this page with the app's token. Only this
+ * origin's own page may send them (an app frame is another site), and
+ * cookies never go along: the app token is the only credential.
+ */
+async function appBackend(request: Request, env: Env): Promise<Response> {
+  if (!env.CLOUD_APP) return Response.json({ error: "no-cloud" }, { status: 404 });
+  const url = new URL(request.url);
+  const origin = request.headers.get("origin");
+  const site = request.headers.get("sec-fetch-site");
+  if ((origin !== null && origin !== url.origin) || (site !== null && site !== "same-origin")) {
+    return Response.json(
+      { error: "wrong-origin", message: "Only the appOS shell reaches app backends." },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+  const headers = new Headers(request.headers);
+  headers.delete("cookie");
+  const target = new URL(url.pathname.slice("/api/cloud/app".length) + url.search, "https://appos-cloud.internal");
+  const write = !["GET", "HEAD"].includes(request.method);
+  return env.CLOUD_APP.fetch(
+    new Request(target, { method: request.method, headers, body: write ? request.body : undefined, redirect: "manual" }),
+  );
+}
+
 /** /api/cloud/* to the cloud, as the signed-in person (or anonymously). */
 async function cloud(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
@@ -105,6 +134,10 @@ export default {
     if (needsSignIn && !signInReady(env)) {
       // The dashboard shows no sign-in (and apps no cloud) until then.
       res = Response.json({ error: "sign-in-not-configured" }, { status: 503 });
+    } else if (pathname.startsWith("/api/cloud/app/")) {
+      res = await appBackend(request, env);
+      // WebSocket upgrades pass through untouched.
+      if (res.status === 101) return res;
     } else if (pathname.startsWith("/api/auth/")) {
       res = (await authFor(env).handle(request)) ?? new Response("Not found\n", { status: 404 });
     } else if (pathname.startsWith("/api/cloud/")) {

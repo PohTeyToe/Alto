@@ -1,12 +1,12 @@
 import { test } from "@playwright/test";
 import { resolve } from "node:path";
-import { installByDrop, appFrame, homeIcon, goHome, closeActiveTab } from "./helpers";
+import { installByDrop, appFrame, homeIcon, goHome, closeActiveTab, PORT } from "./helpers";
 import { installTimingProbes, median, timeOpen } from "./timing";
 
 // Measures click-to-app-ready for an installed app. Uses only markup shared
 // with older builds, so it can also run against a checkout of an earlier
 // commit: TIMING_BASE_URL=http://localhost:10041 playwright test open-timing
-const baseURL = process.env.TIMING_BASE_URL ?? "http://localhost:10031";
+const baseURL = process.env.TIMING_BASE_URL ?? `http://localhost:${PORT}`;
 const bundle = resolve(import.meta.dirname, "../../examples/todo.wbn");
 const RUNS = 9;
 

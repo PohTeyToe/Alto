@@ -14,11 +14,14 @@ apps import), `packages/appos-statewire` (the recommended sync layer) and
 
 ```
 app frame (https://<label>.apps.auiusercontent.com)
-  │  fetch / SSE / WebSocket to /__appos/cloud/v1/…   (same origin, app token)
+  │  backend.fetch / backend.connect (appos-cloud): a MessagePort, no URL
   ▼
-appos-sandbox worker ──service binding──▶ appos-cloud AppEntry
-                                            │ verifies the token, the host and Origin
-                                            ▼
+dashboard page (the shell) ── adds the app token and the running build
+  │  fetch / SSE / WebSocket to /api/cloud/app/v1/…   (its own origin, no cookies)
+  ▼
+dashboard worker ──service binding──▶ appos-cloud AppEntry
+                                        │ verifies the token, and that the shell's page sent it
+                                        ▼
                                           AppRunner (Durable Object, one per instance)
                                             │ access, versions, quotas, logs
                                             ▼
@@ -29,11 +32,14 @@ dashboard (https://appos.assistant-ui.workers.dev)
   /api/auth/*   aui-auth, origin client: "Sign in with assistant-ui"
   /api/cloud/*  ──service binding──▶ appos-cloud ShellEntry
                 (app tokens, bundle upload and download, notifications)
+  /api/cloud/app/*  ──service binding──▶ appos-cloud AppEntry
+                (what apps send through their backend handle)
 ```
 
-- **AppEntry** takes requests from app frames only. **ShellEntry** takes
-  requests from the dashboard only. Each one is a named entrypoint bound to
-  one worker. The cloud worker has no route and no workers.dev URL.
+- **AppEntry** takes what apps send through their backend handle, relayed
+  by the shell. **ShellEntry** takes the dashboard's own requests. Both are
+  named entrypoints bound to the dashboard worker. The cloud worker has no
+  route and no workers.dev URL, and the sandbox has no binding to it.
 - **AppRunner** is the supervisor. It owns the instance's records (owner,
   members, invite key, running version, pending upgrade, schedules) in its
   own SQLite. The app's class runs as a facet (`ctx.facets.get`), with a
@@ -47,12 +53,13 @@ dashboard (https://appos.assistant-ui.workers.dev)
 
 | Choice | Why |
 |---|---|
-| Cloud on the app's own origin (`/__appos/cloud/*`), through a service binding from the sandbox worker | Same origin for the frame, so no CORS. The host a request arrives on names the app, so the origin check is "host label = token label". The cloud worker is reachable only through bindings. |
-| Separate entrypoints for app frames and the dashboard | An app frame can't mint tokens or upload bundles. The dashboard can't reach instances. |
+| No URL reaches a backend: apps get a handle (`backend.fetch`, `backend.connect`), a MessagePort to the shell | Private services must not share a namespace with public URLs (decision 18, Kenton's lesson from Workers). Code that fetches a URL from a link, a message or another site can't hit the app's backend, because no URL does. Until 2026-11-16 backends sat at `/__appos/cloud/*` on the app's origin; that path now answers 404 `no-fetch-path`. |
+| The shell holds app tokens and sends handle requests from its own page | The frame never sees a token, so its own code can't build a backend request outside the handle either. The shell knows which frame asked (the port came from the frame it opened) and which build it runs, so the version headers are the shell's, not the frame's. |
+| Separate entrypoints for handle requests and the dashboard | Handle requests can't mint tokens or upload bundles. Dashboard requests can't reach instances. |
 | Bundles in Durable Object SQLite (1 MB chunks, 32 MB cap), not R2 | No extra product to enable and no wider CI token. The store is consistent per app, and the code sits next to the records that say it was verified. |
 | Platform key generated inside a Durable Object | No secret to provision or rotate in CI. The key never leaves the cloud worker. |
 | Backend version per instance, not per app | A newer client must not change a room other people use (see Versions). |
-| Statewire over SSE (`StatewireHttp`) | Browsers can't send the app token as a WebSocket header. SSE requests carry it in `Authorization`. WebSockets still work for apps (the token rides the subprotocol). |
+| Statewire over SSE (`StatewireHttp`), through the handle | Plain HTTP streams relay simply over a port (head, chunks, end, abort). WebSockets work too: the shell opens them with the token in the subprotocol and relays messages. |
 | Schedules run from the supervisor's alarm | Facets can't set alarms ("Facets currently cannot set alarms", in local workerd and on Cloudflare). |
 
 Checked on Cloudflare itself on 2026-11-16, with a throwaway worker
@@ -170,18 +177,52 @@ Cloud backends need an assistant-ui account.
   id: opaque, the same on every device. That means multi-device works
   through accounts already.
 - **App tokens:** the dashboard asks the cloud for one per app
-  (`POST /api/cloud/token { app }`) and hands it to the app over postMessage,
-  to the app's origin only. It is an EdDSA JWT signed by the platform key:
+  (`POST /api/cloud/token { app }`) and keeps it. It never goes to the app:
+  the shell adds it to the app's handle requests itself. It is an EdDSA JWT
+  signed by the platform key:
 
   `{ typ: "appos-app+jwt" } { iss: "appos-cloud", sub: <user id>, aud: <app DID>, lbl: <origin label>, scope: "instances", exp: +1 h }`
 
-  Apps never see an assistant-ui token or any key.
+  Apps never see an app token, an assistant-ui token or any key.
+- **The dashboard worker** sends `/api/cloud/app/*` to AppEntry only when
+  `Origin` (when present) is its own origin and `Sec-Fetch-Site` (when
+  present) is `same-origin`. App frames are another site, so their requests
+  are refused (403 `wrong-origin`). Cookies are stripped: the app token is
+  the only credential.
 - **AppEntry** accepts a request only when all of these hold:
   - the signature, type, issuer and lifetime check out;
-  - the host's label is the token's `lbl` and equals `label(aud)`;
-  - `Origin` names that same origin, when present (always on POST, CORS and
-    WebSocket);
+  - the token's `lbl` equals `label(aud)`;
+  - `Origin` is a shell origin (`APPOS_SHELL_ORIGINS`), when present;
   - `Sec-Fetch-Site` is `same-origin`, when present.
+
+## No fetch path to a backend
+
+Decision 18: private origins are never reachable through plain `fetch`. A
+URL can come from anywhere (a link, a chat message, another site, a
+redirect), so if a URL could name the backend, code that fetches URLs could
+be turned into calls to it.
+
+- **Frontends:** the backend has no URL. `backend.fetch(path, init)` and
+  `backend.connect(path, protocols)` in `appos-cloud` post to a
+  MessagePort the frame hands the shell (`appos:backend`). The shell
+  (`src/lib/backend.ts`) resolves the path under `/api/cloud/app/v1/`
+  (dot segments and `%2e` resolved first; anything outside is refused),
+  drops credential, identity, fetch-metadata and hop-by-hop headers the frame
+  set, adds the token and the build it knows the frame runs, and relays
+  the response as a stream (head, chunks, end; abort both ways), or a
+  WebSocket as messages. Bodies are capped at 1 MB on both ends.
+- **The sandbox** has no cloud binding. `/__appos/cloud/*` on any app
+  origin answers 404 `{ "error": "no-fetch-path" }`.
+- **Backends** reach appOS only through `env.appos` (bindings with
+  props, so app code can't name another instance). The gateway refuses
+  appOS's own hosts (`*.auiusercontent.com`, `*.assistant-ui.workers.dev`)
+  and private or special-use names even when `appos.network` lists them.
+  The cloud's own fetches (DID documents, feeds, bundles) are GETs to public
+  https hosts on 443, without redirects or credentials.
+- **Old SDKs** (before build 2 of Draw) asked for a token with
+  `appos:cloud-token` and fetched the old path. The shell answers that with
+  `update-required`, and the SDK's Update button installs the newest build
+  the cloud holds (`GET /api/cloud/bundles/<did>/latest`).
 
 ## Instances and sharing
 
@@ -294,7 +335,8 @@ cloud.user;                                    // the user's id
 const mine = cloud.instance("Notes");
 await mine.call("add", "milk");                // RPC
 await mine.fetch("/list");                     // the class's fetch()
-const ws = await mine.websocket("/live");
+const ws = await mine.websocket("/live");       // a WebSocket-like BackendSocket
+await backend.fetch("/instance/Notes/list");   // the handle under all of these (no URL)
 const room = cloud.room("Board", "kitchen");
 await room.open();                             // info; shows the owner a waiting upgrade
 await room.join(key);
@@ -305,8 +347,9 @@ appos.launchRoom();                            // { room, key } when a share lin
 appos.onUpgrade((from, to) => migrate(from, to));
 ```
 
-The SDK asks the shell over postMessage (`appos:hello`, `appos:cloud-token`,
-`appos:share-link`, `appos:sign-in`, `appos:update-from-cloud`). The shell
+The SDK asks the shell over postMessage (`appos:hello`, `appos:cloud`,
+`appos:backend` with the handle's port, `appos:share-link`, `appos:sign-in`,
+`appos:update-from-cloud`). The shell
 answers only frames it opened, on their own origin. The SDK shows its own
 sheets for sign-in, "Update to join", a pending upgrade, and the owner's
 Approve and Deny.
@@ -367,8 +410,13 @@ const { state, commands } = useStatewire({ transport: cloudTransport(room) });
 These run in CI under `wrangler dev`, against a mock accounts issuer.
 `tests/cloud/api.spec.ts` and `tests/unit/cloud.test.ts` cover:
 
-- a token for app A used from app B's origin, or with another site's
-  `Origin`, gets 403;
+- no path on an app's origin reaches a backend, even with a valid token
+  (404 `no-fetch-path`);
+- handle requests from an app frame's origin, another app's or another
+  site's, or cross-site, get 403; the person's cookies alone get 401;
+- the shell's path mapping never leaves `/api/cloud/app/v1/` (dot
+  segments, `%2e`, `//host`, backslashes, control characters);
+- the gateway refuses appOS's own hosts;
 - forged, edited or garbage tokens get 401;
 - unsigned bundles, tampered bundles, and bundles whose manifest names
   another DID are refused; an unknown hash never runs;
@@ -387,7 +435,9 @@ These run in CI under `wrangler dev`, against a mock accounts issuer.
 `tests/cloud/draw.spec.ts` (browser, three contexts):
 
 - sign-in;
-- Draw installed and drawn on;
+- Draw installed and drawn on, through the backend handle;
+- inside Draw's frame, a plain `fetch` of `/__appos/cloud/…` gets 404 and
+  one to the shell's `/api/cloud/app/…` is blocked;
 - a second tab in sync;
 - a share link opened signed out and without installing, then sign-in,
   join and live strokes both ways;
@@ -415,7 +465,7 @@ pnpm test:cloud          # the cloud suites, local
 ```
 
 - CI deploys the cloud, then the sandbox, then the dashboard. The smoke
-  check includes `https://ci-smoke.apps.auiusercontent.com/__appos/cloud/v1/health`.
+  check includes `https://appos.assistant-ui.workers.dev/api/cloud/app/v1/health`.
 - The CI token (Workers Scripts Edit, Workers Routes Edit) covers the cloud
   worker, its Durable Objects, the Worker Loader binding and secrets. No new
   scopes are needed.

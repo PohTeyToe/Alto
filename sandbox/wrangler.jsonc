@@ -23,16 +23,15 @@
       "zone_name": "auiusercontent.com"
     }
   ],
-  // /__appos/cloud/* goes to the cloud worker's AppEntry (cloud/wrangler.jsonc).
-  "services": [{ "binding": "CLOUD", "service": "appos-cloud", "entrypoint": "AppEntry" }],
+  // No binding to the cloud: app origins have no path to a backend. Apps
+  // reach theirs through the appos-cloud handle, relayed by the shell.
   "observability": { "enabled": true },
   "env": {
     // Local integration and e2e runs: wrangler dev --env test (tests/cloud/).
     "test": {
       "name": "appos-sandbox-test",
-      "routes": [],
       // The test dashboard runs on :10071, already in ALLOWED_PARENTS.
-      "services": [{ "binding": "CLOUD", "service": "appos-cloud-test", "entrypoint": "AppEntry" }]
+      "routes": []
     }
   }
 }

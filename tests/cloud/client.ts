@@ -34,7 +34,11 @@ export class Shell {
   }
 }
 
-/** An app frame: the app's origin, its token, the build it runs. */
+/**
+ * An app's backend handle as the shell relays it: /api/cloud/app/v1/* on the
+ * dashboard, with the app's token and the build it runs. `from` sends
+ * another Origin header (an app frame, another site).
+ */
 export class Frame {
   constructor(
     readonly origin: string,
@@ -53,11 +57,11 @@ export class Frame {
   fetch(path: string, init: RequestInit & { from?: string; token?: string } = {}) {
     const headers = new Headers(init.headers);
     headers.set("authorization", `Bearer ${init.token ?? this.token}`);
-    headers.set("origin", init.from ?? this.origin);
+    headers.set("origin", init.from ?? DASHBOARD);
     headers.set("x-appos-client-version", encodeURIComponent(this.version));
     if (this.build !== undefined) headers.set("x-appos-client-build", String(this.build));
     headers.set("x-appos-client-hash", this.hash);
-    return fetch(`${init.from ?? this.origin}/__appos/cloud/v1${path}`, { ...init, headers });
+    return fetch(`${DASHBOARD}/api/cloud/app/v1${path}`, { ...init, headers });
   }
 
   async rpc<T = unknown>(base: string, method: string, ...args: unknown[]): Promise<{ status: number; result?: T; error?: string; body: any }> {

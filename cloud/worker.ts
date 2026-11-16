@@ -3,8 +3,10 @@
 // Design and rules: docs/backend.md.
 //
 // The worker has no public route. Two callers reach it over service bindings:
-//   AppEntry    the sandbox worker, for /__appos/cloud/* on an app's origin
-//               (requests from the app's frame, with an app token)
+//   AppEntry    the dashboard worker, for /api/cloud/app/* on the dashboard:
+//               requests an app made through its backend handle, which the
+//               shell page sends with the app's token. No app origin has a
+//               path to it (docs/backend.md, "No fetch path to a backend").
 //   ShellEntry  the dashboard worker, for /api/cloud/* on the dashboard
 //               (token minting, bundle upload and download, notifications),
 //               with the person's assistant-ui access token when signed in
@@ -22,6 +24,7 @@ import {
   checkIdentity,
   IdentityError,
   KeysChangedError,
+  isPublicHost,
   labelForId,
   parseDid,
   updateFeedsFromDidDocument,
@@ -40,11 +43,12 @@ import {
 import { isDisplayVersion, parseBuild, releaseLabel, sameRelease, type Release } from "../src/lib/swbn/release";
 import {
   APP_PROTOCOL,
+  API_PREFIX,
   BEARER_PROTOCOL,
-  CLOUD_PREFIX,
   OriginError,
   bearerOf,
-  checkOrigin,
+  checkShell,
+  isPlatformHost,
   instanceName,
   parseTarget,
   type Target,
@@ -76,7 +80,11 @@ export interface Env {
    * Refused in production.
    */
   APPOS_TEST_FETCH?: string;
+  /** The shell origins (space-separated) whose page may use app backends. */
+  APPOS_SHELL_ORIGINS: string;
 }
+
+const shellOrigins = (env: Env) => (env.APPOS_SHELL_ORIGINS ?? "").split(/\s+/).filter(Boolean);
 
 // --- Limits (docs/backend.md, "Quotas")
 export const LIMITS = {
@@ -244,6 +252,16 @@ export class AppStore extends DurableObject<Env> {
     return row ? (JSON.parse(row.record as string) as Deployed) : null;
   }
 
+  /** The stored bundle with the highest release, or null. */
+  latest(): Deployed | null {
+    let best: Deployed | null = null;
+    for (const row of this.ctx.storage.sql.exec(`SELECT record FROM bundles`).toArray()) {
+      const r = JSON.parse(row.record as string) as Deployed;
+      if (!best || releaseLess(releaseOf(best), releaseOf(r))) best = r;
+    }
+    return best;
+  }
+
   /** A stored bundle's backend code and record. */
   code(hash: string): { record: Deployed; code: string } | null {
     const record = this.get(hash);
@@ -356,6 +374,12 @@ export class Gateway extends WorkerEntrypoint<Env> {
     if (url.protocol !== "https:" || url.port !== "" || !allow.includes(url.hostname)) {
       log("egress-blocked", { app, host: url.hostname });
       return new Response(`appOS: ${url.host} is not in this app's appos.network.`, { status: 403 });
+    }
+    // A listed host is still never the platform or a private network:
+    // backends reach appOS services only through env.appos (bindings).
+    if (!isPublicHost(url.hostname) || isPlatformHost(url.hostname)) {
+      log("egress-blocked", { app, host: url.hostname, why: "platform" });
+      return new Response(`appOS: ${url.host} is an appOS or private host; backends can't fetch it.`, { status: 403 });
     }
     // Redirects come back to the app, whose next fetch passes here again.
     return fetch(new Request(request, { redirect: "manual" }));
@@ -964,8 +988,8 @@ function clientBuild(raw: string): number | undefined {
 export class AppEntry extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith(CLOUD_PREFIX)) return fail("not-found", "Not found", 404);
-    if (url.pathname === `${CLOUD_PREFIX}v1/health`) return json({ ok: true });
+    if (!url.pathname.startsWith(API_PREFIX)) return fail("not-found", "Not found", 404);
+    if (url.pathname === `${API_PREFIX}health`) return json({ ok: true });
     const token = bearerOf(request);
     if (!token) return fail("signed-out", "Sign in to appOS to use this app's cloud.", 401);
     const { verifying } = await platformKeys(this.ctx.exports);
@@ -976,7 +1000,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       return fail("bad-token", e instanceof TokenError ? e.message : "bad token", 401);
     }
     try {
-      await checkOrigin(request, claims);
+      await checkShell(request, claims, shellOrigins(this.env));
     } catch (e) {
       return fail("wrong-origin", e instanceof OriginError ? e.message : "wrong origin", 403);
     }
@@ -1047,7 +1071,17 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname.replace(/^\/api\/cloud/, "");
-    const m = /^\/bundles\/([^/]+)(?:\/([0-9a-f]{128}))?(\/info)?$/.exec(path);
+    const latest = /^\/bundles\/([^/]+)\/latest$/.exec(path);
+    if (latest && request.method === "GET") {
+      // Public like bundles by hash: the newest build anyone ran with this cloud.
+      const did = decodeURIComponent(latest[1]);
+      if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
+      const r: Deployed | null = await this.ctx.exports.AppStore.getByName(did).latest();
+      return r
+        ? json({ version: r.version, build: r.build, hash: r.bundleHash, did: r.did })
+        : fail("not-found", "The cloud has no build of this app.", 404);
+    }
+    const m =/^\/bundles\/([^/]+)(?:\/([0-9a-f]{128}))?(\/info)?$/.exec(path);
     if (m) {
       const did = decodeURIComponent(m[1]);
       if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);

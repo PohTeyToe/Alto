@@ -10,7 +10,7 @@ An app can carry its own backend in its signed bundle. appOS runs it in the clou
   "version": "0.0.1",
   "appos": {
     "did": "did:web:simonfarshid.com:apps:draw",
-    "build": 1,
+    "build": 2,
     "backend": { "main": "backend.js", "classes": ["Board"] },
     "network": "none"
   }
@@ -57,7 +57,22 @@ const room = cloud.room("Board", "kitchen"); // shared; the first to open it own
 const link = await cloud.shareLink(room);  // others join with it
 ```
 
-Requests go to `/__appos/cloud/` on the app's own origin with a short-lived token appOS gives the app. The token works only from that origin.
+## The backend has no URL
+
+`fetch()` never reaches a backend, whatever URL it gets. A link, a message or another site can't be turned into a call to your app's private backend. The backend is reached through a handle:
+
+```js
+import { backend } from "appos-cloud";
+
+const res = await backend.fetch("/instance/Notes/list");   // the class's fetch()
+const ws = await backend.connect("/room/Board/kitchen/live");
+```
+
+Paths name an instance: `/instance/<Class>/…` for the user's own, `/room/<Class>/<name>/…` for a room. `cloud.instance()`, `cloud.room()` and `cloudTransport()` use the handle for you.
+
+The handle is a channel to appOS, not a network request. appOS adds the app's token and its build, and sends the request on. The app never sees the token.
+
+Backends follow the same rule. They reach appOS through `env.appos`, never through a host name. `network` can't list appOS's own hosts.
 
 ## Share rooms
 

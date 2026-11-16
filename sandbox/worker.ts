@@ -8,10 +8,12 @@ import { ALLOWED_PARENTS, RESERVED_PREFIX } from "./src/config";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
-  /** The cloud worker's AppEntry (cloud/worker.ts), over a service binding. */
-  CLOUD?: { fetch(request: Request): Promise<Response> };
 }
 
+/**
+ * The old same-origin cloud path. Nothing serves it: a URL an app fetches
+ * never reaches a backend (docs/backend.md, "No fetch path to a backend").
+ */
 const CLOUD_PREFIX = `${RESERVED_PREFIX}cloud/`;
 
 const SW_PATH = `${RESERVED_PREFIX}sw.js`;
@@ -35,11 +37,14 @@ const PAGE_CSP = [
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
-    // App backends, on the app's own origin: same-origin for the frame, so
-    // no CORS, and the cloud checks this host against the app's token.
     if (pathname.startsWith(CLOUD_PREFIX)) {
-      if (!env.CLOUD) return new Response("No cloud on this sandbox.\n", { status: 404 });
-      return env.CLOUD.fetch(request);
+      return Response.json(
+        {
+          error: "no-fetch-path",
+          message: "App backends have no URL. Use the backend handle from appos-cloud (backend.fetch, backend.connect).",
+        },
+        { status: 404, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } },
+      );
     }
     const api = handleApi(request);
     if (api) return api;

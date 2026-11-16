@@ -63,20 +63,35 @@ test.describe("per-user instances", () => {
 });
 
 test.describe("security", () => {
-  test("a token for app A can't be used from app B's origin", async () => {
+  test("no URL on an app's origin reaches its backend, even with a valid token", async () => {
+    const a = await makeApp({ signer: await newSigner(), version: "1.0.0" });
+    const frameA = await Frame.open(await Shell.as("alice"), a, "1.0.0");
+    expect((await frameA.fetch("/instance/Probe/")).status).toBe(200);
+    for (const path of ["/__appos/cloud/v1/instance/Probe/", "/__appos/cloud/v1/whoami", "/__appos/cloud/v1/health"]) {
+      const res = await fetch(`${frameA.origin}${path}`, {
+        headers: { authorization: `Bearer ${frameA.token}`, origin: frameA.origin },
+      });
+      expect(res.status, path).toBe(404);
+      expect(((await res.json()) as { error: string }).error).toBe("no-fetch-path");
+    }
+  });
+
+  test("only the shell's own page sends handle requests", async () => {
     const a = await makeApp({ signer: await newSigner(), version: "1.0.0" });
     const b = await makeApp({ signer: await newSigner(), version: "1.0.0" });
     const shell = await Shell.as("alice");
     const frameA = await Frame.open(shell, a, "1.0.0");
-    await Frame.open(shell, b, "1.0.0");
-    const fromB = await frameA.fetch("/instance/Probe/", { from: await appOrigin(b.did) });
-    expect(fromB.status).toBe(403);
-    expect(((await fromB.json()) as { error: string }).error).toBe("wrong-origin");
-    // Its own host but another site's Origin header (a cross-site request).
-    const res = await fetch(`${frameA.origin}/__appos/cloud/v1/instance/Probe/`, {
-      headers: { authorization: `Bearer ${frameA.token}`, origin: "https://evil.example" },
-    });
-    expect(res.status).toBe(403);
+    // From an app frame (its own origin or another app's), or another site.
+    for (const from of [frameA.origin, await appOrigin(b.did), "https://evil.example"]) {
+      const res = await frameA.fetch("/instance/Probe/", { from });
+      expect(res.status, from).toBe(403);
+      expect(((await res.json()) as { error: string }).error).toBe("wrong-origin");
+    }
+    const cross = await frameA.fetch("/instance/Probe/", { headers: { "sec-fetch-site": "cross-site" } });
+    expect(cross.status).toBe(403);
+    // The person's cookies are not a credential here: no app token, no backend.
+    const cookiesOnly = await shell.fetch("/api/cloud/app/v1/instance/Probe/");
+    expect(cookiesOnly.status).toBe(401);
   });
 
   test("an unsigned or tampered backend is refused", async () => {

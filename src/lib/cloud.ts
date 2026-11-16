@@ -165,6 +165,15 @@ export async function cloudBundleInfo(did: string, hash: string): Promise<{ vers
   }
 }
 
+/** The newest build of an app the cloud holds (anyone who ran it uploaded it), if any. */
+export async function latestCloudBundle(did: string): Promise<{ version: string; build?: number; hash: string } | undefined> {
+  try {
+    return await cloudJson<{ version: string; build?: number; hash: string }>(`/bundles/${encodeURIComponent(did)}/latest`);
+  } catch {
+    return undefined;
+  }
+}
+
 // --- App tokens
 
 interface AppToken {

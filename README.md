@@ -74,11 +74,16 @@ A bundle can carry a backend (`appos.backend` in its manifest). The cloud
 worker `appos-cloud` (`cloud/`) runs it per signed-in user or per shared
 room, each instance a Durable Object facet with its own SQLite, loaded with
 the Worker Loader from the verified bundle. Apps use `appos-cloud`
-(`packages/appos-cloud`) and, for shared state, `appos-statewire`. Sign-in
+(`packages/appos-cloud`) and, for shared state, `appos-statewire`. A
+backend has no URL: apps reach it through the SDK's handle
+(`backend.fetch`, `backend.connect`), which the shell relays to
+`/api/cloud/app/*` with the app's token (`src/lib/backend.ts`). Sign-in
 is assistant-ui accounts (aui-auth, origin client). Design, rules and
 operations: `docs/backend.md`; for app authors: the Docs app, "Cloud
 backends". The example is `examples/draw` (signed:
-`examples/draw.swbn`, `pnpm draw:sign`).
+`examples/draw.swbn`, `pnpm draw:sign`; its feed on the demo:
+`public/apps/draw/`, from `pnpm appos publish examples/draw --key
+~/.config/appos/keys/simonfarshid-draw.pem --out public/apps/draw`).
 
 ```sh
 pnpm test:cloud      # dashboard, sandbox and cloud under wrangler dev, mock accounts

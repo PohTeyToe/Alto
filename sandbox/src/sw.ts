@@ -133,7 +133,7 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith(RESERVED_PREFIX)) {
     // The service worker script and the verification endpoints always go
     // to the network, never through the boot cache.
-    // So does the app's cloud backend (live streams, never cached).
+    // So does the old cloud path, which the server refuses: backends have no URL.
     if (url.pathname === SW_PATH || API_PATHS.has(url.pathname) || url.pathname.startsWith(CLOUD_PREFIX)) return;
     event.respondWith(
       serveBootFile(event, url.pathname).catch(() => fetch(event.request)),

@@ -129,6 +129,22 @@ test("Alice signs in, installs Draw, draws; a second tab sees the same board", a
   await stroke(a1);
   await expect.poll(() => strokes(a1)).toBe(1);
 
+  // The board works through the backend handle; a plain fetch from the
+  // app's frame reaches no backend: not on its own origin, not on the shell's.
+  const app = (await a1.locator(".app-pane.active iframe.app-frame").elementHandle())!;
+  const inFrame = (await app.contentFrame())!;
+  const plain = await inFrame.evaluate(async (dashboard) => {
+    const own = await fetch("/__appos/cloud/v1/whoami");
+    const shell = await fetch(`${dashboard}/api/cloud/app/v1/whoami`, { credentials: "include" }).then(
+      (r) => r.status,
+      () => "blocked",
+    );
+    return { own: own.status, error: ((await own.json()) as { error: string }).error, shell };
+  }, DASHBOARD);
+  expect(plain.own).toBe(404);
+  expect(plain.error).toBe("no-fetch-path");
+  expect(plain.shell === "blocked" || plain.shell === 403).toBe(true);
+
   const a2 = await alice.newPage();
   await a2.goto(a1.url());
   await expect.poll(() => strokes(a2), { timeout: 20_000 }).toBe(1);

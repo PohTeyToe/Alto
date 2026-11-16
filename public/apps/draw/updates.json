@@ -1,0 +1,10 @@
+{
+  "versions": [
+    {
+      "version": "0.0.1",
+      "build": 2,
+      "src": "draw-0.0.1-2.swbn",
+      "hash": "a7da96d2e06c90ccbcf9fbcf0cd84e1d9fbd21b6132d789ac4208792f28f390378c6311ea99777a674369afa82056cfa1b167842daba47e09f361e1e7d1830d4"
+    }
+  ]
+}
