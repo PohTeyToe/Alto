@@ -82,7 +82,7 @@ describe("CBOR", () => {
       ["a2616101616102", "duplicate"],
       ["62c328", "UTF-8"],
       ["590100", "past the end"],
-      ["82", "end of data"],
+      ["8201", "past the end"], ["18", "end of data"],
     ];
     for (const [h, msg] of bad) {
       expect(() => decodeCbor(hex(h)), h).toThrow(CborError);
