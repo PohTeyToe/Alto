@@ -123,7 +123,10 @@ test.describe("touch", () => {
   /** Raw touch input through CDP, so the browser runs its real gesture logic. */
   async function touch(page: Page) {
     const cdp = await page.context().newCDPSession(page);
-    const send = (type: string, points: { x: number; y: number }[]) =>
+    const send = (
+      type: "touchStart" | "touchMove" | "touchEnd",
+      points: { x: number; y: number }[],
+    ) =>
       cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
     return {
       start: (p: { x: number; y: number }) => send("touchStart", [p]),
