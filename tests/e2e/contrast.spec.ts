@@ -1,9 +1,12 @@
-import { expect, test, type FrameLocator } from "@playwright/test";
-import { installByDrop, openApp, appFrame } from "./helpers";
+import { expect, test, type FrameLocator, type Locator } from "@playwright/test";
+import { installByDrop, openApp, appFrame, homeIcon } from "./helpers";
 
 type RGB = [number, number, number];
 
 function parse(color: string): RGB {
+  // color(srgb r g b) (from color-mix) uses 0–1; rgb() uses 0–255.
+  const srgb = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/.exec(color);
+  if (srgb) return [Number(srgb[1]) * 255, Number(srgb[2]) * 255, Number(srgb[3]) * 255];
   const m = color.match(/[\d.]+/g);
   if (!m) throw new Error(`unparsed color ${color}`);
   return [Number(m[0]), Number(m[1]), Number(m[2])];
@@ -24,7 +27,11 @@ function contrast(a: RGB, b: RGB) {
 
 /** Text colour and the first non-transparent background behind the element. */
 async function colors(frame: FrameLocator, selector: string) {
-  return frame.locator(selector).first().evaluate((el) => {
+  return colorsOf(frame.locator(selector).first());
+}
+
+async function colorsOf(locator: Locator) {
+  return locator.evaluate((el) => {
     const color = getComputedStyle(el).color;
     let node: Element | null = el;
     while (node) {
@@ -62,5 +69,32 @@ for (const colorScheme of ["light", "dark"] as const) {
     const body = await colors(frame, "body");
     const dark = luminance(parse(body.background)) < 0.2;
     expect(dark).toBe(colorScheme === "dark");
+  });
+}
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`the menu's Remove item stays readable on hover and focus in ${colorScheme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto("/");
+    await installByDrop(page);
+    await homeIcon(page, "Todo").click({ button: "right" });
+    const remove = page.getByRole("menuitem", { name: "Remove" });
+    await expect(remove).toBeVisible();
+
+    const check = async (state: string) => {
+      const { color, background } = await colorsOf(remove);
+      const ratio = contrast(parse(color), parse(background));
+      expect(ratio, `Remove (${state}): ${color} on ${background}`).toBeGreaterThan(4.5);
+    };
+    await check("rest");
+    await remove.hover();
+    await check("hover");
+    // Keyboard focus (focus-visible), with the pointer elsewhere.
+    await page.mouse.move(0, 0);
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(remove).toBeFocused();
+    expect(await remove.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+    await check("focus");
   });
 }

@@ -49,7 +49,7 @@ test.describe("desktop", () => {
     await expect(page.locator(".drop-overlay")).toHaveCount(0);
     await page.waitForTimeout(250); // let the slide finish for the screenshot
     const todoShift = await page
-      .locator("li", { has: icon(page, "Todo") })
+      .locator("li", { has: page.getByRole("link", { name: "Todo", exact: true }) })
       .evaluate((li) => li.style.transform);
     expect(todoShift).toMatch(/^translate\(\d/);
     await page.screenshot({ path: join(dir, "reorder-desktop-mid-drag.png") });

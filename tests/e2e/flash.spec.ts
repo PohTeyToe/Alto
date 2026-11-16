@@ -23,7 +23,7 @@ function pixel(png: Buffer): [number, number, number] {
 
 /** Samples the app area on screen and every sandbox document's background. */
 async function sample(page: Page) {
-  const stage = await page.locator(".app-stage").boundingBox();
+  const stage = await page.locator(".app-pane.active").boundingBox();
   const shots: [number, number, number][] = [];
   if (stage) {
     const png = await page.screenshot({
@@ -59,7 +59,7 @@ test("opening an app in dark mode never paints white", async ({ page }) => {
   await page.goto("/");
   await installByDrop(page);
   await homeIcon(page, "Todo").click();
-  await expect(page.locator(".app-stage")).toBeVisible();
+  await expect(page.locator(".app-pane.active")).toBeVisible();
 
   const frame = appFrame(page);
   const seen = { shots: 0, bootStyles: 0, appStyles: 0 };

@@ -510,6 +510,12 @@ a.ghost:hover {
   color: var(--danger);
 }
 
+/* Red text on a faint red tint; opaque so contrast stays predictable. */
+.menu button.danger:hover,
+.menu button.danger:focus-visible {
+  background: color-mix(in srgb, var(--danger) 8%, var(--bg));
+}
+
 .menu hr {
   margin: 4px 0;
   border: none;
@@ -762,7 +768,7 @@ a.ghost:hover {
   font-size: 13px;
 }
 
-button.danger {
+.app-message button.danger {
   border-color: var(--danger);
   background: var(--danger);
   color: #fff;
