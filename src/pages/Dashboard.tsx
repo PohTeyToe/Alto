@@ -328,7 +328,6 @@ function AppInfo({ app, onClose }: { app: AppSummary; onClose: () => void }) {
   const origin = sandboxOrigin(app.key);
   const publisher = publisherLabel(app);
   const identity = app.sandbox?.identity;
-  const [copied, setCopied] = useState(false);
   return (
     <dialog
       ref={ref}
@@ -366,22 +365,10 @@ function AppInfo({ app, onClose }: { app: AppSummary; onClose: () => void }) {
         <dt>Installed</dt>
         <dd>{new Date(app.addedAt).toLocaleString()}</dd>
         <dt>DID</dt>
-        <dd className="app-did">
+        <dd>
           <code title={`Origin: ${origin}`} data-origin={origin}>
             {app.bundleId}
           </code>
-          <button
-            type="button"
-            className="ghost small"
-            title={origin}
-            onClick={async () => {
-              await navigator.clipboard.writeText(origin).catch(() => {});
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
-            }}
-          >
-            {copied ? "Copied" : "Copy origin"}
-          </button>
         </dd>
       </dl>
       <form method="dialog">

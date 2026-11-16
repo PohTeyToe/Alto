@@ -118,8 +118,8 @@ origin = https://<label>.apps.auiusercontent.com`}</code>
       <p>
         The rule is the same for every DID method and uses all 256 bits. Labels that don't
         belong to an app always contain a hyphen, so they can never match one.{" "}
-        <code>appos origin &lt;did&gt;</code> prints the origin. App info shows the DID and
-        can copy the origin.
+        <code>appos origin &lt;did&gt;</code> prints the origin. App info shows the DID; hover
+        it to see the origin.
       </p>
 
       <h2>The manifest</h2>

@@ -64,7 +64,8 @@ test("home screen: icon from the manifest, App info and Remove", async ({ page }
   await expect(info.getByText(/KB$/)).toBeVisible();
   await expect(info.getByText("Made on this device")).toBeVisible();
   await expect(info.getByText(/^did:key:z6Mk\w+$/)).toBeVisible();
-  await expect(info.getByRole("button", { name: "Copy origin" })).toHaveAttribute("title", SANDBOX_ORIGIN_RE);
+  await expect(info.getByText(/^did:key:z6Mk\w+$/)).toHaveAttribute("title", new RegExp(`^Origin: ${SANDBOX_ORIGIN_RE.source.slice(1)}`));
+  await expect(info.getByRole("button", { name: "Copy origin" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(info).toBeHidden();
 
