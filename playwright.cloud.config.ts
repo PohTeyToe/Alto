@@ -16,6 +16,8 @@ export default defineConfig({
   projects: [
     { name: "api", testMatch: /api\.spec\.ts$/ },
     { name: "e2e", testMatch: /draw\.spec\.ts$/ },
+    // By hand, after a deploy: APPOS_LIVE=1 … --project live (skips otherwise).
+    { name: "live", testMatch: /live\.spec\.ts$/ },
   ],
   webServer: [
     {

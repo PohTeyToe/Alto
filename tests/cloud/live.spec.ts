@@ -1,0 +1,72 @@
+// Against the live demo (https://appos.assistant-ui.workers.dev) after a
+// deploy: the cloud is wired in (dashboard → ShellEntry, sandbox →
+// AppEntry), refuses what it must, and nothing else broke. Production sign-in
+// waits for the origin client's key (docs/backend.md), so until then the
+// dashboard shows no sign-in. Run by hand:
+//   APPOS_LIVE=1 pnpm exec playwright test -c playwright.cloud.config.ts --project live
+import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { labelForId } from "../../src/lib/swbn/identity";
+import { innerBundle } from "../../src/lib/swbn/integrity";
+import { sha512Hex } from "./apps";
+
+const LIVE = "https://appos.assistant-ui.workers.dev";
+const DRAW = "did:web:simonfarshid.com:apps:draw";
+const signedIn = process.env.APPOS_LIVE_SIGNED_IN === "1";
+
+test.skip(!process.env.APPOS_LIVE, "live checks run by hand (APPOS_LIVE=1)");
+
+test("the dashboard loads with the cloud wired in", async ({ page, request }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(LIVE);
+  await expect(page.getByRole("link", { name: "Dashboard", exact: true })).toBeVisible();
+  const session = await request.get(`${LIVE}/api/auth/session`);
+  if (session.status() === 503) {
+    // Before the origin client's key is in place: no sign-in shown, 503s.
+    await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(0);
+    expect((await request.post(`${LIVE}/api/cloud/token`, { data: { app: DRAW }, headers: { origin: LIVE } })).status()).toBe(503);
+  } else if (!signedIn) {
+    // Signed out: "Sign in" shows, and the cloud refuses to mint tokens.
+    expect(await session.json()).toEqual({ user: null });
+    await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+    expect((await request.post(`${LIVE}/api/cloud/token`, { data: { app: DRAW }, headers: { origin: LIVE } })).status()).toBe(401);
+    // "Sign in" goes to accounts as the origin client, with PKCE.
+    const login = await request.get(`${LIVE}/api/auth/login?return=/`, { maxRedirects: 0 });
+    const to = new URL(login.headers().location);
+    expect(to.origin + to.pathname).toBe("https://accounts.assistant-ui.com/api/auth/oauth2/authorize");
+    expect(to.searchParams.get("client_id")).toBe(LIVE);
+    expect(to.searchParams.get("code_challenge_method")).toBe("S256");
+  }
+  // Public bundle lookups reach the cloud through the dashboard's binding.
+  const info = await request.get(`${LIVE}/api/cloud/bundles/${encodeURIComponent(DRAW)}/${"0".repeat(128)}/info`);
+  expect(info.status()).toBe(404);
+  expect((await info.json()).error).toBe("not-found");
+  await page.goto(`${LIVE}/docs/cloud`);
+  await expect(page.getByRole("heading", { name: "Cloud backends", level: 1 })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("app origins reach the cloud through the sandbox, which refuses what it must", async ({ request }) => {
+  const origin = `https://${await labelForId(DRAW)}.apps.auiusercontent.com`;
+  const health = await request.get(`${origin}/__appos/cloud/v1/health`);
+  expect(await health.json()).toEqual({ ok: true });
+  expect((await request.get(`${origin}/__appos/cloud/v1/whoami`)).status()).toBe(401);
+  const garbage = await request.get(`${origin}/__appos/cloud/v1/instance/Board/`, {
+    headers: { authorization: "Bearer a.b.c", origin },
+  });
+  expect(garbage.status()).toBe(401);
+  // The cloud worker itself has no public URL.
+  const direct = await request.get("https://appos-cloud.assistant-ui.workers.dev/").catch(() => undefined);
+  expect(direct?.status() ?? 404).not.toBe(200);
+});
+
+test("a share link for Draw resolves its build (or says why it can't)", async ({ page }) => {
+  const swbn = new Uint8Array(readFileSync(resolve(import.meta.dirname, "../../examples/draw.swbn")));
+  const h = await sha512Hex(innerBundle(swbn));
+  await page.goto(`${LIVE}/a/${encodeURIComponent(DRAW)}/b-live?h=${h}#k=${"A".repeat(32)}`);
+  // Before anyone signed in has opened Draw, the cloud has no copy, and the
+  // publisher's DID document lists no AppOSUpdates feed yet.
+  await expect(page.getByRole("alert").or(page.getByRole("dialog", { name: "Open Draw" }))).toBeVisible({ timeout: 20_000 });
+});

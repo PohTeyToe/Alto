@@ -411,6 +411,9 @@ pnpm test:cloud          # the cloud suites, local
 - The CI token (Workers Scripts Edit, Workers Routes Edit) covers the cloud
   worker, its Durable Objects, the Worker Loader binding and secrets. No new
   scopes are needed.
-- Production sign-in, after assistant-internal#446 is merged and accounts
-  is deployed: run the "Worker key" workflow once (Actions tab). It writes
-  `AUI_ORIGIN_CLIENT_KEY` into the `appos` Worker. It rotates monthly.
+- Production sign-in: the `ORIGIN_WORKERS` rule (assistant-internal#446)
+  is live, and the "Worker key" workflow registered the first key on
+  2026-11-16. It rotates monthly (the 1st, 04:41 UTC); run it by hand for a
+  leaked key. Without `AUI_ORIGIN_CLIENT_KEY`, the dashboard falls back to
+  no sign-in.
+- Live checks after a deploy: `APPOS_LIVE=1 pnpm exec playwright test -c playwright.cloud.config.ts --project live`.
