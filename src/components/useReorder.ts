@@ -125,7 +125,8 @@ export function useReorder<T>(options: ReorderOptions<T>) {
       const grid = gridRef.current;
       if (!grid) return end(false);
       const g = grid.getBoundingClientRect();
-      s.lis = [...grid.children] as HTMLElement[];
+      // Only this grid's items: pinned tiles (Home's built-in apps) stay put.
+      s.lis = ([...grid.children] as HTMLElement[]).filter((li) => li.dataset.id && item(li.dataset.id));
       s.slots = s.lis.map((li) => {
         const r = li.getBoundingClientRect();
         return { x: r.left - g.left, y: r.top - g.top, w: r.width, h: r.height };

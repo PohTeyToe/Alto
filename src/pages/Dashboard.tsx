@@ -18,6 +18,7 @@ import {
   Menu,
   OPEN_URL,
   OpenUrlSheet,
+  TerminalSheet,
   type MenuItem,
 } from "../components/HomeSheets";
 import { openRemoteApp } from "../lib/remote-apps";
@@ -42,6 +43,8 @@ import {
 } from "../lib/grains";
 import { eraseAppData, markOpenStart } from "../lib/sandbox";
 import { releaseLabel } from "../lib/swbn/release";
+import { useTabs } from "../lib/tabs";
+import { desktop, isTerminalId, newTerminalId } from "../terminal/bridge";
 
 /** Keyboard move mode, started from the menu's Move item. */
 interface MovingState {
@@ -91,6 +94,7 @@ type Sheet =
   | { kind: "folder"; id: string; rename?: boolean }
   | { kind: "info"; appId: string }
   | { kind: "open-url" }
+  | { kind: "terminal" }
   | { kind: "pick-folder"; appId: string; grainId?: string }
   | { kind: "confirm"; title: string; text: string; action: string; run: () => Promise<void> };
 
@@ -109,6 +113,10 @@ export function Dashboard() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const closeMenu = useCallback(() => setMenu(null), []);
+  // The built-in Terminal (src/terminal): only inside appOS Desktop, which
+  // provides the bridge. Its files are the open terminals.
+  const hasTerminal = !!desktop();
+  const terminals = useTabs().filter(isTerminalId);
 
   const saveOrder = useCallback((next: HomeEntry[]) => {
     setEntries(next);
@@ -244,6 +252,12 @@ export function Dashboard() {
     } else setSheet({ kind: "launcher", appId });
   }
 
+  /** No terminal open: start one. Otherwise list them, with New. */
+  function openTerminalLauncher() {
+    if (terminals.length === 0) navigate(`/apps/${newTerminalId()}`);
+    else setSheet({ kind: "terminal" });
+  }
+
   async function makeNew(appId: string) {
     const app = await getApp(appId);
     if (!app) return;
@@ -328,8 +342,8 @@ export function Dashboard() {
           {error}
         </p>
       )}
-      {entries && entries.length === 0 && recent.length === 0 && <p className="home-empty">Drag an app file here.</p>}
-      {entries && entries.length > 0 && (
+      {entries && entries.length === 0 && recent.length === 0 && !hasTerminal && <p className="home-empty">Drag an app file here.</p>}
+      {entries && (entries.length > 0 || hasTerminal) && (
         <ul className="app-grid" ref={reorder.gridRef}>
           {entries.map((entry) => {
             const isMoving = moving?.id === entry.id;
@@ -414,6 +428,37 @@ export function Dashboard() {
               </li>
             );
           })}
+          {hasTerminal && (
+            // Built in, so pinned last: not reorderable or foldable.
+            <li data-builtin="terminal">
+              <button
+                type="button"
+                className="app-icon"
+                aria-label="Terminal"
+                aria-description={terminals.length ? `${terminals.length} open` : undefined}
+                onClick={() => {
+                  if (moving) finishMove(true);
+                  openTerminalLauncher();
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setMenu({
+                    label: "Terminal",
+                    x: e.clientX || rect.left + rect.width / 2,
+                    y: e.clientY || rect.bottom,
+                    items: [
+                      { label: "New", run: () => navigate(`/apps/${newTerminalId()}`) },
+                      { label: "Open terminals", run: () => setSheet({ kind: "terminal" }) },
+                    ],
+                  });
+                }}
+              >
+                <AppIcon name="Terminal" icon="/icons/terminal.svg" appKey="terminal" />
+                <span className="app-label">Terminal</span>
+              </button>
+            </li>
+          )}
         </ul>
       )}
       <p id="move-hint" className="visually-hidden">
@@ -530,6 +575,20 @@ export function Dashboard() {
               if (grainId) await keepGrain(grainId);
               await moveToFolder(appId, folderId, name);
             })().catch(fail);
+          }}
+        />
+      )}
+      {sheet?.kind === "terminal" && (
+        <TerminalSheet
+          terminals={terminals}
+          onClose={() => setSheet(null)}
+          onOpen={(id) => {
+            setSheet(null);
+            navigate(`/apps/${id}`);
+          }}
+          onNew={() => {
+            setSheet(null);
+            navigate(`/apps/${newTerminalId()}`);
           }}
         />
       )}

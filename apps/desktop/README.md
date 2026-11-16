@@ -21,12 +21,13 @@ terminal through the real bridge, checks the shell answers, and quits.
 
 ## Terminal
 
-appOS menu (on Home) → New terminal, or the canvas toolbar's New terminal.
-Each terminal is a tab (Tabs layout) or a window (Canvas layout), running your
+Terminal is an app on Home (pinned after your apps). With none open it
+starts one; otherwise its launcher lists the open terminals, with New. Each
+terminal is a tab (Tabs layout) or a window (Canvas layout), running your
 login shell (`$SHELL -l`) in your home directory, `TERM=xterm-256color` with
 truecolor. Copy and paste are Cmd+C / Cmd+V; Cmd+K clears. Closing the tab or
 window ends the shell; reloading or switching layouts reattaches with the
-output so far. The menu item only shows inside the desktop app.
+output so far. The icon only shows inside the desktop app (the bridge is there).
 
 ## Security
 

@@ -157,6 +157,8 @@ test("canvas: keys and fit, with screenshots", async ({ page }) => {
   await page.screenshot({ path: join(dir, "canvas-one-window.png") });
 
   await page.emulateMedia({ colorScheme: "dark" });
+  // Draw's window has the keyboard now; the canvas gets it back from its toolbar.
+  await page.locator(".canvas-toolbar").click({ position: { x: 2, y: 2 } });
   await page.keyboard.press("0");
   await settle(page);
   await page.screenshot({ path: join(dir, "canvas-dark.png") });

@@ -7,7 +7,6 @@ import { AppIcon } from "./AppIcon";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
 import { OPEN_URL } from "./HomeSheets";
 import { setLayoutMode, useLayoutMode } from "../canvas/layoutMode";
-import { desktop, newTerminalId } from "../terminal/bridge";
 
 type Notice = Awaited<ReturnType<typeof notifications>>[number];
 
@@ -128,7 +127,6 @@ function HomeMenu({ anchor, onDone }: { anchor: HTMLElement | null; onDone: () =
       {item(`Layout: ${layout === "canvas" ? "Canvas" : "Tabs"}`, () =>
         setLayoutMode(layout === "canvas" ? "tabs" : "canvas"),
       )}
-      {desktop() && item("New terminal", () => navigate(`/apps/${newTerminalId()}`))}
       {user && (
         <>
           <hr />

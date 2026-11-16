@@ -13,7 +13,6 @@ import { closeTab, useTabInfo, useTabs } from "../lib/tabs";
 import { Dashboard } from "../pages/Dashboard";
 import { TabPane, activeAppId } from "../pages/AppView";
 import { PRODUCT_NAME } from "../name";
-import { desktop, newTerminalId } from "../terminal/bridge";
 import {
   INTERACTIVE_ZOOM,
   bounds,
@@ -47,16 +46,18 @@ const withTitle = (r: Rect): Rect => ({ x: r.x, y: r.y - TITLE_H, w: r.w, h: r.h
 
 type Corner = "nw" | "ne" | "sw" | "se";
 
-const isEditable = (el: Element | null) =>
-  !!el && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement).isContentEditable);
+/** Keyboard focus is in a window (an app frame, a terminal, Home's controls). */
+const focusInWindow = () => !!document.activeElement?.closest(".canvas-window");
 
 /**
  * The canvas window manager: Home and every open tab as windows on one
  * zoomable, pannable plane. One world element carries the camera as a CSS
  * transform, so app frames stay alive (and laid out at their own size)
- * while the view moves. A frame takes pointer input only when its window is
- * focused, the zoom is readable and no gesture is running; otherwise a
- * shield covers it, so dragging and scrolling always move the canvas.
+ * while the view moves. A frame takes pointer and keyboard input when its
+ * window is focused and no gesture is running, at any zoom; other windows
+ * have a shield, so a click there focuses the window and dragging and
+ * scrolling move the canvas. One uniform scale() on the world maps pointer
+ * events into frames correctly; xterm needs its own fix (TerminalPane).
  */
 export function Canvas({ hidden }: { hidden: boolean }) {
   const tabs = useTabs();
@@ -212,16 +213,20 @@ export function Canvas({ hidden }: { hidden: boolean }) {
   }, [hidden]);
 
   // Keys: + / - zoom, 0 fits all, 1 is 100%, F fits the focused window.
+  // Bare keys only when the keyboard is on the canvas itself (its background
+  // or toolbar); inside a window they belong to it, and only Cmd/Ctrl + - 0
+  // reach the canvas. (Keys typed in an app frame never reach this page.)
   useEffect(() => {
     if (hidden) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.altKey || isEditable(document.activeElement)) return;
-      if (document.querySelector("[role=dialog], [role=menu]")) return;
+      if (e.defaultPrevented || e.altKey) return;
+      if (document.querySelector("[role=dialog], [role=menu], dialog[open]")) return;
       const mod = e.metaKey || e.ctrlKey;
+      if (!mod && focusInWindow()) return;
       if (e.key === "+" || e.key === "=") zoomBy(1.25);
       else if (e.key === "-" || e.key === "_") zoomBy(0.8);
-      else if (mod) return;
       else if (e.key === "0") fitAll();
+      else if (mod) return;
       else if (e.key === "1" && size.w) {
         const c = getCanvas().camera;
         fly(zoomAt(c, 1 / c.z, size.w / 2, size.h / 2));
@@ -240,6 +245,8 @@ export function Canvas({ hidden }: { hidden: boolean }) {
     if (t !== viewport.current && !t.classList.contains("canvas-world")) return;
     if (e.button !== 0 && e.pointerType === "mouse") return;
     stopFlying();
+    // The keyboard comes back to the canvas (its shortcuts) from any window.
+    viewport.current?.focus({ preventScroll: true });
     viewport.current?.setPointerCapture(e.pointerId);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     setGesture(true);
@@ -268,7 +275,7 @@ export function Canvas({ hidden }: { hidden: boolean }) {
     if (pointers.current.size === 0) setGesture(false);
   };
 
-  const canInteract = !gesture && !flying && camera.z >= INTERACTIVE_ZOOM;
+  const canInteract = !gesture && !flying;
   const ordered = [HOME_ID, ...tabs].filter((id) => windows[id]);
 
   return (
@@ -276,6 +283,7 @@ export function Canvas({ hidden }: { hidden: boolean }) {
       ref={viewport}
       className={`canvas${hidden ? " hidden" : ""}${gesture ? " gesturing" : ""}`}
       data-testid="canvas"
+      tabIndex={-1}
       aria-hidden={hidden || undefined}
       inert={hidden}
       onPointerDown={onBgPointerDown}
@@ -313,12 +321,7 @@ export function Canvas({ hidden }: { hidden: boolean }) {
           </CanvasWindow>
         ))}
       </div>
-      <Toolbar
-        zoom={camera.z}
-        onZoom={zoomBy}
-        onFitAll={fitAll}
-        onTerminal={desktop() ? () => navigate(`/apps/${newTerminalId()}`) : undefined}
-      />
+      <Toolbar zoom={camera.z} onZoom={zoomBy} onFitAll={fitAll} />
       {size.w > 0 && <Minimap size={size} onJump={(cam) => setCamera(cam)} />}
     </div>
   );
@@ -388,11 +391,22 @@ function CanvasWindow({
     onGesture(false);
   };
 
+  // A window that becomes focused takes the keyboard: focus its app frame,
+  // unless the keyboard is already inside it. Only on focus, not after each
+  // pan or zoom. (Terminals focus themselves.)
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = section.current;
+    if (!focused || home || !el || el.contains(document.activeElement)) return;
+    el.querySelector<HTMLIFrameElement>("iframe.app-frame")?.focus({ preventScroll: true });
+  }, [focused, home]);
+
   // Keep the title bar readable when zoomed out: it scales up as the zoom drops.
   const chrome = Math.min(3, Math.max(1, 0.6 / zoom));
 
   return (
     <section
+      ref={section}
       className={`canvas-window${focused ? " focused" : ""}${interactive ? " interactive" : ""}${home ? " home-window" : ""}`}
       data-window-id={id}
       aria-label={name}
@@ -454,12 +468,10 @@ function Toolbar({
   zoom,
   onZoom,
   onFitAll,
-  onTerminal,
 }: {
   zoom: number;
   onZoom: (f: number) => void;
   onFitAll: () => void;
-  onTerminal?: () => void;
 }) {
   return (
     <div className="canvas-toolbar" role="toolbar" aria-label="Canvas" onPointerDown={(e) => e.stopPropagation()}>
@@ -474,12 +486,6 @@ function Toolbar({
       </button>
       <span className="canvas-toolbar-sep" />
       <button onClick={onFitAll}>Fit all</button>
-      {onTerminal && (
-        <>
-          <span className="canvas-toolbar-sep" />
-          <button onClick={onTerminal}>New terminal</button>
-        </>
-      )}
     </div>
   );
 }

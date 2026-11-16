@@ -21,6 +21,44 @@ const DARK = {
   selectionBackground: "#264f78",
 };
 
+const MOUSE_EVENTS = ["mousedown", "mousemove", "mouseup", "click", "dblclick", "auxclick", "contextmenu"] as const;
+const FIXED = Symbol("appos.xterm-mouse");
+
+/**
+ * xterm finds the cell under the mouse from clientX/Y minus its screen's
+ * bounding rect, divided by the cell size. Under the canvas's scale() the
+ * rect is scaled and the cells are not, so clicks and selections land off
+ * by the zoom. This rewrites mouse coordinates, before xterm sees them, to
+ * the unscaled offset from the screen's corner. No-op at 100%.
+ */
+function unscaleMouse(host: HTMLElement): () => void {
+  let dragging = false;
+  const fix = (e: MouseEvent) => {
+    const tagged = e as MouseEvent & { [FIXED]?: true };
+    if (tagged[FIXED]) return;
+    const inside = host.contains(e.target as Node);
+    if (e.type === "mousedown") dragging = inside;
+    if (!inside && !dragging) return;
+    if (e.type === "mouseup") dragging = false;
+    const screen = host.querySelector<HTMLElement>(".xterm-screen");
+    if (!screen || !screen.offsetWidth || !screen.offsetHeight) return;
+    const r = screen.getBoundingClientRect();
+    const sx = r.width / screen.offsetWidth;
+    const sy = r.height / screen.offsetHeight;
+    if (Math.abs(sx - 1) < 1e-3 && Math.abs(sy - 1) < 1e-3) return;
+    const x = r.left + (e.clientX - r.left) / sx;
+    const y = r.top + (e.clientY - r.top) / sy;
+    tagged[FIXED] = true;
+    for (const [k, v] of [["clientX", x], ["clientY", y], ["x", x], ["y", y], ["pageX", x + scrollX], ["pageY", y + scrollY]] as const) {
+      Object.defineProperty(e, k, { value: v, configurable: true });
+    }
+  };
+  for (const t of MOUSE_EVENTS) window.addEventListener(t, fix, true);
+  return () => {
+    for (const t of MOUSE_EVENTS) window.removeEventListener(t, fix, true);
+  };
+}
+
 const dark = () => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
 
 /**
@@ -67,6 +105,7 @@ export function TerminalPane({ id, active, windowed }: { id: string; active: boo
     const fit = new FitAddon();
     t.loadAddon(fit);
     t.loadAddon(new WebLinksAddon((_e, uri) => window.open(uri, "_blank", "noopener")));
+    const offMouse = unscaleMouse(el);
     t.open(el);
     term.current = t;
     try {
@@ -118,6 +157,7 @@ export function TerminalPane({ id, active, windowed }: { id: string; active: boo
     scheme?.addEventListener("change", onScheme);
     return () => {
       disposed = true;
+      offMouse();
       ro.disconnect();
       scheme?.removeEventListener("change", onScheme);
       offData();

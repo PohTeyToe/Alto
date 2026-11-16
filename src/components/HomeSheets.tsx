@@ -147,6 +147,52 @@ export function LauncherSheet({
   );
 }
 
+/** The built-in Terminal's launcher: the open terminals, with New. */
+export function TerminalSheet({
+  terminals,
+  onClose,
+  onOpen,
+  onNew,
+}: {
+  terminals: string[];
+  onClose: () => void;
+  onOpen: (id: string) => void;
+  onNew: () => void;
+}) {
+  const sheet = useSheet(onClose);
+  return (
+    <dialog {...sheet} className="app-info sheet launcher" aria-labelledby="terminal-title">
+      <div className="app-info-head">
+        <AppIcon name="Terminal" icon="/icons/terminal.svg" appKey="terminal" />
+        <div>
+          <h2 id="terminal-title">Terminal</h2>
+          <p className="app-publisher">A shell on this Mac</p>
+        </div>
+      </div>
+      {terminals.length === 0 ? (
+        <p className="sheet-empty">No terminals open.</p>
+      ) : (
+        <ul className="file-list" aria-label="Open terminals">
+          {terminals.map((id, i) => (
+            <li key={id}>
+              <button className="file-open" onClick={() => onOpen(id)}>
+                <span className="file-title">Terminal {i + 1}</span>
+                <span className="file-meta">Running</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form method="dialog" className="app-info-actions">
+        <button className="ghost">Done</button>
+        <button type="button" onClick={onNew}>
+          New
+        </button>
+      </form>
+    </dialog>
+  );
+}
+
 type Folder = Extract<HomeEntry, { type: "folder" }>;
 
 /**

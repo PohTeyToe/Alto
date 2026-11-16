@@ -41,6 +41,11 @@
   z-index: 1;
 }
 
+/* Focusable so the keyboard can come back to it; no ring on the plane. */
+.canvas:focus {
+  outline: none;
+}
+
 .canvas.hidden {
   visibility: hidden;
   pointer-events: none;
