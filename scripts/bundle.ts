@@ -2,27 +2,8 @@
 // Usage: pnpm bundle examples/todo  ->  examples/todo.wbn
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { extname, join, relative, resolve, sep } from "node:path";
-import { BundleBuilder } from "wbn";
-
-const MIME: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".gif": "image/gif",
-  ".webp": "image/webp",
-  ".ico": "image/x-icon",
-  ".wasm": "application/wasm",
-  ".woff2": "font/woff2",
-  ".txt": "text/plain; charset=utf-8",
-  ".webmanifest": "application/manifest+json",
-};
+import { join, relative, resolve, sep } from "node:path";
+import { packFiles } from "../src/lib/pack.ts";
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -54,19 +35,12 @@ if (!existsSync(join(dist, "index.html"))) {
   process.exit(1);
 }
 
-const builder = new BundleBuilder("b2");
-for (const file of walk(dist).sort()) {
-  const path = "/" + relative(dist, file).split(sep).join("/");
-  const type = MIME[extname(file).toLowerCase()] ?? "application/octet-stream";
-  const body = readFileSync(file);
-  builder.addExchange(path, 200, { "content-type": type }, body);
-  if (path === "/index.html") {
-    builder.addExchange("/", 200, { "content-type": type }, body);
-  }
-}
-builder.setPrimaryURL("/");
+const files = walk(dist).map((file) => ({
+  path: "/" + relative(dist, file).split(sep).join("/"),
+  body: readFileSync(file),
+}));
 
 const out = `${appDir}.wbn`;
-const bytes = builder.createBundle();
+const bytes = packFiles(files);
 writeFileSync(out, bytes);
 console.log(`wrote ${relative(process.cwd(), out)} (${bytes.length} bytes)`);

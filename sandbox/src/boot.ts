@@ -1,4 +1,4 @@
-import { ALLOWED_PARENTS } from "./config";
+import { ALLOWED_PARENTS, RESERVED_PREFIX } from "./config";
 import { allowedParentOrigin } from "./parent";
 import {
   openStore,
@@ -10,9 +10,11 @@ import {
 
 // Protocol with the appOS parent:
 //   boot   -> parent  appos:ready
-//   parent -> boot    appos:open { hash }         (or appos:load { bundle })
+//   parent -> boot    appos:open { hash, path? }  (or appos:load { bundle })
 //   boot   -> parent  appos:need-bundle           if the stored hash differs
-//   parent -> boot    appos:load { bundle, hash }
+//   parent -> boot    appos:load { bundle, hash, path? }
+//   `path` (optional) is where to land instead of the primary document; dev
+//   reloads use it to stay on the page the app was showing.
 //   boot   -> parent  appos:loaded { hash, primaryPath, cached }, then navigates
 //   boot   -> parent  appos:error { message }
 
@@ -37,13 +39,28 @@ const pageLoaded =
 
 let busy = false;
 
-async function go(origin: string, hash: string, primaryPath: string, cached: boolean) {
+/** A same-origin app path to land on, or undefined. */
+function landingPath(path: unknown): string | undefined {
+  if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//")) {
+    return undefined;
+  }
+  if (path.startsWith(RESERVED_PREFIX)) return undefined;
+  return path;
+}
+
+async function go(
+  origin: string,
+  hash: string,
+  primaryPath: string,
+  cached: boolean,
+  path?: string,
+) {
   await registration;
   // The parent treats the next iframe load event as the app's, so this
   // page's own load event must already be behind us.
   await pageLoaded;
   reply(origin, { type: "appos:loaded", hash, primaryPath, cached });
-  location.replace(primaryPath);
+  location.replace(path ?? primaryPath);
 }
 
 function fail(origin: string, error: unknown) {
@@ -56,7 +73,13 @@ function fail(origin: string, error: unknown) {
 window.addEventListener("message", async (event) => {
   if (event.source !== window.parent) return;
   if (!ALLOWED_PARENTS.includes(event.origin)) return;
-  const data = event.data as { type?: string; bundle?: unknown; hash?: unknown };
+  const data = event.data as {
+    type?: string;
+    bundle?: unknown;
+    hash?: unknown;
+    path?: unknown;
+  };
+  const path = landingPath(data?.path);
   if (busy) return;
 
   if (data?.type === "appos:open" && typeof data.hash === "string") {
@@ -66,7 +89,7 @@ window.addEventListener("message", async (event) => {
       const meta = await readMeta(db);
       db.close();
       if (meta?.hash === data.hash) {
-        await go(event.origin, meta.hash, meta.primaryPath, true);
+        await go(event.origin, meta.hash, meta.primaryPath, true, path);
       } else {
         busy = false;
         reply(event.origin, { type: "appos:need-bundle" });
@@ -96,7 +119,7 @@ window.addEventListener("message", async (event) => {
       primaryPath = parsed.primaryPath;
     }
     db.close();
-    await go(event.origin, hash, primaryPath, cached);
+    await go(event.origin, hash, primaryPath, cached, path);
   } catch (error) {
     fail(event.origin, error);
   }

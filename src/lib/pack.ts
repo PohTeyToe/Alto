@@ -1,0 +1,78 @@
+import { BundleBuilder } from "wbn";
+
+// Packs a set of files into a Web Bundle. Shared by the browser (dev apps,
+// promote), scripts/bundle.ts and the dev relay.
+
+export const MIME: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".htm": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".map": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".avif": "image/avif",
+  ".ico": "image/x-icon",
+  ".wasm": "application/wasm",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+  ".otf": "font/otf",
+  ".mp3": "audio/mpeg",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".txt": "text/plain; charset=utf-8",
+  ".md": "text/markdown; charset=utf-8",
+  ".xml": "application/xml",
+  ".webmanifest": "application/manifest+json",
+};
+
+export function mimeFor(path: string): string {
+  const dot = path.lastIndexOf(".");
+  const ext = dot > path.lastIndexOf("/") ? path.slice(dot).toLowerCase() : "";
+  return MIME[ext] ?? "application/octet-stream";
+}
+
+export interface PackFile {
+  /** URL path inside the bundle, e.g. "/index.html". */
+  path: string;
+  body: Uint8Array | string;
+}
+
+/**
+ * Normalizes a file path to "/a/b.js". Rejects empty paths, `..`, and
+ * paths reserved by the sandbox.
+ */
+export function normalizePath(input: string): string {
+  const parts = input.replace(/\\/g, "/").split("/").filter((p) => p && p !== ".");
+  if (parts.length === 0) throw new Error(`Invalid path: "${input}"`);
+  if (parts.some((p) => p === "..")) throw new Error(`Path may not contain "..": ${input}`);
+  const path = "/" + parts.join("/");
+  if (path.startsWith("/__appos/") || path === "/__appos") {
+    throw new Error("Paths under /__appos/ are reserved");
+  }
+  return path;
+}
+
+/** Builds a .wbn. `/index.html` is also served at `/`, the primary URL. */
+export function packFiles(files: PackFile[]): Uint8Array {
+  const sorted = [...files]
+    .map((f) => ({ ...f, path: normalizePath(f.path) }))
+    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  const index = sorted.find((f) => f.path === "/index.html");
+  if (!index) throw new Error("An app needs an index.html at its root");
+  const builder = new BundleBuilder("b2");
+  for (const file of sorted) {
+    const headers = { "content-type": mimeFor(file.path) };
+    builder.addExchange(file.path, 200, headers, file.body);
+    if (file.path === "/index.html") builder.addExchange("/", 200, headers, file.body);
+  }
+  builder.setPrimaryURL("/");
+  return builder.createBundle();
+}

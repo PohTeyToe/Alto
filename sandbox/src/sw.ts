@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
-import { RESERVED_PREFIX } from "./config";
-import { lookup, openStore, toResponse } from "./store";
+import { ALLOWED_PARENTS, RESERVED_PREFIX } from "./config";
+import { agentScript, injectIntoHtml } from "./inject";
+import { lookup, openStore, toResponse, type StoredResponse } from "./store";
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -21,6 +22,23 @@ function getDb() {
     },
   );
   return db;
+}
+
+const AGENT = agentScript(ALLOWED_PARENTS);
+
+/** Serves a stored response; HTML documents get the log/location agent. */
+function serve(record: StoredResponse): Response {
+  const type = Object.entries(record.headers).find(
+    ([k]) => k.toLowerCase() === "content-type",
+  )?.[1];
+  if (!type?.toLowerCase().startsWith("text/html") || record.status !== 200) {
+    return toResponse(record);
+  }
+  const html = injectIntoHtml(new TextDecoder().decode(record.body), AGENT);
+  const headers = Object.fromEntries(
+    Object.entries(record.headers).filter(([k]) => k.toLowerCase() !== "content-length"),
+  );
+  return new Response(html, { status: record.status, headers });
 }
 
 function text(status: number, body: string) {
@@ -101,7 +119,7 @@ self.addEventListener("fetch", (event) => {
         const record = await lookup(await getDb(), url.pathname, {
           navigate: event.request.mode === "navigate",
         });
-        if (record) return toResponse(record);
+        if (record) return serve(record);
         // Nothing stored for this origin: let the server's "no app here"
         // page answer, which tells appOS to boot the app the long way.
         if (event.request.mode === "navigate") return fetch(event.request);

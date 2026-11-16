@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
-import { getApp, sourceLabel, type InstalledApp } from "../lib/apps";
+import { getApp, onAppsChanged, sourceLabel, type InstalledApp } from "../lib/apps";
 import { launch, sandboxOrigin, type OpenTiming } from "../lib/sandbox";
 
 export function AppView() {
@@ -15,6 +15,12 @@ export function AppView() {
   useEffect(() => {
     if (!id) return;
     getApp(id).then((a) => setApp(a ?? null), (e: Error) => setError(e.message));
+    // A push or promote can replace the bundle while the app is open: reload.
+    return onAppsChanged(() => {
+      void getApp(id).then((a) =>
+        setApp((current) => (current && a && current.hash === a.hash ? current : (a ?? null))),
+      );
+    });
   }, [id]);
 
   useEffect(() => {

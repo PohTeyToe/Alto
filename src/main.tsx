@@ -6,6 +6,9 @@ import { Dashboard } from "./pages/Dashboard";
 import { AppView } from "./pages/AppView";
 import { DocsLayout } from "./pages/docs/DocsLayout";
 import { AppFiles } from "./pages/docs/AppFiles";
+import { Codex } from "./pages/docs/Codex";
+import { Hosting } from "./pages/docs/Hosting";
+import { Dev } from "./pages/Dev";
 import "./styles.css";
 
 createRoot(document.getElementById("root")!).render(
@@ -15,9 +18,13 @@ createRoot(document.getElementById("root")!).render(
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
           <Route path="apps/:id" element={<AppView />} />
+          <Route path="dev" element={<Dev />} />
+          <Route path="dev/:id" element={<Dev />} />
           <Route path="docs" element={<DocsLayout />}>
             <Route index element={<Navigate to="app-files" replace />} />
             <Route path="app-files" element={<AppFiles />} />
+            <Route path="codex" element={<Codex />} />
+            <Route path="hosting" element={<Hosting />} />
           </Route>
         </Route>
       </Routes>

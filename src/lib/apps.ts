@@ -25,9 +25,12 @@ export interface SandboxState {
   primaryPath: string;
 }
 
-/** A dropped or picked file (browsers expose only its name), or a URL. */
+/**
+ * A dropped or picked file (browsers expose only its name), a URL, an
+ * `appos push` slot, or a promoted dev app's name.
+ */
 export interface AppSource {
-  kind: "file" | "url";
+  kind: "file" | "url" | "push" | "dev";
   value: string;
 }
 
@@ -80,7 +83,7 @@ async function store(mode: IDBTransactionMode, name = STORE) {
 
 const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
 
-function randomKey(): string {
+export function randomKey(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   let bits = 0;
   let value = 0;
@@ -97,18 +100,21 @@ function randomKey(): string {
   return out;
 }
 
-export async function installBundle(
-  bundle: ArrayBuffer,
-  source: AppSource,
-): Promise<AppSummary> {
-  let meta: ReturnType<typeof readBundleMeta>;
+function readMetaOrThrow(bundle: ArrayBuffer) {
   try {
-    meta = readBundleMeta(new Uint8Array(bundle));
+    return readBundleMeta(new Uint8Array(bundle));
   } catch (error) {
     throw new Error(
       `Not a valid Web Bundle: ${error instanceof Error ? error.message : error}`,
     );
   }
+}
+
+export async function installBundle(
+  bundle: ArrayBuffer,
+  source: AppSource,
+): Promise<AppSummary> {
+  const meta = readMetaOrThrow(bundle);
   const app: InstalledApp = {
     id: crypto.randomUUID(),
     key: randomKey(),
@@ -124,6 +130,53 @@ export async function installBundle(
   notifyAppsChanged();
   const { bundle: _, ...summary } = app;
   return summary;
+}
+
+/**
+ * Replaces an installed app's bundle, keeping its id, sandbox key and place
+ * on the home screen. Open copies of the app reload with the new bundle.
+ */
+export async function replaceBundle(
+  id: string,
+  bundle: ArrayBuffer,
+  source?: AppSource,
+): Promise<AppSummary> {
+  const meta = readMetaOrThrow(bundle);
+  const s = await store("readwrite");
+  const existing = (await req(s.get(id))) as InstalledApp | undefined;
+  if (!existing) throw new Error(`No installed app with id ${id}`);
+  const app: InstalledApp = {
+    ...existing,
+    name: meta.name ?? existing.name,
+    icon: meta.icon,
+    source: source ?? existing.source,
+    size: bundle.byteLength,
+    bundle,
+    hash: await sha256Hex(bundle),
+    sandbox: undefined,
+  };
+  await req((await store("readwrite")).put(app));
+  notifyAppsChanged();
+  const { bundle: _, ...summary } = app;
+  return summary;
+}
+
+/**
+ * Installs a bundle, or updates the app that came from the same source
+ * (same `appos push` slot, same dev app). Returns whether it was an update.
+ */
+export async function installOrUpdate(
+  bundle: ArrayBuffer,
+  source: AppSource,
+): Promise<{ app: AppSummary; updated: boolean }> {
+  const match = (await listApps()).find(
+    (a) =>
+      typeof a.source === "object" &&
+      a.source?.kind === source.kind &&
+      a.source.value === source.value,
+  );
+  if (match) return { app: await replaceBundle(match.id, bundle, source), updated: true };
+  return { app: await installBundle(bundle, source), updated: false };
 }
 
 /** Installs a bundle from a URL. The App Store will call this. */

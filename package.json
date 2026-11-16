@@ -3,7 +3,11 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "bin": {
+    "appos": "scripts/appos.mjs"
+  },
   "scripts": {
+    "appos": "node scripts/appos.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build && pnpm sandbox:build",
     "preview": "vite preview",

@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router";
+import { AgentBridge } from "./components/AgentBridge";
 import { DropToInstall } from "./components/DropToInstall";
 import { PRODUCT_NAME } from "./name";
 
@@ -11,6 +12,7 @@ export function Layout() {
           <NavLink to="/" end>
             Dashboard
           </NavLink>
+          <NavLink to="/dev">Dev</NavLink>
           <NavLink to="/docs">Docs</NavLink>
         </nav>
       </header>
@@ -18,6 +20,7 @@ export function Layout() {
         <Outlet />
       </main>
       <DropToInstall />
+      <AgentBridge />
     </div>
   );
 }

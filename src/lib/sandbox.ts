@@ -1,24 +1,27 @@
 import { sha256Hex, updateApp, type InstalledApp } from "./apps";
+import { logFromMessage, markRunning, pushLog } from "./logs";
 
 export const SANDBOX_FLAGS =
   "allow-scripts allow-same-origin allow-forms allow-popups";
 
 /**
- * The origin an app runs on. Production would use `<key>.<sandbox-domain>`
- * (set VITE_APPOS_SANDBOX_ORIGIN to e.g. "https://{key}.sandbox.example").
+ * The origin an app runs on. Production uses `<key>.<sandbox-domain>`: set
+ * VITE_APPOS_SANDBOX_ORIGIN="https://{key}.apps.auiusercontent.com".
  * On localhost each app gets `<key>.localhost:10032`. Elsewhere, such as the
  * tailnet, there is no wildcard host, so every app shares port 10032.
+ * VITE_APPOS_SANDBOX_PORT moves the dev sandbox to another port.
  */
 export function sandboxOrigin(key: string): string {
   const template = import.meta.env.VITE_APPOS_SANDBOX_ORIGIN as
     | string
     | undefined;
   if (template) return template.replace("{key}", key);
+  const port = (import.meta.env.VITE_APPOS_SANDBOX_PORT as string | undefined) || "10032";
   const { protocol, hostname } = location;
   if (hostname === "localhost" || hostname === "127.0.0.1") {
-    return `http://${key}.localhost:10032`;
+    return `http://${key}.localhost:${port}`;
   }
-  return `${protocol}//${hostname}:10032`;
+  return `${protocol}//${hostname}:${port}`;
 }
 
 /** True when the origin belongs to this app alone, so what it holds is ours. */
@@ -43,6 +46,15 @@ export interface LaunchHandlers {
   onAppLoaded: (timing: OpenTiming) => void;
   /** The frame must be hidden again (a direct open fell back to booting). */
   onHide: () => void;
+  /** The app's page moved (load, pushState, hash change). */
+  onLocation?: (path: string) => void;
+}
+
+export interface LaunchOptions {
+  /** Land on this path instead of the primary document. */
+  startPath?: string;
+  /** Remember what the sandbox holds (installed apps only). Default true. */
+  persist?: boolean;
 }
 
 /** Show the frame anyway if the app never reports back. */
@@ -74,7 +86,8 @@ function takeOpenStart() {
 export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
-  { onError, onAppLoaded, onHide }: LaunchHandlers,
+  { onError, onAppLoaded, onHide, onLocation }: LaunchHandlers,
+  { startPath, persist = true }: LaunchOptions = {},
 ): () => void {
   const origin = sandboxOrigin(app.key);
   const start = takeOpenStart();
@@ -113,6 +126,7 @@ export function launch(
       message?: string;
       hash?: string;
       primaryPath?: string;
+      path?: unknown;
     };
     const post = (msg: unknown, transfer: Transferable[] = []) =>
       iframe.contentWindow?.postMessage(msg, origin, transfer);
@@ -121,19 +135,19 @@ export function launch(
       case "appos:ready":
         hash ??= await sha256Hex(app.bundle);
         if (disposed) return;
-        post({ type: "appos:open", hash });
+        post({ type: "appos:open", hash, path: startPath });
         break;
       case "appos:need-bundle": {
         path = "boot-transfer";
         // Copy, so the stored bundle is not detached by the transfer.
         const bundle = app.bundle.slice(0);
-        post({ type: "appos:load", bundle, hash }, [bundle]);
+        post({ type: "appos:load", bundle, hash, path: startPath }, [bundle]);
         break;
       }
       case "appos:loaded":
         // The boot page is about to navigate to the app.
         expectAppLoad = true;
-        if (data.hash && data.primaryPath) {
+        if (persist && data.hash && data.primaryPath) {
           void updateApp(app.id, {
             hash: data.hash,
             sandbox: { origin, hash: data.hash, primaryPath: data.primaryPath },
@@ -148,12 +162,21 @@ export function launch(
           onHide();
           timer = setTimeout(reveal, REVEAL_TIMEOUT_MS);
         }
-        void updateApp(app.id, { sandbox: undefined });
+        if (persist) void updateApp(app.id, { sandbox: undefined });
         boot();
         break;
       case "appos:error":
+        pushLog(app.id, { level: "error", text: data.message ?? "Unknown error", time: Date.now() });
         onError(data.message ?? "Unknown error");
         reveal();
+        break;
+      case "appos:log": {
+        const entry = logFromMessage(data as Parameters<typeof logFromMessage>[0]);
+        if (entry) pushLog(app.id, entry);
+        break;
+      }
+      case "appos:location":
+        if (typeof data.path === "string") onLocation?.(data.path);
         break;
     }
   };
@@ -163,6 +186,7 @@ export function launch(
 
   const known = app.sandbox;
   if (
+    !startPath &&
     known &&
     known.origin === origin &&
     known.hash === app.hash &&
@@ -175,8 +199,10 @@ export function launch(
     boot();
   }
 
+  const unmark = markRunning(app.id);
   return () => {
     disposed = true;
+    unmark();
     clearTimeout(timer);
     window.removeEventListener("message", onMessage);
     iframe.removeEventListener("load", onLoad);
