@@ -40,7 +40,8 @@ async function cloudRequest(app: InstalledApp, msg: Record<string, unknown>): Pr
       return { url: shareLink(did, room, await bundleHash(current.bundle), key) };
     }
     case "appos:sign-in":
-      signIn(launchLinks.get(app.id) ?? `/apps/${app.id}`);
+      // Only from the signed-out state: a frame can't bounce a signed-in user away.
+      if ((await loadAccount()).status === "signed-out") signIn(launchLinks.get(app.id) ?? `/apps/${app.id}`);
       return {};
     case "appos:update-from-cloud": {
       const hash = typeof msg.hash === "string" ? msg.hash : "";
