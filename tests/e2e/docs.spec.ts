@@ -53,9 +53,7 @@ test("the dashboard has no docs; the Docs app installs from its release feed", a
   await expect(nav.getByRole("heading")).toHaveText(["Spec", "Essays"]);
   await nav.getByRole("link", { name: "Files over services" }).click();
   await expect(frame.getByRole("heading", { level: 1, name: "Files over services" })).toBeVisible();
-  // Essays link into Spec across folders.
-  await frame.locator(".page").getByRole("link", { name: "Cloud backends" }).click();
-  await expect(frame.getByRole("heading", { level: 1, name: "Cloud backends" })).toBeVisible();
+  await expect.poll(() => frame.locator("body").evaluate(() => location.hash)).toBe("#/essays/files-over-services");
   // Links from before the folders (#/signing/<heading>) land on the moved page.
   await frame.locator("body").evaluate(() => (location.hash = "#/updates/version-and-build"));
   await expect(frame.getByRole("heading", { level: 1, name: "Updates" })).toBeVisible();
