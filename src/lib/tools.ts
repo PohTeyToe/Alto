@@ -1,4 +1,5 @@
 import { installBundle, installFromUrl, listApps, replaceBundle, sourceLabel } from "./apps";
+import { createGrain, grainsOf } from "./grains";
 import {
   promotionBundle,
   createDevApp,
@@ -102,10 +103,11 @@ export function createTools(host: ToolHost): Record<string, ToolImpl> {
         if (!(await getDevApp(id))) throw new ToolError(`No dev app with id ${id}`);
         host.navigate(`/dev/${id}`);
       } else {
-        if (!(await listApps()).some((a) => a.id === id)) {
-          throw new ToolError(`No installed app with id ${id}`);
-        }
-        host.navigate(`/apps/${id}`);
+        const app = (await listApps()).find((a) => a.id === id);
+        if (!app) throw new ToolError(`No installed app with id ${id}`);
+        // Its most recent file, or a new one if it has none.
+        const grain = (await grainsOf(id))[0] ?? (await createGrain(app, { from: "new", kept: true }));
+        host.navigate(`/apps/${grain.id}`);
       }
       return { ok: true, opened: id };
     },

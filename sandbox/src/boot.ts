@@ -36,6 +36,9 @@ import { identitySummary, verifyBundle, verifyStored } from "../../src/lib/swbn/
 //                     only checked (the app is running). No takeover, no
 //                     navigation.
 //   boot   -> parent  appos:staged { hash, primaryPath, version, build?, identity, applied }
+//   parent -> boot    appos:erase                 the user deleted the app's last
+//                     local file: erases the origin's data and stored bundle
+//   boot   -> parent  appos:erased
 //
 // `bundle` is a Signed Web Bundle (.swbn). It is stored only after its
 // signatures and identity check out for this origin (verify.ts), and
@@ -180,6 +183,23 @@ window.addEventListener("message", async (event) => {
   };
   const path = landingPath(data?.path);
   if (busy) return;
+
+  if (data?.type === "appos:erase") {
+    // The user deleted the app's last local file in appOS: its data goes,
+    // and so does the stored bundle (appOS sends it again if it is opened).
+    busy = true;
+    try {
+      await eraseAppData();
+      const db = await openStore();
+      await clearBundle(db);
+      db.close();
+      reply(event.origin, { type: "appos:erased" });
+    } catch (error) {
+      fail(event.origin, error);
+    }
+    busy = false;
+    return;
+  }
 
   if (data?.type === "appos:open" && typeof data.hash === "string") {
     busy = true;

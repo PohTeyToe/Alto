@@ -9,6 +9,11 @@ and identity before storing a bundle, and a service worker at
 are in `src/lib/swbn/identity.ts` and the Docs app's "Signing and identity"
 page (`apps/docs/content/02-signing.md`).
 
+There is no install step. Home holds files (grains: one instance of an app,
+local or a cloud room) in launchers and folders; links and opened files run
+at once and land in Recent (`src/lib/grains.ts`, `docs/backend.md`
+"Files").
+
 ## Develop
 
 ```sh
@@ -132,7 +137,7 @@ like any app.
 appOS is a PWA. iPhone: open it in Safari, Share, Add to Home Screen (it
 then gets persistent storage). Desktop Chrome or Edge: the install icon in
 the address bar, or Install appOS in the appOS menu (click the appOS tab on Home). Installed on Chromium, it opens
-`.swbn`/`.wbn` files (`file_handlers`, then the drop-to-install path).
+`.swbn`/`.wbn` files (`file_handlers`): they run, and land in Recent.
 
 - `public/manifest.webmanifest`, icons in `public/icons/` (redraw with
   `node scripts/icons.ts`), iOS meta tags in `index.html`.

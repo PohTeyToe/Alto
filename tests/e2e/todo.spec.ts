@@ -57,7 +57,7 @@ test("home screen: icon from the manifest, App info and Remove", async ({ page }
 
   await icon.click({ button: "right" });
   const menu = page.getByRole("menu", { name: "Todo" });
-  await expect(menu.getByRole("menuitem")).toHaveText(["App info", "Download", "Move", "Remove"]);
+  await expect(menu.getByRole("menuitem")).toHaveText(["New", "Files", "App info", "Download", "Move", "Move to folder", "Remove"]);
   await menu.getByRole("menuitem", { name: "App info" }).click();
 
   const info = page.getByRole("dialog", { name: "Todo" });
@@ -76,6 +76,10 @@ test("home screen: icon from the manifest, App info and Remove", async ({ page }
 
   await icon.click({ button: "right" });
   await page.getByRole("menuitem", { name: "Remove" }).click();
+  // It asks first: the app's data goes too.
+  const confirm = page.getByRole("alertdialog", { name: "Remove Todo?" });
+  await expect(confirm).toContainText("Its data on this device is deleted.");
+  await confirm.getByRole("button", { name: "Remove" }).click();
   await expect(icon).toBeHidden();
   await expect(page.getByText("Drag an app file here.")).toBeVisible();
 });

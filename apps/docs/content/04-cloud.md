@@ -77,7 +77,9 @@ Backends follow the same rule. They reach appOS through `env.appos`, never throu
 ## Share rooms
 
 - Whoever opens a room first owns it. The owner adds members by their appOS ID (in the account menu), or shares a link.
-- A share link opens the app in a tab, even for people who haven't installed it. Its room key stays in the `#` part of the link. Install keeps the app and its data.
+- A share link opens the room as a file, in a tab, for anyone: no install step. It lands in Recent; Add to Home keeps it. Its room key stays in the `#` part of the link.
+- New, in an app's launcher, makes a new room when the user is signed in. The app reads it from `appos.grain().room` ([App files](01-app-files.md)).
+- Deleting a cloud file removes it from this device. The room and its data stay in the cloud for its members.
 - `room.rotateInvite()` makes a new key. Older links stop working.
 
 ## Sync with Statewire

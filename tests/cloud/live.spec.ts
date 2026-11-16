@@ -78,7 +78,9 @@ test("a share link for Draw resolves its build (or says why it can't)", async ({
   const swbn = new Uint8Array(readFileSync(resolve(import.meta.dirname, "../../examples/draw.swbn")));
   const h = await sha512Hex(innerBundle(swbn));
   await page.goto(`${LIVE}/a/${encodeURIComponent(DRAW)}/b-live?h=${h}#k=${"A".repeat(32)}`);
-  // Before anyone signed in has opened Draw, the cloud has no copy, and the
-  // publisher's DID document lists no AppOSUpdates feed yet.
-  await expect(page.getByRole("alert").or(page.getByRole("dialog", { name: "Open Draw" }))).toBeVisible({ timeout: 20_000 });
+  // It opens as a file (a tab), or, before anyone signed in has opened this
+  // build, says the cloud has no copy (the DID document lists no feed).
+  await expect
+    .poll(async () => /\/apps\/[\w-]+$/.test(page.url()) || (await page.getByRole("alert").count()) > 0, { timeout: 20_000 })
+    .toBe(true);
 });

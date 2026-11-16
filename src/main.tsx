@@ -7,14 +7,12 @@ import { AppRoute } from "./pages/AppView";
 import { Dev } from "./pages/Dev";
 import { ShareOpen } from "./pages/ShareOpen";
 import { startUpdateChecks } from "./lib/updates";
-import { pruneTemporaryApps } from "./lib/apps";
 import { startPwa } from "./lib/pwa";
 import { pinViewport } from "./lib/viewport";
 import "./styles.css";
 
 startUpdateChecks();
 startPwa();
-void pruneTemporaryApps().catch(() => {});
 pinViewport();
 
 createRoot(document.getElementById("root")!).render(

@@ -91,7 +91,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await check("hover");
     // Keyboard focus (focus-visible), with the pointer elsewhere.
     await page.mouse.move(0, 0);
-    for (let i = 0; i < 3 && !(await remove.evaluate((el) => el === document.activeElement)); i++) {
+    for (let i = 0; i < 8 && !(await remove.evaluate((el) => el === document.activeElement)); i++) {
       await page.keyboard.press("Tab");
     }
     await expect(remove).toBeFocused();

@@ -1,0 +1,234 @@
+import { useEffect, useRef, useState } from "react";
+import { AppIcon } from "./AppIcon";
+import { appFileName, downloadApp, publisherLabel, sourceLabel, type AppSummary } from "../lib/apps";
+import { sandboxOrigin } from "../lib/sandbox";
+import { releaseLabel } from "../lib/swbn/release";
+import type { UpdateMode } from "../lib/swbn/updates";
+import {
+  channelOptions,
+  checkForUpdate,
+  currentChannel,
+  feedUrl,
+  installUpdate,
+  setChannel,
+  setUpdateMode,
+  takesUpdates,
+  updateMode,
+  updateStatus,
+} from "../lib/updates";
+
+export function formatSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+export function AppInfo({ app, onClose }: { app: AppSummary; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const origin = sandboxOrigin(app.key);
+  const publisher = publisherLabel(app);
+  const identity = app.sandbox?.identity;
+  return (
+    <dialog
+      ref={ref}
+      className="app-info"
+      aria-labelledby="app-info-title"
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) ref.current?.close();
+      }}
+    >
+      <div className="app-info-head">
+        <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
+        <div>
+          <h2 id="app-info-title">{app.name}</h2>
+          <p className={`app-publisher${publisher.verified ? " verified" : ""}`}>{publisher.text}</p>
+        </div>
+      </div>
+      {publisher.unsigned && (
+        <p className="notice" data-testid="unsigned-note">
+          No publisher signature. appOS signed it on this device so it can run in its own sandbox.
+        </p>
+      )}
+      {app.problem && (
+        <p className="error app-info-problem" role="alert">
+          {app.problem}
+        </p>
+      )}
+      {identity?.keysChanged && (
+        <p className="notice" role="status">
+          Keys changed: {app.bundleId} now lists different signing keys than when you installed it.
+        </p>
+      )}
+      <dl>
+        <dt>Source</dt>
+        <dd>
+          <code>{sourceLabel(app)}</code>
+        </dd>
+        <dt>Size</dt>
+        <dd>{formatSize(app.size)}</dd>
+        <dt>Installed</dt>
+        <dd>{new Date(app.addedAt).toLocaleString()}</dd>
+        {(app.version || app.build !== undefined) && (
+          <>
+            <dt>Version</dt>
+            <dd data-testid="app-version">{releaseLabel(app)}</dd>
+          </>
+        )}
+        <dt>DID</dt>
+        <dd>
+          <code title={`Origin: ${origin}`} data-origin={origin}>
+            {app.bundleId}
+          </code>
+        </dd>
+      </dl>
+      {takesUpdates(app) && <AppUpdates app={app} />}
+      <form method="dialog" className="app-info-actions">
+        <button
+          type="button"
+          className="ghost"
+          title={appFileName(app)}
+          onClick={() => void downloadApp(app.id)}
+        >
+          Download
+        </button>
+        <button className="ghost">Done</button>
+      </form>
+    </dialog>
+  );
+}
+
+const MODE_LABELS: Record<UpdateMode, string> = {
+  auto: "Automatic",
+  ask: "Ask first",
+  off: "Off",
+};
+
+/** App info's Updates section, for apps that name an update manifest. */
+function AppUpdates({ app }: { app: AppSummary }) {
+  const [busy, setBusy] = useState(false);
+  const u = app.updates;
+  const run = (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    void fn().finally(() => setBusy(false));
+  };
+  return (
+    <section className="app-updates" aria-label="Updates">
+      <h3>Updates</h3>
+      <label className="app-updates-mode">
+        Install updates
+        <select
+          value={updateMode(app)}
+          onChange={(e) => void setUpdateMode(app.id, e.target.value as UpdateMode)}
+        >
+          {(Object.keys(MODE_LABELS) as UpdateMode[]).map((m) => (
+            <option key={m} value={m}>
+              {MODE_LABELS[m]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <ChannelPicker app={app} run={run} busy={busy} />
+      <p
+        className={`app-updates-status${u?.lastError && !u.available && !u.pending ? " error" : ""}`}
+        role="status"
+        data-testid="update-status"
+      >
+        {updateStatus(app)}
+      </p>
+      {u?.updated && (
+        <p className="app-updates-last" data-testid="update-last">
+          Updated to {releaseLabel(u.updated)}
+          {u.updated.from || u.updated.fromBuild !== undefined
+            ? ` from ${releaseLabel({ version: u.updated.from, build: u.updated.fromBuild })}`
+            : ""}{" "}
+          on {new Date(u.updated.at).toLocaleString()}.
+        </p>
+      )}
+      <div className="app-updates-actions">
+        {u?.available && (
+          <button disabled={busy} onClick={() => run(() => installUpdate(app.id))}>
+            Update to {releaseLabel(u.available)}
+          </button>
+        )}
+        <button
+          className="ghost"
+          disabled={busy}
+          onClick={() => run(() => checkForUpdate(app.id, { manual: true }))}
+        >
+          {busy ? "Checking…" : "Check for updates"}
+        </button>
+      </div>
+      <p className="app-updates-url">
+        From <code>{feedUrl(app)}</code>
+      </p>
+    </section>
+  );
+}
+
+const CUSTOM = "custom";
+
+/**
+ * The channel picker: the channels the manifest declares (stable is
+ * appos.update), plus "Custom feed URL…" for development. Every feed goes
+ * through the same URL rules and install checks.
+ */
+function ChannelPicker({ app, run, busy }: { app: AppSummary; run: (fn: () => Promise<unknown>) => void; busy: boolean }) {
+  const options = channelOptions(app);
+  const selected = currentChannel(app);
+  const [editing, setEditing] = useState(false);
+  const [url, setUrl] = useState(app.updates?.customFeed ?? "");
+  const showUrl = editing || selected === CUSTOM;
+  return (
+    <>
+      <label className="app-updates-mode">
+        Channel
+        <select
+          value={editing ? CUSTOM : selected}
+          disabled={busy}
+          onChange={(e) => {
+            const value = e.target.value;
+            if (value === CUSTOM) {
+              setEditing(true);
+              return;
+            }
+            setEditing(false);
+            run(() => setChannel(app.id, { channel: value }));
+          }}
+        >
+          {options.map((o) => (
+            <option key={o.name} value={o.name}>
+              {o.name[0].toUpperCase() + o.name.slice(1)}
+            </option>
+          ))}
+          <option value={CUSTOM}>Custom feed URL…</option>
+        </select>
+      </label>
+      {showUrl && (
+        <form
+          className="app-updates-feed"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setEditing(false);
+            run(() => setChannel(app.id, { customFeed: url }));
+          }}
+        >
+          <input
+            type="url"
+            aria-label="Feed URL"
+            placeholder="https://example.com/app/updates.json"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            required
+          />
+          <button className="ghost" disabled={busy}>
+            Use feed
+          </button>
+        </form>
+      )}
+    </>
+  );
+}

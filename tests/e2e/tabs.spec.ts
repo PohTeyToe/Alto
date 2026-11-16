@@ -131,6 +131,7 @@ test("removing an app closes its tab", async ({ page }) => {
   await goHome(page);
   await homeIcon(page, "Gone").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Remove" }).click();
+  await page.getByRole("alertdialog", { name: "Remove Gone?" }).getByRole("button", { name: "Remove" }).click();
   await expect(tabs(page)).toHaveCount(0);
   await expect(page.locator(".app-pane")).toHaveCount(0);
 });

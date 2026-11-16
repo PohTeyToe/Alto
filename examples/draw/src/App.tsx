@@ -25,12 +25,17 @@ function useBoardRoom(nonce: number): Phase {
     (async () => {
       const cloud = await appos.cloud();
       const link = nonce === 0 ? LINK : undefined;
-      let name = link?.room ?? localStorage.getItem(ROOM_KEY) ?? newRoomName();
+      // A cloud file is one board (its room). A local file remembers the
+      // board it last showed, under its own id (the primary one keeps the
+      // key from before files existed).
+      const grain = await appos.grain().catch(() => undefined);
+      const key = grain && !grain.primary ? `${ROOM_KEY}:${grain.id}` : ROOM_KEY;
+      let name = link?.room ?? grain?.room ?? localStorage.getItem(key) ?? newRoomName();
       if (nonce > 0 && !link) name = newRoomName();
       const room = cloud.room("Board", name);
       if (link) await room.join(link.key);
       await room.open();
-      localStorage.setItem(ROOM_KEY, name);
+      if (!grain?.room) localStorage.setItem(key, name);
       if (!dead) setPhase({ kind: "ready", cloud, room });
     })().catch((e: unknown) => {
       if (dead) return;
@@ -50,7 +55,16 @@ export function App() {
   const [nonce, setNonce] = useState(0);
   const phase = useBoardRoom(nonce);
   if (phase.kind === "ready") {
-    return <Board key={phase.room.name} cloud={phase.cloud} room={phase.room} onNew={() => setNonce((n) => n + 1)} />;
+    return (
+      <Board
+        key={phase.room.name}
+        cloud={phase.cloud}
+        room={phase.room}
+        // A new board is a new file in appOS (its own tab); older appOS
+        // without files switches this one.
+        onNew={() => void appos.newGrain().catch(() => setNonce((n) => n + 1))}
+      />
+    );
   }
   return (
     <main className="center">

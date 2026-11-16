@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { installFromFile } from "../lib/apps";
+import { installFromFile, openFile } from "../lib/apps";
 import { consumeLaunchQueue } from "../lib/pwa";
 
 const INSTALL_FILES = "appos:install-files";
@@ -43,18 +43,30 @@ export function DropToInstall() {
       depth.current = Math.max(0, depth.current - 1);
       if (depth.current === 0) setDragging(false);
     };
+    // A drop or Upload puts the app on Home (organizing, like a desktop).
     const install = async (files: File[]) => {
       if (files.length === 0) return;
       navigate("/");
       for (const file of files) {
         try {
           const app = await installFromFile(file);
-          setMessage({ text: `Installed ${app.name}`, error: false });
+          setMessage({ text: `Added ${app.name}`, error: false });
         } catch (error) {
           setMessage({
             text: error instanceof Error ? error.message : String(error),
             error: true,
           });
+        }
+      }
+    };
+    // A file opened with installed appOS just runs: its grain goes to Recent.
+    const open = async (files: File[]) => {
+      for (const file of files) {
+        try {
+          const id = await openFile(file);
+          navigate(`/apps/${id}`);
+        } catch (error) {
+          setMessage({ text: error instanceof Error ? error.message : String(error), error: true });
         }
       }
     };
@@ -67,7 +79,7 @@ export function DropToInstall() {
     };
     const onInstall = (e: Event) => void install((e as CustomEvent<File[]>).detail);
     // A .swbn/.wbn opened with installed appOS (manifest file_handlers).
-    consumeLaunchQueue((files) => void install(files));
+    consumeLaunchQueue((files) => void open(files));
     window.addEventListener(INSTALL_FILES, onInstall);
     window.addEventListener("dragenter", onEnter);
     window.addEventListener("dragover", onOver);

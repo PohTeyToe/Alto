@@ -86,10 +86,39 @@ interface Hello {
   build?: number;
   /** SHA-512 of the app's inner .wbn, hex: the build this frame runs. */
   hash: string;
+  /** The file (grain) this frame runs. Missing in appOS before grains. */
+  grain?: Grain;
+  /** Local grains of this app deleted since it last ran. */
+  removed?: string[];
+}
+
+/**
+ * The file this frame runs: one instance of the app. Local grains of one
+ * app share its origin's storage, so keep each one's data under its id.
+ * The primary grain (the app's first) owns what the origin held before
+ * grains existed. A cloud grain is a room: open it with cloud.room(Class, room).
+ */
+export interface Grain {
+  id: string;
+  kind: "local" | "cloud";
+  primary: boolean;
+  room?: string;
+  title?: string;
 }
 
 let hello: Promise<Hello> | undefined;
-const getHello = () => (hello ??= ask<Hello>("appos:hello").catch((e) => ((hello = undefined), Promise.reject(e))));
+const getHello = () =>
+  (hello ??= ask<Hello>("appos:hello").then(
+    (h) => {
+      if (h.removed?.length) for (const fn of removedListeners) void fn(h.removed);
+      removedSeen = h.removed ?? [];
+      return h;
+    },
+    (e) => ((hello = undefined), Promise.reject(e)),
+  ));
+
+const removedListeners: ((ids: string[]) => void | Promise<void>)[] = [];
+let removedSeen: string[] | undefined;
 
 /** "0.0.1 (12)" for apps with builds, else the version. */
 const labelOf = (h: Pick<Hello, "version" | "build">) => (h.build === undefined ? h.version : `${h.version} (${h.build})`);
@@ -660,6 +689,26 @@ export const appos = {
     const l = launched;
     launched = undefined;
     return l;
+  },
+  /** The file (grain) this frame runs; undefined in appOS from before grains. */
+  async grain(): Promise<Grain | undefined> {
+    return (await getHello()).grain;
+  },
+  /**
+   * Makes a new file of this app and opens it in its own tab: a cloud room
+   * when the user is signed in and the app has a backend, else local.
+   */
+  newGrain(): Promise<{ id: string; kind: "local" | "cloud"; room?: string }> {
+    return ask("appos:new-grain");
+  },
+  /**
+   * Local grains the user deleted since the app last ran: delete their data
+   * (it shares this origin). Called once per launch with the ids.
+   */
+  onGrainRemoved(fn: (ids: string[]) => void | Promise<void>) {
+    removedListeners.push(fn);
+    if (removedSeen?.length) void fn(removedSeen);
+    else void getHello().catch(() => {});
   },
   /** Names the app in the SDK's sheets. */
   setName(name: string) {

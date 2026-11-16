@@ -1,7 +1,7 @@
 import { devices, expect, test, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { PREVIEW, PREVIEW_DIR, TODO_WBN, homeIcon, homeTab, openMenu } from "./helpers";
+import { PREVIEW, PREVIEW_DIR, TODO_WBN, goHome, homeIcon, homeTab, openMenu } from "./helpers";
 
 // appOS as an installable PWA, against a production build (`vite preview`;
 // see playwright.config.ts): the manifest, the service worker, offline and
@@ -169,7 +169,7 @@ test("a new deploy shows Update available; Reload switches to it", async ({ page
   }
 });
 
-test("a bundle opened with installed appOS installs (launchQueue)", async ({ page }) => {
+test("a bundle opened with installed appOS just runs, and lands in Recent (launchQueue)", async ({ page }) => {
   // Chromium hands files from the manifest's file_handlers to launchQueue.
   // Chromium's own launchQueue is a getter; the mock shadows it.
   await page.addInitScript(() => {
@@ -190,9 +190,13 @@ test("a bundle opened with installed appOS installs (launchQueue)", async ({ pag
     const consumer = (window as unknown as { __launch: (p: unknown) => Promise<void> }).__launch;
     await consumer({ files: [{ kind: "file", name: "todo.wbn", getFile: async () => file }] });
   }, readFileSync(TODO_WBN).toString("base64"));
-  await expect(page).toHaveURL(`${PREVIEW}/`);
-  await expect(page.getByRole("status")).toHaveText("Installed Todo");
-  await expect(homeIcon(page, "Todo")).toBeVisible();
+  // No install step: it opens in a tab.
+  await expect(page).toHaveURL(new RegExp(`^${PREVIEW}/apps/[\\w-]+$`));
+  await expect(page.locator(".app-tabs .app-tab.active")).toContainText("Todo");
+  // Not on Home: in Recent, until "Add to Home".
+  await goHome(page);
+  await expect(homeIcon(page, "Todo")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Recent" }).getByRole("link", { name: /Todo/ })).toBeVisible();
 });
 
 test("Install appOS in appOS's menu uses Chromium's install prompt", async ({ page }) => {

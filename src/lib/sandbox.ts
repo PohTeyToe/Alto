@@ -11,18 +11,23 @@ import {
   shareLink,
   signIn,
 } from "./cloud";
+import { newGrain, takeRemoved, type Grain } from "./grains";
 import { compareReleases } from "./swbn/release";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 import { installVerifiedUpdate } from "./updates";
 
-/** Where each app was opened from, when it was a share link: sign-in comes back there. */
+/** Where each grain was opened from, when it was a share link: sign-in comes back there. */
 export const launchLinks = new Map<string, string>();
 
+/** Asks the shell's router to open a grain (Layout listens). */
+export const OPEN_GRAIN = "appos:open-grain";
+
 /** What the appos-cloud SDK in an app's frame asks its shell. */
-async function cloudRequest(app: InstalledApp, msg: Record<string, unknown>): Promise<Record<string, unknown>> {
+async function cloudRequest(app: InstalledApp, grain: Grain | undefined, msg: Record<string, unknown>): Promise<Record<string, unknown>> {
   // The newest copy: an update may have replaced the bundle since launch.
   const current = (await getApp(app.id)) ?? app;
   const did = current.bundleId;
+  const here = grain?.id ?? app.id;
   switch (msg.type) {
     case "appos:hello":
       return {
@@ -30,7 +35,26 @@ async function cloudRequest(app: InstalledApp, msg: Record<string, unknown>): Pr
         version: current.version ?? "0",
         ...(current.build !== undefined ? { build: current.build } : {}),
         hash: await bundleHash(current.bundle),
+        // The file this frame runs, and local grains deleted since the app last ran.
+        ...(grain
+          ? {
+              grain: {
+                id: grain.id,
+                kind: grain.kind,
+                primary: grain.primary === true,
+                ...(grain.room ? { room: grain.room } : {}),
+                ...(grain.title ? { title: grain.title } : {}),
+              },
+            }
+          : {}),
+        removed: await takeRemoved(app.id),
       };
+    case "appos:new-grain": {
+      const acct = await loadAccount();
+      const made = await newGrain(current, { signedIn: acct.status === "signed-in" });
+      window.dispatchEvent(new CustomEvent(OPEN_GRAIN, { detail: made.id }));
+      return { id: made.id, kind: made.kind, ...(made.room ? { room: made.room } : {}) };
+    }
     case "appos:cloud": {
       const acct = await loadAccount();
       if (acct.status === "unavailable") throw new CloudError("unavailable", "The appOS cloud is not available here.");
@@ -54,7 +78,7 @@ async function cloudRequest(app: InstalledApp, msg: Record<string, unknown>): Pr
     }
     case "appos:sign-in":
       // Only from the signed-out state: a frame can't bounce a signed-in user away.
-      if ((await loadAccount()).status === "signed-out") signIn(launchLinks.get(app.id) ?? `/apps/${app.id}`);
+      if ((await loadAccount()).status === "signed-out") signIn(launchLinks.get(here) ?? `/apps/${here}`);
       return {};
     case "appos:update-from-cloud": {
       let hash = typeof msg.hash === "string" ? msg.hash : "";
@@ -100,6 +124,46 @@ export function sandboxOrigin(key: string): string {
   return `${protocol}//${hostname}:${port}`;
 }
 
+/**
+ * Erases what an app's origin stores (its local data and the sandbox's copy
+ * of the bundle), in a hidden boot page. For deleting an app's last local
+ * grain. Resolves once the sandbox says it is done.
+ */
+export function eraseOrigin(app: Pick<InstalledApp, "key" | "sandbox">): Promise<void> {
+  const origin = sandboxOrigin(app.key);
+  return new Promise((resolve, reject) => {
+    const iframe = document.createElement("iframe");
+    iframe.setAttribute("sandbox", SANDBOX_FLAGS);
+    iframe.setAttribute("aria-hidden", "true");
+    iframe.tabIndex = -1;
+    iframe.style.display = "none";
+    const finish = (error?: Error) => {
+      clearTimeout(timer);
+      window.removeEventListener("message", onMessage);
+      iframe.remove();
+      if (error) reject(error);
+      else resolve();
+    };
+    const timer = setTimeout(() => finish(new Error("The app's sandbox did not answer.")), 15_000);
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== origin || event.source !== iframe.contentWindow) return;
+      const type = (event.data as { type?: string } | null)?.type;
+      if (type === "appos:ready") iframe.contentWindow?.postMessage({ type: "appos:erase" }, origin);
+      else if (type === "appos:erased") finish();
+      else if (type === "appos:error") finish(new Error((event.data as { message?: string }).message ?? "erase failed"));
+    };
+    window.addEventListener("message", onMessage);
+    iframe.src = `${origin}/__appos/boot.html`;
+    document.body.append(iframe);
+  });
+}
+
+/** Erases an app origin's data, and forgets what the sandbox held, for grains.ts. */
+export async function eraseAppData(app: Pick<InstalledApp, "id" | "key" | "sandbox">): Promise<void> {
+  await eraseOrigin(app);
+  await updateApp(app.id, { sandbox: undefined });
+}
+
 /** True when the origin belongs to this app alone, so what it holds is ours. */
 function isPrivateOrigin(origin: string, key: string) {
   return new URL(origin).hostname.split(".")[0] === key;
@@ -136,6 +200,8 @@ export interface LaunchOptions {
   persist?: boolean;
   /** Accept new signing keys and erase the app's data on its origin. */
   takeover?: boolean;
+  /** The grain (file) this frame runs; the SDK reads it (appos.grain()). */
+  grain?: Grain;
 }
 
 /** Show the frame anyway if the app never reports back. */
@@ -168,7 +234,7 @@ export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
   { onError, onAppLoaded, onHide, onLocation, onIdentity }: LaunchHandlers,
-  { startPath, persist = true, takeover = false }: LaunchOptions = {},
+  { startPath, persist = true, takeover = false, grain }: LaunchOptions = {},
 ): () => void {
   const origin = sandboxOrigin(app.key);
   const start = takeOpenStart();
@@ -297,6 +363,7 @@ export function launch(
         break;
       }
       case "appos:hello":
+      case "appos:new-grain":
       case "appos:cloud":
       case "appos:cloud-token":
       case "appos:share-link":
@@ -307,7 +374,7 @@ export function launch(
         const msg = event.data as { type: string; id?: unknown } & Record<string, unknown>;
         const reply = (body: Record<string, unknown>) =>
           post({ type: `${msg.type}:reply`, id: typeof msg.id === "string" ? msg.id : "", ...body });
-        void cloudRequest(app, msg).then(reply, (e: unknown) =>
+        void cloudRequest(app, grain, msg).then(reply, (e: unknown) =>
           reply({
             error: (e as { code?: string })?.code ?? "error",
             message: e instanceof Error ? e.message : String(e),

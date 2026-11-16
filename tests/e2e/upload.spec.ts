@@ -11,7 +11,7 @@ test("Upload on the Dev tab installs an unsigned .wbn, labelled Unsigned", async
   await expect(page.getByLabel("App file to install")).toHaveAttribute("accept", ".swbn,.wbn");
   await page.getByLabel("App file to install").setInputFiles(TODO_WBN);
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("status")).toHaveText("Installed Todo");
+  await expect(page.getByRole("status")).toHaveText("Added Todo");
   await openApp(page);
   await expect(appFrame(page).getByText("Drop a bundle into appOS")).toBeVisible();
   await expect(activeTab(page)).toHaveAttribute("data-publisher", "Unsigned");
@@ -38,7 +38,7 @@ test.describe("iOS", () => {
     const input = page.getByLabel("App file to install");
     await expect(input).toHaveAttribute("accept", "");
     await input.setInputFiles({ name: "todo.wbn", mimeType: "", buffer: readFileSync(TODO_WBN) });
-    await expect(page.getByRole("status")).toHaveText("Installed Todo");
+    await expect(page.getByRole("status")).toHaveText("Added Todo");
     await expect(homeIcon(page, "Todo")).toBeVisible();
   });
 

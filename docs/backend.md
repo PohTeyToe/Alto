@@ -246,28 +246,61 @@ be turned into calls to it.
 
 ## Opening a link
 
-The `/a/…` route resolves the bundle in this order. Every bundle is fully
-verified (signature, the DID's keys, label, `appos.did`) before it runs:
+Opening a link just runs it (decision 19, "Files" below). The `/a/…` route
+resolves the bundle in this order. Every bundle is fully verified
+(signature, the DID's keys, label, `appos.did`) before it runs:
 
-1. **Installed.** It is used as is, unless the cloud says the link's build
-   is newer; then that build is installed as an update first.
-2. **The appOS cloud by hash.** Public and read-only:
-   `GET /api/cloud/bundles/<did>/<hash>`. The dashboard checks the hash.
+1. **Already on this device.** Used as is, unless the cloud holds a newer
+   build (the link's `h`, or the newest it has); that build is installed as
+   an update first.
+2. **The appOS cloud.** Public and read-only: the newest build it holds
+   (`GET /api/cloud/bundles/<did>/latest`) when it is higher than the link's
+   `h`, else `h` (`GET /api/cloud/bundles/<did>/<hash>`). The dashboard
+   checks the hash.
 3. **The publisher's feed:** the DID document's
    `{ "type": "AppOSUpdates", "serviceEndpoint": ".../updates.json" }`
    service entry, highest version.
 
-An app that isn't installed opens in a **temporary tab**. It runs on its
-normal origin, but isn't on the home screen. The tab has an Install button;
-installing keeps the same origin and data. The first open of an unknown app
-shows a sheet: the publisher (verified, Unsigned or Unverified publisher), the
-cloud use, and the network hosts its backend may reach. Later opens skip
-the sheet. A temporary app nobody opens for 7 days drops off the list; its
-origin's local data stays until the user removes it from the browser.
+The room becomes a cloud grain (a file) on this device, or reuses the one
+it has for that room, and opens in a tab. It lands in Recent on Home; "Add
+to Home" keeps it in the app's launcher. There is no install sheet: the
+tab's tooltip and App info show the publisher, and the backend can only
+reach the hosts its signed manifest lists.
 
 If the user is signed out, the app's own sheet says "Sign in with
 assistant-ui to join". Sign-in returns to the link with its `#k` (kept in
 sessionStorage across the redirect).
+
+## Files (grains)
+
+A grain is one instance of an app: local to a device, or a cloud room. It
+references the app's code, the verified bundle the dashboard caches. Home
+is a collection of launchers (one per app, listing its grains, with New)
+and folders; grains opened from links and files sit in Recent
+(`src/lib/grains.ts`, `src/pages/Dashboard.tsx`).
+
+- **Store:** the dashboard's IndexedDB `grains` (v4): `{ id, app, did,
+  kind, room?, title?, from, primary?, kept, createdAt, openedAt? }`.
+  Home's layout is `home-layout` in `meta`: app launchers and folders.
+- **Origins:** every grain of an app runs on the app's origin,
+  `label(DID)`, so the cloud's token and origin rules are unchanged. Local
+  grains share that origin's storage; the SDK tells the app which grain it
+  runs (`appos.grain()`) so it can keep them apart. A cloud grain's room is
+  `grain.room`.
+- **New:** a cloud grain (a fresh room, `g-…`) when signed in and the app
+  declares a backend, else local. From inside an app: `appos.newGrain()`.
+- **Migration** (once per device): every installed app becomes a launcher
+  with one grain whose id is the app's id and which is `primary` (it owns
+  the origin's data from before grains). Tabs, `/apps/<id>` links and data
+  stay. Apps that were open only from a link go to Recent.
+- **Deleting:** a confirm, then the grain goes. A local grain that was the
+  app's last erases the origin's storage (boot page `appos:erase`: local
+  and session storage, IndexedDB, caches, OPFS, cookies, and the sandbox's
+  copy of the bundle). One of several is reported to the app at its next
+  launch (`appos.onGrainRemoved`). A cloud grain leaves the device; the
+  room and its data stay for its members (instances aren't deleted yet).
+- **Garbage collection:** app code that no grain and no launcher references
+  is removed from the dashboard's cache.
 
 ## Versions
 
@@ -441,8 +474,8 @@ These run in CI under `wrangler dev`, against a mock accounts issuer.
 - a second tab in sync;
 - a share link opened signed out and without installing, then sign-in,
   join and live strokes both ways;
-- Install;
-- another user's own board stays separate;
+- the link opens as a grain in Recent, without a sheet; Add to Home;
+- "New board" makes a new cloud grain, its own room and tab;
 - a wrong `#k`, a rotated key, and a bad or unknown build hash.
 
 ## Out of scope in v0

@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { getApp, installBundle, listApps, publisherLabel, type AppSummary } from "../lib/apps";
 import { readBundleMeta } from "../lib/bundle-meta";
-import { bundleHash, cloudBundleInfo, fetchCloudBundle, restoreReturnHash, roomStartPath } from "../lib/cloud";
+import { bundleHash, cloudBundleInfo, fetchCloudBundle, latestCloudBundle, restoreReturnHash, roomStartPath } from "../lib/cloud";
+import { createGrain, findRoomGrain, grainsOf } from "../lib/grains";
 import { launchLinks, sandboxOrigin } from "../lib/sandbox";
 import { checkIdentity, labelForId, parseDid, updateFeedsFromDidDocument } from "../lib/swbn/identity";
 import { parseSignedBundle, verifySignatures } from "../lib/swbn/integrity";
@@ -14,29 +15,13 @@ import { installVerifiedUpdate } from "../lib/updates";
 
 // A share link: /a/<app DID>/<room>?h=<bundle hash>#k=<room key>
 //
-// Opens the app without installing it (a temporary tab), or the installed
-// copy. `h` names the build to fetch when this device has no copy; it is a
-// hint, never a requirement. Whatever the bundle's source, it is verified
-// like any install (signature, the DID's keys, label, appos.did), and the
-// sandbox never runs a version older than one its origin ran.
-
-const CONFIRMED_KEY = "appos:link-confirmed";
-
-function confirmedBefore(did: string): boolean {
-  try {
-    return (JSON.parse(localStorage.getItem(CONFIRMED_KEY) ?? "[]") as string[]).includes(did);
-  } catch {
-    return false;
-  }
-}
-function rememberConfirmed(did: string) {
-  try {
-    const list = JSON.parse(localStorage.getItem(CONFIRMED_KEY) ?? "[]") as string[];
-    localStorage.setItem(CONFIRMED_KEY, JSON.stringify([...new Set([did, ...list])].slice(0, 200)));
-  } catch {
-    /* not remembered: the sheet shows again next time */
-  }
-}
+// Opening it just runs it (decision 19): the room becomes a grain (a file)
+// in Recent, or the one this device already has, and opens in a tab. No
+// install step. `h` names the build to fetch when this device has no copy
+// of the app; it is a hint, never a requirement, and the newest build the
+// cloud holds wins when it is higher. Whatever the bundle's source, it is
+// verified like any app (signature, the DID's keys, label, appos.did), and
+// the sandbox never runs a version older than one its origin ran.
 
 interface Candidate {
   bytes: ArrayBuffer;
@@ -93,8 +78,6 @@ export function ShareOpen() {
   const location = useLocation();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
-  const [candidate, setCandidate] = useState<Candidate | null>(null);
-  const [busy, setBusy] = useState(false);
 
   // The router has decoded the segment already; decode only if it hasn't.
   const did = rawDid.startsWith("did:") ? rawDid : decodeURIComponent(rawDid);
@@ -108,44 +91,54 @@ export function ShareOpen() {
     };
   });
 
-  const go = (app: Pick<AppSummary, "id">) => {
-    if (key && /^[A-Za-z0-9_-]{1,64}$/.test(room)) setStartPath(app.id, roomStartPath(room, key));
-    launchLinks.set(app.id, link);
-    // An open tab relaunches, so it lands in the room.
-    if (getTabs().includes(app.id)) closeTab(app.id);
-    navigate(`/apps/${app.id}`, { replace: true });
-  };
-
   useEffect(() => {
     let dead = false;
     (async () => {
       if (!parseDid(did)) throw new Error("This link does not name an app.");
       if (hint !== undefined && !/^[0-9a-f]{128}$/.test(hint)) throw new Error("This link's build hash is malformed.");
+      if (room && !/^[A-Za-z0-9_-]{1,64}$/.test(room)) throw new Error("This link's room name is malformed.");
       const origin = sandboxOrigin(await labelForId(did));
-      const installed = (await listApps()).find((a) => a.bundleId === did);
-      if (installed) {
-        // One origin, one active version: the link's build only if it is newer.
-        if (hint && hint !== (await installedHash(installed.id))) {
-          const info = await cloudBundleInfo(did, hint);
-          if (info && compareReleases(info, { version: installed.version ?? "0", build: installed.build }) > 0) {
-            await installVerifiedUpdate(installed.id, await fetchCloudBundle(did, hint));
+      let app: Pick<AppSummary, "id" | "bundleId" | "name"> | undefined = (await listApps()).find((a) => a.bundleId === did);
+      // The newest build the cloud holds beats an older hint (links outlive builds).
+      const latest = await latestCloudBundle(did);
+      if (app) {
+        // One origin, one active version: another build only if it is newer.
+        const installed = (await getApp(app.id))!;
+        const have = { version: installed.version ?? "0", build: installed.build };
+        for (const h of [latest?.hash, hint]) {
+          if (!h || h === (await bundleHash(installed.bundle))) continue;
+          const info = h === latest?.hash ? latest : await cloudBundleInfo(did, h);
+          if (info && compareReleases(info, have) > 0) {
+            await installVerifiedUpdate(installed.id, await fetchCloudBundle(did, h));
+            break;
           }
         }
-        if (!dead) go(installed);
-        return;
+      } else {
+        let bytes: ArrayBuffer | undefined;
+        let hintError: Error | undefined;
+        const best =
+          latest && hint && latest.hash !== hint
+            ? compareReleases(latest, (await cloudBundleInfo(did, hint)) ?? { version: "0" }) > 0
+              ? latest.hash
+              : hint
+            : (hint ?? latest?.hash);
+        if (best) bytes = await fetchCloudBundle(did, best).catch((e: Error) => ((hintError = e), undefined));
+        if (hintError?.message.includes("does not match")) throw hintError;
+        bytes ??= await fromFeed(did, origin);
+        if (!bytes) throw new Error("This app could not be found: the link's build is not in the appOS cloud and its publisher lists none.");
+        await inspect(did, bytes, origin);
+        // Cached, not on Home: the grain below goes to Recent.
+        app = await installBundle(bytes, { kind: "url", value: link }, { home: false });
       }
-      let bytes: ArrayBuffer | undefined;
-      let hintError: Error | undefined;
-      if (hint) bytes = await fetchCloudBundle(did, hint).catch((e: Error) => ((hintError = e), undefined));
-      if (hintError?.message.includes("does not match")) throw hintError;
-      bytes ??= await fromFeed(did, origin);
-      if (!bytes) throw new Error("This app could not be found: the link's build is not in the appOS cloud and its publisher lists none.");
-      const c = await inspect(did, bytes, origin);
+      const grain =
+        (room ? await findRoomGrain(app.id, room) : (await grainsOf(app.id))[0]) ??
+        (await createGrain(app, room ? { kind: "cloud", room, from: "link", kept: false } : { from: "link", kept: false }));
       if (dead) return;
-      if (confirmedBefore(did)) {
-        const app = await installBundle(c.bytes, { kind: "url", value: link }, { temporary: true });
-        if (!dead) go(app);
-      } else setCandidate(c);
+      if (key && room) setStartPath(grain.id, roomStartPath(room, key));
+      launchLinks.set(grain.id, link);
+      // An open tab relaunches, so it lands in the room.
+      if (getTabs().includes(grain.id)) closeTab(grain.id);
+      navigate(`/apps/${grain.id}`, { replace: true });
     })().catch((e: unknown) => !dead && setError(e instanceof Error ? e.message : String(e)));
     return () => {
       dead = true;
@@ -153,18 +146,6 @@ export function ShareOpen() {
     // The link is read once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [did, hint]);
-
-  const open = async () => {
-    if (!candidate) return;
-    setBusy(true);
-    try {
-      rememberConfirmed(did);
-      go(await installBundle(candidate.bytes, { kind: "url", value: link }, { temporary: true }));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      setBusy(false);
-    }
-  };
 
   if (error) {
     return (
@@ -174,41 +155,9 @@ export function ShareOpen() {
       </div>
     );
   }
-  if (!candidate) {
-    return (
-      <div className="share-open" role="status">
-        <p>Opening…</p>
-      </div>
-    );
-  }
-  const { manifest, publisher } = candidate;
-  const hosts = manifest.network && manifest.network !== "none" ? manifest.network : [];
   return (
-    <div className="share-open">
-      <div className="share-sheet" role="dialog" aria-label={`Open ${candidate.name}`}>
-        <div className="share-head">
-          {candidate.icon ? <img src={candidate.icon} alt="" width={44} height={44} /> : <span className="share-mono">{candidate.name[0]}</span>}
-          <div>
-            <h2>{candidate.name}</h2>
-            <p className={publisher.verified ? "share-verified" : "share-unverified"} data-testid="share-publisher">
-              {publisher.text}
-            </p>
-          </div>
-        </div>
-        <ul className="share-requests">
-          {manifest.backend && <li>Uses the appOS cloud: your data for this app is stored there, under your account.</li>}
-          {hosts.length > 0 ? <li>Its backend may reach: {hosts.join(", ")}</li> : manifest.backend && <li>Its backend reaches no other sites.</li>}
-          <li>Opens in a tab, not on your home screen. Install keeps it and its data.</li>
-        </ul>
-        <div className="share-actions">
-          <button className="ghost" onClick={() => navigate("/", { replace: true })}>
-            Cancel
-          </button>
-          <button className="primary" disabled={busy} onClick={() => void open()}>
-            Open
-          </button>
-        </div>
-      </div>
+    <div className="share-open" role="status">
+      <p>Opening…</p>
     </div>
   );
 }

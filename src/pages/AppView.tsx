@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import {
   getApp,
-  listApps,
   onAppsChanged,
   publisherLabel,
   sourceLabel,
@@ -13,19 +12,25 @@ import { launch, sandboxOrigin, type OpenTiming } from "../lib/sandbox";
 import { closeTab, getTabs, openTab, setTabInfo, takeStartPath, useTabs } from "../lib/tabs";
 import { updateApp } from "../lib/apps";
 import { appForLaunch, checkOnOpen } from "../lib/updates";
+import { getGrain, grainTitle, listGrains, onGrainsChanged, updateGrain, type Grain } from "../lib/grains";
 
-/** The /apps/:id route: selects (or opens) that app's tab. The app itself
- * runs in AppHost, which lives outside the routes. */
+/** The /apps/:id route: selects (or opens) that grain's tab. `id` is a
+ * grain id; an app's first grain has the app's id, so links from before
+ * grains still open. The app itself runs in AppHost, outside the routes. */
 export function AppRoute() {
   const { id } = useParams();
   useEffect(() => {
     if (!id) return;
     const opening = !getTabs().includes(id);
     openTab(id);
-    // Opening an app (not selecting its open tab) checks for an update.
+    // Opening a file (not selecting its open tab) checks its app for an update.
     if (opening) {
-      checkOnOpen(id);
-      void updateApp(id, { lastOpenedAt: Date.now() });
+      void getGrain(id).then((g) => {
+        const appId = g?.app ?? id;
+        checkOnOpen(appId);
+        void updateApp(appId, { lastOpenedAt: Date.now() });
+        if (g) void updateGrain(g.id, { openedAt: Date.now() });
+      });
     }
   }, [id]);
   return null;
@@ -45,15 +50,20 @@ export function AppHost() {
   const tabs = useTabs();
   const active = activeAppId(useLocation().pathname);
 
-  // Tabs of removed apps close.
+  // Tabs of deleted grains close.
   useEffect(() => {
     const prune = () =>
-      void listApps().then((apps) => {
-        const ids = new Set(apps.map((a) => a.id));
+      void listGrains().then((grains) => {
+        const ids = new Set(grains.map((g) => g.id));
         for (const t of tabs) if (!ids.has(t)) closeTab(t);
       });
     prune();
-    return onAppsChanged(prune);
+    const offApps = onAppsChanged(prune);
+    const offGrains = onGrainsChanged(prune);
+    return () => {
+      offApps();
+      offGrains();
+    };
   }, [tabs]);
 
   return (
@@ -67,6 +77,7 @@ export function AppHost() {
 
 function AppPane({ id, active }: { id: string; active: boolean }) {
   const [app, setApp] = useState<InstalledApp | null | undefined>(undefined);
+  const [grain, setGrain] = useState<Grain | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | undefined>(undefined);
   const [generation, setGeneration] = useState(0);
@@ -77,22 +88,29 @@ function AppPane({ id, active }: { id: string; active: boolean }) {
   const frame = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
+    let appId: string | undefined;
+    const keep = (a: InstalledApp | undefined) =>
+      setApp((current) => (current && a && current.hash === a.hash ? current : (a ?? null)));
     // A verified update that waited for the app to close applies first.
-    appForLaunch(id).then(
-      (a) => setApp((current) => (current && a && current.hash === a.hash ? current : (a ?? null))),
-      (e: Error) => setError(e.message),
-    );
+    void getGrain(id)
+      .then(async (g) => {
+        if (!g) return keep(undefined);
+        appId = g.app;
+        setGrain(g);
+        keep(await appForLaunch(g.app));
+      })
+      .catch((e: Error) => setError(e.message));
     // A push or promote can replace the bundle while the app is open: reload.
-    return onAppsChanged(() => {
-      void getApp(id).then((a) => {
-        setTemporary(a?.temporary === true);
-        setApp((current) => (current && a && current.hash === a.hash ? current : (a ?? null)));
-      });
+    const offApps = onAppsChanged(() => {
+      if (appId) void getApp(appId).then(keep);
     });
+    // A renamed grain shows its new title.
+    const offGrains = onGrainsChanged(() => void getGrain(id).then((g) => g && setGrain(g)));
+    return () => {
+      offApps();
+      offGrains();
+    };
   }, [id]);
-  // Installing a temporary app changes only this; the app keeps running.
-  const [temporary, setTemporary] = useState(false);
-  useEffect(() => setTemporary(app?.temporary === true), [app]);
 
   useEffect(() => {
     if (!app || !frame.current) return;
@@ -119,7 +137,7 @@ function AppPane({ id, active }: { id: string; active: boolean }) {
         onHide: () => setLoaded(false),
         onIdentity: setIdentity,
       },
-      { takeover: run, startPath },
+      { takeover: run, startPath, grain },
     );
     // `takeover` is read once per launch; a generation bump starts it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -131,7 +149,7 @@ function AppPane({ id, active }: { id: string; active: boolean }) {
     if (!app) return;
     const origin = sandboxOrigin(app.key);
     setTabInfo(id, {
-      name: app.name,
+      name: grain ? grainTitle(grain, app) : app.name,
       icon: app.icon,
       appKey: app.key,
       origin,
@@ -139,9 +157,8 @@ function AppPane({ id, active }: { id: string; active: boolean }) {
       openMs: timing?.ms,
       openPath: timing?.path,
       error: error ?? undefined,
-      temporary,
       title: [
-        app.name,
+        grain ? grainTitle(grain, app) : app.name,
         publisherLabel({ ...app, verifiedId: verified?.id }).text,
         `DID: ${app.bundleId}`,
         `From: ${sourceLabel(app)}`,
@@ -152,13 +169,13 @@ function AppPane({ id, active }: { id: string; active: boolean }) {
         .filter(Boolean)
         .join("\n"),
     });
-  }, [id, app, timing, verified, error, temporary]);
+  }, [id, app, grain, timing, verified, error]);
 
   return (
     <div className={`app-pane${active ? " active" : ""}`} data-app-id={id} inert={!active}>
       {app === null ? (
         <div className="app-message">
-          <p>This app is no longer installed.</p>
+          <p>This file is no longer here.</p>
           <Link className="ghost" to="/" onClick={() => closeTab(id)}>
             Close tab
           </Link>

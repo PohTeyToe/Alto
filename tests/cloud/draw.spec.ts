@@ -153,7 +153,7 @@ test("Alice signs in, installs Draw, draws; a second tab sees the same board", a
   await a2.close();
 });
 
-test("Bob, signed out, opens a share link without installing, signs in, joins and sees live strokes", async ({ browser }) => {
+test("Bob, signed out, opens a share link: it just runs; he signs in, joins and sees live strokes", async ({ browser }) => {
   await frame(a1).getByRole("button", { name: "Share" }).click();
   await expect(frame(a1).getByRole("status")).toHaveText("Share link copied");
   link = await a1.evaluate(() => navigator.clipboard.readText());
@@ -163,30 +163,24 @@ test("Bob, signed out, opens a share link without installing, signs in, joins an
   await bob.route("https://avatars.mock.test/**", (route) => route.abort());
   const b = await bob.newPage();
   await b.goto(link);
-  // First open of an unknown app: who published it and what it asks for.
-  const sheet = b.getByRole("dialog", { name: "Open Draw" });
-  await expect(sheet.getByTestId("share-publisher")).toHaveText("by simonfarshid.com ✓");
-  await expect(sheet).toContainText("Uses the appOS cloud");
-  // Centered in the page below the header, on a desktop and on a phone.
-  for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 760 }]) {
-    await b.setViewportSize(viewport);
-    const box = (await sheet.boundingBox())!;
-    const main = (await b.locator("main").boundingBox())!;
-    expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThan(4);
-    expect(Math.abs(box.y + box.height / 2 - (main.y + main.height / 2))).toBeLessThan(4);
-    if (process.env.SCREENSHOT_DIR) await b.screenshot({ path: join(process.env.SCREENSHOT_DIR, `share-sheet-${viewport.width}.png`) });
-  }
-  await b.setViewportSize({ width: 1280, height: 720 });
-  await sheet.getByRole("button", { name: "Open" }).click();
+  // No install step and no sheet: the room opens as a file, in a tab.
+  await expect(b).toHaveURL(/\/apps\/[\w-]+$/, { timeout: 20_000 });
+  await expect(b.locator(".app-tab.active")).toHaveAttribute("data-publisher", "by simonfarshid.com ✓");
   // Signed out: the app's own sheet asks to sign in.
   await frame(b).getByRole("button", { name: "Sign in with assistant-ui" }).click();
   await completeSignIn(b, "bob");
   // Back on the link (its #k restored), into the room.
   await expect.poll(() => strokes(b), { timeout: 30_000 }).toBe(2);
-  await expect(b.locator(".app-tab.active .app-tab-install")).toBeVisible();
-  // Not on the home screen.
+  // Not on the home screen: in Recent, shared.
   await homeTab(b).click();
-  await expect(b.locator(".home").getByRole("link", { name: "Draw", exact: true })).toHaveCount(0);
+  await expect(b.locator(".home .app-grid")).toHaveCount(0);
+  const recent = b.getByRole("region", { name: "Recent" });
+  await expect(recent).toContainText("Shared");
+  for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 760 }]) {
+    await b.setViewportSize(viewport);
+    if (process.env.SCREENSHOT_DIR) await b.screenshot({ path: join(process.env.SCREENSHOT_DIR, `recent-shared-${viewport.width}.png`) });
+  }
+  await b.setViewportSize({ width: 1280, height: 720 });
   // Bob's avatar fails to load: his initial instead of a broken image.
   const avatar = await account(b);
   await expect(avatar).toHaveText("B");
@@ -202,19 +196,36 @@ test("Bob, signed out, opens a share link without installing, signs in, joins an
   await expect.poll(() => strokes(b)).toBe(4);
   await expect(frame(b).getByTestId("me")).toHaveText("bob");
 
-  // Install keeps the same app (origin and data) and puts it on the home screen.
-  await b.locator(".app-tab.active .app-tab-install").click();
-  await expect(b.locator(".app-tab.active .app-tab-install")).toHaveCount(0);
+  // Add to Home keeps the same file (origin and data) and puts Draw on Home.
   await homeTab(b).click();
+  await b.getByRole("region", { name: "Recent" }).getByRole("button", { name: "Add to Home" }).click();
   await expect(b.locator(".home").getByRole("link", { name: "Draw", exact: true })).toBeVisible();
+  await expect(b.getByRole("region", { name: "Recent" })).toHaveCount(0);
+  // Its one file opens from the icon: the same board.
+  await b.locator(".home").getByRole("link", { name: "Draw", exact: true }).click();
+  await expect.poll(() => strokes(b), { timeout: 20_000 }).toBe(4);
 });
 
-test("Bob's own new board is his alone", async () => {
+test("Bob's new board is a new file, his alone, in a cloud room", async () => {
   const b = bob.pages()[0];
-  await b.locator(".home").getByRole("link", { name: "Draw", exact: true }).click();
+  const before = new URL(b.url()).pathname;
   await frame(b).locator("summary[aria-label=More]").click();
   await frame(b).getByRole("button", { name: "New board" }).click();
-  await expect.poll(() => strokes(b), { timeout: 20_000 }).toBe(0);
+  // Its own tab.
+  await expect(b).not.toHaveURL(new RegExp(`${before}$`));
+  await expect(b.locator(".app-tab.active")).toContainText("Draw 2");
+  await expect(frame(b).getByTestId("status")).toHaveText("connected", { timeout: 20_000 });
+  await expect.poll(() => strokes(b)).toBe(0);
+  await stroke(b);
+  await expect.poll(() => strokes(b)).toBe(1);
+  // Draw's launcher lists both files, shared.
+  await homeTab(b).click();
+  await b.locator(".home").getByRole("link", { name: "Draw", exact: true }).click();
+  const files = b.getByRole("dialog", { name: "Draw" }).getByRole("list", { name: "Draw files" });
+  await expect(files.getByRole("listitem")).toHaveCount(2);
+  await expect(files).toContainText("Draw 2");
+  if (process.env.SCREENSHOT_DIR) await b.screenshot({ path: join(process.env.SCREENSHOT_DIR, "launcher-draw.png") });
+  await b.keyboard.press("Escape");
 });
 
 test("a wrong #k is refused; resetting the link ends the old one", async ({ browser }) => {
@@ -222,7 +233,6 @@ test("a wrong #k is refused; resetting the link ends the old one", async ({ brow
   const c = await carol.newPage();
   await signIn(c, "carol");
   await c.goto(link.replace(/#k=.*/, "#k=" + "A".repeat(32)));
-  await c.getByRole("dialog", { name: "Open Draw" }).getByRole("button", { name: "Open" }).click();
   await expect(frame(c).getByRole("alert")).toHaveText(/no longer works/, { timeout: 20_000 });
 
   // Alice resets the link; the old one stops working for Dave.
@@ -233,17 +243,16 @@ test("a wrong #k is refused; resetting the link ends the old one", async ({ brow
   const d = await dave.newPage();
   await signIn(d, "dave");
   await d.goto(link);
-  await d.getByRole("dialog", { name: "Open Draw" }).getByRole("button", { name: "Open" }).click();
   await expect(frame(d).getByRole("alert")).toHaveText(/no longer works/, { timeout: 20_000 });
   await carol.close();
   await dave.close();
 });
 
-test("a link with a bad or unknown build hash is refused", async ({ browser }) => {
+test("a link's build hash is a hint: unknown opens the newest build; malformed is refused", async ({ browser }) => {
   const eve = await newContext(browser);
   const e = await eve.newPage();
   await e.goto(link.replace(/\?h=[0-9a-f]+/, "?h=" + "0".repeat(128)));
-  await expect(e.getByRole("alert")).toContainText("could not be found");
+  await expect(e).toHaveURL(/\/apps\/[\w-]+$/, { timeout: 20_000 });
   await e.goto(link.replace(/\?h=[0-9a-f]+/, "?h=nothex"));
   await expect(e.getByRole("alert")).toContainText("malformed");
   await eve.close();

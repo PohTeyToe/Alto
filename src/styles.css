@@ -1379,19 +1379,6 @@ button.ghost.danger:hover {
   font-size: 12px;
 }
 
-/* --- An app opened from a link, not installed */
-.app-tab-install {
-  flex: none;
-  height: 20px;
-  padding: 0 6px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--fg);
-  color: var(--bg);
-  font-size: 11px;
-  cursor: pointer;
-}
-
 /* --- /a/… share links */
 /* .main is a flex row: fill it, or the sheet sits at the left. */
 .share-open {
@@ -1402,64 +1389,268 @@ button.ghost.danger:hover {
   padding: 16px;
   text-align: center;
 }
-.share-sheet {
-  width: min(400px, 100%);
-  padding: 18px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  text-align: left;
-  background: var(--bg);
+
+/* --- Files: launchers, folders, Recent (src/lib/grains.ts) */
+
+button.app-icon {
+  height: auto;
+  width: 100%;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 400;
+  cursor: pointer;
 }
-.share-head {
+
+/* A folder: up to four of its apps, small, on a plain tile. */
+.folder-tile {
+  --mini: calc(var(--icon, 72px) * 0.34);
+  display: grid;
+  grid-template-columns: repeat(2, var(--mini));
+  grid-auto-rows: var(--mini);
+  gap: calc(var(--icon, 72px) * 0.07);
+  place-content: center;
+  background: var(--subtle);
+}
+.folder-tile .icon-tile {
+  --icon: var(--mini);
+  border-radius: 24%;
+}
+.folder-tile .icon-tile.monogram {
+  font-size: calc(var(--mini) * 0.46);
+}
+
+/* Held over another icon: dropping makes or fills a folder. */
+.app-grid > li.is-drop-target .icon-tile {
+  transform: scale(1.12);
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px var(--muted);
+  filter: none;
+}
+/* Dragged out of a folder's sheet. */
+.app-grid > li.is-leaving .icon-tile {
+  opacity: 0.7;
+}
+
+.recent.after-grid {
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+.recent h2 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.recent ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.recent-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 8px;
+}
+.recent-row:hover {
+  background: var(--subtle);
+}
+.recent-open {
+  --icon: 32px;
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 12px;
+  padding: 6px 8px;
+  color: var(--fg);
+  text-decoration: none;
+  border-radius: 8px;
+  outline: none;
 }
-.share-head h2 {
+.recent-open:focus-visible {
+  box-shadow: 0 0 0 2px var(--muted);
+}
+.recent-open .icon-tile {
+  border-radius: 24%;
+}
+.recent-open .icon-tile.monogram {
+  font-size: 14px;
+}
+.recent-text {
+  min-width: 0;
+  display: grid;
+}
+.recent-title,
+.recent-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recent-title {
+  font-size: 13px;
+  font-weight: 500;
+}
+.recent-meta {
+  font-size: 12px;
+  color: var(--muted);
+}
+.recent-add {
+  flex: none;
+  font-size: 12px;
+}
+.recent-more {
+  flex: none;
+  width: 28px;
+  justify-content: center;
+  padding: 0;
+  margin-right: 4px;
+}
+.recent-all {
+  margin-top: 4px;
+  font-size: 12px;
+}
+@media (hover: hover) {
+  .recent-add {
+    opacity: 0;
+  }
+  .recent-row:hover .recent-add,
+  .recent-add:focus-visible {
+    opacity: 1;
+  }
+}
+
+/* Sheets: an app's files, a folder, the folder picker, confirms. */
+.sheet {
+  width: min(420px, calc(100vw - 32px));
+}
+.sheet h2 {
   margin: 0;
   font-size: 16px;
 }
-.share-head img,
-.share-mono {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  flex: none;
+.sheet-text,
+.sheet-empty,
+.sheet-hint {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--muted);
 }
-.share-mono {
+.sheet-hint {
+  margin: 16px 0 0;
+  font-size: 12px;
+  text-align: center;
+}
+.sheet form {
+  margin-top: 20px;
+}
+.file-list {
+  list-style: none;
+  margin: 16px -8px 0;
+  padding: 0;
   display: grid;
-  place-items: center;
+  gap: 2px;
+}
+.file-list li {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+}
+.file-list li:hover {
   background: var(--subtle);
-  border: 1px solid var(--border);
-  font-weight: 600;
 }
-.share-head p {
-  margin: 0;
-}
-.share-verified {
+.file-open {
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px;
+  border: none;
+  border-radius: 8px;
+  background: none;
   color: var(--fg);
+  font-weight: 400;
+  text-align: left;
 }
-.share-unverified {
+.file-open:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--muted);
+}
+.file-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+}
+.file-meta {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+.file-delete {
+  flex: none;
+  width: 28px;
+  justify-content: center;
+  padding: 0;
+  margin-right: 4px;
+}
+.file-delete:hover {
   color: var(--danger);
 }
-.share-requests {
-  margin: 14px 0;
-  padding-left: 18px;
-  color: var(--muted);
-  display: grid;
-  gap: 4px;
+.sheet button.danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: #fff;
 }
-.share-actions {
+.folder-name {
+  width: 100%;
+  margin: -4px 0 0;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: center;
+}
+.folder-name:hover {
+  border-color: var(--border);
+}
+.folder-name:focus {
+  outline: none;
+  border-color: var(--muted);
+}
+.folder-grid {
+  --icon: 60px;
+  margin-top: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 20px 4px;
+}
+.picker-new {
   display: flex;
-  justify-content: flex-end;
   gap: 8px;
 }
-.share-actions .primary {
-  height: 28px;
-  padding: 0 14px;
+.picker-new input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
   border-radius: 6px;
-  border: 1px solid var(--fg);
-  background: var(--fg);
-  color: var(--bg);
-  cursor: pointer;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+.picker-new input:focus {
+  outline: none;
+  border-color: var(--muted);
 }

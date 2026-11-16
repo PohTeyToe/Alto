@@ -7,54 +7,37 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { flushSync } from "react-dom";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { AppIcon } from "../components/AppIcon";
+import { AppInfo } from "../components/AppInfo";
+import { ConfirmDialog, FolderPicker, FolderSheet, LauncherSheet, Menu, type MenuItem } from "../components/HomeSheets";
 import { useReorder } from "../components/useReorder";
+import { downloadApp, getApp, installFromUrl, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
+import { loadAccount } from "../lib/cloud";
 import {
-  installFromUrl,
-  listApps,
-  onAppsChanged,
-  publisherLabel,
-  removeApp,
-  setAppOrder,
-  sourceLabel,
-  type AppSummary,
-  appFileName,
-  downloadApp,
-} from "../lib/apps";
-import { markOpenStart, sandboxOrigin } from "../lib/sandbox";
+  deleteGrain,
+  getHome,
+  grainTitle,
+  keepGrain,
+  listGrains,
+  makeFolder,
+  moveToFolder,
+  newGrain,
+  onGrainsChanged,
+  removeFromHome,
+  setHome,
+  sortRecent,
+  type Grain,
+  type HomeEntry,
+} from "../lib/grains";
+import { eraseAppData, markOpenStart } from "../lib/sandbox";
 import { releaseLabel } from "../lib/swbn/release";
-import type { UpdateMode } from "../lib/swbn/updates";
-import {
-  channelOptions,
-  checkForUpdate,
-  currentChannel,
-  feedUrl,
-  installUpdate,
-  setChannel,
-  setUpdateMode,
-  takesUpdates,
-  updateMode,
-  updateStatus,
-} from "../lib/updates";
-
-function formatSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
-interface MenuState {
-  app: AppSummary;
-  x: number;
-  y: number;
-}
 
 /** Keyboard move mode, started from the menu's Move item. */
 interface MovingState {
   id: string;
   /** The order before the move, for Escape. */
-  original: AppSummary[];
+  original: HomeEntry[];
 }
 
 function moveTo<T>(items: T[], from: number, to: number): T[] {
@@ -72,56 +55,101 @@ function columnCount(grid: HTMLElement | null): number {
   return Math.max(1, items.filter((li) => li.offsetTop === top).length);
 }
 
+/** How long ago, tersely: "now", "5m", "3h", "2d", or a date. */
+export function ago(t: number, now = Date.now()): string {
+  const s = Math.max(0, (now - t) / 1000);
+  if (s < 60) return "now";
+  if (s < 3600) return `${Math.floor(s / 60)}m`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h`;
+  if (s < 7 * 86400) return `${Math.floor(s / 86400)}d`;
+  return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+const FROM_LABEL: Record<Grain["from"], string> = {
+  link: "From a link",
+  file: "Opened file",
+  new: "New",
+  home: "On Home",
+  migrated: "On Home",
+};
+
+/** Recent shows this many before "Show all". */
+const RECENT_MAX = 6;
+
+type Sheet =
+  | { kind: "launcher"; appId: string }
+  | { kind: "folder"; id: string; rename?: boolean }
+  | { kind: "info"; appId: string }
+  | { kind: "pick-folder"; appId: string; grainId?: string }
+  | { kind: "confirm"; title: string; text: string; action: string; run: () => Promise<void> };
+
+const entryId = (e: HomeEntry) => e.id;
+
 export function Dashboard() {
-  const [apps, setApps] = useState<AppSummary[] | null>(null);
+  const [entries, setEntries] = useState<HomeEntry[] | null>(null);
+  const [apps, setApps] = useState<Map<string, AppSummary>>(new Map());
+  const [grains, setGrains] = useState<Grain[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [menu, setMenu] = useState<MenuState | null>(null);
-  const [infoId, setInfoId] = useState<string | null>(null);
-  // App info follows the live record, so update status changes show.
-  const info = apps?.find((a) => a.id === infoId) ?? null;
+  const [menu, setMenu] = useState<{ items: MenuItem[]; label: string; x: number; y: number } | null>(null);
+  const [sheet, setSheet] = useState<Sheet | null>(null);
   const [moving, setMoving] = useState<MovingState | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const [allRecent, setAllRecent] = useState(false);
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const closeMenu = useCallback(() => setMenu(null), []);
 
-  const saveOrder = useCallback((next: AppSummary[]) => {
-    setApps(next);
-    setAppOrder(next.map((a) => a.id)).catch((e: Error) =>
-      setError(`Could not save the order: ${e.message}`),
-    );
+  const saveOrder = useCallback((next: HomeEntry[]) => {
+    setEntries(next);
+    setHome(next).catch((e: Error) => setError(`Could not save the order: ${e.message}`));
   }, []);
 
-  const reorder = useReorder({
-    items: apps ?? [],
-    getId: (app) => app.id,
-    onLift: (app, x, y) => setMenu({ app, x, y }),
+  const grainsOfApp = useCallback((appId: string) => sortRecent(grains.filter((g) => g.app === appId)), [grains]);
+
+  const reorder = useReorder<HomeEntry>({
+    items: entries ?? [],
+    getId: entryId,
+    onLift: (entry, x, y) => openMenuFor(entry, x, y),
     onDragStart: closeMenu,
     onReorder: saveOrder,
+    // Drop an app onto another to make a folder, or onto a folder to add it.
+    canDropInto: (item) => item.type === "app",
+    onDropInto: (item, target) => {
+      if (item.type !== "app") return;
+      const done = target.type === "folder" ? moveToFolder(item.id, target.id) : makeFolder(item.id, target.id);
+      done.catch((e: Error) => setError(e.message));
+    },
   });
 
   useEffect(() => {
     let stale = false;
     const refresh = () => {
-      // An install mid-drag waits for the drop.
+      // A change mid-drag waits for the drop.
       if (reorder.busy()) {
         window.setTimeout(refresh, 250);
         return;
       }
-      listApps().then(
-        // Apps open only from a share link are not on the home screen.
-        (list) => !stale && setApps(list.filter((a) => !a.temporary)),
+      Promise.all([getHome(), listApps(), listGrains()]).then(
+        ([home, list, all]) => {
+          if (stale) return;
+          setApps(new Map(list.map((a) => [a.id, a])));
+          setGrains(all);
+          setEntries(home);
+        },
         (e: Error) => setError(e.message),
       );
     };
     void refresh();
-    const off = onAppsChanged(refresh);
+    const offApps = onAppsChanged(refresh);
+    const offGrains = onGrainsChanged(refresh);
     return () => {
       stale = true;
-      off();
+      offApps();
+      offGrains();
     };
   }, [reorder]);
 
-  // /?install=<url> installs a bundle, for demos until the App Store exists.
+  // /?install=<url> puts an app on Home, for demos until the App Store exists.
   const installUrl = params.get("install");
   const handled = useRef(new Set<string>());
   useEffect(() => {
@@ -129,56 +157,51 @@ export function Dashboard() {
     setParams({}, { replace: true });
     if (handled.current.has(installUrl)) return;
     handled.current.add(installUrl);
-    installFromUrl(installUrl).catch((e: Error) =>
-      setError(`Could not install ${installUrl}: ${e.message}`),
-    );
+    installFromUrl(installUrl).catch((e: Error) => setError(`Could not install ${installUrl}: ${e.message}`));
   }, [installUrl, setParams]);
 
   // Keyboard move: arrows move the icon, Enter saves, Escape puts it back.
-  const links = useRef(new Map<string, HTMLAnchorElement>());
+  const links = useRef(new Map<string, HTMLElement>());
   const stepping = useRef(false);
   useLayoutEffect(() => {
     if (moving) links.current.get(moving.id)?.focus();
-  }, [moving, apps]);
+  }, [moving, entries]);
 
-  function startMove(app: AppSummary) {
-    if (!apps) return;
-    setMoving({ id: app.id, original: apps });
-    const i = apps.indexOf(app) + 1;
+  const nameOf = (e: HomeEntry) => (e.type === "folder" ? e.name : (apps.get(e.id)?.name ?? "App"));
+
+  function startMove(entry: HomeEntry) {
+    if (!entries) return;
+    setMoving({ id: entry.id, original: entries });
+    const i = entries.findIndex((e) => e.id === entry.id) + 1;
     setAnnouncement(
-      `Moving ${app.name}, position ${i} of ${apps.length}. Use the arrow keys, Enter to save, Escape to cancel.`,
+      `Moving ${nameOf(entry)}, position ${i} of ${entries.length}. Use the arrow keys, Enter to save, Escape to cancel.`,
     );
   }
 
   function finishMove(save: boolean) {
-    if (!moving || !apps) return;
-    const app = apps.find((a) => a.id === moving.id);
-    if (save) saveOrder(apps);
-    else setApps(moving.original);
+    if (!moving || !entries) return;
+    const entry = entries.find((e) => e.id === moving.id);
+    if (save) saveOrder(entries);
+    else setEntries(moving.original);
     setMoving(null);
-    setAnnouncement(app ? `${app.name} ${save ? "moved" : "not moved"}.` : "");
+    setAnnouncement(entry ? `${nameOf(entry)} ${save ? "moved" : "not moved"}.` : "");
   }
 
-  function onMoveKey(app: AppSummary, e: ReactKeyboardEvent) {
-    if (!apps || moving?.id !== app.id) return;
-    const from = apps.indexOf(app);
+  function onMoveKey(entry: HomeEntry, e: ReactKeyboardEvent) {
+    if (!entries || moving?.id !== entry.id) return;
+    const from = entries.findIndex((x) => x.id === entry.id);
     const cols = columnCount(reorder.gridRef.current);
-    const step: Record<string, number> = {
-      ArrowLeft: -1,
-      ArrowRight: 1,
-      ArrowUp: -cols,
-      ArrowDown: cols,
-    };
+    const step: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols };
     if (e.key in step) {
       e.preventDefault();
-      const to = Math.min(apps.length - 1, Math.max(0, from + step[e.key]));
+      const to = Math.min(entries.length - 1, Math.max(0, from + step[e.key]));
       if (to === from) return;
       // React may move the focused node; don't treat that blur as leaving.
       stepping.current = true;
-      flushSync(() => setApps(moveTo(apps, from, to)));
-      links.current.get(app.id)?.focus();
+      flushSync(() => setEntries(moveTo(entries, from, to)));
+      links.current.get(entry.id)?.focus();
       stepping.current = false;
-      setAnnouncement(`${app.name}, position ${to + 1} of ${apps.length}.`);
+      setAnnouncement(`${nameOf(entry)}, position ${to + 1} of ${entries.length}.`);
     } else if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       finishMove(true);
@@ -190,6 +213,94 @@ export function Dashboard() {
     }
   }
 
+  // --- Actions
+
+  const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
+
+  /** A launcher with one file opens it; otherwise its sheet lists them, with New. */
+  function openLauncher(appId: string) {
+    const list = grainsOfApp(appId);
+    if (list.length === 1) {
+      markOpenStart();
+      navigate(`/apps/${list[0].id}`);
+    } else setSheet({ kind: "launcher", appId });
+  }
+
+  async function makeNew(appId: string) {
+    const app = await getApp(appId);
+    if (!app) return;
+    const signedIn = (await loadAccount()).status === "signed-in";
+    const g = await newGrain(app, { signedIn });
+    markOpenStart();
+    navigate(`/apps/${g.id}`);
+  }
+
+  function confirmDeleteGrain(g: Grain) {
+    const app = apps.get(g.app);
+    const title = grainTitle(g, app);
+    setSheet({
+      kind: "confirm",
+      title: `Delete ${title}?`,
+      text:
+        g.kind === "cloud"
+          ? "It leaves this device. The shared room stays for its other members."
+          : "Its data on this device is deleted. This can't be undone.",
+      action: "Delete",
+      run: () => deleteGrain(g.id, eraseAppData),
+    });
+  }
+
+  function confirmRemoveApp(app: AppSummary) {
+    const n = grainsOfApp(app.id).length;
+    setSheet({
+      kind: "confirm",
+      title: `Remove ${app.name}?`,
+      text:
+        n > 1
+          ? `Its ${n} files and their data on this device are deleted. Shared rooms stay for their other members.`
+          : "Its data on this device is deleted. Shared rooms stay for their other members.",
+      action: "Remove",
+      run: () => removeFromHome(app.id, eraseAppData),
+    });
+  }
+
+  function openMenuFor(entry: HomeEntry, x: number, y: number) {
+    if (entry.type === "folder") {
+      setMenu({
+        label: entry.name,
+        x,
+        y,
+        items: [
+          { label: "Open", run: () => setSheet({ kind: "folder", id: entry.id }) },
+          { label: "Rename", run: () => setSheet({ kind: "folder", id: entry.id, rename: true }) },
+          { label: "Move", run: () => startMove(entry) },
+        ],
+      });
+      return;
+    }
+    const app = apps.get(entry.id);
+    if (!app) return;
+    setMenu({ label: app.name, x, y, items: appMenuItems(app, { onHome: true }) });
+  }
+
+  function appMenuItems(app: AppSummary, { onHome, inFolder }: { onHome: boolean; inFolder?: string }): MenuItem[] {
+    const entry = entries?.find((e) => e.id === app.id);
+    return [
+      { label: "New", run: () => void makeNew(app.id).catch(fail) },
+      { label: "Files", run: () => setSheet({ kind: "launcher", appId: app.id }) },
+      { label: "App info", run: () => setSheet({ kind: "info", appId: app.id }) },
+      { label: "Download", run: () => void downloadApp(app.id).catch((e: Error) => setError(`Could not save ${app.name}: ${e.message}`)) },
+      ...(onHome && entry && !inFolder ? [{ label: "Move", run: () => startMove(entry) }] : []),
+      { label: "Move to folder", run: () => setSheet({ kind: "pick-folder", appId: app.id }) },
+      { separator: true, label: "Remove", danger: true, run: () => confirmRemoveApp(app) },
+    ];
+  }
+
+  const recent = sortRecent(grains.filter((g) => !g.kept && apps.has(g.app)));
+  const shownRecent = allRecent ? recent : recent.slice(0, RECENT_MAX);
+  const folders = (entries ?? []).filter((e): e is Extract<HomeEntry, { type: "folder" }> => e.type === "folder");
+  const infoApp = sheet?.kind === "info" ? apps.get(sheet.appId) : undefined;
+
   return (
     <div className="home">
       {error && (
@@ -197,62 +308,92 @@ export function Dashboard() {
           {error}
         </p>
       )}
-      {apps && apps.length === 0 && (
-        <p className="home-empty">Drag an app file here.</p>
-      )}
-      {apps && apps.length > 0 && (
+      {entries && entries.length === 0 && recent.length === 0 && <p className="home-empty">Drag an app file here.</p>}
+      {entries && entries.length > 0 && (
         <ul className="app-grid" ref={reorder.gridRef}>
-          {apps.map((app) => (
-            <li key={app.id} data-id={app.id}>
-              <Link
-                ref={(el) => {
-                  if (el) links.current.set(app.id, el);
-                  else links.current.delete(app.id);
-                }}
-                to={`/apps/${app.id}`}
-                className={`app-icon${moving?.id === app.id ? " is-moving" : ""}`}
-                draggable={false}
-                aria-describedby={moving?.id === app.id ? "move-hint" : undefined}
-                aria-description={app.updates?.available ? "Update available" : undefined}
-                onDragStart={(e) => e.preventDefault()}
-                onClick={(e) => {
-                  if (reorder.consumeClick() || moving) {
-                    e.preventDefault();
-                    return;
+          {entries.map((entry) => {
+            const isMoving = moving?.id === entry.id;
+            const common = {
+              ref: (el: HTMLElement | null) => {
+                if (el) links.current.set(entry.id, el);
+                else links.current.delete(entry.id);
+              },
+              className: `app-icon${entry.type === "folder" ? " folder-icon" : ""}${isMoving ? " is-moving" : ""}`,
+              draggable: false,
+              "aria-describedby": isMoving ? "move-hint" : undefined,
+              onDragStart: (e: React.DragEvent) => e.preventDefault(),
+              onContextMenu: (e: React.MouseEvent<HTMLElement>) => {
+                e.preventDefault();
+                // A touch hold shows the menu itself, at the finger.
+                if (reorder.touchActive()) return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                // Keyboard-opened menus have no pointer position.
+                openMenuFor(entry, e.clientX || rect.left + rect.width / 2, e.clientY || rect.bottom);
+              },
+              onPointerDown: (e: React.PointerEvent) => {
+                if (moving) finishMove(true);
+                reorder.onPointerDown(entry.id, e);
+              },
+              onKeyDown: (e: ReactKeyboardEvent) => onMoveKey(entry, e),
+              onBlur: () => {
+                if (isMoving && !stepping.current) finishMove(true);
+              },
+            };
+            if (entry.type === "folder") {
+              const inside = entry.apps.map((id) => apps.get(id)).filter((a): a is AppSummary => !!a);
+              return (
+                <li key={entry.id} data-id={entry.id}>
+                  <button
+                    {...common}
+                    type="button"
+                    aria-label={`${entry.name}, folder, ${inside.length} apps`}
+                    onClick={() => {
+                      if (reorder.consumeClick() || moving) return;
+                      setSheet({ kind: "folder", id: entry.id });
+                    }}
+                  >
+                    <span className="icon-tile folder-tile" aria-hidden>
+                      {inside.slice(0, 4).map((a) => (
+                        <AppIcon key={a.id} name={a.name} icon={a.icon} appKey={a.key} />
+                      ))}
+                    </span>
+                    <span className="app-label">{entry.name}</span>
+                  </button>
+                </li>
+              );
+            }
+            const app = apps.get(entry.id);
+            if (!app) return null;
+            const own = grainsOfApp(app.id);
+            return (
+              <li key={entry.id} data-id={entry.id}>
+                <Link
+                  {...common}
+                  to={`/apps/${own[0]?.id ?? app.id}`}
+                  aria-description={
+                    [app.updates?.available && "Update available", own.length !== 1 && `${own.length} files`]
+                      .filter(Boolean)
+                      .join(", ") || undefined
                   }
-                  markOpenStart();
-                }}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  // A touch hold shows the menu itself, at the finger.
-                  if (reorder.touchActive()) return;
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  // Keyboard-opened menus have no pointer position.
-                  const x = e.clientX || rect.left + rect.width / 2;
-                  const y = e.clientY || rect.bottom;
-                  setMenu({ app, x, y });
-                }}
-                onPointerDown={(e) => {
-                  if (moving) finishMove(true);
-                  reorder.onPointerDown(app.id, e);
-                }}
-                onKeyDown={(e) => onMoveKey(app, e)}
-                onBlur={() => {
-                  if (moving?.id === app.id && !stepping.current) finishMove(true);
-                }}
-              >
-                <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
-                {app.updates?.available && (
-                  <span
-                    className="update-badge"
-                    aria-hidden="true"
-                    title={`Update available: ${releaseLabel(app.updates.available)}`}
-                  />
-                )}
-                <span className="app-label">{app.name}</span>
-              </Link>
-            </li>
-          ))}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    if (reorder.consumeClick() || moving) return;
+                    openLauncher(app.id);
+                  }}
+                >
+                  <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
+                  {app.updates?.available && (
+                    <span
+                      className="update-badge"
+                      aria-hidden="true"
+                      title={`Update available: ${releaseLabel(app.updates.available)}`}
+                    />
+                  )}
+                  <span className="app-label">{app.name}</span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
       <p id="move-hint" className="visually-hidden">
@@ -262,303 +403,129 @@ export function Dashboard() {
         {announcement}
       </p>
 
-      {menu && (
-        <AppMenu
-          {...menu}
-          onClose={closeMenu}
-          onInfo={() => setInfoId(menu.app.id)}
-          onDownload={() =>
-            void downloadApp(menu.app.id).catch((e: Error) => setError(`Could not save ${menu.app.name}: ${e.message}`))
-          }
-          onMove={() => startMove(menu.app)}
-          onRemove={() => void removeApp(menu.app.id)}
+      {recent.length > 0 && (
+        <section className={`recent${entries?.length ? " after-grid" : ""}`} aria-labelledby="recent-title">
+          <h2 id="recent-title">Recent</h2>
+          <ul>
+            {shownRecent.map((g) => {
+              const app = apps.get(g.app)!;
+              const title = grainTitle(g, app);
+              return (
+                <li key={g.id} className="recent-row" data-grain-id={g.id}>
+                  <Link className="recent-open" to={`/apps/${g.id}`} onClick={() => markOpenStart()}>
+                    <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
+                    <span className="recent-text">
+                      <span className="recent-title">{title}</span>
+                      <span className="recent-meta">
+                        {[title !== app.name && app.name, g.kind === "cloud" ? "Shared" : FROM_LABEL[g.from], ago(g.openedAt ?? g.createdAt)]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </span>
+                  </Link>
+                  <button className="ghost recent-add" onClick={() => void keepGrain(g.id).catch(fail)}>
+                    Add to Home
+                  </button>
+                  <button
+                    className="ghost recent-more"
+                    aria-label={`More for ${title}`}
+                    onClick={(e) => {
+                      const r = e.currentTarget.getBoundingClientRect();
+                      setMenu({
+                        label: title,
+                        x: r.right - 160,
+                        y: r.bottom + 4,
+                        items: [
+                          { label: "Move to folder", run: () => setSheet({ kind: "pick-folder", appId: g.app, grainId: g.id }) },
+                          { separator: true, label: "Delete", danger: true, run: () => confirmDeleteGrain(g) },
+                        ],
+                      });
+                    }}
+                  >
+                    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+                      <circle cx="3" cy="8" r="1.5" fill="currentColor" />
+                      <circle cx="8" cy="8" r="1.5" fill="currentColor" />
+                      <circle cx="13" cy="8" r="1.5" fill="currentColor" />
+                    </svg>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {recent.length > RECENT_MAX && (
+            <button className="ghost recent-all" onClick={() => setAllRecent((v) => !v)}>
+              {allRecent ? "Show less" : `Show all ${recent.length}`}
+            </button>
+          )}
+        </section>
+      )}
+
+      {menu && <Menu {...menu} onClose={closeMenu} />}
+      {infoApp && <AppInfo app={infoApp} onClose={() => setSheet(null)} />}
+      {sheet?.kind === "launcher" && apps.get(sheet.appId) && (
+        <LauncherSheet
+          app={apps.get(sheet.appId)!}
+          grains={grainsOfApp(sheet.appId)}
+          onClose={() => setSheet(null)}
+          onOpen={(g) => {
+            setSheet(null);
+            markOpenStart();
+            navigate(`/apps/${g.id}`);
+          }}
+          onNew={() => {
+            setSheet(null);
+            void makeNew(sheet.appId).catch(fail);
+          }}
+          onDelete={(g) => confirmDeleteGrain(g)}
         />
       )}
-      {info && <AppInfo app={info} onClose={() => setInfoId(null)} />}
-    </div>
-  );
-}
-
-function AppMenu({
-  app,
-  x,
-  y,
-  onClose,
-  onInfo,
-  onDownload,
-  onMove,
-  onRemove,
-}: MenuState & {
-  onClose: () => void;
-  onInfo: () => void;
-  onDownload: () => void;
-  onMove: () => void;
-  onRemove: () => void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ left: x, top: y });
-
-  useEffect(() => {
-    const el = ref.current!;
-    // Keep the menu on screen.
-    const { width, height } = el.getBoundingClientRect();
-    setPos({
-      left: Math.min(x, window.innerWidth - width - 8),
-      top: Math.min(y, window.innerHeight - height - 8),
-    });
-    el.querySelector("button")?.focus();
-    const onDown = (e: Event) => {
-      if (!el.contains(e.target as Node)) onClose();
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("pointerdown", onDown);
-    document.addEventListener("keydown", onKey);
-    window.addEventListener("blur", onClose);
-    return () => {
-      document.removeEventListener("pointerdown", onDown);
-      document.removeEventListener("keydown", onKey);
-      window.removeEventListener("blur", onClose);
-    };
-  }, [x, y, onClose]);
-
-  const item = (label: string, action: () => void, danger = false) => (
-    <button
-      role="menuitem"
-      className={danger ? "danger" : undefined}
-      onClick={() => {
-        onClose();
-        action();
-      }}
-    >
-      {label}
-    </button>
-  );
-
-  return (
-    <div
-      ref={ref}
-      className="menu"
-      role="menu"
-      aria-label={app.name}
-      style={{ left: pos.left, top: pos.top }}
-    >
-      {item("App info", onInfo)}
-      {item("Download", onDownload)}
-      {item("Move", onMove)}
-      <hr />
-      {item("Remove", onRemove, true)}
-    </div>
-  );
-}
-
-function AppInfo({ app, onClose }: { app: AppSummary; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
-  const origin = sandboxOrigin(app.key);
-  const publisher = publisherLabel(app);
-  const identity = app.sandbox?.identity;
-  return (
-    <dialog
-      ref={ref}
-      className="app-info"
-      aria-labelledby="app-info-title"
-      onClose={onClose}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) ref.current?.close();
-      }}
-    >
-      <div className="app-info-head">
-        <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
-        <div>
-          <h2 id="app-info-title">{app.name}</h2>
-          <p className={`app-publisher${publisher.verified ? " verified" : ""}`}>{publisher.text}</p>
-        </div>
-      </div>
-      {publisher.unsigned && (
-        <p className="notice" data-testid="unsigned-note">
-          No publisher signature. appOS signed it on this device so it can run in its own sandbox.
-        </p>
-      )}
-      {app.problem && (
-        <p className="error app-info-problem" role="alert">
-          {app.problem}
-        </p>
-      )}
-      {identity?.keysChanged && (
-        <p className="notice" role="status">
-          Keys changed: {app.bundleId} now lists different signing keys than when you installed it.
-        </p>
-      )}
-      <dl>
-        <dt>Source</dt>
-        <dd>
-          <code>{sourceLabel(app)}</code>
-        </dd>
-        <dt>Size</dt>
-        <dd>{formatSize(app.size)}</dd>
-        <dt>Installed</dt>
-        <dd>{new Date(app.addedAt).toLocaleString()}</dd>
-        {(app.version || app.build !== undefined) && (
-          <>
-            <dt>Version</dt>
-            <dd data-testid="app-version">{releaseLabel(app)}</dd>
-          </>
-        )}
-        <dt>DID</dt>
-        <dd>
-          <code title={`Origin: ${origin}`} data-origin={origin}>
-            {app.bundleId}
-          </code>
-        </dd>
-      </dl>
-      {takesUpdates(app) && <AppUpdates app={app} />}
-      <form method="dialog" className="app-info-actions">
-        <button
-          type="button"
-          className="ghost"
-          title={appFileName(app)}
-          onClick={() => void downloadApp(app.id)}
-        >
-          Download
-        </button>
-        <button className="ghost">Done</button>
-      </form>
-    </dialog>
-  );
-}
-
-const MODE_LABELS: Record<UpdateMode, string> = {
-  auto: "Automatic",
-  ask: "Ask first",
-  off: "Off",
-};
-
-/** App info's Updates section, for apps that name an update manifest. */
-function AppUpdates({ app }: { app: AppSummary }) {
-  const [busy, setBusy] = useState(false);
-  const u = app.updates;
-  const run = (fn: () => Promise<unknown>) => {
-    setBusy(true);
-    void fn().finally(() => setBusy(false));
-  };
-  return (
-    <section className="app-updates" aria-label="Updates">
-      <h3>Updates</h3>
-      <label className="app-updates-mode">
-        Install updates
-        <select
-          value={updateMode(app)}
-          onChange={(e) => void setUpdateMode(app.id, e.target.value as UpdateMode)}
-        >
-          {(Object.keys(MODE_LABELS) as UpdateMode[]).map((m) => (
-            <option key={m} value={m}>
-              {MODE_LABELS[m]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <ChannelPicker app={app} run={run} busy={busy} />
-      <p
-        className={`app-updates-status${u?.lastError && !u.available && !u.pending ? " error" : ""}`}
-        role="status"
-        data-testid="update-status"
-      >
-        {updateStatus(app)}
-      </p>
-      {u?.updated && (
-        <p className="app-updates-last" data-testid="update-last">
-          Updated to {releaseLabel(u.updated)}
-          {u.updated.from || u.updated.fromBuild !== undefined
-            ? ` from ${releaseLabel({ version: u.updated.from, build: u.updated.fromBuild })}`
-            : ""}{" "}
-          on {new Date(u.updated.at).toLocaleString()}.
-        </p>
-      )}
-      <div className="app-updates-actions">
-        {u?.available && (
-          <button disabled={busy} onClick={() => run(() => installUpdate(app.id))}>
-            Update to {releaseLabel(u.available)}
-          </button>
-        )}
-        <button
-          className="ghost"
-          disabled={busy}
-          onClick={() => run(() => checkForUpdate(app.id, { manual: true }))}
-        >
-          {busy ? "Checking…" : "Check for updates"}
-        </button>
-      </div>
-      <p className="app-updates-url">
-        From <code>{feedUrl(app)}</code>
-      </p>
-    </section>
-  );
-}
-
-const CUSTOM = "custom";
-
-/**
- * The channel picker: the channels the manifest declares (stable is
- * appos.update), plus "Custom feed URL…" for development. Every feed goes
- * through the same URL rules and install checks.
- */
-function ChannelPicker({ app, run, busy }: { app: AppSummary; run: (fn: () => Promise<unknown>) => void; busy: boolean }) {
-  const options = channelOptions(app);
-  const selected = currentChannel(app);
-  const [editing, setEditing] = useState(false);
-  const [url, setUrl] = useState(app.updates?.customFeed ?? "");
-  const showUrl = editing || selected === CUSTOM;
-  return (
-    <>
-      <label className="app-updates-mode">
-        Channel
-        <select
-          value={editing ? CUSTOM : selected}
-          disabled={busy}
-          onChange={(e) => {
-            const value = e.target.value;
-            if (value === CUSTOM) {
-              setEditing(true);
-              return;
-            }
-            setEditing(false);
-            run(() => setChannel(app.id, { channel: value }));
+      {sheet?.kind === "folder" &&
+        (() => {
+          const folder = folders.find((f) => f.id === sheet.id);
+          if (!folder) return null;
+          return (
+            <FolderSheet
+              folder={folder}
+              rename={sheet.rename}
+              apps={folder.apps.map((id) => apps.get(id)).filter((a): a is AppSummary => !!a)}
+              onClose={() => setSheet(null)}
+              onOpenApp={(id) => {
+                const list = grainsOfApp(id);
+                if (list.length === 1) setSheet(null);
+                openLauncher(id);
+              }}
+              onMenu={(app, x, y) => setMenu({ label: app.name, x, y, items: appMenuItems(app, { onHome: true, inFolder: folder.id }) })}
+              onError={fail}
+            />
+          );
+        })()}
+      {sheet?.kind === "pick-folder" && (
+        <FolderPicker
+          folders={folders}
+          onClose={() => setSheet(null)}
+          onPick={(folderId, name) => {
+            const { appId, grainId } = sheet;
+            setSheet(null);
+            void (async () => {
+              if (grainId) await keepGrain(grainId);
+              await moveToFolder(appId, folderId, name);
+            })().catch(fail);
           }}
-        >
-          {options.map((o) => (
-            <option key={o.name} value={o.name}>
-              {o.name[0].toUpperCase() + o.name.slice(1)}
-            </option>
-          ))}
-          <option value={CUSTOM}>Custom feed URL…</option>
-        </select>
-      </label>
-      {showUrl && (
-        <form
-          className="app-updates-feed"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setEditing(false);
-            run(() => setChannel(app.id, { customFeed: url }));
-          }}
-        >
-          <input
-            type="url"
-            aria-label="Feed URL"
-            placeholder="https://example.com/app/updates.json"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            required
-          />
-          <button className="ghost" disabled={busy}>
-            Use feed
-          </button>
-        </form>
+        />
       )}
-    </>
+      {sheet?.kind === "confirm" && (
+        <ConfirmDialog
+          title={sheet.title}
+          text={sheet.text}
+          action={sheet.action}
+          onClose={() => setSheet(null)}
+          onConfirm={() => {
+            const run = sheet.run;
+            setSheet(null);
+            void run().catch(fail);
+          }}
+        />
+      )}
+    </div>
   );
 }

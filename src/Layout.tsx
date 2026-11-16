@@ -6,13 +6,20 @@ import { AppIcon } from "./components/AppIcon";
 import { DropToInstall } from "./components/DropToInstall";
 import { PwaPrompts } from "./components/PwaPrompts";
 import { closeTab, lastUsedTab, reorderTabs, useTabInfo, useTabs } from "./lib/tabs";
-import { updateApp } from "./lib/apps";
 import { HomeTab } from "./components/HomeTab";
+import { OPEN_GRAIN } from "./lib/sandbox";
 import { AppHost, activeAppId } from "./pages/AppView";
 
 export function Layout() {
   const location = useLocation();
+  const navigate = useNavigate();
   const inApp = Boolean(activeAppId(location.pathname));
+  // An app asked for a new file of itself (appos.newGrain()): open it.
+  useEffect(() => {
+    const open = (e: Event) => navigate(`/apps/${(e as CustomEvent<string>).detail}`);
+    window.addEventListener(OPEN_GRAIN, open);
+    return () => window.removeEventListener(OPEN_GRAIN, open);
+  }, [navigate]);
   return (
     <div className="shell">
       <header className="header">
@@ -112,20 +119,6 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
         <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? id} />
         <span className="app-tab-name">{name}</span>
       </NavLink>
-      {info?.temporary && (
-        <button
-          className="app-tab-install"
-          title={`Add ${name} to your home screen. It keeps its data.`}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            void updateApp(id, { temporary: undefined }, { notify: true });
-          }}
-        >
-          Install
-        </button>
-      )}
       <button
         className="app-tab-close"
         aria-label={`Close ${name}`}

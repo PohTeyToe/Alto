@@ -90,9 +90,12 @@ test.describe("desktop", () => {
     await installApps(page);
     await icon(page, "Todo").click({ button: "right" });
     await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([
+      "New",
+      "Files",
       "App info",
       "Download",
       "Move",
+      "Move to folder",
       "Remove",
     ]);
     await page.getByRole("menuitem", { name: "Move", exact: true }).click();
@@ -181,9 +184,12 @@ test.describe("touch", () => {
     await page.waitForTimeout(600);
     await t.end();
     await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([
+      "New",
+      "Files",
       "App info",
       "Download",
       "Move",
+      "Move to folder",
       "Remove",
     ]);
     await expect(page).toHaveURL(/\/$/);
