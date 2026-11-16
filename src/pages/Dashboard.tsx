@@ -205,6 +205,7 @@ export function Dashboard() {
                 className={`app-icon${moving?.id === app.id ? " is-moving" : ""}`}
                 draggable={false}
                 aria-describedby={moving?.id === app.id ? "move-hint" : undefined}
+                aria-description={app.updates?.available ? "Update available" : undefined}
                 onDragStart={(e) => e.preventDefault()}
                 onClick={(e) => {
                   if (reorder.consumeClick() || moving) {
@@ -234,9 +235,11 @@ export function Dashboard() {
               >
                 <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
                 {app.updates?.available && (
-                  <span className="update-badge" title={`Update available: ${app.updates.available.version}`}>
-                    <span className="visually-hidden">Update available</span>
-                  </span>
+                  <span
+                    className="update-badge"
+                    aria-hidden="true"
+                    title={`Update available: ${app.updates.available.version}`}
+                  />
                 )}
                 <span className="app-label">{app.name}</span>
               </Link>

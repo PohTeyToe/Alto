@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { PRODUCT_NAME } from "../../name";
 
 const DID_JSON = `{
@@ -199,7 +200,8 @@ pnpm appos sign examples/todo --key todo.key --did did:web:simonfarshid.com:apps
       <p>
         Keys are written with mode 600. <code>appos sign</code> takes a folder (built first if
         it has a build script) or a <code>.wbn</code>, and signs with wbn-sign when it is
-        installed.
+        installed. To ship new versions to installed copies, see{" "}
+        <Link to="/docs/updates">Updates</Link>.
       </p>
 
       <h2>Apps of your own</h2>

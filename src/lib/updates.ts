@@ -313,32 +313,39 @@ export function installUpdate(id: string): Promise<CheckResult> {
  * and App info says why.
  */
 export async function appForLaunch(id: string): Promise<InstalledApp | undefined> {
-  const app = await getApp(id);
-  if (!app?.pendingBundle || !app.updates?.pending) return app;
-  await once(id, async () => {
-    const fresh = await getApp(id);
-    if (!fresh?.pendingBundle) return { status: "none" };
-    const bundle = fresh.pendingBundle;
-    try {
-      const staged = await stage(fresh, bundle, true);
-      await swapIn(fresh, bundle, staged);
-      return { status: "updated", version: staged.version };
-    } catch (error) {
-      await updateApp(id, { pendingBundle: undefined, updates: { pending: undefined } });
-      return recordFailure(id, error);
-    }
-  });
+  // A check may hold the app's lock; wait for it, then apply.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const app = await getApp(id);
+    if (!app?.pendingBundle || !app.updates?.pending) return app;
+    await once(id, async () => {
+      const fresh = await getApp(id);
+      if (!fresh?.pendingBundle) return { status: "none" };
+      const bundle = fresh.pendingBundle;
+      try {
+        const staged = await stage(fresh, bundle, true);
+        await swapIn(fresh, bundle, staged);
+        return { status: "updated", version: staged.version };
+      } catch (error) {
+        await updateApp(id, { pendingBundle: undefined, updates: { pending: undefined } });
+        return recordFailure(id, error);
+      }
+    });
+  }
   return getApp(id);
 }
 
 /** Checks every app that takes updates and is due, now and periodically. */
 export function startUpdateChecks(): () => void {
+  // Test hooks (e2e): turn the scan off, or make the interval short.
+  const hooks = globalThis as { __apposUpdateScan?: boolean; __apposUpdateIntervalMs?: number };
+  if (hooks.__apposUpdateScan === false) return () => {};
+  const interval = hooks.__apposUpdateIntervalMs ?? CHECK_INTERVAL_MS;
   let stopped = false;
   const scan = async () => {
     const apps = await listApps().catch(() => [] as AppSummary[]);
     for (const app of apps) {
       if (stopped) return;
-      const due = Date.now() - (app.updates?.lastCheck ?? 0) >= CHECK_INTERVAL_MS;
+      const due = Date.now() - (app.updates?.lastCheck ?? 0) >= interval;
       // Apps installed before updates existed have no updateUrl field yet.
       const unknown = !("updateUrl" in app);
       if (due && (takesUpdates(app) || unknown) && updateMode(app) !== "off") {
@@ -346,8 +353,8 @@ export function startUpdateChecks(): () => void {
       }
     }
   };
-  const first = setTimeout(() => void scan(), FIRST_SCAN_MS);
-  const timer = setInterval(() => void scan(), SCAN_MS);
+  const first = setTimeout(() => void scan(), Math.min(FIRST_SCAN_MS, interval));
+  const timer = setInterval(() => void scan(), Math.min(SCAN_MS, interval));
   return () => {
     stopped = true;
     clearTimeout(first);
@@ -355,9 +362,12 @@ export function startUpdateChecks(): () => void {
   };
 }
 
+/** An open's check waits this long, so it never competes with the launch. */
+const OPEN_CHECK_DELAY_MS = 2000;
+
 /** Called when an app is opened (a new tab, not selecting an open one). */
 export function checkOnOpen(id: string) {
-  void checkForUpdate(id);
+  setTimeout(() => void checkForUpdate(id), OPEN_CHECK_DELAY_MS);
 }
 
 /** Text for App info's update status. */

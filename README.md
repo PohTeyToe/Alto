@@ -40,6 +40,21 @@ pnpm sandbox    # sandbox on :10032 (<key>.localhost:10032 per app)
   --key <keyfile> [--did <did>]` writes a `.swbn` (the DID defaults to the
   manifest's `appos.did`, else the key's `did:key`); `pnpm appos origin
   <did>` prints the app's origin.
+- **Publish**: `pnpm appos publish <dir> --key <keyfile> [--did <did>] --out
+  <dir>` signs `<name>-<version>.swbn` into `--out` and adds it to
+  `updates.json` there (made if missing; `--force` replaces a version).
+
+## Updates
+
+Apps whose signed manifest has `"appos": { "update": "https://…/updates.json" }`
+are updated by appOS itself (`src/lib/updates.ts`, Docs page "Updates",
+`/docs/updates`). `updates.json` is `{ "versions": [{ "version", "src" }] }`
+(Chrome IWA style; `src` may be relative). appOS checks on app open, every
+6 hours while open, and from App info; it fetches through the app's sandbox
+origin, `/__appos/fetch-update`, and the sandbox runs the install checks on
+the bundle (`appos:stage` in `sandbox/src/boot.ts`) before appOS stores it.
+Closed apps update at once, open ones at their next launch. Per app: auto
+(default), ask, off.
 
 The relay token is created in `.appos-token` (gitignored) and printed when
 `pnpm dev` starts. The Docs app at `/docs/codex` has copy-paste setup for
@@ -59,7 +74,10 @@ pnpm sandbox:deploy   # builds sandbox/dist, then wrangler deploy
   `auiusercontent.com` zone, static assets from `sandbox/dist`.
 - `sandbox/api.ts`: same-origin `/__appos/did?id=<did>` (fetches did:web
   and did:plc documents: HTTPS, no redirects, JSON, 64 KB, 5 s, cached
-  60 s) and `/__appos/dns` (DoH for `_appos` TXT; unused for now).
+  60 s), `/__appos/fetch-update?type=manifest|bundle&url=…` (update
+  manifests and bundles for allowed dashboards only: HTTPS on 443 to a
+  public host, no redirects, 256 KB / 32 MB, 10 s / 60 s, served inert) and
+  `/__appos/dns` (DoH for `_appos` TXT; unused for now).
 - `sandbox/worker.ts`: adds `Service-Worker-Allowed: /` to `sw.js`,
   `Cache-Control: no-cache` to `sw.js` and the HTML pages, a CSP on the HTML
   pages, and long caching on the hashed assets. Paths with no file get
