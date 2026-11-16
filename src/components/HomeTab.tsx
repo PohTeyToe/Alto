@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router";
 import { notifications, signIn, signOut, useAccount, type AccountUser } from "../lib/cloud";
 import { isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
+import { AppIcon } from "./AppIcon";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
 
 type Notice = Awaited<ReturnType<typeof notifications>>[number];
@@ -39,6 +40,8 @@ export function HomeTab() {
     };
   }, [open]);
 
+  const toggle = () => (onHome ? setOpen((o) => !o) : navigate("/"));
+
   const close = (refocus = true) => {
     setOpen(false);
     if (refocus) button.current?.focus();
@@ -58,20 +61,23 @@ export function HomeTab() {
   };
 
   return (
-    <div className={`home-tab${onHome ? " active" : ""}`} ref={ref} onKeyDown={onKeyDown}>
+    // Built from the same parts as an app tab (src/Layout.tsx AppTab): the
+    // .app-tab box, an .app-tab-link with AppIcon + name, and the trailing
+    // .app-tab-close slot, which holds a chevron here instead of a ×.
+    <div className={`app-tab home-tab${onHome ? " active" : ""}`} ref={ref} onKeyDown={onKeyDown}>
       <button
         ref={button}
         className="app-tab-link home-tab-button"
         aria-haspopup={onHome ? "menu" : undefined}
         aria-expanded={onHome ? open : undefined}
         aria-current={onHome ? "page" : undefined}
-        onClick={() => (onHome ? setOpen((o) => !o) : navigate("/"))}
+        onClick={toggle}
       >
-        <span className="icon-tile" aria-hidden>
-          <img src="/icons/icon.svg" alt="" draggable={false} />
-        </span>
+        <AppIcon name={PRODUCT_NAME} icon="/icons/icon.svg" appKey="appos" />
         <span className="app-tab-name">{PRODUCT_NAME}</span>
-        <svg className="home-tab-chevron" viewBox="0 0 10 10" width="20" height="20" aria-hidden>
+      </button>
+      <button className="app-tab-close home-tab-chevron" tabIndex={-1} aria-hidden onClick={toggle}>
+        <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden>
           <path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>

@@ -89,7 +89,7 @@ body {
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 2px;
   padding: var(--safe-top) max(16px, var(--safe-right)) 0 max(16px, var(--safe-left));
   border-bottom: 1px solid var(--border);
   overflow: hidden;
@@ -101,37 +101,17 @@ body {
 }
 
 .home-tab-button {
-  height: 100%;
-  padding: 0 8px;
+  /* An app-tab-link that's a button, not a link. */
   border: none;
   background: transparent;
-  color: inherit;
-  font-weight: 500;
+  font: inherit;
   cursor: pointer;
 }
 
-/* Same slot as an app tab's close button: always laid out, shown only on
-   Home or on hover, so the tab never changes width. */
+/* The chevron sits in the close button's slot (.app-tab-close) and follows
+   the same show/hide rules, so the tab never changes width. */
 .home-tab-chevron {
-  width: 20px;
-  height: 20px;
-  flex: none;
-  margin-right: -4px;
-  padding: 5px;
-  color: var(--muted);
-  opacity: 0;
-}
-
-.home-tab.active .home-tab-chevron,
-.home-tab:hover .home-tab-chevron,
-.home-tab-button:focus-visible .home-tab-chevron {
-  opacity: 1;
-}
-
-@media (hover: none) {
-  .home-tab.active .home-tab-chevron {
-    opacity: 1;
-  }
+  cursor: pointer;
 }
 
 .home-menu {

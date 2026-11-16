@@ -41,7 +41,7 @@ export const SANDBOX_BASE = TEMPLATE
 export const ACTIVE_FRAME = ".app-pane.active iframe.app-frame";
 export const appFrame = (page: Page) => page.frameLocator(ACTIVE_FRAME);
 /** The selected app tab in the header; it carries the app's test hooks. */
-export const activeTab = (page: Page) => page.locator(".app-tab.active");
+export const activeTab = (page: Page) => page.locator(".app-tabs .app-tab.active");
 /** The full-pane error of the app on screen. */
 export const appError = (page: Page) => page.locator(".app-pane.active [role=alert] p");
 /** An app's icon on the home screen (its tab link has the same name). */
@@ -64,7 +64,7 @@ export async function openMenu(page: Page) {
 }
 /** Closes the selected app tab. */
 export async function closeActiveTab(page: Page) {
-  await page.locator(".app-tab.active .app-tab-close").click();
+  await page.locator(".app-tabs .app-tab.active .app-tab-close").click();
 }
 
 /** Drops a file on the page the way a user would, through drag events. */

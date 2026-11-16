@@ -248,7 +248,7 @@ test("a closed app updates now; an open one at its next launch; data survives", 
   await openApp(page, NAME);
   await expectRunning(page, "1.1.0");
   // The sandbox already holds 1.1.0, so the open goes straight to the app.
-  await expect(page.locator(".app-tab.active")).toHaveAttribute("data-open-path", "direct");
+  await expect(page.locator(".app-tabs .app-tab.active")).toHaveAttribute("data-open-path", "direct");
 
   // Open: the update is verified and waits; the running app is untouched.
   await pub.publish("1.2.0", key);

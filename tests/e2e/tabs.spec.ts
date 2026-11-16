@@ -198,7 +198,7 @@ async function threeTabs(page: Page) {
 
 const st0 = (box: { x: number }) => box.x;
 
-const tabNames = (page: Page) => page.locator(".app-tab .app-tab-name").allTextContents();
+const tabNames = (page: Page) => page.locator(".app-tabs .app-tab .app-tab-name").allTextContents();
 
 async function centerOf(page: Page, name: string) {
   const box = (await tab(page, name).boundingBox())!;
@@ -243,7 +243,7 @@ test("dragging a tab reorders the app tabs; system tabs stay put; the order surv
     w.__xs = [];
     const t0 = performance.now();
     const sample = () => {
-      const blueTab = [...document.querySelectorAll<HTMLElement>(".app-tab")].find((t) => t.textContent?.includes("Blue"))!;
+      const blueTab = [...document.querySelectorAll<HTMLElement>(".app-tabs .app-tab")].find((t) => t.textContent?.includes("Blue"))!;
       w.__xs.push(blueTab.getBoundingClientRect().left);
       if (performance.now() - t0 < 700) requestAnimationFrame(sample);
     };
