@@ -25,13 +25,26 @@
   ],
   // No binding to the cloud: app origins have no path to a backend. Apps
   // reach theirs through the appos-cloud handle, relayed by the shell.
+  // Apps from a URL: /__appos/remote and /__appos/remote-manifest budgets
+  // (REMOTE_LIMITS in src/lib/remote.ts), per Cloudflare location. Over them: 429.
+  "ratelimits": [
+    // Per client IP + app host.
+    { "name": "REMOTE_CLIENT_LIMIT", "namespace_id": "4170101", "simple": { "limit": 120, "period": 60 } },
+    // Per app host, from everyone.
+    { "name": "REMOTE_HOST_LIMIT", "namespace_id": "4170102", "simple": { "limit": 600, "period": 60 } }
+  ],
   "observability": { "enabled": true },
   "env": {
     // Local integration and e2e runs: wrangler dev --env test (tests/cloud/).
     "test": {
       "name": "appos-sandbox-test",
       // The test dashboard runs on :10071, already in ALLOWED_PARENTS.
-      "routes": []
+      "routes": [],
+      // Bindings don't inherit into envs.
+      "ratelimits": [
+        { "name": "REMOTE_CLIENT_LIMIT", "namespace_id": "4170111", "simple": { "limit": 120, "period": 60 } },
+        { "name": "REMOTE_HOST_LIMIT", "namespace_id": "4170112", "simple": { "limit": 600, "period": 60 } }
+      ]
     }
   }
 }

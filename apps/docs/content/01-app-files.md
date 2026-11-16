@@ -25,7 +25,9 @@ An app doesn't have to be a bundle. "Open by URL…" in appOS's menu takes the a
 
 What works, and the limits:
 
-- **Files from its server.** Each path on the app's origin is fetched from the same path on its server, through the sandbox's proxy: GET only, https on port 443 to a public host, 25 MB per file, 20 s, redirects only on that server.
+- **Files from its server.** Each path on the app's origin is fetched from the same path on its server, through the sandbox's proxy: GET only, https on port 443 to a public host, 10 MB per file, 20 s, redirects only on that server.
+- **Web app files only.** HTML, JavaScript, CSS, JSON (manifests too), wasm, images and fonts. Other types (video, audio, plain text, archives, downloads) get 415; serve them from your server's own URL with CORS.
+- **Rate limits.** About 120 requests a minute from one visitor to one app server, and 600 a minute to one app server from everyone. Over that, requests get 429 for up to a minute.
 - **No cookies.** None are sent to the server, and none it sets are kept. Sign-in that relies on the server's cookies doesn't work.
 - **API calls** to relative URLs only work for GET. Call your API at its full `https://` URL, with CORS, for anything else.
 - **No appOS cloud backend.** Backends come only with signed bundles.

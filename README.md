@@ -173,8 +173,10 @@ pnpm sandbox:deploy   # builds sandbox/dist, then wrangler deploy
   `/__appos/remote?base=…&url=…` and `/__appos/remote-manifest?base=…`
   (apps from a URL, `src/lib/remote.ts`: only on the origin whose label is
   the hash of `base`, only from that server, GET, no cookies, same-origin
-  redirects, 25 MB, 20 s, served inert; the manifest one for allowed
-  dashboards) and `/__appos/dns` (DoH for `_appos` TXT; unused for now).
+  redirects, web app file types only (415), 10 MB, 20 s, served inert,
+  rate limited per client IP + host (120/min) and per host (600/min) with
+  the `REMOTE_CLIENT_LIMIT` / `REMOTE_HOST_LIMIT` bindings (429); the
+  manifest one for allowed dashboards) and `/__appos/dns` (DoH for `_appos` TXT; unused for now).
   The service worker serves an app from a URL by fetching each path
   through `/__appos/remote`; the boot page (`appos:remote`) checks the
   origin's label is the hash of that URL first.

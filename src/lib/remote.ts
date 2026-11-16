@@ -9,7 +9,7 @@ import { isPlatformHost, isPublicHost } from "./swbn/identity";
 /** Proxy limits (sandbox/api.ts). */
 export const REMOTE_LIMITS = {
   /** One response. */
-  maxBytes: 25 * 1024 * 1024,
+  maxBytes: 10 * 1024 * 1024,
   /** The manifest, and the page it is linked from. */
   manifestBytes: 256 * 1024,
   /** The icon the dashboard shows. */
@@ -17,7 +17,28 @@ export const REMOTE_LIMITS = {
   timeoutMs: 20_000,
   /** Redirects followed, on the app's own origin only. */
   redirects: 5,
+  /** Proxy requests a minute from one client IP to one app server (both endpoints). */
+  perClientPerMinute: 120,
+  /** Proxy requests a minute to one app server, from everyone. */
+  perHostPerMinute: 600,
 } as const;
+
+/**
+ * The content types the proxy serves (by MIME essence): what a web app's
+ * frontend is made of. Anything else is refused (415), so the proxy can't
+ * carry archives, media or other downloads.
+ */
+export function isAppContentType(type: string): boolean {
+  const essence = type.split(";")[0].trim().toLowerCase();
+  return (
+    /^text\/(html|css|javascript|ecmascript)$/.test(essence) ||
+    /^application\/(javascript|x-javascript|ecmascript|json|manifest\+json|wasm|xhtml\+xml)$/.test(essence) ||
+    /^application\/[\w.-]+\+json$/.test(essence) ||
+    /^image\/[\w.+-]+$/.test(essence) ||
+    /^font\/[\w.+-]+$/.test(essence) ||
+    /^application\/(font-woff2?|x-font-[\w.-]+|vnd\.ms-fontobject)$/.test(essence)
+  );
+}
 
 /**
  * The identity of an app at `raw`: https on 443, a public host that isn't

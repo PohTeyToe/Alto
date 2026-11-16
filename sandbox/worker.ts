@@ -3,11 +3,14 @@
 // the headers the boot page and service worker need. Paths with no file get
 // index.html, the "no app here" page, which tells appOS to boot the app.
 // Once the service worker is installed it answers app paths itself.
-import { handleApi } from "./api";
+import { handleApi, type RateLimiter } from "./api";
 import { ALLOWED_PARENTS, RESERVED_PREFIX } from "./src/config";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
+  /** Apps from a URL: per client IP + app host, and per app host (wrangler.jsonc). */
+  REMOTE_CLIENT_LIMIT?: RateLimiter;
+  REMOTE_HOST_LIMIT?: RateLimiter;
 }
 
 /**
@@ -46,7 +49,9 @@ export default {
         { status: 404, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } },
       );
     }
-    const api = handleApi(request);
+    const api = handleApi(request, undefined, {
+      remoteLimiters: { perClient: env.REMOTE_CLIENT_LIMIT, perHost: env.REMOTE_HOST_LIMIT },
+    });
     if (api) return api;
     const res = await env.ASSETS.fetch(request);
     const out = new Response(res.body, res);

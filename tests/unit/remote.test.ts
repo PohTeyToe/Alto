@@ -1,8 +1,8 @@
 // Apps from a URL (decision 17): the URL rules, and the sandbox's proxy
 // (sandbox/api.ts) with a fake upstream.
 import { describe, expect, it } from "vitest";
-import { fetchRemote, fetchRemoteManifest, manifestHref, pickIcon } from "../../sandbox/api";
-import { normalizeAppUrl } from "../../src/lib/remote";
+import { fetchRemote, fetchRemoteManifest, manifestHref, overRemoteLimit, pickIcon } from "../../sandbox/api";
+import { REMOTE_LIMITS, isAppContentType, normalizeAppUrl } from "../../src/lib/remote";
 import { labelForId, labelForUrl } from "../../src/lib/swbn/identity";
 
 const BASE = "https://notes.example.com/app/";
@@ -97,7 +97,7 @@ describe("the proxy", () => {
   it("follows redirects on the app's server only", async () => {
     const { fetcher } = upstream({
       [`${BASE}old`]: () => new Response(null, { status: 302, headers: { location: "/app/new" } }),
-      [`${BASE}new`]: () => new Response("here", { headers: { "content-type": "text/plain" } }),
+      [`${BASE}new`]: () => new Response("here", { headers: { "content-type": "text/css" } }),
       [`${BASE}away`]: () => new Response(null, { status: 302, headers: { location: "https://evil.example.com/" } }),
     });
     const ok = await fetchRemote(await at(BASE, { base: BASE, url: `${BASE}old` }), fetcher);
@@ -107,9 +107,134 @@ describe("the proxy", () => {
 
   it("caps response sizes", async () => {
     const { fetcher } = upstream({
-      [`${BASE}big`]: () => new Response("x", { headers: { "content-length": String(30 * 1024 * 1024) } }),
+      [`${BASE}big`]: () => new Response("x", { headers: { "content-type": "application/wasm", "content-length": String(30 * 1024 * 1024) } }),
     });
     expect((await fetchRemote(await at(BASE, { base: BASE, url: `${BASE}big` }), fetcher)).status).toBe(413);
+  });
+
+  it("caps files at 10 MB", async () => {
+    const big = new Uint8Array(REMOTE_LIMITS.maxBytes + 1);
+    const ok = new Uint8Array(REMOTE_LIMITS.maxBytes);
+    const { fetcher } = upstream({
+      [`${BASE}big.wasm`]: () => new Response(big, { headers: { "content-type": "application/wasm" } }),
+      [`${BASE}ok.wasm`]: () => new Response(ok, { headers: { "content-type": "application/wasm" } }),
+    });
+    expect(REMOTE_LIMITS.maxBytes).toBe(10 * 1024 * 1024);
+    expect((await fetchRemote(await at(BASE, { base: BASE, url: `${BASE}big.wasm` }), fetcher)).status).toBe(413);
+    expect((await fetchRemote(await at(BASE, { base: BASE, url: `${BASE}ok.wasm` }), fetcher)).status).toBe(200);
+  });
+
+  it("serves only web app file types", async () => {
+    for (const ok of [
+      "text/html; charset=utf-8",
+      "text/javascript",
+      "application/javascript",
+      "text/css",
+      "application/json",
+      "application/manifest+json",
+      "application/ld+json",
+      "application/wasm",
+      "image/png",
+      "image/svg+xml",
+      "font/woff2",
+      "application/font-woff",
+    ]) {
+      expect(isAppContentType(ok), ok).toBe(true);
+    }
+    for (const bad of ["", "application/octet-stream", "application/zip", "video/mp4", "audio/mpeg", "text/plain", "application/pdf", "text/html-ish"]) {
+      expect(isAppContentType(bad), bad).toBe(false);
+    }
+    let cancelled = false;
+    const { fetcher } = upstream({
+      [`${BASE}movie.mp4`]: () =>
+        new Response(
+          new ReadableStream({
+            cancel: () => void (cancelled = true),
+          }),
+          { headers: { "content-type": "video/mp4" } },
+        ),
+      [`${BASE}nothing`]: () => new Response(null, { status: 200 }),
+      [`${BASE}gone`]: () => new Response("not found", { status: 404, headers: { "content-type": "text/plain" } }),
+    });
+    const refused = await fetchRemote(await at(BASE, { base: BASE, url: `${BASE}movie.mp4` }), fetcher);
+    expect(refused.status).toBe(415);
+    expect(cancelled).toBe(true);
+    expect((await fetchRemote(await at(BASE, { base: BASE, url: `${BASE}nothing` }), fetcher)).status).toBe(415);
+    // An error of another type: its status, no body.
+    const gone = await fetchRemote(await at(BASE, { base: BASE, url: `${BASE}gone` }), fetcher);
+    expect(gone.status).toBe(200);
+    expect(gone.headers.get("x-appos-status")).toBe("404");
+    expect(gone.headers.get("x-appos-type")).toBe("text/plain");
+    expect(await gone.text()).toBe("");
+  });
+});
+
+describe("the rate limits", () => {
+  /** A fake Rate Limiting binding: `limit` requests per key. */
+  function limiter(limit: number) {
+    const counts = new Map<string, number>();
+    return {
+      keys: counts,
+      async limit({ key }: { key: string }) {
+        const n = (counts.get(key) ?? 0) + 1;
+        counts.set(key, n);
+        return { success: n <= limit };
+      },
+    };
+  }
+  const js = () => new Response("1", { headers: { "content-type": "text/javascript" } });
+
+  it("count each client IP per app host, and each app host", async () => {
+    const perClient = limiter(2);
+    const perHost = limiter(3);
+    const { calls, fetcher } = upstream({ [`${BASE}a.js`]: js });
+    const get = async (ip: string) =>
+      fetchRemote(await at(BASE, { base: BASE, url: `${BASE}a.js` }, { "sec-fetch-site": "same-origin", "cf-connecting-ip": ip }), fetcher, [], {
+        perClient,
+        perHost,
+      });
+    expect((await get("198.51.100.1")).status).toBe(200);
+    expect((await get("198.51.100.1")).status).toBe(200);
+    const over = await get("198.51.100.1");
+    expect(over.status).toBe(429);
+    expect(over.headers.get("retry-after")).toBe("60");
+    // Another client has its own budget, until the host's runs out.
+    expect((await get("198.51.100.2")).status).toBe(200);
+    expect((await get("198.51.100.2")).status).toBe(429);
+    expect([...perClient.keys.keys()]).toEqual(["198.51.100.1 notes.example.com", "198.51.100.2 notes.example.com"]);
+    expect([...perHost.keys.keys()]).toEqual(["notes.example.com"]);
+    // Nothing over a budget reaches the server.
+    expect(calls).toHaveLength(3);
+  });
+
+  it("are checked by overRemoteLimit, and a broken limiter doesn't block apps", async () => {
+    const req = new Request("https://x/", { headers: { "cf-connecting-ip": "203.0.113.9" } });
+    expect(await overRemoteLimit(req, BASE)).toBeUndefined();
+    const broken = { limit: async () => Promise.reject(new Error("down")) };
+    expect(await overRemoteLimit(req, BASE, { perClient: broken, perHost: broken })).toBeUndefined();
+    expect((await overRemoteLimit(req, BASE, { perHost: limiter(0) }))?.status).toBe(429);
+    // Refused requests aren't counted: no limiter call before the checks pass.
+    const perClient = limiter(10);
+    const { fetcher } = upstream({});
+    await fetchRemote(await at(BASE, { base: BASE, url: "https://evil.example.com/x" }), fetcher, [], { perClient });
+    expect(perClient.keys.size).toBe(0);
+  });
+
+  it("apply to the manifest endpoint too", async () => {
+    const { calls, fetcher } = upstream({});
+    const label = await labelForUrl(BASE);
+    const req = new Request(`https://${label}.apps.auiusercontent.com/__appos/remote-manifest?base=${encodeURIComponent(BASE)}`, {
+      headers: { origin: DASH },
+    });
+    const res = await fetchRemoteManifest(req, fetcher, [], [DASH], { perHost: limiter(0) });
+    expect(res.status).toBe(429);
+    expect(res.headers.get("access-control-allow-origin")).toBe(DASH);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("are the documented budgets", () => {
+    expect(REMOTE_LIMITS.perClientPerMinute).toBe(120);
+    expect(REMOTE_LIMITS.perHostPerMinute).toBe(600);
   });
 });
 

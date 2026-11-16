@@ -17,8 +17,10 @@
 //       its service worker to serve (inert; see fetchRemote).
 //   GET /__appos/remote-manifest?base=<app URL>
 //       Its name, start path and icon, for appOS dashboards (CORS).
+//   Both remote endpoints are rate limited per client IP and app server
+//   (RemoteLimiters, Workers Rate Limiting bindings in wrangler.jsonc).
 import { labelForUrl, parseDid } from "../src/lib/swbn/identity.ts";
-import { REMOTE_LIMITS, normalizeAppUrl, onAppServer } from "../src/lib/remote.ts";
+import { REMOTE_LIMITS, isAppContentType, normalizeAppUrl, onAppServer } from "../src/lib/remote.ts";
 import { BUNDLE_MAX_BYTES, MANIFEST_MAX_BYTES, checkUpdateUrl } from "../src/lib/swbn/updates.ts";
 import { ALLOWED_PARENTS, RESERVED_PREFIX, originLabel } from "./src/config.ts";
 
@@ -250,6 +252,57 @@ const INERT = {
   "Cache-Control": "no-store",
 };
 
+/** A Workers Rate Limiting binding (`ratelimits` in sandbox/wrangler.jsonc). */
+export interface RateLimiter {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
+/**
+ * The remote proxy's budgets: `perClient` is keyed on the client IP plus the
+ * app's host (REMOTE_LIMITS.perClientPerMinute), `perHost` on the host alone
+ * (REMOTE_LIMITS.perHostPerMinute). Missing ones don't limit (local runs).
+ */
+export interface RemoteLimiters {
+  perClient?: RateLimiter;
+  perHost?: RateLimiter;
+}
+
+/** 429 if this request is over a budget for the app at `base`; undefined if it may go on. */
+export async function overRemoteLimit(request: Request, base: string, limiters: RemoteLimiters = {}): Promise<Response | undefined> {
+  const host = new URL(base).host;
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  const checks: [RateLimiter | undefined, string][] = [
+    [limiters.perClient, `${ip} ${host}`],
+    [limiters.perHost, host],
+  ];
+  for (const [limiter, key] of checks) {
+    if (!limiter) continue;
+    let ok = true;
+    try {
+      ok = (await limiter.limit({ key })).success;
+    } catch {
+      // A limiter outage doesn't take apps down; the other limits still hold.
+    }
+    if (!ok) {
+      const res = json({ error: `too many requests for ${host}; try again in a minute` }, 429);
+      res.headers.set("Retry-After", "60");
+      return res;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * What the proxy does with an upstream answer, by its type: serve its body
+ * (an app's file type, see isAppContentType), pass on only the status (an
+ * error or bodiless answer of another type), or refuse it (415).
+ */
+export function remoteTypeRule(res: Response): "read" | "drop" | "refuse" {
+  if (isAppContentType(res.headers.get("content-type") ?? "")) return "read";
+  if (res.status < 200 || res.status >= 300 || res.status === 204) return "drop";
+  return "refuse";
+}
+
 const TYPE_RE = /^[\w.+-]+\/[\w.+-]+(\s*;\s*[\w-]+=("[^"\r\n]*"|[\w.+-]+))*$/;
 
 /**
@@ -276,6 +329,7 @@ async function getUpstream(
   fetcher: Fetch,
   accept: string,
   max: number,
+  typeRule?: (res: Response) => "read" | "drop" | "refuse",
 ): Promise<{ res: Response; bytes: Uint8Array; url: URL } | Response> {
   let at = target;
   for (let hop = 0; ; hop++) {
@@ -299,6 +353,15 @@ async function getUpstream(
       at = next;
       continue;
     }
+    const rule = typeRule?.(res) ?? "read";
+    if (rule !== "read") {
+      await res.body?.cancel().catch(() => {});
+      if (rule === "refuse") {
+        const type = res.headers.get("content-type")?.split(";")[0].trim() || "no type";
+        return json({ error: `${at.href} is ${type}; the proxy serves only web app files (HTML, JS, CSS, JSON, wasm, images, fonts)` }, 415);
+      }
+      return { res, bytes: new Uint8Array(), url: at };
+    }
     let bytes: Uint8Array | undefined;
     try {
       bytes = await readCapped(res, max);
@@ -317,9 +380,16 @@ async function getUpstream(
  * origin. The answer is inert (octet-stream, attachment, CSP sandbox); the
  * upstream status and type ride X-Appos-Status and X-Appos-Type, and the
  * service worker serves the body with them. No cookies go up, none come
- * back. Only same-origin requests from the app's own origin.
+ * back. Only same-origin requests from the app's own origin, only web app
+ * file types (isAppContentType; 415 otherwise), 10 MB, and within the rate
+ * limits (429).
  */
-export async function fetchRemote(request: Request, fetcher: Fetch = fetch, devOrigins: readonly string[] = []): Promise<Response> {
+export async function fetchRemote(
+  request: Request,
+  fetcher: Fetch = fetch,
+  devOrigins: readonly string[] = [],
+  limiters: RemoteLimiters = {},
+): Promise<Response> {
   const url = new URL(request.url);
   const origin = request.headers.get("origin");
   const site = request.headers.get("sec-fetch-site");
@@ -340,7 +410,9 @@ export async function fetchRemote(request: Request, fetcher: Fetch = fetch, devO
     return json({ error: "the proxy fetches only from the app's own server" }, 403);
   }
   target.hash = "";
-  const got = await getUpstream(base, target, fetcher, request.headers.get("accept") ?? "*/*", REMOTE_LIMITS.maxBytes);
+  const limited = await overRemoteLimit(request, base, limiters);
+  if (limited) return limited;
+  const got = await getUpstream(base, target, fetcher, request.headers.get("accept") ?? "*/*", REMOTE_LIMITS.maxBytes, remoteTypeRule);
   if (got instanceof Response) return got;
   const type = got.res.headers.get("content-type") ?? "";
   return new Response(got.bytes as BodyInit, {
@@ -398,6 +470,7 @@ export async function fetchRemoteManifest(
   fetcher: Fetch = fetch,
   devOrigins: readonly string[] = [],
   allowed: readonly string[] = ALLOWED_PARENTS,
+  limiters: RemoteLimiters = {},
 ): Promise<Response> {
   const url = new URL(request.url);
   const origin = request.headers.get("origin") ?? "";
@@ -409,6 +482,8 @@ export async function fetchRemoteManifest(
   };
   const base = await remoteBase(url, devOrigins);
   if (base instanceof Response) return answer(base);
+  const limited = await overRemoteLimit(request, base, limiters);
+  if (limited) return answer(limited);
   const page = await getUpstream(base, new URL(base), fetcher, "text/html", REMOTE_LIMITS.manifestBytes);
   if (page instanceof Response) return answer(page);
   if (!page.res.ok) return answer(json({ error: `${base} answered ${page.res.status}` }, 502));
@@ -487,7 +562,8 @@ export function handleApi(
   {
     devUpdateOrigins = [],
     devRemoteOrigins = [],
-  }: { devUpdateOrigins?: readonly string[]; devRemoteOrigins?: readonly string[] } = {},
+    remoteLimiters = {},
+  }: { devUpdateOrigins?: readonly string[]; devRemoteOrigins?: readonly string[]; remoteLimiters?: RemoteLimiters } = {},
 ): Promise<Response> | undefined {
   const url = new URL(request.url);
   if (request.method !== "GET") return undefined;
@@ -505,7 +581,7 @@ export function handleApi(
     });
   }
   if (url.pathname === FETCH_UPDATE_PATH) return fetchUpdate(request, fetcher, ALLOWED_PARENTS, devUpdateOrigins);
-  if (url.pathname === REMOTE_PATH) return fetchRemote(request, fetcher, devRemoteOrigins);
-  if (url.pathname === REMOTE_MANIFEST_PATH) return fetchRemoteManifest(request, fetcher, devRemoteOrigins);
+  if (url.pathname === REMOTE_PATH) return fetchRemote(request, fetcher, devRemoteOrigins, remoteLimiters);
+  if (url.pathname === REMOTE_MANIFEST_PATH) return fetchRemoteManifest(request, fetcher, devRemoteOrigins, ALLOWED_PARENTS, remoteLimiters);
   return undefined;
 }
