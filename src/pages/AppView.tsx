@@ -1,22 +1,73 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router";
-import { getApp, onAppsChanged, publisherLabel, sourceLabel, type InstalledApp, type VerifiedSummary } from "../lib/apps";
+import { Link, useLocation, useParams } from "react-router";
+import {
+  getApp,
+  listApps,
+  onAppsChanged,
+  publisherLabel,
+  sourceLabel,
+  type InstalledApp,
+  type VerifiedSummary,
+} from "../lib/apps";
 import { launch, sandboxOrigin, type OpenTiming } from "../lib/sandbox";
+import { closeTab, openTab, setTabInfo, useTabs } from "../lib/tabs";
 
-export function AppView() {
+/** The /apps/:id route: selects (or opens) that app's tab. The app itself
+ * runs in AppHost, which lives outside the routes. */
+export function AppRoute() {
   const { id } = useParams();
+  useEffect(() => {
+    if (id) openTab(id);
+  }, [id]);
+  return null;
+}
+
+/** The id of the app tab the route points at, if any. */
+export function activeAppId(pathname: string): string | undefined {
+  return /^\/apps\/([^/]+)$/.exec(pathname)?.[1];
+}
+
+/**
+ * Every open tab's app, each in its own iframe that stays alive while other
+ * tabs or pages show. Only the active tab is visible. Rendered by Layout, so
+ * route changes never unmount the frames; closing a tab does.
+ */
+export function AppHost() {
+  const tabs = useTabs();
+  const active = activeAppId(useLocation().pathname);
+
+  // Tabs of removed apps close.
+  useEffect(() => {
+    const prune = () =>
+      void listApps().then((apps) => {
+        const ids = new Set(apps.map((a) => a.id));
+        for (const t of tabs) if (!ids.has(t)) closeTab(t);
+      });
+    prune();
+    return onAppsChanged(prune);
+  }, [tabs]);
+
+  return (
+    <div className={`app-host${active ? " active" : ""}`} aria-hidden={active ? undefined : true}>
+      {tabs.map((id) => (
+        <AppPane key={id} id={id} active={id === active} />
+      ))}
+    </div>
+  );
+}
+
+function AppPane({ id, active }: { id: string; active: boolean }) {
   const [app, setApp] = useState<InstalledApp | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | undefined>(undefined);
-  const [takeover, setTakeover] = useState(false);
   const [generation, setGeneration] = useState(0);
+  const [takeover, setTakeover] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [timing, setTiming] = useState<OpenTiming | null>(null);
   const [identity, setIdentity] = useState<VerifiedSummary | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
-    if (!id) return;
     getApp(id).then((a) => setApp(a ?? null), (e: Error) => setError(e.message));
     // A push or promote can replace the bundle while the app is open: reload.
     return onAppsChanged(() => {
@@ -35,93 +86,96 @@ export function AppView() {
     setIdentity(null);
     const run = takeover;
     setTakeover(false);
-    return launch(frame.current, app, {
-      onError: (message, code) => {
-        setError(message);
-        setErrorCode(code);
+    return launch(
+      frame.current,
+      app,
+      {
+        onError: (message, code) => {
+          setError(message);
+          setErrorCode(code);
+        },
+        onAppLoaded: (t) => {
+          setTiming(t);
+          setLoaded(true);
+        },
+        onHide: () => setLoaded(false),
+        onIdentity: setIdentity,
       },
-      onAppLoaded: (t) => {
-        setTiming(t);
-        setLoaded(true);
-      },
-      onHide: () => setLoaded(false),
-      onIdentity: setIdentity,
-    }, { takeover: run });
+      { takeover: run },
+    );
     // `takeover` is read once per launch; a generation bump starts it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app, generation]);
 
-  if (app === null) {
-    return (
-      <div className="page">
-        <p className="muted">App not found. <Link to="/">Back to Dashboard</Link></p>
-      </div>
-    );
-  }
-
-  // The identity this open verified wins over what was stored before.
+  // What the header tab shows: name, icon, tooltip and test hooks.
   const verified = identity ?? app?.sandbox?.identity;
-  const publisher = app ? publisherLabel({ ...app, verifiedId: verified?.id }) : undefined;
+  useEffect(() => {
+    if (!app) return;
+    const origin = sandboxOrigin(app.key);
+    setTabInfo(id, {
+      name: app.name,
+      icon: app.icon,
+      appKey: app.key,
+      origin,
+      publisher: publisherLabel({ ...app, verifiedId: verified?.id }).text,
+      openMs: timing?.ms,
+      openPath: timing?.path,
+      error: error ?? undefined,
+      title: [
+        app.name,
+        publisherLabel({ ...app, verifiedId: verified?.id }).text,
+        `DID: ${app.bundleId}`,
+        `From: ${sourceLabel(app)}`,
+        `Origin: ${origin}`,
+        verified?.keysChanged && "Keys changed since install",
+        timing && `Opened in ${timing.ms} ms (${timing.path})`,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    });
+  }, [id, app, timing, verified, error]);
 
   return (
-    <div className="app-view">
-      <div className="app-bar">
-        <Link to="/" className="ghost">
-          ← Apps
-        </Link>
-        <span className="app-name">{app?.name ?? "…"}</span>
-        {app && (
-          <code
-            className="muted app-source"
-            title={[
-              `DID: ${app.bundleId}`,
-              `From: ${sourceLabel(app)}`,
-              `Origin: ${sandboxOrigin(app.key)}`,
-              verified?.keysChanged && "Keys changed since install",
-              timing && `Opened in ${timing.ms} ms (${timing.path})`,
-            ]
-              .filter(Boolean)
-              .join("\n")}
-            data-sandbox-origin={sandboxOrigin(app.key)}
-            data-open-ms={timing?.ms}
-            data-open-path={timing?.path}
-          >
-            {publisher?.text}
-          </code>
-        )}
-        <span className="spacer" />
-        {error && <span className="error">{error}</span>}
-        {errorCode === "keys-changed" && (
-          <button
-            className="ghost danger"
-            onClick={() => {
-              if (!confirm(`Replace ${app?.name ?? "this app"} with the version signed by the new key? Its data on this device will be erased.`)) return;
-              setTakeover(true);
-              setGeneration((g) => g + 1);
-            }}
-          >
-            Replace and erase data
-          </button>
-        )}
-        <button className="ghost" onClick={() => setGeneration((g) => g + 1)}>
-          Restart
-        </button>
-      </div>
-      <div className="app-stage">
-        {!loaded && (
-          <div className="app-loading" role="status">
+    <div className={`app-pane${active ? " active" : ""}`} data-app-id={id} inert={!active}>
+      {app === null ? (
+        <div className="app-message">
+          <p>This app is no longer installed.</p>
+          <Link className="ghost" to="/" onClick={() => closeTab(id)}>
+            Close tab
+          </Link>
+        </div>
+      ) : error ? (
+        <div className="app-message" role="alert">
+          <h2>{app?.name ?? "This app"} can't open</h2>
+          <p>{error}</p>
+          {errorCode === "keys-changed" && (
+            <button
+              className="danger"
+              onClick={() => {
+                if (!confirm(`Replace ${app?.name ?? "this app"} with the version signed by the new key? Its data on this device will be erased.`)) return;
+                setTakeover(true);
+                setGeneration((g) => g + 1);
+              }}
+            >
+              Replace and erase data
+            </button>
+          )}
+        </div>
+      ) : (
+        !loaded && (
+          <div className="app-message app-loading" role="status">
             Opening {app?.name ?? "app"}…
           </div>
-        )}
-        {app && (
-          <iframe
-            key={generation}
-            ref={frame}
-            className={`app-frame${loaded ? " loaded" : ""}`}
-            title={app.name}
-          />
-        )}
-      </div>
+        )
+      )}
+      {app && (
+        <iframe
+          key={generation}
+          ref={frame}
+          className={`app-frame${loaded && !error ? " loaded" : ""}`}
+          title={app.name}
+        />
+      )}
     </div>
   );
 }

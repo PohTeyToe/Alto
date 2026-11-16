@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { Layout } from "./Layout";
 import { Dashboard } from "./pages/Dashboard";
-import { AppView } from "./pages/AppView";
+import { AppRoute } from "./pages/AppView";
 import { DocsLayout } from "./pages/docs/DocsLayout";
 import { AppFiles } from "./pages/docs/AppFiles";
 import { Codex } from "./pages/docs/Codex";
@@ -18,7 +18,7 @@ createRoot(document.getElementById("root")!).render(
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
-          <Route path="apps/:id" element={<AppView />} />
+          <Route path="apps/:id" element={<AppRoute />} />
           <Route path="dev" element={<Dev />} />
           <Route path="dev/:id" element={<Dev />} />
           <Route path="docs" element={<DocsLayout />}>
