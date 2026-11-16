@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { appFrame, closeActiveTab, dropFile, goHome, homeIcon, openApp } from "./helpers";
+import { appFrame, closeActiveTab, dropFile, goHome, homeIcon, homeTab, openApp } from "./helpers";
 
 // The Docs app (apps/docs) is an ordinary signed app: the dashboard has no
 // docs of its own. 1) The committed release (public/apps/docs, served by the
@@ -31,7 +31,8 @@ test("the dashboard has no docs; the Docs app installs from its release feed", a
   await page.goto("/docs/signing");
   // Old docs links land on the home screen; there is no Docs tab.
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("navigation", { name: "System" }).getByRole("link")).toHaveText(["Dashboard", "Dev"]);
+  await expect(homeTab(page)).toBeVisible();
+  await expect(page.getByRole("tablist", { name: "Open apps" }).getByRole("tab")).toHaveCount(0);
 
   await page.goto(`/?install=${encodeURIComponent("/apps/docs/docs.swbn")}`);
   await expect(homeIcon(page, NAME)).toBeVisible();

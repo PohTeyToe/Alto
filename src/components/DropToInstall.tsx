@@ -5,7 +5,7 @@ import { consumeLaunchQueue } from "../lib/pwa";
 
 const INSTALL_FILES = "appos:install-files";
 
-/** Installs files the same way a drop does (the Dev tab's Upload button). */
+/** Installs files the same way a drop does (the Dev page's Upload button). */
 export function installFiles(files: File[]) {
   window.dispatchEvent(new CustomEvent<File[]>(INSTALL_FILES, { detail: files }));
 }

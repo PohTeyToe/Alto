@@ -6,9 +6,8 @@ import { AppIcon } from "./components/AppIcon";
 import { DropToInstall } from "./components/DropToInstall";
 import { PwaPrompts } from "./components/PwaPrompts";
 import { closeTab, lastUsedTab, reorderTabs, useTabInfo, useTabs } from "./lib/tabs";
-import { PRODUCT_NAME } from "./name";
 import { updateApp } from "./lib/apps";
-import { AccountButton } from "./components/Account";
+import { HomeTab } from "./components/HomeTab";
 import { AppHost, activeAppId } from "./pages/AppView";
 
 export function Layout() {
@@ -17,15 +16,8 @@ export function Layout() {
   return (
     <div className="shell">
       <header className="header">
-        <span className="brand">{PRODUCT_NAME}</span>
-        <nav className="nav" aria-label="System">
-          <NavLink to="/" end>
-            Dashboard
-          </NavLink>
-          <NavLink to="/dev">Dev</NavLink>
-        </nav>
+        <HomeTab />
         <AppTabs />
-        <AccountButton />
       </header>
       <main className={`main${inApp ? " in-app" : ""}`}>
         <Outlet />

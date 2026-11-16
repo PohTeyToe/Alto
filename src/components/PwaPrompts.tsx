@@ -1,16 +1,9 @@
 import { useEffect, useState } from "react";
-import {
-  applyUpdate,
-  dismissIosHint,
-  isIosSafari,
-  isStandalone,
-  promptInstall,
-  shouldShowIosHint,
-  usePwa,
-} from "../lib/pwa";
+import { applyUpdate, dismissIosHint, shouldShowIosHint, usePwa } from "../lib/pwa";
 import { PRODUCT_NAME } from "../name";
 
-const SHOW_IOS_HINT = "appos:show-ios-hint";
+/** Shows the iOS hint again (the Install appOS menu item, src/components/HomeTab.tsx). */
+export const SHOW_IOS_HINT = "appos:show-ios-hint";
 
 /** "Update available" when a new version is waiting, and the one-time iOS
  * Add to Home Screen hint. */
@@ -50,24 +43,6 @@ export function PwaPrompts() {
         </div>
       )}
     </>
-  );
-}
-
-/** "Install appOS" on the home screen: Chromium's install dialog, or the
- * iOS hint again. Hidden when installed or not installable. */
-export function InstallEntry() {
-  const { canInstall } = usePwa();
-  const ios = isIosSafari() && !isStandalone();
-  if (!canInstall && !ios) return null;
-  return (
-    <button
-      className="ghost"
-      onClick={() =>
-        canInstall ? void promptInstall() : window.dispatchEvent(new Event(SHOW_IOS_HINT))
-      }
-    >
-      Install {PRODUCT_NAME}
-    </button>
   );
 }
 

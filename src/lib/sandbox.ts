@@ -25,7 +25,7 @@ async function cloudRequest(app: InstalledApp, msg: Record<string, unknown>): Pr
       return { did, version: current.version ?? "0", hash: await bundleHash(current.bundle) };
     case "appos:cloud-token": {
       const acct = await loadAccount();
-      if (acct.status === "unavailable") throw new CloudError("unavailable", "The appOS cloud is not available on this dashboard.");
+      if (acct.status === "unavailable") throw new CloudError("unavailable", "The appOS cloud is not available here.");
       if (acct.status !== "signed-in") throw new CloudError("signed-out", "Sign in with assistant-ui first.");
       await ensureUploaded(did, current.bundle);
       const t = await appToken(did, msg.fresh === true);

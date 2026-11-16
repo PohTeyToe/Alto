@@ -47,9 +47,20 @@ export const appError = (page: Page) => page.locator(".app-pane.active [role=ale
 /** An app's icon on the home screen (its tab link has the same name). */
 export const homeIcon = (page: Page, name: string) =>
   page.locator(".home").getByRole("link", { name, exact: true });
-/** Back to the home screen through the Dashboard system tab. */
+/** appOS's own tab, first in the header: Home, and on Home its menu. */
+export const homeTab = (page: Page) => page.getByRole("button", { name: "appOS", exact: true });
+/** Back to the home screen through appOS's tab. */
 export async function goHome(page: Page) {
-  await page.getByRole("link", { name: "Dashboard", exact: true }).click();
+  if (new URL(page.url()).pathname !== "/") await homeTab(page).click();
+  await expect(page.locator(".home-tab")).toHaveClass(/active/);
+}
+/** Opens appOS's menu (Install appOS, the account, Dev), from anywhere. */
+export async function openMenu(page: Page) {
+  await goHome(page);
+  await homeTab(page).click();
+  const menu = page.getByRole("menu", { name: "appOS" });
+  await expect(menu).toBeVisible();
+  return menu;
 }
 /** Closes the selected app tab. */
 export async function closeActiveTab(page: Page) {
@@ -58,6 +69,8 @@ export async function closeActiveTab(page: Page) {
 
 /** Drops a file on the page the way a user would, through drag events. */
 export async function dropFile(page: Page, name: string, bytes: Uint8Array) {
+  // Right after a load the shell may not have mounted its drop listener yet.
+  await page.locator(".shell .header").waitFor();
   await page.evaluate(
     ({ name, b64 }) => {
       const bin = atob(b64);

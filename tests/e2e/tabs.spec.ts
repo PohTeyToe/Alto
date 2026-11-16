@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { BundleBuilder } from "wbn";
-import { ACTIVE_FRAME, appFrame, closeActiveTab, dropFile, goHome, homeIcon, iconlessBundle, installByDrop } from "./helpers";
+import { ACTIVE_FRAME, appFrame, closeActiveTab, dropFile, goHome, homeIcon, homeTab, iconlessBundle, installByDrop, openMenu } from "./helpers";
 
 const SHOTS = process.env.APPOS_SHOTS_DIR;
 
@@ -59,7 +59,8 @@ test("opened apps become tabs that keep their state, close, and come back after 
   expect(await handle!.evaluate(() => window.scrollY)).toBe(600);
 
   // Dev and back: still alive.
-  await page.getByRole("link", { name: "Dev", exact: true }).click();
+  await (await openMenu(page)).getByRole("menuitem", { name: "Dev" }).click();
+  await expect(page).toHaveURL(/\/dev$/);
   await expect(page.locator(".app-host")).not.toHaveClass(/active/);
   await tab(page, "Notes").getByRole("link").click();
   await expect(appFrame(page).getByLabel("Note")).toHaveValue("Typed before switching");
@@ -97,8 +98,9 @@ test("/apps/:id selects that tab; the system tabs stay separate", async ({ page 
   await page.goto(alphaUrl);
   await expect(tab(page, "Alpha")).toHaveAttribute("aria-selected", "true");
   await expect(tab(page, "Beta")).toHaveAttribute("aria-selected", "false");
-  // System tabs are their own nav, apart from the app tabs.
-  await expect(page.getByRole("navigation", { name: "System" }).getByRole("link")).toHaveText(["Dashboard", "Dev"]);
+  // appOS's own tab, then the app tabs; nothing else in the header.
+  await expect(page.locator(".header > *")).toHaveCount(2);
+  await expect(homeTab(page)).toBeVisible();
   await expect(page.getByRole("tablist", { name: "Open apps" }).getByRole("tab")).toHaveCount(2);
 });
 
@@ -265,7 +267,7 @@ test("dragging a tab reorders the app tabs; system tabs stay put; the order surv
   expect(await tabNames(page)).toEqual(["Blue", "Red", "Green"]);
   // The drag didn't select anything new: Blue was and is selected.
   await expect(tab(page, "Blue")).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("navigation", { name: "System" }).getByRole("link")).toHaveText(["Dashboard", "Dev"]);
+  await expect(homeTab(page)).toBeVisible();
 
   // A plain click still selects.
   await tab(page, "Green").getByRole("link").click();

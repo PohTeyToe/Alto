@@ -9,12 +9,13 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { packFiles } from "../../src/lib/pack";
 import { signBundle, type Signer } from "../../src/lib/swbn/integrity";
-import { dropFile } from "../e2e/helpers";
+import { dropFile, homeTab, openMenu } from "../e2e/helpers";
 import { DASHBOARD, didDocument, newSigner, sha512Hex } from "./apps";
 import { mockRoute } from "./client";
 import { innerBundle } from "../../src/lib/swbn/integrity";
 
 const DID = "did:web:simonfarshid.com:apps:draw";
+const PNG_1PX = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkaPhfDwAEhgGAWnkDKAAAAABJRU5ErkJggg==";
 const ROOT = resolve(import.meta.dirname, "../..");
 const DIST = join(ROOT, "examples/draw/dist");
 
@@ -75,9 +76,16 @@ async function completeSignIn(page: Page, who: string) {
 
 async function signIn(page: Page, who: string) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await (await openMenu(page)).getByRole("menuitem", { name: "Sign in with assistant-ui" }).click();
   await completeSignIn(page, who);
-  await expect(page.getByRole("button", { name: /^Account/ })).toBeVisible();
+  await expect(page.locator(".home")).toBeVisible();
+}
+
+/** The account in appOS's menu, its avatar or initial; the menu is left open. */
+async function account(page: Page) {
+  const menu = await openMenu(page);
+  await expect(menu.getByTestId("account-name")).toBeVisible();
+  return menu.getByTestId("avatar");
 }
 
 const frame = (page: Page) => page.frameLocator(".app-pane.active iframe.app-frame");
@@ -104,8 +112,17 @@ let link: string;
 
 test("Alice signs in, installs Draw, draws; a second tab sees the same board", async ({ browser }) => {
   alice = await newContext(browser);
+  // Alice's avatar loads from its own host (the page's CSP allows it).
+  await alice.route("https://avatars.mock.test/**", (route) =>
+    route.fulfill({ contentType: "image/png", body: Buffer.from(PNG_1PX, "base64") }),
+  );
   a1 = await alice.newPage();
   await signIn(a1, "alice");
+  const avatar = (await account(a1)).locator("img");
+  await expect(avatar).toHaveAttribute("src", "https://avatars.mock.test/alice.png");
+  await expect.poll(() => avatar.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1);
+  if (process.env.SCREENSHOT_DIR) await a1.screenshot({ path: join(process.env.SCREENSHOT_DIR, "menu-signed-in.png") });
+  await a1.keyboard.press("Escape");
   await dropFile(a1, "draw.swbn", swbn);
   await a1.locator(".home").getByRole("link", { name: "Draw", exact: true }).click();
   await expect(frame(a1).getByTestId("status")).toHaveText("connected", { timeout: 20_000 });
@@ -127,12 +144,23 @@ test("Bob, signed out, opens a share link without installing, signs in, joins an
   expect(link).toMatch(new RegExp(`^${DASHBOARD}/a/did%3Aweb%3Asimonfarshid\\.com%3Aapps%3Adraw/b-[a-z0-9]+\\?h=${hash}#k=[A-Za-z0-9_-]+$`));
 
   bob = await newContext(browser);
+  await bob.route("https://avatars.mock.test/**", (route) => route.abort());
   const b = await bob.newPage();
   await b.goto(link);
   // First open of an unknown app: who published it and what it asks for.
   const sheet = b.getByRole("dialog", { name: "Open Draw" });
   await expect(sheet.getByTestId("share-publisher")).toHaveText("by simonfarshid.com ✓");
   await expect(sheet).toContainText("Uses the appOS cloud");
+  // Centered in the page below the header, on a desktop and on a phone.
+  for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 760 }]) {
+    await b.setViewportSize(viewport);
+    const box = (await sheet.boundingBox())!;
+    const main = (await b.locator("main").boundingBox())!;
+    expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThan(4);
+    expect(Math.abs(box.y + box.height / 2 - (main.y + main.height / 2))).toBeLessThan(4);
+    if (process.env.SCREENSHOT_DIR) await b.screenshot({ path: join(process.env.SCREENSHOT_DIR, `share-sheet-${viewport.width}.png`) });
+  }
+  await b.setViewportSize({ width: 1280, height: 720 });
   await sheet.getByRole("button", { name: "Open" }).click();
   // Signed out: the app's own sheet asks to sign in.
   await frame(b).getByRole("button", { name: "Sign in with assistant-ui" }).click();
@@ -141,8 +169,14 @@ test("Bob, signed out, opens a share link without installing, signs in, joins an
   await expect.poll(() => strokes(b), { timeout: 30_000 }).toBe(2);
   await expect(b.locator(".app-tab.active .app-tab-install")).toBeVisible();
   // Not on the home screen.
-  await b.getByRole("link", { name: "Dashboard", exact: true }).click();
+  await homeTab(b).click();
   await expect(b.locator(".home").getByRole("link", { name: "Draw", exact: true })).toHaveCount(0);
+  // Bob's avatar fails to load: his initial instead of a broken image.
+  const avatar = await account(b);
+  await expect(avatar).toHaveText("B");
+  await expect(avatar.locator("img")).toHaveCount(0);
+  if (process.env.SCREENSHOT_DIR) await b.screenshot({ path: join(process.env.SCREENSHOT_DIR, "menu-avatar-fallback.png") });
+  await b.keyboard.press("Escape");
   await b.goBack();
 
   // Live both ways.
@@ -155,7 +189,7 @@ test("Bob, signed out, opens a share link without installing, signs in, joins an
   // Install keeps the same app (origin and data) and puts it on the home screen.
   await b.locator(".app-tab.active .app-tab-install").click();
   await expect(b.locator(".app-tab.active .app-tab-install")).toHaveCount(0);
-  await b.getByRole("link", { name: "Dashboard", exact: true }).click();
+  await homeTab(b).click();
   await expect(b.locator(".home").getByRole("link", { name: "Draw", exact: true })).toBeVisible();
 });
 

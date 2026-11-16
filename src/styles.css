@@ -95,18 +95,84 @@ body {
   overflow: hidden;
 }
 
-.brand {
-  font-weight: 600;
-  letter-spacing: -0.01em;
+/* appOS's own tab (src/components/HomeTab.tsx): Home, and on Home its menu. */
+.home-tab {
+  margin-left: -8px;
 }
 
-.nav {
+.home-tab-button {
+  height: 100%;
+  padding: 0 8px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.home-tab-chevron {
+  margin-left: -2px;
+  color: var(--muted);
+}
+
+.home-menu {
+  z-index: 30;
+  width: min(300px, calc(100vw - 24px));
+}
+
+.home-account {
+  padding: 8px 10px 0;
+}
+
+.home-account-head {
   display: flex;
-  flex: none;
-  gap: 4px;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
 }
 
-/* Open apps, after the system tabs. Scrolls sideways when there are more
+.home-account-head > div {
+  min-width: 0;
+}
+
+.home-account-head p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-account hr {
+  margin: 8px -6px 4px;
+}
+
+.home-menu .account-id button {
+  width: auto;
+  flex: none;
+  height: 24px;
+}
+
+/* The person's picture, or their initial. */
+.avatar {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--subtle);
+  color: var(--fg);
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Open apps, after appOS's own tab. Scrolls sideways when there are more
    than fit; the header itself never overflows. */
 .app-tabs {
   flex: 1;
@@ -173,7 +239,8 @@ body {
   border-color: var(--border);
 }
 
-.app-tab {
+.app-tab,
+.home-tab {
   --icon: 16px;
   flex: none;
   height: 30px;
@@ -184,12 +251,14 @@ body {
   color: var(--muted);
 }
 
-.app-tab:hover {
+.app-tab:hover,
+.home-tab:hover {
   color: var(--fg);
   background: var(--subtle);
 }
 
-.app-tab.active {
+.app-tab.active,
+.home-tab.active {
   color: var(--fg);
   background: var(--subtle);
   border-color: var(--border);
@@ -211,7 +280,8 @@ body {
   box-shadow: 0 0 0 2px var(--muted);
 }
 
-.app-tab .icon-tile {
+.app-tab .icon-tile,
+.home-tab .icon-tile {
   border-radius: 4px;
 }
 
@@ -266,9 +336,6 @@ body {
     padding-left: max(12px, var(--safe-left));
     padding-right: max(12px, var(--safe-right));
   }
-  .brand {
-    display: none;
-  }
   .app-tabs {
     margin-left: -8px;
     padding-left: 8px;
@@ -276,22 +343,6 @@ body {
   .app-tab-name {
     max-width: 96px;
   }
-}
-
-.nav a {
-  color: var(--muted);
-  text-decoration: none;
-  padding: 4px 8px;
-  border-radius: 6px;
-}
-
-.nav a:hover {
-  color: var(--fg);
-}
-
-.nav a.active {
-  color: var(--fg);
-  background: var(--subtle);
 }
 
 .main {
@@ -1261,58 +1312,12 @@ button.ghost.danger:hover {
   vertical-align: -2px;
 }
 
-.home-install {
-  display: flex;
-  justify-content: center;
-  margin-top: 40px;
-}
-
-.home-install button {
-  color: var(--muted);
-}
-
-/* --- Account (header) */
-.account,
-.account-signin {
-  margin-left: auto;
-  flex: none;
-}
-.account {
-  position: relative;
-}
-.account-button {
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid var(--border);
-  background: var(--subtle);
-  color: var(--fg);
-  font-weight: 600;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  cursor: pointer;
-}
-.account-button img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.account-menu {
-  position: absolute;
-  right: 0;
-  top: 36px;
-  z-index: 50;
-  width: min(300px, calc(100vw - 24px));
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg);
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.12);
-}
-.account-menu p {
+/* --- The account, in appOS's menu */
+.home-account p {
   margin: 0 0 6px;
+}
+.home-account-head p {
+  margin: 0;
 }
 .account-name {
   font-weight: 600;
@@ -1353,9 +1358,6 @@ button.ghost.danger:hover {
   color: var(--muted);
   font-size: 12px;
 }
-.account-signout {
-  margin-top: 8px;
-}
 
 /* --- An app opened from a link, not installed */
 .app-tab-install {
@@ -1371,8 +1373,10 @@ button.ghost.danger:hover {
 }
 
 /* --- /a/… share links */
+/* .main is a flex row: fill it, or the sheet sits at the left. */
 .share-open {
-  height: 100%;
+  flex: 1;
+  min-width: 0;
   display: grid;
   place-items: center;
   padding: 16px;

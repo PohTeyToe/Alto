@@ -39,7 +39,8 @@ const csp = (apps: string) =>
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    // https: for account avatars (Google, GitHub, …); connect-src allows as much.
+    "img-src 'self' data: blob: https:",
     // Install from URL fetches bundles from anywhere over https.
     `connect-src 'self' https: ${apps}`,
     `frame-src ${apps}`,

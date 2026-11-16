@@ -116,7 +116,7 @@ like any app.
 
 appOS is a PWA. iPhone: open it in Safari, Share, Add to Home Screen (it
 then gets persistent storage). Desktop Chrome or Edge: the install icon in
-the address bar, or Install appOS at the bottom of the home screen. Installed on Chromium, it opens
+the address bar, or Install appOS in the appOS menu (click the appOS tab on Home). Installed on Chromium, it opens
 `.swbn`/`.wbn` files (`file_handlers`, then the drop-to-install path).
 
 - `public/manifest.webmanifest`, icons in `public/icons/` (redraw with

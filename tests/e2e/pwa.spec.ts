@@ -1,7 +1,7 @@
 import { devices, expect, test, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { PREVIEW, PREVIEW_DIR, TODO_WBN, homeIcon } from "./helpers";
+import { PREVIEW, PREVIEW_DIR, TODO_WBN, homeIcon, homeTab, openMenu } from "./helpers";
 
 // appOS as an installable PWA, against a production build (`vite preview`;
 // see playwright.config.ts): the manifest, the service worker, offline and
@@ -127,7 +127,7 @@ test("appOS opens offline after the first visit, at any route", async ({ page })
   await page.context().setOffline(true);
   try {
     await page.reload();
-    await expect(page.getByRole("link", { name: "Dashboard", exact: true })).toBeVisible();
+    await expect(homeTab(page)).toBeVisible();
     await page.goto(`${PREVIEW}/dev`);
     await expect(page.getByRole("navigation", { name: "Dev apps" })).toBeAttached();
   } finally {
@@ -195,18 +195,24 @@ test("a bundle opened with installed appOS installs (launchQueue)", async ({ pag
   await expect(homeIcon(page, "Todo")).toBeVisible();
 });
 
-test("Install appOS on the home screen uses Chromium's install prompt", async ({ page }) => {
+test("Install appOS in appOS's menu uses Chromium's install prompt", async ({ page }) => {
   await page.goto(PREVIEW);
-  const install = page.getByRole("button", { name: "Install appOS" });
+  const menu = await openMenu(page);
+  const install = menu.getByRole("menuitem", { name: "Install appOS" });
   await expect(install).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
   await page.evaluate(() => {
     const e = new Event("beforeinstallprompt", { cancelable: true }) as Event & Record<string, unknown>;
     e.prompt = async () => void ((window as unknown as { __prompted: boolean }).__prompted = true);
     e.userChoice = Promise.resolve({ outcome: "accepted" });
     window.dispatchEvent(e);
   });
+  await homeTab(page).click();
   await install.click();
   expect(await page.evaluate(() => (window as unknown as { __prompted?: boolean }).__prompted)).toBe(true);
+  await homeTab(page).click();
+  await expect(menu.getByRole("menuitem", { name: "Dev" })).toBeVisible();
   await expect(install).toBeHidden();
 });
 
@@ -223,7 +229,7 @@ test.describe("iOS Safari", () => {
     await page.reload();
     await expect(page.locator(".header")).toBeVisible();
     await expect(hint).toBeHidden();
-    await page.getByRole("button", { name: "Install appOS" }).click();
+    await (await openMenu(page)).getByRole("menuitem", { name: "Install appOS" }).click();
     await expect(hint).toBeVisible();
   });
 

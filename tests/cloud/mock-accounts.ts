@@ -96,7 +96,10 @@ createServer(async (req, res) => {
         res.writeHead(200, { "content-type": "text/html" });
         return void res.end(LOGIN_PAGE(url.href));
       }
-      res.writeHead(302, { location: issuer.authorize(url.href, { sub, claims: { name: sub, email: `${sub}@test` } }) });
+      // An avatar on another host, like accounts' Google and GitHub pictures
+      // (tests answer or fail it with a browser route).
+      const claims = { name: sub, email: `${sub}@test`, picture: `https://avatars.mock.test/${encodeURIComponent(sub)}.png` };
+      res.writeHead(302, { location: issuer.authorize(url.href, { sub, claims }) });
       return void res.end();
     }
     if (url.pathname === "/api/auth/oauth2/end-session") {
