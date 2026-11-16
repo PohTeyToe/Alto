@@ -84,11 +84,15 @@ function AppPane({ id, active }: { id: string; active: boolean }) {
     );
     // A push or promote can replace the bundle while the app is open: reload.
     return onAppsChanged(() => {
-      void getApp(id).then((a) =>
-        setApp((current) => (current && a && current.hash === a.hash ? current : (a ?? null))),
-      );
+      void getApp(id).then((a) => {
+        setTemporary(a?.temporary === true);
+        setApp((current) => (current && a && current.hash === a.hash ? current : (a ?? null)));
+      });
     });
   }, [id]);
+  // Installing a temporary app changes only this; the app keeps running.
+  const [temporary, setTemporary] = useState(false);
+  useEffect(() => setTemporary(app?.temporary === true), [app]);
 
   useEffect(() => {
     if (!app || !frame.current) return;
@@ -135,7 +139,7 @@ function AppPane({ id, active }: { id: string; active: boolean }) {
       openMs: timing?.ms,
       openPath: timing?.path,
       error: error ?? undefined,
-      temporary: app.temporary === true,
+      temporary,
       title: [
         app.name,
         publisherLabel({ ...app, verifiedId: verified?.id }).text,
@@ -148,7 +152,7 @@ function AppPane({ id, active }: { id: string; active: boolean }) {
         .filter(Boolean)
         .join("\n"),
     });
-  }, [id, app, timing, verified, error]);
+  }, [id, app, timing, verified, error, temporary]);
 
   return (
     <div className={`app-pane${active ? " active" : ""}`} data-app-id={id} inert={!active}>

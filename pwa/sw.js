@@ -48,7 +48,8 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/__appos/") || url.pathname === "/sw.js") return;
+  // Sign-in and the cloud always go to the network.
+  if (url.pathname.startsWith("/__appos/") || url.pathname.startsWith("/api/") || url.pathname === "/sw.js") return;
 
   if (request.mode === "navigate") {
     event.respondWith(

@@ -22,6 +22,8 @@ interface Env {
   AUI_ISSUER?: string;
   /** The origin client's key (a secret the worker-key job writes). */
   AUI_ORIGIN_CLIENT_KEY?: string;
+  /** Tests: the local sandbox's app origins for the CSP (http://*.localhost:10072). */
+  APPOS_APPS_SRC?: string;
 }
 
 /** Production signs in only once the origin client's key is in place. */
@@ -29,20 +31,24 @@ function signInReady(env: Env) {
   return env.AUI_ENV !== "production" || Boolean(env.AUI_ORIGIN_CLIENT_KEY);
 }
 
-const CSP = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  // Install from URL fetches bundles from anywhere over https.
-  "connect-src 'self' https:",
-  "frame-src https://*.apps.auiusercontent.com",
-  "worker-src 'self' blob:",
-  "object-src 'none'",
-  "base-uri 'none'",
-  "form-action 'none'",
-  "frame-ancestors 'none'",
-].join("; ");
+/** App origins (production; the test env names its local sandbox in APPOS_APPS_SRC). */
+const APPS_SRC = "https://*.apps.auiusercontent.com";
+
+const csp = (apps: string) =>
+  [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    // Install from URL fetches bundles from anywhere over https.
+    `connect-src 'self' https: ${apps}`,
+    `frame-src ${apps}`,
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join("; ");
 
 let auth: ReturnType<typeof createAuth> | undefined;
 function authFor(env: Env) {
@@ -118,7 +124,7 @@ export default {
     h.set("Referrer-Policy", "strict-origin-when-cross-origin");
     h.set("X-Frame-Options", "DENY");
     if ((h.get("Content-Type") ?? "").startsWith("text/html")) {
-      h.set("Content-Security-Policy", CSP);
+      h.set("Content-Security-Policy", csp(env.APPOS_APPS_SRC ?? APPS_SRC));
       h.set("Cache-Control", "no-cache");
     } else if (pathname === "/sw.js" || pathname === "/manifest.webmanifest") {
       // The PWA's service worker and manifest: always checked for updates.

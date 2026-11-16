@@ -33,7 +33,7 @@
         "run_worker_first": true,
         "not_found_handling": "single-page-application"
       },
-      "vars": { "AUI_ENV": "test", "AUI_ISSUER": "http://localhost:10125" },
+      "vars": { "AUI_ENV": "test", "AUI_ISSUER": "http://localhost:10125", "APPOS_APPS_SRC": "http://*.localhost:10072" },
       "services": [{ "binding": "CLOUD", "service": "appos-cloud-test", "entrypoint": "ShellEntry" }]
     }
   }

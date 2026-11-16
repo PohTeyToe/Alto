@@ -420,7 +420,7 @@ function launchRoom(): { room: string; key: string } | undefined {
   return { room: decodeURIComponent(m[1]), key: m[2] };
 }
 
-const launched = launchRoom();
+let launched = launchRoom();
 
 export const appos = {
   /** Connects to the appOS cloud as the signed-in user. */
@@ -441,8 +441,12 @@ export const appos = {
     if (current?.upgrade) void fn(current.upgrade.from, current.upgrade.to);
     else void ready().catch(() => {});
   },
-  /** The room a share link opened this app with, if any. */
-  launchRoom: () => launched,
+  /** The room a share link opened this app with ({ room, key }), the first time it is asked. */
+  launchRoom() {
+    const l = launched;
+    launched = undefined;
+    return l;
+  },
   /** Names the app in the SDK's sheets. */
   setName(name: string) {
     appName = name;

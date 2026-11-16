@@ -7,6 +7,8 @@ import { COLORS, SIZES, type BoardCommands, type BoardState, type Stroke } from 
 appos.setName("Draw");
 
 const ROOM_KEY = "draw:room";
+/** The board a share link opened Draw with, read once. */
+const LINK = appos.launchRoom();
 const newRoomName = () => `b-${crypto.getRandomValues(new Uint32Array(2)).reduce((s, n) => s + n.toString(36), "")}`;
 
 type Phase =
@@ -22,7 +24,7 @@ function useBoardRoom(nonce: number): Phase {
     let dead = false;
     (async () => {
       const cloud = await appos.cloud();
-      const link = appos.launchRoom();
+      const link = nonce === 0 ? LINK : undefined;
       let name = link?.room ?? localStorage.getItem(ROOM_KEY) ?? newRoomName();
       if (nonce > 0 && !link) name = newRoomName();
       const room = cloud.room("Board", name);

@@ -24,8 +24,13 @@ export function cloudTransport<TState = unknown, TCommands extends Commands = Co
     ...options,
     url: `${instance.path}/sw`,
     headers: async ({ staleAuth }) => instance.headers(staleAuth),
-    fetch: async (input, init) => {
-      const res = await fetch(input, init);
+    // Every request, /frames included (Statewire sends only its lease
+    // there), carries the app token and build: the cloud checks both before
+    // anything reaches the instance.
+    fetch: async (input, init = {}) => {
+      const headers = new Headers(init.headers);
+      (await instance.headers()).forEach((v, k) => headers.set(k, v));
+      const res = await fetch(input, { ...init, headers });
       // Sign-in, update and approval problems get the SDK's own sheets.
       if (!res.ok && instance.cloud.ui && res.status !== 401) {
         try {

@@ -72,7 +72,9 @@ async function inspect(did: string, bytes: ArrayBuffer, origin: string): Promise
   try {
     await checkIdentity(did, signers, await labelForId(did), { fetcher: (u) => fetch(`${origin}${u}`) });
     verified = true;
-  } catch {
+  } catch (e) {
+    // Shown as "Unverified publisher"; the sandbox checks again before it runs anything.
+    console.warn("[appos] publisher check:", e instanceof Error ? e.message : e);
     verified = false;
   }
   const label = publisherLabel({ bundleId: did, sandbox: undefined, verifiedId: verified ? did : undefined });
@@ -93,15 +95,17 @@ export function ShareOpen() {
   const [candidate, setCandidate] = useState<Candidate | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    restoreReturnHash();
-  }, []);
-
   // The router has decoded the segment already; decode only if it hasn't.
   const did = rawDid.startsWith("did:") ? rawDid : decodeURIComponent(rawDid);
   const hint = new URLSearchParams(location.search).get("h") ?? undefined;
-  const key = /^#k=([A-Za-z0-9_-]{16,64})$/.exec(window.location.hash)?.[1];
-  const link = window.location.href;
+  // Back from sign-in, the #k the redirect dropped comes back first.
+  const [{ key, link }] = useState(() => {
+    restoreReturnHash();
+    return {
+      key: /^#k=([A-Za-z0-9_-]{16,64})$/.exec(window.location.hash)?.[1],
+      link: window.location.href,
+    };
+  });
 
   const go = (app: Pick<AppSummary, "id">) => {
     if (key && /^[A-Za-z0-9_-]{1,64}$/.test(room)) setStartPath(app.id, roomStartPath(room, key));
