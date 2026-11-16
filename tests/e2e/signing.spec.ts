@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { labelForId, didKeyFor } from "../../src/lib/swbn/identity";
 import { signBundle, webCryptoSigner, type Signer } from "../../src/lib/swbn/integrity";
 import { toMultikey } from "../../src/lib/swbn/keys";
+import { BundleBuilder } from "wbn";
 import { TODO_WBN, dropFile, iconlessBundle, openApp, originForLabel } from "./helpers";
 
 // Signed apps against whichever sandbox the dashboard uses (the deployed one
@@ -21,7 +22,7 @@ function didDocument(did: string, ...signers: Signer[]) {
   return {
     "@context": ["https://www.w3.org/ns/did/v1", "https://w3id.org/security/multikey/v1"],
     id: did,
-    verificationMethod: signers.map((s, i) => ({
+    assertionMethod: signers.map((s, i) => ({
       id: `${did}#k${i}`,
       type: "Multikey",
       controller: did,
@@ -70,7 +71,7 @@ test("a did:web app verifies through its DID document", async ({ page }) => {
   await expect(info.getByText("by appos-test.example.com ✓")).toBeVisible();
 });
 
-test("updates of a did:web app keep its data; rotated keys show a notice", async ({ page }) => {
+test("updates of a did:web app keep its data; a co-signed key rotation is accepted", async ({ page }) => {
   const did = "did:web:appos-test.example.com:apps:rotate";
   const first = await newSigner();
   const second = await newSigner();
@@ -85,9 +86,9 @@ test("updates of a did:web app keep its data; rotated keys show a notice", async
   await expect(frame.getByText("Kept across updates")).toBeVisible();
   await page.getByRole("link", { name: "← Apps" }).click();
 
-  // The publisher rotates to a new key and ships an update signed with it.
+  // The publisher moves to a new key; the old key co-signs the handover.
   listed = [second];
-  await dropFile(page, "todo-v2.swbn", await signBundle(todoWbn(), did, [second]));
+  await dropFile(page, "todo-v2.swbn", await signBundle(todoWbn(), did, [second, first]));
   await expect(page.getByRole("link", { name: "Todo", exact: true })).toHaveCount(1);
   await openApp(page);
   await expect(frame.getByText("Kept across updates")).toBeVisible();
@@ -96,6 +97,54 @@ test("updates of a did:web app keep its data; rotated keys show a notice", async
   await page.getByRole("link", { name: "Todo", exact: true }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "App info" }).click();
   await expect(page.getByRole("dialog").getByText(/^Keys changed/)).toBeVisible();
+});
+
+test("a new key nobody endorsed is blocked until the user replaces the app and erases its data", async ({ page }) => {
+  const did = "did:web:appos-test.example.com:apps:takeover";
+  const first = await newSigner();
+  const stranger = await newSigner();
+  let listed = [first];
+  await mockDid(page, did, () => didDocument(did, ...listed));
+  await page.goto("/");
+  await dropFile(page, "todo.swbn", await signBundle(todoWbn(), did, [first]));
+  await openApp(page);
+  const frame = page.frameLocator("iframe.app-frame");
+  await frame.getByLabel("New todo").fill("Erased by takeover");
+  await frame.getByRole("button", { name: "Add" }).click();
+  await expect(frame.getByText("Erased by takeover")).toBeVisible();
+  await page.getByRole("link", { name: "← Apps" }).click();
+
+  listed = [stranger];
+  await dropFile(page, "todo-new.swbn", await signBundle(todoWbn(), did, [stranger]));
+  await openApp(page);
+  await expect(page.locator(".app-bar .error")).toHaveText(/hasn't seen/);
+  page.once("dialog", (d) => void d.accept());
+  await page.getByRole("button", { name: "Replace and erase data" }).click();
+  await expect(frame.getByText("Drop a bundle into appOS")).toBeVisible();
+  await expect(frame.getByText("Erased by takeover")).toHaveCount(0);
+  await expect(page.locator(".app-bar .error")).toHaveCount(0);
+});
+
+function versioned(version: string, text: string) {
+  const b = new BundleBuilder("b2");
+  b.addExchange("/", 200, { "content-type": "text/html" }, `<!doctype html><link rel="manifest" href="/m.json"><title>Versions</title><p>${text}</p>`);
+  b.addExchange("/m.json", 200, { "content-type": "application/json" }, JSON.stringify({ name: "Versions", version }));
+  b.setPrimaryURL("/");
+  return b.createBundle();
+}
+
+test("an older version is refused after a newer one ran", async ({ page }) => {
+  const did = "did:web:appos-test.example.com:apps:versions";
+  const signer = await newSigner();
+  await mockDid(page, did, () => didDocument(did, signer));
+  await page.goto("/");
+  await dropFile(page, "v2.swbn", await signBundle(versioned("2.0", "version two"), did, [signer]));
+  await openApp(page, "Versions");
+  await expect(page.frameLocator("iframe.app-frame").getByText("version two")).toBeVisible();
+  await page.getByRole("link", { name: "← Apps" }).click();
+  await dropFile(page, "v1.swbn", await signBundle(versioned("1.9.9", "version one"), did, [signer]));
+  await openApp(page, "Versions");
+  await expect(page.locator(".app-bar .error")).toHaveText(/older than 2\.0.*Downgrades are refused/);
 });
 
 test("the shell refuses a tampered bundle at install", async ({ page }) => {
@@ -214,7 +263,6 @@ test.describe("the sandbox refuses what a malicious shell posts", () => {
   test("a bundle whose manifest declares another DID", async ({ page }) => {
     const signer = await newSigner();
     const did = didKeyFor(signer.key.raw);
-    const { BundleBuilder } = await import("wbn");
     const b = new BundleBuilder("b2");
     b.addExchange("/", 200, { "content-type": "text/html" }, '<link rel="manifest" href="/m.json"><title>M</title>');
     b.addExchange("/m.json", 200, { "content-type": "application/json" }, JSON.stringify({ appos: { did: WEB_DID } }));

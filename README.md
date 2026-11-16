@@ -1,9 +1,13 @@
 # appOS
 
-A web home screen that runs `.wbn` app bundles. Each app runs on its own
-sandbox origin, which `sandbox/` provides: a boot page at
-`/__appos/boot.html` and a service worker at `/__appos/sw.js` that serves the
-app's files from IndexedDB.
+A web home screen that runs signed app bundles (`.swbn`). Every app is a
+DID (`did:key`, `did:web` or `did:plc`) and runs on its own sandbox origin,
+`https://<base32(sha256(did))>.apps.auiusercontent.com`, which `sandbox/`
+provides: a boot page at `/__appos/boot.html` that verifies the signature
+and identity before storing a bundle, and a service worker at
+`/__appos/sw.js` that serves only verified bundles from IndexedDB. The rules
+are in `src/lib/swbn/identity.ts` and the Docs page "Signing and identity"
+(`/docs/signing`).
 
 ## Develop
 
@@ -27,9 +31,15 @@ pnpm sandbox    # sandbox on :10032 (<key>.localhost:10032 per app)
 - **MCP**: the dev server serves the same tools at `/__appos/mcp`
   (streamable HTTP, `Authorization: Bearer <token>`). Calls run in the
   newest open dashboard tab.
-- **Push**: `pnpm appos push <dir|file.wbn>` builds a folder if needed and
-  installs it in the open dashboard, or updates the app pushed from the same
-  slot. Other machines can fetch the CLI from `/__appos/cli.mjs`.
+- **Push**: `pnpm appos push <dir|file.wbn>` builds a folder if needed,
+  signs it with a per-folder key in `~/.config/appos/keys/` (its `did:key`)
+  and installs it in the open dashboard, or updates that app. Other
+  machines can fetch the CLI from `/__appos/cli.mjs`.
+- **Sign**: `pnpm appos keygen <keyfile> [--did did:web:…]` makes a key and
+  prints its `did:key` and a `did.json`; `pnpm appos sign <dir|file.wbn>
+  --key <keyfile> [--did <did>]` writes a `.swbn` (the DID defaults to the
+  manifest's `appos.did`, else the key's `did:key`); `pnpm appos origin
+  <did>` prints the app's origin.
 
 The relay token is created in `.appos-token` (gitignored) and printed when
 `pnpm dev` starts. The Docs app at `/docs/codex` has copy-paste setup for
@@ -47,13 +57,17 @@ pnpm sandbox:deploy   # builds sandbox/dist, then wrangler deploy
 
 - `sandbox/wrangler.jsonc`: route `*.apps.auiusercontent.com/*` on the
   `auiusercontent.com` zone, static assets from `sandbox/dist`.
+- `sandbox/api.ts`: same-origin `/__appos/did?id=<did>` (fetches did:web
+  and did:plc documents: HTTPS, no redirects, JSON, 64 KB, 5 s, cached
+  60 s) and `/__appos/dns` (DoH for `_appos` TXT; unused for now).
 - `sandbox/worker.ts`: adds `Service-Worker-Allowed: /` to `sw.js`,
   `Cache-Control: no-cache` to `sw.js` and the HTML pages, a CSP on the HTML
   pages, and long caching on the hashed assets. Paths with no file get
   `index.html`, the "no app here" page.
 - Allowed dashboards: `ALLOWED_PARENTS` in `sandbox/src/config.ts`. The boot
   page checks it and the worker turns it into CSP `frame-ancestors`. Add a
-  new dashboard origin there and redeploy.
+  new dashboard origin there and redeploy. The signature check, not this
+  list, is what protects each origin; test dashboards on :10071 are listed.
 
 Point a dashboard at the live sandbox with:
 
