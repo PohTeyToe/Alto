@@ -125,3 +125,34 @@ pnpm deploy:dashboard   # tsc, vite build with the live sandbox origin, wrangler
   server, `appos push` or token. The relay client never runs in a
   production build, and `/docs/codex` hides those sections. WebMCP and
   `window.appos` tools work, since they run in the page.
+
+## CI/CD
+
+Every push to `main` deploys production
+(`.github/workflows/deploy.yml`; also runs from the Actions tab).
+
+1. `test`: `pnpm typecheck`, `pnpm test`, then `pnpm test:e2e` in headless
+   Chromium against local servers (retries 2). Tests that need the
+   deployed sandbox skip. Failures upload `test-results/`.
+2. `deploy`, after `test` passes, one run at a time: `pnpm sandbox:deploy`,
+   then `pnpm deploy:dashboard`, then a check that
+   https://appos.assistant-ui.workers.dev and
+   `https://ci-smoke.apps.auiusercontent.com/__appos/boot.html` return 200.
+
+Repo settings:
+
+- Secret `CLOUDFLARE_API_TOKEN`: the `appos-ci-deploy` token. Scopes:
+  Workers Scripts Edit on the account, Workers Routes Edit on the
+  `auiusercontent.com` zone. Nothing else. Expires 2027-11-16.
+- Variable `CLOUDFLARE_ACCOUNT_ID`: `5c52327048f352f85fb041947c406ab4`.
+
+Roll back a bad deploy:
+
+```sh
+export CLOUDFLARE_ACCOUNT_ID=5c52327048f352f85fb041947c406ab4
+pnpm exec wrangler deployments list -c wrangler.dashboard.jsonc
+pnpm exec wrangler rollback <version-id> -c wrangler.dashboard.jsonc
+pnpm exec wrangler rollback <version-id> -c sandbox/wrangler.jsonc  # sandbox
+```
+
+Then revert the commit on `main`, or the next push deploys it again.
