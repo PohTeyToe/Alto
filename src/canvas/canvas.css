@@ -1,0 +1,311 @@
+/* The canvas window manager (Canvas.tsx). */
+
+:root {
+  --canvas-bg: #f4f4f3;
+  --canvas-dot: rgb(0 0 0 / 0.09);
+  --window-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.08);
+  --window-shadow-focus: 0 2px 4px rgb(0 0 0 / 0.08), 0 16px 48px rgb(0 0 0 / 0.14);
+  --window-ring: rgb(0 0 0 / 0.1);
+  --window-ring-focus: rgb(0 0 0 / 0.28);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas-bg: #050505;
+    --canvas-dot: rgb(255 255 255 / 0.08);
+    --window-shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 24px rgb(0 0 0 / 0.5);
+    --window-shadow-focus: 0 2px 4px rgb(0 0 0 / 0.6), 0 16px 48px rgb(0 0 0 / 0.7);
+    --window-ring: rgb(255 255 255 / 0.1);
+    --window-ring-focus: rgb(255 255 255 / 0.3);
+  }
+}
+
+.main.on-canvas {
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  background-color: var(--canvas-bg);
+  /* A dot grid that moves and scales with the camera. */
+  background-image: radial-gradient(circle at 1px 1px, var(--canvas-dot) 1px, transparent 1.2px);
+  background-size: var(--grid) var(--grid);
+  background-position: var(--gx) var(--gy);
+  z-index: 1;
+}
+
+.canvas.hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.canvas.gesturing {
+  cursor: grabbing;
+}
+
+.canvas-world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+.canvas-world.flying {
+  transition: transform 320ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.canvas-window {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 0 0 10px 10px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--window-ring), var(--window-shadow);
+}
+
+.canvas-window.focused {
+  box-shadow: 0 0 0 1px var(--window-ring-focus), var(--window-shadow-focus);
+}
+
+/* Above the rect, so the app keeps its size; scales up when zoomed out so
+   names stay readable. */
+.canvas-window-title {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  width: calc(100% / var(--chrome, 1));
+  height: 36px;
+  transform: scale(var(--chrome, 1));
+  transform-origin: bottom left;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px 0 10px;
+  border-radius: 10px 10px 0 0;
+  background: var(--subtle);
+  box-shadow: 0 0 0 1px var(--window-ring);
+  color: var(--muted);
+  font-size: 13px;
+  cursor: grab;
+  --icon: 18px;
+}
+
+.canvas-window.focused .canvas-window-title {
+  color: var(--fg);
+  box-shadow: 0 0 0 1px var(--window-ring-focus);
+}
+
+.canvas-window-title:active {
+  cursor: grabbing;
+}
+
+.canvas-window-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.canvas-window-close {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.canvas-window-close:hover {
+  background: var(--border);
+  color: var(--fg);
+}
+
+.canvas-window-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  border-radius: 0 0 10px 10px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.home-window .canvas-window-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* App panes fill their window and are always shown there. */
+.canvas-window .app-pane.windowed {
+  visibility: visible;
+}
+
+.app-pane.windowed .app-frame.loaded {
+  visibility: visible !important;
+}
+
+.canvas-window-shield {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  cursor: default;
+}
+
+.canvas-resize {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  z-index: 6;
+}
+
+.canvas-resize.nw {
+  left: -9px;
+  top: -45px;
+  cursor: nwse-resize;
+}
+
+.canvas-resize.ne {
+  right: -9px;
+  top: -45px;
+  cursor: nesw-resize;
+}
+
+.canvas-resize.sw {
+  left: -9px;
+  bottom: -9px;
+  cursor: nesw-resize;
+}
+
+.canvas-resize.se {
+  right: -9px;
+  bottom: -9px;
+  cursor: nwse-resize;
+}
+
+.canvas-toolbar {
+  position: absolute;
+  left: 16px;
+  bottom: calc(16px + var(--safe-bottom));
+  z-index: 100000;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: var(--window-shadow);
+  font-size: 13px;
+}
+
+.canvas-toolbar button {
+  height: 28px;
+  min-width: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.canvas-toolbar button:hover {
+  background: var(--subtle);
+}
+
+.canvas-zoom {
+  min-width: 44px;
+  text-align: center;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.canvas-toolbar-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--border);
+}
+
+.canvas-minimap {
+  position: absolute;
+  right: 16px;
+  bottom: calc(16px + var(--safe-bottom));
+  z-index: 100000;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: var(--window-shadow);
+  cursor: pointer;
+}
+
+.canvas-minimap .mini-window {
+  fill: var(--border);
+}
+
+.canvas-minimap .mini-home {
+  fill: var(--muted);
+  opacity: 0.35;
+}
+
+.canvas-minimap .mini-view {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 1.25;
+  opacity: 0.6;
+}
+
+@media (max-width: 600px) {
+  .canvas-minimap {
+    display: none;
+  }
+}
+
+/* The built-in Terminal (src/terminal). */
+.terminal-pane {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.app-host .terminal-pane:not(.active) {
+  visibility: hidden;
+}
+
+.terminal-host {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 0 0 8px;
+}
+
+.terminal-host .xterm {
+  height: 100%;
+}
+
+.terminal-exited {
+  padding: 6px 10px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}

@@ -25,11 +25,19 @@
     "docs:publish": "node scripts/docs-publish.mjs",
     "docs:serve": "node scripts/feed-server.mjs",
     "draw:sign": "node scripts/appos.mjs sign examples/draw --key ~/.config/appos/keys/simonfarshid-draw.pem --out examples/draw.swbn",
-    "test:cloud": "playwright test -c playwright.cloud.config.ts"
+    "test:cloud": "playwright test -c playwright.cloud.config.ts",
+    "desktop:install": "pnpm -C apps/desktop install",
+    "desktop:dev": "pnpm -C apps/desktop install && pnpm -C apps/desktop dev",
+    "desktop:demo": "pnpm -C apps/desktop install && pnpm -C apps/desktop demo",
+    "desktop:smoke": "pnpm -C apps/desktop smoke",
+    "desktop:build": "pnpm -C apps/desktop install && pnpm -C apps/desktop build"
   },
   "dependencies": {
     "@assistant-ui/tap": "0.9.24",
     "@statewire/cloudflare": "0.7.0",
+    "@xterm/addon-fit": "0.11.0",
+    "@xterm/addon-web-links": "0.12.0",
+    "@xterm/xterm": "6.0.0",
     "appos-cloud": "workspace:*",
     "appos-statewire": "workspace:*",
     "aui-auth": "0.2.2",

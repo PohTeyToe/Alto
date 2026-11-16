@@ -1,0 +1,44 @@
+{
+  "name": "appos-desktop",
+  "productName": "appOS Desktop",
+  "private": true,
+  "version": "0.0.1",
+  "description": "appOS in an Electron shell, with a built-in Terminal",
+  "main": "main.cjs",
+  "scripts": {
+    "dev": "electron .",
+    "demo": "APPOS_URL=https://appos.assistant-ui.workers.dev electron .",
+    "smoke": "APPOS_SMOKE=1 electron .",
+    "build": "electron-builder --mac --dir",
+    "postinstall": "node fix-pty.cjs"
+  },
+  "dependencies": {
+    "node-pty": "1.1.0"
+  },
+  "devDependencies": {
+    "electron": "45.2.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.assistant-ui.appos.desktop",
+    "productName": "appOS Desktop",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "package.json",
+      "fix-pty.cjs"
+    ],
+    "asarUnpack": [
+      "node_modules/node-pty/**"
+    ],
+    "npmRebuild": false,
+    "mac": {
+      "target": "dir",
+      "identity": null,
+      "category": "public.app-category.developer-tools"
+    }
+  }
+}

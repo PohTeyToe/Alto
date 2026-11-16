@@ -2,6 +2,7 @@
 // folder, the folder picker and a confirm dialog. Native <dialog>s, styled
 // like App info.
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AppIcon } from "./AppIcon";
 import { useReorder } from "./useReorder";
 import { publisherLabel, type AppSummary } from "../lib/apps";
@@ -47,7 +48,9 @@ export function Menu({ label, items, x, y, onClose }: { label: string; items: Me
     };
   }, [x, y, onClose]);
 
-  return (
+  // In <body>: on the canvas layout Home sits in a transformed window, which
+  // would make position: fixed relative to that window.
+  return createPortal(
     <div ref={ref} className="menu" role="menu" aria-label={label} style={{ left: pos.left, top: pos.top }}>
       {items.map((item) => (
         <div key={item.label} role="none">
@@ -64,7 +67,8 @@ export function Menu({ label, items, x, y, onClose }: { label: string; items: Me
           </button>
         </div>
       ))}
-    </div>
+    </div>,
+    document.body,
   );
 }
 

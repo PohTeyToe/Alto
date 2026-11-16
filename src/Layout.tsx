@@ -9,11 +9,18 @@ import { closeTab, lastUsedTab, reorderTabs, useTabInfo, useTabs } from "./lib/t
 import { HomeTab } from "./components/HomeTab";
 import { OPEN_GRAIN } from "./lib/sandbox";
 import { AppHost, activeAppId } from "./pages/AppView";
+import { Canvas } from "./canvas/Canvas";
+import { useLayoutMode } from "./canvas/layoutMode";
 
 export function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
   const inApp = Boolean(activeAppId(location.pathname));
+  // Canvas layout (src/canvas): Home and the open apps as windows on one
+  // plane, for Home and app routes. Other pages (Dev, share links) show
+  // over it while it stays mounted, so its frames survive.
+  const canvas = useLayoutMode() === "canvas";
+  const onCanvas = canvas && (inApp || location.pathname === "/");
   // An app asked for a new file of itself (appos.newGrain()): open it.
   useEffect(() => {
     const open = (e: Event) => navigate(`/apps/${(e as CustomEvent<string>).detail}`);
@@ -26,10 +33,18 @@ export function Layout() {
         <HomeTab />
         <AppTabs />
       </header>
-      <main className={`main${inApp ? " in-app" : ""}`}>
-        <Outlet />
-        <AppHost />
-      </main>
+      {canvas ? (
+        <main className={`main${onCanvas ? " in-app on-canvas" : ""}`}>
+          {/* On "/" the canvas shows Home itself. */}
+          {location.pathname !== "/" && <Outlet />}
+          <Canvas hidden={!onCanvas} />
+        </main>
+      ) : (
+        <main className={`main${inApp ? " in-app" : ""}`}>
+          <Outlet />
+          <AppHost />
+        </main>
+      )}
       <DropToInstall />
       <PwaPrompts />
       <AgentBridge />

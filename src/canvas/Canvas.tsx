@@ -1,0 +1,528 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
+import { useLocation, useNavigate } from "react-router";
+import { AppIcon } from "../components/AppIcon";
+import { closeTab, useTabInfo, useTabs } from "../lib/tabs";
+import { Dashboard } from "../pages/Dashboard";
+import { TabPane, activeAppId } from "../pages/AppView";
+import { PRODUCT_NAME } from "../name";
+import { desktop, newTerminalId } from "../terminal/bridge";
+import {
+  INTERACTIVE_ZOOM,
+  bounds,
+  clampZoom,
+  fitRect,
+  placeWindow,
+  visibleFraction,
+  zoomAt,
+  type Camera,
+  type Rect,
+} from "./geometry";
+import {
+  HOME_ID,
+  freshCanvas,
+  getCanvas,
+  pruneWindows,
+  raiseWindow,
+  setCamera,
+  setWindowRect,
+  useCanvas,
+} from "./store";
+import "./canvas.css";
+
+const NEW_WINDOW = { w: 900, h: 640 };
+const MIN_W = 280;
+const MIN_H = 180;
+const FLY_MS = 320;
+/** The title bar sits above a window's rect (the rect is the app's own size). */
+const TITLE_H = 36;
+const withTitle = (r: Rect): Rect => ({ x: r.x, y: r.y - TITLE_H, w: r.w, h: r.h + TITLE_H });
+
+type Corner = "nw" | "ne" | "sw" | "se";
+
+const isEditable = (el: Element | null) =>
+  !!el && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement).isContentEditable);
+
+/**
+ * The canvas window manager: Home and every open tab as windows on one
+ * zoomable, pannable plane. One world element carries the camera as a CSS
+ * transform, so app frames stay alive (and laid out at their own size)
+ * while the view moves. A frame takes pointer input only when its window is
+ * focused, the zoom is readable and no gesture is running; otherwise a
+ * shield covers it, so dragging and scrolling always move the canvas.
+ */
+export function Canvas({ hidden }: { hidden: boolean }) {
+  const tabs = useTabs();
+  const { camera, windows } = useCanvas();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const active = activeAppId(location.pathname);
+  const focused = active ?? (location.pathname === "/" ? HOME_ID : undefined);
+  const viewport = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  const [gesture, setGesture] = useState(false);
+  const [flying, setFlying] = useState(false);
+  const flyTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** The next focus change came from the canvas itself: don't fly to it. */
+  const selfNav = useRef(false);
+  // What the page loads on is already where the saved camera looks.
+  const flownTo = useRef<string | undefined>(freshCanvas ? undefined : focused);
+
+  const fly = useCallback((target: Camera) => {
+    setFlying(true);
+    setCamera(target);
+    clearTimeout(flyTimer.current);
+    flyTimer.current = setTimeout(() => setFlying(false), FLY_MS + 30);
+  }, []);
+  const stopFlying = () => {
+    clearTimeout(flyTimer.current);
+    setFlying(false);
+  };
+
+  // Viewport size.
+  useLayoutEffect(() => {
+    const el = viewport.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    setSize({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
+
+  // First run: show Home.
+  const fittedFresh = useRef(false);
+  useEffect(() => {
+    if (!freshCanvas || fittedFresh.current || size.w === 0) return;
+    fittedFresh.current = true;
+    setCamera(fitRect(withTitle(getCanvas().windows[HOME_ID]), size.w, size.h, 32, 1));
+  }, [size]);
+
+  // Every tab has a window: new ones tile out to the right of Home.
+  useLayoutEffect(() => {
+    pruneWindows(tabs);
+    const current = getCanvas().windows;
+    for (const id of tabs) {
+      if (current[id]) continue;
+      const taken = Object.values(getCanvas().windows);
+      setWindowRect(id, placeWindow(getCanvas().windows[HOME_ID], taken, NEW_WINDOW.w, NEW_WINDOW.h, TITLE_H + 32));
+    }
+  }, [tabs]);
+
+  // Focus follows the route (header tabs, Home links, new terminals): raise
+  // the window and, unless the canvas itself asked, fly to it when it is
+  // mostly off screen.
+  const focusedRect = focused ? windows[focused] : undefined;
+  useEffect(() => {
+    if (!focused || !focusedRect || size.w === 0) return;
+    raiseWindow(focused);
+    if (flownTo.current === focused) return;
+    flownTo.current = focused;
+    if (selfNav.current) {
+      selfNav.current = false;
+      return;
+    }
+    if (hidden) return;
+    const cam = getCanvas().camera;
+    if (visibleFraction(focusedRect, cam, size.w, size.h) < 0.7 || cam.z < INTERACTIVE_ZOOM) {
+      fly(fitRect(withTitle(focusedRect), size.w, size.h, 48, 1));
+    }
+  }, [focused, focusedRect, size, hidden, fly]);
+
+  const focusWindow = useCallback(
+    (id: string) => {
+      raiseWindow(id);
+      if (id === focused) return;
+      selfNav.current = true;
+      flownTo.current = undefined;
+      navigate(id === HOME_ID ? "/" : `/apps/${id}`);
+    },
+    [focused, navigate],
+  );
+
+  const fitWindow = useCallback(
+    (id: string) => {
+      const r = getCanvas().windows[id];
+      if (r && size.w) fly(fitRect(withTitle(r), size.w, size.h, 24, 1.5));
+    },
+    [size, fly],
+  );
+
+  const fitAll = useCallback(() => {
+    const b = bounds(Object.values(getCanvas().windows).map(withTitle));
+    if (b && size.w) fly(fitRect(b, size.w, size.h, 56, 1));
+  }, [size, fly]);
+
+  const zoomBy = useCallback(
+    (factor: number) => {
+      if (!size.w) return;
+      fly(zoomAt(getCanvas().camera, factor, size.w / 2, size.h / 2));
+    },
+    [size, fly],
+  );
+
+  // Wheel: trackpad scroll pans; pinch (ctrlKey) and Cmd/Ctrl+wheel zoom at
+  // the pointer. A focused Home card scrolls itself.
+  useEffect(() => {
+    const el = viewport.current;
+    if (!el || hidden) return;
+    const onWheel = (e: WheelEvent) => {
+      const zoom = e.ctrlKey || e.metaKey;
+      const target = e.target as Element;
+      if (!zoom && target.closest(".canvas-window.interactive .canvas-window-body")) return;
+      e.preventDefault();
+      stopFlying();
+      const cam = getCanvas().camera;
+      const box = el.getBoundingClientRect();
+      const line = e.deltaMode === 1 ? 16 : 1;
+      if (zoom) {
+        const factor = Math.exp(-e.deltaY * line * 0.01);
+        setCamera(zoomAt(cam, factor, e.clientX - box.left, e.clientY - box.top));
+      } else {
+        setCamera({ ...cam, x: cam.x - e.deltaX * line, y: cam.y - e.deltaY * line });
+      }
+    };
+    // Safari's trackpad pinch.
+    let gestureScale = 1;
+    const onGestureStart = (e: Event) => {
+      e.preventDefault();
+      gestureScale = 1;
+    };
+    const onGestureChange = (e: Event) => {
+      e.preventDefault();
+      const g = e as Event & { scale: number; clientX: number; clientY: number };
+      const box = el.getBoundingClientRect();
+      setCamera(zoomAt(getCanvas().camera, g.scale / gestureScale, g.clientX - box.left, g.clientY - box.top));
+      gestureScale = g.scale;
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    el.addEventListener("gesturestart", onGestureStart);
+    el.addEventListener("gesturechange", onGestureChange);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("gesturestart", onGestureStart);
+      el.removeEventListener("gesturechange", onGestureChange);
+    };
+  }, [hidden]);
+
+  // Keys: + / - zoom, 0 fits all, 1 is 100%, F fits the focused window.
+  useEffect(() => {
+    if (hidden) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.altKey || isEditable(document.activeElement)) return;
+      if (document.querySelector("[role=dialog], [role=menu]")) return;
+      const mod = e.metaKey || e.ctrlKey;
+      if (e.key === "+" || e.key === "=") zoomBy(1.25);
+      else if (e.key === "-" || e.key === "_") zoomBy(0.8);
+      else if (mod) return;
+      else if (e.key === "0") fitAll();
+      else if (e.key === "1" && size.w) {
+        const c = getCanvas().camera;
+        fly(zoomAt(c, 1 / c.z, size.w / 2, size.h / 2));
+      } else if ((e.key === "f" || e.key === "F") && focused) fitWindow(focused);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [hidden, zoomBy, fitAll, fitWindow, focused, size, fly]);
+
+  // Background drag pans; two pointers pinch-zoom (touch).
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const onBgPointerDown = (e: ReactPointerEvent) => {
+    const t = e.target as Element;
+    if (t !== viewport.current && !t.classList.contains("canvas-world")) return;
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    stopFlying();
+    viewport.current?.setPointerCapture(e.pointerId);
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    setGesture(true);
+  };
+  const onBgPointerMove = (e: ReactPointerEvent) => {
+    const ps = pointers.current;
+    const prev = ps.get(e.pointerId);
+    if (!prev) return;
+    const cam = getCanvas().camera;
+    if (ps.size === 1) {
+      ps.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      setCamera({ ...cam, x: cam.x + e.clientX - prev.x, y: cam.y + e.clientY - prev.y });
+      return;
+    }
+    const [a, b] = [...ps.values()];
+    const before = { cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
+    ps.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const [a2, b2] = [...ps.values()];
+    const after = { cx: (a2.x + b2.x) / 2, cy: (a2.y + b2.y) / 2, d: Math.hypot(a2.x - b2.x, a2.y - b2.y) };
+    const box = viewport.current!.getBoundingClientRect();
+    const z = zoomAt(cam, before.d > 0 ? after.d / before.d : 1, after.cx - box.left, after.cy - box.top);
+    setCamera({ ...z, x: z.x + after.cx - before.cx, y: z.y + after.cy - before.cy });
+  };
+  const onBgPointerUp = (e: ReactPointerEvent) => {
+    pointers.current.delete(e.pointerId);
+    if (pointers.current.size === 0) setGesture(false);
+  };
+
+  const canInteract = !gesture && !flying && camera.z >= INTERACTIVE_ZOOM;
+  const ordered = [HOME_ID, ...tabs].filter((id) => windows[id]);
+
+  return (
+    <div
+      ref={viewport}
+      className={`canvas${hidden ? " hidden" : ""}${gesture ? " gesturing" : ""}`}
+      data-testid="canvas"
+      aria-hidden={hidden || undefined}
+      inert={hidden}
+      onPointerDown={onBgPointerDown}
+      onPointerMove={onBgPointerMove}
+      onPointerUp={onBgPointerUp}
+      onPointerCancel={onBgPointerUp}
+      style={{ "--grid": `${24 * camera.z}px`, "--gx": `${camera.x}px`, "--gy": `${camera.y}px` } as React.CSSProperties}
+    >
+      <div
+        className={`canvas-world${flying ? " flying" : ""}`}
+        data-testid="canvas-world"
+        style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.z})` }}
+      >
+        {ordered.map((id) => (
+          <CanvasWindow
+            key={id}
+            id={id}
+            rect={windows[id]}
+            zoom={camera.z}
+            focused={focused === id}
+            interactive={focused === id && canInteract}
+            onFocus={focusWindow}
+            onFit={fitWindow}
+            onGesture={setGesture}
+            onClose={(wid) => {
+              closeTab(wid);
+              if (wid === focused) {
+                selfNav.current = true;
+                flownTo.current = undefined;
+                navigate("/");
+              }
+            }}
+          >
+            {id === HOME_ID ? <Dashboard /> : <TabPane id={id} active={focused === id} windowed />}
+          </CanvasWindow>
+        ))}
+      </div>
+      <Toolbar
+        zoom={camera.z}
+        onZoom={zoomBy}
+        onFitAll={fitAll}
+        onTerminal={desktop() ? () => navigate(`/apps/${newTerminalId()}`) : undefined}
+      />
+      {size.w > 0 && <Minimap size={size} onJump={(cam) => setCamera(cam)} />}
+    </div>
+  );
+}
+
+function CanvasWindow({
+  id,
+  rect,
+  zoom,
+  focused,
+  interactive,
+  onFocus,
+  onFit,
+  onGesture,
+  onClose,
+  children,
+}: {
+  id: string;
+  rect: Rect & { order: number };
+  zoom: number;
+  focused: boolean;
+  interactive: boolean;
+  onFocus: (id: string) => void;
+  onFit: (id: string) => void;
+  onGesture: (on: boolean) => void;
+  onClose: (id: string) => void;
+  children: ReactNode;
+}) {
+  const info = useTabInfo(id);
+  const home = id === HOME_ID;
+  const name = home ? PRODUCT_NAME : (info?.name ?? "…");
+  const drag = useRef<{ x: number; y: number; rect: Rect; corner?: Corner } | null>(null);
+
+  const start = (e: ReactPointerEvent, corner?: Corner) => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    e.stopPropagation();
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    drag.current = { x: e.clientX, y: e.clientY, rect: { x: rect.x, y: rect.y, w: rect.w, h: rect.h }, corner };
+    onGesture(true);
+  };
+  const move = (e: ReactPointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    const dx = (e.clientX - d.x) / zoom;
+    const dy = (e.clientY - d.y) / zoom;
+    const r = { ...d.rect };
+    if (!d.corner) {
+      r.x += dx;
+      r.y += dy;
+    } else {
+      if (d.corner.includes("e")) r.w = Math.max(MIN_W, d.rect.w + dx);
+      if (d.corner.includes("s")) r.h = Math.max(MIN_H, d.rect.h + dy);
+      if (d.corner.includes("w")) {
+        r.w = Math.max(MIN_W, d.rect.w - dx);
+        r.x = d.rect.x + d.rect.w - r.w;
+      }
+      if (d.corner.includes("n")) {
+        r.h = Math.max(MIN_H, d.rect.h - dy);
+        r.y = d.rect.y + d.rect.h - r.h;
+      }
+    }
+    setWindowRect(id, r);
+  };
+  const end = () => {
+    if (!drag.current) return;
+    drag.current = null;
+    onGesture(false);
+  };
+
+  // Keep the title bar readable when zoomed out: it scales up as the zoom drops.
+  const chrome = Math.min(3, Math.max(1, 0.6 / zoom));
+
+  return (
+    <section
+      className={`canvas-window${focused ? " focused" : ""}${interactive ? " interactive" : ""}${home ? " home-window" : ""}`}
+      data-window-id={id}
+      aria-label={name}
+      style={
+        {
+          transform: `translate(${rect.x}px, ${rect.y}px)`,
+          width: rect.w,
+          height: rect.h,
+          zIndex: rect.order,
+          "--chrome": chrome,
+        } as React.CSSProperties
+      }
+      onPointerDownCapture={() => onFocus(id)}
+    >
+      <header
+        className="canvas-window-title"
+        onPointerDown={(e) => start(e)}
+        onPointerMove={move}
+        onPointerUp={end}
+        onPointerCancel={end}
+        onDoubleClick={() => onFit(id)}
+      >
+        <AppIcon name={name} icon={home ? "/icons/icon.svg" : info?.icon} appKey={home ? "appos" : (info?.appKey ?? id)} />
+        <span className="canvas-window-name">{home ? "Home" : name}</span>
+        {!home && (
+          <button
+            className="canvas-window-close"
+            aria-label={`Close ${name}`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+            onClick={() => onClose(id)}
+          >
+            <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden>
+              <path d="M2.5 2.5l5 5M7.5 2.5l-5 5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+            </svg>
+          </button>
+        )}
+      </header>
+      <div className="canvas-window-body">
+        {children}
+        {!interactive && <div className="canvas-window-shield" data-testid="window-shield" />}
+      </div>
+      {(["nw", "ne", "sw", "se"] as Corner[]).map((c) => (
+        <div
+          key={c}
+          className={`canvas-resize ${c}`}
+          aria-hidden
+          onPointerDown={(e) => start(e, c)}
+          onPointerMove={move}
+          onPointerUp={end}
+          onPointerCancel={end}
+        />
+      ))}
+    </section>
+  );
+}
+
+function Toolbar({
+  zoom,
+  onZoom,
+  onFitAll,
+  onTerminal,
+}: {
+  zoom: number;
+  onZoom: (f: number) => void;
+  onFitAll: () => void;
+  onTerminal?: () => void;
+}) {
+  return (
+    <div className="canvas-toolbar" role="toolbar" aria-label="Canvas" onPointerDown={(e) => e.stopPropagation()}>
+      <button aria-label="Zoom out" onClick={() => onZoom(0.8)}>
+        −
+      </button>
+      <span className="canvas-zoom" data-testid="canvas-zoom">
+        {Math.round(clampZoom(zoom) * 100)}%
+      </span>
+      <button aria-label="Zoom in" onClick={() => onZoom(1.25)}>
+        +
+      </button>
+      <span className="canvas-toolbar-sep" />
+      <button onClick={onFitAll}>Fit all</button>
+      {onTerminal && (
+        <>
+          <span className="canvas-toolbar-sep" />
+          <button onClick={onTerminal}>New terminal</button>
+        </>
+      )}
+    </div>
+  );
+}
+
+const MINI_W = 168;
+const MINI_H = 112;
+
+/** Every window as a block, the view as an outline; click or drag to move there. */
+function Minimap({ size, onJump }: { size: { w: number; h: number }; onJump: (cam: Camera) => void }) {
+  const { camera, windows } = useCanvas();
+  const view: Rect = { x: -camera.x / camera.z, y: -camera.y / camera.z, w: size.w / camera.z, h: size.h / camera.z };
+  const all = bounds([...Object.values(windows), view])!;
+  const pad = Math.max(all.w, all.h) * 0.04;
+  const world = { x: all.x - pad, y: all.y - pad, w: all.w + pad * 2, h: all.h + pad * 2 };
+  const s = Math.min(MINI_W / world.w, MINI_H / world.h);
+  const ox = (MINI_W - world.w * s) / 2;
+  const oy = (MINI_H - world.h * s) / 2;
+  const toMini = (r: Rect) => ({ x: ox + (r.x - world.x) * s, y: oy + (r.y - world.y) * s, w: r.w * s, h: r.h * s });
+  const jump = (e: ReactPointerEvent<SVGSVGElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const wx = world.x + (e.clientX - box.left - ox) / s;
+    const wy = world.y + (e.clientY - box.top - oy) / s;
+    onJump({ ...camera, x: size.w / 2 - wx * camera.z, y: size.h / 2 - wy * camera.z });
+  };
+  const v = toMini(view);
+  return (
+    <svg
+      className="canvas-minimap"
+      width={MINI_W}
+      height={MINI_H}
+      aria-hidden
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        jump(e);
+      }}
+      onPointerMove={(e) => e.buttons && jump(e)}
+    >
+      {Object.entries(windows).map(([id, r]) => {
+        const m = toMini(r);
+        return <rect key={id} className={id === HOME_ID ? "mini-home" : "mini-window"} x={m.x} y={m.y} width={m.w} height={m.h} rx={2} />;
+      })}
+      <rect className="mini-view" x={v.x} y={v.y} width={v.w} height={v.h} rx={2} />
+    </svg>
+  );
+}

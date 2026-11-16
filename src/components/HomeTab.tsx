@@ -6,6 +6,8 @@ import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { AppIcon } from "./AppIcon";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
 import { OPEN_URL } from "./HomeSheets";
+import { setLayoutMode, useLayoutMode } from "../canvas/layoutMode";
+import { desktop, newTerminalId } from "../terminal/bridge";
 
 type Notice = Awaited<ReturnType<typeof notifications>>[number];
 
@@ -93,6 +95,7 @@ function HomeMenu({ anchor, onDone }: { anchor: HTMLElement | null; onDone: () =
   const { canInstall } = usePwa();
   const installable = canInstall || (isIosSafari() && !isStandalone());
   const user = account.status === "signed-in" ? account.user : null;
+  const layout = useLayoutMode();
   // Fixed under the tab: the header clips its overflow.
   const r = anchor?.getBoundingClientRect();
   const item = (label: string, action: () => void) => (
@@ -121,6 +124,11 @@ function HomeMenu({ anchor, onDone }: { anchor: HTMLElement | null; onDone: () =
       {account.status === "signed-out" && item("Sign in with assistant-ui", () => signIn())}
       {item("Dev", () => navigate("/dev"))}
       {item("Open by URL…", () => window.dispatchEvent(new Event(OPEN_URL)))}
+      {/* Tabs (the default) or the canvas window manager (src/canvas). */}
+      {item(`Layout: ${layout === "canvas" ? "Canvas" : "Tabs"}`, () =>
+        setLayoutMode(layout === "canvas" ? "tabs" : "canvas"),
+      )}
+      {desktop() && item("New terminal", () => navigate(`/apps/${newTerminalId()}`))}
       {user && (
         <>
           <hr />
