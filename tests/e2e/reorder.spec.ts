@@ -17,7 +17,7 @@ async function installApps(page: Page, names = ["Notes", "Weather", "Mail"]) {
 }
 
 const icon = (page: Page, name: string) => homeIcon(page, name);
-const labels = (page: Page) => page.locator(".app-grid .app-label").allTextContents();
+const labels = (page: Page) => page.locator(".app-grid > li:not([data-builtin]) .app-label").allTextContents();
 
 async function center(page: Page, name: string) {
   const box = (await icon(page, name).boundingBox())!;

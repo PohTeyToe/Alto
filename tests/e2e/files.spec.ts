@@ -8,7 +8,8 @@ import { TODO_WBN, activeTab, appFrame, dropFile, goHome, homeIcon, iconlessBund
 const dir = process.env.SCREENSHOT_DIR ?? "test-results/screens";
 
 const grid = (page: Page) => page.locator(".home .app-grid");
-const gridLabels = (page: Page) => grid(page).locator(":scope > li .app-label").allTextContents();
+// The user's own entries: pinned built-ins (the App Store) aside.
+const gridLabels = (page: Page) => grid(page).locator(":scope > li:not([data-builtin]) .app-label").allTextContents();
 
 async function center(page: Page, name: string) {
   const box = (await grid(page).locator(":scope > li", { hasText: name }).first().boundingBox())!;
@@ -145,7 +146,8 @@ test("an opened file just runs and lands in Recent; Add to Home keeps it", async
   // No install step: it runs.
   await expect(appFrame(page).getByRole("button", { name: "Add" })).toBeVisible();
   await goHome(page);
-  await expect(grid(page)).toHaveCount(0);
+  // Only the pinned built-ins: the opened file is not on Home.
+  await expect(grid(page).locator(":scope > li:not([data-builtin])")).toHaveCount(0);
   const recent = page.getByRole("region", { name: "Recent" });
   await expect(recent.getByRole("link", { name: /Todo/ })).toBeVisible();
   await expect(recent).toContainText("Opened file");

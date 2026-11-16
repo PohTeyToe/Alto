@@ -57,7 +57,7 @@ test("the App Store is on Home, adds Docs, and opens it", async ({ page }) => {
   await expect(appFrame(page).getByRole("heading", { level: 1, name: "App files" })).toBeVisible();
   // Installed with its feed, like any app from its release.
   const updateUrl = await page.evaluate(async () => {
-    const { listApps } = await import("/src/lib/apps.ts" as string);
+    const { listApps } = (await import("/src/lib/apps.ts" as string)) as typeof import("../../src/lib/apps");
     return (await listApps()).find((a) => a.name === "Docs")?.updateUrl;
   });
   expect(updateUrl).toBe("https://appos.assistant-ui.workers.dev/apps/docs/updates.json");
