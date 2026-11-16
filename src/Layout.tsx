@@ -23,7 +23,6 @@ export function Layout() {
             Dashboard
           </NavLink>
           <NavLink to="/dev">Dev</NavLink>
-          <NavLink to="/docs">Docs</NavLink>
         </nav>
         <AppTabs />
         <AccountButton />

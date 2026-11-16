@@ -163,6 +163,7 @@ export async function fetchUpdate(
   request: Request,
   fetcher: Fetch = fetch,
   allowed: readonly string[] = ALLOWED_PARENTS,
+  devOrigins: readonly string[] = [],
 ): Promise<Response> {
   const url = new URL(request.url);
   const origin = request.headers.get("origin") ?? "";
@@ -175,7 +176,7 @@ export async function fetchUpdate(
   };
   const type = url.searchParams.get("type");
   if (type !== "manifest" && type !== "bundle") return fail("type must be manifest or bundle", 400);
-  const target = checkUpdateUrl(url.searchParams.get("url"));
+  const target = checkUpdateUrl(url.searchParams.get("url"), devOrigins);
   if (typeof target === "string") return fail(target, 400);
   const limit = UPDATE_LIMITS[type];
   let res: Response;
@@ -243,7 +244,11 @@ async function cached(request: Request, make: () => Promise<Response>): Promise<
 }
 
 /** Answers the API paths; undefined for anything else. */
-export function handleApi(request: Request, fetcher?: Fetch): Promise<Response> | undefined {
+export function handleApi(
+  request: Request,
+  fetcher?: Fetch,
+  { devUpdateOrigins = [] }: { devUpdateOrigins?: readonly string[] } = {},
+): Promise<Response> | undefined {
   const url = new URL(request.url);
   if (request.method !== "GET") return undefined;
   if (url.pathname === DNS_PATH) return cached(request, () => resolveDns(url, fetcher));
@@ -259,6 +264,6 @@ export function handleApi(request: Request, fetcher?: Fetch): Promise<Response> 
       return out;
     });
   }
-  if (url.pathname === FETCH_UPDATE_PATH) return fetchUpdate(request, fetcher);
+  if (url.pathname === FETCH_UPDATE_PATH) return fetchUpdate(request, fetcher, ALLOWED_PARENTS, devUpdateOrigins);
   return undefined;
 }

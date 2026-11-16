@@ -278,21 +278,18 @@ body {
   }
 }
 
-.nav a,
-.docs-nav a {
+.nav a {
   color: var(--muted);
   text-decoration: none;
   padding: 4px 8px;
   border-radius: 6px;
 }
 
-.nav a:hover,
-.docs-nav a:hover {
+.nav a:hover {
   color: var(--fg);
 }
 
-.nav a.active,
-.docs-nav a.active {
+.nav a.active {
   color: var(--fg);
   background: var(--subtle);
 }
@@ -819,21 +816,6 @@ a.ghost:hover {
   color: var(--danger);
 }
 
-/* Docs code */
-
-.docs-body pre {
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--subtle);
-  overflow-x: auto;
-}
-
-.docs-body h2 {
-  margin: 28px 0 8px;
-  font-size: 16px;
-}
-
 /* Open apps. Always mounted, so app frames survive navigation; hidden
    unless the route is an app tab. Inactive frames keep their size, so
    their scroll positions survive too. */
@@ -990,85 +972,6 @@ h2 {
 .muted {
   color: var(--muted);
   margin: 0;
-}
-
-.docs {
-  width: 100%;
-  display: flex;
-}
-
-.docs-nav {
-  width: 220px;
-  flex-shrink: 0;
-  padding: 24px 12px;
-  border-right: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.docs-body {
-  padding: 32px 40px;
-  max-width: 720px;
-}
-
-.docs-body h1 {
-  font-size: 24px;
-  margin: 0 0 12px;
-}
-
-@media (max-width: 640px) {
-  .docs {
-    flex-direction: column;
-  }
-  .docs-nav {
-    width: auto;
-    flex-direction: row;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-    padding: 8px 16px;
-    overflow-x: auto;
-    white-space: nowrap;
-    scrollbar-width: none;
-  }
-  .docs-body {
-    padding: 24px 16px;
-  }
-}
-
-/* Docs: copyable blocks and tool lists */
-
-.copy-block {
-  position: relative;
-}
-
-.copy-block pre {
-  padding-right: 72px;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.copy-block > button {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-}
-
-.tool-list div {
-  display: grid;
-  grid-template-columns: 180px 1fr;
-  gap: 12px;
-  padding: 6px 0;
-  border-top: 1px solid var(--border);
-}
-
-.tool-list dd {
-  margin: 0;
-  color: var(--muted);
-}
-
-.token {
-  word-break: break-all;
 }
 
 /* Dev viewer */
@@ -1358,16 +1261,14 @@ button.ghost.danger:hover {
   vertical-align: -2px;
 }
 
-.docs-install {
-  margin-top: 12px;
-  justify-content: flex-start;
-  color: var(--muted);
+.home-install {
+  display: flex;
+  justify-content: center;
+  margin-top: 40px;
 }
 
-@media (max-width: 640px) {
-  .docs-install {
-    margin-top: 0;
-  }
+.home-install button {
+  color: var(--muted);
 }
 
 /* --- Account (header) */

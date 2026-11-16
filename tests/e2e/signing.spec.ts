@@ -216,7 +216,7 @@ test.describe("the sandbox refuses what a malicious shell posts", () => {
   }
 
   test.beforeEach(async ({ page }) => {
-    await page.goto("/docs/signing");
+    await page.goto("/dev");
   });
 
   test("an unsigned bundle", async ({ page }) => {

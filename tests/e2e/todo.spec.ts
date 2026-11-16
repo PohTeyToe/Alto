@@ -123,9 +123,3 @@ test("?install=<url> installs from a URL", async ({ page }) => {
   await page.getByRole("menuitem", { name: "App info" }).click();
   await expect(page.getByRole("dialog").getByText(url)).toBeVisible();
 });
-
-test("the Docs page documents the install route", async ({ page }) => {
-  await page.goto("/docs/app-files");
-  await page.getByRole("link", { name: "install Todo" }).click();
-  await expect(homeIcon(page, "Todo")).toBeVisible();
-});

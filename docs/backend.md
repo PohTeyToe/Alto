@@ -7,8 +7,8 @@ appOS stays as it is, without backends.
 
 The code lives in `cloud/` (the worker), `packages/appos-cloud` (the SDK
 apps import), `packages/appos-statewire` (the recommended sync layer) and
-`examples/draw` (the demo). The Docs page "Cloud backends" (`/docs/cloud`)
-is the short version for app authors.
+`examples/draw` (the demo). The Docs app's "Cloud backends" page
+(`apps/docs/content/04-cloud.md`) is the short version for app authors.
 
 ## How a request flows
 

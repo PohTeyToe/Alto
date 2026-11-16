@@ -39,12 +39,18 @@ import {
   UpdateError,
   checkUpdateUrl,
   compareVersionStrings,
+  devUpdateOrigins,
   parseUpdateManifest,
   pickUpdate,
   type UpdateEntry,
   type UpdateMode,
 } from "./swbn/updates";
 import { getTabs } from "./tabs";
+
+/** Local feeds a dev dashboard also follows (production: none). */
+const DEV_ORIGINS = import.meta.env.DEV
+  ? devUpdateOrigins(import.meta.env.VITE_APPOS_DEV_UPDATE_ORIGINS as string | undefined)
+  : [];
 
 export const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 /** How often the scheduler looks for apps that are due a check. */
@@ -268,10 +274,10 @@ export function checkForUpdate(id: string, { manual = false }: { manual?: boolea
     const mode = updateMode(app);
     if (!app.updateUrl || (mode === "off" && !manual)) return { status: "skipped" };
     try {
-      const url = checkUpdateUrl(app.updateUrl);
+      const url = checkUpdateUrl(app.updateUrl, DEV_ORIGINS);
       if (typeof url === "string") throw new UpdateError(`The app's update URL is not allowed: ${url}.`);
       const res = await proxyFetch(app, "manifest", url.href);
-      const entries = parseUpdateManifest(await res.json(), url.href);
+      const entries = parseUpdateManifest(await res.json(), url.href, DEV_ORIGINS);
       await updateApp(id, { updates: { lastCheck: Date.now(), lastError: undefined } });
       const best = pickUpdate(entries, app.version);
       if (!best) {

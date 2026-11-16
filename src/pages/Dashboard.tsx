@@ -9,6 +9,7 @@ import {
 import { flushSync } from "react-dom";
 import { Link, useSearchParams } from "react-router";
 import { AppIcon } from "../components/AppIcon";
+import { InstallEntry } from "../components/PwaPrompts";
 import { useReorder } from "../components/useReorder";
 import {
   installFromUrl,
@@ -250,6 +251,9 @@ export function Dashboard() {
           ))}
         </ul>
       )}
+      <div className="home-install">
+        <InstallEntry />
+      </div>
       <p id="move-hint" className="visually-hidden">
         Arrow keys move the app. Enter saves, Escape cancels.
       </p>

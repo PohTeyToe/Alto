@@ -21,6 +21,9 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "cloud:deploy": "wrangler deploy -c cloud/wrangler.jsonc --env=\"\"",
+    "docs:dev": "vite -c apps/docs/vite.config.ts",
+    "docs:publish": "node scripts/docs-publish.mjs",
+    "docs:serve": "node scripts/feed-server.mjs",
     "draw:sign": "node scripts/appos.mjs sign examples/draw --key ~/.config/appos/keys/simonfarshid-draw.pem --out examples/draw.swbn",
     "test:cloud": "playwright test -c playwright.cloud.config.ts"
   },
@@ -43,6 +46,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.2.1",
     "fake-indexeddb": "6.2.6",
+    "marked": "18.1.2",
     "typescript": "7.0.2",
     "vite": "8.3.5",
     "vitest": "5.1.0",

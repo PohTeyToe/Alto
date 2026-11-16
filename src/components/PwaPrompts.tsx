@@ -53,15 +53,15 @@ export function PwaPrompts() {
   );
 }
 
-/** "Install appOS" in the Docs nav: Chromium's install dialog, or the iOS
- * hint again. Hidden when installed or not installable. */
+/** "Install appOS" on the home screen: Chromium's install dialog, or the
+ * iOS hint again. Hidden when installed or not installable. */
 export function InstallEntry() {
   const { canInstall } = usePwa();
   const ios = isIosSafari() && !isStandalone();
   if (!canInstall && !ios) return null;
   return (
     <button
-      className="ghost docs-install"
+      className="ghost"
       onClick={() =>
         canInstall ? void promptInstall() : window.dispatchEvent(new Event(SHOW_IOS_HINT))
       }

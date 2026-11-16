@@ -1,0 +1,142 @@
+import { expect, test, type Page } from "@playwright/test";
+import { execFile } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { promisify } from "node:util";
+import { appFrame, closeActiveTab, dropFile, goHome, homeIcon, openApp } from "./helpers";
+
+// The Docs app (apps/docs) is an ordinary signed app: the dashboard has no
+// docs of its own. 1) The committed release (public/apps/docs, served by the
+// dashboard like the demo Worker does) installs from its install link and
+// reads well on a phone. 2) Versions made with `pnpm docs:publish` reach an
+// installed copy through the normal update path. DID documents and the
+// sandbox's /__appos/fetch-update are stood in for, as in updates.spec.ts.
+
+const run = promisify(execFile);
+const ROOT = resolve(import.meta.dirname, "../..");
+const DOCS_DID = "did:web:simonfarshid.com:apps:docs";
+const NAME = "Docs";
+const SHOTS = process.env.APPOS_SHOTS_DIR;
+
+async function mockDid(page: Page, did: string, doc: unknown) {
+  await page.route(
+    (url) => url.pathname === "/__appos/did" && url.searchParams.get("id") === did,
+    (route) => route.fulfill({ json: doc, headers: { "cache-control": "no-store" } }),
+  );
+}
+
+test("the dashboard has no docs; the Docs app installs from its release feed", async ({ page }) => {
+  await mockDid(page, DOCS_DID, JSON.parse(readFileSync(join(ROOT, "apps/docs/did.json"), "utf8")));
+  await page.goto("/docs/signing");
+  // Old docs links land on the home screen; there is no Docs tab.
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("navigation", { name: "System" }).getByRole("link")).toHaveText(["Dashboard", "Dev"]);
+
+  await page.goto(`/?install=${encodeURIComponent("/apps/docs/docs.swbn")}`);
+  await expect(homeIcon(page, NAME)).toBeVisible();
+  await openApp(page, NAME);
+  const frame = appFrame(page);
+  await expect(frame.getByRole("heading", { level: 1, name: "App files" })).toBeVisible();
+  const feed = JSON.parse(readFileSync(join(ROOT, "public/apps/docs/updates.json"), "utf8"));
+  await expect(frame.getByText(`Version ${feed.versions[0].version}`)).toBeVisible();
+  await frame.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Updates" }).click();
+  await expect(frame.getByRole("heading", { level: 1, name: "Updates" })).toBeVisible();
+  // Links between pages stay in the app.
+  await frame.getByRole("link", { name: "Signing and identity" }).first().click();
+  await expect(frame.getByRole("heading", { level: 1, name: "Signing and identity" })).toBeVisible();
+  // The agent tools are listed from src/lib/tool-defs.ts.
+  await frame.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Build with agents" }).click();
+  await expect(frame.locator(".tools li", { hasText: "create_dev_app" })).toBeVisible();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/docs-desktop.png` });
+
+  // A phone: the pages are behind a menu button.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await frame.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Cloud backends" }).evaluate((a) => (a as HTMLElement).click());
+  const menu = frame.getByRole("button", { name: "Pages" });
+  await expect(menu).toBeVisible();
+  await expect(frame.getByRole("link", { name: "Hosting" })).not.toBeInViewport();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/docs-phone.png` });
+  await menu.click();
+  await expect(frame.getByRole("link", { name: "Hosting" })).toBeInViewport();
+  if (SHOTS) {
+    await page.waitForTimeout(400); // the drawer's slide-in
+    await page.screenshot({ path: `${SHOTS}/docs-phone-menu.png` });
+  }
+  await frame.getByRole("link", { name: "Hosting" }).click();
+  await expect(frame.getByRole("heading", { level: 1, name: "Hosting" })).toBeVisible();
+  await expect(frame.getByRole("link", { name: "Hosting" })).not.toBeInViewport();
+  // Nothing scrolls sideways.
+  expect(await frame.locator("body").evaluate((b) => b.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test.describe("new versions from pnpm docs:publish", () => {
+  const HOST = "updates-test.example.com";
+  const DID = `did:web:${HOST}:apps:docs`;
+  const BASE = `https://${HOST}/apps/docs`;
+  let dir: string;
+  let key: string;
+  let multikey: string;
+
+  test.beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), "appos-docs-e2e-"));
+    key = join(dir, "docs.pem");
+    const { stdout } = await run(process.execPath, ["scripts/appos.mjs", "keygen", key, "--did", DID], { cwd: ROOT });
+    multikey = /Multikey:\s+(z\S+)/.exec(stdout)![1];
+  });
+  test.afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  const publish = () =>
+    run(
+      process.execPath,
+      ["scripts/docs-publish.mjs", "--local", "--key", key, "--did", DID, "--base", BASE, "--out", join(dir, "feed"), "--feed", join(dir, "release")],
+      { cwd: ROOT },
+    );
+
+  test("an installed copy picks up the next version", async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.addInitScript(() => ((window as { __apposUpdateScan?: boolean }).__apposUpdateScan = false));
+    await mockDid(page, DID, {
+      id: DID,
+      verificationMethod: [{ id: `${DID}#k`, type: "Multikey", controller: DID, publicKeyMultibase: multikey }],
+      assertionMethod: [`${DID}#k`],
+    });
+    // https://updates-test.example.com/apps/docs/<file> → the local feed folder.
+    await page.route(
+      (url) => url.pathname === "/__appos/fetch-update",
+      async (route) => {
+        const req = route.request();
+        const params = new URL(req.url()).searchParams;
+        const cors = { "access-control-allow-origin": req.headers()["origin"] ?? "*", "cache-control": "no-store" };
+        const target = new URL(params.get("url") ?? "about:blank");
+        if (!target.href.startsWith(`${BASE}/`)) return route.fulfill({ status: 400, json: { error: "not the test feed" }, headers: cors });
+        try {
+          const body = readFileSync(join(dir, "feed", target.pathname.slice("/apps/docs/".length)));
+          return route.fulfill({ status: 200, body, headers: cors });
+        } catch {
+          return route.fulfill({ status: 404, json: { error: "nothing there" }, headers: cors });
+        }
+      },
+    );
+
+    await publish();
+    await page.goto("/");
+    await dropFile(page, "docs.swbn", new Uint8Array(readFileSync(join(dir, "feed/docs.swbn"))));
+    await openApp(page, NAME);
+    await expect(appFrame(page).getByText("Version 0.0.0.1")).toBeVisible();
+
+    await publish();
+    expect(JSON.parse(readFileSync(join(dir, "feed/updates.json"), "utf8")).versions[0].version).toBe("0.0.0.2");
+    await closeActiveTab(page);
+    await homeIcon(page, NAME).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "App info" }).click();
+    const info = page.getByRole("dialog", { name: NAME });
+    await expect(info.getByText(`${BASE}/updates.json`)).toBeVisible();
+    await info.getByRole("button", { name: "Check for updates" }).click();
+    await expect(info.getByTestId("update-last")).toHaveText(/^Updated to 0\.0\.0\.2 from 0\.0\.0\.1/);
+    await info.getByRole("button", { name: "Done" }).click();
+    await openApp(page, NAME);
+    await expect(appFrame(page).getByText("Version 0.0.0.2")).toBeVisible();
+    await goHome(page);
+  });
+});

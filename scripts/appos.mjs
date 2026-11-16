@@ -456,7 +456,8 @@ async function publish(target, opts) {
   const update = manifest.json.appos?.update;
   if (update === undefined) {
     console.error(`Warning: ${manifest.file} has no appos.update, so installed copies won't look for updates.`);
-  } else if (typeof update !== "string" || !/^https:\/\//.test(update)) {
+  } else if (typeof update !== "string" || !/^(https:\/\/|http:\/\/(127\.0\.0\.1|localhost)[:/])/.test(update)) {
+    // http only for local feeds (VITE_APPOS_DEV_UPDATE_ORIGINS in a dev dashboard).
     die(`${manifest.file}: appos.update must be an https URL.`);
   }
   const key = readKey(resolve(base, opts.key));

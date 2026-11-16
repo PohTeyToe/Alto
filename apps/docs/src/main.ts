@@ -1,0 +1,65 @@
+// The docs reader: a sidebar of pages and the current page. Routes are
+// hashes, #/<page> or #/<page>/<section>, so every link works offline and
+// inside the app's sandbox.
+import { pages, version } from "virtual:docs-pages";
+import "./styles.css";
+
+const $ = <T extends Element>(sel: string) => document.querySelector(sel) as T;
+const nav = $<HTMLElement>(".sidebar");
+const list = $<HTMLUListElement>(".pages");
+const article = $<HTMLElement>(".page");
+const pager = $<HTMLElement>(".pager");
+const content = $<HTMLElement>(".content");
+const menu = $<HTMLButtonElement>(".menu");
+const scrim = $<HTMLElement>(".scrim");
+
+$<HTMLElement>(".version").textContent = `Version ${version}`;
+
+list.innerHTML = pages
+  .map((p) => `<li><a href="#/${p.slug}" data-slug="${p.slug}">${p.title}</a></li>`)
+  .join("");
+
+function setMenu(open: boolean) {
+  nav.classList.toggle("open", open);
+  scrim.hidden = !open;
+  menu.setAttribute("aria-expanded", String(open));
+}
+menu.addEventListener("click", () => setMenu(!nav.classList.contains("open")));
+scrim.addEventListener("click", () => setMenu(false));
+document.addEventListener("keydown", (e) => e.key === "Escape" && setMenu(false));
+
+function route() {
+  const [, slug = "", section = ""] = location.hash.split("/");
+  const index = Math.max(0, pages.findIndex((p) => p.slug === slug));
+  const page = pages[index];
+  if (article.dataset.slug !== page.slug) {
+    article.dataset.slug = page.slug;
+    article.innerHTML = page.html;
+    document.title = `${page.title} · appOS Docs`;
+    const prev = pages[index - 1];
+    const next = pages[index + 1];
+    pager.innerHTML =
+      (prev ? `<a class="prev" href="#/${prev.slug}"><span>Previous</span>${prev.title}</a>` : "<span></span>") +
+      (next ? `<a class="next" href="#/${next.slug}"><span>Next</span>${next.title}</a>` : "");
+    for (const a of list.querySelectorAll("a")) {
+      if (a.dataset.slug === page.slug) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    }
+    content.scrollTop = 0;
+  }
+  const target = section ? document.getElementById(section) : null;
+  if (target) target.scrollIntoView({ block: "start" });
+  setMenu(false);
+}
+
+// Heading links point at their section without leaving the page.
+article.addEventListener("click", (e) => {
+  const a = (e.target as Element).closest<HTMLAnchorElement>("a[data-section]");
+  if (!a) return;
+  e.preventDefault();
+  history.replaceState(null, "", `#/${article.dataset.slug}/${a.dataset.section}`);
+  route();
+});
+
+addEventListener("hashchange", route);
+route();

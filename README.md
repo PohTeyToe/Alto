@@ -6,8 +6,8 @@ DID (`did:key`, `did:web` or `did:plc`) and runs on its own sandbox origin,
 provides: a boot page at `/__appos/boot.html` that verifies the signature
 and identity before storing a bundle, and a service worker at
 `/__appos/sw.js` that serves only verified bundles from IndexedDB. The rules
-are in `src/lib/swbn/identity.ts` and the Docs page "Signing and identity"
-(`/docs/signing`).
+are in `src/lib/swbn/identity.ts` and the Docs app's "Signing and identity"
+page (`apps/docs/content/02-signing.md`).
 
 ## Develop
 
@@ -47,8 +47,8 @@ pnpm sandbox    # sandbox on :10032 (<key>.localhost:10032 per app)
 ## Updates
 
 Apps whose signed manifest has `"appos": { "update": "https://…/updates.json" }`
-are updated by appOS itself (`src/lib/updates.ts`, Docs page "Updates",
-`/docs/updates`). `updates.json` is `{ "versions": [{ "version", "src" }] }`
+are updated by appOS itself (`src/lib/updates.ts`, the Docs app's
+"Updates" page). `updates.json` is `{ "versions": [{ "version", "src" }] }`
 (Chrome IWA style; `src` may be relative). appOS checks on app open, every
 6 hours while open, and from App info; it fetches through the app's sandbox
 origin, `/__appos/fetch-update`, and the sandbox runs the install checks on
@@ -57,7 +57,7 @@ Closed apps update at once, open ones at their next launch. Per app: auto
 (default), ask, off.
 
 The relay token is created in `.appos-token` (gitignored) and printed when
-`pnpm dev` starts. The Docs app at `/docs/codex` has copy-paste setup for
+`pnpm dev` starts. The Docs app's "Build with agents" page has setup for
 Codex and Claude Code.
 
 ## Cloud backends
@@ -68,8 +68,8 @@ room, each instance a Durable Object facet with its own SQLite, loaded with
 the Worker Loader from the verified bundle. Apps use `appos-cloud`
 (`packages/appos-cloud`) and, for shared state, `appos-statewire`. Sign-in
 is assistant-ui accounts (aui-auth, origin client). Design, rules and
-operations: `docs/backend.md`; for app authors: Docs, "Cloud backends"
-(`/docs/cloud`). The example is `examples/draw` (signed:
+operations: `docs/backend.md`; for app authors: the Docs app, "Cloud
+backends". The example is `examples/draw` (signed:
 `examples/draw.swbn`, `pnpm draw:sign`).
 
 ```sh
@@ -77,11 +77,46 @@ pnpm test:cloud      # dashboard, sandbox and cloud under wrangler dev, mock acc
 pnpm cloud:deploy    # deploy the cloud worker (before the sandbox and dashboard)
 ```
 
+## Docs app
+
+The docs are their own signed appOS app, `apps/docs` (did:web:simonfarshid.com:apps:docs,
+`https://simonfarshid.com/apps/docs/did.json`). The dashboard has no docs of
+its own. Install it from
+`https://appos.assistant-ui.workers.dev/?install=/apps/docs/docs.swbn`, or
+the share link `https://appos.assistant-ui.workers.dev/a/did:web:simonfarshid.com:apps:docs`
+(found through the DID document's `AppOSUpdates` service). Installed copies
+update from `https://appos.assistant-ui.workers.dev/apps/docs/updates.json`
+like any app.
+
+- Pages: one Markdown file per page in `apps/docs/content/`, in file name
+  order (`01-app-files.md`); the first `# ` heading is the title. Link pages
+  as `[Updates](03-updates.md)`. `<!-- appos:tools -->` lists the agent tools
+  from `src/lib/tool-defs.ts`.
+- Preview: `pnpm docs:dev` (http://127.0.0.1:10062, reloads on save).
+- Release: `pnpm docs:publish` (`--minor`, `--major` or `--version 1.4.0`;
+  patch by default) builds, signs with
+  `~/.config/appos/keys/simonfarshid-docs.pem` (or the nomOS secret
+  `APPOS_SIMONFARSHID_DOCS_KEY`), and writes `public/apps/docs/docs-<v>.swbn`,
+  `docs.swbn` and `updates.json`. Commit and push to `main`; CI deploys the
+  dashboard Worker, which serves `/apps/` uncached. The key stays local:
+  CI only deploys files already signed.
+- Local versions: `pnpm docs:publish --local` (`--watch` to republish on
+  every save) signs `<release>.<n>` into `~/.appos/docs-feed`, pointing
+  `appos.update` at `--base` (default `https://mac-mini.taile68139.ts.net:10061`,
+  or `APPOS_DOCS_LOCAL_BASE`). `pnpm docs:serve` serves that folder on
+  127.0.0.1:10061. A dev dashboard (`pnpm dev` + `pnpm sandbox`) follows it
+  through the normal update path: dev builds and the local sandbox accept
+  the feed origins in `VITE_APPOS_DEV_UPDATE_ORIGINS` (default the tailnet
+  URL above and `http://127.0.0.1:10061`). Install the first local version
+  by dropping `~/.appos/docs-feed/docs.swbn` on it. The deployed sandbox
+  never fetches these: Cloudflare can't reach the tailnet, and production
+  takes only https on 443.
+
 ## Install as an app
 
 appOS is a PWA. iPhone: open it in Safari, Share, Add to Home Screen (it
 then gets persistent storage). Desktop Chrome or Edge: the install icon in
-the address bar, or Docs, Install appOS. Installed on Chromium, it opens
+the address bar, or Install appOS at the bottom of the home screen. Installed on Chromium, it opens
 `.swbn`/`.wbn` files (`file_handlers`, then the drop-to-install path).
 
 - `public/manifest.webmanifest`, icons in `public/icons/` (redraw with
@@ -161,7 +196,7 @@ pnpm deploy:dashboard   # tsc, vite build with the live sandbox origin, wrangler
   and `pnpm sandbox:deploy`.
 - The dev relay lives in the Vite dev server, so the demo has no MCP
   server, `appos push` or token. The relay client never runs in a
-  production build, and `/docs/codex` hides those sections. WebMCP and
+  production build. WebMCP and
   `window.appos` tools work, since they run in the page.
 
 ## CI/CD

@@ -25,6 +25,29 @@ export interface UpdateEntry {
 
 export class UpdateError extends Error {}
 
+/**
+ * Local update feeds for development, such as a docs feed served on the
+ * Mac mini (pnpm docs:serve). Only a dev dashboard (import.meta.env.DEV) and
+ * the local sandbox server read them, from VITE_APPOS_DEV_UPDATE_ORIGINS
+ * (comma-separated origins); the deployed sandbox and production builds
+ * never do.
+ */
+export const DEFAULT_DEV_UPDATE_ORIGINS = ["https://mac-mini.taile68139.ts.net:10061", "http://127.0.0.1:10061"];
+
+export function devUpdateOrigins(value: string | undefined): string[] {
+  if (value === undefined) return DEFAULT_DEV_UPDATE_ORIGINS;
+  const out: string[] = [];
+  for (const part of value.split(",")) {
+    try {
+      const url = new URL(part.trim());
+      if (url.protocol === "https:" || url.protocol === "http:") out.push(url.origin);
+    } catch {
+      // Not an origin; ignored.
+    }
+  }
+  return out;
+}
+
 /** Most entries an update manifest may list. */
 export const MAX_ENTRIES = 1000;
 /** Size caps the fetch proxy enforces. */
@@ -35,8 +58,12 @@ export const BUNDLE_MAX_BYTES = 32 * 1024 * 1024;
  * Checks a URL appOS may fetch for an update: https on the default port,
  * no credentials, a public host (no IP addresses, localhost, .local or other
  * special-use names). Returns the URL, or an error message.
+ *
+ * `devOrigins` are local feeds a dev dashboard and the local sandbox also
+ * accept, any scheme and port (see devUpdateOrigins). Deployed builds pass
+ * none.
  */
-export function checkUpdateUrl(raw: unknown): URL | string {
+export function checkUpdateUrl(raw: unknown, devOrigins: readonly string[] = []): URL | string {
   if (typeof raw !== "string" || raw.length === 0) return "no URL";
   if (raw.length > 2048) return "URL is too long";
   let url: URL;
@@ -45,8 +72,12 @@ export function checkUpdateUrl(raw: unknown): URL | string {
   } catch {
     return `not a URL: ${raw}`;
   }
-  if (url.protocol !== "https:") return "only https URLs";
   if (url.username || url.password) return "no credentials in URLs";
+  if (devOrigins.includes(url.origin) && (url.protocol === "https:" || url.protocol === "http:")) {
+    url.hash = "";
+    return url;
+  }
+  if (url.protocol !== "https:") return "only https URLs";
   if (url.port !== "") return "https on port 443 only";
   if (!isPublicHost(url.hostname)) return `${url.hostname} is not a public host`;
   url.hash = "";
@@ -58,7 +89,7 @@ export function checkUpdateUrl(raw: unknown): URL | string {
  * that is not like 1.2.3, or a src that is not a public https URL, are
  * skipped; anything that is not `{ versions: [...] }` throws.
  */
-export function parseUpdateManifest(json: unknown, base: string): UpdateEntry[] {
+export function parseUpdateManifest(json: unknown, base: string, devOrigins: readonly string[] = []): UpdateEntry[] {
   const versions = (json as { versions?: unknown } | null)?.versions;
   if (!json || typeof json !== "object" || Array.isArray(json) || !Array.isArray(versions)) {
     throw new UpdateError('The update manifest is not { "versions": [...] }.');
@@ -75,7 +106,7 @@ export function parseUpdateManifest(json: unknown, base: string): UpdateEntry[] 
     } catch {
       continue;
     }
-    const url = checkUpdateUrl(resolved);
+    const url = checkUpdateUrl(resolved, devOrigins);
     if (typeof url === "string") continue;
     out.push({
       version: e.version,

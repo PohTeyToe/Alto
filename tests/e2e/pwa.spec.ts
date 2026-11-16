@@ -128,8 +128,8 @@ test("appOS opens offline after the first visit, at any route", async ({ page })
   try {
     await page.reload();
     await expect(page.getByRole("link", { name: "Dashboard", exact: true })).toBeVisible();
-    await page.goto(`${PREVIEW}/docs/signing`);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.goto(`${PREVIEW}/dev`);
+    await expect(page.getByRole("navigation", { name: "Dev apps" })).toBeAttached();
   } finally {
     await page.context().setOffline(false);
   }
@@ -182,7 +182,7 @@ test("a bundle opened with installed appOS installs (launchQueue)", async ({ pag
       },
     });
   });
-  await page.goto(`${PREVIEW}/docs/signing`);
+  await page.goto(`${PREVIEW}/dev`);
   await page.waitForFunction(() => "__launch" in window);
   await page.evaluate(async (b64) => {
     const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -195,8 +195,8 @@ test("a bundle opened with installed appOS installs (launchQueue)", async ({ pag
   await expect(homeIcon(page, "Todo")).toBeVisible();
 });
 
-test("Install appOS in the Docs uses Chromium's install prompt", async ({ page }) => {
-  await page.goto(`${PREVIEW}/docs/signing`);
+test("Install appOS on the home screen uses Chromium's install prompt", async ({ page }) => {
+  await page.goto(PREVIEW);
   const install = page.getByRole("button", { name: "Install appOS" });
   await expect(install).toBeHidden();
   await page.evaluate(() => {
@@ -214,7 +214,7 @@ test.describe("iOS Safari", () => {
   const { userAgent, viewport, deviceScaleFactor, isMobile, hasTouch } = devices["iPhone 15"];
   test.use({ userAgent, viewport, deviceScaleFactor, isMobile, hasTouch });
 
-  test("the Add to Home Screen hint shows once; Docs can show it again", async ({ page }) => {
+  test("the Add to Home Screen hint shows once; the home screen can show it again", async ({ page }) => {
     await page.goto(PREVIEW);
     const hint = page.getByRole("region", { name: "Install appOS" });
     await expect(hint).toContainText("Add to Home Screen");
@@ -223,7 +223,6 @@ test.describe("iOS Safari", () => {
     await page.reload();
     await expect(page.locator(".header")).toBeVisible();
     await expect(hint).toBeHidden();
-    await page.goto(`${PREVIEW}/docs/signing`);
     await page.getByRole("button", { name: "Install appOS" }).click();
     await expect(hint).toBeVisible();
   });

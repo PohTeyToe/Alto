@@ -8,6 +8,7 @@ import {
   UpdateError,
   checkUpdateUrl,
   compareVersionStrings,
+  devUpdateOrigins,
   parseUpdateManifest,
   pickUpdate,
 } from "../../src/lib/swbn/updates";
@@ -119,6 +120,28 @@ describe("update URLs", () => {
   });
 });
 
+describe("local dev feeds (VITE_APPOS_DEV_UPDATE_ORIGINS)", () => {
+  const TAILNET = "https://mac-mini.taile68139.ts.net:10061";
+  it("defaults to the Mac mini's docs feed and reads a comma list of origins", () => {
+    expect(devUpdateOrigins(undefined)).toEqual([TAILNET, "http://127.0.0.1:10061"]);
+    expect(devUpdateOrigins("")).toEqual([]);
+    expect(devUpdateOrigins(" http://127.0.0.1:9000/x , nonsense, ftp://a.b ")).toEqual(["http://127.0.0.1:9000"]);
+  });
+  it("lets only those exact origins through, any port or scheme", () => {
+    const dev = devUpdateOrigins(undefined);
+    expect(String(checkUpdateUrl(`${TAILNET}/updates.json`, dev))).toBe(`${TAILNET}/updates.json`);
+    expect(String(checkUpdateUrl("http://127.0.0.1:10061/docs-1.swbn", dev))).toBe("http://127.0.0.1:10061/docs-1.swbn");
+    expect(typeof checkUpdateUrl(`${TAILNET}/updates.json`)).toBe("string");
+    for (const bad of ["http://127.0.0.1:10062/u.json", "https://mac-mini.taile68139.ts.net:10062/u.json", "http://user:pw@127.0.0.1:10061/u.json"]) {
+      expect(typeof checkUpdateUrl(bad, dev), bad).toBe("string");
+    }
+    expect(parseUpdateManifest({ versions: [{ version: "1.0.0.2", src: "docs-1.0.0.2.swbn" }] }, `${TAILNET}/updates.json`, dev)).toEqual([
+      { version: "1.0.0.2", src: `${TAILNET}/docs-1.0.0.2.swbn` },
+    ]);
+    expect(parseUpdateManifest({ versions: [{ version: "1.0.0.2", src: "docs-1.0.0.2.swbn" }] }, `${TAILNET}/updates.json`)).toEqual([]);
+  });
+});
+
 describe("the signed manifest's appos.update", () => {
   it("is read with the DID and version", () => {
     const b = new BundleBuilder("b2");
@@ -186,6 +209,15 @@ describe("/__appos/fetch-update", () => {
       expect(res.headers.get("access-control-allow-origin")).toBeNull();
     }
     expect(calls).toHaveLength(0);
+  });
+
+  it("fetches a dev feed only when handed its origin (the local sandbox server)", async () => {
+    const url = "http://127.0.0.1:10061/updates.json";
+    const { fn, calls } = fetcher(() => Response.json({ versions: [] }));
+    expect((await fetchUpdate(request({ type: "manifest", url }), fn, allowed)).status).toBe(400);
+    expect(calls).toHaveLength(0);
+    expect((await fetchUpdate(request({ type: "manifest", url }), fn, allowed, ["http://127.0.0.1:10061"])).status).toBe(200);
+    expect(calls[0].url).toBe(url);
   });
 
   it("refuses bad types and non-public or non-https URLs without fetching", async () => {

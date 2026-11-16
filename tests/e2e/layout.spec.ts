@@ -52,7 +52,7 @@ function tallBundle(title = "Tall"): Uint8Array {
   return b.createBundle();
 }
 
-test("the home screen, Dev and Docs scroll inside the shell, not the document", async ({ page }) => {
+test("the home screen and Dev scroll inside the shell, not the document", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".home")).toBeVisible();
   for (const name of ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M"]) {
@@ -64,19 +64,10 @@ test("the home screen, Dev and Docs scroll inside the shell, not the document", 
   await expectPinned(page);
   await shot(page, "iphone-home");
 
-  for (const path of ["/dev", "/docs/signing"]) {
-    await page.goto(path);
-    await tryToScroll(page);
-    await expectPinned(page);
-    await shot(page, `iphone-${path.split("/")[1]}`);
-  }
-  // Docs pages scroll in .main.
-  const scrolled = await page.locator(".main").evaluate((el) => {
-    el.scrollTop = 300;
-    return el.scrollTop;
-  });
-  expect(scrolled).toBeGreaterThan(0);
+  await page.goto("/dev");
+  await tryToScroll(page);
   await expectPinned(page);
+  await shot(page, "iphone-dev");
 });
 
 test("an open app scrolls in its frame; typing at its bottom keeps the header", async ({ page }) => {

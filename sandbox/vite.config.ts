@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { defineConfig, type Connect, type Plugin } from "vite";
 import { handleApi } from "./api.ts";
+import { devUpdateOrigins } from "../src/lib/swbn/updates.ts";
 
 // The sandbox origin. In dev it is served by `vite preview` on port 10032,
 // a stand-in for `<app-key>.<sandbox-domain>`. `<key>.localhost:10032`
@@ -16,14 +17,19 @@ export const sandboxServer = {
   headers: { "Service-Worker-Allowed": "/" },
 };
 
-/** Serves the worker's /__appos/dns, /__appos/did and /__appos/fetch-update locally too. */
+/**
+ * Serves the worker's /__appos/dns, /__appos/did and /__appos/fetch-update
+ * locally too. Locally, fetch-update also reaches the dev feeds in
+ * VITE_APPOS_DEV_UPDATE_ORIGINS (the deployed worker never does).
+ */
 function sandboxApi(): Plugin {
+  const devOrigins = devUpdateOrigins(process.env.VITE_APPOS_DEV_UPDATE_ORIGINS);
   const middleware: Connect.NextHandleFunction = (req, res, next) => {
     const request = new Request(new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`), {
       method: req.method,
       headers: req.headers.origin ? { origin: req.headers.origin } : undefined,
     });
-    const answer = handleApi(request);
+    const answer = handleApi(request, undefined, { devUpdateOrigins: devOrigins });
     if (!answer) return next();
     answer.then(
       async (r) => {

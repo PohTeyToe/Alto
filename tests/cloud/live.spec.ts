@@ -43,8 +43,11 @@ test("the dashboard loads with the cloud wired in", async ({ page, request }) =>
   const info = await request.get(`${LIVE}/api/cloud/bundles/${encodeURIComponent(DRAW)}/${"0".repeat(128)}/info`);
   expect(info.status()).toBe(404);
   expect((await info.json()).error).toBe("not-found");
-  await page.goto(`${LIVE}/docs/cloud`);
-  await expect(page.getByRole("heading", { name: "Cloud backends", level: 1 })).toBeVisible();
+  // The Docs app's feed: served uncached, to any dashboard.
+  const feed = await request.get(`${LIVE}/apps/docs/updates.json`);
+  expect(feed.headers()["cache-control"]).toBe("no-cache");
+  expect(feed.headers()["access-control-allow-origin"]).toBe("*");
+  expect((await feed.json()).versions.length).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
 

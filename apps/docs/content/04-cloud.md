@@ -1,0 +1,97 @@
+# Cloud backends
+
+An app can carry its own backend in its signed bundle. appOS runs it in the cloud for each signed-in user, or for each shared room. Every instance has its own SQLite and is sandboxed: it reaches only the hosts the app declares, and other apps and users can't read its data. Backends need a sign-in with assistant-ui. Without one, apps run as before, on the device only.
+
+## Declare it
+
+```json
+{
+  "name": "Draw",
+  "version": "1.0.0",
+  "appos": {
+    "did": "did:web:simonfarshid.com:apps:draw",
+    "backend": { "main": "backend.js", "classes": ["Board"] },
+    "network": "none"
+  }
+}
+```
+
+- `main` is one bundled ES module in the bundle. It may import only `cloudflare:workers` and `node:*`.
+- `classes` are the Durable Object classes it exports. Each is a kind of instance.
+- `network` is `"none"` (the default) or a list of hosts the backend may reach over https.
+- `minClient` (optional, in `backend`): older versions of the app are asked to update before they connect.
+
+## Write it
+
+```js
+import { DurableObject } from "cloudflare:workers";
+
+export class Notes extends DurableObject {
+  async add(text) {
+    const { user } = this.env.appos.identity;
+    const notes = [...(this.ctx.storage.kv.get("notes") ?? []), { text, user }];
+    this.ctx.storage.kv.put("notes", notes);
+    return notes.length;
+  }
+  list() {
+    return this.ctx.storage.kv.get("notes") ?? [];
+  }
+}
+```
+
+- `env.appos.identity` is `{ app, user }`: the app's DID and the user the cloud verified. Apps never handle keys or sign-in tokens.
+- `env.appos.schedule(ms, data)` runs `onSchedule(data)` later. `env.appos.notify({ title })` shows a notification in the account menu.
+- Methods are callable from the app. Names starting with `_`, and `fetch`, `onSchedule` and `onUpgrade`, are not.
+
+## Use it from the app
+
+```js
+import { appos } from "appos-cloud";
+
+const cloud = await appos.cloud();         // the signed-in user
+const notes = cloud.instance("Notes");     // theirs alone
+await notes.call("add", "milk");
+
+const room = cloud.room("Board", "kitchen"); // shared; the first to open it owns it
+const link = await cloud.shareLink(room);  // others join with it
+```
+
+Requests go to `/__appos/cloud/` on the app's own origin with a short-lived token appOS gives the app. The token works only from that origin.
+
+## Share rooms
+
+- Whoever opens a room first owns it. The owner adds members by their appOS ID (in the account menu), or shares a link.
+- A share link opens the app in a tab, even for people who haven't installed it. Its room key stays in the `#` part of the link. Install keeps the app and its data.
+- `room.rotateInvite()` makes a new key. Older links stop working.
+
+## Sync with Statewire
+
+For shared state, use Statewire through `appos-statewire`. The backend is a Statewire host stored in the instance's SQLite, and the app gets live state and typed commands. The Draw example (`examples/draw`) is built this way.
+
+```js
+// backend.js
+import { StatewireRoom, durable } from "appos-statewire/server";
+const BoardHost = resource((restored) => {
+  const [state] = useStatewireState(() => restored ?? { strokes: [] });
+  const commands = useStatewireCommands({
+    add(stroke) { state.strokes.push({ ...stroke, by: this.caller.auth.user }); },
+  });
+  return durable(state, commands);
+});
+export class Board extends StatewireRoom((restored) => BoardHost(restored)) {}
+
+// the app
+import { cloudTransport } from "appos-statewire/client";
+const { state, commands } = useStatewire({ transport: cloudTransport(room) });
+```
+
+## Versions
+
+- Each instance runs one version. The first version to open it starts it. Older or equal versions of the app connect to it as they are.
+- When a newer version connects, the instance upgrades by itself if the publisher's update feed lists that version ([Updates](03-updates.md), or an `AppOSUpdates` service in the DID document). Otherwise a room's owner approves it. Your own instance takes your newer version.
+- An upgrade must be signed by a key the instance already trusts, and must be a higher version. Then `onUpgrade(from, to)` runs once.
+- In the app, `appos.onUpgrade(from, to)` runs once on the first launch after an update. Use it to migrate local data (versioned IndexedDB, or a schema key in localStorage).
+
+## Limits
+
+1 MB requests, 5 s of CPU per call, 64 MB per instance, 50 rooms per user per app, 100 members per room. Not yet: a local mode that runs the backend in the browser, and Web Push for notifications.

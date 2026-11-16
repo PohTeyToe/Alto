@@ -21,6 +21,8 @@
     "examples/*/src",
     "examples/*/backend",
     "examples/*/vite.config.ts",
+    "apps/*/src",
+    "apps/*/vite.config.ts",
     "scripts",
     "tests",
     "vite.config.ts",

@@ -129,6 +129,13 @@ export default {
     } else if (pathname === "/sw.js" || pathname === "/manifest.webmanifest") {
       // The PWA's service worker and manifest: always checked for updates.
       h.set("Cache-Control", "no-cache");
+    } else if (pathname.startsWith("/apps/")) {
+      // Published app feeds (public/apps/: the Docs app). Signed files, so
+      // any dashboard may fetch them; always revalidated, so a push to main
+      // is the release.
+      h.set("Cache-Control", "no-cache");
+      h.set("Access-Control-Allow-Origin", "*");
+      if (pathname.endsWith(".swbn")) h.set("Content-Type", "application/webbundle");
     } else if (pathname.startsWith("/assets/") && res.ok) {
       h.set("Cache-Control", "public, max-age=31536000, immutable");
     }
