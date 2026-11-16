@@ -37,7 +37,7 @@ function wbn(body = "hi") {
 }
 
 async function newSigner(): Promise<Signer> {
-  const pair = (await crypto.subtle.generateKey({ name: "Ed25519" }, false, ["sign", "verify"])) as CryptoKeyPair;
+  const pair = (await crypto.subtle.generateKey({ name: "Ed25519" }, false, ["sign", "verify"])) as unknown as CryptoKeyPair;
   const raw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
   return webCryptoSigner(pair.privateKey, raw);
 }

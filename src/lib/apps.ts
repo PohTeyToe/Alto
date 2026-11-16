@@ -1,17 +1,17 @@
 import { readBundleMeta } from "./bundle-meta";
 import { META, req, store } from "./db";
 import { hasKey, signWithKey, signWithNewKey } from "./signing";
-import { labelForId, parseAppId } from "./swbn/identity";
+import { labelForId, parseDid } from "./swbn/identity";
 import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "./swbn/integrity";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
 export interface InstalledApp {
   id: string;
-  /** The app's origin label, from its bundle id (see swbn/identity.ts). */
+  /** The app's origin label, from its DID (see swbn/identity.ts). */
   key: string;
-  /** The signed bundle's webBundleId: todo.simonfarshid.com or k-<hash>. */
+  /** The app's DID, the signed bundle's webBundleId. */
   bundleId: string;
-  /** Hash of the key in this device's key store that signs this app. */
+  /** The did:key of the key in this device's key store that signs it. */
   signedHere?: string;
   name: string;
   /** Icon as a data: URL, from the bundle. Missing means use a monogram. */
@@ -33,7 +33,7 @@ export interface InstalledApp {
 /** What the sandbox origin verified, as it reported it. */
 export interface VerifiedSummary {
   id: string;
-  kind: "domain" | "key" | "dev";
+  method: "key" | "web" | "plc";
   keysChanged: boolean;
   sources: string[];
   offline: boolean;
@@ -73,17 +73,20 @@ export interface PublisherInfo {
 }
 
 /**
- * Who an app is by: "by todo.simonfarshid.com ✓" once its sandbox verified
- * the publisher, "Made on this device" for key apps signed here.
+ * Who an app is by: "by simonfarshid.com ✓" (did:web) or "by did:plc:… ✓"
+ * once its sandbox verified the DID, "Made on this device" for did:key apps
+ * whose key is here (or came from `appos push` here), else "Unverified
+ * publisher".
  */
 export function publisherLabel(app: Pick<AppSummary, "bundleId" | "signedHere" | "source" | "sandbox">): PublisherInfo {
-  const parsed = parseAppId(app.bundleId);
-  if (parsed?.kind === "domain") {
+  const did = parseDid(app.bundleId);
+  if (did && did.method !== "key") {
     const verified = app.sandbox?.identity?.id === app.bundleId;
-    return { text: `by ${app.bundleId}${verified ? " ✓" : ""}`, verified };
+    const who = did.method === "web" ? did.host : did.id;
+    return { text: `by ${who}${verified ? " ✓" : ""}`, verified };
   }
   const local = app.signedHere || app.source?.kind === "push" || app.source?.kind === "dev";
-  return { text: local ? "Made on this device" : `Signed by key ${app.bundleId}`, verified: false };
+  return { text: local ? "Made on this device" : "Unverified publisher", verified: false };
 }
 
 function readMetaOrThrow(bundle: Uint8Array) {
@@ -97,9 +100,9 @@ function readMetaOrThrow(bundle: Uint8Array) {
 }
 
 /**
- * Turns dropped, fetched or pushed bytes into a signed bundle with a valid
- * id. Unsigned .wbn files are signed here with a new key (or `reuseKey`, the
- * key of the app being updated), which makes them key apps. Signed bundles
+ * Turns dropped, fetched or pushed bytes into a signed bundle with a
+ * supported DID. Unsigned .wbn files are signed here with a new key (or
+ * `reuseKey`, the did:key of the app being updated). Signed bundles
  * are checked enough to give a clear error early; the app's sandbox origin
  * verifies them again, fully, before it runs anything.
  */
@@ -109,22 +112,22 @@ async function prepare(bytes: Uint8Array, reuseKey?: string) {
   if (!isSigned(bytes)) {
     if (!isWebBundle(bytes)) throw new Error("Not an app bundle (.swbn or .wbn).");
     if (reuseKey) {
-      bundle = (await signWithKey(bytes, reuseKey)).bundle;
+      bundle = await signWithKey(bytes, reuseKey);
       signedHere = reuseKey;
     } else {
       const made = await signWithNewKey(bytes);
       bundle = made.bundle;
-      signedHere = made.hash;
+      signedHere = made.did;
     }
   }
   const signed = parseSignedBundle(bundle);
   await verifySignatures(signed);
-  const parsed = parseAppId(signed.webBundleId);
-  if (!parsed) throw new Error(`"${signed.webBundleId}" is not a valid app id.`);
-  // A key app signed with a key this device holds (a promoted dev app).
-  if (!signedHere && parsed.kind !== "domain" && (await hasKey(parsed.hash))) {
-    signedHere = parsed.hash;
+  const parsed = parseDid(signed.webBundleId);
+  if (!parsed) {
+    throw new Error(`"${signed.webBundleId}" is not a supported DID (did:key, did:web or did:plc).`);
   }
+  // A did:key app whose key this device holds (a promoted dev app).
+  if (!signedHere && parsed.method === "key" && (await hasKey(parsed.id))) signedHere = parsed.id;
   return {
     bundle: toBuffer(bundle),
     bundleId: signed.webBundleId,
@@ -255,7 +258,7 @@ export async function installFromFile(file: File): Promise<AppSummary> {
 let migration: Promise<void> | undefined;
 /**
  * Apps installed before signing hold unsigned bundles on random origins.
- * Each is signed once with a new key and moves to its k- origin; data on
+ * Each is signed once with a new key and moves to its did:key origin; data on
  * the old origin is left behind.
  */
 function migrated(): Promise<void> {
@@ -263,13 +266,13 @@ function migrated(): Promise<void> {
     const all = (await req((await store("readonly")).getAll())) as InstalledApp[];
     for (const app of all.filter((a) => !a.bundleId)) {
       try {
-        const { bundle, id, hash } = await signWithNewKey(new Uint8Array(app.bundle));
+        const { bundle, did } = await signWithNewKey(new Uint8Array(app.bundle));
         const buf = toBuffer(bundle);
         const next: InstalledApp = {
           ...app,
-          key: await labelForId(id),
-          bundleId: id,
-          signedHere: hash,
+          key: await labelForId(did),
+          bundleId: did,
+          signedHere: did,
           bundle: buf,
           size: buf.byteLength,
           hash: await sha256Hex(buf),

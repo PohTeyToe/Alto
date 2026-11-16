@@ -287,8 +287,9 @@ function DevPreview({ app }: { app: DevApp }) {
     const t = setTimeout(async () => {
       let bytes: Uint8Array;
       let key: string;
+      let did: string;
       try {
-        ({ bundle: bytes, key } = await bundleDevApp(app));
+        ({ bundle: bytes, key, did } = await bundleDevApp(app));
       } catch (e) {
         setProblem(e instanceof Error ? e.message : String(e));
         return;
@@ -304,7 +305,7 @@ function DevPreview({ app }: { app: DevApp }) {
       const run: InstalledApp = {
         id: app.id,
         key,
-        bundleId: key,
+        bundleId: did,
         name: app.name,
         size: bundle.byteLength,
         addedAt: app.createdAt,

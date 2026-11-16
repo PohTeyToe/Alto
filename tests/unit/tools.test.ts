@@ -181,9 +181,9 @@ describe("dev app tools", () => {
     };
     expect(first.updated).toBe(false);
     expect(installed).toHaveLength(1);
-    // Signed as a key app (k-<hash>) with the dev app's key.
+    // Signed as a did:key with the dev app's release key.
     const signed = parseSignedBundle(new Uint8Array(installed[0].bundle));
-    expect(signed.webBundleId).toMatch(/^k-[a-z2-7]{32}$/);
+    expect(signed.webBundleId).toMatch(/^did:key:z6Mk/);
     const bundle = new Bundle(signed.bundle);
     expect(bundle.primaryURL).toBe("/");
     const body = (u: string) => new TextDecoder().decode(bundle.getResponse(u).body);

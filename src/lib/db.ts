@@ -23,7 +23,7 @@ export function db(): Promise<IDBDatabase> {
     open.onupgradeneeded = (e) => {
       if (e.oldVersion < 1) open.result.createObjectStore(APPS, { keyPath: "id" });
       if (e.oldVersion < 2) open.result.createObjectStore(META);
-      if (e.oldVersion < 3) open.result.createObjectStore(KEYS, { keyPath: "hash" });
+      if (e.oldVersion < 3) open.result.createObjectStore(KEYS, { keyPath: "did" });
     };
     dbPromise = req(open).then((d) => {
       // Let a newer tab upgrade the schema instead of blocking it.

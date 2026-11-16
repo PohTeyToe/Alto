@@ -1,6 +1,7 @@
 import { resetDb } from "./db";
 import { normalizePath, packFiles } from "./pack";
 import { createSigningKey, signWithKey } from "./signing";
+import { labelForId } from "./swbn/identity";
 
 /**
  * A dev app: source files kept in the dashboard's IndexedDB, bundled fresh
@@ -9,11 +10,13 @@ import { createSigningKey, signWithKey } from "./signing";
  */
 export interface DevApp {
   id: string;
-  /** The dev app's origin label: dev-<key hash>. */
+  /** The dev viewer's origin label, from `signingKey`. */
   key: string;
-  /** Hash of its signing key in the dashboard's key store. Promoting signs
-   * with the same key as k-<hash>, a separate origin. */
+  /** did:key the dev viewer signs live builds with. */
   signingKey?: string;
+  /** did:key the home screen copy is signed with. A second key, so the
+   * preview and the installed app keep separate origins and data. */
+  releaseKey?: string;
   name: string;
   createdAt: number;
   updatedAt: number;
@@ -182,7 +185,7 @@ export async function createDevApp(
   const signingKey = await createSigningKey();
   const app: DevApp = {
     id: `dev-${crypto.randomUUID()}`,
-    key: `dev-${signingKey}`,
+    key: await labelForId(signingKey),
     signingKey,
     name: clean,
     createdAt: now,
@@ -271,28 +274,28 @@ export function packDevApp(app: DevApp): Uint8Array {
 }
 
 /**
- * The dev app's signing key. Dev apps from before signing get one now and
- * move to its dev- origin.
+ * The dev app's preview or release key. Dev apps from before signing get
+ * them now (the preview moves to its did:key origin).
  */
-async function ensureKey(app: DevApp): Promise<string> {
-  if (app.signingKey) return app.signingKey;
-  const signingKey = await createSigningKey();
+async function ensureKey(app: DevApp, which: "signingKey" | "releaseKey"): Promise<string> {
+  const existing = app[which];
+  if (existing) return existing;
+  const did = await createSigningKey();
   const current = await mustGet(app.id);
-  await put({ ...current, signingKey, key: `dev-${signingKey}` });
-  app.signingKey = signingKey;
-  app.key = `dev-${signingKey}`;
-  return signingKey;
+  const patch: Partial<DevApp> =
+    which === "signingKey" ? { signingKey: did, key: await labelForId(did) } : { releaseKey: did };
+  await put({ ...current, ...patch });
+  Object.assign(app, patch);
+  return did;
 }
 
-/** Bundles and signs a dev app as dev-<hash>, for the dev viewer. */
-export async function bundleDevApp(app: DevApp): Promise<{ bundle: Uint8Array; key: string }> {
-  const wbn = packDevApp(app);
-  const { bundle, id } = await signWithKey(wbn, await ensureKey(app), "dev");
-  return { bundle, key: id };
+/** Bundles and signs a dev app for the dev viewer. */
+export async function bundleDevApp(app: DevApp): Promise<{ bundle: Uint8Array; did: string; key: string }> {
+  const did = await ensureKey(app, "signingKey");
+  return { bundle: await signWithKey(packDevApp(app), did), did, key: await labelForId(did) };
 }
 
-/** Bundles and signs a dev app as k-<hash>, for the home screen. */
+/** Bundles and signs a dev app for the home screen, with its release key. */
 export async function promotionBundle(app: DevApp): Promise<Uint8Array> {
-  const wbn = packDevApp(app);
-  return (await signWithKey(wbn, await ensureKey(app), "key")).bundle;
+  return signWithKey(packDevApp(app), await ensureKey(app, "releaseKey"));
 }

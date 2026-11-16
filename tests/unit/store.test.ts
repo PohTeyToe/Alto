@@ -26,8 +26,8 @@ function makeBundle() {
 }
 
 const ID: VerifiedIdentity = {
-  id: "k-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  kind: "key",
+  id: "did:key:z6MkiTBz1ymuepAQ4HEHYSF1H8quG5GLVVQR3djdX3mDooWp",
+  method: "key",
   signers: [],
   keys: [],
   pinnedKeys: [],

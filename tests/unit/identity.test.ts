@@ -1,124 +1,129 @@
 import { describe, expect, it } from "vitest";
+import { originLabel } from "../../sandbox/src/config";
 import {
   checkIdentity,
-  decodeDomainLabel,
-  encodeDomainLabel,
-  fetchPublisherKeys,
-  keyAppId,
+  claimedHandle,
+  didKeyFor,
+  keysFromDidDocument,
   labelForId,
-  parseAppId,
-  parseDnsAnswer,
-  parseLabel,
-  parseTxtRecord,
-  parseWellKnown,
-  txtData,
+  isAppLabel,
+  parseDid,
   type KeyResolver,
 } from "../../src/lib/swbn/identity";
-import { formatKey, keyHash, toBase64Url } from "../../src/lib/swbn/keys";
-import { originLabel } from "../../sandbox/src/config";
+import { base32, base58btc, formatKey, fromBase58btc, parseMultikey, toBase64Url, toMultikey } from "../../src/lib/swbn/keys";
 
 const raw1 = new Uint8Array(32).fill(1);
 const raw2 = new Uint8Array(32).fill(2);
 const K1 = formatKey({ type: "ed25519", raw: raw1 });
 const K2 = formatKey({ type: "ed25519", raw: raw2 });
+const WEB = "did:web:simonfarshid.com:apps:todo";
+const WEB_LABEL = "omz3ffcp7w46bk5ec74ju3e36tr7npwn"; // python3: base64.b32encode(sha256(did))
 
-describe("app ids", () => {
-  it("classifies domain, key and dev ids", async () => {
-    expect(parseAppId("todo.simonfarshid.com")).toEqual({
-      kind: "domain",
-      id: "todo.simonfarshid.com",
-      app: "todo",
-      domain: "simonfarshid.com",
-    });
-    const k = await keyAppId(raw1);
-    expect(k).toMatch(/^k-[a-z2-7]{32}$/);
-    expect(parseAppId(k)).toEqual({ kind: "key", id: k, hash: await keyHash(raw1) });
-    expect(parseAppId(await keyAppId(raw1, "dev"))?.kind).toBe("dev");
+describe("multibase and did:key", () => {
+  it("matches the did:key spec test vector", () => {
+    // https://w3c-ccg.github.io/did-method-key/ Ed25519 example
+    const did = "did:key:z6MkiTBz1ymuepAQ4HEHYSF1H8quG5GLVVQR3djdX3mDooWp";
+    const parsed = parseDid(did);
+    expect(parsed?.method).toBe("key");
+    if (parsed?.method !== "key") return;
+    expect(parsed.key.raw).toHaveLength(32);
+    expect(didKeyFor(parsed.key.raw)).toBe(did);
   });
 
-  it("rejects ids that are not lowercase DNS names with an app and a domain", () => {
+  it("base58btc round-trips, leading zeros too", () => {
+    for (const bytes of [new Uint8Array([0, 0, 1, 2]), new Uint8Array(32).fill(255), new Uint8Array([0])]) {
+      expect(fromBase58btc(base58btc(bytes))).toEqual(bytes);
+    }
+    expect(base58btc(new TextEncoder().encode("Hello World!"))).toBe("2NEpo7TZRRrLZSi2U");
+    expect(fromBase58btc("0OIl")).toBeUndefined();
+  });
+
+  it("reads Ed25519 and P-256 multikeys, skips secp256k1", () => {
+    expect(parseMultikey(toMultikey({ type: "ed25519", raw: raw1 }))).toEqual({ type: "ed25519", raw: raw1 });
+    const p256 = Uint8Array.from([2, ...new Uint8Array(32).fill(7)]);
+    expect(toMultikey({ type: "ecdsa-p256", raw: p256 })).toMatch(/^zDn/);
+    expect(parseMultikey(toMultikey({ type: "ecdsa-p256", raw: p256 }))).toEqual({ type: "ecdsa-p256", raw: p256 });
+    // secp256k1-pub (0xe7 0x01), as on most did:plc atproto keys.
+    expect(parseMultikey(`z${base58btc(Uint8Array.from([0xe7, 0x01, 2, ...new Uint8Array(32)]))}`)).toBeUndefined();
+  });
+
+  it("rejects did:keys that are not canonical Ed25519", () => {
+    expect(parseDid("did:key:zQ3shokFTS3brHcDQrn82RUDfCZESWL1ZdCEJwekUDPQiYBme")).toBeUndefined(); // secp256k1
+    expect(parseDid("did:key:z6Mk")).toBeUndefined();
+    expect(parseDid("did:key:6MkiTBz1ymuepAQ4HEHYSF1H8quG5GLVVQR3djdX3mDooWp")).toBeUndefined();
+  });
+});
+
+describe("DIDs", () => {
+  it("resolves did:web to its did.json URL", () => {
+    expect(parseDid("did:web:simonfarshid.com")).toMatchObject({ method: "web", url: "https://simonfarshid.com/.well-known/did.json" });
+    expect(parseDid(WEB)).toMatchObject({ url: "https://simonfarshid.com/apps/todo/did.json", path: ["apps", "todo"] });
+    expect(parseDid("did:web:example.com%3A8443:u")).toMatchObject({ host: "example.com:8443", url: "https://example.com:8443/u/did.json" });
+  });
+
+  it("refuses unsupported or unsafe DIDs", () => {
     for (const bad of [
-      "simonfarshid.com", // no app label
-      "Todo.simonfarshid.com",
-      "todo..com",
-      "-todo.example.com",
-      "todo-.example.com",
-      "todo.example.123",
-      "1.2.3.4",
-      "a_b.example.com",
-      `${"a".repeat(64)}.example.com`,
-      `${"a.".repeat(127)}com`,
-      "k-short",
+      "did:web:localhost",
+      "did:web:1.2.3.4",
+      "did:web:Example.com",
+      "did:web:example.com%3A99999",
+      "did:web:example.com::x",
+      "did:web:example.com:..",
+      "did:web:example.com:a/b",
+      "did:web:example.com%2Fevil.com",
+      "did:plc:short",
+      "did:plc:ABCDEFGHIJKLMNOPQRSTUVWX",
+      "did:ion:abc",
+      "todo.example.com",
       "",
     ]) {
-      expect(parseAppId(bad), bad).toBeUndefined();
+      expect(parseDid(bad), bad).toBeUndefined();
     }
-  });
-
-  it("reserves the k, dev, h and plc app names", () => {
-    for (const app of ["k", "dev", "h", "plc", "k-x", "dev-x", "h-x", "plc-x"]) {
-      expect(parseAppId(`${app}.example.com`), app).toBeUndefined();
-    }
-    expect(parseAppId("kk.example.com")?.kind).toBe("domain");
-    expect(parseAppId("devtools.example.com")?.kind).toBe("domain");
+    expect(parseDid("did:plc:ewvi7nxzyoun6zhxrhs64oiz")).toMatchObject({ method: "plc", url: "https://plc.directory/did:plc:ewvi7nxzyoun6zhxrhs64oiz" });
   });
 });
 
 describe("origin labels", () => {
-  it("encodes domain ids reversibly", async () => {
-    const cases: [string, string][] = [
-      ["todo.simonfarshid.com", "todo-simonfarshid-com"],
-      ["my-app.example.com", "my--app-example-com"],
-      ["a.b-c.d-e-f.io", "a-b--c-d--e--f-io"],
-      ["xn--bcher-kva.example.com", "xn----bcher--kva-example-com"],
+  it("is base32 of SHA-256 of the DID, 32 characters, for every method", async () => {
+    const dids = [WEB, "did:web:simonfarshid.com", "did:plc:ewvi7nxzyoun6zhxrhs64oiz", didKeyFor(raw1), "did:web:example.com%3A8443:Apps"];
+    for (const did of dids) {
+      const label = await labelForId(did);
+      expect(label, did).toMatch(/^[a-z2-7]{32}$/);
+      expect(isAppLabel(label)).toBe(true);
+      const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(did)));
+      expect(label).toBe(base32(digest).slice(0, 32));
+    }
+    // Known answer: SHA-256("did:web:simonfarshid.com:apps:todo").
+    expect(await labelForId(WEB)).toBe(WEB_LABEL);
+  });
+
+  it("is deterministic and differs between DIDs", async () => {
+    expect(await labelForId(WEB)).toBe(await labelForId(WEB));
+    const pairs = [
+      ["did:web:a.b.com:c", "did:web:a.b:com.c"],
+      ["did:web:victim.com:app", "did:web:victim.com.app"],
+      ["did:web:a-b.com", "did:web:a.b.com"],
     ];
-    for (const [id, label] of cases) {
-      expect(await labelForId(id)).toBe(label);
-      expect(encodeDomainLabel(id)).toBe(label);
-      expect(decodeDomainLabel(label)).toBe(id);
-      expect(parseLabel(label)).toEqual({ kind: "domain", id });
-    }
+    for (const [a, b] of pairs) expect(await labelForId(a)).not.toBe(await labelForId(b));
+    const seen = new Set<string>();
+    for (let i = 0; i < 2000; i++) seen.add(await labelForId(`did:web:example.com:u${i}`));
+    expect(seen.size).toBe(2000);
   });
 
-  it("hashes domain ids over 63 characters", async () => {
-    const id = `${"a".repeat(30)}.${"b".repeat(30)}.example.com`;
-    const label = await labelForId(id);
-    expect(label).toMatch(/^h-[a-z2-7]{32}$/);
-    expect(label.length).toBeLessThanOrEqual(63);
-    expect(parseLabel(label)).toEqual({ kind: "hashed" });
-    expect(await labelForId(`${id.slice(0, -3)}org`)).not.toBe(label);
+  it("refuses unsupported DIDs", async () => {
+    await expect(labelForId("todo.example.com")).rejects.toThrow(/Not a supported DID/);
   });
 
-  it("uses key and dev ids as their own labels", async () => {
-    const k = await keyAppId(raw1);
-    expect(await labelForId(k)).toBe(k);
-    expect(parseLabel(k)).toEqual({ kind: "key", id: k });
-    const d = await keyAppId(raw1, "dev");
-    expect(parseLabel(d)).toEqual({ kind: "dev", id: d });
-    expect(d).not.toBe(k);
-  });
-
-  it("keeps the kinds apart: no domain label looks like a key, dev, hash or plc label", async () => {
-    const k = await keyAppId(raw1);
-    // The domain decoder never accepts reserved shapes.
-    expect(decodeDomainLabel(k)).toBeUndefined();
-    expect(decodeDomainLabel(`dev-${k.slice(2)}`)).toBeUndefined();
-    expect(decodeDomainLabel(`h-${k.slice(2)}`)).toBeUndefined();
-    expect(parseLabel("plc-abc")).toEqual({ kind: "reserved" });
-    // And no valid domain id encodes to one: every domain label starts with
-    // its app name, which can't be k, dev, h or plc.
-    for (const app of ["k", "dev", "h", "plc"]) {
-      await expect(labelForId(`${app}.${k.slice(2)}.com`)).rejects.toThrow();
+  it("labels with a hyphen are never app labels", () => {
+    for (const label of ["dev-abcdefghijklmnopqrstuvwxyz234567", "a-bcdefghijklmnopqrstuvwxyz234567", "mac-mini", "abc"]) {
+      expect(isAppLabel(label), label).toBe(false);
     }
-    // Labels that decode to nothing valid are not app origins.
-    for (const junk of ["mac-mini", "localhost", "a---b-com", "-a-b-c", "test"]) {
-      expect(parseLabel(junk), junk).toBeUndefined();
-    }
+    expect(isAppLabel("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")).toBe(false);
   });
 
   it("only per-app hosts have a label", () => {
-    expect(originLabel("todo-simonfarshid-com.apps.auiusercontent.com")).toBe("todo-simonfarshid-com");
-    expect(originLabel("K-ABC.localhost")).toBe("k-abc");
+    expect(originLabel(`${WEB_LABEL}.apps.auiusercontent.com`)).toBe(WEB_LABEL);
+    expect(originLabel("ABC.localhost")).toBe("abc");
     expect(originLabel("apps.auiusercontent.com")).toBeUndefined();
     expect(originLabel("a.b.apps.auiusercontent.com")).toBeUndefined();
     expect(originLabel("mac-mini.taile68139.ts.net")).toBeUndefined();
@@ -126,145 +131,115 @@ describe("origin labels", () => {
   });
 });
 
-describe("publisher key lists", () => {
-  const b64std = Buffer.from(raw1).toString("base64");
+describe("DID documents", () => {
+  const did = "did:web:example.com";
+  const doc = (vms: unknown[], extra: object = {}) => ({ id: did, verificationMethod: vms, ...extra });
 
-  it("reads .well-known/appos.json", () => {
-    const json = { apps: { todo: { keys: [`ed25519:${b64std}`, K2, "junk", 5, K2] }, other: { keys: [K1] } } };
-    expect(parseWellKnown(json, "todo")).toEqual([K1, K2]);
-    expect(parseWellKnown(json, "notes")).toEqual([]);
-    expect(parseWellKnown({ apps: { todo: { keys: "x" } } }, "todo")).toEqual([]);
-    expect(parseWellKnown(null, "todo")).toEqual([]);
-    expect(parseWellKnown({ apps: [] }, "todo")).toEqual([]);
-    expect(parseWellKnown({ apps: {} }, "constructor")).toEqual([]);
+  it("reads Multikey and JWK verification methods", () => {
+    const p256x = new Uint8Array(32).fill(5);
+    const p256y = new Uint8Array(32).fill(6);
+    const keys = keysFromDidDocument(
+      doc(
+        [
+          { id: `${did}#a`, type: "Multikey", controller: did, publicKeyMultibase: toMultikey({ type: "ed25519", raw: raw1 }) },
+          { id: `${did}#b`, type: "JsonWebKey2020", publicKeyJwk: { kty: "OKP", crv: "Ed25519", x: toBase64Url(raw2) } },
+          { id: `${did}#c`, type: "JsonWebKey2020", publicKeyJwk: { kty: "EC", crv: "P-256", x: toBase64Url(p256x), y: toBase64Url(p256y) } },
+          { id: `${did}#d`, type: "Multikey", publicKeyMultibase: "zQ3shokFTS3brHcDQrn82RUDfCZESWL1ZdCEJwekUDPQiYBme" },
+          { id: `${did}#e`, type: "Multikey", controller: "did:web:evil.com", publicKeyMultibase: toMultikey({ type: "ed25519", raw: new Uint8Array(32).fill(9) }) },
+          "junk",
+        ],
+        { assertionMethod: [`${did}#a`, { id: `${did}#f`, type: "Multikey", publicKeyMultibase: toMultikey({ type: "ed25519", raw: raw1 }) }] },
+      ),
+      did,
+    );
+    expect(keys).toEqual([K1, K2, formatKey({ type: "ecdsa-p256", raw: Uint8Array.from([2, ...p256x]) })]);
   });
 
-  it("reads TXT records", () => {
-    expect(parseTxtRecord(`v=appos1; app=todo; k=${K1}`, "todo")).toEqual([K1]);
-    expect(parseTxtRecord(`v=appos1;app=todo;k=${K1};k=${K2}`, "todo")).toEqual([K1, K2]);
-    expect(parseTxtRecord(`v=appos1; app=notes; k=${K1}`, "todo")).toEqual([]);
-    expect(parseTxtRecord(`v=appos2; app=todo; k=${K1}`, "todo")).toEqual([]);
-    expect(parseTxtRecord(`app=todo; k=${K1}`, "todo")).toEqual([]);
-    expect(txtData(`"v=appos1; app=todo; " "k=${K1}"`)).toBe(`v=appos1; app=todo; k=${K1}`);
-    expect(txtData(`"say \\"hi\\" \\059"`)).toBe('say "hi" ;');
+  it("ignores documents for another DID", () => {
+    expect(keysFromDidDocument({ ...doc([{ publicKeyMultibase: toMultikey({ type: "ed25519", raw: raw1 }) }]), id: "did:web:evil.com" }, did)).toEqual([]);
+    expect(keysFromDidDocument(null, did)).toEqual([]);
   });
 
-  it("counts DNS answers only with DNSSEC (AD: true)", () => {
-    const answer = (AD: boolean, Status = 0) => ({
-      Status,
-      AD,
-      Answer: [
-        { name: "_appos.example.com.", type: 16, data: `"v=appos1; app=todo; k=${K1}"` },
-        { name: "_appos.example.com.", type: 16, data: `"v=appos1; app=notes; k=${K2}"` },
-        { name: "x", type: 5, data: "cname.example." },
-      ],
-    });
-    expect(parseDnsAnswer(answer(true), "todo")).toEqual({ keys: [K1], secure: true });
-    expect(parseDnsAnswer(answer(false), "todo")).toEqual({ keys: [], secure: false });
-    expect(parseDnsAnswer(answer(true, 2), "todo").keys).toEqual([]);
-    expect(parseDnsAnswer({ AD: true }, "todo").keys).toEqual([]);
+  it("reads the claimed atproto handle", () => {
+    expect(claimedHandle({ alsoKnownAs: ["at://simon.bsky.social"] })).toBe("simon.bsky.social");
+    expect(claimedHandle({})).toBeUndefined();
   });
 });
 
-/** A fake fetch for the sandbox's /__appos endpoints. */
-function fakeFetch(opts: { wellKnown?: unknown; wkStatus?: number; dns?: unknown; offline?: boolean }) {
+/** A fake /__appos/did proxy. */
+function proxy(answer: unknown, status = 200) {
   const calls: string[] = [];
   const fetcher = async (url: string) => {
     calls.push(url);
-    if (opts.offline) throw new TypeError("Failed to fetch");
-    if (url.startsWith("/__appos/wellknown")) {
-      if (opts.wellKnown === undefined) return Response.json({ error: "none" }, { status: opts.wkStatus ?? 404 });
-      return Response.json(opts.wellKnown);
-    }
-    return Response.json(opts.dns ?? { Status: 3, AD: true });
+    if (answer instanceof Error) throw answer;
+    return Response.json(answer, { status });
   };
   return { fetcher, calls };
 }
+const docWith = (did: string, ...raws: Uint8Array[]) => ({
+  id: did,
+  verificationMethod: raws.map((raw, i) => ({ id: `${did}#k${i}`, type: "Multikey", controller: did, publicKeyMultibase: toMultikey({ type: "ed25519", raw }) })),
+});
 
 describe("checkIdentity", () => {
-  const ID = "todo.example.com";
-  const LABEL = "todo-example-com";
-
-  it("accepts a key app signed by its own key, refuses other keys", async () => {
-    const k = await keyAppId(raw1);
-    const ok = await checkIdentity(k, [K1], k);
-    expect(ok).toMatchObject({ kind: "key", keys: [K1], keysChanged: false });
-    await expect(checkIdentity(k, [K2], k)).rejects.toThrow(/not signed by the key/);
+  it("accepts a did:key app signed by its own key, offline, and refuses other keys", async () => {
+    const did = didKeyFor(raw1);
+    const label = await labelForId(did);
+    const { fetcher, calls } = proxy(new TypeError("offline"));
+    expect(await checkIdentity(did, [K1], label, { fetcher })).toMatchObject({ method: "key", keys: [K1], keysChanged: false });
+    expect(calls).toHaveLength(0);
+    await expect(checkIdentity(did, [K2], label)).rejects.toThrow(/not signed by the key/);
   });
 
-  it("refuses ids that don't belong on this origin", async () => {
-    const k = await keyAppId(raw1);
-    await expect(checkIdentity(k, [K1], await keyAppId(raw2))).rejects.toThrow(/does not run on this origin/);
-    await expect(checkIdentity(ID, [K1], "other-example-com")).rejects.toThrow(/does not run on this origin/);
-    await expect(checkIdentity(ID, [K1], undefined)).rejects.toThrow(/does not belong/);
-    await expect(checkIdentity("bogus", [K1], "bogus")).rejects.toThrow(/not a valid app id/);
+  it("refuses DIDs that don't belong on this origin", async () => {
+    const did = didKeyFor(raw1);
+    await expect(checkIdentity(did, [K1], await labelForId(didKeyFor(raw2)))).rejects.toThrow(/does not run on this origin/);
+    await expect(checkIdentity(WEB, [K1], await labelForId("did:web:simonfarshid.com"))).rejects.toThrow(/does not run on this origin/);
+    await expect(checkIdentity(WEB, [K1], undefined)).rejects.toThrow(/does not belong/);
+    await expect(checkIdentity("todo.example.com", [K1], "x")).rejects.toThrow(/not a supported DID/);
   });
 
-  it("accepts a domain app vouched for by .well-known", async () => {
-    const { fetcher, calls } = fakeFetch({ wellKnown: { apps: { todo: { keys: [K1] } } } });
-    const ok = await checkIdentity(ID, [K1], LABEL, { fetcher, now: 5 });
-    expect(ok).toMatchObject({ kind: "domain", keys: [K1], pinnedKeys: [K1], sources: ["well-known"], verifiedAt: 5 });
-    expect(calls).toEqual([
-      "/__appos/wellknown?domain=example.com",
-      "/__appos/dns?name=_appos.example.com&type=TXT",
-    ]);
+  it("accepts a did:web app whose document lists the signing key", async () => {
+    const { fetcher, calls } = proxy(docWith(WEB, raw1));
+    const ok = await checkIdentity(WEB, [K1], WEB_LABEL, { fetcher, now: 5 });
+    expect(ok).toMatchObject({ method: "web", keys: [K1], pinnedKeys: [K1], verifiedAt: 5, sources: ["https://simonfarshid.com/apps/todo/did.json"] });
+    expect(calls).toEqual([`/__appos/did?id=${encodeURIComponent(WEB)}`]);
   });
 
-  it("accepts a domain app vouched for by DNSSEC TXT only", async () => {
-    const dns = { Status: 0, AD: true, Answer: [{ type: 16, data: `"v=appos1; app=todo; k=${K2}"` }] };
-    const ok = await checkIdentity(ID, [K2], LABEL, { fetcher: fakeFetch({ dns }).fetcher });
-    expect(ok.sources).toEqual(["dns"]);
-    // Without AD the same record counts for nothing.
-    const insecure = fakeFetch({ dns: { ...dns, AD: false } }).fetcher;
-    await expect(checkIdentity(ID, [K2], LABEL, { fetcher: insecure })).rejects.toThrow(/does not list any signing keys/);
+  it("refuses a did:web app signed by an unlisted key, or with no usable keys", async () => {
+    await expect(checkIdentity(WEB, [K2], WEB_LABEL, { fetcher: proxy(docWith(WEB, raw1)).fetcher })).rejects.toThrow(/does not list the key/);
+    await expect(checkIdentity(WEB, [K1], WEB_LABEL, { fetcher: proxy({ error: "no" }, 404).fetcher })).rejects.toThrow(/lists no Ed25519 or P-256 keys/);
+    // A document claiming another DID counts for nothing.
+    await expect(checkIdentity(WEB, [K1], WEB_LABEL, { fetcher: proxy(docWith("did:web:evil.com", raw1)).fetcher })).rejects.toThrow(/lists no/);
   });
 
-  it("refuses a domain app signed by an unlisted key", async () => {
-    const { fetcher } = fakeFetch({ wellKnown: { apps: { todo: { keys: [K1] } } } });
-    await expect(checkIdentity(ID, [K2], LABEL, { fetcher })).rejects.toThrow(/does not list the key/);
+  it("uses the cached keys when the publisher can't be reached, and only then", async () => {
+    const first = await checkIdentity(WEB, [K1], WEB_LABEL, { fetcher: proxy(docWith(WEB, raw1)).fetcher, now: 1 });
+    const offline = proxy(new TypeError("offline")).fetcher;
+    expect(await checkIdentity(WEB, [K1], WEB_LABEL, { fetcher: offline, previous: first, now: 2 })).toMatchObject({ offline: true, verifiedAt: 1 });
+    const down = proxy({ error: "down" }, 502).fetcher;
+    expect(await checkIdentity(WEB, [K1], WEB_LABEL, { fetcher: down, previous: first })).toMatchObject({ offline: true });
+    await expect(checkIdentity(WEB, [K2], WEB_LABEL, { fetcher: offline, previous: first })).rejects.toThrow(/does not list/);
+    await expect(checkIdentity(WEB, [K1], WEB_LABEL, { fetcher: offline })).rejects.toThrow(/Could not resolve/);
   });
 
-  it("uses the cached key list offline, and only then", async () => {
-    const online = fakeFetch({ wellKnown: { apps: { todo: { keys: [K1] } } } }).fetcher;
-    const first = await checkIdentity(ID, [K1], LABEL, { fetcher: online, now: 1 });
-    const offline = fakeFetch({ offline: true }).fetcher;
-    const again = await checkIdentity(ID, [K1], LABEL, { fetcher: offline, previous: first, now: 2 });
-    expect(again).toMatchObject({ offline: true, keys: [K1], verifiedAt: 1 });
-    await expect(checkIdentity(ID, [K2], LABEL, { fetcher: offline, previous: first })).rejects.toThrow(/does not list/);
-    await expect(checkIdentity(ID, [K1], LABEL, { fetcher: offline })).rejects.toThrow(/Could not reach/);
-    // 5xx from the proxies (publisher down) counts as unreachable too.
-    const down = async () => Response.json({ error: "down" }, { status: 502 });
-    expect(await checkIdentity(ID, [K1], LABEL, { fetcher: down, previous: first })).toMatchObject({ offline: true });
-  });
-
-  it("pins the first key list and flags changes the domain vouches for", async () => {
-    const v1 = fakeFetch({ wellKnown: { apps: { todo: { keys: [K1] } } } }).fetcher;
-    const first = await checkIdentity(ID, [K1], LABEL, { fetcher: v1 });
-    const v2 = fakeFetch({ wellKnown: { apps: { todo: { keys: [K2] } } } }).fetcher;
-    const rotated = await checkIdentity(ID, [K2], LABEL, { fetcher: v2, previous: first });
+  it("pins the first key list and flags changes the DID document makes", async () => {
+    const first = await checkIdentity(WEB, [K1], WEB_LABEL, { fetcher: proxy(docWith(WEB, raw1)).fetcher });
+    const rotated = await checkIdentity(WEB, [K2], WEB_LABEL, { fetcher: proxy(docWith(WEB, raw2)).fetcher, previous: first });
     expect(rotated).toMatchObject({ keys: [K2], pinnedKeys: [K1], keysChanged: true });
-    // The old key is no longer listed, so a bundle signed with it is refused.
-    await expect(checkIdentity(ID, [K1], LABEL, { fetcher: v2, previous: rotated })).rejects.toThrow(/does not list/);
+    await expect(checkIdentity(WEB, [K1], WEB_LABEL, { fetcher: proxy(docWith(WEB, raw2)).fetcher, previous: rotated })).rejects.toThrow(/does not list/);
   });
 
-  it("takes a pluggable key resolver", async () => {
-    const resolver: KeyResolver = {
-      resolveAllowedKeys: async ({ app, domain }) => ({
-        keys: app === "todo" && domain === "example.com" ? [K2] : [],
-        sources: ["test"],
-        reached: true,
-      }),
-    };
-    expect((await checkIdentity(ID, [K2], LABEL, { resolver })).sources).toEqual(["test"]);
+  it("resolves did:plc through the same proxy", async () => {
+    const plc = "did:plc:ewvi7nxzyoun6zhxrhs64oiz";
+    const { fetcher, calls } = proxy({ ...docWith(plc, raw1), alsoKnownAs: ["at://simon.example"] });
+    expect(await checkIdentity(plc, [K1], await labelForId(plc), { fetcher })).toMatchObject({ method: "plc", keys: [K1] });
+    expect(calls[0]).toBe(`/__appos/did?id=${encodeURIComponent(plc)}`);
   });
 
-  it("fetchPublisherKeys merges both sources", async () => {
-    const dns = { Status: 0, AD: true, Answer: [{ type: 16, data: `"v=appos1; app=todo; k=${K2}"` }] };
-    const { fetcher } = fakeFetch({ wellKnown: { apps: { todo: { keys: [K1, `ed25519:${toBase64Url(raw2)}`] } } }, dns });
-    expect(await fetchPublisherKeys({ app: "todo", domain: "example.com" }, fetcher)).toEqual({
-      keys: [K1, K2],
-      sources: ["well-known", "dns"],
-      reached: true,
-    });
+  it("takes pluggable resolvers", async () => {
+    const resolver: KeyResolver = { resolveAllowedKeys: async () => ({ keys: [K2], sources: ["test"], reached: true }) };
+    expect((await checkIdentity(WEB, [K2], WEB_LABEL, { resolvers: { web: resolver } })).sources).toEqual(["test"]);
+    await expect(checkIdentity(WEB, [K2], WEB_LABEL, { resolvers: { web: undefined } })).rejects.toThrow(/not supported yet/);
   });
 });

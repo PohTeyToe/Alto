@@ -35,6 +35,6 @@ export async function verifyBundle(
 
 /** What the parent is told about a verified app. */
 export function identitySummary(identity: VerifiedIdentity) {
-  const { id, kind, keysChanged, sources, offline, verifiedAt, signers } = identity;
-  return { id, kind, keysChanged, sources, offline: offline ?? false, verifiedAt, signers };
+  const { id, method, keysChanged, sources, offline, verifiedAt, signers } = identity;
+  return { id, method, keysChanged, sources, offline: offline ?? false, verifiedAt, signers };
 }

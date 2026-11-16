@@ -77,10 +77,104 @@ export async function sha256(bytes: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as BufferSource));
 }
 
-/** Base32 characters of a key hash used in `k-` and `dev-` labels (160 bits). */
-export const KEY_HASH_CHARS = 32;
 
-/** The key's id: base32 of SHA-256 of the raw public key, truncated. */
-export async function keyHash(raw: Uint8Array): Promise<string> {
-  return base32(await sha256(raw)).slice(0, KEY_HASH_CHARS);
+const B32_INDEX = new Map([...BASE32].map((c, i) => [c, i]));
+
+/** Decodes lowercase unpadded base32. Undefined unless it round-trips. */
+export function fromBase32(text: string): Uint8Array | undefined {
+  let bits = 0;
+  let value = 0;
+  const out: number[] = [];
+  for (const c of text) {
+    const v = B32_INDEX.get(c);
+    if (v === undefined) return undefined;
+    value = ((value << 5) | v) & 0xffff;
+    bits += 5;
+    if (bits >= 8) {
+      out.push((value >>> (bits - 8)) & 0xff);
+      bits -= 8;
+    }
+  }
+  const bytes = Uint8Array.from(out);
+  return base32(bytes) === text ? bytes : undefined;
+}
+
+const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+const B58_INDEX = new Map([...B58].map((c, i) => [c, BigInt(i)]));
+
+export function base58btc(bytes: Uint8Array): string {
+  let n = bytes.reduce((acc, b) => (acc << 8n) | BigInt(b), 0n);
+  let out = "";
+  while (n > 0n) {
+    out = B58[Number(n % 58n)] + out;
+    n /= 58n;
+  }
+  for (const b of bytes) {
+    if (b !== 0) break;
+    out = "1" + out;
+  }
+  return out;
+}
+
+export function fromBase58btc(text: string): Uint8Array | undefined {
+  if (text.length === 0 || text.length > 200) return undefined;
+  let n = 0n;
+  for (const c of text) {
+    const v = B58_INDEX.get(c);
+    if (v === undefined) return undefined;
+    n = n * 58n + v;
+  }
+  const out: number[] = [];
+  while (n > 0n) {
+    out.unshift(Number(n & 0xffn));
+    n >>= 8n;
+  }
+  for (const c of text) {
+    if (c !== "1") break;
+    out.unshift(0);
+  }
+  return Uint8Array.from(out);
+}
+
+/** Multicodec prefixes for public keys in Multikey / did:key form. */
+const ED25519_PUB = [0xed, 0x01];
+const P256_PUB = [0x80, 0x24];
+
+/** "z6Mk…" (Ed25519) or "zDn…" (P-256, compressed) multibase to a key. */
+export function parseMultikey(text: unknown): PublicKey | undefined {
+  if (typeof text !== "string" || !text.startsWith("z")) return undefined;
+  const bytes = fromBase58btc(text.slice(1));
+  if (!bytes) return undefined;
+  const has = (p: number[]) => p.every((x, i) => bytes[i] === x);
+  if (has(ED25519_PUB) && bytes.length === 34) return { type: "ed25519", raw: bytes.slice(2) };
+  if (has(P256_PUB) && bytes.length === 35 && (bytes[2] === 2 || bytes[2] === 3)) {
+    return { type: "ecdsa-p256", raw: bytes.slice(2) };
+  }
+  return undefined;
+}
+
+export function toMultikey(key: PublicKey): string {
+  const prefix = key.type === "ed25519" ? ED25519_PUB : P256_PUB;
+  return `z${base58btc(Uint8Array.from([...prefix, ...key.raw]))}`;
+}
+
+/** A JWK (OKP/Ed25519 or EC/P-256) to a key. */
+export function parseJwk(jwk: unknown): PublicKey | undefined {
+  const j = jwk as { kty?: string; crv?: string; x?: string; y?: string } | null;
+  if (!j || typeof j !== "object") return undefined;
+  try {
+    if (j.kty === "OKP" && j.crv === "Ed25519" && typeof j.x === "string") {
+      const raw = fromBase64(j.x);
+      return raw.length === 32 ? { type: "ed25519", raw } : undefined;
+    }
+    if (j.kty === "EC" && j.crv === "P-256" && typeof j.x === "string" && typeof j.y === "string") {
+      const x = fromBase64(j.x);
+      const y = fromBase64(j.y);
+      if (x.length !== 32 || y.length !== 32) return undefined;
+      return { type: "ecdsa-p256", raw: Uint8Array.from([2 + (y[31] & 1), ...x]) };
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
 }

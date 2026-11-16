@@ -4,18 +4,19 @@
 //
 //   GET /__appos/dns?name=_appos.<domain>&type=TXT
 //       DNS-over-HTTPS JSON from Cloudflare's resolver, with the AD flag.
-//   GET /__appos/wellknown?domain=<domain>
-//       https://<domain>/.well-known/appos.json, fetched server side because
-//       publishers rarely send CORS headers.
-import { isPublisherDomain } from "../src/lib/swbn/identity.ts";
+//   GET /__appos/did?id=<did>
+//       The DID document of a did:web (https://<host>/.well-known/did.json or
+//       https://<host>/<path>/did.json) or did:plc (https://plc.directory/<did>),
+//       fetched server side because publishers rarely send CORS headers.
+import { parseDid } from "../src/lib/swbn/identity.ts";
 import { RESERVED_PREFIX } from "./src/config.ts";
 
 export const DNS_PATH = `${RESERVED_PREFIX}dns`;
-export const WELLKNOWN_PATH = `${RESERVED_PREFIX}wellknown`;
+export const DID_PATH = `${RESERVED_PREFIX}did`;
 
 const DNS_NAME_RE = /^_appos\.([a-z0-9-]+\.)+[a-z]{2,63}$/;
-const WELLKNOWN_MAX_BYTES = 64 * 1024;
-const WELLKNOWN_TIMEOUT_MS = 5000;
+const DOC_MAX_BYTES = 64 * 1024;
+const TIMEOUT_MS = 5000;
 const MAX_REDIRECTS = 3;
 const CACHE_SECONDS = 60;
 
@@ -43,7 +44,7 @@ export async function resolveDns(url: URL, fetcher: Fetch = fetch): Promise<Resp
   try {
     upstream = await fetcher(
       `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=TXT&do=1`,
-      { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(WELLKNOWN_TIMEOUT_MS) },
+      { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(TIMEOUT_MS) },
     );
   } catch {
     return json({ error: "DNS lookup failed" }, 504);
@@ -87,22 +88,22 @@ async function readCapped(res: Response, max: number): Promise<Uint8Array | unde
 }
 
 /**
- * Fetches https://<domain>/.well-known/appos.json. HTTPS only, same-host
- * redirects only, 64 KB at most, 5 s timeout. Answers 200 with the JSON,
- * 404 if the publisher has none, 400 for a bad domain and 502 when the
- * publisher could not be asked.
+ * Fetches a DID document. HTTPS only, same-host redirects only, 64 KB at
+ * most, 5 s timeout. Answers 200 with the JSON, 404 if there is none, 400
+ * for an unsupported DID and 502 when the publisher could not be asked.
  */
-export async function fetchWellKnown(url: URL, fetcher: Fetch = fetch): Promise<Response> {
-  const domain = (url.searchParams.get("domain") ?? "").toLowerCase().replace(/\.$/, "");
-  if (!isPublisherDomain(domain)) return json({ error: "domain must be a valid hostname" }, 400);
-  let target = new URL(`https://${domain}/.well-known/appos.json`);
-  const signal = AbortSignal.timeout(WELLKNOWN_TIMEOUT_MS);
+export async function fetchDidDocument(url: URL, fetcher: Fetch = fetch): Promise<Response> {
+  const did = parseDid(url.searchParams.get("id") ?? "");
+  if (!did || did.method === "key") return json({ error: "id must be a did:web or did:plc" }, 400);
+  let target = new URL(did.url);
+  if (target.protocol !== "https:") return json({ error: "https only" }, 400);
+  const signal = AbortSignal.timeout(TIMEOUT_MS);
   try {
     for (let hop = 0; ; hop++) {
       const res = await fetcher(target.href, {
         redirect: "manual",
         signal,
-        headers: { accept: "application/json" },
+        headers: { accept: "application/did+json, application/json" },
       });
       if (res.status >= 300 && res.status < 400) {
         const location = res.headers.get("location");
@@ -117,24 +118,24 @@ export async function fetchWellKnown(url: URL, fetcher: Fetch = fetch): Promise<
       }
       if (res.status === 404 || res.status === 410) {
         await res.body?.cancel().catch(() => {});
-        return json({ error: `no ${target.pathname} on ${domain}` }, 404, true);
+        return json({ error: `no DID document at ${target.href}` }, 404, true);
       }
       if (!res.ok) {
         await res.body?.cancel().catch(() => {});
-        return json({ error: `${domain} answered ${res.status}` }, 502);
+        return json({ error: `${target.host} answered ${res.status}` }, 502);
       }
-      const bytes = await readCapped(res, WELLKNOWN_MAX_BYTES);
-      if (!bytes) return json({ error: "appos.json is over 64 KB" }, 502);
+      const bytes = await readCapped(res, DOC_MAX_BYTES);
+      if (!bytes) return json({ error: "DID document is over 64 KB" }, 502);
       let parsed: unknown;
       try {
         parsed = JSON.parse(new TextDecoder().decode(bytes));
       } catch {
-        return json({ error: "appos.json is not valid JSON" }, 502);
+        return json({ error: "DID document is not valid JSON" }, 502);
       }
       return json(parsed, 200, true);
     }
   } catch {
-    return json({ error: `could not fetch appos.json from ${domain}` }, 502);
+    return json({ error: `could not fetch ${target.href}` }, 502);
   }
 }
 
@@ -157,6 +158,6 @@ export function handleApi(request: Request, fetcher?: Fetch): Promise<Response> 
   const url = new URL(request.url);
   if (request.method !== "GET") return undefined;
   if (url.pathname === DNS_PATH) return cached(request, () => resolveDns(url, fetcher));
-  if (url.pathname === WELLKNOWN_PATH) return cached(request, () => fetchWellKnown(url, fetcher));
+  if (url.pathname === DID_PATH) return cached(request, () => fetchDidDocument(url, fetcher));
   return undefined;
 }

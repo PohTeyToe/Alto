@@ -29,7 +29,7 @@ const status = document.getElementById("status")!;
 /** This origin's label, which names the only app it may hold. */
 const label = originLabel(location.hostname);
 
-/** How often a cached domain app's key list is re-checked, when online. */
+/** How often a cached did:web/did:plc app's keys are re-checked, when online. */
 const RECHECK_MS = 10 * 60 * 1000;
 /** A re-check never holds up an open for longer than this. */
 const RECHECK_WAIT_MS = 2000;
@@ -92,12 +92,12 @@ function fail(origin: string, error: unknown) {
 }
 
 /**
- * Re-checks a stored domain app against its publisher's current key list.
- * Offline or slow answers keep the cached list. A publisher that answers
- * without the signing key revokes the app: the stored copy is dropped.
+ * Re-checks a stored app against its DID document's current keys. Offline
+ * or slow answers keep the cached list. A document that no longer lists the
+ * signing key revokes the app: the stored copy is dropped.
  */
 async function recheck(db: IDBDatabase, identity: VerifiedIdentity): Promise<VerifiedIdentity> {
-  if (identity.kind !== "domain" || !navigator.onLine) return identity;
+  if (identity.method === "key" || !navigator.onLine) return identity;
   if (Date.now() - identity.verifiedAt < RECHECK_MS) return identity;
   const fresh = checkIdentity(identity.id, identity.signers, label, { previous: identity });
   const timeout = new Promise<undefined>((r) => setTimeout(() => r(undefined), RECHECK_WAIT_MS));

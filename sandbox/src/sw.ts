@@ -70,7 +70,7 @@ function text(status: number, body: string) {
 const BOOT_CACHE = "appos-boot";
 const BOOT_PAGE = `${RESERVED_PREFIX}boot.html`;
 const SW_PATH = `${RESERVED_PREFIX}sw.js`;
-const API_PATHS = new Set([`${RESERVED_PREFIX}dns`, `${RESERVED_PREFIX}wellknown`]);
+const API_PATHS = new Set([`${RESERVED_PREFIX}dns`, `${RESERVED_PREFIX}did`]);
 
 /** Fetches boot.html and everything it references, and drops stale assets. */
 async function refreshBoot(): Promise<void> {
