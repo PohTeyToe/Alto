@@ -1,0 +1,4 @@
+# wrangler works without these install scripts; skip them.
+allowBuilds:
+  esbuild: false
+  workerd: false
