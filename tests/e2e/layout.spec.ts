@@ -121,3 +121,82 @@ test("the shell is exactly the viewport", async ({ page }) => {
   }));
   expect(sizes.shell).toBe(sizes.viewport);
 });
+
+// Installed on an iPhone (standalone): the page draws under the status bar
+// and the home indicator. WebKit here has no insets, so the test sets the
+// --safe-* variables styles.css reads env(safe-area-inset-*) into.
+const NOTCH = { top: 59, bottom: 34 };
+
+async function standalone(page: Page) {
+  await page.addStyleTag({
+    content: `:root { --safe-top: ${NOTCH.top}px !important; --safe-bottom: ${NOTCH.bottom}px !important; }`,
+  });
+}
+
+/** What covers the top edge, and how the header and its tabs are painted. */
+function headerPaint(page: Page) {
+  return page.evaluate(() => {
+    const header = document.querySelector(".header")!;
+    const blur = (el: Element | null) => {
+      const out: string[] = [];
+      for (; el; el = el.parentElement) {
+        const s = getComputedStyle(el);
+        const mask = s.getPropertyValue("mask-image") || s.getPropertyValue("-webkit-mask-image");
+        if (mask && mask !== "none") out.push(`${el.className} mask`);
+        if (s.filter !== "none") out.push(`${el.className} filter`);
+        const backdrop = s.getPropertyValue("backdrop-filter") || s.getPropertyValue("-webkit-backdrop-filter");
+        if (backdrop && backdrop !== "none") out.push(`${el.className} backdrop`);
+        if (s.opacity !== "1") out.push(`${el.className} opacity`);
+      }
+      return out;
+    };
+    const rect = header.getBoundingClientRect();
+    return {
+      top: rect.top,
+      height: rect.height,
+      paddingTop: getComputedStyle(header).paddingTop,
+      background: getComputedStyle(header).backgroundColor,
+      body: getComputedStyle(document.body).backgroundColor,
+      // Everything at the top edge, under the status bar, is the header.
+      edge: [8, innerWidth / 2, innerWidth - 8].every((x) => header.contains(document.elementFromPoint(x, 4))),
+      effects: [...header.querySelectorAll(".nav a, .app-tab")].flatMap((el) => blur(el)),
+    };
+  });
+}
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`standalone, ${colorScheme}: a solid header under the status bar, the app to the bottom edge`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme });
+    // Launched from the Home Screen: iOS sets navigator.standalone.
+    await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+    await page.goto("/");
+    await expect(page.locator(".home")).toBeVisible();
+    await standalone(page);
+    // No Add to Home Screen hint once installed.
+    await expect(page.getByRole("region", { name: "Install appOS" })).toBeHidden();
+    await dropFile(page, "tall.wbn", tallBundle());
+    await expect(homeIcon(page, "Tall")).toBeVisible();
+    await expect(page.getByRole("status")).toBeHidden({ timeout: 5000 });
+
+    const home = await headerPaint(page);
+    expect(home).toMatchObject({ top: 0, height: 48 + NOTCH.top, paddingTop: `${NOTCH.top}px`, edge: true, effects: [] });
+    // Opaque, the page's own colour.
+    expect(home.background).toBe(home.body);
+    expect(home.background).toBe(colorScheme === "dark" ? "rgb(10, 10, 10)" : "rgb(255, 255, 255)");
+    await shot(page, `standalone-home-${colorScheme}`);
+
+    await openApp(page, "Tall");
+    await expect(appFrame(page).getByText("Row 1", { exact: true })).toBeVisible();
+    expect(await headerPaint(page)).toMatchObject({ top: 0, edge: true, effects: [] });
+    // The frame runs from the header to the bottom edge, home indicator
+    // included, so the app's background fills it.
+    const frame = await page.evaluate(() => {
+      const r = document.querySelector(".app-pane.active iframe")!.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom, height: innerHeight };
+    });
+    expect(frame).toEqual({ top: 48 + NOTCH.top, bottom: frame.height, height: frame.height });
+    await shot(page, `standalone-app-${colorScheme}`);
+  });
+}

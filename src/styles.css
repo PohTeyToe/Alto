@@ -8,6 +8,12 @@
   --danger: #d1242f;
   --tile-edge: rgb(0 0 0 / 0.08);
   --badge: #0b6bde;
+  /* Safe-area insets (notch, status bar, home indicator), as variables so
+     tests can emulate them (tests/e2e/layout.spec.ts). */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
   color-scheme: light dark;
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 14px;
@@ -67,19 +73,24 @@ body {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  background: var(--bg);
 }
 
+/* Solid and sticky at the top edge, up under the status bar: iOS 26 then
+   tints the status bar with it. A transparent header gets Safari's soft
+   scroll-edge blur instead, which washed out the tabs. */
 .header {
-  /* The status bar (standalone, notch) and landscape side insets. */
-  --safe-top: env(safe-area-inset-top, 0px);
+  position: sticky;
+  top: 0;
+  z-index: 10;
   flex: none;
+  background: var(--bg);
   height: calc(48px + var(--safe-top));
   min-width: 0;
   display: flex;
   align-items: center;
   gap: 24px;
-  padding: var(--safe-top) max(16px, env(safe-area-inset-right, 0px)) 0
-    max(16px, env(safe-area-inset-left, 0px));
+  padding: var(--safe-top) max(16px, var(--safe-right)) 0 max(16px, var(--safe-left));
   border-bottom: 1px solid var(--border);
   overflow: hidden;
 }
@@ -252,8 +263,8 @@ body {
 @media (max-width: 560px) {
   .header {
     gap: 16px;
-    padding-left: max(12px, env(safe-area-inset-left, 0px));
-    padding-right: max(12px, env(safe-area-inset-right, 0px));
+    padding-left: max(12px, var(--safe-left));
+    padding-right: max(12px, var(--safe-right));
   }
   .brand {
     display: none;
@@ -296,7 +307,7 @@ body {
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: var(--safe-bottom);
 }
 
 .main.in-app {
@@ -792,7 +803,7 @@ a.ghost:hover {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(24px + var(--safe-bottom));
   z-index: 25;
   transform: translateX(-50%);
   padding: 8px 14px;
@@ -829,8 +840,8 @@ a.ghost:hover {
 .app-host {
   position: absolute;
   inset: 0;
-  /* Clear of the home indicator; the frame can't read safe-area insets. */
-  bottom: env(safe-area-inset-bottom, 0px);
+  /* The app runs to the bottom edge, behind the home indicator, so its own
+     background fills that strip (no band in the dashboard's colour). */
   visibility: hidden;
   pointer-events: none;
 }
@@ -1318,7 +1329,7 @@ button.ghost.danger:hover {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(16px + var(--safe-bottom));
   z-index: 26;
   width: max-content;
   max-width: calc(100vw - 24px);
