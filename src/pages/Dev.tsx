@@ -1,3 +1,4 @@
+import { installFiles } from "../components/DropToInstall";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { sha256Hex, type InstalledApp } from "../lib/apps";
@@ -16,6 +17,40 @@ import {
 import { clearLogs, getLogs, onLogs, pushLog, type LogEntry } from "../lib/logs";
 import { launch } from "../lib/sandbox";
 import { createTools } from "../lib/tools";
+
+/**
+ * iOS greys out files whose type it doesn't know when `accept` lists custom
+ * extensions, so there the picker takes any file and installFromFile checks
+ * the extension.
+ */
+const IOS =
+  typeof navigator !== "undefined" &&
+  (/iP(hone|ad|od)/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+
+/** Picks a .swbn or .wbn and installs it like a drop (for phones, mainly). */
+function UploadApp() {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div className="dev-upload">
+      <button type="button" onClick={() => input.current?.click()}>
+        Upload app file
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept={IOS ? "" : ".swbn,.wbn"}
+        aria-label="App file to install"
+        hidden
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = "";
+          installFiles(files);
+        }}
+      />
+    </div>
+  );
+}
 
 /** The Dev viewer: dev apps, their files, the running app and its logs. */
 export function Dev() {
@@ -48,6 +83,7 @@ export function Dev() {
   return (
     <div className="dev">
       <aside className="dev-side">
+        <UploadApp />
         <form className="dev-new" onSubmit={create}>
           <input
             aria-label="New dev app name"

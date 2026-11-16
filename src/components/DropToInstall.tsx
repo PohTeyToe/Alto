@@ -2,12 +2,20 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { installFromFile } from "../lib/apps";
 
+const INSTALL_FILES = "appos:install-files";
+
+/** Installs files the same way a drop does (the Dev tab's Upload button). */
+export function installFiles(files: File[]) {
+  window.dispatchEvent(new CustomEvent<File[]>(INSTALL_FILES, { detail: files }));
+}
+
 function hasFiles(e: DragEvent) {
   return [...(e.dataTransfer?.types ?? [])].includes("Files");
 }
 
 /**
- * Installs a .wbn dropped anywhere on the page. Shows a full-page overlay
+ * Installs a .swbn or .wbn dropped anywhere on the page, or picked with an
+ * Upload button (installFiles). Shows a full-page overlay
  * while a file is dragged over, then returns to the home screen.
  */
 export function DropToInstall() {
@@ -33,12 +41,7 @@ export function DropToInstall() {
       depth.current = Math.max(0, depth.current - 1);
       if (depth.current === 0) setDragging(false);
     };
-    const onDrop = async (e: DragEvent) => {
-      if (!hasFiles(e)) return;
-      e.preventDefault();
-      depth.current = 0;
-      setDragging(false);
-      const files = [...(e.dataTransfer?.files ?? [])];
+    const install = async (files: File[]) => {
       if (files.length === 0) return;
       navigate("/");
       for (const file of files) {
@@ -53,6 +56,15 @@ export function DropToInstall() {
         }
       }
     };
+    const onDrop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth.current = 0;
+      setDragging(false);
+      void install([...(e.dataTransfer?.files ?? [])]);
+    };
+    const onInstall = (e: Event) => void install((e as CustomEvent<File[]>).detail);
+    window.addEventListener(INSTALL_FILES, onInstall);
     window.addEventListener("dragenter", onEnter);
     window.addEventListener("dragover", onOver);
     window.addEventListener("dragleave", onLeave);
@@ -62,6 +74,7 @@ export function DropToInstall() {
       window.removeEventListener("dragover", onOver);
       window.removeEventListener("dragleave", onLeave);
       window.removeEventListener("drop", onDrop);
+      window.removeEventListener(INSTALL_FILES, onInstall);
     };
   }, [navigate]);
 
