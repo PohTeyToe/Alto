@@ -57,7 +57,7 @@ export function AppView() {
           <code
             className="muted app-source"
             title={[
-              `Sandbox: ${sandboxOrigin(app.key)}`,
+              `Origin: ${sandboxOrigin(app.key)}`,
               timing && `Opened in ${timing.ms} ms (${timing.path})`,
             ]
               .filter(Boolean)

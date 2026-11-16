@@ -348,7 +348,7 @@ function AppInfo({ app, onClose }: { app: AppSummary; onClose: () => void }) {
         <dd>{formatSize(app.size)}</dd>
         <dt>Installed</dt>
         <dd>{new Date(app.addedAt).toLocaleString()}</dd>
-        <dt>Sandbox</dt>
+        <dt>Origin</dt>
         <dd>
           <code>{origin}</code>
         </dd>

@@ -19,7 +19,7 @@ test("runs the todo bundle, its routes survive reload", async ({ page }) => {
   expect(origin).toMatch(SANDBOX_ORIGIN_RE);
   await expect(source).toHaveAttribute(
     "title",
-    new RegExp(`^Sandbox: ${origin!.replace(/[.]/g, "\\.")}\\nOpened in \\d+ ms`),
+    new RegExp(`^Origin: ${origin!.replace(/[.]/g, "\\.")}\\nOpened in \\d+ ms`),
   );
 
   // Lazy route: a separate ES module chunk.
