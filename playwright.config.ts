@@ -1,16 +1,30 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // Expects the dashboard on :10031 and the sandbox on :10032. Running servers
-// are reused; otherwise Playwright starts them for the run.
+// are reused; otherwise Playwright starts them for the run. For a separate
+// test pair (e.g. from a worktree while the main servers run):
+//   APPOS_PORT=10041 APPOS_SANDBOX_PORT=10042 pnpm test:e2e
+const port = Number(process.env.APPOS_PORT ?? 10031);
+const sandboxPort = Number(process.env.APPOS_SANDBOX_PORT ?? 10032);
+const custom = port !== 10031 || sandboxPort !== 10032;
+
 export default defineConfig({
   testDir: "tests/e2e",
   timeout: 30_000,
-  use: { baseURL: "http://localhost:10031", ...devices["Desktop Chrome"] },
+  use: { baseURL: `http://localhost:${port}`, ...devices["Desktop Chrome"] },
   webServer: [
-    { command: "pnpm dev", url: "http://localhost:10031", reuseExistingServer: true },
     {
-      command: "pnpm sandbox",
-      url: "http://localhost:10032/__appos/boot.html",
+      command: custom
+        ? `VITE_APPOS_SANDBOX_PORT=${sandboxPort} pnpm exec vite --port ${port} --strictPort`
+        : "pnpm dev",
+      url: `http://localhost:${port}`,
+      reuseExistingServer: true,
+    },
+    {
+      command: custom
+        ? `VITE_APPOS_TEST_PARENTS=http://localhost:${port},http://127.0.0.1:${port} pnpm sandbox:build && pnpm exec vite preview -c sandbox/vite.config.ts --port ${sandboxPort} --strictPort`
+        : "pnpm sandbox",
+      url: `http://localhost:${sandboxPort}/__appos/boot.html`,
       reuseExistingServer: true,
     },
   ],
