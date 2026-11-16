@@ -21,7 +21,7 @@
 // sandbox on. Only the shell's main frame can create, move or drive them,
 // through the same trusted() check as terminals.
 
-const { app, BrowserWindow, Menu, WebContentsView, ipcMain, nativeTheme, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, WebContentsView, dialog, ipcMain, nativeTheme, session, shell } = require("electron");
 const os = require("node:os");
 const path = require("node:path");
 
@@ -38,6 +38,17 @@ const SHELL_ORIGIN = START_URL.origin;
 const SMOKE = process.env.APPOS_SMOKE === "1";
 // The smoke test runs in a throwaway profile, never the person's own.
 if (SMOKE) app.setPath("userData", require("node:fs").mkdtempSync(path.join(os.tmpdir(), "appos-smoke-")));
+// --user-data=<dir>: another profile (tests).
+if (argValue("--user-data")) app.setPath("userData", path.resolve(argValue("--user-data")));
+
+// Updates (update.cjs). The release script stamps `appBuild` into the packaged
+// package.json; dev runs are build 0 and never update (they would swap Electron.app).
+const BUILD = Number(require("./package.json").appBuild) || 0;
+const FEED_OVERRIDE = argValue("--update-feed") ?? process.env.APPOS_UPDATE_FEED;
+const FEED_URL = FEED_OVERRIDE ?? require("./update.cjs").DEFAULT_FEED;
+const UPDATE_AUTO = (argValue("--update-auto") ?? process.env.APPOS_UPDATE_AUTO) === "1";
+/** @type {{ check(manual?: boolean): Promise<void> } | null} */
+let updater = null;
 
 /** Bytes of output kept per terminal, replayed when the page reattaches. */
 const REPLAY_MAX = 512 * 1024;
@@ -389,7 +400,21 @@ function createWindow() {
 
 function menu() {
   const template = [
-    { role: "appMenu" },
+    {
+      label: app.name,
+      submenu: [
+        { role: "about" },
+        { label: "Check for Updates…", enabled: !!updater, click: () => void updater?.check(true) },
+        { type: "separator" },
+        { role: "services" },
+        { type: "separator" },
+        { role: "hide" },
+        { role: "hideOthers" },
+        { role: "unhide" },
+        { type: "separator" },
+        { role: "quit" },
+      ],
+    },
     { role: "editMenu" },
     {
       label: "View",
@@ -504,6 +529,23 @@ async function smoke(win) {
 }
 
 app.whenReady().then(() => {
+  app.setAboutPanelOptions({ applicationName: "appOS Desktop", applicationVersion: app.getVersion(), version: `build ${BUILD}` });
+  if (!SMOKE && app.isPackaged) {
+    // Flags the relaunched copy needs too (open drops the environment).
+    const forwardArgs = process.argv.filter((a) => /^--(url|user-data|update-feed|update-auto|update-interval)=/.test(a));
+    if (FEED_OVERRIDE && !argValue("--update-feed")) forwardArgs.push(`--update-feed=${FEED_OVERRIDE}`);
+    if (UPDATE_AUTO && !argValue("--update-auto")) forwardArgs.push("--update-auto=1");
+    updater = require("./update.cjs").startUpdater({
+      app,
+      dialog,
+      current: { version: app.getVersion(), build: BUILD },
+      feedUrl: FEED_URL,
+      auto: UPDATE_AUTO,
+      // --update-interval=<seconds>: check more often (tests).
+      intervalMs: Number(argValue("--update-interval")) * 1000 || undefined,
+      forwardArgs,
+    });
+  }
   menu();
   // Clipboard read (terminal paste) for the shell only; nothing else asks.
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {

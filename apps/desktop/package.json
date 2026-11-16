@@ -10,7 +10,9 @@
     "demo": "APPOS_URL=https://appos.assistant-ui.workers.dev electron .",
     "smoke": "APPOS_SMOKE=1 electron .",
     "build": "electron-builder --mac --dir",
-    "postinstall": "node fix-pty.cjs"
+    "postinstall": "node fix-pty.cjs",
+    "release": "node release.cjs",
+    "icon": "node make-icon.cjs"
   },
   "dependencies": {
     "node-pty": "1.1.0"
@@ -28,6 +30,7 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "update.cjs",
       "package.json",
       "fix-pty.cjs"
     ],
@@ -38,7 +41,8 @@
     "mac": {
       "target": "dir",
       "identity": null,
-      "category": "public.app-category.developer-tools"
+      "category": "public.app-category.developer-tools",
+      "icon": "build/icon.icns"
     }
   }
 }

@@ -30,7 +30,8 @@
     "desktop:dev": "pnpm -C apps/desktop install && pnpm -C apps/desktop dev",
     "desktop:demo": "pnpm -C apps/desktop install && pnpm -C apps/desktop demo",
     "desktop:smoke": "pnpm -C apps/desktop smoke",
-    "desktop:build": "pnpm -C apps/desktop install && pnpm -C apps/desktop build"
+    "desktop:build": "pnpm -C apps/desktop install && pnpm -C apps/desktop build",
+    "desktop:release": "pnpm -C apps/desktop install && pnpm -C apps/desktop release"
   },
   "dependencies": {
     "@assistant-ui/tap": "0.9.24",

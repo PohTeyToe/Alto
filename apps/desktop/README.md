@@ -19,6 +19,28 @@ deployed demo (`https://appos.assistant-ui.workers.dev`); `--url=<origin>` or
 `APPOS_URL` overrides it. `pnpm desktop:smoke` starts it hidden, opens a
 terminal through the real bridge, checks the shell answers, and quits.
 
+## Releases and updates
+
+`pnpm desktop:release` builds the next build number (the feed's + 1),
+ad-hoc signs it, zips it, and writes `appOS-Desktop-0.0.1-b<N>.zip`,
+`appOS-Desktop.zip` (latest, for first installs) and `latest.json` into
+`~/.appos/desktop-dl`, which the Mac mini serves at
+`https://mac-mini.taile68139.ts.net:10063/`. Flags: `--out=<dir>`,
+`--build=<n>`, `--notes=<text>`, `--install=<path.app>`. The About panel
+shows "0.0.1 (build N)". `pnpm -C apps/desktop icon` rebuilds
+`build/icon.icns` from `build/icon.svg`.
+
+The packaged app checks `latest.json` (`{version, build, url, sha256,
+notes}`) on launch, every 30 minutes, and from "Check for Updates…" in the
+app menu. A newer build is downloaded, checked against its sha256, unzipped
+and un-quarantined; then "Restart Now" swaps the running .app for it and
+relaunches, and "Later" swaps it on quit (a detached `/bin/sh` script waits
+for the app to exit). There is no Developer ID, so no Squirrel. Failures are
+logged to `~/Library/Application Support/appOS Desktop/update.log` and only
+shown for a manual check. For tests: `--update-feed=<url>` (or
+`APPOS_UPDATE_FEED`), `--update-auto=1` (restart without asking),
+`--update-interval=<s>`, `--user-data=<dir>`.
+
 ## Terminal
 
 Terminal is an app on Home (pinned after your apps). With none open it
