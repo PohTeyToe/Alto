@@ -182,3 +182,69 @@ test("desktop screenshot with tabs", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.screenshot({ path: `${SHOTS}/tabs-desktop-dark.png` });
 });
+
+/** Opens three iconless apps as tabs: Red, Green, Blue. */
+async function threeTabs(page: Page) {
+  await page.goto("/");
+  for (const name of ["Red", "Green", "Blue"]) await dropFile(page, `${name}.wbn`, iconlessBundle(name));
+  await expect(homeIcon(page, "Blue")).toBeVisible();
+  for (const name of ["Red", "Green", "Blue"]) {
+    await goHome(page);
+    await open(page, name);
+  }
+}
+
+const tabNames = (page: Page) => page.locator(".app-tab .app-tab-name").allTextContents();
+
+async function centerOf(page: Page, name: string) {
+  const box = (await tab(page, name).boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+test("dragging a tab reorders the app tabs; system tabs stay put; the order survives reload", async ({ page }) => {
+  await threeTabs(page);
+  expect(await tabNames(page)).toEqual(["Red", "Green", "Blue"]);
+  const from = await centerOf(page, "Blue");
+  const to = await centerOf(page, "Red");
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 12; i++) await page.mouse.move(from.x + ((to.x - 10 - from.x) * i) / 12, from.y);
+  await expect(page.locator(".app-tabs.reordering")).toHaveCount(1);
+  await page.mouse.up();
+  await expect(page.locator(".app-tabs.reordering")).toHaveCount(0);
+  expect(await tabNames(page)).toEqual(["Blue", "Red", "Green"]);
+  // The drag didn't select anything new: Blue was and is selected.
+  await expect(tab(page, "Blue")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("navigation", { name: "System" }).getByRole("link")).toHaveText(["Dashboard", "Dev", "Docs"]);
+
+  // A plain click still selects.
+  await tab(page, "Green").getByRole("link").click();
+  await expect(tab(page, "Green")).toHaveAttribute("aria-selected", "true");
+
+  await page.reload();
+  await expect(tab(page, "Blue")).toBeVisible();
+  expect(await tabNames(page)).toEqual(["Blue", "Red", "Green"]);
+});
+
+test.describe("touch reorder", () => {
+  test.use({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
+
+  test("hold a tab, then drag it", async ({ page }) => {
+    await threeTabs(page);
+    const cdp = await page.context().newCDPSession(page);
+    const send = (type: "touchStart" | "touchMove" | "touchEnd", points: { x: number; y: number }[]) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+    await page.locator(".app-tabs").evaluate((el) => (el.scrollLeft = 0));
+    const from = await centerOf(page, "Red");
+    const to = await centerOf(page, "Green");
+    await send("touchStart", [from]);
+    await page.waitForTimeout(550);
+    await expect(page.locator(".app-tab.is-lifted")).toHaveCount(1);
+    for (let i = 1; i <= 12; i++) await send("touchMove", [{ x: from.x + ((to.x + 10 - from.x) * i) / 12, y: from.y }]);
+    await expect(page.locator(".app-tabs.reordering")).toHaveCount(1);
+    await send("touchEnd", []);
+    await expect(page.locator(".app-tabs.reordering")).toHaveCount(0);
+    expect(await tabNames(page)).toEqual(["Green", "Red", "Blue"]);
+    await expect(tab(page, "Blue")).toHaveAttribute("aria-selected", "true");
+  });
+});

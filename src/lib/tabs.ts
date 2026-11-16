@@ -71,6 +71,13 @@ export function openTab(id: string): string[] {
   return closed;
 }
 
+/** Saves a new tab order (same ids, dragged around). */
+export function reorderTabs(ids: string[]) {
+  const same = ids.length === state.ids.length && ids.every((id) => state.ids.includes(id));
+  if (!same) return;
+  set({ ...state, ids: [...ids] });
+}
+
 export function closeTab(id: string) {
   if (!state.ids.includes(id)) return;
   const used = { ...state.used };

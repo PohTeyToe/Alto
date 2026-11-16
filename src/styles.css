@@ -90,6 +90,44 @@ body {
   display: none;
 }
 
+.app-tabs {
+  list-style: none;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.app-tabs[hidden] {
+  display: none;
+}
+
+.app-tab {
+  position: relative;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.app-tabs.reordering > .app-tab {
+  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.app-tabs.reordering > .app-tab.is-dragging {
+  z-index: 2;
+  transition: none;
+  background: var(--bg);
+  border-color: var(--border);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.16);
+}
+
+.app-tabs.reordering > .app-tab.is-settling {
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.app-tab.is-lifted {
+  background: var(--subtle);
+  border-color: var(--border);
+}
+
 .app-tab {
   --icon: 16px;
   flex: none;
