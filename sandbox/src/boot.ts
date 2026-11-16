@@ -1,12 +1,16 @@
-import { ALLOWED_PARENTS, RESERVED_PREFIX } from "./config";
+import { checkIdentity, IdentityError, type VerifiedIdentity } from "../../src/lib/swbn/identity";
+import { ALLOWED_PARENTS, RESERVED_PREFIX, originLabel } from "./config";
 import { allowedParentOrigin } from "./parent";
 import {
+  clearBundle,
   openStore,
   parseBundle,
   readMeta,
   sha256Hex,
   writeBundle,
+  writeIdentity,
 } from "./store";
+import { identitySummary, verifyBundle } from "./verify";
 
 // Protocol with the appOS parent:
 //   boot   -> parent  appos:ready
@@ -15,10 +19,20 @@ import {
 //   parent -> boot    appos:load { bundle, hash, path? }
 //   `path` (optional) is where to land instead of the primary document; dev
 //   reloads use it to stay on the page the app was showing.
-//   boot   -> parent  appos:loaded { hash, primaryPath, cached }, then navigates
+//   boot   -> parent  appos:loaded { hash, primaryPath, cached, identity }, then navigates
 //   boot   -> parent  appos:error { message }
+//
+// `bundle` is a Signed Web Bundle (.swbn). It is stored only after its
+// signatures and identity check out for this origin (verify.ts).
 
 const status = document.getElementById("status")!;
+/** This origin's label, which names the only app it may hold. */
+const label = originLabel(location.hostname);
+
+/** How often a cached domain app's key list is re-checked, when online. */
+const RECHECK_MS = 10 * 60 * 1000;
+/** A re-check never holds up an open for longer than this. */
+const RECHECK_WAIT_MS = 2000;
 
 function say(text: string) {
   status.textContent = text;
@@ -53,13 +67,20 @@ async function go(
   hash: string,
   primaryPath: string,
   cached: boolean,
+  identity: VerifiedIdentity,
   path?: string,
 ) {
   await registration;
   // The parent treats the next iframe load event as the app's, so this
   // page's own load event must already be behind us.
   await pageLoaded;
-  reply(origin, { type: "appos:loaded", hash, primaryPath, cached });
+  reply(origin, {
+    type: "appos:loaded",
+    hash,
+    primaryPath,
+    cached,
+    identity: identitySummary(identity),
+  });
   location.replace(path ?? primaryPath);
 }
 
@@ -68,6 +89,31 @@ function fail(origin: string, error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
   say(`Could not load app: ${message}`);
   reply(origin, { type: "appos:error", message });
+}
+
+/**
+ * Re-checks a stored domain app against its publisher's current key list.
+ * Offline or slow answers keep the cached list. A publisher that answers
+ * without the signing key revokes the app: the stored copy is dropped.
+ */
+async function recheck(db: IDBDatabase, identity: VerifiedIdentity): Promise<VerifiedIdentity> {
+  if (identity.kind !== "domain" || !navigator.onLine) return identity;
+  if (Date.now() - identity.verifiedAt < RECHECK_MS) return identity;
+  const fresh = checkIdentity(identity.id, identity.signers, label, { previous: identity });
+  const timeout = new Promise<undefined>((r) => setTimeout(() => r(undefined), RECHECK_WAIT_MS));
+  try {
+    const next = await Promise.race([fresh, timeout]);
+    if (!next) {
+      // Finish in the background if we can; the open goes ahead.
+      void fresh.then((i) => writeIdentity(db, i)).catch(() => {});
+      return identity;
+    }
+    if (!next.offline) await writeIdentity(db, next);
+    return next;
+  } catch (error) {
+    if (error instanceof IdentityError) await clearBundle(db);
+    throw error;
+  }
 }
 
 window.addEventListener("message", async (event) => {
@@ -87,10 +133,12 @@ window.addEventListener("message", async (event) => {
     try {
       const db = await openStore();
       const meta = await readMeta(db);
-      db.close();
       if (meta?.hash === data.hash) {
-        await go(event.origin, meta.hash, meta.primaryPath, true, path);
+        const identity = await recheck(db, meta.identity);
+        db.close();
+        await go(event.origin, meta.hash, meta.primaryPath, true, identity, path);
       } else {
+        db.close();
         busy = false;
         reply(event.origin, { type: "appos:need-bundle" });
       }
@@ -107,27 +155,39 @@ window.addEventListener("message", async (event) => {
   }
   busy = true;
   try {
-    say("Installing…");
+    say("Checking signature…");
     const bytes = new Uint8Array(data.bundle);
     const [hash, db] = await Promise.all([sha256Hex(bytes), openStore()]);
     const meta = await readMeta(db);
+    // Verified every time, even when the bytes match what is stored: the
+    // publisher's key list may have changed.
+    const { inner, identity } = await verifyBundle(bytes, label, meta?.identity);
     let primaryPath = meta?.primaryPath ?? "/";
     const cached = meta?.hash === hash;
-    if (!cached) {
-      const parsed = parseBundle(bytes);
-      await writeBundle(db, parsed, hash);
+    if (cached) {
+      await writeIdentity(db, identity);
+    } else {
+      say("Installing…");
+      const parsed = parseBundle(inner);
+      await writeBundle(db, parsed, hash, identity);
       primaryPath = parsed.primaryPath;
     }
     db.close();
-    await go(event.origin, hash, primaryPath, cached, path);
+    await go(event.origin, hash, primaryPath, cached, identity, path);
   } catch (error) {
     fail(event.origin, error);
   }
 });
 
 const parent = allowedParentOrigin();
-if (parent) {
-  window.parent.postMessage({ type: "appos:ready" }, parent);
-} else {
+if (!parent) {
   say("This sandbox only runs apps opened from appOS.");
+} else if (!label) {
+  say("This origin does not belong to an app.");
+  window.parent.postMessage(
+    { type: "appos:error", message: `${location.host} is not a per-app origin, so it cannot run apps.` },
+    parent,
+  );
+} else {
+  window.parent.postMessage({ type: "appos:ready" }, parent);
 }

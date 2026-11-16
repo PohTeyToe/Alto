@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
-import { defineConfig } from "vite";
+import { defineConfig, type Connect, type Plugin } from "vite";
+import { handleApi } from "./api.ts";
 
 // The sandbox origin. In dev it is served by `vite preview` on port 10032,
 // a stand-in for `<app-key>.<sandbox-domain>`. `<key>.localhost:10032`
@@ -15,8 +16,35 @@ export const sandboxServer = {
   headers: { "Service-Worker-Allowed": "/" },
 };
 
+/** Serves the worker's /__appos/dns and /__appos/wellknown locally too. */
+function sandboxApi(): Plugin {
+  const middleware: Connect.NextHandleFunction = (req, res, next) => {
+    const request = new Request(new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`), {
+      method: req.method,
+    });
+    const answer = handleApi(request);
+    if (!answer) return next();
+    answer.then(
+      async (r) => {
+        res.writeHead(r.status, Object.fromEntries(r.headers));
+        res.end(Buffer.from(await r.arrayBuffer()));
+      },
+      (e) => {
+        res.writeHead(500);
+        res.end(String(e));
+      },
+    );
+  };
+  return {
+    name: "appos-sandbox-api",
+    configureServer: (server) => void server.middlewares.use(middleware),
+    configurePreviewServer: (server) => void server.middlewares.use(middleware),
+  };
+}
+
 export default defineConfig({
   root,
+  plugins: [sandboxApi()],
   // Unknown paths get index.html, the "no app here" page, which tells
   // appOS to boot the app when the service worker has nothing to serve.
   appType: "spa",

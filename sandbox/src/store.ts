@@ -1,4 +1,5 @@
 import { Bundle } from "wbn";
+import type { VerifiedIdentity } from "../../src/lib/swbn/identity";
 
 /** One HTTP response from a bundle, keyed by its URL path. */
 export interface StoredResponse {
@@ -9,8 +10,11 @@ export interface StoredResponse {
 }
 
 export interface BundleMeta {
+  /** SHA-256 of the .swbn the parent sent. */
   hash: string;
   primaryPath: string;
+  /** Who signed the stored bundle, checked against this origin's label. */
+  identity: VerifiedIdentity;
 }
 
 export interface ParsedBundle {
@@ -71,11 +75,20 @@ function done(tx: IDBTransaction): Promise<void> {
   });
 }
 
+/**
+ * Version 2 stores only verified, signed bundles. Version 1 held unsigned
+ * ones, so upgrading drops them; appOS sends the bundle again on next open.
+ */
 export function openStore(): Promise<IDBDatabase> {
-  const open = indexedDB.open(DB_NAME, 1);
-  open.onupgradeneeded = () => {
-    open.result.createObjectStore(RESPONSES, { keyPath: "path" });
-    open.result.createObjectStore(META);
+  const open = indexedDB.open(DB_NAME, 2);
+  open.onupgradeneeded = (e) => {
+    if (e.oldVersion < 1) {
+      open.result.createObjectStore(RESPONSES, { keyPath: "path" });
+      open.result.createObjectStore(META);
+    } else if (e.oldVersion < 2) {
+      open.transaction!.objectStore(RESPONSES).clear();
+      open.transaction!.objectStore(META).clear();
+    }
   };
   return req(open);
 }
@@ -83,7 +96,27 @@ export function openStore(): Promise<IDBDatabase> {
 export async function readMeta(
   db: IDBDatabase,
 ): Promise<BundleMeta | undefined> {
-  return req(db.transaction(META).objectStore(META).get(META_KEY));
+  const meta = (await req(db.transaction(META).objectStore(META).get(META_KEY))) as
+    | BundleMeta
+    | undefined;
+  return meta?.identity ? meta : undefined;
+}
+
+/** Updates the stored identity (after a re-check), keeping the bundle. */
+export async function writeIdentity(db: IDBDatabase, identity: VerifiedIdentity): Promise<void> {
+  const tx = db.transaction(META, "readwrite");
+  const store = tx.objectStore(META);
+  const meta = (await req(store.get(META_KEY))) as BundleMeta | undefined;
+  if (meta) store.put({ ...meta, identity } satisfies BundleMeta, META_KEY);
+  return done(tx);
+}
+
+/** Forgets the stored bundle, e.g. when its publisher no longer vouches for it. */
+export async function clearBundle(db: IDBDatabase): Promise<void> {
+  const tx = db.transaction([RESPONSES, META], "readwrite");
+  tx.objectStore(RESPONSES).clear();
+  tx.objectStore(META).clear();
+  return done(tx);
 }
 
 /** Replaces whatever bundle is stored with this one, atomically. */
@@ -91,13 +124,14 @@ export async function writeBundle(
   db: IDBDatabase,
   parsed: ParsedBundle,
   hash: string,
+  identity: VerifiedIdentity,
 ): Promise<void> {
   const tx = db.transaction([RESPONSES, META], "readwrite");
   const responses = tx.objectStore(RESPONSES);
   responses.clear();
   for (const record of parsed.records) responses.put(record);
   tx.objectStore(META).put(
-    { hash, primaryPath: parsed.primaryPath } satisfies BundleMeta,
+    { hash, primaryPath: parsed.primaryPath, identity } satisfies BundleMeta,
     META_KEY,
   );
   return done(tx);

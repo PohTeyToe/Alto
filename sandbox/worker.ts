@@ -3,6 +3,7 @@
 // the headers the boot page and service worker need. Paths with no file get
 // index.html, the "no app here" page, which tells appOS to boot the app.
 // Once the service worker is installed it answers app paths itself.
+import { handleApi } from "./api";
 import { ALLOWED_PARENTS, RESERVED_PREFIX } from "./src/config";
 
 interface Env {
@@ -27,39 +28,11 @@ const PAGE_CSP = [
   `frame-ancestors ${ALLOWED_PARENTS.join(" ")}`,
 ].join("; ");
 
-const DNS_PATH = `${RESERVED_PREFIX}dns`;
-const DNS_NAME_RE = /^_appos\.([a-z0-9-]+\.)+[a-z]{2,63}$/;
-
-// Same-origin DNS-over-HTTPS for app verification: forwards TXT lookups of
-// `_appos.<domain>` to Cloudflare's resolver and returns its JSON answer
-// (including the AD flag, set when DNSSEC validated). Limited to _appos TXT
-// records so it can't be used as an open resolver.
-async function resolveDns(url: URL): Promise<Response> {
-  const name = (url.searchParams.get("name") ?? "").toLowerCase();
-  const type = (url.searchParams.get("type") ?? "TXT").toUpperCase();
-  if (type !== "TXT" || name.length > 253 || !DNS_NAME_RE.test(name)) {
-    return Response.json({ error: "only TXT lookups of _appos.<domain>" }, { status: 400 });
-  }
-  const upstream = await fetch(
-    `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=TXT&do=1`,
-    { headers: { accept: "application/dns-json" } },
-  );
-  const body = await upstream.text();
-  return new Response(body, {
-    status: upstream.status,
-    headers: {
-      "Content-Type": "application/dns-json",
-      "Cache-Control": "public, max-age=60",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
-}
-
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-    const { pathname } = url;
-    if (pathname === DNS_PATH) return resolveDns(url);
+    const { pathname } = new URL(request.url);
+    const api = handleApi(request);
+    if (api) return api;
     const res = await env.ASSETS.fetch(request);
     const out = new Response(res.body, res);
     const h = out.headers;

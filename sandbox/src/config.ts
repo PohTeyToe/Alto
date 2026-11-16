@@ -1,12 +1,22 @@
-// Parent origins allowed to load bundles into this sandbox. This is the only
-// list: the boot page checks it, the injected log agent only reports to it,
-// and the deployed worker (sandbox/worker.ts) turns it into the CSP
-// frame-ancestors. Add the production dashboard origin here, then run
-// `pnpm sandbox:deploy`.
+// Parent origins allowed to load bundles into this sandbox. The boot page
+// checks it, the injected log agent only reports to it, and the deployed
+// worker (sandbox/worker.ts) turns it into the CSP frame-ancestors. Add the
+// production dashboard origin here, then run `pnpm sandbox:deploy`.
+//
+// This list is not what keeps an app's origin safe. The boot page stores and
+// the service worker serves only bundles whose signature checks out for the
+// origin's own identity (see src/lib/swbn/identity.ts), so a parent can only
+// run what the app's key or publisher signed. That is why local test
+// dashboards (:10071) are on the list for the deployed sandbox too. What a
+// listed parent still gets is the app's console output (the log agent) and
+// the chance to frame it.
 export const ALLOWED_PARENTS = [
   "http://localhost:10031",
   "http://127.0.0.1:10031",
   "https://mac-mini.taile68139.ts.net:10031",
+  // Test dashboards (APPOS_PORT=10071 pnpm test:e2e).
+  "http://localhost:10071",
+  "http://127.0.0.1:10071",
   // Extra origins for local test runs on other ports, set at build time:
   // VITE_APPOS_TEST_PARENTS=http://localhost:10041 pnpm sandbox:build
   ...((import.meta.env?.VITE_APPOS_TEST_PARENTS as string | undefined) ?? "")
@@ -18,3 +28,19 @@ export const ALLOWED_PARENTS = [
 // Paths under this prefix belong to the sandbox itself and are never
 // answered from a bundle.
 export const RESERVED_PREFIX = "/__appos/";
+
+// Hosts under which every app has its own origin, `<label>.<suffix>`. The
+// label names the app's identity; on any other host (such as a shared dev
+// port) the sandbox refuses to install apps.
+export const APP_HOST_SUFFIXES = ["apps.auiusercontent.com", "localhost"];
+
+/** This origin's app label, or undefined if it is not a per-app origin. */
+export function originLabel(hostname: string): string | undefined {
+  const host = hostname.toLowerCase();
+  for (const suffix of APP_HOST_SUFFIXES) {
+    if (!host.endsWith(`.${suffix}`)) continue;
+    const label = host.slice(0, -suffix.length - 1);
+    if (label && !label.includes(".")) return label;
+  }
+  return undefined;
+}

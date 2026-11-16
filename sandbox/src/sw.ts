@@ -1,7 +1,8 @@
 /// <reference lib="webworker" />
-import { ALLOWED_PARENTS, RESERVED_PREFIX } from "./config";
+import { labelForId } from "../../src/lib/swbn/identity";
+import { ALLOWED_PARENTS, RESERVED_PREFIX, originLabel } from "./config";
 import { agentScript, injectIntoHtml } from "./inject";
-import { lookup, openStore, toResponse, type StoredResponse } from "./store";
+import { lookup, openStore, readMeta, toResponse, type StoredResponse } from "./store";
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -25,6 +26,22 @@ function getDb() {
 }
 
 const AGENT = agentScript(ALLOWED_PARENTS);
+const LABEL = originLabel(self.location.hostname);
+
+let verified = false;
+/**
+ * True if the stored bundle was verified for this origin's label. The boot
+ * page checks signatures before it writes; this makes sure nothing else
+ * (an old store, another writer) gets served. Once true it stays true: the
+ * label can't change and a revoked app's records are deleted.
+ */
+async function storeIsVerified(database: IDBDatabase): Promise<boolean> {
+  if (verified) return true;
+  const meta = await readMeta(database);
+  if (!LABEL || !meta) return false;
+  verified = (await labelForId(meta.identity.id).catch(() => "")) === LABEL;
+  return verified;
+}
 
 /** Serves a stored response; HTML documents get the log/location agent. */
 function serve(record: StoredResponse): Response {
@@ -53,6 +70,7 @@ function text(status: number, body: string) {
 const BOOT_CACHE = "appos-boot";
 const BOOT_PAGE = `${RESERVED_PREFIX}boot.html`;
 const SW_PATH = `${RESERVED_PREFIX}sw.js`;
+const API_PATHS = new Set([`${RESERVED_PREFIX}dns`, `${RESERVED_PREFIX}wellknown`]);
 
 /** Fetches boot.html and everything it references, and drops stale assets. */
 async function refreshBoot(): Promise<void> {
@@ -106,7 +124,9 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (url.pathname.startsWith(RESERVED_PREFIX)) {
-    if (url.pathname === SW_PATH) return;
+    // The service worker script and the verification endpoints always go
+    // to the network, never through the boot cache.
+    if (url.pathname === SW_PATH || API_PATHS.has(url.pathname)) return;
     event.respondWith(
       serveBootFile(event, url.pathname).catch(() => fetch(event.request)),
     );
@@ -116,9 +136,10 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     (async () => {
       try {
-        const record = await lookup(await getDb(), url.pathname, {
-          navigate: event.request.mode === "navigate",
-        });
+        const database = await getDb();
+        const record = (await storeIsVerified(database))
+          ? await lookup(database, url.pathname, { navigate: event.request.mode === "navigate" })
+          : undefined;
         if (record) return serve(record);
         // Nothing stored for this origin: let the server's "no app here"
         // page answer, which tells appOS to boot the app the long way.
