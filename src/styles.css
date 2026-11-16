@@ -430,7 +430,7 @@ a.ghost:hover {
 }
 
 .home-empty {
-  margin: 30vh 0 0;
+  margin: 32px 0 0;
   text-align: center;
   color: var(--muted);
 }

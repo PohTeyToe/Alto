@@ -44,7 +44,7 @@ import {
 import { eraseAppData, markOpenStart } from "../lib/sandbox";
 import { releaseLabel } from "../lib/swbn/release";
 import { useTabs } from "../lib/tabs";
-import { desktop, isBrowserId, isTerminalId, newBrowserId, newTerminalId } from "../terminal/bridge";
+import { desktop, isBrowserId, isTerminalId, newBrowserId, newTerminalId, STORE_ID } from "../terminal/bridge";
 
 /** Keyboard move mode, started from the menu's Move item. */
 interface MovingState {
@@ -215,7 +215,7 @@ export function Dashboard() {
     return () => window.removeEventListener(OPEN_URL, show);
   }, []);
 
-  // /?install=<url> puts an app on Home, for demos until the App Store exists.
+  // /?install=<url> puts an app on Home (install links; the App Store uses the same path).
   const installUrl = params.get("install");
   const handled = useRef(new Set<string>());
   useEffect(() => {
@@ -382,8 +382,7 @@ export function Dashboard() {
           {error}
         </p>
       )}
-      {entries && entries.length === 0 && recent.length === 0 && !hasBuiltins && <p className="home-empty">Drag an app file here.</p>}
-      {entries && (entries.length > 0 || hasBuiltins) && (
+      {entries && (
         <ul className="app-grid" ref={reorder.gridRef}>
           {entries.map((entry) => {
             const isMoving = moving?.id === entry.id;
@@ -468,6 +467,21 @@ export function Dashboard() {
               </li>
             );
           })}
+          {/* The App Store: built in everywhere, pinned after the user's apps. */}
+          <li data-builtin="store">
+            <button
+              type="button"
+              className="app-icon"
+              aria-label="App Store"
+              onClick={() => {
+                if (moving) finishMove(true);
+                navigate(`/apps/${STORE_ID}`);
+              }}
+            >
+              <AppIcon name="App Store" icon="/icons/store.svg" appKey="store" />
+              <span className="app-label">App Store</span>
+            </button>
+          </li>
           {builtins.map((b) => {
             const open = tabs.filter(b.isOwn).length;
             return (
@@ -504,6 +518,7 @@ export function Dashboard() {
           })}
         </ul>
       )}
+      {entries && entries.length === 0 && recent.length === 0 && !hasBuiltins && <p className="home-empty">Drag an app file here.</p>}
       <p id="move-hint" className="visually-hidden">
         Arrow keys move the app. Enter saves, Escape cancels.
       </p>

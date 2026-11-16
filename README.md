@@ -14,6 +14,13 @@ local or a cloud room) in launchers and folders; links and opened files run
 at once and land in Recent (`src/lib/grains.ts`, `docs/backend.md`
 "Files").
 
+The App Store (`src/store`) is built in, pinned on Home in every build. It
+lists `public/apps/catalog.json` (DID, name, one line, icon, publisher, feed,
+bundle; URLs relative to the catalog). "Add to Home" runs the normal install
+(`installFromUrl`), so the app is verified against its DID and follows its
+manifest's feed. Each `bundle` must be its feed's newest build
+(`tests/unit/catalog.test.ts`).
+
 ## Develop
 
 ```sh

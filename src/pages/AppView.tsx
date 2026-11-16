@@ -13,7 +13,8 @@ import { closeTab, getTabs, openTab, setTabInfo, takeStartPath, useTabs } from "
 import { updateApp } from "../lib/apps";
 import { appForLaunch, checkOnOpen } from "../lib/updates";
 import { getGrain, grainTitle, listGrains, onGrainsChanged, updateGrain, type Grain } from "../lib/grains";
-import { isBrowserId, isBuiltinId, isTerminalId } from "../terminal/bridge";
+import { isBrowserId, isBuiltinId, isStoreId, isTerminalId } from "../terminal/bridge";
+import { StorePane } from "../store/StorePane";
 import { TerminalPane } from "../terminal/TerminalPane";
 import { BrowserPane } from "../browser/BrowserPane";
 
@@ -80,13 +81,15 @@ export function AppHost() {
   );
 }
 
-/** One open tab's content: an app's frame, or a built-in terminal or browser.
+/** One open tab's content: an app's frame, or a built-in terminal, browser or the App Store.
  * `windowed`: shown as a canvas window (src/canvas), always visible. */
 export function TabPane({ id, active, windowed }: { id: string; active: boolean; windowed?: boolean }) {
   return isTerminalId(id) ? (
     <TerminalPane id={id} active={active} windowed={windowed} />
   ) : isBrowserId(id) ? (
     <BrowserPane id={id} active={active} windowed={windowed} />
+  ) : isStoreId(id) ? (
+    <StorePane id={id} active={active} windowed={windowed} />
   ) : (
     <AppPane id={id} active={active} windowed={windowed} />
   );

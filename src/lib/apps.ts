@@ -320,7 +320,7 @@ export async function installBundle(
 }
 
 /** The app's launcher on Home, with a grain to open (its first, if it has none). */
-async function putOnHome(app: Pick<InstalledApp, "id" | "bundleId" | "name">) {
+export async function putOnHome(app: Pick<InstalledApp, "id" | "bundleId" | "name">) {
   const grains = await grainsOf(app.id);
   if (grains.length === 0) await createGrain(app, { from: "home", kept: true });
   else if (!grains.some((g) => g.kept)) await keepGrain(grains[0].id);

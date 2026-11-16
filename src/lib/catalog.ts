@@ -1,0 +1,78 @@
+// The App Store's catalog: apps published for appOS, as a static file the
+// dashboard serves (public/apps/catalog.json). Adding one puts its launcher
+// on Home through the normal install path (installFromUrl), so it arrives
+// signed, verified against its DID, and follows its manifest's update feed.
+
+import { parseDid } from "./swbn/identity";
+
+export const CATALOG_URL = "/apps/catalog.json";
+
+export interface CatalogApp {
+  /** The app's DID: what an installed copy's bundleId must equal. */
+  id: string;
+  name: string;
+  /** One line. */
+  description: string;
+  /** Absolute URL. */
+  icon?: string;
+  publisher: string;
+  /** The stable update feed (updates.json), absolute. */
+  feed?: string;
+  /** The newest signed bundle (.swbn), absolute. */
+  bundle: string;
+}
+
+const MAX_APPS = 200;
+const str = (v: unknown, max = 200): string | undefined =>
+  typeof v === "string" && v.trim() && v.length <= max ? v.trim() : undefined;
+
+function url(v: unknown, base: string): string | undefined {
+  const s = str(v, 2000);
+  if (!s) return undefined;
+  try {
+    const u = new URL(s, base);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * `{ "apps": [...] }`, with URLs relative to `base` (the catalog's URL).
+ * Entries without a valid DID, a name or a bundle, or with a DID listed
+ * twice, are skipped; a file that isn't a catalog throws.
+ */
+export function parseCatalog(json: unknown, base: string): CatalogApp[] {
+  const apps = (json as { apps?: unknown } | null)?.apps;
+  if (!json || typeof json !== "object" || !Array.isArray(apps)) throw new Error('The catalog is not { "apps": [...] }.');
+  const out: CatalogApp[] = [];
+  const seen = new Set<string>();
+  for (const raw of apps.slice(0, MAX_APPS) as unknown[]) {
+    if (!raw || typeof raw !== "object") continue;
+    const e = raw as Record<string, unknown>;
+    const id = str(e.id, 500);
+    const name = str(e.name, 60);
+    const bundle = url(e.bundle, base);
+    if (!id || !name || !bundle || seen.has(id) || !parseDid(id)) continue;
+    seen.add(id);
+    const icon = url(e.icon, base);
+    const feed = url(e.feed, base);
+    out.push({
+      id,
+      name,
+      description: str(e.description) ?? "",
+      ...(icon ? { icon } : {}),
+      publisher: str(e.publisher, 100) ?? id,
+      ...(feed ? { feed } : {}),
+      bundle,
+    });
+  }
+  return out;
+}
+
+export async function loadCatalog(href = CATALOG_URL): Promise<CatalogApp[]> {
+  const abs = new URL(href, location.href).href;
+  const res = await fetch(abs, { cache: "no-cache" });
+  if (!res.ok) throw new Error(`Could not load the App Store (${res.status}).`);
+  return parseCatalog(await res.json(), abs);
+}
