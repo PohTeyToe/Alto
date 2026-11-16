@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { dropFile, iconlessBundle, installByDrop, openApp } from "./helpers";
+import { DASHBOARD, SANDBOX_ORIGIN_RE, dropFile, iconlessBundle, installByDrop, openApp } from "./helpers";
 
 test("runs the todo bundle, its routes survive reload", async ({ page }) => {
   await page.goto("/");
@@ -16,7 +16,7 @@ test("runs the todo bundle, its routes survive reload", async ({ page }) => {
   const source = page.locator(".app-bar .app-source");
   await expect(source).toHaveText("todo.wbn");
   const origin = await source.getAttribute("data-sandbox-origin");
-  expect(origin).toMatch(/^http:\/\/[a-z2-7]+\.localhost:10032$/);
+  expect(origin).toMatch(SANDBOX_ORIGIN_RE);
   await expect(source).toHaveAttribute(
     "title",
     new RegExp(`^Sandbox: ${origin!.replace(/[.]/g, "\\.")}\\nOpened in \\d+ ms`),
@@ -62,7 +62,7 @@ test("home screen: icon from the manifest, App info and Remove", async ({ page }
   await expect(info).toBeVisible();
   await expect(info.getByText("todo.wbn")).toBeVisible();
   await expect(info.getByText(/KB$/)).toBeVisible();
-  await expect(info.getByText(/^http:\/\/[a-z2-7]+\.localhost:10032$/)).toBeVisible();
+  await expect(info.getByText(SANDBOX_ORIGIN_RE)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(info).toBeHidden();
 
@@ -102,7 +102,7 @@ test("?install=<url> installs from a URL", async ({ page }) => {
   await expect(icon).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 
-  const url = "http://localhost:10031/examples/todo.wbn";
+  const url = `${DASHBOARD}/examples/todo.wbn`;
   await openApp(page);
   await expect(
     page.frameLocator("iframe.app-frame").getByText("Drop a bundle into appOS"),

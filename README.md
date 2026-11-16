@@ -13,6 +13,28 @@ pnpm dev        # dashboard on :10031
 pnpm sandbox    # sandbox on :10032 (<key>.localhost:10032 per app)
 ```
 
+## Build apps with agents
+
+- **Dev viewer** (`/dev`): dev apps keep their source files in the
+  dashboard's IndexedDB (`appos-dev`). Every change rebuilds a bundle and
+  reloads the running app; its console output and errors show in the log
+  panel. "Add to home screen" promotes it to a normal app.
+- **WebMCP**: the page registers `list_apps`, `create_dev_app`,
+  `write_file`, `read_file`, `list_files`, `delete_file`, `open_app`,
+  `get_app_logs`, `promote_dev_app` and `install_app_from_url` with
+  `document.modelContext` (or `navigator.modelContext`). The ChatGPT desktop
+  app's built-in browser calls them once "Enable site tools" is on.
+- **MCP**: the dev server serves the same tools at `/__appos/mcp`
+  (streamable HTTP, `Authorization: Bearer <token>`). Calls run in the
+  newest open dashboard tab.
+- **Push**: `pnpm appos push <dir|file.wbn>` builds a folder if needed and
+  installs it in the open dashboard, or updates the app pushed from the same
+  slot. Other machines can fetch the CLI from `/__appos/cli.mjs`.
+
+The relay token is created in `.appos-token` (gitignored) and printed when
+`pnpm dev` starts. The Docs app at `/docs/codex` has copy-paste setup for
+Codex and Claude Code.
+
 ## Deploying the sandbox
 
 The sandbox runs as the Cloudflare Worker `appos-sandbox`, one origin per app

@@ -5,6 +5,13 @@ import { BundleBuilder } from "wbn";
 
 export const TODO_WBN = resolve(import.meta.dirname, "../../examples/todo.wbn");
 
+/** Ports of the servers under test; see playwright.config.ts. */
+export const PORT = process.env.APPOS_PORT ?? "10031";
+export const SANDBOX_PORT = process.env.APPOS_SANDBOX_PORT ?? "10032";
+export const DASHBOARD = `http://localhost:${PORT}`;
+/** Matches a per-app localhost sandbox origin. */
+export const SANDBOX_ORIGIN_RE = new RegExp(`^http://[a-z2-7]+\\.localhost:${SANDBOX_PORT}$`);
+
 /** Drops a file on the page the way a user would, through drag events. */
 export async function dropFile(page: Page, name: string, bytes: Uint8Array) {
   await page.evaluate(
