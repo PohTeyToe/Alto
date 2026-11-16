@@ -286,8 +286,9 @@ function DevPreview({ app }: { app: DevApp }) {
     // Coalesce bursts of writes (an agent writing several files).
     const t = setTimeout(async () => {
       let bytes: Uint8Array;
+      let key: string;
       try {
-        bytes = bundleDevApp(app);
+        ({ bundle: bytes, key } = await bundleDevApp(app));
       } catch (e) {
         setProblem(e instanceof Error ? e.message : String(e));
         return;
@@ -302,7 +303,8 @@ function DevPreview({ app }: { app: DevApp }) {
       firstRun.current = false;
       const run: InstalledApp = {
         id: app.id,
-        key: app.key,
+        key,
+        bundleId: key,
         name: app.name,
         size: bundle.byteLength,
         addedAt: app.createdAt,

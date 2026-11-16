@@ -36,6 +36,7 @@ vi.mock("../../src/lib/apps", async (importOriginal) => {
   };
 });
 
+const { parseSignedBundle } = await import("../../src/lib/swbn/integrity");
 const { resetDevDb, onDevAppsChanged } = await import("../../src/lib/dev-apps");
 const { callTool, createTools, toolList } = await import("../../src/lib/tools");
 const { TOOL_DEFS } = await import("../../src/lib/tool-defs");
@@ -180,7 +181,10 @@ describe("dev app tools", () => {
     };
     expect(first.updated).toBe(false);
     expect(installed).toHaveLength(1);
-    const bundle = new Bundle(new Uint8Array(installed[0].bundle));
+    // Signed as a key app (k-<hash>) with the dev app's key.
+    const signed = parseSignedBundle(new Uint8Array(installed[0].bundle));
+    expect(signed.webBundleId).toMatch(/^k-[a-z2-7]{32}$/);
+    const bundle = new Bundle(signed.bundle);
     expect(bundle.primaryURL).toBe("/");
     const body = (u: string) => new TextDecoder().decode(bundle.getResponse(u).body);
     expect(body("/")).toBe("<title>Promo</title>v1");
@@ -191,7 +195,9 @@ describe("dev app tools", () => {
     const second = (await tools.promote_dev_app({ appId: id })) as typeof first;
     expect(second).toMatchObject({ installedAppId: first.installedAppId, updated: true });
     expect(installed).toHaveLength(1);
-    expect(new TextDecoder().decode(new Bundle(new Uint8Array(installed[0].bundle)).getResponse("/").body)).toBe("v2");
+    const again = parseSignedBundle(new Uint8Array(installed[0].bundle));
+    expect(again.webBundleId).toBe(signed.webBundleId);
+    expect(new TextDecoder().decode(new Bundle(again.bundle).getResponse("/").body)).toBe("v2");
   });
 });
 

@@ -1,5 +1,6 @@
-import { randomKey } from "./apps";
+import { resetDb } from "./db";
 import { normalizePath, packFiles } from "./pack";
+import { createSigningKey, signWithKey } from "./signing";
 
 /**
  * A dev app: source files kept in the dashboard's IndexedDB, bundled fresh
@@ -8,8 +9,11 @@ import { normalizePath, packFiles } from "./pack";
  */
 export interface DevApp {
   id: string;
-  /** DNS-safe label for the dev app's own sandbox origin. */
+  /** The dev app's origin label: dev-<key hash>. */
   key: string;
+  /** Hash of its signing key in the dashboard's key store. Promoting signs
+   * with the same key as k-<hash>, a separate origin. */
+  signingKey?: string;
   name: string;
   createdAt: number;
   updatedAt: number;
@@ -48,6 +52,7 @@ function db(): Promise<IDBDatabase> {
 /** Test hook: forget the open connection (after swapping `indexedDB`). */
 export function resetDevDb() {
   dbPromise = undefined;
+  resetDb();
 }
 
 async function store(mode: IDBTransactionMode) {
@@ -174,9 +179,11 @@ export async function createDevApp(
   const clean = name.trim();
   if (!clean) throw new Error("A dev app needs a name");
   const now = Date.now();
+  const signingKey = await createSigningKey();
   const app: DevApp = {
     id: `dev-${crypto.randomUUID()}`,
-    key: randomKey(),
+    key: `dev-${signingKey}`,
+    signingKey,
     name: clean,
     createdAt: now,
     updatedAt: now,
@@ -258,7 +265,34 @@ export async function removeDevApp(id: string) {
   notify({ id, kind: "removed" });
 }
 
-/** Bundles a dev app's files into a .wbn. */
-export function bundleDevApp(app: DevApp): Uint8Array {
+/** Packs a dev app's files into an unsigned .wbn. */
+export function packDevApp(app: DevApp): Uint8Array {
   return packFiles(Object.entries(app.files).map(([path, body]) => ({ path, body })));
+}
+
+/**
+ * The dev app's signing key. Dev apps from before signing get one now and
+ * move to its dev- origin.
+ */
+async function ensureKey(app: DevApp): Promise<string> {
+  if (app.signingKey) return app.signingKey;
+  const signingKey = await createSigningKey();
+  const current = await mustGet(app.id);
+  await put({ ...current, signingKey, key: `dev-${signingKey}` });
+  app.signingKey = signingKey;
+  app.key = `dev-${signingKey}`;
+  return signingKey;
+}
+
+/** Bundles and signs a dev app as dev-<hash>, for the dev viewer. */
+export async function bundleDevApp(app: DevApp): Promise<{ bundle: Uint8Array; key: string }> {
+  const wbn = packDevApp(app);
+  const { bundle, id } = await signWithKey(wbn, await ensureKey(app), "dev");
+  return { bundle, key: id };
+}
+
+/** Bundles and signs a dev app as k-<hash>, for the home screen. */
+export async function promotionBundle(app: DevApp): Promise<Uint8Array> {
+  const wbn = packDevApp(app);
+  return (await signWithKey(wbn, await ensureKey(app), "key")).bundle;
 }

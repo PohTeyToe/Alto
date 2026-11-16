@@ -1,10 +1,18 @@
 import { readBundleMeta } from "./bundle-meta";
+import { META, req, store } from "./db";
+import { hasKey, signWithKey, signWithNewKey } from "./signing";
+import { labelForId, parseAppId } from "./swbn/identity";
+import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "./swbn/integrity";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
 export interface InstalledApp {
   id: string;
-  /** DNS-safe label for the app's sandbox origin. Random until signing lands. */
+  /** The app's origin label, from its bundle id (see swbn/identity.ts). */
   key: string;
+  /** The signed bundle's webBundleId: todo.simonfarshid.com or k-<hash>. */
+  bundleId: string;
+  /** Hash of the key in this device's key store that signs this app. */
+  signedHere?: string;
   name: string;
   /** Icon as a data: URL, from the bundle. Missing means use a monogram. */
   icon?: string;
@@ -12,17 +20,32 @@ export interface InstalledApp {
   source?: AppSource;
   size: number;
   addedAt: number;
+  /** The signed bundle (.swbn). */
   bundle: ArrayBuffer;
-  /** SHA-256 of the bundle, hex. Filled in lazily for older installs. */
+  /** SHA-256 of the bundle, hex. */
   hash?: string;
   /** What the app's sandbox origin last confirmed it holds. */
   sandbox?: SandboxState;
+  /** The last error the sandbox reported, such as a failed verification. */
+  problem?: string;
+}
+
+/** What the sandbox origin verified, as it reported it. */
+export interface VerifiedSummary {
+  id: string;
+  kind: "domain" | "key" | "dev";
+  keysChanged: boolean;
+  sources: string[];
+  offline: boolean;
+  verifiedAt: number;
+  signers: string[];
 }
 
 export interface SandboxState {
   origin: string;
   hash: string;
   primaryPath: string;
+  identity?: VerifiedSummary;
 }
 
 /**
@@ -44,65 +67,28 @@ export function sourceLabel(app: Pick<InstalledApp, "name" | "source">): string 
   return source?.value || app.name;
 }
 
-const DB_NAME = "appos";
-const STORE = "apps";
-/** Small records next to the apps, such as the home screen order. */
-const META = "meta";
-const ORDER_KEY = "home-order";
-
-function req<T>(r: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
-  });
+export interface PublisherInfo {
+  text: string;
+  verified: boolean;
 }
 
-let dbPromise: Promise<IDBDatabase> | undefined;
-function db(): Promise<IDBDatabase> {
-  if (!dbPromise) {
-    const open = indexedDB.open(DB_NAME, 2);
-    open.onupgradeneeded = (e) => {
-      if (e.oldVersion < 1) open.result.createObjectStore(STORE, { keyPath: "id" });
-      if (e.oldVersion < 2) open.result.createObjectStore(META);
-    };
-    dbPromise = req(open).then((d) => {
-      // Let a newer tab upgrade the schema instead of blocking it.
-      d.onversionchange = () => {
-        d.close();
-        dbPromise = undefined;
-      };
-      return d;
-    });
+/**
+ * Who an app is by: "by todo.simonfarshid.com ✓" once its sandbox verified
+ * the publisher, "Made on this device" for key apps signed here.
+ */
+export function publisherLabel(app: Pick<AppSummary, "bundleId" | "signedHere" | "source" | "sandbox">): PublisherInfo {
+  const parsed = parseAppId(app.bundleId);
+  if (parsed?.kind === "domain") {
+    const verified = app.sandbox?.identity?.id === app.bundleId;
+    return { text: `by ${app.bundleId}${verified ? " ✓" : ""}`, verified };
   }
-  return dbPromise;
+  const local = app.signedHere || app.source?.kind === "push" || app.source?.kind === "dev";
+  return { text: local ? "Made on this device" : `Signed by key ${app.bundleId}`, verified: false };
 }
 
-async function store(mode: IDBTransactionMode, name = STORE) {
-  return (await db()).transaction(name, mode).objectStore(name);
-}
-
-const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
-
-export function randomKey(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  let bits = 0;
-  let value = 0;
-  let out = "";
-  for (const b of bytes) {
-    value = (value << 8) | b;
-    bits += 8;
-    while (bits >= 5) {
-      out += BASE32[(value >>> (bits - 5)) & 31];
-      bits -= 5;
-    }
-  }
-  if (bits > 0) out += BASE32[(value << (5 - bits)) & 31];
-  return out;
-}
-
-function readMetaOrThrow(bundle: ArrayBuffer) {
+function readMetaOrThrow(bundle: Uint8Array) {
   try {
-    return readBundleMeta(new Uint8Array(bundle));
+    return readBundleMeta(bundle);
   } catch (error) {
     throw new Error(
       `Not a valid Web Bundle: ${error instanceof Error ? error.message : error}`,
@@ -110,71 +96,144 @@ function readMetaOrThrow(bundle: ArrayBuffer) {
   }
 }
 
-export async function installBundle(
-  bundle: ArrayBuffer,
-  source: AppSource,
-): Promise<AppSummary> {
-  const meta = readMetaOrThrow(bundle);
-  const app: InstalledApp = {
-    id: crypto.randomUUID(),
-    key: randomKey(),
-    name: meta.name ?? source.value.replace(/[?#].*$/, "").replace(/^.*\//, "").replace(/\.wbn$/i, ""),
-    icon: meta.icon,
-    source,
-    size: bundle.byteLength,
-    addedAt: Date.now(),
-    bundle,
-    hash: await sha256Hex(bundle),
+/**
+ * Turns dropped, fetched or pushed bytes into a signed bundle with a valid
+ * id. Unsigned .wbn files are signed here with a new key (or `reuseKey`, the
+ * key of the app being updated), which makes them key apps. Signed bundles
+ * are checked enough to give a clear error early; the app's sandbox origin
+ * verifies them again, fully, before it runs anything.
+ */
+async function prepare(bytes: Uint8Array, reuseKey?: string) {
+  let bundle = bytes;
+  let signedHere: string | undefined;
+  if (!isSigned(bytes)) {
+    if (!isWebBundle(bytes)) throw new Error("Not an app bundle (.swbn or .wbn).");
+    if (reuseKey) {
+      bundle = (await signWithKey(bytes, reuseKey)).bundle;
+      signedHere = reuseKey;
+    } else {
+      const made = await signWithNewKey(bytes);
+      bundle = made.bundle;
+      signedHere = made.hash;
+    }
+  }
+  const signed = parseSignedBundle(bundle);
+  await verifySignatures(signed);
+  const parsed = parseAppId(signed.webBundleId);
+  if (!parsed) throw new Error(`"${signed.webBundleId}" is not a valid app id.`);
+  // A key app signed with a key this device holds (a promoted dev app).
+  if (!signedHere && parsed.kind !== "domain" && (await hasKey(parsed.hash))) {
+    signedHere = parsed.hash;
+  }
+  return {
+    bundle: toBuffer(bundle),
+    bundleId: signed.webBundleId,
+    label: await labelForId(signed.webBundleId),
+    signedHere,
+    meta: readMetaOrThrow(signed.bundle),
   };
-  await req((await store("readwrite")).put(app));
-  notifyAppsChanged();
+}
+
+function toBuffer(bytes: Uint8Array): ArrayBuffer {
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+}
+
+function fileName(source: AppSource) {
+  return source.value.replace(/[?#].*$/, "").replace(/^.*\//, "").replace(/\.s?wbn$/i, "");
+}
+
+function summarize(app: InstalledApp): AppSummary {
   const { bundle: _, ...summary } = app;
   return summary;
 }
 
 /**
- * Replaces an installed app's bundle, keeping its id, sandbox key and place
- * on the home screen. Open copies of the app reload with the new bundle.
+ * Installs a bundle. A signed bundle whose id is already installed updates
+ * that app instead, so its origin and data stay.
+ */
+export async function installBundle(bytes: ArrayBuffer, source: AppSource): Promise<AppSummary> {
+  const input = new Uint8Array(bytes);
+  if (isSigned(input)) {
+    const id = parseSignedBundle(input).webBundleId;
+    const existing = (await listApps()).find((a) => a.bundleId === id);
+    if (existing) return replaceBundle(existing.id, bytes, source);
+  }
+  const ready = await prepare(input);
+  const app: InstalledApp = {
+    id: crypto.randomUUID(),
+    key: ready.label,
+    bundleId: ready.bundleId,
+    signedHere: ready.signedHere,
+    name: ready.meta.name ?? fileName(source),
+    icon: ready.meta.icon,
+    source,
+    size: ready.bundle.byteLength,
+    addedAt: Date.now(),
+    bundle: ready.bundle,
+    hash: await sha256Hex(ready.bundle),
+  };
+  await req((await store("readwrite")).put(app));
+  notifyAppsChanged();
+  return summarize(app);
+}
+
+/**
+ * Replaces an installed app's bundle, keeping its id and place on the home
+ * screen. An unsigned bundle is signed with the app's own key, so a key app
+ * keeps its origin and data. Open copies of the app reload.
  */
 export async function replaceBundle(
   id: string,
-  bundle: ArrayBuffer,
+  bytes: ArrayBuffer,
   source?: AppSource,
 ): Promise<AppSummary> {
-  const meta = readMetaOrThrow(bundle);
-  const s = await store("readwrite");
-  const existing = (await req(s.get(id))) as InstalledApp | undefined;
+  const existing = await getApp(id);
   if (!existing) throw new Error(`No installed app with id ${id}`);
+  const input = new Uint8Array(bytes);
+  if (!isSigned(input) && !existing.signedHere) {
+    throw new Error(
+      `${existing.name} is signed as ${existing.bundleId}; updates must be signed by its publisher.`,
+    );
+  }
+  const ready = await prepare(input, existing.signedHere);
   const app: InstalledApp = {
     ...existing,
-    name: meta.name ?? existing.name,
-    icon: meta.icon,
+    key: ready.label,
+    bundleId: ready.bundleId,
+    signedHere: ready.signedHere,
+    name: ready.meta.name ?? existing.name,
+    icon: ready.meta.icon,
     source: source ?? existing.source,
-    size: bundle.byteLength,
-    bundle,
-    hash: await sha256Hex(bundle),
+    size: ready.bundle.byteLength,
+    bundle: ready.bundle,
+    hash: await sha256Hex(ready.bundle),
     sandbox: undefined,
+    problem: undefined,
   };
   await req((await store("readwrite")).put(app));
   notifyAppsChanged();
-  const { bundle: _, ...summary } = app;
-  return summary;
+  return summarize(app);
 }
 
 /**
- * Installs a bundle, or updates the app that came from the same source
- * (same `appos push` slot, same dev app). Returns whether it was an update.
+ * Installs a bundle, or updates the app with the same id, else the one from
+ * the same source (same `appos push` slot). Returns whether it updated.
  */
 export async function installOrUpdate(
   bundle: ArrayBuffer,
   source: AppSource,
 ): Promise<{ app: AppSummary; updated: boolean }> {
-  const match = (await listApps()).find(
-    (a) =>
-      typeof a.source === "object" &&
-      a.source?.kind === source.kind &&
-      a.source.value === source.value,
-  );
+  const apps = await listApps();
+  const bytes = new Uint8Array(bundle);
+  const id = isSigned(bytes) ? parseSignedBundle(bytes).webBundleId : undefined;
+  const match =
+    (id && apps.find((a) => a.bundleId === id)) ||
+    apps.find(
+      (a) =>
+        typeof a.source === "object" &&
+        a.source?.kind === source.kind &&
+        a.source.value === source.value,
+    );
   if (match) return { app: await replaceBundle(match.id, bundle, source), updated: true };
   return { app: await installBundle(bundle, source), updated: false };
 }
@@ -185,12 +244,53 @@ export async function installFromUrl(url: string): Promise<AppSummary> {
   return installBundle(await fetchBundle(href), { kind: "url", value: href });
 }
 
-/** Installs a dropped or picked .wbn file. */
+/** Installs a dropped or picked .swbn or .wbn file. */
 export async function installFromFile(file: File): Promise<AppSummary> {
-  if (!file.name.toLowerCase().endsWith(".wbn")) {
-    throw new Error("Only Web Bundles (.wbn) can be installed for now.");
+  if (!/\.s?wbn$/i.test(file.name)) {
+    throw new Error("Only app bundles (.swbn or .wbn) can be installed.");
   }
   return installBundle(await file.arrayBuffer(), { kind: "file", value: file.name });
+}
+
+let migration: Promise<void> | undefined;
+/**
+ * Apps installed before signing hold unsigned bundles on random origins.
+ * Each is signed once with a new key and moves to its k- origin; data on
+ * the old origin is left behind.
+ */
+function migrated(): Promise<void> {
+  migration ??= (async () => {
+    const all = (await req((await store("readonly")).getAll())) as InstalledApp[];
+    for (const app of all.filter((a) => !a.bundleId)) {
+      try {
+        const { bundle, id, hash } = await signWithNewKey(new Uint8Array(app.bundle));
+        const buf = toBuffer(bundle);
+        const next: InstalledApp = {
+          ...app,
+          key: await labelForId(id),
+          bundleId: id,
+          signedHere: hash,
+          bundle: buf,
+          size: buf.byteLength,
+          hash: await sha256Hex(buf),
+          sandbox: undefined,
+        };
+        await req((await store("readwrite")).put(next));
+      } catch (error) {
+        console.warn(`[appos] could not sign ${app.name}; removing it`, error);
+        await req((await store("readwrite")).delete(app.id));
+      }
+    }
+  })().catch((error) => {
+    migration = undefined;
+    throw error;
+  });
+  return migration;
+}
+
+/** Test hook: run the pre-signing migration again on the next read. */
+export function resetMigration() {
+  migration = undefined;
 }
 
 const APPS_CHANGED = "appos:apps-changed";
@@ -206,11 +306,9 @@ export function onAppsChanged(fn: () => void): () => void {
 }
 
 export async function listApps(): Promise<AppSummary[]> {
+  await migrated();
   const all = (await req((await store("readonly")).getAll())) as InstalledApp[];
-  return sortApps(
-    all.map(({ bundle: _, ...summary }) => summary),
-    await getAppOrder(),
-  );
+  return sortApps(all.map(summarize), await getAppOrder());
 }
 
 /**
@@ -229,6 +327,8 @@ export function sortApps<T extends Pick<AppSummary, "id" | "addedAt">>(
   });
 }
 
+const ORDER_KEY = "home-order";
+
 /** App ids in home screen order, as last saved. */
 export async function getAppOrder(): Promise<string[]> {
   const ids = await req((await store("readonly", META)).get(ORDER_KEY));
@@ -241,6 +341,7 @@ export async function setAppOrder(ids: string[]): Promise<void> {
 }
 
 export async function getApp(id: string): Promise<InstalledApp | undefined> {
+  await migrated();
   return req((await store("readonly")).get(id));
 }
 
@@ -254,7 +355,7 @@ export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
 /** Merges fields into a stored app, leaving the bundle as it is. */
 export async function updateApp(
   id: string,
-  patch: Partial<Pick<InstalledApp, "hash" | "sandbox">>,
+  patch: Partial<Pick<InstalledApp, "hash" | "sandbox" | "problem">>,
 ): Promise<void> {
   const s = await store("readwrite");
   const app = (await req(s.get(id))) as InstalledApp | undefined;

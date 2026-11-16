@@ -1,4 +1,4 @@
-import { sha256Hex, updateApp, type InstalledApp } from "./apps";
+import { sha256Hex, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 
 export const SANDBOX_FLAGS =
@@ -48,6 +48,8 @@ export interface LaunchHandlers {
   onHide: () => void;
   /** The app's page moved (load, pushState, hash change). */
   onLocation?: (path: string) => void;
+  /** The sandbox verified the app's signature and identity. */
+  onIdentity?: (identity: VerifiedSummary) => void;
 }
 
 export interface LaunchOptions {
@@ -86,7 +88,7 @@ function takeOpenStart() {
 export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
-  { onError, onAppLoaded, onHide, onLocation }: LaunchHandlers,
+  { onError, onAppLoaded, onHide, onLocation, onIdentity }: LaunchHandlers,
   { startPath, persist = true }: LaunchOptions = {},
 ): () => void {
   const origin = sandboxOrigin(app.key);
@@ -127,6 +129,7 @@ export function launch(
       hash?: string;
       primaryPath?: string;
       path?: unknown;
+      identity?: VerifiedSummary;
     };
     const post = (msg: unknown, transfer: Transferable[] = []) =>
       iframe.contentWindow?.postMessage(msg, origin, transfer);
@@ -147,10 +150,17 @@ export function launch(
       case "appos:loaded":
         // The boot page is about to navigate to the app.
         expectAppLoad = true;
+        if (data.identity) onIdentity?.(data.identity);
         if (persist && data.hash && data.primaryPath) {
           void updateApp(app.id, {
             hash: data.hash,
-            sandbox: { origin, hash: data.hash, primaryPath: data.primaryPath },
+            problem: undefined,
+            sandbox: {
+              origin,
+              hash: data.hash,
+              primaryPath: data.primaryPath,
+              identity: data.identity,
+            },
           });
         }
         break;
@@ -167,6 +177,7 @@ export function launch(
         break;
       case "appos:error":
         pushLog(app.id, { level: "error", text: data.message ?? "Unknown error", time: Date.now() });
+        if (persist) void updateApp(app.id, { problem: data.message ?? "Unknown error", sandbox: undefined });
         onError(data.message ?? "Unknown error");
         reveal();
         break;

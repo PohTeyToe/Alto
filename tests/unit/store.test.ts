@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { BundleBuilder } from "wbn";
+import type { VerifiedIdentity } from "../../src/lib/swbn/identity";
 import {
   lookup,
   openStore,
@@ -23,6 +24,17 @@ function makeBundle() {
   b.setPrimaryURL("/");
   return b.createBundle();
 }
+
+const ID: VerifiedIdentity = {
+  id: "k-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  kind: "key",
+  signers: [],
+  keys: [],
+  pinnedKeys: [],
+  keysChanged: false,
+  sources: [],
+  verifiedAt: 0,
+};
 
 beforeEach(() => {
   indexedDB = new IDBFactory();
@@ -53,8 +65,8 @@ describe("bundle → IndexedDB → response", () => {
 
   it("serves stored responses with status, headers and body", async () => {
     const db = await openStore();
-    await writeBundle(db, parseBundle(makeBundle()), "h1");
-    expect(await readMeta(db)).toEqual({ hash: "h1", primaryPath: "/" });
+    await writeBundle(db, parseBundle(makeBundle()), "h1", ID);
+    expect(await readMeta(db)).toEqual({ hash: "h1", primaryPath: "/", identity: ID });
 
     const rec = await lookup(db, "/data.json", { navigate: false });
     const res = toResponse(rec!);
@@ -69,7 +81,7 @@ describe("bundle → IndexedDB → response", () => {
 
   it("falls back to the primary document for navigations only", async () => {
     const db = await openStore();
-    await writeBundle(db, parseBundle(makeBundle()), "h1");
+    await writeBundle(db, parseBundle(makeBundle()), "h1", ID);
 
     const nav = await lookup(db, "/about", { navigate: true });
     expect(nav?.path).toBe("/");
@@ -80,14 +92,35 @@ describe("bundle → IndexedDB → response", () => {
 
   it("replaces the previous bundle", async () => {
     const db = await openStore();
-    await writeBundle(db, parseBundle(makeBundle()), "h1");
+    await writeBundle(db, parseBundle(makeBundle()), "h1", ID);
     const b = new BundleBuilder("b2");
     b.addExchange("/", 200, { "content-type": "text/html" }, "new");
     b.setPrimaryURL("/");
-    await writeBundle(db, parseBundle(b.createBundle()), "h2");
+    await writeBundle(db, parseBundle(b.createBundle()), "h2", ID);
 
     expect(await lookup(db, "/data.json", { navigate: false })).toBeUndefined();
     expect(await toResponse((await lookup(db, "/", { navigate: true }))!).text()).toBe("new");
     expect((await readMeta(db))?.hash).toBe("h2");
+  });
+});
+
+describe("upgrade from version 1", () => {
+  it("drops unsigned bundles stored before signing", async () => {
+    const open = indexedDB.open("appos-sandbox", 1);
+    open.onupgradeneeded = () => {
+      open.result.createObjectStore("responses", { keyPath: "path" });
+      open.result.createObjectStore("meta");
+    };
+    const v1 = await new Promise<IDBDatabase>((r) => (open.onsuccess = () => r(open.result)));
+    const tx = v1.transaction(["responses", "meta"], "readwrite");
+    tx.objectStore("responses").put({ path: "/", status: 200, headers: {}, body: new Uint8Array() });
+    tx.objectStore("meta").put({ hash: "old", primaryPath: "/" }, "current");
+    await new Promise((r) => (tx.oncomplete = () => r(undefined)));
+    v1.close();
+
+    const db = await openStore();
+    expect(db.version).toBe(2);
+    expect(await readMeta(db)).toBeUndefined();
+    expect(await lookup(db, "/", { navigate: true })).toBeUndefined();
   });
 });

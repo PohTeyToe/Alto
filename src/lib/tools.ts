@@ -1,6 +1,6 @@
 import { installBundle, installFromUrl, listApps, replaceBundle, sourceLabel } from "./apps";
 import {
-  bundleDevApp,
+  promotionBundle,
   createDevApp,
   deleteFile,
   getDevApp,
@@ -127,7 +127,7 @@ export function createTools(host: ToolHost): Record<string, ToolImpl> {
       const id = str(args, "appId");
       const dev = await getDevApp(id);
       if (!dev) throw new ToolError(`No dev app with id ${id}`);
-      const bytes = bundleDevApp(dev);
+      const bytes = await promotionBundle(dev);
       const bundle = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
       // Promoting again updates the app this dev app was promoted to before.
       const source = { kind: "dev", value: dev.name } as const;
