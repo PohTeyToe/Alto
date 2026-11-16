@@ -112,6 +112,8 @@ export function loadPages(dir = contentDir): DocPage[] {
     if (entry.isFile() && entry.name.endsWith(".md")) {
       pages.push(renderPage(entry.name, readFileSync(resolve(dir, entry.name), "utf8")));
     } else if (entry.isDirectory()) {
+      // A *-notes folder is private scratch: only the dev server with DOCS_NOTES=1 shows it, never a build.
+      if (entry.name.endsWith("notes") && process.env.DOCS_NOTES !== "1") continue;
       for (const f of readdirSync(resolve(dir, entry.name)).filter((f) => f.endsWith(".md")).sort()) {
         pages.push(renderPage(`${entry.name}/${f}`, readFileSync(resolve(dir, entry.name, f), "utf8")));
       }

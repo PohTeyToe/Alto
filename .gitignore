@@ -8,3 +8,4 @@ playwright-report
 .wrangler
 .appos-token
 dist-cloud-e2e
+apps/docs/content/*notes/

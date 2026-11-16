@@ -51,9 +51,9 @@ test("the dashboard has no docs; the Docs app installs from its release feed", a
   // Folders in content/ are sidebar sections: Spec, then Essays.
   const nav = frame.getByRole("navigation", { name: "Pages" });
   await expect(nav.getByRole("heading")).toHaveText(["Spec", "Essays"]);
-  await nav.getByRole("link", { name: "Files over services" }).click();
-  await expect(frame.getByRole("heading", { level: 1, name: "Files over services" })).toBeVisible();
-  await expect.poll(() => frame.locator("body").evaluate(() => location.hash)).toBe("#/essays/files-over-services");
+  await nav.getByRole("link", { name: "Lowering the cost of hosting apps" }).click();
+  await expect(frame.getByRole("heading", { level: 1, name: "Lowering the cost of hosting apps" })).toBeVisible();
+  await expect.poll(() => frame.locator("body").evaluate(() => location.hash)).toBe("#/essays/lowering-the-cost-of-hosting-apps");
   // Links from before the folders (#/signing/<heading>) land on the moved page.
   await frame.locator("body").evaluate(() => (location.hash = "#/updates/version-and-build"));
   await expect(frame.getByRole("heading", { level: 1, name: "Updates" })).toBeVisible();

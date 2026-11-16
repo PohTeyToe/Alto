@@ -65,7 +65,7 @@ describe("slugs and sections", () => {
   it("loads the real content: every page has a title and a section", () => {
     const pages = loadPages();
     expect(new Set(pages.map((p) => p.group))).toEqual(new Set(["Spec", "Essays"]));
-    expect(pages.find((p) => p.slug === "essays/files-over-services")?.title).toBe("Files over services");
+    expect(pages.find((p) => p.slug === "essays/lowering-the-cost-of-hosting-apps")?.title).toBe("Lowering the cost of hosting apps");
     expect(pages[0].slug).toBe("spec/app-files");
   });
 });
