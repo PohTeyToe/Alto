@@ -1,11 +1,21 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
+import { flushSync } from "react-dom";
 import { Link, useSearchParams } from "react-router";
 import { AppIcon } from "../components/AppIcon";
+import { useReorder } from "../components/useReorder";
 import {
   installFromUrl,
   listApps,
   onAppsChanged,
   removeApp,
+  setAppOrder,
   sourceLabel,
   type AppSummary,
 } from "../lib/apps";
@@ -17,12 +27,32 @@ function formatSize(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-const LONG_PRESS_MS = 500;
-
 interface MenuState {
   app: AppSummary;
   x: number;
   y: number;
+}
+
+/** Keyboard move mode, started from the menu's Move item. */
+interface MovingState {
+  id: string;
+  /** The order before the move, for Escape. */
+  original: AppSummary[];
+}
+
+function moveTo<T>(items: T[], from: number, to: number): T[] {
+  const next = [...items];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  return next;
+}
+
+/** Columns in the grid, from how many items share the first row. */
+function columnCount(grid: HTMLElement | null): number {
+  const items = [...(grid?.children ?? [])] as HTMLElement[];
+  if (items.length === 0) return 1;
+  const top = items[0].offsetTop;
+  return Math.max(1, items.filter((li) => li.offsetTop === top).length);
 }
 
 export function Dashboard() {
@@ -30,15 +60,46 @@ export function Dashboard() {
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [info, setInfo] = useState<AppSummary | null>(null);
+  const [moving, setMoving] = useState<MovingState | null>(null);
+  const [announcement, setAnnouncement] = useState("");
   const [params, setParams] = useSearchParams();
   const closeMenu = useCallback(() => setMenu(null), []);
 
-  useEffect(() => {
-    const refresh = () =>
-      listApps().then(setApps, (e: Error) => setError(e.message));
-    void refresh();
-    return onAppsChanged(refresh);
+  const saveOrder = useCallback((next: AppSummary[]) => {
+    setApps(next);
+    setAppOrder(next.map((a) => a.id)).catch((e: Error) =>
+      setError(`Could not save the order: ${e.message}`),
+    );
   }, []);
+
+  const reorder = useReorder({
+    items: apps ?? [],
+    getId: (app) => app.id,
+    onLift: (app, x, y) => setMenu({ app, x, y }),
+    onDragStart: closeMenu,
+    onReorder: saveOrder,
+  });
+
+  useEffect(() => {
+    let stale = false;
+    const refresh = () => {
+      // An install mid-drag waits for the drop.
+      if (reorder.busy()) {
+        window.setTimeout(refresh, 250);
+        return;
+      }
+      listApps().then(
+        (list) => !stale && setApps(list),
+        (e: Error) => setError(e.message),
+      );
+    };
+    void refresh();
+    const off = onAppsChanged(refresh);
+    return () => {
+      stale = true;
+      off();
+    };
+  }, [reorder]);
 
   // /?install=<url> installs a bundle, for demos until the App Store exists.
   const installUrl = params.get("install");
@@ -53,21 +114,60 @@ export function Dashboard() {
     );
   }, [installUrl, setParams]);
 
-  // Long-press opens the menu on touch screens.
-  const press = useRef<{ timer: number; fired: boolean } | null>(null);
-  function onPointerDown(app: AppSummary, e: PointerEvent) {
-    if (e.pointerType === "mouse") return;
-    const { clientX: x, clientY: y } = e;
-    press.current = {
-      fired: false,
-      timer: window.setTimeout(() => {
-        if (press.current) press.current.fired = true;
-        setMenu({ app, x, y });
-      }, LONG_PRESS_MS),
-    };
+  // Keyboard move: arrows move the icon, Enter saves, Escape puts it back.
+  const links = useRef(new Map<string, HTMLAnchorElement>());
+  const stepping = useRef(false);
+  useLayoutEffect(() => {
+    if (moving) links.current.get(moving.id)?.focus();
+  }, [moving, apps]);
+
+  function startMove(app: AppSummary) {
+    if (!apps) return;
+    setMoving({ id: app.id, original: apps });
+    const i = apps.indexOf(app) + 1;
+    setAnnouncement(
+      `Moving ${app.name}, position ${i} of ${apps.length}. Use the arrow keys, Enter to save, Escape to cancel.`,
+    );
   }
-  function cancelPress() {
-    if (press.current && !press.current.fired) clearTimeout(press.current.timer);
+
+  function finishMove(save: boolean) {
+    if (!moving || !apps) return;
+    const app = apps.find((a) => a.id === moving.id);
+    if (save) saveOrder(apps);
+    else setApps(moving.original);
+    setMoving(null);
+    setAnnouncement(app ? `${app.name} ${save ? "moved" : "not moved"}.` : "");
+  }
+
+  function onMoveKey(app: AppSummary, e: ReactKeyboardEvent) {
+    if (!apps || moving?.id !== app.id) return;
+    const from = apps.indexOf(app);
+    const cols = columnCount(reorder.gridRef.current);
+    const step: Record<string, number> = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowUp: -cols,
+      ArrowDown: cols,
+    };
+    if (e.key in step) {
+      e.preventDefault();
+      const to = Math.min(apps.length - 1, Math.max(0, from + step[e.key]));
+      if (to === from) return;
+      // React may move the focused node; don't treat that blur as leaving.
+      stepping.current = true;
+      flushSync(() => setApps(moveTo(apps, from, to)));
+      links.current.get(app.id)?.focus();
+      stepping.current = false;
+      setAnnouncement(`${app.name}, position ${to + 1} of ${apps.length}.`);
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      finishMove(true);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      finishMove(false);
+    } else if (e.key === "Tab") {
+      finishMove(true);
+    }
   }
 
   return (
@@ -81,33 +181,44 @@ export function Dashboard() {
         <p className="home-empty">Drag an app file here.</p>
       )}
       {apps && apps.length > 0 && (
-        <ul className="app-grid">
+        <ul className="app-grid" ref={reorder.gridRef}>
           {apps.map((app) => (
-            <li key={app.id}>
+            <li key={app.id} data-id={app.id}>
               <Link
+                ref={(el) => {
+                  if (el) links.current.set(app.id, el);
+                  else links.current.delete(app.id);
+                }}
                 to={`/apps/${app.id}`}
-                className="app-icon"
+                className={`app-icon${moving?.id === app.id ? " is-moving" : ""}`}
+                draggable={false}
+                aria-describedby={moving?.id === app.id ? "move-hint" : undefined}
+                onDragStart={(e) => e.preventDefault()}
                 onClick={(e) => {
-                  if (press.current?.fired) {
+                  if (reorder.consumeClick() || moving) {
                     e.preventDefault();
-                    press.current = null;
                     return;
                   }
                   markOpenStart();
                 }}
                 onContextMenu={(e) => {
                   e.preventDefault();
-                  cancelPress();
+                  // A touch hold shows the menu itself, at the finger.
+                  if (reorder.touchActive()) return;
                   const rect = e.currentTarget.getBoundingClientRect();
                   // Keyboard-opened menus have no pointer position.
                   const x = e.clientX || rect.left + rect.width / 2;
                   const y = e.clientY || rect.bottom;
                   setMenu({ app, x, y });
                 }}
-                onPointerDown={(e) => onPointerDown(app, e)}
-                onPointerUp={cancelPress}
-                onPointerLeave={cancelPress}
-                onPointerCancel={cancelPress}
+                onPointerDown={(e) => {
+                  if (moving) finishMove(true);
+                  reorder.onPointerDown(app.id, e);
+                }}
+                onKeyDown={(e) => onMoveKey(app, e)}
+                onBlur={() => {
+                  if (moving?.id === app.id && !stepping.current) finishMove(true);
+                }}
               >
                 <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
                 <span className="app-label">{app.name}</span>
@@ -116,12 +227,19 @@ export function Dashboard() {
           ))}
         </ul>
       )}
+      <p id="move-hint" className="visually-hidden">
+        Arrow keys move the app. Enter saves, Escape cancels.
+      </p>
+      <p className="visually-hidden" aria-live="polite">
+        {announcement}
+      </p>
 
       {menu && (
         <AppMenu
           {...menu}
           onClose={closeMenu}
           onInfo={() => setInfo(menu.app)}
+          onMove={() => startMove(menu.app)}
           onRemove={() => void removeApp(menu.app.id)}
         />
       )}
@@ -136,10 +254,12 @@ function AppMenu({
   y,
   onClose,
   onInfo,
+  onMove,
   onRemove,
 }: MenuState & {
   onClose: () => void;
   onInfo: () => void;
+  onMove: () => void;
   onRemove: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -192,6 +312,7 @@ function AppMenu({
       style={{ left: pos.left, top: pos.top }}
     >
       {item("App info", onInfo)}
+      {item("Move", onMove)}
       <hr />
       {item("Remove", onRemove, true)}
     </div>

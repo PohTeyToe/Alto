@@ -43,6 +43,9 @@ export function sourceLabel(app: Pick<InstalledApp, "name" | "source">): string 
 
 const DB_NAME = "appos";
 const STORE = "apps";
+/** Small records next to the apps, such as the home screen order. */
+const META = "meta";
+const ORDER_KEY = "home-order";
 
 function req<T>(r: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -54,16 +57,25 @@ function req<T>(r: IDBRequest<T>): Promise<T> {
 let dbPromise: Promise<IDBDatabase> | undefined;
 function db(): Promise<IDBDatabase> {
   if (!dbPromise) {
-    const open = indexedDB.open(DB_NAME, 1);
-    open.onupgradeneeded = () =>
-      open.result.createObjectStore(STORE, { keyPath: "id" });
-    dbPromise = req(open);
+    const open = indexedDB.open(DB_NAME, 2);
+    open.onupgradeneeded = (e) => {
+      if (e.oldVersion < 1) open.result.createObjectStore(STORE, { keyPath: "id" });
+      if (e.oldVersion < 2) open.result.createObjectStore(META);
+    };
+    dbPromise = req(open).then((d) => {
+      // Let a newer tab upgrade the schema instead of blocking it.
+      d.onversionchange = () => {
+        d.close();
+        dbPromise = undefined;
+      };
+      return d;
+    });
   }
   return dbPromise;
 }
 
-async function store(mode: IDBTransactionMode) {
-  return (await db()).transaction(STORE, mode).objectStore(STORE);
+async function store(mode: IDBTransactionMode, name = STORE) {
+  return (await db()).transaction(name, mode).objectStore(name);
 }
 
 const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
@@ -142,9 +154,37 @@ export function onAppsChanged(fn: () => void): () => void {
 
 export async function listApps(): Promise<AppSummary[]> {
   const all = (await req((await store("readonly")).getAll())) as InstalledApp[];
-  return all
-    .map(({ bundle: _, ...summary }) => summary)
-    .sort((a, b) => a.addedAt - b.addedAt); // new apps go at the end
+  return sortApps(
+    all.map(({ bundle: _, ...summary }) => summary),
+    await getAppOrder(),
+  );
+}
+
+/**
+ * Orders apps by the saved home screen order. Apps missing from it, such as
+ * new installs, go at the end by install time.
+ */
+export function sortApps<T extends Pick<AppSummary, "id" | "addedAt">>(
+  apps: T[],
+  order: string[],
+): T[] {
+  const rank = new Map(order.map((id, i) => [id, i]));
+  return [...apps].sort((a, b) => {
+    const ra = rank.get(a.id) ?? Infinity;
+    const rb = rank.get(b.id) ?? Infinity;
+    return ra === rb ? a.addedAt - b.addedAt : ra - rb;
+  });
+}
+
+/** App ids in home screen order, as last saved. */
+export async function getAppOrder(): Promise<string[]> {
+  const ids = await req((await store("readonly", META)).get(ORDER_KEY));
+  return Array.isArray(ids) ? ids : [];
+}
+
+/** Saves the home screen order. */
+export async function setAppOrder(ids: string[]): Promise<void> {
+  await req((await store("readwrite", META)).put([...ids], ORDER_KEY));
 }
 
 export async function getApp(id: string): Promise<InstalledApp | undefined> {

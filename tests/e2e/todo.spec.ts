@@ -55,7 +55,7 @@ test("home screen: icon from the manifest, App info and Remove", async ({ page }
 
   await icon.click({ button: "right" });
   const menu = page.getByRole("menu", { name: "Todo" });
-  await expect(menu.getByRole("menuitem")).toHaveText(["App info", "Remove"]);
+  await expect(menu.getByRole("menuitem")).toHaveText(["App info", "Move", "Remove"]);
   await menu.getByRole("menuitem", { name: "App info" }).click();
 
   const info = page.getByRole("dialog", { name: "Todo" });
