@@ -1,0 +1,19 @@
+// The public appOS demo: the dashboard at appos.<subdomain>.workers.dev.
+// Build with the deployed sandbox origin, then deploy: pnpm deploy:dashboard.
+{
+  "name": "appos",
+  "main": "dashboard/worker.ts",
+  "compatibility_date": "2026-10-01",
+  "account_id": "5c52327048f352f85fb041947c406ab4",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Every request goes through dashboard/worker.ts so it can set headers.
+    "run_worker_first": true,
+    // Client-side routes (/dev, /docs/...) get index.html.
+    "not_found_handling": "single-page-application"
+  },
+  "observability": { "enabled": true }
+}

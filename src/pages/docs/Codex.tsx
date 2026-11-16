@@ -3,6 +3,10 @@ import { Link } from "react-router";
 import { PRODUCT_NAME } from "../../name";
 import { TOOL_DEFS } from "../../lib/tool-defs";
 
+// The relay (MCP server, `appos push`, the token) lives in the Vite dev
+// server. A production build such as the public demo has only WebMCP.
+const HAS_RELAY = import.meta.env.DEV;
+
 function useAgentStatus() {
   const read = () => ({
     webmcp: document.documentElement.dataset.webmcp ?? "none",
@@ -89,9 +93,20 @@ bearer_token_env_var = "APPOS_TOKEN"`;
         Agents can write {PRODUCT_NAME} apps three ways: with tools on this page (WebMCP), with
         the same tools over MCP, or by pushing a finished folder. Status here:{" "}
         <code data-testid="webmcp-status">WebMCP {status.webmcp === "none" ? "not available" : "on"}</code>
-        {" · "}
-        <code data-testid="relay-status">relay {status.relay}</code>
+        {HAS_RELAY && (
+          <>
+            {" · "}
+            <code data-testid="relay-status">relay {status.relay}</code>
+          </>
+        )}
       </p>
+      {!HAS_RELAY && (
+        <p className="muted" data-testid="relay-unavailable">
+          This is a hosted build, so only WebMCP works here. The MCP server and{" "}
+          <code>appos push</code> need the dev server: run <code>pnpm dev</code> in the{" "}
+          {PRODUCT_NAME} repo.
+        </p>
+      )}
 
       <h2>ChatGPT desktop (WebMCP)</h2>
       <ol>
@@ -112,48 +127,52 @@ bearer_token_env_var = "APPOS_TOKEN"`;
         Chrome also exposes these tools with <code>chrome://flags/#enable-webmcp-testing</code>.
       </p>
 
-      <h2>MCP server (Codex, Claude Code, ChatGPT desktop)</h2>
-      <p>
-        The dev server offers the same tools at <code>{origin}/__appos/mcp</code> (streamable
-        HTTP, bearer token). Calls run in the newest open {PRODUCT_NAME} tab, so keep one open.
-        The token is in <code>.appos-token</code> in the repo and is printed when the dev server
-        starts.{" "}
-        {token ? (
-          <code className="token">{token}</code>
-        ) : (
-          <button
-            className="ghost"
-            onClick={async () => {
-              const res = await fetch("/__appos/relay/token");
-              if (res.ok) setToken(((await res.json()) as { token: string }).token);
-            }}
-          >
-            Show token
-          </button>
-        )}
-      </p>
-      <p>Codex, in <code>~/.codex/config.toml</code>:</p>
-      <Block text={codexToml} />
-      <p>Claude Code:</p>
-      <Block text={claudeCmd} />
+      {HAS_RELAY && (
+        <>
+          <h2>MCP server (Codex, Claude Code, ChatGPT desktop)</h2>
+          <p>
+            The dev server offers the same tools at <code>{origin}/__appos/mcp</code> (streamable
+            HTTP, bearer token). Calls run in the newest open {PRODUCT_NAME} tab, so keep one open.
+            The token is in <code>.appos-token</code> in the repo and is printed when the dev server
+            starts.{" "}
+            {token ? (
+              <code className="token">{token}</code>
+            ) : (
+              <button
+                className="ghost"
+                onClick={async () => {
+                  const res = await fetch("/__appos/relay/token");
+                  if (res.ok) setToken(((await res.json()) as { token: string }).token);
+                }}
+              >
+                Show token
+              </button>
+            )}
+          </p>
+          <p>Codex, in <code>~/.codex/config.toml</code>:</p>
+          <Block text={codexToml} />
+          <p>Claude Code:</p>
+          <Block text={claudeCmd} />
 
-      <h2>Push a folder or bundle</h2>
-      <Block
-        text={`pnpm appos push examples/todo          # in the appOS repo
-node /tmp/appos.mjs push ./my-app      # anywhere, after the curl above`}
-      />
-      <p>
-        Folders with a <code>build</code> script are built first, then <code>dist/</code> is
-        packed and signed with a key kept for that folder in{" "}
-        <code>~/.config/appos/keys/</code>. The app's DID is that key's <code>did:key</code>,
-        so pushing again updates the same app and keeps its data. The open dashboard installs
-        it; with no dashboard open, the upload waits for the next one. To sign as your own
-        domain, see <Link to="/docs/signing">Signing and identity</Link>.
-      </p>
+          <h2>Push a folder or bundle</h2>
+          <Block
+            text={`pnpm appos push examples/todo          # in the appOS repo
+    node /tmp/appos.mjs push ./my-app      # anywhere, after the curl above`}
+          />
+          <p>
+            Folders with a <code>build</code> script are built first, then <code>dist/</code> is
+            packed and signed with a key kept for that folder in{" "}
+            <code>~/.config/appos/keys/</code>. The app's DID is that key's <code>did:key</code>,
+            so pushing again updates the same app and keeps its data. The open dashboard installs
+            it; with no dashboard open, the upload waits for the next one. To sign as your own
+            domain, see <Link to="/docs/signing">Signing and identity</Link>.
+          </p>
 
-      <h2>Instructions for Codex or Claude Code</h2>
-      <p>Paste this into the agent:</p>
-      <Block text={instructions} />
+          <h2>Instructions for Codex or Claude Code</h2>
+          <p>Paste this into the agent:</p>
+          <Block text={instructions} />
+        </>
+      )}
 
       <h2>Tools</h2>
       <dl className="tool-list">

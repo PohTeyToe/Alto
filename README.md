@@ -84,3 +84,26 @@ One-time zone setup (already done):
   existing Advanced Certificate Manager subscription.
 - `*.auiusercontent.com` is on the Public Suffix List, so each
   `<key>.apps.auiusercontent.com` is its own site.
+
+## Demo deployment
+
+The public demo is the Cloudflare Worker `appos` at
+https://appos.assistant-ui.workers.dev. It serves the production build of
+the dashboard, pointed at the deployed sandbox.
+
+```sh
+export CLOUDFLARE_ACCOUNT_ID=5c52327048f352f85fb041947c406ab4
+pnpm deploy:dashboard   # tsc, vite build with the live sandbox origin, wrangler deploy
+```
+
+- `wrangler.dashboard.jsonc`: `workers_dev` only, no routes, no preview
+  URLs. Static assets from `dist/`, unknown paths get `index.html`.
+- `dashboard/worker.ts`: CSP (frames only from
+  `https://*.apps.auiusercontent.com`, no framing of the dashboard),
+  `nosniff`, `Referrer-Policy`, and a 404 for every `/__appos/` path.
+- The origin is in `ALLOWED_PARENTS`. A new demo origin needs adding there
+  and `pnpm sandbox:deploy`.
+- The dev relay lives in the Vite dev server, so the demo has no MCP
+  server, `appos push` or token. The relay client never runs in a
+  production build, and `/docs/codex` hides those sections. WebMCP and
+  `window.appos` tools work, since they run in the page.

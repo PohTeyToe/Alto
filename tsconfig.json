@@ -15,6 +15,7 @@
   "include": [
     "src",
     "sandbox",
+    "dashboard",
     "examples/*/src",
     "examples/*/vite.config.ts",
     "scripts",

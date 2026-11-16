@@ -4,8 +4,7 @@ import { callTool, type ToolImpl } from "./tools";
 // Connects the open dashboard to the dev relay on the appOS dev server, so
 // `appos push` uploads get installed here and MCP clients (Codex, the
 // ChatGPT desktop app) can call the same tools the page offers over WebMCP.
-// The relay exists only on the dev server; in a production build the token
-// request fails and nothing happens.
+// The relay exists only on the dev server; a production build never connects.
 
 const BASE = "/__appos/relay";
 
@@ -66,6 +65,12 @@ export function connectRelay(
     const out = await callTool(tools, call.name, call.args);
     await reply({ id: call.id, ...out });
   };
+
+  // Production builds have no relay: don't ask for a token at all.
+  if (!import.meta.env.DEV) {
+    onStatus?.("off");
+    return () => {};
+  }
 
   (async () => {
     onStatus?.("connecting");

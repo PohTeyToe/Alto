@@ -14,6 +14,8 @@ export const ALLOWED_PARENTS = [
   "http://localhost:10031",
   "http://127.0.0.1:10031",
   "https://mac-mini.taile68139.ts.net:10031",
+  // The public demo (wrangler.dashboard.jsonc, pnpm deploy:dashboard).
+  "https://appos.assistant-ui.workers.dev",
   // Test dashboards (APPOS_PORT=10071 pnpm test:e2e).
   "http://localhost:10071",
   "http://127.0.0.1:10071",

@@ -14,6 +14,8 @@
     "sandbox:build": "vite build -c sandbox/vite.config.ts && vite build -c sandbox/vite.sw.config.ts",
     "sandbox": "pnpm sandbox:build && vite preview -c sandbox/vite.config.ts",
     "sandbox:deploy": "pnpm sandbox:build && wrangler deploy -c sandbox/wrangler.jsonc",
+    "dashboard:build": "tsc --noEmit && VITE_APPOS_SANDBOX_ORIGIN='https://{key}.apps.auiusercontent.com' vite build",
+    "deploy:dashboard": "pnpm dashboard:build && wrangler deploy -c wrangler.dashboard.jsonc",
     "bundle": "node scripts/bundle.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
