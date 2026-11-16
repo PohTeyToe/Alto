@@ -64,9 +64,11 @@ To install or update an app from a folder:
   curl -fsSL "$APPOS_URL/__appos/cli.mjs" -o /tmp/appos.mjs
   node /tmp/appos.mjs push ./my-app        # or a .wbn file
 
-Pushing the same folder again updates the app in place (the slot is the
-manifest name or the folder name; override with --name). On the appOS
-machine itself, \`pnpm --dir ~/code/appos appos push ./my-app\` works too.
+Pushing the same folder again updates the app in place: push signs it with
+a key kept for that folder in ~/.config/appos/keys/, so it keeps its
+did:key, origin and data. On the appOS machine itself,
+\`pnpm --dir ~/code/appos appos push ./my-app\` works too. To publish an
+app under a domain, see ${origin}/docs/signing.
 
 To iterate live instead, use the appOS MCP server (${origin}/__appos/mcp,
 header Authorization: Bearer $APPOS_TOKEN): create_dev_app, write_file,
@@ -142,8 +144,11 @@ node /tmp/appos.mjs push ./my-app      # anywhere, after the curl above`}
       />
       <p>
         Folders with a <code>build</code> script are built first, then <code>dist/</code> is
-        uploaded. The open dashboard installs the app, or updates it if the same slot was
-        pushed before. With no dashboard open, the upload waits for the next one.
+        packed and signed with a key kept for that folder in{" "}
+        <code>~/.config/appos/keys/</code>. The app's DID is that key's <code>did:key</code>,
+        so pushing again updates the same app and keeps its data. The open dashboard installs
+        it; with no dashboard open, the upload waits for the next one. To sign as your own
+        domain, see <Link to="/docs/signing">Signing and identity</Link>.
       </p>
 
       <h2>Instructions for Codex or Claude Code</h2>

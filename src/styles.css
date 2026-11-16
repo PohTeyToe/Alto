@@ -390,7 +390,6 @@ a.ghost:hover {
 /* App info */
 
 .app-info {
-  /* Fits today's origins (26-char keys) on one line; longer ones wrap. */
   width: min(540px, calc(100vw - 32px));
   padding: 20px;
   border: 1px solid var(--border);
@@ -436,6 +435,43 @@ a.ghost:hover {
 
 .app-info code {
   font-size: 12px;
+}
+
+.app-publisher {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.app-publisher.verified {
+  color: var(--fg);
+}
+
+.app-did {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.app-did code {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-did button {
+  flex: none;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
+.app-info-problem,
+.app-info .notice {
+  margin: 16px 0 0;
+  font-size: 13px;
+}
+
+.app-info .notice {
+  color: var(--muted);
 }
 
 .app-info form {

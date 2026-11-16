@@ -7,6 +7,7 @@ import {
   keysFromDidDocument,
   labelForId,
   isAppLabel,
+  KeysChangedError,
   parseDid,
   type KeyResolver,
 } from "../../src/lib/swbn/identity";
@@ -17,7 +18,7 @@ const raw2 = new Uint8Array(32).fill(2);
 const K1 = formatKey({ type: "ed25519", raw: raw1 });
 const K2 = formatKey({ type: "ed25519", raw: raw2 });
 const WEB = "did:web:simonfarshid.com:apps:todo";
-const WEB_LABEL = "omz3ffcp7w46bk5ec74ju3e36tr7npwn"; // python3: base64.b32encode(sha256(did))
+const WEB_LABEL = "omz3ffcp7w46bk5ec74ju3e36tr7npwny2coz4aljhzbezzdl2yq"; // python3: base64.b32encode(sha256(did))
 
 describe("multibase and did:key", () => {
   it("matches the did:key spec test vector", () => {
@@ -58,7 +59,7 @@ describe("DIDs", () => {
   it("resolves did:web to its did.json URL", () => {
     expect(parseDid("did:web:simonfarshid.com")).toMatchObject({ method: "web", url: "https://simonfarshid.com/.well-known/did.json" });
     expect(parseDid(WEB)).toMatchObject({ url: "https://simonfarshid.com/apps/todo/did.json", path: ["apps", "todo"] });
-    expect(parseDid("did:web:example.com%3A8443:u")).toMatchObject({ host: "example.com:8443", url: "https://example.com:8443/u/did.json" });
+    expect(parseDid("did:web:example.com:a%20b")).toMatchObject({ url: "https://example.com/a%20b/did.json" });
   });
 
   it("refuses unsupported or unsafe DIDs", () => {
@@ -66,7 +67,18 @@ describe("DIDs", () => {
       "did:web:localhost",
       "did:web:1.2.3.4",
       "did:web:Example.com",
-      "did:web:example.com%3A99999",
+      "did:web:example.com%3A8443", // ports
+      "did:web:example.com%3a8443",
+      "did:web:example.com:a%2fb", // lowercase hex
+      "did:web:example.com:%41pps", // an encoded unreserved character
+      "did:web:example.com:a?x", // query
+      "did:web:example.com#frag", // fragment
+      "did:web:example.com:a#frag",
+      "did:web:printer.local", // special-use names
+      "did:web:x.localhost",
+      "did:web:router.home.arpa",
+      "did:web:127.0.0.1",
+      "did:web:EXAMPLE.com",
       "did:web:example.com::x",
       "did:web:example.com:..",
       "did:web:example.com:a/b",
@@ -84,14 +96,15 @@ describe("DIDs", () => {
 });
 
 describe("origin labels", () => {
-  it("is base32 of SHA-256 of the DID, 32 characters, for every method", async () => {
-    const dids = [WEB, "did:web:simonfarshid.com", "did:plc:ewvi7nxzyoun6zhxrhs64oiz", didKeyFor(raw1), "did:web:example.com%3A8443:Apps"];
+  it("is base32 of SHA-256 of the DID, all 52 characters, for every method", async () => {
+    const dids = [WEB, "did:web:simonfarshid.com", "did:plc:ewvi7nxzyoun6zhxrhs64oiz", didKeyFor(raw1), "did:web:example.com:Apps"];
     for (const did of dids) {
       const label = await labelForId(did);
-      expect(label, did).toMatch(/^[a-z2-7]{32}$/);
+      expect(label, did).toMatch(/^[a-z2-7]{52}$/);
+      expect(label.length).toBeLessThanOrEqual(63);
       expect(isAppLabel(label)).toBe(true);
       const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(did)));
-      expect(label).toBe(base32(digest).slice(0, 32));
+      expect(label).toBe(base32(digest));
     }
     // Known answer: SHA-256("did:web:simonfarshid.com:apps:todo").
     expect(await labelForId(WEB)).toBe(WEB_LABEL);
@@ -115,10 +128,10 @@ describe("origin labels", () => {
   });
 
   it("labels with a hyphen are never app labels", () => {
-    for (const label of ["dev-abcdefghijklmnopqrstuvwxyz234567", "a-bcdefghijklmnopqrstuvwxyz234567", "mac-mini", "abc"]) {
+    for (const label of ["dev-" + "a".repeat(48), "a-" + "b".repeat(50), "mac-mini", "abc", "a".repeat(32)]) {
       expect(isAppLabel(label), label).toBe(false);
     }
-    expect(isAppLabel("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")).toBe(false);
+    expect(isAppLabel("A".repeat(52))).toBe(false);
   });
 
   it("only per-app hosts have a label", () => {
@@ -133,30 +146,72 @@ describe("origin labels", () => {
 
 describe("DID documents", () => {
   const did = "did:web:example.com";
-  const doc = (vms: unknown[], extra: object = {}) => ({ id: did, verificationMethod: vms, ...extra });
+  const vm = (frag: string, extra: object) => ({ id: `${did}#${frag}`, controller: did, ...extra });
+  const mk = (raw: Uint8Array) => ({ type: "Multikey", publicKeyMultibase: toMultikey({ type: "ed25519", raw }) });
 
-  it("reads Multikey and JWK verification methods", () => {
+  it("reads keys from assertionMethod: embedded or same-document references", () => {
     const p256x = new Uint8Array(32).fill(5);
     const p256y = new Uint8Array(32).fill(6);
     const keys = keysFromDidDocument(
-      doc(
-        [
-          { id: `${did}#a`, type: "Multikey", controller: did, publicKeyMultibase: toMultikey({ type: "ed25519", raw: raw1 }) },
-          { id: `${did}#b`, type: "JsonWebKey2020", publicKeyJwk: { kty: "OKP", crv: "Ed25519", x: toBase64Url(raw2) } },
-          { id: `${did}#c`, type: "JsonWebKey2020", publicKeyJwk: { kty: "EC", crv: "P-256", x: toBase64Url(p256x), y: toBase64Url(p256y) } },
-          { id: `${did}#d`, type: "Multikey", publicKeyMultibase: "zQ3shokFTS3brHcDQrn82RUDfCZESWL1ZdCEJwekUDPQiYBme" },
-          { id: `${did}#e`, type: "Multikey", controller: "did:web:evil.com", publicKeyMultibase: toMultikey({ type: "ed25519", raw: new Uint8Array(32).fill(9) }) },
-          "junk",
+      {
+        id: did,
+        verificationMethod: [
+          vm("a", mk(raw1)),
+          vm("c", { type: "JsonWebKey2020", publicKeyJwk: { kty: "EC", crv: "P-256", x: toBase64Url(p256x), y: toBase64Url(p256y) } }),
+          vm("auth-only", mk(new Uint8Array(32).fill(8))),
         ],
-        { assertionMethod: [`${did}#a`, { id: `${did}#f`, type: "Multikey", publicKeyMultibase: toMultikey({ type: "ed25519", raw: raw1 }) }] },
-      ),
+        assertionMethod: [
+          `${did}#a`,
+          `${did}#c`,
+          vm("b", { type: "JsonWebKey2020", publicKeyJwk: { kty: "OKP", crv: "Ed25519", x: toBase64Url(raw2) } }),
+        ],
+        authentication: [`${did}#auth-only`],
+      },
       did,
     );
-    expect(keys).toEqual([K1, K2, formatKey({ type: "ecdsa-p256", raw: Uint8Array.from([2, ...p256x]) })]);
+    expect(keys).toEqual([K1, formatKey({ type: "ecdsa-p256", raw: Uint8Array.from([2, ...p256x]) }), K2]);
+  });
+
+  it("matches the live demo document's shape", () => {
+    const demo = "did:web:simonfarshid.com:apps:notes";
+    const doc = {
+      "@context": ["https://www.w3.org/ns/did/v1", "https://w3id.org/security/multikey/v1"],
+      id: demo,
+      verificationMethod: [
+        { id: `${demo}#key-1`, type: "Multikey", controller: demo, publicKeyMultibase: "z6MkkicQsGEuTPh3kKXb8qNSVxy43tf5q8N4nWCya8GBtmFe" },
+      ],
+      authentication: [`${demo}#key-1`],
+      assertionMethod: [`${demo}#key-1`],
+    };
+    expect(keysFromDidDocument(doc, demo)).toHaveLength(1);
+  });
+
+  it("skips keys that are not usable or not this DID's own", () => {
+    const keys = keysFromDidDocument(
+      {
+        id: did,
+        verificationMethod: [vm("a", mk(raw1)), { id: "did:web:evil.com#x", controller: "did:web:evil.com", ...mk(raw2) }],
+        assertionMethod: [
+          "did:web:evil.com#x", // another document: never dereferenced
+          "https://evil.com/key.json",
+          vm("k1", { type: "Multikey", publicKeyMultibase: "zQ3shokFTS3brHcDQrn82RUDfCZESWL1ZdCEJwekUDPQiYBme" }), // secp256k1
+          { id: `${did}#nocontroller`, ...mk(raw2) },
+          { ...vm("wrongctl", mk(raw2)), controller: "did:web:evil.com" },
+          { id: "did:web:evil.com#y", controller: did, ...mk(raw2) },
+          "junk",
+          null,
+        ],
+      },
+      did,
+    );
+    expect(keys).toEqual([]);
+    // verificationMethod alone (no assertionMethod) lists nothing.
+    expect(keysFromDidDocument({ id: did, verificationMethod: [vm("a", mk(raw1))] }, did)).toEqual([]);
   });
 
   it("ignores documents for another DID", () => {
-    expect(keysFromDidDocument({ ...doc([{ publicKeyMultibase: toMultikey({ type: "ed25519", raw: raw1 }) }]), id: "did:web:evil.com" }, did)).toEqual([]);
+    expect(keysFromDidDocument({ id: "did:web:evil.com", assertionMethod: [vm("a", mk(raw1))] }, did)).toEqual([]);
+    expect(keysFromDidDocument({ id: `${did}:x`, assertionMethod: [vm("a", mk(raw1))] }, did)).toEqual([]);
     expect(keysFromDidDocument(null, did)).toEqual([]);
   });
 
@@ -178,7 +233,7 @@ function proxy(answer: unknown, status = 200) {
 }
 const docWith = (did: string, ...raws: Uint8Array[]) => ({
   id: did,
-  verificationMethod: raws.map((raw, i) => ({ id: `${did}#k${i}`, type: "Multikey", controller: did, publicKeyMultibase: toMultikey({ type: "ed25519", raw }) })),
+  assertionMethod: raws.map((raw, i) => ({ id: `${did}#k${i}`, type: "Multikey", controller: did, publicKeyMultibase: toMultikey({ type: "ed25519", raw }) })),
 });
 
 describe("checkIdentity", () => {
@@ -223,11 +278,36 @@ describe("checkIdentity", () => {
     await expect(checkIdentity(WEB, [K1], WEB_LABEL, { fetcher: offline })).rejects.toThrow(/Could not resolve/);
   });
 
-  it("pins the first key list and flags changes the DID document makes", async () => {
+  it("pins the first keys; a new key needs a pinned co-signer or a takeover", async () => {
     const first = await checkIdentity(WEB, [K1], WEB_LABEL, { fetcher: proxy(docWith(WEB, raw1)).fetcher });
-    const rotated = await checkIdentity(WEB, [K2], WEB_LABEL, { fetcher: proxy(docWith(WEB, raw2)).fetcher, previous: first });
-    expect(rotated).toMatchObject({ keys: [K2], pinnedKeys: [K1], keysChanged: true });
-    await expect(checkIdentity(WEB, [K1], WEB_LABEL, { fetcher: proxy(docWith(WEB, raw2)).fetcher, previous: rotated })).rejects.toThrow(/does not list/);
+    expect(first).toMatchObject({ pinnedKeys: [K1], keysChanged: false });
+    const both = proxy(docWith(WEB, raw1, raw2)).fetcher;
+    const onlyNew = proxy(docWith(WEB, raw2)).fetcher;
+
+    // Listed by the DID, but never seen here and not endorsed: refused.
+    const err = await checkIdentity(WEB, [K2], WEB_LABEL, { fetcher: both, previous: first }).catch((e) => e);
+    expect(err).toBeInstanceOf(KeysChangedError);
+    expect(err.code).toBe("keys-changed");
+
+    // Rotation: the bundle is co-signed by the pinned key. The old key may
+    // already be gone from the document.
+    const rotated = await checkIdentity(WEB, [K2, K1], WEB_LABEL, { fetcher: onlyNew, previous: first });
+    expect(rotated).toMatchObject({ keys: [K2], pinnedKeys: [K2], keysChanged: true });
+    // From then on the new key alone is enough, and the old one is not.
+    expect(await checkIdentity(WEB, [K2], WEB_LABEL, { fetcher: onlyNew, previous: rotated })).toMatchObject({ pinnedKeys: [K2] });
+    await expect(checkIdentity(WEB, [K1], WEB_LABEL, { fetcher: onlyNew, previous: rotated })).rejects.toThrow(/does not list/);
+
+    // Takeover: accepted, pins only the new key.
+    const taken = await checkIdentity(WEB, [K2], WEB_LABEL, { fetcher: onlyNew, previous: first, takeover: true });
+    expect(taken).toMatchObject({ pinnedKeys: [K2], keysChanged: true });
+    // A takeover never accepts a key the document doesn't list.
+    await expect(checkIdentity(WEB, [K1], WEB_LABEL, { fetcher: onlyNew, previous: first, takeover: true })).rejects.toThrow(/does not list/);
+  });
+
+  it("a pinned key still listed keeps working when others are added", async () => {
+    const first = await checkIdentity(WEB, [K1], WEB_LABEL, { fetcher: proxy(docWith(WEB, raw1)).fetcher });
+    const next = await checkIdentity(WEB, [K1], WEB_LABEL, { fetcher: proxy(docWith(WEB, raw1, raw2)).fetcher, previous: first });
+    expect(next).toMatchObject({ pinnedKeys: [K1], keysChanged: false });
   });
 
   it("resolves did:plc through the same proxy", async () => {

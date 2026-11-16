@@ -23,6 +23,11 @@ export const SANDBOX_ORIGIN_RE = TEMPLATE
 export function sandboxUrlRe(path = "(/.*)?"): RegExp {
   return new RegExp(SANDBOX_ORIGIN_RE.source.replace(/\$$/, `${path}$`));
 }
+/** The sandbox origin for an origin label. */
+export function originForLabel(label: string): string {
+  return TEMPLATE ? TEMPLATE.replace("{key}", label) : `http://${label}.localhost:${SANDBOX_PORT}`;
+}
+
 /** A sandbox origin to load the boot page from directly. */
 export const SANDBOX_BASE = TEMPLATE
   ? TEMPLATE.replace("{key}", "test")

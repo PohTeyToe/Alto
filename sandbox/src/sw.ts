@@ -1,8 +1,8 @@
 /// <reference lib="webworker" />
-import { labelForId } from "../../src/lib/swbn/identity";
 import { ALLOWED_PARENTS, RESERVED_PREFIX, originLabel } from "./config";
 import { agentScript, injectIntoHtml } from "./inject";
-import { lookup, openStore, readMeta, toResponse, type StoredResponse } from "./store";
+import { lookup, openStore, readMeta, readSignedBundle, toResponse, type StoredResponse } from "./store";
+import { verifyStored } from "./verify";
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -30,16 +30,22 @@ const LABEL = originLabel(self.location.hostname);
 
 let verified = false;
 /**
- * True if the stored bundle was verified for this origin's label. The boot
- * page checks signatures before it writes; this makes sure nothing else
- * (an old store, another writer) gets served. Once true it stays true: the
- * label can't change and a revoked app's records are deleted.
+ * True if the stored bundle checks out for this origin: its .swbn is read
+ * back and its signatures, SHA-512, appos.did and label are checked again
+ * (verify.ts), so nothing unverified is ever served. Once true it stays
+ * true for this worker: the label can't change, and a revoked app's
+ * records are deleted.
  */
 async function storeIsVerified(database: IDBDatabase): Promise<boolean> {
   if (verified) return true;
   const meta = await readMeta(database);
   if (!LABEL || !meta) return false;
-  verified = (await labelForId(meta.identity.id).catch(() => "")) === LABEL;
+  try {
+    await verifyStored(await readSignedBundle(database, meta.bundleHash), meta.bundleHash, LABEL, meta.identity);
+    verified = true;
+  } catch (error) {
+    console.error("[appos] stored app failed verification", error);
+  }
   return verified;
 }
 

@@ -1,0 +1,243 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { labelForId, didKeyFor } from "../../src/lib/swbn/identity";
+import { signBundle, webCryptoSigner, type Signer } from "../../src/lib/swbn/integrity";
+import { toMultikey } from "../../src/lib/swbn/keys";
+import { TODO_WBN, dropFile, iconlessBundle, openApp, originForLabel } from "./helpers";
+
+// Signed apps against whichever sandbox the dashboard uses (the deployed one
+// with VITE_APPOS_SANDBOX_ORIGIN). did:web documents are mocked by routing
+// the sandbox's /__appos/did proxy; the real proxy is checked separately.
+
+const WEB_DID = "did:web:appos-test.example.com:apps:todo";
+
+async function newSigner(): Promise<Signer> {
+  const pair = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"])) as unknown as CryptoKeyPair;
+  const raw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
+  return webCryptoSigner(pair.privateKey, raw);
+}
+
+function didDocument(did: string, ...signers: Signer[]) {
+  return {
+    "@context": ["https://www.w3.org/ns/did/v1", "https://w3id.org/security/multikey/v1"],
+    id: did,
+    verificationMethod: signers.map((s, i) => ({
+      id: `${did}#k${i}`,
+      type: "Multikey",
+      controller: did,
+      publicKeyMultibase: toMultikey(s.key),
+    })),
+  };
+}
+
+/** Serves `doc()` for the DID from the sandbox's /__appos/did proxy. */
+async function mockDid(page: Page, did: string, doc: () => unknown) {
+  await page.route(
+    (url) => url.pathname === "/__appos/did" && url.searchParams.get("id") === did,
+    (route) => route.fulfill({ json: doc(), headers: { "cache-control": "no-store" } }),
+  );
+}
+
+const todoWbn = () => new Uint8Array(readFileSync(TODO_WBN));
+
+test("an unsigned .wbn is signed on this device and runs as its did:key", async ({ page }) => {
+  await page.goto("/");
+  await dropFile(page, "todo.wbn", todoWbn());
+  await openApp(page);
+  await expect(page.frameLocator("iframe.app-frame").getByText("Drop a bundle into appOS")).toBeVisible();
+  const source = page.locator(".app-bar .app-source");
+  await expect(source).toHaveText("Made on this device");
+  const did = /DID: (did:key:\w+)/.exec((await source.getAttribute("title"))!)![1];
+  expect(await source.getAttribute("data-sandbox-origin")).toBe(originForLabel(await labelForId(did)));
+});
+
+test("a did:web app verifies through its DID document", async ({ page }) => {
+  const signer = await newSigner();
+  await mockDid(page, WEB_DID, () => didDocument(WEB_DID, signer));
+  await page.goto("/");
+  await dropFile(page, "todo.swbn", await signBundle(todoWbn(), WEB_DID, [signer]));
+  await openApp(page);
+  await expect(page.frameLocator("iframe.app-frame").getByText("Drop a bundle into appOS")).toBeVisible();
+  const source = page.locator(".app-bar .app-source");
+  await expect(source).toHaveText("by appos-test.example.com ✓");
+  expect(await source.getAttribute("data-sandbox-origin")).toBe(originForLabel(await labelForId(WEB_DID)));
+
+  await page.getByRole("link", { name: "← Apps" }).click();
+  await page.getByRole("link", { name: "Todo", exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "App info" }).click();
+  const info = page.getByRole("dialog", { name: "Todo" });
+  await expect(info.getByText(WEB_DID)).toBeVisible();
+  await expect(info.getByText("by appos-test.example.com ✓")).toBeVisible();
+});
+
+test("updates of a did:web app keep its data; rotated keys show a notice", async ({ page }) => {
+  const did = "did:web:appos-test.example.com:apps:rotate";
+  const first = await newSigner();
+  const second = await newSigner();
+  let listed = [first];
+  await mockDid(page, did, () => didDocument(did, ...listed));
+  await page.goto("/");
+  await dropFile(page, "todo.swbn", await signBundle(todoWbn(), did, [first]));
+  await openApp(page);
+  const frame = page.frameLocator("iframe.app-frame");
+  await frame.getByLabel("New todo").fill("Kept across updates");
+  await frame.getByRole("button", { name: "Add" }).click();
+  await expect(frame.getByText("Kept across updates")).toBeVisible();
+  await page.getByRole("link", { name: "← Apps" }).click();
+
+  // The publisher rotates to a new key and ships an update signed with it.
+  listed = [second];
+  await dropFile(page, "todo-v2.swbn", await signBundle(todoWbn(), did, [second]));
+  await expect(page.getByRole("link", { name: "Todo", exact: true })).toHaveCount(1);
+  await openApp(page);
+  await expect(frame.getByText("Kept across updates")).toBeVisible();
+  await expect(page.locator(".app-bar .app-source")).toHaveAttribute("title", /Keys changed since install/);
+  await page.getByRole("link", { name: "← Apps" }).click();
+  await page.getByRole("link", { name: "Todo", exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "App info" }).click();
+  await expect(page.getByRole("dialog").getByText(/^Keys changed/)).toBeVisible();
+});
+
+test("the shell refuses a tampered bundle at install", async ({ page }) => {
+  const signer = await newSigner();
+  const signed = await signBundle(todoWbn(), WEB_DID, [signer]);
+  signed[signed.length - 40] ^= 1;
+  await page.goto("/");
+  await dropFile(page, "todo.swbn", signed);
+  await expect(page.getByRole("status")).toHaveText(/does not match its contents/);
+});
+
+test("a did:web app signed by a key its document doesn't list shows why it can't run", async ({ page }) => {
+  const listed = await newSigner();
+  const other = await newSigner();
+  const did = "did:web:appos-test.example.com:apps:wrongkey";
+  await mockDid(page, did, () => didDocument(did, listed));
+  await page.goto("/");
+  await dropFile(page, "x.swbn", await signBundle(iconlessBundle("Wrong key"), did, [other]));
+  await page.getByRole("link", { name: "Wrong key", exact: true }).click();
+  await expect(page.locator(".app-bar .error")).toHaveText(/does not list the key that signed this bundle/);
+});
+
+// A "malicious shell": an allowed parent page that skips every check in the
+// dashboard and posts bundles straight to the sandbox's boot page.
+test.describe("the sandbox refuses what a malicious shell posts", () => {
+  async function post(page: Page, label: string, bundle: Uint8Array) {
+    return page.evaluate(
+      async ({ origin, bytes }) => {
+        const iframe = document.createElement("iframe");
+        iframe.src = `${origin}/__appos/boot.html`;
+        document.body.append(iframe);
+        const messages: { type: string; message?: string }[] = [];
+        return new Promise<{ type: string; message?: string }[]>((resolve) => {
+          const done = () => {
+            window.removeEventListener("message", onMessage);
+            resolve(messages);
+          };
+          const onMessage = (e: MessageEvent) => {
+            if (e.origin !== origin) return;
+            messages.push(e.data);
+            if (e.data.type === "appos:ready") {
+              const buf = new Uint8Array(bytes).buffer;
+              iframe.contentWindow!.postMessage({ type: "appos:load", bundle: buf, hash: "x" }, origin, [buf]);
+            }
+            if (e.data.type === "appos:error" || e.data.type === "appos:loaded") done();
+          };
+          window.addEventListener("message", onMessage);
+          setTimeout(done, 15_000);
+        });
+      },
+      { origin: originForLabel(label), bytes: [...bundle] },
+    );
+  }
+
+  /** The origin's service worker serves nothing: its "no app here" page answers. */
+  async function expectEmpty(page: Page, label: string) {
+    const answer = await page.evaluate(async (origin) => {
+      const iframe = document.createElement("iframe");
+      iframe.src = `${origin}/`;
+      document.body.append(iframe);
+      return new Promise<string>((resolve) => {
+        window.addEventListener("message", (e) => {
+          if (e.origin === origin) resolve(e.data.type);
+        });
+        setTimeout(() => resolve("timeout"), 10_000);
+      });
+    }, originForLabel(label));
+    expect(answer).toBe("appos:empty");
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/docs/signing");
+  });
+
+  test("an unsigned bundle", async ({ page }) => {
+    const label = await labelForId(didKeyFor((await newSigner()).key.raw));
+    const got = await post(page, label, todoWbn());
+    expect(got.at(-1)).toMatchObject({ type: "appos:error", message: expect.stringMatching(/not signed/) });
+    expect(got.some((m) => m.type === "appos:loaded")).toBe(false);
+    await expectEmpty(page, label);
+  });
+
+  test("a bundle signed for another origin (mismatched DID)", async ({ page }) => {
+    const signer = await newSigner();
+    const victim = await labelForId(didKeyFor((await newSigner()).key.raw));
+    const got = await post(page, victim, await signBundle(todoWbn(), didKeyFor(signer.key.raw), [signer]));
+    expect(got.at(-1)).toMatchObject({ type: "appos:error", message: expect.stringMatching(/does not run on this origin/) });
+  });
+
+  test("a did:key bundle signed by a different key", async ({ page }) => {
+    const owner = await newSigner();
+    const attacker = await newSigner();
+    const did = didKeyFor(owner.key.raw);
+    const got = await post(page, await labelForId(did), await signBundle(todoWbn(), did, [attacker]));
+    expect(got.at(-1)).toMatchObject({ type: "appos:error", message: expect.stringMatching(/not signed by the key/) });
+  });
+
+  test("a tampered bundle", async ({ page }) => {
+    const signer = await newSigner();
+    const did = didKeyFor(signer.key.raw);
+    const bytes = await signBundle(todoWbn(), did, [signer]);
+    bytes[bytes.length - 40] ^= 1;
+    const got = await post(page, await labelForId(did), bytes);
+    expect(got.at(-1)).toMatchObject({ type: "appos:error", message: expect.stringMatching(/does not match its contents/) });
+  });
+
+  test("a did:web bundle signed by a key the document doesn't list", async ({ page }) => {
+    const listed = await newSigner();
+    const attacker = await newSigner();
+    const did = "did:web:appos-test.example.com:apps:victim";
+    await mockDid(page, did, () => didDocument(did, listed));
+    const got = await post(page, await labelForId(did), await signBundle(todoWbn(), did, [attacker]));
+    expect(got.at(-1)).toMatchObject({ type: "appos:error", message: expect.stringMatching(/does not list the key/) });
+  });
+
+  test("a bundle whose manifest declares another DID", async ({ page }) => {
+    const signer = await newSigner();
+    const did = didKeyFor(signer.key.raw);
+    const { BundleBuilder } = await import("wbn");
+    const b = new BundleBuilder("b2");
+    b.addExchange("/", 200, { "content-type": "text/html" }, '<link rel="manifest" href="/m.json"><title>M</title>');
+    b.addExchange("/m.json", 200, { "content-type": "application/json" }, JSON.stringify({ appos: { did: WEB_DID } }));
+    b.setPrimaryURL("/");
+    const got = await post(page, await labelForId(did), await signBundle(b.createBundle(), did, [signer]));
+    expect(got.at(-1)).toMatchObject({ type: "appos:error", message: expect.stringMatching(/manifest says it is/) });
+  });
+
+  test("a valid bundle still loads (control)", async ({ page }) => {
+    const signer = await newSigner();
+    const did = didKeyFor(signer.key.raw);
+    const got = await post(page, await labelForId(did), await signBundle(todoWbn(), did, [signer]));
+    expect(got.at(-1)).toMatchObject({ type: "appos:loaded" });
+  });
+});
+
+test("the sandbox's /__appos/did proxy refuses what it should", async ({ request }) => {
+  const base = originForLabel("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+  const did = (id: string) => request.get(`${base}/__appos/did?id=${encodeURIComponent(id)}`);
+  expect((await did("did:web:localhost")).status()).toBe(400);
+  expect((await did("did:web:1.2.3.4")).status()).toBe(400);
+  expect((await did("did:key:z6MkiTBz1ymuepAQ4HEHYSF1H8quG5GLVVQR3djdX3mDooWp")).status()).toBe(400);
+  // A real host with no DID document.
+  const missing = await did("did:web:example.com");
+  expect([404, 502]).toContain(missing.status());
+});

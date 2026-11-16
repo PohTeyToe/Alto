@@ -3,7 +3,7 @@
 //
 //   integrity-block = [
 //     magic:      h'F0 9F 96 8B F0 9F 93 A6',   ; "🖋📦"
-//     version:    h'32 00 00 00',               ; "2\0\0\0"
+//     version:    h'32 62 00 00',               ; "2b\0\0", as Chrome and wbn-sign write
 //     attributes: { "webBundleId": tstr },
 //     signatures: [ [ { "ed25519PublicKey": bstr .size 32 }
 //                   / { "ecdsaP256SHA256PublicKey": bstr .size 33 }, signature: bstr ] ]
@@ -18,10 +18,11 @@ import { CborError, encodeCbor, readCbor, type CborItem } from "./cbor";
 import { formatKey, type KeyType, type PublicKey } from "./keys";
 
 export const MAGIC = Uint8Array.from([0xf0, 0x9f, 0x96, 0x8b, 0xf0, 0x9f, 0x93, 0xa6]);
-/** What appOS writes, as the explainer specifies. */
-export const VERSION = Uint8Array.from([0x32, 0x00, 0x00, 0x00]);
-/** What Chrome and wbn-sign write ("2b\0\0"). Accepted when reading. */
-export const VERSION_2B = Uint8Array.from([0x32, 0x62, 0x00, 0x00]);
+/**
+ * "2b\0\0", what Chrome and wbn-sign 0.3.x write and read. (The explainer's
+ * text says "2\0\0\0"; implementations use 2b.) The only version accepted.
+ */
+export const VERSION = Uint8Array.from([0x32, 0x62, 0x00, 0x00]);
 
 const KEY_ATTRIBUTE: Record<KeyType, string> = {
   ed25519: "ed25519PublicKey",
@@ -84,10 +85,7 @@ export function parseSignedBundle(bytes: Uint8Array): SignedBundle {
   const [magic, version, attributes, signatures] = block.items ?? [];
   if (!Array.isArray(block.value) || block.items!.length !== 4) throw new FormatError("integrity block must have 4 parts");
   if (!(magic.value instanceof Uint8Array) || !equal(magic.value, MAGIC)) throw new FormatError("bad magic");
-  if (
-    !(version.value instanceof Uint8Array) ||
-    !(equal(version.value, VERSION) || equal(version.value, VERSION_2B))
-  ) {
+  if (!(version.value instanceof Uint8Array) || !equal(version.value, VERSION)) {
     throw new FormatError("unsupported integrity block version");
   }
   if (!(attributes.value instanceof Map)) throw new FormatError("attributes must be a map");
@@ -103,10 +101,12 @@ export function parseSignedBundle(bytes: Uint8Array): SignedBundle {
     if (!Array.isArray(sig.value) || sig.items!.length !== 2) throw new FormatError("signature must be [attributes, signature]");
     if (!(attrs.value instanceof Map)) throw new FormatError("signature attributes must be a map");
     if (!(value.value instanceof Uint8Array)) throw new FormatError("signature must be bytes");
-    // Exactly one known public key; unknown attributes are ignored.
-    const keys = [...attrs.value].filter(([k]) => typeof k === "string" && ATTRIBUTE_KEY.has(k));
-    if (keys.length !== 1) throw new FormatError("each signature needs exactly one public key");
-    const [name, raw] = keys[0];
+    // Exactly one attribute, a known public key type. Anything else is refused.
+    const entries = [...attrs.value];
+    if (entries.length !== 1 || typeof entries[0][0] !== "string" || !ATTRIBUTE_KEY.has(entries[0][0])) {
+      throw new FormatError("each signature needs exactly one ed25519PublicKey or ecdsaP256SHA256PublicKey");
+    }
+    const [name, raw] = entries[0];
     const type = ATTRIBUTE_KEY.get(name as string)!;
     if (!(raw instanceof Uint8Array) || raw.length !== (type === "ed25519" ? 32 : 33)) {
       throw new FormatError(`bad ${name}`);

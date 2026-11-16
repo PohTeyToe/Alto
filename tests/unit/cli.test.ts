@@ -48,7 +48,7 @@ describe("appos keygen / sign / origin", () => {
     const bytes = new Uint8Array(readFileSync(join(dir, "app.swbn")));
     const signed = parseSignedBundle(bytes);
     expect(signed.webBundleId).toBe(did);
-    expect([...bytes.subarray(10, 16)]).toEqual([0x44, 0x32, 0, 0, 0, 0xa1]); // version 32 00 00 00
+    expect([...bytes.subarray(10, 16)]).toEqual([0x44, 0x32, 0x62, 0, 0, 0xa1]); // version 2b
     const signers = await verifySignatures(signed);
     expect((await checkIdentity(did, signers, await labelForId(did))).method).toBe("key");
     expect(new Bundle(signed.bundle).urls.map((u) => new URL(u, "https://x/").pathname).sort()).toEqual(["/", "/index.html", "/main.js"]);
@@ -64,6 +64,16 @@ describe("appos keygen / sign / origin", () => {
     await expect(
       cli("sign", "app", "--key", "k3.key", "--did", "did:key:z6MkiTBz1ymuepAQ4HEHYSF1H8quG5GLVVQR3djdX3mDooWp", "--no-build"),
     ).rejects.toThrow(/different key/);
+  });
+
+  it("the built-in signer writes the same bytes as wbn-sign", async () => {
+    await cli("keygen", "k5.key");
+    await cli("sign", "app", "--key", "k5.key", "--out", "a.swbn", "--no-build");
+    await run(process.execPath, [CLI, "sign", "app", "--key", "k5.key", "--out", "b.swbn", "--no-build"], {
+      cwd: dir,
+      env: { ...env, APPOS_BUILTIN_SIGNER: "1" },
+    });
+    expect(readFileSync(join(dir, "b.swbn")).equals(readFileSync(join(dir, "a.swbn")))).toBe(true);
   });
 
   it("origin prints the origin for a DID", async () => {

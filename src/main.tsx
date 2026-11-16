@@ -8,6 +8,7 @@ import { DocsLayout } from "./pages/docs/DocsLayout";
 import { AppFiles } from "./pages/docs/AppFiles";
 import { Codex } from "./pages/docs/Codex";
 import { Hosting } from "./pages/docs/Hosting";
+import { Signing } from "./pages/docs/Signing";
 import { Dev } from "./pages/Dev";
 import "./styles.css";
 
@@ -23,6 +24,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="docs" element={<DocsLayout />}>
             <Route index element={<Navigate to="app-files" replace />} />
             <Route path="app-files" element={<AppFiles />} />
+            <Route path="signing" element={<Signing />} />
             <Route path="codex" element={<Codex />} />
             <Route path="hosting" element={<Hosting />} />
           </Route>

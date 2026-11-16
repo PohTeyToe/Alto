@@ -155,7 +155,7 @@ function slotFor(dir, root) {
 // --- Signed Web Bundles (see src/lib/swbn/integrity.ts for the format)
 
 const MAGIC = Buffer.from([0xf0, 0x9f, 0x96, 0x8b, 0xf0, 0x9f, 0x93, 0xa6]);
-const VERSION = Buffer.from([0x32, 0x00, 0x00, 0x00]);
+const VERSION = Buffer.from([0x32, 0x62, 0x00, 0x00]); // "2b\0\0", as wbn-sign and Chrome
 const WBN_MAGIC = Buffer.from([0xf0, 0x9f, 0x8c, 0x90, 0xf0, 0x9f, 0x93, 0xa6]);
 const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
 
@@ -247,30 +247,26 @@ function supportedDid(did) {
   if (did.startsWith("did:key:")) return /^did:key:z6Mk[1-9A-HJ-NP-Za-km-z]+$/.test(did);
   if (/^did:plc:[a-z2-7]{24}$/.test(did)) return true;
   if (!did.startsWith("did:web:")) return false;
-  const [hostPart, ...path] = did.slice(8).split(":");
-  const host = hostPart.replace(/%3A/gi, ":");
-  const [hostname, port, ...extra] = host.split(":");
+  const [hostname, ...path] = did.slice(8).split(":");
   const labels = hostname.split(".");
   return (
-    host === host.toLowerCase() &&
-    extra.length === 0 &&
-    (port === undefined || (/^[1-9][0-9]{0,4}$/.test(port) && Number(port) <= 65535)) &&
     hostname.length <= 253 &&
+    !/(^|\.)(localhost|local|internal|intranet|lan|home|corp|home\.arpa|onion|invalid|test|alt)$/.test(hostname) &&
     labels.length >= 2 &&
     labels.every((l) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(l)) &&
     !/^[0-9]+$/.test(labels.at(-1)) &&
-    path.every((s) => /^(?:[A-Za-z0-9._~-]|%[0-9A-Fa-f]{2})+$/.test(s) && s !== "." && s !== "..")
+    path.every((s) => /^(?:[A-Za-z0-9._~-]|%[0-9A-F]{2})+$/.test(s) && s !== "." && s !== "..") &&
+    [...path.join("").matchAll(/%([0-9A-F]{2})/g)].every((m) => !/[A-Za-z0-9._~-]/.test(String.fromCharCode(parseInt(m[1], 16))))
   );
 }
 
-/** The origin label: base32 of SHA-256 of the DID, 32 characters. */
+/** The origin label: base32 of SHA-256 of the DID, all 52 characters. */
 function originLabel(did) {
-  return base32(crypto.createHash("sha256").update(did, "utf8").digest()).slice(0, 32);
+  return base32(crypto.createHash("sha256").update(did, "utf8").digest());
 }
 
 function didWebUrl(did) {
-  const [hostPart, ...path] = did.slice(8).split(":");
-  const host = hostPart.replace(/%3A/gi, ":");
+  const [host, ...path] = did.slice(8).split(":");
   return `https://${host}/${path.length ? `${path.join("/")}/did.json` : ".well-known/did.json"}`;
 }
 
@@ -288,8 +284,26 @@ function writeKey(file) {
   return privateKey;
 }
 
-/** Signs a .wbn into a .swbn as `id`. */
-function signBundle(wbn, privateKey, id) {
+/**
+ * Signs a .wbn into a .swbn as `id`. Uses wbn-sign's SignedWebBundle when
+ * it is installed (in the appOS repo); the built-in signer below writes the
+ * same bytes (tests/unit/cli.test.ts checks), for machines without it.
+ */
+async function signBundle(wbn, privateKey, id) {
+  if (!isWebBundle(wbn)) die("Not a Web Bundle (.wbn).");
+  const wbnSign = await import(pathToFileURL(resolve(here, "../node_modules/wbn-sign/lib/wbn-sign.js")).href).catch(() => undefined);
+  if (wbnSign && !process.env.APPOS_BUILTIN_SIGNER) {
+    const signed = await wbnSign.SignedWebBundle.fromWebBundle(
+      wbn,
+      [new wbnSign.NodeCryptoSigningStrategy(privateKey)],
+      { webBundleId: id },
+    );
+    return Buffer.from(signed.getSignedWebBundleBytes());
+  }
+  return signBuiltin(wbn, privateKey, id);
+}
+
+function signBuiltin(wbn, privateKey, id) {
   if (!isWebBundle(wbn)) die("Not a Web Bundle (.wbn).");
   const raw = rawPublicKey(privateKey);
   const attributes = new Map([["webBundleId", id]]);
@@ -382,7 +396,7 @@ async function sign(target, opts) {
   const key = readKey(resolve(opts.key));
   const did = resolveDid(opts.did ?? opts.id, key, declared);
   const out = resolve(opts.out ?? `${path.replace(/\.wbn$/i, "").replace(/\/+$/, "")}.swbn`);
-  writeFileSync(out, signBundle(bytes, key, did));
+  writeFileSync(out, await signBundle(bytes, key, did));
   console.log(`Signed as ${did} → ${relative(process.cwd(), out) || out}`);
   if (!did.startsWith("did:key:")) {
     console.log(`The DID document must list ${multikey(rawPublicKey(key))} (Ed25519 Multikey).`);
@@ -432,7 +446,7 @@ async function push(target, opts) {
   if (!isSigned(bytes)) {
     const key = opts.key ? readKey(resolve(opts.key)) : devKey(path);
     const did = resolveDid(opts.did ?? opts.id, key, declared);
-    bytes = signBundle(bytes, key, did);
+    bytes = await signBundle(bytes, key, did);
     console.error(`Signed as ${did}`);
   }
   const res = await fetch(`${url}/__appos/push?slot=${encodeURIComponent(slot)}`, {

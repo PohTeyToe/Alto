@@ -17,7 +17,6 @@ export const DID_PATH = `${RESERVED_PREFIX}did`;
 const DNS_NAME_RE = /^_appos\.([a-z0-9-]+\.)+[a-z]{2,63}$/;
 const DOC_MAX_BYTES = 64 * 1024;
 const TIMEOUT_MS = 5000;
-const MAX_REDIRECTS = 3;
 const CACHE_SECONDS = 60;
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
@@ -87,55 +86,53 @@ async function readCapped(res: Response, max: number): Promise<Uint8Array | unde
   return out;
 }
 
+const JSON_TYPE = /^application\/(did\+ld\+json|did\+json|ld\+json|json)\s*(;|$)/i;
+
 /**
- * Fetches a DID document. HTTPS only, same-host redirects only, 64 KB at
- * most, 5 s timeout. Answers 200 with the JSON, 404 if there is none, 400
- * for an unsupported DID and 502 when the publisher could not be asked.
+ * Fetches a DID document. HTTPS only, no redirects at all, 64 KB at most,
+ * 5 s timeout, a JSON content type. Only canonical public hosts get this
+ * far (parseDid refuses ports, IP literals, localhost and other special-use
+ * names); Workers can't reach private networks anyway. Answers 200 with
+ * the JSON, 404 if there is none, 422 if it is for another DID, 400 for an
+ * unsupported DID and 502 when the publisher could not be asked.
  */
 export async function fetchDidDocument(url: URL, fetcher: Fetch = fetch): Promise<Response> {
   const did = parseDid(url.searchParams.get("id") ?? "");
   if (!did || did.method === "key") return json({ error: "id must be a did:web or did:plc" }, 400);
-  let target = new URL(did.url);
-  if (target.protocol !== "https:") return json({ error: "https only" }, 400);
-  const signal = AbortSignal.timeout(TIMEOUT_MS);
+  const target = new URL(did.url);
+  if (target.protocol !== "https:" || target.port !== "") return json({ error: "https on 443 only" }, 400);
+  let res: Response;
   try {
-    for (let hop = 0; ; hop++) {
-      const res = await fetcher(target.href, {
-        redirect: "manual",
-        signal,
-        headers: { accept: "application/did+json, application/json" },
-      });
-      if (res.status >= 300 && res.status < 400) {
-        const location = res.headers.get("location");
-        await res.body?.cancel().catch(() => {});
-        if (!location || hop >= MAX_REDIRECTS) return json({ error: "too many redirects" }, 502);
-        const next = new URL(location, target);
-        if (next.protocol !== "https:" || next.host !== target.host) {
-          return json({ error: "redirects must stay on the same https host" }, 502);
-        }
-        target = next;
-        continue;
-      }
-      if (res.status === 404 || res.status === 410) {
-        await res.body?.cancel().catch(() => {});
-        return json({ error: `no DID document at ${target.href}` }, 404, true);
-      }
-      if (!res.ok) {
-        await res.body?.cancel().catch(() => {});
-        return json({ error: `${target.host} answered ${res.status}` }, 502);
-      }
-      const bytes = await readCapped(res, DOC_MAX_BYTES);
-      if (!bytes) return json({ error: "DID document is over 64 KB" }, 502);
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(new TextDecoder().decode(bytes));
-      } catch {
-        return json({ error: "DID document is not valid JSON" }, 502);
-      }
-      return json(parsed, 200, true);
-    }
+    res = await fetcher(target.href, {
+      redirect: "error",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: { accept: "application/did+json, application/json" },
+    });
   } catch {
-    return json({ error: `could not fetch ${target.href}` }, 502);
+    return json({ error: `could not fetch ${target.href} (redirects are not followed)` }, 502);
+  }
+  try {
+    if (res.status >= 300 && res.status < 400) return json({ error: "redirects are not followed" }, 502);
+    if (res.status === 404 || res.status === 410) return json({ error: `no DID document at ${target.href}` }, 404, true);
+    if (!res.ok) return json({ error: `${target.host} answered ${res.status}` }, 502);
+    if (!JSON_TYPE.test(res.headers.get("content-type") ?? "")) {
+      return json({ error: "the DID document must be served as JSON" }, 502);
+    }
+    const bytes = await readCapped(res, DOC_MAX_BYTES);
+    if (!bytes) return json({ error: "DID document is over 64 KB" }, 502);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(new TextDecoder().decode(bytes));
+    } catch {
+      return json({ error: "DID document is not valid JSON" }, 502);
+    }
+    if ((parsed as { id?: unknown } | null)?.id !== did.id) {
+      // An answer, not an outage: the publisher serves no document for this DID.
+      return json({ error: `the document at ${target.href} is not for ${did.id}` }, 422);
+    }
+    return json(parsed, 200, true);
+  } finally {
+    await res.body?.cancel().catch(() => {});
   }
 }
 

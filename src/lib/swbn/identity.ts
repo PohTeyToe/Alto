@@ -2,24 +2,36 @@
 // webBundleId. This file says which DIDs are valid, which origin label each
 // one runs on, and which keys may sign for it.
 //
-// DIDs
+// DIDs (canonical forms only; anything else is refused before hashing)
 //   did:key:z6Mk…               an Ed25519 key (multicodec 0xed01, base58btc).
 //                               Needs no network: only that key may sign.
 //                               Apps made on this device and anonymous apps.
 //   did:web:<host>[:<path>…]    keys from https://<host>/.well-known/did.json
 //                               (no path) or https://<host>/<path…>/did.json.
-//                               %3A in <host> is a port.
+//                               Lowercase public host, no port, no special-use
+//                               names; %XX in paths uppercase and only where
+//                               needed; no query or fragment.
 //   did:plc:<24 base32>         keys from https://plc.directory/<did>.
-//   The keys allowed to sign are the Ed25519 and P-256 verification methods
-//   the DID document lists now (Multikey publicKeyMultibase or JWK).
+//   The keys allowed to sign are the Ed25519 and P-256 keys in the DID
+//   document's assertionMethod: embedded, or a "<did>#fragment" into this
+//   same document's verificationMethod, with controller === the DID. Nothing
+//   is fetched to dereference a key.
 //
 // Origin labels (the first DNS label of the sandbox origin)
 //   label = lowercase base32 (RFC 4648, no padding) of SHA-256(UTF-8 of the
-//           full DID), first 32 characters (160 bits). One rule for every
+//           full DID): all 52 characters (256 bits). One rule for every
 //           method; origin = https://<label>.apps.auiusercontent.com.
 //   The sandbox checks labelForId(bundle DID) === its own label, nothing
 //   else. Labels that are not app identities must contain a hyphen (for
 //   example dev-<random>), so they can never equal a hash label.
+//
+// Keys over time
+//   The first keys that sign an app are pinned on its origin. An update must
+//   be signed by a key the DID document lists now, and that key must be
+//   pinned already or the update must also carry a signature from a pinned
+//   key (a rotation: the old key co-signs the first bundle under the new
+//   one). Otherwise it is refused as "keys changed" unless the user chooses
+//   a takeover, which erases the origin's data and pins the new keys.
 import {
   base32,
   formatKey,
@@ -38,7 +50,9 @@ export type AppIdentity =
   | { method: "plc"; id: string; url: string };
 
 const DNS_LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
-const PATH_SEGMENT = /^(?:[A-Za-z0-9._~-]|%[0-9A-Fa-f]{2})+$/;
+const PATH_SEGMENT = /^(?:[A-Za-z0-9._~-]|%[0-9A-F]{2})+$/;
+/** Hosts that name private or special-use networks (RFC 6761 and friends). */
+const SPECIAL_HOST = /(^|\.)(localhost|local|internal|intranet|lan|home|corp|home\.arpa|onion|invalid|test|alt)$/;
 const PLC = /^did:plc:[a-z2-7]{24}$/;
 
 /** True for a public hostname: 2+ lowercase DNS labels, not an IP. */
@@ -59,13 +73,16 @@ export function didKeyFor(raw: Uint8Array): string {
 
 function parseDidWeb(id: string): AppIdentity | undefined {
   const parts = id.slice("did:web:".length).split(":");
-  const host = parts[0].replace(/%3A/gi, ":");
-  if (host !== host.toLowerCase()) return undefined;
-  const [hostname, port, ...extra] = host.split(":");
-  if (extra.length || !isPublicHostname(hostname)) return undefined;
-  if (port !== undefined && !(/^[1-9][0-9]{0,4}$/.test(port) && Number(port) <= 65535)) return undefined;
+  // No ports (%3A), no uppercase, no special-use or private names.
+  const host = parts[0];
+  if (!isPublicHostname(host) || SPECIAL_HOST.test(host)) return undefined;
   const path = parts.slice(1);
   if (path.some((s) => !PATH_SEGMENT.test(s) || s === "." || s === "..")) return undefined;
+  // Percent-encode only what must be: an encoded unreserved character has a
+  // shorter spelling, so it would be a second DID for the same document.
+  for (const m of path.join("").matchAll(/%([0-9A-F]{2})/g)) {
+    if (/[A-Za-z0-9._~-]/.test(String.fromCharCode(parseInt(m[1], 16)))) return undefined;
+  }
   const url = `https://${host}/${path.length ? `${path.join("/")}/did.json` : ".well-known/did.json"}`;
   return { method: "web", id, host, path, url };
 }
@@ -83,8 +100,8 @@ export function parseDid(id: unknown): AppIdentity | undefined {
   return undefined;
 }
 
-/** Characters of base32 in a label: 160 bits of SHA-256. */
-export const LABEL_CHARS = 32;
+/** Characters of base32 in a label: all 256 bits of SHA-256. */
+export const LABEL_CHARS = 52;
 const APP_LABEL = new RegExp(`^[a-z2-7]{${LABEL_CHARS}}$`);
 
 /** The origin label a DID runs on. */
@@ -93,7 +110,7 @@ export async function labelForId(id: string): Promise<string> {
   return base32(await sha256(new TextEncoder().encode(id))).slice(0, LABEL_CHARS);
 }
 
-/** True if a label can belong to an app identity (no hyphen, 32 base32). */
+/** True if a label can belong to an app identity (no hyphen, 52 base32). */
 export function isAppLabel(label: string): boolean {
   return APP_LABEL.test(label);
 }
@@ -101,23 +118,33 @@ export function isAppLabel(label: string): boolean {
 // --- DID documents
 
 /**
- * The keys a DID document lets sign: Ed25519 and P-256 verification methods
- * (Multikey publicKeyMultibase, or publicKeyJwk), listed in
- * verificationMethod or embedded in assertionMethod. Other key types, such
- * as the secp256k1 atproto key of most did:plc accounts, are skipped.
+ * The keys a DID document lets sign bundles: Ed25519 and P-256 keys in
+ * assertionMethod, each embedded or a "<did>#fragment" reference into this
+ * document's verificationMethod, with controller === the DID. Keys
+ * elsewhere (authentication, other documents) don't count. Other key types,
+ * such as the secp256k1 atproto key of most did:plc accounts, are skipped.
  */
 export function keysFromDidDocument(doc: unknown, did: string): string[] {
+  type Method = { id?: unknown; controller?: unknown; publicKeyMultibase?: unknown; publicKeyJwk?: unknown };
   const d = doc as { id?: unknown; verificationMethod?: unknown; assertionMethod?: unknown } | null;
-  if (!d || typeof d !== "object" || d.id !== did) return [];
-  const methods = [
-    ...(Array.isArray(d.verificationMethod) ? d.verificationMethod : []),
-    ...(Array.isArray(d.assertionMethod) ? d.assertionMethod.filter((m) => m && typeof m === "object") : []),
-  ] as { publicKeyMultibase?: unknown; publicKeyJwk?: unknown; controller?: unknown }[];
-  const keys = methods
-    .filter((m) => m && typeof m === "object" && (m.controller === undefined || m.controller === did))
-    .map((m) => parseMultikey(m.publicKeyMultibase) ?? parseJwk(m.publicKeyJwk))
-    .filter((k): k is PublicKey => !!k)
-    .map(formatKey);
+  if (!d || typeof d !== "object" || d.id !== did || !Array.isArray(d.assertionMethod)) return [];
+  const local = new Map<string, Method>();
+  for (const m of Array.isArray(d.verificationMethod) ? (d.verificationMethod as Method[]) : []) {
+    if (m && typeof m === "object" && typeof m.id === "string") local.set(m.id, m);
+  }
+  const keys: string[] = [];
+  for (const entry of d.assertionMethod as unknown[]) {
+    const m =
+      typeof entry === "string"
+        ? entry.startsWith(`${did}#`)
+          ? local.get(entry)
+          : undefined
+        : (entry as Method | null);
+    if (!m || typeof m !== "object" || m.controller !== did) continue;
+    if (typeof m.id !== "string" || !m.id.startsWith(`${did}#`)) continue;
+    const key = parseMultikey(m.publicKeyMultibase) ?? parseJwk(m.publicKeyJwk);
+    if (key) keys.push(formatKey(key));
+  }
   return [...new Set(keys)].slice(0, 16);
 }
 
@@ -200,7 +227,14 @@ export interface VerifiedIdentity {
   handle?: string;
 }
 
-export class IdentityError extends Error {}
+export class IdentityError extends Error {
+  code = "identity";
+}
+
+/** The signer is listed by the DID but not trusted from before: needs a takeover. */
+export class KeysChangedError extends IdentityError {
+  override code = "keys-changed";
+}
 
 function sameSet(a: string[], b: string[]) {
   return a.length === b.length && a.every((k) => b.includes(k));
@@ -218,9 +252,12 @@ export async function checkIdentity(
     previous,
     fetcher,
     resolvers = RESOLVERS,
+    takeover = false,
     now = Date.now(),
   }: {
     previous?: VerifiedIdentity;
+    /** The user chose to replace the app (its data is erased): accept new keys. */
+    takeover?: boolean;
     fetcher?: (url: string) => Promise<Response>;
     resolvers?: Partial<Record<DidMethod, KeyResolver>>;
     now?: number;
@@ -256,14 +293,32 @@ export async function checkIdentity(
           : `${id} does not list the key that signed this bundle (${signers.join(", ")}).`,
     );
   }
-  const pinnedKeys = prev?.pinnedKeys ?? keys;
+  const inDoc = signers.filter((s) => keys.includes(s));
+  let pinnedKeys = inDoc;
+  let keysChanged = false;
+  if (prev) {
+    const pinnedSigner = inDoc.some((s) => prev.pinnedKeys.includes(s));
+    const endorsed = signers.some((s) => prev.pinnedKeys.includes(s));
+    if (!pinnedSigner && !endorsed && !takeover) {
+      throw new KeysChangedError(
+        `${id} is now signed by a key this device hasn't seen (${inDoc.join(", ")}), and no key it trusted endorsed it. ` +
+          "If you trust the publisher, replace the app: its data on this device will be erased.",
+      );
+    }
+    // Keep pinned keys the document still lists; add the new signer.
+    pinnedKeys = [...new Set([...prev.pinnedKeys.filter((k) => keys.includes(k)), ...inDoc])];
+    // A takeover starts over with only the new keys.
+    if (!pinnedSigner && !endorsed) pinnedKeys = inDoc;
+    // Signed by a key that wasn't pinned (endorsed rotation or takeover).
+    keysChanged = !pinnedSigner || (prev.keysChanged && sameSet(prev.pinnedKeys, pinnedKeys));
+  }
   return {
     id,
     method: did.method,
     signers,
     keys,
     pinnedKeys,
-    keysChanged: !sameSet(pinnedKeys, keys),
+    keysChanged,
     sources,
     verifiedAt: offline && prev ? prev.verifiedAt : now,
     ...(offline ? { offline } : {}),

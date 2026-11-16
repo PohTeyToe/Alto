@@ -7,19 +7,24 @@ export function AppFiles() {
   return (
     <>
       <h1>App files</h1>
-      <p>What an {PRODUCT_NAME} app file is. Coming soon.</p>
+      <p>
+        An {PRODUCT_NAME} app is a signed Web Bundle (<code>.swbn</code>): a static web app
+        packed into one file and signed by its DID. See{" "}
+        <Link to="/docs/signing">Signing and identity</Link>.
+      </p>
 
       <h2>Install an app</h2>
       <p>
-        Drag a Web Bundle (<code>.wbn</code>) onto {PRODUCT_NAME}. To install
-        from a URL, open the home screen with an <code>install</code>{" "}
-        parameter:
+        Drag a <code>.swbn</code> onto {PRODUCT_NAME}. An unsigned <code>.wbn</code> works too:
+        it is signed on this device and becomes an app of your own. To install from a URL,
+        open the home screen with an <code>install</code> parameter:
       </p>
       <pre>
         <code>/?install=&lt;url-of-bundle&gt;</code>
       </pre>
       <p>
-        The URL must allow cross-origin requests. Try the demo:{" "}
+        The URL must allow cross-origin requests. Installing the same DID again updates the
+        app and keeps its data. Try the demo:{" "}
         <Link to={`/?install=${encodeURIComponent(DEMO)}`}>install Todo</Link>.
       </p>
     </>

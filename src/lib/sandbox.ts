@@ -41,7 +41,8 @@ export interface OpenTiming {
 }
 
 export interface LaunchHandlers {
-  onError: (message: string) => void;
+  /** `code` "keys-changed": relaunch with `takeover` if the user agrees. */
+  onError: (message: string, code?: string) => void;
   /** The app's own document has loaded; safe to show the frame. */
   onAppLoaded: (timing: OpenTiming) => void;
   /** The frame must be hidden again (a direct open fell back to booting). */
@@ -57,6 +58,8 @@ export interface LaunchOptions {
   startPath?: string;
   /** Remember what the sandbox holds (installed apps only). Default true. */
   persist?: boolean;
+  /** Accept new signing keys and erase the app's data on its origin. */
+  takeover?: boolean;
 }
 
 /** Show the frame anyway if the app never reports back. */
@@ -89,7 +92,7 @@ export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
   { onError, onAppLoaded, onHide, onLocation, onIdentity }: LaunchHandlers,
-  { startPath, persist = true }: LaunchOptions = {},
+  { startPath, persist = true, takeover = false }: LaunchOptions = {},
 ): () => void {
   const origin = sandboxOrigin(app.key);
   const start = takeOpenStart();
@@ -126,6 +129,7 @@ export function launch(
     const data = event.data as {
       type?: string;
       message?: string;
+      code?: string;
       hash?: string;
       primaryPath?: string;
       path?: unknown;
@@ -138,7 +142,13 @@ export function launch(
       case "appos:ready":
         hash ??= await sha256Hex(app.bundle);
         if (disposed) return;
-        post({ type: "appos:open", hash, path: startPath });
+        if (takeover) {
+          path = "boot-transfer";
+          const bundle = app.bundle.slice(0);
+          post({ type: "appos:load", bundle, hash, path: startPath, takeover: true }, [bundle]);
+        } else {
+          post({ type: "appos:open", hash, path: startPath });
+        }
         break;
       case "appos:need-bundle": {
         path = "boot-transfer";
@@ -178,7 +188,7 @@ export function launch(
       case "appos:error":
         pushLog(app.id, { level: "error", text: data.message ?? "Unknown error", time: Date.now() });
         if (persist) void updateApp(app.id, { problem: data.message ?? "Unknown error", sandbox: undefined });
-        onError(data.message ?? "Unknown error");
+        onError(data.message ?? "Unknown error", data.code);
         reveal();
         break;
       case "appos:log": {
@@ -198,6 +208,7 @@ export function launch(
   const known = app.sandbox;
   if (
     !startPath &&
+    !takeover &&
     known &&
     known.origin === origin &&
     known.hash === app.hash &&

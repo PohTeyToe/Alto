@@ -1,38 +1,47 @@
-import { checkIdentity, IdentityError, type VerifiedIdentity } from "../../src/lib/swbn/identity";
+import { checkIdentity, IdentityError, KeysChangedError, type VerifiedIdentity } from "../../src/lib/swbn/identity";
 import { ALLOWED_PARENTS, RESERVED_PREFIX, originLabel } from "./config";
 import { allowedParentOrigin } from "./parent";
 import {
   clearBundle,
   openStore,
   parseBundle,
+  readHighest,
   readMeta,
+  readSignedBundle,
   sha256Hex,
   writeBundle,
   writeIdentity,
 } from "./store";
-import { identitySummary, verifyBundle } from "./verify";
+import { identitySummary, verifyBundle, verifyStored } from "./verify";
 
 // Protocol with the appOS parent:
 //   boot   -> parent  appos:ready
 //   parent -> boot    appos:open { hash, path? }  (or appos:load { bundle })
 //   boot   -> parent  appos:need-bundle           if the stored hash differs
-//   parent -> boot    appos:load { bundle, hash, path? }
+//   parent -> boot    appos:load { bundle, hash, path?, takeover? }
 //   `path` (optional) is where to land instead of the primary document; dev
 //   reloads use it to stay on the page the app was showing.
+//   `takeover: true` accepts a bundle signed by keys this origin hasn't
+//   trusted before (the user chose to replace the app); the origin's data
+//   is erased first.
 //   boot   -> parent  appos:loaded { hash, primaryPath, cached, identity }, then navigates
-//   boot   -> parent  appos:error { message }
+//   boot   -> parent  appos:error { message, code }   code "keys-changed" can be
+//                     retried with takeover
 //
 // `bundle` is a Signed Web Bundle (.swbn). It is stored only after its
-// signatures and identity check out for this origin (verify.ts).
+// signatures and identity check out for this origin (verify.ts), and
+// checked again from storage on every open.
 
 const status = document.getElementById("status")!;
-/** This origin's label, which names the only app it may hold. */
+/** This origin's label: the hash of the only DID it may run. */
 const label = originLabel(location.hostname);
 
 /** How often a cached did:web/did:plc app's keys are re-checked, when online. */
 const RECHECK_MS = 10 * 60 * 1000;
 /** A re-check never holds up an open for longer than this. */
 const RECHECK_WAIT_MS = 2000;
+const STORE_DB = "appos-sandbox";
+const BOOT_CACHE = "appos-boot";
 
 function say(text: string) {
   status.textContent = text;
@@ -87,8 +96,9 @@ async function go(
 function fail(origin: string, error: unknown) {
   busy = false;
   const message = error instanceof Error ? error.message : String(error);
+  const code = (error as { code?: unknown })?.code;
   say(`Could not load app: ${message}`);
-  reply(origin, { type: "appos:error", message });
+  reply(origin, { type: "appos:error", message, code: typeof code === "string" ? code : undefined });
 }
 
 /**
@@ -116,6 +126,37 @@ async function recheck(db: IDBDatabase, identity: VerifiedIdentity): Promise<Ver
   }
 }
 
+/** Erases everything this origin stores, except the sandbox's own records. */
+async function eraseAppData() {
+  try {
+    localStorage.clear();
+    sessionStorage.clear();
+  } catch {
+    // Storage may be blocked; nothing to erase then.
+  }
+  for (const db of (await indexedDB.databases?.()) ?? []) {
+    if (db.name && db.name !== STORE_DB) {
+      await new Promise((r) => {
+        const del = indexedDB.deleteDatabase(db.name!);
+        del.onsuccess = del.onerror = del.onblocked = () => r(undefined);
+      });
+    }
+  }
+  for (const name of await caches.keys()) if (name !== BOOT_CACHE) await caches.delete(name);
+  try {
+    const root = await navigator.storage.getDirectory();
+    for await (const name of (root as unknown as { keys(): AsyncIterable<string> }).keys()) {
+      await root.removeEntry(name, { recursive: true });
+    }
+  } catch {
+    // No OPFS.
+  }
+  for (const c of document.cookie.split(";")) {
+    const name = c.split("=")[0].trim();
+    if (name) document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+  }
+}
+
 window.addEventListener("message", async (event) => {
   if (event.source !== window.parent) return;
   if (!ALLOWED_PARENTS.includes(event.origin)) return;
@@ -124,6 +165,7 @@ window.addEventListener("message", async (event) => {
     bundle?: unknown;
     hash?: unknown;
     path?: unknown;
+    takeover?: unknown;
   };
   const path = landingPath(data?.path);
   if (busy) return;
@@ -134,6 +176,8 @@ window.addEventListener("message", async (event) => {
       const db = await openStore();
       const meta = await readMeta(db);
       if (meta?.hash === data.hash) {
+        // Checked again from storage: signatures, hash, label.
+        await verifyStored(await readSignedBundle(db, meta.bundleHash), meta.bundleHash, label, meta.identity);
         const identity = await recheck(db, meta.identity);
         db.close();
         await go(event.origin, meta.hash, meta.primaryPath, true, identity, path);
@@ -157,23 +201,31 @@ window.addEventListener("message", async (event) => {
   try {
     say("Checking signature…");
     const bytes = new Uint8Array(data.bundle);
+    const takeover = data.takeover === true;
     const [hash, db] = await Promise.all([sha256Hex(bytes), openStore()]);
     const meta = await readMeta(db);
+    const highest = (await readHighest(db))?.version;
     // Verified every time, even when the bytes match what is stored: the
-    // publisher's key list may have changed.
-    const { inner, identity } = await verifyBundle(bytes, label, meta?.identity);
-    let primaryPath = meta?.primaryPath ?? "/";
-    const cached = meta?.hash === hash;
-    if (cached) {
-      await writeIdentity(db, identity);
-    } else {
-      say("Installing…");
-      const parsed = parseBundle(inner);
-      await writeBundle(db, parsed, hash, identity);
-      primaryPath = parsed.primaryPath;
+    // DID's keys may have changed. A takeover only applies when the keys
+    // really changed, so a parent can't use it to erase data for nothing.
+    let verified;
+    try {
+      verified = await verifyBundle(bytes, label, { previous: meta?.identity, highest });
+    } catch (error) {
+      if (!(takeover && error instanceof KeysChangedError)) throw error;
+      verified = await verifyBundle(bytes, label, { previous: meta?.identity, highest, takeover });
+      await eraseAppData();
     }
+    say("Installing…");
+    const parsed = parseBundle(verified.inner);
+    await writeBundle(db, parsed, hash, verified.identity, {
+      swbn: bytes,
+      bundleHash: verified.bundleHash,
+      version: verified.version,
+      highest: verified.highest,
+    });
     db.close();
-    await go(event.origin, hash, primaryPath, cached, identity, path);
+    await go(event.origin, hash, parsed.primaryPath, meta?.hash === hash, verified.identity, path);
   } catch (error) {
     fail(event.origin, error);
   }

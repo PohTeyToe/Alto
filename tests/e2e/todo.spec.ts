@@ -11,15 +11,15 @@ test("runs the todo bundle, its routes survive reload", async ({ page }) => {
   // Rendered from the bundle; todos.json came through fetch().
   await expect(frame.getByText("Drop a bundle into appOS")).toBeVisible();
 
-  // The header shows where the app came from; the sandbox origin is only
-  // in the tooltip.
+  // The header says who the app is by; an unsigned file was signed here.
+  // The DID, file and origin are in the tooltip.
   const source = page.locator(".app-bar .app-source");
-  await expect(source).toHaveText("todo.wbn");
+  await expect(source).toHaveText("Made on this device");
   const origin = await source.getAttribute("data-sandbox-origin");
   expect(origin).toMatch(SANDBOX_ORIGIN_RE);
   await expect(source).toHaveAttribute(
     "title",
-    new RegExp(`^Origin: ${origin!.replace(/[.]/g, "\\.")}\\nOpened in \\d+ ms`),
+    new RegExp(`^DID: did:key:z6Mk\\w+\\nFrom: todo\\.wbn\\nOrigin: ${origin!.replace(/[.]/g, "\\.")}\\nOpened in \\d+ ms`),
   );
 
   // Lazy route: a separate ES module chunk.
@@ -62,7 +62,9 @@ test("home screen: icon from the manifest, App info and Remove", async ({ page }
   await expect(info).toBeVisible();
   await expect(info.getByText("todo.wbn")).toBeVisible();
   await expect(info.getByText(/KB$/)).toBeVisible();
-  await expect(info.getByText(SANDBOX_ORIGIN_RE)).toBeVisible();
+  await expect(info.getByText("Made on this device")).toBeVisible();
+  await expect(info.getByText(/^did:key:z6Mk\w+$/)).toBeVisible();
+  await expect(info.getByRole("button", { name: "Copy origin" })).toHaveAttribute("title", SANDBOX_ORIGIN_RE);
   await page.keyboard.press("Escape");
   await expect(info).toBeHidden();
 
@@ -93,7 +95,7 @@ test("dragging a file shows the drop overlay", async ({ page }) => {
 test("rejects files that are not Web Bundles", async ({ page }) => {
   await page.goto("/");
   await dropFile(page, "notes.txt", new TextEncoder().encode("hi"));
-  await expect(page.getByRole("status")).toHaveText(/Only Web Bundles/);
+  await expect(page.getByRole("status")).toHaveText(/Only app bundles/);
 });
 
 test("?install=<url> installs from a URL", async ({ page }) => {
@@ -107,7 +109,8 @@ test("?install=<url> installs from a URL", async ({ page }) => {
   await expect(
     page.frameLocator("iframe.app-frame").getByText("Drop a bundle into appOS"),
   ).toBeVisible();
-  await expect(page.locator(".app-bar .app-source")).toHaveText(url);
+  await expect(page.locator(".app-bar .app-source")).toHaveText("Made on this device");
+  await expect(page.locator(".app-bar .app-source")).toHaveAttribute("title", new RegExp(`From: ${url.replace(/[.]/g, "\\.")}`));
 
   await page.getByRole("link", { name: "← Apps" }).click();
   await icon.click({ button: "right" });

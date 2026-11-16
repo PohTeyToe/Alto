@@ -139,11 +139,11 @@ describe("integrity block", () => {
     expect(innerBundle(b64(vectors.wbn))).toEqual(b64(vectors.wbn));
   });
 
-  it("writes magic, version 32 00 00 00 and the webBundleId", async () => {
+  it("writes magic, version 2b (32 62 00 00) and the webBundleId", async () => {
     const out = await signBundle(wbn(), "todo.example.com", [await newSigner()]);
     const value = readCbor(out).value as unknown[];
     expect(value[0]).toEqual(MAGIC);
-    expect([...(value[1] as Uint8Array)]).toEqual([0x32, 0, 0, 0]);
+    expect([...(value[1] as Uint8Array)]).toEqual([0x32, 0x62, 0, 0]);
     expect(value[1]).toEqual(VERSION);
     expect((value[2] as Map<string, string>).get("webBundleId")).toBe("todo.example.com");
     expect([...out.subarray(0, 10)]).toEqual([0x84, 0x48, ...MAGIC]);
@@ -153,15 +153,18 @@ describe("integrity block", () => {
     expect(() => parseSignedBundle(wbn())).toThrow(/unsigned/);
     const block = (version: Uint8Array, sigs: unknown[]) =>
       new Uint8Array([...encodeCbor([MAGIC, version, new Map([["webBundleId", "a.b.c"]]), sigs as any]), ...wbn()]);
-    expect(() => parseSignedBundle(block(Uint8Array.from([0x31, 0x62, 0, 0]), [[new Map([["ed25519PublicKey", new Uint8Array(32)]]), new Uint8Array(64)]]))).toThrow(/version/);
+    const sig = [[new Map([["ed25519PublicKey", new Uint8Array(32)]]), new Uint8Array(64)]];
+    expect(() => parseSignedBundle(block(Uint8Array.from([0x31, 0x62, 0, 0]), sig))).toThrow(/version/);
+    // The explainer's "2\0\0\0" is not what implementations write; refused.
+    expect(() => parseSignedBundle(block(Uint8Array.from([0x32, 0, 0, 0]), sig))).toThrow(/version/);
     expect(() => parseSignedBundle(block(VERSION, []))).toThrow(/no signatures/);
-    expect(() => parseSignedBundle(block(VERSION, [[new Map([["rsaPublicKey", new Uint8Array(32)]]), new Uint8Array(64)]]))).toThrow(/exactly one public key/);
+    expect(() => parseSignedBundle(block(VERSION, [[new Map([["rsaPublicKey", new Uint8Array(32)]]), new Uint8Array(64)]]))).toThrow(/exactly one ed25519PublicKey/);
     expect(() => parseSignedBundle(block(VERSION, [[new Map([["ed25519PublicKey", new Uint8Array(31)]]), new Uint8Array(64)]]))).toThrow(/ed25519PublicKey/);
     const noId = new Uint8Array([...encodeCbor([MAGIC, VERSION, new Map(), []]), ...wbn()]);
     expect(() => parseSignedBundle(noId)).toThrow(/webBundleId/);
   });
 
-  it("ignores unknown signature attributes but signs over them", async () => {
+  it("refuses unknown signature attributes", async () => {
     const signer = await newSigner();
     const inner = wbn();
     const attrs = new Map<string, any>([["ed25519PublicKey", signer.key.raw], ["note", "x"]]);
@@ -172,9 +175,22 @@ describe("integrity block", () => {
       ...encodeCbor([MAGIC, VERSION, new Map([["webBundleId", "a.b.c"]]), [[attrs, sig]]]),
       ...inner,
     ]);
-    const parsed = parseSignedBundle(bytes);
-    expect(parsed.stripped).toEqual(stripped);
-    expect(await verifySignatures(parsed)).toHaveLength(1);
+    expect(() => parseSignedBundle(bytes)).toThrow(/exactly one/);
+  });
+
+  it("writes exactly what wbn-sign writes (known answer)", async () => {
+    const key = crypto.createPrivateKey({
+      key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), Buffer.from(vectors.ed25519Seed, "hex")]),
+      format: "der",
+      type: "pkcs8",
+    });
+    const pub = crypto.createPublicKey(key).export({ format: "jwk" }).x!;
+    const signer: Signer = {
+      key: { type: "ed25519", raw: new Uint8Array(Buffer.from(pub, "base64url")) },
+      sign: async (data) => new Uint8Array(crypto.sign(null, data, key)),
+    };
+    const ours = await signBundle(b64(vectors.wbn), "todo.example.com", [signer]);
+    expect(Buffer.from(ours).toString("base64")).toBe(vectors.ed25519Domain.swbn);
   });
 });
 

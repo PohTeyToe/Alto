@@ -5,6 +5,7 @@ export function DocsLayout() {
     <div className="docs">
       <aside className="docs-nav">
         <NavLink to="/docs/app-files">App files</NavLink>
+        <NavLink to="/docs/signing">Signing and identity</NavLink>
         <NavLink to="/docs/codex">Build with agents</NavLink>
         <NavLink to="/docs/hosting">Hosting</NavLink>
       </aside>

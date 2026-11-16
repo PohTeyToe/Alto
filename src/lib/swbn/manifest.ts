@@ -2,6 +2,12 @@
 // member (the standard "id" must stay a same-origin URL):
 //   "appos": { "did": "did:web:simonfarshid.com:apps:todo" }
 // When present, the signed bundle's webBundleId must equal it.
+//
+// The manifest's "version" (as in Isolated Web Apps: "1.2.3", up to four
+// dot-separated integers) protects against rollback: the sandbox remembers
+// the highest version each origin ran and refuses older ones. A missing
+// version counts as 0, so apps without one can be updated freely but give
+// no rollback protection.
 // No DOMParser: this runs in the sandbox's boot page, workers and Node.
 import { Bundle } from "wbn";
 
@@ -9,9 +15,16 @@ function pathOf(url: string, base = "/"): string {
   return new URL(url, new URL(base, "https://bundle.invalid/")).pathname;
 }
 
-/** The manifest's appos.did, read from a .wbn. Non-strings count as present
- * (and never match), so a malformed declaration can't be skipped. */
-export function manifestDid(wbn: Uint8Array): string | undefined {
+export interface ManifestInfo {
+  /** appos.did; non-strings are stringified so they never match a DID. */
+  did?: string;
+  /** "version", if present (validated by parseVersion). */
+  version?: string;
+}
+
+/** Reads the app's manifest from a .wbn: the <link rel=manifest>, else
+ * /manifest.webmanifest or /manifest.json. */
+export function readManifest(wbn: Uint8Array): ManifestInfo {
   const bundle = new Bundle(wbn);
   const byPath = new Map(bundle.urls.map((u) => [pathOf(u), u]));
   const text = (path: string) => {
@@ -32,13 +45,39 @@ export function manifestDid(wbn: Uint8Array): string | undefined {
   for (const path of candidates) {
     const json = text(path);
     if (json === undefined) continue;
+    let m: { appos?: { did?: unknown }; version?: unknown };
     try {
-      const appos = (JSON.parse(json) as { appos?: { did?: unknown } }).appos;
-      if (!appos || typeof appos !== "object" || !("did" in appos)) return undefined;
-      return typeof appos.did === "string" ? appos.did : JSON.stringify(appos.did);
+      m = JSON.parse(json);
     } catch {
       continue;
     }
+    if (!m || typeof m !== "object") continue;
+    const out: ManifestInfo = {};
+    if (m.appos && typeof m.appos === "object" && "did" in m.appos) {
+      out.did = typeof m.appos.did === "string" ? m.appos.did : JSON.stringify(m.appos.did);
+    }
+    if (m.version !== undefined) out.version = typeof m.version === "string" ? m.version : JSON.stringify(m.version);
+    return out;
   }
-  return undefined;
+  return {};
+}
+
+/** "1.2.3" -> [1, 2, 3]. Undefined if it is not 1–4 dot-separated integers. */
+export function parseVersion(v: string): number[] | undefined {
+  if (!/^(0|[1-9][0-9]{0,8})(\.(0|[1-9][0-9]{0,8})){0,3}$/.test(v)) return undefined;
+  return v.split(".").map(Number);
+}
+
+/** Compares versions; missing parts are 0 ("1" == "1.0"). */
+export function compareVersions(a: number[], b: number[]): number {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const d = (a[i] ?? 0) - (b[i] ?? 0);
+    if (d) return Math.sign(d);
+  }
+  return 0;
+}
+
+/** The manifest's appos.did, read from a .wbn. */
+export function manifestDid(wbn: Uint8Array): string | undefined {
+  return readManifest(wbn).did;
 }

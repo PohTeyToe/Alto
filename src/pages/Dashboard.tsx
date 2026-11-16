@@ -14,6 +14,7 @@ import {
   installFromUrl,
   listApps,
   onAppsChanged,
+  publisherLabel,
   removeApp,
   setAppOrder,
   sourceLabel,
@@ -325,6 +326,9 @@ function AppInfo({ app, onClose }: { app: AppSummary; onClose: () => void }) {
     ref.current?.showModal();
   }, []);
   const origin = sandboxOrigin(app.key);
+  const publisher = publisherLabel(app);
+  const identity = app.sandbox?.identity;
+  const [copied, setCopied] = useState(false);
   return (
     <dialog
       ref={ref}
@@ -337,8 +341,21 @@ function AppInfo({ app, onClose }: { app: AppSummary; onClose: () => void }) {
     >
       <div className="app-info-head">
         <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
-        <h2 id="app-info-title">{app.name}</h2>
+        <div>
+          <h2 id="app-info-title">{app.name}</h2>
+          <p className={`app-publisher${publisher.verified ? " verified" : ""}`}>{publisher.text}</p>
+        </div>
       </div>
+      {app.problem && (
+        <p className="error app-info-problem" role="alert">
+          {app.problem}
+        </p>
+      )}
+      {identity?.keysChanged && (
+        <p className="notice" role="status">
+          Keys changed: {app.bundleId} now lists different signing keys than when you installed it.
+        </p>
+      )}
       <dl>
         <dt>Source</dt>
         <dd>
@@ -348,9 +365,23 @@ function AppInfo({ app, onClose }: { app: AppSummary; onClose: () => void }) {
         <dd>{formatSize(app.size)}</dd>
         <dt>Installed</dt>
         <dd>{new Date(app.addedAt).toLocaleString()}</dd>
-        <dt>Origin</dt>
-        <dd>
-          <code>{origin}</code>
+        <dt>DID</dt>
+        <dd className="app-did">
+          <code title={`Origin: ${origin}`} data-origin={origin}>
+            {app.bundleId}
+          </code>
+          <button
+            type="button"
+            className="ghost small"
+            title={origin}
+            onClick={async () => {
+              await navigator.clipboard.writeText(origin).catch(() => {});
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            }}
+          >
+            {copied ? "Copied" : "Copy origin"}
+          </button>
         </dd>
       </dl>
       <form method="dialog">

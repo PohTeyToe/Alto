@@ -16,68 +16,75 @@ const req = (q: string) => new URL(`https://key--x.apps.auiusercontent.com/__app
 const WEB = (did: string) => `id=${encodeURIComponent(did)}`;
 
 describe("/__appos/did", () => {
-  it("fetches did:web documents with manual redirects", async () => {
-    const { fn, calls } = fetcher(() => Response.json({ id: "did:web:example.com" }));
+  const doc = (id: string) => Response.json({ id });
+
+  it("fetches did:web and did:plc documents, no redirects", async () => {
+    const { fn, calls } = fetcher((url) =>
+      doc(url.includes("plc.directory") ? "did:plc:ewvi7nxzyoun6zhxrhs64oiz" : url.includes("/apps/todo/") ? "did:web:example.com:apps:todo" : "did:web:example.com"),
+    );
     const res = await fetchDidDocument(req(WEB("did:web:example.com")), fn);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ id: "did:web:example.com" });
     expect(res.headers.get("cache-control")).toBe("public, max-age=60");
     expect(calls[0].url).toBe("https://example.com/.well-known/did.json");
-    await fetchDidDocument(req(WEB("did:web:example.com:apps:todo")), fn);
-    expect(calls[1].url).toBe("https://example.com/apps/todo/did.json");
-    await fetchDidDocument(req(WEB("did:web:example.com%3A8443")), fn);
-    expect(calls[2].url).toBe("https://example.com:8443/.well-known/did.json");
-    await fetchDidDocument(req(WEB("did:plc:ewvi7nxzyoun6zhxrhs64oiz")), fn);
-    expect(calls[3].url).toBe("https://plc.directory/did:plc:ewvi7nxzyoun6zhxrhs64oiz");
-    expect(calls[0].init?.redirect).toBe("manual");
+    expect(calls[0].init?.redirect).toBe("error");
     expect(calls[0].init?.signal).toBeInstanceOf(AbortSignal);
+    expect((await fetchDidDocument(req(WEB("did:web:example.com:apps:todo")), fn)).status).toBe(200);
+    expect(calls[1].url).toBe("https://example.com/apps/todo/did.json");
+    expect((await fetchDidDocument(req(WEB("did:plc:ewvi7nxzyoun6zhxrhs64oiz")), fn)).status).toBe(200);
+    expect(calls[2].url).toBe("https://plc.directory/did:plc:ewvi7nxzyoun6zhxrhs64oiz");
   });
 
-  it("refuses unsupported DIDs without fetching", async () => {
+  it("refuses unsupported and non-canonical DIDs without fetching", async () => {
     const { fn, calls } = fetcher(() => Response.json({}));
-    for (const d of ["", "did:web:localhost", "did:web:1.2.3.4", "did:web:a.com%2F@evil.com", "did:web:evil.com#x", "did:key:z6MkiTBz1ymuepAQ4HEHYSF1H8quG5GLVVQR3djdX3mDooWp", "example.com", "did:web:a.com:..:x"]) {
+    for (const d of [
+      "",
+      "did:web:localhost",
+      "did:web:1.2.3.4",
+      "did:web:example.com%3A8443",
+      "did:web:printer.local",
+      "did:web:a.com%2F@evil.com",
+      "did:web:evil.com#x",
+      "did:web:Example.com",
+      "did:key:z6MkiTBz1ymuepAQ4HEHYSF1H8quG5GLVVQR3djdX3mDooWp",
+      "example.com",
+      "did:web:a.com:..:x",
+    ]) {
       expect((await fetchDidDocument(req(WEB(d)), fn)).status, d).toBe(400);
     }
     expect(calls).toHaveLength(0);
   });
 
-  it("follows same-host https redirects only", async () => {
-    const same = fetcher((url) =>
-      url.endsWith("/did.json")
-        ? new Response(null, { status: 301, headers: { location: "/.well-known/did-v2.json" } })
-        : Response.json({ ok: 1 }),
-    );
-    expect((await fetchDidDocument(req(WEB("did:web:example.com")), same.fn)).status).toBe(200);
-    expect(same.calls[1].url).toBe("https://example.com/.well-known/did-v2.json");
-
-    for (const location of ["https://evil.com/x.json", "http://example.com/.well-known/did.json", "https://example.com:444/x"]) {
-      const other = fetcher(() => new Response(null, { status: 302, headers: { location } }));
-      const res = await fetchDidDocument(req(WEB("did:web:example.com")), other.fn);
-      expect(res.status, location).toBe(502);
-      expect(other.calls).toHaveLength(1);
-    }
-
-    const loop = fetcher(() => new Response(null, { status: 302, headers: { location: "/again" } }));
-    expect((await fetchDidDocument(req(WEB("did:web:example.com")), loop.fn)).status).toBe(502);
-    expect(loop.calls.length).toBe(4);
-  });
-
-  it("caps the body at 64 KB and requires JSON", async () => {
-    const big = fetcher(() => new Response("x".repeat(70 * 1024)));
-    expect((await fetchDidDocument(req(WEB("did:web:example.com")), big.fn)).status).toBe(502);
-    const declared = fetcher(() => new Response("{}", { headers: { "content-length": "999999" } }));
-    expect((await fetchDidDocument(req(WEB("did:web:example.com")), declared.fn)).status).toBe(502);
-    const notJson = fetcher(() => new Response("<html>"));
-    expect((await fetchDidDocument(req(WEB("did:web:example.com")), notJson.fn)).status).toBe(502);
-  });
-
-  it("says 404 for a missing file and 502 when the publisher fails", async () => {
-    expect((await fetchDidDocument(req(WEB("did:web:example.com")), fetcher(() => new Response("", { status: 404 })).fn)).status).toBe(404);
-    expect((await fetchDidDocument(req(WEB("did:web:example.com")), fetcher(() => new Response("", { status: 500 })).fn)).status).toBe(502);
-    const throws = async () => {
-      throw new TypeError("network");
+  it("does not follow redirects", async () => {
+    const thrown = async () => {
+      throw new TypeError("redirect mode is set to error");
     };
-    expect((await fetchDidDocument(req(WEB("did:web:example.com")), throws)).status).toBe(502);
+    expect((await fetchDidDocument(req(WEB("did:web:example.com")), thrown)).status).toBe(502);
+    // A fetcher that returns the 3xx anyway is refused too.
+    const redirect = fetcher(() => new Response(null, { status: 302, headers: { location: "https://example.com/x" } }));
+    expect((await fetchDidDocument(req(WEB("did:web:example.com")), redirect.fn)).status).toBe(502);
+  });
+
+  it("requires a JSON content type, 64 KB at most, and the right id", async () => {
+    const id = "did:web:example.com";
+    const html = fetcher(() => new Response(JSON.stringify({ id }), { headers: { "content-type": "text/html" } }));
+    expect((await fetchDidDocument(req(WEB(id)), html.fn)).status).toBe(502);
+    const didJson = fetcher(() => new Response(JSON.stringify({ id }), { headers: { "content-type": "application/did+json" } }));
+    expect((await fetchDidDocument(req(WEB(id)), didJson.fn)).status).toBe(200);
+    const big = fetcher(() => new Response(JSON.stringify({ id, pad: "x".repeat(70 * 1024) }), { headers: { "content-type": "application/json" } }));
+    expect((await fetchDidDocument(req(WEB(id)), big.fn)).status).toBe(502);
+    const declared = fetcher(() => new Response("{}", { headers: { "content-type": "application/json", "content-length": "999999" } }));
+    expect((await fetchDidDocument(req(WEB(id)), declared.fn)).status).toBe(502);
+    const notJson = fetcher(() => new Response("<html>", { headers: { "content-type": "application/json" } }));
+    expect((await fetchDidDocument(req(WEB(id)), notJson.fn)).status).toBe(502);
+    const other = fetcher(() => doc("did:web:evil.com"));
+    expect((await fetchDidDocument(req(WEB(id)), other.fn)).status).toBe(422);
+  });
+
+  it("says 404 for a missing document and 502 when the publisher fails", async () => {
+    const id = WEB("did:web:example.com");
+    expect((await fetchDidDocument(req(id), fetcher(() => new Response("", { status: 404 })).fn)).status).toBe(404);
+    expect((await fetchDidDocument(req(id), fetcher(() => new Response("", { status: 500 })).fn)).status).toBe(502);
   });
 });
 

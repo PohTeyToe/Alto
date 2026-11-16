@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
-import { getApp, onAppsChanged, sourceLabel, type InstalledApp } from "../lib/apps";
+import { getApp, onAppsChanged, publisherLabel, sourceLabel, type InstalledApp, type VerifiedSummary } from "../lib/apps";
 import { launch, sandboxOrigin, type OpenTiming } from "../lib/sandbox";
 
 export function AppView() {
   const { id } = useParams();
   const [app, setApp] = useState<InstalledApp | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | undefined>(undefined);
+  const [takeover, setTakeover] = useState(false);
   const [generation, setGeneration] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [timing, setTiming] = useState<OpenTiming | null>(null);
+  const [identity, setIdentity] = useState<VerifiedSummary | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
@@ -26,16 +29,26 @@ export function AppView() {
   useEffect(() => {
     if (!app || !frame.current) return;
     setError(null);
+    setErrorCode(undefined);
     setLoaded(false);
     setTiming(null);
+    setIdentity(null);
+    const run = takeover;
+    setTakeover(false);
     return launch(frame.current, app, {
-      onError: setError,
+      onError: (message, code) => {
+        setError(message);
+        setErrorCode(code);
+      },
       onAppLoaded: (t) => {
         setTiming(t);
         setLoaded(true);
       },
       onHide: () => setLoaded(false),
-    });
+      onIdentity: setIdentity,
+    }, { takeover: run });
+    // `takeover` is read once per launch; a generation bump starts it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app, generation]);
 
   if (app === null) {
@@ -45,6 +58,10 @@ export function AppView() {
       </div>
     );
   }
+
+  // The identity this open verified wins over what was stored before.
+  const verified = identity ?? app?.sandbox?.identity;
+  const publisher = app ? publisherLabel({ ...app, verifiedId: verified?.id }) : undefined;
 
   return (
     <div className="app-view">
@@ -57,7 +74,10 @@ export function AppView() {
           <code
             className="muted app-source"
             title={[
+              `DID: ${app.bundleId}`,
+              `From: ${sourceLabel(app)}`,
               `Origin: ${sandboxOrigin(app.key)}`,
+              verified?.keysChanged && "Keys changed since install",
               timing && `Opened in ${timing.ms} ms (${timing.path})`,
             ]
               .filter(Boolean)
@@ -66,11 +86,23 @@ export function AppView() {
             data-open-ms={timing?.ms}
             data-open-path={timing?.path}
           >
-            {sourceLabel(app)}
+            {publisher?.text}
           </code>
         )}
         <span className="spacer" />
         {error && <span className="error">{error}</span>}
+        {errorCode === "keys-changed" && (
+          <button
+            className="ghost danger"
+            onClick={() => {
+              if (!confirm(`Replace ${app?.name ?? "this app"} with the version signed by the new key? Its data on this device will be erased.`)) return;
+              setTakeover(true);
+              setGeneration((g) => g + 1);
+            }}
+          >
+            Replace and erase data
+          </button>
+        )}
         <button className="ghost" onClick={() => setGeneration((g) => g + 1)}>
           Restart
         </button>

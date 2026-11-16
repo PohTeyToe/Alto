@@ -79,10 +79,12 @@ export interface PublisherInfo {
  * whose key is here (or came from `appos push` here), else "Unverified
  * publisher".
  */
-export function publisherLabel(app: Pick<AppSummary, "bundleId" | "signedHere" | "source" | "sandbox">): PublisherInfo {
+export function publisherLabel(
+  app: Pick<AppSummary, "bundleId" | "signedHere" | "source" | "sandbox"> & { verifiedId?: string },
+): PublisherInfo {
   const did = parseDid(app.bundleId);
   if (did && did.method !== "key") {
-    const verified = app.sandbox?.identity?.id === app.bundleId;
+    const verified = (app.verifiedId ?? app.sandbox?.identity?.id) === app.bundleId;
     const who = did.method === "web" ? did.host : did.id;
     return { text: `by ${who}${verified ? " ✓" : ""}`, verified };
   }

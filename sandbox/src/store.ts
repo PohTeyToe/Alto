@@ -10,11 +10,20 @@ export interface StoredResponse {
 }
 
 export interface BundleMeta {
-  /** SHA-256 of the .swbn the parent sent. */
+  /** SHA-256 of the .swbn the parent sent (the parent's cache key). */
   hash: string;
+  /** SHA-512 of the inner .wbn, hex: the key of the stored .swbn in BUNDLES. */
+  bundleHash: string;
   primaryPath: string;
+  /** The manifest version, "0" if none. */
+  version: string;
   /** Who signed the stored bundle, checked against this origin's label. */
   identity: VerifiedIdentity;
+}
+
+/** The highest manifest version this origin has run, kept across updates. */
+export interface Highest {
+  version: string;
 }
 
 export interface ParsedBundle {
@@ -25,7 +34,10 @@ export interface ParsedBundle {
 const DB_NAME = "appos-sandbox";
 const RESPONSES = "responses";
 const META = "meta";
+/** Signed bundles (.swbn bytes) keyed by the SHA-512 of their inner .wbn. */
+const BUNDLES = "bundles";
 const META_KEY = "current";
+const HIGHEST_KEY = "highest";
 
 /** Maps a bundle URL (relative or absolute) to the path it is served at. */
 export function urlToPath(url: string): string {
@@ -76,8 +88,9 @@ function done(tx: IDBTransaction): Promise<void> {
 }
 
 /**
- * Version 2 stores only verified, signed bundles. Version 1 held unsigned
- * ones, so upgrading drops them; appOS sends the bundle again on next open.
+ * Version 2 stores only verified, signed bundles, and the bundle itself so
+ * it can be checked again. Version 1 held unsigned ones, so upgrading drops
+ * them; appOS sends the bundle again on next open.
  */
 export function openStore(): Promise<IDBDatabase> {
   const open = indexedDB.open(DB_NAME, 2);
@@ -85,12 +98,28 @@ export function openStore(): Promise<IDBDatabase> {
     if (e.oldVersion < 1) {
       open.result.createObjectStore(RESPONSES, { keyPath: "path" });
       open.result.createObjectStore(META);
-    } else if (e.oldVersion < 2) {
+    } else {
       open.transaction!.objectStore(RESPONSES).clear();
       open.transaction!.objectStore(META).clear();
     }
+    open.result.createObjectStore(BUNDLES);
   };
   return req(open);
+}
+
+export async function sha512Hex(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-512", bytes as BufferSource);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** The stored .swbn for the current bundle. */
+export async function readSignedBundle(db: IDBDatabase, bundleHash: string): Promise<Uint8Array | undefined> {
+  const value = await req(db.transaction(BUNDLES).objectStore(BUNDLES).get(bundleHash));
+  return value instanceof Uint8Array ? value : undefined;
+}
+
+export async function readHighest(db: IDBDatabase): Promise<Highest | undefined> {
+  return req(db.transaction(META).objectStore(META).get(HIGHEST_KEY));
 }
 
 export async function readMeta(
@@ -99,7 +128,7 @@ export async function readMeta(
   const meta = (await req(db.transaction(META).objectStore(META).get(META_KEY))) as
     | BundleMeta
     | undefined;
-  return meta?.identity ? meta : undefined;
+  return meta?.identity && meta.bundleHash ? meta : undefined;
 }
 
 /** Updates the stored identity (after a re-check), keeping the bundle. */
@@ -111,11 +140,15 @@ export async function writeIdentity(db: IDBDatabase, identity: VerifiedIdentity)
   return done(tx);
 }
 
-/** Forgets the stored bundle, e.g. when its publisher no longer vouches for it. */
+/**
+ * Forgets the stored bundle, e.g. when its DID stops listing the key. The
+ * highest version seen stays, so an older bundle can't come back.
+ */
 export async function clearBundle(db: IDBDatabase): Promise<void> {
-  const tx = db.transaction([RESPONSES, META], "readwrite");
+  const tx = db.transaction([RESPONSES, META, BUNDLES], "readwrite");
   tx.objectStore(RESPONSES).clear();
-  tx.objectStore(META).clear();
+  tx.objectStore(META).delete(META_KEY);
+  tx.objectStore(BUNDLES).clear();
   return done(tx);
 }
 
@@ -125,15 +158,24 @@ export async function writeBundle(
   parsed: ParsedBundle,
   hash: string,
   identity: VerifiedIdentity,
+  signed: { swbn: Uint8Array; bundleHash: string; version: string; highest: string },
 ): Promise<void> {
-  const tx = db.transaction([RESPONSES, META], "readwrite");
+  const tx = db.transaction([RESPONSES, META, BUNDLES], "readwrite");
   const responses = tx.objectStore(RESPONSES);
   responses.clear();
   for (const record of parsed.records) responses.put(record);
-  tx.objectStore(META).put(
-    { hash, primaryPath: parsed.primaryPath, identity } satisfies BundleMeta,
-    META_KEY,
-  );
+  const bundles = tx.objectStore(BUNDLES);
+  bundles.clear();
+  bundles.put(signed.swbn, signed.bundleHash);
+  const meta: BundleMeta = {
+    hash,
+    bundleHash: signed.bundleHash,
+    primaryPath: parsed.primaryPath,
+    version: signed.version,
+    identity,
+  };
+  tx.objectStore(META).put(meta, META_KEY);
+  tx.objectStore(META).put({ version: signed.highest } satisfies Highest, HIGHEST_KEY);
   return done(tx);
 }
 

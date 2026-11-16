@@ -36,6 +36,8 @@ const ID: VerifiedIdentity = {
   verifiedAt: 0,
 };
 
+const SIGNED = { swbn: new Uint8Array([1]), bundleHash: "bh", version: "1", highest: "1" };
+
 beforeEach(() => {
   indexedDB = new IDBFactory();
 });
@@ -65,8 +67,8 @@ describe("bundle → IndexedDB → response", () => {
 
   it("serves stored responses with status, headers and body", async () => {
     const db = await openStore();
-    await writeBundle(db, parseBundle(makeBundle()), "h1", ID);
-    expect(await readMeta(db)).toEqual({ hash: "h1", primaryPath: "/", identity: ID });
+    await writeBundle(db, parseBundle(makeBundle()), "h1", ID, SIGNED);
+    expect(await readMeta(db)).toEqual({ hash: "h1", bundleHash: "bh", primaryPath: "/", version: "1", identity: ID });
 
     const rec = await lookup(db, "/data.json", { navigate: false });
     const res = toResponse(rec!);
@@ -81,7 +83,7 @@ describe("bundle → IndexedDB → response", () => {
 
   it("falls back to the primary document for navigations only", async () => {
     const db = await openStore();
-    await writeBundle(db, parseBundle(makeBundle()), "h1", ID);
+    await writeBundle(db, parseBundle(makeBundle()), "h1", ID, SIGNED);
 
     const nav = await lookup(db, "/about", { navigate: true });
     expect(nav?.path).toBe("/");
@@ -92,11 +94,11 @@ describe("bundle → IndexedDB → response", () => {
 
   it("replaces the previous bundle", async () => {
     const db = await openStore();
-    await writeBundle(db, parseBundle(makeBundle()), "h1", ID);
+    await writeBundle(db, parseBundle(makeBundle()), "h1", ID, SIGNED);
     const b = new BundleBuilder("b2");
     b.addExchange("/", 200, { "content-type": "text/html" }, "new");
     b.setPrimaryURL("/");
-    await writeBundle(db, parseBundle(b.createBundle()), "h2", ID);
+    await writeBundle(db, parseBundle(b.createBundle()), "h2", ID, SIGNED);
 
     expect(await lookup(db, "/data.json", { navigate: false })).toBeUndefined();
     expect(await toResponse((await lookup(db, "/", { navigate: true }))!).text()).toBe("new");
