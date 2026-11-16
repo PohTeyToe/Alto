@@ -68,17 +68,17 @@ test("the dashboard has no docs; the Docs app installs from its release feed", a
   await frame.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Cloud backends" }).evaluate((a) => (a as HTMLElement).click());
   const menu = frame.getByRole("button", { name: "Pages" });
   await expect(menu).toBeVisible();
-  await expect(frame.getByRole("link", { name: "Hosting" })).not.toBeInViewport();
+  await expect(frame.getByRole("link", { name: "Hosting", exact: true })).not.toBeInViewport();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/docs-phone.png` });
   await menu.click();
-  await expect(frame.getByRole("link", { name: "Hosting" })).toBeInViewport();
+  await expect(frame.getByRole("link", { name: "Hosting", exact: true })).toBeInViewport();
   if (SHOTS) {
     await page.waitForTimeout(400); // the drawer's slide-in
     await page.screenshot({ path: `${SHOTS}/docs-phone-menu.png` });
   }
-  await frame.getByRole("link", { name: "Hosting" }).click();
+  await frame.getByRole("link", { name: "Hosting", exact: true }).click();
   await expect(frame.getByRole("heading", { level: 1, name: "Hosting" })).toBeVisible();
-  await expect(frame.getByRole("link", { name: "Hosting" })).not.toBeInViewport();
+  await expect(frame.getByRole("link", { name: "Hosting", exact: true })).not.toBeInViewport();
   // Nothing scrolls sideways.
   expect(await frame.locator("body").evaluate((b) => b.scrollWidth <= innerWidth)).toBe(true);
 });
