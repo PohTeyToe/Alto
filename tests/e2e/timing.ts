@@ -16,7 +16,8 @@ declare global {
 export async function installTimingProbes(page: Page) {
   await page.addInitScript(() => {
     const now = () => performance.timeOrigin + performance.now();
-    if (location.port === "10032" || location.port === "10042") {
+    // Framed means the sandbox, on whatever origin it runs.
+    if (window.top !== window) {
       const check = () => {
         if (window.__apposAddAt) return true;
         const button = [...document.querySelectorAll("button")].find(
@@ -47,7 +48,7 @@ export async function timeOpen(page: Page, appName: string): Promise<number> {
   const frame = page.frameLocator("iframe.app-frame");
   await frame.getByRole("button", { name: "Add" }).waitFor({ state: "visible" });
   const clickAt = await page.evaluate(() => window.__apposClickAt!);
-  const app = page.frames().find((f) => f !== page.mainFrame() && /:100[34]2\//.test(f.url()))!;
+  const app = page.frames().find((f) => f.parentFrame() === page.mainFrame())!;
   const addAt = await app.evaluate(() => window.__apposAddAt!);
   return Math.round(addAt - clickAt);
 }

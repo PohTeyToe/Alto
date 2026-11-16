@@ -197,7 +197,7 @@ describe("dev app tools", () => {
 
 describe("WebMCP registration", () => {
   it("uses registerTool with an abort signal, wrapping execute", async () => {
-    const registered: { name: string; execute: (i: object) => Promise<unknown> }[] = [];
+    const registered: { name: string; execute: (i: Record<string, unknown>) => Promise<unknown> }[] = [];
     let signal: AbortSignal | undefined;
     const mc = {
       registerTool: (tool: (typeof registered)[number], opts?: { signal?: AbortSignal }) => {

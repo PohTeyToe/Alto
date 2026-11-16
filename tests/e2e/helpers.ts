@@ -9,8 +9,24 @@ export const TODO_WBN = resolve(import.meta.dirname, "../../examples/todo.wbn");
 export const PORT = process.env.APPOS_PORT ?? "10031";
 export const SANDBOX_PORT = process.env.APPOS_SANDBOX_PORT ?? "10032";
 export const DASHBOARD = `http://localhost:${PORT}`;
-/** Matches a per-app localhost sandbox origin. */
-export const SANDBOX_ORIGIN_RE = new RegExp(`^http://[a-z2-7]+\\.localhost:${SANDBOX_PORT}$`);
+/**
+ * The dashboard's sandbox origin template, when it runs against a deployed
+ * sandbox: VITE_APPOS_SANDBOX_ORIGIN='https://{key}.apps.auiusercontent.com'.
+ */
+const TEMPLATE = process.env.VITE_APPOS_SANDBOX_ORIGIN;
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+/** Matches a per-app sandbox origin. */
+export const SANDBOX_ORIGIN_RE = TEMPLATE
+  ? new RegExp(`^${TEMPLATE.split("{key}").map(escape).join("[a-z2-7]+")}$`)
+  : new RegExp(`^http://[a-z2-7]+\\.localhost:${SANDBOX_PORT}$`);
+/** Matches any URL on a sandbox origin, optionally at a path pattern. */
+export function sandboxUrlRe(path = "(/.*)?"): RegExp {
+  return new RegExp(SANDBOX_ORIGIN_RE.source.replace(/\$$/, `${path}$`));
+}
+/** A sandbox origin to load the boot page from directly. */
+export const SANDBOX_BASE = TEMPLATE
+  ? TEMPLATE.replace("{key}", "test")
+  : `http://localhost:${SANDBOX_PORT}`;
 
 /** Drops a file on the page the way a user would, through drag events. */
 export async function dropFile(page: Page, name: string, bytes: Uint8Array) {

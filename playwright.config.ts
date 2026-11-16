@@ -12,6 +12,12 @@ export default defineConfig({
   testDir: "tests/e2e",
   timeout: 30_000,
   use: { baseURL: `http://localhost:${port}`, ...devices["Desktop Chrome"] },
+  projects: [
+    { name: "main", testIgnore: /dev\.spec\.ts$/ },
+    // Every open dashboard connects to the dev relay, and pushes and MCP
+    // calls go to the newest one. These tests run alone, after the rest.
+    { name: "relay", testMatch: /dev\.spec\.ts$/, dependencies: ["main"], workers: 1 },
+  ],
   webServer: [
     {
       command: custom

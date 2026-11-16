@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { inflateSync } from "node:zlib";
-import { SANDBOX_PORT, installByDrop } from "./helpers";
+import { SANDBOX_BASE, installByDrop, sandboxUrlRe } from "./helpers";
 const WHITE = "rgb(255, 255, 255)";
 
 /** RGB of a 1x1 PNG. With a single pixel every PNG filter is a no-op. */
@@ -33,7 +33,7 @@ async function sample(page: Page) {
   }
   const styles: { url: string; background: string }[] = [];
   for (const frame of page.frames()) {
-    if (!frame.url().includes(`:${SANDBOX_PORT}`)) continue;
+    if (!sandboxUrlRe().test(frame.url())) continue;
     const background = await frame
       .evaluate(() => {
         // The canvas takes the root's background, or the body's if the root has none.
@@ -51,7 +51,7 @@ async function sample(page: Page) {
 test("opening an app in dark mode never paints white", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   // Slow the boot script down so the boot phase is long enough to sample.
-  await page.route(new RegExp(`:${SANDBOX_PORT}/__appos/assets/boot-.*\\.js$`), async (route) => {
+  await page.route(sandboxUrlRe("/__appos/assets/boot-.*\\.js"), async (route) => {
     await new Promise((r) => setTimeout(r, 600));
     await route.continue();
   });
@@ -92,7 +92,7 @@ test("opening an app in dark mode never paints white", async ({ page }) => {
 
 test("the boot page is dark on its own in dark mode", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto(`http://localhost:${SANDBOX_PORT}/__appos/boot.html`);
+  await page.goto(`${SANDBOX_BASE}/__appos/boot.html`);
   const bg = await page.evaluate(
     () => getComputedStyle(document.documentElement).backgroundColor,
   );
