@@ -121,6 +121,134 @@ test.describe("desktop", () => {
   });
 });
 
+/** Each reorderable cell's centre and size, before any drag. */
+async function slots(page: Page) {
+  return page.locator(".app-grid > li[data-id]").evaluateAll((lis) =>
+    lis.map((li) => {
+      const r = li.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
+    }),
+  );
+}
+
+/**
+ * The order the grid shows mid-drag: every resting icon sits in the slot
+ * nearest to it (transforms included), the dragged one takes the free slot.
+ */
+async function shownOrder(page: Page, base: { x: number; y: number }[]) {
+  return page.locator(".app-grid > li[data-id]").evaluateAll((lis, base) => {
+    const out: (string | null)[] = base.map(() => null);
+    let dragged = "";
+    for (const li of lis) {
+      const label = li.querySelector(".app-label")?.textContent ?? "";
+      if (li.classList.contains("is-dragging")) {
+        dragged = label;
+        continue;
+      }
+      const r = li.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const cy = r.top + r.height / 2;
+      let best = 0;
+      base.forEach((s, i) => {
+        if (Math.hypot(s.x - cx, s.y - cy) < Math.hypot(base[best].x - cx, base[best].y - cy)) best = i;
+      });
+      out[best] = label;
+    }
+    out[out.indexOf(null)] = dragged;
+    return out;
+  }, base);
+}
+
+/**
+ * Drags `name` to slot `to` the way a hand does: straight through every icon
+ * on the way and over the target's middle, then rests just off its middle.
+ * Returns the order shown mid-drag and the order after the drop.
+ */
+async function dragToSlot(page: Page, name: string, to: number) {
+  const base = await slots(page);
+  const from = base[(await labels(page)).indexOf(name)];
+  const target = base[to];
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(target.x, target.y, { steps: 16 });
+  await page.mouse.move(target.x, target.y + target.h * 0.3, { steps: 4 });
+  await page.waitForTimeout(450); // the others slide, and finish sliding
+  const live = await shownOrder(page, base);
+  await page.mouse.up();
+  await settled(page);
+  await expect(page.locator(".folder-icon")).toHaveCount(0);
+  return { live, after: await labels(page) };
+}
+
+test.describe("grid", () => {
+  // A phone's four columns, so six apps wrap onto a second row.
+  test.use({ viewport: { width: 390, height: 800 } });
+
+  const six = ["Todo", "Notes", "Weather", "Mail", "Maps", "Music"];
+
+  test("forward and backward by one and two: the drop lands where the preview showed", async ({ page }) => {
+    await installApps(page, six.slice(1));
+    const base = await slots(page);
+    expect(base[3].y).toBe(base[0].y);
+    expect(base[4].y).toBeGreaterThan(base[0].y);
+
+    // Forward by one.
+    let r = await dragToSlot(page, "Todo", 1);
+    expect(r.after).toEqual(["Notes", "Todo", "Weather", "Mail", "Maps", "Music"]);
+    expect(r.live).toEqual(r.after);
+    // Backward by one.
+    r = await dragToSlot(page, "Todo", 0);
+    expect(r.after).toEqual(six);
+    expect(r.live).toEqual(r.after);
+    // Forward by two.
+    r = await dragToSlot(page, "Todo", 2);
+    expect(r.after).toEqual(["Notes", "Weather", "Todo", "Mail", "Maps", "Music"]);
+    expect(r.live).toEqual(r.after);
+    // Backward by two.
+    r = await dragToSlot(page, "Todo", 0);
+    expect(r.after).toEqual(six);
+    expect(r.live).toEqual(r.after);
+
+    await page.reload();
+    await expect(icon(page, "Music")).toBeVisible();
+    expect(await labels(page)).toEqual(six);
+  });
+
+  test("across a row wrap, both ways, and onto the last slot", async ({ page }) => {
+    await installApps(page, six.slice(1));
+
+    // Row 1 to row 2.
+    let r = await dragToSlot(page, "Notes", 4);
+    expect(r.after).toEqual(["Todo", "Weather", "Mail", "Maps", "Notes", "Music"]);
+    expect(r.live).toEqual(r.after);
+    // Row 2 back to row 1.
+    r = await dragToSlot(page, "Maps", 1);
+    expect(r.after).toEqual(["Todo", "Maps", "Weather", "Mail", "Notes", "Music"]);
+    expect(r.live).toEqual(r.after);
+    // The last slot.
+    r = await dragToSlot(page, "Todo", 5);
+    expect(r.after).toEqual(["Maps", "Weather", "Mail", "Notes", "Music", "Todo"]);
+    expect(r.live).toEqual(r.after);
+    // And from the last slot to the first.
+    r = await dragToSlot(page, "Todo", 0);
+    expect(r.after).toEqual(["Todo", "Maps", "Weather", "Mail", "Notes", "Music"]);
+    expect(r.live).toEqual(r.after);
+  });
+
+  test("resting on an icon's middle still makes a folder", async ({ page }) => {
+    await installApps(page, ["Notes", "Weather"]);
+    const base = await slots(page);
+    await page.mouse.move(base[2].x, base[2].y);
+    await page.mouse.down();
+    // Through Notes on the way, then rest on Todo.
+    await page.mouse.move(base[0].x, base[0].y, { steps: 16 });
+    await expect(page.locator("li.is-drop-target")).toHaveCount(1, { timeout: 2000 });
+    await page.mouse.up();
+    await expect(page.locator(".folder-icon")).toHaveCount(1);
+    expect(await labels(page)).toEqual(["Folder", "Notes"]);
+  });
+});
+
 test.describe("touch", () => {
   test.use({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
 

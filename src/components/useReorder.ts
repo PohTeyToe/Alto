@@ -7,6 +7,8 @@ const MOUSE_SLOP = 4;
 const TOUCH_SLOP = 10;
 /** Time for a dropped icon to glide into its slot. Matches the CSS. */
 const SETTLE_MS = 180;
+/** Time for the other icons to slide to a new preview slot. Matches the CSS. */
+const SLIDE_MS = 200;
 /** With drop-into: how long the icon waits in a new slot before the others slide. */
 const SHIFT_MS = 150;
 /** How long the icon must rest over another icon's middle to drop into it. */
@@ -45,7 +47,11 @@ interface Gesture {
   scroll0: number;
   /** Strip mode: the auto-scroll animation frame. */
   raf?: number;
-  /** Drop-into: the slot the icon will slide to once it rests (SHIFT_MS). */
+  /**
+   * Drop-into: the slot the icon is over but the others haven't slid for
+   * yet. They slide once it rests there (SHIFT_MS, while `shiftTimer` runs),
+   * or never while it's over an icon's middle. A drop lands here either way.
+   */
   pending?: number;
   shiftTimer?: number;
   /** Drop-into: the icon under the dragged one's middle, and the one it will drop into. */
@@ -106,6 +112,8 @@ export function useReorder<T>(options: ReorderOptions<T>) {
 
   const [api] = useState(() => {
     const item = (id: string) => opts.current.items.find((i) => opts.current.getId(i) === id);
+    /** The item in grid cell `i`. Cells and items differ when an item renders nothing. */
+    const itemAt = (s: Gesture, i: number) => item(s.lis[i]?.dataset.id ?? "");
 
     function lift() {
       const s = gesture.current;
@@ -245,40 +253,34 @@ export function useReorder<T>(options: ReorderOptions<T>) {
         s.lis[s.from].classList.toggle("is-leaving", out);
       }
 
-      // The slot nearest the icon's centre is where it would land.
+      // The slot nearest the icon's centre is where it would land. The same
+      // slot is shown while dragging and committed on drop, in either direction.
       const cx = left + self.w / 2;
       const cy = top + self.h / 2;
-      let best = s.to;
-      let bestDist = Infinity;
-      s.slots.forEach((slot, i) => {
-        const d = (slot.x + slot.w / 2 - cx) ** 2 + (slot.y + slot.h / 2 - cy) ** 2;
-        if (d < bestDist) {
-          bestDist = d;
-          best = i;
-        }
-      });
+      const best = nearest(s, cx, cy);
       const o = opts.current;
       if (!o.onDropInto) {
-        if (best !== s.to) {
-          s.to = best;
-          layout(s);
-        }
+        if (best !== s.to) slideTo(s, best);
         return;
       }
       // Over another icon's middle: hold still to drop into it; nothing slides.
       const shown = orderFor(s)[best];
       const slot = s.slots[best];
+      const moved = itemAt(s, s.from);
+      const target = itemAt(s, shown);
       const middle =
         !out &&
         shown !== s.from &&
+        moved !== undefined &&
+        target !== undefined &&
         Math.abs(slot.x + slot.w / 2 - cx) < slot.w * MIDDLE &&
         Math.abs(slot.y + slot.h / 2 - cy) < slot.h * MIDDLE &&
-        (o.canDropInto?.(o.items[s.from], o.items[shown]) ?? true);
+        (o.canDropInto?.(moved, target) ?? true);
       if (middle) {
-        // Nothing slides yet, but a drop before the hold completes still
-        // lands here (a quick drag reorders).
-        clearTimeout(s.shiftTimer);
-        s.pending = best === s.to ? undefined : best;
+        // Nothing slides, but a drop before the hold completes still lands
+        // in this slot (a quick drag reorders).
+        cancelShift(s);
+        if (best !== s.to) s.pending = best;
         if (s.candidate !== shown) {
           setInto(s, undefined);
           s.candidate = shown;
@@ -291,20 +293,46 @@ export function useReorder<T>(options: ReorderOptions<T>) {
         setInto(s, undefined);
       }
       // A new slot: the others slide once the icon rests there a moment, so
-      // it can reach an icon's middle before that icon moves away.
+      // it can reach an icon's middle before that icon moves away. Leaving a
+      // middle starts the wait again, so passing over an icon never cancels it.
       if (best === s.to) {
-        clearTimeout(s.shiftTimer);
-        s.pending = undefined;
-      } else if (s.pending !== best) {
-        clearTimeout(s.shiftTimer);
+        cancelShift(s);
+      } else if (s.pending !== best || s.shiftTimer === undefined) {
+        cancelShift(s);
         s.pending = best;
         s.shiftTimer = window.setTimeout(() => {
           if (gesture.current !== s || s.pending !== best) return;
+          s.shiftTimer = undefined;
           s.pending = undefined;
-          s.to = best;
-          layout(s);
+          slideTo(s, best);
         }, SHIFT_MS);
       }
+    }
+
+    /** Grid mode: the slot whose centre is nearest to (cx, cy). */
+    function nearest(s: Gesture, cx: number, cy: number) {
+      let best = s.to;
+      let bestDist = Infinity;
+      s.slots.forEach((slot, i) => {
+        const d = (slot.x + slot.w / 2 - cx) ** 2 + (slot.y + slot.h / 2 - cy) ** 2;
+        if (d < bestDist) {
+          bestDist = d;
+          best = i;
+        }
+      });
+      return best;
+    }
+
+    function cancelShift(s: Gesture) {
+      clearTimeout(s.shiftTimer);
+      s.shiftTimer = undefined;
+      s.pending = undefined;
+    }
+
+    /** Shows the icon in slot `to`: the others slide out of its way. */
+    function slideTo(s: Gesture, to: number) {
+      s.to = to;
+      layout(s);
     }
 
     /** Marks (or clears) the icon the dragged one would drop into. */
@@ -315,13 +343,11 @@ export function useReorder<T>(options: ReorderOptions<T>) {
       if (i !== undefined) s.lis[i]?.classList.add("is-drop-target");
     }
 
-    /** Slides every other item into its preview slot. */
+    /** Slides every other item into its preview slot: the order `orderFor` gives. */
     function layout(s: Gesture) {
-      s.lis.forEach((li, i) => {
+      orderFor(s).forEach((i, j) => {
         if (i === s.from) return;
-        let j = i;
-        if (s.from < s.to && i > s.from && i <= s.to) j = i - 1;
-        if (s.to < s.from && i >= s.to && i < s.from) j = i + 1;
+        const li = s.lis[i];
         const dx = s.slots[j].x - s.slots[i].x;
         const dy = s.slots[j].y - s.slots[i].y;
         li.style.transform = dx || dy ? `translate(${dx}px, ${dy}px)` : "";
@@ -374,9 +400,8 @@ export function useReorder<T>(options: ReorderOptions<T>) {
       if (s.raf) cancelAnimationFrame(s.raf);
       if (s.phase === "dragging" && drop && opts.current.axis === "x") return flipDrop(s);
       if (s.phase === "dragging" && drop && (s.into !== undefined || s.out)) {
-        const items = opts.current.items;
-        const moved = items[s.from];
-        const target = s.into !== undefined ? items[s.into] : undefined;
+        const moved = itemAt(s, s.from);
+        const target = s.into !== undefined ? itemAt(s, s.into) : undefined;
         setInto(s, undefined);
         reset(s);
         gesture.current = null;
@@ -385,10 +410,11 @@ export function useReorder<T>(options: ReorderOptions<T>) {
         }
         return;
       }
-      if (s.phase === "dragging" && s.pending !== undefined) {
-        // Dropped before the others slid: land where it was headed.
-        s.to = s.pending;
-        s.pending = undefined;
+      if (s.phase === "dragging" && drop && s.pending !== undefined) {
+        // Dropped before the others slid: they slide now, as it lands.
+        const to = s.pending;
+        cancelShift(s);
+        slideTo(s, to);
       }
       if (s.phase !== "dragging" || !drop) {
         if (s.phase === "dragging") reset(s);
@@ -403,7 +429,8 @@ export function useReorder<T>(options: ReorderOptions<T>) {
       const target = s.slots[s.to];
       li.classList.add("is-settling");
       li.style.transform = `translate(${target.x - self.x}px, ${target.y - self.y}px)`;
-      window.setTimeout(() => finish(s), SETTLE_MS);
+      // Wait for the others too: they may still be sliding to the same order.
+      window.setTimeout(() => finish(s), Math.max(SETTLE_MS, SLIDE_MS));
     }
 
     /**
@@ -449,17 +476,18 @@ export function useReorder<T>(options: ReorderOptions<T>) {
     }
 
     function finish(s: Gesture) {
-      const items = opts.current.items;
-      const ids = items.map(opts.current.getId);
+      const { items, getId } = opts.current;
+      // The previewed order of the cells. Items that render no cell keep
+      // their places; the cells' items fill theirs in the new order.
+      const order = orderFor(s).map((i) => itemAt(s, i));
+      const cells = new Set(s.lis.map((li) => li.dataset.id));
       // Transforms and DOM order change in one task, so nothing flashes.
       reset(s);
       gesture.current = null;
-      if (s.from !== s.to && ids[s.from] === s.id) {
-        const next = [...items];
-        const [moved] = next.splice(s.from, 1);
-        next.splice(s.to, 0, moved);
-        flushSync(() => opts.current.onReorder(next));
-      }
+      if (s.from === s.to || order.some((i) => i === undefined)) return;
+      let k = 0;
+      const next = items.map((i) => (cells.has(getId(i)) ? order[k++]! : i));
+      flushSync(() => opts.current.onReorder(next));
     }
 
     return {
