@@ -47,6 +47,19 @@ test("the dashboard has no docs; the Docs app installs from its release feed", a
   // Links between pages stay in the app.
   await frame.getByRole("link", { name: "Signing and identity" }).first().click();
   await expect(frame.getByRole("heading", { level: 1, name: "Signing and identity" })).toBeVisible();
+  await expect.poll(() => frame.locator("body").evaluate(() => location.hash)).toBe("#/spec/signing");
+  // Folders in content/ are sidebar sections: Spec, then Essays.
+  const nav = frame.getByRole("navigation", { name: "Pages" });
+  await expect(nav.getByRole("heading")).toHaveText(["Spec", "Essays"]);
+  await nav.getByRole("link", { name: "Files over services" }).click();
+  await expect(frame.getByRole("heading", { level: 1, name: "Files over services" })).toBeVisible();
+  // Essays link into Spec across folders.
+  await frame.locator(".page").getByRole("link", { name: "Cloud backends" }).click();
+  await expect(frame.getByRole("heading", { level: 1, name: "Cloud backends" })).toBeVisible();
+  // Links from before the folders (#/signing/<heading>) land on the moved page.
+  await frame.locator("body").evaluate(() => (location.hash = "#/updates/version-and-build"));
+  await expect(frame.getByRole("heading", { level: 1, name: "Updates" })).toBeVisible();
+  await expect.poll(() => frame.locator("body").evaluate(() => location.hash)).toBe("#/spec/updates/version-and-build");
   // The agent tools are listed from src/lib/tool-defs.ts.
   await frame.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Build with agents" }).click();
   await expect(frame.locator(".tools li", { hasText: "create_dev_app" })).toBeVisible();

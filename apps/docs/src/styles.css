@@ -71,6 +71,22 @@ body {
   padding: 0;
   flex: 1;
 }
+.pages ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.group + .group,
+li:not(.group) + .group {
+  margin-top: 16px;
+}
+.group-title {
+  margin: 0;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
 .pages a {
   display: block;
   padding: 6px 10px;

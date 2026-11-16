@@ -107,8 +107,12 @@ update from `https://appos.assistant-ui.workers.dev/apps/docs/updates.json`
 like any app.
 
 - Pages: one Markdown file per page in `apps/docs/content/`, in file name
-  order (`01-app-files.md`); the first `# ` heading is the title. Link pages
-  as `[Updates](03-updates.md)`. `<!-- appos:tools -->` lists the agent tools
+  order; the first `# ` heading is the title. A folder is a sidebar section:
+  `01-spec/` is "Spec" (`01-spec/01-app-files.md` → `#/spec/app-files`),
+  `02-essays/` is "Essays". Old flat links (`#/signing`) redirect to the
+  moved page. Link pages relative to the file, as `[Updates](03-updates.md)`
+  or `[Signing](../01-spec/02-signing.md)`; a link to a missing page fails
+  the build. `<!-- appos:tools -->` lists the agent tools
   from `src/lib/tool-defs.ts`.
 - Preview: `pnpm docs:dev` (http://127.0.0.1:10062, reloads on save).
 - Release: `pnpm docs:publish` (`--minor`, `--major` or `--version 0.1.0`;

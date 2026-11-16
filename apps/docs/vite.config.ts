@@ -1,9 +1,10 @@
 // The appOS Docs app: a static, signed appOS app (did:web:simonfarshid.com:apps:docs).
-// Pages are the Markdown files in content/, rendered to HTML at build time,
+// Pages are the Markdown files in content/ (a folder there is a sidebar
+// section: content/01-spec/02-signing.md is #/spec/signing), rendered to HTML at build time,
 // so the bundle carries no Markdown parser. Edit them, then publish with
 // `pnpm docs:publish` (scripts/docs-publish.mjs).
 import { readdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { posix, resolve } from "node:path";
 import { Marked } from "marked";
 import { defineConfig, type Plugin } from "vite";
 import { TOOL_DEFS } from "../../src/lib/tool-defs.ts";
@@ -12,9 +13,22 @@ const root = import.meta.dirname;
 const contentDir = resolve(root, "content");
 const PAGES_ID = "virtual:docs-pages";
 
-/** `01-app-files.md` → `app-files`. The number only orders the sidebar. */
+/**
+ * `01-app-files.md` → `app-files`, `01-spec/01-app-files.md` → `spec/app-files`.
+ * The numbers only order the sidebar.
+ */
 export function slugOf(file: string): string {
-  return file.replace(/\.md$/, "").replace(/^\d+-/, "");
+  return file
+    .replace(/\.md$/, "")
+    .split("/")
+    .map((part) => part.replace(/^\d+-/, ""))
+    .join("/");
+}
+
+/** A folder's sidebar heading: `02-essays` → `Essays`. */
+export function groupTitle(folder: string): string {
+  const name = slugOf(folder).replace(/-/g, " ");
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 const escape = (s: string) =>
@@ -40,20 +54,30 @@ function toolsHtml(): string {
 export interface DocPage {
   slug: string;
   title: string;
+  /** The sidebar section (the folder's title), or null for a top-level page. */
+  group: string | null;
   html: string;
   sections: { id: string; title: string }[];
 }
 
-/** Renders one Markdown page. Links to `other-page.md` become `#/other-page`. */
+/**
+ * Renders one Markdown page. `file` is its path in content/. Links to other
+ * pages are relative to the file, like `03-updates.md` or
+ * `../01-spec/02-signing.md#keys`, and become `#/spec/updates`.
+ */
 export function renderPage(file: string, source: string): DocPage {
   const sections: DocPage["sections"] = [];
-  let title = slugOf(file);
+  const dir = posix.dirname(file);
+  let title = slugOf(posix.basename(file));
   const md = new Marked({
     gfm: true,
     walkTokens(token) {
       if (token.type === "link") {
-        const m = /^(?:\.\/)?([\w-]+)\.md(#[\w-]+)?$/.exec(token.href);
-        if (m) token.href = `#/${slugOf(`${m[1]}.md`)}${m[2] ? `/${m[2].slice(1)}` : ""}`;
+        const m = /^((?:\.{1,2}\/)*(?:[\w-]+\/)*[\w-]+\.md)(#[\w-]+)?$/.exec(token.href);
+        if (m) {
+          const target = posix.normalize(posix.join(dir, m[1]));
+          if (!target.startsWith("../")) token.href = `#/${slugOf(target)}${m[2] ? `/${m[2].slice(1)}` : ""}`;
+        }
       }
     },
     renderer: {
@@ -75,14 +99,55 @@ export function renderPage(file: string, source: string): DocPage {
     },
   });
   const html = (md.parse(source) as string).replace("<!-- appos:tools -->", toolsHtml());
-  return { slug: slugOf(file), title, html, sections };
+  return { slug: slugOf(file), title, group: dir === "." ? null : groupTitle(dir), html, sections };
 }
 
+/**
+ * Every page, in sidebar order: content/ sorted by name, where a folder is a
+ * sidebar section and its Markdown files are its pages (one level deep).
+ */
 export function loadPages(dir = contentDir): DocPage[] {
-  return readdirSync(dir)
-    .filter((f) => f.endsWith(".md"))
-    .sort()
-    .map((f) => renderPage(f, readFileSync(resolve(dir, f), "utf8")));
+  const pages: DocPage[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (entry.isFile() && entry.name.endsWith(".md")) {
+      pages.push(renderPage(entry.name, readFileSync(resolve(dir, entry.name), "utf8")));
+    } else if (entry.isDirectory()) {
+      for (const f of readdirSync(resolve(dir, entry.name)).filter((f) => f.endsWith(".md")).sort()) {
+        pages.push(renderPage(`${entry.name}/${f}`, readFileSync(resolve(dir, entry.name, f), "utf8")));
+      }
+    }
+  }
+  const slugs = new Set(pages.map((p) => p.slug));
+  for (const p of pages) {
+    for (const [, href] of p.html.matchAll(/href="#\/([^"]*)"/g)) {
+      const target = href.split("/");
+      if (!slugs.has(target.slice(0, 2).join("/")) && !slugs.has(target[0])) {
+        throw new Error(`docs: ${p.slug} links to #/${href}, which is no page`);
+      }
+    }
+  }
+  return pages;
+}
+
+/**
+ * Old links keep working: a page's slug from before it moved into a folder
+ * (`signing`) → its slug now (`spec/signing`). Names that are ambiguous, or
+ * that are a page or section of their own, get none.
+ */
+export function redirectsFor(pages: DocPage[]): Record<string, string> {
+  const taken = new Set(pages.flatMap((p) => [p.slug, p.slug.split("/")[0]]));
+  const counts = new Map<string, number>();
+  const nested = pages.filter((p) => p.slug.includes("/"));
+  for (const p of nested) {
+    const name = p.slug.split("/").pop()!;
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  const out: Record<string, string> = {};
+  for (const p of nested) {
+    const name = p.slug.split("/").pop()!;
+    if (counts.get(name) === 1 && !taken.has(name)) out[name] = p.slug;
+  }
+  return out;
 }
 
 /**
@@ -111,11 +176,15 @@ function docs(): Plugin {
     resolveId: (id) => (id === PAGES_ID ? `\0${PAGES_ID}` : undefined),
     load(id) {
       if (id !== `\0${PAGES_ID}`) return;
-      for (const f of readdirSync(contentDir)) this.addWatchFile(resolve(contentDir, f));
+      for (const f of readdirSync(contentDir, { recursive: true, encoding: "utf8" })) {
+        if (f.endsWith(".md")) this.addWatchFile(resolve(contentDir, f));
+      }
       this.addWatchFile(resolve(root, "manifest.json"));
       const m = manifest();
+      const pages = loadPages();
       return (
-        `export const pages = ${JSON.stringify(loadPages())};\n` +
+        `export const pages = ${JSON.stringify(pages)};\n` +
+        `export const redirects = ${JSON.stringify(redirectsFor(pages))};\n` +
         `export const version = ${JSON.stringify(m.version)};\n` +
         `export const build = ${JSON.stringify(m.appos.build ?? null)};`
       );

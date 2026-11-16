@@ -1,7 +1,8 @@
-// The docs reader: a sidebar of pages and the current page. Routes are
-// hashes, #/<page> or #/<page>/<section>, so every link works offline and
+// The docs reader: a sidebar of pages, grouped by folder, and the current
+// page. Routes are hashes (src/route.ts), so every link works offline and
 // inside the app's sandbox.
-import { build, pages, version } from "virtual:docs-pages";
+import { build, pages, redirects, version } from "virtual:docs-pages";
+import { resolveRoute } from "./route";
 import "./styles.css";
 
 const $ = <T extends Element>(sel: string) => document.querySelector(sel) as T;
@@ -15,9 +16,20 @@ const scrim = $<HTMLElement>(".scrim");
 
 $<HTMLElement>(".version").textContent = `Version ${version}${build === null ? "" : ` (${build})`}`;
 
-list.innerHTML = pages
-  .map((p) => `<li><a href="#/${p.slug}" data-slug="${p.slug}">${p.title}</a></li>`)
-  .join("");
+// Top-level pages, then a titled list per folder, in content/ order.
+const link = (p: (typeof pages)[number]) => `<li><a href="#/${p.slug}" data-slug="${p.slug}">${p.title}</a></li>`;
+let html = "";
+for (let i = 0; i < pages.length; ) {
+  const group = pages[i].group;
+  if (group === null) {
+    html += link(pages[i++]);
+    continue;
+  }
+  let items = "";
+  while (i < pages.length && pages[i].group === group) items += link(pages[i++]);
+  html += `<li class="group"><h2 class="group-title">${group}</h2><ul>${items}</ul></li>`;
+}
+list.innerHTML = html;
 
 function setMenu(open: boolean) {
   nav.classList.toggle("open", open);
@@ -29,8 +41,8 @@ scrim.addEventListener("click", () => setMenu(false));
 document.addEventListener("keydown", (e) => e.key === "Escape" && setMenu(false));
 
 function route() {
-  const [, slug = "", section = ""] = location.hash.split("/");
-  const index = Math.max(0, pages.findIndex((p) => p.slug === slug));
+  const { index, section, redirect } = resolveRoute(location.hash, pages, redirects);
+  if (redirect) history.replaceState(null, "", redirect);
   const page = pages[index];
   if (article.dataset.slug !== page.slug) {
     article.dataset.slug = page.slug;
