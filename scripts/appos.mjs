@@ -3,16 +3,19 @@
 // (Node 20+), so it also runs on machines without this repo:
 //   curl -fsSL "$APPOS_URL/__appos/cli.mjs" -o appos.mjs && node appos.mjs push .
 //
-//   appos push <dir|file.wbn|file.swbn> [--name <slot>] [--key <keyfile>] [--id <app id>]
+//   appos push <dir|file.wbn|file.swbn> [--name <slot>] [--key <keyfile>] [--did <did>]
 //              [--url <appos>] [--token <t>] [--no-build]
-//   appos sign <dir|file.wbn> --key <keyfile> [--id <app id>] [--out <file.swbn>] [--no-build]
-//   appos keygen [<keyfile>] [--id <app.domain>]
+//   appos sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.swbn>] [--no-build]
+//   appos keygen [<keyfile>] [--did did:web:<host>[:path]]
+//   appos origin <did> [--sandbox <origin template>]
 //
 // A folder is built first if it has a package.json "build" script (or a
 // vite.config.* when run from the appOS repo), then dist/ (or build/, out/,
 // or the folder itself) is packed into a .wbn and signed into a .swbn.
-// `push` signs with a key kept per folder in ~/.config/appos/keys/, so the
-// app keeps its id (k-<key hash>), origin and data across pushes.
+// An app's identity is a DID: the key's own did:key by default, or a
+// did:web / did:plc whose DID document lists the key. `push` signs with a
+// key kept per folder in ~/.config/appos/keys/, so the app keeps its
+// did:key, origin and data across pushes.
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -26,13 +29,14 @@ const SKIP = new Set(["node_modules", ".git", ".DS_Store"]);
 function usage(code = 1) {
   console.error(
     "usage:\n" +
-      "  appos push <dir|file.wbn|file.swbn> [--name <slot>] [--key <keyfile>] [--id <app id>]\n" +
+      "  appos push <dir|file.wbn|file.swbn> [--name <slot>] [--key <keyfile>] [--did <did>]\n" +
       "             [--url <appos-url>] [--token <token>] [--no-build]\n" +
-      "  appos sign <dir|file.wbn> --key <keyfile> [--id <app id>] [--out <file.swbn>] [--no-build]\n" +
-      "  appos keygen [<keyfile>] [--id <app.domain>]\n" +
+      "  appos sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.swbn>] [--no-build]\n" +
+      "  appos keygen [<keyfile>] [--did did:web:<host>[:path]]\n" +
+      "  appos origin <did>\n" +
       "  token: --token, $APPOS_TOKEN, or .appos-token in the appOS repo\n" +
       "  url:   --url, $APPOS_URL, default http://localhost:10031\n" +
-      "  id:    todo.example.com for a published app, default k-<key hash>",
+      "  did:   the key's did:key by default; did:web:… or did:plc:… for published apps",
   );
   process.exit(code);
 }
@@ -112,6 +116,30 @@ function appRoot(dir) {
   die(`No index.html in ${dir} (or its dist/, build/, out/).`);
 }
 
+/** manifest.appos.did in a built folder, if set. */
+function manifestDid(root) {
+  const html = existsSync(join(root, "index.html")) ? readFileSync(join(root, "index.html"), "utf8") : "";
+  const files = [];
+  for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
+    const rel = /\brel\s*=\s*["']?([^"'>]+)/i.exec(tag)?.[1] ?? "";
+    const href = /\bhref\s*=\s*["']?([^"'\s>]+)/i.exec(tag)?.[1];
+    if (href && rel.toLowerCase().split(/\s+/).includes("manifest") && !/^[a-z]+:/i.test(href)) {
+      files.push(join(root, href.replace(/^\/+/, "").split(/[?#]/)[0]));
+    }
+  }
+  files.push(join(root, "manifest.webmanifest"), join(root, "manifest.json"));
+  for (const f of files) {
+    if (!existsSync(f)) continue;
+    try {
+      const did = JSON.parse(readFileSync(f, "utf8")).appos?.did;
+      if (did === undefined) return undefined;
+      if (typeof did !== "string") die(`${f}: appos.did must be a string.`);
+      return did;
+    } catch {}
+  }
+  return undefined;
+}
+
 function slotFor(dir, root) {
   for (const f of ["manifest.webmanifest", "manifest.json"]) {
     const p = join(root, f);
@@ -189,12 +217,61 @@ function rawPublicKey(privateKey) {
   return Buffer.from(crypto.createPublicKey(privateKey).export({ format: "jwk" }).x, "base64url");
 }
 
-function keyString(raw) {
-  return `ed25519:${raw.toString("base64url")}`;
+const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+function base58btc(bytes) {
+  let n = bytes.reduce((acc, b) => (acc << 8n) | BigInt(b), 0n);
+  let out = "";
+  while (n > 0n) {
+    out = B58[Number(n % 58n)] + out;
+    n /= 58n;
+  }
+  for (const b of bytes) {
+    if (b !== 0) break;
+    out = "1" + out;
+  }
+  return out;
 }
 
-function keyAppId(raw) {
-  return `k-${base32(crypto.createHash("sha256").update(raw).digest()).slice(0, 32)}`;
+/** Ed25519 Multikey: "z" + base58btc(0xed 0x01 + key). */
+function multikey(raw) {
+  return `z${base58btc(Buffer.concat([Buffer.from([0xed, 0x01]), raw]))}`;
+}
+
+function didKey(raw) {
+  return `did:key:${multikey(raw)}`;
+}
+
+/** Same rules as parseDid in src/lib/swbn/identity.ts. */
+function supportedDid(did) {
+  if (did.startsWith("did:key:")) return /^did:key:z6Mk[1-9A-HJ-NP-Za-km-z]+$/.test(did);
+  if (/^did:plc:[a-z2-7]{24}$/.test(did)) return true;
+  if (!did.startsWith("did:web:")) return false;
+  const [hostPart, ...path] = did.slice(8).split(":");
+  const host = hostPart.replace(/%3A/gi, ":");
+  const [hostname, port, ...extra] = host.split(":");
+  const labels = hostname.split(".");
+  return (
+    host === host.toLowerCase() &&
+    extra.length === 0 &&
+    (port === undefined || (/^[1-9][0-9]{0,4}$/.test(port) && Number(port) <= 65535)) &&
+    hostname.length <= 253 &&
+    labels.length >= 2 &&
+    labels.every((l) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(l)) &&
+    !/^[0-9]+$/.test(labels.at(-1)) &&
+    path.every((s) => /^(?:[A-Za-z0-9._~-]|%[0-9A-Fa-f]{2})+$/.test(s) && s !== "." && s !== "..")
+  );
+}
+
+/** The origin label: base32 of SHA-256 of the DID, 32 characters. */
+function originLabel(did) {
+  return base32(crypto.createHash("sha256").update(did, "utf8").digest()).slice(0, 32);
+}
+
+function didWebUrl(did) {
+  const [hostPart, ...path] = did.slice(8).split(":");
+  const host = hostPart.replace(/%3A/gi, ":");
+  return `https://${host}/${path.length ? `${path.join("/")}/did.json` : ".well-known/did.json"}`;
 }
 
 function readKey(file) {
@@ -225,26 +302,16 @@ function signBundle(wbn, privateKey, id) {
   return Buffer.concat([cbor([MAGIC, VERSION, attributes, [[sigAttrs, signature]]]), wbn]);
 }
 
-function validId(id) {
-  if (/^k-[a-z2-7]{32}$/.test(id) || /^dev-[a-z2-7]{32}$/.test(id)) return true;
-  const labels = id.split(".");
-  return (
-    id.length <= 253 &&
-    labels.length >= 3 &&
-    labels.every((l) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(l)) &&
-    !/^[0-9]+$/.test(labels.at(-1)) &&
-    !/^(k|dev|h|plc)(-|$)/.test(labels[0])
-  );
-}
-
-function resolveId(flag, privateKey) {
-  const ownId = keyAppId(rawPublicKey(privateKey));
-  const id = flag ?? ownId;
-  if (!validId(id)) die(`"${id}" is not a valid app id. Use app.yourdomain.com, or leave --id off for ${ownId}.`);
-  if (/^(k|dev)-/.test(id) && id.slice(id.indexOf("-") + 1) !== ownId.slice(2)) {
-    die(`${id} names a different key; this key signs as ${ownId}.`);
+/** --did, else the manifest's appos.did, else the key's own did:key. */
+function resolveDid(flag, privateKey, declared) {
+  const own = didKey(rawPublicKey(privateKey));
+  if (flag && declared && flag !== declared) {
+    die(`The manifest's appos.did is ${declared} but --did is ${flag}; appOS refuses bundles where they differ.`);
   }
-  return id;
+  const did = flag ?? declared ?? own;
+  if (!supportedDid(did)) die(`"${did}" is not a supported DID. Use did:web:<host>[:path], did:plc:…, or leave --did off for ${own}.`);
+  if (did.startsWith("did:key:") && did !== own) die(`${did} is a different key; this key signs as ${own}.`);
+  return did;
 }
 
 /** The stable dev key for a folder or file: ~/.config/appos/keys/<name>-<hash>.pem */
@@ -305,50 +372,68 @@ async function load(target, opts) {
   }
   if (opts.build) build(path);
   const root = appRoot(path);
-  return { path, bytes: await pack(root, opts), slot: slotFor(path, root) };
+  return { path, bytes: await pack(root, opts), slot: slotFor(path, root), declared: manifestDid(root) };
 }
 
 async function sign(target, opts) {
   if (!opts.key) die("appos sign needs --key <keyfile> (make one with appos keygen).");
-  const { path, bytes } = await load(target, opts);
+  const { path, bytes, declared } = await load(target, opts);
   if (isSigned(bytes)) die(`${target} is already signed.`);
   const key = readKey(resolve(opts.key));
-  const id = resolveId(opts.id, key);
+  const did = resolveDid(opts.did ?? opts.id, key, declared);
   const out = resolve(opts.out ?? `${path.replace(/\.wbn$/i, "").replace(/\/+$/, "")}.swbn`);
-  writeFileSync(out, signBundle(bytes, key, id));
-  console.log(`Signed ${id} → ${relative(process.cwd(), out) || out}`);
+  writeFileSync(out, signBundle(bytes, key, did));
+  console.log(`Signed as ${did} → ${relative(process.cwd(), out) || out}`);
+  if (!did.startsWith("did:key:")) {
+    console.log(`The DID document must list ${multikey(rawPublicKey(key))} (Ed25519 Multikey).`);
+  }
 }
 
 function keygen(target, opts) {
   const file = resolve(target ?? "appos-signing.key");
   if (existsSync(file)) die(`${file} exists; not overwriting it.`);
+  const did = opts.did ?? "did:web:example.com";
+  if (!did.startsWith("did:web:") || !supportedDid(did)) die(`"${did}" is not a did:web like did:web:example.com:apps:todo.`);
   const key = writeKey(file);
-  const pub = keyString(rawPublicKey(key));
-  const id = opts.id;
-  if (id && (!validId(id) || /^(k|dev)-/.test(id))) die(`"${id}" is not a domain app id like todo.example.com.`);
-  const [app, ...rest] = (id ?? "myapp.example.com").split(".");
-  const domain = rest.join(".");
+  const raw = rawPublicKey(key);
   console.log(`Private key: ${file} (mode 600). Keep it secret.`);
-  console.log(`Public key:  ${pub}`);
-  console.log(`Key app id:  ${keyAppId(rawPublicKey(key))}`);
-  console.log(`\nTo publish ${app}.${domain}, do either of these:\n`);
-  console.log(`1. Serve https://${domain}/.well-known/appos.json (HTTPS, no redirects to other hosts):\n`);
-  console.log(JSON.stringify({ apps: { [app]: { keys: [pub] } } }, null, 2));
-  console.log(`\n2. Add a TXT record (the zone must be DNSSEC-signed):\n`);
-  console.log(`   _appos.${domain}.  TXT  "v=appos1; app=${app}; k=${pub}"`);
-  console.log(`\nThen sign with: appos sign <dir> --key ${relative(process.cwd(), file) || file} --id ${app}.${domain}`);
+  console.log(`did:key:     ${didKey(raw)}`);
+  console.log(`Multikey:    ${multikey(raw)}`);
+  console.log(`\nSigned as its did:key (the default), the app needs nothing published.`);
+  console.log(`To publish it as ${did}, serve this at ${didWebUrl(did)}`);
+  console.log(`(HTTPS, no redirects to other hosts):\n`);
+  const vm = `${did}#appos`;
+  console.log(
+    JSON.stringify(
+      {
+        "@context": ["https://www.w3.org/ns/did/v1", "https://w3id.org/security/multikey/v1"],
+        id: did,
+        verificationMethod: [{ id: vm, type: "Multikey", controller: did, publicKeyMultibase: multikey(raw) }],
+        assertionMethod: [vm],
+      },
+      null,
+      2,
+    ),
+  );
+  console.log(`\nThen: appos sign <dir> --key ${relative(process.cwd(), file) || file} --did ${did}`);
+}
+
+function origin(did, opts) {
+  if (!supportedDid(did)) die(`"${did}" is not a supported DID (did:key, did:web or did:plc).`);
+  const template = opts.sandbox ?? process.env.VITE_APPOS_SANDBOX_ORIGIN ?? "https://{key}.apps.auiusercontent.com";
+  console.log(template.replace("{key}", originLabel(did)));
 }
 
 async function push(target, opts) {
   const url = appUrl(opts);
   const token = findToken(opts.token);
-  let { path, bytes, slot } = await load(target, opts);
+  let { path, bytes, slot, declared } = await load(target, opts);
   slot = opts.name ?? slot;
   if (!isSigned(bytes)) {
     const key = opts.key ? readKey(resolve(opts.key)) : devKey(path);
-    const id = resolveId(opts.id, key);
-    bytes = signBundle(bytes, key, id);
-    console.error(`Signed as ${id}`);
+    const did = resolveDid(opts.did ?? opts.id, key, declared);
+    bytes = signBundle(bytes, key, did);
+    console.error(`Signed as ${did}`);
   }
   const res = await fetch(`${url}/__appos/push?slot=${encodeURIComponent(slot)}`, {
     method: "POST",
@@ -376,4 +461,5 @@ const opts = parseArgs(rest);
 if (cmd === "push" && opts._.length === 1) await push(opts._[0], opts);
 else if (cmd === "sign" && opts._.length === 1) await sign(opts._[0], opts);
 else if (cmd === "keygen" && opts._.length <= 1) keygen(opts._[0], opts);
+else if (cmd === "origin" && opts._.length === 1) origin(opts._[0], opts);
 else usage();

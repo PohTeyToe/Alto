@@ -3,6 +3,7 @@ import { META, req, store } from "./db";
 import { hasKey, signWithKey, signWithNewKey } from "./signing";
 import { labelForId, parseDid } from "./swbn/identity";
 import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "./swbn/integrity";
+import { manifestDid } from "./swbn/manifest";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
 export interface InstalledApp {
@@ -111,6 +112,13 @@ async function prepare(bytes: Uint8Array, reuseKey?: string) {
   let signedHere: string | undefined;
   if (!isSigned(bytes)) {
     if (!isWebBundle(bytes)) throw new Error("Not an app bundle (.swbn or .wbn).");
+    const declared = manifestDid(bytes);
+    if (declared && !(declared.startsWith("did:key:") && (await hasKey(declared)))) {
+      throw new Error(
+        `This app's manifest says it is ${declared} (appos.did). Install the .swbn its publisher signed, or remove appos.did to install it as your own app.`,
+      );
+    }
+    if (declared) reuseKey = declared;
     if (reuseKey) {
       bundle = await signWithKey(bytes, reuseKey);
       signedHere = reuseKey;
@@ -122,6 +130,10 @@ async function prepare(bytes: Uint8Array, reuseKey?: string) {
   }
   const signed = parseSignedBundle(bundle);
   await verifySignatures(signed);
+  const declared = manifestDid(signed.bundle);
+  if (declared !== undefined && declared !== signed.webBundleId) {
+    throw new Error(`The app's manifest says it is ${declared}, but it is signed as ${signed.webBundleId}.`);
+  }
   const parsed = parseDid(signed.webBundleId);
   if (!parsed) {
     throw new Error(`"${signed.webBundleId}" is not a supported DID (did:key, did:web or did:plc).`);
