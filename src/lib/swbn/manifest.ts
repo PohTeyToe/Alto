@@ -73,7 +73,8 @@ export function parseBackend(appos: Record<string, unknown>): Pick<ManifestInfo,
     out.backendError = "appos.backend must be { main, classes }.";
     return out;
   }
-  if (typeof b.main !== "string" || !MODULE_PATH.test(b.main) || b.main.split("/").includes("..")) {
+  const main = typeof b.main === "string" ? b.main.replace(/^\/+/, "") : undefined;
+  if (!main || !MODULE_PATH.test(main) || main.split("/").includes("..")) {
     out.backendError = "appos.backend.main must be a .js path inside the bundle, like backend.js.";
     return out;
   }
@@ -93,7 +94,7 @@ export function parseBackend(appos: Record<string, unknown>): Pick<ManifestInfo,
   }
   if (!out.backendError) {
     out.backend = {
-      main: b.main.replace(/^\/+/, ""),
+      main,
       classes: b.classes as string[],
       ...(typeof b.minClient === "string" ? { minClient: b.minClient } : {}),
     };

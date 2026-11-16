@@ -480,7 +480,8 @@ async function publish(target, opts) {
     if (!list || typeof list !== "object" || !Array.isArray(list.versions)) die(`${listFile} is not { "versions": [...] }.`);
   }
   list.versions = [
-    { version, src: file },
+    // hash: SHA-512 of the inner .wbn, so the appOS cloud can use a copy it holds.
+    { version, src: file, hash: crypto.createHash("sha512").update(bytes).digest("hex") },
     ...list.versions.filter((v) => v?.version !== version),
   ].sort((a, b) => (VERSION_RE.test(a.version) && VERSION_RE.test(b.version) ? compareVersions(b.version, a.version) : 0));
   writeFileSync(listFile, `${JSON.stringify(list, null, 2)}\n`);

@@ -39,6 +39,10 @@ jobs:
       # playwright.config.ts. Retries absorb timing noise on
       # shared runners.
       - run: pnpm test:e2e --retries=2 --reporter=line
+      # The cloud: dashboard, sandbox and cloud workers under wrangler dev
+      # (Worker Loader and facets run locally) against a mock accounts
+      # issuer; see playwright.cloud.config.ts.
+      - run: pnpm test:cloud --retries=2 --reporter=line
       - if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -69,7 +73,10 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The sandbox first: the new dashboard may rely on it.
+      # The cloud first: the sandbox and the dashboard bind to it.
+      - name: Deploy cloud (appos-cloud)
+        run: pnpm cloud:deploy
+      # Then the sandbox: the new dashboard may rely on it.
       - name: Deploy sandbox (appos-sandbox)
         run: pnpm sandbox:deploy
       - name: Deploy dashboard (appos)
@@ -87,3 +94,5 @@ jobs:
           }
           check https://appos.assistant-ui.workers.dev/
           check https://ci-smoke.apps.auiusercontent.com/__appos/boot.html
+          # The cloud, through the sandbox's service binding.
+          check https://ci-smoke.apps.auiusercontent.com/__appos/cloud/v1/health

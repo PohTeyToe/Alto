@@ -152,9 +152,9 @@ describe("appos publish", () => {
     await cli("publish", "up", "--key", "up.key", "--out", "site", "--no-build");
     expect(JSON.parse(readFileSync(join(dir, "site/updates.json"), "utf8"))).toEqual({
       versions: [
-        { version: "1.10.0", src: "up-app-1.10.0.swbn" },
-        { version: "1.2.0", src: "up-app-1.2.0.swbn" },
-        { version: "1.0.0", src: "up-app-1.0.0.swbn" },
+        { version: "1.10.0", src: "up-app-1.10.0.swbn", hash: expect.stringMatching(/^[0-9a-f]{128}$/) },
+        { version: "1.2.0", src: "up-app-1.2.0.swbn", hash: expect.stringMatching(/^[0-9a-f]{128}$/) },
+        { version: "1.0.0", src: "up-app-1.0.0.swbn", hash: expect.stringMatching(/^[0-9a-f]{128}$/) },
       ],
     });
     const v12 = parseSignedBundle(new Uint8Array(readFileSync(join(dir, "site/up-app-1.2.0.swbn"))));

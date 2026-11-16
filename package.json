@@ -13,13 +13,16 @@
     "preview": "vite preview",
     "sandbox:build": "vite build -c sandbox/vite.config.ts && vite build -c sandbox/vite.sw.config.ts",
     "sandbox": "pnpm sandbox:build && vite preview -c sandbox/vite.config.ts",
-    "sandbox:deploy": "pnpm sandbox:build && wrangler deploy -c sandbox/wrangler.jsonc",
+    "sandbox:deploy": "pnpm sandbox:build && wrangler deploy -c sandbox/wrangler.jsonc --env=\"\"",
     "dashboard:build": "tsc --noEmit && VITE_APPOS_SANDBOX_ORIGIN='https://{key}.apps.auiusercontent.com' vite build",
-    "deploy:dashboard": "pnpm dashboard:build && wrangler deploy -c wrangler.dashboard.jsonc",
+    "deploy:dashboard": "pnpm dashboard:build && wrangler deploy -c wrangler.dashboard.jsonc --env=\"\"",
     "bundle": "node scripts/bundle.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "cloud:deploy": "wrangler deploy -c cloud/wrangler.jsonc --env=\"\"",
+    "draw:sign": "node scripts/appos.mjs sign examples/draw --key ~/.config/appos/keys/simonfarshid-draw.pem --out examples/draw.swbn",
+    "test:cloud": "playwright test -c playwright.cloud.config.ts"
   },
   "dependencies": {
     "@assistant-ui/tap": "0.9.24",
