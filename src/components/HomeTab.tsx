@@ -71,11 +71,9 @@ export function HomeTab() {
           <img src="/icons/icon.svg" alt="" draggable={false} />
         </span>
         <span className="app-tab-name">{PRODUCT_NAME}</span>
-        {onHome && (
-          <svg className="home-tab-chevron" viewBox="0 0 10 10" width="10" height="10" aria-hidden>
-            <path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        )}
+        <svg className="home-tab-chevron" viewBox="0 0 10 10" width="20" height="20" aria-hidden>
+          <path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </button>
       {open && <HomeMenu anchor={button.current} onDone={() => close(false)} />}
     </div>

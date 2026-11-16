@@ -110,9 +110,28 @@ body {
   cursor: pointer;
 }
 
+/* Same slot as an app tab's close button: always laid out, shown only on
+   Home or on hover, so the tab never changes width. */
 .home-tab-chevron {
-  margin-left: -2px;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin-right: -4px;
+  padding: 5px;
   color: var(--muted);
+  opacity: 0;
+}
+
+.home-tab.active .home-tab-chevron,
+.home-tab:hover .home-tab-chevron,
+.home-tab-button:focus-visible .home-tab-chevron {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .home-tab.active .home-tab-chevron {
+    opacity: 1;
+  }
 }
 
 .home-menu {
@@ -189,9 +208,6 @@ body {
   display: flex;
   align-items: center;
   gap: 2px;
-  margin-left: -12px;
-  padding-left: 12px;
-  border-left: 1px solid var(--border);
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;

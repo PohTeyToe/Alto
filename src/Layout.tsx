@@ -132,7 +132,9 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
         onPointerDown={(e) => e.stopPropagation()}
         onClick={close}
       >
-        ×
+        <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden>
+          <path d="M2.5 2.5l5 5M7.5 2.5l-5 5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
       </button>
     </li>
   );
