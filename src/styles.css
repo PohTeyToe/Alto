@@ -1369,3 +1369,172 @@ button.ghost.danger:hover {
     margin-top: 0;
   }
 }
+
+/* --- Account (header) */
+.account,
+.account-signin {
+  margin-left: auto;
+  flex: none;
+}
+.account {
+  position: relative;
+}
+.account-button {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--subtle);
+  color: var(--fg);
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  cursor: pointer;
+}
+.account-button img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.account-menu {
+  position: absolute;
+  right: 0;
+  top: 36px;
+  z-index: 50;
+  width: min(300px, calc(100vw - 24px));
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.12);
+}
+.account-menu p {
+  margin: 0 0 6px;
+}
+.account-name {
+  font-weight: 600;
+}
+.account-email,
+.account-empty {
+  color: var(--muted);
+}
+.account-label {
+  margin-top: 10px !important;
+  color: var(--muted);
+  font-size: 12px;
+}
+.account-id {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.account-id code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.account-notes {
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.account-notes li {
+  display: grid;
+}
+.account-notes span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.account-signout {
+  margin-top: 8px;
+}
+
+/* --- An app opened from a link, not installed */
+.app-tab-install {
+  flex: none;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+/* --- /a/… share links */
+.share-open {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  text-align: center;
+}
+.share-sheet {
+  width: min(400px, 100%);
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  text-align: left;
+  background: var(--bg);
+}
+.share-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.share-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.share-head img,
+.share-mono {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  flex: none;
+}
+.share-mono {
+  display: grid;
+  place-items: center;
+  background: var(--subtle);
+  border: 1px solid var(--border);
+  font-weight: 600;
+}
+.share-head p {
+  margin: 0;
+}
+.share-verified {
+  color: var(--fg);
+}
+.share-unverified {
+  color: var(--danger);
+}
+.share-requests {
+  margin: 14px 0;
+  padding-left: 18px;
+  color: var(--muted);
+  display: grid;
+  gap: 4px;
+}
+.share-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.share-actions .primary {
+  height: 28px;
+  padding: 0 14px;
+  border-radius: 6px;
+  border: 1px solid var(--fg);
+  background: var(--fg);
+  color: var(--bg);
+  cursor: pointer;
+}

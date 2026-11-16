@@ -60,6 +60,23 @@ The relay token is created in `.appos-token` (gitignored) and printed when
 `pnpm dev` starts. The Docs app at `/docs/codex` has copy-paste setup for
 Codex and Claude Code.
 
+## Cloud backends
+
+A bundle can carry a backend (`appos.backend` in its manifest). The cloud
+worker `appos-cloud` (`cloud/`) runs it per signed-in user or per shared
+room, each instance a Durable Object facet with its own SQLite, loaded with
+the Worker Loader from the verified bundle. Apps use `appos-cloud`
+(`packages/appos-cloud`) and, for shared state, `appos-statewire`. Sign-in
+is assistant-ui accounts (aui-auth, origin client). Design, rules and
+operations: `docs/backend.md`; for app authors: Docs, "Cloud backends"
+(`/docs/cloud`). The example is `examples/draw` (signed:
+`examples/draw.swbn`, `pnpm draw:sign`).
+
+```sh
+pnpm test:cloud      # dashboard, sandbox and cloud under wrangler dev, mock accounts
+pnpm cloud:deploy    # deploy the cloud worker (before the sandbox and dashboard)
+```
+
 ## Install as an app
 
 appOS is a PWA. iPhone: open it in Safari, Share, Add to Home Screen (it
@@ -152,11 +169,11 @@ pnpm deploy:dashboard   # tsc, vite build with the live sandbox origin, wrangler
 Every push to `main` deploys production
 (`.github/workflows/deploy.yml`; also runs from the Actions tab).
 
-1. `test`: `pnpm typecheck`, `pnpm test`, then `pnpm test:e2e` in headless
+1. `test`: `pnpm typecheck`, `pnpm test`, `pnpm test:e2e` and `pnpm test:cloud` in headless
    Chromium (and WebKit for the iPhone layout) against local servers and a
    production preview on :10091 (retries 2). Tests that need the
    deployed sandbox skip. Failures upload `test-results/`.
-2. `deploy`, after `test` passes, one run at a time: `pnpm sandbox:deploy`,
+2. `deploy`, after `test` passes, one run at a time: `pnpm cloud:deploy`, `pnpm sandbox:deploy`,
    then `pnpm deploy:dashboard`, then a check that
    https://appos.assistant-ui.workers.dev and
    `https://ci-smoke.apps.auiusercontent.com/__appos/boot.html` return 200.

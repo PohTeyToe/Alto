@@ -8,6 +8,7 @@ export function DocsLayout() {
         <NavLink to="/docs/app-files">App files</NavLink>
         <NavLink to="/docs/signing">Signing and identity</NavLink>
         <NavLink to="/docs/updates">Updates</NavLink>
+        <NavLink to="/docs/cloud">Cloud backends</NavLink>
         <NavLink to="/docs/codex">Build with agents</NavLink>
         <NavLink to="/docs/hosting">Hosting</NavLink>
         <InstallEntry />
