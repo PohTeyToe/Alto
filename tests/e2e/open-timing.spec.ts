@@ -1,5 +1,6 @@
 import { test } from "@playwright/test";
 import { resolve } from "node:path";
+import { installByDrop } from "./helpers";
 import { installTimingProbes, median, timeOpen } from "./timing";
 
 // Measures click-to-app-ready for an installed app. Uses only markup shared
@@ -12,7 +13,15 @@ const RUNS = 9;
 test("click-to-ready timings for an installed app", async ({ page }) => {
   await installTimingProbes(page);
   await page.goto(baseURL);
-  await page.getByTestId("file-input").setInputFiles(bundle);
+  // Older builds had a file input and opened the app on install; newer ones
+  // install by drop and stay on the home screen.
+  const input = page.getByTestId("file-input");
+  if (await input.count()) {
+    await input.setInputFiles(bundle);
+  } else {
+    await installByDrop(page);
+    await page.getByRole("link", { name: "Todo", exact: true }).click();
+  }
   await page.frameLocator("iframe.app-frame").getByRole("button", { name: "Add" }).waitFor();
 
   const reopen: number[] = [];

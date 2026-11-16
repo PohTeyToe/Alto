@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router";
+import { DropToInstall } from "./components/DropToInstall";
 import { PRODUCT_NAME } from "./name";
 
 export function Layout() {
@@ -16,6 +17,7 @@ export function Layout() {
       <main className="main">
         <Outlet />
       </main>
+      <DropToInstall />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { Bundle } from "wbn";
+import { readBundleMeta } from "./bundle-meta";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
 export interface InstalledApp {
@@ -6,6 +6,8 @@ export interface InstalledApp {
   /** DNS-safe label for the app's sandbox origin. Random until signing lands. */
   key: string;
   name: string;
+  /** Icon as a data: URL, from the bundle. Missing means use a monogram. */
+  icon?: string;
   /** Where the app came from. Missing on apps installed before it existed. */
   source?: AppSource;
   size: number;
@@ -83,28 +85,13 @@ function randomKey(): string {
   return out;
 }
 
-/** Reads the primary document's <title>, which also proves the bundle parses. */
-function bundleTitle(bytes: Uint8Array): string | undefined {
-  const bundle = new Bundle(bytes);
-  const primary = bundle.primaryURL ?? "/";
-  const url = bundle.urls.includes(primary)
-    ? primary
-    : bundle.urls.find((u) => u.endsWith("index.html"));
-  if (!url) return undefined;
-  const html = new TextDecoder().decode(bundle.getResponse(url).body);
-  const title = new DOMParser()
-    .parseFromString(html, "text/html")
-    .title.trim();
-  return title || undefined;
-}
-
 export async function installBundle(
   bundle: ArrayBuffer,
   source: AppSource,
 ): Promise<AppSummary> {
-  let title: string | undefined;
+  let meta: ReturnType<typeof readBundleMeta>;
   try {
-    title = bundleTitle(new Uint8Array(bundle));
+    meta = readBundleMeta(new Uint8Array(bundle));
   } catch (error) {
     throw new Error(
       `Not a valid Web Bundle: ${error instanceof Error ? error.message : error}`,
@@ -113,7 +100,8 @@ export async function installBundle(
   const app: InstalledApp = {
     id: crypto.randomUUID(),
     key: randomKey(),
-    name: title ?? source.value.replace(/[?#].*$/, "").replace(/^.*\//, "").replace(/\.wbn$/i, ""),
+    name: meta.name ?? source.value.replace(/[?#].*$/, "").replace(/^.*\//, "").replace(/\.wbn$/i, ""),
+    icon: meta.icon,
     source,
     size: bundle.byteLength,
     addedAt: Date.now(),
@@ -121,15 +109,42 @@ export async function installBundle(
     hash: await sha256Hex(bundle),
   };
   await req((await store("readwrite")).put(app));
+  notifyAppsChanged();
   const { bundle: _, ...summary } = app;
   return summary;
+}
+
+/** Installs a bundle from a URL. The App Store will call this. */
+export async function installFromUrl(url: string): Promise<AppSummary> {
+  const href = new URL(url, location.href).href;
+  return installBundle(await fetchBundle(href), { kind: "url", value: href });
+}
+
+/** Installs a dropped or picked .wbn file. */
+export async function installFromFile(file: File): Promise<AppSummary> {
+  if (!file.name.toLowerCase().endsWith(".wbn")) {
+    throw new Error("Only Web Bundles (.wbn) can be installed for now.");
+  }
+  return installBundle(await file.arrayBuffer(), { kind: "file", value: file.name });
+}
+
+const APPS_CHANGED = "appos:apps-changed";
+
+function notifyAppsChanged() {
+  window.dispatchEvent(new Event(APPS_CHANGED));
+}
+
+/** Calls `fn` whenever an app is installed or removed. */
+export function onAppsChanged(fn: () => void): () => void {
+  window.addEventListener(APPS_CHANGED, fn);
+  return () => window.removeEventListener(APPS_CHANGED, fn);
 }
 
 export async function listApps(): Promise<AppSummary[]> {
   const all = (await req((await store("readonly")).getAll())) as InstalledApp[];
   return all
     .map(({ bundle: _, ...summary }) => summary)
-    .sort((a, b) => b.addedAt - a.addedAt);
+    .sort((a, b) => a.addedAt - b.addedAt); // new apps go at the end
 }
 
 export async function getApp(id: string): Promise<InstalledApp | undefined> {
@@ -155,6 +170,7 @@ export async function updateApp(
 
 export async function removeApp(id: string): Promise<void> {
   await req((await store("readwrite")).delete(id));
+  notifyAppsChanged();
 }
 
 export async function fetchBundle(url: string): Promise<ArrayBuffer> {

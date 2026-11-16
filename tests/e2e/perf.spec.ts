@@ -1,8 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { resolve } from "node:path";
+import { installByDrop, openApp } from "./helpers";
 import { installTimingProbes, median, timeOpen } from "./timing";
-
-const bundle = resolve(import.meta.dirname, "../../examples/todo.wbn");
 
 // Click-to-ready before fast reopen (commit 31b4815), measured in-browser on
 // the Mac mini with tests/e2e/open-timing.spec.ts: reopen 42 ms, cold open of
@@ -19,10 +17,11 @@ test("first open transfers the bundle; reopens skip the boot page", async ({ pag
   });
 
   await page.goto("/");
-  await page.getByTestId("file-input").setInputFiles(bundle);
+  await installByDrop(page);
+  const first = await timeOpen(page, "Todo");
   const source = page.locator(".app-bar .app-source");
   await expect(source).toHaveAttribute("data-open-path", "boot-transfer");
-  const first = Number(await source.getAttribute("data-open-ms"));
+  const firstInternal = Number(await source.getAttribute("data-open-ms"));
   await expect(source).toHaveAttribute("title", /Opened in \d+ ms \(boot-transfer\)/);
   expect(bootRequests).toHaveLength(1);
 
@@ -42,7 +41,7 @@ test("first open transfers the bundle; reopens skip the boot page", async ({ pag
   // No boot page, no handshake, no transfer after the first open.
   expect(bootRequests).toHaveLength(1);
   console.log(
-    `TIMINGS first open ${first} ms (internal); reopen median ${median(reopen)} ms; ` +
+    `TIMINGS first open ${first} ms (internal mark ${firstInternal} ms); reopen median ${median(reopen)} ms; ` +
       `cold installed median ${median(cold)} ms`,
   );
   expect(median(cold)).toBeLessThan(GUARD_MS);
@@ -50,7 +49,8 @@ test("first open transfers the bundle; reopens skip the boot page", async ({ pag
 
 test("the service worker serves the boot page from its cache", async ({ page }) => {
   await page.goto("/");
-  await page.getByTestId("file-input").setInputFiles(bundle);
+  await installByDrop(page);
+  await openApp(page);
   const source = page.locator(".app-bar .app-source");
   await expect(source).toHaveAttribute("data-open-path", "boot-transfer");
   const origin = (await source.getAttribute("data-sandbox-origin"))!;
@@ -73,7 +73,8 @@ test("the service worker serves the boot page from its cache", async ({ page }) 
 
 test("a direct open falls back to booting when the sandbox lost the app", async ({ page }) => {
   await page.goto("/");
-  await page.getByTestId("file-input").setInputFiles(bundle);
+  await installByDrop(page);
+  await openApp(page);
   const source = page.locator(".app-bar .app-source");
   await expect(source).toHaveAttribute("data-open-path", "boot-transfer");
   const origin = (await source.getAttribute("data-sandbox-origin"))!;

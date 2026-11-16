@@ -1,8 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { resolve } from "node:path";
 import { inflateSync } from "node:zlib";
-
-const bundle = resolve(import.meta.dirname, "../../examples/todo.wbn");
+import { installByDrop } from "./helpers";
 const WHITE = "rgb(255, 255, 255)";
 
 /** RGB of a 1x1 PNG. With a single pixel every PNG filter is a no-op. */
@@ -59,7 +57,8 @@ test("opening an app in dark mode never paints white", async ({ page }) => {
   });
 
   await page.goto("/");
-  await page.getByTestId("file-input").setInputFiles(bundle);
+  await installByDrop(page);
+  await page.getByRole("link", { name: "Todo", exact: true }).click();
   await expect(page.locator(".app-stage")).toBeVisible();
 
   const frame = page.frameLocator("iframe.app-frame");

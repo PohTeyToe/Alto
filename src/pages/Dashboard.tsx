@@ -1,15 +1,15 @@
-import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { Link, useSearchParams } from "react-router";
+import { AppIcon } from "../components/AppIcon";
 import {
-  fetchBundle,
-  installBundle,
+  installFromUrl,
   listApps,
+  onAppsChanged,
   removeApp,
   sourceLabel,
-  type AppSource,
   type AppSummary,
 } from "../lib/apps";
-import { markOpenStart } from "../lib/sandbox";
+import { markOpenStart, sandboxOrigin } from "../lib/sandbox";
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -17,137 +17,224 @@ function formatSize(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
+const LONG_PRESS_MS = 500;
+
+interface MenuState {
+  app: AppSummary;
+  x: number;
+  y: number;
+}
+
 export function Dashboard() {
   const [apps, setApps] = useState<AppSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [dragging, setDragging] = useState(false);
-  const [url, setUrl] = useState("");
-  const fileInput = useRef<HTMLInputElement>(null);
-  const navigate = useNavigate();
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const [info, setInfo] = useState<AppSummary | null>(null);
+  const [params, setParams] = useSearchParams();
+  const closeMenu = useCallback(() => setMenu(null), []);
 
-  const refresh = () => listApps().then(setApps, (e: Error) => setError(e.message));
   useEffect(() => {
+    const refresh = () =>
+      listApps().then(setApps, (e: Error) => setError(e.message));
     void refresh();
+    return onAppsChanged(refresh);
   }, []);
 
-  async function install(load: () => Promise<{ bytes: ArrayBuffer; source: AppSource }>) {
-    setBusy(true);
-    setError(null);
-    try {
-      const { bytes, source } = await load();
-      const app = await installBundle(bytes, source);
-      await refresh();
-      markOpenStart();
-      navigate(`/apps/${app.id}`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
+  // /?install=<url> installs a bundle, for demos until the App Store exists.
+  const installUrl = params.get("install");
+  const handled = useRef(new Set<string>());
+  useEffect(() => {
+    if (!installUrl) return;
+    setParams({}, { replace: true });
+    if (handled.current.has(installUrl)) return;
+    handled.current.add(installUrl);
+    installFromUrl(installUrl).catch((e: Error) =>
+      setError(`Could not install ${installUrl}: ${e.message}`),
+    );
+  }, [installUrl, setParams]);
 
-  function installFile(file: File) {
-    if (!file.name.toLowerCase().endsWith(".wbn")) {
-      setError("Only Web Bundles (.wbn) are supported for now.");
-      return;
-    }
-    void install(async () => ({ bytes: await file.arrayBuffer(), source: { kind: "file", value: file.name } }));
+  // Long-press opens the menu on touch screens.
+  const press = useRef<{ timer: number; fired: boolean } | null>(null);
+  function onPointerDown(app: AppSummary, e: PointerEvent) {
+    if (e.pointerType === "mouse") return;
+    const { clientX: x, clientY: y } = e;
+    press.current = {
+      fired: false,
+      timer: window.setTimeout(() => {
+        if (press.current) press.current.fired = true;
+        setMenu({ app, x, y });
+      }, LONG_PRESS_MS),
+    };
   }
-
-  function onDrop(e: DragEvent) {
-    e.preventDefault();
-    setDragging(false);
-    const file = e.dataTransfer.files[0];
-    if (file) installFile(file);
-  }
-
-  function onSubmitUrl(e: FormEvent) {
-    e.preventDefault();
-    const target = url.trim();
-    if (!target) return;
-    void install(async () => {
-      const href = new URL(target, location.href).href;
-      return { bytes: await fetchBundle(href), source: { kind: "url", value: href } };
-    });
-    setUrl("");
+  function cancelPress() {
+    if (press.current && !press.current.fired) clearTimeout(press.current.timer);
   }
 
   return (
-    <div className="page">
-      <div
-        className={`dropzone${dragging ? " dragging" : ""}`}
-        role="button"
-        tabIndex={0}
-        onClick={() => fileInput.current?.click()}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") fileInput.current?.click();
-        }}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={onDrop}
-      >
-        {busy ? "Installing…" : "Drop an app or paste a URL"}
-        <span className="hint">Web Bundle (.wbn)</span>
-        <input
-          ref={fileInput}
-          type="file"
-          accept=".wbn"
-          hidden
-          data-testid="file-input"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) installFile(file);
-            e.target.value = "";
-          }}
+    <div className="home">
+      {error && (
+        <p className="error home-error" role="alert">
+          {error}
+        </p>
+      )}
+      {apps && apps.length === 0 && (
+        <p className="home-empty">Drag an app file here.</p>
+      )}
+      {apps && apps.length > 0 && (
+        <ul className="app-grid">
+          {apps.map((app) => (
+            <li key={app.id}>
+              <Link
+                to={`/apps/${app.id}`}
+                className="app-icon"
+                onClick={(e) => {
+                  if (press.current?.fired) {
+                    e.preventDefault();
+                    press.current = null;
+                    return;
+                  }
+                  markOpenStart();
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  cancelPress();
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  // Keyboard-opened menus have no pointer position.
+                  const x = e.clientX || rect.left + rect.width / 2;
+                  const y = e.clientY || rect.bottom;
+                  setMenu({ app, x, y });
+                }}
+                onPointerDown={(e) => onPointerDown(app, e)}
+                onPointerUp={cancelPress}
+                onPointerLeave={cancelPress}
+                onPointerCancel={cancelPress}
+              >
+                <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
+                <span className="app-label">{app.name}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {menu && (
+        <AppMenu
+          {...menu}
+          onClose={closeMenu}
+          onInfo={() => setInfo(menu.app)}
+          onRemove={() => void removeApp(menu.app.id)}
         />
-      </div>
-
-      <form className="url-form" onSubmit={onSubmitUrl}>
-        <input
-          type="text"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://example.com/app.wbn"
-          aria-label="Bundle URL"
-        />
-        <button type="submit" disabled={busy || !url.trim()}>
-          Load
-        </button>
-      </form>
-
-      {error && <p className="error">{error}</p>}
-
-      <section className="apps">
-        <h2>Apps</h2>
-        {apps && apps.length === 0 && <p className="muted">No apps yet.</p>}
-        {apps && apps.length > 0 && (
-          <ul className="app-list">
-            {apps.map((app) => (
-              <li key={app.id}>
-                <Link to={`/apps/${app.id}`} className="app-name" onClick={markOpenStart}>
-                  {app.name}
-                </Link>
-                <span className="muted">
-                  {formatSize(app.size)} · <code>{sourceLabel(app)}</code>
-                </span>
-                <button
-                  className="ghost"
-                  onClick={async () => {
-                    await removeApp(app.id);
-                    await refresh();
-                  }}
-                >
-                  Remove
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      )}
+      {info && <AppInfo app={info} onClose={() => setInfo(null)} />}
     </div>
+  );
+}
+
+function AppMenu({
+  app,
+  x,
+  y,
+  onClose,
+  onInfo,
+  onRemove,
+}: MenuState & {
+  onClose: () => void;
+  onInfo: () => void;
+  onRemove: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ left: x, top: y });
+
+  useEffect(() => {
+    const el = ref.current!;
+    // Keep the menu on screen.
+    const { width, height } = el.getBoundingClientRect();
+    setPos({
+      left: Math.min(x, window.innerWidth - width - 8),
+      top: Math.min(y, window.innerHeight - height - 8),
+    });
+    el.querySelector("button")?.focus();
+    const onDown = (e: Event) => {
+      if (!el.contains(e.target as Node)) onClose();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("blur", onClose);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("blur", onClose);
+    };
+  }, [x, y, onClose]);
+
+  const item = (label: string, action: () => void, danger = false) => (
+    <button
+      role="menuitem"
+      className={danger ? "danger" : undefined}
+      onClick={() => {
+        onClose();
+        action();
+      }}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <div
+      ref={ref}
+      className="menu"
+      role="menu"
+      aria-label={app.name}
+      style={{ left: pos.left, top: pos.top }}
+    >
+      {item("App info", onInfo)}
+      <hr />
+      {item("Remove", onRemove, true)}
+    </div>
+  );
+}
+
+function AppInfo({ app, onClose }: { app: AppSummary; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const origin = sandboxOrigin(app.key);
+  return (
+    <dialog
+      ref={ref}
+      className="app-info"
+      aria-labelledby="app-info-title"
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) ref.current?.close();
+      }}
+    >
+      <div className="app-info-head">
+        <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
+        <h2 id="app-info-title">{app.name}</h2>
+      </div>
+      <dl>
+        <dt>Source</dt>
+        <dd>
+          <code>{sourceLabel(app)}</code>
+        </dd>
+        <dt>Size</dt>
+        <dd>{formatSize(app.size)}</dd>
+        <dt>Installed</dt>
+        <dd>{new Date(app.addedAt).toLocaleString()}</dd>
+        <dt>Sandbox</dt>
+        <dd>
+          <code>{origin}</code>
+        </dd>
+      </dl>
+      <form method="dialog">
+        <button className="ghost">Done</button>
+      </form>
+    </dialog>
   );
 }

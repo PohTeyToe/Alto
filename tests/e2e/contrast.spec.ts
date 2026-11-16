@@ -1,7 +1,5 @@
 import { expect, test, type FrameLocator } from "@playwright/test";
-import { resolve } from "node:path";
-
-const bundle = resolve(import.meta.dirname, "../../examples/todo.wbn");
+import { installByDrop, openApp } from "./helpers";
 
 type RGB = [number, number, number];
 
@@ -44,7 +42,8 @@ for (const colorScheme of ["light", "dark"] as const) {
   test(`todo text is readable in ${colorScheme} mode`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await page.goto("/");
-    await page.getByTestId("file-input").setInputFiles(bundle);
+    await installByDrop(page);
+    await openApp(page);
     const frame = page.frameLocator("iframe.app-frame");
     await expect(frame.getByRole("button", { name: "Add" })).toBeVisible();
 

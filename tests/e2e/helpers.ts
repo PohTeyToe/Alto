@@ -1,0 +1,47 @@
+import { expect, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { basename, resolve } from "node:path";
+import { BundleBuilder } from "wbn";
+
+export const TODO_WBN = resolve(import.meta.dirname, "../../examples/todo.wbn");
+
+/** Drops a file on the page the way a user would, through drag events. */
+export async function dropFile(page: Page, name: string, bytes: Uint8Array) {
+  await page.evaluate(
+    ({ name, b64 }) => {
+      const bin = atob(b64);
+      const data = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) data[i] = bin.charCodeAt(i);
+      const dt = new DataTransfer();
+      dt.items.add(new File([data], name, { type: "application/webbundle" }));
+      const target = document.elementFromPoint(innerWidth / 2, innerHeight / 2) ?? document.body;
+      for (const type of ["dragenter", "dragover", "drop"]) {
+        target.dispatchEvent(
+          new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }),
+        );
+      }
+    },
+    { name, b64: Buffer.from(bytes).toString("base64") },
+  );
+}
+
+/** Drops a .wbn on the home screen and waits for its icon. */
+export async function installByDrop(page: Page, path = TODO_WBN, appName = "Todo") {
+  await dropFile(page, basename(path), readFileSync(path));
+  await expect(page.getByRole("link", { name: appName, exact: true })).toBeVisible();
+}
+
+/** Opens an installed app from the home screen. */
+export async function openApp(page: Page, appName = "Todo") {
+  await page.getByRole("link", { name: appName, exact: true }).click();
+  await expect(page).toHaveURL(/\/apps\/[\w-]+$/);
+}
+
+/** A minimal bundle with no icon, so the home screen shows a monogram. */
+export function iconlessBundle(title: string): Uint8Array {
+  const html = `<!doctype html><title>${title}</title><body><button>Add</button></body>`;
+  const b = new BundleBuilder("b2");
+  b.addExchange("/", 200, { "content-type": "text/html; charset=utf-8" }, html);
+  b.setPrimaryURL("/");
+  return b.createBundle();
+}
