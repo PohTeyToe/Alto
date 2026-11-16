@@ -29,6 +29,8 @@ function argValue(name) {
 const START_URL = new URL(argValue("--url") ?? process.env.APPOS_URL ?? (app.isPackaged ? DEMO_URL : DEV_URL));
 const SHELL_ORIGIN = START_URL.origin;
 const SMOKE = process.env.APPOS_SMOKE === "1";
+// The smoke test runs in a throwaway profile, never the person's own.
+if (SMOKE) app.setPath("userData", require("node:fs").mkdtempSync(path.join(os.tmpdir(), "appos-smoke-")));
 
 /** Bytes of output kept per terminal, replayed when the page reattaches. */
 const REPLAY_MAX = 512 * 1024;
