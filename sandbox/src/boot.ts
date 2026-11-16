@@ -57,7 +57,21 @@ window.addEventListener("message", async (event) => {
   }
 });
 
-// The target origin filters delivery, so this only reaches an allowed parent.
-for (const origin of ALLOWED_PARENTS) {
-  window.parent.postMessage({ type: "appos:ready" }, origin);
+// Tell the parent we are ready, addressed to its exact origin. Delivery is
+// filtered by target origin, so only an allowed parent hears it.
+function parentOrigin(): string | undefined {
+  const ancestor = location.ancestorOrigins?.[0];
+  if (ancestor) return ancestor;
+  try {
+    return document.referrer ? new URL(document.referrer).origin : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const parent = parentOrigin();
+if (parent && ALLOWED_PARENTS.includes(parent)) {
+  window.parent.postMessage({ type: "appos:ready" }, parent);
+} else {
+  say("This sandbox only runs apps opened from appOS.");
 }

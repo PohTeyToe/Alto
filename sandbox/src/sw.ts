@@ -13,6 +13,13 @@ function getDb() {
   return db;
 }
 
+function text(status: number, body: string) {
+  return new Response(body, {
+    status,
+    headers: { "content-type": "text/plain; charset=utf-8" },
+  });
+}
+
 self.addEventListener("install", () => {
   void self.skipWaiting();
 });
@@ -31,14 +38,15 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith(
     (async () => {
-      const record = await lookup(await getDb(), url.pathname, {
-        navigate: event.request.mode === "navigate",
-      });
-      if (record) return toResponse(record);
-      return new Response("Not found in bundle", {
-        status: 404,
-        headers: { "content-type": "text/plain; charset=utf-8" },
-      });
+      try {
+        const record = await lookup(await getDb(), url.pathname, {
+          navigate: event.request.mode === "navigate",
+        });
+        if (record) return toResponse(record);
+        return text(404, "Not found in bundle");
+      } catch (error) {
+        return text(500, `appOS sandbox error: ${error}`);
+      }
     })(),
   );
 });

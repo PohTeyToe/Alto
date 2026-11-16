@@ -113,9 +113,12 @@ export async function lookup(
   path: string,
   opts: { navigate: boolean },
 ): Promise<StoredResponse | undefined> {
-  const store = db.transaction(RESPONSES).objectStore(RESPONSES);
+  // A fresh transaction per read: a transaction commits as soon as it has no
+  // pending requests, so it cannot be reused after awaiting another one.
   const get = (p: string) =>
-    req(store.get(p)) as Promise<StoredResponse | undefined>;
+    req(db.transaction(RESPONSES).objectStore(RESPONSES).get(p)) as Promise<
+      StoredResponse | undefined
+    >;
 
   const candidates = [path];
   if (path.endsWith("/")) candidates.push(`${path}index.html`);
@@ -125,9 +128,7 @@ export async function lookup(
   }
   if (!opts.navigate) return undefined;
 
-  const meta = (await req(
-    db.transaction(META).objectStore(META).get(META_KEY),
-  )) as BundleMeta | undefined;
+  const meta = await readMeta(db);
   for (const p of [meta?.primaryPath, "/", "/index.html"]) {
     if (!p) continue;
     const hit = await get(p);
