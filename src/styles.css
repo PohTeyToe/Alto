@@ -391,7 +391,7 @@ a.ghost:hover {
 
 .app-info {
   /* Fits today's origins (26-char keys) on one line; longer ones wrap. */
-  width: min(520px, calc(100vw - 32px));
+  width: min(600px, calc(100vw - 32px));
   padding: 20px;
   border: 1px solid var(--border);
   border-radius: 14px;
