@@ -46,7 +46,9 @@ async function cloudRequest(app: InstalledApp, msg: Record<string, unknown>): Pr
       const hash = typeof msg.hash === "string" ? msg.hash : "";
       if (!/^[0-9a-f]{128}$/.test(hash)) throw new CloudError("bad-request", "update-from-cloud needs a hash.");
       const result = await installVerifiedUpdate(app.id, await fetchCloudBundle(did, hash));
-      if (result.status !== "updated") throw new CloudError("update-failed", result.error ?? "The update did not install.");
+      if (result.status !== "updated") {
+        throw new CloudError("update-failed", result.status === "failed" ? result.error : "The update did not install.");
+      }
       return { version: result.version };
     }
   }

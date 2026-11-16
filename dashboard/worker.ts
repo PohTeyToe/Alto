@@ -4,13 +4,15 @@
 // /__appos/ (relay, MCP, push, pack, token) don't exist here: they answer 404
 // instead of falling back to index.html.
 //
-// Sign-in: /api/auth/* is aui-auth (assistant-ui accounts, client "appos",
-// aui.json): host-only cookies holding the access and refresh tokens, which
-// page scripts never see. /api/cloud/* goes to the cloud worker's
-// ShellEntry with the person's access token as a bearer, so the cloud
-// verifies who they are itself (docs/backend.md, "Sign-in").
-import { createAuth } from "aui-auth";
-import { resolveEnvironment } from "aui-auth";
+// Sign-in: /api/auth/* is aui-auth, as the origin client
+// https://appos.assistant-ui.workers.dev (aui.json; assistant-internal
+// docs/first-party-auth.md, section 9): no registration, the Worker proves
+// its origin with AUI_ORIGIN_CLIENT_KEY, which the deploy job's worker-key
+// step registers and writes. Tokens live in host-only cookies page scripts
+// never see. /api/cloud/* goes to the cloud worker's ShellEntry with the
+// person's access token as a bearer, so the cloud verifies who they are
+// itself (docs/backend.md, "Sign-in").
+import { createAuth, resolveEnvironment } from "aui-auth";
 import aui from "../aui.json";
 
 interface Env {
@@ -18,6 +20,13 @@ interface Env {
   CLOUD?: { fetch(request: Request): Promise<Response> };
   AUI_ENV?: string;
   AUI_ISSUER?: string;
+  /** The origin client's key (a secret the worker-key job writes). */
+  AUI_ORIGIN_CLIENT_KEY?: string;
+}
+
+/** Production signs in only once the origin client's key is in place. */
+function signInReady(env: Env) {
+  return env.AUI_ENV !== "production" || Boolean(env.AUI_ORIGIN_CLIENT_KEY);
 }
 
 const CSP = [
@@ -38,7 +47,11 @@ const CSP = [
 let auth: ReturnType<typeof createAuth> | undefined;
 function authFor(env: Env) {
   auth ??= createAuth({
-    ...resolveEnvironment(aui, { AUI_ENV: env.AUI_ENV, AUI_ISSUER: env.AUI_ISSUER }),
+    ...resolveEnvironment(aui, {
+      AUI_ENV: env.AUI_ENV,
+      AUI_ISSUER: env.AUI_ISSUER,
+      AUI_ORIGIN_CLIENT_KEY: env.AUI_ORIGIN_CLIENT_KEY,
+    }),
     errorPath: "/",
     afterLogoutPath: "/",
   });
@@ -78,7 +91,14 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
     let res: Response;
-    if (pathname.startsWith("/api/auth/")) {
+    const needsSignIn =
+      pathname.startsWith("/api/auth/") ||
+      // Bundles by hash are public (share links open apps for anyone).
+      (pathname.startsWith("/api/cloud/") && !pathname.startsWith("/api/cloud/bundles/"));
+    if (needsSignIn && !signInReady(env)) {
+      // The dashboard shows no sign-in (and apps no cloud) until then.
+      res = Response.json({ error: "sign-in-not-configured" }, { status: 503 });
+    } else if (pathname.startsWith("/api/auth/")) {
       res = (await authFor(env).handle(request)) ?? new Response("Not found\n", { status: 404 });
     } else if (pathname.startsWith("/api/cloud/")) {
       res = await cloud(request, env);

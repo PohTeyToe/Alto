@@ -648,7 +648,7 @@ export class AppRunner extends DurableObject<Env> {
         // Fetch the listed bundle; AppStore.put verifies it.
         const bytes = await getPublic(this.env, entry.src, BUNDLE_MAX_BYTES, 60_000);
         const res: Response = await store.fetch(
-          new Request(`https://store/put?did=${encodeURIComponent(running.did)}`, { method: "POST", body: bytes }),
+          new Request(`https://store/put?did=${encodeURIComponent(running.did)}`, { method: "POST", body: bytes as BodyInit }),
         );
         const out = (await res.json()) as { hash?: string; version?: string; message?: string };
         if (!res.ok || !out.hash) throw new Error(`the feed's bundle was refused: ${out.message}`);

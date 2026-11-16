@@ -17,7 +17,7 @@ export interface BoardState {
   live: Record<string, Stroke>;
 }
 
-export interface BoardCommands {
+export type BoardCommands = {
   /** A stroke in progress (sent while drawing; replaces the last one with this id). */
   draw(stroke: Stroke): void;
   /** A finished stroke. */
@@ -25,7 +25,7 @@ export interface BoardCommands {
   /** Removes the caller's last stroke. */
   undo(): void;
   clear(): void;
-}
+};
 
 export const COLORS = ["#111111", "#e5484d", "#f76b15", "#ffc53d", "#30a46c", "#0090ff", "#8e4ec6"];
 export const SIZES = [0.004, 0.009, 0.018];

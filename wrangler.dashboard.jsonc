@@ -26,6 +26,13 @@
     "test": {
       "name": "appos-test",
       "workers_dev": false,
+      // Built with the local test sandbox origin (VITE_APPOS_SANDBOX_PORT=10072).
+      "assets": {
+        "directory": "./dist-cloud-e2e",
+        "binding": "ASSETS",
+        "run_worker_first": true,
+        "not_found_handling": "single-page-application"
+      },
       "vars": { "AUI_ENV": "test", "AUI_ISSUER": "http://localhost:10125" },
       "services": [{ "binding": "CLOUD", "service": "appos-cloud-test", "entrypoint": "ShellEntry" }]
     }

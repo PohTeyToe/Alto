@@ -9,13 +9,18 @@
 // 401 Statewire retries with `staleAuth`, which fetches a new token. Version
 // negotiation between client and host is Statewire's own (Statewire-Version
 // and Statewire-Protocol headers), on top of the cloud's upgrade rules.
-import { StatewireHttp } from "statewire";
+import { StatewireHttp, type Statewire } from "statewire";
 import { explain, CloudError, type Instance } from "appos-cloud";
 
 type HttpOptions = Parameters<typeof StatewireHttp>[0];
 
-export function cloudTransport(instance: Instance, options: Omit<HttpOptions, "url" | "headers" | "fetch"> = {}) {
-  return StatewireHttp({
+type Commands = Statewire.Commands;
+
+export function cloudTransport<TState = unknown, TCommands extends Commands = Commands>(
+  instance: Instance,
+  options: Omit<HttpOptions, "url" | "headers" | "fetch"> = {},
+) {
+  return StatewireHttp<TState, TCommands>({
     ...options,
     url: `${instance.path}/sw`,
     headers: async ({ staleAuth }) => instance.headers(staleAuth),

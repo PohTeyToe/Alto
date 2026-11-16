@@ -247,7 +247,18 @@ export function handleApi(request: Request, fetcher?: Fetch): Promise<Response> 
   const url = new URL(request.url);
   if (request.method !== "GET") return undefined;
   if (url.pathname === DNS_PATH) return cached(request, () => resolveDns(url, fetcher));
-  if (url.pathname === DID_PATH) return cached(request, () => fetchDidDocument(url, fetcher));
+  if (url.pathname === DID_PATH) {
+    // The dashboard reads it too, to show who published an app a share link
+    // opens (CORS for allowed dashboards only; DID documents are public).
+    const origin = request.headers.get("origin") ?? "";
+    return cached(request, () => fetchDidDocument(url, fetcher)).then((res) => {
+      if (!ALLOWED_PARENTS.includes(origin)) return res;
+      const out = new Response(res.body, res);
+      out.headers.set("Access-Control-Allow-Origin", origin);
+      out.headers.append("Vary", "Origin");
+      return out;
+    });
+  }
   if (url.pathname === FETCH_UPDATE_PATH) return fetchUpdate(request, fetcher);
   return undefined;
 }

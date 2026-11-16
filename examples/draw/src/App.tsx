@@ -70,7 +70,7 @@ export function App() {
 
 function Board({ cloud, room, onNew }: { cloud: Cloud; room: Room; onNew: () => void }) {
   const { state, commands, connection } = useStatewire<BoardState | undefined, BoardCommands>({
-    transport: cloudTransport(room),
+    transport: cloudTransport<BoardState, BoardCommands>(room),
   });
   const [color, setColor] = useState(COLORS[0]);
   const [size, setSize] = useState(SIZES[1]);

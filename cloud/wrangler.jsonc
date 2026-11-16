@@ -16,8 +16,9 @@
   "vars": {
     "APPOS_ENV": "production",
     "AUI_ISSUER": "https://accounts.assistant-ui.com",
-    // The dashboard's registered client "appos" (docs/backend.md, "Sign-in").
-    "AUI_AUDIENCE": "urn:aui:appos"
+    // The dashboard's origin client: its tokens name its origin as audience
+    // (docs/backend.md, "Sign-in").
+    "AUI_AUDIENCE": "https://appos.assistant-ui.workers.dev"
   },
   "observability": { "enabled": true, "head_sampling_rate": 1 },
   "env": {
