@@ -7,9 +7,10 @@ An app can carry its own backend in its signed bundle. appOS runs it in the clou
 ```json
 {
   "name": "Draw",
-  "version": "1.0.0",
+  "version": "0.0.1",
   "appos": {
     "did": "did:web:simonfarshid.com:apps:draw",
+    "build": 1,
     "backend": { "main": "backend.js", "classes": ["Board"] },
     "network": "none"
   }
@@ -19,7 +20,7 @@ An app can carry its own backend in its signed bundle. appOS runs it in the clou
 - `main` is one bundled ES module in the bundle. It may import only `cloudflare:workers` and `node:*`.
 - `classes` are the Durable Object classes it exports. Each is a kind of instance.
 - `network` is `"none"` (the default) or a list of hosts the backend may reach over https.
-- `minClient` (optional, in `backend`): older versions of the app are asked to update before they connect.
+- `minClient` (optional, in `backend`): a build number. Older builds of the app are asked to update before they connect.
 
 ## Write it
 
@@ -87,9 +88,9 @@ const { state, commands } = useStatewire({ transport: cloudTransport(room) });
 
 ## Versions
 
-- Each instance runs one version. The first version to open it starts it. Older or equal versions of the app connect to it as they are.
-- When a newer version connects, the instance upgrades by itself if the publisher's update feed lists that version ([Updates](03-updates.md), or an `AppOSUpdates` service in the DID document). Otherwise a room's owner approves it. Your own instance takes your newer version.
-- An upgrade must be signed by a key the instance already trusts, and must be a higher version. Then `onUpgrade(from, to)` runs once.
+- Each instance runs one build. The first build to open it starts it. Older or equal builds of the app connect to it as they are.
+- When a newer build connects, the instance upgrades by itself if the publisher's stable feed lists that build ([Updates](03-updates.md), or an `AppOSUpdates` service in the DID document). Beta and other channels don't move shared rooms: a room's owner approves those. Your own instance takes your newer build.
+- An upgrade must be signed by a key the instance already trusts, and must be a higher build. Then `onUpgrade(from, to)` runs once.
 - In the app, `appos.onUpgrade(from, to)` runs once on the first launch after an update. Use it to migrate local data (versioned IndexedDB, or a schema key in localStorage).
 
 ## Limits

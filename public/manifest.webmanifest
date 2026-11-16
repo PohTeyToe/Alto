@@ -2,6 +2,7 @@
   "id": "/",
   "name": "appOS",
   "short_name": "appOS",
+  "version": "0.0.1",
   "description": "A home screen for signed web apps.",
   "start_url": "/",
   "scope": "/",

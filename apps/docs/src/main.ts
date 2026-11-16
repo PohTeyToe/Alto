@@ -1,7 +1,7 @@
 // The docs reader: a sidebar of pages and the current page. Routes are
 // hashes, #/<page> or #/<page>/<section>, so every link works offline and
 // inside the app's sandbox.
-import { pages, version } from "virtual:docs-pages";
+import { build, pages, version } from "virtual:docs-pages";
 import "./styles.css";
 
 const $ = <T extends Element>(sel: string) => document.querySelector(sel) as T;
@@ -13,7 +13,7 @@ const content = $<HTMLElement>(".content");
 const menu = $<HTMLButtonElement>(".menu");
 const scrim = $<HTMLElement>(".scrim");
 
-$<HTMLElement>(".version").textContent = `Version ${version}`;
+$<HTMLElement>(".version").textContent = `Version ${version}${build === null ? "" : ` (${build})`}`;
 
 list.innerHTML = pages
   .map((p) => `<li><a href="#/${p.slug}" data-slug="${p.slug}">${p.title}</a></li>`)

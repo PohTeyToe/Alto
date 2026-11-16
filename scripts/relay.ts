@@ -202,7 +202,7 @@ export function createRelay(token: string, { cliPath }: { cliPath?: string } = {
         return ok({
           protocolVersion: MCP_VERSIONS.includes(asked) ? asked : MCP_VERSIONS[1],
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "appos", title: "appOS", version: "0.1.0" },
+          serverInfo: { name: "appos", title: "appOS", version: "0.0.1" },
           instructions:
             "Tools run inside the open appOS dashboard tab. Build apps as dev apps " +
             "(create_dev_app, write_file), check them with get_app_logs after open_app, " +

@@ -4,7 +4,8 @@
 // did not pass here.
 import { labelForId, type VerifiedIdentity } from "../src/lib/swbn/identity";
 import { parseSignedBundle } from "../src/lib/swbn/integrity";
-import { compareVersions, parseVersion, readBundleFile, type BackendInfo } from "../src/lib/swbn/manifest";
+import { readBundleFile, type BackendInfo } from "../src/lib/swbn/manifest";
+import { asRelease, compareReleases, parseBuild, parseVersion, type Release } from "../src/lib/swbn/release";
 import { verifyBundle, VerifyError } from "../src/lib/swbn/verify";
 
 /** A backend module is one bundled ES module; this is its cap. */
@@ -18,9 +19,15 @@ export interface Deployed {
   label: string;
   /** SHA-512 of the inner .wbn, hex: the bundle's id everywhere in the cloud. */
   bundleHash: string;
+  /** Display version ("0" if none). */
   version: string;
-  /** The highest version ever deployed (never goes down). */
-  highest: string;
+  /** appos.build: what orders this app's bundles (src/lib/swbn/release.ts). */
+  build?: number;
+  /**
+   * The highest release this instance ever ran (never goes down). Records
+   * from before builds hold a bare version string; read with asRelease.
+   */
+  highest: Release | string;
   identity: VerifiedIdentity;
   backend: BackendInfo;
   /** appos.update of this version: the feed the host reads for upgrades. */
@@ -95,8 +102,8 @@ export async function verifyDeploy(
   if (manifest.backendError) throw new DeployError(manifest.backendError, "backend");
   if (!manifest.backend) throw new DeployError("This app declares no appos.backend.", "no-backend");
   const minClient = manifest.backend.minClient;
-  if (minClient !== undefined && !parseVersion(minClient)) {
-    throw new DeployError(`appos.backend.minClient "${minClient}" is not like 1.2.3.`, "backend");
+  if (minClient !== undefined && !(typeof minClient === "string" ? parseVersion(minClient) : parseBuild(minClient))) {
+    throw new DeployError(`appos.backend.minClient ${JSON.stringify(minClient)} is not a build number or a version like 1.2.3.`, "backend");
   }
   const file = readBundleFile(verified.inner, `/${manifest.backend.main}`);
   if (!file) throw new DeployError(`The bundle has no ${manifest.backend.main}.`, "backend");
@@ -113,6 +120,7 @@ export async function verifyDeploy(
       label,
       bundleHash: verified.bundleHash,
       version: verified.version,
+      ...(verified.build !== undefined ? { build: verified.build } : {}),
       highest: verified.highest,
       identity: verified.identity,
       backend: manifest.backend,
@@ -126,10 +134,21 @@ export async function verifyDeploy(
   };
 }
 
-/** a < b for manifest versions (missing counts as 0). */
-export function versionLess(a: string | undefined, b: string | undefined): boolean {
-  const x = parseVersion(a ?? "0");
-  const y = parseVersion(b ?? "0");
-  if (!x || !y) return false;
-  return compareVersions(x, y) < 0;
+/** A deployed record's own release. */
+export const releaseOf = (d: Pick<Deployed, "version" | "build">): Release => ({ version: d.version, build: d.build });
+
+/** minClient as a release: a number is a build, a string a dot-version. */
+export const minRelease = (min: string | number): Release => (typeof min === "number" ? { build: min } : { version: min });
+
+/**
+ * a < b by build (release.ts). Without builds, versions that don't parse
+ * never compare lower, as before.
+ */
+export function releaseLess(a: Release | string | undefined, b: Release | string | undefined): boolean {
+  const x = asRelease(a);
+  const y = asRelease(b);
+  if (x.build === undefined && y.build === undefined) {
+    if (!parseVersion(x.version ?? "0") || !parseVersion(y.version ?? "0")) return false;
+  }
+  return compareReleases(x, y) < 0;
 }

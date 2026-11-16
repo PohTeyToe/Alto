@@ -5,15 +5,19 @@
 // (appos.update). Other apps (made here, dev apps, did:key apps without
 // one) update only by being installed or pushed again.
 //
-// Check: fetch updates.json through the app's own sandbox origin
-// (/__appos/fetch-update, see sandbox/api.ts), pick the highest version
-// above the installed one. Then, by the app's setting:
+// Channels: the manifest may name more feeds (appos.channels, like beta).
+// App info picks one per device, or a custom feed URL; the URL rules and
+// every install check stay the same whichever feed it is.
+//
+// Check: fetch the channel's updates.json through the app's own sandbox
+// origin (/__appos/fetch-update, see sandbox/api.ts), pick the highest
+// build above the installed one (swbn/release.ts). Then, by the app's setting:
 //   auto (default)  download it and apply it;
 //   ask             show "Update available" in App info and a badge;
 //   off             never check (a manual check still offers it).
 // Apply: the bundle goes to the app's sandbox origin in a hidden boot page
 // (appos:stage), which runs the install checks (signature, the DID's keys,
-// key pins and rotation, label, a version above the installed one). Only
+// key pins and rotation, label, a build above the installed one). Only
 // then does appOS store it. A closed app is swapped now; an open one keeps
 // running, and the update is applied the next time it opens. Any failure
 // keeps the installed version and is shown in App info. Data is never
@@ -34,11 +38,12 @@ import {
 } from "./apps";
 import { SANDBOX_FLAGS, sandboxOrigin } from "./sandbox";
 import { isSigned, parseSignedBundle, verifySignatures } from "./swbn/integrity";
-import { readManifest } from "./swbn/manifest";
+import { DEFAULT_CHANNEL, readManifest } from "./swbn/manifest";
+import { compareReleases, releaseLabel, type Release } from "./swbn/release";
 import {
   UpdateError,
+  channelFeed,
   checkUpdateUrl,
-  compareVersionStrings,
   devUpdateOrigins,
   parseUpdateManifest,
   pickUpdate,
@@ -62,18 +67,81 @@ const STAGE_TIMEOUT_MS = 90_000;
 export type CheckResult =
   | { status: "skipped" }
   | { status: "none" }
-  | { status: "available"; version: string }
-  | { status: "ready"; version: string }
-  | { status: "updated"; version: string }
+  | { status: "available"; version: string; build?: number }
+  | { status: "ready"; version: string; build?: number }
+  | { status: "updated"; version: string; build?: number }
   | { status: "failed"; error: string };
 
 export function updateMode(app: Pick<AppSummary, "updates">): UpdateMode {
   return app.updates?.mode ?? "auto";
 }
 
-/** True if the app lists an update manifest, so appOS updates it. */
-export function takesUpdates(app: Pick<AppSummary, "updateUrl">): boolean {
-  return typeof app.updateUrl === "string";
+type FeedFields = Pick<AppSummary, "updateUrl" | "channels" | "updates">;
+
+/** The channel App info shows: "custom", a manifest channel, or "stable". */
+export function currentChannel(app: FeedFields): string {
+  if (app.updates?.customFeed) return "custom";
+  const c = app.updates?.channel;
+  return c && app.channels?.[c] ? c : DEFAULT_CHANNEL;
+}
+
+/** The feed this device follows for the app: a custom URL, its channel's, or appos.update. */
+export function feedUrl(app: FeedFields): string | undefined {
+  if (app.updates?.customFeed) return app.updates.customFeed;
+  return channelFeed(app, currentChannel(app));
+}
+
+/**
+ * The channels App info offers: "stable" (appos.update) if the app has one,
+ * then the manifest's channels this dashboard may fetch.
+ */
+export function channelOptions(app: Pick<AppSummary, "updateUrl" | "channels">): { name: string; url: string }[] {
+  const out: { name: string; url: string }[] = [];
+  if (app.updateUrl) out.push({ name: DEFAULT_CHANNEL, url: app.updateUrl });
+  for (const [name, url] of Object.entries(app.channels ?? {})) {
+    if (typeof checkUpdateUrl(url, DEV_ORIGINS) !== "string") out.push({ name, url });
+  }
+  return out;
+}
+
+/** True if the app follows an update feed, so appOS updates it. */
+export function takesUpdates(app: FeedFields): boolean {
+  return typeof feedUrl(app) === "string" || channelOptions(app).length > 0;
+}
+
+const releaseOf = (x: { version?: string; build?: number }): Release => ({ version: x.version ?? "0", build: x.build });
+
+/**
+ * Follows another channel ("stable", a manifest channel) or a custom feed
+ * URL, then checks it. A build already above the new feed's newest stays
+ * installed: builds only go up, so switching back waits for a newer build.
+ */
+export async function setChannel(id: string, choice: { channel: string } | { customFeed: string }): Promise<CheckResult> {
+  const app = await getApp(id);
+  if (!app) return { status: "skipped" };
+  if ("customFeed" in choice) {
+    const url = checkUpdateUrl(choice.customFeed.trim(), DEV_ORIGINS);
+    if (typeof url === "string") {
+      const error = `That feed URL is not allowed: ${url}.`;
+      await updateApp(id, { updates: { lastError: error } }, { notify: true });
+      return { status: "failed", error };
+    }
+    await updateApp(
+      id,
+      { updates: { customFeed: url.href, channel: undefined, available: undefined, lastError: undefined } },
+      { notify: true },
+    );
+  } else {
+    const channel = choice.channel === DEFAULT_CHANNEL || !app.channels?.[choice.channel] ? undefined : choice.channel;
+    await updateApp(
+      id,
+      { updates: { channel, customFeed: undefined, available: undefined, lastError: undefined } },
+      { notify: true },
+    );
+  }
+  // A check that started on the old feed must not stand in for this one.
+  await running.get(id)?.catch(() => undefined);
+  return checkForUpdate(id, { manual: true });
 }
 
 export async function setUpdateMode(id: string, mode: UpdateMode): Promise<void> {
@@ -89,20 +157,24 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Fills version/updateUrl for apps installed before they were recorded. */
+/** Fills version/build/updateUrl/channels for apps installed before they were recorded. */
 async function withManifest(app: InstalledApp): Promise<InstalledApp> {
-  if ("version" in app && "updateUrl" in app) return app;
+  if ("version" in app && "updateUrl" in app && "build" in app && "channels" in app) return app;
   let version: string | undefined;
+  let build: number | undefined;
   let updateUrl: string | undefined;
+  let channels: Record<string, string> | undefined;
   try {
     const m = readManifest(parseSignedBundle(new Uint8Array(app.bundle)).bundle);
     version = m.version;
+    build = m.build;
     updateUrl = m.update;
+    channels = m.channels;
   } catch {
     // Not readable; treat as an app without updates.
   }
-  await updateApp(app.id, { version, updateUrl });
-  return { ...app, version, updateUrl };
+  await updateApp(app.id, { version, build, updateUrl, channels });
+  return { ...app, version, build, updateUrl, channels };
 }
 
 async function proxyFetch(app: InstalledApp, type: "manifest" | "bundle", url: string): Promise<Response> {
@@ -127,6 +199,7 @@ interface Staged {
   hash: string;
   primaryPath: string;
   version: string;
+  build?: number;
   identity: VerifiedSummary;
   applied: boolean;
 }
@@ -161,7 +234,7 @@ function stage(app: InstalledApp, bundle: ArrayBuffer, apply: boolean): Promise<
       if (data?.type === "appos:ready") {
         const copy = bundle.slice(0);
         iframe.contentWindow?.postMessage(
-          { type: "appos:stage", bundle: copy, apply, current: app.version },
+          { type: "appos:stage", bundle: copy, apply, current: releaseOf(app) },
           origin,
           [copy],
         );
@@ -191,14 +264,20 @@ async function download(app: InstalledApp, entry: UpdateEntry): Promise<ArrayBuf
     throw new UpdateError(`The update is signed as ${signed.webBundleId}, not ${app.bundleId}.`);
   }
   await verifySignatures(signed);
-  const version = readManifest(signed.bundle).version ?? "0";
-  if (version !== entry.version) {
-    throw new UpdateError(`The update manifest says ${entry.version}, but the bundle is version ${version}.`);
+  const m = readManifest(signed.bundle);
+  const got = releaseOf(m);
+  if (got.version !== entry.version || got.build !== entry.build) {
+    throw new UpdateError(`The update manifest says ${releaseLabel(entry)}, but the bundle is ${releaseLabel(got)}.`);
   }
-  if (compareVersionStrings(version, app.version ?? "0") <= 0) {
-    throw new UpdateError(`Version ${version} is not newer than ${app.version ?? "0"}.`);
-  }
+  checkNewer(got, app);
   return bundle;
+}
+
+/** Refuses a release that is not above the installed one. */
+function checkNewer(got: Release, app: InstalledApp) {
+  if (compareReleases(got, releaseOf(app)) <= 0) {
+    throw new UpdateError(`${releaseLabel(got)} is not newer than ${releaseLabel(releaseOf(app))}.`);
+  }
 }
 
 /** Downloads, verifies and applies (or queues) one update. */
@@ -211,14 +290,18 @@ async function apply(app: InstalledApp, entry: UpdateEntry): Promise<CheckResult
       app.id,
       {
         pendingBundle: bundle,
-        updates: { pending: { version: staged.version, hash: staged.hash }, available: undefined, lastError: undefined },
+        updates: {
+          pending: { version: staged.version, build: staged.build, hash: staged.hash },
+          available: undefined,
+          lastError: undefined,
+        },
       },
       { notify: true },
     );
-    return { status: "ready", version: staged.version };
+    return { status: "ready", version: staged.version, build: staged.build };
   }
   await swapIn(app, bundle, staged);
-  return { status: "updated", version: staged.version };
+  return { status: "updated", version: staged.version, build: staged.build };
 }
 
 /** Replaces the stored bundle with a staged update the origin now holds. */
@@ -235,7 +318,13 @@ async function swapIn(app: InstalledApp, bundle: ArrayBuffer, staged: Staged) {
         identity: staged.identity,
       },
       updates: {
-        updated: { from: app.version, version: staged.version, at: Date.now() },
+        updated: {
+          from: app.version,
+          fromBuild: app.build,
+          version: staged.version,
+          build: staged.build,
+          at: Date.now(),
+        },
         lastError: undefined,
         available: undefined,
         pending: undefined,
@@ -272,25 +361,26 @@ export function checkForUpdate(id: string, { manual = false }: { manual?: boolea
     if (!stored) return { status: "skipped" };
     const app = await withManifest(stored);
     const mode = updateMode(app);
-    if (!app.updateUrl || (mode === "off" && !manual)) return { status: "skipped" };
+    const feed = feedUrl(app);
+    if (!feed || (mode === "off" && !manual)) return { status: "skipped" };
     try {
-      const url = checkUpdateUrl(app.updateUrl, DEV_ORIGINS);
+      const url = checkUpdateUrl(feed, DEV_ORIGINS);
       if (typeof url === "string") throw new UpdateError(`The app's update URL is not allowed: ${url}.`);
       const res = await proxyFetch(app, "manifest", url.href);
       const entries = parseUpdateManifest(await res.json(), url.href, DEV_ORIGINS);
       await updateApp(id, { updates: { lastCheck: Date.now(), lastError: undefined } });
-      const best = pickUpdate(entries, app.version);
+      const best = pickUpdate(entries, releaseOf(app));
       if (!best) {
         await updateApp(id, { updates: { available: undefined } }, { notify: true });
         return { status: "none" };
       }
       const pending = app.updates?.pending;
-      if (pending && compareVersionStrings(pending.version, best.version) >= 0) {
-        return { status: "ready", version: pending.version };
+      if (pending && compareReleases(pending, best) >= 0) {
+        return { status: "ready", version: pending.version, build: pending.build };
       }
       if (mode !== "auto") {
         await updateApp(id, { updates: { available: best } }, { notify: true });
-        return { status: "available", version: best.version };
+        return { status: "available", version: best.version, build: best.build };
       }
       return await apply(app, best);
     } catch (error) {
@@ -317,13 +407,10 @@ export function installVerifiedUpdate(id: string, bundle: ArrayBuffer): Promise<
         throw new UpdateError(`The update is signed as ${signed.webBundleId}, not ${app.bundleId}.`);
       }
       await verifySignatures(signed);
-      const version = readManifest(signed.bundle).version ?? "0";
-      if (compareVersionStrings(version, app.version ?? "0") <= 0) {
-        throw new UpdateError(`Version ${version} is not newer than ${app.version ?? "0"}.`);
-      }
+      checkNewer(releaseOf(readManifest(signed.bundle)), app);
       const staged = await stage(app, bundle, true);
       await swapIn(app, bundle, staged);
-      return { status: "updated", version: staged.version };
+      return { status: "updated", version: staged.version, build: staged.build };
     } catch (error) {
       return recordFailure(id, error);
     }
@@ -361,7 +448,7 @@ export async function appForLaunch(id: string): Promise<InstalledApp | undefined
       try {
         const staged = await stage(fresh, bundle, true);
         await swapIn(fresh, bundle, staged);
-        return { status: "updated", version: staged.version };
+        return { status: "updated", version: staged.version, build: staged.build };
       } catch (error) {
         await updateApp(id, { pendingBundle: undefined, updates: { pending: undefined } });
         return recordFailure(id, error);
@@ -411,8 +498,8 @@ export function checkOnOpen(id: string) {
 export function updateStatus(app: AppSummary): string | undefined {
   const u = app.updates;
   if (!takesUpdates(app)) return undefined;
-  if (u?.pending) return `Update ready: ${u.pending.version}. It applies the next time ${app.name} opens.`;
-  if (u?.available) return `Update available: ${u.available.version}.`;
+  if (u?.pending) return `Update ready: ${releaseLabel(u.pending)}. It applies the next time ${app.name} opens.`;
+  if (u?.available) return `Update available: ${releaseLabel(u.available)}.`;
   if (u?.lastError) {
     return `Last check: failed${u.lastCheck ? ` ${new Date(u.lastCheck).toLocaleString()}` : ""} — ${u.lastError}`;
   }

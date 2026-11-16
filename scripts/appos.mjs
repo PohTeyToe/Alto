@@ -6,7 +6,9 @@
 //   appos push <dir|file.wbn|file.swbn> [--name <slot>] [--key <keyfile>] [--did <did>]
 //              [--url <appos>] [--token <t>] [--no-build]
 //   appos sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.swbn>] [--no-build]
-//   appos publish <dir> --key <keyfile> [--did <did>] --out <dir> [--force] [--no-build]
+//   appos publish <dir> --key <keyfile> [--did <did>] --out <dir> [--channel <name>] [--feed <file>]
+//                 [--force] [--no-build]
+//   appos promote <dir> --from <channel|feed.json> --to <channel|feed.json> [--build <n>]
 //   appos keygen [<keyfile>] [--did did:web:<host>[:path]]
 //   appos origin <did> [--sandbox <origin template>]
 //
@@ -25,6 +27,8 @@ import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
+/** This CLI's version (appOS's own, as in package.json). */
+const CLI_VERSION = "0.0.1";
 const SKIP = new Set(["node_modules", ".git", ".DS_Store"]);
 
 function usage(code = 1) {
@@ -33,9 +37,12 @@ function usage(code = 1) {
       "  appos push <dir|file.wbn|file.swbn> [--name <slot>] [--key <keyfile>] [--did <did>]\n" +
       "             [--url <appos-url>] [--token <token>] [--no-build]\n" +
       "  appos sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.swbn>] [--no-build]\n" +
-      "  appos publish <dir> --key <keyfile> [--did <did>] --out <dir> [--force] [--no-build]\n" +
+      "  appos publish <dir> --key <keyfile> [--did <did>] --out <dir> [--channel <name>] [--feed <file>]\n" +
+      "                [--force] [--no-build]\n" +
+      "  appos promote <dir> --from <channel|feed.json> --to <channel|feed.json> [--build <n>]\n" +
       "  appos keygen [<keyfile>] [--did did:web:<host>[:path]]\n" +
       "  appos origin <did>\n" +
+      "  appos --version\n" +
       "  token: --token, $APPOS_TOKEN, or .appos-token in the appOS repo\n" +
       "  url:   --url, $APPOS_URL, default http://localhost:10031\n" +
       "  did:   the key's did:key by default; did:web:… or did:plc:… for published apps",
@@ -421,8 +428,19 @@ async function sign(target, opts) {
 
 // --- Publishing updates (see src/lib/swbn/updates.ts for the format)
 
-/** Same rule as parseVersion in src/lib/swbn/manifest.ts. */
+// Same rules as src/lib/swbn/release.ts: "version" is display text; the
+// integer appos.build orders builds. Apps without a build order by a
+// dot-number version, and any build is newer than any of those.
+
+/** Same rule as parseVersion in src/lib/swbn/release.ts. */
 const VERSION_RE = /^(0|[1-9][0-9]{0,8})(\.(0|[1-9][0-9]{0,8})){0,3}$/;
+const CHANNEL_RE = /^[a-z][a-z0-9-]{0,31}$/;
+const MAX_BUILD = 2 ** 31 - 1;
+
+const isBuild = (v) => Number.isInteger(v) && v >= 1 && v <= MAX_BUILD;
+// eslint-disable-next-line no-control-regex
+const isDisplayVersion = (v) => typeof v === "string" && v.length >= 1 && v.length <= 64 && !/[\u0000-\u001f\u007f]/.test(v);
+const label = (e) => (isBuild(e?.build) ? `${e.version} (${e.build})` : String(e?.version));
 
 function compareVersions(a, b) {
   const x = a.split(".").map(Number);
@@ -434,11 +452,37 @@ function compareVersions(a, b) {
   return 0;
 }
 
+/** -1, 0, 1, as compareReleases in release.ts. */
+function compareReleases(a, b) {
+  const x = isBuild(a?.build) ? a.build : undefined;
+  const y = isBuild(b?.build) ? b.build : undefined;
+  if (x !== undefined && y !== undefined) return Math.sign(x - y);
+  if (x !== undefined) return 1;
+  if (y !== undefined) return -1;
+  const va = VERSION_RE.test(a?.version) ? a.version : "0";
+  const vb = VERSION_RE.test(b?.version) ? b.version : "0";
+  return compareVersions(va, vb);
+}
+
+/** Newest first. */
+const sortEntries = (list) => [...list].sort((a, b) => compareReleases(b, a));
+
+const sameEntry = (v, r) => (isBuild(r.build) || isBuild(v?.build) ? v?.build === r.build : v?.version === r.version);
+
+/** Every build any feed in `dir` lists. */
+function feedsIn(dir) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => /^updates(-[a-z][a-z0-9-]*)?\.json$/.test(f))
+    .map((f) => ({ file: join(dir, f), list: readFeed(join(dir, f)) }));
+}
+
 /**
- * Signs a folder as `<name>-<version>.swbn` in --out and adds it to
- * updates.json there (made if missing), the update manifest an app names
- * in its manifest's appos.update. Upload the folder's contents to where
- * that URL points.
+ * Signs a folder as `<name>-<version>-<build>.swbn` in --out and adds it to
+ * the channel's feed there (made if missing): updates.json for stable (the
+ * manifest's appos.update), updates-<channel>.json for --channel <name>
+ * (or the file name of appos.channels[<name>]). Upload the folder's
+ * contents to where those URLs point.
  */
 async function publish(target, opts) {
   if (!opts.key) die("appos publish needs --key <keyfile> (make one with appos keygen).");
@@ -448,49 +492,199 @@ async function publish(target, opts) {
     die("appos publish takes an app folder.");
   }
   const { bytes, declared, manifest, slot } = await load(target, opts);
-  if (!manifest) die("The app has no web app manifest; publish needs its \"version\".");
+  if (!manifest) die("The app has no web app manifest; publish needs its \"version\" and appos.build.");
   const version = manifest.json.version;
-  if (typeof version !== "string" || !VERSION_RE.test(version)) {
-    die(`${manifest.file}: "version" must be like 1.2.3 (one to four numbers), got ${JSON.stringify(version)}.`);
+  const rawBuild = manifest.json.appos?.build;
+  const build = rawBuild === undefined ? undefined : rawBuild;
+  if (build !== undefined && !isBuild(build)) {
+    die(`${manifest.file}: appos.build must be a whole number from 1 to ${MAX_BUILD}, got ${JSON.stringify(rawBuild)}.`);
   }
+  if (build !== undefined && !isDisplayVersion(version)) {
+    die(`${manifest.file}: "version" must be 1 to 64 characters, got ${JSON.stringify(version)}.`);
+  }
+  if (build === undefined) {
+    if (typeof version !== "string" || !VERSION_RE.test(version)) {
+      die(
+        `${manifest.file}: without appos.build, "version" must be like 1.2.3 (one to four numbers), got ${JSON.stringify(version)}. ` +
+          "Add appos.build (a whole number that goes up with every build) to use any version text.",
+      );
+    }
+    console.error(`Warning: ${manifest.file} has no appos.build. Add one (1, 2, 3, …); updates are then ordered by it.`);
+  }
+  const channel = opts.channel ?? "stable";
+  if (!CHANNEL_RE.test(channel)) die(`--channel must be a name like beta, got ${channel}.`);
   const update = manifest.json.appos?.update;
+  const channels = manifest.json.appos?.channels ?? {};
+  const feedUrl = channel === "stable" ? update : channels[channel];
   if (update === undefined) {
     console.error(`Warning: ${manifest.file} has no appos.update, so installed copies won't look for updates.`);
-  } else if (typeof update !== "string" || !/^(https:\/\/|http:\/\/(127\.0\.0\.1|localhost)[:/])/.test(update)) {
+  }
+  for (const [what, url] of [["appos.update", update], ...Object.entries(channels).map(([n, u]) => [`appos.channels.${n}`, u])]) {
     // http only for local feeds (VITE_APPOS_DEV_UPDATE_ORIGINS in a dev dashboard).
-    die(`${manifest.file}: appos.update must be an https URL.`);
+    if (url !== undefined && (typeof url !== "string" || !/^(https:\/\/|http:\/\/(127\.0\.0\.1|localhost)[:/])/.test(url))) {
+      die(`${manifest.file}: ${what} must be an https URL.`);
+    }
+  }
+  if (channel !== "stable" && feedUrl === undefined) {
+    console.error(`Warning: ${manifest.file} lists no appos.channels.${channel}, so App info won't offer it (a custom feed URL still works).`);
   }
   const key = readKey(resolve(base, opts.key));
   const did = resolveDid(opts.did ?? opts.id, key, declared);
   const name = String(slot).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "app";
   const outDir = resolve(base, opts.out);
   mkdirSync(outDir, { recursive: true });
-  const file = `${name}-${version}.swbn`;
+  const listFile = opts.feed
+    ? resolve(outDir, opts.feed)
+    : join(outDir, typeof feedUrl === "string" && /\.json$/.test(new URL(feedUrl).pathname)
+        ? basename(new URL(feedUrl).pathname)
+        : channel === "stable" ? "updates.json" : `updates-${channel}.json`);
+  const list = existsSync(listFile) ? readFeed(listFile) : { versions: [] };
+  if (build !== undefined) {
+    const top = sortEntries(list.versions.filter((v) => isBuild(v?.build)))[0];
+    if (top && top.build > build) die(`${basename(listFile)} already has build ${top.build}. Builds only go up: use ${top.build + 1} or more.`);
+    if (top && top.build === build && !opts.force) die(`${basename(listFile)} already has build ${build}. Use ${build + 1}, or pass --force to replace it.`);
+    for (const feed of feedsIn(outDir)) {
+      if (feed.file === listFile) continue;
+      const other = feed.list.versions.find((v) => v?.build === build);
+      if (other && !opts.force) {
+        die(`${basename(feed.file)} already has build ${build}. Use a new build, or appos promote to list that one here.`);
+      }
+    }
+  }
+  const safe = String(version).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "v";
+  const file = build !== undefined ? `${name}-${safe}-${build}.swbn` : `${name}-${version}.swbn`;
   const out = join(outDir, file);
-  if (existsSync(out) && !opts.force) die(`${out} exists. Bump "version" (installed copies only take higher versions), or pass --force.`);
+  if (existsSync(out) && !opts.force) {
+    die(`${out} exists. Raise ${build !== undefined ? "appos.build" : '"version"'} (installed copies only take higher builds), or pass --force.`);
+  }
   writeFileSync(out, await signBundle(bytes, key, did));
 
-  const listFile = join(outDir, "updates.json");
-  let list = { versions: [] };
-  if (existsSync(listFile)) {
-    try {
-      list = JSON.parse(readFileSync(listFile, "utf8"));
-    } catch {
-      die(`${listFile} is not valid JSON; fix or remove it.`);
-    }
-    if (!list || typeof list !== "object" || !Array.isArray(list.versions)) die(`${listFile} is not { "versions": [...] }.`);
-  }
-  list.versions = [
+  list.versions = sortEntries([
     // hash: SHA-512 of the inner .wbn, so the appOS cloud can use a copy it holds.
-    { version, src: file, hash: crypto.createHash("sha512").update(bytes).digest("hex") },
-    ...list.versions.filter((v) => v?.version !== version),
-  ].sort((a, b) => (VERSION_RE.test(a.version) && VERSION_RE.test(b.version) ? compareVersions(b.version, a.version) : 0));
-  writeFileSync(listFile, `${JSON.stringify(list, null, 2)}\n`);
-  console.log(`Signed ${name} ${version} as ${did} → ${relative(process.cwd(), out) || out}`);
-  console.log(`updates.json lists ${list.versions.length} version${list.versions.length === 1 ? "" : "s"}: ${list.versions.map((v) => v.version).join(", ")}`);
-  if (typeof update === "string") {
-    console.log(`Upload ${relative(process.cwd(), outDir) || outDir}/ so that ${update} is its updates.json.`);
+    { version, ...(build !== undefined ? { build } : {}), src: file, hash: crypto.createHash("sha512").update(bytes).digest("hex") },
+    ...list.versions.filter((v) => !sameEntry(v, { version, build })),
+  ]);
+  writeFeed(listFile, list);
+  console.log(`Signed ${name} ${label({ version, build })} as ${did} → ${relative(process.cwd(), out) || out}`);
+  console.log(`${basename(listFile)} lists ${list.versions.length} version${list.versions.length === 1 ? "" : "s"}: ${list.versions.map(label).join(", ")}`);
+  if (typeof feedUrl === "string") {
+    console.log(`Upload ${relative(process.cwd(), outDir) || outDir}/ so that ${feedUrl} is its ${basename(listFile)}.`);
   }
+}
+
+/**
+ * Copies a build's entry from one feed to another, as signed: promoting a
+ * beta build to stable. `from`/`to` are channel names (files in <dir>:
+ * stable is updates.json, beta is updates-beta.json) or paths to .json
+ * feeds. A bundle the target feed's folder lacks is copied next to it.
+ */
+function promote(dir, opts) {
+  if (!opts.from || !opts.to) die("appos promote needs --from <channel|feed.json> and --to <channel|feed.json>.");
+  const base = process.env.INIT_CWD ?? process.cwd();
+  const root = resolve(base, dir);
+  const fromFile = feedFile(root, opts.from, base);
+  const toFile = feedFile(root, opts.to, base);
+  if (fromFile === toFile) die("--from and --to are the same feed.");
+  if (!existsSync(fromFile)) die(`No feed at ${fromFile}.`);
+  const from = readFeed(fromFile);
+  const builds = from.versions.filter((v) => isBuild(v?.build));
+  let entry;
+  // opts.build is true/false (--no-build) unless --build <n> was given.
+  if (typeof opts.build === "string") {
+    const want = Number(opts.build);
+    if (!isBuild(want)) die(`--build must be a whole number from 1, got ${opts.build}.`);
+    entry = builds.find((v) => v.build === want);
+    if (!entry) die(`${basename(fromFile)} lists no build ${want}.`);
+  } else {
+    entry = sortEntries(builds)[0];
+    if (!entry) die(`${basename(fromFile)} lists no builds.`);
+  }
+  if (typeof entry.src !== "string") die(`Build ${entry.build} has no src.`);
+  const to = existsSync(toFile) ? readFeed(toFile) : { versions: [] };
+  const same = to.versions.find((v) => v?.build === entry.build);
+  if (same && same.hash !== entry.hash) die(`${basename(toFile)} already lists build ${entry.build} with another bundle.`);
+  const absolute = /^[a-z][a-z0-9+.-]*:/i.test(entry.src);
+  let copy = { ...entry };
+  if (!absolute) {
+    const source = resolve(dirname(fromFile), entry.src);
+    if (!existsSync(source)) die(`${source} is missing; it is the bundle build ${entry.build} lists.`);
+    const bytes = readFileSync(source);
+    const hash = innerHash(bytes);
+    if (entry.hash && entry.hash !== hash) die(`${source} does not match the hash ${basename(fromFile)} lists for it.`);
+    copy.hash = hash;
+    const target = resolve(dirname(toFile), entry.src);
+    if (target !== source) {
+      if (existsSync(target) && !readFileSync(target).equals(bytes)) die(`${target} exists with other bytes.`);
+      mkdirSync(dirname(target), { recursive: true });
+      if (!existsSync(target)) writeFileSync(target, bytes);
+    }
+  }
+  if (same) {
+    console.log(`${basename(toFile)} already lists ${label(entry)}.`);
+    return;
+  }
+  to.versions = sortEntries([copy, ...to.versions]);
+  writeFeed(toFile, to);
+  console.log(`Promoted ${label(entry)} from ${basename(fromFile)} to ${basename(toFile)} (not re-signed).`);
+  const top = sortEntries(to.versions.filter((v) => isBuild(v?.build)))[0];
+  if (top && top.build > entry.build) {
+    console.log(`Note: ${basename(toFile)} already has build ${top.build}, so nobody on it moves to ${entry.build}.`);
+  }
+}
+
+/** A feed file: a channel name in `root`, or a .json path from the current directory. */
+function feedFile(root, value, base) {
+  if (/\.json$/i.test(value)) return resolve(base, value);
+  if (!CHANNEL_RE.test(value)) die(`"${value}" is not a channel name (like beta) or a .json feed.`);
+  return join(root, value === "stable" ? "updates.json" : `updates-${value}.json`);
+}
+
+function readFeed(file) {
+  let list;
+  try {
+    list = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    die(`${file} is not valid JSON; fix or remove it.`);
+  }
+  if (!list || typeof list !== "object" || !Array.isArray(list.versions)) die(`${file} is not { "versions": [...] }.`);
+  return list;
+}
+
+function writeFeed(file, list) {
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify(list, null, 2)}\n`);
+}
+
+/** SHA-512 of the .wbn inside a .swbn (what feeds list as `hash`). */
+function innerHash(swbn) {
+  if (!isSigned(swbn)) die("Not a signed bundle (.swbn).");
+  return crypto.createHash("sha512").update(swbn.subarray(cborLength(swbn, 0))).digest("hex");
+}
+
+/** The end offset of the CBOR item at `at` (enough for integrity blocks). */
+function cborLength(b, at) {
+  const major = b[at] >> 5;
+  const info = b[at] & 31;
+  let n;
+  let p = at + 1;
+  if (info < 24) n = info;
+  else if (info === 24) (n = b[p]), (p += 1);
+  else if (info === 25) (n = b.readUInt16BE(p)), (p += 2);
+  else if (info === 26) (n = b.readUInt32BE(p)), (p += 4);
+  else if (info === 27) (n = Number(b.readBigUInt64BE(p))), (p += 8);
+  else die("Unsupported CBOR in the integrity block.");
+  if (major === 0 || major === 1 || major === 7) return p;
+  if (major === 2 || major === 3) return p + n;
+  if (major === 4) {
+    for (let i = 0; i < n; i++) p = cborLength(b, p);
+    return p;
+  }
+  if (major === 5) {
+    for (let i = 0; i < 2 * n; i++) p = cborLength(b, p);
+    return p;
+  }
+  if (major === 6) return cborLength(b, p);
+  die("Unsupported CBOR in the integrity block.");
 }
 
 function keygen(target, opts) {
@@ -561,10 +755,15 @@ async function push(target, opts) {
 }
 
 const [cmd, ...rest] = process.argv.slice(2);
+if (cmd === "--version" || cmd === "version") {
+  console.log(CLI_VERSION);
+  process.exit(0);
+}
 const opts = parseArgs(rest);
 if (cmd === "push" && opts._.length === 1) await push(opts._[0], opts);
 else if (cmd === "sign" && opts._.length === 1) await sign(opts._[0], opts);
 else if (cmd === "publish" && opts._.length === 1) await publish(opts._[0], opts);
+else if (cmd === "promote" && opts._.length === 1) promote(opts._[0], opts);
 else if (cmd === "keygen" && opts._.length <= 1) keygen(opts._[0], opts);
 else if (cmd === "origin" && opts._.length === 1) origin(opts._[0], opts);
 else usage();

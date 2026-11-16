@@ -169,4 +169,71 @@ describe("appos publish", () => {
     await expect(cli("publish", "up", "--key", "up.key", "--out", "site", "--no-build")).rejects.toThrow(/must be like 1\.2\.3/);
     await expect(cli("publish", "up", "--key", "up.key", "--no-build")).rejects.toThrow(/--out/);
   });
+
+  it("publishes builds to channel feeds and promotes them without re-signing", async () => {
+    const did = "did:web:example.com:apps:ch";
+    const update = "https://example.com/apps/ch/updates.json";
+    const beta = "https://example.com/apps/ch/updates-beta.json";
+    const manifest = (version: string, build: unknown) =>
+      writeFileSync(
+        join(dir, "ch/manifest.webmanifest"),
+        JSON.stringify({ name: "Ch", version, appos: { did, build, update, channels: { beta } } }),
+      );
+    mkdirSync(join(dir, "ch"));
+    writeFileSync(join(dir, "ch/index.html"), '<!doctype html><link rel="manifest" href="manifest.webmanifest"><title>Ch</title>');
+    await cli("keygen", "ch.key");
+    const pub = (...args: string[]) => cli("publish", "ch", "--key", "ch.key", "--out", "chsite", "--no-build", ...args);
+    const feed = (f: string) => JSON.parse(readFileSync(join(dir, "chsite", f), "utf8")).versions;
+
+    // A legacy 1.0.0 on stable, then 0.0.1 with a build: listed first.
+    writeFileSync(
+      join(dir, "ch/manifest.webmanifest"),
+      JSON.stringify({ name: "Ch", version: "1.0.0", appos: { did, update, channels: { beta } } }),
+    );
+    expect((await pub()).stderr).toMatch(/no appos\.build/);
+    manifest("0.0.1", 1);
+    await pub();
+    expect(feed("updates.json").map((v: { version: string; build?: number }) => [v.version, v.build])).toEqual([
+      ["0.0.1", 1],
+      ["1.0.0", undefined],
+    ]);
+    expect(feed("updates.json")[0]).toMatchObject({ src: "ch-0.0.1-1.swbn", hash: expect.stringMatching(/^[0-9a-f]{128}$/) });
+
+    // Beta: the channel's own file, named after appos.channels.beta. Free-form versions are fine with a build.
+    manifest("0.0.2-beta.1", 2);
+    await pub("--channel", "beta");
+    expect(feed("updates-beta.json")).toEqual([
+      { version: "0.0.2-beta.1", build: 2, src: "ch-0.0.2-beta.1-2.swbn", hash: expect.stringMatching(/^[0-9a-f]{128}$/) },
+    ]);
+    const swbn = readFileSync(join(dir, "chsite/ch-0.0.2-beta.1-2.swbn"));
+    expect(readManifest(parseSignedBundle(new Uint8Array(swbn)).bundle)).toMatchObject({ version: "0.0.2-beta.1", build: 2 });
+
+    // Builds only go up, and a build number belongs to one bundle.
+    manifest("0.0.0", 1);
+    await expect(pub("--channel", "beta")).rejects.toThrow(/Builds only go up/);
+    manifest("0.0.2", 2);
+    await expect(pub()).rejects.toThrow(/updates-beta\.json already has build 2/);
+    manifest("x", "2");
+    await expect(pub()).rejects.toThrow(/appos\.build must be a whole number/);
+
+    // Promote beta → stable: the same entry and bytes, not re-signed.
+    const out = await cli("promote", "chsite", "--from", "beta", "--to", "stable");
+    expect(out.stdout).toMatch(/Promoted 0\.0\.2-beta\.1 \(2\) from updates-beta\.json to updates\.json/);
+    expect(feed("updates.json")[0]).toEqual(feed("updates-beta.json")[0]);
+    expect(readFileSync(join(dir, "chsite/ch-0.0.2-beta.1-2.swbn"))).toEqual(swbn);
+    // Again: nothing to do. A build the feed lacks is refused.
+    expect((await cli("promote", "chsite", "--from", "beta", "--to", "stable")).stdout).toMatch(/already lists/);
+    await expect(cli("promote", "chsite", "--from", "beta", "--to", "stable", "--build", "9")).rejects.toThrow(/no build 9/);
+
+    // To a feed in another folder: the bundle is copied next to it, and checked against its hash.
+    await cli("promote", "chsite", "--from", "stable", "--to", "elsewhere/updates.json", "--build", "1");
+    expect(JSON.parse(readFileSync(join(dir, "elsewhere/updates.json"), "utf8")).versions[0]).toMatchObject({ build: 1 });
+    expect(readFileSync(join(dir, "elsewhere/ch-0.0.1-1.swbn"))).toEqual(readFileSync(join(dir, "chsite/ch-0.0.1-1.swbn")));
+    writeFileSync(join(dir, "chsite/ch-0.0.1-1.swbn"), Buffer.concat([readFileSync(join(dir, "chsite/ch-0.0.1-1.swbn")), Buffer.from([0])]));
+    await expect(cli("promote", "chsite", "--from", "stable", "--to", "other/updates.json", "--build", "1")).rejects.toThrow(/does not match/);
+  });
+
+  it("prints its version", async () => {
+    expect((await cli("--version")).stdout.trim()).toBe("0.0.1");
+  });
 });

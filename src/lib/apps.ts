@@ -35,10 +35,14 @@ export interface InstalledApp {
   sandbox?: SandboxState;
   /** The last error the sandbox reported, such as a failed verification. */
   problem?: string;
-  /** The signed manifest's "version". */
+  /** The signed manifest's "version" (display text when `build` is set). */
   version?: string;
-  /** The signed manifest's appos.update: where newer versions are listed. */
+  /** The signed manifest's appos.build: what orders updates. */
+  build?: number;
+  /** The signed manifest's appos.update: where newer builds are listed (the "stable" channel). */
   updateUrl?: string;
+  /** The signed manifest's appos.channels: more feeds by name, like beta. */
+  channels?: Record<string, string>;
   /** OS updates for this app (src/lib/updates.ts). */
   updates?: UpdateState;
   /** A verified update waiting for the app to close (see updates.pending). */
@@ -64,12 +68,19 @@ export interface UpdateState {
   lastCheck?: number;
   /** Why the last check or update failed; the installed version stays. */
   lastError?: string;
-  /** A newer version found but not installed ("ask", or a manual check). */
-  available?: { version: string; src: string };
+  /**
+   * The channel this device follows: a name from the manifest's
+   * appos.channels. Missing (or "stable") is appos.update.
+   */
+  channel?: string;
+  /** A feed URL typed in App info ("Custom feed URL…"); wins over `channel`. */
+  customFeed?: string;
+  /** A newer build found but not installed ("ask", or a manual check). */
+  available?: { version: string; build?: number; src: string };
   /** A verified update, applied the next time the app opens. */
-  pending?: { version: string; hash: string };
+  pending?: { version: string; build?: number; hash: string };
   /** The last update that was applied. */
-  updated?: { from?: string; version: string; at: number };
+  updated?: { from?: string; fromBuild?: number; version: string; build?: number; at: number };
 }
 
 /** What the sandbox origin verified, as it reported it. */
@@ -287,7 +298,9 @@ export async function installBundle(
     bundle: ready.bundle,
     hash: await sha256Hex(ready.bundle),
     version: ready.manifest.version,
+    build: ready.manifest.build,
     updateUrl: ready.manifest.update,
+    channels: ready.manifest.channels,
     ...(temporary ? { temporary: true, lastOpenedAt: Date.now() } : {}),
   };
   await req((await store("readwrite")).put(app));
@@ -305,6 +318,22 @@ export async function pruneTemporaryApps(now = Date.now()): Promise<number> {
     }
   }
   return n;
+}
+
+/**
+ * Keeps an app on the feed it was following when a new build moves that
+ * feed into appos.channels: an app installed from a feed that is now the
+ * "dev" channel stays on "dev". Undefined when nothing changes.
+ */
+export function followChannel(
+  existing: Pick<InstalledApp, "updateUrl" | "updates">,
+  manifest: { update?: string; channels?: Record<string, string> },
+): Pick<UpdateState, "channel"> | undefined {
+  if (existing.updates?.channel || existing.updates?.customFeed) return undefined;
+  const old = existing.updateUrl;
+  if (!old || old === manifest.update) return undefined;
+  const name = Object.entries(manifest.channels ?? {}).find(([, url]) => url === old)?.[0];
+  return name ? { channel: name } : undefined;
 }
 
 /**
@@ -343,10 +372,13 @@ export async function replaceBundle(
     sandbox: undefined,
     problem: undefined,
     version: ready.manifest.version,
+    build: ready.manifest.build,
     updateUrl: ready.manifest.update,
+    channels: ready.manifest.channels,
     // A re-push or a newer install supersedes what updates had found.
-    updates: existing.updates && {
+    updates: (existing.updates || followChannel(existing, ready.manifest)) && {
       ...existing.updates,
+      ...followChannel(existing, ready.manifest),
       available: undefined,
       pending: undefined,
     },
@@ -500,7 +532,16 @@ export async function updateApp(
   patch: Partial<
     Pick<
       InstalledApp,
-      "hash" | "sandbox" | "problem" | "version" | "updateUrl" | "pendingBundle" | "temporary" | "lastOpenedAt"
+      | "hash"
+      | "sandbox"
+      | "problem"
+      | "version"
+      | "build"
+      | "updateUrl"
+      | "channels"
+      | "pendingBundle"
+      | "temporary"
+      | "lastOpenedAt"
     >
   > & { updates?: Partial<UpdateState> },
   { notify = false }: { notify?: boolean } = {},

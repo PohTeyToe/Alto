@@ -40,12 +40,13 @@ The rule is the same for every DID method and uses all 256 bits. Labels that don
 {
   "name": "Todo",
   "version": "1.4.0",
-  "appos": { "did": "did:web:simonfarshid.com:apps:todo" }
+  "appos": { "did": "did:web:simonfarshid.com:apps:todo", "build": 14 }
 }
 ```
 
 - `appos.did` is optional. When it is there, it must equal the bundle's `webBundleId`. `appos sign` signs as this DID unless `--did` says otherwise, and refuses if they differ. Leave the standard `id` alone; it must stay a same-origin URL.
-- `version` (one to four dot-separated numbers, as in Isolated Web Apps) stops rollbacks. Each origin remembers the highest version it ran and refuses older ones. No version counts as 0, so an app without one can always be replaced and gets no rollback protection.
+- `appos.build` (a whole number that goes up with every build) stops rollbacks. Each origin remembers the highest build it ran and refuses older ones. `version` is only shown to people. See [Updates](03-updates.md#version-and-build).
+- Apps without a build are ordered by `version`, which must then be one to four dot-separated numbers. No version counts as 0, so such an app can always be replaced and gets no rollback protection.
 
 ## What the sandbox checks
 
@@ -56,7 +57,7 @@ The app's own origin checks every bundle before it stores it. appOS only hands o
 3. If the manifest has `appos.did`, it equals the `webBundleId`.
 4. The DID is resolved again, and its keys include a key that signed the bundle. That key is trusted here already, or the bundle is also signed by a key that is (see below).
 5. The label of the DID equals this origin's label.
-6. The version is not lower than the highest one this origin ran.
+6. The build is not lower than the highest one this origin ran.
 
 The signed bundle is kept under the SHA-512 of its contents and checked again, from storage, every time the app opens. The DID's keys are cached on its origin, so apps open offline. They are checked again on every update, and every 10 minutes when online. If the document stops listing the key, the app is removed from its origin.
 

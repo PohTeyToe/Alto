@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { generatePlatformKey, importSigningKey, importVerifyingKey, mintAppToken, verifyAppToken, TOKEN_LIFETIME_S } from "../../cloud/token";
 import { bearerOf, checkOrigin, instanceName, parseTarget } from "../../cloud/routing";
-import { verifyDeploy, versionLess } from "../../cloud/deploy";
+import { minRelease, releaseLess, verifyDeploy } from "../../cloud/deploy";
 import { backendModules } from "../../cloud/runtime";
 import { labelForId, updateFeedsFromDidDocument } from "../../src/lib/swbn/identity";
 import { innerBundle } from "../../src/lib/swbn/integrity";
@@ -172,10 +172,40 @@ describe("deploy verification", () => {
     await expect(verifyDeploy(broken.swbn, undefined)).rejects.toThrow("has no missing.js");
   });
 
-  it("compares versions", () => {
-    expect(versionLess("1.0.0", "1.0.1")).toBe(true);
-    expect(versionLess("1.10", "1.9")).toBe(false);
-    expect(versionLess(undefined, "0.1")).toBe(true);
+  it("compares versions without builds, as before", () => {
+    expect(releaseLess("1.0.0", "1.0.1")).toBe(true);
+    expect(releaseLess("1.10", "1.9")).toBe(false);
+    expect(releaseLess(undefined, "0.1")).toBe(true);
+    expect(releaseLess("junk", "1.0")).toBe(false);
+  });
+
+  it("compares builds: the instance's one-way release and minClient", () => {
+    // A stored record from before builds holds highest as a string.
+    expect(releaseLess("1.0.0", { version: "0.0.1", build: 1 })).toBe(true);
+    expect(releaseLess({ version: "0.0.1", build: 2 }, { version: "9.0.0" })).toBe(false);
+    expect(releaseLess({ version: "0.0.1", build: 2 }, { version: "0.0.1", build: 3 })).toBe(true);
+    expect(releaseLess({ version: "0.0.1", build: 2 }, { version: "0.0.1", build: 2 })).toBe(false);
+    expect(minRelease(5)).toEqual({ build: 5 });
+    expect(minRelease("1.2.0")).toEqual({ version: "1.2.0" });
+    expect(releaseLess({ version: "x", build: 4 }, minRelease(5))).toBe(true);
+    expect(releaseLess({ version: "1.0.0" }, minRelease(1))).toBe(true);
+  });
+
+  it("records the build and the highest release, and refuses a lower build", async () => {
+    const signer = await newSigner();
+    const b2 = await makeApp({ signer, version: "0.0.1", build: 2 });
+    const { record } = await verifyDeploy(b2.swbn, undefined);
+    expect(record).toMatchObject({ version: "0.0.1", build: 2, highest: { version: "0.0.1", build: 2 } });
+    const b1 = await makeApp({ signer, version: "9.9.9", build: 1 });
+    await expect(verifyDeploy(b1.swbn, record)).rejects.toMatchObject({ code: "rollback" });
+    // A legacy record (highest "1.0.0") takes a build.
+    const legacy = await makeApp({ signer, version: "1.0.0" });
+    const old = (await verifyDeploy(legacy.swbn, undefined)).record;
+    expect(old.highest).toEqual({ version: "1.0.0" });
+    expect((await verifyDeploy(b2.swbn, { ...old, highest: "1.0.0" })).record.highest).toEqual({ version: "0.0.1", build: 2 });
+    // minClient may be a build number.
+    const min = await makeApp({ signer, version: "0.0.2", build: 3, minClient: 3 });
+    expect((await verifyDeploy(min.swbn, undefined)).record.backend.minClient).toBe(3);
   });
 });
 

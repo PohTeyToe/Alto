@@ -230,8 +230,12 @@ sessionStorage across the redirect).
 
 ## Versions
 
+"Newer" means a higher `appos.build` everywhere below
+(`src/lib/swbn/release.ts`). Apps without builds compare dot-versions, and
+any build is newer than any of those. `version` is display text.
+
 **One origin, one active version per device.** The sandbox already refuses
-to run a version older than one its origin ran. The share-link path never
+to run a build older than one its origin ran. The share-link path never
 installs an older build over an installed one.
 
 Frontend: `appos.version`, `appos.previousVersion` and
@@ -242,14 +246,17 @@ update. Keep local data versioned: an IndexedDB `version` with
 **Backend: each instance runs one version and decides on upgrades itself.**
 
 - The first client's build starts the instance.
-- Every request carries the client's version and hash
-  (`x-appos-client-version`, `x-appos-client-hash`). Clients of any version
-  connect; an older or equal client is served by the running version.
+- Every request carries the client's version, build and hash
+  (`x-appos-client-version`, percent-encoded; `x-appos-client-build`;
+  `x-appos-client-hash`). Clients of any build connect; an older or equal
+  client is served by the running build.
 - If a newer client connects, the host checks its trusted feeds: the
-  running version's `appos.update`, and its DID document's `AppOSUpdates`
-  service entries. The host fetches these itself and never reads a feed a
-  client sends (including the newer bundle's own `appos.update`). If the
-  newer version is listed, the host upgrades by itself. It uses the copy it
+  running version's `appos.update` (the stable channel; other channels in
+  `appos.channels` are not trusted for upgrades), and its DID document's
+  `AppOSUpdates` service entries. The host fetches these itself and never
+  reads a feed a client sends (including the newer bundle's own
+  `appos.update`). If the client's build is listed, the host upgrades by
+  itself. It uses the copy it
   holds when the feed entry's `hash` matches; otherwise it fetches the
   entry's `src` and verifies it. `appos publish` writes `hash` into
   `updates.json`.
@@ -267,9 +274,10 @@ update. Keep local data versioned: an IndexedDB `version` with
   - must be signed by a key the instance trusts: the DID's current keys
     include the signer, and the signer is pinned or endorsed by a pinned key
     (`checkIdentity` with the running identity; no takeover in the cloud);
-  - must be a higher version. Nothing moves an instance to a lower one;
+  - must be a higher build. Nothing moves an instance to a lower one;
   - restarts the facet with the new class, then calls `onUpgrade(from, to)`.
-- If the running version's `minClient` is above the client's version, the
+- If the running version's `minClient` (a build number, or a dot-version
+  for apps without builds) is above the client's build, the
   client gets `426 update-required` with the running hash. The SDK's "Update
   to join" sheet fetches that build from the cloud, installs it as a
   verified update, and reloads.

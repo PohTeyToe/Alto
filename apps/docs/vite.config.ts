@@ -94,11 +94,17 @@ export function loadPages(dir = contentDir): DocPage[] {
 function docs(): Plugin {
   const manifest = () => {
     const m = JSON.parse(readFileSync(resolve(root, "manifest.json"), "utf8"));
-    // The version lives in the feed (public/apps/docs/updates.json); dev builds are "0".
+    // Version and build live in the feeds (public/apps/docs/updates.json, the
+    // dev feed); `pnpm docs:dev` serves "0" with no build.
     m.version = process.env.APPOS_DOCS_VERSION || "0";
+    if (process.env.APPOS_DOCS_BUILD) m.appos.build = Number(process.env.APPOS_DOCS_BUILD);
     if (process.env.APPOS_DOCS_UPDATE) m.appos.update = process.env.APPOS_DOCS_UPDATE;
+    if (process.env.APPOS_DOCS_DEV_FEED) m.appos.channels = { ...m.appos.channels, dev: process.env.APPOS_DOCS_DEV_FEED };
     if (process.env.APPOS_DOCS_DID) m.appos.did = process.env.APPOS_DOCS_DID;
-    return m as { version: string; appos: { did: string; update: string } };
+    return m as {
+      version: string;
+      appos: { did: string; update: string; build?: number; channels?: Record<string, string> };
+    };
   };
   return {
     name: "appos-docs",
@@ -107,7 +113,12 @@ function docs(): Plugin {
       if (id !== `\0${PAGES_ID}`) return;
       for (const f of readdirSync(contentDir)) this.addWatchFile(resolve(contentDir, f));
       this.addWatchFile(resolve(root, "manifest.json"));
-      return `export const pages = ${JSON.stringify(loadPages())};\nexport const version = ${JSON.stringify(manifest().version)};`;
+      const m = manifest();
+      return (
+        `export const pages = ${JSON.stringify(loadPages())};\n` +
+        `export const version = ${JSON.stringify(m.version)};\n` +
+        `export const build = ${JSON.stringify(m.appos.build ?? null)};`
+      );
     },
     configureServer(server) {
       server.watcher.add(contentDir);

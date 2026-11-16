@@ -5,8 +5,9 @@
 //   3. the webBundleId is a DID whose current keys include a signer, and
 //      that signer is pinned here or endorsed by a pinned key (identity.ts);
 //   4. label(DID) === this origin's label;
-//   5. the manifest version is not lower than the highest this origin ran
-//      (and, for an update, higher than the version stored now).
+//   5. the build (or, for apps without builds, the dot-version) is not
+//      lower than the highest this origin ran, and for an update higher
+//      than the one stored now (release.ts has the ordering).
 // The parent (appOS) only delivers bytes; it cannot skip any of this.
 //
 // Shared by the sandbox (boot page, service worker) and the cloud worker
@@ -14,7 +15,16 @@
 // backend. WebCrypto only, no IndexedDB.
 import { checkIdentity, labelForId, type VerifiedIdentity } from "./identity";
 import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "./integrity";
-import { compareVersions, parseVersion, readManifest, type ManifestInfo } from "./manifest";
+import { readManifest, type ManifestInfo } from "./manifest";
+import {
+  asRelease,
+  compareReleases,
+  maxRelease,
+  releaseError,
+  releaseLabel,
+  releaseLess,
+  type Release,
+} from "./release";
 
 export async function sha512Hex(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-512", bytes as BufferSource);
@@ -27,9 +37,12 @@ export interface VerifiedBundle {
   identity: VerifiedIdentity;
   /** SHA-512 of the inner .wbn, hex. */
   bundleHash: string;
+  /** The manifest version ("0" if none): display text when `build` is set. */
   version: string;
-  /** max(version, previous highest). */
-  highest: string;
+  /** appos.build, if the bundle has one. */
+  build?: number;
+  /** max(this release, previous highest) — see release.ts. */
+  highest: Release;
   /** The manifest, as read from the verified bundle. */
   manifest: ManifestInfo;
 }
@@ -80,27 +93,33 @@ export async function verifyBundle(
     fetcher,
   }: {
     previous?: VerifiedIdentity;
-    highest?: string;
+    /** The highest release this origin ran (a bare string: a version, as older stores kept it). */
+    highest?: Release | string;
     takeover?: boolean;
-    /** An update: the version must be higher than this one. */
-    newerThan?: string;
+    /** An update: the release must be higher than this one. */
+    newerThan?: Release | string;
     fetcher?: (url: string) => Promise<Response>;
   } = {},
 ): Promise<VerifiedBundle> {
   const { signed, signers, manifest, bundleHash } = await checkBytes(bytes, label);
+  if (manifest.buildError) throw new VerifyError(manifest.buildError);
   const version = manifest.version ?? "0";
-  const parsedVersion = parseVersion(version);
-  if (!parsedVersion) throw new VerifyError(`The manifest version "${version}" is not like 1.2.3.`);
-  const top = highest ? parseVersion(highest) : undefined;
-  if (top && compareVersions(parsedVersion, top) < 0) {
+  const release: Release = { version, ...(manifest.build !== undefined ? { build: manifest.build } : {}) };
+  const problem = releaseError(release);
+  if (problem) throw new VerifyError(problem);
+  const top = highest === undefined ? undefined : asRelease(highest);
+  if (top && releaseLess(release, top)) {
     throw new VerifyError(
-      `This is version ${version}, older than ${highest}, which already ran here. Downgrades are refused.`,
+      `This is ${releaseLabel(release)}, older than ${releaseLabel(top)}, which already ran here. Downgrades are refused.`,
       "rollback",
     );
   }
-  const floor = newerThan ? parseVersion(newerThan) : undefined;
-  if (floor && compareVersions(parsedVersion, floor) <= 0) {
-    throw new VerifyError(`This is version ${version}, not newer than ${newerThan}, which is installed.`, "not-newer");
+  const floor = newerThan === undefined ? undefined : asRelease(newerThan);
+  if (floor && compareReleases(release, floor) <= 0) {
+    throw new VerifyError(
+      `This is ${releaseLabel(release)}, not newer than ${releaseLabel(floor)}, which is installed.`,
+      "not-newer",
+    );
   }
   // Every update resolves the DID again, so removed keys stop working.
   const identity = await checkIdentity(signed.webBundleId, signers, label, { previous, takeover, fetcher });
@@ -109,7 +128,8 @@ export async function verifyBundle(
     identity,
     bundleHash,
     version,
-    highest: top && compareVersions(parsedVersion, top) <= 0 ? highest! : version,
+    ...(release.build !== undefined ? { build: release.build } : {}),
+    highest: top ? maxRelease(top, release) : release,
     manifest,
   };
 }

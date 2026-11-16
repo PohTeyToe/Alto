@@ -12,6 +12,7 @@ import {
   writeBundle,
   writeIdentity,
 } from "./store";
+import { asRelease, type Release } from "../../src/lib/swbn/release";
 import { identitySummary, verifyBundle, verifyStored } from "../../src/lib/swbn/verify";
 
 // Protocol with the appOS parent:
@@ -29,11 +30,12 @@ import { identitySummary, verifyBundle, verifyStored } from "../../src/lib/swbn/
 //                     retried with takeover
 //   parent -> boot    appos:stage { bundle, hash, apply, current? }  an update
 //                     (src/lib/updates.ts): the same checks as appos:load, and
-//                     the version must be higher than the stored one (or
-//                     `current`, if no bundle is stored). With `apply` it is
-//                     stored; without, only checked (the app is running). No
-//                     takeover, no navigation.
-//   boot   -> parent  appos:staged { hash, primaryPath, version, identity, applied }
+//                     the build must be higher than the stored one (or
+//                     `current` { version, build } or a version string, if no
+//                     bundle is stored). With `apply` it is stored; without,
+//                     only checked (the app is running). No takeover, no
+//                     navigation.
+//   boot   -> parent  appos:staged { hash, primaryPath, version, build?, identity, applied }
 //
 // `bundle` is a Signed Web Bundle (.swbn). It is stored only after its
 // signatures and identity check out for this origin (verify.ts), and
@@ -212,8 +214,12 @@ window.addEventListener("message", async (event) => {
       const bytes = new Uint8Array(data.bundle);
       const [hash, db] = await Promise.all([sha256Hex(bytes), openStore()]);
       const meta = await readMeta(db);
-      const highest = (await readHighest(db))?.version;
-      const current = meta?.version ?? (typeof data.current === "string" ? data.current : undefined);
+      const highest = await readHighest(db);
+      const current: Release | undefined = meta
+        ? { version: meta.version, build: meta.build }
+        : data.current === undefined
+          ? undefined
+          : asRelease(data.current as Release | string);
       const verified = await verifyBundle(bytes, label, { previous: meta?.identity, highest, newerThan: current });
       const parsed = parseBundle(verified.inner);
       if (data.apply === true) {
@@ -221,6 +227,7 @@ window.addEventListener("message", async (event) => {
           swbn: bytes,
           bundleHash: verified.bundleHash,
           version: verified.version,
+          build: verified.build,
           highest: verified.highest,
         });
       }
@@ -232,6 +239,7 @@ window.addEventListener("message", async (event) => {
         hash,
         primaryPath: parsed.primaryPath,
         version: verified.version,
+        ...(verified.build !== undefined ? { build: verified.build } : {}),
         identity: identitySummary(verified.identity),
         applied: data.apply === true,
       });
@@ -253,7 +261,7 @@ window.addEventListener("message", async (event) => {
     const takeover = data.takeover === true;
     const [hash, db] = await Promise.all([sha256Hex(bytes), openStore()]);
     const meta = await readMeta(db);
-    const highest = (await readHighest(db))?.version;
+    const highest = await readHighest(db);
     // Verified every time, even when the bytes match what is stored: the
     // DID's keys may have changed. A takeover only applies when the keys
     // really changed, so a parent can't use it to erase data for nothing.
@@ -271,6 +279,7 @@ window.addEventListener("message", async (event) => {
       swbn: bytes,
       bundleHash: verified.bundleHash,
       version: verified.version,
+      build: verified.build,
       highest: verified.highest,
     });
     db.close();

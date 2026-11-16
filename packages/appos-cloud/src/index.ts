@@ -73,7 +73,10 @@ function ask<T>(type: string, data: Record<string, unknown> = {}, timeoutMs = 20
 
 interface Hello {
   did: string;
+  /** The manifest's display version. */
   version: string;
+  /** appos.build, when the app has builds: what orders versions. */
+  build?: number;
   /** SHA-512 of the app's inner .wbn, hex: the build this frame runs. */
   hash: string;
 }
@@ -81,24 +84,32 @@ interface Hello {
 let hello: Promise<Hello> | undefined;
 const getHello = () => (hello ??= ask<Hello>("appos:hello").catch((e) => ((hello = undefined), Promise.reject(e))));
 
+/** "0.0.1 (12)" for apps with builds, else the version. */
+const labelOf = (h: Pick<Hello, "version" | "build">) => (h.build === undefined ? h.version : `${h.version} (${h.build})`);
+
 // --- Versions: one origin, one active version per device
 
-let current: { version: string; previousVersion?: string; upgrade?: { from: string; to: string } } | undefined;
+let current:
+  | { version: string; build?: number; previousVersion?: string; upgrade?: { from: string; to: string } }
+  | undefined;
 const upgradeListeners: ((from: string, to: string) => void | Promise<void>)[] = [];
 
 async function ready() {
   if (current) return current;
   const h = await getHello();
+  // Kept as a label, so a new build with the same display version still counts.
+  const label = labelOf(h);
   let stored: string | null = null;
   try {
     stored = localStorage.getItem(VERSION_KEY);
-    localStorage.setItem(VERSION_KEY, h.version);
+    localStorage.setItem(VERSION_KEY, label);
   } catch {
     /* storage blocked: every launch looks like a first one */
   }
   current = {
     version: h.version,
-    ...(stored && stored !== h.version ? { previousVersion: stored, upgrade: { from: stored, to: h.version } } : {}),
+    ...(h.build !== undefined ? { build: h.build } : {}),
+    ...(stored && stored !== label ? { previousVersion: stored, upgrade: { from: stored, to: label } } : {}),
   };
   if (current.upgrade) for (const fn of upgradeListeners) void fn(current.upgrade.from, current.upgrade.to);
   return current;
@@ -217,7 +228,9 @@ export class Instance {
     const [token, h] = await Promise.all([this.cloud.token(stale), getHello()]);
     return new Headers({
       Authorization: `Bearer ${token}`,
-      "x-appos-client-version": h.version,
+      // Display versions may be any text; headers carry bytes, so it is percent-encoded.
+      "x-appos-client-version": encodeURIComponent(h.version),
+      ...(h.build !== undefined ? { "x-appos-client-build": String(h.build) } : {}),
       "x-appos-client-hash": h.hash,
     });
   }
@@ -260,7 +273,8 @@ export class Instance {
     const [token, h] = await Promise.all([this.cloud.token(), getHello()]);
     const url = new URL(this.path + sub, location.href);
     url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
-    url.searchParams.set("appos_v", h.version);
+    url.searchParams.set("appos_v", encodeURIComponent(h.version));
+    if (h.build !== undefined) url.searchParams.set("appos_b", String(h.build));
     url.searchParams.set("appos_h", h.hash);
     return new WebSocket(url, ["appos", BEARER + token]);
   }
@@ -282,8 +296,8 @@ export interface InstanceInfo {
   owner: string;
   isOwner: boolean;
   members?: string[];
-  running?: { version: string; hash: string };
-  pending?: { version: string; hash: string; by: string; denied: boolean };
+  running?: { version: string; build?: number; hash: string };
+  pending?: { version: string; build?: number; hash: string; by: string; denied: boolean };
 }
 
 export class Room extends Instance {
@@ -431,7 +445,14 @@ export const appos = {
   get version(): string | undefined {
     return current?.version;
   },
-  /** The version this origin ran before, on the first launch after an update (after ready()). */
+  /** This build's appos.build, if the app has builds (after ready()). */
+  get build(): number | undefined {
+    return current?.build;
+  },
+  /**
+   * What this origin ran before, on the first launch after an update (after
+   * ready()): the version, or "0.0.1 (12)" for apps with builds.
+   */
   get previousVersion(): string | undefined {
     return current?.previousVersion;
   },

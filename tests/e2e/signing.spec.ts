@@ -322,7 +322,7 @@ test("Download saves the verified .swbn; a fresh profile installs it as the same
     page.waitForEvent("download"),
     page.getByRole("menuitem", { name: "Download" }).click(),
   ]);
-  expect(download.suggestedFilename()).toBe("Todo-0.swbn");
+  expect(download.suggestedFilename()).toBe("Todo-0.0.1.swbn");
   const bytes = new Uint8Array(readFileSync((await download.path())!));
   const { parseSignedBundle } = await import("../../src/lib/swbn/integrity");
   expect(parseSignedBundle(bytes).webBundleId).toBe(did);
@@ -340,7 +340,7 @@ test("Download saves the verified .swbn; a fresh profile installs it as the same
   const friend = await browser.newContext();
   const other = await friend.newPage();
   await other.goto("/");
-  await dropFile(other, "Todo-0.swbn", bytes);
+  await dropFile(other, "Todo-0.0.1.swbn", bytes);
   await openApp(other);
   await expect(appFrame(other).getByText("Drop a bundle into appOS")).toBeVisible();
   await expect(activeTab(other)).toHaveAttribute("data-publisher", "Unverified publisher");

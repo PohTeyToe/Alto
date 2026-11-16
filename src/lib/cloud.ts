@@ -157,9 +157,9 @@ export async function fetchCloudBundle(did: string, hash: string): Promise<Array
   return bytes;
 }
 
-export async function cloudBundleInfo(did: string, hash: string): Promise<{ version: string } | undefined> {
+export async function cloudBundleInfo(did: string, hash: string): Promise<{ version: string; build?: number } | undefined> {
   try {
-    return await cloudJson<{ version: string }>(`/bundles/${encodeURIComponent(did)}/${hash}/info`);
+    return await cloudJson<{ version: string; build?: number }>(`/bundles/${encodeURIComponent(did)}/${hash}/info`);
   } catch {
     return undefined;
   }

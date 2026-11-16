@@ -23,10 +23,15 @@ import {
   downloadApp,
 } from "../lib/apps";
 import { markOpenStart, sandboxOrigin } from "../lib/sandbox";
+import { releaseLabel } from "../lib/swbn/release";
 import type { UpdateMode } from "../lib/swbn/updates";
 import {
+  channelOptions,
   checkForUpdate,
+  currentChannel,
+  feedUrl,
   installUpdate,
+  setChannel,
   setUpdateMode,
   takesUpdates,
   updateMode,
@@ -241,7 +246,7 @@ export function Dashboard() {
                   <span
                     className="update-badge"
                     aria-hidden="true"
-                    title={`Update available: ${app.updates.available.version}`}
+                    title={`Update available: ${releaseLabel(app.updates.available)}`}
                   />
                 )}
                 <span className="app-label">{app.name}</span>
@@ -397,10 +402,10 @@ function AppInfo({ app, onClose }: { app: AppSummary; onClose: () => void }) {
         <dd>{formatSize(app.size)}</dd>
         <dt>Installed</dt>
         <dd>{new Date(app.addedAt).toLocaleString()}</dd>
-        {app.version && (
+        {(app.version || app.build !== undefined) && (
           <>
             <dt>Version</dt>
-            <dd data-testid="app-version">{app.version}</dd>
+            <dd data-testid="app-version">{releaseLabel(app)}</dd>
           </>
         )}
         <dt>DID</dt>
@@ -456,6 +461,7 @@ function AppUpdates({ app }: { app: AppSummary }) {
           ))}
         </select>
       </label>
+      <ChannelPicker app={app} run={run} busy={busy} />
       <p
         className={`app-updates-status${u?.lastError && !u.available && !u.pending ? " error" : ""}`}
         role="status"
@@ -465,14 +471,17 @@ function AppUpdates({ app }: { app: AppSummary }) {
       </p>
       {u?.updated && (
         <p className="app-updates-last" data-testid="update-last">
-          Updated to {u.updated.version}
-          {u.updated.from ? ` from ${u.updated.from}` : ""} on {new Date(u.updated.at).toLocaleString()}.
+          Updated to {releaseLabel(u.updated)}
+          {u.updated.from || u.updated.fromBuild !== undefined
+            ? ` from ${releaseLabel({ version: u.updated.from, build: u.updated.fromBuild })}`
+            : ""}{" "}
+          on {new Date(u.updated.at).toLocaleString()}.
         </p>
       )}
       <div className="app-updates-actions">
         {u?.available && (
           <button disabled={busy} onClick={() => run(() => installUpdate(app.id))}>
-            Update to {u.available.version}
+            Update to {releaseLabel(u.available)}
           </button>
         )}
         <button
@@ -484,8 +493,72 @@ function AppUpdates({ app }: { app: AppSummary }) {
         </button>
       </div>
       <p className="app-updates-url">
-        From <code>{app.updateUrl}</code>
+        From <code>{feedUrl(app)}</code>
       </p>
     </section>
+  );
+}
+
+const CUSTOM = "custom";
+
+/**
+ * The channel picker: the channels the manifest declares (stable is
+ * appos.update), plus "Custom feed URL…" for development. Every feed goes
+ * through the same URL rules and install checks.
+ */
+function ChannelPicker({ app, run, busy }: { app: AppSummary; run: (fn: () => Promise<unknown>) => void; busy: boolean }) {
+  const options = channelOptions(app);
+  const selected = currentChannel(app);
+  const [editing, setEditing] = useState(false);
+  const [url, setUrl] = useState(app.updates?.customFeed ?? "");
+  const showUrl = editing || selected === CUSTOM;
+  return (
+    <>
+      <label className="app-updates-mode">
+        Channel
+        <select
+          value={editing ? CUSTOM : selected}
+          disabled={busy}
+          onChange={(e) => {
+            const value = e.target.value;
+            if (value === CUSTOM) {
+              setEditing(true);
+              return;
+            }
+            setEditing(false);
+            run(() => setChannel(app.id, { channel: value }));
+          }}
+        >
+          {options.map((o) => (
+            <option key={o.name} value={o.name}>
+              {o.name[0].toUpperCase() + o.name.slice(1)}
+            </option>
+          ))}
+          <option value={CUSTOM}>Custom feed URL…</option>
+        </select>
+      </label>
+      {showUrl && (
+        <form
+          className="app-updates-feed"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setEditing(false);
+            run(() => setChannel(app.id, { customFeed: url }));
+          }}
+        >
+          <input
+            type="url"
+            aria-label="Feed URL"
+            placeholder="https://example.com/app/updates.json"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            required
+          />
+          <button className="ghost" disabled={busy}>
+            Use feed
+          </button>
+        </form>
+      )}
+    </>
   );
 }

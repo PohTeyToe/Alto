@@ -7,7 +7,8 @@ import { launchLinks, sandboxOrigin } from "../lib/sandbox";
 import { checkIdentity, labelForId, parseDid, updateFeedsFromDidDocument } from "../lib/swbn/identity";
 import { parseSignedBundle, verifySignatures } from "../lib/swbn/integrity";
 import { readManifest, type ManifestInfo } from "../lib/swbn/manifest";
-import { compareVersionStrings, parseUpdateManifest, pickUpdate } from "../lib/swbn/updates";
+import { compareReleases } from "../lib/swbn/release";
+import { parseUpdateManifest, pickUpdate } from "../lib/swbn/updates";
 import { closeTab, getTabs, setStartPath } from "../lib/tabs";
 import { installVerifiedUpdate } from "../lib/updates";
 
@@ -52,7 +53,7 @@ async function fromFeed(did: string, origin: string): Promise<ArrayBuffer | unde
   for (const feed of updateFeedsFromDidDocument(await res.json(), did)) {
     const m = await fetch(`${origin}/__appos/fetch-update?type=manifest&url=${encodeURIComponent(feed)}`).catch(() => undefined);
     if (!m?.ok) continue;
-    const best = pickUpdate(parseUpdateManifest(await m.json(), feed), "0");
+    const best = pickUpdate(parseUpdateManifest(await m.json(), feed), undefined);
     if (!best) continue;
     const b = await fetch(`${origin}/__appos/fetch-update?type=bundle&url=${encodeURIComponent(best.src)}`).catch(() => undefined);
     if (b?.ok) return b.arrayBuffer();
@@ -126,7 +127,7 @@ export function ShareOpen() {
         // One origin, one active version: the link's build only if it is newer.
         if (hint && hint !== (await installedHash(installed.id))) {
           const info = await cloudBundleInfo(did, hint);
-          if (info && compareVersionStrings(info.version, installed.version ?? "0") > 0) {
+          if (info && compareReleases(info, { version: installed.version ?? "0", build: installed.build }) > 0) {
             await installVerifiedUpdate(installed.id, await fetchCloudBundle(did, hint));
           }
         }

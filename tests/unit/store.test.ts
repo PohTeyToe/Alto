@@ -6,6 +6,7 @@ import {
   lookup,
   openStore,
   parseBundle,
+  readHighest,
   readMeta,
   toResponse,
   urlToPath,
@@ -36,7 +37,7 @@ const ID: VerifiedIdentity = {
   verifiedAt: 0,
 };
 
-const SIGNED = { swbn: new Uint8Array([1]), bundleHash: "bh", version: "1", highest: "1" };
+const SIGNED = { swbn: new Uint8Array([1]), bundleHash: "bh", version: "1", highest: { version: "1" } };
 
 beforeEach(() => {
   indexedDB = new IDBFactory();
@@ -124,5 +125,15 @@ describe("upgrade from version 1", () => {
     expect(db.version).toBe(2);
     expect(await readMeta(db)).toBeUndefined();
     expect(await lookup(db, "/", { navigate: true })).toBeUndefined();
+  });
+});
+
+describe("the highest release", () => {
+  it("keeps the build with the version, so a rollback check compares builds", async () => {
+    const db = await openStore();
+    const signed = { ...SIGNED, version: "0.0.1", build: 3, highest: { version: "0.0.1", build: 3 } };
+    await writeBundle(db, parseBundle(makeBundle()), "h1", ID, signed);
+    expect(await readHighest(db)).toEqual({ version: "0.0.1", build: 3 });
+    expect(await readMeta(db)).toMatchObject({ version: "0.0.1", build: 3 });
   });
 });

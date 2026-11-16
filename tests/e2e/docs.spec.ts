@@ -40,7 +40,8 @@ test("the dashboard has no docs; the Docs app installs from its release feed", a
   const frame = appFrame(page);
   await expect(frame.getByRole("heading", { level: 1, name: "App files" })).toBeVisible();
   const feed = JSON.parse(readFileSync(join(ROOT, "public/apps/docs/updates.json"), "utf8"));
-  await expect(frame.getByText(`Version ${feed.versions[0].version}`)).toBeVisible();
+  const newest = feed.versions[0] as { version: string; build?: number };
+  await expect(frame.getByText(`Version ${newest.version}${newest.build ? ` (${newest.build})` : ""}`)).toBeVisible();
   await frame.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Updates" }).click();
   await expect(frame.getByRole("heading", { level: 1, name: "Updates" })).toBeVisible();
   // Links between pages stay in the app.
@@ -90,11 +91,24 @@ test.describe("new versions from pnpm docs:publish", () => {
   const publish = () =>
     run(
       process.execPath,
-      ["scripts/docs-publish.mjs", "--local", "--key", key, "--did", DID, "--base", BASE, "--out", join(dir, "feed"), "--feed", join(dir, "release")],
+      [
+        "scripts/docs-publish.mjs",
+        "--local",
+        "--key",
+        key,
+        "--did",
+        DID,
+        "--base",
+        BASE,
+        "--dev-feed",
+        join(dir, "feed"),
+        "--feed",
+        join(dir, "release"),
+      ],
       { cwd: ROOT },
     );
 
-  test("an installed copy picks up the next version", async ({ page }) => {
+  test("an installed copy on the dev channel picks up the next dev build", async ({ page }) => {
     test.setTimeout(90_000);
     await page.addInitScript(() => ((window as { __apposUpdateScan?: boolean }).__apposUpdateScan = false));
     await mockDid(page, DID, {
@@ -124,20 +138,25 @@ test.describe("new versions from pnpm docs:publish", () => {
     await page.goto("/");
     await dropFile(page, "docs.swbn", new Uint8Array(readFileSync(join(dir, "feed/docs.swbn"))));
     await openApp(page, NAME);
-    await expect(appFrame(page).getByText("Version 0.0.0.1")).toBeVisible();
+    await expect(appFrame(page).getByText("Version 0.0.1-dev (1)")).toBeVisible();
 
     await publish();
-    expect(JSON.parse(readFileSync(join(dir, "feed/updates.json"), "utf8")).versions[0].version).toBe("0.0.0.2");
+    expect(JSON.parse(readFileSync(join(dir, "feed/updates.json"), "utf8")).versions[0]).toMatchObject({
+      version: "0.0.1-dev",
+      build: 2,
+    });
     await closeActiveTab(page);
     await homeIcon(page, NAME).click({ button: "right" });
     await page.getByRole("menuitem", { name: "App info" }).click();
     const info = page.getByRole("dialog", { name: NAME });
+    // Installed by hand, it follows stable (the release feed) until it picks dev.
+    await expect(info.getByLabel("Channel")).toHaveValue("stable");
+    await info.getByLabel("Channel").selectOption("dev");
     await expect(info.getByText(`${BASE}/updates.json`)).toBeVisible();
-    await info.getByRole("button", { name: "Check for updates" }).click();
-    await expect(info.getByTestId("update-last")).toHaveText(/^Updated to 0\.0\.0\.2 from 0\.0\.0\.1/);
+    await expect(info.getByTestId("update-last")).toHaveText(/^Updated to 0\.0\.1-dev \(2\) from 0\.0\.1-dev \(1\)/);
     await info.getByRole("button", { name: "Done" }).click();
     await openApp(page, NAME);
-    await expect(appFrame(page).getByText("Version 0.0.0.2")).toBeVisible();
+    await expect(appFrame(page).getByText("Version 0.0.1-dev (2)")).toBeVisible();
     await goHome(page);
   });
 });

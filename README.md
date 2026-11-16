@@ -41,15 +41,23 @@ pnpm sandbox    # sandbox on :10032 (<key>.localhost:10032 per app)
   manifest's `appos.did`, else the key's `did:key`); `pnpm appos origin
   <did>` prints the app's origin.
 - **Publish**: `pnpm appos publish <dir> --key <keyfile> [--did <did>] --out
-  <dir>` signs `<name>-<version>.swbn` into `--out` and adds it to
-  `updates.json` there (made if missing; `--force` replaces a version).
+  <dir> [--channel beta]` signs `<name>-<version>-<build>.swbn` into `--out`
+  and adds it to the channel's feed there (`updates.json` for stable,
+  `updates-<channel>.json` otherwise; made if missing). The build
+  (`appos.build`) must be above the feed's highest.
+- **Promote**: `pnpm appos promote <dir> --from beta --to stable [--build n]`
+  lists the same signed build in another feed, without re-signing.
 
 ## Updates
 
 Apps whose signed manifest has `"appos": { "update": "https://…/updates.json" }`
 are updated by appOS itself (`src/lib/updates.ts`, the Docs app's
-"Updates" page). `updates.json` is `{ "versions": [{ "version", "src" }] }`
-(Chrome IWA style; `src` may be relative). appOS checks on app open, every
+"Updates" page). `updates.json` is `{ "versions": [{ "version", "build", "src" }] }`
+(Chrome IWA style plus builds; `src` may be relative). `version` is display
+text; the integer `appos.build` orders updates and rollback checks
+(`src/lib/swbn/release.ts`; apps without builds order by dot-version, and
+any build is newer than those). Channels are more feeds in
+`appos.channels`, picked per app in App info. appOS checks on app open, every
 6 hours while open, and from App info; it fetches through the app's sandbox
 origin, `/__appos/fetch-update`, and the sandbox runs the install checks on
 the bundle (`appos:stage` in `sandbox/src/boot.ts`) before appOS stores it.
@@ -93,17 +101,19 @@ like any app.
   as `[Updates](03-updates.md)`. `<!-- appos:tools -->` lists the agent tools
   from `src/lib/tool-defs.ts`.
 - Preview: `pnpm docs:dev` (http://127.0.0.1:10062, reloads on save).
-- Release: `pnpm docs:publish` (`--minor`, `--major` or `--version 1.4.0`;
+- Release: `pnpm docs:publish` (`--minor`, `--major` or `--version 0.1.0`;
   patch by default) builds, signs with
   `~/.config/appos/keys/simonfarshid-docs.pem` (or the nomOS secret
-  `APPOS_SIMONFARSHID_DOCS_KEY`), and writes `public/apps/docs/docs-<v>.swbn`,
-  `docs.swbn` and `updates.json`. Commit and push to `main`; CI deploys the
+  `APPOS_SIMONFARSHID_DOCS_KEY`), and writes `public/apps/docs/docs-<v>-<build>.swbn`,
+  `docs.swbn` and `updates.json`. The build is one above the highest in the
+  release and dev feeds. Commit and push to `main`; CI deploys the
   dashboard Worker, which serves `/apps/` uncached. The key stays local:
   CI only deploys files already signed.
-- Local versions: `pnpm docs:publish --local` (`--watch` to republish on
-  every save) signs `<release>.<n>` into `~/.appos/docs-feed`, pointing
-  `appos.update` at `--base` (default `https://mac-mini.taile68139.ts.net:10061`,
-  or `APPOS_DOCS_LOCAL_BASE`). `pnpm docs:serve` serves that folder on
+- Dev channel: `pnpm docs:publish --local` (`--watch` to republish on
+  every save) signs `<next patch>-dev` builds into `~/.appos/docs-feed`, the
+  `dev` channel in the manifest's `appos.channels` (`--base`, default
+  `https://mac-mini.taile68139.ts.net:10061`, or `APPOS_DOCS_LOCAL_BASE`).
+  Pick "Dev" under Channel in App info to follow it. `pnpm docs:serve` serves that folder on
   127.0.0.1:10061. A dev dashboard (`pnpm dev` + `pnpm sandbox`) follows it
   through the normal update path: dev builds and the local sandbox accept
   the feed origins in `VITE_APPOS_DEV_UPDATE_ORIGINS` (default the tailnet

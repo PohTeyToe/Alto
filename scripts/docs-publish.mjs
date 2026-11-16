@@ -1,22 +1,31 @@
 #!/usr/bin/env node
-// Publishes a new version of the appOS Docs app (apps/docs).
+// Publishes a new build of the appOS Docs app (apps/docs).
 //
-//   pnpm docs:publish                 release: the next patch version, signed into
-//                                     public/apps/docs/ (the demo Worker serves it at
+// Every build gets the next build number (appos.build), one above the
+// highest any of the docs feeds lists, so builds only go up across the
+// release and dev channels. The display version is separate text.
+//
+//   pnpm docs:publish                 a release on the stable channel: the next patch
+//                                     version, signed into public/apps/docs/ (the demo
+//                                     Worker serves it at
 //                                     https://appos.assistant-ui.workers.dev/apps/docs/updates.json)
-//   pnpm docs:publish --minor|--major|--version 1.4.0
-//   pnpm docs:publish --local         a local preview version (<release>.<n>) into
-//                                     ~/.appos/docs-feed, with appos.update pointing at
-//                                     --base (default https://mac-mini.taile68139.ts.net:10061)
+//   pnpm docs:publish --minor|--major|--version 0.1.0
+//   pnpm docs:publish --local         a dev build ("<next patch>-dev") on the dev channel:
+//                                     ~/.appos/docs-feed, served at --base (default
+//                                     https://mac-mini.taile68139.ts.net:10061)
 //   pnpm docs:publish --local --watch republishes on every change in apps/docs
 //   pnpm docs:serve                   serves ~/.appos/docs-feed on 127.0.0.1:10061
+//
+// Every build's manifest is the same apart from version and build: appos.update
+// is the release feed, appos.channels.dev the local one. App info's Channel
+// picker moves an installed copy between them.
 //
 // The signing key: --key <file>, else $APPOS_DOCS_KEY_FILE, else
 // ~/.config/appos/keys/simonfarshid-docs.pem, else the nomOS secret
 // APPOS_SIMONFARSHID_DOCS_KEY (read into a temporary file, mode 600, removed after).
-// --did, --out and --feed (the release feed to read the version from) are for tests.
+// --did, --out, --feed (the release feed) and --dev-feed (the dev feed) are for tests.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -50,13 +59,38 @@ function parseArgs(argv) {
     else if (a === "--base") opts.base = value();
     else if (a === "--out") opts.out = value();
     else if (a === "--feed") opts.feed = value();
+    else if (a === "--dev-feed") opts.devFeed = value();
     else die(`unknown option ${a}`);
   }
   return opts;
 }
 
 const parse = (v) => v.split(".").map(Number);
-export function compareVersions(a, b) {
+const isBuild = (v) => Number.isInteger(v) && v >= 1;
+
+function entries(dir) {
+  const file = join(dir, "updates.json");
+  if (!existsSync(file)) return [];
+  const list = JSON.parse(readFileSync(file, "utf8"));
+  return (list.versions ?? []).filter((v) => v && typeof v.version === "string");
+}
+
+/** The highest build the feeds list; 0 when none has one (apps from before builds). */
+export function highestBuild(lists) {
+  return lists.flat().reduce((max, e) => (isBuild(e.build) && e.build > max ? e.build : max), 0);
+}
+
+/** The display version of a feed's newest build, else its highest dot-version. */
+export function latestVersion(list) {
+  const builds = list.filter((e) => isBuild(e.build)).sort((a, b) => b.build - a.build);
+  if (builds.length) return builds[0].version;
+  return list
+    .map((e) => e.version)
+    .filter((v) => VERSION_RE.test(v))
+    .reduce((best, v) => (!best || compare(v, best) > 0 ? v : best), undefined);
+}
+
+function compare(a, b) {
   const x = parse(a);
   const y = parse(b);
   for (let i = 0; i < Math.max(x.length, y.length); i++) {
@@ -66,38 +100,25 @@ export function compareVersions(a, b) {
   return 0;
 }
 
-function versions(dir) {
-  const file = join(dir, "updates.json");
-  if (!existsSync(file)) return [];
-  const list = JSON.parse(readFileSync(file, "utf8"));
-  return (list.versions ?? []).map((v) => v?.version).filter((v) => typeof v === "string" && VERSION_RE.test(v));
-}
-
-function highest(list) {
-  return list.reduce((best, v) => (!best || compareVersions(v, best) > 0 ? v : best), undefined);
-}
-
-/** The next release: --version, else the feed's highest bumped (1.0.0 for the first). */
+/**
+ * The next release's display version: --version, else the current one
+ * bumped (0.0.1 for the first). Display only; the build orders releases.
+ */
 export function nextRelease(current, bump = "patch", explicit) {
   if (explicit) {
     if (!/^\d+\.\d+\.\d+$/.test(explicit)) die(`--version must be like 1.2.3, got ${explicit}`);
-    if (current && compareVersions(explicit, current) <= 0) die(`--version ${explicit} is not above ${current}`);
     return explicit;
   }
-  if (!current) return "1.0.0";
+  if (!current || !/^\d+(\.\d+){0,3}$/.test(current)) return "0.0.1";
   const [major = 0, minor = 0, patch = 0] = parse(current);
   if (bump === "major") return `${major + 1}.0.0`;
   if (bump === "minor") return `${major}.${minor + 1}.0`;
   return `${major}.${minor}.${patch + 1}`;
 }
 
-/** A local preview of `release`: <release>.<n>, above every local one before it. */
-export function nextLocal(release, local) {
-  const base = (release ?? "0.0.0").split(".").slice(0, 3).join(".");
-  const n = local
-    .filter((v) => v.startsWith(`${base}.`) && parse(v).length === 4)
-    .reduce((max, v) => Math.max(max, parse(v)[3]), 0);
-  return `${base}.${n + 1}`;
+/** A dev build's display version: the next patch after the release, marked -dev. */
+export function nextDev(release) {
+  return `${nextRelease(release)}-dev`;
 }
 
 /** The key file, and a cleanup for a temporary copy of the nomOS secret. */
@@ -130,11 +151,14 @@ function run(args, env = {}) {
 
 function publishOnce(opts) {
   const releaseFeed = resolve(opts.feed ?? RELEASE_FEED);
-  const release = highest(versions(releaseFeed));
-  const out = resolve(opts.out ?? (opts.local ? process.env.APPOS_DOCS_FEED_DIR ?? LOCAL_FEED : releaseFeed));
+  const devFeed = resolve(opts.devFeed ?? process.env.APPOS_DOCS_FEED_DIR ?? LOCAL_FEED);
+  const out = resolve(opts.out ?? (opts.local ? devFeed : releaseFeed));
   const base = (opts.base ?? process.env.APPOS_DOCS_LOCAL_BASE ?? LOCAL_BASE).replace(/\/+$/, "");
-  const version = opts.local ? nextLocal(release, versions(out)) : nextRelease(release, opts.bump, opts.version);
-  const update = opts.local ? `${base}/updates.json` : RELEASE_UPDATE;
+  const released = entries(releaseFeed);
+  const release = latestVersion(released);
+  const build = highestBuild([released, entries(devFeed), entries(out)]) + 1;
+  const version = opts.local ? nextDev(release) : nextRelease(release, opts.bump, opts.version);
+  const devUpdate = `${base}/updates.json`;
   const manifest = JSON.parse(readFileSync(join(app, "manifest.json"), "utf8"));
   const did = opts.did ?? manifest.appos.did;
 
@@ -142,19 +166,36 @@ function publishOnce(opts) {
   try {
     run([join(repo, "node_modules/vite/bin/vite.js"), "build", "--config", join(app, "vite.config.ts"), "--logLevel", "warn"], {
       APPOS_DOCS_VERSION: version,
-      APPOS_DOCS_UPDATE: update,
+      APPOS_DOCS_BUILD: String(build),
+      APPOS_DOCS_UPDATE: RELEASE_UPDATE,
+      APPOS_DOCS_DEV_FEED: devUpdate,
       APPOS_DOCS_DID: did,
     });
-    run([join(repo, "scripts/appos.mjs"), "publish", app, "--key", key.file, "--did", did, "--out", out, "--no-build"]);
+    run([
+      join(repo, "scripts/appos.mjs"),
+      "publish",
+      app,
+      "--key",
+      key.file,
+      "--did",
+      did,
+      "--out",
+      out,
+      "--feed",
+      "updates.json",
+      ...(opts.local ? ["--channel", "dev"] : []),
+      "--no-build",
+    ]);
   } finally {
     key.done();
   }
+  const file = `docs-${version.replace(/[^A-Za-z0-9._-]+/g, "-")}-${build}.swbn`;
   // A stable name for install links: /?install=/apps/docs/docs.swbn
-  copyFileSync(join(out, `docs-${version}.swbn`), join(out, "docs.swbn"));
-  console.log(`\nDocs ${version} → ${relative(process.cwd(), out) || out}`);
-  if (opts.local) console.log(`Feed: ${update} (serve ${out} with pnpm docs:serve)`);
+  copyFileSync(join(out, file), join(out, "docs.swbn"));
+  console.log(`\nDocs ${version} (build ${build}) → ${relative(process.cwd(), out) || out}`);
+  if (opts.local) console.log(`Dev channel: ${devUpdate} (serve ${out} with pnpm docs:serve)`);
   else console.log(`Commit public/apps/docs and push to main; CI deploys it to ${RELEASE_UPDATE}.`);
-  return version;
+  return { version, build };
 }
 
 const main = process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
@@ -162,7 +203,7 @@ const opts = main ? parseArgs(process.argv.slice(2)) : undefined;
 if (opts) start(opts);
 
 function start(opts) {
-  if (opts.watch && !opts.local) die("--watch is for local versions: pnpm docs:publish --local --watch");
+  if (opts.watch && !opts.local) die("--watch is for dev builds: pnpm docs:publish --local --watch");
   publishOnce(opts);
   if (opts.watch) {
     let timer;

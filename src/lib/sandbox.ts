@@ -22,7 +22,12 @@ async function cloudRequest(app: InstalledApp, msg: Record<string, unknown>): Pr
   const did = current.bundleId;
   switch (msg.type) {
     case "appos:hello":
-      return { did, version: current.version ?? "0", hash: await bundleHash(current.bundle) };
+      return {
+        did,
+        version: current.version ?? "0",
+        ...(current.build !== undefined ? { build: current.build } : {}),
+        hash: await bundleHash(current.bundle),
+      };
     case "appos:cloud-token": {
       const acct = await loadAccount();
       if (acct.status === "unavailable") throw new CloudError("unavailable", "The appOS cloud is not available here.");
@@ -50,7 +55,7 @@ async function cloudRequest(app: InstalledApp, msg: Record<string, unknown>): Pr
       if (result.status !== "updated") {
         throw new CloudError("update-failed", result.status === "failed" ? result.error : "The update did not install.");
       }
-      return { version: result.version };
+      return { version: result.version, ...(result.build !== undefined ? { build: result.build } : {}) };
     }
   }
   throw new CloudError("unknown", "Unknown request.");

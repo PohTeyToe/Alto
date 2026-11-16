@@ -27,7 +27,17 @@ import {
   updateFeedsFromDidDocument,
 } from "../src/lib/swbn/identity";
 import { BUNDLE_MAX_BYTES, MANIFEST_MAX_BYTES, checkUpdateUrl, parseUpdateManifest } from "../src/lib/swbn/updates";
-import { DeployError, MAX_BUNDLE_BYTES, sha256Hex, verifyDeploy, versionLess, type Deployed } from "./deploy";
+import {
+  DeployError,
+  MAX_BUNDLE_BYTES,
+  minRelease,
+  releaseLess,
+  releaseOf,
+  sha256Hex,
+  verifyDeploy,
+  type Deployed,
+} from "./deploy";
+import { isDisplayVersion, parseBuild, releaseLabel, sameRelease, type Release } from "../src/lib/swbn/release";
 import {
   APP_PROTOCOL,
   BEARER_PROTOCOL,
@@ -277,7 +287,7 @@ export class AppStore extends DurableObject<Env> {
       if (!bytes) return fail("too-big", "The bundle is over 32 MB.", 413);
       try {
         const record = await this.put(bytes, did);
-        return json({ hash: record.bundleHash, version: record.version });
+        return json({ hash: record.bundleHash, version: record.version, build: record.build });
       } catch (e) {
         if (e instanceof DeployError) return fail(e.code, e.message, e.status);
         return fail("deploy", e instanceof Error ? e.message : String(e), 400);
@@ -390,7 +400,7 @@ export interface Call {
   label: string;
   user: string;
   target: Exclude<Target, { kind: "whoami" }>;
-  client: { version?: string; hash?: string };
+  client: { version?: string; build?: number; hash?: string };
 }
 
 interface Meta {
@@ -405,6 +415,7 @@ interface Meta {
 interface Pending {
   hash: string;
   version: string;
+  build?: number;
   by: string;
   at: number;
   denied?: boolean;
@@ -547,8 +558,14 @@ export class AppRunner extends DurableObject<Env> {
       owner: meta.owner,
       isOwner,
       members: meta.kind === "room" ? this.#members() : undefined,
-      running: running && { version: running.version, hash: running.bundleHash },
-      pending: pending && { version: pending.version, hash: pending.hash, by: pending.by, denied: pending.denied === true },
+      running: running && { version: running.version, build: running.build, hash: running.bundleHash },
+      pending: pending && {
+        version: pending.version,
+        build: pending.build,
+        hash: pending.hash,
+        by: pending.by,
+        denied: pending.denied === true,
+      },
     };
   }
 
@@ -561,7 +578,8 @@ export class AppRunner extends DurableObject<Env> {
    * version, or the owner approves (a user's own instance: implicitly).
    */
   async #gate(call: Call, meta: Meta, isOwner: boolean): Promise<Gate> {
-    const { version, hash } = call.client;
+    const { version, build, hash } = call.client;
+    const client: Release = { version, build };
     if (!version || !hash) {
       return { ok: false, response: fail("client-version", "Send x-appos-client-version and x-appos-client-hash.", 400) };
     }
@@ -576,10 +594,10 @@ export class AppRunner extends DurableObject<Env> {
       log("instance-started", { app: call.app, version: record.version });
       return { ok: true };
     }
-    if (hash !== running.bundleHash && versionLess(running.version, version)) {
+    if (hash !== running.bundleHash && releaseLess(releaseOf(running), client)) {
       const pending = this.#kv.get<Pending>("pending");
       const upgraded =
-        (await this.#upgradeFromFeed(running, version, hash).catch((e) => {
+        (await this.#upgradeFromFeed(running, client, hash).catch((e) => {
           log("feed-error", { app: call.app, message: e instanceof Error ? e.message : String(e) });
           return false;
         })) ||
@@ -590,31 +608,42 @@ export class AppRunner extends DurableObject<Env> {
           if (!(await store.get(hash))) {
             return { ok: false, response: fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash }) };
           }
-          this.#kv.put("pending", { hash, version, by: call.user, at: Date.now() } satisfies Pending);
+          this.#kv.put("pending", { hash, version, build, by: call.user, at: Date.now() } satisfies Pending);
         }
         const now = this.#kv.get<Pending>("pending")!;
+        const runs = releaseLabel(releaseOf(running));
+        const wants = releaseLabel(client);
         return {
           ok: false,
           response: fail(
             now.denied ? "upgrade-denied" : "upgrade-pending",
             now.denied
-              ? `This room runs ${running.version}; its owner declined ${version}.`
-              : `This room runs ${running.version}; the room owner must approve ${version}.`,
+              ? `This room runs ${runs}; its owner declined ${wants}.`
+              : `This room runs ${runs}; the room owner must approve ${wants}.`,
             409,
-            { running: running.version, requested: version, canApprove: isOwner },
+            {
+              running: running.version,
+              runningBuild: running.build,
+              requested: version,
+              requestedBuild: build,
+              canApprove: isOwner,
+            },
           ),
         };
       }
       running = this.#running()!;
     }
     const min = running.backend.minClient;
-    if (min && versionLess(version, min)) {
+    if (min !== undefined && releaseLess(client, minRelease(min))) {
+      const needs = typeof min === "number" ? `build ${min}` : min;
       return {
         ok: false,
-        response: fail("update-required", `Update to ${running.version} to join: this backend needs ${min} or newer.`, 426, {
-          version: running.version,
-          hash: running.bundleHash,
-        }),
+        response: fail(
+          "update-required",
+          `Update to ${releaseLabel(releaseOf(running))} to join: this backend needs ${needs} or newer.`,
+          426,
+          { version: running.version, build: running.build, hash: running.bundleHash },
+        ),
       };
     }
     return { ok: true };
@@ -631,9 +660,12 @@ export class AppRunner extends DurableObject<Env> {
     return [...new Set(feeds)];
   }
 
-  /** Upgrades if a trusted feed lists `version`. The host reads the feed itself. */
-  async #upgradeFromFeed(running: Deployed, version: string, clientHash: string): Promise<boolean> {
-    const key = `${running.bundleHash}:${version}`;
+  /**
+   * Upgrades if a trusted feed lists the client's build (or, for apps
+   * without builds, its version). The host reads the feed itself.
+   */
+  async #upgradeFromFeed(running: Deployed, client: Release, clientHash: string): Promise<boolean> {
+    const key = `${running.bundleHash}:${client.build ?? ""}:${client.version}`;
     if ((this.#feedChecked.get(key) ?? 0) > Date.now() - 60_000) return false;
     this.#feedChecked.set(key, Date.now());
     for (const feed of await this.#feeds(running)) {
@@ -641,7 +673,7 @@ export class AppRunner extends DurableObject<Env> {
         JSON.parse(new TextDecoder().decode(await getPublic(this.env, feed, MANIFEST_MAX_BYTES, 10_000))),
         feed,
       );
-      const entry = entries.find((e) => e.version === version);
+      const entry = entries.find((e) => sameRelease(e, client));
       if (!entry) continue;
       const store = this.#store(running.did);
       let hash: string;
@@ -653,9 +685,11 @@ export class AppRunner extends DurableObject<Env> {
         const res: Response = await store.fetch(
           new Request(`https://store/put?did=${encodeURIComponent(running.did)}`, { method: "POST", body: bytes as BodyInit }),
         );
-        const out = (await res.json()) as { hash?: string; version?: string; message?: string };
+        const out = (await res.json()) as { hash?: string; version?: string; build?: number; message?: string };
         if (!res.ok || !out.hash) throw new Error(`the feed's bundle was refused: ${out.message}`);
-        if (out.version !== entry.version) throw new Error(`the feed lists ${entry.version} but its bundle is ${out.version}`);
+        if (out.version !== entry.version || out.build !== entry.build) {
+          throw new Error(`the feed lists ${releaseLabel(entry)} but its bundle is ${releaseLabel({ version: out.version, build: out.build })}`);
+        }
         if (entry.hash && entry.hash !== out.hash) throw new Error("the feed's hash does not match its bundle");
         hash = out.hash;
       }
@@ -672,7 +706,7 @@ export class AppRunner extends DurableObject<Env> {
   async #upgradeTo(hash: string, reason: string): Promise<boolean> {
     const running = this.#running()!;
     const record: Deployed | null = await this.#store(running.did).get(hash);
-    if (!record || !versionLess(running.highest, record.version)) return false;
+    if (!record || !releaseLess(running.highest, releaseOf(record))) return false;
     let identity;
     try {
       identity = await checkIdentity(record.did, record.identity.signers, record.label, {
@@ -686,7 +720,7 @@ export class AppRunner extends DurableObject<Env> {
       }
       throw e;
     }
-    const next: Deployed = { ...record, identity, highest: record.version };
+    const next: Deployed = { ...record, identity, highest: releaseOf(record) };
     this.#kv.put("running", next);
     this.#kv.delete("pending");
     log("upgraded", { app: record.did, from: running.version, to: record.version, reason });
@@ -909,8 +943,23 @@ function timingSafeEqual(a: string, b: string) {
 
 // --- AppEntry: requests from app frames (through the sandbox worker)
 
-const CLIENT_VERSION = /^[0-9.]{1,40}$/;
 const HASH = /^[0-9a-f]{128}$/;
+
+/** x-appos-client-version: the display version, percent-encoded by the SDK (dot-numbers pass unchanged). */
+function clientVersion(raw: string): string | undefined {
+  let v: string;
+  try {
+    v = decodeURIComponent(raw);
+  } catch {
+    return undefined;
+  }
+  return isDisplayVersion(v) ? v : undefined;
+}
+
+/** x-appos-client-build: a positive integer in decimal. */
+function clientBuild(raw: string): number | undefined {
+  return /^[1-9][0-9]{0,9}$/.test(raw) ? parseBuild(Number(raw)) : undefined;
+}
 
 export class AppEntry extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
@@ -937,7 +986,8 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (Number(request.headers.get("content-length")) > LIMITS.requestBytes) {
       return fail("too-big", "Request bodies are capped at 1 MB.", 413);
     }
-    const version = request.headers.get("x-appos-client-version") ?? url.searchParams.get("appos_v") ?? "";
+    const version = clientVersion(request.headers.get("x-appos-client-version") ?? url.searchParams.get("appos_v") ?? "");
+    const build = clientBuild(request.headers.get("x-appos-client-build") ?? url.searchParams.get("appos_b") ?? "");
     const hash = request.headers.get("x-appos-client-hash") ?? url.searchParams.get("appos_h") ?? "";
     const call: Call = {
       app: claims.aud,
@@ -945,7 +995,8 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       user: claims.sub,
       target,
       client: {
-        ...(CLIENT_VERSION.test(version) ? { version } : {}),
+        ...(version !== undefined ? { version } : {}),
+        ...(build !== undefined ? { build } : {}),
         ...(HASH.test(hash) ? { hash } : {}),
       },
     };
@@ -1004,7 +1055,9 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       // Read-only and public: anyone with a share link can fetch the build it names.
       if (request.method === "GET" && m[2] && m[3]) {
         const r: Deployed | null = await store.get(m[2]);
-        return r ? json({ version: r.version, hash: r.bundleHash, did: r.did }) : fail("not-found", "Unknown bundle.", 404);
+        return r
+          ? json({ version: r.version, build: r.build, hash: r.bundleHash, did: r.did })
+          : fail("not-found", "Unknown bundle.", 404);
       }
       if (request.method === "GET" && m[2]) {
         return store.fetch(new Request(`https://store/swbn?hash=${m[2]}`));

@@ -3,17 +3,25 @@
 //
 // A signed app names its update manifest in its own web app manifest:
 //   "appos": { "did": "did:web:…", "update": "https://…/updates.json" }
-// The update manifest (as in Chrome's Isolated Web Apps):
-//   { "versions": [ { "version": "1.1.0", "src": "https://…/app-1.1.0.swbn" } ] }
+// The update manifest (as in Chrome's Isolated Web Apps, plus builds):
+//   { "versions": [ { "version": "2.3.1", "build": 42, "src": "https://…/app-2.3.1-42.swbn" } ] }
 // `src` may be relative to the updates.json URL. appOS picks the highest
-// version above the installed one. Where a file was fetched from says
-// nothing about trust: the bundle still has to pass the sandbox's install
-// checks (signature, the DID's keys, key pins, label, a higher version).
+// build above the installed one (release.ts; entries without a build, from
+// apps published before builds, order by version). Where a file was fetched
+// from says nothing about trust: the bundle still has to pass the sandbox's
+// install checks (signature, the DID's keys, key pins, label, a higher build).
+//
+// Channels are just more feeds: appos.channels { "beta": "…/updates-beta.json" }.
+// Promoting a build means listing the same signed entry in another feed.
 import { isPublicHost } from "./identity";
-import { compareVersions, parseVersion } from "./manifest";
+import { DEFAULT_CHANNEL } from "./manifest";
+import { compareReleases, compareVersions, parseBuild, parseVersion, releaseError, type Release } from "./release";
 
 export interface UpdateEntry {
+  /** Display version; orders entries only when there is no build. */
   version: string;
+  /** appos.build of the bundle; what orders entries. */
+  build?: number;
   /** Absolute https URL of the .swbn. */
   src: string;
   /**
@@ -85,9 +93,10 @@ export function checkUpdateUrl(raw: unknown, devOrigins: readonly string[] = [])
 }
 
 /**
- * Parses an update manifest fetched from `base`. Entries with a version
- * that is not like 1.2.3, or a src that is not a public https URL, are
- * skipped; anything that is not `{ versions: [...] }` throws.
+ * Parses an update manifest fetched from `base`. Skipped: entries whose
+ * release is unreadable (a build that is not a positive integer, or, with
+ * no build, a version that is not like 1.2.3) and entries whose src is not
+ * a public https URL. Anything that is not `{ versions: [...] }` throws.
  */
 export function parseUpdateManifest(json: unknown, base: string, devOrigins: readonly string[] = []): UpdateEntry[] {
   const versions = (json as { versions?: unknown } | null)?.versions;
@@ -97,8 +106,11 @@ export function parseUpdateManifest(json: unknown, base: string, devOrigins: rea
   if (versions.length > MAX_ENTRIES) throw new UpdateError(`The update manifest lists over ${MAX_ENTRIES} versions.`);
   const out: UpdateEntry[] = [];
   for (const entry of versions as unknown[]) {
-    const e = entry as { version?: unknown; src?: unknown; hash?: unknown } | null;
-    if (!e || typeof e !== "object" || typeof e.version !== "string" || !parseVersion(e.version)) continue;
+    const e = entry as { version?: unknown; build?: unknown; src?: unknown; hash?: unknown } | null;
+    if (!e || typeof e !== "object" || typeof e.version !== "string") continue;
+    const build = parseBuild(e.build);
+    if (e.build !== undefined && build === undefined) continue;
+    if (releaseError({ version: e.version, build })) continue;
     if (typeof e.src !== "string") continue;
     let resolved: string;
     try {
@@ -110,6 +122,7 @@ export function parseUpdateManifest(json: unknown, base: string, devOrigins: rea
     if (typeof url === "string") continue;
     out.push({
       version: e.version,
+      ...(build !== undefined ? { build } : {}),
       src: url.href,
       ...(typeof e.hash === "string" && /^[0-9a-f]{128}$/.test(e.hash) ? { hash: e.hash } : {}),
     });
@@ -117,19 +130,31 @@ export function parseUpdateManifest(json: unknown, base: string, devOrigins: rea
   return out;
 }
 
-/** -1, 0 or 1; versions that don't parse count as 0. */
+/** -1, 0 or 1 for dot-versions; versions that don't parse count as 0. */
 export function compareVersionStrings(a: string, b: string): number {
   return compareVersions(parseVersion(a) ?? [0], parseVersion(b) ?? [0]);
 }
 
-/** The highest entry above `current`, if any. Ties keep the first listed. */
-export function pickUpdate(entries: UpdateEntry[], current: string | undefined): UpdateEntry | undefined {
+/**
+ * The highest entry above `current`, if any, by build (release.ts has the
+ * ordering, apps without builds included). Ties keep the first listed.
+ */
+export function pickUpdate(entries: UpdateEntry[], current: Release | undefined): UpdateEntry | undefined {
   let best: UpdateEntry | undefined;
   for (const e of entries) {
-    if (compareVersionStrings(e.version, current ?? "0") <= 0) continue;
-    if (!best || compareVersionStrings(e.version, best.version) > 0) best = e;
+    if (compareReleases(e, current ?? {}) <= 0) continue;
+    if (!best || compareReleases(e, best) > 0) best = e;
   }
   return best;
+}
+
+/** The feed a channel reads: "stable" (or none) is appos.update. */
+export function channelFeed(
+  app: { updateUrl?: string; channels?: Record<string, string> },
+  channel: string | undefined,
+): string | undefined {
+  if (!channel || channel === DEFAULT_CHANNEL) return app.updateUrl;
+  return app.channels?.[channel];
 }
 
 /** Per-app update setting. */

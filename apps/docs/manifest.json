@@ -6,6 +6,7 @@
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }],
   "appos": {
     "did": "did:web:simonfarshid.com:apps:docs",
-    "update": "https://appos.assistant-ui.workers.dev/apps/docs/updates.json"
+    "update": "https://appos.assistant-ui.workers.dev/apps/docs/updates.json",
+    "channels": { "dev": "https://mac-mini.taile68139.ts.net:10061/updates.json" }
   }
 }

@@ -17,13 +17,19 @@ export interface BundleMeta {
   primaryPath: string;
   /** The manifest version, "0" if none. */
   version: string;
+  /** appos.build, if the bundle has one. */
+  build?: number;
   /** Who signed the stored bundle, checked against this origin's label. */
   identity: VerifiedIdentity;
 }
 
-/** The highest manifest version this origin has run, kept across updates. */
+/**
+ * The highest release this origin has run, kept across updates (see
+ * src/lib/swbn/release.ts). Stores from before builds have only a version.
+ */
 export interface Highest {
-  version: string;
+  version?: string;
+  build?: number;
 }
 
 export interface ParsedBundle {
@@ -158,7 +164,7 @@ export async function writeBundle(
   parsed: ParsedBundle,
   hash: string,
   identity: VerifiedIdentity,
-  signed: { swbn: Uint8Array; bundleHash: string; version: string; highest: string },
+  signed: { swbn: Uint8Array; bundleHash: string; version: string; build?: number; highest: Highest },
 ): Promise<void> {
   const tx = db.transaction([RESPONSES, META, BUNDLES], "readwrite");
   const responses = tx.objectStore(RESPONSES);
@@ -172,10 +178,15 @@ export async function writeBundle(
     bundleHash: signed.bundleHash,
     primaryPath: parsed.primaryPath,
     version: signed.version,
+    ...(signed.build !== undefined ? { build: signed.build } : {}),
     identity,
   };
   tx.objectStore(META).put(meta, META_KEY);
-  tx.objectStore(META).put({ version: signed.highest } satisfies Highest, HIGHEST_KEY);
+  const highest: Highest = {
+    ...(signed.highest.version !== undefined ? { version: signed.highest.version } : {}),
+    ...(signed.highest.build !== undefined ? { build: signed.highest.build } : {}),
+  };
+  tx.objectStore(META).put(highest, HIGHEST_KEY);
   return done(tx);
 }
 

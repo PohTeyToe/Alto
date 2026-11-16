@@ -120,6 +120,14 @@ body {
   width: min(300px, calc(100vw - 24px));
 }
 
+.home-menu-version {
+  margin: 4px 0 0;
+  padding: 6px 10px 2px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .home-account {
   padding: 8px 10px 0;
 }
@@ -786,13 +794,29 @@ a.ghost:hover {
   color: var(--muted);
 }
 
-.app-updates-mode select {
+.app-updates-mode + .app-updates-mode {
+  margin-top: 8px;
+}
+
+.app-updates-mode select,
+.app-updates-feed input {
   font: inherit;
   color: var(--fg);
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 4px 8px;
+}
+
+.app-updates-feed {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.app-updates-feed input {
+  flex: 1;
+  min-width: 0;
 }
 
 .app-updates-status,

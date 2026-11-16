@@ -1,7 +1,7 @@
 {
   "name": "appos-statewire",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.0.1",
   "description": "Statewire for appOS cloud backends: a Statewire host as an instance class, and its client over the appOS cloud",
   "type": "module",
   "exports": {

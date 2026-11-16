@@ -67,12 +67,14 @@ export interface AppSpec {
   /** Defaults to the signer's did:key. */
   did?: string;
   version: string;
+  /** appos.build. */
+  build?: number;
   name?: string;
   backend?: string;
   classes?: string[];
   network?: "none" | string[];
   update?: string;
-  minClient?: string;
+  minClient?: string | number;
   /** Extra appos manifest members, or a broken backend declaration. */
   appos?: Record<string, unknown>;
 }
@@ -86,10 +88,11 @@ export async function makeApp(spec: AppSpec): Promise<{ swbn: Uint8Array; did: s
     start_url: "/",
     appos: {
       did,
+      ...(spec.build !== undefined ? { build: spec.build } : {}),
       backend: {
         main: "backend.js",
         classes: spec.classes ?? ["Probe"],
-        ...(spec.minClient ? { minClient: spec.minClient } : {}),
+        ...(spec.minClient !== undefined ? { minClient: spec.minClient } : {}),
       },
       network: spec.network ?? "none",
       ...(spec.update ? { update: spec.update } : {}),

@@ -27,6 +27,7 @@ test("appOS's tab goes Home; on Home it opens the menu", async ({ page }) => {
   await tab.click();
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("menuitem")).toHaveText(["Dev"]);
+  await expect(menu.getByTestId("appos-version")).toHaveText("appOS 0.0.1");
   await page.screenshot({ path: join(dir, "menu-desktop.png") });
 
   // Click outside closes; so does Escape, back on the tab.

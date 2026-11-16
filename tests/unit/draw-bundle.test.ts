@@ -1,5 +1,5 @@
 // examples/draw.swbn, the signed Draw example (pnpm draw:sign): signed as
-// its did:web by the key its did.json lists, version 1.0.0, with a backend.
+// its did:web by the key its did.json lists, version 0.0.1 (build 1), with a backend.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -27,7 +27,14 @@ describe("examples/draw.swbn", () => {
       assertionMethod: [`${DID}#appos`],
     };
     const { record, code } = await verifyDeploy(bytes, undefined, { fetcher: async () => Response.json(doc) });
-    expect(record).toMatchObject({ did: DID, version: "1.0.0", network: "none", backend: { main: "backend.js", classes: ["Board"] } });
+    // Public version 0.0.1, build 1: above the legacy 1.0.0 it replaces.
+    expect(record).toMatchObject({
+      did: DID,
+      version: "0.0.1",
+      build: 1,
+      network: "none",
+      backend: { main: "backend.js", classes: ["Board"] },
+    });
     expect(code).toContain("Board");
   });
 });

@@ -41,19 +41,21 @@ export class Frame {
     readonly token: string,
     readonly version: string,
     readonly hash: string,
+    readonly build?: number,
   ) {}
 
-  static async open(shell: Shell, app: { did: string; swbn: Uint8Array; hash: string }, version: string) {
+  static async open(shell: Shell, app: { did: string; swbn: Uint8Array; hash: string }, version: string, build?: number) {
     const up = await shell.upload(app.did, app.swbn);
     if (!up.ok) throw new Error(`upload: ${up.status} ${await up.text()}`);
-    return new Frame(await appOrigin(app.did), await shell.appToken(app.did), version, app.hash);
+    return new Frame(await appOrigin(app.did), await shell.appToken(app.did), version, app.hash, build);
   }
 
   fetch(path: string, init: RequestInit & { from?: string; token?: string } = {}) {
     const headers = new Headers(init.headers);
     headers.set("authorization", `Bearer ${init.token ?? this.token}`);
     headers.set("origin", init.from ?? this.origin);
-    headers.set("x-appos-client-version", this.version);
+    headers.set("x-appos-client-version", encodeURIComponent(this.version));
+    if (this.build !== undefined) headers.set("x-appos-client-build", String(this.build));
     headers.set("x-appos-client-hash", this.hash);
     return fetch(`${init.from ?? this.origin}/__appos/cloud/v1${path}`, { ...init, headers });
   }
@@ -73,8 +75,8 @@ export class Frame {
     return { status: res.status, body: (await res.json().catch(() => null)) as any };
   }
 
-  withBuild(version: string, hash: string) {
-    return new Frame(this.origin, this.token, version, hash);
+  withBuild(version: string, hash: string, build?: number) {
+    return new Frame(this.origin, this.token, version, hash, build);
   }
 }
 

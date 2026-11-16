@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { notifications, signIn, signOut, useAccount, type AccountUser } from "../lib/cloud";
 import { isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
-import { PRODUCT_NAME } from "../name";
+import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
 
 type Notice = Awaited<ReturnType<typeof notifications>>[number];
@@ -121,6 +121,9 @@ function HomeMenu({ anchor, onDone }: { anchor: HTMLElement | null; onDone: () =
           {item("Sign out", () => void signOut())}
         </>
       )}
+      <p className="home-menu-version" data-testid="appos-version">
+        {PRODUCT_NAME} {PRODUCT_VERSION}
+      </p>
     </div>
   );
 }

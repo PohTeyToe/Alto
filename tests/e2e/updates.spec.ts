@@ -94,8 +94,20 @@ class Publisher {
     };
   }
 
-  /** Writes the app at `version` and publishes it with `key`. Returns the .swbn bytes. */
-  async publish(version: string, key: string, { force = false } = {}) {
+  /** The beta channel's feed, which the app lists in appos.channels. */
+  get betaUrl() {
+    return `https://${HOST}/apps/${this.slug}/updates-beta.json`;
+  }
+
+  /**
+   * Writes the app at `version` (and `build`, if given) and publishes it with
+   * `key` to `channel`'s feed. Returns the .swbn bytes.
+   */
+  async publish(
+    version: string,
+    key: string,
+    { force = false, build, channel }: { force?: boolean; build?: number; channel?: string } = {},
+  ) {
     writeFileSync(
       join(this.app, "index.html"),
       `<!doctype html><link rel="manifest" href="manifest.webmanifest"><title>${NAME}</title>
@@ -112,10 +124,29 @@ show();`,
     );
     writeFileSync(
       join(this.app, "manifest.webmanifest"),
-      JSON.stringify({ name: NAME, version, appos: { did: this.did, update: this.updateUrl } }),
+      JSON.stringify({
+        name: NAME,
+        version,
+        appos: {
+          did: this.did,
+          update: this.updateUrl,
+          ...(build !== undefined ? { build, channels: { beta: this.betaUrl } } : {}),
+        },
+      }),
     );
-    await this.cli("publish", this.app, "--key", key, "--out", this.out, "--no-build", ...(force ? ["--force"] : []));
-    return new Uint8Array(readFileSync(join(this.out, `updater-${version}.swbn`)));
+    await this.cli(
+      "publish",
+      this.app,
+      "--key",
+      key,
+      "--out",
+      this.out,
+      "--no-build",
+      ...(force ? ["--force"] : []),
+      ...(channel ? ["--channel", channel] : []),
+    );
+    const file = build !== undefined ? `updater-${version}-${build}.swbn` : `updater-${version}.swbn`;
+    return new Uint8Array(readFileSync(join(this.out, file)));
   }
 
   /** Rewrites updates.json by hand. */
@@ -285,7 +316,7 @@ test("lower versions and an updates.json that lies about the version are ignored
   pub.setVersions([{ version: "2.0.0", src: "updater-0.9.0.swbn" }]);
   await info.getByRole("button", { name: "Check for updates" }).click();
   await expect(info.getByTestId("update-status")).toHaveText(
-    /Last check: failed .*says 2\.0\.0, but the bundle is version 0\.9\.0/,
+    /Last check: failed .*says 2\.0\.0, but the bundle is 0\.9\.0/,
   );
   await expect(info.getByTestId("app-version")).toHaveText("1.0.0");
   await info.getByRole("button", { name: "Done" }).click();
@@ -385,6 +416,79 @@ test('"off" never checks, on open or in the background', async ({ page }) => {
   await page.waitForTimeout(5000);
   expect(served.filter((p) => p.includes("/apps/off/"))).toEqual([]);
   await expectRunning(page, "1.0.0");
+});
+
+test("a legacy 1.0.0 updates to 0.0.1 with a build, then builds order updates", async ({ page }) => {
+  const { pub, key } = await installV1(page, "builds");
+  await closeActiveTab(page);
+  // The version text goes down; the build is what counts.
+  await pub.publish("0.0.1", key, { build: 1 });
+  const info = await openInfo(page);
+  await info.getByRole("button", { name: "Check for updates" }).click();
+  await expect(info.getByTestId("update-last")).toHaveText(/^Updated to 0\.0\.1 \(1\) from 1\.0\.0 on /);
+  await expect(info.getByTestId("app-version")).toHaveText("0.0.1 (1)");
+  // A legacy 9.0.0 listed later never rolls it back.
+  pub.setVersions([
+    { version: "9.0.0", src: "updater-1.0.0.swbn" },
+    { version: "0.0.1", build: 1, src: "updater-0.0.1-1.swbn" } as never,
+  ]);
+  await info.getByRole("button", { name: "Check for updates" }).click();
+  await expect(info.getByTestId("update-status")).toHaveText(/up to date/);
+  await expect(info.getByTestId("app-version")).toHaveText("0.0.1 (1)");
+  await info.getByRole("button", { name: "Done" }).click();
+  await openApp(page, NAME);
+  await expectRunning(page, "0.0.1");
+});
+
+test("switching the channel in App info gets the beta build; back on stable it waits for a higher build", async ({ page }) => {
+  const { pub, key } = await installV1(page, "channels");
+  await closeActiveTab(page);
+  await pub.publish("0.0.1", key, { build: 1 });
+  let info = await openInfo(page);
+  await info.getByRole("button", { name: "Check for updates" }).click();
+  await expect(info.getByTestId("app-version")).toHaveText("0.0.1 (1)");
+
+  // A beta build: stable doesn't list it.
+  await pub.publish("0.0.2-beta", key, { build: 2, channel: "beta" });
+  await info.getByRole("button", { name: "Check for updates" }).click();
+  await expect(info.getByTestId("update-status")).toHaveText(/up to date/);
+  const channel = info.getByLabel("Channel");
+  await expect(channel).toHaveValue("stable");
+  await expect(channel.locator("option")).toHaveText(["Stable", "Beta", "Custom feed URL…"]);
+  await channel.selectOption("beta");
+  await expect(info.getByTestId("update-last")).toHaveText(/^Updated to 0\.0\.2-beta \(2\) from 0\.0\.1 \(1\)/);
+  await expect(info.getByTestId("app-version")).toHaveText("0.0.2-beta (2)");
+  await expect(info.getByText(pub.betaUrl)).toBeVisible();
+  await info.getByRole("button", { name: "Done" }).click();
+  await openApp(page, NAME);
+  await expectRunning(page, "0.0.2-beta");
+  await closeActiveTab(page);
+
+  // Back to stable: builds only go up, so 2 stays until stable has 3.
+  info = await openInfo(page);
+  await info.getByLabel("Channel").selectOption("stable");
+  await expect(info.getByTestId("update-status")).toHaveText(/up to date/);
+  await expect(info.getByTestId("app-version")).toHaveText("0.0.2-beta (2)");
+  await expect(info.getByText(pub.updateUrl)).toBeVisible();
+  await pub.publish("0.0.2", key, { build: 3 });
+  await info.getByRole("button", { name: "Check for updates" }).click();
+  await expect(info.getByTestId("update-last")).toHaveText(/^Updated to 0\.0\.2 \(3\) from 0\.0\.2-beta \(2\)/);
+
+  // A custom feed URL goes through the same URL rules.
+  await info.getByLabel("Channel").selectOption("custom");
+  await info.getByRole("textbox", { name: "Feed URL" }).fill("https://printer.local/updates.json");
+  await info.getByRole("button", { name: "Use feed" }).click();
+  await expect(info.getByTestId("update-status")).toHaveText(/not allowed: printer\.local is not a public host/);
+  await expect(info.getByLabel("Channel")).toHaveValue("stable");
+  // A real one: the beta feed by URL; nothing above build 3 there yet.
+  await info.getByLabel("Channel").selectOption("custom");
+  await info.getByRole("textbox", { name: "Feed URL" }).fill(pub.betaUrl);
+  await info.getByRole("button", { name: "Use feed" }).click();
+  await expect(info.getByTestId("update-status")).toHaveText(/up to date/);
+  await expect(info.getByLabel("Channel")).toHaveValue("custom");
+  await pub.publish("0.0.3-beta", key, { build: 4, channel: "beta" });
+  await info.getByRole("button", { name: "Check for updates" }).click();
+  await expect(info.getByTestId("update-last")).toHaveText(/^Updated to 0\.0\.3-beta \(4\)/);
 });
 
 test("apps without an update URL show no update settings", async ({ page }) => {

@@ -7,13 +7,19 @@
 // It is signed with the rest of the bundle, so only the publisher can set
 // it; a newer signed version may change it.
 //
-// The manifest's "version" (as in Isolated Web Apps: "1.2.3", up to four
-// dot-separated integers) protects against rollback: the sandbox remembers
-// the highest version each origin ran and refuses older ones. A missing
-// version counts as 0, so apps without one can be updated freely but give
-// no rollback protection.
+// "version" is what App info shows. "appos.build" (a positive integer that
+// goes up with every published build) orders builds: the sandbox remembers
+// the highest build each origin ran and refuses older ones (release.ts).
+// Apps without a build order by a dot-number version ("1.2.3", up to four
+// integers), as before; a missing version counts as 0, so such apps can be
+// updated freely but give no rollback protection.
+// "appos.channels" names more update feeds, like { "beta": "https://…" };
+// the default feed (appos.update) is the "stable" channel.
 // No DOMParser: this runs in the sandbox's boot page, workers and Node.
 import { Bundle } from "wbn";
+import { parseBuild, parseVersion } from "./release";
+
+export { compareVersions, parseVersion } from "./release";
 
 function pathOf(url: string, base = "/"): string {
   return new URL(url, new URL(base, "https://bundle.invalid/")).pathname;
@@ -25,15 +31,24 @@ export interface BackendInfo {
   main: string;
   /** Durable Object classes main exports, each one a kind of instance. */
   classes: string[];
-  /** Clients older than this version are asked to update before they connect. */
-  minClient?: string;
+  /**
+   * Clients older than this are asked to update before they connect: a
+   * build number, or a dot-version for apps without builds.
+   */
+  minClient?: string | number;
 }
 
 export interface ManifestInfo {
   /** appos.did; non-strings are stringified so they never match a DID. */
   did?: string;
-  /** "version", if present (validated by parseVersion). */
+  /** "version", if present (validated by verifyBundle, see release.ts). */
   version?: string;
+  /** appos.build, if present and a positive integer. */
+  build?: number;
+  /** Why appos.build was refused, when it is present but malformed. */
+  buildError?: string;
+  /** appos.channels: more update feeds by name (the default is appos.update). */
+  channels?: Record<string, string>;
   /** appos.update: the update manifest URL, if it is a string. */
   update?: string;
   /** appos.backend, when it is well formed. */
@@ -88,18 +103,44 @@ export function parseBackend(appos: Record<string, unknown>): Pick<ManifestInfo,
     out.backendError = `appos.backend.classes must list 1 to ${MAX_BACKEND_CLASSES} exported class names, like ["Room"].`;
     return out;
   }
-  if (b.minClient !== undefined && (typeof b.minClient !== "string" || !parseVersion(b.minClient))) {
-    out.backendError = "appos.backend.minClient must be a version like 1.2.0.";
+  if (
+    b.minClient !== undefined &&
+    !(typeof b.minClient === "string" && parseVersion(b.minClient)) &&
+    parseBuild(b.minClient) === undefined
+  ) {
+    out.backendError = "appos.backend.minClient must be a build number, or a version like 1.2.0.";
     return out;
   }
   if (!out.backendError) {
     out.backend = {
       main,
       classes: b.classes as string[],
-      ...(typeof b.minClient === "string" ? { minClient: b.minClient } : {}),
+      ...(b.minClient !== undefined ? { minClient: b.minClient as string | number } : {}),
     };
   }
   return out;
+}
+
+/** A channel name: lowercase, like "beta" or "dev". */
+export const CHANNEL_NAME = /^[a-z][a-z0-9-]{0,31}$/;
+/** The channel appos.update is. */
+export const DEFAULT_CHANNEL = "stable";
+export const MAX_CHANNELS = 8;
+
+/**
+ * appos.channels: { name: feed URL }. Malformed entries, and "stable" (that
+ * is appos.update), are dropped; the URLs are checked when used.
+ */
+export function parseChannels(v: unknown): Record<string, string> | undefined {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [name, url] of Object.entries(v as Record<string, unknown>)) {
+    if (Object.keys(out).length >= MAX_CHANNELS) break;
+    if (name === DEFAULT_CHANNEL || !CHANNEL_NAME.test(name)) continue;
+    if (typeof url !== "string" || url.length === 0 || url.length > 2048) continue;
+    out[name] = url;
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 /** Reads the app's manifest from a .wbn: the <link rel=manifest>, else
@@ -140,6 +181,15 @@ export function readManifest(wbn: Uint8Array): ManifestInfo {
       out.update = m.appos.update;
     }
     if (m.version !== undefined) out.version = typeof m.version === "string" ? m.version : JSON.stringify(m.version);
+    if (m.appos && typeof m.appos === "object" && "build" in m.appos) {
+      const build = parseBuild(m.appos.build);
+      if (build === undefined) out.buildError = "appos.build must be a whole number from 1 to 2147483647.";
+      else out.build = build;
+    }
+    if (m.appos && typeof m.appos === "object" && "channels" in m.appos) {
+      const channels = parseChannels(m.appos.channels);
+      if (channels) out.channels = channels;
+    }
     if (m.appos && typeof m.appos === "object" && ("backend" in m.appos || "network" in m.appos)) {
       Object.assign(out, parseBackend(m.appos));
     }
@@ -156,21 +206,6 @@ export function readBundleFile(wbn: Uint8Array, path: string): Uint8Array | unde
   if (!url) return undefined;
   const res = bundle.getResponse(url);
   return res.status === 200 ? res.body : undefined;
-}
-
-/** "1.2.3" -> [1, 2, 3]. Undefined if it is not 1–4 dot-separated integers. */
-export function parseVersion(v: string): number[] | undefined {
-  if (!/^(0|[1-9][0-9]{0,8})(\.(0|[1-9][0-9]{0,8})){0,3}$/.test(v)) return undefined;
-  return v.split(".").map(Number);
-}
-
-/** Compares versions; missing parts are 0 ("1" == "1.0"). */
-export function compareVersions(a: number[], b: number[]): number {
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    const d = (a[i] ?? 0) - (b[i] ?? 0);
-    if (d) return Math.sign(d);
-  }
-  return 0;
 }
 
 /** The manifest's appos.did, read from a .wbn. */

@@ -317,6 +317,66 @@ test.describe("versions and upgrades", () => {
   });
 });
 
+test.describe("builds", () => {
+  const WEB = () => `did:web:appos-test.example.com:apps:${uniq()}`;
+  const docUrl = (did: string) => `https://appos-test.example.com/apps/${did.split(":").at(-1)}/did.json`;
+
+  test("a feed-listed build upgrades a room started by a legacy 1.0.0, though its version reads 0.0.1", async () => {
+    const signer = await newSigner();
+    const did = WEB();
+    const feed = `https://appos-test.example.com/feeds/${uniq()}/updates.json`;
+    await mockRoute(docUrl(did), didDocument(did, [signer], feed), "application/did+json");
+    const legacy = await makeApp({ signer, did, version: "1.0.0" });
+    const b2 = await makeApp({ signer, did, version: "0.0.1", build: 2 });
+    // The feed matches by build: the same version text with another build is not it.
+    await mockRoute(feed, {
+      versions: [
+        { version: "0.0.1", build: 1, src: "nope.swbn" },
+        { version: "0.0.1", build: 2, src: "app-0.0.1-2.swbn", hash: b2.hash },
+      ],
+    });
+    const room = `/room/Probe/b-${uniq()}`;
+    const alice = await Frame.open(await Shell.as("alice"), legacy, "1.0.0");
+    await alice.json(`${room}/`);
+    const key = (await alice.json(`${room}/_invite`)).body.key;
+    const bob = await Frame.open(await Shell.as("bob"), b2, "0.0.1", 2);
+    await bob.json(`${room}/_join`, { method: "POST", body: JSON.stringify({ key }) });
+    expect((await bob.rpc(room, "version")).result).toBe("0.0.1");
+    const info = (await alice.json(`${room}/_info`)).body;
+    expect(info.running).toMatchObject({ version: "0.0.1", build: 2, hash: b2.hash });
+    // A legacy client still connects (older builds are served as they are) but can't move it back.
+    expect((await alice.rpc(room, "version")).result).toBe("0.0.1");
+  });
+
+  test("a lower build with a higher version never upgrades an instance", async () => {
+    const signer = await newSigner();
+    const b5 = await makeApp({ signer, version: "0.0.5", build: 5 });
+    const b4 = await makeApp({ signer, version: "9.0.0", build: 4 });
+    const shell = await Shell.as(`build-${uniq()}`);
+    expect((await (await Frame.open(shell, b5, "0.0.5", 5)).rpc("/instance/Probe", "version")).result).toBe("0.0.5");
+    expect((await (await Frame.open(shell, b4, "9.0.0", 4)).rpc("/instance/Probe", "version")).result).toBe("0.0.5");
+    // A newer build with free-form version text does upgrade a user's own instance.
+    const b6 = await makeApp({ signer, version: "0.0.6-dev", build: 6 });
+    const f6 = await Frame.open(shell, b6, "0.0.6-dev", 6);
+    expect((await f6.rpc("/instance/Probe", "version")).result).toBe("0.0.6-dev");
+    expect((await f6.rpc("/instance/Probe", "upgraded")).result).toBe("0.0.5->0.0.6-dev");
+  });
+
+  test("minClient as a build number", async () => {
+    const signer = await newSigner();
+    const b3 = await makeApp({ signer, version: "0.0.3", build: 3, minClient: 3 });
+    const b2 = await makeApp({ signer, version: "0.0.2", build: 2 });
+    const shell = await Shell.as(`minb-${uniq()}`);
+    await (await Frame.open(shell, b3, "0.0.3", 3)).json("/instance/Probe/");
+    const old = await (await Frame.open(shell, b2, "0.0.2", 2)).json("/instance/Probe/");
+    expect(old.status).toBe(426);
+    expect(old.body).toMatchObject({ error: "update-required", version: "0.0.3", build: 3, hash: b3.hash });
+    expect(old.body.message).toMatch(/needs build 3/);
+    const info = await Shell.anonymous().fetch(`/api/cloud/bundles/${encodeURIComponent(b3.did)}/${b3.hash}/info`);
+    expect(await info.json()).toMatchObject({ version: "0.0.3", build: 3 });
+  });
+});
+
 test("the probe backend source mentions identity (tamper test anchor)", () => {
   expect(PROBE_BACKEND("1")).toContain("this.env.appos.identity");
 });
