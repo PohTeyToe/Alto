@@ -1,0 +1,109 @@
+import type { Page } from "@playwright/test";
+import type { BrowserPlace, BrowserState } from "../../src/terminal/bridge";
+
+// A mock of the appOS Desktop bridge (window.apposDesktop) for the built-in
+// Terminal and Browser: records calls, echoes terminal input, and reports
+// browser pages the way main would.
+
+export interface DesktopLog {
+  opened: string[];
+  written: string[];
+  closed: string[];
+  browser: {
+    opened: { id: string; url: string | null | undefined }[];
+    navigated: { id: string; input: string }[];
+    places: ({ id: string } & BrowserPlace)[];
+    closed: string[];
+  };
+}
+
+declare global {
+  interface Window {
+    __desktop: DesktopLog;
+    /** Pretend a page in Browser `id` changed, or opened a window. */
+    __browserState: (id: string, state: Partial<BrowserState>) => void;
+    __browserNewWindow: (url: string) => void;
+  }
+}
+
+export async function mockBridge(page: Page, { browser = true } = {}) {
+  await page.addInitScript((withBrowser) => {
+    const log: DesktopLog = {
+      opened: [],
+      written: [],
+      closed: [],
+      browser: { opened: [], navigated: [], places: [], closed: [] },
+    };
+    const listeners = new Set<(id: string, data: string) => void>();
+    const emit = (id: string, data: string) => setTimeout(() => listeners.forEach((fn) => fn(id, data)), 0);
+    const stateFns = new Set<(id: string, s: BrowserState) => void>();
+    const newWindowFns = new Set<(url: string) => void>();
+    const states = new Map<string, BrowserState>();
+    const setState = (id: string, patch: Partial<BrowserState>) => {
+      const s = { url: "about:blank", title: "", canGoBack: false, canGoForward: false, loading: false, ...states.get(id), ...patch };
+      states.set(id, s);
+      setTimeout(() => stateFns.forEach((fn) => fn(id, s)), 0);
+    };
+    window.__desktop = log;
+    window.__browserState = setState;
+    window.__browserNewWindow = (url) => newWindowFns.forEach((fn) => fn(url));
+    window.apposDesktop = {
+      version: 1,
+      platform: "darwin",
+      terminal: {
+        async open(id) {
+          log.opened.push(id);
+          emit(id, "hello world foo\r\n$ ");
+          return { replay: "", created: true, shell: "zsh" };
+        },
+        write(id, data) {
+          log.written.push(data);
+          emit(id, data);
+        },
+        resize() {},
+        close(id) {
+          log.closed.push(id);
+        },
+        onData(fn) {
+          listeners.add(fn);
+          return () => listeners.delete(fn);
+        },
+        onExit() {
+          return () => {};
+        },
+      },
+      browser: withBrowser
+        ? {
+            async open(id, url) {
+              log.browser.opened.push({ id, url });
+              const s = { url: url ?? "about:blank", title: "", canGoBack: false, canGoForward: false, loading: false };
+              states.set(id, s);
+              return { created: true, ...s };
+            },
+            navigate(id, input) {
+              log.browser.navigated.push({ id, input });
+              setState(id, { url: input, title: input, canGoBack: true });
+            },
+            go() {},
+            place(id, place) {
+              log.browser.places.push({ id, ...place });
+            },
+            async snapshot() {
+              return null;
+            },
+            close(id) {
+              log.browser.closed.push(id);
+            },
+            onState(fn) {
+              stateFns.add(fn);
+              return () => stateFns.delete(fn);
+            },
+            onNewWindow(fn) {
+              newWindowFns.add(fn);
+              return () => newWindowFns.delete(fn);
+            },
+          }
+        : undefined,
+    };
+  }, browser);
+}

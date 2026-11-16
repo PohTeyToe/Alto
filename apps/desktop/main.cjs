@@ -13,8 +13,15 @@
 //   4. window.open and links to other sites go to the default browser.
 // The dashboard never relays app messages to the bridge, so a sandboxed app
 // cannot ask for a terminal. Terminals are shell UI, not apps.
+//
+// BROWSER. The built-in Browser shows web pages in WebContentsViews laid over
+// the shell page where its pane is. They use their own session partition
+// (BROWSER_PARTITION: cookies and storage apart from the shell), have no
+// preload (so never the bridge), and run with contextIsolation and the
+// sandbox on. Only the shell's main frame can create, move or drive them,
+// through the same trusted() check as terminals.
 
-const { app, BrowserWindow, Menu, ipcMain, nativeTheme, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, WebContentsView, ipcMain, nativeTheme, session, shell } = require("electron");
 const os = require("node:os");
 const path = require("node:path");
 
@@ -130,6 +137,198 @@ ipcMain.on("term:close", (event, id) => {
   }
 });
 
+// --- Browser
+
+const BROWSER_PARTITION = "persist:appos-browser";
+/** @type {Map<string, { view: Electron.WebContentsView, win: Electron.BrowserWindow }>} */
+const browsers = new Map();
+
+function validBrowserId(id) {
+  return typeof id === "string" && /^browser-[0-9a-f]{4,32}$/.test(id);
+}
+
+/** An http(s) URL, or null. */
+function webUrl(u) {
+  try {
+    const x = new URL(String(u));
+    return x.protocol === "http:" || x.protocol === "https:" ? x.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** What was typed in the address bar: a URL, a host, or a search. */
+function addressToUrl(input) {
+  const text = String(input).trim();
+  if (!text) return null;
+  const direct = webUrl(text);
+  if (direct) return direct;
+  if (!/\s/.test(text) && /^[^/]+\.[a-z]{2,}(?::\d+)?(\/.*)?$/i.test(text)) return webUrl(`https://${text}`);
+  if (/^localhost(:\d+)?(\/.*)?$/i.test(text)) return webUrl(`http://${text}`);
+  return `https://www.google.com/search?q=${encodeURIComponent(text)}`;
+}
+
+let browserSessionReady = false;
+function browserSession() {
+  const s = session.fromPartition(BROWSER_PARTITION);
+  if (!browserSessionReady) {
+    browserSessionReady = true;
+    // Pages ask; only fullscreen is granted. No camera, mic, location, etc.
+    s.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === "fullscreen"));
+  }
+  return s;
+}
+
+function browserState(id) {
+  const b = browsers.get(id);
+  if (!b || b.view.webContents.isDestroyed()) return null;
+  const wc = b.view.webContents;
+  return {
+    url: wc.getURL(),
+    title: wc.getTitle(),
+    canGoBack: wc.navigationHistory.canGoBack(),
+    canGoForward: wc.navigationHistory.canGoForward(),
+    loading: wc.isLoading(),
+  };
+}
+
+function sendBrowserState(id) {
+  const b = browsers.get(id);
+  const state = browserState(id);
+  if (b && state && !b.win.isDestroyed()) b.win.webContents.send("browser:state", id, state);
+}
+
+function createBrowser(id, url, win) {
+  const view = new WebContentsView({
+    webPreferences: {
+      session: browserSession(),
+      contextIsolation: true,
+      nodeIntegration: false,
+      nodeIntegrationInSubFrames: false,
+      sandbox: true,
+      webviewTag: false,
+    },
+  });
+  view.setVisible(false);
+  view.setBackgroundColor("#ffffff");
+  win.contentView.addChildView(view);
+  browsers.set(id, { view, win });
+  const wc = view.webContents;
+  // Links that open a window: a new Browser window in appOS.
+  wc.setWindowOpenHandler(({ url: next }) => {
+    const u = webUrl(next);
+    if (u && !win.isDestroyed()) win.webContents.send("browser:new-window", u);
+    return { action: "deny" };
+  });
+  wc.on("will-attach-webview", (e) => e.preventDefault());
+  // Web pages only: no file:, chrome:, devtools: or custom schemes.
+  const guard = (e, target) => {
+    if (!webUrl(target) && target !== "about:blank") e.preventDefault();
+  };
+  wc.on("will-navigate", (e) => guard(e, e.url));
+  wc.on("will-redirect", (e) => guard(e, e.url));
+  for (const ev of ["did-navigate", "did-navigate-in-page", "page-title-updated", "did-start-loading", "did-stop-loading"]) {
+    wc.on(ev, () => sendBrowserState(id));
+  }
+  void wc.loadURL(webUrl(url) ?? "about:blank");
+  return view;
+}
+
+function closeBrowser(id) {
+  const b = browsers.get(id);
+  if (!b) return;
+  browsers.delete(id);
+  try {
+    if (!b.win.isDestroyed()) b.win.contentView.removeChildView(b.view);
+    b.view.webContents.close();
+  } catch {
+    // Already gone.
+  }
+}
+
+/** The shell reloaded or navigated: hide its views until panes place them again. */
+function hideBrowsers(win) {
+  for (const b of browsers.values()) if (b.win === win) b.view.setVisible(false);
+}
+
+function browserFor(event, id) {
+  if (!trusted(event) || !validBrowserId(id)) return null;
+  const b = browsers.get(id);
+  return b && !b.view.webContents.isDestroyed() ? b : null;
+}
+
+ipcMain.handle("browser:open", (event, id, url) => {
+  if (!trusted(event) || !validBrowserId(id)) throw new Error("Not allowed");
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win) throw new Error("No window");
+  const existing = browsers.get(id);
+  if (existing) {
+    if (existing.win !== win) {
+      existing.win.contentView.removeChildView(existing.view);
+      win.contentView.addChildView(existing.view);
+      existing.win = win;
+    }
+    return { created: false, ...browserState(id) };
+  }
+  createBrowser(id, url, win);
+  return { created: true, ...browserState(id) };
+});
+
+ipcMain.on("browser:navigate", (event, id, input) => {
+  const b = browserFor(event, id);
+  const url = b && addressToUrl(input);
+  if (b && url) void b.view.webContents.loadURL(url);
+});
+
+ipcMain.on("browser:go", (event, id, action) => {
+  const b = browserFor(event, id);
+  if (!b) return;
+  const wc = b.view.webContents;
+  if (action === "back" && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
+  else if (action === "forward" && wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
+  else if (action === "reload") wc.reload();
+  else if (action === "stop") wc.stop();
+});
+
+// Where the pane is, in the shell page's CSS pixels, and the canvas zoom.
+// Hidden panes (other tab, unfocused window, a menu over it) send visible: false.
+ipcMain.on("browser:place", (event, id, place) => {
+  const b = browserFor(event, id);
+  if (!b || !place || typeof place !== "object") return;
+  if (!place.visible) {
+    b.view.setVisible(false);
+    return;
+  }
+  const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  const pageZoom = b.win.webContents.getZoomFactor();
+  b.view.setBounds({
+    x: Math.round(n(place.x) * pageZoom),
+    y: Math.round(n(place.y) * pageZoom),
+    width: Math.max(0, Math.round(n(place.width) * pageZoom)),
+    height: Math.max(0, Math.round(n(place.height) * pageZoom)),
+  });
+  const zoom = Math.min(5, Math.max(0.25, n(place.zoom) || 1));
+  if (Math.abs(b.view.webContents.getZoomFactor() - zoom) > 1e-3) b.view.webContents.setZoomFactor(zoom);
+  b.view.setVisible(true);
+  if (place.focus) b.view.webContents.focus();
+});
+
+ipcMain.handle("browser:snapshot", async (event, id) => {
+  const b = browserFor(event, id);
+  if (!b) return null;
+  try {
+    const image = await b.view.webContents.capturePage();
+    return image.isEmpty() ? null : image.toDataURL();
+  } catch {
+    return null;
+  }
+});
+
+ipcMain.on("browser:close", (event, id) => {
+  if (!trusted(event) || !validBrowserId(id)) return;
+  closeBrowser(id);
+});
+
 function killAll() {
   for (const t of terminals.values()) {
     try {
@@ -139,6 +338,7 @@ function killAll() {
     }
   }
   terminals.clear();
+  for (const id of [...browsers.keys()]) closeBrowser(id);
 }
 
 function createWindow() {
@@ -170,6 +370,12 @@ function createWindow() {
     return { action: "deny" };
   });
   win.webContents.on("will-attach-webview", (e) => e.preventDefault());
+  win.webContents.on("did-start-navigation", (details) => {
+    if (details.isMainFrame && !details.isSameDocument) hideBrowsers(win);
+  });
+  win.on("closed", () => {
+    for (const [id, b] of browsers) if (b.win === win) closeBrowser(id);
+  });
 
   win.webContents.on("did-fail-load", (_e, code, desc, url, isMainFrame) => {
     if (!isMainFrame || code === -3) return;
@@ -198,6 +404,31 @@ function menu() {
     { role: "windowMenu" },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+async function smokeBrowser(win) {
+  const id = `browser-5a0e${Math.floor(Math.random() * 1e6).toString(16).padStart(5, "0")}`;
+  try {
+    await win.webContents.executeJavaScript(`(async () => {
+      const b = window.apposDesktop;
+      await b.browser.open(${JSON.stringify(id)}, "https://example.com/");
+      b.browser.place(${JSON.stringify(id)}, { visible: true, x: 0, y: 48, width: 800, height: 600, zoom: 1 });
+    })()`);
+    const view = browsers.get(id)?.view;
+    if (!view) return { ok: false, why: "no view" };
+    const t0 = Date.now();
+    while ((view.webContents.isLoading() || view.webContents.getTitle() === "") && Date.now() - t0 < 20000) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const title = view.webContents.getTitle();
+    const pageSees = await view.webContents.executeJavaScript(`typeof window.apposDesktop !== "undefined"`);
+    const partition = view.webContents.session === session.fromPartition(BROWSER_PARTITION);
+    await win.webContents.executeJavaScript(`window.apposDesktop.browser.close(${JSON.stringify(id)})`);
+    await new Promise((r) => setTimeout(r, 200));
+    return { ok: title === "Example Domain" && !pageSees && partition && !browsers.has(id), title, pageSees, partition };
+  } catch (e) {
+    return { ok: false, why: String(e) };
+  }
 }
 
 /**
@@ -233,6 +464,10 @@ async function smoke(win) {
       return { ok: out.includes("appos-smoke-42"), shell: r.shell, origin: location.origin, frameSees, tail: out.slice(-200) };
     })()`);
     console.log(`[smoke] ${JSON.stringify(result)}`);
+    // The Browser: a view loads example.com, and the page never sees the bridge.
+    const browser = await smokeBrowser(win);
+    console.log(`[smoke] browser ${JSON.stringify(browser)}`);
+    result.ok = result.ok && browser.ok;
     // APPOS_SMOKE_SHOT=<file.png>: also open the Terminal app in the canvas
     // layout, run a command in it, and save a picture of the window.
     const shot = process.env.APPOS_SMOKE_SHOT;
@@ -249,6 +484,16 @@ async function smoke(win) {
       const image = await win.webContents.capturePage();
       require("node:fs").writeFileSync(shot, image.toPNG());
       console.log(`[smoke] screenshot ${shot} ${image.getSize().width}x${image.getSize().height}`);
+      // Then a Browser window through the real pane: where main put its view.
+      const bid = `browser-5b0e${Date.now().toString(16).slice(-6)}`;
+      await win.webContents.executeJavaScript(`localStorage.setItem("appos:browser:${bid}", "https://example.com/")`);
+      await win.loadURL(new URL(`/apps/${bid}`, START_URL).href);
+      await new Promise((r) => setTimeout(r, 4000));
+      const b = browsers.get(bid);
+      const pane = await win.webContents.executeJavaScript(
+        `(() => { const r = document.querySelector('.browser-view').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, tab: document.querySelector('.canvas-window.focused .canvas-window-name')?.textContent }; })()`,
+      );
+      console.log(`[smoke] browser pane ${JSON.stringify(pane)} view ${JSON.stringify(b && { bounds: b.view.getBounds(), visible: b.view.getVisible(), zoom: b.view.webContents.getZoomFactor(), title: b.view.webContents.getTitle() })}`);
     }
     clearTimeout(timer);
     killAll();

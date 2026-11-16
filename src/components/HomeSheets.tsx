@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AppIcon } from "./AppIcon";
+import { useTabInfo } from "../lib/tabs";
 import { useReorder } from "./useReorder";
 import { publisherLabel, type AppSummary } from "../lib/apps";
 import { grainTitle, moveOutOfFolder, renameFolder, setFolderApps, type Grain, type HomeEntry } from "../lib/grains";
@@ -147,39 +148,43 @@ export function LauncherSheet({
   );
 }
 
-/** The built-in Terminal's launcher: the open terminals, with New. */
-export function TerminalSheet({
-  terminals,
+/** A built-in desktop app's launcher (Terminal, Browser): its open tabs, with New. */
+export function BuiltinSheet({
+  name,
+  icon,
+  subtitle,
+  ids,
+  numbered,
   onClose,
   onOpen,
   onNew,
 }: {
-  terminals: string[];
+  name: string;
+  icon: string;
+  subtitle: string;
+  ids: string[];
+  /** Rows are "Name 1", "Name 2"; otherwise each tab's own name. */
+  numbered?: boolean;
   onClose: () => void;
   onOpen: (id: string) => void;
   onNew: () => void;
 }) {
   const sheet = useSheet(onClose);
   return (
-    <dialog {...sheet} className="app-info sheet launcher" aria-labelledby="terminal-title">
+    <dialog {...sheet} className="app-info sheet launcher" aria-labelledby="builtin-title">
       <div className="app-info-head">
-        <AppIcon name="Terminal" icon="/icons/terminal.svg" appKey="terminal" />
+        <AppIcon name={name} icon={icon} appKey={name.toLowerCase()} />
         <div>
-          <h2 id="terminal-title">Terminal</h2>
-          <p className="app-publisher">A shell on this Mac</p>
+          <h2 id="builtin-title">{name}</h2>
+          <p className="app-publisher">{subtitle}</p>
         </div>
       </div>
-      {terminals.length === 0 ? (
-        <p className="sheet-empty">No terminals open.</p>
+      {ids.length === 0 ? (
+        <p className="sheet-empty">None open.</p>
       ) : (
-        <ul className="file-list" aria-label="Open terminals">
-          {terminals.map((id, i) => (
-            <li key={id}>
-              <button className="file-open" onClick={() => onOpen(id)}>
-                <span className="file-title">Terminal {i + 1}</span>
-                <span className="file-meta">Running</span>
-              </button>
-            </li>
+        <ul className="file-list" aria-label={`Open ${name} windows`}>
+          {ids.map((id, i) => (
+            <BuiltinRow key={id} id={id} label={numbered ? `${name} ${i + 1}` : undefined} fallback={name} onOpen={onOpen} />
           ))}
         </ul>
       )}
@@ -190,6 +195,18 @@ export function TerminalSheet({
         </button>
       </form>
     </dialog>
+  );
+}
+
+function BuiltinRow({ id, label, fallback, onOpen }: { id: string; label?: string; fallback: string; onOpen: (id: string) => void }) {
+  const info = useTabInfo(id);
+  return (
+    <li>
+      <button className="file-open" onClick={() => onOpen(id)}>
+        <span className="file-title">{label ?? info?.name ?? fallback}</span>
+        <span className="file-meta">Open</span>
+      </button>
+    </li>
   );
 }
 

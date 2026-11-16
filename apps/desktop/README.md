@@ -1,7 +1,7 @@
 # appOS Desktop
 
-appOS in an Electron window, plus a built-in Terminal app that runs shells on
-this Mac. A prototype.
+appOS in an Electron window, plus built-in Terminal and Browser apps. A
+prototype.
 
 ## Run
 
@@ -29,6 +29,24 @@ truecolor. Copy and paste are Cmd+C / Cmd+V; Cmd+K clears. Closing the tab or
 window ends the shell; reloading or switching layouts reattaches with the
 output so far. The icon only shows inside the desktop app (the bridge is there).
 
+## Browser
+
+Browser is an app on Home next to Terminal (desktop only). Each one is a tab
+or canvas window with back, forward, reload and an address bar (a URL, a
+host, or words to search). The page's title names the tab; links that open
+a window open a new Browser. Pages run in `WebContentsView`s that main lays
+over the pane, in their own session (`persist:appos-browser`), so cookies
+and storage stay apart from appOS.
+
+Native views draw above the page and don't take CSS transforms, so the pane
+sends its on-screen rect every frame and the canvas zoom becomes the page's
+zoom factor: the page stays live while you pan or zoom a focused window.
+Otherwise (another tab, an unfocused window, one pushed up under the header,
+under 25% zoom, a menu or dialog open) the view hides and the pane shows a still taken
+as it hid. Closing the tab or window ends the page; a reload reattaches.
+`pnpm desktop:smoke` also loads example.com in a view and checks the page
+can't see the bridge.
+
 ## Security
 
 The only privileged capability is the shell, and only the appOS shell page can
@@ -44,7 +62,12 @@ reach it:
   `*.apps.auiusercontent.com`). They cannot read the parent's globals, and the
   dashboard never forwards app messages to the bridge. The Terminal is shell
   UI (`src/terminal`), not an app bundle, so no app code ever holds a pty.
-- `window.open` and links out open in the default browser.
+- Browser pages have no preload (never the bridge), run with
+  `contextIsolation` and the sandbox on in their own partition, may only
+  navigate to http(s), and get no permissions but fullscreen. Only the shell
+  page can create, move or drive them (same sender check as terminals).
+- `window.open` and links out of the shell open in the default browser;
+  from a Browser page they open a new Browser window.
 
 Point `APPOS_URL` only at a dashboard you trust: whatever that origin serves
 can open shells.

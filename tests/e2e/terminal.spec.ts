@@ -1,60 +1,21 @@
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
 import { goHome, installByDrop, openMenu } from "./helpers";
+import { mockBridge } from "./desktop-mock";
 
 // The built-in Terminal (src/terminal) is an app on Home inside appOS
 // Desktop. Here the desktop bridge (window.apposDesktop) is a mock: it
 // records calls and echoes input.
 const dir = process.env.SCREENSHOT_DIR ?? "test-results/screens";
 
-declare global {
-  interface Window {
-    __term: { opened: string[]; written: string[]; closed: string[] };
-  }
-}
-
-async function mockBridge(page: Page) {
-  await page.addInitScript(() => {
-    const log = { opened: [] as string[], written: [] as string[], closed: [] as string[] };
-    const listeners = new Set<(id: string, data: string) => void>();
-    const emit = (id: string, data: string) => setTimeout(() => listeners.forEach((fn) => fn(id, data)), 0);
-    window.__term = log;
-    window.apposDesktop = {
-      version: 1,
-      platform: "darwin",
-      terminal: {
-        async open(id) {
-          log.opened.push(id);
-          emit(id, "hello world foo\r\n$ ");
-          return { replay: "", created: true, shell: "zsh" };
-        },
-        write(id, data) {
-          log.written.push(data);
-          emit(id, data);
-        },
-        resize() {},
-        close(id) {
-          log.closed.push(id);
-        },
-        onData(fn) {
-          listeners.add(fn);
-          return () => listeners.delete(fn);
-        },
-        onExit() {
-          return () => {};
-        },
-      },
-    };
-  });
-}
-
 const terminalIcon = (page: Page) => page.locator(".home").getByRole("button", { name: "Terminal", exact: true });
 
-test("terminal: no Terminal app in the browser", async ({ page }) => {
+test("terminal: no Terminal or Browser app in the browser", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".home")).toBeVisible();
   await expect(page.locator(".home .app-grid, .home .home-empty").first()).toBeVisible();
   await expect(terminalIcon(page)).toHaveCount(0);
+  await expect(page.locator(".home").getByRole("button", { name: "Browser", exact: true })).toHaveCount(0);
   const menu = await openMenu(page);
   await expect(menu.getByRole("menuitem", { name: /terminal/i })).toHaveCount(0);
 });
@@ -77,9 +38,9 @@ test("terminal: an app on Home in appOS Desktop, opens terminals as tabs", async
   await expect(page.locator(".app-tabs .app-tab.active")).toContainText("Terminal");
   await expect(page.locator(".app-pane.active.terminal-pane .xterm-rows")).toContainText("hello world foo");
   // One shell (dev mode's StrictMode may attach twice).
-  expect(await page.evaluate(() => new Set(window.__term.opened).size)).toBe(1);
+  expect(await page.evaluate(() => new Set(window.__desktop.opened).size)).toBe(1);
   await page.keyboard.type("ls");
-  await expect.poll(() => page.evaluate(() => window.__term.written.join(""))).toContain("ls");
+  await expect.poll(() => page.evaluate(() => window.__desktop.written.join(""))).toContain("ls");
 
   // One open: the launcher lists it, with New.
   await goHome(page);
@@ -88,7 +49,7 @@ test("terminal: an app on Home in appOS Desktop, opens terminals as tabs", async
   await expect(sheet.getByRole("button", { name: /Terminal 1/ })).toBeVisible();
   await sheet.getByRole("button", { name: "New" }).click();
   await expect(page.locator(".app-tabs .app-tab")).toHaveCount(2);
-  expect(await page.evaluate(() => new Set(window.__term.opened).size)).toBe(2);
+  expect(await page.evaluate(() => new Set(window.__desktop.opened).size)).toBe(2);
 });
 
 test("terminal: opens as a canvas window, and clicks land on the right cell when zoomed", async ({ page }) => {

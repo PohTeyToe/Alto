@@ -1,4 +1,4 @@
-// The bridge the appOS shell page gets: terminals, nothing else.
+// The bridge the appOS shell page gets: terminals and browser views, nothing else.
 // Exposed only when this is the top-level page on the appOS shell origin;
 // sandboxed app frames (other origins, never preloaded) cannot reach it.
 // main.cjs checks every call's sender again. See its header comment.
@@ -25,6 +25,30 @@ if (SHELL_ORIGIN && window.top === window && location.origin === SHELL_ORIGIN) {
       close: (id) => ipcRenderer.send("term:close", String(id)),
       onData: listen("term:data"),
       onExit: listen("term:exit"),
+    },
+    browser: {
+      open: (id, url) => ipcRenderer.invoke("browser:open", String(id), url == null ? null : String(url)),
+      navigate: (id, input) => ipcRenderer.send("browser:navigate", String(id), String(input)),
+      go: (id, action) => ipcRenderer.send("browser:go", String(id), String(action)),
+      place: (id, place) =>
+        ipcRenderer.send("browser:place", String(id), {
+          visible: !!place?.visible,
+          x: Number(place?.x),
+          y: Number(place?.y),
+          width: Number(place?.width),
+          height: Number(place?.height),
+          zoom: Number(place?.zoom),
+          focus: !!place?.focus,
+        }),
+      snapshot: (id) => ipcRenderer.invoke("browser:snapshot", String(id)),
+      close: (id) => ipcRenderer.send("browser:close", String(id)),
+      onState: listen("browser:state"),
+      onNewWindow: (fn) => {
+        if (typeof fn !== "function") return () => {};
+        const handler = (_event, url) => fn(String(url));
+        ipcRenderer.on("browser:new-window", handler);
+        return () => ipcRenderer.removeListener("browser:new-window", handler);
+      },
     },
   });
 }

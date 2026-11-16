@@ -18,7 +18,7 @@ import {
   Menu,
   OPEN_URL,
   OpenUrlSheet,
-  TerminalSheet,
+  BuiltinSheet,
   type MenuItem,
 } from "../components/HomeSheets";
 import { openRemoteApp } from "../lib/remote-apps";
@@ -44,7 +44,7 @@ import {
 import { eraseAppData, markOpenStart } from "../lib/sandbox";
 import { releaseLabel } from "../lib/swbn/release";
 import { useTabs } from "../lib/tabs";
-import { desktop, isTerminalId, newTerminalId } from "../terminal/bridge";
+import { desktop, isBrowserId, isTerminalId, newBrowserId, newTerminalId } from "../terminal/bridge";
 
 /** Keyboard move mode, started from the menu's Move item. */
 interface MovingState {
@@ -94,11 +94,50 @@ type Sheet =
   | { kind: "folder"; id: string; rename?: boolean }
   | { kind: "info"; appId: string }
   | { kind: "open-url" }
-  | { kind: "terminal" }
+  | { kind: "builtin"; app: Builtin["key"] }
   | { kind: "pick-folder"; appId: string; grainId?: string }
   | { kind: "confirm"; title: string; text: string; action: string; run: () => Promise<void> };
 
 const entryId = (e: HomeEntry) => e.id;
+
+/** Built-in desktop apps (appOS Desktop only): shell UI, their tabs are their files. */
+interface Builtin {
+  key: "terminal" | "browser";
+  name: string;
+  icon: string;
+  subtitle: string;
+  numbered: boolean;
+  isOwn: (id: string) => boolean;
+  newId: () => string;
+}
+
+const BUILTINS: Builtin[] = [
+  {
+    key: "browser",
+    name: "Browser",
+    icon: "/icons/browser.svg",
+    subtitle: "The web, in appOS",
+    numbered: false,
+    isOwn: isBrowserId,
+    newId: newBrowserId,
+  },
+  {
+    key: "terminal",
+    name: "Terminal",
+    icon: "/icons/terminal.svg",
+    subtitle: "A shell on this Mac",
+    numbered: true,
+    isOwn: isTerminalId,
+    newId: newTerminalId,
+  },
+];
+
+/** The built-in apps this desktop build has. */
+function builtinApps(): Builtin[] {
+  const bridge = desktop();
+  if (!bridge) return [];
+  return BUILTINS.filter((b) => b.key === "terminal" || (b.key === "browser" && !!bridge.browser));
+}
 
 export function Dashboard() {
   const [entries, setEntries] = useState<HomeEntry[] | null>(null);
@@ -113,10 +152,11 @@ export function Dashboard() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const closeMenu = useCallback(() => setMenu(null), []);
-  // The built-in Terminal (src/terminal): only inside appOS Desktop, which
-  // provides the bridge. Its files are the open terminals.
-  const hasTerminal = !!desktop();
-  const terminals = useTabs().filter(isTerminalId);
+  // Built-in Terminal and Browser (src/terminal, src/browser): only inside
+  // appOS Desktop, which provides the bridge. Their files are their open tabs.
+  const builtins = builtinApps();
+  const hasBuiltins = builtins.length > 0;
+  const tabs = useTabs();
 
   const saveOrder = useCallback((next: HomeEntry[]) => {
     setEntries(next);
@@ -252,10 +292,10 @@ export function Dashboard() {
     } else setSheet({ kind: "launcher", appId });
   }
 
-  /** No terminal open: start one. Otherwise list them, with New. */
-  function openTerminalLauncher() {
-    if (terminals.length === 0) navigate(`/apps/${newTerminalId()}`);
-    else setSheet({ kind: "terminal" });
+  /** None open: start one. Otherwise list them, with New. */
+  function openBuiltin(b: Builtin) {
+    if (!tabs.some(b.isOwn)) navigate(`/apps/${b.newId()}`);
+    else setSheet({ kind: "builtin", app: b.key });
   }
 
   async function makeNew(appId: string) {
@@ -342,8 +382,8 @@ export function Dashboard() {
           {error}
         </p>
       )}
-      {entries && entries.length === 0 && recent.length === 0 && !hasTerminal && <p className="home-empty">Drag an app file here.</p>}
-      {entries && (entries.length > 0 || hasTerminal) && (
+      {entries && entries.length === 0 && recent.length === 0 && !hasBuiltins && <p className="home-empty">Drag an app file here.</p>}
+      {entries && (entries.length > 0 || hasBuiltins) && (
         <ul className="app-grid" ref={reorder.gridRef}>
           {entries.map((entry) => {
             const isMoving = moving?.id === entry.id;
@@ -428,37 +468,40 @@ export function Dashboard() {
               </li>
             );
           })}
-          {hasTerminal && (
-            // Built in, so pinned last: not reorderable or foldable.
-            <li data-builtin="terminal">
-              <button
-                type="button"
-                className="app-icon"
-                aria-label="Terminal"
-                aria-description={terminals.length ? `${terminals.length} open` : undefined}
-                onClick={() => {
-                  if (moving) finishMove(true);
-                  openTerminalLauncher();
-                }}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  setMenu({
-                    label: "Terminal",
-                    x: e.clientX || rect.left + rect.width / 2,
-                    y: e.clientY || rect.bottom,
-                    items: [
-                      { label: "New", run: () => navigate(`/apps/${newTerminalId()}`) },
-                      { label: "Open terminals", run: () => setSheet({ kind: "terminal" }) },
-                    ],
-                  });
-                }}
-              >
-                <AppIcon name="Terminal" icon="/icons/terminal.svg" appKey="terminal" />
-                <span className="app-label">Terminal</span>
-              </button>
-            </li>
-          )}
+          {builtins.map((b) => {
+            const open = tabs.filter(b.isOwn).length;
+            return (
+              // Built in, so pinned last: not reorderable or foldable.
+              <li key={b.key} data-builtin={b.key}>
+                <button
+                  type="button"
+                  className="app-icon"
+                  aria-label={b.name}
+                  aria-description={open ? `${open} open` : undefined}
+                  onClick={() => {
+                    if (moving) finishMove(true);
+                    openBuiltin(b);
+                  }}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setMenu({
+                      label: b.name,
+                      x: e.clientX || rect.left + rect.width / 2,
+                      y: e.clientY || rect.bottom,
+                      items: [
+                        { label: "New", run: () => navigate(`/apps/${b.newId()}`) },
+                        { label: "Open windows", run: () => setSheet({ kind: "builtin", app: b.key }) },
+                      ],
+                    });
+                  }}
+                >
+                  <AppIcon name={b.name} icon={b.icon} appKey={b.key} />
+                  <span className="app-label">{b.name}</span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
       <p id="move-hint" className="visually-hidden">
@@ -578,20 +621,28 @@ export function Dashboard() {
           }}
         />
       )}
-      {sheet?.kind === "terminal" && (
-        <TerminalSheet
-          terminals={terminals}
-          onClose={() => setSheet(null)}
-          onOpen={(id) => {
-            setSheet(null);
-            navigate(`/apps/${id}`);
-          }}
-          onNew={() => {
-            setSheet(null);
-            navigate(`/apps/${newTerminalId()}`);
-          }}
-        />
-      )}
+      {sheet?.kind === "builtin" &&
+        (() => {
+          const b = BUILTINS.find((x) => x.key === sheet.app)!;
+          return (
+            <BuiltinSheet
+              name={b.name}
+              icon={b.icon}
+              subtitle={b.subtitle}
+              numbered={b.numbered}
+              ids={tabs.filter(b.isOwn)}
+              onClose={() => setSheet(null)}
+              onOpen={(id) => {
+                setSheet(null);
+                navigate(`/apps/${id}`);
+              }}
+              onNew={() => {
+                setSheet(null);
+                navigate(`/apps/${b.newId()}`);
+              }}
+            />
+          );
+        })()}
       {sheet?.kind === "open-url" && (
         <OpenUrlSheet
           onClose={() => setSheet(null)}

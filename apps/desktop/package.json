@@ -3,7 +3,7 @@
   "productName": "appOS Desktop",
   "private": true,
   "version": "0.0.1",
-  "description": "appOS in an Electron shell, with a built-in Terminal",
+  "description": "appOS in an Electron shell, with a built-in Terminal and Browser",
   "main": "main.cjs",
   "scripts": {
     "dev": "electron .",

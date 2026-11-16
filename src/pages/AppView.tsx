@@ -13,8 +13,9 @@ import { closeTab, getTabs, openTab, setTabInfo, takeStartPath, useTabs } from "
 import { updateApp } from "../lib/apps";
 import { appForLaunch, checkOnOpen } from "../lib/updates";
 import { getGrain, grainTitle, listGrains, onGrainsChanged, updateGrain, type Grain } from "../lib/grains";
-import { isTerminalId } from "../terminal/bridge";
+import { isBrowserId, isBuiltinId, isTerminalId } from "../terminal/bridge";
 import { TerminalPane } from "../terminal/TerminalPane";
+import { BrowserPane } from "../browser/BrowserPane";
 
 /** The /apps/:id route: selects (or opens) that grain's tab. `id` is a
  * grain id; an app's first grain has the app's id, so links from before
@@ -25,8 +26,8 @@ export function AppRoute() {
     if (!id) return;
     const opening = !getTabs().includes(id);
     openTab(id);
-    // Built-in terminals (desktop shell) are not grains.
-    if (isTerminalId(id)) return;
+    // Built-in terminals and browsers (desktop shell) are not grains.
+    if (isBuiltinId(id)) return;
     // Opening a file (not selecting its open tab) checks its app for an update.
     if (opening) {
       void getGrain(id).then((g) => {
@@ -59,7 +60,7 @@ export function AppHost() {
     const prune = () =>
       void listGrains().then((grains) => {
         const ids = new Set(grains.map((g) => g.id));
-        for (const t of tabs) if (!ids.has(t) && !isTerminalId(t)) closeTab(t);
+        for (const t of tabs) if (!ids.has(t) && !isBuiltinId(t)) closeTab(t);
       });
     prune();
     const offApps = onAppsChanged(prune);
@@ -79,11 +80,13 @@ export function AppHost() {
   );
 }
 
-/** One open tab's content: an app's frame, or a built-in terminal.
+/** One open tab's content: an app's frame, or a built-in terminal or browser.
  * `windowed`: shown as a canvas window (src/canvas), always visible. */
 export function TabPane({ id, active, windowed }: { id: string; active: boolean; windowed?: boolean }) {
   return isTerminalId(id) ? (
     <TerminalPane id={id} active={active} windowed={windowed} />
+  ) : isBrowserId(id) ? (
+    <BrowserPane id={id} active={active} windowed={windowed} />
   ) : (
     <AppPane id={id} active={active} windowed={windowed} />
   );

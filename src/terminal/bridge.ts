@@ -24,6 +24,27 @@ export interface TerminalOpen {
   exited?: number | null;
 }
 
+/** A Browser view's page, as main reports it. */
+export interface BrowserState {
+  url: string;
+  title: string;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  loading: boolean;
+}
+
+/** Where a Browser pane is on the shell page (CSS px), and the canvas zoom. */
+export interface BrowserPlace {
+  visible: boolean;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  zoom?: number;
+  /** Give the page the keyboard. */
+  focus?: boolean;
+}
+
 export interface DesktopBridge {
   version: 1;
   platform: string;
@@ -36,6 +57,24 @@ export interface DesktopBridge {
     close(id: string): void;
     onData(fn: (id: string, data: string) => void): () => void;
     onExit(fn: (id: string, code: number | null) => void): () => void;
+  };
+  /**
+   * Browser views (src/browser): native web views main lays over the shell
+   * page, in their own session, with no bridge. Missing in older builds.
+   */
+  browser?: {
+    /** Creates the view `id` at `url`, or reattaches to it. */
+    open(id: string, url?: string | null): Promise<BrowserState & { created: boolean }>;
+    /** A URL, a host, or words to search for. */
+    navigate(id: string, input: string): void;
+    go(id: string, action: "back" | "forward" | "reload" | "stop"): void;
+    place(id: string, place: BrowserPlace): void;
+    /** A PNG data URL of the page, for when the live view is hidden. */
+    snapshot(id: string): Promise<string | null>;
+    close(id: string): void;
+    onState(fn: (id: string, state: BrowserState) => void): () => void;
+    /** A page opened a window: open it as a new Browser. */
+    onNewWindow(fn: (url: string) => void): () => void;
   };
 }
 
@@ -54,6 +93,19 @@ export const TERMINAL_PREFIX = "terminal-";
 
 export const isTerminalId = (id: string) => id.startsWith(TERMINAL_PREFIX);
 
+export const BROWSER_PREFIX = "browser-";
+
+export const isBrowserId = (id: string) => id.startsWith(BROWSER_PREFIX);
+
+/** Built-in desktop apps' tabs (terminals, browsers): shell UI, not grains. */
+export const isBuiltinId = (id: string) => isTerminalId(id) || isBrowserId(id);
+
+const randomHex = () => [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
 export function newTerminalId(): string {
-  return `${TERMINAL_PREFIX}${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+  return `${TERMINAL_PREFIX}${randomHex()}`;
+}
+
+export function newBrowserId(): string {
+  return `${BROWSER_PREFIX}${randomHex()}`;
 }
