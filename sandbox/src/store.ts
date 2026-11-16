@@ -1,0 +1,149 @@
+import { Bundle } from "wbn";
+
+/** One HTTP response from a bundle, keyed by its URL path. */
+export interface StoredResponse {
+  path: string;
+  status: number;
+  headers: Record<string, string>;
+  body: Uint8Array;
+}
+
+export interface BundleMeta {
+  hash: string;
+  primaryPath: string;
+}
+
+export interface ParsedBundle {
+  primaryPath: string;
+  records: StoredResponse[];
+}
+
+const DB_NAME = "appos-sandbox";
+const RESPONSES = "responses";
+const META = "meta";
+const META_KEY = "current";
+
+/** Maps a bundle URL (relative or absolute) to the path it is served at. */
+export function urlToPath(url: string): string {
+  return new URL(url, "https://bundle.invalid/").pathname;
+}
+
+export function parseBundle(bytes: Uint8Array): ParsedBundle {
+  const bundle = new Bundle(bytes);
+  const records: StoredResponse[] = bundle.urls.map((url) => {
+    const res = bundle.getResponse(url);
+    return {
+      path: urlToPath(url),
+      status: res.status,
+      headers: { ...res.headers },
+      // wbn returns views into the whole bundle. Copy, or IndexedDB would
+      // store the entire bundle once per response.
+      body: res.body.slice(),
+    };
+  });
+  const primaryPath = bundle.primaryURL
+    ? urlToPath(bundle.primaryURL)
+    : records.some((r) => r.path === "/")
+      ? "/"
+      : "/index.html";
+  return { primaryPath, records };
+}
+
+export async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes as BufferSource);
+  return [...new Uint8Array(digest)]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function req<T>(r: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+
+function done(tx: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new Error("transaction aborted"));
+  });
+}
+
+export function openStore(): Promise<IDBDatabase> {
+  const open = indexedDB.open(DB_NAME, 1);
+  open.onupgradeneeded = () => {
+    open.result.createObjectStore(RESPONSES, { keyPath: "path" });
+    open.result.createObjectStore(META);
+  };
+  return req(open);
+}
+
+export async function readMeta(
+  db: IDBDatabase,
+): Promise<BundleMeta | undefined> {
+  return req(db.transaction(META).objectStore(META).get(META_KEY));
+}
+
+/** Replaces whatever bundle is stored with this one, atomically. */
+export async function writeBundle(
+  db: IDBDatabase,
+  parsed: ParsedBundle,
+  hash: string,
+): Promise<void> {
+  const tx = db.transaction([RESPONSES, META], "readwrite");
+  const responses = tx.objectStore(RESPONSES);
+  responses.clear();
+  for (const record of parsed.records) responses.put(record);
+  tx.objectStore(META).put(
+    { hash, primaryPath: parsed.primaryPath } satisfies BundleMeta,
+    META_KEY,
+  );
+  return done(tx);
+}
+
+/**
+ * Finds the stored response for a path. Directory paths try `index.html`.
+ * Navigations to unknown paths get the primary document, so client-side
+ * routes survive a reload.
+ */
+export async function lookup(
+  db: IDBDatabase,
+  path: string,
+  opts: { navigate: boolean },
+): Promise<StoredResponse | undefined> {
+  const store = db.transaction(RESPONSES).objectStore(RESPONSES);
+  const get = (p: string) =>
+    req(store.get(p)) as Promise<StoredResponse | undefined>;
+
+  const candidates = [path];
+  if (path.endsWith("/")) candidates.push(`${path}index.html`);
+  for (const p of candidates) {
+    const hit = await get(p);
+    if (hit) return hit;
+  }
+  if (!opts.navigate) return undefined;
+
+  const meta = (await req(
+    db.transaction(META).objectStore(META).get(META_KEY),
+  )) as BundleMeta | undefined;
+  for (const p of [meta?.primaryPath, "/", "/index.html"]) {
+    if (!p) continue;
+    const hit = await get(p);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+const NULL_BODY_STATUS = new Set([101, 103, 204, 205, 304]);
+
+export function toResponse(record: StoredResponse): Response {
+  const body = NULL_BODY_STATUS.has(record.status)
+    ? null
+    : (record.body as BodyInit);
+  return new Response(body, {
+    status: record.status,
+    headers: record.headers,
+  });
+}

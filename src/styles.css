@@ -98,8 +98,167 @@ body {
   color: var(--muted);
 }
 
+.dropzone {
+  cursor: pointer;
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: 4px;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dropzone:hover,
+.dropzone.dragging {
+  border-color: var(--muted);
+}
+
+.dropzone .hint {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.url-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+input[type="text"]:focus {
+  outline: none;
+  border-color: var(--muted);
+}
+
+button {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--fg);
+  border-radius: 6px;
+  background: var(--fg);
+  color: var(--bg);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+button.ghost,
+a.ghost {
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 400;
+  text-decoration: none;
+  border-radius: 6px;
+}
+
+button.ghost:hover,
+a.ghost:hover {
+  color: var(--fg);
+  background: var(--subtle);
+}
+
+.error {
+  color: #e5484d;
+  margin: 12px 0 0;
+}
+
 .apps {
   margin-top: 40px;
+}
+
+.app-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.app-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 12px;
+}
+
+.app-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.app-list .muted {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.app-name {
+  color: var(--fg);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+a.app-name:hover {
+  text-decoration: underline;
+}
+
+.app-view {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-bar {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.app-bar code {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-bar .error {
+  margin: 0;
+  font-size: 12px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.app-frame {
+  flex: 1;
+  width: 100%;
+  border: none;
+  background: #fff;
 }
 
 h1,

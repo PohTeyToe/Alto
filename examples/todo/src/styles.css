@@ -1,0 +1,94 @@
+:root {
+  color-scheme: light dark;
+  font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --muted: #8f8f8f;
+  --border: #e6e6e6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --border: #262626;
+  }
+}
+
+body {
+  margin: 0;
+}
+
+.app {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+nav {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+nav a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+nav a.active {
+  color: inherit;
+  font-weight: 500;
+}
+
+h1 {
+  font-size: 20px;
+  margin: 0 0 8px;
+}
+
+form {
+  display: flex;
+  gap: 8px;
+}
+
+input[aria-label="New todo"] {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+
+button {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+ul {
+  list-style: none;
+  padding: 0;
+}
+
+li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.error {
+  color: #d33;
+}
