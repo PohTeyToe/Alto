@@ -2,6 +2,12 @@
   "versions": [
     {
       "version": "0.0.1",
+      "build": 5,
+      "src": "docs-0.0.1-5.swbn",
+      "hash": "7973f368a275c2052bb9e53f4a52a6e8be0916e630be590bc8074e068449c7e46a31182bc348cb1491f4e5d76c7eca82fddab63a1b3622874cc96552b26d1a81"
+    },
+    {
+      "version": "0.0.1",
       "build": 4,
       "src": "docs-0.0.1-4.swbn",
       "hash": "781fbde904b2424b26c47a0711a197f24d459290fc5926b0e1757f4cf7d5fabd7207c560c2f6579dcc03752b7def5a4f2b1f3a2f8f01380dacd9e08292ce647f"

@@ -1,4 +1,5 @@
-import { checkIdentity, IdentityError, KeysChangedError, type VerifiedIdentity } from "../../src/lib/swbn/identity";
+import { checkIdentity, IdentityError, KeysChangedError, labelForUrl, type VerifiedIdentity } from "../../src/lib/swbn/identity";
+import { normalizeAppUrl } from "../../src/lib/remote";
 import { ALLOWED_PARENTS, RESERVED_PREFIX, originLabel } from "./config";
 import { allowedParentOrigin } from "./parent";
 import {
@@ -11,6 +12,7 @@ import {
   sha256Hex,
   writeBundle,
   writeIdentity,
+  writeRemote,
 } from "./store";
 import { asRelease, type Release } from "../../src/lib/swbn/release";
 import { identitySummary, verifyBundle, verifyStored } from "../../src/lib/swbn/verify";
@@ -36,6 +38,9 @@ import { identitySummary, verifyBundle, verifyStored } from "../../src/lib/swbn/
 //                     only checked (the app is running). No takeover, no
 //                     navigation.
 //   boot   -> parent  appos:staged { hash, primaryPath, version, build?, identity, applied }
+//   parent -> boot    appos:remote { url, start, path? }  an app from a URL (src/lib/remote.ts):
+//                     this origin's label must be labelForUrl(url); then the
+//                     service worker serves that server's paths
 //   parent -> boot    appos:erase                 the user deleted the app's last
 //                     local file: erases the origin's data and stored bundle
 //   boot   -> parent  appos:erased
@@ -53,6 +58,13 @@ const RECHECK_MS = 10 * 60 * 1000;
 /** A re-check never holds up an open for longer than this. */
 const RECHECK_WAIT_MS = 2000;
 const STORE_DB = "appos-sandbox";
+/** Local test servers apps from a URL may come from (set at build time; never in production). */
+const DEV_REMOTE_ORIGINS = location.hostname.endsWith(".localhost")
+  ? ((import.meta.env?.VITE_APPOS_DEV_REMOTE_ORIGINS as string | undefined) ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+  : [];
 const BOOT_CACHE = "appos-boot";
 
 function say(text: string) {
@@ -198,6 +210,30 @@ window.addEventListener("message", async (event) => {
       fail(event.origin, error);
     }
     busy = false;
+    return;
+  }
+
+  if (data?.type === "appos:remote") {
+    // An app from a URL: this origin's label must be the hash of its URL.
+    busy = true;
+    try {
+      const { url, start } = data as { url?: unknown; start?: unknown };
+      const base = normalizeAppUrl(url, DEV_REMOTE_ORIGINS);
+      if (typeof base !== "string") throw new Error(base.error);
+      if (base !== url || !label || label !== (await labelForUrl(base))) {
+        throw new Error(`${location.host} is not the origin of ${String(url)}.`);
+      }
+      const startPath = landingPath(start) ?? new URL(base).pathname;
+      const db = await openStore();
+      await writeRemote(db, { base, start: startPath });
+      db.close();
+      await registration;
+      await pageLoaded;
+      reply(event.origin, { type: "appos:loaded", hash: `remote:${base}`, primaryPath: startPath, cached: false });
+      location.replace(path ?? startPath);
+    } catch (error) {
+      fail(event.origin, error);
+    }
     return;
   }
 

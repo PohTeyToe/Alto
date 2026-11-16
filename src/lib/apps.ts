@@ -6,6 +6,7 @@ import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "./sw
 import { manifestDid, readManifest } from "./swbn/manifest";
 import type { UpdateMode } from "./swbn/updates";
 import { addToHome, createGrain, grainsOf, keepGrain, migrateToGrains } from "./grains";
+import { hostedBy } from "./remote";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
 export interface InstalledApp {
@@ -55,6 +56,12 @@ export interface InstalledApp {
   temporary?: boolean;
   /** When the app was last opened. */
   lastOpenedAt?: number;
+  /**
+   * An app from a URL (src/lib/remote.ts): `bundleId` is the URL, `bundle`
+   * is empty, and the sandbox serves the URL's server. No signature, no
+   * updates (it is always what the server serves), no cloud backend.
+   */
+  remote?: { url: string; start: string };
 }
 
 /** What appOS knows about an app's updates. */
@@ -138,8 +145,9 @@ export interface PublisherInfo {
  * publisher".
  */
 export function publisherLabel(
-  app: Pick<AppSummary, "bundleId" | "signedHere" | "source" | "sandbox" | "provenance"> & { verifiedId?: string },
+  app: Pick<AppSummary, "bundleId" | "signedHere" | "source" | "sandbox" | "provenance"> & { verifiedId?: string; remote?: unknown },
 ): PublisherInfo {
+  if (app.remote) return { text: hostedBy(app.bundleId), verified: false };
   const did = parseDid(app.bundleId);
   if (did && did.method !== "key") {
     const verified = (app.verifiedId ?? app.sandbox?.identity?.id) === app.bundleId;

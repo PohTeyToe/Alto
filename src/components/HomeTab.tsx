@@ -5,6 +5,7 @@ import { isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { AppIcon } from "./AppIcon";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
+import { OPEN_URL } from "./HomeSheets";
 
 type Notice = Awaited<ReturnType<typeof notifications>>[number];
 
@@ -119,6 +120,7 @@ function HomeMenu({ anchor, onDone }: { anchor: HTMLElement | null; onDone: () =
         )}
       {account.status === "signed-out" && item("Sign in with assistant-ui", () => signIn())}
       {item("Dev", () => navigate("/dev"))}
+      {item("Open by URL…", () => window.dispatchEvent(new Event(OPEN_URL)))}
       {user && (
         <>
           <hr />

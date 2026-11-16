@@ -13,6 +13,8 @@
 // <rest> is one of the platform's own calls (_members, _invite, _join, _rpc)
 // or anything else, which goes to the app's fetch() as /<rest>.
 import { labelForId } from "../src/lib/swbn/identity";
+/** appOS's own hosts: backends never fetch these by URL, even when listed. */
+export { isPlatformHost } from "../src/lib/swbn/identity";
 
 /** Where the dashboard forwards handle requests: /api/cloud/app/<rest> becomes /<rest>. */
 export const SHELL_APP_PREFIX = "/api/cloud/app/";
@@ -71,14 +73,6 @@ export function bearerOf(request: Request): string | undefined {
     }
   }
   return undefined;
-}
-
-/**
- * appOS's own hosts: app origins, the dashboard and its account's
- * workers.dev names. Backends never fetch these by URL, even when listed.
- */
-export function isPlatformHost(host: string): boolean {
-  return /(^|\.)(auiusercontent\.com|assistant-ui\.workers\.dev)$/.test(host);
 }
 
 export class OriginError extends Error {

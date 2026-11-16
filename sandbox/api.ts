@@ -12,9 +12,15 @@
 //       An app's update manifest (updates.json) or a newer .swbn, for the
 //       appOS dashboard (src/lib/updates.ts). Only for allowed dashboard
 //       origins (CORS); the bytes are verified by the sandbox, not trusted.
-import { parseDid } from "../src/lib/swbn/identity.ts";
+//   GET /__appos/remote?base=<app URL>&url=<URL>
+//       For an app from a URL, on its own origin: a path of its server, for
+//       its service worker to serve (inert; see fetchRemote).
+//   GET /__appos/remote-manifest?base=<app URL>
+//       Its name, start path and icon, for appOS dashboards (CORS).
+import { labelForUrl, parseDid } from "../src/lib/swbn/identity.ts";
+import { REMOTE_LIMITS, normalizeAppUrl, onAppServer } from "../src/lib/remote.ts";
 import { BUNDLE_MAX_BYTES, MANIFEST_MAX_BYTES, checkUpdateUrl } from "../src/lib/swbn/updates.ts";
-import { ALLOWED_PARENTS, RESERVED_PREFIX } from "./src/config.ts";
+import { ALLOWED_PARENTS, RESERVED_PREFIX, originLabel } from "./src/config.ts";
 
 export const DNS_PATH = `${RESERVED_PREFIX}dns`;
 export const DID_PATH = `${RESERVED_PREFIX}did`;
@@ -229,6 +235,237 @@ export async function fetchUpdate(
   }
 }
 
+// --- Apps from a URL (src/lib/remote.ts, decision 17)
+
+export const REMOTE_PATH = `${RESERVED_PREFIX}remote`;
+export const REMOTE_MANIFEST_PATH = `${RESERVED_PREFIX}remote-manifest`;
+
+/** Response headers of an inert proxy answer: never rendered, sniffed or embedded as is. */
+const INERT = {
+  "Content-Type": "application/octet-stream",
+  "Content-Disposition": "attachment",
+  "Content-Security-Policy": "default-src 'none'; sandbox",
+  "Cross-Origin-Resource-Policy": "same-origin",
+  "X-Content-Type-Options": "nosniff",
+  "Cache-Control": "no-store",
+};
+
+const TYPE_RE = /^[\w.+-]+\/[\w.+-]+(\s*;\s*[\w-]+=("[^"\r\n]*"|[\w.+-]+))*$/;
+
+/**
+ * The app's base URL from `?base=`, normalized, and only on the origin whose
+ * label is its hash: an app origin fetches its own server and nothing else.
+ */
+async function remoteBase(url: URL, devOrigins: readonly string[]): Promise<string | Response> {
+  const raw = url.searchParams.get("base");
+  const base = normalizeAppUrl(raw, devOrigins);
+  if (typeof base !== "string") return json({ error: base.error }, 400);
+  if (base !== raw) return json({ error: "base must be a normalized app URL" }, 400);
+  const label = originLabel(url.hostname);
+  if (!label || label !== (await labelForUrl(base))) return json({ error: "this origin is not that app's" }, 403);
+  return base;
+}
+
+/**
+ * GETs `target` on the app's server: no cookies or credentials, redirects
+ * followed only while they stay on that server, capped and timed out.
+ */
+async function getUpstream(
+  base: string,
+  target: URL,
+  fetcher: Fetch,
+  accept: string,
+  max: number,
+): Promise<{ res: Response; bytes: Uint8Array; url: URL } | Response> {
+  let at = target;
+  for (let hop = 0; ; hop++) {
+    let res: Response;
+    try {
+      res = await fetcher(at.href, { redirect: "manual", signal: AbortSignal.timeout(REMOTE_LIMITS.timeoutMs), headers: { accept } });
+    } catch {
+      return json({ error: `could not fetch ${at.href}` }, 502);
+    }
+    const location = res.headers.get("location");
+    if (res.status >= 300 && res.status < 400 && location) {
+      await res.body?.cancel().catch(() => {});
+      let next: URL;
+      try {
+        next = new URL(location, at);
+      } catch {
+        return json({ error: "a bad redirect" }, 502);
+      }
+      if (!onAppServer(base, next)) return json({ error: `${at.href} redirects off the app's server` }, 502);
+      if (hop >= REMOTE_LIMITS.redirects) return json({ error: "too many redirects" }, 502);
+      at = next;
+      continue;
+    }
+    let bytes: Uint8Array | undefined;
+    try {
+      bytes = await readCapped(res, max);
+    } catch {
+      return json({ error: `${at.href} timed out or broke off` }, 504);
+    }
+    if (!bytes) return json({ error: `${at.href} is over ${Math.round(max / 1024 / 1024) || 1} MB` }, 413);
+    return { res, bytes, url: at };
+  }
+}
+
+/**
+ * GET /__appos/remote?base=<app URL>&url=<URL on its server>
+ *
+ * What an app from a URL's service worker asks for each path of its
+ * origin. The answer is inert (octet-stream, attachment, CSP sandbox); the
+ * upstream status and type ride X-Appos-Status and X-Appos-Type, and the
+ * service worker serves the body with them. No cookies go up, none come
+ * back. Only same-origin requests from the app's own origin.
+ */
+export async function fetchRemote(request: Request, fetcher: Fetch = fetch, devOrigins: readonly string[] = []): Promise<Response> {
+  const url = new URL(request.url);
+  const origin = request.headers.get("origin");
+  const site = request.headers.get("sec-fetch-site");
+  // Browsers send Sec-Fetch-Site on every request from a secure context;
+  // the app's own service worker sends "same-origin". Anything else is not it.
+  if ((origin !== null && origin !== url.origin) || site !== "same-origin") {
+    return json({ error: "only the app's own origin may use its proxy" }, 403);
+  }
+  const base = await remoteBase(url, devOrigins);
+  if (base instanceof Response) return base;
+  let target: URL;
+  try {
+    target = new URL(url.searchParams.get("url") ?? "");
+  } catch {
+    return json({ error: "url must be a URL" }, 400);
+  }
+  if (!onAppServer(base, target) || target.username || target.password) {
+    return json({ error: "the proxy fetches only from the app's own server" }, 403);
+  }
+  target.hash = "";
+  const got = await getUpstream(base, target, fetcher, request.headers.get("accept") ?? "*/*", REMOTE_LIMITS.maxBytes);
+  if (got instanceof Response) return got;
+  const type = got.res.headers.get("content-type") ?? "";
+  return new Response(got.bytes as BodyInit, {
+    status: 200,
+    headers: {
+      ...INERT,
+      "X-Appos-Status": String(got.res.status),
+      ...(TYPE_RE.test(type) ? { "X-Appos-Type": type } : {}),
+    },
+  });
+}
+
+/** The first `<link rel="manifest" href>` of an HTML page. */
+export function manifestHref(html: string): string | undefined {
+  for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
+    const rel = /\brel\s*=\s*["']?([^"'>]+)/i.exec(tag)?.[1] ?? "";
+    const href = /\bhref\s*=\s*["']?([^"'\s>]+)/i.exec(tag)?.[1];
+    if (href && rel.toLowerCase().split(/\s+/).includes("manifest")) return href.replace(/&amp;/g, "&");
+  }
+  return undefined;
+}
+
+interface ManifestIcon {
+  src?: unknown;
+  sizes?: unknown;
+  type?: unknown;
+  purpose?: unknown;
+}
+
+/** The icon to show: square-ish, "any" purpose, the largest up to 512 px, SVG first. */
+export function pickIcon(icons: unknown): string | undefined {
+  if (!Array.isArray(icons)) return undefined;
+  // "any" (an SVG) first, then the largest up to 512 px, then smaller-is-better above that.
+  const score = (i: ManifestIcon) => {
+    const sizes = typeof i.sizes === "string" ? i.sizes.split(/\s+/) : [];
+    if (sizes.includes("any")) return 100_000;
+    const px = Math.max(0, ...sizes.map((s) => Number(s.split("x")[0]) || 0));
+    return px <= 512 ? px : 1000 - px;
+  };
+  const usable = (icons as ManifestIcon[]).filter(
+    (i) => i && typeof i.src === "string" && (typeof i.purpose !== "string" || i.purpose.split(/\s+/).includes("any")),
+  );
+  const ranked = usable.sort((a, b) => score(b) - score(a));
+  return ranked[0]?.src as string | undefined;
+}
+
+/**
+ * GET /__appos/remote-manifest?base=<app URL>, for appOS dashboards (CORS):
+ * the app's page, its Web App Manifest and an icon. Answers
+ * { name, start, icon? } (start: the path to open; icon: a data: URL), or
+ * 422 when the page links no manifest.
+ */
+export async function fetchRemoteManifest(
+  request: Request,
+  fetcher: Fetch = fetch,
+  devOrigins: readonly string[] = [],
+  allowed: readonly string[] = ALLOWED_PARENTS,
+): Promise<Response> {
+  const url = new URL(request.url);
+  const origin = request.headers.get("origin") ?? "";
+  if (!allowed.includes(origin)) return json({ error: "only appOS dashboards may read app manifests" }, 403);
+  const answer = (res: Response) => {
+    res.headers.set("Access-Control-Allow-Origin", origin);
+    res.headers.append("Vary", "Origin");
+    return res;
+  };
+  const base = await remoteBase(url, devOrigins);
+  if (base instanceof Response) return answer(base);
+  const page = await getUpstream(base, new URL(base), fetcher, "text/html", REMOTE_LIMITS.manifestBytes);
+  if (page instanceof Response) return answer(page);
+  if (!page.res.ok) return answer(json({ error: `${base} answered ${page.res.status}` }, 502));
+  const href = manifestHref(new TextDecoder().decode(page.bytes));
+  if (!href) return answer(json({ error: `${base} links no web app manifest (<link rel="manifest">).` }, 422));
+  let manifestUrl: URL;
+  try {
+    manifestUrl = new URL(href, page.url);
+  } catch {
+    return answer(json({ error: "the manifest link is not a URL" }, 422));
+  }
+  if (!onAppServer(base, manifestUrl)) return answer(json({ error: "the manifest is not on the app's server" }, 422));
+  const m = await getUpstream(base, manifestUrl, fetcher, "application/manifest+json, application/json", REMOTE_LIMITS.manifestBytes);
+  if (m instanceof Response) return answer(m);
+  let manifest: Record<string, unknown>;
+  try {
+    manifest = JSON.parse(new TextDecoder().decode(m.bytes));
+    if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) throw new Error();
+  } catch {
+    return answer(json({ error: "the manifest is not JSON" }, 422));
+  }
+  const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 80) : undefined);
+  const name = text(manifest.name) ?? text(manifest.short_name);
+  if (!name) return answer(json({ error: "the manifest has no name" }, 422));
+  let start = new URL(base).pathname;
+  try {
+    const s = new URL(typeof manifest.start_url === "string" ? manifest.start_url : ".", m.url);
+    if (onAppServer(base, s)) start = s.pathname + s.search;
+  } catch {
+    /* the base path */
+  }
+  let icon: string | undefined;
+  const src = pickIcon(manifest.icons);
+  if (src) {
+    try {
+      const iconUrl = new URL(src, m.url);
+      if (onAppServer(base, iconUrl)) {
+        const got = await getUpstream(base, iconUrl, fetcher, "image/*", REMOTE_LIMITS.iconBytes);
+        const type = got instanceof Response ? "" : (got.res.headers.get("content-type") ?? "").split(";")[0].trim();
+        if (!(got instanceof Response) && got.res.ok && /^image\/(png|jpeg|webp|gif|svg\+xml|x-icon|vnd\.microsoft\.icon)$/.test(type)) {
+          let bin = "";
+          for (const b of got.bytes) bin += String.fromCharCode(b);
+          icon = `data:${type};base64,${btoa(bin)}`;
+        }
+      }
+    } catch {
+      /* no icon: a monogram */
+    }
+  }
+  return answer(
+    new Response(JSON.stringify({ name, start, ...(icon ? { icon } : {}) }), {
+      status: 200,
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+    }),
+  );
+}
+
 /** Workers' edge cache, when there is one (not in Node). */
 async function cached(request: Request, make: () => Promise<Response>): Promise<Response> {
   const cache = (globalThis as { caches?: { default?: Cache } }).caches?.default;
@@ -247,7 +484,10 @@ async function cached(request: Request, make: () => Promise<Response>): Promise<
 export function handleApi(
   request: Request,
   fetcher?: Fetch,
-  { devUpdateOrigins = [] }: { devUpdateOrigins?: readonly string[] } = {},
+  {
+    devUpdateOrigins = [],
+    devRemoteOrigins = [],
+  }: { devUpdateOrigins?: readonly string[]; devRemoteOrigins?: readonly string[] } = {},
 ): Promise<Response> | undefined {
   const url = new URL(request.url);
   if (request.method !== "GET") return undefined;
@@ -265,5 +505,7 @@ export function handleApi(
     });
   }
   if (url.pathname === FETCH_UPDATE_PATH) return fetchUpdate(request, fetcher, ALLOWED_PARENTS, devUpdateOrigins);
+  if (url.pathname === REMOTE_PATH) return fetchRemote(request, fetcher, devRemoteOrigins);
+  if (url.pathname === REMOTE_MANIFEST_PATH) return fetchRemoteManifest(request, fetcher, devRemoteOrigins);
   return undefined;
 }

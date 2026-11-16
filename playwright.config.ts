@@ -9,6 +9,9 @@ const sandboxPort = Number(process.env.APPOS_SANDBOX_PORT ?? 10032);
 const custom = port !== 10031 || sandboxPort !== 10032;
 // A production build of the dashboard, for the PWA tests (service worker).
 const previewPort = Number(process.env.APPOS_PREVIEW_PORT ?? 10091);
+// The local server apps from a URL come from (tests/e2e/remote.spec.ts).
+const remotePort = Number(process.env.APPOS_REMOTE_PORT ?? 10193);
+const remoteEnv = { VITE_APPOS_DEV_REMOTE_ORIGINS: `http://127.0.0.1:${remotePort}` };
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -29,6 +32,7 @@ export default defineConfig({
       command: custom
         ? `VITE_APPOS_SANDBOX_PORT=${sandboxPort} pnpm exec vite --port ${port} --strictPort`
         : "pnpm dev",
+      env: remoteEnv,
       url: `http://localhost:${port}`,
       reuseExistingServer: true,
     },
@@ -37,7 +41,7 @@ export default defineConfig({
         ? `pnpm sandbox:build && pnpm exec vite preview -c sandbox/vite.config.ts --port ${sandboxPort} --strictPort`
         : "pnpm sandbox",
       // For the build and for the preview server's /__appos/fetch-update.
-      env: custom ? { VITE_APPOS_TEST_PARENTS: `http://localhost:${port},http://127.0.0.1:${port}` } : {},
+      env: custom ? { VITE_APPOS_TEST_PARENTS: `http://localhost:${port},http://127.0.0.1:${port}`, ...remoteEnv } : remoteEnv,
       url: `http://localhost:${sandboxPort}/__appos/boot.html`,
       reuseExistingServer: true,
     },

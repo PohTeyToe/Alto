@@ -7,6 +7,9 @@ import { useReorder } from "./useReorder";
 import { publisherLabel, type AppSummary } from "../lib/apps";
 import { grainTitle, moveOutOfFolder, renameFolder, setFolderApps, type Grain, type HomeEntry } from "../lib/grains";
 
+/** Asks Home to show "Open by URL" (appOS's menu sends it). */
+export const OPEN_URL = "appos:open-url";
+
 export interface MenuItem {
   label: string;
   run: () => void;
@@ -303,6 +306,54 @@ export function ConfirmDialog({
           {action}
         </button>
       </form>
+    </dialog>
+  );
+}
+
+/** "Open by URL": an app a server hosts, with a Web App Manifest (decision 17). */
+export function OpenUrlSheet({ onClose, onOpen }: { onClose: () => void; onOpen: (url: string) => Promise<void> }) {
+  const sheet = useSheet(onClose);
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <dialog {...sheet} className="app-info sheet open-url" aria-labelledby="open-url-title">
+      <h2 id="open-url-title">Open by URL</h2>
+      <p className="sheet-text">An app its server hosts, with a web app manifest. It runs in its own sandbox, like any app.</p>
+      <form
+        className="picker-new"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setBusy(true);
+          setError(null);
+          onOpen(url).then(
+            () => sheet.ref.current?.close(),
+            (err: unknown) => {
+              setError(err instanceof Error ? err.message : String(err));
+              setBusy(false);
+            },
+          );
+        }}
+      >
+        <input
+          type="text"
+          inputMode="url"
+          autoFocus
+          aria-label="App URL"
+          placeholder="https://example.com/app/"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoComplete="url"
+        />
+        <button disabled={busy || !url.trim()}>{busy ? "Opening…" : "Open"}</button>
+      </form>
+      {error && (
+        <p className="error sheet-error" role="alert">
+          {error}
+        </p>
+      )}
     </dialog>
   );
 }

@@ -28,13 +28,17 @@ async function cloudRequest(app: InstalledApp, grain: Grain | undefined, msg: Re
   const current = (await getApp(app.id)) ?? app;
   const did = current.bundleId;
   const here = grain?.id ?? app.id;
+  // Apps from a URL have no bundle, so no build and no cloud backend.
+  if (current.remote && msg.type !== "appos:hello" && msg.type !== "appos:new-grain") {
+    throw new CloudError("unavailable", "Apps from a URL have no appOS cloud backend.");
+  }
   switch (msg.type) {
     case "appos:hello":
       return {
         did,
         version: current.version ?? "0",
         ...(current.build !== undefined ? { build: current.build } : {}),
-        hash: await bundleHash(current.bundle),
+        hash: current.remote ? "" : await bundleHash(current.bundle),
         // The file this frame runs, and local grains deleted since the app last ran.
         ...(grain
           ? {
@@ -290,7 +294,10 @@ export function launch(
       case "appos:ready":
         hash ??= await sha256Hex(app.bundle);
         if (disposed) return;
-        if (takeover) {
+        if (app.remote) {
+          // An app from a URL: the boot page checks the origin is its URL's.
+          post({ type: "appos:remote", url: app.remote.url, start: app.remote.start, path: startPath });
+        } else if (takeover) {
           path = "boot-transfer";
           const bundle = app.bundle.slice(0);
           post({ type: "appos:load", bundle, hash, path: startPath, takeover: true }, [bundle]);
@@ -352,7 +359,7 @@ export function launch(
         // token only from here on (src/lib/backend.ts).
         const port = event.ports[0];
         const id = (event.data as { id?: unknown }).id;
-        if (!port) break;
+        if (!port || app.remote) break;
         backendPorts.push(
           serveBackend(port, async () => {
             const a = await currentApp();

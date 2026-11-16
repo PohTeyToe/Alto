@@ -1,8 +1,9 @@
 /// <reference lib="webworker" />
 import { ALLOWED_PARENTS, RESERVED_PREFIX, originLabel } from "./config";
 import { agentScript, injectIntoHtml } from "./inject";
-import { lookup, openStore, readMeta, readSignedBundle, toResponse, type StoredResponse } from "./store";
+import { lookup, openStore, readMeta, readRemote, readSignedBundle, toResponse, type RemoteMeta, type StoredResponse } from "./store";
 import { verifyStored } from "../../src/lib/swbn/verify";
+import { labelForUrl } from "../../src/lib/swbn/identity";
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -49,6 +50,46 @@ async function storeIsVerified(database: IDBDatabase): Promise<boolean> {
   return verified;
 }
 
+let remote: RemoteMeta | null | undefined;
+/**
+ * An app from a URL (src/lib/remote.ts), if this origin is one: its stored
+ * URL must hash to this origin's label. Read once per worker.
+ */
+async function remoteApp(database: IDBDatabase): Promise<RemoteMeta | undefined> {
+  if (remote === undefined) {
+    const r = await readRemote(database);
+    remote = r && LABEL && LABEL === (await labelForUrl(r.base).catch(() => "")) ? r : null;
+  }
+  return remote ?? undefined;
+}
+
+const NULL_BODY = new Set([101, 204, 205, 304]);
+
+/**
+ * Serves a path of an app from a URL: the same path on its server, through
+ * the sandbox's proxy (/__appos/remote), which sends no cookies and only
+ * fetches from that server. HTML documents get the log/location agent.
+ */
+async function serveRemote(app: RemoteMeta, request: Request, url: URL): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return text(405, "Apps from a URL can only load files from their server here. Send other requests to your server's own URL.");
+  }
+  const upstream = new URL(url.pathname + url.search, app.base);
+  const proxied = await fetch(
+    `${RESERVED_PREFIX}remote?base=${encodeURIComponent(app.base)}&url=${encodeURIComponent(upstream.href)}`,
+    { headers: { accept: request.headers.get("accept") ?? "*/*" }, cache: "no-store" },
+  );
+  if (!proxied.ok) return text(proxied.status, `appOS could not load ${upstream.href}: ${await proxied.text()}`);
+  const status = Number(proxied.headers.get("x-appos-status")) || 502;
+  const type = proxied.headers.get("x-appos-type") ?? "application/octet-stream";
+  const headers = { "content-type": type, "x-content-type-options": "nosniff" };
+  if (NULL_BODY.has(status) || status < 200 || status > 599) return new Response(null, { status: status < 200 || status > 599 ? 502 : status, headers });
+  if (status === 200 && type.toLowerCase().startsWith("text/html")) {
+    return new Response(injectIntoHtml(await proxied.text(), AGENT), { status, headers });
+  }
+  return new Response(proxied.body, { status, headers });
+}
+
 /** Serves a stored response; HTML documents get the log/location agent. */
 function serve(record: StoredResponse): Response {
   const type = Object.entries(record.headers).find(
@@ -77,7 +118,13 @@ const BOOT_CACHE = "appos-boot";
 const BOOT_PAGE = `${RESERVED_PREFIX}boot.html`;
 const SW_PATH = `${RESERVED_PREFIX}sw.js`;
 const CLOUD_PREFIX = `${RESERVED_PREFIX}cloud/`;
-const API_PATHS = new Set([`${RESERVED_PREFIX}dns`, `${RESERVED_PREFIX}did`, `${RESERVED_PREFIX}fetch-update`]);
+const API_PATHS = new Set([
+  `${RESERVED_PREFIX}dns`,
+  `${RESERVED_PREFIX}did`,
+  `${RESERVED_PREFIX}fetch-update`,
+  `${RESERVED_PREFIX}remote`,
+  `${RESERVED_PREFIX}remote-manifest`,
+]);
 
 /** Fetches boot.html and everything it references, and drops stale assets. */
 async function refreshBoot(): Promise<void> {
@@ -145,6 +192,8 @@ self.addEventListener("fetch", (event) => {
     (async () => {
       try {
         const database = await getDb();
+        const app = await remoteApp(database);
+        if (app) return await serveRemote(app, event.request, url);
         const record = (await storeIsVerified(database))
           ? await lookup(database, url.pathname, { navigate: event.request.mode === "navigate" })
           : undefined;

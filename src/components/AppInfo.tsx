@@ -68,9 +68,13 @@ export function AppInfo({ app, onClose }: { app: AppSummary; onClose: () => void
         <dd>
           <code>{sourceLabel(app)}</code>
         </dd>
-        <dt>Size</dt>
-        <dd>{formatSize(app.size)}</dd>
-        <dt>Installed</dt>
+        {!app.remote && (
+          <>
+            <dt>Size</dt>
+            <dd>{formatSize(app.size)}</dd>
+          </>
+        )}
+        <dt>Added</dt>
         <dd>{new Date(app.addedAt).toLocaleString()}</dd>
         {(app.version || app.build !== undefined) && (
           <>
@@ -78,7 +82,7 @@ export function AppInfo({ app, onClose }: { app: AppSummary; onClose: () => void
             <dd data-testid="app-version">{releaseLabel(app)}</dd>
           </>
         )}
-        <dt>DID</dt>
+        <dt>{app.remote ? "URL" : "DID"}</dt>
         <dd>
           <code title={`Origin: ${origin}`} data-origin={origin}>
             {app.bundleId}
@@ -87,14 +91,13 @@ export function AppInfo({ app, onClose }: { app: AppSummary; onClose: () => void
       </dl>
       {takesUpdates(app) && <AppUpdates app={app} />}
       <form method="dialog" className="app-info-actions">
-        <button
-          type="button"
-          className="ghost"
-          title={appFileName(app)}
-          onClick={() => void downloadApp(app.id)}
-        >
-          Download
-        </button>
+        {app.remote ? (
+          <span />
+        ) : (
+          <button type="button" className="ghost" title={appFileName(app)} onClick={() => void downloadApp(app.id)}>
+            Download
+          </button>
+        )}
         <button className="ghost">Done</button>
       </form>
     </dialog>

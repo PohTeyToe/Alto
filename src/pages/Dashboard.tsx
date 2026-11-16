@@ -10,7 +10,17 @@ import { flushSync } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { AppIcon } from "../components/AppIcon";
 import { AppInfo } from "../components/AppInfo";
-import { ConfirmDialog, FolderPicker, FolderSheet, LauncherSheet, Menu, type MenuItem } from "../components/HomeSheets";
+import {
+  ConfirmDialog,
+  FolderPicker,
+  FolderSheet,
+  LauncherSheet,
+  Menu,
+  OPEN_URL,
+  OpenUrlSheet,
+  type MenuItem,
+} from "../components/HomeSheets";
+import { openRemoteApp } from "../lib/remote-apps";
 import { useReorder } from "../components/useReorder";
 import { downloadApp, getApp, installFromUrl, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { loadAccount } from "../lib/cloud";
@@ -80,6 +90,7 @@ type Sheet =
   | { kind: "launcher"; appId: string }
   | { kind: "folder"; id: string; rename?: boolean }
   | { kind: "info"; appId: string }
+  | { kind: "open-url" }
   | { kind: "pick-folder"; appId: string; grainId?: string }
   | { kind: "confirm"; title: string; text: string; action: string; run: () => Promise<void> };
 
@@ -148,6 +159,13 @@ export function Dashboard() {
       offGrains();
     };
   }, [reorder]);
+
+  // appOS's menu: Open by URL.
+  useEffect(() => {
+    const show = () => setSheet({ kind: "open-url" });
+    window.addEventListener(OPEN_URL, show);
+    return () => window.removeEventListener(OPEN_URL, show);
+  }, []);
 
   // /?install=<url> puts an app on Home, for demos until the App Store exists.
   const installUrl = params.get("install");
@@ -289,7 +307,9 @@ export function Dashboard() {
       { label: "New", run: () => void makeNew(app.id).catch(fail) },
       { label: "Files", run: () => setSheet({ kind: "launcher", appId: app.id }) },
       { label: "App info", run: () => setSheet({ kind: "info", appId: app.id }) },
-      { label: "Download", run: () => void downloadApp(app.id).catch((e: Error) => setError(`Could not save ${app.name}: ${e.message}`)) },
+      ...(app.remote
+        ? []
+        : [{ label: "Download", run: () => void downloadApp(app.id).catch((e: Error) => setError(`Could not save ${app.name}: ${e.message}`)) }]),
       ...(onHome && entry && !inFolder ? [{ label: "Move", run: () => startMove(entry) }] : []),
       { label: "Move to folder", run: () => setSheet({ kind: "pick-folder", appId: app.id }) },
       { separator: true, label: "Remove", danger: true, run: () => confirmRemoveApp(app) },
@@ -510,6 +530,16 @@ export function Dashboard() {
               if (grainId) await keepGrain(grainId);
               await moveToFolder(appId, folderId, name);
             })().catch(fail);
+          }}
+        />
+      )}
+      {sheet?.kind === "open-url" && (
+        <OpenUrlSheet
+          onClose={() => setSheet(null)}
+          onOpen={async (url) => {
+            const g = await openRemoteApp(url);
+            markOpenStart();
+            navigate(`/apps/${g.id}`);
           }}
         />
       )}

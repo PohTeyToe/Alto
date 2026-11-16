@@ -24,12 +24,19 @@ export const sandboxServer = {
  */
 function sandboxApi(): Plugin {
   const devOrigins = devUpdateOrigins(process.env.VITE_APPOS_DEV_UPDATE_ORIGINS);
+  // Local test servers apps from a URL may come from (tests/e2e/remote.spec.ts).
+  const devRemoteOrigins = devUpdateOrigins(process.env.VITE_APPOS_DEV_REMOTE_ORIGINS ?? "");
   const middleware: Connect.NextHandleFunction = (req, res, next) => {
     const request = new Request(new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`), {
       method: req.method,
-      headers: req.headers.origin ? { origin: req.headers.origin } : undefined,
+      headers: Object.fromEntries(
+        (["origin", "sec-fetch-site", "accept"] as const).flatMap((h) => {
+          const v = req.headers[h];
+          return typeof v === "string" ? [[h, v]] : [];
+        }),
+      ),
     });
-    const answer = handleApi(request, undefined, { devUpdateOrigins: devOrigins });
+    const answer = handleApi(request, undefined, { devUpdateOrigins: devOrigins, devRemoteOrigins });
     if (!answer) return next();
     answer.then(
       async (r) => {

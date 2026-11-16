@@ -169,8 +169,15 @@ pnpm sandbox:deploy   # builds sandbox/dist, then wrangler deploy
   and did:plc documents: HTTPS, no redirects, JSON, 64 KB, 5 s, cached
   60 s), `/__appos/fetch-update?type=manifest|bundle&url=…` (update
   manifests and bundles for allowed dashboards only: HTTPS on 443 to a
-  public host, no redirects, 256 KB / 32 MB, 10 s / 60 s, served inert) and
-  `/__appos/dns` (DoH for `_appos` TXT; unused for now).
+  public host, no redirects, 256 KB / 32 MB, 10 s / 60 s, served inert),
+  `/__appos/remote?base=…&url=…` and `/__appos/remote-manifest?base=…`
+  (apps from a URL, `src/lib/remote.ts`: only on the origin whose label is
+  the hash of `base`, only from that server, GET, no cookies, same-origin
+  redirects, 25 MB, 20 s, served inert; the manifest one for allowed
+  dashboards) and `/__appos/dns` (DoH for `_appos` TXT; unused for now).
+  The service worker serves an app from a URL by fetching each path
+  through `/__appos/remote`; the boot page (`appos:remote`) checks the
+  origin's label is the hash of that URL first.
 - `sandbox/worker.ts`: adds `Service-Worker-Allowed: /` to `sw.js`,
   `Cache-Control: no-cache` to `sw.js` and the HTML pages, a CSP on the HTML
   pages, and long caching on the hashed assets. Paths with no file get

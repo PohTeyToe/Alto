@@ -115,6 +115,24 @@ export async function labelForId(id: string): Promise<string> {
   return base32(await sha256(new TextEncoder().encode(id))).slice(0, LABEL_CHARS);
 }
 
+/**
+ * The origin label of an app served from a URL (decision 17): the same
+ * hash as a DID's, of its normalized URL (src/lib/remote.ts). A URL starts
+ * with "https:" or "http:", a DID with "did:", so the two never collide.
+ */
+export async function labelForUrl(base: string): Promise<string> {
+  if (!/^https?:\/\//.test(base)) throw new Error(`Not an app URL: ${base}`);
+  return base32(await sha256(new TextEncoder().encode(base))).slice(0, LABEL_CHARS);
+}
+
+/**
+ * appOS's own hosts: app origins, the dashboard and its account's
+ * workers.dev names. Nothing fetches these on an app's behalf.
+ */
+export function isPlatformHost(host: string): boolean {
+  return /(^|\.)(auiusercontent\.com|assistant-ui\.workers\.dev)$/.test(host);
+}
+
 /** True if a label can belong to an app identity (no hyphen, 52 base32). */
 export function isAppLabel(label: string): boolean {
   return APP_LABEL.test(label);

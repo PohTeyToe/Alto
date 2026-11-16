@@ -44,6 +44,30 @@ const META = "meta";
 const BUNDLES = "bundles";
 const META_KEY = "current";
 const HIGHEST_KEY = "highest";
+/** An app from a URL: { base } (src/lib/remote.ts). Never alongside a bundle. */
+const REMOTE_KEY = "remote";
+
+export interface RemoteMeta {
+  /** The app's normalized URL; this origin's label is its hash. */
+  base: string;
+  /** Where it opens, a path on its server. */
+  start: string;
+}
+
+export async function readRemote(db: IDBDatabase): Promise<RemoteMeta | undefined> {
+  const r = (await req(db.transaction(META).objectStore(META).get(REMOTE_KEY))) as RemoteMeta | undefined;
+  return r && typeof r.base === "string" && typeof r.start === "string" ? r : undefined;
+}
+
+/** Makes this origin an app from a URL. Bundle records are dropped. */
+export async function writeRemote(db: IDBDatabase, remote: RemoteMeta): Promise<void> {
+  const tx = db.transaction([RESPONSES, META, BUNDLES], "readwrite");
+  tx.objectStore(RESPONSES).clear();
+  tx.objectStore(BUNDLES).clear();
+  tx.objectStore(META).delete(META_KEY);
+  tx.objectStore(META).put(remote, REMOTE_KEY);
+  return done(tx);
+}
 
 /** Maps a bundle URL (relative or absolute) to the path it is served at. */
 export function urlToPath(url: string): string {
@@ -154,6 +178,7 @@ export async function clearBundle(db: IDBDatabase): Promise<void> {
   const tx = db.transaction([RESPONSES, META, BUNDLES], "readwrite");
   tx.objectStore(RESPONSES).clear();
   tx.objectStore(META).delete(META_KEY);
+  tx.objectStore(META).delete(REMOTE_KEY);
   tx.objectStore(BUNDLES).clear();
   return done(tx);
 }
