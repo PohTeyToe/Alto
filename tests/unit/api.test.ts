@@ -27,7 +27,7 @@ describe("/__appos/did", () => {
     expect(await res.json()).toEqual({ id: "did:web:example.com" });
     expect(res.headers.get("cache-control")).toBe("public, max-age=60");
     expect(calls[0].url).toBe("https://example.com/.well-known/did.json");
-    expect(calls[0].init?.redirect).toBe("error");
+    expect(calls[0].init?.redirect).toBe("manual");
     expect(calls[0].init?.signal).toBeInstanceOf(AbortSignal);
     expect((await fetchDidDocument(req(WEB("did:web:example.com:apps:todo")), fn)).status).toBe(200);
     expect(calls[1].url).toBe("https://example.com/apps/todo/did.json");

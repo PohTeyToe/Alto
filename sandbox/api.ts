@@ -104,7 +104,9 @@ export async function fetchDidDocument(url: URL, fetcher: Fetch = fetch): Promis
   let res: Response;
   try {
     res = await fetcher(target.href, {
-      redirect: "error",
+      // No redirects at all. Workers' fetch has no redirect: "error", so take
+      // the 3xx as is ("manual") and refuse it below.
+      redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: { accept: "application/did+json, application/json" },
     });

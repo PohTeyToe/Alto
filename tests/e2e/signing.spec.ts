@@ -289,3 +289,21 @@ test("the sandbox's /__appos/did proxy refuses what it should", async ({ request
   const missing = await did("did:web:example.com");
   expect([404, 502]).toContain(missing.status());
 });
+
+// The real demo app, verified live through the deployed sandbox's
+// /__appos/did proxy against https://simonfarshid.com/apps/notes/did.json.
+test("live: the demo did:web app verifies with no mocks", async ({ page }) => {
+  test.skip(!process.env.VITE_APPOS_SANDBOX_ORIGIN, "needs the deployed sandbox");
+  const swbn = new Uint8Array(readFileSync(new URL("../fixtures/notes.swbn", import.meta.url)));
+  await page.goto("/");
+  await dropFile(page, "notes.swbn", swbn);
+  const icon = page.locator(".app-grid a.app-icon").first();
+  await expect(icon).toBeVisible();
+  await icon.click();
+  const source = page.locator(".app-bar .app-source");
+  await expect(source).toHaveText("by simonfarshid.com ✓", { timeout: 20_000 });
+  expect(await source.getAttribute("data-sandbox-origin")).toBe(
+    originForLabel(await labelForId("did:web:simonfarshid.com:apps:notes")),
+  );
+  await expect(page.locator(".app-bar .error")).toHaveCount(0);
+});
