@@ -47,6 +47,11 @@ window.addEventListener("message", async (event) => {
     }
     db.close();
     await registration;
+    // The parent treats the next iframe load event as the app's. Make sure
+    // this page's own load event is already behind us.
+    if (document.readyState !== "complete") {
+      await new Promise((r) => addEventListener("load", r, { once: true }));
+    }
     reply(event.origin, { type: "appos:loaded", hash });
     location.replace(primaryPath ?? "/");
   } catch (error) {

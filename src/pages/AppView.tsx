@@ -8,6 +8,7 @@ export function AppView() {
   const [app, setApp] = useState<InstalledApp | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
+  const [loaded, setLoaded] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
@@ -18,7 +19,11 @@ export function AppView() {
   useEffect(() => {
     if (!app || !frame.current) return;
     setError(null);
-    return launch(frame.current, app, setError);
+    setLoaded(false);
+    return launch(frame.current, app, {
+      onError: setError,
+      onAppLoaded: () => setLoaded(true),
+    });
   }, [app, generation]);
 
   if (app === null) {
@@ -51,14 +56,21 @@ export function AppView() {
           Restart
         </button>
       </div>
-      {app && (
-        <iframe
-          key={generation}
-          ref={frame}
-          className="app-frame"
-          title={app.name}
-        />
-      )}
+      <div className="app-stage">
+        {!loaded && (
+          <div className="app-loading" role="status">
+            Opening {app?.name ?? "app"}…
+          </div>
+        )}
+        {app && (
+          <iframe
+            key={generation}
+            ref={frame}
+            className={`app-frame${loaded ? " loaded" : ""}`}
+            title={app.name}
+          />
+        )}
+      </div>
     </div>
   );
 }
