@@ -1,0 +1,13 @@
+{
+  "name": "Draw",
+  "short_name": "Draw",
+  "version": "1.0.0",
+  "start_url": "/",
+  "display": "standalone",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }],
+  "appos": {
+    "did": "did:web:simonfarshid.com:apps:draw",
+    "backend": { "main": "backend.js", "classes": ["Board"] },
+    "network": "none"
+  }
+}

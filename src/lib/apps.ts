@@ -43,7 +43,18 @@ export interface InstalledApp {
   updates?: UpdateState;
   /** A verified update waiting for the app to close (see updates.pending). */
   pendingBundle?: ArrayBuffer;
+  /**
+   * Opened from a share link and not installed: it runs on its own origin
+   * like any app but is not on the home screen. Install clears it; unused
+   * ones are removed after TEMPORARY_TTL_MS (their origin data stays).
+   */
+  temporary?: boolean;
+  /** When the app was last opened. */
+  lastOpenedAt?: number;
 }
+
+/** A temporary app nobody opened for this long is removed from the list. */
+export const TEMPORARY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** What appOS knows about an app's updates. */
 export interface UpdateState {
@@ -242,12 +253,20 @@ function summarize(app: InstalledApp): AppSummary {
  * Installs a bundle. A signed bundle whose id is already installed updates
  * that app instead, so its origin and data stay.
  */
-export async function installBundle(bytes: ArrayBuffer, source: AppSource): Promise<AppSummary> {
+export async function installBundle(
+  bytes: ArrayBuffer,
+  source: AppSource,
+  { temporary = false }: { temporary?: boolean } = {},
+): Promise<AppSummary> {
   const input = new Uint8Array(bytes);
   if (isSigned(input)) {
     const id = parseSignedBundle(input).webBundleId;
     const existing = (await listApps()).find((a) => a.bundleId === id);
-    if (existing) return replaceBundle(existing.id, bytes, source);
+    if (existing) {
+      // Installing an app that was only open from a link keeps it, its origin and data.
+      if (existing.temporary && !temporary) await updateApp(existing.id, { temporary: undefined });
+      return replaceBundle(existing.id, bytes, source);
+    }
   }
   const ready = await prepare(input);
   const app: InstalledApp = {
@@ -269,10 +288,23 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource): Prom
     hash: await sha256Hex(ready.bundle),
     version: ready.manifest.version,
     updateUrl: ready.manifest.update,
+    ...(temporary ? { temporary: true, lastOpenedAt: Date.now() } : {}),
   };
   await req((await store("readwrite")).put(app));
   notifyAppsChanged();
   return summarize(app);
+}
+
+/** Removes temporary apps (opened from links, never installed) unused for TEMPORARY_TTL_MS. */
+export async function pruneTemporaryApps(now = Date.now()): Promise<number> {
+  let n = 0;
+  for (const app of await listApps()) {
+    if (app.temporary && now - (app.lastOpenedAt ?? app.addedAt) > TEMPORARY_TTL_MS) {
+      await removeApp(app.id);
+      n++;
+    }
+  }
+  return n;
 }
 
 /**
@@ -466,7 +498,10 @@ export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
 export async function updateApp(
   id: string,
   patch: Partial<
-    Pick<InstalledApp, "hash" | "sandbox" | "problem" | "version" | "updateUrl" | "pendingBundle">
+    Pick<
+      InstalledApp,
+      "hash" | "sandbox" | "problem" | "version" | "updateUrl" | "pendingBundle" | "temporary" | "lastOpenedAt"
+    >
   > & { updates?: Partial<UpdateState> },
   { notify = false }: { notify?: boolean } = {},
 ): Promise<void> {

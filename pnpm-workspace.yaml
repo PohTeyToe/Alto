@@ -1,3 +1,7 @@
+# The appOS runtime libraries apps import (packages/*): appos-cloud, appos-statewire.
+packages:
+  - "."
+  - "packages/*"
 # wrangler works without these install scripts; skip them.
 allowBuilds:
   esbuild: false

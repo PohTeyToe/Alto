@@ -153,6 +153,24 @@ export function keysFromDidDocument(doc: unknown, did: string): string[] {
   return [...new Set(keys)].slice(0, 16);
 }
 
+/**
+ * The update feeds (updates.json URLs) a DID document names in a service
+ * entry `{ "type": "AppOSUpdates", "serviceEndpoint": "https://…" }`. Only
+ * string https endpoints count; at most four.
+ */
+export function updateFeedsFromDidDocument(doc: unknown, did: string): string[] {
+  const d = doc as { id?: unknown; service?: unknown } | null;
+  if (!d || typeof d !== "object" || d.id !== did || !Array.isArray(d.service)) return [];
+  const out: string[] = [];
+  for (const s of d.service as unknown[]) {
+    const e = s as { type?: unknown; serviceEndpoint?: unknown } | null;
+    const types = Array.isArray(e?.type) ? e.type : [e?.type];
+    if (!types.includes("AppOSUpdates")) continue;
+    if (typeof e?.serviceEndpoint === "string" && e.serviceEndpoint.startsWith("https://")) out.push(e.serviceEndpoint);
+  }
+  return [...new Set(out)].slice(0, 4);
+}
+
 /** The atproto handle a did:plc document claims (not verified). */
 export function claimedHandle(doc: unknown): string | undefined {
   const aka = (doc as { alsoKnownAs?: unknown } | null)?.alsoKnownAs;

@@ -10,7 +10,8 @@ import {
   type VerifiedSummary,
 } from "../lib/apps";
 import { launch, sandboxOrigin, type OpenTiming } from "../lib/sandbox";
-import { closeTab, getTabs, openTab, setTabInfo, useTabs } from "../lib/tabs";
+import { closeTab, getTabs, openTab, setTabInfo, takeStartPath, useTabs } from "../lib/tabs";
+import { updateApp } from "../lib/apps";
 import { appForLaunch, checkOnOpen } from "../lib/updates";
 
 /** The /apps/:id route: selects (or opens) that app's tab. The app itself
@@ -22,7 +23,10 @@ export function AppRoute() {
     const opening = !getTabs().includes(id);
     openTab(id);
     // Opening an app (not selecting its open tab) checks for an update.
-    if (opening) checkOnOpen(id);
+    if (opening) {
+      checkOnOpen(id);
+      void updateApp(id, { lastOpenedAt: Date.now() });
+    }
   }, [id]);
   return null;
 }
@@ -95,6 +99,7 @@ function AppPane({ id, active }: { id: string; active: boolean }) {
     setIdentity(null);
     const run = takeover;
     setTakeover(false);
+    const startPath = takeStartPath(id);
     return launch(
       frame.current,
       app,
@@ -110,7 +115,7 @@ function AppPane({ id, active }: { id: string; active: boolean }) {
         onHide: () => setLoaded(false),
         onIdentity: setIdentity,
       },
-      { takeover: run },
+      { takeover: run, startPath },
     );
     // `takeover` is read once per launch; a generation bump starts it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -130,6 +135,7 @@ function AppPane({ id, active }: { id: string; active: boolean }) {
       openMs: timing?.ms,
       openPath: timing?.path,
       error: error ?? undefined,
+      temporary: app.temporary === true,
       title: [
         app.name,
         publisherLabel({ ...app, verifiedId: verified?.id }).text,
@@ -183,6 +189,8 @@ function AppPane({ id, active }: { id: string; active: boolean }) {
           ref={frame}
           className={`app-frame${loaded && !error ? " loaded" : ""}`}
           title={app.name}
+          // Share links and the like: apps may copy to the clipboard.
+          allow="clipboard-write"
         />
       )}
     </div>

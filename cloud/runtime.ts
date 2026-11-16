@@ -1,0 +1,142 @@
+// The modules the Worker Loader gets for an app backend: the app's own
+// verified module (app.js) and a small platform module (appos.js) that
+// wraps each declared class. The wrapper gives the class `env.appos`, runs
+// requests with the caller the supervisor verified, and adds the
+// __appos* methods only the supervisor calls (the facet's stub is never
+// handed to anyone else).
+//
+// Bumping RUNTIME_VERSION changes every loader id, so warm isolates with an
+// older wrapper are not reused.
+export const RUNTIME_VERSION = "1";
+export const COMPATIBILITY_DATE = "2026-10-01";
+
+/** Lifecycle and platform names a client may never call over _rpc. */
+export const RESERVED_METHODS = [
+  "constructor",
+  "fetch",
+  "alarm",
+  "webSocketMessage",
+  "webSocketClose",
+  "webSocketError",
+  "onSchedule",
+  "onUpgrade",
+];
+
+/** Source of appos.js. Kept as plain JS: it runs as is in the app's isolate. */
+const RUNTIME = String.raw`
+import { AsyncLocalStorage } from "node:async_hooks";
+import * as app from "./app.js";
+
+const RESERVED = new Set(__RESERVED__);
+const als = new AsyncLocalStorage();
+
+function makeAppos(state) {
+  const platform = () => {
+    if (!state.platform) throw new Error("env.appos is ready once the first request arrives, not in the constructor.");
+    return state.platform;
+  };
+  return Object.freeze({
+    /** { app, user }: the app's DID and the verified user this code acts for now. */
+    get identity() {
+      const info = state.info;
+      if (!info) throw new Error("env.appos.identity is ready once the first request arrives.");
+      const current = als.getStore();
+      return Object.freeze({ app: info.app, user: current?.user ?? info.owner });
+    },
+    /** { kind: "user" | "room", className, name, owner } of this instance. */
+    get instance() {
+      if (!state.info) throw new Error("env.appos.instance is ready once the first request arrives.");
+      return state.info.instance;
+    },
+    /** The version of this backend now running. */
+    get version() {
+      return state.info?.version;
+    },
+    /** The verified caller of the request or call being handled, or undefined. */
+    caller() {
+      return als.getStore();
+    },
+    /** Runs onSchedule(data) after delayMs (or at a Date). Returns its id. */
+    schedule(when, data) {
+      const at = when instanceof Date ? when.getTime() : Date.now() + Number(when);
+      return platform().schedule(at, data === undefined ? null : data);
+    },
+    cancelSchedule(id) {
+      return platform().cancelSchedule(id);
+    },
+    /** Stores a notification for a user of this instance (the owner by default). */
+    notify(message) {
+      return platform().notify(message);
+    },
+    /** Rooms: the owner and members. */
+    members() {
+      return platform().members();
+    },
+  });
+}
+
+function wrap(Base, name) {
+  if (typeof Base !== "function") {
+    throw new Error("The backend's main module does not export class " + name + ".");
+  }
+  return class extends Base {
+    constructor(ctx, env) {
+      const state = { platform: null, info: null };
+      super(ctx, { ...env, appos: makeAppos(state) });
+      Object.defineProperty(this, "__apposState", { value: state });
+    }
+    __apposAttach(platform, info) {
+      this.__apposState.platform = platform;
+      this.__apposState.info = info;
+      return true;
+    }
+    fetch(request) {
+      const user = request.headers.get("x-appos-user") ?? undefined;
+      const handler = super.fetch;
+      if (typeof handler !== "function") return new Response("This backend has no fetch handler.", { status: 501 });
+      return als.run(user ? { user } : undefined, () => handler.call(this, request));
+    }
+    async __apposRpc(method, args, user) {
+      if (typeof method !== "string" || method.startsWith("_") || RESERVED.has(method)) {
+        throw new Error("Method " + method + " can't be called.");
+      }
+      let proto = Object.getPrototypeOf(this);
+      let fn;
+      while (proto && proto !== Object.prototype && !fn) {
+        const d = Object.getOwnPropertyDescriptor(proto, method);
+        if (d && typeof d.value === "function") fn = d.value;
+        proto = Object.getPrototypeOf(proto);
+      }
+      if (!fn) throw new Error("No method " + method + ".");
+      return als.run({ user }, () => fn.apply(this, Array.isArray(args) ? args : []));
+    }
+    async __apposScheduled(id, data) {
+      if (typeof this.onSchedule !== "function") return false;
+      await als.run({ user: this.__apposState.info?.owner, scheduled: id }, () => this.onSchedule(data, { id }));
+      return true;
+    }
+    async __apposUpgrade(from, to) {
+      if (typeof this.onUpgrade === "function") await this.onUpgrade(from, to);
+      return true;
+    }
+    __apposSize() {
+      return this.ctx.storage.sql.databaseSize;
+    }
+  };
+}
+
+__EXPORTS__
+`;
+
+/** The modules for one verified backend. */
+export function backendModules(code: string, classes: string[]): Record<string, { js: string }> {
+  const exports = classes
+    .map((c) => `export const ${c} = wrap(app[${JSON.stringify(c)}], ${JSON.stringify(c)});`)
+    .join("\n");
+  return {
+    "appos.js": {
+      js: RUNTIME.replace("__RESERVED__", JSON.stringify(RESERVED_METHODS)).replace("__EXPORTS__", exports),
+    },
+    "app.js": { js: code },
+  };
+}

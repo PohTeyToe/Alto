@@ -3,9 +3,21 @@
 // fallback, and adds security headers. The dev-only endpoints under
 // /__appos/ (relay, MCP, push, pack, token) don't exist here: they answer 404
 // instead of falling back to index.html.
+//
+// Sign-in: /api/auth/* is aui-auth (assistant-ui accounts, client "appos",
+// aui.json): host-only cookies holding the access and refresh tokens, which
+// page scripts never see. /api/cloud/* goes to the cloud worker's
+// ShellEntry with the person's access token as a bearer, so the cloud
+// verifies who they are itself (docs/backend.md, "Sign-in").
+import { createAuth } from "aui-auth";
+import { resolveEnvironment } from "aui-auth";
+import aui from "../aui.json";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
+  CLOUD?: { fetch(request: Request): Promise<Response> };
+  AUI_ENV?: string;
+  AUI_ISSUER?: string;
 }
 
 const CSP = [
@@ -23,15 +35,63 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+let auth: ReturnType<typeof createAuth> | undefined;
+function authFor(env: Env) {
+  auth ??= createAuth({
+    ...resolveEnvironment(aui, { AUI_ENV: env.AUI_ENV, AUI_ISSUER: env.AUI_ISSUER }),
+    errorPath: "/",
+    afterLogoutPath: "/",
+  });
+  return auth;
+}
+
+function withCookies(res: Response, cookies: string[]): Response {
+  if (cookies.length === 0) return res;
+  const out = new Response(res.body, res);
+  for (const c of cookies) out.headers.append("Set-Cookie", c);
+  return out;
+}
+
+/** /api/cloud/* to the cloud, as the signed-in person (or anonymously). */
+async function cloud(request: Request, env: Env): Promise<Response> {
+  if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
+  const url = new URL(request.url);
+  const write = !["GET", "HEAD"].includes(request.method);
+  // Writes from other origins never act as the person.
+  if (write && request.headers.get("origin") !== url.origin) {
+    return Response.json({ error: "cross-origin" }, { status: 403 });
+  }
+  const { session, setCookies } = await authFor(env).resolve(request);
+  const headers = new Headers();
+  for (const name of ["content-type", "content-length"]) {
+    const v = request.headers.get(name);
+    if (v) headers.set(name, v);
+  }
+  if (session) headers.set("Authorization", `Bearer ${session.accessToken}`);
+  const res = await env.CLOUD.fetch(
+    new Request(url, { method: request.method, headers, body: write ? request.body : undefined }),
+  );
+  return withCookies(new Response(res.body, res), setCookies);
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
-    const res = pathname.startsWith("/__appos/")
-      ? new Response("Not found: this is a hosted build without the dev server.\n", {
-          status: 404,
-          headers: { "Content-Type": "text/plain; charset=utf-8" },
-        })
-      : await env.ASSETS.fetch(request);
+    let res: Response;
+    if (pathname.startsWith("/api/auth/")) {
+      res = (await authFor(env).handle(request)) ?? new Response("Not found\n", { status: 404 });
+    } else if (pathname.startsWith("/api/cloud/")) {
+      res = await cloud(request, env);
+    } else if (pathname.startsWith("/api/")) {
+      res = new Response("Not found\n", { status: 404 });
+    } else if (pathname.startsWith("/__appos/")) {
+      res = new Response("Not found: this is a hosted build without the dev server.\n", {
+        status: 404,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
+    } else {
+      res = await env.ASSETS.fetch(request);
+    }
     const out = new Response(res.body, res);
     const h = out.headers;
     h.set("X-Content-Type-Options", "nosniff");

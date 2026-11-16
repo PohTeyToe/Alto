@@ -1,0 +1,10 @@
+{
+  "name": "appos-cloud",
+  "private": true,
+  "version": "0.1.0",
+  "description": "The appOS cloud client for apps: the user's own instance, shared rooms, share links, versions",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

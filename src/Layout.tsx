@@ -7,6 +7,8 @@ import { DropToInstall } from "./components/DropToInstall";
 import { PwaPrompts } from "./components/PwaPrompts";
 import { closeTab, lastUsedTab, reorderTabs, useTabInfo, useTabs } from "./lib/tabs";
 import { PRODUCT_NAME } from "./name";
+import { updateApp } from "./lib/apps";
+import { AccountButton } from "./components/Account";
 import { AppHost, activeAppId } from "./pages/AppView";
 
 export function Layout() {
@@ -24,6 +26,7 @@ export function Layout() {
           <NavLink to="/docs">Docs</NavLink>
         </nav>
         <AppTabs />
+        <AccountButton />
       </header>
       <main className={`main${inApp ? " in-app" : ""}`}>
         <Outlet />
@@ -118,6 +121,20 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
         <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? id} />
         <span className="app-tab-name">{name}</span>
       </NavLink>
+      {info?.temporary && (
+        <button
+          className="app-tab-install"
+          title={`Add ${name} to your home screen. It keeps its data.`}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            void updateApp(id, { temporary: undefined }, { notify: true });
+          }}
+        >
+          Install
+        </button>
+      )}
       <button
         className="app-tab-close"
         aria-label={`Close ${name}`}

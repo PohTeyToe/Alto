@@ -1,0 +1,135 @@
+// Deploying an app's backend: the cloud runs the same checks the sandbox
+// runs before it stores a bundle (src/lib/swbn/verify.ts), then reads the
+// backend out of the verified bytes. Nothing reaches the Worker Loader that
+// did not pass here.
+import { labelForId, type VerifiedIdentity } from "../src/lib/swbn/identity";
+import { parseSignedBundle } from "../src/lib/swbn/integrity";
+import { compareVersions, parseVersion, readBundleFile, type BackendInfo } from "../src/lib/swbn/manifest";
+import { verifyBundle, VerifyError } from "../src/lib/swbn/verify";
+
+/** A backend module is one bundled ES module; this is its cap. */
+export const MAX_BACKEND_BYTES = 4 * 1024 * 1024;
+/** The cap on a whole signed bundle the cloud stores (same as updates). */
+export const MAX_BUNDLE_BYTES = 32 * 1024 * 1024;
+
+/** What the registry keeps about the deployed version of an app. */
+export interface Deployed {
+  did: string;
+  label: string;
+  /** SHA-512 of the inner .wbn, hex: the bundle's id everywhere in the cloud. */
+  bundleHash: string;
+  version: string;
+  /** The highest version ever deployed (never goes down). */
+  highest: string;
+  identity: VerifiedIdentity;
+  backend: BackendInfo;
+  /** appos.update of this version: the feed the host reads for upgrades. */
+  update?: string;
+  network: "none" | string[];
+  /** SHA-256 of the backend module text, hex; checked again before it runs. */
+  codeHash: string;
+  deployedAt: number;
+}
+
+export interface DeployResult {
+  record: Deployed;
+  code: string;
+  /** The .swbn as uploaded, for serving by hash. */
+  swbn: Uint8Array;
+}
+
+export class DeployError extends Error {
+  constructor(
+    message: string,
+    readonly code = "deploy",
+    readonly status = 400,
+  ) {
+    super(message);
+  }
+}
+
+export async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", bytes as BufferSource);
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Verifies a signed bundle for deployment over `previous` (the deployed
+ * version, if any): integrity block and every signature, appos.did ===
+ * webBundleId, label(DID), the DID's current keys with the deployed keys
+ * pinned (no takeover in the cloud), and a version not lower than the
+ * highest deployed. The bundle must declare a well-formed appos.backend
+ * whose main module exists.
+ */
+export async function verifyDeploy(
+  bytes: Uint8Array,
+  previous: Deployed | undefined,
+  { fetcher, now = Date.now() }: { fetcher?: (url: string) => Promise<Response>; now?: number } = {},
+): Promise<DeployResult> {
+  if (bytes.length > MAX_BUNDLE_BYTES) throw new DeployError("The bundle is over 32 MB.", "too-big", 413);
+  let did: string;
+  try {
+    did = parseSignedBundle(bytes).webBundleId;
+  } catch (e) {
+    throw new DeployError(e instanceof Error ? e.message : String(e), "unsigned");
+  }
+  if (previous && previous.did !== did) throw new DeployError(`This bundle is ${did}, not ${previous.did}.`, "wrong-app");
+  let label: string;
+  try {
+    label = await labelForId(did);
+  } catch {
+    throw new DeployError(`"${did}" is not a supported DID.`, "identity");
+  }
+  let verified;
+  try {
+    verified = await verifyBundle(bytes, label, {
+      previous: previous?.identity,
+      highest: previous?.highest,
+      fetcher,
+    });
+  } catch (e) {
+    const code = e instanceof VerifyError ? e.code : ((e as { code?: string }).code ?? "verify");
+    throw new DeployError(e instanceof Error ? e.message : String(e), code, code === "rollback" ? 409 : 400);
+  }
+  const { manifest } = verified;
+  if (manifest.backendError) throw new DeployError(manifest.backendError, "backend");
+  if (!manifest.backend) throw new DeployError("This app declares no appos.backend.", "no-backend");
+  const minClient = manifest.backend.minClient;
+  if (minClient !== undefined && !parseVersion(minClient)) {
+    throw new DeployError(`appos.backend.minClient "${minClient}" is not like 1.2.3.`, "backend");
+  }
+  const file = readBundleFile(verified.inner, `/${manifest.backend.main}`);
+  if (!file) throw new DeployError(`The bundle has no ${manifest.backend.main}.`, "backend");
+  if (file.length > MAX_BACKEND_BYTES) throw new DeployError("The backend module is over 4 MB.", "too-big", 413);
+  let code: string;
+  try {
+    code = new TextDecoder("utf-8", { fatal: true }).decode(file);
+  } catch {
+    throw new DeployError(`${manifest.backend.main} is not UTF-8 text.`, "backend");
+  }
+  return {
+    record: {
+      did,
+      label,
+      bundleHash: verified.bundleHash,
+      version: verified.version,
+      highest: verified.highest,
+      identity: verified.identity,
+      backend: manifest.backend,
+      ...(manifest.update ? { update: manifest.update } : {}),
+      network: manifest.network ?? "none",
+      codeHash: await sha256Hex(file),
+      deployedAt: now,
+    },
+    code,
+    swbn: bytes,
+  };
+}
+
+/** a < b for manifest versions (missing counts as 0). */
+export function versionLess(a: string | undefined, b: string | undefined): boolean {
+  const x = parseVersion(a ?? "0");
+  const y = parseVersion(b ?? "0");
+  if (!x || !y) return false;
+  return compareVersions(x, y) < 0;
+}

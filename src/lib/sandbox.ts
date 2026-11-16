@@ -1,5 +1,57 @@
-import { sha256Hex, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
+import { getApp, sha256Hex, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
+import {
+  CloudError,
+  appToken,
+  bundleHash,
+  ensureUploaded,
+  fetchCloudBundle,
+  loadAccount,
+  shareLink,
+  signIn,
+} from "./cloud";
 import { logFromMessage, markRunning, pushLog } from "./logs";
+import { installVerifiedUpdate } from "./updates";
+
+/** Where each app was opened from, when it was a share link: sign-in comes back there. */
+export const launchLinks = new Map<string, string>();
+
+/** What the appos-cloud SDK in an app's frame asks its shell. */
+async function cloudRequest(app: InstalledApp, msg: Record<string, unknown>): Promise<Record<string, unknown>> {
+  // The newest copy: an update may have replaced the bundle since launch.
+  const current = (await getApp(app.id)) ?? app;
+  const did = current.bundleId;
+  switch (msg.type) {
+    case "appos:hello":
+      return { did, version: current.version ?? "0", hash: await bundleHash(current.bundle) };
+    case "appos:cloud-token": {
+      const acct = await loadAccount();
+      if (acct.status === "unavailable") throw new CloudError("unavailable", "The appOS cloud is not available on this dashboard.");
+      if (acct.status !== "signed-in") throw new CloudError("signed-out", "Sign in with assistant-ui first.");
+      await ensureUploaded(did, current.bundle);
+      const t = await appToken(did, msg.fresh === true);
+      return { token: t.token, exp: t.exp, user: t.user, did };
+    }
+    case "appos:share-link": {
+      const room = typeof msg.room === "string" ? msg.room : "";
+      const key = typeof msg.key === "string" ? msg.key : "";
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(room) || !/^[A-Za-z0-9_-]{16,64}$/.test(key)) {
+        throw new CloudError("bad-request", "share-link needs a room and its key.");
+      }
+      return { url: shareLink(did, room, await bundleHash(current.bundle), key) };
+    }
+    case "appos:sign-in":
+      signIn(launchLinks.get(app.id) ?? `/apps/${app.id}`);
+      return {};
+    case "appos:update-from-cloud": {
+      const hash = typeof msg.hash === "string" ? msg.hash : "";
+      if (!/^[0-9a-f]{128}$/.test(hash)) throw new CloudError("bad-request", "update-from-cloud needs a hash.");
+      const result = await installVerifiedUpdate(app.id, await fetchCloudBundle(did, hash));
+      if (result.status !== "updated") throw new CloudError("update-failed", result.error ?? "The update did not install.");
+      return { version: result.version };
+    }
+  }
+  throw new CloudError("unknown", "Unknown request.");
+}
 
 export const SANDBOX_FLAGS =
   "allow-scripts allow-same-origin allow-forms allow-popups";
@@ -199,6 +251,24 @@ export function launch(
       case "appos:location":
         if (typeof data.path === "string") onLocation?.(data.path);
         break;
+      case "appos:hello":
+      case "appos:cloud-token":
+      case "appos:share-link":
+      case "appos:sign-in":
+      case "appos:update-from-cloud": {
+        // The appos-cloud SDK in the frame (packages/appos-cloud). Answers go
+        // to this app's own origin only.
+        const msg = event.data as { type: string; id?: unknown } & Record<string, unknown>;
+        const reply = (body: Record<string, unknown>) =>
+          post({ type: `${msg.type}:reply`, id: typeof msg.id === "string" ? msg.id : "", ...body });
+        void cloudRequest(app, msg).then(reply, (e: unknown) =>
+          reply({
+            error: (e as { code?: string })?.code ?? "error",
+            message: e instanceof Error ? e.message : String(e),
+          }),
+        );
+        break;
+      }
     }
   };
   window.addEventListener("message", onMessage);

@@ -103,6 +103,19 @@ export interface TabInfo {
   openMs?: number;
   openPath?: string;
   error?: string;
+  /** Opened from a share link, not installed: the tab offers Install. */
+  temporary?: boolean;
+}
+
+/** Where a tab's next launch lands instead of the app's start page (share links). */
+const startPaths = new Map<string, string>();
+export function setStartPath(id: string, path: string) {
+  startPaths.set(id, path);
+}
+export function takeStartPath(id: string): string | undefined {
+  const p = startPaths.get(id);
+  startPaths.delete(id);
+  return p;
 }
 
 const infos = new Map<string, TabInfo>();

@@ -12,7 +12,7 @@ import {
   writeBundle,
   writeIdentity,
 } from "./store";
-import { identitySummary, verifyBundle, verifyStored } from "./verify";
+import { identitySummary, verifyBundle, verifyStored } from "../../src/lib/swbn/verify";
 
 // Protocol with the appOS parent:
 //   boot   -> parent  appos:ready

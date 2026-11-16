@@ -1,0 +1,1048 @@
+// appOS cloud: runs app backends that signed bundles carry, one supervised
+// instance per user (or per shared room), each with its own SQLite.
+// Design and rules: docs/backend.md.
+//
+// The worker has no public route. Two callers reach it over service bindings:
+//   AppEntry    the sandbox worker, for /__appos/cloud/* on an app's origin
+//               (requests from the app's frame, with an app token)
+//   ShellEntry  the dashboard worker, for /api/cloud/* on the dashboard
+//               (token minting, bundle upload and download, notifications),
+//               with the person's assistant-ui access token when signed in
+//
+// Durable Objects:
+//   AppRunner   the supervisor of one instance; the app's class runs inside
+//               it as a facet (Worker Loader + ctx.facets) with its own SQLite
+//   AppStore    one per app DID: verified bundles by hash, room quotas
+//   KeyStore    one: the platform key that signs app tokens
+//   Inbox       one per user: notifications apps sent them
+import { DurableObject, WorkerEntrypoint, type DurableObjectState, type FacetStub } from "cloudflare:workers";
+import { createVerifier } from "aui-auth/verify";
+import { fetchDidDocument } from "../sandbox/api";
+import {
+  checkIdentity,
+  IdentityError,
+  KeysChangedError,
+  labelForId,
+  parseDid,
+  updateFeedsFromDidDocument,
+} from "../src/lib/swbn/identity";
+import { BUNDLE_MAX_BYTES, MANIFEST_MAX_BYTES, checkUpdateUrl, parseUpdateManifest } from "../src/lib/swbn/updates";
+import { DeployError, MAX_BUNDLE_BYTES, sha256Hex, verifyDeploy, versionLess, type Deployed } from "./deploy";
+import {
+  APP_PROTOCOL,
+  BEARER_PROTOCOL,
+  CLOUD_PREFIX,
+  OriginError,
+  bearerOf,
+  checkOrigin,
+  instanceName,
+  parseTarget,
+  type Target,
+} from "./routing";
+import { COMPATIBILITY_DATE, RUNTIME_VERSION, backendModules } from "./runtime";
+import {
+  TOKEN_LIFETIME_S,
+  TokenError,
+  generatePlatformKey,
+  importSigningKey,
+  importVerifyingKey,
+  mintAppToken,
+  verifyAppToken,
+  type SigningKey,
+  type VerifyingKey,
+} from "./token";
+
+export interface Env {
+  LOADER: WorkerLoader;
+  /** "production" | "dev" | "test". */
+  APPOS_ENV: string;
+  /** The accounts origin whose access tokens the shell presents. */
+  AUI_ISSUER: string;
+  /** The dashboard's resource, urn:aui:<client id>. */
+  AUI_AUDIENCE: string;
+  /**
+   * Tests only: every public fetch the cloud makes (DID documents, update
+   * feeds, bundles) goes to `${APPOS_TEST_FETCH}/fetch?url=…` instead.
+   * Refused in production.
+   */
+  APPOS_TEST_FETCH?: string;
+}
+
+// --- Limits (docs/backend.md, "Quotas")
+export const LIMITS = {
+  /** Request bodies from app frames. */
+  requestBytes: 1024 * 1024,
+  /** Rooms one user may own per app. */
+  roomsPerUser: 50,
+  /** Bundles the cloud keeps per app. */
+  bundlesPerApp: 50,
+  /** A facet's SQLite; writes are refused above it. */
+  storageBytes: 64 * 1024 * 1024,
+  /** Per invocation of app code. */
+  cpuMs: 5000,
+  subRequests: 50,
+  /** Pending schedules per instance. */
+  schedules: 100,
+  scheduleDataBytes: 16 * 1024,
+  /** Notifications per instance per hour. */
+  notifyPerHour: 30,
+  membersPerRoom: 100,
+} as const;
+
+const NO_STORE = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+
+function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", ...NO_STORE, ...headers },
+  });
+}
+
+function fail(error: string, message: string, status: number, extra: Record<string, unknown> = {}): Response {
+  return json({ error, message, ...extra }, status);
+}
+
+function log(event: string, fields: Record<string, unknown>) {
+  console.log(JSON.stringify({ src: "appos-cloud", event, ...fields }));
+}
+
+/** fetch for public URLs, rewritten to the test server in tests. */
+function publicFetch(env: Env): (url: string, init?: RequestInit) => Promise<Response> {
+  const test = env.APPOS_TEST_FETCH;
+  if (test && env.APPOS_ENV === "production") throw new Error("APPOS_TEST_FETCH is set in production");
+  return test ? (url, init) => fetch(`${test}/fetch?url=${encodeURIComponent(url)}`, init) : (url, init) => fetch(url, init);
+}
+
+/** The DID resolver the shared verification code uses (/__appos/did?id=…). */
+function didFetcher(env: Env) {
+  const pf = publicFetch(env);
+  return (u: string) => fetchDidDocument(new URL(u, "https://cloud.invalid"), pf);
+}
+
+/** Reads at most `max` bytes; undefined if the body is bigger. */
+async function readCapped(body: ReadableStream<Uint8Array> | null, max: number, declared?: string | null) {
+  if (Number(declared) > max) return undefined;
+  if (!body) return new Uint8Array();
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > max) {
+      await reader.cancel().catch(() => {});
+      return undefined;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.length;
+  }
+  return out;
+}
+
+/** GETs a public https URL: no redirects, capped, timed out. */
+async function getPublic(env: Env, raw: string, max: number, timeoutMs: number): Promise<Uint8Array> {
+  const url = checkUpdateUrl(raw);
+  if (typeof url === "string") throw new Error(url);
+  const res = await publicFetch(env)(url.href, { redirect: "manual", signal: AbortSignal.timeout(timeoutMs) });
+  if (res.status >= 300 && res.status < 400) throw new Error(`${url.href} redirects; redirects are not followed`);
+  if (!res.ok) throw new Error(`${url.host} answered ${res.status}`);
+  const bytes = await readCapped(res.body, max, res.headers.get("content-length"));
+  if (!bytes) throw new Error(`${url.href} is too big`);
+  return bytes;
+}
+
+// --- Platform key
+
+let keyCache: Promise<{ signing: SigningKey; verifying: VerifyingKey }> | undefined;
+
+export class KeyStore extends DurableObject<Env> {
+  async key(): Promise<{ kid: string; privateJwk: JsonWebKey; publicJwk: JsonWebKey }> {
+    const kv = this.ctx.storage.kv;
+    let k = kv.get<{ kid: string; privateJwk: JsonWebKey; publicJwk: JsonWebKey }>("key");
+    if (!k) {
+      k = await generatePlatformKey();
+      kv.put("key", k);
+      log("platform-key", { kid: k.kid });
+    }
+    return k;
+  }
+}
+
+function platformKeys(exports: any) {
+  keyCache ??= (async () => {
+    const k = await exports.KeyStore.getByName("platform").key();
+    return {
+      signing: await importSigningKey(k.kid, k.privateJwk),
+      verifying: await importVerifyingKey(k.kid, k.publicJwk),
+    };
+  })().catch((e) => {
+    keyCache = undefined;
+    throw e;
+  });
+  return keyCache;
+}
+
+// --- AppStore: verified bundles of one app, by hash
+
+const CHUNK = 1024 * 1024;
+
+export class AppStore extends DurableObject<Env> {
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    const sql = ctx.storage.sql;
+    sql.exec(`CREATE TABLE IF NOT EXISTS bundles (hash TEXT PRIMARY KEY, version TEXT, record TEXT, created INTEGER)`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS chunks (hash TEXT, kind TEXT, idx INTEGER, data BLOB, PRIMARY KEY (hash, kind, idx))`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS rooms (class TEXT, name TEXT, owner TEXT, PRIMARY KEY (class, name))`);
+  }
+
+  #write(hash: string, kind: string, bytes: Uint8Array) {
+    for (let i = 0; i * CHUNK < bytes.length || i === 0; i++) {
+      this.ctx.storage.sql.exec(
+        `INSERT OR REPLACE INTO chunks (hash, kind, idx, data) VALUES (?, ?, ?, ?)`,
+        hash,
+        kind,
+        i,
+        bytes.subarray(i * CHUNK, (i + 1) * CHUNK),
+      );
+    }
+  }
+
+  #read(hash: string, kind: string): Uint8Array | undefined {
+    const rows = this.ctx.storage.sql
+      .exec(`SELECT data FROM chunks WHERE hash = ? AND kind = ? ORDER BY idx`, hash, kind)
+      .toArray();
+    if (rows.length === 0) return undefined;
+    const parts = rows.map((r) => new Uint8Array(r.data as ArrayBuffer));
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) {
+      out.set(p, at);
+      at += p.length;
+    }
+    return out;
+  }
+
+  /** The record of a stored bundle (no code), or null. */
+  get(hash: string): Deployed | null {
+    const row = this.ctx.storage.sql.exec(`SELECT record FROM bundles WHERE hash = ?`, hash).toArray()[0];
+    return row ? (JSON.parse(row.record as string) as Deployed) : null;
+  }
+
+  /** A stored bundle's backend code and record. */
+  code(hash: string): { record: Deployed; code: string } | null {
+    const record = this.get(hash);
+    const code = record && this.#read(hash, "code");
+    return record && code ? { record, code: new TextDecoder().decode(code) } : null;
+  }
+
+  /**
+   * Verifies a signed bundle (sandbox rules, with the DID's keys as they are
+   * now) and stores it by the SHA-512 of its inner .wbn. Storing changes no
+   * instance: each instance decides on its own upgrades (AppRunner).
+   */
+  async put(bytes: Uint8Array, did: string): Promise<Deployed> {
+    const result = await verifyDeploy(bytes, undefined, { fetcher: didFetcher(this.env) });
+    if (result.record.did !== did) throw new DeployError(`This bundle is ${result.record.did}, not ${did}.`, "wrong-app");
+    const existing = this.get(result.record.bundleHash);
+    if (existing) return existing;
+    const count = this.ctx.storage.sql.exec(`SELECT count(*) AS n FROM bundles`).one().n as number;
+    if (count >= LIMITS.bundlesPerApp) {
+      throw new DeployError(`The cloud keeps at most ${LIMITS.bundlesPerApp} versions of an app.`, "quota", 507);
+    }
+    const { record } = result;
+    this.#write(record.bundleHash, "code", new TextEncoder().encode(result.code));
+    this.#write(record.bundleHash, "swbn", result.swbn);
+    this.ctx.storage.sql.exec(
+      `INSERT INTO bundles (hash, version, record, created) VALUES (?, ?, ?, ?)`,
+      record.bundleHash,
+      record.version,
+      JSON.stringify(record),
+      Date.now(),
+    );
+    log("bundle-stored", { app: did, hash: record.bundleHash.slice(0, 16), version: record.version });
+    return record;
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    const did = url.searchParams.get("did") ?? "";
+    if (request.method === "POST" && url.pathname === "/put") {
+      const bytes = await readCapped(request.body, MAX_BUNDLE_BYTES, request.headers.get("content-length"));
+      if (!bytes) return fail("too-big", "The bundle is over 32 MB.", 413);
+      try {
+        const record = await this.put(bytes, did);
+        return json({ hash: record.bundleHash, version: record.version });
+      } catch (e) {
+        if (e instanceof DeployError) return fail(e.code, e.message, e.status);
+        return fail("deploy", e instanceof Error ? e.message : String(e), 400);
+      }
+    }
+    if (request.method === "GET" && url.pathname === "/swbn") {
+      const hash = url.searchParams.get("hash") ?? "";
+      const bytes = this.get(hash) && this.#read(hash, "swbn");
+      if (!bytes) return fail("not-found", "This cloud has no bundle with that hash.", 404);
+      return new Response(bytes as BodyInit, {
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "Content-Disposition": "attachment",
+          "Content-Security-Policy": "default-src 'none'; sandbox",
+          // Content-addressed: the same hash is always the same bytes.
+          "Cache-Control": "public, max-age=31536000, immutable",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
+    return fail("not-found", "Not found", 404);
+  }
+
+  /** Records a new room's owner; false over the per-user quota. */
+  claimRoom(className: string, name: string, owner: string): boolean {
+    const sql = this.ctx.storage.sql;
+    const held = sql.exec(`SELECT owner FROM rooms WHERE class = ? AND name = ?`, className, name).toArray()[0];
+    if (held) return held.owner === owner;
+    const n = sql.exec(`SELECT count(*) AS n FROM rooms WHERE owner = ?`, owner).one().n as number;
+    if (n >= LIMITS.roomsPerUser) return false;
+    sql.exec(`INSERT INTO rooms (class, name, owner) VALUES (?, ?, ?)`, className, name, owner);
+    return true;
+  }
+}
+
+// --- Inbox: notifications for one user (Web Push is a follow-up)
+
+export interface Notice {
+  app: string;
+  instance: string;
+  title: string;
+  body?: string;
+  at: number;
+}
+
+export class Inbox extends DurableObject<Env> {
+  add(n: Notice) {
+    const list = [n, ...(this.ctx.storage.kv.get<Notice[]>("list") ?? [])].slice(0, 100);
+    this.ctx.storage.kv.put("list", list);
+  }
+  list(): Notice[] {
+    return this.ctx.storage.kv.get<Notice[]>("list") ?? [];
+  }
+  clear() {
+    this.ctx.storage.kv.put("list", []);
+  }
+}
+
+// --- What app code may reach
+
+/** globalOutbound for apps that declare hosts: https to those hosts only. */
+export class Gateway extends WorkerEntrypoint<Env> {
+  async fetch(request: Request): Promise<Response> {
+    const { allow, app } = this.ctx.props as { allow: string[]; app: string };
+    const url = new URL(request.url);
+    if (url.protocol !== "https:" || url.port !== "" || !allow.includes(url.hostname)) {
+      log("egress-blocked", { app, host: url.hostname });
+      return new Response(`appOS: ${url.host} is not in this app's appos.network.`, { status: 403 });
+    }
+    // Redirects come back to the app, whose next fetch passes here again.
+    return fetch(new Request(request, { redirect: "manual" }));
+  }
+}
+
+/** Collects app code's console output into Workers Logs. */
+export class Tail extends WorkerEntrypoint<Env> {
+  async tail(events: { logs?: { level: string; message: unknown }[]; exceptions?: { message: string }[] }[]) {
+    const { app } = this.ctx.props as { app: string };
+    for (const e of events) {
+      for (const l of e.logs ?? []) log("app-log", { app, level: l.level, message: l.message });
+      for (const x of e.exceptions ?? []) log("app-exception", { app, message: x.message });
+    }
+  }
+}
+
+/** env.appos's link back to its instance: props name the instance, so app code can't name another. */
+export class InstanceApi extends WorkerEntrypoint<Env> {
+  #runner() {
+    return this.ctx.exports.AppRunner.getByName((this.ctx.props as { name: string }).name);
+  }
+  schedule(at: number, data: unknown) {
+    return this.#runner().platformSchedule(at, data);
+  }
+  cancelSchedule(id: string) {
+    return this.#runner().platformCancel(id);
+  }
+  notify(message: unknown) {
+    return this.#runner().platformNotify(message);
+  }
+  members() {
+    return this.#runner().platformMembers();
+  }
+}
+
+// --- AppRunner: the supervisor of one instance
+
+/** What AppEntry tells the supervisor about a request it verified. */
+export interface Call {
+  app: string;
+  label: string;
+  user: string;
+  target: Exclude<Target, { kind: "whoami" }>;
+  client: { version?: string; hash?: string };
+}
+
+interface Meta {
+  kind: "user" | "room";
+  app: string;
+  className: string;
+  name?: string;
+  owner: string;
+  created: number;
+}
+
+interface Pending {
+  hash: string;
+  version: string;
+  by: string;
+  at: number;
+  denied?: boolean;
+}
+
+type Gate =
+  | { ok: true }
+  | { ok: false; response: Response };
+
+export class AppRunner extends DurableObject<Env> {
+  #facetHash?: string;
+  #attached = false;
+  #writes = 0;
+  #feedChecked = new Map<string, number>();
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS schedules (id TEXT PRIMARY KEY, at INTEGER, data TEXT)`);
+  }
+
+  get #kv() {
+    return this.ctx.storage.kv;
+  }
+  #meta() {
+    return this.#kv.get<Meta>("meta");
+  }
+  #running() {
+    return this.#kv.get<Deployed>("running");
+  }
+  #members() {
+    return this.#kv.get<string[]>("members") ?? [];
+  }
+  #store(app: string) {
+    return this.ctx.exports.AppStore.getByName(app);
+  }
+  #name() {
+    const m = this.#meta()!;
+    return m.kind === "user"
+      ? ["user", m.app, m.className, m.owner].join("\n")
+      : ["room", m.app, m.className, m.name].join("\n");
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const started = Date.now();
+    let call: Call;
+    try {
+      call = JSON.parse(request.headers.get("x-appos-call") ?? "");
+    } catch {
+      return fail("bad-call", "Missing call.", 400);
+    }
+    const res = await this.#handle(request, call).catch((e) => {
+      log("runner-error", { app: call.app, message: e instanceof Error ? e.stack : String(e) });
+      return fail("backend-error", e instanceof Error ? e.message : String(e), 500);
+    });
+    log("request", {
+      app: call.app,
+      kind: call.target.kind,
+      class: call.target.className,
+      call: call.target.call ?? "fetch",
+      status: res.status,
+      ms: Date.now() - started,
+    });
+    return res;
+  }
+
+  async #handle(request: Request, call: Call): Promise<Response> {
+    const { target, user } = call;
+    let meta = this.#meta();
+    if (!meta) {
+      if (target.kind === "room") {
+        if (target.call === "_join") return fail("no-room", "This room does not exist.", 404);
+        const ok = await this.#store(call.app).claimRoom(target.className, target.name, user);
+        if (!ok) return fail("quota", `You can own at most ${LIMITS.roomsPerUser} rooms in this app.`, 429);
+      }
+      meta = {
+        kind: target.kind,
+        app: call.app,
+        className: target.className,
+        ...(target.kind === "room" ? { name: target.name } : {}),
+        owner: user,
+        created: Date.now(),
+      };
+      this.#kv.put("meta", meta);
+    }
+    if (meta.app !== call.app || meta.className !== target.className) return fail("bad-call", "Instance mismatch.", 400);
+    const isOwner = meta.owner === user;
+    if (meta.kind === "user" && !isOwner) return fail("forbidden", "This is another user's instance.", 403);
+    const isMember = isOwner || this.#members().includes(user);
+
+    if (target.call === "_join") return this.#join(request, user, isMember);
+    if (!isMember) return fail("not-member", "You are not a member of this room. Ask for a share link.", 403);
+
+    switch (target.call) {
+      case "_members":
+        return this.#membersCall(request, meta, isOwner);
+      case "_invite":
+        return this.#invite(request, meta, isOwner);
+      case "_info":
+        return json(this.#info(meta, user));
+      case "_upgrade":
+        return this.#upgradeCall(request, meta, isOwner);
+    }
+
+    const gate = await this.#gate(call, meta, isOwner);
+    if (!gate.ok) return gate.response;
+
+    if (request.method !== "GET" && request.method !== "HEAD" && (await this.#overQuota())) {
+      return fail("storage-full", `This instance is over its ${LIMITS.storageBytes >> 20} MB storage quota.`, 507);
+    }
+    const facet = await this.#facet();
+    if (target.call === "_rpc") {
+      const body = (await request.json().catch(() => null)) as { method?: unknown; args?: unknown } | null;
+      if (!body || typeof body.method !== "string") return fail("bad-rpc", "Send { method, args }.", 400);
+      try {
+        const result = await facet.__apposRpc(body.method, Array.isArray(body.args) ? body.args : [], user);
+        return json({ result: result === undefined ? null : result });
+      } catch (e) {
+        return fail("rpc-error", e instanceof Error ? e.message : String(e), 400);
+      }
+    }
+    const url = new URL(request.url);
+    url.pathname = target.path;
+    const headers = new Headers(request.headers);
+    headers.delete("x-appos-call");
+    headers.set("x-appos-user", user);
+    return facet.fetch(new Request(url, { method: request.method, headers, body: request.body, redirect: "manual" }));
+  }
+
+  #info(meta: Meta, user: string) {
+    const running = this.#running();
+    const pending = this.#kv.get<Pending>("pending");
+    const isOwner = meta.owner === user;
+    return {
+      kind: meta.kind,
+      className: meta.className,
+      name: meta.name,
+      owner: meta.owner,
+      isOwner,
+      members: meta.kind === "room" ? this.#members() : undefined,
+      running: running && { version: running.version, hash: running.bundleHash },
+      pending: pending && { version: pending.version, hash: pending.hash, by: pending.by, denied: pending.denied === true },
+    };
+  }
+
+  // --- Version gate and upgrades
+
+  /**
+   * Decides which backend version serves this client (docs/backend.md,
+   * "Versions"): the first client's bundle starts the instance; a newer
+   * client upgrades it only if the running version's own feed lists that
+   * version, or the owner approves (a user's own instance: implicitly).
+   */
+  async #gate(call: Call, meta: Meta, isOwner: boolean): Promise<Gate> {
+    const { version, hash } = call.client;
+    if (!version || !hash) {
+      return { ok: false, response: fail("client-version", "Send x-appos-client-version and x-appos-client-hash.", 400) };
+    }
+    let running = this.#running();
+    const store = this.#store(call.app);
+    if (!running) {
+      const record: Deployed | null = await store.get(hash);
+      if (!record) {
+        return { ok: false, response: fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash }) };
+      }
+      this.#kv.put("running", record);
+      log("instance-started", { app: call.app, version: record.version });
+      return { ok: true };
+    }
+    if (hash !== running.bundleHash && versionLess(running.version, version)) {
+      const pending = this.#kv.get<Pending>("pending");
+      const upgraded =
+        (await this.#upgradeFromFeed(running, version, hash).catch((e) => {
+          log("feed-error", { app: call.app, message: e instanceof Error ? e.message : String(e) });
+          return false;
+        })) ||
+        // A user's own instance: their newer client is the owner's approval.
+        (meta.kind === "user" && (await this.#upgradeTo(hash, "owner")));
+      if (!upgraded) {
+        if (!pending || pending.hash !== hash) {
+          if (!(await store.get(hash))) {
+            return { ok: false, response: fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash }) };
+          }
+          this.#kv.put("pending", { hash, version, by: call.user, at: Date.now() } satisfies Pending);
+        }
+        const now = this.#kv.get<Pending>("pending")!;
+        return {
+          ok: false,
+          response: fail(
+            now.denied ? "upgrade-denied" : "upgrade-pending",
+            now.denied
+              ? `This room runs ${running.version}; its owner declined ${version}.`
+              : `This room runs ${running.version}; the room owner must approve ${version}.`,
+            409,
+            { running: running.version, requested: version, canApprove: isOwner },
+          ),
+        };
+      }
+      running = this.#running()!;
+    }
+    const min = running.backend.minClient;
+    if (min && versionLess(version, min)) {
+      return {
+        ok: false,
+        response: fail("update-required", `Update to ${running.version} to join: this backend needs ${min} or newer.`, 426, {
+          version: running.version,
+          hash: running.bundleHash,
+        }),
+      };
+    }
+    return { ok: true };
+  }
+
+  /** The feeds the running version trusts: its own appos.update and the DID document's AppOSUpdates entries. */
+  async #feeds(running: Deployed): Promise<string[]> {
+    const feeds = running.update ? [running.update] : [];
+    const did = parseDid(running.did);
+    if (did && did.method !== "key") {
+      const res = await didFetcher(this.env)(`/__appos/did?id=${encodeURIComponent(did.id)}`);
+      if (res.ok) feeds.push(...updateFeedsFromDidDocument(await res.json(), did.id));
+    }
+    return [...new Set(feeds)];
+  }
+
+  /** Upgrades if a trusted feed lists `version`. The host reads the feed itself. */
+  async #upgradeFromFeed(running: Deployed, version: string, clientHash: string): Promise<boolean> {
+    const key = `${running.bundleHash}:${version}`;
+    if ((this.#feedChecked.get(key) ?? 0) > Date.now() - 60_000) return false;
+    this.#feedChecked.set(key, Date.now());
+    for (const feed of await this.#feeds(running)) {
+      const entries = parseUpdateManifest(
+        JSON.parse(new TextDecoder().decode(await getPublic(this.env, feed, MANIFEST_MAX_BYTES, 10_000))),
+        feed,
+      );
+      const entry = entries.find((e) => e.version === version);
+      if (!entry) continue;
+      const store = this.#store(running.did);
+      let hash: string;
+      if (entry.hash && entry.hash === clientHash && (await store.get(clientHash))) {
+        hash = clientHash;
+      } else {
+        // Fetch the listed bundle; AppStore.put verifies it.
+        const bytes = await getPublic(this.env, entry.src, BUNDLE_MAX_BYTES, 60_000);
+        const res: Response = await store.fetch(
+          new Request(`https://store/put?did=${encodeURIComponent(running.did)}`, { method: "POST", body: bytes }),
+        );
+        const out = (await res.json()) as { hash?: string; version?: string; message?: string };
+        if (!res.ok || !out.hash) throw new Error(`the feed's bundle was refused: ${out.message}`);
+        if (out.version !== entry.version) throw new Error(`the feed lists ${entry.version} but its bundle is ${out.version}`);
+        if (entry.hash && entry.hash !== out.hash) throw new Error("the feed's hash does not match its bundle");
+        hash = out.hash;
+      }
+      return this.#upgradeTo(hash, `feed ${feed}`);
+    }
+    return false;
+  }
+
+  /**
+   * Switches the instance to a stored bundle: the DID's current keys must
+   * include a signer the instance already trusts (pinned, or endorsed by a
+   * pinned key), and the version must be higher. Then onUpgrade runs.
+   */
+  async #upgradeTo(hash: string, reason: string): Promise<boolean> {
+    const running = this.#running()!;
+    const record: Deployed | null = await this.#store(running.did).get(hash);
+    if (!record || !versionLess(running.highest, record.version)) return false;
+    let identity;
+    try {
+      identity = await checkIdentity(record.did, record.identity.signers, record.label, {
+        previous: running.identity,
+        fetcher: didFetcher(this.env),
+      });
+    } catch (e) {
+      if (e instanceof KeysChangedError || e instanceof IdentityError) {
+        log("upgrade-refused", { app: record.did, version: record.version, message: e.message });
+        return false;
+      }
+      throw e;
+    }
+    const next: Deployed = { ...record, identity, highest: record.version };
+    this.#kv.put("running", next);
+    this.#kv.delete("pending");
+    log("upgraded", { app: record.did, from: running.version, to: record.version, reason });
+    const facet = await this.#facet();
+    await facet.__apposUpgrade(running.version, record.version);
+    return true;
+  }
+
+  async #upgradeCall(request: Request, meta: Meta, isOwner: boolean): Promise<Response> {
+    const pending = this.#kv.get<Pending>("pending");
+    if (request.method === "GET") return json(this.#info(meta, meta.owner).pending ?? null);
+    if (request.method !== "POST") return fail("method", "GET or POST.", 405);
+    if (!isOwner) return fail("forbidden", "Only the room owner can approve updates.", 403);
+    if (!pending) return fail("none", "No update is waiting.", 404);
+    const body = (await request.json().catch(() => null)) as { approve?: unknown } | null;
+    if (body?.approve === true) {
+      const ok = await this.#upgradeTo(pending.hash, "approved");
+      if (!ok) return fail("upgrade-refused", "That version can't run here: its keys or version don't follow from the running one.", 409);
+      return json({ upgraded: true, version: pending.version });
+    }
+    this.#kv.put("pending", { ...pending, denied: true });
+    log("upgrade-denied", { app: meta.app, version: pending.version });
+    return json({ upgraded: false });
+  }
+
+  // --- The facet
+
+  async #facet(): Promise<FacetStub> {
+    const running = this.#running()!;
+    const meta = this.#meta()!;
+    if (this.#facetHash && this.#facetHash !== running.bundleHash) {
+      this.ctx.facets.abort("app", new Error("upgraded"));
+      this.#attached = false;
+    }
+    this.#facetHash = running.bundleHash;
+    const facet = this.ctx.facets.get("app", async () => {
+      const worker = this.env.LOADER.get(`appos:${RUNTIME_VERSION}:${running.bundleHash}`, async () => {
+        const stored: { record: Deployed; code: string } | null = await this.#store(running.did).code(running.bundleHash);
+        if (!stored || (await sha256Hex(new TextEncoder().encode(stored.code))) !== running.codeHash) {
+          throw new Error("The stored backend does not match its verified hash.");
+        }
+        return {
+          compatibilityDate: COMPATIBILITY_DATE,
+          compatibilityFlags: ["nodejs_als"],
+          mainModule: "appos.js",
+          modules: backendModules(stored.code, running.backend.classes),
+          env: {},
+          globalOutbound:
+            running.network === "none"
+              ? null
+              : this.ctx.exports.Gateway({ props: { allow: running.network, app: running.did } }),
+          limits: { cpuMs: LIMITS.cpuMs, subRequests: LIMITS.subRequests },
+          tails: [this.ctx.exports.Tail({ props: { app: running.did } })],
+        };
+      });
+      return { class: worker.getDurableObjectClass(meta.className) };
+    });
+    if (!this.#attached) {
+      await facet.__apposAttach(this.ctx.exports.InstanceApi({ props: { name: this.#name() } }), {
+        app: meta.app,
+        owner: meta.owner,
+        version: running.version,
+        instance: { kind: meta.kind, className: meta.className, name: meta.name, owner: meta.owner },
+      });
+      this.#attached = true;
+    }
+    return facet;
+  }
+
+  async #overQuota(): Promise<boolean> {
+    const usage = this.#kv.get<{ size: number; at: number }>("usage");
+    const stale = !usage || (usage.size > LIMITS.storageBytes ? Date.now() - usage.at > 10_000 : ++this.#writes % 25 === 0);
+    if (stale && this.#running()) {
+      const size = Number(await (await this.#facet()).__apposSize());
+      this.#kv.put("usage", { size, at: Date.now() });
+      return size > LIMITS.storageBytes;
+    }
+    return (usage?.size ?? 0) > LIMITS.storageBytes;
+  }
+
+  // --- Sharing
+
+  async #membersCall(request: Request, meta: Meta, isOwner: boolean): Promise<Response> {
+    if (meta.kind !== "room") return fail("not-room", "Only rooms have members.", 400);
+    if (request.method === "GET") return json({ owner: meta.owner, members: this.#members() });
+    if (!isOwner) return fail("forbidden", "Only the room owner can change members.", 403);
+    const body = (await request.json().catch(() => null)) as { user?: unknown } | null;
+    const who = typeof body?.user === "string" ? body.user.trim() : "";
+    if (!who || who.length > 200 || /\s/.test(who)) return fail("bad-user", "Send { user: <user id> }.", 400);
+    let members = this.#members();
+    if (request.method === "POST") {
+      if (!members.includes(who) && who !== meta.owner) {
+        if (members.length >= LIMITS.membersPerRoom) return fail("quota", "This room is full.", 429);
+        members = [...members, who];
+      }
+    } else if (request.method === "DELETE") {
+      members = members.filter((m) => m !== who);
+    } else return fail("method", "GET, POST or DELETE.", 405);
+    this.#kv.put("members", members);
+    return json({ owner: meta.owner, members });
+  }
+
+  /** The room's invite key: GET (members) reads it, POST (owner) rotates it. */
+  async #invite(request: Request, meta: Meta, isOwner: boolean): Promise<Response> {
+    if (meta.kind !== "room") return fail("not-room", "Only rooms can be shared.", 400);
+    let key = this.#kv.get<string>("invite");
+    if (request.method === "POST") {
+      if (!isOwner) return fail("forbidden", "Only the room owner can rotate the share link.", 403);
+      key = undefined;
+    } else if (request.method !== "GET") return fail("method", "GET or POST.", 405);
+    if (!key) {
+      key = toB64(crypto.getRandomValues(new Uint8Array(24)));
+      this.#kv.put("invite", key);
+    }
+    return json({ key });
+  }
+
+  async #join(request: Request, user: string, isMember: boolean): Promise<Response> {
+    if (isMember) return json({ joined: true });
+    if (request.method !== "POST") return fail("method", "POST { key }.", 405);
+    const body = (await request.json().catch(() => null)) as { key?: unknown } | null;
+    const key = this.#kv.get<string>("invite");
+    if (!key || typeof body?.key !== "string" || !timingSafeEqual(body.key, key)) {
+      return fail("bad-key", "This share link is not valid (it may have been replaced).", 403);
+    }
+    const members = this.#members();
+    if (members.length >= LIMITS.membersPerRoom) return fail("quota", "This room is full.", 429);
+    this.#kv.put("members", [...members, user]);
+    log("joined", { app: this.#meta()?.app });
+    return json({ joined: true });
+  }
+
+  // --- env.appos, through InstanceApi
+
+  async platformSchedule(at: unknown, data: unknown): Promise<string> {
+    if (typeof at !== "number" || !Number.isFinite(at)) throw new Error("schedule(when): a delay in ms or a Date.");
+    const when = Math.max(at, Date.now());
+    if (when > Date.now() + 366 * 86400_000) throw new Error("schedule(): at most a year ahead.");
+    const text = JSON.stringify(data ?? null);
+    if (text.length > LIMITS.scheduleDataBytes) throw new Error("schedule(): data is over 16 KB.");
+    const sql = this.ctx.storage.sql;
+    const n = sql.exec(`SELECT count(*) AS n FROM schedules`).one().n as number;
+    if (n >= LIMITS.schedules) throw new Error(`schedule(): at most ${LIMITS.schedules} pending.`);
+    const id = crypto.randomUUID();
+    sql.exec(`INSERT INTO schedules (id, at, data) VALUES (?, ?, ?)`, id, when, text);
+    await this.#arm();
+    return id;
+  }
+
+  async platformCancel(id: unknown): Promise<boolean> {
+    if (typeof id !== "string") return false;
+    this.ctx.storage.sql.exec(`DELETE FROM schedules WHERE id = ?`, id);
+    await this.#arm();
+    return true;
+  }
+
+  async platformNotify(message: unknown): Promise<boolean> {
+    const meta = this.#meta()!;
+    const m = (typeof message === "string" ? { title: message } : message) as { title?: unknown; body?: unknown; user?: unknown } | null;
+    if (!m || typeof m.title !== "string" || !m.title.trim()) throw new Error("notify({ title, body?, user? })");
+    const user = typeof m.user === "string" ? m.user : meta.owner;
+    if (user !== meta.owner && !this.#members().includes(user)) throw new Error("notify(): that user is not in this instance.");
+    const hour = Math.floor(Date.now() / 3600_000);
+    const rate = this.#kv.get<{ hour: number; n: number }>("notify-rate");
+    const n = rate?.hour === hour ? rate.n + 1 : 1;
+    if (n > LIMITS.notifyPerHour) throw new Error(`notify(): at most ${LIMITS.notifyPerHour} an hour.`);
+    this.#kv.put("notify-rate", { hour, n });
+    await this.ctx.exports.Inbox.getByName(user).add({
+      app: meta.app,
+      instance: meta.kind === "room" ? `${meta.className}/${meta.name}` : meta.className,
+      title: m.title.slice(0, 200),
+      ...(typeof m.body === "string" ? { body: m.body.slice(0, 1000) } : {}),
+      at: Date.now(),
+    } satisfies Notice);
+    log("notify", { app: meta.app });
+    return true;
+  }
+
+  platformMembers() {
+    const meta = this.#meta()!;
+    return { owner: meta.owner, members: meta.kind === "room" ? this.#members() : [] };
+  }
+
+  async #arm() {
+    const next = this.ctx.storage.sql.exec(`SELECT min(at) AS at FROM schedules`).one().at as number | null;
+    if (next === null) await this.ctx.storage.deleteAlarm();
+    else await this.ctx.storage.setAlarm(next);
+  }
+
+  /** Facets can't set alarms, so schedules run from the supervisor's. */
+  async alarm() {
+    const due = this.ctx.storage.sql
+      .exec(`SELECT id, data FROM schedules WHERE at <= ? ORDER BY at LIMIT 20`, Date.now())
+      .toArray();
+    if (due.length && this.#running()) {
+      const facet = await this.#facet();
+      for (const row of due) {
+        this.ctx.storage.sql.exec(`DELETE FROM schedules WHERE id = ?`, row.id);
+        await facet.__apposScheduled(row.id, JSON.parse(row.data as string)).catch((e: unknown) =>
+          log("schedule-error", { app: this.#meta()?.app, message: e instanceof Error ? e.message : String(e) }),
+        );
+      }
+    }
+    await this.#arm();
+  }
+}
+
+function toB64(bytes: Uint8Array) {
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function timingSafeEqual(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+// --- AppEntry: requests from app frames (through the sandbox worker)
+
+const CLIENT_VERSION = /^[0-9.]{1,40}$/;
+const HASH = /^[0-9a-f]{128}$/;
+
+export class AppEntry extends WorkerEntrypoint<Env> {
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith(CLOUD_PREFIX)) return fail("not-found", "Not found", 404);
+    if (url.pathname === `${CLOUD_PREFIX}v1/health`) return json({ ok: true });
+    const token = bearerOf(request);
+    if (!token) return fail("signed-out", "Sign in to appOS to use this app's cloud.", 401);
+    const { verifying } = await platformKeys(this.ctx.exports);
+    let claims;
+    try {
+      claims = await verifyAppToken(token, [verifying]);
+    } catch (e) {
+      return fail("bad-token", e instanceof TokenError ? e.message : "bad token", 401);
+    }
+    try {
+      await checkOrigin(request, claims);
+    } catch (e) {
+      return fail("wrong-origin", e instanceof OriginError ? e.message : "wrong origin", 403);
+    }
+    const target = parseTarget(url.pathname);
+    if (!target) return fail("not-found", "No such cloud path.", 404);
+    if (target.kind === "whoami") return json({ user: claims.sub, app: claims.aud });
+    if (Number(request.headers.get("content-length")) > LIMITS.requestBytes) {
+      return fail("too-big", "Request bodies are capped at 1 MB.", 413);
+    }
+    const version = request.headers.get("x-appos-client-version") ?? url.searchParams.get("appos_v") ?? "";
+    const hash = request.headers.get("x-appos-client-hash") ?? url.searchParams.get("appos_h") ?? "";
+    const call: Call = {
+      app: claims.aud,
+      label: claims.lbl,
+      user: claims.sub,
+      target,
+      client: {
+        ...(CLIENT_VERSION.test(version) ? { version } : {}),
+        ...(HASH.test(hash) ? { hash } : {}),
+      },
+    };
+    // Nothing the frame sent about identity reaches the app.
+    const headers = new Headers();
+    for (const [k, v] of request.headers) {
+      const name = k.toLowerCase();
+      if (name === "authorization" || name === "cookie" || name.startsWith("x-appos-")) continue;
+      if (name === "sec-websocket-protocol") {
+        const kept = v.split(",").map((s) => s.trim()).filter((p) => !p.startsWith(BEARER_PROTOCOL));
+        if (kept.length) headers.set(k, kept.join(", "));
+        continue;
+      }
+      headers.set(k, v);
+    }
+    headers.set("x-appos-call", JSON.stringify(call));
+    const stub = this.ctx.exports.AppRunner.getByName(instanceName(claims.aud, target, claims.sub));
+    const res: Response = await stub.fetch(
+      new Request(url, { method: request.method, headers, body: request.body, redirect: "manual" }),
+    );
+    if (res.status === 101 && res.webSocket) {
+      const offered = (request.headers.get("sec-websocket-protocol") ?? "").split(",").map((s) => s.trim());
+      const h = new Headers(res.headers);
+      if (offered.includes(APP_PROTOCOL)) h.set("Sec-WebSocket-Protocol", APP_PROTOCOL);
+      return new Response(null, { status: 101, webSocket: res.webSocket, headers: h });
+    }
+    const out = new Response(res.body, res);
+    out.headers.set("Cache-Control", "no-store");
+    out.headers.set("X-Content-Type-Options", "nosniff");
+    return out;
+  }
+}
+
+// --- ShellEntry: the dashboard (through the dashboard worker)
+
+let verifier: ReturnType<typeof createVerifier> | undefined;
+
+export class ShellEntry extends WorkerEntrypoint<Env> {
+  async #user(request: Request): Promise<string | undefined> {
+    const auth = request.headers.get("authorization");
+    if (!auth?.startsWith("Bearer ")) return undefined;
+    verifier ??= createVerifier({ issuer: this.env.AUI_ISSUER, audience: this.env.AUI_AUDIENCE });
+    const p = await verifier.verify(auth.slice(7));
+    if (!p || p.kind !== "user" || p.actor) return undefined;
+    return p.sub;
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/^\/api\/cloud/, "");
+    const m = /^\/bundles\/([^/]+)(?:\/([0-9a-f]{128}))?(\/info)?$/.exec(path);
+    if (m) {
+      const did = decodeURIComponent(m[1]);
+      if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
+      const store = this.ctx.exports.AppStore.getByName(did);
+      // Read-only and public: anyone with a share link can fetch the build it names.
+      if (request.method === "GET" && m[2] && m[3]) {
+        const r: Deployed | null = await store.get(m[2]);
+        return r ? json({ version: r.version, hash: r.bundleHash, did: r.did }) : fail("not-found", "Unknown bundle.", 404);
+      }
+      if (request.method === "GET" && m[2]) {
+        return store.fetch(new Request(`https://store/swbn?hash=${m[2]}`));
+      }
+      if (request.method === "POST" && !m[2]) {
+        if (!(await this.#user(request))) return fail("signed-out", "Sign in to upload app backends.", 401);
+        return store.fetch(
+          new Request(`https://store/put?did=${encodeURIComponent(did)}`, {
+            method: "POST",
+            body: request.body,
+            headers: { "content-length": request.headers.get("content-length") ?? "" },
+          }),
+        );
+      }
+      return fail("method", "Not allowed.", 405);
+    }
+    const user = await this.#user(request);
+    if (path === "/me" && request.method === "GET") return json({ user: user ?? null });
+    if (!user) return fail("signed-out", "Sign in with assistant-ui.", 401);
+    if (path === "/token" && request.method === "POST") {
+      const body = (await request.json().catch(() => null)) as { app?: unknown } | null;
+      const app = typeof body?.app === "string" ? body.app : "";
+      if (!parseDid(app)) return fail("bad-did", "Name the app by its DID.", 400);
+      const { signing } = await platformKeys(this.ctx.exports);
+      const { token, claims } = await mintAppToken(signing, { sub: user, aud: app, lbl: await labelForId(app) });
+      return json({ token, user, exp: claims.exp, lifetime: TOKEN_LIFETIME_S });
+    }
+    if (path === "/notifications" && request.method === "GET") {
+      return json({ notifications: await this.ctx.exports.Inbox.getByName(user).list() });
+    }
+    if (path === "/notifications/clear" && request.method === "POST") {
+      await this.ctx.exports.Inbox.getByName(user).clear();
+      return json({ ok: true });
+    }
+    return fail("not-found", "Not found", 404);
+  }
+}
+
+export default {
+  fetch(): Response {
+    // No public route: the cloud is reached only through service bindings.
+    return new Response("Not found\n", { status: 404 });
+  },
+};

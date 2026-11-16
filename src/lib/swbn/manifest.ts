@@ -19,6 +19,16 @@ function pathOf(url: string, base = "/"): string {
   return new URL(url, new URL(base, "https://bundle.invalid/")).pathname;
 }
 
+/** appos.backend: code the cloud runs for this app (docs/backend.md). */
+export interface BackendInfo {
+  /** The backend's entry module, a path inside the bundle ("backend.js"). */
+  main: string;
+  /** Durable Object classes main exports, each one a kind of instance. */
+  classes: string[];
+  /** Clients older than this version are asked to update before they connect. */
+  minClient?: string;
+}
+
 export interface ManifestInfo {
   /** appos.did; non-strings are stringified so they never match a DID. */
   did?: string;
@@ -26,6 +36,69 @@ export interface ManifestInfo {
   version?: string;
   /** appos.update: the update manifest URL, if it is a string. */
   update?: string;
+  /** appos.backend, when it is well formed. */
+  backend?: BackendInfo;
+  /** Why appos.backend was refused, when it is present but malformed. */
+  backendError?: string;
+  /**
+   * appos.network: the hosts the backend may fetch (https only), or "none".
+   * Missing means "none": a backend reaches nothing it did not declare.
+   */
+  network?: "none" | string[];
+}
+
+const MODULE_PATH = /^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.m?js$/;
+const CLASS_NAME = /^[A-Z][A-Za-z0-9_]{0,63}$/;
+const HOST = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
+export const MAX_BACKEND_CLASSES = 16;
+export const MAX_NETWORK_HOSTS = 32;
+
+/** Validates appos.backend and appos.network; never throws. */
+export function parseBackend(appos: Record<string, unknown>): Pick<ManifestInfo, "backend" | "backendError" | "network"> {
+  const out: Pick<ManifestInfo, "backend" | "backendError" | "network"> = {};
+  const net = appos.network;
+  if (net === undefined || net === "none") out.network = "none";
+  else if (
+    Array.isArray(net) &&
+    net.length <= MAX_NETWORK_HOSTS &&
+    net.every((h) => typeof h === "string" && HOST.test(h))
+  ) {
+    out.network = [...new Set(net as string[])];
+  } else {
+    out.backendError = `appos.network must be "none" or a list of up to ${MAX_NETWORK_HOSTS} lowercase host names.`;
+  }
+  if (!("backend" in appos)) return out;
+  const b = appos.backend as { main?: unknown; classes?: unknown; minClient?: unknown } | null;
+  if (!b || typeof b !== "object") {
+    out.backendError = "appos.backend must be { main, classes }.";
+    return out;
+  }
+  if (typeof b.main !== "string" || !MODULE_PATH.test(b.main) || b.main.split("/").includes("..")) {
+    out.backendError = "appos.backend.main must be a .js path inside the bundle, like backend.js.";
+    return out;
+  }
+  if (
+    !Array.isArray(b.classes) ||
+    b.classes.length === 0 ||
+    b.classes.length > MAX_BACKEND_CLASSES ||
+    !b.classes.every((c) => typeof c === "string" && CLASS_NAME.test(c)) ||
+    new Set(b.classes).size !== b.classes.length
+  ) {
+    out.backendError = `appos.backend.classes must list 1 to ${MAX_BACKEND_CLASSES} exported class names, like ["Room"].`;
+    return out;
+  }
+  if (b.minClient !== undefined && (typeof b.minClient !== "string" || !parseVersion(b.minClient))) {
+    out.backendError = "appos.backend.minClient must be a version like 1.2.0.";
+    return out;
+  }
+  if (!out.backendError) {
+    out.backend = {
+      main: b.main.replace(/^\/+/, ""),
+      classes: b.classes as string[],
+      ...(typeof b.minClient === "string" ? { minClient: b.minClient } : {}),
+    };
+  }
+  return out;
 }
 
 /** Reads the app's manifest from a .wbn: the <link rel=manifest>, else
@@ -51,7 +124,7 @@ export function readManifest(wbn: Uint8Array): ManifestInfo {
   for (const path of candidates) {
     const json = text(path);
     if (json === undefined) continue;
-    let m: { appos?: { did?: unknown; update?: unknown }; version?: unknown };
+    let m: { appos?: { did?: unknown; update?: unknown } & Record<string, unknown>; version?: unknown };
     try {
       m = JSON.parse(json);
     } catch {
@@ -66,9 +139,22 @@ export function readManifest(wbn: Uint8Array): ManifestInfo {
       out.update = m.appos.update;
     }
     if (m.version !== undefined) out.version = typeof m.version === "string" ? m.version : JSON.stringify(m.version);
+    if (m.appos && typeof m.appos === "object" && ("backend" in m.appos || "network" in m.appos)) {
+      Object.assign(out, parseBackend(m.appos));
+    }
     return out;
   }
   return {};
+}
+
+/** One file of a .wbn by path ("/backend.js"), or undefined if it has none. */
+export function readBundleFile(wbn: Uint8Array, path: string): Uint8Array | undefined {
+  const bundle = new Bundle(wbn);
+  const want = pathOf(path);
+  const url = bundle.urls.find((u) => pathOf(u) === want);
+  if (!url) return undefined;
+  const res = bundle.getResponse(url);
+  return res.status === 200 ? res.body : undefined;
 }
 
 /** "1.2.3" -> [1, 2, 3]. Undefined if it is not 1–4 dot-separated integers. */

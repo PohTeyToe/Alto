@@ -103,7 +103,8 @@ export function Dashboard() {
         return;
       }
       listApps().then(
-        (list) => !stale && setApps(list),
+        // Apps open only from a share link are not on the home screen.
+        (list) => !stale && setApps(list.filter((a) => !a.temporary)),
         (e: Error) => setError(e.message),
       );
     };

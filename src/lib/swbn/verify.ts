@@ -8,14 +8,18 @@
 //   5. the manifest version is not lower than the highest this origin ran
 //      (and, for an update, higher than the version stored now).
 // The parent (appOS) only delivers bytes; it cannot skip any of this.
-import {
-  checkIdentity,
-  labelForId,
-  type VerifiedIdentity,
-} from "../../src/lib/swbn/identity";
-import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../src/lib/swbn/integrity";
-import { compareVersions, parseVersion, readManifest } from "../../src/lib/swbn/manifest";
-import { sha512Hex } from "./store";
+//
+// Shared by the sandbox (boot page, service worker) and the cloud worker
+// (cloud/), which runs these same checks before it stores or runs an app's
+// backend. WebCrypto only, no IndexedDB.
+import { checkIdentity, labelForId, type VerifiedIdentity } from "./identity";
+import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "./integrity";
+import { compareVersions, parseVersion, readManifest, type ManifestInfo } from "./manifest";
+
+export async function sha512Hex(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-512", bytes as BufferSource);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 export interface VerifiedBundle {
   /** The .wbn inside the signed bundle. */
@@ -26,6 +30,8 @@ export interface VerifiedBundle {
   version: string;
   /** max(version, previous highest). */
   highest: string;
+  /** The manifest, as read from the verified bundle. */
+  manifest: ManifestInfo;
 }
 
 export class VerifyError extends Error {
@@ -104,6 +110,7 @@ export async function verifyBundle(
     bundleHash,
     version,
     highest: top && compareVersions(parsedVersion, top) <= 0 ? highest! : version,
+    manifest,
   };
 }
 

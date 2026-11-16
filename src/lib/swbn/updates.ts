@@ -16,6 +16,11 @@ export interface UpdateEntry {
   version: string;
   /** Absolute https URL of the .swbn. */
   src: string;
+  /**
+   * Optional: SHA-512 of the inner .wbn, hex (what `appos publish` writes).
+   * The cloud uses a copy it already holds when this matches.
+   */
+  hash?: string;
 }
 
 export class UpdateError extends Error {}
@@ -61,7 +66,7 @@ export function parseUpdateManifest(json: unknown, base: string): UpdateEntry[] 
   if (versions.length > MAX_ENTRIES) throw new UpdateError(`The update manifest lists over ${MAX_ENTRIES} versions.`);
   const out: UpdateEntry[] = [];
   for (const entry of versions as unknown[]) {
-    const e = entry as { version?: unknown; src?: unknown } | null;
+    const e = entry as { version?: unknown; src?: unknown; hash?: unknown } | null;
     if (!e || typeof e !== "object" || typeof e.version !== "string" || !parseVersion(e.version)) continue;
     if (typeof e.src !== "string") continue;
     let resolved: string;
@@ -72,7 +77,11 @@ export function parseUpdateManifest(json: unknown, base: string): UpdateEntry[] 
     }
     const url = checkUpdateUrl(resolved);
     if (typeof url === "string") continue;
-    out.push({ version: e.version, src: url.href });
+    out.push({
+      version: e.version,
+      src: url.href,
+      ...(typeof e.hash === "string" && /^[0-9a-f]{128}$/.test(e.hash) ? { hash: e.hash } : {}),
+    });
   }
   return out;
 }

@@ -1,0 +1,209 @@
+// The dashboard's side of the appOS cloud (docs/backend.md): the person's
+// assistant-ui sign-in, app tokens for app frames, bundle upload and
+// download by hash, and share links.
+//
+// Everything goes through the dashboard's own worker (dashboard/worker.ts):
+// /api/auth/* (aui-auth, host-only cookies the page never reads) and
+// /api/cloud/* (forwarded to the cloud with the access token). The Vite dev
+// server has neither, so a dev dashboard shows the cloud as unavailable.
+import { innerBundle } from "./swbn/integrity";
+import { useEffect, useState } from "react";
+
+export interface AccountUser {
+  id: string;
+  email: string | null;
+  name: string | null;
+  image: string | null;
+}
+
+export type Account =
+  | { status: "loading" }
+  | { status: "unavailable" }
+  | { status: "signed-out" }
+  | { status: "signed-in"; user: AccountUser };
+
+let account: Account = { status: "loading" };
+const listeners = new Set<() => void>();
+let loading: Promise<Account> | undefined;
+
+function set(next: Account) {
+  account = next;
+  for (const fn of listeners) fn();
+}
+
+/** The sign-in state, fetched once and on refreshAccount(). */
+export function loadAccount(force = false): Promise<Account> {
+  if (loading && !force) return loading;
+  loading = (async () => {
+    try {
+      const res = await fetch("/api/auth/session", { cache: "no-store", credentials: "same-origin" });
+      const type = res.headers.get("content-type") ?? "";
+      if (!res.ok || !type.includes("json")) {
+        set({ status: "unavailable" });
+        return account;
+      }
+      const body = (await res.json()) as { user: AccountUser | null };
+      set(body.user ? { status: "signed-in", user: body.user } : { status: "signed-out" });
+    } catch {
+      set({ status: "unavailable" });
+    }
+    return account;
+  })();
+  return loading;
+}
+
+export function useAccount(): Account {
+  const [, bump] = useState(0);
+  useEffect(() => {
+    const fn = () => bump((n) => n + 1);
+    listeners.add(fn);
+    void loadAccount();
+    return () => void listeners.delete(fn);
+  }, []);
+  return account;
+}
+
+const RETURN_HASH = "appos:return-hash";
+
+/** Starts "Sign in with assistant-ui"; comes back to `path` (the #fragment survives in sessionStorage). */
+export function signIn(path = location.pathname + location.search + location.hash) {
+  const url = new URL(path, location.origin);
+  try {
+    if (url.hash) sessionStorage.setItem(RETURN_HASH, JSON.stringify({ path: url.pathname + url.search, hash: url.hash }));
+  } catch {
+    /* storage blocked: the fragment is lost */
+  }
+  location.assign(`/api/auth/login?return=${encodeURIComponent(url.pathname + url.search)}`);
+}
+
+/** After sign-in: puts back the #fragment the redirect dropped (a share link's key). */
+export function restoreReturnHash() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(RETURN_HASH) ?? "null") as { path: string; hash: string } | null;
+    sessionStorage.removeItem(RETURN_HASH);
+    if (saved && saved.path === location.pathname + location.search && !location.hash) {
+      history.replaceState(history.state, "", saved.path + saved.hash);
+    }
+  } catch {
+    /* nothing saved */
+  }
+}
+
+export async function signOut() {
+  await fetch("/api/auth/logout", { method: "POST", redirect: "manual", credentials: "same-origin" }).catch(() => {});
+  tokens.clear();
+  await loadAccount(true);
+}
+
+// --- Bundles
+
+export async function sha512Hex(bytes: Uint8Array): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-512", bytes as BufferSource);
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const hashes = new WeakMap<ArrayBuffer, Promise<string>>();
+/** SHA-512 of a signed bundle's inner .wbn: what the cloud and share links call its hash. */
+export function bundleHash(swbn: ArrayBuffer): Promise<string> {
+  let h = hashes.get(swbn);
+  if (!h) {
+    h = sha512Hex(innerBundle(new Uint8Array(swbn)));
+    hashes.set(swbn, h);
+  }
+  return h;
+}
+
+export class CloudError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function cloudJson<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`/api/cloud${path}`, { credentials: "same-origin", cache: "no-store", ...init });
+  const type = res.headers.get("content-type") ?? "";
+  if (!type.includes("json")) throw new CloudError("unavailable", "The appOS cloud is not available here.");
+  const body = (await res.json()) as T & { error?: string; message?: string };
+  if (!res.ok) throw new CloudError(body.error ?? "error", body.message ?? `The cloud answered ${res.status}.`);
+  return body;
+}
+
+const uploaded = new Set<string>();
+
+/** Makes sure the cloud holds this bundle (it verifies it); uploads only if unknown. */
+export async function ensureUploaded(did: string, swbn: ArrayBuffer): Promise<string> {
+  const hash = await bundleHash(swbn);
+  if (uploaded.has(hash)) return hash;
+  const base = `/bundles/${encodeURIComponent(did)}`;
+  try {
+    await cloudJson(`${base}/${hash}/info`);
+  } catch (e) {
+    if (!(e instanceof CloudError) || e.code !== "not-found") throw e;
+    await cloudJson(base, { method: "POST", body: swbn, headers: { "content-type": "application/octet-stream" } });
+  }
+  uploaded.add(hash);
+  return hash;
+}
+
+/** A bundle the cloud stores, by hash; checked against the hash before it is used. */
+export async function fetchCloudBundle(did: string, hash: string): Promise<ArrayBuffer> {
+  const res = await fetch(`/api/cloud/bundles/${encodeURIComponent(did)}/${hash}`, { credentials: "omit" });
+  if (!res.ok) throw new CloudError("not-found", "The appOS cloud has no build with that hash.");
+  const bytes = await res.arrayBuffer();
+  if ((await bundleHash(bytes)) !== hash) throw new CloudError("bad-hash", "The bundle does not match its hash.");
+  return bytes;
+}
+
+export async function cloudBundleInfo(did: string, hash: string): Promise<{ version: string } | undefined> {
+  try {
+    return await cloudJson<{ version: string }>(`/bundles/${encodeURIComponent(did)}/${hash}/info`);
+  } catch {
+    return undefined;
+  }
+}
+
+// --- App tokens
+
+interface AppToken {
+  token: string;
+  exp: number;
+  user: string;
+}
+const tokens = new Map<string, AppToken>();
+
+/** An app token for `did`, minted by the cloud for the signed-in person. */
+export async function appToken(did: string, fresh = false): Promise<AppToken> {
+  const cached = tokens.get(did);
+  if (!fresh && cached && cached.exp * 1000 - Date.now() > 120_000) return cached;
+  try {
+    const t = await cloudJson<AppToken>("/token", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ app: did }),
+    });
+    tokens.set(did, t);
+    return t;
+  } catch (e) {
+    if (e instanceof CloudError && e.code === "signed-out") void loadAccount(true);
+    throw e;
+  }
+}
+
+export async function notifications(): Promise<{ app: string; title: string; body?: string; at: number }[]> {
+  return (await cloudJson<{ notifications: { app: string; title: string; body?: string; at: number }[] }>("/notifications"))
+    .notifications;
+}
+
+// --- Share links: /a/<app DID>/<room>?h=<bundle hash>#k=<room key>
+
+export function shareLink(did: string, room: string, hash: string, key: string): string {
+  return `${location.origin}/a/${encodeURIComponent(did)}/${encodeURIComponent(room)}?h=${hash}#k=${key}`;
+}
+
+/** The app path a share link lands on: the SDK reads it (appos.launchRoom()). */
+export function roomStartPath(room: string, key: string): string {
+  return `/#appos-room=${encodeURIComponent(room)}&k=${key}`;
+}

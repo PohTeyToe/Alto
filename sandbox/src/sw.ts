@@ -2,7 +2,7 @@
 import { ALLOWED_PARENTS, RESERVED_PREFIX, originLabel } from "./config";
 import { agentScript, injectIntoHtml } from "./inject";
 import { lookup, openStore, readMeta, readSignedBundle, toResponse, type StoredResponse } from "./store";
-import { verifyStored } from "./verify";
+import { verifyStored } from "../../src/lib/swbn/verify";
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -76,6 +76,7 @@ function text(status: number, body: string) {
 const BOOT_CACHE = "appos-boot";
 const BOOT_PAGE = `${RESERVED_PREFIX}boot.html`;
 const SW_PATH = `${RESERVED_PREFIX}sw.js`;
+const CLOUD_PREFIX = `${RESERVED_PREFIX}cloud/`;
 const API_PATHS = new Set([`${RESERVED_PREFIX}dns`, `${RESERVED_PREFIX}did`, `${RESERVED_PREFIX}fetch-update`]);
 
 /** Fetches boot.html and everything it references, and drops stale assets. */
@@ -132,7 +133,8 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith(RESERVED_PREFIX)) {
     // The service worker script and the verification endpoints always go
     // to the network, never through the boot cache.
-    if (url.pathname === SW_PATH || API_PATHS.has(url.pathname)) return;
+    // So does the app's cloud backend (live streams, never cached).
+    if (url.pathname === SW_PATH || API_PATHS.has(url.pathname) || url.pathname.startsWith(CLOUD_PREFIX)) return;
     event.respondWith(
       serveBootFile(event, url.pathname).catch(() => fetch(event.request)),
     );

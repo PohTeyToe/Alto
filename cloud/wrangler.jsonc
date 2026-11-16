@@ -1,0 +1,37 @@
+// appOS cloud: runs the backends signed app bundles carry (docs/backend.md).
+// No routes and no workers.dev: only the sandbox worker (AppEntry) and the
+// dashboard worker (ShellEntry) reach it, over service bindings.
+// Deploy before the sandbox and the dashboard: pnpm cloud:deploy.
+{
+  "name": "appos-cloud",
+  "main": "worker.ts",
+  "compatibility_date": "2026-10-01",
+  "account_id": "5c52327048f352f85fb041947c406ab4",
+  "workers_dev": false,
+  "preview_urls": false,
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["AppRunner", "AppStore", "KeyStore", "Inbox"] }
+  ],
+  "worker_loaders": [{ "binding": "LOADER" }],
+  "vars": {
+    "APPOS_ENV": "production",
+    "AUI_ISSUER": "https://accounts.assistant-ui.com",
+    // The dashboard's registered client "appos" (docs/backend.md, "Sign-in").
+    "AUI_AUDIENCE": "urn:aui:appos"
+  },
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  "env": {
+    // Local integration and e2e runs (tests/cloud/): a mock accounts issuer,
+    // and public fetches (DID documents, feeds) sent to the test server.
+    "test": {
+      "name": "appos-cloud-test",
+      "worker_loaders": [{ "binding": "LOADER" }],
+      "vars": {
+        "APPOS_ENV": "test",
+        "AUI_ISSUER": "http://localhost:10125",
+        "AUI_AUDIENCE": "urn:aui:appos-test",
+        "APPOS_TEST_FETCH": "http://localhost:10125"
+      }
+    }
+  }
+}

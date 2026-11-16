@@ -272,7 +272,7 @@ describe("/__appos/fetch-update", () => {
 
 describe("the sandbox's update check (verifyBundle newerThan)", () => {
   it("accepts only a version above the installed one, and never below the highest", async () => {
-    const { verifyBundle } = await import("../../sandbox/src/verify");
+    const { verifyBundle } = await import("../../src/lib/swbn/verify");
     const { signBundle, webCryptoSigner } = await import("../../src/lib/swbn/integrity");
     const { didKeyFor, labelForId } = await import("../../src/lib/swbn/identity");
     const pair = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"])) as CryptoKeyPair;

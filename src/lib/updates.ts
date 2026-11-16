@@ -293,6 +293,37 @@ export function checkForUpdate(id: string, { manual = false }: { manual?: boolea
   });
 }
 
+/**
+ * Installs a newer bundle the app already has in hand (from the appOS cloud
+ * by hash: "Update to join", or a share link's build). Same checks as a feed
+ * update: signed as this app, a higher version, then the sandbox's install
+ * checks. Applied now; an open tab reloads with it.
+ */
+export function installVerifiedUpdate(id: string, bundle: ArrayBuffer): Promise<CheckResult> {
+  return once(id, async () => {
+    const app = await getApp(id);
+    if (!app) return { status: "skipped" };
+    try {
+      const bytes = new Uint8Array(bundle);
+      if (!isSigned(bytes)) throw new UpdateError("Not a signed bundle (.swbn).");
+      const signed = parseSignedBundle(bytes);
+      if (signed.webBundleId !== app.bundleId) {
+        throw new UpdateError(`The update is signed as ${signed.webBundleId}, not ${app.bundleId}.`);
+      }
+      await verifySignatures(signed);
+      const version = readManifest(signed.bundle).version ?? "0";
+      if (compareVersionStrings(version, app.version ?? "0") <= 0) {
+        throw new UpdateError(`Version ${version} is not newer than ${app.version ?? "0"}.`);
+      }
+      const staged = await stage(app, bundle, true);
+      await swapIn(app, bundle, staged);
+      return { status: "updated", version: staged.version };
+    } catch (error) {
+      return recordFailure(id, error);
+    }
+  });
+}
+
 /** Installs the update App info offers ("ask" mode or a manual check). */
 export function installUpdate(id: string): Promise<CheckResult> {
   return once(id, async () => {
