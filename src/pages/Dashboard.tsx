@@ -19,6 +19,8 @@ import {
   setAppOrder,
   sourceLabel,
   type AppSummary,
+  appFileName,
+  downloadApp,
 } from "../lib/apps";
 import { markOpenStart, sandboxOrigin } from "../lib/sandbox";
 import type { UpdateMode } from "../lib/swbn/updates";
@@ -259,6 +261,9 @@ export function Dashboard() {
           {...menu}
           onClose={closeMenu}
           onInfo={() => setInfoId(menu.app.id)}
+          onDownload={() =>
+            void downloadApp(menu.app.id).catch((e: Error) => setError(`Could not save ${menu.app.name}: ${e.message}`))
+          }
           onMove={() => startMove(menu.app)}
           onRemove={() => void removeApp(menu.app.id)}
         />
@@ -274,11 +279,13 @@ function AppMenu({
   y,
   onClose,
   onInfo,
+  onDownload,
   onMove,
   onRemove,
 }: MenuState & {
   onClose: () => void;
   onInfo: () => void;
+  onDownload: () => void;
   onMove: () => void;
   onRemove: () => void;
 }) {
@@ -332,6 +339,7 @@ function AppMenu({
       style={{ left: pos.left, top: pos.top }}
     >
       {item("App info", onInfo)}
+      {item("Download", onDownload)}
       {item("Move", onMove)}
       <hr />
       {item("Remove", onRemove, true)}
@@ -364,6 +372,11 @@ function AppInfo({ app, onClose }: { app: AppSummary; onClose: () => void }) {
           <p className={`app-publisher${publisher.verified ? " verified" : ""}`}>{publisher.text}</p>
         </div>
       </div>
+      {publisher.unsigned && (
+        <p className="notice" data-testid="unsigned-note">
+          No publisher signature. appOS signed it on this device so it can run in its own sandbox.
+        </p>
+      )}
       {app.problem && (
         <p className="error app-info-problem" role="alert">
           {app.problem}
@@ -397,7 +410,15 @@ function AppInfo({ app, onClose }: { app: AppSummary; onClose: () => void }) {
         </dd>
       </dl>
       {takesUpdates(app) && <AppUpdates app={app} />}
-      <form method="dialog">
+      <form method="dialog" className="app-info-actions">
+        <button
+          type="button"
+          className="ghost"
+          title={appFileName(app)}
+          onClick={() => void downloadApp(app.id)}
+        >
+          Download
+        </button>
         <button className="ghost">Done</button>
       </form>
     </dialog>

@@ -231,10 +231,28 @@ pnpm appos sign examples/todo --key todo.key --did did:web:simonfarshid.com:apps
           <code>did:plc</code>: "by did:plc:… ✓".
         </li>
         <li>
-          <code>did:key</code>: "Made on this device" if the key is here or it was pushed
-          here, otherwise "Unverified publisher".
+          <code>did:key</code>, made here (a dev app or <code>appos push</code>): "Made on
+          this device".
+        </li>
+        <li>
+          <code>did:key</code>, installed from an unsigned <code>.wbn</code>: "Unsigned". It has
+          no publisher signature; {PRODUCT_NAME} signed it on this device so it can run in its
+          own sandbox.
+        </li>
+        <li>
+          <code>did:key</code>, a <code>.swbn</code> signed by someone else's key: "Unverified
+          publisher".
         </li>
       </ul>
+
+      <h2>Save an app file</h2>
+      <p>
+        "Download", in an app's menu on the home screen or in App info, saves the exact{" "}
+        <code>.swbn</code> its origin verified, as <code>&lt;name&gt;-&lt;version&gt;.swbn</code>.
+        Installed somewhere else, it keeps its DID and origin. A <code>did:key</code> app shows
+        there as "Unverified publisher", because only this device holds its key: updates can
+        only come from here.
+      </p>
     </>
   );
 }

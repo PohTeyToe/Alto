@@ -15,6 +15,11 @@ export interface InstalledApp {
   bundleId: string;
   /** The did:key of the key in this device's key store that signs it. */
   signedHere?: string;
+  /**
+   * did:key apps: "created" here (dev apps, appos push) or "imported" as an
+   * unsigned .wbn that this device signed. Missing on older installs.
+   */
+  provenance?: Provenance;
   name: string;
   /** Icon as a data: URL, from the bundle. Missing means use a monogram. */
   icon?: string;
@@ -93,9 +98,18 @@ export function sourceLabel(app: Pick<InstalledApp, "name" | "source">): string 
   return source?.value || app.name;
 }
 
+export type Provenance = "created" | "imported";
+
+/** Pushes and dev apps are made here; files and URLs come from elsewhere. */
+function provenanceFor(source: AppSource | undefined): Provenance {
+  return source?.kind === "push" || source?.kind === "dev" ? "created" : "imported";
+}
+
 export interface PublisherInfo {
   text: string;
   verified: boolean;
+  /** Imported unsigned: signed on this device only so it can run. */
+  unsigned?: boolean;
 }
 
 /**
@@ -105,7 +119,7 @@ export interface PublisherInfo {
  * publisher".
  */
 export function publisherLabel(
-  app: Pick<AppSummary, "bundleId" | "signedHere" | "source" | "sandbox"> & { verifiedId?: string },
+  app: Pick<AppSummary, "bundleId" | "signedHere" | "source" | "sandbox" | "provenance"> & { verifiedId?: string },
 ): PublisherInfo {
   const did = parseDid(app.bundleId);
   if (did && did.method !== "key") {
@@ -113,8 +127,40 @@ export function publisherLabel(
     const who = did.method === "web" ? did.host : did.id;
     return { text: `by ${who}${verified ? " ✓" : ""}`, verified };
   }
-  const local = app.signedHere || app.source?.kind === "push" || app.source?.kind === "dev";
-  return { text: local ? "Made on this device" : "Unverified publisher", verified: false };
+  const provenance =
+    app.provenance ??
+    // Older installs: a local key on a file or URL means it came in unsigned.
+    (app.source?.kind === "push" || app.source?.kind === "dev"
+      ? "created"
+      : app.signedHere
+        ? "imported"
+        : undefined);
+  if (provenance === "created") return { text: "Made on this device", verified: false };
+  if (provenance === "imported") return { text: "Unsigned", verified: false, unsigned: true };
+  return { text: "Unverified publisher", verified: false };
+}
+
+/** A file name for an app's .swbn: "<name>-<version>.swbn". */
+export function appFileName(app: Pick<AppSummary, "name" | "version">): string {
+  const slug = app.name.trim().replace(/[^\p{L}\p{N}._-]+/gu, "-").replace(/^-+|-+$/g, "") || "app";
+  return `${slug}-${app.version ?? "0"}.swbn`;
+}
+
+/**
+ * Saves the app's stored .swbn, unchanged: the bundle its origin verified.
+ * A did:key app keeps its DID and origin wherever it is installed next.
+ */
+export async function downloadApp(id: string): Promise<void> {
+  const app = await getApp(id);
+  if (!app) throw new Error(`No installed app with id ${id}`);
+  const url = URL.createObjectURL(new Blob([app.bundle], { type: "application/octet-stream" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = appFileName(app);
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 function readMetaOrThrow(bundle: Uint8Array) {
@@ -172,6 +218,8 @@ async function prepare(bytes: Uint8Array, reuseKey?: string) {
     bundleId: signed.webBundleId,
     label: await labelForId(signed.webBundleId),
     signedHere,
+    /** The input was unsigned and this device signed it. */
+    signedNow: !isSigned(bytes),
     meta: readMetaOrThrow(signed.bundle),
     manifest: readManifest(signed.bundle),
   };
@@ -207,6 +255,11 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource): Prom
     key: ready.label,
     bundleId: ready.bundleId,
     signedHere: ready.signedHere,
+    provenance: ready.signedNow
+      ? provenanceFor(source)
+      : ready.bundleId.startsWith("did:key:") && (source.kind === "push" || source.kind === "dev")
+        ? "created"
+        : undefined,
     name: ready.meta.name ?? fileName(source),
     icon: ready.meta.icon,
     source,
@@ -246,6 +299,9 @@ export async function replaceBundle(
     key: ready.label,
     bundleId: ready.bundleId,
     signedHere: ready.signedHere,
+    provenance:
+      existing.provenance ??
+      (ready.signedNow ? provenanceFor(source ?? existing.source) : undefined),
     name: ready.meta.name ?? existing.name,
     icon: ready.meta.icon,
     source: source ?? existing.source,

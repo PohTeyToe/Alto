@@ -47,7 +47,7 @@ test("an unsigned .wbn is signed on this device and runs as its did:key", async 
   await openApp(page);
   await expect(appFrame(page).getByText("Drop a bundle into appOS")).toBeVisible();
   const source = activeTab(page);
-  await expect(source).toHaveAttribute("data-publisher", "Made on this device");
+  await expect(source).toHaveAttribute("data-publisher", "Unsigned");
   const did = /DID: (did:key:\w+)/.exec((await source.getAttribute("title"))!)![1];
   expect(await source.getAttribute("data-sandbox-origin")).toBe(originForLabel(await labelForId(did)));
 });
@@ -306,4 +306,46 @@ test("live: the demo did:web app verifies with no mocks", async ({ page }) => {
     originForLabel(await labelForId("did:web:simonfarshid.com:apps:notes")),
   );
   await expect(appError(page)).toHaveCount(0);
+});
+
+test("Download saves the verified .swbn; a fresh profile installs it as the same DID and origin", async ({ page, browser }) => {
+  await page.goto("/");
+  await dropFile(page, "todo.wbn", todoWbn());
+  await openApp(page);
+  await expect(appFrame(page).getByText("Drop a bundle into appOS")).toBeVisible();
+  const origin = await activeTab(page).getAttribute("data-sandbox-origin");
+  const did = /DID: (did:key:\w+)/.exec((await activeTab(page).getAttribute("title"))!)![1];
+  await goHome(page);
+
+  await homeIcon(page, "Todo").click({ button: "right" });
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("menuitem", { name: "Download" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("Todo-0.swbn");
+  const bytes = new Uint8Array(readFileSync((await download.path())!));
+  const { parseSignedBundle } = await import("../../src/lib/swbn/integrity");
+  expect(parseSignedBundle(bytes).webBundleId).toBe(did);
+
+  // App info has the same button.
+  await homeIcon(page, "Todo").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "App info" }).click();
+  const [again] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("dialog").getByRole("button", { name: "Download" }).click(),
+  ]);
+  expect(new Uint8Array(readFileSync((await again.path())!))).toEqual(bytes);
+
+  // A friend's browser: a new profile with nothing installed.
+  const friend = await browser.newContext();
+  const other = await friend.newPage();
+  await other.goto("/");
+  await dropFile(other, "Todo-0.swbn", bytes);
+  await openApp(other);
+  await expect(appFrame(other).getByText("Drop a bundle into appOS")).toBeVisible();
+  await expect(activeTab(other)).toHaveAttribute("data-publisher", "Unverified publisher");
+  await expect(activeTab(other)).toHaveAttribute("data-sandbox-origin", origin!);
+  expect((await activeTab(other).getAttribute("title"))!).toContain(`DID: ${did}`);
+  await expect(appError(other)).toHaveCount(0);
+  await friend.close();
 });

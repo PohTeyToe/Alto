@@ -645,6 +645,14 @@ a.ghost:hover {
   justify-content: flex-end;
 }
 
+.app-info-actions {
+  gap: 8px;
+}
+
+.app-info-actions button:first-child {
+  margin-right: auto;
+}
+
 /* Updates */
 
 .app-icon:has(.update-badge) {
@@ -1253,4 +1261,12 @@ button.ghost.danger:hover {
   .dev-work .app-bar {
     overflow-x: auto;
   }
+}
+
+.dev-upload {
+  margin-bottom: 12px;
+}
+
+.dev-upload button {
+  width: 100%;
 }

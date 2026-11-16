@@ -16,12 +16,12 @@ test("runs the todo bundle, its routes survive reload", async ({ page }) => {
   const source = activeTab(page);
   await expect(source).toContainText("Todo");
   await expect(page.locator(".app-bar")).toHaveCount(0);
-  await expect(source).toHaveAttribute("data-publisher", "Made on this device");
+  await expect(source).toHaveAttribute("data-publisher", "Unsigned");
   const origin = await source.getAttribute("data-sandbox-origin");
   expect(origin).toMatch(SANDBOX_ORIGIN_RE);
   await expect(source).toHaveAttribute(
     "title",
-    new RegExp(`^Todo\\nMade on this device\\nDID: did:key:z6Mk\\w+\\nFrom: todo\\.wbn\\nOrigin: ${origin!.replace(/[.]/g, "\\.")}\\nOpened in \\d+ ms`),
+    new RegExp(`^Todo\\nUnsigned\\nDID: did:key:z6Mk\\w+\\nFrom: todo\\.wbn\\nOrigin: ${origin!.replace(/[.]/g, "\\.")}\\nOpened in \\d+ ms`),
   );
 
   // Lazy route: a separate ES module chunk.
@@ -57,14 +57,17 @@ test("home screen: icon from the manifest, App info and Remove", async ({ page }
 
   await icon.click({ button: "right" });
   const menu = page.getByRole("menu", { name: "Todo" });
-  await expect(menu.getByRole("menuitem")).toHaveText(["App info", "Move", "Remove"]);
+  await expect(menu.getByRole("menuitem")).toHaveText(["App info", "Download", "Move", "Remove"]);
   await menu.getByRole("menuitem", { name: "App info" }).click();
 
   const info = page.getByRole("dialog", { name: "Todo" });
   await expect(info).toBeVisible();
   await expect(info.getByText("todo.wbn")).toBeVisible();
   await expect(info.getByText(/KB$/)).toBeVisible();
-  await expect(info.getByText("Made on this device")).toBeVisible();
+  await expect(info.getByText("Unsigned", { exact: true })).toBeVisible();
+  await expect(info.getByTestId("unsigned-note")).toHaveText(
+    "No publisher signature. appOS signed it on this device so it can run in its own sandbox.",
+  );
   await expect(info.getByText(/^did:key:z6Mk\w+$/)).toBeVisible();
   await expect(info.getByText(/^did:key:z6Mk\w+$/)).toHaveAttribute("title", new RegExp(`^Origin: ${SANDBOX_ORIGIN_RE.source.slice(1)}`));
   await expect(info.getByRole("button", { name: "Copy origin" })).toHaveCount(0);
@@ -112,7 +115,7 @@ test("?install=<url> installs from a URL", async ({ page }) => {
   await expect(
     appFrame(page).getByText("Drop a bundle into appOS"),
   ).toBeVisible();
-  await expect(activeTab(page)).toHaveAttribute("data-publisher", "Made on this device");
+  await expect(activeTab(page)).toHaveAttribute("data-publisher", "Unsigned");
   await expect(activeTab(page)).toHaveAttribute("title", new RegExp(`From: ${url.replace(/[.]/g, "\\.")}`));
 
   await goHome(page);

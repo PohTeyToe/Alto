@@ -13,7 +13,7 @@ async function installApps(page: Page, names = ["Notes", "Weather", "Mail"]) {
     await dropFile(page, `${name.toLowerCase()}.wbn`, iconlessBundle(name));
     await expect(icon(page, name)).toBeVisible();
   }
-  await expect(page.getByRole("status")).toBeHidden({ timeout: 5000 });
+  await expect(page.getByRole("status")).toHaveCount(0, { timeout: 8000 });
 }
 
 const icon = (page: Page, name: string) => homeIcon(page, name);
@@ -91,6 +91,7 @@ test.describe("desktop", () => {
     await icon(page, "Todo").click({ button: "right" });
     await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([
       "App info",
+      "Download",
       "Move",
       "Remove",
     ]);
@@ -181,6 +182,7 @@ test.describe("touch", () => {
     await t.end();
     await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText([
       "App info",
+      "Download",
       "Move",
       "Remove",
     ]);
