@@ -17,7 +17,9 @@ export const sandboxServer = {
 
 export default defineConfig({
   root,
-  appType: "mpa",
+  // Unknown paths get index.html, the "no app here" page, which tells
+  // appOS to boot the app when the service worker has nothing to serve.
+  appType: "spa",
   build: {
     outDir: resolve(root, "dist"),
     emptyOutDir: true,

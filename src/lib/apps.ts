@@ -11,6 +11,16 @@ export interface InstalledApp {
   size: number;
   addedAt: number;
   bundle: ArrayBuffer;
+  /** SHA-256 of the bundle, hex. Filled in lazily for older installs. */
+  hash?: string;
+  /** What the app's sandbox origin last confirmed it holds. */
+  sandbox?: SandboxState;
+}
+
+export interface SandboxState {
+  origin: string;
+  hash: string;
+  primaryPath: string;
 }
 
 /** A dropped or picked file (browsers expose only its name), or a URL. */
@@ -108,6 +118,7 @@ export async function installBundle(
     size: bundle.byteLength,
     addedAt: Date.now(),
     bundle,
+    hash: await sha256Hex(bundle),
   };
   await req((await store("readwrite")).put(app));
   const { bundle: _, ...summary } = app;
@@ -123,6 +134,23 @@ export async function listApps(): Promise<AppSummary[]> {
 
 export async function getApp(id: string): Promise<InstalledApp | undefined> {
   return req((await store("readonly")).get(id));
+}
+
+export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/** Merges fields into a stored app, leaving the bundle as it is. */
+export async function updateApp(
+  id: string,
+  patch: Partial<Pick<InstalledApp, "hash" | "sandbox">>,
+): Promise<void> {
+  const s = await store("readwrite");
+  const app = (await req(s.get(id))) as InstalledApp | undefined;
+  if (app) await req(s.put({ ...app, ...patch }));
 }
 
 export async function removeApp(id: string): Promise<void> {

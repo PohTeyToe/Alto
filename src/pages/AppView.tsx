@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { getApp, sourceLabel, type InstalledApp } from "../lib/apps";
-import { launch, sandboxOrigin } from "../lib/sandbox";
+import { launch, sandboxOrigin, type OpenTiming } from "../lib/sandbox";
 
 export function AppView() {
   const { id } = useParams();
@@ -9,6 +9,7 @@ export function AppView() {
   const [error, setError] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
   const [loaded, setLoaded] = useState(false);
+  const [timing, setTiming] = useState<OpenTiming | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
@@ -20,9 +21,14 @@ export function AppView() {
     if (!app || !frame.current) return;
     setError(null);
     setLoaded(false);
+    setTiming(null);
     return launch(frame.current, app, {
       onError: setError,
-      onAppLoaded: () => setLoaded(true),
+      onAppLoaded: (t) => {
+        setTiming(t);
+        setLoaded(true);
+      },
+      onHide: () => setLoaded(false),
     });
   }, [app, generation]);
 
@@ -44,8 +50,15 @@ export function AppView() {
         {app && (
           <code
             className="muted app-source"
-            title={`Sandbox: ${sandboxOrigin(app.key)}`}
+            title={[
+              `Sandbox: ${sandboxOrigin(app.key)}`,
+              timing && `Opened in ${timing.ms} ms (${timing.path})`,
+            ]
+              .filter(Boolean)
+              .join("\n")}
             data-sandbox-origin={sandboxOrigin(app.key)}
+            data-open-ms={timing?.ms}
+            data-open-path={timing?.path}
           >
             {sourceLabel(app)}
           </code>

@@ -18,7 +18,10 @@ test("runs the todo bundle, its routes survive reload", async ({ page }) => {
   await expect(source).toHaveText("todo.wbn");
   const origin = await source.getAttribute("data-sandbox-origin");
   expect(origin).toMatch(/^http:\/\/[a-z2-7]+\.localhost:10032$/);
-  await expect(source).toHaveAttribute("title", `Sandbox: ${origin}`);
+  await expect(source).toHaveAttribute(
+    "title",
+    new RegExp(`^Sandbox: ${origin!.replace(/[.]/g, "\\.")}\\nOpened in \\d+ ms`),
+  );
 
   // Lazy route: a separate ES module chunk.
   await frame.getByRole("link", { name: "About" }).click();

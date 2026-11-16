@@ -9,6 +9,7 @@ import {
   type AppSource,
   type AppSummary,
 } from "../lib/apps";
+import { markOpenStart } from "../lib/sandbox";
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -37,6 +38,7 @@ export function Dashboard() {
       const { bytes, source } = await load();
       const app = await installBundle(bytes, source);
       await refresh();
+      markOpenStart();
       navigate(`/apps/${app.id}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -126,7 +128,7 @@ export function Dashboard() {
           <ul className="app-list">
             {apps.map((app) => (
               <li key={app.id}>
-                <Link to={`/apps/${app.id}`} className="app-name">
+                <Link to={`/apps/${app.id}`} className="app-name" onClick={markOpenStart}>
                   {app.name}
                 </Link>
                 <span className="muted">

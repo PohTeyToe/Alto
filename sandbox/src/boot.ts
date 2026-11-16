@@ -1,4 +1,5 @@
 import { ALLOWED_PARENTS } from "./config";
+import { allowedParentOrigin } from "./parent";
 import {
   openStore,
   parseBundle,
@@ -6,6 +7,14 @@ import {
   sha256Hex,
   writeBundle,
 } from "./store";
+
+// Protocol with the appOS parent:
+//   boot   -> parent  appos:ready
+//   parent -> boot    appos:open { hash }         (or appos:load { bundle })
+//   boot   -> parent  appos:need-bundle           if the stored hash differs
+//   parent -> boot    appos:load { bundle, hash }
+//   boot   -> parent  appos:loaded { hash, primaryPath, cached }, then navigates
+//   boot   -> parent  appos:error { message }
 
 const status = document.getElementById("status")!;
 
@@ -21,61 +30,80 @@ const registration = navigator.serviceWorker
   .register("/__appos/sw.js", { scope: "/" })
   .then(() => navigator.serviceWorker.ready);
 
+const pageLoaded =
+  document.readyState === "complete"
+    ? Promise.resolve()
+    : new Promise((r) => addEventListener("load", r, { once: true }));
+
 let busy = false;
+
+async function go(origin: string, hash: string, primaryPath: string, cached: boolean) {
+  await registration;
+  // The parent treats the next iframe load event as the app's, so this
+  // page's own load event must already be behind us.
+  await pageLoaded;
+  reply(origin, { type: "appos:loaded", hash, primaryPath, cached });
+  location.replace(primaryPath);
+}
+
+function fail(origin: string, error: unknown) {
+  busy = false;
+  const message = error instanceof Error ? error.message : String(error);
+  say(`Could not load app: ${message}`);
+  reply(origin, { type: "appos:error", message });
+}
 
 window.addEventListener("message", async (event) => {
   if (event.source !== window.parent) return;
   if (!ALLOWED_PARENTS.includes(event.origin)) return;
-  const data = event.data as { type?: string; bundle?: unknown };
-  if (data?.type !== "appos:load" || busy) return;
+  const data = event.data as { type?: string; bundle?: unknown; hash?: unknown };
+  if (busy) return;
+
+  if (data?.type === "appos:open" && typeof data.hash === "string") {
+    busy = true;
+    try {
+      const db = await openStore();
+      const meta = await readMeta(db);
+      db.close();
+      if (meta?.hash === data.hash) {
+        await go(event.origin, meta.hash, meta.primaryPath, true);
+      } else {
+        busy = false;
+        reply(event.origin, { type: "appos:need-bundle" });
+      }
+    } catch (error) {
+      fail(event.origin, error);
+    }
+    return;
+  }
+
+  if (data?.type !== "appos:load") return;
   if (!(data.bundle instanceof ArrayBuffer)) {
     reply(event.origin, { type: "appos:error", message: "bundle missing" });
     return;
   }
   busy = true;
-
   try {
     say("Installing…");
     const bytes = new Uint8Array(data.bundle);
     const [hash, db] = await Promise.all([sha256Hex(bytes), openStore()]);
     const meta = await readMeta(db);
-    let primaryPath = meta?.primaryPath;
-    if (meta?.hash !== hash) {
+    let primaryPath = meta?.primaryPath ?? "/";
+    const cached = meta?.hash === hash;
+    if (!cached) {
       const parsed = parseBundle(bytes);
       await writeBundle(db, parsed, hash);
       primaryPath = parsed.primaryPath;
     }
     db.close();
-    await registration;
-    // The parent treats the next iframe load event as the app's. Make sure
-    // this page's own load event is already behind us.
-    if (document.readyState !== "complete") {
-      await new Promise((r) => addEventListener("load", r, { once: true }));
-    }
-    reply(event.origin, { type: "appos:loaded", hash });
-    location.replace(primaryPath ?? "/");
+    await go(event.origin, hash, primaryPath, cached);
   } catch (error) {
-    busy = false;
-    const message = error instanceof Error ? error.message : String(error);
-    say(`Could not load app: ${message}`);
-    reply(event.origin, { type: "appos:error", message });
+    fail(event.origin, error);
   }
 });
 
-// Tell the parent we are ready, addressed to its exact origin. Delivery is
-// filtered by target origin, so only an allowed parent hears it.
-function parentOrigin(): string | undefined {
-  const ancestor = location.ancestorOrigins?.[0];
-  if (ancestor) return ancestor;
-  try {
-    return document.referrer ? new URL(document.referrer).origin : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-const parent = parentOrigin();
-if (parent && ALLOWED_PARENTS.includes(parent)) {
+const parent = allowedParentOrigin();
+if (parent) {
   window.parent.postMessage({ type: "appos:ready" }, parent);
 } else {
   say("This sandbox only runs apps opened from appOS.");

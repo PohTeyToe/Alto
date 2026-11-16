@@ -28,6 +28,8 @@
     </style>
   </head>
   <body>
-    <p>No app is loaded in this sandbox. Open one from appOS.</p>
+    <!-- Hidden when framed by appOS, which boots the app right away. -->
+    <p id="msg" hidden>No app is loaded in this sandbox. Open one from appOS.</p>
+    <script type="module" src="./src/empty.ts"></script>
   </body>
 </html>
