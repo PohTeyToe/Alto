@@ -390,7 +390,8 @@ a.ghost:hover {
 /* App info */
 
 .app-info {
-  width: min(360px, calc(100vw - 32px));
+  /* Wide enough for a full https://<56-char id>.apps.auiusercontent.com origin on one line. */
+  width: min(680px, calc(100vw - 32px));
   padding: 20px;
   border: 1px solid var(--border);
   border-radius: 14px;
