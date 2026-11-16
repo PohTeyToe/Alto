@@ -10,14 +10,19 @@ import {
   type VerifiedSummary,
 } from "../lib/apps";
 import { launch, sandboxOrigin, type OpenTiming } from "../lib/sandbox";
-import { closeTab, openTab, setTabInfo, useTabs } from "../lib/tabs";
+import { closeTab, getTabs, openTab, setTabInfo, useTabs } from "../lib/tabs";
+import { appForLaunch, checkOnOpen } from "../lib/updates";
 
 /** The /apps/:id route: selects (or opens) that app's tab. The app itself
  * runs in AppHost, which lives outside the routes. */
 export function AppRoute() {
   const { id } = useParams();
   useEffect(() => {
-    if (id) openTab(id);
+    if (!id) return;
+    const opening = !getTabs().includes(id);
+    openTab(id);
+    // Opening an app (not selecting its open tab) checks for an update.
+    if (opening) checkOnOpen(id);
   }, [id]);
   return null;
 }
@@ -68,7 +73,11 @@ function AppPane({ id, active }: { id: string; active: boolean }) {
   const frame = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
-    getApp(id).then((a) => setApp(a ?? null), (e: Error) => setError(e.message));
+    // A verified update that waited for the app to close applies first.
+    appForLaunch(id).then(
+      (a) => setApp((current) => (current && a && current.hash === a.hash ? current : (a ?? null))),
+      (e: Error) => setError(e.message),
+    );
     // A push or promote can replace the bundle while the app is open: reload.
     return onAppsChanged(() => {
       void getApp(id).then((a) =>

@@ -10,7 +10,11 @@ import { Codex } from "./pages/docs/Codex";
 import { Hosting } from "./pages/docs/Hosting";
 import { Signing } from "./pages/docs/Signing";
 import { Dev } from "./pages/Dev";
+import { Updates } from "./pages/docs/Updates";
+import { startUpdateChecks } from "./lib/updates";
 import "./styles.css";
+
+startUpdateChecks();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -25,6 +29,7 @@ createRoot(document.getElementById("root")!).render(
             <Route index element={<Navigate to="app-files" replace />} />
             <Route path="app-files" element={<AppFiles />} />
             <Route path="signing" element={<Signing />} />
+            <Route path="updates" element={<Updates />} />
             <Route path="codex" element={<Codex />} />
             <Route path="hosting" element={<Hosting />} />
           </Route>

@@ -28,8 +28,10 @@ export default defineConfig({
     },
     {
       command: custom
-        ? `VITE_APPOS_TEST_PARENTS=http://localhost:${port},http://127.0.0.1:${port} pnpm sandbox:build && pnpm exec vite preview -c sandbox/vite.config.ts --port ${sandboxPort} --strictPort`
+        ? `pnpm sandbox:build && pnpm exec vite preview -c sandbox/vite.config.ts --port ${sandboxPort} --strictPort`
         : "pnpm sandbox",
+      // For the build and for the preview server's /__appos/fetch-update.
+      env: custom ? { VITE_APPOS_TEST_PARENTS: `http://localhost:${port},http://127.0.0.1:${port}` } : {},
       url: `http://localhost:${sandboxPort}/__appos/boot.html`,
       reuseExistingServer: true,
     },

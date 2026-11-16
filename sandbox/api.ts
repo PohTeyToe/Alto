@@ -8,11 +8,17 @@
 //       The DID document of a did:web (https://<host>/.well-known/did.json or
 //       https://<host>/<path>/did.json) or did:plc (https://plc.directory/<did>),
 //       fetched server side because publishers rarely send CORS headers.
+//   GET /__appos/fetch-update?type=manifest|bundle&url=<https URL>
+//       An app's update manifest (updates.json) or a newer .swbn, for the
+//       appOS dashboard (src/lib/updates.ts). Only for allowed dashboard
+//       origins (CORS); the bytes are verified by the sandbox, not trusted.
 import { parseDid } from "../src/lib/swbn/identity.ts";
-import { RESERVED_PREFIX } from "./src/config.ts";
+import { BUNDLE_MAX_BYTES, MANIFEST_MAX_BYTES, checkUpdateUrl } from "../src/lib/swbn/updates.ts";
+import { ALLOWED_PARENTS, RESERVED_PREFIX } from "./src/config.ts";
 
 export const DNS_PATH = `${RESERVED_PREFIX}dns`;
 export const DID_PATH = `${RESERVED_PREFIX}did`;
+export const FETCH_UPDATE_PATH = `${RESERVED_PREFIX}fetch-update`;
 
 const DNS_NAME_RE = /^_appos\.([a-z0-9-]+\.)+[a-z]{2,63}$/;
 const DOC_MAX_BYTES = 64 * 1024;
@@ -138,6 +144,90 @@ export async function fetchDidDocument(url: URL, fetcher: Fetch = fetch): Promis
   }
 }
 
+const UPDATE_LIMITS = {
+  manifest: { max: MANIFEST_MAX_BYTES, timeout: 10_000, label: "256 KB" },
+  bundle: { max: BUNDLE_MAX_BYTES, timeout: 60_000, label: "32 MB" },
+} as const;
+
+/**
+ * Fetches an update manifest or bundle for an allowed dashboard. The same
+ * rules as the DID proxy: https on 443 to a public host (no IP addresses,
+ * localhost or special-use names), no redirects at all, a size cap
+ * (256 KB for updates.json, 32 MB for a .swbn) and a timeout (10 s, 60 s).
+ * Manifests must be JSON and are re-serialized. Answers are never
+ * renderable on the app's origin: octet-stream or JSON, nosniff,
+ * attachment, CSP sandbox. 403 for other origins (apps on this origin
+ * included: their same-origin requests carry no allowed Origin).
+ */
+export async function fetchUpdate(
+  request: Request,
+  fetcher: Fetch = fetch,
+  allowed: readonly string[] = ALLOWED_PARENTS,
+): Promise<Response> {
+  const url = new URL(request.url);
+  const origin = request.headers.get("origin") ?? "";
+  if (!allowed.includes(origin)) return json({ error: "only appOS dashboards may fetch updates" }, 403);
+  const cors = { "Access-Control-Allow-Origin": origin, Vary: "Origin" };
+  const fail = (error: string, status: number) => {
+    const res = json({ error }, status);
+    for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
+    return res;
+  };
+  const type = url.searchParams.get("type");
+  if (type !== "manifest" && type !== "bundle") return fail("type must be manifest or bundle", 400);
+  const target = checkUpdateUrl(url.searchParams.get("url"));
+  if (typeof target === "string") return fail(target, 400);
+  const limit = UPDATE_LIMITS[type];
+  let res: Response;
+  try {
+    res = await fetcher(target.href, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(limit.timeout),
+      headers: { accept: type === "manifest" ? "application/json" : "application/webbundle, */*" },
+    });
+  } catch {
+    return fail(`could not fetch ${target.href} (redirects are not followed)`, 502);
+  }
+  try {
+    if (res.status >= 300 && res.status < 400) return fail(`${target.href} redirects; redirects are not followed`, 502);
+    if (res.status === 404 || res.status === 410) return fail(`nothing at ${target.href}`, 404);
+    if (!res.ok) return fail(`${target.host} answered ${res.status}`, 502);
+    let bytes: Uint8Array | undefined;
+    try {
+      bytes = await readCapped(res, limit.max);
+    } catch {
+      return fail(`${target.href} timed out or broke off`, 504);
+    }
+    if (!bytes) return fail(`${type === "manifest" ? "the update manifest" : "the bundle"} is over ${limit.label}`, 413);
+    let body: BodyInit;
+    let contentType: string;
+    if (type === "manifest") {
+      try {
+        body = JSON.stringify(JSON.parse(new TextDecoder().decode(bytes)));
+      } catch {
+        return fail("the update manifest is not valid JSON", 502);
+      }
+      contentType = "application/json";
+    } else {
+      body = bytes as BodyInit;
+      contentType = "application/octet-stream";
+    }
+    return new Response(body, {
+      status: 200,
+      headers: {
+        ...cors,
+        "Content-Type": contentType,
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": "attachment",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
+      },
+    });
+  } finally {
+    await res.body?.cancel().catch(() => {});
+  }
+}
+
 /** Workers' edge cache, when there is one (not in Node). */
 async function cached(request: Request, make: () => Promise<Response>): Promise<Response> {
   const cache = (globalThis as { caches?: { default?: Cache } }).caches?.default;
@@ -158,5 +248,6 @@ export function handleApi(request: Request, fetcher?: Fetch): Promise<Response> 
   if (request.method !== "GET") return undefined;
   if (url.pathname === DNS_PATH) return cached(request, () => resolveDns(url, fetcher));
   if (url.pathname === DID_PATH) return cached(request, () => fetchDidDocument(url, fetcher));
+  if (url.pathname === FETCH_UPDATE_PATH) return fetchUpdate(request, fetcher);
   return undefined;
 }

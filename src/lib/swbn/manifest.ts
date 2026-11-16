@@ -1,7 +1,11 @@
 // An app can declare its DID in its web app manifest, in a namespaced
 // member (the standard "id" must stay a same-origin URL):
-//   "appos": { "did": "did:web:simonfarshid.com:apps:todo" }
-// When present, the signed bundle's webBundleId must equal it.
+//   "appos": { "did": "did:web:simonfarshid.com:apps:todo",
+//              "update": "https://simonfarshid.com/apps/todo/updates.json" }
+// When present, the signed bundle's webBundleId must equal the did.
+// "update" is where appOS looks for newer versions (src/lib/updates.ts).
+// It is signed with the rest of the bundle, so only the publisher can set
+// it; a newer signed version may change it.
 //
 // The manifest's "version" (as in Isolated Web Apps: "1.2.3", up to four
 // dot-separated integers) protects against rollback: the sandbox remembers
@@ -20,6 +24,8 @@ export interface ManifestInfo {
   did?: string;
   /** "version", if present (validated by parseVersion). */
   version?: string;
+  /** appos.update: the update manifest URL, if it is a string. */
+  update?: string;
 }
 
 /** Reads the app's manifest from a .wbn: the <link rel=manifest>, else
@@ -45,7 +51,7 @@ export function readManifest(wbn: Uint8Array): ManifestInfo {
   for (const path of candidates) {
     const json = text(path);
     if (json === undefined) continue;
-    let m: { appos?: { did?: unknown }; version?: unknown };
+    let m: { appos?: { did?: unknown; update?: unknown }; version?: unknown };
     try {
       m = JSON.parse(json);
     } catch {
@@ -55,6 +61,9 @@ export function readManifest(wbn: Uint8Array): ManifestInfo {
     const out: ManifestInfo = {};
     if (m.appos && typeof m.appos === "object" && "did" in m.appos) {
       out.did = typeof m.appos.did === "string" ? m.appos.did : JSON.stringify(m.appos.did);
+    }
+    if (m.appos && typeof m.appos === "object" && typeof m.appos.update === "string") {
+      out.update = m.appos.update;
     }
     if (m.version !== undefined) out.version = typeof m.version === "string" ? m.version : JSON.stringify(m.version);
     return out;

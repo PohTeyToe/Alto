@@ -16,11 +16,12 @@ export const sandboxServer = {
   headers: { "Service-Worker-Allowed": "/" },
 };
 
-/** Serves the worker's /__appos/dns and /__appos/did locally too. */
+/** Serves the worker's /__appos/dns, /__appos/did and /__appos/fetch-update locally too. */
 function sandboxApi(): Plugin {
   const middleware: Connect.NextHandleFunction = (req, res, next) => {
     const request = new Request(new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`), {
       method: req.method,
+      headers: req.headers.origin ? { origin: req.headers.origin } : undefined,
     });
     const answer = handleApi(request);
     if (!answer) return next();

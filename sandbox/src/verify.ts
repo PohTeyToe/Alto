@@ -5,7 +5,8 @@
 //   3. the webBundleId is a DID whose current keys include a signer, and
 //      that signer is pinned here or endorsed by a pinned key (identity.ts);
 //   4. label(DID) === this origin's label;
-//   5. the manifest version is not lower than the highest this origin ran.
+//   5. the manifest version is not lower than the highest this origin ran
+//      (and, for an update, higher than the version stored now).
 // The parent (appOS) only delivers bytes; it cannot skip any of this.
 import {
   checkIdentity,
@@ -69,11 +70,14 @@ export async function verifyBundle(
     previous,
     highest,
     takeover,
+    newerThan,
     fetcher,
   }: {
     previous?: VerifiedIdentity;
     highest?: string;
     takeover?: boolean;
+    /** An update: the version must be higher than this one. */
+    newerThan?: string;
     fetcher?: (url: string) => Promise<Response>;
   } = {},
 ): Promise<VerifiedBundle> {
@@ -87,6 +91,10 @@ export async function verifyBundle(
       `This is version ${version}, older than ${highest}, which already ran here. Downgrades are refused.`,
       "rollback",
     );
+  }
+  const floor = newerThan ? parseVersion(newerThan) : undefined;
+  if (floor && compareVersions(parsedVersion, floor) <= 0) {
+    throw new VerifyError(`This is version ${version}, not newer than ${newerThan}, which is installed.`, "not-newer");
   }
   // Every update resolves the DID again, so removed keys stop working.
   const identity = await checkIdentity(signed.webBundleId, signers, label, { previous, takeover, fetcher });

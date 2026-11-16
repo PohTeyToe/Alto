@@ -21,6 +21,15 @@ import {
   type AppSummary,
 } from "../lib/apps";
 import { markOpenStart, sandboxOrigin } from "../lib/sandbox";
+import type { UpdateMode } from "../lib/swbn/updates";
+import {
+  checkForUpdate,
+  installUpdate,
+  setUpdateMode,
+  takesUpdates,
+  updateMode,
+  updateStatus,
+} from "../lib/updates";
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -60,7 +69,9 @@ export function Dashboard() {
   const [apps, setApps] = useState<AppSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
-  const [info, setInfo] = useState<AppSummary | null>(null);
+  const [infoId, setInfoId] = useState<string | null>(null);
+  // App info follows the live record, so update status changes show.
+  const info = apps?.find((a) => a.id === infoId) ?? null;
   const [moving, setMoving] = useState<MovingState | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [params, setParams] = useSearchParams();
@@ -222,6 +233,11 @@ export function Dashboard() {
                 }}
               >
                 <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
+                {app.updates?.available && (
+                  <span className="update-badge" title={`Update available: ${app.updates.available.version}`}>
+                    <span className="visually-hidden">Update available</span>
+                  </span>
+                )}
                 <span className="app-label">{app.name}</span>
               </Link>
             </li>
@@ -239,12 +255,12 @@ export function Dashboard() {
         <AppMenu
           {...menu}
           onClose={closeMenu}
-          onInfo={() => setInfo(menu.app)}
+          onInfo={() => setInfoId(menu.app.id)}
           onMove={() => startMove(menu.app)}
           onRemove={() => void removeApp(menu.app.id)}
         />
       )}
-      {info && <AppInfo app={info} onClose={() => setInfo(null)} />}
+      {info && <AppInfo app={info} onClose={() => setInfoId(null)} />}
     </div>
   );
 }
@@ -364,6 +380,12 @@ function AppInfo({ app, onClose }: { app: AppSummary; onClose: () => void }) {
         <dd>{formatSize(app.size)}</dd>
         <dt>Installed</dt>
         <dd>{new Date(app.addedAt).toLocaleString()}</dd>
+        {app.version && (
+          <>
+            <dt>Version</dt>
+            <dd data-testid="app-version">{app.version}</dd>
+          </>
+        )}
         <dt>DID</dt>
         <dd>
           <code title={`Origin: ${origin}`} data-origin={origin}>
@@ -371,9 +393,74 @@ function AppInfo({ app, onClose }: { app: AppSummary; onClose: () => void }) {
           </code>
         </dd>
       </dl>
+      {takesUpdates(app) && <AppUpdates app={app} />}
       <form method="dialog">
         <button className="ghost">Done</button>
       </form>
     </dialog>
+  );
+}
+
+const MODE_LABELS: Record<UpdateMode, string> = {
+  auto: "Automatic",
+  ask: "Ask first",
+  off: "Off",
+};
+
+/** App info's Updates section, for apps that name an update manifest. */
+function AppUpdates({ app }: { app: AppSummary }) {
+  const [busy, setBusy] = useState(false);
+  const u = app.updates;
+  const run = (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    void fn().finally(() => setBusy(false));
+  };
+  return (
+    <section className="app-updates" aria-label="Updates">
+      <h3>Updates</h3>
+      <label className="app-updates-mode">
+        Install updates
+        <select
+          value={updateMode(app)}
+          onChange={(e) => void setUpdateMode(app.id, e.target.value as UpdateMode)}
+        >
+          {(Object.keys(MODE_LABELS) as UpdateMode[]).map((m) => (
+            <option key={m} value={m}>
+              {MODE_LABELS[m]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p
+        className={`app-updates-status${u?.lastError && !u.available && !u.pending ? " error" : ""}`}
+        role="status"
+        data-testid="update-status"
+      >
+        {updateStatus(app)}
+      </p>
+      {u?.updated && (
+        <p className="app-updates-last" data-testid="update-last">
+          Updated to {u.updated.version}
+          {u.updated.from ? ` from ${u.updated.from}` : ""} on {new Date(u.updated.at).toLocaleString()}.
+        </p>
+      )}
+      <div className="app-updates-actions">
+        {u?.available && (
+          <button disabled={busy} onClick={() => run(() => installUpdate(app.id))}>
+            Update to {u.available.version}
+          </button>
+        )}
+        <button
+          className="ghost"
+          disabled={busy}
+          onClick={() => run(() => checkForUpdate(app.id, { manual: true }))}
+        >
+          {busy ? "Checking…" : "Check for updates"}
+        </button>
+      </div>
+      <p className="app-updates-url">
+        From <code>{app.updateUrl}</code>
+      </p>
+    </section>
   );
 }

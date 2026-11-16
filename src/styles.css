@@ -7,6 +7,7 @@
   --accent: #0a0a0a;
   --danger: #d1242f;
   --tile-edge: rgb(0 0 0 / 0.08);
+  --badge: #0b6bde;
   color-scheme: light dark;
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 14px;
@@ -23,6 +24,7 @@
     --accent: #ededed;
     --danger: #ff6369;
     --tile-edge: rgb(255 255 255 / 0.1);
+    --badge: #3b8eff;
   }
 }
 
@@ -633,6 +635,80 @@ a.ghost:hover {
 .app-info form {
   display: flex;
   justify-content: flex-end;
+}
+
+/* Updates */
+
+.app-icon:has(.update-badge) {
+  position: relative;
+}
+
+/* A dot on the icon's top-right corner: an update is waiting to be accepted. */
+.update-badge {
+  position: absolute;
+  top: 0;
+  left: calc(50% + var(--icon, 72px) / 2 - 10px);
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--badge);
+}
+
+.app-updates {
+  margin: 0 0 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.app-updates h3 {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+
+.app-updates-mode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+}
+
+.app-updates-mode select {
+  font: inherit;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+
+.app-updates-status,
+.app-updates-last {
+  margin: 10px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.app-updates-status.error {
+  color: var(--danger);
+}
+
+.app-updates-last,
+.app-updates-url {
+  color: var(--muted);
+}
+
+.app-updates-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.app-updates-url {
+  margin: 10px 0 0;
+  overflow-wrap: anywhere;
 }
 
 /* Drop to install */

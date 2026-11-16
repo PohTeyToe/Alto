@@ -3,7 +3,8 @@ import { META, req, store } from "./db";
 import { hasKey, signWithKey, signWithNewKey } from "./signing";
 import { labelForId, parseDid } from "./swbn/identity";
 import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "./swbn/integrity";
-import { manifestDid } from "./swbn/manifest";
+import { manifestDid, readManifest } from "./swbn/manifest";
+import type { UpdateMode } from "./swbn/updates";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
 export interface InstalledApp {
@@ -29,6 +30,30 @@ export interface InstalledApp {
   sandbox?: SandboxState;
   /** The last error the sandbox reported, such as a failed verification. */
   problem?: string;
+  /** The signed manifest's "version". */
+  version?: string;
+  /** The signed manifest's appos.update: where newer versions are listed. */
+  updateUrl?: string;
+  /** OS updates for this app (src/lib/updates.ts). */
+  updates?: UpdateState;
+  /** A verified update waiting for the app to close (see updates.pending). */
+  pendingBundle?: ArrayBuffer;
+}
+
+/** What appOS knows about an app's updates. */
+export interface UpdateState {
+  /** auto (the default) installs updates, ask offers them, off never checks. */
+  mode?: UpdateMode;
+  /** When the update manifest was last fetched, successful or not. */
+  lastCheck?: number;
+  /** Why the last check or update failed; the installed version stays. */
+  lastError?: string;
+  /** A newer version found but not installed ("ask", or a manual check). */
+  available?: { version: string; src: string };
+  /** A verified update, applied the next time the app opens. */
+  pending?: { version: string; hash: string };
+  /** The last update that was applied. */
+  updated?: { from?: string; version: string; at: number };
 }
 
 /** What the sandbox origin verified, as it reported it. */
@@ -58,7 +83,7 @@ export interface AppSource {
   value: string;
 }
 
-export type AppSummary = Omit<InstalledApp, "bundle">;
+export type AppSummary = Omit<InstalledApp, "bundle" | "pendingBundle">;
 
 /** Text for where an app came from, falling back to its name. */
 export function sourceLabel(app: Pick<InstalledApp, "name" | "source">): string {
@@ -148,6 +173,7 @@ async function prepare(bytes: Uint8Array, reuseKey?: string) {
     label: await labelForId(signed.webBundleId),
     signedHere,
     meta: readMetaOrThrow(signed.bundle),
+    manifest: readManifest(signed.bundle),
   };
 }
 
@@ -160,7 +186,7 @@ function fileName(source: AppSource) {
 }
 
 function summarize(app: InstalledApp): AppSummary {
-  const { bundle: _, ...summary } = app;
+  const { bundle: _, pendingBundle: __, ...summary } = app;
   return summary;
 }
 
@@ -188,6 +214,8 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource): Prom
     addedAt: Date.now(),
     bundle: ready.bundle,
     hash: await sha256Hex(ready.bundle),
+    version: ready.manifest.version,
+    updateUrl: ready.manifest.update,
   };
   await req((await store("readwrite")).put(app));
   notifyAppsChanged();
@@ -226,6 +254,15 @@ export async function replaceBundle(
     hash: await sha256Hex(ready.bundle),
     sandbox: undefined,
     problem: undefined,
+    version: ready.manifest.version,
+    updateUrl: ready.manifest.update,
+    // A re-push or a newer install supersedes what updates had found.
+    updates: existing.updates && {
+      ...existing.updates,
+      available: undefined,
+      pending: undefined,
+    },
+    pendingBundle: undefined,
   };
   await req((await store("readwrite")).put(app));
   notifyAppsChanged();
@@ -312,7 +349,7 @@ export function resetMigration() {
 
 const APPS_CHANGED = "appos:apps-changed";
 
-function notifyAppsChanged() {
+export function notifyAppsChanged() {
   window.dispatchEvent(new Event(APPS_CHANGED));
 }
 
@@ -372,11 +409,20 @@ export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
 /** Merges fields into a stored app, leaving the bundle as it is. */
 export async function updateApp(
   id: string,
-  patch: Partial<Pick<InstalledApp, "hash" | "sandbox" | "problem">>,
+  patch: Partial<
+    Pick<InstalledApp, "hash" | "sandbox" | "problem" | "version" | "updateUrl" | "pendingBundle">
+  > & { updates?: Partial<UpdateState> },
+  { notify = false }: { notify?: boolean } = {},
 ): Promise<void> {
   const s = await store("readwrite");
   const app = (await req(s.get(id))) as InstalledApp | undefined;
-  if (app) await req(s.put({ ...app, ...patch }));
+  if (!app) return;
+  const { updates, ...rest } = patch;
+  const next: InstalledApp = { ...app, ...rest };
+  // Update state merges one level deep, in the same transaction.
+  if (updates) next.updates = { ...app.updates, ...updates };
+  await req(s.put(next));
+  if (notify) notifyAppsChanged();
 }
 
 export async function removeApp(id: string): Promise<void> {

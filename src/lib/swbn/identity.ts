@@ -66,6 +66,11 @@ export function isPublicHostname(host: string): boolean {
   );
 }
 
+/** True for a public hostname that names no private or special-use network. */
+export function isPublicHost(host: string): boolean {
+  return isPublicHostname(host) && !SPECIAL_HOST.test(host);
+}
+
 /** The did:key for an Ed25519 public key. */
 export function didKeyFor(raw: Uint8Array): string {
   return `did:key:${toMultikey({ type: "ed25519", raw })}`;

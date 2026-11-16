@@ -27,6 +27,13 @@ import { identitySummary, verifyBundle, verifyStored } from "./verify";
 //   boot   -> parent  appos:loaded { hash, primaryPath, cached, identity }, then navigates
 //   boot   -> parent  appos:error { message, code }   code "keys-changed" can be
 //                     retried with takeover
+//   parent -> boot    appos:stage { bundle, hash, apply, current? }  an update
+//                     (src/lib/updates.ts): the same checks as appos:load, and
+//                     the version must be higher than the stored one (or
+//                     `current`, if no bundle is stored). With `apply` it is
+//                     stored; without, only checked (the app is running). No
+//                     takeover, no navigation.
+//   boot   -> parent  appos:staged { hash, primaryPath, version, identity, applied }
 //
 // `bundle` is a Signed Web Bundle (.swbn). It is stored only after its
 // signatures and identity check out for this origin (verify.ts), and
@@ -166,6 +173,8 @@ window.addEventListener("message", async (event) => {
     hash?: unknown;
     path?: unknown;
     takeover?: unknown;
+    apply?: unknown;
+    current?: unknown;
   };
   const path = landingPath(data?.path);
   if (busy) return;
@@ -186,6 +195,46 @@ window.addEventListener("message", async (event) => {
         busy = false;
         reply(event.origin, { type: "appos:need-bundle" });
       }
+    } catch (error) {
+      fail(event.origin, error);
+    }
+    return;
+  }
+
+  if (data?.type === "appos:stage") {
+    if (!(data.bundle instanceof ArrayBuffer)) {
+      reply(event.origin, { type: "appos:error", message: "bundle missing" });
+      return;
+    }
+    busy = true;
+    try {
+      say("Checking update…");
+      const bytes = new Uint8Array(data.bundle);
+      const [hash, db] = await Promise.all([sha256Hex(bytes), openStore()]);
+      const meta = await readMeta(db);
+      const highest = (await readHighest(db))?.version;
+      const current = meta?.version ?? (typeof data.current === "string" ? data.current : undefined);
+      const verified = await verifyBundle(bytes, label, { previous: meta?.identity, highest, newerThan: current });
+      const parsed = parseBundle(verified.inner);
+      if (data.apply === true) {
+        await writeBundle(db, parsed, hash, verified.identity, {
+          swbn: bytes,
+          bundleHash: verified.bundleHash,
+          version: verified.version,
+          highest: verified.highest,
+        });
+      }
+      db.close();
+      busy = false;
+      say("");
+      reply(event.origin, {
+        type: "appos:staged",
+        hash,
+        primaryPath: parsed.primaryPath,
+        version: verified.version,
+        identity: identitySummary(verified.identity),
+        applied: data.apply === true,
+      });
     } catch (error) {
       fail(event.origin, error);
     }

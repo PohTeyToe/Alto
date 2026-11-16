@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { Bundle } from "wbn";
 import { checkIdentity, labelForId } from "../../src/lib/swbn/identity";
 import { parseSignedBundle, verifySignatures } from "../../src/lib/swbn/integrity";
-import { manifestDid } from "../../src/lib/swbn/manifest";
+import { manifestDid, readManifest } from "../../src/lib/swbn/manifest";
 
 const run = promisify(execFile);
 const CLI = resolve(import.meta.dirname, "../../scripts/appos.mjs");
@@ -126,5 +126,47 @@ describe("manifest appos.did", () => {
     expect(signed.webBundleId).toBe("did:web:example.com:apps:p");
     expect(manifestDid(signed.bundle)).toBe("did:web:example.com:apps:p");
     await expect(cli("sign", "pub", "--key", "k4.key", "--did", "did:web:example.com:other", "--no-build")).rejects.toThrow(/appos.did/);
+  });
+});
+
+describe("appos publish", () => {
+  it("signs <name>-<version>.swbn and keeps updates.json next to it", async () => {
+    const update = "https://example.com/apps/up/updates.json";
+    const did = "did:web:example.com:apps:up";
+    const manifest = (version: unknown) =>
+      writeFileSync(join(dir, "up/manifest.webmanifest"), JSON.stringify({ name: "Up App", version, appos: { did, update } }));
+    mkdirSync(join(dir, "up"));
+    writeFileSync(join(dir, "up/index.html"), '<!doctype html><link rel="manifest" href="manifest.webmanifest"><title>Up</title>');
+    manifest("1.0.0");
+    await cli("keygen", "up.key");
+    const first = await cli("publish", "up", "--key", "up.key", "--out", "site", "--no-build");
+    expect(first.stdout).toContain("updates.json lists 1 version: 1.0.0");
+    expect(first.stdout).toContain(update);
+    const v1 = parseSignedBundle(new Uint8Array(readFileSync(join(dir, "site/up-app-1.0.0.swbn"))));
+    expect(v1.webBundleId).toBe(did);
+    await verifySignatures(v1);
+
+    manifest("1.10.0");
+    await cli("publish", "up", "--key", "up.key", "--out", "site", "--no-build");
+    manifest("1.2.0");
+    await cli("publish", "up", "--key", "up.key", "--out", "site", "--no-build");
+    expect(JSON.parse(readFileSync(join(dir, "site/updates.json"), "utf8"))).toEqual({
+      versions: [
+        { version: "1.10.0", src: "up-app-1.10.0.swbn" },
+        { version: "1.2.0", src: "up-app-1.2.0.swbn" },
+        { version: "1.0.0", src: "up-app-1.0.0.swbn" },
+      ],
+    });
+    const v12 = parseSignedBundle(new Uint8Array(readFileSync(join(dir, "site/up-app-1.2.0.swbn"))));
+    expect(readManifest(v12.bundle)).toMatchObject({ version: "1.2.0", update });
+
+    // The same version again needs --force; it replaces its entry.
+    await expect(cli("publish", "up", "--key", "up.key", "--out", "site", "--no-build")).rejects.toThrow(/exists/);
+    await cli("publish", "up", "--key", "up.key", "--out", "site", "--no-build", "--force");
+    expect(JSON.parse(readFileSync(join(dir, "site/updates.json"), "utf8")).versions).toHaveLength(3);
+
+    manifest("1.0-beta");
+    await expect(cli("publish", "up", "--key", "up.key", "--out", "site", "--no-build")).rejects.toThrow(/must be like 1\.2\.3/);
+    await expect(cli("publish", "up", "--key", "up.key", "--no-build")).rejects.toThrow(/--out/);
   });
 });

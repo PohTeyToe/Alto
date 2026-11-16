@@ -6,6 +6,7 @@
 //   appos push <dir|file.wbn|file.swbn> [--name <slot>] [--key <keyfile>] [--did <did>]
 //              [--url <appos>] [--token <t>] [--no-build]
 //   appos sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.swbn>] [--no-build]
+//   appos publish <dir> --key <keyfile> [--did <did>] --out <dir> [--force] [--no-build]
 //   appos keygen [<keyfile>] [--did did:web:<host>[:path]]
 //   appos origin <did> [--sandbox <origin template>]
 //
@@ -32,6 +33,7 @@ function usage(code = 1) {
       "  appos push <dir|file.wbn|file.swbn> [--name <slot>] [--key <keyfile>] [--did <did>]\n" +
       "             [--url <appos-url>] [--token <token>] [--no-build]\n" +
       "  appos sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.swbn>] [--no-build]\n" +
+      "  appos publish <dir> --key <keyfile> [--did <did>] --out <dir> [--force] [--no-build]\n" +
       "  appos keygen [<keyfile>] [--did did:web:<host>[:path]]\n" +
       "  appos origin <did>\n" +
       "  token: --token, $APPOS_TOKEN, or .appos-token in the appOS repo\n" +
@@ -51,6 +53,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--no-build") out.build = false;
+    else if (a === "--force") out.force = true;
     else if (a === "-h" || a === "--help") usage(0);
     else if (a.startsWith("--")) {
       const [k, v] = a.includes("=") ? a.slice(2).split(/=(.*)/s) : [a.slice(2), argv[++i]];
@@ -116,8 +119,8 @@ function appRoot(dir) {
   die(`No index.html in ${dir} (or its dist/, build/, out/).`);
 }
 
-/** manifest.appos.did in a built folder, if set. */
-function manifestDid(root) {
+/** The web app manifest of a built folder, parsed, if it has one. */
+function manifestJson(root) {
   const html = existsSync(join(root, "index.html")) ? readFileSync(join(root, "index.html"), "utf8") : "";
   const files = [];
   for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
@@ -131,13 +134,20 @@ function manifestDid(root) {
   for (const f of files) {
     if (!existsSync(f)) continue;
     try {
-      const did = JSON.parse(readFileSync(f, "utf8")).appos?.did;
-      if (did === undefined) return undefined;
-      if (typeof did !== "string") die(`${f}: appos.did must be a string.`);
-      return did;
+      const json = JSON.parse(readFileSync(f, "utf8"));
+      if (json && typeof json === "object") return { file: f, json };
     } catch {}
   }
   return undefined;
+}
+
+/** manifest.appos.did in a built folder, if set. */
+function manifestDid(root) {
+  const m = manifestJson(root);
+  const did = m?.json.appos?.did;
+  if (did === undefined) return undefined;
+  if (typeof did !== "string") die(`${m.file}: appos.did must be a string.`);
+  return did;
 }
 
 function slotFor(dir, root) {
@@ -386,7 +396,13 @@ async function load(target, opts) {
   }
   if (opts.build) build(path);
   const root = appRoot(path);
-  return { path, bytes: await pack(root, opts), slot: slotFor(path, root), declared: manifestDid(root) };
+  return {
+    path,
+    bytes: await pack(root, opts),
+    slot: slotFor(path, root),
+    declared: manifestDid(root),
+    manifest: manifestJson(root),
+  };
 }
 
 async function sign(target, opts) {
@@ -400,6 +416,78 @@ async function sign(target, opts) {
   console.log(`Signed as ${did} → ${relative(process.cwd(), out) || out}`);
   if (!did.startsWith("did:key:")) {
     console.log(`The DID document must list ${multikey(rawPublicKey(key))} (Ed25519 Multikey).`);
+  }
+}
+
+// --- Publishing updates (see src/lib/swbn/updates.ts for the format)
+
+/** Same rule as parseVersion in src/lib/swbn/manifest.ts. */
+const VERSION_RE = /^(0|[1-9][0-9]{0,8})(\.(0|[1-9][0-9]{0,8})){0,3}$/;
+
+function compareVersions(a, b) {
+  const x = a.split(".").map(Number);
+  const y = b.split(".").map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] ?? 0) - (y[i] ?? 0);
+    if (d) return Math.sign(d);
+  }
+  return 0;
+}
+
+/**
+ * Signs a folder as `<name>-<version>.swbn` in --out and adds it to
+ * updates.json there (made if missing), the update manifest an app names
+ * in its manifest's appos.update. Upload the folder's contents to where
+ * that URL points.
+ */
+async function publish(target, opts) {
+  if (!opts.key) die("appos publish needs --key <keyfile> (make one with appos keygen).");
+  if (!opts.out) die("appos publish needs --out <dir> (where the .swbn files and updates.json live).");
+  const base = process.env.INIT_CWD ?? process.cwd();
+  if (!existsSync(resolve(base, target)) || !statSync(resolve(base, target)).isDirectory()) {
+    die("appos publish takes an app folder.");
+  }
+  const { bytes, declared, manifest, slot } = await load(target, opts);
+  if (!manifest) die("The app has no web app manifest; publish needs its \"version\".");
+  const version = manifest.json.version;
+  if (typeof version !== "string" || !VERSION_RE.test(version)) {
+    die(`${manifest.file}: "version" must be like 1.2.3 (one to four numbers), got ${JSON.stringify(version)}.`);
+  }
+  const update = manifest.json.appos?.update;
+  if (update === undefined) {
+    console.error(`Warning: ${manifest.file} has no appos.update, so installed copies won't look for updates.`);
+  } else if (typeof update !== "string" || !/^https:\/\//.test(update)) {
+    die(`${manifest.file}: appos.update must be an https URL.`);
+  }
+  const key = readKey(resolve(base, opts.key));
+  const did = resolveDid(opts.did ?? opts.id, key, declared);
+  const name = String(slot).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "app";
+  const outDir = resolve(base, opts.out);
+  mkdirSync(outDir, { recursive: true });
+  const file = `${name}-${version}.swbn`;
+  const out = join(outDir, file);
+  if (existsSync(out) && !opts.force) die(`${out} exists. Bump "version" (installed copies only take higher versions), or pass --force.`);
+  writeFileSync(out, await signBundle(bytes, key, did));
+
+  const listFile = join(outDir, "updates.json");
+  let list = { versions: [] };
+  if (existsSync(listFile)) {
+    try {
+      list = JSON.parse(readFileSync(listFile, "utf8"));
+    } catch {
+      die(`${listFile} is not valid JSON; fix or remove it.`);
+    }
+    if (!list || typeof list !== "object" || !Array.isArray(list.versions)) die(`${listFile} is not { "versions": [...] }.`);
+  }
+  list.versions = [
+    { version, src: file },
+    ...list.versions.filter((v) => v?.version !== version),
+  ].sort((a, b) => (VERSION_RE.test(a.version) && VERSION_RE.test(b.version) ? compareVersions(b.version, a.version) : 0));
+  writeFileSync(listFile, `${JSON.stringify(list, null, 2)}\n`);
+  console.log(`Signed ${name} ${version} as ${did} → ${relative(process.cwd(), out) || out}`);
+  console.log(`updates.json lists ${list.versions.length} version${list.versions.length === 1 ? "" : "s"}: ${list.versions.map((v) => v.version).join(", ")}`);
+  if (typeof update === "string") {
+    console.log(`Upload ${relative(process.cwd(), outDir) || outDir}/ so that ${update} is its updates.json.`);
   }
 }
 
@@ -474,6 +562,7 @@ const [cmd, ...rest] = process.argv.slice(2);
 const opts = parseArgs(rest);
 if (cmd === "push" && opts._.length === 1) await push(opts._[0], opts);
 else if (cmd === "sign" && opts._.length === 1) await sign(opts._[0], opts);
+else if (cmd === "publish" && opts._.length === 1) await publish(opts._[0], opts);
 else if (cmd === "keygen" && opts._.length <= 1) keygen(opts._[0], opts);
 else if (cmd === "origin" && opts._.length === 1) origin(opts._[0], opts);
 else usage();

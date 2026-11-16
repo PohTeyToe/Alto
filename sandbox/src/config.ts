@@ -19,9 +19,13 @@ export const ALLOWED_PARENTS = [
   // Test dashboards (APPOS_PORT=10071 pnpm test:e2e).
   "http://localhost:10071",
   "http://127.0.0.1:10071",
-  // Extra origins for local test runs on other ports, set at build time:
+  // Extra origins for local test runs on other ports, set at build time
+  // (and read from the environment by the local preview server's API):
   // VITE_APPOS_TEST_PARENTS=http://localhost:10041 pnpm sandbox:build
-  ...((import.meta.env?.VITE_APPOS_TEST_PARENTS as string | undefined) ?? "")
+  ...((import.meta.env?.VITE_APPOS_TEST_PARENTS as string | undefined) ??
+    (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
+      ?.VITE_APPOS_TEST_PARENTS ??
+    "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean),
