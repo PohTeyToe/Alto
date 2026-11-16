@@ -194,6 +194,8 @@ async function threeTabs(page: Page) {
   }
 }
 
+const st0 = (box: { x: number }) => box.x;
+
 const tabNames = (page: Page) => page.locator(".app-tab .app-tab-name").allTextContents();
 
 async function centerOf(page: Page, name: string) {
@@ -204,14 +206,62 @@ async function centerOf(page: Page, name: string) {
 test("dragging a tab reorders the app tabs; system tabs stay put; the order survives reload", async ({ page }) => {
   await threeTabs(page);
   expect(await tabNames(page)).toEqual(["Red", "Green", "Blue"]);
+  const strip = page.locator(".app-tabs");
+  const blue = tab(page, "Blue");
   const from = await centerOf(page, "Blue");
-  const to = await centerOf(page, "Red");
+  const red = (await tab(page, "Red").boundingBox())!;
+  const blueStart = (await blue.boundingBox())!;
+  // Blue's left edge 20px right of the first slot: nearest slot is still the
+  // first, so the release has a 20px glide.
+  const to = { x: from.x + (red.x + 20 - blueStart.x), y: from.y };
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  for (let i = 1; i <= 12; i++) await page.mouse.move(from.x + ((to.x - 10 - from.x) * i) / 12, from.y);
+  for (let i = 1; i <= 16; i++) {
+    // Wander up and down too: the tab must only move sideways.
+    const y = from.y + (i % 2 ? 60 : -30);
+    await page.mouse.move(from.x + ((to.x - from.x) * i) / 16, y);
+    const t = (await blue.boundingBox())!;
+    const st = (await strip.boundingBox())!;
+    expect(t.y, "no vertical offset").toBeCloseTo(red.y, 0);
+    expect(t.x).toBeGreaterThanOrEqual(st.x - 0.5);
+    expect(t.x + t.width).toBeLessThanOrEqual(st.x + st.width + 0.5);
+    expect(t.y).toBeGreaterThanOrEqual(st.y - 0.5);
+    expect(t.y + t.height).toBeLessThanOrEqual(st.y + st.height + 0.5);
+  }
   await expect(page.locator(".app-tabs.reordering")).toHaveCount(1);
+  // Dragging past the first tab is clamped at the first slot.
+  await page.mouse.move(st0(red) - 200, from.y);
+  const clamped = (await blue.boundingBox())!;
+  expect(clamped.x).toBeGreaterThanOrEqual(red.x - 0.5);
+  await page.mouse.move(to.x, from.y);
+
+  // Sample Blue's left edge every frame across the release.
+  await page.evaluate(() => {
+    const w = window as unknown as { __xs: number[] };
+    w.__xs = [];
+    const t0 = performance.now();
+    const sample = () => {
+      const blueTab = [...document.querySelectorAll<HTMLElement>(".app-tab")].find((t) => t.textContent?.includes("Blue"))!;
+      w.__xs.push(blueTab.getBoundingClientRect().left);
+      if (performance.now() - t0 < 700) requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  const atRelease = (await blue.boundingBox())!.x;
   await page.mouse.up();
-  await expect(page.locator(".app-tabs.reordering")).toHaveCount(0);
+  await page.waitForTimeout(800);
+  expect(await tabNames(page)).toEqual(["Blue", "Red", "Green"]);
+  const xs = await page.evaluate(() => (window as unknown as { __xs: number[] }).__xs);
+  const final = (await blue.boundingBox())!.x;
+  expect(Math.abs(final - red.x)).toBeLessThan(1);
+  const travel = Math.abs(atRelease - final);
+  expect(travel, "the release leaves the tab off its slot, so there is a glide to check").toBeGreaterThan(3);
+  const steps = xs.slice(1).map((x, i) => Math.abs(x - xs[i]));
+  // A smooth glide: no frame moves more than a fraction of the distance.
+  expect(Math.max(...steps), `per-frame steps ${steps.map((d) => d.toFixed(1)).join(" ")}`).toBeLessThanOrEqual(
+    Math.max(4, travel * 0.45),
+  );
+  expect(xs.at(-1)).toBeCloseTo(final, 0);
   expect(await tabNames(page)).toEqual(["Blue", "Red", "Green"]);
   // The drag didn't select anything new: Blue was and is selected.
   await expect(tab(page, "Blue")).toHaveAttribute("aria-selected", "true");
@@ -247,4 +297,21 @@ test.describe("touch reorder", () => {
     expect(await tabNames(page)).toEqual(["Green", "Red", "Blue"]);
     await expect(tab(page, "Blue")).toHaveAttribute("aria-selected", "true");
   });
+});
+
+test("with reduced motion a dropped tab snaps into place", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await threeTabs(page);
+  const blue = tab(page, "Blue");
+  const from = await centerOf(page, "Blue");
+  const red = (await tab(page, "Red").boundingBox())!;
+  const start = (await blue.boundingBox())!;
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(from.x + ((red.x + 20 - start.x) * i) / 10, from.y);
+  await page.mouse.up();
+  // Settled in the very next frames: no glide.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  expect(Math.abs((await blue.boundingBox())!.x - red.x)).toBeLessThan(1);
+  expect(await tabNames(page)).toEqual(["Blue", "Red", "Green"]);
 });

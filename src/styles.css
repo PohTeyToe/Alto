@@ -113,16 +113,24 @@ body {
   transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.app-tabs.reordering > .app-tab.is-dragging {
+/* Lifted with a shadow that fits the strip's 9px above and below, so the
+   strip's overflow clip never cuts it. */
+.app-tabs.reordering > .app-tab.is-dragging,
+.app-tab.is-settling {
   z-index: 2;
-  transition: none;
   background: var(--bg);
   border-color: var(--border);
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.16);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.14);
 }
 
-.app-tabs.reordering > .app-tab.is-settling {
-  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+.app-tabs.reordering > .app-tab.is-dragging {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-tabs.reordering > .app-tab {
+    transition: none;
+  }
 }
 
 .app-tab.is-lifted {

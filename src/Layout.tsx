@@ -47,6 +47,7 @@ function AppTabs() {
     onLift: () => {},
     onDragStart: () => {},
     onReorder: reorderTabs,
+    axis: "x",
   });
   return (
     <ul
