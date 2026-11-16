@@ -1,0 +1,116 @@
+// Test apps for the cloud suites: signed bundles with a small backend, made
+// in the test process (no build step).
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { didKeyFor, labelForId } from "../../src/lib/swbn/identity";
+import { innerBundle, signBundle, webCryptoSigner, type Signer } from "../../src/lib/swbn/integrity";
+import { toMultikey } from "../../src/lib/swbn/keys";
+import { packFiles } from "../../src/lib/pack";
+
+export const DASHBOARD = "http://localhost:10071";
+export const SANDBOX_PORT = 10072;
+export const MOCK = "http://localhost:10125";
+export const appOrigin = async (did: string) => `http://${await labelForId(did)}.localhost:${SANDBOX_PORT}`;
+
+export async function newSigner(): Promise<Signer> {
+  const pair = (await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"])) as CryptoKeyPair;
+  const raw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
+  return webCryptoSigner(pair.privateKey, raw);
+}
+
+export const didKeyOf = (s: Signer) => didKeyFor(s.key.raw);
+
+export function didDocument(did: string, signers: Signer[], feed?: string) {
+  return {
+    "@context": ["https://www.w3.org/ns/did/v1", "https://w3id.org/security/multikey/v1"],
+    id: did,
+    verificationMethod: signers.map((s, i) => ({
+      id: `${did}#k${i}`,
+      type: "Multikey",
+      controller: did,
+      publicKeyMultibase: toMultikey(s.key),
+    })),
+    assertionMethod: signers.map((_, i) => `${did}#k${i}`),
+    ...(feed ? { service: [{ id: `${did}#updates`, type: "AppOSUpdates", serviceEndpoint: feed }] } : {}),
+  };
+}
+
+/** A backend class with a few RPC methods the security tests use. */
+export const PROBE_BACKEND = (version: string) => `
+import { DurableObject } from "cloudflare:workers";
+export class Probe extends DurableObject {
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (request.method === "POST") {
+      this.ctx.storage.kv.put("note", await request.text());
+      return new Response("saved");
+    }
+    return Response.json({ path: url.pathname, note: this.ctx.storage.kv.get("note") ?? null, user: request.headers.get("x-appos-user") });
+  }
+  identity() { return this.env.appos.identity; }
+  instance() { return this.env.appos.instance; }
+  version() { return ${JSON.stringify(version)}; }
+  upgraded() { return this.ctx.storage.kv.get("upgraded") ?? null; }
+  onUpgrade(from, to) { this.ctx.storage.kv.put("upgraded", from + "->" + to); }
+  async tryFetch(url) {
+    try { const r = await fetch(url); return "status " + r.status; } catch (e) { return "error: " + e.message; }
+  }
+  async later(ms) { return this.env.appos.schedule(ms, { hello: "world" }); }
+  onSchedule(data) { this.ctx.storage.kv.put("scheduled", data); }
+  scheduled() { return this.ctx.storage.kv.get("scheduled") ?? null; }
+  async notifyMe(title) { return this.env.appos.notify({ title }); }
+}
+`;
+
+export interface AppSpec {
+  signer: Signer;
+  /** Defaults to the signer's did:key. */
+  did?: string;
+  version: string;
+  name?: string;
+  backend?: string;
+  classes?: string[];
+  network?: "none" | string[];
+  update?: string;
+  minClient?: string;
+  /** Extra appos manifest members, or a broken backend declaration. */
+  appos?: Record<string, unknown>;
+}
+
+/** A signed app bundle (.swbn) with a backend. */
+export async function makeApp(spec: AppSpec): Promise<{ swbn: Uint8Array; did: string; hash: string }> {
+  const did = spec.did ?? didKeyOf(spec.signer);
+  const manifest = {
+    name: spec.name ?? "Probe",
+    version: spec.version,
+    start_url: "/",
+    appos: {
+      did,
+      backend: {
+        main: "backend.js",
+        classes: spec.classes ?? ["Probe"],
+        ...(spec.minClient ? { minClient: spec.minClient } : {}),
+      },
+      network: spec.network ?? "none",
+      ...(spec.update ? { update: spec.update } : {}),
+      ...spec.appos,
+    },
+  };
+  const enc = new TextEncoder();
+  const wbn = packFiles([
+    {
+      path: "/index.html",
+      body: enc.encode(`<!doctype html><link rel="manifest" href="/manifest.webmanifest"><title>${manifest.name}</title><p>probe</p>`),
+    },
+    { path: "/manifest.webmanifest", body: enc.encode(JSON.stringify(manifest)) },
+    { path: "/backend.js", body: enc.encode(spec.backend ?? PROBE_BACKEND(spec.version)) },
+  ]);
+  const swbn = await signBundle(wbn, did, [spec.signer]);
+  return { swbn, did, hash: await sha512Hex(innerBundle(swbn)) };
+}
+
+export async function sha512Hex(bytes: Uint8Array) {
+  const d = await crypto.subtle.digest("SHA-512", bytes as BufferSource);
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+

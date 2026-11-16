@@ -60,6 +60,14 @@ createServer(async (req, res) => {
       hits.clear();
       return void res.end("ok");
     }
+    // An access token as accounts would issue it to the test dashboard client
+    // (aui-auth's cookie, for API-level tests that skip the browser flow).
+    if (url.pathname === "/__control/token") {
+      const sub = url.searchParams.get("sub") ?? "alice";
+      const clientId = url.searchParams.get("client") ?? "appos-test";
+      res.writeHead(200, { "content-type": "text/plain" });
+      return void res.end(await issuer.mintAccessToken({ sub, clientId, name: sub, email: `${sub}@test` }));
+    }
     if (url.pathname === "/__control/hits") {
       res.writeHead(200, { "content-type": "application/json" });
       return void res.end(JSON.stringify(Object.fromEntries(hits)));

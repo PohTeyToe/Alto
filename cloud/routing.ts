@@ -14,7 +14,7 @@ export const CLOUD_PREFIX = "/__appos/cloud/";
 export const API_PREFIX = `${CLOUD_PREFIX}v1/`;
 const CLASS_RE = /^[A-Z][A-Za-z0-9_]{0,63}$/;
 const ROOM_RE = /^[A-Za-z0-9_-]{1,64}$/;
-const PLATFORM_CALLS = new Set(["_members", "_invite", "_join", "_rpc", "_info"]);
+const PLATFORM_CALLS = new Set(["_members", "_invite", "_join", "_rpc", "_info", "_upgrade"]);
 /** The WebSocket subprotocol prefix that carries the token (browsers can't set headers on WebSockets). */
 export const BEARER_PROTOCOL = "appos.bearer.";
 export const APP_PROTOCOL = "appos";

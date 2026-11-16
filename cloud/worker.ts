@@ -510,6 +510,9 @@ export class AppRunner extends DurableObject<Env> {
 
     const gate = await this.#gate(call, meta, isOwner);
     if (!gate.ok) return gate.response;
+    if (!this.#running()!.backend.classes.includes(meta.className)) {
+      return fail("no-class", `This app's backend has no class ${meta.className}.`, 404);
+    }
 
     if (request.method !== "GET" && request.method !== "HEAD" && (await this.#overQuota())) {
       return fail("storage-full", `This instance is over its ${LIMITS.storageBytes >> 20} MB storage quota.`, 507);
