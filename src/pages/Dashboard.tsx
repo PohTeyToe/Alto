@@ -5,6 +5,8 @@ import {
   installBundle,
   listApps,
   removeApp,
+  sourceLabel,
+  type AppSource,
   type AppSummary,
 } from "../lib/apps";
 
@@ -28,7 +30,7 @@ export function Dashboard() {
     void refresh();
   }, []);
 
-  async function install(load: () => Promise<{ bytes: ArrayBuffer; source: string }>) {
+  async function install(load: () => Promise<{ bytes: ArrayBuffer; source: AppSource }>) {
     setBusy(true);
     setError(null);
     try {
@@ -48,7 +50,7 @@ export function Dashboard() {
       setError("Only Web Bundles (.wbn) are supported for now.");
       return;
     }
-    void install(async () => ({ bytes: await file.arrayBuffer(), source: file.name }));
+    void install(async () => ({ bytes: await file.arrayBuffer(), source: { kind: "file", value: file.name } }));
   }
 
   function onDrop(e: DragEvent) {
@@ -62,10 +64,10 @@ export function Dashboard() {
     e.preventDefault();
     const target = url.trim();
     if (!target) return;
-    void install(async () => ({
-      bytes: await fetchBundle(new URL(target, location.href).href),
-      source: target,
-    }));
+    void install(async () => {
+      const href = new URL(target, location.href).href;
+      return { bytes: await fetchBundle(href), source: { kind: "url", value: href } };
+    });
     setUrl("");
   }
 
@@ -128,7 +130,7 @@ export function Dashboard() {
                   {app.name}
                 </Link>
                 <span className="muted">
-                  {formatSize(app.size)} · {app.source}
+                  {formatSize(app.size)} · <code>{sourceLabel(app)}</code>
                 </span>
                 <button
                   className="ghost"

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
-import { getApp, type InstalledApp } from "../lib/apps";
+import { getApp, sourceLabel, type InstalledApp } from "../lib/apps";
 import { launch, sandboxOrigin } from "../lib/sandbox";
 
 export function AppView() {
@@ -36,7 +36,15 @@ export function AppView() {
           ← Apps
         </Link>
         <span className="app-name">{app?.name ?? "…"}</span>
-        {app && <code className="muted">{sandboxOrigin(app.key)}</code>}
+        {app && (
+          <code
+            className="muted app-source"
+            title={`Sandbox: ${sandboxOrigin(app.key)}`}
+            data-sandbox-origin={sandboxOrigin(app.key)}
+          >
+            {sourceLabel(app)}
+          </code>
+        )}
         <span className="spacer" />
         {error && <span className="error">{error}</span>}
         <button className="ghost" onClick={() => setGeneration((g) => g + 1)}>

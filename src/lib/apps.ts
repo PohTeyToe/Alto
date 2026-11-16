@@ -6,13 +6,28 @@ export interface InstalledApp {
   /** DNS-safe label for the app's sandbox origin. Random until signing lands. */
   key: string;
   name: string;
-  source: string;
+  /** Where the app came from. Missing on apps installed before it existed. */
+  source?: AppSource;
   size: number;
   addedAt: number;
   bundle: ArrayBuffer;
 }
 
+/** A dropped or picked file (browsers expose only its name), or a URL. */
+export interface AppSource {
+  kind: "file" | "url";
+  value: string;
+}
+
 export type AppSummary = Omit<InstalledApp, "bundle">;
+
+/** Text for where an app came from, falling back to its name. */
+export function sourceLabel(app: Pick<InstalledApp, "name" | "source">): string {
+  const source = app.source as AppSource | string | undefined;
+  // Early builds stored the source as a bare string.
+  if (typeof source === "string") return source || app.name;
+  return source?.value || app.name;
+}
 
 const DB_NAME = "appos";
 const STORE = "apps";
@@ -75,7 +90,7 @@ function bundleTitle(bytes: Uint8Array): string | undefined {
 
 export async function installBundle(
   bundle: ArrayBuffer,
-  source: string,
+  source: AppSource,
 ): Promise<AppSummary> {
   let title: string | undefined;
   try {
@@ -88,7 +103,7 @@ export async function installBundle(
   const app: InstalledApp = {
     id: crypto.randomUUID(),
     key: randomKey(),
-    name: title ?? source.replace(/^.*\//, "").replace(/\.wbn$/i, ""),
+    name: title ?? source.value.replace(/[?#].*$/, "").replace(/^.*\//, "").replace(/\.wbn$/i, ""),
     source,
     size: bundle.byteLength,
     addedAt: Date.now(),
