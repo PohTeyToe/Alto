@@ -754,7 +754,7 @@ async function* aiStream(opts: { prompt: string; system?: string; model?: string
 }
 
 export type VoiceEvent =
-  | { event: "listening"; provider: string; onDevice: boolean }
+  | { event: "listening"; provider: string; onDevice: boolean; downloading?: boolean }
   | { event: "level"; level: number }
   | { event: "partial"; text: string; start: number }
   | { event: "final"; text: string; start: number; end: number; speaker?: number }

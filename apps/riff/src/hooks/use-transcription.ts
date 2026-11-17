@@ -49,7 +49,13 @@ export function useTranscription(
           clockStart = Date.now() - offset * 1000;
           setStartedAt(clockStart);
           setStatus("listening");
-          if (!e.onDevice) setNotice(e.provider === "device" ? "Your browser's speech service is transcribing." : null);
+          setNotice(
+            e.provider !== "device" || e.onDevice
+              ? null
+              : e.downloading
+                ? "Downloading on-device speech; your browser's speech service transcribes until it's ready."
+                : "Your browser's speech service is transcribing.",
+          );
           break;
         case "level":
           setLevel(e.level);

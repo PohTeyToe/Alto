@@ -17,7 +17,7 @@ import { CapabilityError } from "./errors";
 import { loadAiSettings, type VoiceChoice } from "./settings";
 
 export type VoiceEvent =
-  | { event: "listening"; provider: string; onDevice: boolean }
+  | { event: "listening"; provider: string; onDevice: boolean; downloading?: boolean }
   | { event: "level"; level: number }
   | { event: "partial"; text: string; start: number }
   | { event: "final"; text: string; start: number; end: number; speaker?: number }
@@ -71,19 +71,24 @@ const speechCtor = () =>
 
 const isElectron = () => /Electron\//.test(navigator.userAgent);
 
-/** Whether recognition can run on this device for `lang`, installing the language pack if the browser offers one. */
-async function onDevice(SR: SpeechRecognitionCtor, lang: string): Promise<boolean> {
-  if (!SR.available) return false;
+/**
+ * Whether recognition can run on this device for `lang` now. When the browser can download the language pack, it
+ * starts that in the background and says no for now: the browser's online service serves this session, and the next
+ * one runs on the device.
+ */
+async function onDevice(SR: SpeechRecognitionCtor, lang: string): Promise<{ local: boolean; downloading: boolean }> {
+  if (!SR.available) return { local: false, downloading: false };
   try {
     const state = await SR.available({ langs: [lang], processLocally: true });
-    if (state === "available") return true;
+    if (state === "available") return { local: true, downloading: false };
     if ((state === "downloadable" || state === "downloading") && SR.install) {
-      return await SR.install({ langs: [lang], processLocally: true });
+      void SR.install({ langs: [lang], processLocally: true }).catch(() => {});
+      return { local: false, downloading: true };
     }
   } catch {
     // Older builds throw for unknown options.
   }
-  return false;
+  return { local: false, downloading: false };
 }
 
 const device: VoiceProvider = {
@@ -92,18 +97,14 @@ const device: VoiceProvider = {
   async unavailable() {
     const SR = speechCtor();
     if (!SR) return "This browser has no speech recognition. Pick ElevenLabs in appOS Settings → AI & voice.";
-    // Electron has the API but no speech service behind it, unless on-device models are offered.
-    if (isElectron() && !SR.available) {
-      return "appOS Desktop can't recognize speech on its own yet. Pick ElevenLabs in Settings → AI & voice.";
-    }
+    // Electron has the API but no speech service behind it, and probing for on-device models can take the
+    // renderer down in builds without them (it does in Chromium's headless shell).
+    if (isElectron()) return "appOS Desktop can't recognize speech on its own yet. Pick ElevenLabs in Settings → AI & voice.";
     return null;
   },
   async start(ctx, { language }) {
     const SR = speechCtor()!;
-    const local = await onDevice(SR, language);
-    if (isElectron() && !local) {
-      throw new CapabilityError("unavailable", "appOS Desktop can't recognize speech on its own yet. Pick ElevenLabs in Settings → AI & voice.");
-    }
+    const { local, downloading } = await onDevice(SR, language);
     let stopped = false;
     let partialStart: number | null = null;
     let rec: SpeechRecognitionLike;
@@ -134,6 +135,7 @@ const device: VoiceProvider = {
         stopped = true;
         if (code === "not-allowed" || code === "service-not-allowed") ctx.fail("denied", "The microphone is blocked for appOS. Allow it in the browser's site settings.");
         else if (code === "network") ctx.fail("unavailable", "Speech recognition needs its online service in this browser, and it can't be reached. Pick ElevenLabs in Settings → AI & voice.");
+        else if (code === "audio-capture") ctx.fail("unavailable", "Speech recognition couldn't get the microphone. Check it's connected and not in use.");
         else if (code === "language-not-supported") ctx.fail("unavailable", `Speech recognition doesn't support ${language} here.`);
         else ctx.fail("provider", `Speech recognition stopped (${code}).`);
       });
@@ -144,7 +146,7 @@ const device: VoiceProvider = {
       rec.start();
     };
     begin();
-    ctx.emit({ event: "listening", provider: device.id, onDevice: local });
+    ctx.emit({ event: "listening", provider: device.id, onDevice: local, ...(downloading ? { downloading: true } : {}) });
     return () => {
       stopped = true;
       rec.stop();
