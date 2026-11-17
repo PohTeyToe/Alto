@@ -9,9 +9,11 @@ import type { Rect } from "./geometry";
 export type Note =
   | { id: string; type: "text"; x: number; y: number; text: string; size: number }
   /** Points are [x, y] or, from a pen with pressure, [x, y, pressure]. */
-  | { id: string; type: "pen"; points: number[][] }
-  | { id: string; type: "rect"; x: number; y: number; w: number; h: number }
-  | { id: string; type: "arrow"; x1: number; y1: number; x2: number; y2: number };
+  | { id: string; type: "pen"; points: number[][]; sw?: number }
+  | { id: string; type: "rect"; x: number; y: number; w: number; h: number; sw?: number }
+  | { id: string; type: "arrow"; x1: number; y1: number; x2: number; y2: number; sw?: number };
+// sw: stroke width in world px, set for the zoom it was drawn at (older
+// notes have none and use the default).
 
 export type Tool = "select" | "text" | "pen" | "rect" | "arrow" | "eraser";
 export type Background = "plain" | "whiteboard" | "paper" | "desk";

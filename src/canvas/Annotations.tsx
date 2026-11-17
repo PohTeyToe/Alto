@@ -28,7 +28,17 @@ import {
 // arrows in world coordinates (notes.ts keeps them). The canvas routes
 // pointer input here first (useNoteInput); what this doesn't take pans.
 
-const TEXT_SIZE = 20;
+/**
+ * New notes are sized for the zoom they're made at (this many screen px),
+ * in world units, so they read well on screen and scale with the windows.
+ */
+const TEXT_SCREEN = 30;
+const STROKE_SCREEN = 3.5;
+const PEN_SCREEN = 6;
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const textSize = (z: number) => Math.round(clamp(TEXT_SCREEN / z, 14, 240));
+const strokeFor = (base: number, z: number) => Math.round(clamp(base / z, 1.5, 40) * 10) / 10;
+const DEFAULT_SW = 3;
 /** The notes' svg spans ±this many world px around the origin. */
 const SVG_HALF = 100_000;
 
@@ -58,16 +68,33 @@ function roughLine(x1: number, y1: number, x2: number, y2: number, r: () => numb
   return `M${f(x1 + (r() - 0.5) * j)} ${f(y1 + (r() - 0.5) * j)}Q${f(mx)} ${f(my)} ${f(x2 + (r() - 0.5) * j)} ${f(y2 + (r() - 0.5) * j)}`;
 }
 
+/** A rounded rectangle drawn in one go, each side with a slight bow. */
 function rectPath(n: Extract<Note, { type: "rect" }>): string {
   const r = rng(n.id);
   const { x, y, w, h } = n;
-  // Corners overshoot a touch, like a quick pen.
-  const o = Math.min(3, Math.min(w, h) * 0.04);
+  const sw = n.sw ?? DEFAULT_SW;
+  const rad = Math.min(Math.min(w, h) * 0.18, Math.max(10, sw * 7));
+  const f = (v: number) => v.toFixed(1);
+  const j = () => (r() - 0.5) * Math.min(1.5, sw * 0.4);
+  // A side from a to b, bowed off the straight line by a little.
+  const side = (ax: number, ay: number, bx: number, by: number) => {
+    const len = Math.hypot(bx - ax, by - ay) || 1;
+    const bow = Math.min(3, len * 0.008) * (r() * 2 - 1);
+    const mx = (ax + bx) / 2 - ((by - ay) / len) * bow;
+    const my = (ay + by) / 2 + ((bx - ax) / len) * bow;
+    return `Q${f(mx)} ${f(my)} ${f(bx + j())} ${f(by + j())}`;
+  };
+  const corner = (cx: number, cy: number, ex: number, ey: number) => `Q${f(cx + j())} ${f(cy + j())} ${f(ex)} ${f(ey)}`;
   return [
-    roughLine(x - o, y, x + w + o * 0.5, y, r),
-    roughLine(x + w, y - o * 0.5, x + w, y + h + o, r),
-    roughLine(x + w + o * 0.5, y + h, x - o, y + h, r),
-    roughLine(x, y + h + o * 0.5, x, y - o, r),
+    `M${f(x + rad)} ${f(y)}`,
+    side(x + rad, y, x + w - rad, y),
+    corner(x + w, y, x + w, y + rad),
+    side(x + w, y + rad, x + w, y + h - rad),
+    corner(x + w, y + h, x + w - rad, y + h),
+    side(x + w - rad, y + h, x + rad, y + h),
+    corner(x, y + h, x, y + h - rad),
+    side(x, y + h - rad, x, y + rad),
+    corner(x, y, x + rad + j(), y + j()),
   ].join("");
 }
 
@@ -75,10 +102,12 @@ function arrowPath(n: Extract<Note, { type: "arrow" }>): string {
   const r = rng(n.id);
   const { x1, y1, x2, y2 } = n;
   const len = Math.hypot(x2 - x1, y2 - y1) || 1;
-  const head = Math.min(22, Math.max(8, len * 0.2));
+  const sw = n.sw ?? DEFAULT_SW;
+  // Excalidraw-like: open, about 25° each side, sized to the stroke.
+  const head = clamp(len * 0.3, sw * 3, sw * 7);
   const a = Math.atan2(y2 - y1, x2 - x1);
   const side = (s: number) => {
-    const t = a + Math.PI + s * 0.45;
+    const t = a + Math.PI + s * 0.44;
     return roughLine(x2, y2, x2 + Math.cos(t) * head, y2 + Math.sin(t) * head, r);
   };
   return roughLine(x1, y1, x2, y2, r) + side(1) + side(-1);
@@ -88,7 +117,7 @@ function arrowPath(n: Extract<Note, { type: "arrow" }>): string {
 function penPath(n: Extract<Note, { type: "pen" }>, done = true): string {
   const pts = n.points;
   const outline = getStroke(pts, {
-    size: 5,
+    size: n.sw ?? 5,
     thinning: 0.55,
     smoothing: 0.5,
     streamline: 0.4,
@@ -122,7 +151,7 @@ const Shape = memo(function Shape({ note, draft }: { note: Note; draft?: boolean
   return (
     <g data-note-id={draft ? undefined : note.id} className={`canvas-note note-${note.type}`}>
       <path className="note-hit" d={d} />
-      <path className="note-ink" d={d} />
+      <path className="note-ink" d={d} style={note.type === "pen" ? undefined : { strokeWidth: note.sw ?? DEFAULT_SW }} />
     </g>
   );
 });
@@ -280,8 +309,9 @@ function TextEditor({ note }: { note: Extract<Note, { type: "text" }> }) {
 // --- Input
 
 /** A new text note at world point `p` (its first line centred on it), open for typing. */
-export function startText(p: { x: number; y: number }) {
-  const note: Note = { id: newId(), type: "text", x: p.x, y: p.y - TEXT_SIZE * 0.65, text: "", size: TEXT_SIZE };
+export function startText(p: { x: number; y: number }, zoom: number) {
+  const size = textSize(zoom);
+  const note: Note = { id: newId(), type: "text", x: p.x, y: p.y - size * 0.65, text: "", size };
   addNote(note);
   setEditing(note.id);
 }
@@ -377,17 +407,18 @@ export function useNoteInput(deps: NoteInputDeps) {
     }
     select(undefined);
     if (tool === "text") {
-      startText(p);
+      startText(p, d.current.camera().z);
       setTool("select");
       return true;
     }
     const id = newId();
+    const z = d.current.camera().z;
     const note: Note =
       tool === "pen"
-        ? { id, type: "pen", points: [point(p, e)] }
+        ? { id, type: "pen", points: [point(p, e)], sw: strokeFor(PEN_SCREEN, z) }
         : tool === "rect"
-          ? { id, type: "rect", x: p.x, y: p.y, w: 0, h: 0 }
-          : { id, type: "arrow", x1: p.x, y1: p.y, x2: p.x, y2: p.y };
+          ? { id, type: "rect", x: p.x, y: p.y, w: 0, h: 0, sw: strokeFor(STROKE_SCREEN, z) }
+          : { id, type: "arrow", x1: p.x, y1: p.y, x2: p.x, y2: p.y, sw: strokeFor(STROKE_SCREEN, z) };
     drag.current = { kind: "draw", note, start: p };
     d.current.onDraft(note);
     return true;

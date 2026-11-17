@@ -312,13 +312,13 @@ test("notes: screenshots, light and dark, on the Desk", async ({ page }) => {
       loop.push([1560 + Math.cos(a) * 120, 1150 + Math.sin(a) * 70]);
     }
     for (const note of [
-      { id: "frame", type: "rect", x: -40, y: -110, w: 1940, h: 790 },
-      { id: "label", type: "text", x: -36, y: -178, text: "Today", size: 44 },
-      { id: "sub", type: "text", x: -440, y: 980, text: "ideas for the\nweekend build", size: 30 },
-      { id: "arrow", type: "arrow", x1: -180, y1: 1100, x2: 440, y2: 1240 },
-      { id: "pen", type: "pen", points: pen },
-      { id: "loop", type: "pen", points: loop },
-      { id: "todo", type: "text", x: 1470, y: 1132, text: "ship it", size: 30 },
+      { id: "frame", type: "rect", x: -40, y: -110, w: 1940, h: 790, sw: 5 },
+      { id: "label", type: "text", x: -36, y: -190, text: "Today", size: 60 },
+      { id: "sub", type: "text", x: -440, y: 960, text: "ideas for the\nweekend build", size: 44 },
+      { id: "arrow", type: "arrow", x1: -180, y1: 1110, x2: 440, y2: 1240, sw: 5 },
+      { id: "pen", type: "pen", points: pen, sw: 9 },
+      { id: "loop", type: "pen", points: loop, sw: 9 },
+      { id: "todo", type: "text", x: 1462, y: 1122, text: "ship it", size: 44 },
     ] as const)
       n.addNote(note as never);
   });

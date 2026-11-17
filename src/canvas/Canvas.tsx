@@ -429,7 +429,7 @@ export function Canvas({ hidden }: { hidden: boolean }) {
         if (t !== viewport.current && !t.classList.contains("canvas-world")) return;
         const box = viewport.current!.getBoundingClientRect();
         const cam = getCanvas().camera;
-        startText({ x: (e.clientX - box.left - cam.x) / cam.z, y: (e.clientY - box.top - cam.y) / cam.z });
+        startText({ x: (e.clientX - box.left - cam.x) / cam.z, y: (e.clientY - box.top - cam.y) / cam.z }, cam.z);
       }}
       style={{ "--grid": `${24 * camera.z}px`, "--gx": `${camera.x}px`, "--gy": `${camera.y}px` } as React.CSSProperties}
     >

@@ -1,7 +1,18 @@
 /* Notes on the canvas (Annotations.tsx) and its backgrounds. */
 
+/* Shantell Sans (SIL OFL 1.1, public/fonts/shantell-sans-OFL.txt), latin,
+   for notes only. */
+@font-face {
+  font-family: "Shantell Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/shantell-sans-latin-500.woff2") format("woff2");
+}
+
 :root {
-  --note-ink: #1f1f1f;
+  --note-ink: rgb(28 28 30 / 0.86);
+  --note-stroke: rgb(28 28 30 / 0.72);
   --note-select: #4f7cff;
   --desk: #e6ddd1;
   --paper: #fbf9f4;
@@ -11,7 +22,8 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --note-ink: #e8e8e8;
+    --note-ink: rgb(236 236 238 / 0.88);
+    --note-stroke: rgb(236 236 238 / 0.74);
     --note-select: #7c9cff;
     --desk: #1d1915;
     --paper: #1a1916;
@@ -60,14 +72,14 @@
 
 .canvas-note .note-ink {
   fill: none;
-  stroke: var(--note-ink);
+  stroke: var(--note-stroke);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .canvas-note.note-pen .note-ink {
-  fill: var(--note-ink);
+  fill: var(--note-stroke);
   stroke: none;
 }
 
@@ -95,9 +107,9 @@
   padding: 2px 4px;
   margin: -2px -4px;
   color: var(--note-ink);
+  font-family: "Shantell Sans", ui-rounded, ui-sans-serif, system-ui, sans-serif;
   font-weight: 500;
   line-height: 1.3;
-  letter-spacing: -0.01em;
   white-space: pre;
   transform-origin: 0 0;
   outline: none;
