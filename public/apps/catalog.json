@@ -26,6 +26,15 @@
       "publisher": "assistant-ui",
       "feed": "riff/updates.json",
       "bundle": "riff/riff.swbn"
+    },
+    {
+      "id": "did:web:appos.assistant-ui.workers.dev:apps:markdown",
+      "name": "Markdown",
+      "description": "Markdown documents, one per file. Edit, import, share by link.",
+      "icon": "markdown/icon.svg",
+      "publisher": "appos.assistant-ui.workers.dev",
+      "feed": "markdown/updates.json",
+      "bundle": "markdown/markdown.swbn"
     }
   ]
 }

@@ -37,8 +37,8 @@ test("the App Store is on Home, adds Docs, and opens it", async ({ page }) => {
   const store = await openStore(page);
   await expect(activeTab(page)).toContainText("App Store");
   const list = store.getByRole("list", { name: "Apps" });
-  await expect(list.getByRole("listitem")).toHaveCount(3);
-  await expect(list.locator(".store-name")).toHaveText(["Docs", "Draw", "Riff"]);
+  await expect(list.getByRole("listitem")).toHaveCount(4);
+  await expect(list.locator(".store-name")).toHaveText(["Docs", "Draw", "Riff", "Markdown"]);
   await expect(store.getByRole("button", { name: "Add Draw to Home" })).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/store-desktop.png` });
 
@@ -77,7 +77,7 @@ test("the App Store fits a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const store = await openStore(page);
-  await expect(store.locator(".store-row")).toHaveCount(3);
+  await expect(store.locator(".store-row")).toHaveCount(4);
   // No sideways scroll, and every button on screen.
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   for (const b of await store.locator(".store-get").all()) await expect(b).toBeInViewport({ ratio: 1 });
