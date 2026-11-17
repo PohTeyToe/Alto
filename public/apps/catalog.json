@@ -17,6 +17,15 @@
       "publisher": "simonfarshid.com",
       "feed": "draw/updates.json",
       "bundle": "draw/draw.swbn"
+    },
+    {
+      "id": "did:key:z6MkvtRyWNF8kyho8pikh4n4vaAnPxyFMHjymGKNYgdYjXFx",
+      "name": "Riff",
+      "description": "Maps your conversation as you talk. Add your Anthropic key in Settings → AI & voice.",
+      "icon": "riff/icon.svg",
+      "publisher": "assistant-ui",
+      "feed": "riff/updates.json",
+      "bundle": "riff/riff.swbn"
     }
   ]
 }

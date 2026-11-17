@@ -395,3 +395,33 @@ test.describe("builds", () => {
 test("the probe backend source mentions identity (tamper test anchor)", () => {
   expect(PROBE_BACKEND("1")).toContain("this.env.appos.identity");
 });
+
+test.describe("the App Store", () => {
+  const STORE = ["/apps/catalog.json", "/apps/riff/updates.json", "/apps/riff/riff.swbn", "/apps/%72iff/riff.swbn"];
+
+  test("is closed signed out", async () => {
+    for (const path of STORE) expect((await Shell.anonymous().fetch(path)).status, path).toBe(401);
+  });
+
+  test("is closed outside the assistant-ui organization", async () => {
+    const bob = await Shell.as("bob");
+    for (const path of STORE) expect((await bob.fetch(path)).status, path).toBe(403);
+  });
+
+  test("opens for members, privately", async () => {
+    const alice = await Shell.as("alice");
+    const catalog = await alice.fetch("/apps/catalog.json");
+    expect(catalog.status).toBe(200);
+    expect(catalog.headers.get("cache-control")).toContain("private");
+    expect(catalog.headers.get("access-control-allow-origin")).toBeNull();
+    const names = ((await catalog.json()) as { apps: { name: string }[] }).apps.map((a) => a.name);
+    expect(names).toContain("Riff");
+    const riff = await alice.fetch("/apps/riff/riff.swbn");
+    expect(riff.status).toBe(200);
+    expect(riff.headers.get("content-type")).toBe("application/webbundle");
+  });
+
+  test("leaves Docs public", async () => {
+    expect((await Shell.anonymous().fetch("/apps/docs/updates.json")).status).toBe(200);
+  });
+});

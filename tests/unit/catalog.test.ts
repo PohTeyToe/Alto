@@ -61,8 +61,8 @@ describe("public/apps/catalog.json", () => {
   const apps = parseCatalog(JSON.parse(readFileSync(resolve(PUBLIC, "apps/catalog.json"), "utf8")), BASE);
   const local = (url: string) => resolve(PUBLIC, new URL(url).pathname.slice(1));
 
-  it("lists Docs and Draw", () => {
-    expect(apps.map((a) => a.name)).toEqual(["Docs", "Draw"]);
+  it("lists Docs, Draw and Riff", () => {
+    expect(apps.map((a) => a.name)).toEqual(["Docs", "Draw", "Riff"]);
   });
 
   for (const app of apps) {

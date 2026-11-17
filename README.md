@@ -14,7 +14,12 @@ local or a cloud room) in launchers and folders; links and opened files run
 at once and land in Recent (`src/lib/grains.ts`, `docs/backend.md`
 "Files").
 
-The App Store (`src/store`) is built in, pinned on Home in every build. It
+The App Store (`src/store`) is built in, pinned on Home for members of the
+assistant-ui organization (the `orgs` claim by slug, or accounts staff;
+`dashboard/store.ts`). The hosted worker answers the catalog and store-only
+app folders (`public/apps/riff/`) with 401 signed out and 403 to anyone
+else, and Home shows the store only when the catalog loads. Docs and Draw
+stay public, so their install links and feeds keep working for everyone. It
 lists `public/apps/catalog.json` (DID, name, one line, icon, publisher, feed,
 bundle; URLs relative to the catalog). "Add to Home" runs the normal install
 (`installFromUrl`), so the app is verified against its DID and follows its
@@ -122,6 +127,11 @@ from the shell. `pnpm riff:publish` signs a dev build (did:key,
 `~/.config/appos/keys/riff.pem`) into `~/.appos/docs-feed/riff`, which the
 local feed server (`pnpm docs:serve`) serves on the tailnet. Install link:
 `https://appos.assistant-ui.workers.dev/?install=https://mac-mini.taile68139.ts.net:10061/riff/riff.swbn`.
+`pnpm riff:publish --release` signs a release into `public/apps/riff/`, the
+App Store's copy: commit it and push to main. Store installs update from
+`https://appos.assistant-ui.workers.dev/apps/riff/updates.json` (members
+only; the dashboard fetches its own origin's feeds with the sign-in). Riff
+needs the person's own Anthropic key in Settings → AI & voice.
 
 ## Shared frames
 
