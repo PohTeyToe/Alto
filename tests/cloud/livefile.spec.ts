@@ -121,3 +121,17 @@ test(`one address makes at most ${CREATES_PER_HOUR} files an hour`, async () => 
   // Another address is unaffected.
   expect((await create("elsewhere")).status).toBe(201);
 });
+
+test("whoever has the link can delete the file; it ends open sockets", async () => {
+  const f = await made("bye");
+  const a = await connect(f.id, f.key);
+  await a.next("welcome");
+  const closed = new Promise<number>((r) => a.ws.addEventListener("close", (e) => r(e.code)));
+  const del = (key: string, origin: string | null = DASHBOARD) =>
+    fetch(`${DASHBOARD}/api/cloud/files/${f.id}`, { method: "DELETE", headers: { "x-appos-file-key": key, ...(origin ? { origin } : {}) } });
+  expect((await del(randomToken(16))).status).toBe(404);
+  expect((await del(f.key, null)).status).toBe(403);
+  expect((await del(f.key)).status).toBe(204);
+  expect(await closed).toBe(4000);
+  expect((await info(f.id, f.key)).status).toBe(404);
+});

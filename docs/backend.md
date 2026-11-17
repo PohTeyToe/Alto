@@ -336,8 +336,9 @@ https://appos.assistant-ui.workers.dev/f/<id>#k=<key>
   `Referer`. With the key in the fragment, a leaked log line or path names a
   file but can't open it. It is also the scheme canvas sharing already uses
   (`/share/<id>#k=<key>`).
-- **Write access:** everyone with the link. There is no read-only link, no
-  owner, no ACL and nothing to revoke. To stop sharing, make a new file.
+- **Write access:** everyone with the link, including deleting the file.
+  There is no read-only link, no owner, no ACL and nothing to revoke. To
+  stop sharing, delete the file or make a new one.
 
 **Data.** One text value in the app's own format (Markdown, JSON, …) and a
 revision number, in one `LiveFile` Durable Object per file
@@ -353,6 +354,7 @@ open. No merging: two people typing in the same second overwrite each other.
 | `POST /api/cloud/files` `{ app, data, hash? }` | → 201 `{ id, key }` |
 | `GET /api/cloud/files/<id>` with `x-appos-file-key: <key>` | `{ app, hash, rev, data }` |
 | `GET /api/cloud/files/<id>/connect` | WebSocket, key in the subprotocol `appos.file-key.<key>` |
+| `DELETE /api/cloud/files/<id>` with `x-appos-file-key: <key>` | 204; open sockets close with 4000. Whoever may edit may delete. |
 
 The socket sends `welcome { rev, data, peers }` first, then `data { rev,
 data }` for others' writes, `ack { rev }` for yours and `peers { peers }`.
