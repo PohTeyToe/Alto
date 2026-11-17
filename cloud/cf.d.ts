@@ -28,6 +28,8 @@ declare module "cloudflare:workers" {
       delete(name: string): void;
     };
     blockConcurrencyWhile<T>(fn: () => Promise<T>): Promise<T>;
+    acceptWebSocket(ws: WebSocket, tags?: string[]): void;
+    getWebSockets(tag?: string): WebSocket[];
     waitUntil(p: Promise<unknown>): void;
   }
   export class DurableObject<Env = unknown> {
@@ -60,3 +62,6 @@ interface ResponseInit {
 interface Response {
   readonly webSocket?: unknown;
 }
+
+// Durable Object WebSockets (hibernation API).
+declare const WebSocketPair: { new (): { 0: WebSocket; 1: WebSocket } };

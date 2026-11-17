@@ -17,6 +17,7 @@
 //   AppStore    one per app DID: verified bundles by hash, room quotas
 //   KeyStore    one: the platform key that signs app tokens
 //   Inbox       one per user: notifications apps sent them
+//   ShareRoom   one per shared canvas frame: relays the owner's screen to guests (share.ts)
 import { DurableObject, WorkerEntrypoint, type DurableObjectState, type FacetStub } from "cloudflare:workers";
 import { createVerifier } from "aui-auth/verify";
 import { fetchDidDocument } from "../sandbox/api";
@@ -53,6 +54,7 @@ import {
   parseTarget,
   type Target,
 } from "./routing";
+import { ShareRoom, shareRoute } from "./share";
 import { COMPATIBILITY_DATE, RUNTIME_VERSION, backendModules } from "./runtime";
 import {
   TOKEN_LIFETIME_S,
@@ -1058,6 +1060,8 @@ export class AppEntry extends WorkerEntrypoint<Env> {
 
 let verifier: ReturnType<typeof createVerifier> | undefined;
 
+export { ShareRoom };
+
 export class ShellEntry extends WorkerEntrypoint<Env> {
   async #user(request: Request): Promise<string | undefined> {
     const auth = request.headers.get("authorization");
@@ -1109,6 +1113,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       return fail("method", "Not allowed.", 405);
     }
     const user = await this.#user(request);
+    const shared = await shareRoute(request, path, user, this.ctx.exports);
+    if (shared) return shared;
     if (path === "/me" && request.method === "GET") return json({ user: user ?? null });
     if (!user) return fail("signed-out", "Sign in with assistant-ui.", 401);
     if (path === "/token" && request.method === "POST") {

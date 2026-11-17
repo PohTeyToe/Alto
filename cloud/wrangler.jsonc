@@ -10,7 +10,8 @@
   "workers_dev": false,
   "preview_urls": false,
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["AppRunner", "AppStore", "KeyStore", "Inbox"] }
+    { "tag": "v1", "new_sqlite_classes": ["AppRunner", "AppStore", "KeyStore", "Inbox"] },
+    { "tag": "v2", "new_sqlite_classes": ["ShareRoom"] }
   ],
   "worker_loaders": [{ "binding": "LOADER" }],
   "vars": {

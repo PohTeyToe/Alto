@@ -123,6 +123,28 @@ async function cloud(request: Request, env: Env): Promise<Response> {
   return withCookies(new Response(res.body, res), setCookies);
 }
 
+/**
+ * /api/cloud/share/* (shared canvas frames, cloud/share.ts): like cloud(),
+ * plus WebSocket upgrades. Only this origin's page may connect, so another
+ * site can't open the owner's socket with their cookies.
+ */
+async function share(request: Request, env: Env): Promise<Response> {
+  if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
+  const url = new URL(request.url);
+  if (request.headers.get("origin") !== url.origin) return Response.json({ error: "cross-origin" }, { status: 403 });
+  const { session, setCookies } = await authFor(env).resolve(request);
+  const headers = new Headers();
+  for (const name of ["content-type", "content-length", "upgrade", "connection", "sec-websocket-key", "sec-websocket-version", "sec-websocket-protocol", "sec-websocket-extensions"]) {
+    const v = request.headers.get(name);
+    if (v) headers.set(name, v);
+  }
+  if (session) headers.set("Authorization", `Bearer ${session.accessToken}`);
+  const write = !["GET", "HEAD"].includes(request.method);
+  const res = await env.CLOUD.fetch(new Request(url, { method: request.method, headers, body: write ? request.body : undefined }));
+  if (res.status === 101) return res;
+  return withCookies(new Response(res.body, res), setCookies);
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
@@ -140,6 +162,9 @@ export default {
       if (res.status === 101) return res;
     } else if (pathname.startsWith("/api/auth/")) {
       res = (await authFor(env).handle(request)) ?? new Response("Not found\n", { status: 404 });
+    } else if (pathname === "/api/cloud/share" || pathname.startsWith("/api/cloud/share/")) {
+      res = await share(request, env);
+      if (res.status === 101) return res;
     } else if (pathname.startsWith("/api/cloud/")) {
       res = await cloud(request, env);
     } else if (pathname.startsWith("/api/")) {
