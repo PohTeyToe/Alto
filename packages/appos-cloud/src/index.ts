@@ -728,7 +728,9 @@ function aiModel(modelId = "default") {
         },
         cancel: abort,
       });
-      return { stream };
+      // Typed loosely so the SDK needs no AI SDK import; the parts are LanguageModelV4StreamPart.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return { stream: stream as ReadableStream<any> };
     },
   };
 }

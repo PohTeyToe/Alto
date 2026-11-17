@@ -1,0 +1,12 @@
+{
+  "name": "Riff",
+  "short_name": "Riff",
+  "description": "Maps your conversation as you talk.",
+  "start_url": "/",
+  "display": "standalone",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }],
+  "appos": {
+    "did": "did:key:z6MkvtRyWNF8kyho8pikh4n4vaAnPxyFMHjymGKNYgdYjXFx",
+    "update": "https://mac-mini.taile68139.ts.net:10061/riff/updates.json"
+  }
+}

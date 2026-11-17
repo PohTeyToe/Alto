@@ -1,0 +1,82 @@
+import { useEffect, useState } from "react";
+import { MAX_VOCABULARY_TERM_LENGTH, MAX_VOCABULARY_TERMS } from "@shared/protocol";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+
+const parse = (text: string) => text.split("\n").map((line) => line.trim()).filter(Boolean);
+
+/**
+ * Edits the words the transcriber listens for, one per line. The transcriber cannot learn a voice, but it does take a
+ * list of names and jargon to favor; changes apply from the next time listening starts.
+ */
+export function VocabularyDialog({
+  open,
+  terms,
+  onSave,
+  onClose,
+}: {
+  open: boolean;
+  terms: readonly string[];
+  onSave: (terms: string[]) => Promise<unknown>;
+  onClose: () => void;
+}) {
+  const [text, setText] = useState("");
+  const [state, setState] = useState<{ saving: boolean; error?: string }>({ saving: false });
+  useEffect(() => {
+    if (open) {
+      setText(terms.join("\n"));
+      setState({ saving: false });
+    }
+  }, [open]);
+
+  const lines = parse(text);
+  const tooLong = lines.filter((line) => line.length > MAX_VOCABULARY_TERM_LENGTH);
+  const tooMany = lines.length > MAX_VOCABULARY_TERMS;
+  const problem = tooMany
+    ? `At most ${MAX_VOCABULARY_TERMS} words; this has ${lines.length}.`
+    : tooLong.length > 0
+      ? `Each entry can be up to ${MAX_VOCABULARY_TERM_LENGTH} characters: ${tooLong.map((l) => `"${l}"`).join(", ")}.`
+      : undefined;
+
+  const save = () => {
+    setState({ saving: true });
+    onSave(lines).then(onClose, (error: unknown) => setState({ saving: false, error: error instanceof Error ? error.message : String(error) }));
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Vocabulary</DialogTitle>
+          <DialogDescription>
+            Names, products and jargon the transcriber should listen for, one per line. Applies from the next time you start
+            listening.
+          </DialogDescription>
+        </DialogHeader>
+        <textarea
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          rows={10}
+          spellCheck={false}
+          aria-label="Vocabulary, one entry per line"
+          className={cn(
+            "w-full resize-y rounded-md border border-input bg-transparent px-3 py-2 font-mono text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+            problem && "border-destructive",
+          )}
+        />
+        <p className={cn("text-xs text-muted-foreground", (problem || state.error) && "text-destructive")} role={problem || state.error ? "alert" : undefined}>
+          {problem ?? state.error ?? `${lines.length} of ${MAX_VOCABULARY_TERMS}`}
+        </p>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={save} disabled={!!problem || state.saving}>
+            Save
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
