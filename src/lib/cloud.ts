@@ -216,3 +216,17 @@ export function shareLink(did: string, room: string, hash: string, key: string):
 export function roomStartPath(room: string, key: string): string {
   return `/#appos-room=${encodeURIComponent(room)}&k=${key}`;
 }
+
+// --- File links: /a/<app DID>/<name>#d=<data>
+//
+// A local file that travels in its link: opening it makes this device's file
+// for <name> (or reopens it) and hands the app <data> at launch
+// (appos.launchData()). The data stays in the fragment, so no server sees it.
+
+/** What a file link's #d may carry: base64url, up to 256 KB of it. */
+export const FILE_LINK_DATA = /^#d=([A-Za-z0-9_-]{1,262144})$/;
+
+/** The app path a file link lands on: the SDK reads it (appos.launchData()). */
+export function dataStartPath(data: string): string {
+  return `/#appos-data=${data}`;
+}

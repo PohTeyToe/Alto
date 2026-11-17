@@ -280,7 +280,7 @@ and folders; grains opened from links and files sit in Recent
 (`src/lib/grains.ts`, `src/pages/Dashboard.tsx`).
 
 - **Store:** the dashboard's IndexedDB `grains` (v4): `{ id, app, did,
-  kind, room?, title?, from, primary?, kept, createdAt, openedAt? }`.
+  kind, room?, link?, title?, from, primary?, kept, createdAt, openedAt? }`.
   Home's layout is `home-layout` in `meta`: app launchers and folders.
 - **Origins:** every grain of an app runs on the app's origin,
   `label(DID)`, so the cloud's token and origin rules are unchanged. Local
@@ -289,6 +289,11 @@ and folders; grains opened from links and files sit in Recent
   `grain.room`.
 - **New:** a cloud grain (a fresh room, `g-…`) when signed in and the app
   declares a backend, else local. From inside an app: `appos.newGrain()`.
+- **File links:** `/a/<app DID>/<name>#d=<data>` (base64url, up to 256 KB)
+  opens this device's local grain for that link (`link: <name>`), made on
+  first open in Recent, and lands the app on `/#appos-data=<data>`, which
+  the SDK hands over once (`appos.launchData()`). Reopening the link reopens
+  the same grain; the app fills it only when it's new.
 - **Migration** (once per device): every installed app becomes a launcher
   with one grain whose id is the app's id and which is `primary` (it owns
   the origin's data from before grains). Tabs, `/apps/<id>` links and data

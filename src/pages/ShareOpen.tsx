@@ -2,8 +2,17 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { getApp, installBundle, listApps, publisherLabel, type AppSummary } from "../lib/apps";
 import { readBundleMeta } from "../lib/bundle-meta";
-import { bundleHash, cloudBundleInfo, fetchCloudBundle, latestCloudBundle, restoreReturnHash, roomStartPath } from "../lib/cloud";
-import { createGrain, findRoomGrain, grainsOf } from "../lib/grains";
+import {
+  bundleHash,
+  cloudBundleInfo,
+  dataStartPath,
+  fetchCloudBundle,
+  FILE_LINK_DATA,
+  latestCloudBundle,
+  restoreReturnHash,
+  roomStartPath,
+} from "../lib/cloud";
+import { createGrain, findLinkGrain, findRoomGrain, grainsOf } from "../lib/grains";
 import { launchLinks, sandboxOrigin } from "../lib/sandbox";
 import { checkIdentity, labelForId, parseDid, updateFeedsFromDidDocument } from "../lib/swbn/identity";
 import { parseSignedBundle, verifySignatures } from "../lib/swbn/integrity";
@@ -22,6 +31,10 @@ import { installVerifiedUpdate } from "../lib/updates";
 // cloud holds wins when it is higher. Whatever the bundle's source, it is
 // verified like any app (signature, the DID's keys, label, appos.did), and
 // the sandbox never runs a version older than one its origin ran.
+//
+// A file link, /a/<app DID>/<name>#d=<data>, is a local file instead of a
+// room: this device's file for <name> (made on first open, in Recent), and
+// the app gets <data> at launch to fill it (appos.launchData()).
 
 interface Candidate {
   bytes: ArrayBuffer;
@@ -83,10 +96,11 @@ export function ShareOpen() {
   const did = rawDid.startsWith("did:") ? rawDid : decodeURIComponent(rawDid);
   const hint = new URLSearchParams(location.search).get("h") ?? undefined;
   // Back from sign-in, the #k the redirect dropped comes back first.
-  const [{ key, link }] = useState(() => {
+  const [{ key, data, link }] = useState(() => {
     restoreReturnHash();
     return {
       key: /^#k=([A-Za-z0-9_-]{16,64})$/.exec(window.location.hash)?.[1],
+      data: FILE_LINK_DATA.exec(window.location.hash)?.[1],
       link: window.location.href,
     };
   });
@@ -130,11 +144,14 @@ export function ShareOpen() {
         // Cached, not on Home: the grain below goes to Recent.
         app = await installBundle(bytes, { kind: "url", value: link }, { home: false });
       }
-      const grain =
-        (room ? await findRoomGrain(app.id, room) : (await grainsOf(app.id))[0]) ??
-        (await createGrain(app, room ? { kind: "cloud", room, from: "link", kept: false } : { from: "link", kept: false }));
+      const fileLink = data && room ? room : undefined;
+      const grain = fileLink
+        ? ((await findLinkGrain(app.id, fileLink)) ?? (await createGrain(app, { link: fileLink, from: "link", kept: false })))
+        : ((room ? await findRoomGrain(app.id, room) : (await grainsOf(app.id))[0]) ??
+          (await createGrain(app, room ? { kind: "cloud", room, from: "link", kept: false } : { from: "link", kept: false })));
       if (dead) return;
-      if (key && room) setStartPath(grain.id, roomStartPath(room, key));
+      if (fileLink && data) setStartPath(grain.id, dataStartPath(data));
+      else if (key && room) setStartPath(grain.id, roomStartPath(room, key));
       launchLinks.set(grain.id, link);
       // An open tab relaunches, so it lands in the room.
       if (getTabs().includes(grain.id)) closeTab(grain.id);

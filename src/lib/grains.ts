@@ -22,6 +22,8 @@ export interface Grain {
   kind: "local" | "cloud";
   /** Cloud grains: the room's name. */
   room?: string;
+  /** Local grains made from a file link (/a/<did>/<name>#d=…): the link's name. */
+  link?: string;
   /** Shown in the launcher and Recent; the app's name when missing. */
   title?: string;
   /** How it got here. */
@@ -142,7 +144,7 @@ const roomName = () =>
 /** Makes a grain of `app`. The first grain of an app takes the app's id. */
 export async function createGrain(
   app: Pick<InstalledApp, "id" | "bundleId" | "name">,
-  opts: { kind?: "local" | "cloud"; room?: string; from: Grain["from"]; kept: boolean; title?: string },
+  opts: { kind?: "local" | "cloud"; room?: string; link?: string; from: Grain["from"]; kept: boolean; title?: string },
 ): Promise<Grain> {
   const existing = (await listGrains()).filter((g) => g.app === app.id);
   const first = existing.length === 0 && !(await getGrain(app.id));
@@ -152,7 +154,7 @@ export async function createGrain(
     app: app.id,
     did: app.bundleId,
     kind,
-    ...(kind === "cloud" ? { room: opts.room ?? roomName() } : {}),
+    ...(kind === "cloud" ? { room: opts.room ?? roomName() } : opts.link ? { link: opts.link } : {}),
     ...(opts.title ? { title: opts.title } : !first && opts.from === "new" ? { title: `${app.name} ${existing.length + 1}` } : {}),
     from: opts.from,
     ...(first ? { primary: true } : {}),
@@ -168,6 +170,11 @@ export async function createGrain(
 /** The app's grain for a cloud room, if this device has one. */
 export async function findRoomGrain(appId: string, room: string): Promise<Grain | undefined> {
   return (await listGrains()).find((g) => g.app === appId && g.kind === "cloud" && g.room === room);
+}
+
+/** The app's local grain made from the file link named `link`, if this device has one. */
+export async function findLinkGrain(appId: string, link: string): Promise<Grain | undefined> {
+  return (await listGrains()).find((g) => g.app === appId && g.kind === "local" && g.link === link);
 }
 
 export async function updateGrain(id: string, patch: Partial<Pick<Grain, "title" | "openedAt" | "kept" | "hash">>) {

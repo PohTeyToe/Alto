@@ -647,6 +647,14 @@ async function connect({ ui = true }: { ui?: boolean } = {}): Promise<Cloud> {
 }
 
 /** The room a share link opened this app with ({ room, key }), once; it is removed from the URL. */
+/** A file link's data (/a/<did>/<name>#d=<data>), as the shell passes it: base64url text. */
+function launchDataOnce(): string | undefined {
+  const m = /^#appos-data=([A-Za-z0-9_-]+)$/.exec(location.hash);
+  if (!m) return undefined;
+  history.replaceState(history.state, "", location.pathname + location.search);
+  return m[1];
+}
+
 function launchRoom(): { room: string; key: string } | undefined {
   const m = /^#appos-room=([^&]+)&k=([A-Za-z0-9_-]+)$/.exec(location.hash);
   if (!m) return undefined;
@@ -807,6 +815,7 @@ const permissions = {
 };
 
 let launched = launchRoom();
+let launchedData = launchDataOnce();
 
 export const appos = {
   /** Connects to the appOS cloud as the signed-in user. */
@@ -841,6 +850,17 @@ export const appos = {
     const l = launched;
     launched = undefined;
     return l;
+  },
+  /**
+   * The data a file link opened this app with (/a/<did>/<name>#d=<data>),
+   * the first time it is asked: base64url text in the app's own format. The
+   * file is local and the link reopens it, so fill the file only when it is
+   * new. It came from a link: treat it as untrusted input.
+   */
+  launchData() {
+    const d = launchedData;
+    launchedData = undefined;
+    return d;
   },
   /** The file (grain) this frame runs; undefined in appOS from before grains. */
   async grain(): Promise<Grain | undefined> {
