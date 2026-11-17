@@ -21,6 +21,12 @@
   --soft: #f2f0eb;
   --soft-vignette: radial-gradient(ellipse at 50% 40%, transparent 55%, rgb(80 60 30 / 0.06) 100%);
   --soft-blend: multiply;
+  --sticky-ink: rgb(38 34 24 / 0.88);
+  --sticky-yellow: #fdf0a6;
+  --sticky-pink: #fcd5df;
+  --sticky-blue: #cde3fb;
+  --sticky-green: #d3eecb;
+  --sticky-shadow: 0 1px 1px rgb(60 40 0 / 0.08), 0 8px 16px -8px rgb(60 40 0 / 0.3);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -35,6 +41,12 @@
     --soft: #1b1b1f;
     --soft-vignette: radial-gradient(ellipse at 50% 40%, rgb(255 255 255 / 0.025) 0%, transparent 50%, rgb(0 0 0 / 0.35) 100%);
     --soft-blend: multiply;
+    --sticky-ink: rgb(32 29 22 / 0.9);
+    --sticky-yellow: #ddd08a;
+    --sticky-pink: #dcb3c0;
+    --sticky-blue: #a9c3df;
+    --sticky-green: #b0cfa8;
+    --sticky-shadow: 0 1px 1px rgb(0 0 0 / 0.3), 0 10px 20px -8px rgb(0 0 0 / 0.6);
   }
 }
 
@@ -212,6 +224,96 @@
   cursor: move;
 }
 
+/* Post-its: square paper, a soft lift, the handwriting font; the text wraps
+   and the note grows with it. */
+.note-sticky {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border-radius: 2px 2px 4px 4px;
+  color: var(--sticky-ink);
+  font-family: "Shantell Sans", ui-rounded, ui-sans-serif, system-ui, sans-serif;
+  font-weight: 500;
+  line-height: 1.32;
+  box-shadow: var(--sticky-shadow);
+  background-image: linear-gradient(to bottom, rgb(255 255 255 / 0.18), transparent 22%, transparent 78%, rgb(0 0 0 / 0.035));
+}
+
+.note-sticky.sticky-yellow,
+.sticky-swatch.sticky-yellow {
+  background-color: var(--sticky-yellow);
+}
+.note-sticky.sticky-pink,
+.sticky-swatch.sticky-pink {
+  background-color: var(--sticky-pink);
+}
+.note-sticky.sticky-blue,
+.sticky-swatch.sticky-blue {
+  background-color: var(--sticky-blue);
+}
+.note-sticky.sticky-green,
+.sticky-swatch.sticky-green {
+  background-color: var(--sticky-green);
+}
+
+.note-sticky .sticky-text {
+  flex: 1;
+  padding: 0.8em 0.85em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+
+.note-sticky .sticky-text.canvas-note-editing {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.note-sticky .sticky-text.canvas-note-editing:empty::before {
+  content: "";
+}
+
+.note-sticky.selected {
+  box-shadow: var(--sticky-shadow), 0 0 0 calc(1.5px / var(--z, 1)) var(--note-select);
+}
+
+.sticky-colors {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+  transform-origin: 0 100%;
+  cursor: default;
+}
+
+.sticky-swatch {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1);
+  cursor: pointer;
+}
+
+.sticky-swatch[aria-checked="true"] {
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1), 0 0 0 2px var(--bg), 0 0 0 3.5px var(--note-select);
+}
+
+.canvas-minimap .mini-notes .mini-sticky {
+  fill: var(--sticky-yellow);
+  stroke: none;
+}
+
 /* Cursors per tool. */
 .canvas.tool-select .canvas-note {
   cursor: move;
@@ -225,6 +327,10 @@
 
 .canvas.tool-text {
   cursor: text;
+}
+
+.canvas.tool-sticky {
+  cursor: copy;
 }
 
 .canvas.tool-eraser {

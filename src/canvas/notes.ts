@@ -11,11 +11,16 @@ export type Note =
   /** Points are [x, y] or, from a pen with pressure, [x, y, pressure]. */
   | { id: string; type: "pen"; points: number[][]; sw?: number }
   | { id: string; type: "rect"; x: number; y: number; w: number; h: number; sw?: number }
-  | { id: string; type: "arrow"; x1: number; y1: number; x2: number; y2: number; sw?: number };
+  | { id: string; type: "arrow"; x1: number; y1: number; x2: number; y2: number; sw?: number }
+  /** A Post-it: `h` is its least height; it grows with its text. `size` is the font size. */
+  | { id: string; type: "sticky"; x: number; y: number; w: number; h: number; text: string; size: number; color: StickyColor };
 // sw: stroke width in world px, set for the zoom it was drawn at (older
 // notes have none and use the default).
 
-export type Tool = "select" | "text" | "pen" | "rect" | "arrow" | "eraser";
+export type StickyColor = "yellow" | "pink" | "blue" | "green";
+export const STICKY_COLORS: StickyColor[] = ["yellow", "pink", "blue", "green"];
+
+export type Tool = "select" | "text" | "sticky" | "pen" | "rect" | "arrow" | "eraser";
 export type Background = "plain" | "whiteboard" | "paper" | "desk";
 export const BACKGROUNDS: { id: Background; label: string }[] = [
   { id: "plain", label: "Soft" },
@@ -163,6 +168,8 @@ export function noteBounds(n: Note, measured?: Rect): Rect {
       return measured ?? textBox(n);
     case "rect":
       return { x: n.x, y: n.y, w: n.w, h: n.h };
+    case "sticky":
+      return measured ?? { x: n.x, y: n.y, w: n.w, h: n.h };
     case "arrow":
       return {
         x: Math.min(n.x1, n.x2),
@@ -188,6 +195,7 @@ export function moveNote(n: Note, dx: number, dy: number): Note {
   switch (n.type) {
     case "text":
     case "rect":
+    case "sticky":
       return { ...n, x: n.x + dx, y: n.y + dy };
     case "arrow":
       return { ...n, x1: n.x1 + dx, y1: n.y1 + dy, x2: n.x2 + dx, y2: n.y2 + dy };
@@ -207,6 +215,12 @@ export function fitNote(n: Note, from: Rect, to: Rect): Note {
       return { ...n, x: to.x, y: to.y, size: Math.max(8, Math.min(400, n.size * Math.abs(sy))) };
     case "rect":
       return { ...n, x: Math.min(to.x, to.x + to.w), y: Math.min(to.y, to.y + to.h), w: Math.abs(to.w), h: Math.abs(to.h) };
+    case "sticky": {
+      // The text scales with the note's width; its height is the least height.
+      const w = Math.max(40, Math.abs(to.w));
+      const size = Math.max(6, Math.min(200, n.size * (w / (n.w || w))));
+      return { ...n, x: Math.min(to.x, to.x + to.w), y: Math.min(to.y, to.y + to.h), w, h: Math.max(40, Math.abs(to.h)), size };
+    }
     case "arrow":
       return { ...n, x1: mx(n.x1), y1: my(n.y1), x2: mx(n.x2), y2: my(n.y2) };
     case "pen":

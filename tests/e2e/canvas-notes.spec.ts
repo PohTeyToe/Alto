@@ -351,6 +351,10 @@ test("notes: screenshots, light and dark, on the Desk", async ({ page }) => {
       { id: "pen", type: "pen", points: pen, sw: 9 },
       { id: "loop", type: "pen", points: loop, sw: 9 },
       { id: "todo", type: "text", x: 1462, y: 1122, text: "ship it", size: 44 },
+      { id: "sticky1", type: "sticky", x: 1010, y: 1600, w: 260, h: 260, size: 30, color: "yellow", text: "I'll build these\n→ todos" },
+      { id: "sticky2", type: "sticky", x: 1300, y: 1630, w: 260, h: 260, size: 30, color: "pink", text: "ask Ellie about the empty states" },
+      { id: "sticky3", type: "sticky", x: 1590, y: 1600, w: 260, h: 260, size: 30, color: "blue", text: "demo Thursday" },
+      { id: "arrow2", type: "arrow", x1: 880, y1: 1760, x2: 990, y2: 1740, sw: 5 },
     ] as const)
       n.addNote(note as never);
   });
@@ -378,4 +382,40 @@ test("notes: screenshots, light and dark, on the Desk", async ({ page }) => {
   await page.locator('.canvas-notes [data-note-id="label"]').click({ force: true }).catch(() => {});
   await page.getByRole("button", { name: "Background" }).click();
   await page.screenshot({ path: join(dir, "notes-menu.png"), animations: "disabled" });
+});
+
+test("notes: a sticky note, typed into right away, wraps, grows and persists", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockBridge(page);
+  await page.goto("/");
+  await useCanvasLayout(page);
+  await settle(page);
+  await canvas(page).focus();
+  await page.keyboard.press("s");
+  await expect(tool(page, "Sticky note")).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.click(600, 400);
+  const editor = page.getByTestId("note-editor");
+  await expect(editor).toBeFocused();
+  const sticky = notes(page, "sticky");
+  const before = (await sticky.boundingBox())!;
+  expect(Math.abs(before.width - before.height)).toBeLessThan(1);
+  await page.keyboard.type("Build todos from these ideas: the board, the sidebar, the settings sheet, the empty states, and the onboarding flow");
+  await page.keyboard.press("Escape");
+  await expect(sticky).toContainText("Build todos");
+  // It wraps inside its width and grows taller.
+  const after = (await sticky.boundingBox())!;
+  expect(Math.abs(after.width - before.width)).toBeLessThan(1);
+  expect(after.height).toBeGreaterThan(before.height + 20);
+  // Pink.
+  await page.getByRole("radio", { name: "Pink" }).click();
+  await expect(sticky).toHaveClass(/sticky-pink/);
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.screenshot({ path: join(dir, `sticky-selected-${scheme}.png`), clip: { x: 400, y: 200, width: 500, height: 450 } });
+  }
+
+  await page.waitForTimeout(300);
+  await page.reload();
+  await expect(sticky).toContainText("onboarding flow");
+  await expect(sticky).toHaveClass(/sticky-pink/);
 });

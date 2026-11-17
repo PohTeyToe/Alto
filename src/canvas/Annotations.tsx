@@ -3,6 +3,7 @@ import { getStroke } from "perfect-freehand";
 import { bounds, type Camera, type Rect } from "./geometry";
 import {
   BACKGROUNDS,
+  STICKY_COLORS,
   addNote,
   checkpoint,
   contains,
@@ -21,6 +22,7 @@ import {
   updateNotes,
   useNotes,
   type Note,
+  type StickyColor,
   type Tool,
 } from "./notes";
 
@@ -39,6 +41,14 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const textSize = (z: number) => Math.round(clamp(TEXT_SCREEN / z, 14, 240));
 const strokeFor = (base: number, z: number) => Math.round(clamp(base / z, 1.5, 40) * 10) / 10;
 const DEFAULT_SW = 4;
+/** A new Post-it's side, and its text, in screen px. */
+const STICKY_SCREEN = 200;
+const STICKY_TEXT_SCREEN = 22;
+/** Notes drawn in the svg; the rest (text, Post-its) are HTML. */
+type ShapeNote = Extract<Note, { type: "pen" | "rect" | "arrow" }>;
+const isShape = (n: Note): n is ShapeNote => n.type === "pen" || n.type === "rect" || n.type === "arrow";
+/** The colour new Post-its get: the last one picked. */
+let stickyColor: StickyColor = "yellow";
 /** The notes' svg spans ±this many world px around the origin. */
 const SVG_HALF = 100_000;
 
@@ -138,16 +148,16 @@ function penPath(n: Extract<Note, { type: "pen" }>, done = true): string {
 
 /** Paths are cached per note object (notes are immutable). */
 const paths = new WeakMap<Note, string>();
-function pathOf(n: Note, done = true): string {
+function pathOf(n: ShapeNote, done = true): string {
   const cached = paths.get(n);
   if (cached !== undefined) return cached;
-  const d = n.type === "rect" ? rectPath(n) : n.type === "arrow" ? arrowPath(n) : n.type === "pen" ? penPath(n, done) : "";
+  const d = n.type === "rect" ? rectPath(n) : n.type === "arrow" ? arrowPath(n) : penPath(n, done);
   if (done) paths.set(n, d);
   return d;
 }
 
 const Shape = memo(function Shape({ note, draft }: { note: Note; draft?: boolean }) {
-  if (note.type === "text") return null;
+  if (!isShape(note)) return null;
   const d = pathOf(note, !draft);
   return (
     <g data-note-id={draft ? undefined : note.id} className={`canvas-note note-${note.type}`}>
@@ -175,12 +185,14 @@ export function NotesLayer({ zoom, draft }: { zoom: number; draft?: Note }) {
           {notes.map((n) => (
             <Shape key={n.id} note={n} />
           ))}
-          {draft && draft.type !== "text" && <Shape key="draft" note={draft} draft />}
-          {sel && sel.type !== "text" && <Selection note={sel} zoom={zoom} />}
+          {draft && isShape(draft) && <Shape key="draft" note={draft} draft />}
+          {sel && isShape(sel) && <Selection note={sel} zoom={zoom} />}
         </g>
       </svg>
       {notes.map((n) =>
-        n.type === "text" ? (
+        n.type === "sticky" ? (
+          <StickyNote key={n.id} note={n} selected={n.id === selected} editing={n.id === editing} zoom={zoom} />
+        ) : n.type === "text" ? (
           n.id === editing ? (
             <TextEditor key={`${n.id}-edit`} note={n} />
           ) : (
@@ -252,8 +264,69 @@ function Handles({ zoom }: { zoom: number }) {
   );
 }
 
-/** Editing a text note in place. Empty text deletes it on blur. */
-function TextEditor({ note }: { note: Extract<Note, { type: "text" }> }) {
+/** A Post-it: wraps its text and grows with it. */
+function StickyNote({
+  note,
+  selected,
+  editing,
+  zoom,
+}: {
+  note: Extract<Note, { type: "sticky" }>;
+  selected: boolean;
+  editing: boolean;
+  zoom: number;
+}) {
+  return (
+    <div
+      className={`canvas-note note-sticky sticky-${note.color}${selected ? " selected" : ""}`}
+      data-note-id={note.id}
+      style={{ transform: `translate(${note.x}px, ${note.y}px)`, width: note.w, minHeight: note.h, fontSize: note.size }}
+    >
+      {editing ? <TextEditor note={note} /> : <div className="sticky-text">{note.text}</div>}
+      {selected && !editing && <Handles zoom={zoom} />}
+      {selected && <StickyColors note={note} zoom={zoom} />}
+    </div>
+  );
+}
+
+/** The colour dots above a selected Post-it; the pick is also the next one's colour. */
+function StickyColors({ note, zoom }: { note: Extract<Note, { type: "sticky" }>; zoom: number }) {
+  return (
+    <div
+      className="sticky-colors"
+      role="radiogroup"
+      aria-label="Colour"
+      style={{ transform: `translateY(-100%) translateY(${-8 / zoom}px) scale(${1 / zoom})` }}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        e.preventDefault();
+      }}
+    >
+      {STICKY_COLORS.map((c) => (
+        <button
+          key={c}
+          role="radio"
+          aria-checked={note.color === c}
+          aria-label={c[0].toUpperCase() + c.slice(1)}
+          className={`sticky-swatch sticky-${c}`}
+          onClick={() => {
+            stickyColor = c;
+            const current = getNotes().notes.find((n) => n.id === note.id);
+            if (current?.type !== "sticky" || current.color === c) return;
+            checkpoint();
+            updateNotes({ [note.id]: { ...current, color: c } });
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Editing a text note or a Post-it's text in place. An empty text note is
+ * deleted on blur; an empty Post-it stays.
+ */
+function TextEditor({ note }: { note: Extract<Note, { type: "text" | "sticky" }> }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current!;
@@ -276,8 +349,8 @@ function TextEditor({ note }: { note: Extract<Note, { type: "text" }> }) {
     const current = getNotes().notes.find((n) => n.id === note.id);
     if (getNotes().editing === note.id) setEditing(undefined);
     if (!current) return;
-    if (!text.trim()) deleteNotes([note.id]);
-    else if (current.type === "text" && current.text !== text) {
+    if (!text.trim() && current.type === "text") deleteNotes([note.id]);
+    else if ((current.type === "text" || current.type === "sticky") && current.text !== text) {
       checkpoint();
       updateNotes({ [note.id]: { ...current, text } });
     }
@@ -285,15 +358,15 @@ function TextEditor({ note }: { note: Extract<Note, { type: "text" }> }) {
   return (
     <div
       ref={ref}
-      className="canvas-note note-text canvas-note-editing"
+      className={note.type === "text" ? "canvas-note note-text canvas-note-editing" : "sticky-text canvas-note-editing"}
       data-testid="note-editor"
       contentEditable="plaintext-only"
       suppressContentEditableWarning
       role="textbox"
-      aria-label="Text"
+      aria-label={note.type === "text" ? "Text" : "Sticky note"}
       aria-multiline
       spellCheck={false}
-      style={{ transform: `translate(${note.x}px, ${note.y}px)`, fontSize: note.size }}
+      style={note.type === "text" ? { transform: `translate(${note.x}px, ${note.y}px)`, fontSize: note.size } : undefined}
       onBlur={commit}
       onKeyDown={(e) => {
         e.stopPropagation();
@@ -313,6 +386,25 @@ function TextEditor({ note }: { note: Extract<Note, { type: "text" }> }) {
 export function startText(p: { x: number; y: number }, zoom: number) {
   const size = textSize(zoom);
   const note: Note = { id: newId(), type: "text", x: p.x, y: p.y - size * 0.65, text: "", size };
+  addNote(note);
+  setEditing(note.id);
+}
+
+/** A new Post-it centred on world point `p`, open for typing. */
+export function startSticky(p: { x: number; y: number }, zoom: number) {
+  const side = Math.round(clamp(STICKY_SCREEN / zoom, 60, 2000));
+  const size = Math.round(clamp(STICKY_TEXT_SCREEN / zoom, 6, 220) * 10) / 10;
+  const note: Note = {
+    id: newId(),
+    type: "sticky",
+    x: Math.round(p.x - side / 2),
+    y: Math.round(p.y - side / 2),
+    w: side,
+    h: side,
+    text: "",
+    size,
+    color: stickyColor,
+  };
   addNote(note);
   setEditing(note.id);
 }
@@ -340,9 +432,9 @@ export interface NoteInputDeps {
   onDraft: (note?: Note) => void;
 }
 
-/** A text note's box from the DOM (it wraps its text exactly). */
+/** A text note's or Post-it's box from the DOM (it fits its text exactly). */
 function measured(n: Note): Rect {
-  if (n.type !== "text") return noteBounds(n);
+  if (n.type !== "text" && n.type !== "sticky") return noteBounds(n);
   const el = document.querySelector<HTMLElement>(`.canvas-notes [data-note-id="${n.id}"]`);
   return el ? { x: n.x, y: n.y, w: el.offsetWidth, h: el.offsetHeight } : noteBounds(n);
 }
@@ -385,7 +477,8 @@ export function useNoteInput(deps: NoteInputDeps) {
       drag.current = { kind: "erase", last: { x: e.clientX, y: e.clientY }, erased };
       return true;
     }
-    if (tool === "select" || (tool === "text" && hit?.type === "text")) {
+    const typed = hit?.type === "text" || hit?.type === "sticky";
+    if (tool === "select" || ((tool === "text" || tool === "sticky") && typed)) {
       const sel = notes.find((n) => n.id === selected);
       if (handle && sel) {
         drag.current = { kind: "resize", id: sel.id, handle, note: sel, box: measured(sel), moved: false };
@@ -407,8 +500,8 @@ export function useNoteInput(deps: NoteInputDeps) {
       return true;
     }
     select(undefined);
-    if (tool === "text") {
-      startText(p, d.current.camera().z);
+    if (tool === "text" || tool === "sticky") {
+      (tool === "text" ? startText : startSticky)(p, d.current.camera().z);
       setTool("select");
       return true;
     }
@@ -482,14 +575,20 @@ export function useNoteInput(deps: NoteInputDeps) {
       const ay = g.handle.includes("n") ? b.y + b.h : b.y;
       let w = p.x - ax;
       let h = p.y - ay;
-      if (n.type === "text") {
-        // Text scales as a whole.
-        const k = Math.max(0.1, Math.abs(h) / (b.h || 1));
+      // Text scales as a whole; Post-its keep their shape unless Shift is held.
+      const free = e.shiftKey && n.type === "sticky";
+      if (n.type === "text" || (n.type === "sticky" && !free)) {
+        const k =
+          n.type === "text"
+            ? Math.max(0.1, Math.abs(h) / (b.h || 1))
+            : Math.max(0.05, Math.max(Math.abs(w) / (b.w || 1), Math.abs(h) / (b.h || 1)));
         w = b.w * k * (g.handle.includes("w") ? -1 : 1);
         h = b.h * k * (g.handle.includes("n") ? -1 : 1);
       }
       const to = { x: Math.min(ax, ax + w), y: Math.min(ay, ay + h), w: Math.abs(w), h: Math.abs(h) };
-      updateNotes({ [n.id]: fitNote(n, b, to) });
+      const next = fitNote(n, b, to);
+      // A freed Post-it changes shape, not its text size.
+      updateNotes({ [n.id]: free && next.type === "sticky" && n.type === "sticky" ? { ...next, size: n.size } : next });
     }
   };
 
@@ -519,7 +618,7 @@ export function useNoteInput(deps: NoteInputDeps) {
   const dblclick = (t: Element): boolean => {
     const id = t.closest("[data-note-id]")?.getAttribute("data-note-id");
     const n = getNotes().notes.find((x) => x.id === id);
-    if (n?.type !== "text") return false;
+    if (n?.type !== "text" && n?.type !== "sticky") return false;
     setEditing(n.id);
     return true;
   };
@@ -542,9 +641,9 @@ export function typingSomewhere(): boolean {
   return !!a.closest(".canvas-window") || a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
 }
 
-const TOOL_KEYS: Record<string, Tool> = { v: "select", t: "text", p: "pen", r: "rect", a: "arrow", e: "eraser" };
+const TOOL_KEYS: Record<string, Tool> = { v: "select", t: "text", s: "sticky", p: "pen", r: "rect", a: "arrow", e: "eraser" };
 
-/** Tool keys (V T P R A E), Escape, Delete and undo; only on the canvas itself. */
+/** Tool keys (V T S P R A E), Escape, Delete and undo; only on the canvas itself. */
 export function useNoteKeys(hidden: boolean) {
   useEffect(() => {
     if (hidden) return;
@@ -568,7 +667,7 @@ export function useNoteKeys(hidden: boolean) {
         deleteNotes([getNotes().selected!]);
       } else if (e.key === "Enter" && getNotes().selected) {
         const n = getNotes().notes.find((x) => x.id === getNotes().selected);
-        if (n?.type !== "text") return;
+        if (n?.type !== "text" && n?.type !== "sticky") return;
         setEditing(n.id);
       } else return;
       e.preventDefault();
@@ -584,6 +683,7 @@ const ICONS: Record<Tool, ReactNode> = {
   select: <path d="M4 3l9 4.2-3.9 1.3L7.8 12.4z" strokeLinejoin="round" />,
   text: <path d="M4 4.5V3.5h9v1M8.5 3.5v10M6.8 13.5h3.4" strokeLinecap="round" strokeLinejoin="round" />,
   pen: <path d="M3.5 13.5l.6-2.6 7.4-7.4a1.4 1.4 0 012 2l-7.4 7.4zM10.3 4.7l2 2" strokeLinecap="round" strokeLinejoin="round" />,
+  sticky: <path d="M3.5 4a.5.5 0 01.5-.5h9a.5.5 0 01.5.5v6l-3.5 3.5H4a.5.5 0 01-.5-.5zM13.5 10H10v3.5" strokeLinejoin="round" />,
   rect: <rect x="3" y="4" width="11" height="9" rx="1.5" />,
   arrow: <path d="M3.5 13L13 3.5M7 3.5h6v6" strokeLinecap="round" strokeLinejoin="round" />,
   eraser: (
@@ -594,6 +694,7 @@ const ICONS: Record<Tool, ReactNode> = {
 const TOOLS: { id: Tool; label: string; key: string }[] = [
   { id: "select", label: "Select", key: "V" },
   { id: "text", label: "Text", key: "T" },
+  { id: "sticky", label: "Sticky note", key: "S" },
   { id: "pen", label: "Pen", key: "P" },
   { id: "rect", label: "Rectangle", key: "R" },
   { id: "arrow", label: "Arrow", key: "A" },
@@ -688,6 +789,10 @@ export function MiniNotes({ toMini }: { toMini: (r: Rect) => Rect }) {
         if (n.type === "pen") {
           const step = Math.max(1, Math.floor(n.points.length / 24));
           return <polyline key={n.id} points={n.points.filter((_, i) => i % step === 0 || i === n.points.length - 1).map(([x, y]) => pt(x, y)).join(" ")} />;
+        }
+        if (n.type === "sticky") {
+          const m = toMini(noteBounds(n));
+          return <rect key={n.id} className={`mini-${n.type}`} x={m.x} y={m.y} width={Math.max(2, m.w)} height={Math.max(2, m.h)} rx={0.5} />;
         }
         const m = toMini(noteBounds(n));
         return <rect key={n.id} className="mini-text" x={m.x} y={m.y + m.h * 0.3} width={Math.max(2, m.w)} height={Math.max(1, m.h * 0.4)} />;
