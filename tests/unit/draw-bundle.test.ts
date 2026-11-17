@@ -1,5 +1,5 @@
 // examples/draw.swbn, the signed Draw example (pnpm draw:sign): signed as
-// its did:web by the key its did.json lists, version 0.0.1 (build 3), with a backend.
+// its did:web by the key its did.json lists, version 0.0.1 (build 4), with a backend.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -27,11 +27,11 @@ describe("examples/draw.swbn", () => {
       assertionMethod: [`${DID}#appos`],
     };
     const { record, code } = await verifyDeploy(bytes, undefined, { fetcher: async () => Response.json(doc) });
-    // Build 3: the backend handle and files (appos.grain), with its feed on the demo.
+    // Build 4: the backend handle, files (appos.grain) and the current SDK, with its feed on the demo.
     expect(record).toMatchObject({
       did: DID,
       version: "0.0.1",
-      build: 3,
+      build: 4,
       update: "https://appos.assistant-ui.workers.dev/apps/draw/updates.json",
       network: "none",
       backend: { main: "backend.js", classes: ["Board"] },

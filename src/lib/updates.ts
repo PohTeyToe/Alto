@@ -401,7 +401,10 @@ export function checkForUpdate(id: string, { manual = false }: { manual?: boolea
  * update: signed as this app, a higher version, then the sandbox's install
  * checks. Applied now; an open tab reloads with it.
  */
-export function installVerifiedUpdate(id: string, bundle: ArrayBuffer): Promise<CheckResult> {
+export async function installVerifiedUpdate(id: string, bundle: ArrayBuffer): Promise<CheckResult> {
+  // Joining a feed check that is running would answer with its result, not
+  // this install's: wait for it, then install.
+  for (let r = running.get(id); r; r = running.get(id)) await r.catch(() => undefined);
   return once(id, async () => {
     const app = await getApp(id);
     if (!app) return { status: "skipped" };

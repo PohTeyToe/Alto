@@ -12,7 +12,7 @@ import {
   signIn,
 } from "./cloud";
 import { newGrain, takeRemoved, updateGrain, type Grain } from "./grains";
-import { compareReleases } from "./swbn/release";
+import { compareReleases, releaseLabel, type Release } from "./swbn/release";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 import { installVerifiedUpdate } from "./updates";
 import { forwardPinch, pinchInPage, readInnerPinch } from "../canvas/pinch";
@@ -27,6 +27,18 @@ export const launchLinks = new Map<string, string>();
 export const OPEN_GRAIN = "appos:open-grain";
 /** Asks the shell's router to open Settings (Layout listens). */
 export const OPEN_SETTINGS = "appos:open-settings";
+
+const isNewer = (latest: Release, current: InstalledApp) =>
+  compareReleases(latest, { version: current.version ?? "0", build: current.build }) > 0;
+
+/** Installs the cloud's build `hash` of this app (verified like any update). */
+async function updateFromCloud(appId: string, did: string, name: string, hash: string): Promise<Record<string, unknown>> {
+  const result = await installVerifiedUpdate(appId, await fetchCloudBundle(did, hash));
+  if (result.status !== "updated") {
+    throw new CloudError("update-failed", result.status === "failed" ? result.error : `${name} did not update.`);
+  }
+  return { version: result.version, ...(result.build !== undefined ? { build: result.build } : {}) };
+}
 
 /** What the appos-cloud SDK in an app's frame asks its shell. */
 async function cloudRequest(app: InstalledApp, grain: Grain | undefined, msg: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -80,10 +92,23 @@ async function cloudRequest(app: InstalledApp, grain: Grain | undefined, msg: Re
       const t = await appToken(did);
       return { user: t.user, did };
     }
-    case "appos:cloud-token":
+    case "appos:cloud-token": {
       // SDKs from before the backend handle fetched a same-origin URL that
-      // no longer exists. Their "Update" button lands in update-from-cloud.
-      throw new CloudError("update-required", `This version of ${current.name} is out of date. Update it to use its cloud.`);
+      // no longer exists, so such a build can't use its cloud at all. Their
+      // "Update to join" sheet can't show a version (that SDK drops reply
+      // details), so the shell installs the newest verified build itself;
+      // the frame then reloads with it.
+      const latest = await latestCloudBundle(did);
+      if (!latest || !isNewer(latest, current)) {
+        throw new CloudError("unavailable", `This version of ${current.name} can't use its cloud, and no newer ${current.name} is available yet.`);
+      }
+      await updateFromCloud(app.id, did, current.name, latest.hash);
+      throw new CloudError("updating", `Updating ${current.name} to ${releaseLabel(latest)}…`, {
+        version: latest.version,
+        ...(latest.build !== undefined ? { build: latest.build } : {}),
+        hash: latest.hash,
+      });
+    }
     case "appos:share-link": {
       const room = typeof msg.room === "string" ? msg.room : "";
       const key = typeof msg.key === "string" ? msg.key : "";
@@ -101,17 +126,13 @@ async function cloudRequest(app: InstalledApp, grain: Grain | undefined, msg: Re
       if (hash === "") {
         // Old SDKs ask without a hash: the newest build the cloud holds.
         const latest = await latestCloudBundle(did);
-        if (!latest || compareReleases(latest, { version: current.version ?? "0", build: current.build }) <= 0) {
+        if (!latest || !isNewer(latest, current)) {
           throw new CloudError("update-failed", `No newer ${current.name} is available yet.`);
         }
         hash = latest.hash;
       }
       if (!/^[0-9a-f]{128}$/.test(hash)) throw new CloudError("bad-request", "update-from-cloud needs a hash.");
-      const result = await installVerifiedUpdate(app.id, await fetchCloudBundle(did, hash));
-      if (result.status !== "updated") {
-        throw new CloudError("update-failed", result.status === "failed" ? result.error : "The update did not install.");
-      }
-      return { version: result.version, ...(result.build !== undefined ? { build: result.build } : {}) };
+      return updateFromCloud(app.id, did, current.name, hash);
     }
   }
   throw new CloudError("unknown", "Unknown request.");
@@ -442,6 +463,7 @@ export function launch(
           post({ type: `${msg.type}:reply`, id: typeof msg.id === "string" ? msg.id : "", ...body });
         void cloudRequest(app, grain, msg).then(reply, (e: unknown) =>
           reply({
+            ...(e instanceof CloudError ? e.details : {}),
             error: (e as { code?: string })?.code ?? "error",
             message: e instanceof Error ? e.message : String(e),
           }),

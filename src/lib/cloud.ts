@@ -117,6 +117,8 @@ export class CloudError extends Error {
   constructor(
     readonly code: string,
     message: string,
+    /** Sent to the app's frame next to the code (version, build, hash). */
+    readonly details: Record<string, unknown> = {},
   ) {
     super(message);
   }

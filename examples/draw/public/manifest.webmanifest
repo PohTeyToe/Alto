@@ -7,7 +7,7 @@
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }],
   "appos": {
     "did": "did:web:simonfarshid.com:apps:draw",
-    "build": 3,
+    "build": 4,
     "update": "https://appos.assistant-ui.workers.dev/apps/draw/updates.json",
     "backend": { "main": "backend.js", "classes": ["Board"] },
     "network": "none"

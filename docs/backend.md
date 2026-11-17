@@ -220,9 +220,13 @@ be turned into calls to it.
   The cloud's own fetches (DID documents, feeds, bundles) are GETs to public
   https hosts on 443, without redirects or credentials.
 - **Old SDKs** (before build 2 of Draw) asked for a token with
-  `appos:cloud-token` and fetched the old path. The shell answers that with
-  `update-required`, and the SDK's Update button installs the newest build
-  the cloud holds (`GET /api/cloud/bundles/<did>/latest`).
+  `appos:cloud-token` and fetched the old path. Such a build can't use its
+  cloud, and its SDK drops reply details (its "Update to join" sheet read
+  "Draw undefined"), so the shell installs the newest build the cloud holds
+  (`GET /api/cloud/bundles/<did>/latest`) itself, as a verified update, and
+  the frame reloads with it. With no newer build it answers `unavailable`.
+  Current SDKs say "needs a newer Draw" when an update-required has no
+  version.
 
 ## Instances and sharing
 

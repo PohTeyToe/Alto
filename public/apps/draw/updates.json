@@ -2,6 +2,12 @@
   "versions": [
     {
       "version": "0.0.1",
+      "build": 4,
+      "src": "draw-0.0.1-4.swbn",
+      "hash": "3a5d332644dca0e19890c2087b269bded84c757f7181fe00cdc5deee42652a63dc3f030d690079d02e41f59c8abc7e2e5f6aa68c006b2a8502c67790ab6adf03"
+    },
+    {
+      "version": "0.0.1",
       "build": 3,
       "src": "draw-0.0.1-3.swbn",
       "hash": "d5d05f76601cf47db1af1b6bd750f7a08ff22dcb081c50d7d273b40f4e88969cc4b06825d58db3a4fb403f8d7ba094de3793ff9f8308ede102e86834eb32fe56"

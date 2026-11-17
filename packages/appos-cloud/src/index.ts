@@ -14,6 +14,8 @@
 // given: requests go through the backend handle (`backend.fetch`,
 // `backend.connect`), a MessagePort to the appOS shell, which adds the app's
 // token and sends them on. The app never sees a token or a key.
+import { updateRequiredText } from "./update-text";
+
 const VERSION_KEY = "appos:version";
 /** Request bodies through the handle, like the cloud's own cap. */
 const MAX_BODY = 1024 * 1024;
@@ -69,7 +71,8 @@ function ask<T>(
       if (d?.type !== `${type}:reply` || d.id !== id) return;
       clearTimeout(timer);
       removeEventListener("message", onMessage);
-      if (d.error) reject(new CloudError(d.error, d.message ?? d.error));
+      // The shell may add details (version, build, hash) next to the code.
+      if (d.error) reject(new CloudError(d.error, d.message ?? d.error, 0, d as Record<string, unknown>));
       else resolve(d as T);
     };
     addEventListener("message", onMessage);
@@ -221,12 +224,20 @@ export function explain(error: CloudError, room?: Room) {
     case "update-required":
       showSheet({
         title: "Update to join",
-        text: `This ${room ? "room" : "backend"} runs ${appName} ${error.details.version}. Update to join.`,
+        text: updateRequiredText(appName, error.details, !!room),
         actions: [
           {
             label: "Update",
             primary: true,
-            run: () => void ask("appos:update-from-cloud", { hash: error.details.hash }, 120_000).catch(() => {}),
+            // Without a hash the shell installs the newest build the cloud holds.
+            run: () =>
+              void ask("appos:update-from-cloud", typeof error.details.hash === "string" ? { hash: error.details.hash } : {}, 120_000).catch(
+                (e: unknown) =>
+                  showSheet({
+                    title: "Couldn't update",
+                    text: e instanceof Error && e.message ? e.message : `${appName} did not update.`,
+                  }),
+              ),
           },
         ],
       });
