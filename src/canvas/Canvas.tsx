@@ -36,7 +36,10 @@ import {
 } from "./store";
 import { CANVAS_PINCH, pinchFactor, type CanvasPinch } from "./pinch";
 import { Launcher, openLauncher, takePlacement } from "./Launcher";
+import { MiniNotes, NoteTools, NotesLayer, notesBounds, useNoteInput, useNoteKeys } from "./Annotations";
+import { getNotes, useNotes, type Note } from "./notes";
 import "./canvas.css";
+import "./annotate.css";
 
 const NEW_WINDOW = { w: 900, h: 640 };
 const MIN_W = 280;
@@ -87,7 +90,8 @@ const viewCentre = (cam: Camera, size: { w: number; h: number }) =>
   size.w ? { x: (size.w / 2 - cam.x) / cam.z, y: (size.h / 2 - cam.y) / cam.z } : undefined;
 
 /** Keyboard focus is in a window (an app frame, a terminal, Home's controls). */
-const focusInWindow = () => !!document.activeElement?.closest(".canvas-window");
+/** Keyboard focus is in a window (an app frame, a terminal) or a note being edited. */
+const focusInWindow = () => !!document.activeElement?.closest(".canvas-window, .canvas-note-editing");
 
 /**
  * The canvas window manager: Home and every open tab as windows on one
@@ -230,7 +234,8 @@ export function Canvas({ hidden }: { hidden: boolean }) {
   );
 
   const fitAll = useCallback(() => {
-    const b = bounds(shownWindows(getCanvas().windows).map(withTitle));
+    const notes = notesBounds(getNotes().notes);
+    const b = bounds([...shownWindows(getCanvas().windows).map(withTitle), ...(notes ? [notes] : [])]);
     if (b && size.w) fly(fitRect(b, size.w, size.h, 56, 1));
   }, [size, fly]);
 
@@ -326,18 +331,47 @@ export function Canvas({ hidden }: { hidden: boolean }) {
 
   // Background drag pans; two pointers pinch-zoom (touch).
   const pointers = useRef(new Map<number, { x: number; y: number }>());
+  // Notes (Annotations.tsx) get the first press on bare canvas or a note:
+  // drawing, moving, resizing, erasing. What they don't take pans.
+  const [draft, setDraft] = useState<Note>();
+  const notesInput = useNoteInput({
+    viewport: () => viewport.current,
+    camera: () => getCanvas().camera,
+    windows: () =>
+      Object.fromEntries(
+        Object.entries(getCanvas().windows)
+          .filter(([id]) => id !== HOME_ID)
+          .map(([id, r]) => [id, withTitle(r)]),
+      ),
+    moveWindow: (id, r) => setWindowRect(id, { x: r.x, y: r.y + TITLE_H, w: r.w, h: r.h - TITLE_H }),
+    onDraft: setDraft,
+  });
+  const notePointer = useRef<number>(undefined);
+  useNoteKeys(hidden);
+  const { tool, background } = useNotes();
+  const [bgOpen, setBgOpen] = useState(false);
+
   const onBgPointerDown = (e: ReactPointerEvent) => {
     const t = e.target as Element;
-    if (t !== viewport.current && !t.classList.contains("canvas-world")) return;
+    const onNote = !!t.closest(".canvas-notes");
+    if (t.closest(".canvas-note-editing")) return;
+    if (t !== viewport.current && !t.classList.contains("canvas-world") && !onNote) return;
     if (e.button !== 0 && e.pointerType === "mouse") return;
     stopFlying();
     // The keyboard comes back to the canvas (its shortcuts) from any window.
     viewport.current?.focus({ preventScroll: true });
     viewport.current?.setPointerCapture(e.pointerId);
+    if (pointers.current.size === 0 && notePointer.current === undefined && notesInput.down(e)) {
+      notePointer.current = e.pointerId;
+      setGesture(true);
+      return;
+    }
+    if (notePointer.current !== undefined) return;
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     setGesture(true);
   };
   const onBgPointerMove = (e: ReactPointerEvent) => {
+    if (notePointer.current === e.pointerId) return notesInput.move(e);
     const ps = pointers.current;
     const prev = ps.get(e.pointerId);
     if (!prev) return;
@@ -357,6 +391,12 @@ export function Canvas({ hidden }: { hidden: boolean }) {
     setCamera({ ...z, x: z.x + after.cx - before.cx, y: z.y + after.cy - before.cy });
   };
   const onBgPointerUp = (e: ReactPointerEvent) => {
+    if (notePointer.current === e.pointerId) {
+      notePointer.current = undefined;
+      notesInput.up();
+      setGesture(false);
+      return;
+    }
     pointers.current.delete(e.pointerId);
     if (pointers.current.size === 0) setGesture(false);
   };
@@ -367,7 +407,7 @@ export function Canvas({ hidden }: { hidden: boolean }) {
   return (
     <div
       ref={viewport}
-      className={`canvas${hidden ? " hidden" : ""}${gesture ? " gesturing" : ""}`}
+      className={`canvas tool-${tool} bg-${background}${hidden ? " hidden" : ""}${gesture ? " gesturing" : ""}`}
       data-testid="canvas"
       tabIndex={-1}
       aria-hidden={hidden || undefined}
@@ -377,7 +417,10 @@ export function Canvas({ hidden }: { hidden: boolean }) {
       onPointerUp={onBgPointerUp}
       onPointerCancel={onBgPointerUp}
       onDoubleClick={(e) => {
-        const t = e.target as Element;
+        // What is under the pointer: with the press's pointer capture, the
+        // event's own target is the canvas.
+        const t = document.elementFromPoint(e.clientX, e.clientY);
+        if (!t || notesInput.dblclick(t)) return;
         if (t !== viewport.current && !t.classList.contains("canvas-world")) return;
         const box = viewport.current!.getBoundingClientRect();
         launch({ x: e.clientX - box.left, y: e.clientY - box.top });
@@ -389,6 +432,7 @@ export function Canvas({ hidden }: { hidden: boolean }) {
         data-testid="canvas-world"
         style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.z})` }}
       >
+        <NotesLayer zoom={camera.z} draft={draft} />
         {ordered.map((id) => (
           <CanvasWindow
             key={id}
@@ -425,6 +469,7 @@ export function Canvas({ hidden }: { hidden: boolean }) {
         <kbd>⌘K</kbd>
       </button>
       <Toolbar zoom={camera.z} onZoom={zoomBy} onFitAll={fitAll} />
+      <NoteTools bgOpen={bgOpen} onBgOpen={setBgOpen} />
       {size.w > 0 && <Minimap size={size} onJump={(cam) => setCamera(cam)} />}
       {!hidden && <Launcher />}
     </div>
@@ -602,8 +647,9 @@ const MINI_H = 112;
 /** Every window as a block, the view as an outline; click or drag to move there. */
 function Minimap({ size, onJump }: { size: { w: number; h: number }; onJump: (cam: Camera) => void }) {
   const { camera, windows } = useCanvas();
+  const notes = notesBounds(useNotes().notes);
   const view: Rect = { x: -camera.x / camera.z, y: -camera.y / camera.z, w: size.w / camera.z, h: size.h / camera.z };
-  const all = bounds([...shownWindows(windows), view])!;
+  const all = bounds([...shownWindows(windows), view, ...(notes ? [notes] : [])])!;
   const pad = Math.max(all.w, all.h) * 0.04;
   const world = { x: all.x - pad, y: all.y - pad, w: all.w + pad * 2, h: all.h + pad * 2 };
   const s = Math.min(MINI_W / world.w, MINI_H / world.h);
@@ -635,6 +681,7 @@ function Minimap({ size, onJump }: { size: { w: number; h: number }; onJump: (ca
         const m = toMini(r);
         return <rect key={id} className="mini-window" x={m.x} y={m.y} width={m.w} height={m.h} rx={2} />;
       })}
+      <MiniNotes toMini={toMini} />
       <rect className="mini-view" x={v.x} y={v.y} width={v.w} height={v.h} rx={2} />
     </svg>
   );
