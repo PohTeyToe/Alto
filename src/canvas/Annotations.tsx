@@ -175,8 +175,10 @@ const Shape = memo(function Shape({ note, draft }: { note: Note; draft?: boolean
  * Notes in world coordinates, first in the canvas world so every window
  * sits above them.
  */
-export function NotesLayer({ zoom, draft }: { zoom: number; draft?: Note }) {
-  const { notes, selected, editing } = useNotes();
+export function NotesLayer({ zoom, draft, notes: shown }: { zoom: number; draft?: Note; notes?: Note[] }) {
+  const own = useNotes();
+  // `notes`: someone else's notes, read-only (a shared frame's viewer).
+  const { notes, selected, editing } = shown ? { notes: shown, selected: undefined, editing: undefined } : own;
   const sel = notes.find((n) => n.id === selected);
   return (
     <div className="canvas-notes" data-testid="canvas-notes" style={{ "--z": zoom } as React.CSSProperties}>

@@ -39,6 +39,9 @@ import { Launcher, openLauncher, takePlacement } from "./Launcher";
 import { MiniNotes, NoteTools, NotesLayer, notesBounds, startText, useImageInput, useNoteInput, useNoteKeys } from "./Annotations";
 import { getNotes, useNotes, type Note } from "./notes";
 import { DesktopIcons, useFolderDrop } from "./DesktopIcons";
+import { ShareLayer, frameAt } from "../share/OwnerUI";
+import { canvasHooks, openShareSheet, useShares } from "../share/owner";
+import { Menu } from "../components/HomeSheets";
 import "./canvas.css";
 import "./annotate.css";
 
@@ -227,6 +230,11 @@ export function Canvas({ hidden }: { hidden: boolean }) {
     },
     [focused, navigate],
   );
+
+  // Guests with edit access focus windows in a shared frame.
+  canvasHooks.focus = focusWindow;
+  const [frameMenu, setFrameMenu] = useState<{ x: number; y: number; frame: string }>();
+  const { sessions: shares } = useShares();
 
   const fitWindow = useCallback(
     (id: string) => {
@@ -422,6 +430,17 @@ export function Canvas({ hidden }: { hidden: boolean }) {
       onPointerMove={onBgPointerMove}
       onPointerUp={onBgPointerUp}
       onPointerCancel={onBgPointerUp}
+      onContextMenu={(e) => {
+        // On a frame (a rectangle), anywhere inside it but its windows: Share.
+        const t = e.target as Element;
+        if (t.closest(".canvas-window, .canvas-toolbar, .canvas-tools, .canvas-minimap, .canvas-home, .share-badge")) return;
+        const box = viewport.current!.getBoundingClientRect();
+        const cam = getCanvas().camera;
+        const frame = frameAt({ x: (e.clientX - box.left - cam.x) / cam.z, y: (e.clientY - box.top - cam.y) / cam.z });
+        if (!frame) return;
+        e.preventDefault();
+        setFrameMenu({ x: e.clientX, y: e.clientY, frame });
+      }}
       onDoubleClick={(e) => {
         // What is under the pointer: with the press's pointer capture, the
         // event's own target is the canvas.
@@ -481,6 +500,16 @@ export function Canvas({ hidden }: { hidden: boolean }) {
       <NoteTools bgOpen={bgOpen} onBgOpen={setBgOpen} />
       {size.w > 0 && <Minimap size={size} onJump={(cam) => setCamera(cam)} />}
       {!hidden && <Launcher />}
+      {!hidden && <ShareLayer camera={camera} viewport={() => viewport.current} focused={focused} />}
+      {frameMenu && (
+        <Menu
+          label="Frame"
+          x={frameMenu.x}
+          y={frameMenu.y}
+          onClose={() => setFrameMenu(undefined)}
+          items={[{ label: shares[frameMenu.frame]?.id ? "Sharing…" : "Share…", run: () => openShareSheet(frameMenu.frame) }]}
+        />
+      )}
     </div>
   );
 }

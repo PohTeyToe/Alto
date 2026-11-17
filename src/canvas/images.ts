@@ -128,3 +128,34 @@ export async function importImage(file: File): Promise<{ blob: Blob; w: number; 
     URL.revokeObjectURL(src);
   }
 }
+
+/** Someone else's image (a shared frame's viewer): its URL comes from them, not IndexedDB. */
+export function provideImageUrl(id: string, url: string) {
+  ready.set(id, url);
+  urls.set(id, Promise.resolve(url));
+}
+
+/**
+ * A copy of an image to send (shared frames): at most `maxEdge` px on the
+ * long edge, as a WebP (else JPEG) data URL. SVGs are drawn to pixels too.
+ */
+export async function imageDataUrl(id: string, maxEdge = 1280): Promise<string | undefined> {
+  const url = await urlFor(id);
+  if (!url) return undefined;
+  try {
+    const img = await decode(url);
+    const w0 = img.naturalWidth || 400;
+    const h0 = img.naturalHeight || 300;
+    const k = Math.min(1, maxEdge / Math.max(w0, h0));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(w0 * k));
+    c.height = Math.max(1, Math.round(h0 * k));
+    const g = c.getContext("2d")!;
+    g.imageSmoothingQuality = "high";
+    g.drawImage(img, 0, 0, c.width, c.height);
+    const webp = c.toDataURL("image/webp", 0.82);
+    return webp.startsWith("data:image/webp") ? webp : c.toDataURL("image/jpeg", 0.82);
+  } catch {
+    return undefined;
+  }
+}

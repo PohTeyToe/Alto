@@ -159,6 +159,7 @@ export class ShareRoom extends DurableObject {
     switch (msg.t) {
       case "scene":
       case "shot":
+      case "image":
         return this.#broadcast(msg, undefined, "guest");
       case "cursor": {
         const who = msg.ghost ?? peer;

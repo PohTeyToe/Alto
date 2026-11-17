@@ -6,6 +6,7 @@ import { Dashboard } from "./pages/Dashboard";
 import { AppRoute } from "./pages/AppView";
 import { Dev } from "./pages/Dev";
 import { ShareOpen } from "./pages/ShareOpen";
+import { ShareViewer } from "./share/Viewer";
 import { startUpdateChecks } from "./lib/updates";
 import { startPwa } from "./lib/pwa";
 import { pinViewport } from "./lib/viewport";
@@ -19,6 +20,8 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <BrowserRouter>
       <Routes>
+        {/* A shared canvas frame, in any browser: no shell around it. */}
+        <Route path="share/:id" element={<ShareViewer />} />
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
           <Route path="apps/:id" element={<AppRoute />} />

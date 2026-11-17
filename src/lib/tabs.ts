@@ -137,3 +137,13 @@ export function useTabInfo(id: string): TabInfo | undefined {
   useSyncExternalStore(subscribeInfo, () => infoVersion, () => infoVersion);
   return infos.get(id);
 }
+
+/** Any tab's info, outside React (shared frames read every window's). */
+export function getTabInfo(id: string): TabInfo | undefined {
+  return infos.get(id);
+}
+
+/** Re-renders when any tab's info changes. */
+export function useTabInfoVersion(): number {
+  return useSyncExternalStore(subscribeInfo, () => infoVersion, () => infoVersion);
+}

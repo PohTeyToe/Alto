@@ -102,6 +102,8 @@ export type GuestMessage =
 export type OwnerMessage =
   | { t: "scene"; scene: Scene }
   | { t: "shot"; id: string; shot: Shot | null }
+  /** An image note's picture (a downscaled data URL), by its blob id. */
+  | { t: "image"; blob: string; src: string }
   | { t: "cursor"; x: number | null; y: number | null; click?: boolean; ghost?: { id: string; name: string; color: string } }
   | { t: "ghost-leave"; id: string }
   | { t: "name"; name: string }
@@ -115,6 +117,7 @@ export type RoomMessage =
   | { t: "cursor"; from: string; name: string; color: string; x: number | null; y: number | null; click?: boolean }
   | { t: "scene"; scene: Scene }
   | { t: "shot"; id: string; shot: Shot | null }
+  | { t: "image"; blob: string; src: string }
   | { t: "access"; access: Access }
   /** To the owner only: a guest with write access asked for this. */
   | { t: "op"; from: string; op: GuestOp }
@@ -253,6 +256,10 @@ export function parseOwnerMessage(raw: string): OwnerMessage | undefined {
       if (!num(m.x) || !num(m.y)) return undefined;
       return { t: "cursor", x: m.x, y: m.y, ...(m.click === true ? { click: true } : {}), ...(ghost ? { ghost } : {}) };
     }
+    case "image":
+      return isId(m.blob) && typeof m.src === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(m.src)
+        ? { t: "image", blob: m.blob, src: m.src }
+        : undefined;
     case "ghost-leave":
       return isId(m.id) ? { t: "ghost-leave", id: m.id } : undefined;
     case "name": {

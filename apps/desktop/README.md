@@ -63,6 +63,11 @@ windows is a frame: moving it moves them. Its last button picks the
 background: Plain, Whiteboard, Paper or Desk. Notes and the background are
 kept in localStorage (`appos:canvas-notes`), like the layout.
 
+Right-click inside a frame → Share… shares it live with anyone who has the
+link (the main README, "Shared frames"); window previews come from
+`shell.capture` (main.cjs `shell:capture`, the page's own pixels) and the
+Browser's snapshots.
+
 Drag a folder from Finder onto the canvas and it becomes an icon there (a
 file works too). Drag it to move it. Double-click it, or right-click → Open
 in Terminal, for a terminal in that folder; the menu also has Reveal in

@@ -67,6 +67,9 @@ const dark = () => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?
  * window ends the shell; a reload or layout switch reattaches with the
  * output so far.
  */
+/** Each open terminal's visible text, by tab id (shared frames' previews). */
+export const terminalTexts = new Map<string, () => { text: string; dark: boolean }>();
+
 export function TerminalPane({ id, active, windowed }: { id: string; active: boolean; windowed?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
@@ -108,6 +111,13 @@ export function TerminalPane({ id, active, windowed }: { id: string; active: boo
     const offMouse = unscaleMouse(el);
     t.open(el);
     term.current = t;
+    // Shared frames show the visible text (src/share/owner.ts).
+    terminalTexts.set(id, () => {
+      const b = t.buffer.active;
+      const lines: string[] = [];
+      for (let i = b.viewportY; i < b.viewportY + t.rows; i++) lines.push(b.getLine(i)?.translateToString(true) ?? "");
+      return { text: lines.join("\n").replace(/\s+$/, ""), dark: dark() };
+    });
     try {
       fit.fit();
     } catch {
@@ -157,6 +167,7 @@ export function TerminalPane({ id, active, windowed }: { id: string; active: boo
     scheme?.addEventListener("change", onScheme);
     return () => {
       disposed = true;
+      terminalTexts.delete(id);
       offMouse();
       ro.disconnect();
       scheme?.removeEventListener("change", onScheme);
