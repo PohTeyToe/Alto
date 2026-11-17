@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { openLauncher } from "./helpers";
+import { homeIcon, installByDrop, openLauncher } from "./helpers";
 import { mockBridge, useCanvasLayout } from "./desktop-mock";
 
 // The built-in Terminal and Browser move and resize like any canvas window:
@@ -80,4 +80,89 @@ test("canvas: a Browser window moves by its title bar, its live view following",
   await expect.poll(async () => (await lastPlace())!.x!).toBeCloseTo(view.x, 0);
   expect((await lastPlace())!.width!).toBeCloseTo(view.width, 0);
   expect((await lastPlace())!.visible).toBe(true);
+});
+
+/** Reloads with the camera at zoom `z`, the window on screen (the store reads it on load). */
+async function atZoom(page: Page, z: number) {
+  // The window is saved (the store writes after a moment).
+  await expect
+    .poll(() => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("appos:canvas") ?? "{}").windows ?? {}).length))
+    .toBe(2);
+  await page.addInitScript((z) => {
+    try {
+      const s = JSON.parse(localStorage.getItem("appos:canvas") ?? "null");
+      // The (one) open window, 600 x 400, near the top left, at zoom z.
+      const entry = Object.entries(s.windows as Record<string, { x: number; y: number; w: number; h: number }>).find(
+        ([id]) => id !== "home",
+      );
+      if (entry) Object.assign(entry[1], { w: 600, h: 400 });
+      const r = entry?.[1];
+      const camera = r ? { x: 200 - r.x * z, y: 200 - r.y * z, z } : { x: 80, y: 80, z };
+      localStorage.setItem("appos:canvas", JSON.stringify({ ...s, camera }));
+    } catch {
+      // No saved canvas.
+    }
+  }, z);
+  await page.reload();
+  await expect.poll(() => zoom(page)).toBe(z);
+  await settle(page);
+}
+
+/** A drag of (dx, dy) on screen, sampled mid-drag: the grabbed point stays under the cursor. */
+async function dragKeepsGrab(page: Page, handle: Locator, moved: Locator, dx: number, dy: number) {
+  const h = (await handle.boundingBox())!;
+  const before = (await moved.boundingBox())!;
+  const x = h.x + Math.min(60, h.width / 2);
+  const y = h.y + h.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(x + (dx * i) / 10, y + (dy * i) / 10);
+  const mid = (await moved.boundingBox())!;
+  await page.mouse.up();
+  expect(mid.x - before.x).toBeCloseTo(dx, 0);
+  expect(mid.y - before.y).toBeCloseTo(dy, 0);
+}
+
+for (const z of [0.5, 1, 1.5]) {
+  for (const name of ["Terminal", "Browser", "Todo"]) {
+    test(`canvas at ${z * 100}%: a ${name} window moves exactly with the mouse`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await mockBridge(page);
+      await page.goto("/");
+      if (name === "Todo") await installByDrop(page);
+      await useCanvasLayout(page);
+      await openLauncher(page);
+      if (name === "Todo") await homeIcon(page, name).click();
+      else await page.locator(".home").getByRole("button", { name, exact: true }).click();
+      await settle(page);
+      await atZoom(page, z);
+      const win = page.locator(".canvas-window");
+      await expect(win).toHaveCount(1);
+      // On screen px: the grabbed point stays under the cursor (world: px / zoom).
+      await dragKeepsGrab(page, win.locator(".canvas-window-title"), win, 140, 90);
+      // Corners resize by the same amount (the top left one: the bottom
+      // right may be under the canvas's tools).
+      const before = (await win.boundingBox())!;
+      const corner = win.locator(".canvas-resize.nw");
+      const cb = (await corner.boundingBox())!;
+      await drag(page, corner, -60, -40, { x: cb.width / 2, y: cb.height / 2 });
+      const after = (await win.boundingBox())!;
+      expect(after.width - before.width).toBeCloseTo(60, 0);
+      expect(after.height - before.height).toBeCloseTo(40, 0);
+    });
+  }
+}
+
+test("Home: a dragged icon stays under the cursor inside a scaled container", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockBridge(page);
+  await page.goto("/");
+  await installByDrop(page);
+  await useCanvasLayout(page);
+  await openLauncher(page);
+  // As Home in a zoomed canvas window: its grid drawn at 1.5x.
+  await page.addStyleTag({ content: ".canvas-launcher-body .home { transform: scale(1.5); transform-origin: 0 0; }" });
+  await page.waitForTimeout(300);
+  const li = page.locator(".home .app-grid > li[data-id]").first();
+  await dragKeepsGrab(page, li, li, 90, 40);
 });

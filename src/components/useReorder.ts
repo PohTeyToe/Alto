@@ -45,6 +45,12 @@ interface Gesture {
   grabY: number;
   /** Strip mode: the strip's scrollLeft when the drag began. */
   scroll0: number;
+  /**
+   * Screen pixels per CSS pixel of the grid: not 1 inside a scaled
+   * container (a canvas window). Positions are measured on screen; moves
+   * are set in the grid's own pixels, so they are divided by this.
+   */
+  scale: number;
   /** Strip mode: the auto-scroll animation frame. */
   raf?: number;
   /**
@@ -88,6 +94,9 @@ export interface ReorderOptions<T> {
   outside?: () => HTMLElement | null;
   onDropOutside?: (item: T) => void;
 }
+
+/** A move of (dx, dy) screen pixels, in the grid's own pixels. */
+const shift = (s: Gesture, dx: number, dy: number) => `translate(${dx / s.scale}px, ${dy / s.scale}px)`;
 
 const reducedMotion = () =>
   typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -144,6 +153,7 @@ export function useReorder<T>(options: ReorderOptions<T>) {
       s.grabX = s.startX - g.left - s.slots[s.from].x;
       s.grabY = s.startY - g.top - s.slots[s.from].y;
       s.scroll0 = grid.scrollLeft;
+      s.scale = (grid.offsetWidth && g.width / grid.offsetWidth) || 1;
       s.phase = "dragging";
       suppressClick.current = true;
       // Keep getting moves when the pointer crosses an iframe (an open app).
@@ -206,14 +216,14 @@ export function useReorder<T>(options: ReorderOptions<T>) {
       const g = grid.getBoundingClientRect();
       const self = s.slots[s.from];
       // Content coordinates: the strip may have scrolled since the drag began.
-      const scrolled = grid.scrollLeft - s.scroll0;
+      const scrolled = (grid.scrollLeft - s.scroll0) * s.scale;
       const last = s.slots[s.slots.length - 1];
-      const visibleLeft = scrolled + grid.clientLeft;
-      const visibleRight = scrolled + grid.clientLeft + grid.clientWidth;
+      const visibleLeft = scrolled + grid.clientLeft * s.scale;
+      const visibleRight = scrolled + (grid.clientLeft + grid.clientWidth) * s.scale;
       const min = Math.max(s.slots[0].x, Math.min(visibleLeft, last.x + last.w - self.w));
       const max = Math.min(last.x + last.w - self.w, Math.max(visibleRight - self.w, s.slots[0].x));
       const left = Math.min(max, Math.max(min, s.x - g.left - s.grabX + scrolled));
-      s.lis[s.from].style.transform = `translate(${left - self.x}px, 0px)`;
+      s.lis[s.from].style.transform = shift(s, left - self.x, 0);
 
       // Its slot: the one whose packed position is nearest to where it is.
       // (Comparing centres breaks when widths differ.)
@@ -232,7 +242,7 @@ export function useReorder<T>(options: ReorderOptions<T>) {
         s.lis.forEach((li, i) => {
           if (i === s.from) return;
           const dx = xs[i] - s.slots[i].x;
-          li.style.transform = dx ? `translate(${dx}px, 0px)` : "";
+          li.style.transform = dx ? shift(s, dx, 0) : "";
         });
       }
     }
@@ -243,7 +253,7 @@ export function useReorder<T>(options: ReorderOptions<T>) {
       const self = s.slots[s.from];
       const left = s.x - g.left - s.grabX;
       const top = s.y - g.top - s.grabY;
-      s.lis[s.from].style.transform = `translate(${left - self.x}px, ${top - self.y}px)`;
+      s.lis[s.from].style.transform = shift(s, left - self.x, top - self.y);
 
       // Outside the folder's sheet: dropping takes it out.
       const box = opts.current.outside?.()?.getBoundingClientRect();
@@ -350,7 +360,7 @@ export function useReorder<T>(options: ReorderOptions<T>) {
         const li = s.lis[i];
         const dx = s.slots[j].x - s.slots[i].x;
         const dy = s.slots[j].y - s.slots[i].y;
-        li.style.transform = dx || dy ? `translate(${dx}px, ${dy}px)` : "";
+        li.style.transform = dx || dy ? shift(s, dx, dy) : "";
       });
     }
 
@@ -428,7 +438,7 @@ export function useReorder<T>(options: ReorderOptions<T>) {
       const self = s.slots[s.from];
       const target = s.slots[s.to];
       li.classList.add("is-settling");
-      li.style.transform = `translate(${target.x - self.x}px, ${target.y - self.y}px)`;
+      li.style.transform = shift(s, target.x - self.x, target.y - self.y);
       // Wait for the others too: they may still be sliding to the same order.
       window.setTimeout(() => finish(s), Math.max(SETTLE_MS, SLIDE_MS));
     }
@@ -449,7 +459,7 @@ export function useReorder<T>(options: ReorderOptions<T>) {
         const dx = before.get(li)! - li.getBoundingClientRect().left;
         if (Math.abs(dx) < 0.5) continue;
         li.style.transition = "none";
-        li.style.transform = `translate(${dx}px, 0px)`;
+        li.style.transform = shift(s, dx, 0);
         moved.push(li);
       }
       if (moved.length === 0) return;
@@ -514,6 +524,7 @@ export function useReorder<T>(options: ReorderOptions<T>) {
           grabX: 0,
           grabY: 0,
           scroll0: 0,
+          scale: 1,
         };
         if (touch) gesture.current.timer = window.setTimeout(lift, LIFT_MS);
         listen(true);
