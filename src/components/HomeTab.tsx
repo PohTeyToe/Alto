@@ -6,6 +6,7 @@ import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { AppIcon } from "./AppIcon";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
 import { OPEN_URL } from "./HomeSheets";
+import { getLayoutMode, needsMenuSwitch, setLayoutMode } from "../canvas/layoutMode";
 
 type Notice = Awaited<ReturnType<typeof notifications>>[number];
 
@@ -122,6 +123,11 @@ export function HomeMenu({ anchor, onDone }: { anchor: HTMLElement | null; onDon
       {account.status === "signed-out" && item("Sign in with assistant-ui", () => signIn())}
       {item("Dev", () => navigate("/dev"))}
       {item("Open by URL…", () => window.dispatchEvent(new Event(OPEN_URL)))}
+      {/* Older appOS Desktop builds have no View menu to switch layouts. */}
+      {needsMenuSwitch() &&
+        item(`Layout: ${getLayoutMode() === "canvas" ? "Canvas" : "Tabs"}`, () =>
+          setLayoutMode(getLayoutMode() === "canvas" ? "tabs" : "canvas"),
+        )}
       {user && (
         <>
           <hr />

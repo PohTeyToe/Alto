@@ -240,3 +240,18 @@ test("canvas: the web has tabs only, even with a saved canvas layout", async ({ 
   const menu = await openMenu(page);
   await expect(menu.getByRole("menuitem", { name: /Layout/ })).toHaveCount(0);
 });
+
+test("canvas: Desktop builds without the View menu switch from appOS's menu", async ({ page }) => {
+  await mockBridge(page, { view: false });
+  await page.goto("/");
+  let menu = await openMenu(page);
+  await menu.getByRole("menuitem", { name: "Layout: Tabs" }).click();
+  await expect(page.getByTestId("canvas")).toBeVisible();
+  // Back from the launcher's appOS menu.
+  const launcher = await openLauncher(page);
+  await launcher.getByRole("button", { name: "appOS menu" }).click();
+  menu = page.getByRole("menu", { name: "appOS" });
+  await menu.getByRole("menuitem", { name: "Layout: Canvas" }).click();
+  await expect(page.getByTestId("canvas")).toHaveCount(0);
+  await expect(page.locator(".shell .header")).toBeVisible();
+});

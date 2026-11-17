@@ -14,7 +14,13 @@ const KEY = "appos:layout";
 const viewMenu = () => desktop()?.view;
 
 /** Whether this build has the canvas at all (appOS Desktop). */
-export const canvasAvailable = () => !!viewMenu();
+export const canvasAvailable = () => !!desktop();
+
+/**
+ * Desktop builds from before the View menu switch from appOS's menu instead
+ * (src/components/HomeTab.tsx), until they update.
+ */
+export const needsMenuSwitch = () => !!desktop() && !viewMenu();
 
 function load(): LayoutMode {
   try {

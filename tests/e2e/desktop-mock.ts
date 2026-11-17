@@ -43,8 +43,9 @@ export async function useCanvasLayout(page: Page) {
   await page.getByTestId("canvas").waitFor();
 }
 
-export async function mockBridge(page: Page, { browser = true } = {}) {
-  await page.addInitScript((withBrowser) => {
+/** `view: false` is a Desktop build from before the View menu. */
+export async function mockBridge(page: Page, { browser = true, view = true } = {}) {
+  await page.addInitScript(({ withBrowser, withView }) => {
     const log: DesktopLog = {
       opened: [],
       written: [],
@@ -73,7 +74,7 @@ export async function mockBridge(page: Page, { browser = true } = {}) {
     window.apposDesktop = {
       version: 1,
       platform: "darwin",
-      view: {
+      view: !withView ? undefined : {
         layout(mode) {
           log.layouts.push(mode);
         },
@@ -150,5 +151,5 @@ export async function mockBridge(page: Page, { browser = true } = {}) {
           }
         : undefined,
     };
-  }, browser);
+  }, { withBrowser: browser, withView: view });
 }
