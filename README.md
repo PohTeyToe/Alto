@@ -102,6 +102,27 @@ pnpm test:cloud      # dashboard, sandbox and cloud under wrangler dev, mock acc
 pnpm cloud:deploy    # deploy the cloud worker (before the sandbox and dashboard)
 ```
 
+## AI, voice and permissions
+
+Apps ask appOS for capabilities by type, never by provider
+(`src/lib/capabilities/`, the Docs app's "AI, voice and permissions"):
+`appos.ai.model(id)` is an AI SDK language model the shell serves over a
+port, `appos.voice.transcribe()` streams text from the shell's microphone.
+The shell picks the provider from Settings → AI & voice (the user's
+Anthropic key; on-device speech or ElevenLabs), holds the keys in its own
+IndexedDB, and asks once per app (`src/lib/permissions.ts`, grants keyed by
+DID, revocable in Settings and App info). A granted microphone also puts
+`allow="microphone"` on the app's frame from its next launch.
+
+## Riff
+
+`apps/riff` is Riff (live conversation map) as an appOS app: each recording
+is a local file, Riff's server engine runs in the page, AI and voice come
+from the shell. `pnpm riff:publish` signs a dev build (did:key,
+`~/.config/appos/keys/riff.pem`) into `~/.appos/docs-feed/riff`, which the
+local feed server (`pnpm docs:serve`) serves on the tailnet. Install link:
+`https://appos.assistant-ui.workers.dev/?install=https://mac-mini.taile68139.ts.net:10061/riff/riff.swbn`.
+
 ## Shared frames
 
 A frame on the canvas (a rectangle around windows) can be shared: right-click
