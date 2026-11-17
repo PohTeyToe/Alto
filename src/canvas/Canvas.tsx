@@ -36,7 +36,7 @@ import {
 } from "./store";
 import { CANVAS_PINCH, pinchFactor, type CanvasPinch } from "./pinch";
 import { Launcher, openLauncher, takePlacement } from "./Launcher";
-import { MiniNotes, NoteTools, NotesLayer, notesBounds, useNoteInput, useNoteKeys } from "./Annotations";
+import { MiniNotes, NoteTools, NotesLayer, notesBounds, startText, useNoteInput, useNoteKeys } from "./Annotations";
 import { getNotes, useNotes, type Note } from "./notes";
 import "./canvas.css";
 import "./annotate.css";
@@ -151,8 +151,8 @@ export function Canvas({ hidden }: { hidden: boolean }) {
   }, [size]);
 
   // Every tab has a window. A new one is centred where the launcher was
-  // asked for (the viewport's centre or a double-click), else on the
-  // viewport's centre, stepped down and right off any window already there.
+  // opened (its viewport's centre), else on the viewport's centre, or the
+  // nearest free slot around it.
   const sizeRef = useRef(size);
   sizeRef.current = size;
   useLayoutEffect(() => {
@@ -420,10 +420,12 @@ export function Canvas({ hidden }: { hidden: boolean }) {
         // What is under the pointer: with the press's pointer capture, the
         // event's own target is the canvas.
         const t = document.elementFromPoint(e.clientX, e.clientY);
+        // On a text note: edit it. On empty canvas: a new text note there.
         if (!t || notesInput.dblclick(t)) return;
         if (t !== viewport.current && !t.classList.contains("canvas-world")) return;
         const box = viewport.current!.getBoundingClientRect();
-        launch({ x: e.clientX - box.left, y: e.clientY - box.top });
+        const cam = getCanvas().camera;
+        startText({ x: (e.clientX - box.left - cam.x) / cam.z, y: (e.clientY - box.top - cam.y) / cam.z });
       }}
       style={{ "--grid": `${24 * camera.z}px`, "--gx": `${camera.x}px`, "--gy": `${camera.y}px` } as React.CSSProperties}
     >

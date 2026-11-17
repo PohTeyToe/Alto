@@ -171,6 +171,66 @@ test("notes: draw, write, sketch; they pan, zoom, persist and delete", async ({ 
   await expect(notes(page, "pen")).toHaveCount(0);
 });
 
+test("notes: double-click empty canvas to write; it stays, moves and edits", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockBridge(page);
+  await page.goto("/");
+  await useCanvasLayout(page);
+  await settle(page);
+  // An empty canvas: double-click, type, Escape.
+  const at = { x: 520, y: 380 };
+  await page.mouse.dblclick(at.x, at.y);
+  const editor = page.getByTestId("note-editor");
+  await expect(editor).toBeFocused();
+  await page.keyboard.type("Hello appOS");
+  await page.keyboard.press("Escape");
+  const text = notes(page, "text");
+  await expect(text).toHaveText("Hello appOS");
+  // It sits where the double-click was.
+  const tb = (await text.boundingBox())!;
+  expect(Math.abs(tb.x - at.x)).toBeLessThan(12);
+  expect(Math.abs(tb.y + tb.height / 2 - at.y)).toBeLessThan(16);
+
+  // A second one, ended by a click outside.
+  await page.mouse.dblclick(at.x, at.y + 200);
+  await expect(editor).toBeFocused();
+  await page.keyboard.type("Second");
+  await page.mouse.click(at.x + 400, at.y + 300);
+  await expect(text).toHaveCount(2);
+  await expect(text.nth(1)).toHaveText("Second");
+
+  // Drag it: it moves.
+  const before = await worldBox(page, "text");
+  await drag(page, { x: tb.x + 10, y: tb.y + tb.height / 2 }, { x: tb.x + 110, y: tb.y + tb.height / 2 + 60 });
+  const z = (await camera(page)).z;
+  const moved = await worldBox(page, "text");
+  expect(moved.x - before.x).toBeCloseTo(100 / z, 0);
+  expect(moved.y - before.y).toBeCloseTo(60 / z, 0);
+
+  // Pan and zoom keep it in place in the world.
+  await page.keyboard.down("Control");
+  await page.mouse.move(300, 300);
+  await page.mouse.wheel(0, 120);
+  await page.keyboard.up("Control");
+  await expect.poll(async () => (await camera(page)).z).toBeLessThan(z);
+  const zoomed = await worldBox(page, "text");
+  expect(zoomed.x).toBeCloseTo(moved.x, 0);
+  expect(zoomed.y).toBeCloseTo(moved.y, 0);
+
+  // Double-click it: edit in place.
+  await text.first().dblclick();
+  await expect(editor).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Edited");
+  await page.keyboard.press("Escape");
+  await expect(text.first()).toHaveText("Edited");
+
+  // Reload: both come back.
+  await page.waitForTimeout(300);
+  await page.reload();
+  await expect(text).toHaveText(["Edited", "Second"]);
+});
+
 test("notes: a frame carries the windows inside it", async ({ page }) => {
   await setup(page);
   const wb = (await win(page, "Todo").boundingBox())!;

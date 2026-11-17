@@ -46,10 +46,9 @@ shown for a manual check. For tests: `--update-feed=<url>` (or
 View → Tabs / Canvas (Cmd+1 / Cmd+2) switches the layout; the web build has
 tabs only. The canvas is full-window: open apps are windows on a zoomable
 plane, with no header. Home is a launcher over it: Cmd+K (unless a window
-has the keyboard), a double-click on empty canvas, or the appOS button at
-the top left. Type to filter, arrows to move, Enter to open; what it opens
-becomes a window where you asked (the viewport's centre, or the
-double-clicked point). The appOS menu is in the launcher too. The page keeps
+has the keyboard) or the appOS button at the top left. Type to filter,
+arrows to move, Enter to open; what it opens becomes a window at the
+centre of the view. The appOS menu is in the launcher too. The page keeps
 the choice and reports it back, so the menu's checkmark follows the focused
 window.
 
@@ -57,8 +56,9 @@ The canvas is also a whiteboard. The toolbar at the bottom has Select (V,
 the default: windows work as usual), Text (T), Pen (P), Rectangle (R), Arrow
 (A) and Eraser (E); Escape goes back to Select, Delete removes the selected
 note, Cmd+Z / Cmd+Shift+Z undo and redo. Notes sit under the windows in
-world coordinates, so they pan and zoom with them. Double-click a text to
-edit it; drag a note to move it, its corners to resize. A rectangle around
+world coordinates, so they pan and zoom with them. Double-click empty
+canvas to write there (Escape or a click outside ends it); double-click a
+text to edit it; drag a note to move it, its corners to resize. A rectangle around
 windows is a frame: moving it moves them. Its last button picks the
 background: Plain, Whiteboard, Paper or Desk. Notes and the background are
 kept in localStorage (`appos:canvas-notes`), like the layout.

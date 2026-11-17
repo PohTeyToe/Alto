@@ -279,6 +279,13 @@ function TextEditor({ note }: { note: Extract<Note, { type: "text" }> }) {
 
 // --- Input
 
+/** A new text note at world point `p` (its first line centred on it), open for typing. */
+export function startText(p: { x: number; y: number }) {
+  const note: Note = { id: newId(), type: "text", x: p.x, y: p.y - TEXT_SIZE * 0.65, text: "", size: TEXT_SIZE };
+  addNote(note);
+  setEditing(note.id);
+}
+
 type Drag =
   | { kind: "draw"; note: Note; start: { x: number; y: number } }
   | {
@@ -370,9 +377,7 @@ export function useNoteInput(deps: NoteInputDeps) {
     }
     select(undefined);
     if (tool === "text") {
-      const note: Note = { id: newId(), type: "text", x: p.x, y: p.y - TEXT_SIZE * 0.65, text: "", size: TEXT_SIZE };
-      addNote(note);
-      setEditing(note.id);
+      startText(p);
       setTool("select");
       return true;
     }

@@ -6,11 +6,10 @@ import { HomeMenu } from "../components/HomeTab";
 import { Dashboard } from "../pages/Dashboard";
 import { PRODUCT_NAME } from "../name";
 
-// Home on the canvas: a launcher over it (Cmd+K, a double-click on empty
-// canvas, or the appOS button), with a search field over Home itself, so
-// apps, folders, built-ins and Recent work exactly as on Home. What it opens
-// becomes a window where it was asked for: the viewport's centre, or the
-// double-clicked point.
+// Home on the canvas: a launcher over it (Cmd+K or the appOS button), with
+// a search field over Home itself, so apps, folders, built-ins and Recent
+// work exactly as on Home. What it opens becomes a window at the centre of
+// the viewport it was opened over.
 
 interface Point {
   x: number;

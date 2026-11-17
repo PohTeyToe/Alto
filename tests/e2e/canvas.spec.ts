@@ -219,12 +219,12 @@ test("canvas: the launcher searches Home, opens at the viewport centre, and keys
   await page.keyboard.press("Escape");
   await expect(launcher).toBeHidden();
 
-  // A double-click on empty canvas opens it too, and its pick lands there.
+  // A double-click on empty canvas writes text there instead.
   const bare = await emptyPoint(page);
   await page.mouse.dblclick(bare.x + 110, bare.y + 70);
-  await expect(launcher).toBeVisible();
-  await homeIcon(page, "Todo").click();
-  await expect(win(page, "Todo")).toBeVisible();
+  await expect(page.getByTestId("note-editor")).toBeFocused();
+  await expect(launcher).toBeHidden();
+  await page.keyboard.press("Escape");
 
   // The appOS menu is in the launcher.
   await openLauncher(page);
