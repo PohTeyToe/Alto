@@ -41,7 +41,7 @@ const MIN_W = 280;
 const MIN_H = 180;
 const FLY_MS = 320;
 /** The title bar sits above a window's rect (the rect is the app's own size). */
-const TITLE_H = 36;
+const TITLE_H = 30;
 const withTitle = (r: Rect): Rect => ({ x: r.x, y: r.y - TITLE_H, w: r.w, h: r.h + TITLE_H });
 
 type Corner = "nw" | "ne" | "sw" | "se";
@@ -429,8 +429,6 @@ function CanvasWindow({
         onPointerCancel={end}
         onDoubleClick={() => onFit(id)}
       >
-        <AppIcon name={name} icon={home ? "/icons/icon.svg" : info?.icon} appKey={home ? "appos" : (info?.appKey ?? id)} />
-        <span className="canvas-window-name">{home ? "Home" : name}</span>
         {!home && (
           <button
             className="canvas-window-close"
@@ -439,11 +437,15 @@ function CanvasWindow({
             onDoubleClick={(e) => e.stopPropagation()}
             onClick={() => onClose(id)}
           >
-            <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden>
-              <path d="M2.5 2.5l5 5M7.5 2.5l-5 5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-            </svg>
+            <span className="canvas-window-dot" aria-hidden>
+              <svg viewBox="0 0 12 12" width="12" height="12">
+                <path d="M4 4l4 4M8 4l-4 4" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+              </svg>
+            </span>
           </button>
         )}
+        <AppIcon name={name} icon={home ? "/icons/icon.svg" : info?.icon} appKey={home ? "appos" : (info?.appKey ?? id)} />
+        <span className="canvas-window-name">{home ? "Home" : name}</span>
       </header>
       <div className="canvas-window-body">
         {children}
