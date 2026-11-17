@@ -1,0 +1,66 @@
+# AI, voice and permissions
+
+appOS gives apps two capabilities beyond their sandbox: AI (language models) and voice (live transcription). An app asks for the capability, never for a provider. appOS picks the provider the user set up, holds the keys and the microphone, and asks the user once per app.
+
+## Permissions
+
+The first time an app uses a capability, appOS asks: "Riff wants to use AI", "Riff wants to use your microphone". The answer is kept per app DID, so updates keep it and the app can't change it. The user changes it in Settings or App info.
+
+```js
+import { appos } from "appos-cloud";
+
+await appos.permissions.query("microphone");   // "granted" | "denied" | "prompt"
+await appos.permissions.request("microphone"); // asks if never asked
+```
+
+- Capabilities: `ai`, `microphone`. Camera, location and notifications come later the same way.
+- A granted `microphone` also lets the app's frame call `getUserMedia` itself, from its next launch. `appos.voice` needs no such delegation.
+
+## AI
+
+`appos.ai.model(id)` is a language model in the AI SDK's shape (LanguageModelV4), so `streamText` and tools work as usual:
+
+```js
+import { streamText } from "ai";
+
+const result = streamText({
+  model: appos.ai.model("claude-haiku-5-5"),
+  system: "Answer in one line.",
+  prompt: "What is appOS?",
+});
+for await (const text of result.textStream) show(text);
+```
+
+- The id is a hint. The provider maps it, or uses its default.
+- Without the AI SDK: `for await (const t of appos.ai.stream({ prompt, system }))` yields text.
+- Calls go out from appOS, not the app's frame. The app never sees a key.
+- Errors carry a `code`. `not-configured`: no AI is set up; show a button that calls `appos.openSettings()`. `denied`: the user turned AI off for this app.
+
+## Voice
+
+```js
+const session = appos.voice.transcribe({ language: "en-US", keyterms: ["Riff"] }, (e) => {
+  if (e.event === "partial") showPartial(e.text);
+  if (e.event === "final") addLine(e.text, e.start, e.end);
+  if (e.event === "error") showError(e.message, e.code);
+});
+session.stop();
+```
+
+- Events: `listening` (`provider`, `onDevice`), `level` (0 to 1, ten times a second), `partial`, `final` (`start`, `end` in seconds since listening began, `speaker` when known), `error`, then `end`.
+- appOS holds the microphone, so the app gets text, never audio.
+- `keyterms` help providers that take them (ElevenLabs). On-device recognition ignores them.
+
+## Providers
+
+Settings → AI & voice:
+
+- **AI**: the user's Anthropic key.
+- **Voice**: "On this device" (the browser's speech recognition; on-device once the browser has the language pack, its online service until then; not in appOS Desktop yet), or ElevenLabs with the user's key.
+
+Keys stay in appOS on that device. A hosted gateway, a local model or an app that serves a capability plug in as more providers.
+
+## Files
+
+- `appos.setTitle(title)` names the file the frame runs, as Home, Recent and the tab show it.
+- `appos.openSettings()` opens appOS Settings.
