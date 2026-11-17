@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { desktop, newTerminalId, setTerminalCwd } from "../terminal/bridge";
 import { placeNextWindow } from "./Launcher";
 import type { Camera } from "./geometry";
+import { isImageFile } from "./images";
 
 // Folders (and files) dropped on the canvas in appOS Desktop: desktop-style
 // icons in world coordinates, so they pan and zoom with the windows. The
@@ -110,7 +111,8 @@ export function useFolderDrop(hidden: boolean, viewport: () => HTMLElement | nul
     if (!files) return;
     const onDrop = (e: DragEvent) => {
       const el = viewport();
-      const list = [...(e.dataTransfer?.files ?? [])];
+      // Images become image notes (useImageInput, Annotations.tsx).
+      const list = [...(e.dataTransfer?.files ?? [])].filter((f) => !isImageFile(f));
       if (!el || list.length === 0 || list.some((f) => /\.s?wbn$/i.test(f.name))) return;
       const box = el.getBoundingClientRect();
       if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) return;

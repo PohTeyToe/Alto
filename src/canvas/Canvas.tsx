@@ -36,7 +36,7 @@ import {
 } from "./store";
 import { CANVAS_PINCH, pinchFactor, type CanvasPinch } from "./pinch";
 import { Launcher, openLauncher, takePlacement } from "./Launcher";
-import { MiniNotes, NoteTools, NotesLayer, notesBounds, startText, useNoteInput, useNoteKeys } from "./Annotations";
+import { MiniNotes, NoteTools, NotesLayer, notesBounds, startText, useImageInput, useNoteInput, useNoteKeys } from "./Annotations";
 import { getNotes, useNotes, type Note } from "./notes";
 import { DesktopIcons, useFolderDrop } from "./DesktopIcons";
 import "./canvas.css";
@@ -351,6 +351,8 @@ export function Canvas({ hidden }: { hidden: boolean }) {
   });
   const notePointer = useRef<number>(undefined);
   useNoteKeys(hidden);
+  // Images first: folder drops leave image files to it.
+  useImageInput(hidden, getViewport, getCamera);
   useFolderDrop(hidden, getViewport, getCamera);
   const { tool, background } = useNotes();
   const [bgOpen, setBgOpen] = useState(false);

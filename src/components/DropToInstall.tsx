@@ -14,6 +14,16 @@ export function installFiles(files: File[]) {
 const canvasTakesFolders = () =>
   !!window.apposDesktop?.files && !!document.querySelector("[data-testid=canvas]:not(.hidden)");
 
+/** Only images are dragged and the canvas shows: they become image notes there, no overlay. */
+const imagesForCanvas = (e: DragEvent) => {
+  const items = [...(e.dataTransfer?.items ?? [])];
+  return (
+    items.length > 0 &&
+    items.every((i) => i.kind === "file" && i.type.startsWith("image/")) &&
+    !!document.querySelector("[data-testid=canvas]:not(.hidden)")
+  );
+};
+
 function hasFiles(e: DragEvent) {
   return [...(e.dataTransfer?.types ?? [])].includes("Files");
 }
@@ -35,7 +45,7 @@ export function DropToInstall() {
       if (!hasFiles(e)) return;
       e.preventDefault();
       depth.current++;
-      setDragging(true);
+      if (!imagesForCanvas(e)) setDragging(true);
     };
     const onOver = (e: DragEvent) => {
       if (!hasFiles(e)) return;

@@ -27,6 +27,7 @@
   --sticky-blue: #cde3fb;
   --sticky-green: #d3eecb;
   --sticky-shadow: 0 1px 1px rgb(60 40 0 / 0.08), 0 8px 16px -8px rgb(60 40 0 / 0.3);
+  --image-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 6px 18px -8px rgb(0 0 0 / 0.22);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -47,6 +48,7 @@
     --sticky-blue: #a9c3df;
     --sticky-green: #b0cfa8;
     --sticky-shadow: 0 1px 1px rgb(0 0 0 / 0.3), 0 10px 20px -8px rgb(0 0 0 / 0.6);
+    --image-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 22px -8px rgb(0 0 0 / 0.55);
   }
 }
 
@@ -224,6 +226,34 @@
   cursor: move;
 }
 
+/* Images: an <img> in a box the note sizes. */
+.note-image {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 3px;
+  box-shadow: var(--image-shadow);
+}
+
+.note-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: fill;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: none;
+}
+
+.note-image.loading {
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+}
+
+.note-image.selected {
+  box-shadow: var(--image-shadow), 0 0 0 calc(1.5px / var(--z, 1)) var(--note-select);
+}
+
 /* Post-its: square paper, a soft lift, the handwriting font; the text wraps
    and the note grows with it. */
 .note-sticky {
@@ -307,6 +337,12 @@
 
 .sticky-swatch[aria-checked="true"] {
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1), 0 0 0 2px var(--bg), 0 0 0 3.5px var(--note-select);
+}
+
+.canvas-minimap .mini-notes .mini-image {
+  fill: var(--muted);
+  stroke: none;
+  opacity: 0.6;
 }
 
 .canvas-minimap .mini-notes .mini-sticky {

@@ -357,6 +357,26 @@ test("notes: screenshots, light and dark, on the Desk", async ({ page }) => {
       { id: "arrow2", type: "arrow", x1: 880, y1: 1760, x2: 990, y2: 1740, sw: 5 },
     ] as const)
       n.addNote(note as never);
+    // Three UI ideas as images (blobs in IndexedDB).
+    const imagesUrl = "/src/canvas/images.ts";
+    const im = (await import(/* @vite-ignore */ imagesUrl)) as typeof import("../../src/canvas/images");
+    for (const [i, hue] of [210, 150, 20].entries()) {
+      const c = document.createElement("canvas");
+      c.width = 800;
+      c.height = 560;
+      const g = c.getContext("2d")!;
+      g.fillStyle = `hsl(${hue} 40% 96%)`;
+      g.fillRect(0, 0, 800, 560);
+      g.fillStyle = `hsl(${hue} 30% 88%)`;
+      g.fillRect(0, 0, 200, 560);
+      g.fillStyle = `hsl(${hue} 60% 50%)`;
+      g.fillRect(240, 40, 300, 36);
+      g.fillStyle = `hsl(${hue} 20% 80%)`;
+      for (let r = 0; r < 5; r++) g.fillRect(240, 120 + r * 80, 500 - r * 40, 44);
+      const blob = await new Promise<Blob>((res) => c.toBlob((b) => res(b!), "image/png"));
+      await im.putImage(`idea${i}`, blob);
+      n.addNote({ id: `img${i}`, type: "image", x: -440 + i * 440, y: 1620, w: 400, h: 280, blob: `idea${i}` } as never);
+    }
   });
   await canvas(page).focus();
   await page.keyboard.press("0");
@@ -382,6 +402,74 @@ test("notes: screenshots, light and dark, on the Desk", async ({ page }) => {
   await page.locator('.canvas-notes [data-note-id="label"]').click({ force: true }).catch(() => {});
   await page.getByRole("button", { name: "Background" }).click();
   await page.screenshot({ path: join(dir, "notes-menu.png"), animations: "disabled" });
+});
+
+/** Drops PNGs drawn in the page (w×h each) on the canvas at screen point `at`. */
+async function dropImages(page: Page, at: { x: number; y: number }, sizes: [number, number][]) {
+  await page.evaluate(
+    async ({ at, sizes }) => {
+      const dt = new DataTransfer();
+      for (const [i, [w, h]] of sizes.entries()) {
+        const c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        const g = c.getContext("2d")!;
+        g.fillStyle = ["#e4572e", "#29335c", "#f3a712"][i % 3];
+        g.fillRect(0, 0, w, h);
+        const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), "image/png"));
+        dt.items.add(new File([blob], `idea-${i}.png`, { type: "image/png" }));
+      }
+      const target = document.elementFromPoint(at.x, at.y)!;
+      for (const type of ["dragenter", "dragover", "drop"]) {
+        target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y, dataTransfer: dt }));
+      }
+    },
+    { at, sizes },
+  );
+}
+
+test("notes: dropped images land in a row, resize in proportion and persist", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockBridge(page);
+  await page.goto("/");
+  await useCanvasLayout(page);
+  await settle(page);
+  const at = { x: 700, y: 420 };
+  await dropImages(page, at, [
+    [800, 600],
+    [600, 600],
+  ]);
+  const images = notes(page, "image");
+  await expect(images).toHaveCount(2);
+  // Side by side, centred on the drop, and no install overlay or folder icon.
+  const [a, b] = [(await images.nth(0).boundingBox())!, (await images.nth(1).boundingBox())!];
+  expect(Math.abs(a.y - b.y)).toBeLessThan(1);
+  expect(b.x).toBeGreaterThan(a.x + a.width);
+  expect(Math.abs((a.x + b.x + b.width) / 2 - at.x)).toBeLessThan(2);
+  await expect(page.locator(".canvas-icon")).toHaveCount(0);
+
+  // The second is selected: drag its corner; it keeps its shape.
+  const se = images.nth(1).locator('[data-note-handle="se"]');
+  const h = (await se.boundingBox())!;
+  await drag(page, { x: h.x + h.width / 2, y: h.y + h.height / 2 }, { x: h.x + 120, y: h.y + 40 });
+  const big = (await images.nth(1).boundingBox())!;
+  expect(big.width).toBeGreaterThan(b.width + 100);
+  expect(Math.abs(big.width - big.height)).toBeLessThan(2);
+  await expect(page.getByTestId("mini-notes").locator(".mini-image")).toHaveCount(2);
+  await page.screenshot({ path: join(dir, "images-dropped.png") });
+
+  // Reload: both come back with their pictures (from IndexedDB).
+  await page.waitForTimeout(300);
+  await page.reload();
+  await expect(images).toHaveCount(2);
+  await expect.poll(() => images.locator("img").evaluateAll((els) => els.map((e) => (e as HTMLImageElement).naturalWidth))).toEqual([800, 600]);
+
+  // Delete, undo.
+  await images.nth(0).click();
+  await page.keyboard.press("Delete");
+  await expect(images).toHaveCount(1);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(images).toHaveCount(2);
 });
 
 test("notes: a sticky note, typed into right away, wraps, grows and persists", async ({ page }) => {

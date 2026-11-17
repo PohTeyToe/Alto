@@ -1,10 +1,12 @@
 import { memo, useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { getStroke } from "perfect-freehand";
 import { bounds, type Camera, type Rect } from "./geometry";
+import { importImage, isImageFile, putImage, useImageUrl } from "./images";
 import {
   BACKGROUNDS,
   STICKY_COLORS,
   addNote,
+  addNotes,
   checkpoint,
   contains,
   deleteNotes,
@@ -44,7 +46,7 @@ const DEFAULT_SW = 4;
 /** A new Post-it's side, and its text, in screen px. */
 const STICKY_SCREEN = 200;
 const STICKY_TEXT_SCREEN = 22;
-/** Notes drawn in the svg; the rest (text, Post-its) are HTML. */
+/** Notes drawn in the svg; the rest (text, Post-its, images) are HTML. */
 type ShapeNote = Extract<Note, { type: "pen" | "rect" | "arrow" }>;
 const isShape = (n: Note): n is ShapeNote => n.type === "pen" || n.type === "rect" || n.type === "arrow";
 /** The colour new Post-its get: the last one picked. */
@@ -190,7 +192,9 @@ export function NotesLayer({ zoom, draft }: { zoom: number; draft?: Note }) {
         </g>
       </svg>
       {notes.map((n) =>
-        n.type === "sticky" ? (
+        n.type === "image" ? (
+          <ImageNote key={n.id} note={n} selected={n.id === selected} zoom={zoom} />
+        ) : n.type === "sticky" ? (
           <StickyNote key={n.id} note={n} selected={n.id === selected} editing={n.id === editing} zoom={zoom} />
         ) : n.type === "text" ? (
           n.id === editing ? (
@@ -261,6 +265,21 @@ function Handles({ zoom }: { zoom: number }) {
         />
       ))}
     </>
+  );
+}
+
+/** A picture; its bytes come from IndexedDB. Only ever an <img> (SVG too). */
+function ImageNote({ note, selected, zoom }: { note: Extract<Note, { type: "image" }>; selected: boolean; zoom: number }) {
+  const url = useImageUrl(note.blob);
+  return (
+    <div
+      className={`canvas-note note-image${selected ? " selected" : ""}${url ? "" : " loading"}`}
+      data-note-id={note.id}
+      style={{ transform: `translate(${note.x}px, ${note.y}px)`, width: note.w, height: note.h }}
+    >
+      {url && <img src={url} alt="" draggable={false} decoding="async" />}
+      {selected && <Handles zoom={zoom} />}
+    </div>
   );
 }
 
@@ -575,9 +594,9 @@ export function useNoteInput(deps: NoteInputDeps) {
       const ay = g.handle.includes("n") ? b.y + b.h : b.y;
       let w = p.x - ax;
       let h = p.y - ay;
-      // Text scales as a whole; Post-its keep their shape unless Shift is held.
-      const free = e.shiftKey && n.type === "sticky";
-      if (n.type === "text" || (n.type === "sticky" && !free)) {
+      // Text scales as a whole; images and Post-its keep their shape unless Shift is held.
+      const free = e.shiftKey && (n.type === "image" || n.type === "sticky");
+      if (n.type === "text" || ((n.type === "image" || n.type === "sticky") && !free)) {
         const k =
           n.type === "text"
             ? Math.max(0.1, Math.abs(h) / (b.h || 1))
@@ -631,6 +650,110 @@ const point = (p: { x: number; y: number }, e: ReactPointerEvent): number[] =>
 
 /** Stored to 0.1 px (and 0.01 pressure), to keep the saved notes small. */
 const roundPoint = ([x, y, ...p]: number[]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10, ...p.map((v) => Math.round(v * 100) / 100)];
+
+// --- Images: drop and paste
+
+/** A dropped or pasted image's longest side on screen: big alone, smaller in a batch. */
+const IMAGE_SCREEN = { one: 520, many: 300 };
+const IMAGE_GAP_SCREEN = 20;
+
+/**
+ * Image notes from files, laid out at world point `at`: one centred on it,
+ * several in a neat grid around it (rows of equal height). One undo step.
+ */
+export async function placeImages(files: File[], at: { x: number; y: number }, zoom: number) {
+  const read = await Promise.all(
+    files.map(async (f) => {
+      try {
+        const img = await importImage(f);
+        const blob = newId() + newId();
+        await putImage(blob, img.blob);
+        return { ...img, blob };
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const imgs = read.filter((i) => i !== null);
+  if (!imgs.length) return;
+  const many = imgs.length > 1;
+  const long = (many ? IMAGE_SCREEN.many : IMAGE_SCREEN.one) / zoom;
+  const gap = IMAGE_GAP_SCREEN / zoom;
+  // Each image's world size: its longest side `long` at most (never upscaled past 1:1 on screen).
+  const sized = imgs.map((i) => {
+    const k = Math.min(long / Math.max(i.w, i.h), 1 / zoom);
+    return { ...i, w: i.w * k, h: i.h * k };
+  });
+  // Rows of equal height in a grid about as wide as tall.
+  const cols = many ? Math.ceil(Math.sqrt(sized.length)) : 1;
+  const rows: (typeof sized)[] = [];
+  for (let i = 0; i < sized.length; i += cols) rows.push(sized.slice(i, i + cols));
+  const rowH = many ? long * 0.75 : sized[0].h;
+  const laid = rows.map((row) => row.map((i) => ({ ...i, w: many ? (i.w / i.h) * rowH : i.w, h: rowH })));
+  const widths = laid.map((row) => row.reduce((s, i) => s + i.w, 0) + gap * (row.length - 1));
+  const total = laid.length * rowH + gap * (laid.length - 1);
+  const notes: Note[] = [];
+  laid.forEach((row, r) => {
+    let x = at.x - widths[r] / 2;
+    const y = at.y - total / 2 + r * (rowH + gap);
+    for (const i of row) {
+      const round = (v: number) => Math.round(v * 10) / 10;
+      notes.push({ id: newId(), type: "image", x: round(x), y: round(y), w: round(i.w), h: round(i.h), blob: i.blob });
+      x += i.w + gap;
+    }
+  });
+  addNotes(notes);
+  setTool("select");
+  select(notes[notes.length - 1].id);
+}
+
+/**
+ * Images dropped on the canvas land where they're dropped, pasted ones
+ * (Cmd+V) under the pointer. In Desktop this comes before folder icons
+ * (DesktopIcons.tsx), which leave image files alone.
+ */
+export function useImageInput(hidden: boolean, viewport: () => HTMLElement | null, camera: () => Camera) {
+  useEffect(() => {
+    if (hidden) return;
+    let pointer: { x: number; y: number } | undefined;
+    const toWorld = (x: number, y: number) => {
+      const box = viewport()!.getBoundingClientRect();
+      const cam = camera();
+      const inside = x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+      const sx = inside ? x - box.left : box.width / 2;
+      const sy = inside ? y - box.top : box.height / 2;
+      return { x: (sx - cam.x) / cam.z, y: (sy - cam.y) / cam.z, inside };
+    };
+    const onDrop = (e: DragEvent) => {
+      const el = viewport();
+      const images = [...(e.dataTransfer?.files ?? [])].filter(isImageFile);
+      if (!el || !images.length || el.classList.contains("hidden")) return;
+      const at = toWorld(e.clientX, e.clientY);
+      if (!at.inside) return;
+      e.preventDefault();
+      void placeImages(images, at, camera().z);
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      if (typingSomewhere() || document.querySelector("[role=dialog], dialog[open]")) return;
+      const images = [...(e.clipboardData?.files ?? [])].filter(isImageFile);
+      if (!images.length || !viewport()) return;
+      e.preventDefault();
+      const at = toWorld(pointer?.x ?? -1, pointer?.y ?? -1);
+      void placeImages(images, at, camera().z);
+    };
+    const onMove = (e: PointerEvent) => {
+      pointer = { x: e.clientX, y: e.clientY };
+    };
+    window.addEventListener("drop", onDrop, { capture: true });
+    window.addEventListener("paste", onPaste);
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      window.removeEventListener("drop", onDrop, { capture: true });
+      window.removeEventListener("paste", onPaste);
+      window.removeEventListener("pointermove", onMove);
+    };
+  }, [hidden, viewport, camera]);
+}
 
 // --- Keys
 
@@ -790,7 +913,7 @@ export function MiniNotes({ toMini }: { toMini: (r: Rect) => Rect }) {
           const step = Math.max(1, Math.floor(n.points.length / 24));
           return <polyline key={n.id} points={n.points.filter((_, i) => i % step === 0 || i === n.points.length - 1).map(([x, y]) => pt(x, y)).join(" ")} />;
         }
-        if (n.type === "sticky") {
+        if (n.type === "image" || n.type === "sticky") {
           const m = toMini(noteBounds(n));
           return <rect key={n.id} className={`mini-${n.type}`} x={m.x} y={m.y} width={Math.max(2, m.w)} height={Math.max(2, m.h)} rx={0.5} />;
         }

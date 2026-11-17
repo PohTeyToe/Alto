@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { Rect } from "./geometry";
+import { pruneImages } from "./images";
 
 // Notes on the canvas: text, pen strokes, rectangles and arrows, in world
 // coordinates under the windows, like a whiteboard. Plus the canvas
@@ -12,6 +13,8 @@ export type Note =
   | { id: string; type: "pen"; points: number[][]; sw?: number }
   | { id: string; type: "rect"; x: number; y: number; w: number; h: number; sw?: number }
   | { id: string; type: "arrow"; x1: number; y1: number; x2: number; y2: number; sw?: number }
+  /** A picture; `blob` keys its bytes in IndexedDB (images.ts). */
+  | { id: string; type: "image"; x: number; y: number; w: number; h: number; blob: string }
   /** A Post-it: `h` is its least height; it grows with its text. `size` is the font size. */
   | { id: string; type: "sticky"; x: number; y: number; w: number; h: number; text: string; size: number; color: StickyColor };
 // sw: stroke width in world px, set for the zoom it was drawn at (older
@@ -121,6 +124,13 @@ export function addNote(note: Note) {
   set({ notes: [...state.notes, note] }, true);
 }
 
+/** Adds several notes as one undo step. */
+export function addNotes(notes: Note[]) {
+  if (!notes.length) return;
+  checkpoint();
+  set({ notes: [...state.notes, ...notes] }, true);
+}
+
 /** Changes notes in place; call checkpoint() once before a run of these. */
 export function updateNotes(changes: Record<string, Note>) {
   set({ notes: state.notes.map((n) => changes[n.id] ?? n) }, true);
@@ -153,6 +163,16 @@ export function flushNotes() {
 
 if (typeof window !== "undefined") window.addEventListener("pagehide", flushNotes);
 
+// Image blobs no note uses any more go a while after load (undo history
+// doesn't survive a reload, so nothing can bring them back).
+if (typeof indexedDB !== "undefined") {
+  setTimeout(() => {
+    const used = new Set(load().notes.flatMap((n) => (n.type === "image" ? [n.blob] : [])));
+    for (const n of state.notes) if (n.type === "image") used.add(n.blob);
+    void pruneImages(used);
+  }, 10_000);
+}
+
 // Geometry.
 
 /** A text note's box, estimated from its text (the DOM measures it exactly). */
@@ -167,6 +187,7 @@ export function noteBounds(n: Note, measured?: Rect): Rect {
     case "text":
       return measured ?? textBox(n);
     case "rect":
+    case "image":
       return { x: n.x, y: n.y, w: n.w, h: n.h };
     case "sticky":
       return measured ?? { x: n.x, y: n.y, w: n.w, h: n.h };
@@ -195,6 +216,7 @@ export function moveNote(n: Note, dx: number, dy: number): Note {
   switch (n.type) {
     case "text":
     case "rect":
+    case "image":
     case "sticky":
       return { ...n, x: n.x + dx, y: n.y + dy };
     case "arrow":
@@ -214,6 +236,7 @@ export function fitNote(n: Note, from: Rect, to: Rect): Note {
     case "text":
       return { ...n, x: to.x, y: to.y, size: Math.max(8, Math.min(400, n.size * Math.abs(sy))) };
     case "rect":
+    case "image":
       return { ...n, x: Math.min(to.x, to.x + to.w), y: Math.min(to.y, to.y + to.h), w: Math.abs(to.w), h: Math.abs(to.h) };
     case "sticky": {
       // The text scales with the note's width; its height is the least height.
