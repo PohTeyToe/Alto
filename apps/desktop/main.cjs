@@ -517,6 +517,26 @@ ipcMain.handle("browser:snapshot", async (event, id) => {
   }
 });
 
+/**
+ * A picture of part of the shell page (a window on the canvas, app frames
+ * included), for shared frames' previews: page CSS pixels in, a JPEG data
+ * URL out, at most 960 points wide. Only what the page itself draws; native
+ * Browser views are not in it (they have their own snapshot).
+ */
+ipcMain.handle("shell:capture", async (event, r) => {
+  if (!trusted(event) || !r || typeof r !== "object") return null;
+  const n = (v) => (Number.isFinite(v) ? Math.round(v) : NaN);
+  const rect = { x: n(r.x), y: n(r.y), width: n(r.width), height: n(r.height) };
+  if (Object.values(rect).some(Number.isNaN) || rect.width < 8 || rect.height < 8 || rect.width > 8000 || rect.height > 8000) return null;
+  try {
+    const image = await event.sender.capturePage(rect);
+    if (image.isEmpty()) return null;
+    return encodeSnapshot(image, Math.min(960, rect.width));
+  } catch {
+    return null;
+  }
+});
+
 ipcMain.on("browser:close", (event, id) => {
   if (!trusted(event) || !validBrowserId(id)) return;
   closeBrowser(id);

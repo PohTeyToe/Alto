@@ -54,6 +54,16 @@ if (SHELL_ORIGIN && window.top === window && location.origin === SHELL_ORIGIN) {
         return () => ipcRenderer.removeListener("view:layout", handler);
       },
     },
+    // A picture of part of this page (shared frames' window previews).
+    shell: {
+      capture: (rect) =>
+        ipcRenderer.invoke("shell:capture", {
+          x: Number(rect?.x),
+          y: Number(rect?.y),
+          width: Number(rect?.width),
+          height: Number(rect?.height),
+        }),
+    },
     browser: {
       open: (id, url) => ipcRenderer.invoke("browser:open", String(id), url == null ? null : String(url)),
       navigate: (id, input) => ipcRenderer.send("browser:navigate", String(id), String(input)),

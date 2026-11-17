@@ -110,6 +110,11 @@ export interface DesktopBridge {
    * Browser views (src/browser): native web views main lays over the shell
    * page, in their own session, with no bridge. Missing in older builds.
    */
+  /** Desktop builds from before shared frames have none. */
+  shell?: {
+    /** A JPEG data URL of part of the page (CSS pixels), or null. */
+    capture(rect: { x: number; y: number; width: number; height: number }): Promise<string | null>;
+  };
   browser?: {
     /** Creates the view `id` at `url`, or reattaches to it. */
     open(id: string, url?: string | null): Promise<BrowserState & { created: boolean }>;
