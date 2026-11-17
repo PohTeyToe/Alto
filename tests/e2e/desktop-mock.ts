@@ -2,8 +2,8 @@ import type { Page } from "@playwright/test";
 import type { BrowserPlace, BrowserState } from "../../src/terminal/bridge";
 
 // A mock of the appOS Desktop bridge (window.apposDesktop) for the built-in
-// Terminal and Browser: records calls, echoes terminal input, and reports
-// browser pages the way main would.
+// Terminal and Browser and the View menu's layout: records calls, echoes
+// terminal input, and reports browser pages the way main would.
 
 export interface DesktopLog {
   opened: string[];
@@ -15,6 +15,8 @@ export interface DesktopLog {
     places: ({ id: string } & BrowserPlace)[];
     closed: string[];
   };
+  /** Layouts the page reported to the View menu (its checkmark). */
+  layouts: string[];
 }
 
 declare global {
@@ -23,7 +25,15 @@ declare global {
     /** Pretend a page in Browser `id` changed, or opened a window. */
     __browserState: (id: string, state: Partial<BrowserState>) => void;
     __browserNewWindow: (url: string) => void;
+    /** Pick View → Tabs / Canvas in the menu bar. */
+    __viewLayout: (mode: "tabs" | "canvas") => void;
   }
+}
+
+/** View → Canvas from the menu bar (needs mockBridge). */
+export async function useCanvasLayout(page: Page) {
+  await page.evaluate(() => window.__viewLayout("canvas"));
+  await page.getByTestId("canvas").waitFor();
 }
 
 export async function mockBridge(page: Page, { browser = true } = {}) {
@@ -33,7 +43,10 @@ export async function mockBridge(page: Page, { browser = true } = {}) {
       written: [],
       closed: [],
       browser: { opened: [], navigated: [], places: [], closed: [] },
+      layouts: [],
     };
+    const layoutFns = new Set<(mode: "tabs" | "canvas") => void>();
+    window.__viewLayout = (mode) => layoutFns.forEach((fn) => fn(mode));
     const listeners = new Set<(id: string, data: string) => void>();
     const emit = (id: string, data: string) => setTimeout(() => listeners.forEach((fn) => fn(id, data)), 0);
     const stateFns = new Set<(id: string, s: BrowserState) => void>();
@@ -50,6 +63,15 @@ export async function mockBridge(page: Page, { browser = true } = {}) {
     window.apposDesktop = {
       version: 1,
       platform: "darwin",
+      view: {
+        layout(mode) {
+          log.layouts.push(mode);
+        },
+        onLayout(fn) {
+          layoutFns.add(fn);
+          return () => layoutFns.delete(fn);
+        },
+      },
       terminal: {
         async open(id) {
           log.opened.push(id);

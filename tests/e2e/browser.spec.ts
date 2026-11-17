@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
-import { goHome, installByDrop, openMenu } from "./helpers";
-import { mockBridge } from "./desktop-mock";
+import { goHome, installByDrop, openLauncher, openMenu } from "./helpers";
+import { mockBridge, useCanvasLayout } from "./desktop-mock";
 
 // The built-in Browser (src/browser) is an app on Home inside appOS Desktop.
 // The page itself is a native view in main; here the bridge is a mock, so
@@ -74,9 +74,9 @@ test("browser: on the canvas the live view follows the window and the zoom", asy
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockBridge(page);
   await page.goto("/");
-  const menu = await openMenu(page);
-  await menu.getByRole("menuitem", { name: "Layout: Tabs" }).click();
+  await useCanvasLayout(page);
   await expect(page.getByTestId("canvas")).toBeVisible();
+  await openLauncher(page);
   await browserIcon(page).click();
   const win = page.locator('.canvas-window[data-window-id^="browser-"]');
   await expect(win).toHaveClass(/focused/);
@@ -94,7 +94,7 @@ test("browser: on the canvas the live view follows the window and the zoom", asy
   expect(p.visible).toBe(true);
   expect(p.width).toBeCloseTo(box.width, 0);
 
-  // Focusing Home leaves the browser window as a still: the view hides.
-  await page.locator('.canvas-window[aria-label="appOS"] .canvas-window-title').click();
+  // The launcher draws over it: the view hides.
+  await openLauncher(page);
   await expect.poll(async () => (await lastPlace(page, id))?.visible).toBe(false);
 });

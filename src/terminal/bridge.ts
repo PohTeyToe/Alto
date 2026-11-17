@@ -61,6 +61,16 @@ export interface DesktopBridge {
     onExit(fn: (id: string, code: number | null) => void): () => void;
   };
   /**
+   * The menu bar's View → Tabs / Canvas (src/canvas/layoutMode.ts). The
+   * canvas layout exists only where this does. Missing in older builds.
+   */
+  view?: {
+    /** Reports the current layout, for the menu's checkmark. */
+    layout(mode: "tabs" | "canvas"): void;
+    /** The menu picked a layout. */
+    onLayout(fn: (mode: "tabs" | "canvas") => void): () => void;
+  };
+  /**
    * Browser views (src/browser): native web views main lays over the shell
    * page, in their own session, with no bridge. Missing in older builds.
    */

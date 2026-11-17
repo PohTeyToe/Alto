@@ -41,6 +41,18 @@ shown for a manual check. For tests: `--update-feed=<url>` (or
 `APPOS_UPDATE_FEED`), `--update-auto=1` (restart without asking),
 `--update-interval=<s>`, `--user-data=<dir>`.
 
+## Canvas
+
+View → Tabs / Canvas (Cmd+1 / Cmd+2) switches the layout; the web build has
+tabs only. The canvas is full-window: open apps are windows on a zoomable
+plane, with no header. Home is a launcher over it: Cmd+K (unless a window
+has the keyboard), a double-click on empty canvas, or the appOS button at
+the top left. Type to filter, arrows to move, Enter to open; what it opens
+becomes a window where you asked (the viewport's centre, or the
+double-clicked point). The appOS menu is in the launcher too. The page keeps
+the choice and reports it back, so the menu's checkmark follows the focused
+window.
+
 ## Terminal
 
 Terminal is an app on Home (pinned after your apps). With none open it

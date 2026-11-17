@@ -1,9 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { join, resolve } from "node:path";
-import { dropFile, goHome, homeIcon, iconlessBundle, installByDrop, openMenu } from "./helpers";
+import { dropFile, homeIcon, iconlessBundle, installByDrop, openLauncher, openMenu } from "./helpers";
+import { mockBridge, useCanvasLayout } from "./desktop-mock";
 
-// The canvas layout (src/canvas): Home and open apps as windows on a
-// zoomable plane. Screenshots go to SCREENSHOT_DIR (default test-results/screens).
+// The canvas layout (src/canvas): open apps as windows on a zoomable plane,
+// Home as a launcher over it. Desktop only (View → Canvas in the menu bar),
+// so these run with the desktop bridge mocked. Screenshots go to
+// SCREENSHOT_DIR (default test-results/screens).
 const dir = process.env.SCREENSHOT_DIR ?? "test-results/screens";
 const DRAW = resolve(import.meta.dirname, "../../examples/draw.swbn");
 
@@ -42,26 +45,30 @@ async function settle(page: Page) {
 }
 
 async function useCanvas(page: Page) {
-  const menu = await openMenu(page);
-  await menu.getByRole("menuitem", { name: "Layout: Tabs" }).click();
+  await useCanvasLayout(page);
   await expect(page.getByTestId("canvas")).toBeVisible();
   await settle(page);
 }
 
 async function openOnCanvas(page: Page, name: string) {
-  await goHome(page);
   await settle(page);
+  await openLauncher(page);
   await homeIcon(page, name).click();
+  await expect(page.getByRole("dialog", { name: "Launcher" })).toBeHidden();
   await expect(win(page, name)).toBeVisible();
   await expect(win(page, name).locator("iframe.app-frame.loaded")).toBeVisible({ timeout: 15_000 });
   await settle(page);
 }
 
 test("canvas: toggle, open an app as a window, pan, zoom, and it all persists", async ({ page }) => {
+  await mockBridge(page);
   await page.goto("/");
   await installByDrop(page);
   await useCanvas(page);
-  await expect(win(page, "appOS")).toBeVisible();
+  // Full-window: no header; the appOS button opens the launcher instead.
+  await expect(page.locator(".shell .header")).toHaveCount(0);
+  await expect(page.locator(".canvas-home")).toBeVisible();
+  expect(await page.evaluate(() => window.__desktop.layouts.at(-1))).toBe("canvas");
 
   await openOnCanvas(page, "Todo");
   // The focused window's frame takes input: the app works inside it.
@@ -115,15 +122,17 @@ test("canvas: toggle, open an app as a window, pan, zoom, and it all persists", 
   expect(reloaded.windows[todoId].x).toBeCloseTo(saved.windows[todoId].x, 3);
   expect(reloaded.windows[todoId].y).toBeCloseTo(saved.windows[todoId].y, 3);
 
-  // Back to tabs: the app is a tab again.
-  const menu = await openMenu(page);
-  await menu.getByRole("menuitem", { name: "Layout: Canvas" }).click();
+  // Back to tabs (View → Tabs): the app is a tab again, under the header.
+  await page.evaluate(() => window.__viewLayout("tabs"));
   await expect(page.getByTestId("canvas")).toHaveCount(0);
+  await expect(page.locator(".shell .header")).toBeVisible();
+  expect(await page.evaluate(() => window.__desktop.layouts.at(-1))).toBe("tabs");
   await expect(page.locator(".app-tabs .app-tab")).toHaveCount(1);
 });
 
 test("canvas: keys and fit, with screenshots", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await mockBridge(page);
   await page.goto("/");
   await installByDrop(page);
   await installByDrop(page, DRAW, "Draw");
@@ -131,14 +140,20 @@ test("canvas: keys and fit, with screenshots", async ({ page }) => {
   await expect(homeIcon(page, "Notes")).toBeVisible();
   await useCanvas(page);
   for (const name of ["Todo", "Draw", "Notes"]) await openOnCanvas(page, name);
-  await expect(page.locator(".canvas-window")).toHaveCount(4);
+  await expect(page.locator(".canvas-window")).toHaveCount(3);
 
   // 0 fits every window.
   await page.locator(".canvas-toolbar").click({ position: { x: 2, y: 2 } });
   await page.keyboard.press("0");
   await settle(page);
   const all = await camera(page);
-  expect(all.z).toBeLessThan(0.6);
+  // Every window is on screen.
+  const vp = (await page.getByTestId("canvas").boundingBox())!;
+  for (const w of await page.locator(".canvas-window").all()) {
+    const b = (await w.boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(vp.x);
+    expect(b.x + b.width).toBeLessThanOrEqual(vp.x + vp.width);
+  }
   await page.screenshot({ path: join(dir, "canvas-3-windows.png") });
 
   // - zooms out further.
@@ -162,4 +177,66 @@ test("canvas: keys and fit, with screenshots", async ({ page }) => {
   await page.keyboard.press("0");
   await settle(page);
   await page.screenshot({ path: join(dir, "canvas-dark.png") });
+});
+
+test("canvas: the launcher searches Home, opens at the viewport centre, and keys drive it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockBridge(page);
+  await page.goto("/");
+  await installByDrop(page);
+  await installByDrop(page, DRAW, "Draw");
+  await useCanvas(page);
+
+  // Cmd+K opens it; typing filters Home; Enter opens the first match.
+  await page.getByTestId("canvas").focus();
+  await page.keyboard.press("ControlOrMeta+k");
+  const launcher = page.getByRole("dialog", { name: "Launcher" });
+  await expect(launcher).toBeVisible();
+  await expect(launcher.getByRole("searchbox")).toBeFocused();
+  await expect(launcher.getByRole("button", { name: "App Store" })).toBeVisible();
+  await page.screenshot({ path: join(dir, "canvas-launcher.png"), animations: "disabled" });
+  await page.keyboard.type("dra");
+  await expect(homeIcon(page, "Todo")).toHaveCount(0);
+  await expect(homeIcon(page, "Draw")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(launcher).toBeHidden();
+  await expect(win(page, "Draw").locator("iframe.app-frame.loaded")).toBeVisible({ timeout: 15_000 });
+  // Centred on where the viewport was.
+  await settle(page);
+  const vp = (await page.getByTestId("canvas").boundingBox())!;
+  const box = (await win(page, "Draw").boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - (vp.x + vp.width / 2))).toBeLessThan(40);
+
+  // Escape closes it; arrows move between the items.
+  await page.getByTestId("canvas").focus();
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(launcher).toBeVisible();
+  await expect(launcher.locator(".app-icon").first()).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(launcher.locator(".app-icon").first()).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(launcher.locator(".app-icon").nth(1)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(launcher).toBeHidden();
+
+  // A double-click on empty canvas opens it too, and its pick lands there.
+  const bare = await emptyPoint(page);
+  await page.mouse.dblclick(bare.x + 110, bare.y + 70);
+  await expect(launcher).toBeVisible();
+  await homeIcon(page, "Todo").click();
+  await expect(win(page, "Todo")).toBeVisible();
+
+  // The appOS menu is in the launcher.
+  await openLauncher(page);
+  await launcher.getByRole("button", { name: "appOS menu" }).click();
+  await expect(page.getByRole("menu", { name: "appOS" }).getByRole("menuitem", { name: "Dev" })).toBeVisible();
+});
+
+test("canvas: the web has tabs only, even with a saved canvas layout", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("appos:layout", "canvas"));
+  await page.goto("/");
+  await expect(page.locator(".shell .header")).toBeVisible();
+  await expect(page.getByTestId("canvas")).toHaveCount(0);
+  const menu = await openMenu(page);
+  await expect(menu.getByRole("menuitem", { name: /Layout/ })).toHaveCount(0);
 });

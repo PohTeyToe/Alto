@@ -18,7 +18,8 @@ export function Layout() {
   const inApp = Boolean(activeAppId(location.pathname));
   // Canvas layout (src/canvas): Home and the open apps as windows on one
   // plane, for Home and app routes. Other pages (Dev, share links) show
-  // over it while it stays mounted, so its frames survive.
+  // over it while it stays mounted, so its frames survive, with the header
+  // back to leave them.
   const canvas = useLayoutMode() === "canvas";
   const onCanvas = canvas && (inApp || location.pathname === "/");
   // An app asked for a new file of itself (appos.newGrain()): open it.
@@ -29,10 +30,13 @@ export function Layout() {
   }, [navigate]);
   return (
     <div className="shell">
-      <header className="header">
-        <HomeTab />
-        <AppTabs />
-      </header>
+      {/* The canvas is full-window: its launcher (Cmd+K) is Home there. */}
+      {!onCanvas && (
+        <header className="header">
+          <HomeTab />
+          <AppTabs />
+        </header>
+      )}
       {canvas ? (
         <main className={`main${onCanvas ? " in-app on-canvas" : ""}`}>
           {/* On "/" the canvas shows Home itself. */}

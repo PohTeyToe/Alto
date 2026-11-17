@@ -53,7 +53,7 @@ function saveUrl(id: string, url: string | null) {
 }
 
 /** Something in the shell that must draw over the page. */
-const overlayOpen = () => !!document.querySelector('[role="menu"], dialog[open], .menu');
+const overlayOpen = () => !!document.querySelector('[role="menu"], dialog[open], .menu, .canvas-launcher-backdrop');
 
 export function BrowserPane({ id, active, windowed }: { id: string; active: boolean; windowed?: boolean }) {
   const view = useRef<HTMLDivElement>(null);

@@ -147,7 +147,11 @@ function builtinApps(): Builtin[] {
   return BUILTINS.filter((b) => b.key === "terminal" || (b.key === "browser" && !!bridge.browser));
 }
 
-export function Dashboard() {
+/**
+ * Home: the apps, folders and built-ins, then Recent files. `query` filters
+ * all of them by name (the canvas launcher's search, src/canvas/Launcher.tsx).
+ */
+export function Dashboard({ query = "" }: { query?: string } = {}) {
   const [entries, setEntries] = useState<HomeEntry[] | null>(null);
   const [apps, setApps] = useState<Map<string, AppSummary>>(new Map());
   const [grains, setGrains] = useState<Grain[]>([]);
@@ -393,8 +397,15 @@ export function Dashboard() {
     ];
   }
 
-  const recent = sortRecent(grains.filter((g) => !g.kept && apps.has(g.app)));
-  const shownRecent = allRecent ? recent : recent.slice(0, RECENT_MAX);
+  const q = query.trim().toLowerCase();
+  const matches = (...names: (string | undefined)[]) => !q || names.some((n) => n?.toLowerCase().includes(q));
+  const recent = sortRecent(
+    grains.filter((g) => !g.kept && apps.has(g.app) && matches(grainTitle(g, apps.get(g.app)!), apps.get(g.app)!.name)),
+  );
+  const shownRecent = allRecent || q ? recent : recent.slice(0, RECENT_MAX);
+  const shownEntries = (entries ?? []).filter((e) =>
+    e.type === "folder" ? matches(e.name, ...e.apps.map((id) => apps.get(id)?.name)) : matches(nameOf(e)),
+  );
   const folders = (entries ?? []).filter((e): e is Extract<HomeEntry, { type: "folder" }> => e.type === "folder");
   const infoApp = sheet?.kind === "info" ? apps.get(sheet.appId) : undefined;
 
@@ -407,7 +418,7 @@ export function Dashboard() {
       )}
       {entries && (
         <ul className="app-grid" ref={reorder.gridRef}>
-          {entries.map((entry) => {
+          {shownEntries.map((entry) => {
             const isMoving = moving?.id === entry.id;
             const common = {
               ref: (el: HTMLElement | null) => {
@@ -514,6 +525,7 @@ export function Dashboard() {
             );
           })}
           {/* The App Store: built in everywhere, pinned after the user's apps. */}
+          {matches("App Store") && (
           <li data-builtin="store">
             <button
               type="button"
@@ -528,9 +540,10 @@ export function Dashboard() {
               <span className="app-label">App Store</span>
             </button>
           </li>
+          )}
         </ul>
       )}
-      {entries && entries.length === 0 && recent.length === 0 && !hasBuiltins && <p className="home-empty">Drag an app file here.</p>}
+      {entries && entries.length === 0 && recent.length === 0 && !hasBuiltins && !q && <p className="home-empty">Drag an app file here.</p>}
       <p id="move-hint" className="visually-hidden">
         Arrow keys move the app. Enter saves, Escape cancels.
       </p>
@@ -587,7 +600,7 @@ export function Dashboard() {
               );
             })}
           </ul>
-          {recent.length > RECENT_MAX && (
+          {recent.length > RECENT_MAX && !q && (
             <button className="ghost recent-all" onClick={() => setAllRecent((v) => !v)}>
               {allRecent ? "Show less" : `Show all ${recent.length}`}
             </button>

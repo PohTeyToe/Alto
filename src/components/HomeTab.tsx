@@ -6,7 +6,6 @@ import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { AppIcon } from "./AppIcon";
 import { SHOW_IOS_HINT } from "./PwaPrompts";
 import { OPEN_URL } from "./HomeSheets";
-import { setLayoutMode, useLayoutMode } from "../canvas/layoutMode";
 
 type Notice = Awaited<ReturnType<typeof notifications>>[number];
 
@@ -88,13 +87,13 @@ export function HomeTab() {
   );
 }
 
-function HomeMenu({ anchor, onDone }: { anchor: HTMLElement | null; onDone: () => void }) {
+/** appOS's menu, under `anchor` (also the canvas launcher's, src/canvas/Launcher.tsx). */
+export function HomeMenu({ anchor, onDone }: { anchor: HTMLElement | null; onDone: () => void }) {
   const account = useAccount();
   const navigate = useNavigate();
   const { canInstall } = usePwa();
   const installable = canInstall || (isIosSafari() && !isStandalone());
   const user = account.status === "signed-in" ? account.user : null;
-  const layout = useLayoutMode();
   // Fixed under the tab: the header clips its overflow.
   const r = anchor?.getBoundingClientRect();
   const item = (label: string, action: () => void) => (
@@ -113,7 +112,7 @@ function HomeMenu({ anchor, onDone }: { anchor: HTMLElement | null; onDone: () =
       className="menu home-menu"
       role="menu"
       aria-label={PRODUCT_NAME}
-      style={{ left: Math.max(12, r?.left ?? 12), top: (r?.bottom ?? 40) + 8 }}
+      style={{ left: Math.max(12, Math.min(r?.left ?? 12, window.innerWidth - 312)), top: (r?.bottom ?? 40) + 8 }}
     >
       {user && <AccountSection user={user} />}
       {installable &&
@@ -123,10 +122,6 @@ function HomeMenu({ anchor, onDone }: { anchor: HTMLElement | null; onDone: () =
       {account.status === "signed-out" && item("Sign in with assistant-ui", () => signIn())}
       {item("Dev", () => navigate("/dev"))}
       {item("Open by URL…", () => window.dispatchEvent(new Event(OPEN_URL)))}
-      {/* Tabs (the default) or the canvas window manager (src/canvas). */}
-      {item(`Layout: ${layout === "canvas" ? "Canvas" : "Tabs"}`, () =>
-        setLayoutMode(layout === "canvas" ? "tabs" : "canvas"),
-      )}
       {user && (
         <>
           <hr />

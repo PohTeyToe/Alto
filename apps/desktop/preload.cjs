@@ -1,4 +1,5 @@
-// The bridge the appOS shell page gets: terminals and browser views, nothing else.
+// The bridge the appOS shell page gets: terminals, browser views and the
+// View menu's layout, nothing else.
 // Exposed only when this is the top-level page on the appOS shell origin;
 // sandboxed app frames (other origins, never preloaded) cannot reach it.
 // main.cjs checks every call's sender again. See its header comment.
@@ -25,6 +26,17 @@ if (SHELL_ORIGIN && window.top === window && location.origin === SHELL_ORIGIN) {
       close: (id) => ipcRenderer.send("term:close", String(id)),
       onData: listen("term:data"),
       onExit: listen("term:exit"),
+    },
+    // View → Tabs / Canvas in the menu bar: main sends the choice, the page
+    // reports the current one (for the checkmark).
+    view: {
+      layout: (mode) => ipcRenderer.send("view:layout", mode === "canvas" ? "canvas" : "tabs"),
+      onLayout: (fn) => {
+        if (typeof fn !== "function") return () => {};
+        const handler = (_event, mode) => fn(mode === "canvas" ? "canvas" : "tabs");
+        ipcRenderer.on("view:layout", handler);
+        return () => ipcRenderer.removeListener("view:layout", handler);
+      },
     },
     browser: {
       open: (id, url) => ipcRenderer.invoke("browser:open", String(id), url == null ? null : String(url)),

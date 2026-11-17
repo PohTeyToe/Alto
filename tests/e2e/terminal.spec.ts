@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
-import { goHome, installByDrop, openMenu } from "./helpers";
-import { mockBridge } from "./desktop-mock";
+import { goHome, installByDrop, openLauncher, openMenu } from "./helpers";
+import { mockBridge, useCanvasLayout } from "./desktop-mock";
 
 // The built-in Terminal (src/terminal) is an app on Home inside appOS
 // Desktop. Here the desktop bridge (window.apposDesktop) is a mock: it
@@ -56,9 +56,9 @@ test("terminal: opens as a canvas window, and clicks land on the right cell when
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockBridge(page);
   await page.goto("/");
-  const menu = await openMenu(page);
-  await menu.getByRole("menuitem", { name: "Layout: Tabs" }).click();
+  await useCanvasLayout(page);
   await expect(page.getByTestId("canvas")).toBeVisible();
+  await openLauncher(page);
   await terminalIcon(page).click();
   const win = page.locator('.canvas-window[aria-label="Terminal"]');
   await expect(win).toBeVisible();
@@ -89,9 +89,9 @@ test("terminal: pinch over a focused terminal window zooms the canvas", async ({
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockBridge(page);
   await page.goto("/");
-  const menu = await openMenu(page);
-  await menu.getByRole("menuitem", { name: "Layout: Tabs" }).click();
+  await useCanvasLayout(page);
   await expect(page.getByTestId("canvas")).toBeVisible();
+  await openLauncher(page);
   await terminalIcon(page).click();
   const win = page.locator('.canvas-window[aria-label="Terminal"]');
   await expect(win).toHaveClass(/interactive/);

@@ -431,6 +431,31 @@ function createWindow() {
   return win;
 }
 
+// View → Tabs / Canvas. The page keeps the choice (src/canvas/layoutMode.ts)
+// and reports it, so the checkmark follows the focused window.
+const layouts = new Map(); // webContents id → "tabs" | "canvas"
+
+function checkLayout(mode) {
+  const item = Menu.getApplicationMenu()?.getMenuItemById(`layout-${mode}`);
+  if (item) item.checked = true;
+}
+
+function sendLayout(mode) {
+  const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows().find((w) => ours.has(w.webContents.id));
+  if (win && ours.has(win.webContents.id)) win.webContents.send("view:layout", mode);
+}
+
+ipcMain.on("view:layout", (event, mode) => {
+  if (!trusted(event) || (mode !== "tabs" && mode !== "canvas")) return;
+  layouts.set(event.sender.id, mode);
+  if (BrowserWindow.getFocusedWindow()?.webContents === event.sender) checkLayout(mode);
+});
+
+app.on("browser-window-focus", (_e, win) => {
+  const mode = layouts.get(win.webContents.id);
+  if (mode) checkLayout(mode);
+});
+
 function menu() {
   const template = [
     {
@@ -452,6 +477,9 @@ function menu() {
     {
       label: "View",
       submenu: [
+        { id: "layout-tabs", label: "Tabs", type: "radio", checked: true, accelerator: "CmdOrCtrl+1", click: () => sendLayout("tabs") },
+        { id: "layout-canvas", label: "Canvas", type: "radio", accelerator: "CmdOrCtrl+2", click: () => sendLayout("canvas") },
+        { type: "separator" },
         { role: "reload" },
         { role: "forceReload" },
         { role: "toggleDevTools" },

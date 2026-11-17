@@ -70,7 +70,7 @@ export async function closeActiveTab(page: Page) {
 /** Drops a file on the page the way a user would, through drag events. */
 export async function dropFile(page: Page, name: string, bytes: Uint8Array) {
   // Right after a load the shell may not have mounted its drop listener yet.
-  await page.locator(".shell .header").waitFor();
+  await page.locator(".shell > .main").waitFor();
   await page.evaluate(
     ({ name, b64 }) => {
       const bin = atob(b64);
@@ -108,4 +108,12 @@ export function iconlessBundle(title: string): Uint8Array {
   b.addExchange("/", 200, { "content-type": "text/html; charset=utf-8" }, html);
   b.setPrimaryURL("/");
   return b.createBundle();
+}
+
+/** The canvas launcher (Home on the canvas), opened from its appOS button. */
+export async function openLauncher(page: Page) {
+  const launcher = page.getByRole("dialog", { name: "Launcher" });
+  if (!(await launcher.isVisible())) await page.locator(".canvas-home").click();
+  await expect(launcher).toBeVisible();
+  return launcher;
 }

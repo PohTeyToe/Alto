@@ -10,7 +10,6 @@ import {
 import { useLocation, useNavigate } from "react-router";
 import { AppIcon } from "../components/AppIcon";
 import { closeTab, useTabInfo, useTabs } from "../lib/tabs";
-import { Dashboard } from "../pages/Dashboard";
 import { TabPane, activeAppId } from "../pages/AppView";
 import { PRODUCT_NAME } from "../name";
 import {
@@ -18,6 +17,7 @@ import {
   bounds,
   clampZoom,
   fitRect,
+  overlaps,
   placeWindow,
   visibleFraction,
   zoomAt,
@@ -35,6 +35,7 @@ import {
   useCanvas,
 } from "./store";
 import { CANVAS_PINCH, pinchFactor, type CanvasPinch } from "./pinch";
+import { Launcher, openLauncher, takePlacement } from "./Launcher";
 import "./canvas.css";
 
 const NEW_WINDOW = { w: 900, h: 640 };
@@ -46,6 +47,44 @@ const TITLE_H = 30;
 const withTitle = (r: Rect): Rect => ({ x: r.x, y: r.y - TITLE_H, w: r.w, h: r.h + TITLE_H });
 
 type Corner = "nw" | "ne" | "sw" | "se";
+
+/** The windows on screen: the store keeps Home's rect only as an anchor. */
+const shownWindows = (windows: Record<string, Rect>) =>
+  Object.entries(windows)
+    .filter(([id]) => id !== HOME_ID)
+    .map(([, r]) => r);
+
+/**
+ * A new window's rect: centred on `at`, or the nearest free slot around it
+ * (a window's width or height away), else stepped off the windows there.
+ */
+function placeNear(at: { x: number; y: number }, taken: Rect[]): Rect {
+  const { w, h } = NEW_WINDOW;
+  const centred = { x: Math.round(at.x - w / 2), y: Math.round(at.y - (h - TITLE_H) / 2), w, h };
+  const free = (r: Rect) => !taken.some((t) => overlaps(withTitle(r), t, 16));
+  const slots: Rect[] = [];
+  for (let ring = 1; ring <= 2; ring++) {
+    for (let i = -ring; i <= ring; i++) {
+      for (let j = -ring; j <= ring; j++) {
+        if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue;
+        slots.push({ ...centred, x: centred.x + i * (w + 40), y: centred.y + j * (h + TITLE_H + 40) });
+      }
+    }
+  }
+  const dist = (r: Rect) => Math.hypot(r.x - centred.x, (r.y - centred.y) * 1.4);
+  const slot = [centred, ...slots.sort((a, b) => dist(a) - dist(b))].find(free);
+  if (slot) return slot;
+  const r = { ...centred };
+  while (taken.some((t) => Math.abs(t.x - r.x) < 16 && Math.abs(t.y + TITLE_H - r.y) < 16)) {
+    r.x += 32;
+    r.y += 32;
+  }
+  return r;
+}
+
+/** The world point at the viewport's centre. */
+const viewCentre = (cam: Camera, size: { w: number; h: number }) =>
+  size.w ? { x: (size.w / 2 - cam.x) / cam.z, y: (size.h / 2 - cam.y) / cam.z } : undefined;
 
 /** Keyboard focus is in a window (an app frame, a terminal, Home's controls). */
 const focusInWindow = () => !!document.activeElement?.closest(".canvas-window");
@@ -66,7 +105,8 @@ export function Canvas({ hidden }: { hidden: boolean }) {
   const location = useLocation();
   const navigate = useNavigate();
   const active = activeAppId(location.pathname);
-  const focused = active ?? (location.pathname === "/" ? HOME_ID : undefined);
+  // Home is the launcher here (Cmd+K), not a window; "/" focuses none.
+  const focused = active;
   const viewport = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [gesture, setGesture] = useState(false);
@@ -106,16 +146,49 @@ export function Canvas({ hidden }: { hidden: boolean }) {
     setCamera(fitRect(withTitle(getCanvas().windows[HOME_ID]), size.w, size.h, 32, 1));
   }, [size]);
 
-  // Every tab has a window: new ones tile out to the right of Home.
+  // Every tab has a window. A new one is centred where the launcher was
+  // asked for (the viewport's centre or a double-click), else on the
+  // viewport's centre, stepped down and right off any window already there.
+  const sizeRef = useRef(size);
+  sizeRef.current = size;
   useLayoutEffect(() => {
     pruneWindows(tabs);
     const current = getCanvas().windows;
     for (const id of tabs) {
       if (current[id]) continue;
-      const taken = Object.values(getCanvas().windows);
-      setWindowRect(id, placeWindow(getCanvas().windows[HOME_ID], taken, NEW_WINDOW.w, NEW_WINDOW.h, TITLE_H + 32));
+      const at = takePlacement() ?? viewCentre(getCanvas().camera, sizeRef.current);
+      if (!at) {
+        const taken = Object.values(getCanvas().windows);
+        setWindowRect(id, placeWindow(getCanvas().windows[HOME_ID], taken, NEW_WINDOW.w, NEW_WINDOW.h, TITLE_H + 32));
+        continue;
+      }
+      const others = shownWindows(getCanvas().windows).map(withTitle);
+      setWindowRect(id, placeNear(at, others));
     }
   }, [tabs]);
+
+  const launch = useCallback((screen?: { x: number; y: number }) => {
+    const cam = getCanvas().camera;
+    const s = sizeRef.current;
+    const at = screen
+      ? { x: (screen.x - cam.x) / cam.z, y: (screen.y - cam.y) / cam.z }
+      : (viewCentre(cam, s) ?? { x: 0, y: 0 });
+    openLauncher(at);
+  }, []);
+
+  // Cmd+K opens the launcher from anywhere but a window's own input (keys
+  // typed in an app frame never reach this page).
+  useEffect(() => {
+    if (hidden) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "k") return;
+      if (focusInWindow() || document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      launch();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [hidden, launch]);
 
   // Focus follows the route (header tabs, Home links, new terminals): raise
   // the window and, unless the canvas itself asked, fly to it when it is
@@ -157,7 +230,7 @@ export function Canvas({ hidden }: { hidden: boolean }) {
   );
 
   const fitAll = useCallback(() => {
-    const b = bounds(Object.values(getCanvas().windows).map(withTitle));
+    const b = bounds(shownWindows(getCanvas().windows).map(withTitle));
     if (b && size.w) fly(fitRect(b, size.w, size.h, 56, 1));
   }, [size, fly]);
 
@@ -289,7 +362,7 @@ export function Canvas({ hidden }: { hidden: boolean }) {
   };
 
   const canInteract = !gesture && !flying;
-  const ordered = [HOME_ID, ...tabs].filter((id) => windows[id]);
+  const ordered = tabs.filter((id) => windows[id]);
 
   return (
     <div
@@ -303,6 +376,12 @@ export function Canvas({ hidden }: { hidden: boolean }) {
       onPointerMove={onBgPointerMove}
       onPointerUp={onBgPointerUp}
       onPointerCancel={onBgPointerUp}
+      onDoubleClick={(e) => {
+        const t = e.target as Element;
+        if (t !== viewport.current && !t.classList.contains("canvas-world")) return;
+        const box = viewport.current!.getBoundingClientRect();
+        launch({ x: e.clientX - box.left, y: e.clientY - box.top });
+      }}
       style={{ "--grid": `${24 * camera.z}px`, "--gx": `${camera.x}px`, "--gy": `${camera.y}px` } as React.CSSProperties}
     >
       <div
@@ -330,12 +409,24 @@ export function Canvas({ hidden }: { hidden: boolean }) {
               }
             }}
           >
-            {id === HOME_ID ? <Dashboard /> : <TabPane id={id} active={focused === id} windowed />}
+            <TabPane id={id} active={focused === id} windowed />
           </CanvasWindow>
         ))}
       </div>
+      <button
+        className="canvas-home"
+        aria-label={`${PRODUCT_NAME}: apps and files`}
+        title="Apps and files (⌘K)"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={() => launch()}
+      >
+        <AppIcon name={PRODUCT_NAME} icon="/icons/icon.svg" appKey="appos" />
+        <span className="canvas-home-hint">Search</span>
+        <kbd>⌘K</kbd>
+      </button>
       <Toolbar zoom={camera.z} onZoom={zoomBy} onFitAll={fitAll} />
       {size.w > 0 && <Minimap size={size} onJump={(cam) => setCamera(cam)} />}
+      {!hidden && <Launcher />}
     </div>
   );
 }
@@ -512,7 +603,7 @@ const MINI_H = 112;
 function Minimap({ size, onJump }: { size: { w: number; h: number }; onJump: (cam: Camera) => void }) {
   const { camera, windows } = useCanvas();
   const view: Rect = { x: -camera.x / camera.z, y: -camera.y / camera.z, w: size.w / camera.z, h: size.h / camera.z };
-  const all = bounds([...Object.values(windows), view])!;
+  const all = bounds([...shownWindows(windows), view])!;
   const pad = Math.max(all.w, all.h) * 0.04;
   const world = { x: all.x - pad, y: all.y - pad, w: all.w + pad * 2, h: all.h + pad * 2 };
   const s = Math.min(MINI_W / world.w, MINI_H / world.h);
@@ -540,8 +631,9 @@ function Minimap({ size, onJump }: { size: { w: number; h: number }; onJump: (ca
       onPointerMove={(e) => e.buttons && jump(e)}
     >
       {Object.entries(windows).map(([id, r]) => {
+        if (id === HOME_ID) return null;
         const m = toMini(r);
-        return <rect key={id} className={id === HOME_ID ? "mini-home" : "mini-window"} x={m.x} y={m.y} width={m.w} height={m.h} rx={2} />;
+        return <rect key={id} className="mini-window" x={m.x} y={m.y} width={m.w} height={m.h} rx={2} />;
       })}
       <rect className="mini-view" x={v.x} y={v.y} width={v.w} height={v.h} rx={2} />
     </svg>

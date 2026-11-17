@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { openMenu } from "./helpers";
-import { mockBridge } from "./desktop-mock";
+import { openLauncher } from "./helpers";
+import { mockBridge, useCanvasLayout } from "./desktop-mock";
 
 // The built-in Terminal and Browser move and resize like any canvas window:
 // by the title bar and the corners. (Desktop bridge mocked.)
@@ -9,9 +9,9 @@ async function onCanvas(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await mockBridge(page);
   await page.goto("/");
-  const menu = await openMenu(page);
-  await menu.getByRole("menuitem", { name: "Layout: Tabs" }).click();
+  await useCanvasLayout(page);
   await expect(page.getByTestId("canvas")).toBeVisible();
+  await openLauncher(page);
 }
 
 async function settle(page: Page) {

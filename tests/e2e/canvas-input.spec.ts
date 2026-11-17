@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { BundleBuilder } from "wbn";
-import { dropFile, goHome, homeIcon, openMenu } from "./helpers";
+import { dropFile, homeIcon, openLauncher } from "./helpers";
+import { mockBridge, useCanvasLayout } from "./desktop-mock";
 
 // Input inside canvas windows at any zoom: pointer events land under the
 // cursor, and the focused window gets the keyboard.
@@ -73,13 +74,13 @@ async function lookAt(page: Page, z: number) {
 
 async function openProbe(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await mockBridge(page);
   await page.goto("/");
   await dropFile(page, "probe.wbn", probeBundle());
   await expect(homeIcon(page, "Probe")).toBeVisible();
-  const menu = await openMenu(page);
-  await menu.getByRole("menuitem", { name: "Layout: Tabs" }).click();
+  await useCanvasLayout(page);
   await settle(page);
-  await goHome(page);
+  await openLauncher(page);
   await homeIcon(page, "Probe").click();
   await expect(page.locator(`${FRAME}.loaded`)).toBeVisible({ timeout: 15_000 });
   await settle(page);
@@ -109,9 +110,14 @@ for (const z of [0.5, 1.5]) {
 
 test("canvas: the focused window takes the keyboard at 30% zoom", async ({ page }) => {
   await openProbe(page);
+  // A second window (the built-in Terminal) to move focus to and back.
+  await openLauncher(page);
+  await page.locator(".canvas-launcher .home").getByRole("button", { name: "Terminal", exact: true }).click();
+  await expect(win(page, "Terminal")).toBeVisible();
+  await settle(page);
   await lookAt(page, 0.3);
-  // Focus Home, then the app's window again, by their title bars.
-  await win(page, "appOS").locator(".canvas-window-title").click();
+  // Focus the Terminal, then the app's window again, by their title bars.
+  await win(page, "Terminal").locator(".canvas-window-title").click();
   await expect(win(page, "Probe")).not.toHaveClass(/focused/);
   await win(page, "Probe").locator(".canvas-window-title").click();
   await expect(win(page, "Probe")).toHaveClass(/interactive/);
