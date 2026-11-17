@@ -44,8 +44,9 @@ const csp = (apps: string) =>
     "style-src 'self' 'unsafe-inline'",
     // https: for account avatars (Google, GitHub, …); connect-src allows as much.
     "img-src 'self' data: blob: https:",
-    // Install from URL fetches bundles from anywhere over https.
-    `connect-src 'self' https: ${apps}`,
+    // Install from URL fetches bundles from anywhere over https. The voice
+    // capability streams to ElevenLabs' realtime socket (src/lib/capabilities).
+    `connect-src 'self' https: wss://api.elevenlabs.io ${apps}`,
     `frame-src ${apps}`,
     "worker-src 'self' blob:",
     "object-src 'none'",

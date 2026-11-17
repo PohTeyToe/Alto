@@ -44,7 +44,10 @@
       "target": "dir",
       "identity": null,
       "category": "public.app-category.developer-tools",
-      "icon": "build/icon.icns"
+      "icon": "build/icon.icns",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Apps you allow can transcribe what you say."
+      }
     }
   }
 }

@@ -121,6 +121,7 @@ export function HomeMenu({ anchor, onDone }: { anchor: HTMLElement | null; onDon
           canInstall ? void promptInstall() : window.dispatchEvent(new Event(SHOW_IOS_HINT)),
         )}
       {account.status === "signed-out" && item("Sign in with assistant-ui", () => signIn())}
+      {item("Settings", () => navigate("/settings"))}
       {item("Dev", () => navigate("/dev"))}
       {item("Open by URL…", () => window.dispatchEvent(new Event(OPEN_URL)))}
       {/* Older appOS Desktop builds have no View menu to switch layouts. */}

@@ -15,6 +15,7 @@ import { appForLaunch, checkOnOpen } from "../lib/updates";
 import { getGrain, grainTitle, listGrains, onGrainsChanged, updateGrain, type Grain } from "../lib/grains";
 import { isBrowserId, isBuiltinId, isStoreId, isTerminalId } from "../terminal/bridge";
 import { StorePane } from "../store/StorePane";
+import { grantsOf, onPermissionsChanged } from "../lib/permissions";
 import { TerminalPane } from "../terminal/TerminalPane";
 import { BrowserPane } from "../browser/BrowserPane";
 
@@ -106,6 +107,17 @@ function AppPane({ id, active, windowed }: { id: string; active: boolean; window
   const [timing, setTiming] = useState<OpenTiming | null>(null);
   const [identity, setIdentity] = useState<VerifiedSummary | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
+  // The mic is delegated into the frame only once the app has the grant
+  // (src/lib/permissions.ts). A change applies from its next navigation, so
+  // a running app is never reloaded for it; appos.voice needs no delegation.
+  const [mic, setMic] = useState(false);
+  useEffect(() => {
+    if (!app) return;
+    const did = app.bundleId;
+    const load = () => void grantsOf(did).then((g) => setMic(g.microphone === "granted"));
+    load();
+    return onPermissionsChanged(load);
+  }, [app]);
 
   useEffect(() => {
     let appId: string | undefined;
@@ -235,7 +247,7 @@ function AppPane({ id, active, windowed }: { id: string; active: boolean; window
           className={`app-frame${loaded && !error ? " loaded" : ""}`}
           title={app.name}
           // Share links and the like: apps may copy to the clipboard.
-          allow="clipboard-write"
+          allow={mic ? "clipboard-write; microphone" : "clipboard-write"}
         />
       )}
     </div>

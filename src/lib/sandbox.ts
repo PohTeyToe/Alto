@@ -11,17 +11,22 @@ import {
   shareLink,
   signIn,
 } from "./cloud";
-import { newGrain, takeRemoved, type Grain } from "./grains";
+import { newGrain, takeRemoved, updateGrain, type Grain } from "./grains";
 import { compareReleases } from "./swbn/release";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 import { installVerifiedUpdate } from "./updates";
 import { forwardPinch, pinchInPage, readInnerPinch } from "../canvas/pinch";
+import { grantsOf, isCapability, requestPermission } from "./permissions";
+import { serveAi } from "./capabilities/ai";
+import { serveVoice } from "./capabilities/voice";
 
 /** Where each grain was opened from, when it was a share link: sign-in comes back there. */
 export const launchLinks = new Map<string, string>();
 
 /** Asks the shell's router to open a grain (Layout listens). */
 export const OPEN_GRAIN = "appos:open-grain";
+/** Asks the shell's router to open Settings (Layout listens). */
+export const OPEN_SETTINGS = "appos:open-settings";
 
 /** What the appos-cloud SDK in an app's frame asks its shell. */
 async function cloudRequest(app: InstalledApp, grain: Grain | undefined, msg: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -30,7 +35,7 @@ async function cloudRequest(app: InstalledApp, grain: Grain | undefined, msg: Re
   const did = current.bundleId;
   const here = grain?.id ?? app.id;
   // Apps from a URL have no bundle, so no build and no cloud backend.
-  if (current.remote && msg.type !== "appos:hello" && msg.type !== "appos:new-grain") {
+  if (current.remote && msg.type !== "appos:hello" && msg.type !== "appos:new-grain" && msg.type !== "appos:set-title") {
     throw new CloudError("unavailable", "Apps from a URL have no appOS cloud backend.");
   }
   switch (msg.type) {
@@ -59,6 +64,12 @@ async function cloudRequest(app: InstalledApp, grain: Grain | undefined, msg: Re
       const made = await newGrain(current, { signedIn: acct.status === "signed-in" });
       window.dispatchEvent(new CustomEvent(OPEN_GRAIN, { detail: made.id }));
       return { id: made.id, kind: made.kind, ...(made.room ? { room: made.room } : {}) };
+    }
+    case "appos:set-title": {
+      // The app names the file it runs, as a document names itself.
+      const title = typeof msg.title === "string" ? msg.title.replace(/\s+/g, " ").trim().slice(0, 120) : "";
+      if (grain && title) await updateGrain(grain.id, { title });
+      return {};
     }
     case "appos:cloud": {
       const acct = await loadAccount();
@@ -380,8 +391,45 @@ export function launch(
         post({ type: "appos:backend:reply", id: typeof id === "string" ? id : "" });
         break;
       }
+      case "appos:ai":
+      case "appos:voice": {
+        // A shell capability (src/lib/capabilities): a port per call. The
+        // permission check, and its prompt, run on the first request.
+        const port = event.ports[0];
+        if (!port) break;
+        const a = await currentApp();
+        backendPorts.push(
+          data.type === "appos:ai"
+            ? serveAi(port, () => requestPermission(a, "ai"))
+            : serveVoice(port, a.bundleId, () => requestPermission(a, "microphone")),
+        );
+        break;
+      }
+      case "appos:permission": {
+        // { cap, request }: the grant now, or (request) after asking.
+        const msg = event.data as { id?: unknown; cap?: unknown; request?: unknown };
+        const reply = (body: Record<string, unknown>) =>
+          post({ type: "appos:permission:reply", id: typeof msg.id === "string" ? msg.id : "", ...body });
+        if (!isCapability(msg.cap)) {
+          reply({ error: "bad-request", message: "Unknown capability." });
+          break;
+        }
+        const a = await currentApp();
+        const state = msg.request
+          ? (await requestPermission(a, msg.cap)) ? "granted" : "denied"
+          : ((await grantsOf(a.bundleId))[msg.cap] ?? "prompt");
+        reply({ state });
+        break;
+      }
+      case "appos:open-settings": {
+        const msg = event.data as { id?: unknown };
+        window.dispatchEvent(new CustomEvent(OPEN_SETTINGS));
+        post({ type: "appos:open-settings:reply", id: typeof msg.id === "string" ? msg.id : "" });
+        break;
+      }
       case "appos:hello":
       case "appos:new-grain":
+      case "appos:set-title":
       case "appos:cloud":
       case "appos:cloud-token":
       case "appos:share-link":

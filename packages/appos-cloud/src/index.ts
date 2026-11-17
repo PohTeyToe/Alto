@@ -654,6 +654,156 @@ function launchRoom(): { room: string; key: string } | undefined {
   return { room: decodeURIComponent(m[1]), key: m[2] };
 }
 
+
+// --- Shell capabilities: permissions, AI, voice (src/lib/capabilities)
+//
+// The app asks for a capability type; the shell picks the provider the user
+// set up (their own key, a device model, later a gateway), holds the keys
+// and the microphone, and asks the user once per app.
+
+export type Capability = "ai" | "microphone";
+export type PermissionState = "granted" | "denied" | "prompt";
+
+/** A port to the shell for one AI call or voice session. */
+function shellPort(type: string): MessagePort {
+  if (window.parent === window) throw new CloudError("no-shell", "Open this app from appOS.");
+  const ch = new MessageChannel();
+  window.parent.postMessage({ type }, parentOrigin() ?? "*", [ch.port2]);
+  ch.port1.start();
+  return ch.port1;
+}
+
+function postPlain(port: MessagePort, msg: unknown) {
+  try {
+    port.postMessage(msg);
+  } catch {
+    // Functions or class instances in the options: send their JSON form.
+    port.postMessage(JSON.parse(JSON.stringify(msg)));
+  }
+}
+
+const capError = (e: { code?: string; message?: string }) => new CloudError(e.code ?? "error", e.message ?? "The call failed.");
+
+type StreamPart = { type: string; [k: string]: unknown };
+
+/**
+ * A language model the shell serves, in the AI SDK's LanguageModelV4 shape,
+ * so `streamText({ model: appos.ai.model("claude-haiku-5-5"), ... })` works.
+ * The id is a hint: the provider the user set up decides. Errors with code
+ * "not-configured" mean no AI is set up; offer appos.openSettings().
+ */
+function aiModel(modelId = "default") {
+  return {
+    specificationVersion: "v4" as const,
+    provider: "appos",
+    modelId,
+    supportedUrls: {} as Record<string, RegExp[]>,
+    async doGenerate(): Promise<never> {
+      throw new CloudError("unsupported", "appos.ai models stream: use streamText.");
+    },
+    async doStream(options: Record<string, unknown>) {
+      const { abortSignal, headers: _headers, includeRawChunks: _raw, ...rest } = options as Record<string, unknown> & { abortSignal?: AbortSignal };
+      const port = shellPort("appos:ai");
+      const abort = () => {
+        postPlain(port, { op: "abort" });
+        port.close();
+      };
+      abortSignal?.addEventListener("abort", abort, { once: true });
+      const stream = new ReadableStream<StreamPart>({
+        start(controller) {
+          port.onmessage = (e: MessageEvent) => {
+            const d = e.data as { part?: StreamPart; done?: boolean; error?: { code?: string; message?: string } };
+            if (d.part) {
+              const p = d.part;
+              controller.enqueue(p.type === "error" ? { type: "error", error: capError(p.error as { code?: string; message?: string }) } : p);
+            } else if (d.done) {
+              controller.close();
+              port.close();
+            } else if (d.error) {
+              controller.error(capError(d.error));
+              port.close();
+            }
+          };
+          postPlain(port, { op: "stream", model: modelId === "default" ? undefined : modelId, options: rest });
+        },
+        cancel: abort,
+      });
+      return { stream };
+    },
+  };
+}
+
+/** Text deltas for one prompt: `for await (const t of appos.ai.stream({ prompt: "Hi" }))`. */
+async function* aiStream(opts: { prompt: string; system?: string; model?: string; maxOutputTokens?: number }): AsyncGenerator<string> {
+  const { stream } = await aiModel(opts.model).doStream({
+    prompt: [
+      ...(opts.system ? [{ role: "system", content: opts.system }] : []),
+      { role: "user", content: [{ type: "text", text: opts.prompt }] },
+    ],
+    maxOutputTokens: opts.maxOutputTokens ?? 4096,
+  });
+  const reader = stream.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    if (value.type === "text-delta") yield value.delta as string;
+    else if (value.type === "error") throw value.error;
+  }
+}
+
+export type VoiceEvent =
+  | { event: "listening"; provider: string; onDevice: boolean }
+  | { event: "level"; level: number }
+  | { event: "partial"; text: string; start: number }
+  | { event: "final"; text: string; start: number; end: number; speaker?: number }
+  | { event: "error"; code: string; message: string }
+  | { event: "end" };
+
+/**
+ * Live transcription. The shell holds the mic and the provider; the app gets
+ * text. Times are seconds since listening started. Ends with an "end" event
+ * (after an "error" one when it failed).
+ */
+function transcribe(
+  options: { language?: string; keyterms?: string[] },
+  onEvent: (e: VoiceEvent) => void,
+): { stop(): void; ended: Promise<void> } {
+  let port: MessagePort;
+  try {
+    port = shellPort("appos:voice");
+  } catch (e) {
+    const err = e as CloudError;
+    queueMicrotask(() => {
+      onEvent({ event: "error", code: err.code, message: err.message });
+      onEvent({ event: "end" });
+    });
+    return { stop() {}, ended: Promise.resolve() };
+  }
+  const ended = new Promise<void>((resolve) => {
+    port.onmessage = (e: MessageEvent) => {
+      const ev = e.data as VoiceEvent;
+      onEvent(ev);
+      if (ev.event === "end") {
+        port.close();
+        resolve();
+      }
+    };
+  });
+  postPlain(port, { op: "start", options });
+  return { stop: () => postPlain(port, { op: "stop" }), ended };
+}
+
+const permissions = {
+  /** The grant now: "prompt" until the user has answered. */
+  async query(cap: Capability): Promise<PermissionState> {
+    return (await ask<{ state: PermissionState }>("appos:permission", { cap })).state;
+  },
+  /** Asks the user (the shell's prompt) if they never have; the answer is remembered per app. */
+  async request(cap: Capability): Promise<PermissionState> {
+    return (await ask<{ state: PermissionState }>("appos:permission", { cap, request: true }, 10 * 60_000)).state;
+  },
+};
+
 let launched = launchRoom();
 
 export const appos = {
@@ -714,6 +864,19 @@ export const appos = {
   setName(name: string) {
     appName = name;
   },
+  /** Names the file this frame runs, as Home and the tab show it. */
+  async setTitle(title: string): Promise<void> {
+    await ask("appos:set-title", { title });
+  },
+  /** Opens appOS Settings (AI & voice, permissions), e.g. after a "not-configured" error. */
+  async openSettings(): Promise<void> {
+    await ask("appos:open-settings");
+  },
+  permissions,
+  /** Language models through the shell (the "ai" capability). */
+  ai: { model: aiModel, stream: aiStream },
+  /** Live transcription through the shell (the "microphone" capability). */
+  voice: { transcribe },
 };
 
 export default appos;

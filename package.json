@@ -34,6 +34,7 @@
     "desktop:release": "pnpm -C apps/desktop install && pnpm -C apps/desktop release"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "4.0.78",
     "@assistant-ui/tap": "0.9.24",
     "@statewire/cloudflare": "0.7.0",
     "@xterm/addon-fit": "0.11.0",

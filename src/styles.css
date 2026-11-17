@@ -1654,3 +1654,103 @@ button.app-icon {
   outline: none;
   border-color: var(--muted);
 }
+
+/* Settings */
+
+.settings h1 {
+  margin: 0 0 24px;
+  font-size: 22px;
+}
+
+.settings section {
+  margin: 0 0 32px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.settings h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.settings h3 {
+  margin: 16px 0 6px;
+  font-size: 13px;
+}
+
+.settings-hint {
+  margin: 4px 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.settings-row,
+.grant-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.settings-row {
+  margin-top: 12px;
+}
+
+.settings-key .settings-hint {
+  margin-top: 2px;
+}
+
+.settings-saved {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.settings-saved input,
+.settings-row select {
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  min-width: 0;
+  width: min(260px, 50vw);
+}
+
+.settings-row select {
+  width: auto;
+}
+
+.grant-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grant-list li + li {
+  margin-top: 6px;
+}
+
+.grant-list .settings-hint {
+  margin: 0;
+}
+
+/* Permission prompt */
+
+.permission-prompt h2 {
+  font-size: 15px;
+}
+
+.permission-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.permission-actions button:first-child {
+  margin-right: 0;
+}

@@ -3,6 +3,7 @@ import { AppIcon } from "./AppIcon";
 import { appFileName, downloadApp, publisherLabel, sourceLabel, type AppSummary } from "../lib/apps";
 import { sandboxOrigin } from "../lib/sandbox";
 import { releaseLabel } from "../lib/swbn/release";
+import { GrantList, useGrants } from "../pages/Settings";
 import type { UpdateMode } from "../lib/swbn/updates";
 import {
   channelOptions,
@@ -90,6 +91,7 @@ export function AppInfo({ app, onClose }: { app: AppSummary; onClose: () => void
         </dd>
       </dl>
       {takesUpdates(app) && <AppUpdates app={app} />}
+      <AppPermissions did={app.bundleId} />
       <form method="dialog" className="app-info-actions">
         {app.remote ? (
           <span />
@@ -101,6 +103,18 @@ export function AppInfo({ app, onClose }: { app: AppSummary; onClose: () => void
         <button className="ghost">Done</button>
       </form>
     </dialog>
+  );
+}
+
+/** What the app may use beyond its sandbox (src/lib/permissions.ts), when it ever asked. */
+function AppPermissions({ did }: { did: string }) {
+  const grants = useGrants()[did];
+  if (!grants) return null;
+  return (
+    <section className="app-updates" aria-label="Permissions">
+      <h3>Permissions</h3>
+      <GrantList did={did} grants={grants} />
+    </section>
   );
 }
 

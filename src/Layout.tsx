@@ -7,7 +7,8 @@ import { DropToInstall } from "./components/DropToInstall";
 import { PwaPrompts } from "./components/PwaPrompts";
 import { closeTab, lastUsedTab, reorderTabs, useTabInfo, useTabs } from "./lib/tabs";
 import { HomeTab } from "./components/HomeTab";
-import { OPEN_GRAIN } from "./lib/sandbox";
+import { OPEN_GRAIN, OPEN_SETTINGS } from "./lib/sandbox";
+import { PermissionPrompts } from "./components/PermissionPrompts";
 import { AppHost, activeAppId } from "./pages/AppView";
 import { Canvas } from "./canvas/Canvas";
 import { useLayoutMode } from "./canvas/layoutMode";
@@ -26,7 +27,13 @@ export function Layout() {
   useEffect(() => {
     const open = (e: Event) => navigate(`/apps/${(e as CustomEvent<string>).detail}`);
     window.addEventListener(OPEN_GRAIN, open);
-    return () => window.removeEventListener(OPEN_GRAIN, open);
+    // An app's "Set up AI" button (appos.openSettings()).
+    const settings = () => navigate("/settings");
+    window.addEventListener(OPEN_SETTINGS, settings);
+    return () => {
+      window.removeEventListener(OPEN_GRAIN, open);
+      window.removeEventListener(OPEN_SETTINGS, settings);
+    };
   }, [navigate]);
   return (
     <div className="shell">
@@ -51,6 +58,7 @@ export function Layout() {
       )}
       <DropToInstall />
       <PwaPrompts />
+      <PermissionPrompts />
       <AgentBridge />
     </div>
   );

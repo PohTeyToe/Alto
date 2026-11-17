@@ -890,6 +890,13 @@ app.whenReady().then(() => {
     })();
     const shellOnly = ["clipboard-read", "clipboard-sanitized-write"];
     if (shellOnly.includes(permission)) return cb(origin === SHELL_ORIGIN && ours.has(wc.id));
+    // The microphone, never the camera: the shell's voice capability, or an
+    // app frame the shell delegated it to (allow="microphone", only after
+    // the user granted it in appOS's own prompt; src/lib/permissions.ts).
+    if (permission === "media") {
+      const types = details.mediaTypes ?? [];
+      return cb(ours.has(wc.id) && types.length > 0 && types.every((t) => t === "audio"));
+    }
     cb(["notifications", "fullscreen"].includes(permission));
   });
   const win = createWindow();
