@@ -28,6 +28,8 @@
     "riff:dev": "pnpm -C apps/riff dev",
     "riff:typecheck": "pnpm -C apps/riff typecheck",
     "riff:publish": "node scripts/riff-publish.mjs",
+    "markdown:dev": "vite -c apps/markdown/vite.config.ts",
+    "markdown:publish": "node scripts/markdown-publish.mjs",
     "test:cloud": "playwright test -c playwright.cloud.config.ts",
     "desktop:install": "pnpm -C apps/desktop install",
     "desktop:dev": "pnpm -C apps/desktop install && pnpm -C apps/desktop dev",

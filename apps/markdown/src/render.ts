@@ -1,0 +1,72 @@
+// GitHub-flavored Markdown to HTML. Documents can come from links, so raw
+// HTML shows as text and only http(s), mailto and #anchor links stay links.
+import { Marked, type Token, type Tokens } from "marked";
+
+const escape = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const SAFE_LINK = /^(https?:|mailto:|#)/i;
+const SAFE_IMAGE = /^(https:|data:image\/(png|gif|jpeg|webp);)/i;
+
+const slug = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/<[^>]+>/g, "")
+    .replace(/&[a-z#0-9]+;/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "") || "section";
+
+export function render(source: string): string {
+  const ids = new Map<string, number>();
+  const md = new Marked({
+    gfm: true,
+    renderer: {
+      html({ text }) {
+        return escape(text);
+      },
+      heading({ tokens, depth }) {
+        const inner = this.parser.parseInline(tokens);
+        const base = slug(inner);
+        const n = ids.get(base) ?? 0;
+        ids.set(base, n + 1);
+        const id = n ? `${base}-${n}` : base;
+        return `<h${depth} id="${id}">${inner}</h${depth}>\n`;
+      },
+      link({ href, title, tokens }) {
+        const inner = this.parser.parseInline(tokens);
+        if (!SAFE_LINK.test(href)) return inner;
+        const external = !href.startsWith("#");
+        return `<a href="${escape(href)}"${title ? ` title="${escape(title)}"` : ""}${external ? ' target="_blank" rel="noreferrer"' : ""}>${inner}</a>`;
+      },
+      image({ href, title, text }) {
+        if (!SAFE_IMAGE.test(href)) return escape(text);
+        return `<img src="${escape(href)}" alt="${escape(text)}"${title ? ` title="${escape(title)}"` : ""} loading="lazy">`;
+      },
+      table(token) {
+        // The default table, in a box that scrolls sideways on narrow screens.
+        const header = token.header.map((c) => this.tablecell(c)).join("");
+        const rows = token.rows.map((r) => `<tr>${r.map((c) => this.tablecell(c)).join("")}</tr>`).join("");
+        return `<div class="table"><table><thead><tr>${header}</tr></thead>${rows ? `<tbody>${rows}</tbody>` : ""}</table></div>\n`;
+      },
+    },
+  });
+  return md.parse(source, { async: false });
+}
+
+/** The document's title: its first H1 as plain text, if it has one. */
+export function titleOf(source: string): string | undefined {
+  const h1 = new Marked({ gfm: true }).lexer(source).find((t): t is Tokens.Heading => t.type === "heading" && t.depth === 1);
+  const title = h1 && plain(h1.tokens).replace(/\s+/g, " ").trim();
+  return title || undefined;
+}
+
+function plain(tokens: Token[]): string {
+  return tokens
+    .map((t) => ("tokens" in t && t.tokens ? plain(t.tokens) : "text" in t ? String(t.text) : ""))
+    .join("")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}

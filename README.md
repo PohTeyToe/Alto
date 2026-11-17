@@ -133,6 +133,24 @@ App Store's copy: commit it and push to main. Store installs update from
 only; the dashboard fetches its own origin's feeds with the sign-in). Riff
 needs the person's own Anthropic key in Settings → AI & voice.
 
+## Markdown
+
+`apps/markdown` (did:web:appos.assistant-ui.workers.dev:apps:markdown, DID
+document `public/apps/markdown/did.json`) is a Markdown viewer and editor:
+each file is one document, kept in the app origin's IndexedDB under the
+grain id, titled by its first H1. New makes a file; Import or a dropped .md
+fills an empty one, else opens as a new file; Copy link makes a file link.
+Install: `https://appos.assistant-ui.workers.dev/?install=/apps/markdown/markdown.swbn`.
+Release: `pnpm markdown:publish` signs the next build into
+`public/apps/markdown/` with `~/.config/appos/keys/appos-markdown.pem`
+(nomOS secret `APPOS_MARKDOWN_KEY`); commit and push.
+
+File links, `/a/<app DID>/<name>#d=<data>`, carry a local file in the link:
+opening one makes this device's file for `<name>` (or reopens it, in Recent)
+and the app reads `<data>` with `appos.launchData()` (`src/pages/ShareOpen.tsx`).
+The fragment never reaches a server. Markdown's data is the text, deflated
+and base64url; its name is a hash of the text.
+
 ## Shared frames
 
 A frame on the canvas (a rectangle around windows) can be shared: right-click
