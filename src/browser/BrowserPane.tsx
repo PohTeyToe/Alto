@@ -195,7 +195,10 @@ export function BrowserPane({ id, active, windowed }: { id: string; active: bool
         if (isMoving && now - movedAt < SETTLE_MS) return;
         if (key !== last || !isLive || isMoving) {
           const focus = !isLive && document.activeElement !== address.current;
-          bridge.place(id, { visible: true, x: r.left, y: r.top, width: r.width, height: r.height, zoom, focus, pinch: windowedRef.current });
+          // A canvas window rounds its bottom corners: the view follows them.
+          const win = windowedRef.current ? el.closest<HTMLElement>(".canvas-window") : null;
+          const radius = win ? (parseFloat(getComputedStyle(win).borderBottomRightRadius) || 0) * zoom : 0;
+          bridge.place(id, { visible: true, x: r.left, y: r.top, width: r.width, height: r.height, zoom, focus, pinch: windowedRef.current, radius });
           last = key;
         }
         if (!isLive) {
@@ -329,7 +332,13 @@ export function BrowserPane({ id, active, windowed }: { id: string; active: bool
           }}
         />
       </form>
-      <div className="browser-view" ref={view} data-live={(live && !moving) || undefined} data-moving={moving || undefined}>
+      <div
+        className="browser-view"
+        ref={view}
+        data-live={(live && !moving) || undefined}
+        data-moving={moving || undefined}
+        style={state?.background ? { background: state.background } : undefined}
+      >
         {error ? (
           <div className="app-message" role="alert">
             <h2>Browser can't open</h2>

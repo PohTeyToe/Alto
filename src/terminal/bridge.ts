@@ -49,6 +49,8 @@ export interface BrowserState {
   canGoBack: boolean;
   canGoForward: boolean;
   loading: boolean;
+  /** The page's background colour (CSS), once read; missing in older builds. */
+  background?: string | null;
 }
 
 /** Where a Browser pane is on the shell page (CSS px), and the canvas zoom. */
@@ -63,6 +65,8 @@ export interface BrowserPlace {
   focus?: boolean;
   /** A canvas window: the page's pinches zoom the canvas (onPinch). */
   pinch?: boolean;
+  /** The pane's corner radius on screen (CSS px), to clip the view to. */
+  radius?: number;
 }
 
 export interface DesktopBridge {

@@ -87,6 +87,11 @@ test("canvas: a moving Browser window hides its live view and shows a still, the
   expect(p.y!).toBeCloseTo(view.y, 0);
   expect(p.width!).toBeCloseTo(view.width, 0);
   expect(p.height!).toBeCloseTo(view.height, 0);
+  // The window's rounded bottom corners, for main to clip the view to.
+  expect(p.radius!).toBeGreaterThan(0);
+  // Behind the view: the theme surface (not a hard-coded white) until the page's colour is known.
+  const bgs = await pane.evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el.parentElement!).backgroundColor]);
+  expect(bgs[0]).toBe(bgs[1]);
   // One hide per gesture, not one per frame: bounds go out only once still.
   const places = await page.evaluate((id) => window.__desktop.browser.places.filter((p) => p.id === id), id);
   const hides = places.filter((p) => !p.visible).length;

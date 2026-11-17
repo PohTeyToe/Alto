@@ -23,6 +23,7 @@
 // through the same trusted() check as terminals.
 
 const { app, BrowserWindow, Menu, WebContentsView, dialog, ipcMain, nativeTheme, session, shell } = require("electron");
+const { viewBounds } = require("./view-bounds.cjs");
 const os = require("node:os");
 const path = require("node:path");
 
@@ -294,7 +295,40 @@ function browserState(id) {
     canGoBack: wc.navigationHistory.canGoBack(),
     canGoForward: wc.navigationHistory.canGoForward(),
     loading: wc.isLoading(),
+    background: b.background ?? null,
   };
+}
+
+// The page's own background (body, else html), so the pane behind the view
+// and the view's own base match it instead of showing white at the edges.
+// Transparent pages keep a white base: that's what they're drawn on.
+const PAGE_BG = `(() => {
+  const ok = (c) => c && c !== "transparent" && !/rgba\\([^)]*,\\s*0\\)$/.test(c);
+  const b = document.body && getComputedStyle(document.body).backgroundColor;
+  const h = getComputedStyle(document.documentElement).backgroundColor;
+  return ok(b) ? b : ok(h) ? h : null;
+})()`;
+
+async function readPageBackground(id) {
+  const b = browsers.get(id);
+  if (!b || b.view.webContents.isDestroyed()) return;
+  let bg = null;
+  try {
+    const v = await b.view.webContents.executeJavaScript(PAGE_BG, false);
+    if (typeof v === "string" && /^rgba?\([\d.,\s%]+\)$/.test(v)) bg = v;
+  } catch {}
+  if (browsers.get(id) !== b || b.view.webContents.isDestroyed()) return;
+  b.view.setBackgroundColor(bg ? cssToHex(bg) : "#ffffff");
+  if (bg !== (b.background ?? null)) {
+    b.background = bg;
+    sendBrowserState(id);
+  }
+}
+
+// "rgb(r, g, b)" / "rgba(r, g, b, a)" to #rrggbb (setBackgroundColor's form).
+function cssToHex(c) {
+  const [r, g, bl] = c.replace(/^rgba?\(|\)$/g, "").split(",").map((v) => Math.max(0, Math.min(255, Math.round(Number(v) || 0))));
+  return "#" + [r, g, bl].map((v) => v.toString(16).padStart(2, "0")).join("");
 }
 
 function sendBrowserState(id) {
@@ -322,7 +356,11 @@ function createBrowser(id, url, win) {
   browsers.set(id, entry);
   const wc = view.webContents;
   // Each new page's preload starts not forwarding: tell it who owns pinch.
-  wc.on("dom-ready", () => wc.send("browser:pinch-mode", entry.pinch));
+  wc.on("dom-ready", () => {
+    wc.send("browser:pinch-mode", entry.pinch);
+    void readPageBackground(id);
+  });
+  wc.on("did-finish-load", () => void readPageBackground(id));
   // Links that open a window: a new Browser window in appOS.
   wc.setWindowOpenHandler(({ url: next }) => {
     const u = webUrl(next);
@@ -415,12 +453,14 @@ ipcMain.on("browser:place", (event, id, place) => {
   }
   const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   const pageZoom = b.win.webContents.getZoomFactor();
-  b.view.setBounds({
-    x: Math.round(n(place.x) * pageZoom),
-    y: Math.round(n(place.y) * pageZoom),
-    width: Math.max(0, Math.round(n(place.width) * pageZoom)),
-    height: Math.max(0, Math.round(n(place.height) * pageZoom)),
-  });
+  // Always covers the pane: no sliver of it at the right or bottom edge.
+  b.view.setBounds(viewBounds(place, pageZoom));
+  // A canvas window's rounded corners: clip the view's square ones.
+  const radius = Math.max(0, Math.round(n(place.radius) * pageZoom));
+  if (radius !== (b.radius ?? 0) && typeof b.view.setBorderRadius === "function") {
+    b.view.setBorderRadius(radius);
+    b.radius = radius;
+  }
   const zoom = Math.min(5, Math.max(0.25, n(place.zoom) || 1));
   if (Math.abs(b.view.webContents.getZoomFactor() - zoom) > 1e-3) b.view.webContents.setZoomFactor(zoom);
   b.view.setVisible(true);
@@ -790,7 +830,7 @@ async function smoke(win) {
       const pane = await win.webContents.executeJavaScript(
         `(() => { const r = document.querySelector('.browser-view').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height, tab: document.querySelector('.canvas-window.focused .canvas-window-name')?.textContent }; })()`,
       );
-      console.log(`[smoke] browser pane ${JSON.stringify(pane)} view ${JSON.stringify(b && { bounds: b.view.getBounds(), visible: b.view.getVisible(), zoom: b.view.webContents.getZoomFactor(), title: b.view.webContents.getTitle() })}`);
+      console.log(`[smoke] browser pane ${JSON.stringify(pane)} view ${JSON.stringify(b && { bounds: b.view.getBounds(), visible: b.view.getVisible(), zoom: b.view.webContents.getZoomFactor(), title: b.view.webContents.getTitle(), background: b.background ?? null, radius: b.radius ?? 0 })}`);
     }
     clearTimeout(timer);
     killAll();

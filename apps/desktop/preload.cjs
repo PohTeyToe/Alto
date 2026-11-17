@@ -68,6 +68,7 @@ if (SHELL_ORIGIN && window.top === window && location.origin === SHELL_ORIGIN) {
           zoom: Number(place?.zoom),
           focus: !!place?.focus,
           pinch: !!place?.pinch,
+          radius: Number(place?.radius) || 0,
         }),
       snapshot: (id) => ipcRenderer.invoke("browser:snapshot", String(id)),
       close: (id) => ipcRenderer.send("browser:close", String(id)),

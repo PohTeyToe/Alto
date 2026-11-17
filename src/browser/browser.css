@@ -70,7 +70,9 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  background: #fff;
+  /* Behind the view's edges and under the still: the page's own colour once
+     known (inline style), else the theme surface. Never a white sliver. */
+  background: var(--bg);
 }
 
 .browser-still {
