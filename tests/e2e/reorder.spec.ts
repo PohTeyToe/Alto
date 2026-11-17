@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
 import { dropFile, iconlessBundle, installByDrop, homeIcon } from "./helpers";
+import { mockBridge } from "./desktop-mock";
 
 // Mid-drag screenshots go to SCREENSHOT_DIR (default test-results/screens).
 const dir = process.env.SCREENSHOT_DIR ?? "test-results/screens";
@@ -68,6 +69,39 @@ test.describe("desktop", () => {
     await dropFile(page, "photos.wbn", iconlessBundle("Photos"));
     await expect(icon(page, "Photos")).toBeVisible();
     expect(await labels(page)).toEqual(["Mail", "Todo", "Notes", "Weather", "Photos"]);
+  });
+
+  test("appOS Desktop: Browser and Terminal move like any app", async ({ page }) => {
+    await mockBridge(page);
+    await installApps(page, ["Notes"]);
+    // Everything but the pinned App Store, in order.
+    const all = () => page.locator('.app-grid > li:not([data-builtin="store"]) .app-label').allTextContents();
+    expect(await all()).toEqual(["Todo", "Notes", "Browser", "Terminal"]);
+    const builtin = (name: string) => page.locator(".home").getByRole("button", { name, exact: true });
+    const at = async (l: ReturnType<typeof builtin>) => {
+      const b = (await l.boundingBox())!;
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    };
+
+    // Terminal to the front, Browser between the apps.
+    for (const [name, target] of [["Terminal", "Todo"], ["Browser", "Notes"]] as const) {
+      const from = await at(builtin(name));
+      const to = await center(page, target);
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(to.x - 20, to.y, { steps: 12 });
+      await page.mouse.up();
+      await settled(page);
+    }
+    expect(await all()).toEqual(["Terminal", "Todo", "Browser", "Notes"]);
+    // Dropping does not open it.
+    await expect(page).toHaveURL(/\/$/);
+    await page.reload();
+    await expect(builtin("Terminal")).toBeVisible();
+    expect(await all()).toEqual(["Terminal", "Todo", "Browser", "Notes"]);
+    // A click still opens it.
+    await builtin("Terminal").click();
+    await expect(page).toHaveURL(/\/apps\/terminal-[0-9a-f]+$/);
   });
 
   test("a click without dragging still opens the app", async ({ page }) => {

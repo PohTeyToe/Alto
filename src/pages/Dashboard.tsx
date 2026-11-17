@@ -132,6 +132,14 @@ const BUILTINS: Builtin[] = [
   },
 ];
 
+const builtinEntryId = (b: Builtin) => `builtin:${b.key}`;
+
+/** Home with every built-in app this build has: ones not placed yet go last. */
+function withBuiltins(home: HomeEntry[], builtins: Builtin[]): HomeEntry[] {
+  const missing = builtins.filter((b) => !home.some((e) => e.id === builtinEntryId(b)));
+  return missing.length ? [...home, ...missing.map((b): HomeEntry => ({ type: "builtin", id: builtinEntryId(b) }))] : home;
+}
+
 /** The built-in apps this desktop build has. */
 function builtinApps(): Builtin[] {
   const bridge = desktop();
@@ -172,7 +180,7 @@ export function Dashboard() {
     onDragStart: closeMenu,
     onReorder: saveOrder,
     // Drop an app onto another to make a folder, or onto a folder to add it.
-    canDropInto: (item) => item.type === "app",
+    canDropInto: (item, target) => item.type === "app" && target.type !== "builtin",
     onDropInto: (item, target) => {
       if (item.type !== "app") return;
       const done = target.type === "folder" ? moveToFolder(item.id, target.id) : makeFolder(item.id, target.id);
@@ -193,7 +201,7 @@ export function Dashboard() {
           if (stale) return;
           setApps(new Map(list.map((a) => [a.id, a])));
           setGrains(all);
-          setEntries(home);
+          setEntries(withBuiltins(home, builtinApps()));
         },
         (e: Error) => setError(e.message),
       );
@@ -233,7 +241,9 @@ export function Dashboard() {
     if (moving) links.current.get(moving.id)?.focus();
   }, [moving, entries]);
 
-  const nameOf = (e: HomeEntry) => (e.type === "folder" ? e.name : (apps.get(e.id)?.name ?? "App"));
+  const builtinOf = (e: HomeEntry) => (e.type === "builtin" ? builtins.find((b) => builtinEntryId(b) === e.id) : undefined);
+  const nameOf = (e: HomeEntry) =>
+    e.type === "folder" ? e.name : e.type === "builtin" ? (builtinOf(e)?.name ?? "App") : (apps.get(e.id)?.name ?? "App");
 
   function startMove(entry: HomeEntry) {
     if (!entries) return;
@@ -350,9 +360,22 @@ export function Dashboard() {
       });
       return;
     }
+    if (entry.type === "builtin") {
+      const b = builtinOf(entry);
+      if (b) setMenu({ label: b.name, x, y, items: builtinMenuItems(b, entry) });
+      return;
+    }
     const app = apps.get(entry.id);
     if (!app) return;
     setMenu({ label: app.name, x, y, items: appMenuItems(app, { onHome: true }) });
+  }
+
+  function builtinMenuItems(b: Builtin, entry: HomeEntry): MenuItem[] {
+    return [
+      { label: "New", run: () => navigate(`/apps/${b.newId()}`) },
+      { label: "Open windows", run: () => setSheet({ kind: "builtin", app: b.key }) },
+      { label: "Move", run: () => startMove(entry) },
+    ];
   }
 
   function appMenuItems(app: AppSummary, { onHome, inFolder }: { onHome: boolean; inFolder?: string }): MenuItem[] {
@@ -435,6 +458,29 @@ export function Dashboard() {
                 </li>
               );
             }
+            if (entry.type === "builtin") {
+              // Only where this build has it (appOS Desktop).
+              const b = builtinOf(entry);
+              if (!b) return null;
+              const open = tabs.filter(b.isOwn).length;
+              return (
+                <li key={entry.id} data-id={entry.id} data-builtin={b.key}>
+                  <button
+                    {...common}
+                    type="button"
+                    aria-label={b.name}
+                    aria-description={open ? `${open} open` : undefined}
+                    onClick={() => {
+                      if (reorder.consumeClick() || moving) return;
+                      openBuiltin(b);
+                    }}
+                  >
+                    <AppIcon name={b.name} icon={b.icon} appKey={b.key} />
+                    <span className="app-label">{b.name}</span>
+                  </button>
+                </li>
+              );
+            }
             const app = apps.get(entry.id);
             if (!app) return null;
             const own = grainsOfApp(app.id);
@@ -482,40 +528,6 @@ export function Dashboard() {
               <span className="app-label">App Store</span>
             </button>
           </li>
-          {builtins.map((b) => {
-            const open = tabs.filter(b.isOwn).length;
-            return (
-              // Built in, so pinned last: not reorderable or foldable.
-              <li key={b.key} data-builtin={b.key}>
-                <button
-                  type="button"
-                  className="app-icon"
-                  aria-label={b.name}
-                  aria-description={open ? `${open} open` : undefined}
-                  onClick={() => {
-                    if (moving) finishMove(true);
-                    openBuiltin(b);
-                  }}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    setMenu({
-                      label: b.name,
-                      x: e.clientX || rect.left + rect.width / 2,
-                      y: e.clientY || rect.bottom,
-                      items: [
-                        { label: "New", run: () => navigate(`/apps/${b.newId()}`) },
-                        { label: "Open windows", run: () => setSheet({ kind: "builtin", app: b.key }) },
-                      ],
-                    });
-                  }}
-                >
-                  <AppIcon name={b.name} icon={b.icon} appKey={b.key} />
-                  <span className="app-label">{b.name}</span>
-                </button>
-              </li>
-            );
-          })}
         </ul>
       )}
       {entries && entries.length === 0 && recent.length === 0 && !hasBuiltins && <p className="home-empty">Drag an app file here.</p>}

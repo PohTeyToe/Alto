@@ -21,7 +21,7 @@ function omit<T>(o: Record<string, T>, key: string): Record<string, T> {
 }
 
 const onHome = (home: HomeEntry[], appId: string) =>
-  home.some((e) => (e.type === "app" ? e.id === appId : e.apps.includes(appId)));
+  home.some((e) => (e.type === "app" ? e.id === appId : e.type === "folder" && e.apps.includes(appId)));
 
 /**
  * The built-in App Store: the apps in public/apps/catalog.json. "Add to Home"

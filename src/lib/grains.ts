@@ -38,7 +38,10 @@ export interface Grain {
 
 export type HomeEntry =
   | { type: "app"; id: string }
-  | { type: "folder"; id: string; name: string; apps: string[] };
+  | { type: "folder"; id: string; name: string; apps: string[] }
+  /** A built-in desktop app (Browser, Terminal: `builtin:<key>`), placed like
+   * any app. Kept where it doesn't exist (the web), just not shown there. */
+  | { type: "builtin"; id: string };
 
 const HOME_KEY = "home-layout";
 const MIGRATED_KEY = "grains-migrated";
@@ -253,7 +256,7 @@ async function savedHome(): Promise<HomeEntry[]> {
 }
 
 const inEntries = (entries: HomeEntry[], appId: string) =>
-  entries.some((e) => (e.type === "app" ? e.id === appId : e.apps.includes(appId)));
+  entries.some((e) => (e.type === "app" ? e.id === appId : e.type === "folder" && e.apps.includes(appId)));
 
 /** Home as saved, without apps that are gone. Apps with a kept grain are always on it. */
 export async function getHome(): Promise<HomeEntry[]> {
@@ -265,6 +268,9 @@ export async function getHome(): Promise<HomeEntry[]> {
   for (const e of saved) {
     if (e.type === "app") {
       if (apps.has(e.id) && !seen.has(e.id)) out.push(e);
+      seen.add(e.id);
+    } else if (e.type === "builtin") {
+      if (!seen.has(e.id)) out.push(e);
       seen.add(e.id);
     } else {
       const inside = e.apps.filter((a) => apps.has(a) && !seen.has(a));
@@ -304,7 +310,7 @@ const without = (entries: HomeEntry[], appId: string): HomeEntry[] =>
 /** Moves an app into a folder, or into a new one (named `name`) when `folderId` is undefined. */
 export async function moveToFolder(appId: string, folderId: string | undefined, name = "Folder"): Promise<string> {
   const home = await getHome();
-  const at = home.findIndex((e) => (e.type === "app" ? e.id === appId : e.apps.includes(appId)));
+  const at = home.findIndex((e) => (e.type === "app" ? e.id === appId : e.type === "folder" && e.apps.includes(appId)));
   let next = without(home, appId);
   const id = folderId ?? `f-${crypto.randomUUID()}`;
   if (folderId) {
@@ -348,4 +354,4 @@ export async function setFolderApps(folderId: string, apps: string[]): Promise<v
   await setHome((await getHome()).map((e) => (e.type === "folder" && e.id === folderId ? { ...e, apps } : e)));
 }
 
-const dropEmpty = (entries: HomeEntry[]) => entries.filter((e) => e.type === "app" || e.apps.length > 0);
+const dropEmpty = (entries: HomeEntry[]) => entries.filter((e) => e.type !== "folder" || e.apps.length > 0);
