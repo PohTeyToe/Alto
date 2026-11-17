@@ -450,12 +450,28 @@ ipcMain.on("browser:pinch", (event, p) => {
   });
 });
 
+/**
+ * A picture of the page for the shell to show while the view is hidden (a
+ * move, a menu): a JPEG data URL at the view's size in points (not device
+ * pixels), which keeps it quick to make and to send. See snapshotBrowser.
+ */
+async function snapshotBrowser(b) {
+  const image = await b.view.webContents.capturePage();
+  if (image.isEmpty()) return null;
+  return encodeSnapshot(image, b.view.getBounds().width);
+}
+
+/** At `width` points wide, as a JPEG data URL. */
+function encodeSnapshot(image, width) {
+  const small = width > 0 && image.getSize().width > width * 1.05 ? image.resize({ width, quality: "good" }) : image;
+  return `data:image/jpeg;base64,${small.toJPEG(82).toString("base64")}`;
+}
+
 ipcMain.handle("browser:snapshot", async (event, id) => {
   const b = browserFor(event, id);
   if (!b) return null;
   try {
-    const image = await b.view.webContents.capturePage();
-    return image.isEmpty() ? null : image.toDataURL();
+    return await snapshotBrowser(b);
   } catch {
     return null;
   }
@@ -600,6 +616,42 @@ async function smokeBrowser(win) {
       await new Promise((r) => setTimeout(r, 100));
     }
     const title = view.webContents.getTitle();
+    // A snapshot (what the pane shows while the view moves): how long it
+    // takes through the bridge, and that it is an image. A hidden window has
+    // no surface to capture, so it shows, fully transparent, meanwhile. With
+    // no display at all (a locked or headless Mac) the capture can't run;
+    // then only the encode is timed, on a page-sized image.
+    win.setOpacity(0);
+    win.showInactive();
+    await new Promise((r) => setTimeout(r, 500));
+    const snap = await win.webContents.executeJavaScript(`(async () => {
+      const times = [];
+      let src = null;
+      for (let i = 0; i < 5; i++) {
+        const t0 = performance.now();
+        src = await window.apposDesktop.browser.snapshot(${JSON.stringify(id)});
+        times.push(Math.round((performance.now() - t0) * 10) / 10);
+      }
+      return { times, kind: src && src.slice(0, 23), bytes: src ? src.length : 0 };
+    })()`);
+    win.hide();
+    win.setOpacity(1);
+    if (!snap.kind) {
+      const { nativeImage } = require("electron");
+      const w = 1800;
+      const h = 1280;
+      // Noise, like a page's detail (flat colour encodes in no time).
+      const crypto = require("node:crypto");
+      const big = nativeImage.createFromBitmap(crypto.randomBytes(w * h * 4), { width: w, height: h });
+      const t0 = performance.now();
+      const url = encodeSnapshot(big, w / 2);
+      snap.encodeOnly = { ms: Math.round((performance.now() - t0) * 10) / 10, bytes: url.length, pngMs: 0 };
+      const t1 = performance.now();
+      big.toDataURL();
+      snap.encodeOnly.pngMs = Math.round((performance.now() - t1) * 10) / 10;
+    }
+    console.log(`[smoke] browser snapshot ${JSON.stringify(snap)}`);
+    const snapped = snap.kind ? snap.kind === "data:image/jpeg;base64," && snap.bytes > 1000 : snap.encodeOnly.bytes > 1000;
     const pageSees = await view.webContents.executeJavaScript(`typeof window.apposDesktop !== "undefined"`);
     const partition = view.webContents.session === session.fromPartition(BROWSER_PARTITION);
     // A pinch over the page (as a canvas window) reaches the shell, in its coordinates.
@@ -625,7 +677,14 @@ async function smokeBrowser(win) {
     const pinched = blocked && !!p && p.id === id && Math.abs(p.clientX - 100) < 2 && Math.abs(p.clientY - 168) < 2;
     await win.webContents.executeJavaScript(`window.apposDesktop.browser.close(${JSON.stringify(id)})`);
     await new Promise((r) => setTimeout(r, 200));
-    return { ok: title === "Example Domain" && !pageSees && partition && pinched && !browsers.has(id), title, pageSees, partition, pinch: p ?? null };
+    return {
+      ok: title === "Example Domain" && !pageSees && partition && pinched && snapped && !browsers.has(id),
+      title,
+      pageSees,
+      partition,
+      snapped,
+      pinch: p ?? null,
+    };
   } catch (e) {
     return { ok: false, why: String(e) };
   }

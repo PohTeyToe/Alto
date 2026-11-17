@@ -89,13 +89,19 @@ over the pane, in their own session (`persist:appos-browser`), so cookies
 and storage stay apart from appOS.
 
 Native views draw above the page and don't take CSS transforms, so the pane
-sends its on-screen rect every frame and the canvas zoom becomes the page's
-zoom factor: the page stays live while you pan or zoom a focused window.
+sends its on-screen rect and the canvas zoom becomes the page's zoom factor.
+They also can't move in sync with the DOM: while the window moves (a drag,
+resize, pan, zoom or minimap jump) the view hides and the pane shows the
+page's latest snapshot, a DOM image that moves with the window, and the view
+comes back in place 120 ms after the window stops. Snapshots are JPEGs at
+the view's size in points, taken ahead (after loads and moves, on a press or
+wheel in the shell, every few seconds while live).
 Otherwise (another tab, an unfocused window, one pushed up under the header,
 under 25% zoom, a menu or dialog open) the view hides and the pane shows a still taken
 as it hid. Closing the tab or window ends the page; a reload reattaches.
-`pnpm desktop:smoke` also loads example.com in a view and checks the page
-can't see the bridge.
+`pnpm desktop:smoke` also loads example.com in a view, checks the page
+can't see the bridge, and times a snapshot (on a locked or headless Mac,
+which can't capture, only the encode).
 
 ## Security
 

@@ -13,6 +13,7 @@ export interface DesktopLog {
     opened: { id: string; url: string | null | undefined }[];
     navigated: { id: string; input: string }[];
     places: ({ id: string } & BrowserPlace)[];
+    snapshots: string[];
     closed: string[];
   };
   /** Layouts the page reported to the View menu (its checkmark). */
@@ -48,7 +49,7 @@ export async function mockBridge(page: Page, { browser = true } = {}) {
       opened: [],
       written: [],
       closed: [],
-      browser: { opened: [], navigated: [], places: [], closed: [] },
+      browser: { opened: [], navigated: [], places: [], snapshots: [], closed: [] },
       layouts: [],
       cwds: {},
       menus: [],
@@ -130,8 +131,10 @@ export async function mockBridge(page: Page, { browser = true } = {}) {
             place(id, place) {
               log.browser.places.push({ id, ...place });
             },
-            async snapshot() {
-              return null;
+            async snapshot(id) {
+              log.browser.snapshots.push(id);
+              // A 1x1 grey pixel.
+              return "data:image/gif;base64,R0lGODlhAQABAIAAAMzMzAAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw==";
             },
             close(id) {
               log.browser.closed.push(id);

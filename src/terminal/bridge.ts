@@ -113,7 +113,7 @@ export interface DesktopBridge {
     navigate(id: string, input: string): void;
     go(id: string, action: "back" | "forward" | "reload" | "stop"): void;
     place(id: string, place: BrowserPlace): void;
-    /** A PNG data URL of the page, for when the live view is hidden. */
+    /** An image data URL of the page, for when the live view is hidden. */
     snapshot(id: string): Promise<string | null>;
     close(id: string): void;
     onState(fn: (id: string, state: BrowserState) => void): () => void;

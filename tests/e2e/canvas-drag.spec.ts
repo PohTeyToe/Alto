@@ -58,28 +58,82 @@ test("canvas: a Terminal window moves by its title bar and resizes by its corner
   await resizeAndMove(page, win);
 });
 
-test("canvas: a Browser window moves by its title bar, its live view following", async ({ page }) => {
+test("canvas: a moving Browser window hides its live view and shows a still, then comes back in place", async ({ page }) => {
   await onCanvas(page);
   await page.locator(".home").getByRole("button", { name: "Browser", exact: true }).click();
   const win = page.locator('.canvas-window[data-window-id^="browser-"]');
   const id = (await win.getAttribute("data-window-id"))!;
   const lastPlace = () => page.evaluate((id) => window.__desktop.browser.places.filter((p) => p.id === id).at(-1), id);
+  const pane = win.locator(".browser-view");
   await expect(win).toHaveClass(/focused/);
   await settle(page);
   await expect.poll(async () => (await lastPlace())?.visible).toBe(true);
-  const start = (await lastPlace())!;
+  await expect(pane).toHaveAttribute("data-live", "true");
+  // A still was taken ahead (the page loaded, or the press on the title bar).
+  await expect.poll(() => page.evaluate((id) => window.__desktop.browser.snapshots.includes(id), id)).toBe(true);
   await resizeAndMove(page, win, async () => {
-    // Mid-drag the native view is already where the pane is.
-    const view = (await win.locator(".browser-view").boundingBox())!;
-    await expect.poll(async () => (await lastPlace())?.visible).toBe(true);
-    await expect.poll(async () => (await lastPlace())!.x!).toBeCloseTo(view.x, 0);
-    expect((await lastPlace())!.x! - start.x!).toBeCloseTo(180, 0);
+    // Mid-drag: the native view is hidden and the pane shows the still, in the DOM.
+    await expect.poll(async () => (await lastPlace())?.visible).toBe(false);
+    await expect(pane).toHaveAttribute("data-moving", "true");
+    await expect(pane.locator("img.browser-still")).toBeVisible();
   });
-  // After the drag the view stays live, with the pane's size and place.
-  const view = (await win.locator(".browser-view").boundingBox())!;
-  await expect.poll(async () => (await lastPlace())!.x!).toBeCloseTo(view.x, 0);
-  expect((await lastPlace())!.width!).toBeCloseTo(view.width, 0);
-  expect((await lastPlace())!.visible).toBe(true);
+  // After the drag settles, the view is live again, with the pane's size and place.
+  await expect.poll(async () => (await lastPlace())?.visible).toBe(true);
+  await expect(pane).toHaveAttribute("data-live", "true");
+  await expect(pane.locator("img.browser-still")).toHaveCount(0);
+  const view = (await pane.boundingBox())!;
+  const p = (await lastPlace())!;
+  expect(p.x!).toBeCloseTo(view.x, 0);
+  expect(p.y!).toBeCloseTo(view.y, 0);
+  expect(p.width!).toBeCloseTo(view.width, 0);
+  expect(p.height!).toBeCloseTo(view.height, 0);
+  // One hide per gesture, not one per frame: bounds go out only once still.
+  const places = await page.evaluate((id) => window.__desktop.browser.places.filter((p) => p.id === id), id);
+  const hides = places.filter((p) => !p.visible).length;
+  expect(hides).toBeLessThanOrEqual(4);
+});
+
+test("canvas: zooming hides the Browser view; the still scales with the window", async ({ page }) => {
+  await onCanvas(page);
+  await page.locator(".home").getByRole("button", { name: "Browser", exact: true }).click();
+  const win = page.locator('.canvas-window[data-window-id^="browser-"]');
+  const id = (await win.getAttribute("data-window-id"))!;
+  const lastPlace = () => page.evaluate((id) => window.__desktop.browser.places.filter((p) => p.id === id).at(-1), id);
+  const pane = win.locator(".browser-view");
+  await settle(page);
+  await expect.poll(async () => (await lastPlace())?.visible).toBe(true);
+  await expect.poll(() => page.evaluate((id) => window.__desktop.browser.snapshots.includes(id), id)).toBe(true);
+  // Watch the pane: each still shown, its size against the pane's.
+  await pane.evaluate((el) => {
+    const seen: { w: number; h: number }[] = [];
+    (window as unknown as { __stills: typeof seen }).__stills = seen;
+    new MutationObserver(() => {
+      const img = el.querySelector("img.browser-still");
+      if (!img) return;
+      const a = img.getBoundingClientRect();
+      const b = el.getBoundingClientRect();
+      seen.push({ w: a.width / b.width, h: a.height / b.height });
+    }).observe(el, { childList: true, subtree: true });
+  });
+  const box = (await pane.boundingBox())!;
+  const hidesBefore = await page.evaluate((id) => window.__desktop.browser.places.filter((p) => p.id === id && !p.visible).length, id);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  // A pinch out (ctrl+wheel), a few steps: the pane stays on screen.
+  await page.keyboard.down("Control");
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 30);
+  await page.keyboard.up("Control");
+  // The view hid, and the still showed at the pane's size (it was taken at
+  // the pane's own CSS size, so it scales with the window).
+  await expect
+    .poll(() => page.evaluate((id) => window.__desktop.browser.places.filter((p) => p.id === id && !p.visible).length, id))
+    .toBeGreaterThan(hidesBefore);
+  const stills = await page.evaluate(() => (window as unknown as { __stills: { w: number; h: number }[] }).__stills);
+  expect(stills.length).toBeGreaterThan(0);
+  expect(stills[0].w).toBeCloseTo(1, 2);
+  expect(stills[0].h).toBeCloseTo(1, 2);
+  await expect.poll(async () => (await lastPlace())?.visible).toBe(true);
+  const z = await zoom(page);
+  expect((await lastPlace())!.zoom!).toBeCloseTo(z, 2);
 });
 
 /** Reloads with the camera at zoom `z`, the window on screen (the store reads it on load). */
