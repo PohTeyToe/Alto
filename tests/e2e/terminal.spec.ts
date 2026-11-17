@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
-import { goHome, installByDrop, openLauncher, openMenu } from "./helpers";
+import { goHome, installByDrop, openLauncher, openMenu, placeWindow } from "./helpers";
 import { mockBridge, useCanvasLayout } from "./desktop-mock";
 
 // The built-in Terminal (src/terminal) is an app on Home inside appOS
@@ -60,6 +60,7 @@ test("terminal: opens as a canvas window, and clicks land on the right cell when
   await expect(page.getByTestId("canvas")).toBeVisible();
   await openLauncher(page);
   await terminalIcon(page).click();
+  await placeWindow(page);
   const win = page.locator('.canvas-window[aria-label="Terminal"]');
   await expect(win).toBeVisible();
   const rows = win.locator(".xterm-rows");
@@ -93,6 +94,7 @@ test("terminal: pinch over a focused terminal window zooms the canvas", async ({
   await expect(page.getByTestId("canvas")).toBeVisible();
   await openLauncher(page);
   await terminalIcon(page).click();
+  await placeWindow(page);
   const win = page.locator('.canvas-window[aria-label="Terminal"]');
   await expect(win).toHaveClass(/interactive/);
   await expect(win.locator(".xterm-rows")).toContainText("hello world foo");

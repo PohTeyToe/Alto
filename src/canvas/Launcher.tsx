@@ -8,8 +8,8 @@ import { PRODUCT_NAME } from "../name";
 
 // Home on the canvas: a launcher over it (Cmd+K or the appOS button), with
 // a search field over Home itself, so apps, folders, built-ins and Recent
-// work exactly as on Home. What it opens becomes a window at the centre of
-// the viewport it was opened over.
+// work exactly as on Home. What it opens isn't placed at once: the canvas
+// arms its place tool, and the window opens where it is drawn.
 
 interface Point {
   x: number;
@@ -17,14 +17,14 @@ interface Point {
 }
 
 let open = false;
-/** Where the next new window goes (world coordinates), and until when. */
-let placement: { at: Point; until: number } | undefined;
+/** How the next new window is placed (world coordinates), and until when. */
+let placement: { at?: Point; draw: boolean; until: number } | undefined;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-/** Opens the launcher; what it opens is centred on `at` (world coordinates). */
-export function openLauncher(at: Point) {
-  placement = { at, until: Date.now() + 60_000 };
+/** Opens the launcher; what it opens is drawn on the canvas. */
+export function openLauncher() {
+  placement = { draw: true, until: Date.now() + 60_000 };
   open = true;
   emit();
 }
@@ -39,14 +39,19 @@ export function closeLauncher() {
 
 /** The next new window (opened right now, not from the launcher) centres on `at`. */
 export function placeNextWindow(at: Point) {
-  placement = { at, until: Date.now() + 1500 };
+  placement = { at, draw: false, until: Date.now() + 1500 };
 }
 
-/** The world point a new window should centre on, once. */
-export function takePlacement(): Point | undefined {
+/** The next new window (opened right now) is drawn on the canvas (App Store's Open). */
+export function drawNextWindow() {
+  placement = { draw: true, until: Date.now() + 1500 };
+}
+
+/** How a new window should be placed, once. */
+export function takePlacement(): { at?: Point; draw: boolean } | undefined {
   const p = placement;
   placement = undefined;
-  return p && p.until > Date.now() ? p.at : undefined;
+  return p && p.until > Date.now() ? p : undefined;
 }
 
 export const useLauncherOpen = () =>

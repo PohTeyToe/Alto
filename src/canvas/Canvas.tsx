@@ -36,6 +36,7 @@ import {
 } from "./store";
 import { CANVAS_PINCH, pinchFactor, type CanvasPinch } from "./pinch";
 import { Launcher, openLauncher, takePlacement } from "./Launcher";
+import { PlaceTool } from "./PlaceTool";
 import { MiniNotes, NoteTools, NotesLayer, notesBounds, startText, useImageInput, useNoteInput, useNoteKeys } from "./Annotations";
 import { getNotes, useNotes, type Note } from "./notes";
 import { DesktopIcons, useFolderDrop } from "./DesktopIcons";
@@ -156,17 +157,36 @@ export function Canvas({ hidden }: { hidden: boolean }) {
     setCamera(fitRect(withTitle(getCanvas().windows[HOME_ID]), size.w, size.h, 32, 1));
   }, [size]);
 
-  // Every tab has a window. A new one is centred where the launcher was
-  // opened (its viewport's centre), else on the viewport's centre, or the
-  // nearest free slot around it.
+  // Every tab has a window. One picked in the launcher (or App Store) is
+  // drawn: the place tool arms, and the window waits for it. Others centre
+  // where they were asked to (a folder icon), else on the viewport's centre,
+  // or the nearest free slot around it. Opening never moves the camera.
   const sizeRef = useRef(size);
   sizeRef.current = size;
+  const hiddenRef = useRef(hidden);
+  hiddenRef.current = hidden;
+  const [placing, setPlacing] = useState<string>();
+  const placingRef = useRef<string>(undefined);
+  const setPlacingNow = (id: string | undefined) => {
+    placingRef.current = id;
+    setPlacing(id);
+  };
   useLayoutEffect(() => {
     pruneWindows(tabs);
+    if (placingRef.current && !tabs.includes(placingRef.current)) setPlacingNow(undefined);
     const current = getCanvas().windows;
     for (const id of tabs) {
-      if (current[id]) continue;
-      const at = takePlacement() ?? viewCentre(getCanvas().camera, sizeRef.current);
+      if (current[id] || id === placingRef.current) continue;
+      const p = takePlacement();
+      if (p?.draw && !hiddenRef.current && sizeRef.current.w) {
+        // A second pick while one waits: the first one is dropped.
+        if (placingRef.current) closeTab(placingRef.current);
+        setPlacingNow(id);
+        continue;
+      }
+      // No camera move to a window that just opened.
+      flownTo.current = id;
+      const at = p?.at ?? viewCentre(getCanvas().camera, sizeRef.current);
       if (!at) {
         const taken = Object.values(getCanvas().windows);
         setWindowRect(id, placeWindow(getCanvas().windows[HOME_ID], taken, NEW_WINDOW.w, NEW_WINDOW.h, TITLE_H + 32));
@@ -177,14 +197,45 @@ export function Canvas({ hidden }: { hidden: boolean }) {
     }
   }, [tabs]);
 
-  const launch = useCallback((screen?: { x: number; y: number }) => {
-    const cam = getCanvas().camera;
-    const s = sizeRef.current;
-    const at = screen
-      ? { x: (screen.x - cam.x) / cam.z, y: (screen.y - cam.y) / cam.z }
-      : (viewCentre(cam, s) ?? { x: 0, y: 0 });
-    openLauncher(at);
+  const launch = useCallback(() => openLauncher(), []);
+
+  // The route before the one a waiting window opened, to go back on cancel.
+  const paths = useRef<{ prev?: string; cur: string }>({ cur: location.pathname });
+  useEffect(() => {
+    if (paths.current.cur !== location.pathname) paths.current = { prev: paths.current.cur, cur: location.pathname };
+  }, [location.pathname]);
+
+  const placeAt = useCallback((r: Rect) => {
+    const id = placingRef.current;
+    if (!id) return;
+    setPlacingNow(undefined);
+    flownTo.current = id;
+    setWindowRect(id, { x: r.x, y: r.y + TITLE_H, w: r.w, h: Math.max(MIN_H, r.h - TITLE_H) });
+    raiseWindow(id);
   }, []);
+  const cancelPlace = useCallback(() => {
+    const id = placingRef.current;
+    if (!id) return;
+    setPlacingNow(undefined);
+    closeTab(id);
+    if (activeAppId(paths.current.cur) === id) {
+      const prev = paths.current.prev;
+      const back = prev && activeAppId(prev) !== id ? prev : "/";
+      // Back to where it was, without a camera move.
+      if (activeAppId(back)) selfNav.current = true;
+      flownTo.current = undefined;
+      navigate(back);
+    }
+  }, [navigate]);
+  // Leaving the canvas (Tabs layout) opens a waiting window the usual way.
+  useEffect(() => {
+    if (hidden && placingRef.current) {
+      const id = placingRef.current;
+      setPlacingNow(undefined);
+      const at = viewCentre(getCanvas().camera, sizeRef.current) ?? { x: 0, y: 0 };
+      setWindowRect(id, placeNear(at, shownWindows(getCanvas().windows).map(withTitle)));
+    }
+  }, [hidden]);
 
   // Cmd+K opens the launcher from anywhere but a window's own input (keys
   // typed in an app frame never reach this page).
@@ -415,7 +466,7 @@ export function Canvas({ hidden }: { hidden: boolean }) {
     if (pointers.current.size === 0) setGesture(false);
   };
 
-  const canInteract = !gesture && !flying;
+  const canInteract = !gesture && !flying && !placing;
   const ordered = tabs.filter((id) => windows[id]);
 
   return (
@@ -499,6 +550,16 @@ export function Canvas({ hidden }: { hidden: boolean }) {
       <Toolbar zoom={camera.z} onZoom={zoomBy} onFitAll={fitAll} />
       <NoteTools bgOpen={bgOpen} onBgOpen={setBgOpen} />
       {size.w > 0 && <Minimap size={size} onJump={(cam) => setCamera(cam)} />}
+      {!hidden && placing && (
+        <PlaceTool
+          key={placing}
+          id={placing}
+          camera={camera}
+          size={{ w: NEW_WINDOW.w, h: NEW_WINDOW.h + TITLE_H }}
+          onPlace={placeAt}
+          onCancel={cancelPlace}
+        />
+      )}
       {!hidden && <Launcher />}
       {!hidden && <ShareLayer camera={camera} viewport={() => viewport.current} focused={focused} />}
       {frameMenu && (

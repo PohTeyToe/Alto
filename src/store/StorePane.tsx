@@ -6,6 +6,7 @@ import { loadCatalog, type CatalogApp } from "../lib/catalog";
 import { getHome, listGrains, onGrainsChanged, sortRecent, type Grain, type HomeEntry } from "../lib/grains";
 import { markOpenStart } from "../lib/sandbox";
 import { setTabInfo } from "../lib/tabs";
+import { drawNextWindow } from "../canvas/Launcher";
 import "./store.css";
 
 interface Local {
@@ -84,6 +85,8 @@ export function StorePane({ id, active, windowed }: { id: string; active: boolea
   function open(app: AppSummary) {
     const g = sortRecent(local.grains.filter((x) => x.app === app.id))[0];
     markOpenStart();
+    // On the canvas, the window opens where it is drawn.
+    drawNextWindow();
     navigate(`/apps/${g?.id ?? app.id}`);
   }
 

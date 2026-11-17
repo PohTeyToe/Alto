@@ -111,6 +111,19 @@ export function iconlessBundle(title: string): Uint8Array {
 }
 
 /** The canvas launcher (Home on the canvas), opened from its appOS button. */
+/**
+ * After a pick in the canvas launcher: the place tool is armed. A click
+ * opens the window at its default size, centred there (default: the
+ * canvas's centre).
+ */
+export async function placeWindow(page: Page, at?: { x: number; y: number }) {
+  const tool = page.getByTestId("place-tool");
+  await expect(tool).toBeVisible();
+  const box = (await page.getByTestId("canvas").boundingBox())!;
+  await page.mouse.click(at?.x ?? box.x + box.width / 2, at?.y ?? box.y + box.height / 2);
+  await expect(tool).toBeHidden();
+}
+
 export async function openLauncher(page: Page) {
   const launcher = page.getByRole("dialog", { name: "Launcher" });
   if (!(await launcher.isVisible())) await page.locator(".canvas-home").click();

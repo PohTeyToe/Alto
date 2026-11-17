@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { homeIcon, installByDrop, openLauncher } from "./helpers";
+import { homeIcon, installByDrop, openLauncher, placeWindow } from "./helpers";
 import { mockBridge, useCanvasLayout } from "./desktop-mock";
 
 // The built-in Terminal and Browser move and resize like any canvas window:
@@ -53,6 +53,7 @@ async function resizeAndMove(page: Page, win: Locator, during?: () => Promise<vo
 test("canvas: a Terminal window moves by its title bar and resizes by its corner", async ({ page }) => {
   await onCanvas(page);
   await page.locator(".home").getByRole("button", { name: "Terminal", exact: true }).click();
+  await placeWindow(page);
   const win = page.locator('.canvas-window[aria-label="Terminal"]');
   await expect(win.locator(".xterm-rows")).toContainText("hello world foo");
   await resizeAndMove(page, win);
@@ -61,6 +62,7 @@ test("canvas: a Terminal window moves by its title bar and resizes by its corner
 test("canvas: a moving Browser window hides its live view and shows a still, then comes back in place", async ({ page }) => {
   await onCanvas(page);
   await page.locator(".home").getByRole("button", { name: "Browser", exact: true }).click();
+  await placeWindow(page);
   const win = page.locator('.canvas-window[data-window-id^="browser-"]');
   const id = (await win.getAttribute("data-window-id"))!;
   const lastPlace = () => page.evaluate((id) => window.__desktop.browser.places.filter((p) => p.id === id).at(-1), id);
@@ -101,6 +103,7 @@ test("canvas: a moving Browser window hides its live view and shows a still, the
 test("canvas: zooming hides the Browser view; the still scales with the window", async ({ page }) => {
   await onCanvas(page);
   await page.locator(".home").getByRole("button", { name: "Browser", exact: true }).click();
+  await placeWindow(page);
   const win = page.locator('.canvas-window[data-window-id^="browser-"]');
   const id = (await win.getAttribute("data-window-id"))!;
   const lastPlace = () => page.evaluate((id) => window.__desktop.browser.places.filter((p) => p.id === id).at(-1), id);
@@ -193,6 +196,7 @@ for (const z of [0.5, 1, 1.5]) {
       await openLauncher(page);
       if (name === "Todo") await homeIcon(page, name).click();
       else await page.locator(".home").getByRole("button", { name, exact: true }).click();
+      await placeWindow(page);
       await settle(page);
       await atZoom(page, z);
       const win = page.locator(".canvas-window");

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { join, resolve } from "node:path";
-import { dropFile, homeIcon, iconlessBundle, installByDrop, openLauncher } from "./helpers";
+import { dropFile, homeIcon, iconlessBundle, installByDrop, openLauncher, placeWindow } from "./helpers";
 import { mockBridge, useCanvasLayout } from "./desktop-mock";
 
 // Notes on the canvas (src/canvas/Annotations.tsx): text, pen, rectangles
@@ -80,6 +80,7 @@ async function setup(page: Page) {
   await settle(page);
   await openLauncher(page);
   await homeIcon(page, "Todo").click();
+  await placeWindow(page);
   await expect(win(page, "Todo").locator("iframe.app-frame.loaded")).toBeVisible({ timeout: 15_000 });
   await settle(page);
   // Room around the window.
@@ -317,6 +318,7 @@ test("notes: screenshots, light and dark, on the Desk", async ({ page }) => {
     await settle(page);
     await openLauncher(page);
     await homeIcon(page, name).click();
+    await placeWindow(page);
     await expect(win(page, name)).toBeVisible();
   }
   await settle(page);

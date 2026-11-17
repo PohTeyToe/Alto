@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { BundleBuilder } from "wbn";
-import { dropFile, homeIcon, openLauncher } from "./helpers";
+import { dropFile, homeIcon, openLauncher, placeWindow } from "./helpers";
 import { mockBridge, useCanvasLayout } from "./desktop-mock";
 
 // Input inside canvas windows at any zoom: pointer events land under the
@@ -82,6 +82,7 @@ async function openProbe(page: Page) {
   await settle(page);
   await openLauncher(page);
   await homeIcon(page, "Probe").click();
+  await placeWindow(page);
   await expect(page.locator(`${FRAME}.loaded`)).toBeVisible({ timeout: 15_000 });
   await settle(page);
 }
@@ -113,6 +114,9 @@ test("canvas: the focused window takes the keyboard at 30% zoom", async ({ page 
   // A second window (the built-in Terminal) to move focus to and back.
   await openLauncher(page);
   await page.locator(".canvas-launcher .home").getByRole("button", { name: "Terminal", exact: true }).click();
+  // Below and right of the app's window, clear of its title bar.
+  const box = (await page.getByTestId("canvas").boundingBox())!;
+  await placeWindow(page, { x: box.x + box.width / 2 + 400, y: box.y + box.height / 2 + 250 });
   await expect(win(page, "Terminal")).toBeVisible();
   await settle(page);
   await lookAt(page, 0.3);

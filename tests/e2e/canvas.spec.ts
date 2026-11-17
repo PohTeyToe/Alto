@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { join, resolve } from "node:path";
-import { dropFile, homeIcon, iconlessBundle, installByDrop, openLauncher, openMenu } from "./helpers";
+import { dropFile, homeIcon, iconlessBundle, installByDrop, openLauncher, openMenu, placeWindow } from "./helpers";
 import { mockBridge, useCanvasLayout } from "./desktop-mock";
 
 // The canvas layout (src/canvas): open apps as windows on a zoomable plane,
@@ -50,11 +50,20 @@ async function useCanvas(page: Page) {
   await settle(page);
 }
 
-async function openOnCanvas(page: Page, name: string) {
+/** Opens `name` from the launcher: a click places it, or it is drawn from `rect` (screen px). */
+async function openOnCanvas(page: Page, name: string, rect?: { x: number; y: number; w: number; h: number }) {
   await settle(page);
   await openLauncher(page);
   await homeIcon(page, name).click();
   await expect(page.getByRole("dialog", { name: "Launcher" })).toBeHidden();
+  if (!rect) await placeWindow(page);
+  else {
+    await expect(page.getByTestId("place-tool")).toBeVisible();
+    await page.mouse.move(rect.x, rect.y);
+    await page.mouse.down();
+    await page.mouse.move(rect.x + rect.w, rect.y + rect.h, { steps: 4 });
+    await page.mouse.up();
+  }
   await expect(win(page, name)).toBeVisible();
   await expect(win(page, name).locator("iframe.app-frame.loaded")).toBeVisible({ timeout: 15_000 });
   await settle(page);
@@ -139,7 +148,11 @@ test("canvas: keys and fit, with screenshots", async ({ page }) => {
   await dropFile(page, "notes.wbn", iconlessBundle("Notes"));
   await expect(homeIcon(page, "Notes")).toBeVisible();
   await useCanvas(page);
-  for (const name of ["Todo", "Draw", "Notes"]) await openOnCanvas(page, name);
+  // Drawn side by side.
+  const vp0 = (await page.getByTestId("canvas").boundingBox())!;
+  for (const [i, name] of ["Todo", "Draw", "Notes"].entries()) {
+    await openOnCanvas(page, name, { x: vp0.x + 60 + i * 460, y: vp0.y + 200, w: 400, h: 320 });
+  }
   await expect(page.locator(".canvas-window")).toHaveCount(3);
 
   // 0 fits every window.
@@ -200,6 +213,7 @@ test("canvas: the launcher searches Home, opens at the viewport centre, and keys
   await expect(homeIcon(page, "Draw")).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(launcher).toBeHidden();
+  await placeWindow(page);
   await expect(win(page, "Draw").locator("iframe.app-frame.loaded")).toBeVisible({ timeout: 15_000 });
   // Centred on where the viewport was.
   await settle(page);
@@ -230,6 +244,61 @@ test("canvas: the launcher searches Home, opens at the viewport centre, and keys
   await openLauncher(page);
   await launcher.getByRole("button", { name: "appOS menu" }).click();
   await expect(page.getByRole("menu", { name: "appOS" }).getByRole("menuitem", { name: "Dev" })).toBeVisible();
+});
+
+test("canvas: a pick is drawn where it goes; a click opens it at its default size; the view stays", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockBridge(page);
+  await page.goto("/");
+  await installByDrop(page);
+  await useCanvas(page);
+  const cam = await camera(page);
+  const vp = (await page.getByTestId("canvas").boundingBox())!;
+  const tool = page.getByTestId("place-tool");
+
+  // Escape cancels: no window, no tab.
+  await openLauncher(page);
+  await homeIcon(page, "Todo").click();
+  await expect(tool).toBeVisible();
+  await expect(tool.getByRole("status")).toContainText("Draw where Todo should go");
+  await page.keyboard.press("Escape");
+  await expect(tool).toBeHidden();
+  await expect(page.locator(".canvas-window")).toHaveCount(0);
+  await expect(page).not.toHaveURL(/\/apps\//);
+
+  // Drag: the window fills the drawn rect (title bar included).
+  await openLauncher(page);
+  await homeIcon(page, "Todo").click();
+  const a = { x: vp.x + 300, y: vp.y + 200 };
+  const b = { x: a.x + 520, y: a.y + 360 };
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 6 });
+  await expect(page.getByTestId("place-preview")).toContainText("Todo");
+  await page.screenshot({ path: join(dir, "canvas-place-drawing.png") });
+  await page.mouse.up();
+  await expect(tool).toBeHidden();
+  const todo = win(page, "Todo");
+  await expect(todo.locator("iframe.app-frame.loaded")).toBeVisible({ timeout: 15_000 });
+  const title = (await todo.locator(".canvas-window-title").boundingBox())!;
+  const body = (await todo.boundingBox())!;
+  expect(Math.abs(body.x - a.x)).toBeLessThan(2);
+  expect(Math.abs(body.x + body.width - b.x)).toBeLessThan(2);
+  expect(Math.abs(title.y - a.y)).toBeLessThan(2);
+  expect(Math.abs(body.y + body.height - b.y)).toBeLessThan(2);
+  expect(await camera(page)).toEqual(cam);
+
+  // A click: the default size, centred on it.
+  await openLauncher(page);
+  await page.locator(".canvas-launcher .home").getByRole("button", { name: "Terminal", exact: true }).click();
+  const at = { x: vp.x + vp.width - 500, y: vp.y + vp.height / 2 };
+  await placeWindow(page, at);
+  const term = win(page, "Terminal");
+  await expect(term).toBeVisible();
+  const tb = (await term.boundingBox())!;
+  expect(tb.width).toBeCloseTo(900 * cam.z, 0);
+  expect(Math.abs(tb.x + tb.width / 2 - at.x)).toBeLessThan(2);
+  expect(await camera(page)).toEqual(cam);
 });
 
 test("canvas: the web has tabs only, even with a saved canvas layout", async ({ page }) => {

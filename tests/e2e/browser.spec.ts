@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
-import { goHome, installByDrop, openLauncher, openMenu } from "./helpers";
+import { goHome, installByDrop, openLauncher, openMenu, placeWindow } from "./helpers";
 import { mockBridge, useCanvasLayout } from "./desktop-mock";
 
 // The built-in Browser (src/browser) is an app on Home inside appOS Desktop.
@@ -78,6 +78,7 @@ test("browser: on the canvas the live view follows the window and the zoom", asy
   await expect(page.getByTestId("canvas")).toBeVisible();
   await openLauncher(page);
   await browserIcon(page).click();
+  await placeWindow(page);
   const win = page.locator('.canvas-window[data-window-id^="browser-"]');
   await expect(win).toHaveClass(/focused/);
   await expect(page.getByTestId("canvas-world")).not.toHaveClass(/flying/);
