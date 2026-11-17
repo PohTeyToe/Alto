@@ -4,7 +4,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import "@xterm/xterm/css/xterm.css";
 import { getTabs, setTabInfo } from "../lib/tabs";
-import { desktop } from "./bridge";
+import { desktop, terminalCwd } from "./bridge";
 
 const LIGHT = {
   background: "#ffffff",
@@ -132,7 +132,7 @@ export function TerminalPane({ id, active, windowed }: { id: string; active: boo
     const offExit = bridge.terminal.onExit((tid, code) => tid === id && setExited(code));
     const input = t.onData((d) => bridge.terminal.write(id, d));
     const resize = t.onResize(({ cols, rows }) => bridge.terminal.resize(id, cols, rows));
-    void bridge.terminal.open(id, t.cols, t.rows).then(
+    void bridge.terminal.open(id, t.cols, t.rows, terminalCwd(id)).then(
       (r) => {
         if (disposed) return;
         if (r.replay) t.write(r.replay);

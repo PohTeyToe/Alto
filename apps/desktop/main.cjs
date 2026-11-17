@@ -84,7 +84,97 @@ function shellEnv() {
   return { ...env, TERM: "xterm-256color", COLORTERM: "truecolor", TERM_PROGRAM: "appOS", LANG: env.LANG || "en_US.UTF-8" };
 }
 
-function spawnTerminal(id, cols, rows, owner) {
+// --- Dropped files and folders (canvas icons)
+//
+// The shell page gets a real path only from a drop: the preload asks
+// webUtils for the dropped File's path and reports it here, and main keeps
+// it (in userData, so icons work after a restart). A terminal's cwd and
+// "Reveal in Finder" accept only those paths (a file's folder for a file),
+// and only when they still exist. A path is never run, only used as a cwd.
+
+const fs = require("node:fs");
+/** @type {Set<string> | null} */
+let droppedSet = null;
+const droppedFile = () => path.join(app.getPath("userData"), "dropped-paths.json");
+
+function dropped() {
+  if (droppedSet) return droppedSet;
+  try {
+    const list = JSON.parse(fs.readFileSync(droppedFile(), "utf8"));
+    droppedSet = new Set(Array.isArray(list) ? list.filter((p) => typeof p === "string") : []);
+  } catch {
+    droppedSet = new Set();
+  }
+  return droppedSet;
+}
+
+function addDropped(...paths) {
+  const set = dropped();
+  for (const p of paths) set.add(p);
+  try {
+    fs.writeFileSync(droppedFile(), JSON.stringify([...set].slice(-500)));
+  } catch {
+    // Kept for this run only.
+  }
+}
+
+/** A path from a real drop, as an existing directory, else null. */
+function droppedDir(p) {
+  if (typeof p !== "string" || !path.isAbsolute(p) || !dropped().has(p)) return null;
+  try {
+    return fs.statSync(p).isDirectory() ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+ipcMain.handle("files:dropped", (event, p) => {
+  if (!trusted(event) || typeof p !== "string" || !path.isAbsolute(p)) return null;
+  let st;
+  try {
+    st = fs.statSync(p);
+  } catch {
+    return null;
+  }
+  const dir = st.isDirectory();
+  addDropped(...(dir ? [p] : [p, path.dirname(p)]));
+  return { path: p, name: path.basename(p) || p, dir };
+});
+
+ipcMain.handle("files:menu", (event, p, opts) => {
+  if (!trusted(event) || typeof p !== "string" || !dropped().has(p)) return null;
+  const win = BrowserWindow.fromWebContents(event.sender);
+  return new Promise((resolve) => {
+    let done = false;
+    const pick = (choice) => {
+      if (done) return;
+      done = true;
+      resolve(choice);
+    };
+    const m = Menu.buildFromTemplate([
+      { label: "Open in Terminal", click: () => pick("terminal") },
+      {
+        label: "Reveal in Finder",
+        click: () => {
+          if (fs.existsSync(p)) shell.showItemInFolder(p);
+          pick("reveal");
+        },
+      },
+      { type: "separator" },
+      { label: "Remove from Canvas", click: () => pick("remove") },
+    ]);
+    const x = Number(opts?.x);
+    const y = Number(opts?.y);
+    m.popup({
+      window: win ?? undefined,
+      ...(Number.isFinite(x) && Number.isFinite(y) ? { x: Math.round(x), y: Math.round(y) } : {}),
+      // Clicks can land after the close callback on some platforms.
+      callback: () => setTimeout(() => pick(null), 150),
+    });
+  });
+});
+
+function spawnTerminal(id, cols, rows, owner, cwd) {
   require("./fix-pty.cjs").fixPty();
   const pty = require("node-pty");
   const sh = loginShell();
@@ -92,7 +182,7 @@ function spawnTerminal(id, cols, rows, owner) {
     name: "xterm-256color",
     cols: Math.max(2, cols | 0) || 80,
     rows: Math.max(2, rows | 0) || 24,
-    cwd: os.homedir(),
+    cwd: cwd ?? os.homedir(),
     env: shellEnv(),
   });
   const t = { pty: p, out: "", owner, shell: path.basename(sh) };
@@ -109,14 +199,17 @@ function spawnTerminal(id, cols, rows, owner) {
   return t;
 }
 
-ipcMain.handle("term:open", (event, id, cols, rows) => {
+ipcMain.handle("term:open", (event, id, cols, rows, cwd) => {
   if (!trusted(event) || !validId(id)) throw new Error("Not allowed");
+  // An optional working directory: only a dropped folder that still exists.
+  const dir = cwd == null || cwd === "" ? undefined : droppedDir(cwd);
+  if (dir === null) throw new Error("That folder is no longer available");
   const existing = terminals.get(id);
   if (existing) {
     existing.owner = event.sender;
     return { replay: existing.out, created: false, shell: existing.shell, exited: existing.exited };
   }
-  const t = spawnTerminal(id, cols, rows, event.sender);
+  const t = spawnTerminal(id, cols, rows, event.sender, dir);
   return { replay: "", created: true, shell: t.shell };
 });
 
@@ -538,6 +631,40 @@ async function smokeBrowser(win) {
   }
 }
 
+async function smokeCwd(win) {
+  try {
+    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "appos-smoke-cwd-")));
+    // What the preload reports for a real drop.
+    addDropped(dir);
+    const r = await win.webContents.executeJavaScript(`(async () => {
+      const b = window.apposDesktop;
+      const id = "terminal-5c0e" + Math.floor(Math.random() * 1e6).toString(16).padStart(5, "0");
+      let out = "";
+      const off = b.terminal.onData((tid, d) => { if (tid === id) out += d; });
+      await b.terminal.open(id, 100, 30, ${JSON.stringify(dir)});
+      b.terminal.write(id, "echo appos-pwd:$(pwd):\\r");
+      const want = "appos-pwd:" + ${JSON.stringify(dir)} + ":";
+      const t0 = Date.now();
+      while (!out.includes(want) && Date.now() - t0 < 20000) await new Promise((s) => setTimeout(s, 100));
+      off();
+      b.terminal.close(id);
+      let refused = false;
+      try {
+        await b.terminal.open("terminal-5d0e" + Math.floor(Math.random() * 1e6).toString(16).padStart(5, "0"), 80, 24, "/usr");
+      } catch {
+        refused = true;
+      }
+      // A File the page made has no path: no icon, nothing registered.
+      const madeUp = await b.files.dropped(new File(["x"], "made-up"));
+      return { pwd: out.includes(want), refused, madeUp, tail: out.slice(-160) };
+    })()`);
+    fs.rmSync(dir, { recursive: true, force: true });
+    return { ok: r.pwd && r.refused && r.madeUp === null, ...r };
+  } catch (e) {
+    return { ok: false, why: String(e) };
+  }
+}
+
 /**
  * APPOS_SMOKE=1: load the shell hidden, open a terminal through the real
  * bridge from the page, wait for the shell to print, then quit. Exit 0 on
@@ -571,6 +698,10 @@ async function smoke(win) {
       return { ok: out.includes("appos-smoke-42"), shell: r.shell, origin: location.origin, frameSees, tail: out.slice(-200) };
     })()`);
     console.log(`[smoke] ${JSON.stringify(result)}`);
+    // A terminal in a dropped folder: pwd prints it. A folder never dropped is refused.
+    const cwd = await smokeCwd(win);
+    console.log(`[smoke] cwd ${JSON.stringify(cwd)}`);
+    result.ok = result.ok && cwd.ok;
     // The Browser: a view loads example.com, and the page never sees the bridge.
     const browser = await smokeBrowser(win);
     console.log(`[smoke] browser ${JSON.stringify(browser)}`);

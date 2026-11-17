@@ -24,6 +24,24 @@ export interface TerminalOpen {
   exited?: number | null;
 }
 
+/** A file or folder dropped on the canvas, as main reports it. */
+export interface DroppedPath {
+  path: string;
+  name: string;
+  dir: boolean;
+}
+
+/** Working directories for terminals about to open (from a folder icon). */
+const terminalCwds = new Map<string, string>();
+
+export function setTerminalCwd(id: string, cwd: string) {
+  terminalCwds.set(id, cwd);
+}
+
+export function terminalCwd(id: string): string | undefined {
+  return terminalCwds.get(id);
+}
+
 /** A Browser view's page, as main reports it. */
 export interface BrowserState {
   url: string;
@@ -51,14 +69,28 @@ export interface DesktopBridge {
   version: 1;
   platform: string;
   terminal: {
-    /** Starts the terminal `id` (login shell, home directory), or reattaches to it. */
-    open(id: string, cols: number, rows: number): Promise<TerminalOpen>;
+    /**
+     * Starts the terminal `id` (login shell, in `cwd` or the home directory),
+     * or reattaches to it. `cwd` must be a folder dropped on the canvas
+     * (main checks); older builds ignore it.
+     */
+    open(id: string, cols: number, rows: number, cwd?: string | null): Promise<TerminalOpen>;
     write(id: string, data: string): void;
     resize(id: string, cols: number, rows: number): void;
     /** Ends the shell (closing its window or tab). */
     close(id: string): void;
     onData(fn: (id: string, data: string) => void): () => void;
     onExit(fn: (id: string, code: number | null) => void): () => void;
+  };
+  /**
+   * Files and folders dropped on the canvas (src/canvas/DesktopIcons.tsx).
+   * Missing in older builds.
+   */
+  files?: {
+    /** The dropped File's real path, registered with main; null if it has none. */
+    dropped(file: File): Promise<DroppedPath | null>;
+    /** The icon's native context menu at `at` (CSS px); what was picked. Main reveals in Finder itself. */
+    menu(path: string, at?: { x: number; y: number }): Promise<"terminal" | "reveal" | "remove" | null>;
   };
   /**
    * The menu bar's View → Tabs / Canvas (src/canvas/layoutMode.ts). The

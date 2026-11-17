@@ -4,7 +4,7 @@
 // sandboxed app frames (other origins, never preloaded) cannot reach it.
 // main.cjs checks every call's sender again. See its header comment.
 
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 const arg = process.argv.find((a) => a.startsWith("--appos-shell-origin="));
 const SHELL_ORIGIN = arg ? arg.slice("--appos-shell-origin=".length) : "";
@@ -20,12 +20,28 @@ if (SHELL_ORIGIN && window.top === window && location.origin === SHELL_ORIGIN) {
     version: 1,
     platform: process.platform,
     terminal: {
-      open: (id, cols, rows) => ipcRenderer.invoke("term:open", String(id), Number(cols), Number(rows)),
+      open: (id, cols, rows, cwd) =>
+        ipcRenderer.invoke("term:open", String(id), Number(cols), Number(rows), cwd == null ? null : String(cwd)),
       write: (id, data) => ipcRenderer.send("term:write", String(id), String(data)),
       resize: (id, cols, rows) => ipcRenderer.send("term:resize", String(id), Number(cols), Number(rows)),
       close: (id) => ipcRenderer.send("term:close", String(id)),
       onData: listen("term:data"),
       onExit: listen("term:exit"),
+    },
+    // Files and folders dropped on the canvas: the real path comes from the
+    // File itself (webUtils), never from a string the page makes up; main
+    // remembers it and only ever uses it as a cwd or to reveal it.
+    files: {
+      dropped: (file) => {
+        let p = "";
+        try {
+          p = webUtils.getPathForFile(file);
+        } catch {
+          p = "";
+        }
+        return p ? ipcRenderer.invoke("files:dropped", p) : Promise.resolve(null);
+      },
+      menu: (p, at) => ipcRenderer.invoke("files:menu", String(p), { x: Number(at?.x), y: Number(at?.y) }),
     },
     // View → Tabs / Canvas in the menu bar: main sends the choice, the page
     // reports the current one (for the checkmark).

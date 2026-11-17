@@ -38,10 +38,13 @@ import { CANVAS_PINCH, pinchFactor, type CanvasPinch } from "./pinch";
 import { Launcher, openLauncher, takePlacement } from "./Launcher";
 import { MiniNotes, NoteTools, NotesLayer, notesBounds, startText, useNoteInput, useNoteKeys } from "./Annotations";
 import { getNotes, useNotes, type Note } from "./notes";
+import { DesktopIcons, useFolderDrop } from "./DesktopIcons";
 import "./canvas.css";
 import "./annotate.css";
 
 const NEW_WINDOW = { w: 900, h: 640 };
+const getCamera = () => getCanvas().camera;
+const getViewport = () => document.querySelector<HTMLElement>("[data-testid=canvas]");
 const MIN_W = 280;
 const MIN_H = 180;
 const FLY_MS = 320;
@@ -348,6 +351,7 @@ export function Canvas({ hidden }: { hidden: boolean }) {
   });
   const notePointer = useRef<number>(undefined);
   useNoteKeys(hidden);
+  useFolderDrop(hidden, getViewport, getCamera);
   const { tool, background } = useNotes();
   const [bgOpen, setBgOpen] = useState(false);
 
@@ -435,6 +439,7 @@ export function Canvas({ hidden }: { hidden: boolean }) {
         style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.z})` }}
       >
         <NotesLayer zoom={camera.z} draft={draft} />
+        <DesktopIcons zoom={camera.z} />
         {ordered.map((id) => (
           <CanvasWindow
             key={id}

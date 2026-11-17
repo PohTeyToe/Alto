@@ -10,6 +10,10 @@ export function installFiles(files: File[]) {
   window.dispatchEvent(new CustomEvent<File[]>(INSTALL_FILES, { detail: files }));
 }
 
+/** appOS Desktop's canvas is showing: dropped folders become icons there. */
+const canvasTakesFolders = () =>
+  !!window.apposDesktop?.files && !!document.querySelector("[data-testid=canvas]:not(.hidden)");
+
 function hasFiles(e: DragEvent) {
   return [...(e.dataTransfer?.types ?? [])].includes("Files");
 }
@@ -72,9 +76,11 @@ export function DropToInstall() {
     };
     const onDrop = (e: DragEvent) => {
       if (!hasFiles(e)) return;
-      e.preventDefault();
       depth.current = 0;
       setDragging(false);
+      // Taken already (a folder dropped on the canvas: src/canvas/DesktopIcons.tsx).
+      if (e.defaultPrevented) return;
+      e.preventDefault();
       void install([...(e.dataTransfer?.files ?? [])]);
     };
     const onInstall = (e: Event) => void install((e as CustomEvent<File[]>).detail);
@@ -104,7 +110,7 @@ export function DropToInstall() {
     <>
       {dragging && (
         <div className="drop-overlay" aria-hidden>
-          <span>Drop to install</span>
+          <span>{canvasTakesFolders() ? "Drop a folder to add it, or an app to install it" : "Drop to install"}</span>
         </div>
       )}
       {message && (

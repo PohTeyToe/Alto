@@ -37,6 +37,11 @@ export function closeLauncher() {
   emit();
 }
 
+/** The next new window (opened right now, not from the launcher) centres on `at`. */
+export function placeNextWindow(at: Point) {
+  placement = { at, until: Date.now() + 1500 };
+}
+
 /** The world point a new window should centre on, once. */
 export function takePlacement(): Point | undefined {
   const p = placement;

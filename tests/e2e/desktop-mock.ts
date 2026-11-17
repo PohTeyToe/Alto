@@ -17,6 +17,10 @@ export interface DesktopLog {
   };
   /** Layouts the page reported to the View menu (its checkmark). */
   layouts: string[];
+  /** Each opened terminal's cwd (null: home). */
+  cwds: Record<string, string | null>;
+  /** Paths whose context menu was shown. */
+  menus: string[];
 }
 
 declare global {
@@ -27,6 +31,8 @@ declare global {
     __browserNewWindow: (url: string) => void;
     /** Pick View → Tabs / Canvas in the menu bar. */
     __viewLayout: (mode: "tabs" | "canvas") => void;
+    /** What the next native context menu picks. */
+    __menuChoice: "terminal" | "reveal" | "remove" | null;
   }
 }
 
@@ -44,7 +50,10 @@ export async function mockBridge(page: Page, { browser = true } = {}) {
       closed: [],
       browser: { opened: [], navigated: [], places: [], closed: [] },
       layouts: [],
+      cwds: {},
+      menus: [],
     };
+    window.__menuChoice = "terminal";
     const layoutFns = new Set<(mode: "tabs" | "canvas") => void>();
     window.__viewLayout = (mode) => layoutFns.forEach((fn) => fn(mode));
     const listeners = new Set<(id: string, data: string) => void>();
@@ -73,8 +82,9 @@ export async function mockBridge(page: Page, { browser = true } = {}) {
         },
       },
       terminal: {
-        async open(id) {
+        async open(id, _cols, _rows, cwd) {
           log.opened.push(id);
+          log.cwds[id] = cwd ?? null;
           emit(id, "hello world foo\r\n$ ");
           return { replay: "", created: true, shell: "zsh" };
         },
@@ -92,6 +102,16 @@ export async function mockBridge(page: Page, { browser = true } = {}) {
         },
         onExit() {
           return () => {};
+        },
+      },
+      files: {
+        // A dropped File's "real path": /Users/me/<name>, a folder unless it has an extension.
+        async dropped(file) {
+          return { path: `/Users/me/${file.name}`, name: file.name, dir: !file.name.includes(".") };
+        },
+        async menu(path) {
+          log.menus.push(path);
+          return window.__menuChoice;
         },
       },
       browser: withBrowser

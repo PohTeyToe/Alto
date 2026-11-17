@@ -63,6 +63,12 @@ windows is a frame: moving it moves them. Its last button picks the
 background: Plain, Whiteboard, Paper or Desk. Notes and the background are
 kept in localStorage (`appos:canvas-notes`), like the layout.
 
+Drag a folder from Finder onto the canvas and it becomes an icon there (a
+file works too). Drag it to move it. Double-click it, or right-click → Open
+in Terminal, for a terminal in that folder; the menu also has Reveal in
+Finder and Remove from Canvas. Icons are kept in localStorage
+(`appos:canvas-icons`).
+
 ## Terminal
 
 Terminal is an app on Home (pinned after your apps). With none open it
@@ -110,6 +116,10 @@ reach it:
   `contextIsolation` and the sandbox on in their own partition, may only
   navigate to http(s), and get no permissions but fullscreen. Only the shell
   page can create, move or drive them (same sender check as terminals).
+- A dropped file's path comes from the `File` itself (`webUtils` in the
+  preload), and main remembers it (`dropped-paths.json` in userData). A
+  terminal's cwd must be one of those folders and still exist; anything
+  else is refused. Paths are only ever a cwd or revealed in Finder, never run.
 - `window.open` and links out of the shell open in the default browser;
   from a Browser page they open a new Browser window.
 

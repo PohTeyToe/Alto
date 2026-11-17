@@ -552,3 +552,69 @@
 .canvas-launcher .home-menu {
   z-index: 16;
 }
+
+/* Folders and files dropped on the canvas (DesktopIcons.tsx). */
+.canvas-icons {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+
+.canvas-icon {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 4px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  cursor: default;
+  touch-action: none;
+}
+
+.canvas-icon:focus-visible {
+  outline: none;
+}
+
+.canvas-icon-glyph {
+  flex: none;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.12));
+  border-radius: 6px;
+}
+
+.canvas-icon-name {
+  max-width: 100%;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 15px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.canvas-icon.selected .canvas-icon-glyph {
+  background: rgb(0 0 0 / 0.08);
+}
+
+.canvas-icon.selected .canvas-icon-name {
+  background: #2f7bf5;
+  color: #fff;
+}
+
+@media (prefers-color-scheme: dark) {
+  .canvas-icon.selected .canvas-icon-glyph {
+    background: rgb(255 255 255 / 0.12);
+  }
+}
