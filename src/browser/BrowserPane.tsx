@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getTabs, setTabInfo } from "../lib/tabs";
 import { OPEN_GRAIN } from "../lib/sandbox";
+import { forwardPinch } from "../canvas/pinch";
 import { desktop, newBrowserId, type BrowserState } from "../terminal/bridge";
 import "./browser.css";
 
@@ -64,6 +65,8 @@ export function BrowserPane({ id, active, windowed }: { id: string; active: bool
   const [error, setError] = useState<string | null>(null);
   const activeRef = useRef(active);
   activeRef.current = active;
+  const windowedRef = useRef(!!windowed);
+  windowedRef.current = !!windowed;
 
   const title = state?.title || hostOf(state?.url) || "Browser";
   useEffect(() => {
@@ -145,7 +148,7 @@ export function BrowserPane({ id, active, windowed }: { id: string; active: bool
         const key = [r.left, r.top, r.width, r.height, zoom].map((v) => v.toFixed(2)).join();
         if (key !== last || !isLive) {
           const focus = !isLive && document.activeElement !== address.current;
-          bridge.place(id, { visible: true, x: r.left, y: r.top, width: r.width, height: r.height, zoom, focus });
+          bridge.place(id, { visible: true, x: r.left, y: r.top, width: r.width, height: r.height, zoom, focus, pinch: windowedRef.current });
           last = key;
         }
         if (!isLive) {
@@ -158,7 +161,7 @@ export function BrowserPane({ id, active, windowed }: { id: string; active: bool
         // Keep the live view until the still is ready, so nothing flashes.
         void bridge.snapshot(id).then((png) => {
           if (png) setStill(png);
-          if (!isLive) bridge.place(id, { visible: false });
+          if (!isLive) bridge.place(id, { visible: false, pinch: windowedRef.current });
           if (!stopped) setLive(false);
         });
       }
@@ -169,6 +172,16 @@ export function BrowserPane({ id, active, windowed }: { id: string; active: bool
       cancelAnimationFrame(raf);
     };
   }, [id]);
+
+  // In the canvas, a pinch over the page zooms the canvas (main maps it to
+  // this page's coordinates; src/canvas/pinch.ts).
+  useEffect(() => {
+    if (!windowed) return;
+    return desktop()?.browser?.onPinch?.((bid, p) => {
+      if (bid !== id || !Number.isFinite(p?.clientX) || !Number.isFinite(p?.clientY) || !Number.isFinite(p?.deltaY)) return;
+      forwardPinch({ clientX: p.clientX, clientY: p.clientY, deltaY: p.deltaY, deltaMode: p.deltaMode });
+    });
+  }, [id, windowed]);
 
   const go = (action: "back" | "forward" | "reload" | "stop") => desktop()?.browser?.go(id, action);
   const submit = (e: FormEvent) => {

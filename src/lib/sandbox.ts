@@ -15,6 +15,7 @@ import { newGrain, takeRemoved, type Grain } from "./grains";
 import { compareReleases } from "./swbn/release";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 import { installVerifiedUpdate } from "./updates";
+import { forwardPinch, pinchInPage, readInnerPinch } from "../canvas/pinch";
 
 /** Where each grain was opened from, when it was a share link: sign-in comes back there. */
 export const launchLinks = new Map<string, string>();
@@ -206,6 +207,8 @@ export interface LaunchOptions {
   takeover?: boolean;
   /** The grain (file) this frame runs; the SDK reads it (appos.grain()). */
   grain?: Grain;
+  /** The frame is a canvas window: its pinches zoom the canvas (src/canvas/pinch.ts). */
+  pinchToCanvas?: boolean;
 }
 
 /** Show the frame anyway if the app never reports back. */
@@ -238,7 +241,7 @@ export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
   { onError, onAppLoaded, onHide, onLocation, onIdentity }: LaunchHandlers,
-  { startPath, persist = true, takeover = false, grain }: LaunchOptions = {},
+  { startPath, persist = true, takeover = false, grain, pinchToCanvas = false }: LaunchOptions = {},
 ): () => void {
   const origin = sandboxOrigin(app.key);
   const start = takeOpenStart();
@@ -353,7 +356,15 @@ export function launch(
       }
       case "appos:location":
         if (typeof data.path === "string") onLocation?.(data.path);
+        // A new document's runtime asks nothing; tell it who owns pinch.
+        post({ type: "appos:pinch-mode", forward: pinchToCanvas });
         break;
+      case "appos:pinch": {
+        if (!pinchToCanvas) break;
+        const p = readInnerPinch(data);
+        if (p) forwardPinch(pinchInPage(iframe, p));
+        break;
+      }
       case "appos:backend": {
         // The backend handle: a port the frame made. Its requests carry the
         // token only from here on (src/lib/backend.ts).

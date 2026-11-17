@@ -16,9 +16,10 @@
 //
 // BROWSER. The built-in Browser shows web pages in WebContentsViews laid over
 // the shell page where its pane is. They use their own session partition
-// (BROWSER_PARTITION: cookies and storage apart from the shell), have no
-// preload (so never the bridge), and run with contextIsolation and the
-// sandbox on. Only the shell's main frame can create, move or drive them,
+// (BROWSER_PARTITION: cookies and storage apart from the shell), never get
+// the shell's preload (so never the bridge), and run with contextIsolation
+// and the sandbox on. Their own preload (browser-preload.cjs) exposes
+// nothing; it only sends trackpad pinches to main for the canvas. Only the shell's main frame can create, move or drive them,
 // through the same trusted() check as terminals.
 
 const { app, BrowserWindow, Menu, WebContentsView, dialog, ipcMain, nativeTheme, session, shell } = require("electron");
@@ -151,7 +152,7 @@ ipcMain.on("term:close", (event, id) => {
 // --- Browser
 
 const BROWSER_PARTITION = "persist:appos-browser";
-/** @type {Map<string, { view: Electron.WebContentsView, win: Electron.BrowserWindow }>} */
+/** @type {Map<string, { view: Electron.WebContentsView, win: Electron.BrowserWindow, pinch: boolean }>} */
 const browsers = new Map();
 
 function validBrowserId(id) {
@@ -218,13 +219,17 @@ function createBrowser(id, url, win) {
       nodeIntegrationInSubFrames: false,
       sandbox: true,
       webviewTag: false,
+      preload: path.join(__dirname, "browser-preload.cjs"),
     },
   });
   view.setVisible(false);
   view.setBackgroundColor("#ffffff");
   win.contentView.addChildView(view);
-  browsers.set(id, { view, win });
+  const entry = { view, win, pinch: false };
+  browsers.set(id, entry);
   const wc = view.webContents;
+  // Each new page's preload starts not forwarding: tell it who owns pinch.
+  wc.on("dom-ready", () => wc.send("browser:pinch-mode", entry.pinch));
   // Links that open a window: a new Browser window in appOS.
   wc.setWindowOpenHandler(({ url: next }) => {
     const u = webUrl(next);
@@ -306,6 +311,11 @@ ipcMain.on("browser:go", (event, id, action) => {
 ipcMain.on("browser:place", (event, id, place) => {
   const b = browserFor(event, id);
   if (!b || !place || typeof place !== "object") return;
+  const pinch = place.pinch === true;
+  if (pinch !== b.pinch) {
+    b.pinch = pinch;
+    b.view.webContents.send("browser:pinch-mode", pinch);
+  }
   if (!place.visible) {
     b.view.setVisible(false);
     return;
@@ -322,6 +332,29 @@ ipcMain.on("browser:place", (event, id, place) => {
   if (Math.abs(b.view.webContents.getZoomFactor() - zoom) > 1e-3) b.view.webContents.setZoomFactor(zoom);
   b.view.setVisible(true);
   if (place.focus) b.view.webContents.focus();
+});
+
+// A pinch over a Browser page in the canvas layout (browser-preload.cjs):
+// to the shell, in its page's CSS pixels, for the canvas to zoom at.
+ipcMain.on("browser:pinch", (event, p) => {
+  let hit;
+  for (const [id, b] of browsers) if (b.view.webContents === event.sender) hit = { id, b };
+  if (!hit || event.senderFrame !== event.sender.mainFrame || !hit.b.pinch || hit.b.win.isDestroyed()) return;
+  if (!p || typeof p !== "object") return;
+  const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const x = num(p.x);
+  const y = num(p.y);
+  const deltaY = num(p.deltaY);
+  if (x === null || y === null || deltaY === null || Math.abs(deltaY) > 10000) return;
+  const bounds = hit.b.view.getBounds();
+  const viewZoom = hit.b.view.webContents.getZoomFactor();
+  const pageZoom = hit.b.win.webContents.getZoomFactor() || 1;
+  hit.b.win.webContents.send("browser:pinch", hit.id, {
+    clientX: (bounds.x + x * viewZoom) / pageZoom,
+    clientY: (bounds.y + y * viewZoom) / pageZoom,
+    deltaY,
+    deltaMode: p.deltaMode === 1 ? 1 : 0,
+  });
 });
 
 ipcMain.handle("browser:snapshot", async (event, id) => {
@@ -448,9 +481,30 @@ async function smokeBrowser(win) {
     const title = view.webContents.getTitle();
     const pageSees = await view.webContents.executeJavaScript(`typeof window.apposDesktop !== "undefined"`);
     const partition = view.webContents.session === session.fromPartition(BROWSER_PARTITION);
+    // A pinch over the page (as a canvas window) reaches the shell, in its coordinates.
+    await win.webContents.executeJavaScript(`(() => {
+      window.__smokePinch = [];
+      window.apposDesktop.browser.onPinch((id, p) => window.__smokePinch.push({ id, ...p }));
+      window.apposDesktop.browser.place(${JSON.stringify(id)}, { visible: true, x: 0, y: 48, width: 800, height: 600, zoom: 1, pinch: true });
+    })()`);
+    await new Promise((r) => setTimeout(r, 300));
+    // (A hidden window gets no real input, so the page dispatches the wheel;
+    // the preload's listener sees it the same way.)
+    const blocked = await view.webContents.executeJavaScript(`(() => {
+      const e = new WheelEvent("wheel", { ctrlKey: true, clientX: 100, clientY: 120, deltaY: -40, cancelable: true, bubbles: true });
+      document.dispatchEvent(e);
+      return e.defaultPrevented;
+    })()`);
+    let pinch = [];
+    for (let i = 0; i < 30 && pinch.length === 0; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      pinch = await win.webContents.executeJavaScript(`window.__smokePinch`);
+    }
+    const p = pinch[0];
+    const pinched = blocked && !!p && p.id === id && Math.abs(p.clientX - 100) < 2 && Math.abs(p.clientY - 168) < 2;
     await win.webContents.executeJavaScript(`window.apposDesktop.browser.close(${JSON.stringify(id)})`);
     await new Promise((r) => setTimeout(r, 200));
-    return { ok: title === "Example Domain" && !pageSees && partition && !browsers.has(id), title, pageSees, partition };
+    return { ok: title === "Example Domain" && !pageSees && partition && pinched && !browsers.has(id), title, pageSees, partition, pinch: p ?? null };
   } catch (e) {
     return { ok: false, why: String(e) };
   }

@@ -157,7 +157,7 @@ function AppPane({ id, active, windowed }: { id: string; active: boolean; window
         onHide: () => setLoaded(false),
         onIdentity: setIdentity,
       },
-      { takeover: run, startPath, grain },
+      { takeover: run, startPath, grain, pinchToCanvas: !!windowed },
     );
     // `takeover` is read once per launch; a generation bump starts it.
     // eslint-disable-next-line react-hooks/exhaustive-deps

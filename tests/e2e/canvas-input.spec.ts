@@ -9,11 +9,15 @@ import { dropFile, goHome, homeIcon, openMenu } from "./helpers";
 function probeBundle(): Uint8Array {
   const html = `<!doctype html><title>Probe</title>
 <style>html,body{margin:0;height:100%}#pad{position:fixed;inset:0}#field{position:relative;z-index:1}</style>
-<body><div id="pad"></div><output id="at">none</output><input id="field" aria-label="Field"><script src="/probe.js"></script></body>`;
+<body><div id="pad"></div><output id="at">none</output><input id="field" aria-label="Field"><output id="pinches">0</output><div style="height:4000px"></div><script src="/probe.js"></script></body>`;
   const js = `const at = document.getElementById("at");
 document.getElementById("pad").addEventListener("pointerdown", (e) => {
   at.textContent = Math.round(e.clientX) + "," + Math.round(e.clientY);
-});`;
+});
+const pinches = document.getElementById("pinches");
+addEventListener("wheel", (e) => {
+  if (e.ctrlKey) pinches.textContent = String(Number(pinches.textContent) + 1);
+}, { passive: false });`;
   const b = new BundleBuilder("b2");
   b.addExchange("/", 200, { "content-type": "text/html; charset=utf-8" }, html);
   b.addExchange("/probe.js", 200, { "content-type": "text/javascript" }, js);
@@ -28,6 +32,21 @@ const FRAME = '.canvas-window[aria-label="Probe"] iframe.app-frame';
 async function zoom(page: Page) {
   const t = await world(page).evaluate((el) => (el as HTMLElement).style.transform);
   return Number(/scale\(([-\d.e]+)\)/.exec(t)![1]);
+}
+
+/** The canvas camera, from the world's transform. */
+async function camera(page: Page) {
+  const t = await world(page).evaluate((el) => (el as HTMLElement).style.transform);
+  const m = /translate\(([-\d.e]+)px, ([-\d.e]+)px\) scale\(([-\d.e]+)\)/.exec(t)!;
+  return { x: Number(m[1]), y: Number(m[2]), z: Number(m[3]) };
+}
+
+/** A trackpad pinch as Chrome sends it: wheel events with ctrlKey. */
+async function pinchAt(page: Page, x: number, y: number, deltaY: number, steps = 4) {
+  await page.mouse.move(x, y);
+  await page.keyboard.down("Control");
+  for (let i = 0; i < steps; i++) await page.mouse.wheel(0, deltaY);
+  await page.keyboard.up("Control");
 }
 
 async function settle(page: Page) {
@@ -108,4 +127,66 @@ test("canvas: the focused window takes the keyboard at 30% zoom", async ({ page 
   await page.keyboard.press("=");
   await settle(page);
   expect(await zoom(page)).toBeGreaterThan(0.3);
+});
+
+test("canvas: pinch over a focused app zooms the canvas, anchored under the cursor", async ({ page }) => {
+  await openProbe(page);
+  const vp = await lookAt(page, 1);
+  await expect(win(page, "Probe")).toHaveClass(/interactive/);
+  const x = vp.x + vp.width / 2 + 140;
+  const y = vp.y + vp.height / 2 + 60;
+  const before = await camera(page);
+  // The world point under the cursor.
+  const wx = (x - vp.x - before.x) / before.z;
+  const wy = (y - vp.y - before.y) / before.z;
+
+  // Pinch out (zoom out), then in, each time over the app.
+  for (const [deltaY, grows] of [[10, false], [-10, true]] as const) {
+    const from = await camera(page);
+    // Pinch until it lands (the frame learns it is a canvas window as it loads).
+    await expect
+      .poll(async () => {
+        await pinchAt(page, x, y, deltaY, 2);
+        return (await camera(page)).z !== from.z;
+      })
+      .toBe(true);
+    const after = await camera(page);
+    expect(after.z > from.z).toBe(grows);
+    // Still the same world point under the cursor.
+    expect(vp.x + after.x + wx * after.z).toBeCloseTo(x, 0);
+    expect(vp.y + after.y + wy * after.z).toBeCloseTo(y, 0);
+  }
+  // The app never saw the pinch.
+  await expect(page.frameLocator(FRAME).locator("#pinches")).toHaveText("0");
+});
+
+test("canvas: plain scrolling inside a focused app still scrolls the app", async ({ page }) => {
+  await openProbe(page);
+  const vp = await lookAt(page, 1);
+  await expect(win(page, "Probe")).toHaveClass(/interactive/);
+  const before = await camera(page);
+  await page.mouse.move(vp.x + vp.width / 2, vp.y + vp.height / 2);
+  await page.mouse.wheel(0, 300);
+  const frame = (await (await page.locator(FRAME).elementHandle())!.contentFrame())!;
+  await expect.poll(() => frame.evaluate(() => scrollY)).toBeGreaterThan(0);
+  expect(await camera(page)).toEqual(before);
+});
+
+test("tabs: pinch inside an app goes to the app", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await dropFile(page, "probe.wbn", probeBundle());
+  await homeIcon(page, "Probe").click();
+  const frame = ".app-pane.active iframe.app-frame.loaded";
+  await expect(page.locator(frame)).toBeVisible({ timeout: 15_000 });
+  const box = (await page.locator(frame).boundingBox())!;
+  const probe = page.frameLocator(frame);
+  // The shell has told the frame who owns pinch by now.
+  await expect(probe.locator("#pinches")).toHaveText("0");
+  await expect
+    .poll(async () => {
+      await pinchAt(page, box.x + box.width / 2, box.y + box.height / 2, -10, 1);
+      return Number(await probe.locator("#pinches").textContent());
+    })
+    .toBeGreaterThan(0);
 });

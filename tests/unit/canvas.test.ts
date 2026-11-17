@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bounds, fitRect, overlaps, placeWindow, visibleFraction, zoomAt } from "../../src/canvas/geometry";
+import { pinchFactor, readInnerPinch } from "../../src/canvas/pinch";
 
 describe("canvas geometry", () => {
   it("zooms around a fixed screen point", () => {
@@ -34,5 +35,22 @@ describe("canvas geometry", () => {
     const c = placeWindow(home, [home, a, b], 900, 600, 40);
     expect(c.y).toBeGreaterThan(a.y);
     expect(bounds([home, a, b, c])!.x).toBe(0);
+  });
+});
+
+describe("canvas pinch from frames", () => {
+  it("zooms by the same amount as the canvas's own wheel", () => {
+    expect(pinchFactor({ deltaY: -10 })).toBeCloseTo(Math.exp(0.1));
+    expect(pinchFactor({ deltaY: 1, deltaMode: 1 })).toBeCloseTo(Math.exp(-0.16));
+    expect(pinchFactor({ scale: 1.2 })).toBe(1.2);
+  });
+
+  it("checks what a frame sends", () => {
+    expect(readInnerPinch({ x: 1, y: 2, deltaY: -3, deltaMode: 0 })).toEqual({ x: 1, y: 2, deltaY: -3, deltaMode: 0 });
+    expect(readInnerPinch({ x: 1, y: 2, scale: 1.1 })).toEqual({ x: 1, y: 2, scale: 1.1 });
+    expect(readInnerPinch({ x: "1", y: 2, deltaY: 1 })).toBeNull();
+    expect(readInnerPinch({ x: 1, y: 2, deltaY: Infinity })).toBeNull();
+    expect(readInnerPinch({ x: 1, y: 2, scale: -1 })).toBeNull();
+    expect(readInnerPinch(null)).toBeNull();
   });
 });

@@ -34,6 +34,7 @@ import {
   setWindowRect,
   useCanvas,
 } from "./store";
+import { CANVAS_PINCH, pinchFactor, type CanvasPinch } from "./pinch";
 import "./canvas.css";
 
 const NEW_WINDOW = { w: 900, h: 640 };
@@ -169,26 +170,34 @@ export function Canvas({ hidden }: { hidden: boolean }) {
   );
 
   // Wheel: trackpad scroll pans; pinch (ctrlKey) and Cmd/Ctrl+wheel zoom at
-  // the pointer. A focused Home card scrolls itself.
+  // the pointer, anywhere, even over a focused window. A focused window
+  // scrolls itself. Zoom is caught on the way down, so what is inside a
+  // window (xterm, Home's lists) never takes it. Pinches inside app frames
+  // and Browser views arrive as CANVAS_PINCH (./pinch.ts).
   useEffect(() => {
     const el = viewport.current;
     if (!el || hidden) return;
+    const zoomTo = (p: CanvasPinch) => {
+      stopFlying();
+      const box = el.getBoundingClientRect();
+      setCamera(zoomAt(getCanvas().camera, pinchFactor(p), p.clientX - box.left, p.clientY - box.top));
+    };
+    const onZoomWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      zoomTo({ clientX: e.clientX, clientY: e.clientY, deltaY: e.deltaY, deltaMode: e.deltaMode });
+    };
     const onWheel = (e: WheelEvent) => {
-      const zoom = e.ctrlKey || e.metaKey;
       const target = e.target as Element;
-      if (!zoom && target.closest(".canvas-window.interactive .canvas-window-body")) return;
+      if (target.closest(".canvas-window.interactive .canvas-window-body")) return;
       e.preventDefault();
       stopFlying();
       const cam = getCanvas().camera;
-      const box = el.getBoundingClientRect();
       const line = e.deltaMode === 1 ? 16 : 1;
-      if (zoom) {
-        const factor = Math.exp(-e.deltaY * line * 0.01);
-        setCamera(zoomAt(cam, factor, e.clientX - box.left, e.clientY - box.top));
-      } else {
-        setCamera({ ...cam, x: cam.x - e.deltaX * line, y: cam.y - e.deltaY * line });
-      }
+      setCamera({ ...cam, x: cam.x - e.deltaX * line, y: cam.y - e.deltaY * line });
     };
+    const onInnerPinch = (e: Event) => zoomTo((e as CustomEvent<CanvasPinch>).detail);
     // Safari's trackpad pinch.
     let gestureScale = 1;
     const onGestureStart = (e: Event) => {
@@ -202,10 +211,14 @@ export function Canvas({ hidden }: { hidden: boolean }) {
       setCamera(zoomAt(getCanvas().camera, g.scale / gestureScale, g.clientX - box.left, g.clientY - box.top));
       gestureScale = g.scale;
     };
+    el.addEventListener("wheel", onZoomWheel, { passive: false, capture: true });
     el.addEventListener("wheel", onWheel, { passive: false });
     el.addEventListener("gesturestart", onGestureStart);
     el.addEventListener("gesturechange", onGestureChange);
+    window.addEventListener(CANVAS_PINCH, onInnerPinch);
     return () => {
+      window.removeEventListener(CANVAS_PINCH, onInnerPinch);
+      el.removeEventListener("wheel", onZoomWheel, { capture: true });
       el.removeEventListener("wheel", onWheel);
       el.removeEventListener("gesturestart", onGestureStart);
       el.removeEventListener("gesturechange", onGestureChange);

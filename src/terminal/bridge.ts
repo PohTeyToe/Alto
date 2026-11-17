@@ -43,6 +43,8 @@ export interface BrowserPlace {
   zoom?: number;
   /** Give the page the keyboard. */
   focus?: boolean;
+  /** A canvas window: the page's pinches zoom the canvas (onPinch). */
+  pinch?: boolean;
 }
 
 export interface DesktopBridge {
@@ -75,6 +77,9 @@ export interface DesktopBridge {
     onState(fn: (id: string, state: BrowserState) => void): () => void;
     /** A page opened a window: open it as a new Browser. */
     onNewWindow(fn: (url: string) => void): () => void;
+    /** A pinch over a page placed with `pinch`, in the shell page's CSS px.
+     * Missing in builds from before canvas pinch. */
+    onPinch?(fn: (id: string, pinch: { clientX: number; clientY: number; deltaY: number; deltaMode: number }) => void): () => void;
   };
 }
 

@@ -39,10 +39,12 @@ if (SHELL_ORIGIN && window.top === window && location.origin === SHELL_ORIGIN) {
           height: Number(place?.height),
           zoom: Number(place?.zoom),
           focus: !!place?.focus,
+          pinch: !!place?.pinch,
         }),
       snapshot: (id) => ipcRenderer.invoke("browser:snapshot", String(id)),
       close: (id) => ipcRenderer.send("browser:close", String(id)),
       onState: listen("browser:state"),
+      onPinch: listen("browser:pinch"),
       onNewWindow: (fn) => {
         if (typeof fn !== "function") return () => {};
         const handler = (_event, url) => fn(String(url));

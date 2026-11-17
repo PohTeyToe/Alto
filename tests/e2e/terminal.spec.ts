@@ -84,3 +84,26 @@ test("terminal: opens as a canvas window, and clicks land on the right cell when
   const left = await sel.evaluate((el) => parseFloat((el as HTMLElement).style.left));
   expect(left / (cell / z)).toBeCloseTo(12, 0);
 });
+
+test("terminal: pinch over a focused terminal window zooms the canvas", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockBridge(page);
+  await page.goto("/");
+  const menu = await openMenu(page);
+  await menu.getByRole("menuitem", { name: "Layout: Tabs" }).click();
+  await expect(page.getByTestId("canvas")).toBeVisible();
+  await terminalIcon(page).click();
+  const win = page.locator('.canvas-window[aria-label="Terminal"]');
+  await expect(win).toHaveClass(/interactive/);
+  await expect(win.locator(".xterm-rows")).toContainText("hello world foo");
+  await expect(page.getByTestId("canvas-world")).not.toHaveClass(/flying/);
+  const scale = () =>
+    page.getByTestId("canvas-world").evaluate((el) => Number(/scale\(([\d.e-]+)\)/.exec((el as HTMLElement).style.transform)![1]));
+  const z = await scale();
+  const box = (await win.locator(".xterm-screen").boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.down("Control");
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 20);
+  await page.keyboard.up("Control");
+  await expect.poll(scale).toBeLessThan(z * 0.8);
+});

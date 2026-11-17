@@ -81,6 +81,43 @@ function apposAgent(parents: string[]) {
   }
   window.addEventListener("popstate", where);
   window.addEventListener("hashchange", where);
+
+  // Pinch belongs to the appOS canvas when the app is a canvas window: the
+  // shell says so (appos:pinch-mode, after each appos:location). A trackpad
+  // pinch is a ctrl+wheel (Chrome) or a gesture (Safari); it is sent to the
+  // shell with where it happened, and the app never sees it. In the tabs
+  // layout the app keeps its own pinch.
+  let pinch = false;
+  window.addEventListener("message", (e) => {
+    if (e.source !== window.parent || e.origin !== target) return;
+    const d = e.data as { type?: unknown; forward?: unknown } | null;
+    if (d && d.type === "appos:pinch-mode") pinch = d.forward === true;
+  });
+  const opts = { capture: true, passive: false };
+  window.addEventListener(
+    "wheel",
+    (e) => {
+      if (!pinch || !e.ctrlKey) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      post({ type: "appos:pinch", x: e.clientX, y: e.clientY, deltaY: e.deltaY, deltaMode: e.deltaMode });
+    },
+    opts,
+  );
+  let gestureScale = 1;
+  type Gesture = Event & { scale: number; clientX: number; clientY: number };
+  const onGesture = (e: Event) => {
+    if (!pinch) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const g = e as Gesture;
+    if (e.type === "gesturestart") gestureScale = 1;
+    else if (e.type === "gesturechange" && g.scale > 0) {
+      post({ type: "appos:pinch", x: g.clientX, y: g.clientY, scale: g.scale / gestureScale });
+      gestureScale = g.scale;
+    }
+  };
+  for (const t of ["gesturestart", "gesturechange", "gestureend"]) window.addEventListener(t, onGesture, opts);
 }
 
 export function agentScript(parents: string[]): string {
