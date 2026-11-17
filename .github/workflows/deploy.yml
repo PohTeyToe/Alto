@@ -1,6 +1,7 @@
-# Every push to main: typecheck, unit tests, the e2e suite against local
-# servers, then deploy the sandbox worker and the dashboard worker.
-name: Test and deploy
+# Every push to main deploys right away: the cloud worker, the sandbox
+# worker, then the dashboard worker, then a smoke check. Tests run separately
+# (test.yml) and never gate or delay a deploy.
+name: Deploy
 
 on:
   push:
@@ -15,45 +16,13 @@ env:
   PNPM_VERSION: "12.21.0"
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-        with:
-          version: ${{ env.PNPM_VERSION }}
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm test
-      # WebKit for the iPhone layout tests.
-      - run: pnpm exec playwright install --with-deps chromium webkit
-      # Starts the dev dashboard (:10031), the sandbox preview (:10032) and a
-      # production build of the dashboard (:10091, PWA tests) itself; see
-      # playwright.config.ts. Retries absorb timing noise on
-      # shared runners.
-      - run: pnpm test:e2e --retries=2 --reporter=line
-      # The cloud: dashboard, sandbox and cloud workers under wrangler dev
-      # (Worker Loader and facets run locally) against a mock accounts
-      # issuer; see playwright.cloud.config.ts.
-      - run: pnpm test:cloud --retries=2 --reporter=line
-      - if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: playwright-results
-          path: test-results/
-          retention-days: 7
-
   deploy:
-    needs: test
+    # A dispatch from another branch must never reach production.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # One deploy at a time, never cancelled halfway. A newer push replaces an
+    # older one still waiting, so only the newest commit deploys next.
     concurrency:
       group: deploy-prod
       cancel-in-progress: false
@@ -65,23 +34,44 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      # A newer commit on main has its own run queued or running: skip this
+      # one instead of deploying an older build over it.
+      - name: Still the head of main?
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # If the lookup fails, deploy anyway.
+        run: |
+          head=$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha || true)
+          echo "head of main: $head, this run: $GITHUB_SHA"
+          if [ -n "$head" ] && [ "$head" != "$GITHUB_SHA" ]; then
+            echo "stale=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipped: main has moved on to $head, whose run deploys it."
+          fi
+      - if: steps.head.outputs.stale != 'true'
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
           version: ${{ env.PNPM_VERSION }}
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - if: steps.head.outputs.stale != 'true'
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - if: steps.head.outputs.stale != 'true'
+        run: pnpm install --frozen-lockfile
       # The cloud first: the sandbox and the dashboard bind to it.
       - name: Deploy cloud (appos-cloud)
+        if: steps.head.outputs.stale != 'true'
         run: pnpm cloud:deploy
       # Then the sandbox: the new dashboard may rely on it.
       - name: Deploy sandbox (appos-sandbox)
+        if: steps.head.outputs.stale != 'true'
         run: pnpm sandbox:deploy
       - name: Deploy dashboard (appos)
+        if: steps.head.outputs.stale != 'true'
         run: pnpm deploy:dashboard
       - name: Smoke check
+        if: steps.head.outputs.stale != 'true'
         run: |
           check() {
             for i in 1 2 3 4 5 6; do

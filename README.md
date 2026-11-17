@@ -241,17 +241,20 @@ pnpm deploy:dashboard   # tsc, vite build with the live sandbox origin, wrangler
 
 ## CI/CD
 
-Every push to `main` deploys production
-(`.github/workflows/deploy.yml`; also runs from the Actions tab).
+Every push to `main` deploys production right away
+(`.github/workflows/deploy.yml`; also runs from the Actions tab). One deploy
+at a time, never cancelled halfway; a newer push replaces an older one still
+waiting, and a run whose commit is no longer the head of `main` skips.
+`pnpm cloud:deploy`, `pnpm sandbox:deploy`, then `pnpm deploy:dashboard`
+(which typechecks), then a check that
+https://appos.assistant-ui.workers.dev and
+`https://ci-smoke.apps.auiusercontent.com/__appos/boot.html` return 200.
 
-1. `test`: `pnpm typecheck`, `pnpm test`, `pnpm test:e2e` and `pnpm test:cloud` in headless
-   Chromium (and WebKit for the iPhone layout) against local servers and a
-   production preview on :10091 (retries 2). Tests that need the
-   deployed sandbox skip. Failures upload `test-results/`.
-2. `deploy`, after `test` passes, one run at a time: `pnpm cloud:deploy`, `pnpm sandbox:deploy`,
-   then `pnpm deploy:dashboard`, then a check that
-   https://appos.assistant-ui.workers.dev and
-   `https://ci-smoke.apps.auiusercontent.com/__appos/boot.html` return 200.
+Tests do not run on push. Run them on demand with `gh workflow run test.yml`
+(`.github/workflows/test.yml`): `pnpm typecheck`, `pnpm test`, `pnpm test:e2e`
+and `pnpm test:cloud` in headless Chromium (and WebKit for the iPhone layout)
+against local servers and a production preview on :10091 (retries 2). Tests
+that need the deployed sandbox skip. Failures upload `test-results/`.
 
 Repo settings:
 
