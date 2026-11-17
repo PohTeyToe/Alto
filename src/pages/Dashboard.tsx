@@ -25,6 +25,7 @@ import { openRemoteApp } from "../lib/remote-apps";
 import { useReorder } from "../components/useReorder";
 import { downloadApp, getApp, installFromUrl, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { loadAccount } from "../lib/cloud";
+import { useStoreAccess } from "../lib/catalog";
 import {
   deleteGrain,
   getHome,
@@ -169,6 +170,8 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
   const builtins = builtinApps();
   const hasBuiltins = builtins.length > 0;
   const tabs = useTabs();
+  // The App Store: only for members of the assistant-ui organization.
+  const store = useStoreAccess();
 
   const saveOrder = useCallback((next: HomeEntry[]) => {
     setEntries(next);
@@ -524,8 +527,8 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
               </li>
             );
           })}
-          {/* The App Store: built in everywhere, pinned after the user's apps. */}
-          {matches("App Store") && (
+          {/* The App Store: pinned after the user's apps, for assistant-ui members. */}
+          {store && matches("App Store") && (
           <li data-builtin="store">
             <button
               type="button"

@@ -13,8 +13,9 @@
 // person's access token as a bearer, so the cloud verifies who they are
 // itself (docs/backend.md, "Sign-in"). /api/cloud/app/* goes to the cloud's
 // AppEntry: app backend requests the shell relays from an app's handle.
-import { createAuth, resolveEnvironment } from "aui-auth";
+import { createAuth, resolveEnvironment, type AuiJson } from "aui-auth";
 import aui from "../aui.json";
+import { isStoreMember, isStorePath } from "./store";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -27,6 +28,8 @@ interface Env {
   AUI_ORIGIN_CLIENT_KEY?: string;
   /** Tests: the local sandbox's app origins for the CSP (http://*.localhost:10072). */
   APPOS_APPS_SRC?: string;
+  /** Organization slugs whose members see the App Store, comma separated (default: assistant-ui). */
+  APPOS_STORE_ORGS?: string;
 }
 
 /** Production signs in only once the origin client's key is in place. */
@@ -56,17 +59,46 @@ const csp = (apps: string) =>
   ].join("; ");
 
 let auth: ReturnType<typeof createAuth> | undefined;
+let issuer: string | undefined;
 function authFor(env: Env) {
-  auth ??= createAuth({
-    ...resolveEnvironment(aui, {
+  if (!auth) {
+    const where = resolveEnvironment(aui as AuiJson, {
       AUI_ENV: env.AUI_ENV,
       AUI_ISSUER: env.AUI_ISSUER,
       AUI_ORIGIN_CLIENT_KEY: env.AUI_ORIGIN_CLIENT_KEY,
-    }),
-    errorPath: "/",
-    afterLogoutPath: "/",
-  });
+    });
+    issuer = where.issuer;
+    auth = createAuth({ ...where, errorPath: "/", afterLogoutPath: "/" });
+  }
   return auth;
+}
+
+// --- The App Store: members of the assistant-ui organization only.
+//
+// The catalog (/apps/catalog.json) and the apps listed only in the store
+// (/apps/<dir>/ for STORE_ONLY_DIRS) answer 401 signed out and 403 to anyone
+// outside the organization. Docs and Draw stay public: their install links
+// and update feeds predate the store, and anyone's installed copy updates
+// from them. Membership is the `orgs` claim accounts puts in the access
+// token (aui.json asks for "orgApi": "read"), by organization slug, with
+// accounts' `staff` flag also let in (dashboard/store.ts).
+
+/** A store path's answer: the file for a member, else 401 or 403. */
+async function storeFile(request: Request, env: Env): Promise<Response> {
+  const { session, setCookies } = await authFor(env).resolve(request);
+  const orgs = env.APPOS_STORE_ORGS?.split(",").map((s) => s.trim()).filter(Boolean);
+  let res: Response;
+  if (!session) {
+    res = Response.json({ error: "sign-in-required", message: "Sign in to see the App Store." }, { status: 401 });
+  } else if (!(await isStoreMember(session, { issuer, orgs: orgs?.length ? orgs : undefined }))) {
+    res = Response.json(
+      { error: "not-a-member", message: "The App Store is for the assistant-ui organization." },
+      { status: 403 },
+    );
+  } else {
+    res = await env.ASSETS.fetch(request);
+  }
+  return withCookies(new Response(res.body, res), setCookies);
 }
 
 function withCookies(res: Response, cookies: string[]): Response {
@@ -170,6 +202,10 @@ export default {
       res = await cloud(request, env);
     } else if (pathname.startsWith("/api/")) {
       res = new Response("Not found\n", { status: 404 });
+    } else if (isStorePath(pathname)) {
+      res = signInReady(env)
+        ? await storeFile(request, env)
+        : Response.json({ error: "sign-in-not-configured" }, { status: 503 });
     } else if (pathname.startsWith("/__appos/")) {
       res = new Response("Not found: this is a hosted build without the dev server.\n", {
         status: 404,
@@ -189,6 +225,11 @@ export default {
     } else if (pathname === "/sw.js" || pathname === "/manifest.webmanifest") {
       // The PWA's service worker and manifest: always checked for updates.
       h.set("Cache-Control", "no-cache");
+    } else if (isStorePath(pathname)) {
+      // Per person: never shared by a cache, never readable by other sites.
+      h.set("Cache-Control", "private, no-cache");
+      h.set("Vary", "Cookie");
+      if (pathname.endsWith(".swbn") && res.ok) h.set("Content-Type", "application/webbundle");
     } else if (pathname.startsWith("/apps/")) {
       // Published app feeds (public/apps/: the Docs app). Signed files, so
       // any dashboard may fetch them; always revalidated, so a push to main

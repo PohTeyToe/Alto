@@ -16,6 +16,16 @@ const PORT = Number(process.env.MOCK_ACCOUNTS_PORT ?? 10125);
 const ORIGIN = `http://localhost:${PORT}`;
 const issuer = await createLocalIssuer({ issuer: ORIGIN });
 
+/**
+ * Organizations in the token's `orgs` claim, as accounts lists them for an
+ * app with the organization API: alice is in assistant-ui (the App Store's
+ * organization, dashboard/store.ts), bob is in none.
+ */
+const ORGS: Record<string, { id: string; slug: string; role: string }[]> = {
+  alice: [{ id: "org_aui", slug: "assistant-ui", role: "member" }],
+};
+const orgsOf = (sub: string) => ORGS[sub] ?? [];
+
 type Route = { status: number; contentType: string; body: Buffer };
 const routes = new Map<string, Route>();
 const hits = new Map<string, number>();
@@ -66,7 +76,7 @@ createServer(async (req, res) => {
       const sub = url.searchParams.get("sub") ?? "alice";
       const clientId = url.searchParams.get("client") ?? "appos-test";
       res.writeHead(200, { "content-type": "text/plain" });
-      return void res.end(await issuer.mintAccessToken({ sub, clientId, name: sub, email: `${sub}@test` }));
+      return void res.end(await issuer.mintAccessToken({ sub, clientId, name: sub, email: `${sub}@test`, orgs: orgsOf(sub) }));
     }
     if (url.pathname === "/__control/hits") {
       res.writeHead(200, { "content-type": "application/json" });
@@ -98,7 +108,7 @@ createServer(async (req, res) => {
       }
       // An avatar on another host, like accounts' Google and GitHub pictures
       // (tests answer or fail it with a browser route).
-      const claims = { name: sub, email: `${sub}@test`, picture: `https://avatars.mock.test/${encodeURIComponent(sub)}.png` };
+      const claims = { name: sub, email: `${sub}@test`, picture: `https://avatars.mock.test/${encodeURIComponent(sub)}.png`, orgs: orgsOf(sub) };
       res.writeHead(302, { location: issuer.authorize(url.href, { sub, claims }) });
       return void res.end();
     }

@@ -1,6 +1,6 @@
 {
   "app": "appos",
   "origin": "https://appos.assistant-ui.workers.dev",
-  "client": { "name": "appOS" },
+  "client": { "name": "appOS", "orgApi": "read" },
   "environments": { "test": { "issuer": "http://localhost:10125" } }
 }

@@ -178,17 +178,23 @@ async function withManifest(app: InstalledApp): Promise<InstalledApp> {
 }
 
 async function proxyFetch(app: InstalledApp, type: "manifest" | "bundle", url: string): Promise<Response> {
-  const endpoint = `${sandboxOrigin(app.key)}/__appos/fetch-update?type=${type}&url=${encodeURIComponent(url)}`;
+  // A feed on this dashboard's own origin needs no CORS proxy, and goes with
+  // the sign-in: App Store apps' feeds are for signed-in members only
+  // (dashboard/store.ts). Everything else goes through the app's sandbox.
+  const own = new URL(url).origin === location.origin;
+  const endpoint = own ? url : `${sandboxOrigin(app.key)}/__appos/fetch-update?type=${type}&url=${encodeURIComponent(url)}`;
   let res: Response;
   try {
-    res = await fetch(endpoint, { credentials: "omit", cache: "no-store" });
+    res = await fetch(endpoint, { credentials: own ? "same-origin" : "omit", cache: "no-store" });
   } catch (error) {
     throw new UpdateError(`Could not reach the update server: ${message(error)}`);
   }
   if (!res.ok) {
     const detail = await res
       .json()
-      .then((j: { error?: unknown }) => (typeof j?.error === "string" ? j.error : undefined))
+      .then((j: { error?: unknown; message?: unknown }) =>
+        typeof j?.message === "string" ? j.message : typeof j?.error === "string" ? j.error : undefined,
+      )
       .catch(() => undefined);
     throw new UpdateError(detail ?? `The update proxy answered ${res.status}.`);
   }

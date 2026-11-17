@@ -16,6 +16,7 @@ function manifest(): Plugin {
     m.version = process.env.RIFF_VERSION || "0";
     if (process.env.RIFF_BUILD) m.appos.build = Number(process.env.RIFF_BUILD);
     if (process.env.RIFF_UPDATE) m.appos.update = process.env.RIFF_UPDATE;
+    if (process.env.RIFF_DEV_FEED) m.appos.channels = { ...m.appos.channels, dev: process.env.RIFF_DEV_FEED };
     if (process.env.RIFF_DID) m.appos.did = process.env.RIFF_DID;
     return `${JSON.stringify(m, null, 2)}\n`;
   };
