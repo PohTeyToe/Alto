@@ -293,11 +293,15 @@ and folders; grains opened from links and files sit in Recent
   `grain.room`.
 - **New:** a cloud grain (a fresh room, `g-…`) when signed in and the app
   declares a backend, else local. From inside an app: `appos.newGrain()`.
-- **File links:** `/a/<app DID>/<name>#d=<data>` (base64url, up to 256 KB)
-  opens this device's local grain for that link (`link: <name>`), made on
-  first open in Recent, and lands the app on `/#appos-data=<data>`, which
-  the SDK hands over once (`appos.launchData()`). Reopening the link reopens
-  the same grain; the app fills it only when it's new.
+- **Live files:** a local grain with `live: { id, key }` keeps its data in
+  the cloud and syncs it with everyone who has its link (see "Live files"
+  below). Home shows it as Shared.
+- **File links (old):** `/a/<app DID>/<name>#d=<data>` (base64url, up to
+  256 KB) opens this device's local grain for that link (`link: <name>`),
+  made on first open in Recent, and lands the app on `/#appos-data=<data>`,
+  which the SDK hands over once (`appos.launchData()`). Reopening the link
+  reopens the same grain; the app fills it only when it's new. Links shared
+  before live files keep opening; Markdown makes live files now.
 - **Migration** (once per device): every installed app becomes a launcher
   with one grain whose id is the app's id and which is `primary` (it owns
   the origin's data from before grains). Tabs, `/apps/<id>` links and data
@@ -310,6 +314,77 @@ and folders; grains opened from links and files sit in Recent
   room and its data stay for its members (instances aren't deleted yet).
 - **Garbage collection:** app code that no grain and no launcher references
   is removed from the dashboard's cache.
+
+## Live files
+
+A live file is a file whose data lives in the appOS cloud. It has no owner
+and needs no account: the link is the capability (decision 25). Whoever has
+it can open the file and edit it.
+
+```
+https://appos.assistant-ui.workers.dev/f/<id>#k=<key>
+```
+
+- **id:** 8 random bytes, base64url (11 characters). It names the file.
+- **key:** 16 random bytes, base64url (22 characters, 128 bits), in the
+  `#fragment`. Browsers never send the fragment, so the key never reaches
+  a server log, an analytics pipeline or a `Referer`. The cloud stores only
+  its SHA-256 and compares hashes in constant time. A wrong key, no key and
+  an unknown id all answer the same 404.
+- Why id + key, not one long random id: a long id in the path is sent with
+  every request and lands in Cloudflare's request logs and in the browser's
+  `Referer`. With the key in the fragment, a leaked log line or path names a
+  file but can't open it. It is also the scheme canvas sharing already uses
+  (`/share/<id>#k=<key>`).
+- **Write access:** everyone with the link. There is no read-only link, no
+  owner, no ACL and nothing to revoke. To stop sharing, make a new file.
+
+**Data.** One text value in the app's own format (Markdown, JSON, …) and a
+revision number, in one `LiveFile` Durable Object per file
+(`cloud/livefile.ts`), next to the app's DID and the creator's build hash
+(a hint for devices that don't have the app). A write replaces the text and
+the last one wins; the cloud sends it to everyone else who has the file
+open. No merging: two people typing in the same second overwrite each other.
+
+**Routes** (dashboard worker → ShellEntry; no sign-in, cookies never sent):
+
+| | |
+|---|---|
+| `POST /api/cloud/files` `{ app, data, hash? }` | → 201 `{ id, key }` |
+| `GET /api/cloud/files/<id>` with `x-appos-file-key: <key>` | `{ app, hash, rev, data }` |
+| `GET /api/cloud/files/<id>/connect` | WebSocket, key in the subprotocol `appos.file-key.<key>` |
+
+The socket sends `welcome { rev, data, peers }` first, then `data { rev,
+data }` for others' writes, `ack { rev }` for yours and `peers { peers }`.
+Clients send `put { data }`. Only the dashboard's own page may create or
+connect (`Origin`); other sites get 403.
+
+**Opening** `/f/<id>#k=<key>` (`src/pages/FileOpen.tsx`): the shell reads
+the file's app, gets the app like a share link does (this device's copy,
+the cloud's newest build, or the publisher's feed; always verified), keeps
+one grain for the file in Recent and opens it. The shell holds the socket
+(`src/livefile/serve.ts`) and relays it to the frame over a port, with
+reconnects.
+
+**SDK:**
+
+```ts
+const { url } = await appos.shareFile(text); // moves this file to the cloud; its link
+const file = await appos.liveFile();          // undefined when the file isn't live
+const text = await file.loaded();
+file.onChange((text) => show(text));          // someone else's write
+file.save(text);                              // resent after a reconnect until confirmed
+file.onStatus((s) => …);                      // connecting, live (peers), offline
+```
+
+**Limits** (`src/livefile/protocol.ts`):
+
+| | |
+|---|---|
+| File size | 512 KB of UTF-8 text (one WebSocket message stays under 1 MB) |
+| New files per client IP (IPv6: per /64) | 30 an hour, 200 a day; then 429 with `Retry-After` |
+| Garbage collection | a file nobody opened (GET or connect) for 90 days is deleted by its own alarm; never while someone has it open |
+| People with one file open | 50 |
 
 ## Versions
 
@@ -439,6 +514,7 @@ const { state, commands } = useStatewire({ transport: cloudTransport(room) });
 | Backend module | 4 MB; bundle 32 MB |
 | Schedules | 100 pending per instance |
 | Notifications | 30 per instance per hour; 100 kept per user |
+| Live files | 512 KB each; 30 new per IP an hour, 200 a day; deleted after 90 days unopened ("Live files") |
 
 ## Logs
 

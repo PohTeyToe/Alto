@@ -86,6 +86,48 @@ async function inspect(did: string, bytes: ArrayBuffer, origin: string): Promise
   };
 }
 
+/**
+ * The app a link names, ready to run: the copy on this device (updated first
+ * when the cloud holds a newer build), else a verified bundle from the cloud
+ * or the publisher's feed, cached out of sight (its file goes to Recent).
+ */
+export async function appForLink(did: string, hint: string | undefined, link: string): Promise<Pick<AppSummary, "id" | "bundleId" | "name">> {
+  const origin = sandboxOrigin(await labelForId(did));
+  let app: Pick<AppSummary, "id" | "bundleId" | "name"> | undefined = (await listApps()).find((a) => a.bundleId === did);
+  // The newest build the cloud holds beats an older hint (links outlive builds).
+  const latest = await latestCloudBundle(did);
+  if (app) {
+    // One origin, one active version: another build only if it is newer.
+    const installed = (await getApp(app.id))!;
+    const have = { version: installed.version ?? "0", build: installed.build };
+    for (const h of [latest?.hash, hint]) {
+      if (!h || h === (await bundleHash(installed.bundle))) continue;
+      const info = h === latest?.hash ? latest : await cloudBundleInfo(did, h);
+      if (info && compareReleases(info, have) > 0) {
+        await installVerifiedUpdate(installed.id, await fetchCloudBundle(did, h));
+        break;
+      }
+    }
+  } else {
+    let bytes: ArrayBuffer | undefined;
+    let hintError: Error | undefined;
+    const best =
+      latest && hint && latest.hash !== hint
+        ? compareReleases(latest, (await cloudBundleInfo(did, hint)) ?? { version: "0" }) > 0
+          ? latest.hash
+          : hint
+        : (hint ?? latest?.hash);
+    if (best) bytes = await fetchCloudBundle(did, best).catch((e: Error) => ((hintError = e), undefined));
+    if (hintError?.message.includes("does not match")) throw hintError;
+    bytes ??= await fromFeed(did, origin);
+    if (!bytes) throw new Error("This app could not be found: the link's build is not in the appOS cloud and its publisher lists none.");
+    await inspect(did, bytes, origin);
+    // Cached, not on Home: the grain below goes to Recent.
+    app = await installBundle(bytes, { kind: "url", value: link }, { home: false });
+  }
+  return app;
+}
+
 export function ShareOpen() {
   const { did: rawDid = "", room = "" } = useParams();
   const location = useLocation();
@@ -111,39 +153,7 @@ export function ShareOpen() {
       if (!parseDid(did)) throw new Error("This link does not name an app.");
       if (hint !== undefined && !/^[0-9a-f]{128}$/.test(hint)) throw new Error("This link's build hash is malformed.");
       if (room && !/^[A-Za-z0-9_-]{1,64}$/.test(room)) throw new Error("This link's room name is malformed.");
-      const origin = sandboxOrigin(await labelForId(did));
-      let app: Pick<AppSummary, "id" | "bundleId" | "name"> | undefined = (await listApps()).find((a) => a.bundleId === did);
-      // The newest build the cloud holds beats an older hint (links outlive builds).
-      const latest = await latestCloudBundle(did);
-      if (app) {
-        // One origin, one active version: another build only if it is newer.
-        const installed = (await getApp(app.id))!;
-        const have = { version: installed.version ?? "0", build: installed.build };
-        for (const h of [latest?.hash, hint]) {
-          if (!h || h === (await bundleHash(installed.bundle))) continue;
-          const info = h === latest?.hash ? latest : await cloudBundleInfo(did, h);
-          if (info && compareReleases(info, have) > 0) {
-            await installVerifiedUpdate(installed.id, await fetchCloudBundle(did, h));
-            break;
-          }
-        }
-      } else {
-        let bytes: ArrayBuffer | undefined;
-        let hintError: Error | undefined;
-        const best =
-          latest && hint && latest.hash !== hint
-            ? compareReleases(latest, (await cloudBundleInfo(did, hint)) ?? { version: "0" }) > 0
-              ? latest.hash
-              : hint
-            : (hint ?? latest?.hash);
-        if (best) bytes = await fetchCloudBundle(did, best).catch((e: Error) => ((hintError = e), undefined));
-        if (hintError?.message.includes("does not match")) throw hintError;
-        bytes ??= await fromFeed(did, origin);
-        if (!bytes) throw new Error("This app could not be found: the link's build is not in the appOS cloud and its publisher lists none.");
-        await inspect(did, bytes, origin);
-        // Cached, not on Home: the grain below goes to Recent.
-        app = await installBundle(bytes, { kind: "url", value: link }, { home: false });
-      }
+      const app = await appForLink(did, hint, link);
       const fileLink = data && room ? room : undefined;
       const grain = fileLink
         ? ((await findLinkGrain(app.id, fileLink)) ?? (await createGrain(app, { link: fileLink, from: "link", kept: false })))

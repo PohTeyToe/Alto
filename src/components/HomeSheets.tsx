@@ -125,7 +125,7 @@ export function LauncherSheet({
               <button className="file-open" onClick={() => onOpen(g)}>
                 <span className="file-title">{grainTitle(g, app)}</span>
                 <span className="file-meta">
-                  {g.kind === "cloud" ? "Shared" : "On this device"}
+                  {g.kind === "cloud" || g.live ? "Shared" : "On this device"}
                   {!g.kept && " · Recent"}
                 </span>
               </button>

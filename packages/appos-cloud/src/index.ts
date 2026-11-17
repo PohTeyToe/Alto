@@ -657,7 +657,6 @@ async function connect({ ui = true }: { ui?: boolean } = {}): Promise<Cloud> {
   }
 }
 
-/** The room a share link opened this app with ({ room, key }), once; it is removed from the URL. */
 /** A file link's data (/a/<did>/<name>#d=<data>), as the shell passes it: base64url text. */
 function launchDataOnce(): string | undefined {
   const m = /^#appos-data=([A-Za-z0-9_-]+)$/.exec(location.hash);
@@ -673,6 +672,166 @@ function launchRoom(): { room: string; key: string } | undefined {
   return { room: decodeURIComponent(m[1]), key: m[2] };
 }
 
+
+// --- Live files: a file whose data lives in the appOS cloud
+//
+// No owner and no sign-in: the file's link (/f/<id>#k=<key>) is the
+// capability, and anyone who has it can open and edit the file. The data is
+// one text value in the app's own format; a write replaces it and the last
+// one wins. The shell holds the connection and the key.
+
+export type LiveFileStatus =
+  | { state: "connecting" }
+  | { state: "live"; peers: number }
+  | { state: "offline"; message: string }
+  | { state: "error"; code: string; message: string };
+
+/** The live file this frame runs (appos.liveFile()). */
+export class LiveFile {
+  /** The link that opens this file, to copy and send. */
+  readonly url: string;
+  #port: MessagePort;
+  #data: string | undefined;
+  #rev = 0;
+  /** The newest local write the cloud hasn't confirmed. */
+  #pending: string | undefined;
+  #sent = 0;
+  #acked = 0;
+  #first: Promise<string>;
+  #resolveFirst!: (data: string) => void;
+  #changeFns = new Set<(data: string) => void>();
+  #statusFns = new Set<(s: LiveFileStatus) => void>();
+  #status: LiveFileStatus = { state: "connecting" };
+
+  /** @internal */
+  constructor(port: MessagePort, url: string) {
+    this.url = url;
+    this.#port = port;
+    this.#first = new Promise((r) => (this.#resolveFirst = r));
+    port.onmessage = (e) => this.#onMessage(e.data as Record<string, unknown>);
+    port.start();
+  }
+
+  /** The file's text as this frame last saw it; undefined until loaded(). */
+  get data(): string | undefined {
+    return this.#data;
+  }
+  get rev(): number {
+    return this.#rev;
+  }
+  get status(): LiveFileStatus {
+    return this.#status;
+  }
+
+  /** Resolves with the file's text once the cloud has sent it. */
+  loaded(): Promise<string> {
+    return this.#first;
+  }
+
+  /** Runs `fn` with the text whenever someone else changed the file. */
+  onChange(fn: (data: string) => void): () => void {
+    this.#changeFns.add(fn);
+    return () => void this.#changeFns.delete(fn);
+  }
+
+  /** Runs `fn` when the connection changes (connecting, live with N people, offline). */
+  onStatus(fn: (s: LiveFileStatus) => void): () => void {
+    this.#statusFns.add(fn);
+    return () => void this.#statusFns.delete(fn);
+  }
+
+  /** Replaces the file's text for everyone. Resent after a reconnect until the cloud confirms it. */
+  save(data: string) {
+    this.#data = data;
+    this.#pending = data;
+    this.#put(data);
+  }
+
+  /** True while a local write is not yet in the cloud. */
+  get saving(): boolean {
+    return this.#pending !== undefined;
+  }
+
+  close() {
+    this.#port.postMessage({ t: "close" });
+    this.#port.close();
+  }
+
+  #put(data: string) {
+    this.#sent++;
+    this.#port.postMessage({ t: "put", data });
+  }
+
+  #setStatus(s: LiveFileStatus) {
+    this.#status = s;
+    for (const fn of this.#statusFns) fn(s);
+  }
+
+  #changed(data: string) {
+    if (data === this.#data) return;
+    this.#data = data;
+    for (const fn of this.#changeFns) fn(data);
+  }
+
+  #onMessage(m: Record<string, unknown>) {
+    switch (m.t) {
+      case "welcome": {
+        // A new connection: what was sent before may be lost.
+        this.#sent = this.#acked = 0;
+        this.#rev = m.rev as number;
+        const data = m.data as string;
+        const first = this.#data === undefined;
+        if (this.#pending !== undefined && this.#pending !== data) this.#put(this.#pending);
+        else {
+          this.#pending = undefined;
+          if (first) this.#data = data;
+          else this.#changed(data);
+        }
+        this.#setStatus({ state: "live", peers: m.peers as number });
+        if (first) this.#resolveFirst(this.#data ?? data);
+        break;
+      }
+      case "ack":
+        this.#rev = m.rev as number;
+        if (++this.#acked >= this.#sent) this.#pending = undefined;
+        break;
+      case "data":
+        this.#rev = m.rev as number;
+        // A write that reached the cloud before ours: ours replaces it.
+        if (this.#pending === undefined) this.#changed(m.data as string);
+        break;
+      case "peers":
+        if (this.#status.state === "live") this.#setStatus({ state: "live", peers: m.peers as number });
+        break;
+      case "error":
+        if (m.code === "offline") this.#setStatus({ state: "offline", message: String(m.message) });
+        else this.#setStatus({ state: "error", code: String(m.code), message: String(m.message) });
+        break;
+    }
+  }
+}
+
+async function liveFile(): Promise<LiveFile | undefined> {
+  const channel = new MessageChannel();
+  try {
+    const r = await ask<{ url: string }>("appos:live-file", {}, 20_000, [channel.port2]);
+    return new LiveFile(channel.port1, r.url);
+  } catch (e) {
+    channel.port1.close();
+    if (e instanceof CloudError && e.code === "not-live") return undefined;
+    throw e;
+  }
+}
+
+/**
+ * Moves the file this frame runs to the appOS cloud as a live file holding
+ * `data` (text, at most 512 KB), and returns its link. Anyone with the link
+ * opens the file and edits it live; no sign-in. Already live: its link.
+ * Afterwards appos.liveFile() connects to it.
+ */
+async function shareFile(data: string): Promise<{ url: string; created: boolean }> {
+  return ask<{ url: string; created: boolean }>("appos:share-file", { data }, 30_000);
+}
 
 // --- Shell capabilities: permissions, AI, voice (src/lib/capabilities)
 //
@@ -873,6 +1032,14 @@ export const appos = {
     launchedData = undefined;
     return d;
   },
+  /**
+   * The live file this frame runs, connected: load with loaded(), write with
+   * save(), hear others with onChange(). Undefined when the file is not live
+   * (see shareFile()).
+   */
+  liveFile,
+  /** Moves this frame's file to the cloud as a live file; resolves to its link. */
+  shareFile,
   /** The file (grain) this frame runs; undefined in appOS from before grains. */
   async grain(): Promise<Grain | undefined> {
     return (await getHello()).grain;

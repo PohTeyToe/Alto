@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { Layout } from "./Layout";
 import { Dashboard } from "./pages/Dashboard";
 import { AppRoute } from "./pages/AppView";
+import { FileOpen } from "./pages/FileOpen";
 import { Dev } from "./pages/Dev";
 import { Settings } from "./pages/Settings";
 import { ShareOpen } from "./pages/ShareOpen";
@@ -28,6 +29,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="apps/:id" element={<AppRoute />} />
           <Route path="a/:did/:room" element={<ShareOpen />} />
           <Route path="a/:did" element={<ShareOpen />} />
+          <Route path="f/:id" element={<FileOpen />} />
           <Route path="dev" element={<Dev />} />
           <Route path="dev/:id" element={<Dev />} />
           <Route path="settings" element={<Settings />} />

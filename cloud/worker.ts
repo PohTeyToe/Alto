@@ -18,6 +18,8 @@
 //   KeyStore    one: the platform key that signs app tokens
 //   Inbox       one per user: notifications apps sent them
 //   ShareRoom   one per shared canvas frame: relays the owner's screen to guests (share.ts)
+//   LiveFile    one per live file: no owner, the link is the key; text + live sync (livefile.ts)
+//   FileQuota   one per client IP: how many live files it made lately (livefile.ts)
 import { DurableObject, WorkerEntrypoint, type DurableObjectState, type FacetStub } from "cloudflare:workers";
 import { createVerifier } from "aui-auth/verify";
 import { fetchDidDocument } from "../sandbox/api";
@@ -55,6 +57,7 @@ import {
   type Target,
 } from "./routing";
 import { ShareRoom, shareRoute } from "./share";
+import { FileQuota, LiveFile, liveFileRoute } from "./livefile";
 import { COMPATIBILITY_DATE, RUNTIME_VERSION, backendModules } from "./runtime";
 import {
   TOKEN_LIFETIME_S,
@@ -1060,7 +1063,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
 
 let verifier: ReturnType<typeof createVerifier> | undefined;
 
-export { ShareRoom };
+export { ShareRoom, LiveFile, FileQuota };
 
 export class ShellEntry extends WorkerEntrypoint<Env> {
   async #user(request: Request): Promise<string | undefined> {
@@ -1112,6 +1115,9 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       }
       return fail("method", "Not allowed.", 405);
     }
+    // Live files have no owner: the link's key is the credential, so no sign-in.
+    const file = await liveFileRoute(request, path, this.ctx.exports);
+    if (file) return file;
     const user = await this.#user(request);
     const shared = await shareRoute(request, path, user, this.ctx.exports);
     if (shared) return shared;

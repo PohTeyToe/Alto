@@ -139,17 +139,19 @@ needs the person's own Anthropic key in Settings → AI & voice.
 document `public/apps/markdown/did.json`) is a Markdown viewer and editor:
 each file is one document, kept in the app origin's IndexedDB under the
 grain id, titled by its first H1. New makes a file; Import or a dropped .md
-fills an empty one, else opens as a new file; Copy link makes a file link.
+fills an empty one, else opens as a new file; Copy link moves the document
+to the cloud as a live file and copies its short link.
 Install: `https://appos.assistant-ui.workers.dev/?install=/apps/markdown/markdown.swbn`.
 Release: `pnpm markdown:publish` signs the next build into
 `public/apps/markdown/` with `~/.config/appos/keys/appos-markdown.pem`
 (nomOS secret `APPOS_MARKDOWN_KEY`); commit and push.
 
-File links, `/a/<app DID>/<name>#d=<data>`, carry a local file in the link:
-opening one makes this device's file for `<name>` (or reopens it, in Recent)
-and the app reads `<data>` with `appos.launchData()` (`src/pages/ShareOpen.tsx`).
-The fragment never reaches a server. Markdown's data is the text, deflated
-and base64url; its name is a hash of the text.
+Live files, `/f/<id>#k=<key>`, have no owner and need no account: the link
+is the capability, and anyone who has it opens the document and edits it
+live (`appos.shareFile()`, `appos.liveFile()`; docs/backend.md, "Live
+files"). The key stays in the fragment, so no server sees it. Old file links,
+`/a/<app DID>/<name>#d=<data>`, still open (`appos.launchData()`), but
+Markdown no longer makes them.
 
 ## Shared frames
 

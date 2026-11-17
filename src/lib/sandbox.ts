@@ -4,6 +4,7 @@ import {
   CloudError,
   appToken,
   bundleHash,
+  createLiveFile,
   ensureUploaded,
   fetchCloudBundle,
   latestCloudBundle,
@@ -11,7 +12,9 @@ import {
   shareLink,
   signIn,
 } from "./cloud";
-import { newGrain, takeRemoved, updateGrain, type Grain } from "./grains";
+import { getGrain, newGrain, takeRemoved, updateGrain, type Grain } from "./grains";
+import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
+import { serveLiveFile } from "../livefile/serve";
 import { compareReleases, releaseLabel, type Release } from "./swbn/release";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 import { installVerifiedUpdate } from "./updates";
@@ -116,6 +119,21 @@ async function cloudRequest(app: InstalledApp, grain: Grain | undefined, msg: Re
         throw new CloudError("bad-request", "share-link needs a room and its key.");
       }
       return { url: shareLink(did, room, await bundleHash(current.bundle), key) };
+    }
+    case "appos:share-file": {
+      // Moves this file to the cloud as a live file: no owner, the link is
+      // the key. Already live: its link.
+      if (!grain) throw new CloudError("no-file", "This app runs no file to share.");
+      const now = await getGrain(grain.id);
+      if (!now) throw new CloudError("no-file", "This file is gone.");
+      if (now.kind === "cloud") throw new CloudError("bad-request", "Cloud rooms share with cloud.shareLink().");
+      if (now.live) return { url: liveFileUrl(location.origin, now.live.id, now.live.key), created: false };
+      const data = typeof msg.data === "string" ? msg.data : undefined;
+      if (data === undefined) throw new CloudError("bad-request", "share-file needs the file's data as text.");
+      if (byteLength(data) > MAX_FILE_BYTES) throw new CloudError("too-big", `Shared files are capped at ${MAX_FILE_BYTES / 1024} KB.`);
+      const live = await createLiveFile(did, data, await bundleHash(current.bundle));
+      await updateGrain(now.id, { live });
+      return { url: liveFileUrl(location.origin, live.id, live.key), created: true };
     }
     case "appos:sign-in":
       // Only from the signed-out state: a frame can't bounce a signed-in user away.
@@ -412,6 +430,23 @@ export function launch(
         post({ type: "appos:backend:reply", id: typeof id === "string" ? id : "" });
         break;
       }
+      case "appos:live-file": {
+        // The live file this frame runs (src/livefile/serve.ts): the shell
+        // holds the socket and the key; the frame gets the file's messages.
+        const port = event.ports[0];
+        const id = (event.data as { id?: unknown }).id;
+        const reply = (body: Record<string, unknown>) =>
+          post({ type: "appos:live-file:reply", id: typeof id === "string" ? id : "", ...body });
+        const g = grain && !app.remote ? await getGrain(grain.id) : undefined;
+        if (!port || !g?.live) {
+          port?.close();
+          reply({ error: "not-live", message: "This file is not a live file." });
+          break;
+        }
+        backendPorts.push(serveLiveFile(port, g.live));
+        reply({ url: liveFileUrl(location.origin, g.live.id, g.live.key) });
+        break;
+      }
       case "appos:ai":
       case "appos:voice": {
         // A shell capability (src/lib/capabilities): a port per call. The
@@ -454,6 +489,7 @@ export function launch(
       case "appos:cloud":
       case "appos:cloud-token":
       case "appos:share-link":
+      case "appos:share-file":
       case "appos:sign-in":
       case "appos:update-from-cloud": {
         // The appos-cloud SDK in the frame (packages/appos-cloud). Answers go

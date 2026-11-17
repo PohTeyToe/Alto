@@ -333,6 +333,8 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
       text:
         g.kind === "cloud"
           ? "It leaves this device. The shared room stays for its other members."
+          : g.live
+            ? "It leaves this device. Anyone with its link can still open it."
           : "Its data on this device is deleted. This can't be undone.",
       action: "Delete",
       run: () => deleteGrain(g.id, eraseAppData),
@@ -568,7 +570,7 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
                     <span className="recent-text">
                       <span className="recent-title">{title}</span>
                       <span className="recent-meta">
-                        {[title !== app.name && app.name, g.kind === "cloud" ? "Shared" : FROM_LABEL[g.from], ago(g.openedAt ?? g.createdAt)]
+                        {[title !== app.name && app.name, g.kind === "cloud" || g.live ? "Shared" : FROM_LABEL[g.from], ago(g.openedAt ?? g.createdAt)]
                           .filter(Boolean)
                           .join(" · ")}
                       </span>

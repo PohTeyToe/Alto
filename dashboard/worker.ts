@@ -32,6 +32,8 @@ interface Env {
   APPOS_STORE_ORGS?: string;
 }
 
+const isFilesPath = (p: string) => p === "/api/cloud/files" || p.startsWith("/api/cloud/files/");
+
 /** Production signs in only once the origin client's key is in place. */
 function signInReady(env: Env) {
   return env.AUI_ENV !== "production" || Boolean(env.AUI_ORIGIN_CLIENT_KEY);
@@ -178,6 +180,34 @@ async function share(request: Request, env: Env): Promise<Response> {
   return withCookies(new Response(res.body, res), setCookies);
 }
 
+/**
+ * /api/cloud/files/* (live files, cloud/livefile.ts): no sign-in and no
+ * cookies. The link's key is the credential, so the person's session never
+ * goes along. Only this origin's page may write or connect (another site
+ * can't use the cloud as its storage); the client IP goes along for the
+ * creation limits.
+ */
+async function files(request: Request, env: Env): Promise<Response> {
+  if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
+  const url = new URL(request.url);
+  const origin = request.headers.get("origin");
+  const site = request.headers.get("sec-fetch-site");
+  const upgrade = request.headers.get("upgrade")?.toLowerCase() === "websocket";
+  const write = !["GET", "HEAD"].includes(request.method);
+  if ((origin !== null && origin !== url.origin) || (site !== null && site !== "same-origin") || ((write || upgrade) && origin === null)) {
+    return Response.json({ error: "cross-origin" }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
+  const headers = new Headers();
+  for (const name of ["content-type", "content-length", "x-appos-file-key", "upgrade", "connection", "sec-websocket-key", "sec-websocket-version", "sec-websocket-protocol", "sec-websocket-extensions"]) {
+    const v = request.headers.get(name);
+    if (v) headers.set(name, v);
+  }
+  // Local test runs name a client IP per test, so the creation limits can be tested.
+  const testIp = env.AUI_ENV === "test" ? request.headers.get("x-test-client-ip") : null;
+  headers.set("x-appos-client-ip", testIp ?? request.headers.get("cf-connecting-ip") ?? "unknown");
+  return env.CLOUD.fetch(new Request(url, { method: request.method, headers, body: write ? request.body : undefined }));
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
@@ -185,7 +215,8 @@ export default {
     const needsSignIn =
       pathname.startsWith("/api/auth/") ||
       // Bundles by hash are public (share links open apps for anyone).
-      (pathname.startsWith("/api/cloud/") && !pathname.startsWith("/api/cloud/bundles/"));
+      // So are live files: the link is the capability (cloud/livefile.ts).
+      (pathname.startsWith("/api/cloud/") && !pathname.startsWith("/api/cloud/bundles/") && !isFilesPath(pathname));
     if (needsSignIn && !signInReady(env)) {
       // The dashboard shows no sign-in (and apps no cloud) until then.
       res = Response.json({ error: "sign-in-not-configured" }, { status: 503 });
@@ -197,6 +228,9 @@ export default {
       res = (await authFor(env).handle(request)) ?? new Response("Not found\n", { status: 404 });
     } else if (pathname === "/api/cloud/share" || pathname.startsWith("/api/cloud/share/")) {
       res = await share(request, env);
+      if (res.status === 101) return res;
+    } else if (isFilesPath(pathname)) {
+      res = await files(request, env);
       if (res.status === 101) return res;
     } else if (pathname.startsWith("/api/cloud/")) {
       res = await cloud(request, env);

@@ -11,6 +11,7 @@ declare module "cloudflare:workers" {
     sql: SqlStorage;
     setAlarm(at: number): Promise<void>;
     deleteAlarm(): Promise<void>;
+    deleteAll(): Promise<void>;
     getAlarm(): Promise<number | null>;
   }
   export interface FacetStub {

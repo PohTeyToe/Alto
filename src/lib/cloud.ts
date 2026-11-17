@@ -7,6 +7,7 @@
 // /api/cloud/* (forwarded to the cloud with the access token). The Vite dev
 // server has neither, so a dev dashboard shows the cloud as unavailable.
 import { innerBundle } from "./swbn/integrity";
+import { FILE_KEY_HEADER } from "../livefile/protocol";
 import { useEffect, useState } from "react";
 
 export interface AccountUser {
@@ -231,4 +232,24 @@ export const FILE_LINK_DATA = /^#d=([A-Za-z0-9_-]{1,262144})$/;
 /** The app path a file link lands on: the SDK reads it (appos.launchData()). */
 export function dataStartPath(data: string): string {
   return `/#appos-data=${data}`;
+}
+
+// --- Live files: /f/<id>#k=<key> (src/livefile/protocol.ts)
+//
+// No sign-in: the link is the capability. The key stays on this device and
+// in the link's #fragment; requests carry it in a header, never in a URL.
+
+/** Makes an ownerless live file of app `did` holding `data`. */
+export async function createLiveFile(did: string, data: string, hash?: string): Promise<{ id: string; key: string }> {
+  return cloudJson<{ id: string; key: string }>("/files", {
+    method: "POST",
+    credentials: "omit",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ app: did, data, ...(hash ? { hash } : {}) }),
+  });
+}
+
+/** A live file's app and build hint (and its text), checked with its key. */
+export async function liveFileInfo(id: string, key: string): Promise<{ app: string; hash: string | null; rev: number; data: string }> {
+  return cloudJson(`/files/${id}`, { credentials: "omit", headers: { [FILE_KEY_HEADER]: key } });
 }
