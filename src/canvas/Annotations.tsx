@@ -33,12 +33,12 @@ import {
  * in world units, so they read well on screen and scale with the windows.
  */
 const TEXT_SCREEN = 30;
-const STROKE_SCREEN = 3.5;
+const STROKE_SCREEN = 4;
 const PEN_SCREEN = 6;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const textSize = (z: number) => Math.round(clamp(TEXT_SCREEN / z, 14, 240));
 const strokeFor = (base: number, z: number) => Math.round(clamp(base / z, 1.5, 40) * 10) / 10;
-const DEFAULT_SW = 3;
+const DEFAULT_SW = 4;
 /** The notes' svg spans ±this many world px around the origin. */
 const SVG_HALF = 100_000;
 
@@ -73,7 +73,8 @@ function rectPath(n: Extract<Note, { type: "rect" }>): string {
   const r = rng(n.id);
   const { x, y, w, h } = n;
   const sw = n.sw ?? DEFAULT_SW;
-  const rad = Math.min(Math.min(w, h) * 0.18, Math.max(10, sw * 7));
+  // Clearly rounded: about 16–24 px on screen when drawn, scaled with the stroke.
+  const rad = Math.min(Math.min(w, h) * 0.2, Math.max(16, sw * 5.5));
   const f = (v: number) => v.toFixed(1);
   const j = () => (r() - 0.5) * Math.min(1.5, sw * 0.4);
   // A side from a to b, bowed off the straight line by a little.

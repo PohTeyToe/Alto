@@ -18,6 +18,9 @@
   --paper: #fbf9f4;
   --whiteboard: #ffffff;
   --whiteboard-dot: rgb(0 0 0 / 0.16);
+  --soft: #f2f0eb;
+  --soft-vignette: radial-gradient(ellipse at 50% 40%, transparent 55%, rgb(80 60 30 / 0.06) 100%);
+  --soft-blend: multiply;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -29,11 +32,25 @@
     --paper: #1a1916;
     --whiteboard: #121212;
     --whiteboard-dot: rgb(255 255 255 / 0.13);
+    --soft: #1b1b1f;
+    --soft-vignette: radial-gradient(ellipse at 50% 40%, rgb(255 255 255 / 0.025) 0%, transparent 50%, rgb(0 0 0 / 0.35) 100%);
+    --soft-blend: multiply;
   }
 }
 
 /* Backgrounds. Textures pan and zoom with the camera like the dot grid
-   (--grid is 24 world px on screen). Plain is canvas.css's own. */
+   (--grid is 24 world px on screen); the vignette stays with the screen. */
+
+/* The default: calm, like a wallpaper. Warm paper with a faint grain in
+   light; deep charcoal with a fainter grain and a soft vignette in dark. */
+.canvas.bg-plain {
+  background-color: var(--soft);
+  background-image: var(--soft-vignette), url("/canvas/paper.jpg");
+  background-size: 100% 100%, calc(var(--grid) * 10.6667);
+  background-position: 0 0, var(--gx) var(--gy);
+  background-repeat: no-repeat, repeat;
+  background-blend-mode: normal, var(--soft-blend);
+}
 .canvas.bg-whiteboard {
   background-color: var(--whiteboard);
   background-image: radial-gradient(circle at 1.5px 1.5px, var(--whiteboard-dot) 1.1px, transparent 1.5px);
@@ -269,6 +286,10 @@
   border-radius: 5px;
   box-shadow: inset 0 0 0 1px var(--window-ring-focus);
   background-color: var(--canvas-bg);
+}
+
+.canvas-bg-swatch.bg-plain {
+  background-color: var(--soft);
 }
 
 .canvas-bg-swatch.bg-whiteboard {

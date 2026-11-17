@@ -330,7 +330,7 @@ test("notes: screenshots, light and dark, on the Desk", async ({ page }) => {
   await page.waitForTimeout(250);
   await page.screenshot({ path: join(dir, "notes-desk-dark.png"), animations: "disabled" });
   // The other backgrounds.
-  for (const bg of ["Whiteboard", "Paper", "Plain"]) {
+  for (const bg of ["Whiteboard", "Paper", "Soft"]) {
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.waitForTimeout(250); // the title bars' colour transition

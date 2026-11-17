@@ -18,7 +18,7 @@ export type Note =
 export type Tool = "select" | "text" | "pen" | "rect" | "arrow" | "eraser";
 export type Background = "plain" | "whiteboard" | "paper" | "desk";
 export const BACKGROUNDS: { id: Background; label: string }[] = [
-  { id: "plain", label: "Plain" },
+  { id: "plain", label: "Soft" },
   { id: "whiteboard", label: "Whiteboard" },
   { id: "paper", label: "Paper" },
   { id: "desk", label: "Desk" },
