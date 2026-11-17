@@ -231,6 +231,38 @@ test("notes: double-click empty canvas to write; it stays, moves and edits", asy
   await expect(text).toHaveText(["Edited", "Second"]);
 });
 
+test("notes: text never wraps; Enter breaks lines; committing doesn't move it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockBridge(page);
+  await page.goto("/");
+  await useCanvasLayout(page);
+  await settle(page);
+  const at = { x: 300, y: 380 };
+  await page.mouse.dblclick(at.x, at.y);
+  const editor = page.getByTestId("note-editor");
+  await expect(editor).toBeFocused();
+  await page.keyboard.type("a fairly long line of text that just keeps on going");
+  const one = (await editor.boundingBox())!;
+  // One line, as wide as the text.
+  expect(one.height).toBeLessThan(60);
+  expect(one.width).toBeGreaterThan(400);
+  // Enter is a newline, not a commit.
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("second line");
+  await expect(editor).toBeFocused();
+  const two = (await editor.boundingBox())!;
+  expect(two.height).toBeGreaterThan(one.height * 1.6);
+  expect(two.width).toBeCloseTo(one.width, 0);
+  await page.screenshot({ path: test.info().outputPath("editing.png"), clip: { x: two.x - 20, y: two.y - 20, width: two.width + 40, height: two.height + 40 } });
+  // Cmd/Ctrl+Enter commits, in exactly the same place and size.
+  await page.keyboard.press("ControlOrMeta+Enter");
+  const text = notes(page, "text");
+  await expect(text).toHaveText("a fairly long line of text that just keeps on going\nsecond line");
+  const done = (await text.boundingBox())!;
+  for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(done[k] - two[k])).toBeLessThan(1.5);
+  await page.screenshot({ path: test.info().outputPath("committed.png"), clip: { x: two.x - 20, y: two.y - 20, width: two.width + 40, height: two.height + 40 } });
+});
+
 test("notes: a frame carries the windows inside it", async ({ page }) => {
   await setup(page);
   const wb = (await win(page, "Todo").boundingBox())!;
