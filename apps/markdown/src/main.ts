@@ -1,15 +1,14 @@
 // Markdown on appOS: each file is one document. View renders it; Edit is
 // a plain textarea that saves as you type. The first H1 names the file on
 // Home and in Recent. New makes another file; Import and drop fill an empty
-// document, or open the text as a new one; Copy link makes a file link that
-// opens a copy of the document on any device.
-import { appos } from "appos-cloud";
-import { fileLink, decodeDoc } from "./link";
+// document, or open the text as a new one. Copy link moves the document to
+// the appOS cloud as a live file (no account; the link is the key) and copies
+// its short link: anyone who opens it sees the document and edits it live.
+import { appos, type LiveFile } from "appos-cloud";
+import { decodeDoc } from "./link";
 import { render, titleOf } from "./render";
 import { channel, currentFileId, loadDoc, saveDoc } from "./store";
 import "./styles.css";
-
-declare const __MARKDOWN_DID__: string;
 
 appos.setName("Markdown");
 
@@ -27,6 +26,8 @@ let editing = false;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let statusTimer: ReturnType<typeof setTimeout> | undefined;
 let lastTitle: string | undefined;
+/** The cloud copy, once this document is a live file. */
+let live: LiveFile | undefined;
 
 function say(message: string, ms = 1600) {
   status.textContent = message;
@@ -67,8 +68,34 @@ async function flush() {
   clearTimeout(saveTimer);
   saveTimer = undefined;
   await saveDoc(id, text);
+  live?.save(text);
   nameFile();
   say("Saved");
+}
+
+/** Someone else changed the live file: show their text, unless we're mid-edit (ours wins then). */
+function applyRemote(incoming: string) {
+  if (saveTimer || incoming === text) return;
+  text = incoming;
+  void saveDoc(id, text);
+  nameFile();
+  if (editing) {
+    const { selectionStart, selectionEnd } = editor;
+    editor.value = text;
+    editor.setSelectionRange(Math.min(selectionStart, text.length), Math.min(selectionEnd, text.length));
+  } else {
+    doc.innerHTML = render(text);
+  }
+}
+
+function attach(file: LiveFile) {
+  live = file;
+  document.body.dataset.live = "";
+  file.onChange(applyRemote);
+  file.onStatus((s) => {
+    if (s.state === "offline" || s.state === "error") say(s.message, 0);
+    else if (s.state === "live" && status.textContent?.startsWith("Can't reach")) say("Back online");
+  });
 }
 
 editor.addEventListener("input", () => {
@@ -82,6 +109,7 @@ async function place(incoming: string) {
   if (!text.trim()) {
     text = incoming;
     await saveDoc(id, text);
+    live?.save(text);
     nameFile();
     setEditing(false);
     return;
@@ -112,7 +140,20 @@ const actions: Record<string, () => void | Promise<void>> = {
   link: async () => {
     await flush();
     if (!text.trim()) return say("Nothing to share yet.");
-    const url = await fileLink(__MARKDOWN_DID__, text);
+    let url: string;
+    try {
+      if (live) url = live.url;
+      else {
+        url = (await appos.shareFile(text)).url;
+        const file = await appos.liveFile();
+        if (file) {
+          attach(file);
+          await file.loaded();
+        }
+      }
+    } catch (e) {
+      return say(e instanceof Error && e.message ? e.message : "Couldn't share this document.", 4000);
+    }
     try {
       await navigator.clipboard.writeText(url);
     } catch {
@@ -125,7 +166,7 @@ const actions: Record<string, () => void | Promise<void>> = {
       area.remove();
       if (!ok) return say("The browser blocked copying the link.");
     }
-    say("Link copied. It opens a copy of this document.", 3000);
+    say("Link copied. Anyone with it can open and edit this document.", 3000);
   },
 };
 
@@ -163,6 +204,8 @@ addEventListener("pagehide", () => void flush());
 // A file made by Import in another tab, or this file saved elsewhere.
 channel.addEventListener("message", (e: MessageEvent<{ type: string; id: string }>) => {
   if (e.data?.type !== "saved" || e.data.id !== id || saveTimer) return;
+  // A live file hears changes from the cloud instead.
+  if (live) return;
   void loadDoc(id).then((rec) => {
     if (!rec || rec.text === text) return;
     // An empty editor (a file Import just made) switches to the document.
@@ -176,7 +219,20 @@ channel.addEventListener("message", (e: MessageEvent<{ type: string; id: string 
 async function start() {
   id = await currentFileId();
   const rec = await loadDoc(id);
-  if (rec) text = rec.text;
+  // A live file: the cloud's copy wins; this device's copy shows meanwhile.
+  const file = await appos.liveFile().catch(() => undefined);
+  if (file) {
+    attach(file);
+    if (rec) text = rec.text;
+    const first = await Promise.race([file.loaded(), new Promise<undefined>((r) => setTimeout(r, rec ? 1500 : 10_000))]);
+    if (first !== undefined) {
+      text = first;
+      await saveDoc(id, text);
+    } else {
+      // Slow or offline: show what this device has, and take the cloud's text when it comes.
+      void file.loaded().then((t) => applyRemote(t));
+    }
+  } else if (rec) text = rec.text;
   else {
     // A file link (/a/<did>/<name>#d=…) fills a new file once.
     const data = appos.launchData();

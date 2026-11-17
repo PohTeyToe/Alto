@@ -37,8 +37,6 @@ export default defineConfig({
   root,
   base: "/",
   plugins: [manifest()],
-  // Copy-link builds /a/<DID>/… links, so the page needs its own DID.
-  define: { __MARKDOWN_DID__: JSON.stringify(readManifest().appos.did) },
   server: { port: 10066, strictPort: true, host: "127.0.0.1" },
   build: { outDir: resolve(root, "dist"), emptyOutDir: true },
 });
