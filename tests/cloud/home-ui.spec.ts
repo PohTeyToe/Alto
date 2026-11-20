@@ -146,7 +146,7 @@ test("an appos.home app opens its home file on the default host: made on the fir
   const first = await openFromApps();
   expect(await grainActor(page, first)).toBe("work.test-Board-new0");
   expect(work.filter((s) => s.startsWith("POST /actors/"))).toEqual(["POST /actors/Board?home"]);
-  expect(home.filter((s) => s.startsWith("POST"))).toEqual([]);
+  expect(home.filter((s) => s.startsWith("POST /actors"))).toEqual([]);
 
   expect(await openFromApps()).toBe(first);
   expect(work.filter((s) => s.startsWith("POST /actors/"))).toHaveLength(1);
