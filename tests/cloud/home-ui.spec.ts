@@ -1,0 +1,199 @@
+// Home end to end (01-spec/01-app-files.md): files from two actor hosts in
+// one list, opening one opens its app bound to that actor, and an
+// appos.home app opens its home file on the default host, made there on the
+// first open and reused after. Signed out of appOS: the hosts are mocked
+// (home.test, work.test), connected through Settings like host-ui.spec.ts.
+//
+// APPOS_SHOTS=<dir> also saves screenshots of Home (desktop and phone,
+// light and dark) there.
+import { expect, test, type Page, type Route } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { dropFile } from "../e2e/helpers";
+import { makeApp, newSigner } from "./apps";
+
+const TOKEN = "h".repeat(43);
+
+interface Actor {
+  id: string;
+  name: string;
+  role: "owner";
+  home?: true;
+}
+
+/** A host that connects at once and keeps the actors it lists; POST /actors/<Class>?home makes its home file once. */
+async function mockHost(page: Page, host: string, actors: Actor[], forApp?: string) {
+  const seen: string[] = [];
+  const cors = (route: Route) => ({
+    "access-control-allow-origin": route.request().headers()["origin"] ?? "*",
+    "access-control-allow-headers": route.request().headers()["access-control-request-headers"] ?? "authorization, dpop",
+    "access-control-allow-methods": "GET, POST, PUT, DELETE",
+  });
+  await page.route(`${host}/**`, async (route) => {
+    const r = route.request();
+    const url = new URL(r.url());
+    if (url.pathname === "/appos-host/authorize") {
+      const back = new URL(url.searchParams.get("redirect_uri")!);
+      back.searchParams.set("state", url.searchParams.get("state")!);
+      back.searchParams.set("code", "code-1");
+      back.searchParams.set("iss", host);
+      return route.fulfill({ status: 302, headers: { location: back.href } });
+    }
+    if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors(route) });
+    const path = url.pathname.replace("/appos-host/v1", "");
+    seen.push(`${r.method()} ${path}${url.search}`);
+    if (path === "/token") return route.fulfill({ headers: cors(route), json: { access_token: TOKEN, token_type: "DPoP" } });
+    if (path === "/actors" && r.method() === "GET") {
+      const mine = !forApp || r.headers()["x-appos-app"] === forApp;
+      return route.fulfill({ headers: cors(route), json: { actors: mine ? actors : [] } });
+    }
+    const create = /^\/actors\/([A-Z]\w*)$/.exec(path);
+    if (create && r.method() === "POST") {
+      const had = url.searchParams.has("home") ? actors.find((a) => a.home) : undefined;
+      if (had) return route.fulfill({ headers: cors(route), json: had });
+      const made: Actor = { id: `${create[1]}-new${actors.length}`, name: create[1], role: "owner", ...(url.searchParams.has("home") && { home: true as const }) };
+      actors.push(made);
+      return route.fulfill({ status: 201, headers: cors(route), json: made });
+    }
+    return route.fulfill({ status: 404, headers: cors(route), json: { error: "not-found" } });
+  });
+  return seen;
+}
+
+async function addHost(page: Page, host: string, makeDefault = false) {
+  await page.goto("/settings");
+  const section = page.getByRole("region", { name: "Actor hosts" });
+  await section.getByLabel("Host URL").fill(host);
+  await section.getByRole("button", { name: "Add a host" }).click();
+  const row = section.getByRole("listitem", { name: new URL(host).host });
+  await expect(row).toBeVisible();
+  if (makeDefault) {
+    await row.getByRole("button", { name: "Make default" }).click();
+    await expect(row).toContainText("Default");
+  }
+}
+
+const app = async (name: string, appos: Record<string, unknown> = {}) => ({ name, ...(await makeApp({ signer: await newSigner(), version: "1.0.0", name, appos })) });
+
+async function install(page: Page, name: string, appos: Record<string, unknown> = {}, made?: Awaited<ReturnType<typeof makeApp>>) {
+  const app = made ?? (await makeApp({ signer: await newSigner(), version: "1.0.0", name, appos }));
+  await page.goto("/");
+  await dropFile(page, `${name}.swbn`, app.swbn);
+  await expect(page.getByText(`Added ${name}`)).toBeVisible();
+  return app;
+}
+
+/** The actor this device's grain for a tab binds (IndexedDB "appos", store "grains"). */
+const grainActor = (page: Page, grainId: string) =>
+  page.evaluate(
+    (id) =>
+      new Promise<string | undefined>((resolve, reject) => {
+        const open = indexedDB.open("appos");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const get = open.result.transaction("grains").objectStore("grains").get(id);
+          get.onsuccess = () => resolve((get.result as { actor?: string } | undefined)?.actor);
+        };
+      }),
+    grainId,
+  );
+
+const files = (page: Page) => page.locator(".home .file-row");
+
+test("Home lists files from two hosts in one list; opening one opens its app on that actor", async ({ page }) => {
+  await mockHost(page, "https://home.test", [{ id: "Probe-h1", name: "Probe", role: "owner" }]);
+  await mockHost(page, "https://work.test", [{ id: "Probe-w1", name: "Probe", role: "owner" }]);
+  await addHost(page, "https://home.test");
+  await addHost(page, "https://work.test");
+  await install(page, "Notes");
+
+  await expect(files(page)).toHaveCount(2);
+  await expect(page.locator('.home .file-row[data-host="home.test"]')).toContainText("Notes");
+  await expect(page.locator('.home .file-row[data-host="home.test"]')).toContainText("home.test");
+  await expect(page.locator('.home .file-row[data-host="work.test"]')).toContainText("work.test");
+
+  await page.locator('.home .file-row[data-host="work.test"] .file-row-open').click();
+  await expect(page).toHaveURL(/\/apps\/[\w-]+$/);
+  const grain = new URL(page.url()).pathname.split("/").pop()!;
+  expect(await grainActor(page, grain)).toBe("work.test-Probe-w1");
+  await expect(page.locator(".app-pane.active iframe.app-frame")).toBeVisible();
+
+  // Back on Home, the opened one is first, with when it was opened.
+  await page.getByRole("button", { name: "appOS", exact: true }).click();
+  await expect(files(page).first()).toHaveAttribute("data-host", "work.test");
+  await expect(files(page).first()).toContainText("now");
+  // Opening it again opens the same file.
+  await files(page).first().locator(".file-row-open").click();
+  await expect(page).toHaveURL(new RegExp(`/apps/${grain}$`));
+});
+
+test("an appos.home app opens its home file on the default host: made on the first open, the same one after", async ({ page }) => {
+  const home = await mockHost(page, "https://home.test", []);
+  const work = await mockHost(page, "https://work.test", []);
+  await addHost(page, "https://home.test");
+  await addHost(page, "https://work.test", true);
+  await install(page, "Board", { home: true, actors: { Board: { main: "backend.js" } } });
+  // Installing makes no file.
+  await expect(page.locator(".home-empty")).toHaveText("No files yet. Open an app in Apps.");
+
+  const openFromApps = async () => {
+    await page.goto("/");
+    await page.locator(".home").getByRole("button", { name: "Apps", exact: true }).click();
+    await page.getByRole("dialog", { name: "Apps" }).getByRole("button", { name: "Board", exact: true }).click();
+    await expect(page).toHaveURL(/\/apps\/[\w-]+$/);
+    return new URL(page.url()).pathname.split("/").pop()!;
+  };
+  const first = await openFromApps();
+  expect(await grainActor(page, first)).toBe("work.test-Board-new0");
+  expect(work.filter((s) => s.startsWith("POST /actors/"))).toEqual(["POST /actors/Board?home"]);
+  expect(home.filter((s) => s.startsWith("POST"))).toEqual([]);
+
+  expect(await openFromApps()).toBe(first);
+  expect(work.filter((s) => s.startsWith("POST /actors/"))).toHaveLength(1);
+
+  // It is a file on Home like any other, named after the app.
+  await page.goto("/");
+  await expect(files(page)).toHaveCount(1);
+  await expect(files(page).first()).toContainText("Board");
+  await expect(files(page).first()).toHaveAttribute("data-host", "work.test");
+});
+
+test("screenshots of Home with files from two hosts", async ({ page }) => {
+  const dir = process.env.APPOS_SHOTS;
+  test.skip(!dir, "APPOS_SHOTS=<dir> saves them");
+  mkdirSync(dir!, { recursive: true });
+  const board = await app("Life Board", { home: true });
+  const notes = await app("Notes");
+  await mockHost(page, "https://home.simonfarshid.com", [{ id: "Board-main", name: "Board", role: "owner", home: true }], board.did);
+  await mockHost(
+    page,
+    "https://work.test",
+    [
+      { id: "Probe-w1", name: "Probe", role: "owner" },
+      { id: "Probe-w2", name: "Probe", role: "owner" },
+    ],
+    notes.did,
+  );
+  await addHost(page, "https://home.simonfarshid.com");
+  await addHost(page, "https://work.test");
+  await install(page, board.name, {}, board);
+  await install(page, notes.name, {}, notes);
+  await expect(files(page)).toHaveCount(3);
+  for (const [name, size] of [
+    ["desktop", { width: 1280, height: 800 }],
+    ["phone", { width: 390, height: 844 }],
+  ] as const) {
+    await page.setViewportSize(size);
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto("/");
+      await expect(files(page)).toHaveCount(3);
+      await page.screenshot({ path: join(dir!, `home-${name}-${scheme}.png`) });
+      if (scheme === "light") {
+        await page.locator(".home").getByRole("button", { name: "Apps", exact: true }).click();
+        await expect(page.getByRole("dialog", { name: "Apps" })).toBeVisible();
+        await page.screenshot({ path: join(dir!, `apps-${name}-${scheme}.png`) });
+      }
+    }
+  }
+});
