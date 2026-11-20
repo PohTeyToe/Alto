@@ -12,7 +12,7 @@
 ```
 
 - The app manifest lists the app's actors: a name and the module that implements it.
-- An actor is one instance of that class with its own state, addressed by an id.
+- An actor is one instance of that class with its own state, addressed by an id. To the user it is a file: Home lists the actors on every host ([App files](01-app-files.md)).
 - The app asks to create an actor. The shell puts it on the user's default host: the appOS cloud, or another backend they signed in to.
 - The app code is the same wherever the actor runs, and only uses web standards.
 - One authoritative actor per file. Clients talk to it; it orders every change.
@@ -26,6 +26,7 @@
 - `main` is one bundled ES module in the bundle. It may import only `cloudflare:workers` and `node:*` ([Cloud backends](04-cloud.md)).
 - For now every actor names the same `main`.
 - `appos.actors` is the only form. A manifest without it has no actors.
+- `appos.home: true` gives the app a home file: an actor of the first class, made by the shell on first open ([Home files](01-app-files.md#home-files)).
 - An app without it has no actors in the cloud. Another host may still serve it actors of its own, and `list()` finds them there.
 
 ## Use them
@@ -37,12 +38,12 @@ const { id, url } = await appos.actors.create("Board"); // the user owns it
 const board = await appos.actors.open(id);
 await board.call("add", stroke);
 
-const mine = await appos.actors.list(); // [{ id, name, role, url }]
+const mine = await appos.actors.list(); // [{ id, name, role, url, home? }]
 ```
 
 - `create(name)` puts the actor on the user's default host. The app has no say. The answer's `host` says where it went.
 - The id names the host and the class: `cloud-Board-<key>`, `home.example.com-Board-<key>`. Store it. `open(id)` goes to that host.
-- `list()` lists the user's actors on every host the shell is signed in to.
+- `list()` lists the user's actors on every host the shell is signed in to. `home: true` marks the app's home file there.
 - An id on a host the shell isn't signed in to fails with `no-host`.
 - Only `create` makes an actor. An id that names none is `no-actor`.
 - `url` opens the app on the actor, for anyone who holds a role in it.
@@ -57,6 +58,8 @@ An actor host is a backend the shell is signed in to. Settings → Actor hosts l
 - **Any other host**, like nomOS on a Mac at `home.example.com`. Its name in ids is its URL's host. Its actors are the user's alone there and never touch the cloud.
 - The shell can be signed in to many hosts at once, each with its own token.
 - Not yet: live sockets to actors on other hosts, sharing them.
+- No separate places per host: Home and `list()` span them all.
+- Hosts on this device are optional, and not built yet. They'd come with a warning: no sharing, and the data goes with the device.
 
 ### Other hosts
 
@@ -81,6 +84,7 @@ A host other than the cloud is its own OAuth authorization server. Any shell con
   - The host signs its user in and asks: "appOS (appos.example) wants to run apps on this machine." It sends the browser back with a short-lived, single-use `code` and the `state`, or `error=access_denied`.
   - `POST <host>/appos-host/v1/token`, form `grant_type=authorization_code&code&code_verifier&client_id&redirect_uri`, with a DPoP proof. The answer is `{ access_token, token_type: "DPoP" }`: an opaque host token, bound to the proof's key.
 - **DPoP.** The shell makes an ES256 key whose private half can't leave WebCrypto, and keeps it with the token. A token that leaks is no use without the key.
+- **Home files.** `GET /actors` marks the app's home file with `home: true`. `POST /actors/<Class>?home` answers it, made the first time (201) and the same one after (200). Only the shell sends `?home`; an app's own create never does.
 - **Requests.** The shell calls the host at `<host>/appos-host/v1`. Ids on this wire have no host part (`Board-<key>`); the shell adds and takes off the host's name. Each request carries `authorization: DPoP <token>`, a fresh `dpop` proof for its method and URL (with `ath`), and `x-appos-app: <DID>`, the app the shell runs. The shell checked the bundle's signature, so it names the app.
 - **Origins.** The host answers CORS for any origin, without credentials. It serves a request only when its `Origin` is the origin of the `client_id` the token was issued to.
 - **Secrets stay in the shell.** The token and key stay in the shell. App frames never see them, and an app's own headers never override them.

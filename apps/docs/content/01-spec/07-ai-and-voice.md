@@ -62,5 +62,5 @@ Keys stay in appOS on that device. A hosted gateway, a local model or an app tha
 
 ## Files
 
-- `appos.setTitle(title)` names the file the frame runs, as Home, Recent and the tab show it.
+- `appos.setTitle(title)` names the file the frame runs, as Home and the tab show it.
 - `appos.openSettings()` opens appOS Settings.

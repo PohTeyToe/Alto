@@ -4,14 +4,27 @@ An appOS app is a signed Web Bundle (`.swbn`): a static web app packed into one 
 
 ## Apps and files
 
-There is no install step. An app is code. What you open and keep are files: each file is one instance of an app, on this device or shared in the cloud. Your Home holds your apps (launchers) and folders.
+There is no install step. An app is code. What you open are files. Home shows your files, not apps.
 
-- **Open** a share link, or a `.swbn` opened with appOS, and it just runs, in a tab. The file goes to Recent on Home.
-- **Add to Home** keeps it: the app's launcher goes on Home. Move to folder does the same, into a folder.
-- **Drag** a `.swbn` onto appOS to put the app on Home. An unsigned `.wbn` works too: it is signed on this device and becomes an app of your own. From a URL: `/?install=<url-of-bundle>` (the URL must allow cross-origin requests).
-- **A launcher** with one file opens it. With none or several, it lists them, with **New**. New makes a cloud file when you are signed in and the app has a backend, else a file on this device. "New" and "Files" are also in the app's menu.
-- **Folders**: hold an app over another for a moment to make one, or over a folder to add it. Drag an app out of an open folder to put it back. Click the folder's name to rename it.
-- **Delete** a file (in its launcher, or Recent) and its data goes, after a confirm. Remove an app to delete all its files. App code no file and no launcher uses is removed from the device.
+- **A file is an actor** on one of your hosts ([Web actors](08-web-actors.md)), or a file on this device. Home lists them from every host the shell is signed in to, in one list, newest first: the app's icon, the file's name, its host and when you last opened it.
+- **Open a file** and its app opens on it, in a tab.
+- **Apps** (on Home) lists the apps you have. Open one and it opens on its home file, if it has one. Otherwise it opens its only file, or lists its files with **New**.
+- **Open** a share link, or a `.swbn` opened with appOS, and it just runs, in a tab. Its file is on Home from then on.
+- **Drag** a `.swbn` onto appOS to get the app. An unsigned `.wbn` works too: it is signed on this device and becomes an app of your own. From a URL: `/?install=<url-of-bundle>` (the URL must allow cross-origin requests).
+- **Delete** a file on this device and its data goes, after a confirm. Remove an app (in Apps) to delete its files on this device and its code. Actors stay on their hosts.
+- Later: folders.
+
+### Home files
+
+```json
+{ "name": "Life Board", "appos": { "home": true, "actors": { "Board": { "main": "board.js" } } } }
+```
+
+- `appos.home: true`: the app has one home file per user, named after the app.
+- Opened from Apps or an install link, the app opens on its home file on the default host. If there is none there yet, the shell makes it (`appos.actors.create` of the first actor class, marked as home). If the default host can't (the app declares no actors there), the shell opens its home file on another host.
+- A home file is an ordinary file. It is on Home like any other, and the app can still make more files.
+- Without the flag, an app opens to its files and New, as above.
+- Later: an app that opts in shows its home file from every host in one view.
 
 Opening the same DID again updates the app and keeps its data. A share link `/a/<did>` with no actor finds the app in the appOS cloud or through its DID document's update feed (an `AppOSUpdates` service).
 
@@ -21,7 +34,7 @@ An app doesn't have to be a bundle. "Open by URL…" in appOS's menu takes the a
 
 - Its origin is `<label>.apps.auiusercontent.com`, where the label is the hash of its URL (origin and folder path, like `https://example.com/app/`). Its identity is that URL, shown as "Hosted by example.com".
 - There is no signature. appOS serves whatever that server serves now. There are no updates to install and nothing to download.
-- It is a file like any other: it lands in Recent, and can be added to Home or put in a folder.
+- Its files are on Home like any other.
 
 What works, and the limits:
 
