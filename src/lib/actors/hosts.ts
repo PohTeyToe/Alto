@@ -75,6 +75,8 @@ export interface CloudSide {
   /** The handle path under /api/cloud/app/v1, as the cloud worker reads it. */
   fetch(path: string, init: { method: string; headers?: Headers; body?: ArrayBuffer; signal?: AbortSignal }): Promise<Response>;
   signedIn(): Promise<boolean>;
+  /** Whether the app's manifest declares appos.actors. The cloud runs only those; an app without them has none there. */
+  declared(): Promise<boolean>;
   /** The link that opens the app on an actor. */
   link(id: string): Promise<string>;
 }
@@ -93,10 +95,13 @@ async function withLinks(entries: ActorEntry[], cloud: CloudSide): Promise<Actor
 export async function routeActor(app: HostedApp, req: ActorHostRequest, cloud: CloudSide): Promise<Response | undefined> {
   const pathname = req.path.split("?")[0];
   if (pathname === "/actors" && req.method === "GET") {
-    const signedIn = await cloud.signedIn();
+    // An app that declares no actors has none in the cloud (whose actors run the bundle's code): its actors are
+    // on other hosts only, like an app whose actors a host serves itself.
+    const declared = await cloud.declared();
+    const signedIn = declared && (await cloud.signedIn());
     const others = actorHosts();
     // Signed out with no other host: the cloud's own answer (signed-out).
-    if (!signedIn && others.length === 0) return undefined;
+    if (declared && !signedIn && others.length === 0) return undefined;
     // A host that doesn't answer lists nothing; its actors are back when it does.
     const theirs = await Promise.all(others.map((h) => h.list(app).catch(() => [])));
     let remote: ActorEntry[] = [];

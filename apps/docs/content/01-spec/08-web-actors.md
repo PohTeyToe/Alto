@@ -26,6 +26,7 @@
 - `main` is one bundled ES module in the bundle. It may import only `cloudflare:workers` and `node:*` ([Cloud backends](04-cloud.md)).
 - For now every actor names the same `main`.
 - `appos.actors` is the only form. A manifest without it has no actors.
+- An app without it has no actors in the cloud. Another host may still serve it actors of its own, and `list()` finds them there.
 
 ## Use them
 

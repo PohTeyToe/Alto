@@ -121,11 +121,12 @@ describe("the shell's actor router", () => {
     ...(body !== undefined ? { body: enc.encode(JSON.stringify(body)).buffer as ArrayBuffer } : {}),
   });
 
-  function cloud(signedIn = true): CloudSide & { calls: string[] } {
+  function cloud(signedIn = true, declared = true): CloudSide & { calls: string[] } {
     const calls: string[] = [];
     return {
       calls,
       signedIn: async () => signedIn,
+      declared: async () => declared,
       link: async (id) => `https://appos.test/a/app/${id}`,
       fetch: async (path, init) => {
         calls.push(`${init.method} ${path}`);
@@ -203,6 +204,21 @@ describe("the shell's actor router", () => {
       setDefaultActorHost(undefined);
       for (const off of offs) off();
     }
+  });
+
+  it("an app that declares no actors lists none in the cloud, only its hosts' (never asks the cloud)", async () => {
+    const c = cloud(true, false);
+    const empty = (await routeActor(app, req("GET", "/actors"), c))!;
+    expect(await empty.json()).toEqual({ actors: [] });
+    expect((await (await routeActor(app, req("GET", "/actors"), cloud(false, false)))!.json())).toEqual({ actors: [] });
+    const off = registerActorHost(host("home.example.com"));
+    try {
+      const list = (await (await routeActor(app, req("GET", "/actors"), c))!.json()) as { actors: { id: string }[] };
+      expect(list.actors.map((a) => a.id)).toEqual(["home.example.com-Board-h1"]);
+    } finally {
+      off();
+    }
+    expect(c.calls).toEqual([]);
   });
 
   it("refuses to register the cloud's name or odd ids", () => {

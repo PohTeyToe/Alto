@@ -12,6 +12,8 @@
 import { CloudError, actorLink, appToken, bundleHash, ensureUploaded, loadAccount } from "./cloud";
 import { parseActorId } from "./actors/model";
 import { routeActor, type CloudSide } from "./actors/hosts";
+import { innerBundle } from "./swbn/integrity";
+import { readManifest } from "./swbn/manifest";
 
 /** What the bridge needs to know about the app on the other end. */
 export interface BackendApp {
@@ -86,12 +88,29 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
   }
 }
 
+const declaredCache = new WeakMap<ArrayBuffer, boolean>();
+/** Whether a bundle's manifest declares appos.actors (read once per bundle). */
+function declaresActors(bundle: ArrayBuffer): boolean {
+  let v = declaredCache.get(bundle);
+  if (v === undefined) {
+    try {
+      const m = readManifest(innerBundle(new Uint8Array(bundle)));
+      v = m.backend !== undefined || m.backendError !== undefined;
+    } catch {
+      v = true; // Unreadable: let the cloud say what's wrong.
+    }
+    declaredCache.set(bundle, v);
+  }
+  return v;
+}
+
 /** The cloud as the actor router sees it, for one app. */
 function cloudSide(app: BackendApp): CloudSide {
   return {
     fetch: (path, init) =>
       sendToCloud(app, backendUrl(path)!, init.method, init.headers ?? new Headers(), init.body, init.signal ?? new AbortController().signal),
     signedIn: async () => (await loadAccount()).status === "signed-in",
+    declared: async () => declaresActors(app.bundle),
     link: async (id) => actorLink(app.did, id, await bundleHash(app.bundle)),
   };
 }

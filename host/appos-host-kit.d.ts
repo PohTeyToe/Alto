@@ -111,6 +111,7 @@ export interface ActorHost {
 export interface CloudSide {
   fetch(path: string, init: { method: string; headers?: Headers; body?: ArrayBuffer; signal?: AbortSignal }): Promise<Response>;
   signedIn(): Promise<boolean>;
+  declared(): Promise<boolean>;
   link(id: string): Promise<string>;
 }
 export declare function registerActorHost(host: ActorHost): () => void;

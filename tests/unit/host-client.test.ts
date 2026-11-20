@@ -91,6 +91,7 @@ const req = (method: string, path: string, body?: unknown, headers: Record<strin
 const cloud = (signedIn = true): CloudSide => ({
   fetch: async () => Response.json({ actors: [] }),
   signedIn: async () => signedIn,
+  declared: async () => true,
   link: async (id) => `https://appos.test/a/app/${id}`,
 });
 
