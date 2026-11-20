@@ -188,20 +188,16 @@ export interface HomeDeps {
 }
 
 /**
- * The home rule: the app's home file on the default host, made there on
- * first open. When the default host can't make one (the app declares no
- * actors it runs), its home file on another host. Returns the actor id.
+ * The home rule: the app's one home file. The default host's when it has
+ * one, else the one another host has; made on the default host only when no
+ * host has one yet (or, when the default host can't make it, the error).
+ * Returns the actor id.
  */
 export async function homeFile(deps: HomeDeps): Promise<string> {
   const homes = (await deps.list()).filter((e) => e.home);
-  const here = homes.find((e) => parseActorId(e.id)?.host === deps.defaultHost);
+  const here = homes.find((e) => parseActorId(e.id)?.host === deps.defaultHost) ?? homes[0];
   if (here) return here.id;
-  try {
-    return (await deps.create()).id;
-  } catch (e) {
-    if (homes[0]) return homes[0].id;
-    throw e;
-  }
+  return (await deps.create()).id;
 }
 
 /** The class an app's new actors are: the first its manifest declares. */

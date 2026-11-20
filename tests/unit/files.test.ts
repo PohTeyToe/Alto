@@ -157,14 +157,12 @@ describe("the home rule", () => {
     expect(h.made()).toBe(0);
   });
 
-  it("a default host that can't make it: the home file another host has", async () => {
-    const deps = {
-      defaultHost: "cloud",
-      list: async () => [entry("home.example.com-Board-main", { home: true })],
-      create: async () => Promise.reject(new Error("This app declares no actors.")),
-    };
-    expect(await homeFile(deps)).toBe("home.example.com-Board-main");
-    await expect(homeFile({ ...deps, list: async () => [] })).rejects.toThrow("declares no actors");
+  it("one home file: the one another host has when the default host has none; none is made", async () => {
+    const h = hosts([entry("home.example.com-Board-main", { home: true }), entry("cloud-Board-c1")]);
+    expect(await homeFile(h.deps("cloud"))).toBe("home.example.com-Board-main");
+    expect(h.made()).toBe(0);
+    const deps = { defaultHost: "cloud", list: async () => [], create: async () => Promise.reject(new Error("This app declares no actors.")) };
+    await expect(homeFile(deps)).rejects.toThrow("declares no actors");
   });
 
   it("asks the default host for the home file (?home); an app's own create never does", async () => {

@@ -27,7 +27,7 @@ There is no install step. An app is code. What you open are files. Home shows yo
 ```
 
 - `appos.home: true`: the app has one home file per user, named after the app.
-- Opened from Apps or an install link, the app opens on its home file on the default host. If there is none there yet, the shell makes it (`appos.actors.create` of the first actor class, marked as home). If the default host can't (the app declares no actors there), the shell opens its home file on another host.
+- Opened from Apps or an install link, the app opens on its home file: the default host's, else the one another host has. If no host has one yet, the shell makes it on the default host (`appos.actors.create` of the first actor class, marked as home).
 - A home file is an ordinary file. It is on Home like any other, and the app can still make more files.
 - Without the flag, an app opens to its files and New, as above.
 - Later: an app that opts in shows its home file from every host in one view.
