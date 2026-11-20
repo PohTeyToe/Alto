@@ -1,6 +1,6 @@
 import { devices, expect, test, type Page } from "@playwright/test";
 import { BundleBuilder } from "wbn";
-import { appFrame, dropFile, homeIcon, installByDrop, openApp } from "./helpers";
+import { appFrame, dropFile, homeIcon, installByDrop, openApp, openApps } from "./helpers";
 
 // iPhone Safari (WebKit): the document never scrolls. Pages scroll inside
 // .main and apps inside their frames, so the header stays put when Safari's
@@ -58,6 +58,7 @@ test("the home screen and Dev scroll inside the shell, not the document", async 
   for (const name of ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M"]) {
     await dropFile(page, `${name}.wbn`, tallBundle(name));
   }
+  await openApps(page);
   await expect(homeIcon(page, "M")).toBeVisible();
   await expectPinned(page);
   await tryToScroll(page);
@@ -74,6 +75,7 @@ test("an open app scrolls in its frame; typing at its bottom keeps the header", 
   await page.goto("/");
   await expect(page.locator(".home")).toBeVisible();
   await dropFile(page, "tall.wbn", tallBundle());
+  await openApps(page);
   await expect(homeIcon(page, "Tall")).toBeVisible();
   await openApp(page, "Tall");
   const frame = appFrame(page);
@@ -168,6 +170,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     // No Add to Home Screen hint once installed.
     await expect(page.getByRole("region", { name: "Install appOS" })).toBeHidden();
     await dropFile(page, "tall.wbn", tallBundle());
+    await openApps(page);
     await expect(homeIcon(page, "Tall")).toBeVisible();
     await expect(page.getByRole("status")).toBeHidden({ timeout: 5000 });
 

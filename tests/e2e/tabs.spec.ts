@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { BundleBuilder } from "wbn";
-import { ACTIVE_FRAME, appFrame, closeActiveTab, dropFile, goHome, homeIcon, homeTab, iconlessBundle, installByDrop, openMenu } from "./helpers";
+import { ACTIVE_FRAME, appFrame, closeActiveTab, dropFile, goHome, homeIcon, homeTab, iconlessBundle, installByDrop, openMenu, clickApp, openApps } from "./helpers";
 
 const SHOTS = process.env.APPOS_SHOTS_DIR;
 
@@ -22,13 +22,14 @@ const tabs = (page: Page) => page.getByRole("tab");
 const tab = (page: Page, name: string) => page.getByRole("tab").filter({ hasText: name });
 
 async function open(page: Page, name: string) {
-  await homeIcon(page, name).click();
+  await clickApp(page, name);
   await expect(tab(page, name)).toHaveAttribute("aria-selected", "true");
 }
 
 test("opened apps become tabs that keep their state, close, and come back after a reload", async ({ page }) => {
   await page.goto("/");
   await dropFile(page, "notes.wbn", notesBundle());
+  await openApps(page);
   await expect(homeIcon(page, "Notes")).toBeVisible();
   await installByDrop(page);
 
@@ -90,6 +91,7 @@ test("/apps/:id selects that tab; the system tabs stay separate", async ({ page 
   await page.goto("/");
   await dropFile(page, "a.wbn", iconlessBundle("Alpha"));
   await dropFile(page, "b.wbn", iconlessBundle("Beta"));
+  await openApps(page);
   await expect(homeIcon(page, "Beta")).toBeVisible();
   await open(page, "Alpha");
   const alphaUrl = page.url();
@@ -109,6 +111,7 @@ test("at most 8 tabs: opening a ninth closes the least recently used", async ({ 
   await page.goto("/");
   const names = Array.from({ length: 9 }, (_, i) => `App ${i + 1}`);
   for (const name of names) await dropFile(page, `${name}.wbn`, iconlessBundle(name));
+  await openApps(page);
   await expect(homeIcon(page, "App 9")).toBeVisible();
   for (const name of names.slice(0, 8)) {
     await goHome(page);
@@ -129,7 +132,7 @@ test("removing an app closes its tab", async ({ page }) => {
   await dropFile(page, "a.wbn", iconlessBundle("Gone"));
   await open(page, "Gone");
   await goHome(page);
-  await homeIcon(page, "Gone").click({ button: "right" });
+  await clickApp(page, "Gone", { button: "right" });
   await page.getByRole("menuitem", { name: "Remove" }).click();
   await page.getByRole("alertdialog", { name: "Remove Gone?" }).getByRole("button", { name: "Remove" }).click();
   await expect(tabs(page)).toHaveCount(0);
@@ -143,6 +146,7 @@ test.describe("phone width", () => {
     await page.goto("/");
     const names = ["Notes", "Weather", "Calendar", "Mail", "Photos"];
     for (const name of names) await dropFile(page, `${name}.wbn`, iconlessBundle(name));
+    await openApps(page);
     await expect(homeIcon(page, "Photos")).toBeVisible();
     for (const name of names) {
       await goHome(page);
@@ -190,6 +194,7 @@ test("desktop screenshot with tabs", async ({ page }) => {
 async function threeTabs(page: Page) {
   await page.goto("/");
   for (const name of ["Red", "Green", "Blue"]) await dropFile(page, `${name}.wbn`, iconlessBundle(name));
+  await openApps(page);
   await expect(homeIcon(page, "Blue")).toBeVisible();
   for (const name of ["Red", "Green", "Blue"]) {
     await goHome(page);

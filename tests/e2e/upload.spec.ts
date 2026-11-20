@@ -1,6 +1,6 @@
 import { devices, expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { TODO_WBN, activeTab, appFrame, homeIcon, openApp } from "./helpers";
+import { TODO_WBN, activeTab, appFrame, homeIcon, openApp, openApps } from "./helpers";
 
 // The Dev tab's Upload button: the same install path as a drop, for phones.
 
@@ -25,6 +25,7 @@ test("Upload refuses files that aren't app bundles", async ({ page }) => {
     buffer: Buffer.from("hi"),
   });
   await expect(page.getByRole("status")).toHaveText(/Only app bundles/);
+  await openApps(page);
   await expect(homeIcon(page, "Todo")).toHaveCount(0);
 });
 
@@ -39,6 +40,7 @@ test.describe("iOS", () => {
     await expect(input).toHaveAttribute("accept", "");
     await input.setInputFiles({ name: "todo.wbn", mimeType: "", buffer: readFileSync(TODO_WBN) });
     await expect(page.getByRole("status")).toHaveText("Added Todo");
+    await openApps(page);
     await expect(homeIcon(page, "Todo")).toBeVisible();
   });
 

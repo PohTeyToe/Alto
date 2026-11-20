@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { join, resolve } from "node:path";
-import { dropFile, homeIcon, iconlessBundle, installByDrop, openLauncher, openMenu, placeWindow } from "./helpers";
+import { dropFile, homeIcon, iconlessBundle, installByDrop, openLauncher, openMenu, placeWindow, clickApp, openApps } from "./helpers";
 import { mockBridge, useCanvasLayout } from "./desktop-mock";
 
 // The canvas layout (src/canvas): open apps as windows on a zoomable plane,
@@ -54,7 +54,7 @@ async function useCanvas(page: Page) {
 async function openOnCanvas(page: Page, name: string, rect?: { x: number; y: number; w: number; h: number }) {
   await settle(page);
   await openLauncher(page);
-  await homeIcon(page, name).click();
+  await clickApp(page, name);
   await expect(page.getByRole("dialog", { name: "Launcher" })).toBeHidden();
   if (!rect) await placeWindow(page);
   else {
@@ -146,6 +146,7 @@ test("canvas: keys and fit, with screenshots", async ({ page }) => {
   await installByDrop(page);
   await installByDrop(page, DRAW, "Draw");
   await dropFile(page, "notes.wbn", iconlessBundle("Notes"));
+  await openApps(page);
   await expect(homeIcon(page, "Notes")).toBeVisible();
   await useCanvas(page);
   // Drawn side by side.
@@ -209,7 +210,9 @@ test("canvas: the launcher searches Home, opens at the viewport centre, and keys
   await expect(launcher.getByRole("button", { name: "App Store" })).toBeVisible();
   await page.screenshot({ path: join(dir, "canvas-launcher.png"), animations: "disabled" });
   await page.keyboard.type("dra");
+  await openApps(page);
   await expect(homeIcon(page, "Todo")).toHaveCount(0);
+  await openApps(page);
   await expect(homeIcon(page, "Draw")).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(launcher).toBeHidden();
@@ -258,7 +261,7 @@ test("canvas: a pick is drawn where it goes; a click opens it at its default siz
 
   // Escape cancels: no window, no tab.
   await openLauncher(page);
-  await homeIcon(page, "Todo").click();
+  await clickApp(page, "Todo");
   await expect(tool).toBeVisible();
   await expect(tool.getByRole("status")).toContainText("Draw where Todo should go");
   await page.keyboard.press("Escape");
@@ -268,7 +271,7 @@ test("canvas: a pick is drawn where it goes; a click opens it at its default siz
 
   // Drag: the window fills the drawn rect (title bar included).
   await openLauncher(page);
-  await homeIcon(page, "Todo").click();
+  await clickApp(page, "Todo");
   const a = { x: vp.x + 300, y: vp.y + 200 };
   const b = { x: a.x + 520, y: a.y + 360 };
   await page.mouse.move(a.x, a.y);
@@ -290,7 +293,7 @@ test("canvas: a pick is drawn where it goes; a click opens it at its default siz
 
   // A click: the default size, centred on it.
   await openLauncher(page);
-  await page.locator(".canvas-launcher .home").getByRole("button", { name: "Terminal", exact: true }).click();
+  await clickApp(page, "Terminal");
   const at = { x: vp.x + vp.width - 500, y: vp.y + vp.height / 2 };
   await placeWindow(page, at);
   const term = win(page, "Terminal");

@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, normalize, resolve } from "node:path";
 import { promisify } from "node:util";
-import { appFrame, closeActiveTab, dropFile, goHome, homeIcon, openApp, originForLabel } from "./helpers";
+import { appFrame, closeActiveTab, dropFile, goHome, homeIcon, openApp, originForLabel, clickApp, openApps } from "./helpers";
 
 // OS updates end to end. Apps are published with the real CLI
 // (`appos publish`) into a folder served by a local HTTP server. The sandbox's
@@ -219,7 +219,7 @@ async function installV1(page: Page, slug: string, { scanMs }: { scanMs?: number
 }
 
 async function openInfo(page: Page) {
-  await homeIcon(page, NAME).click({ button: "right" });
+  await clickApp(page, NAME, { button: "right" });
   await page.getByRole("menuitem", { name: "App info" }).click();
   return page.getByRole("dialog", { name: NAME });
 }
@@ -380,7 +380,9 @@ test('"ask" shows "Update available" and a badge, and installs on request', asyn
   await expect(info.getByTestId("update-status")).toHaveText("Update available: 1.1.0.");
   await expect(info.getByTestId("app-version")).toHaveText("1.0.0");
   await info.getByRole("button", { name: "Done" }).click();
+  await openApps(page);
   await expect(homeIcon(page, NAME).locator(".update-badge")).toBeVisible();
+  await openApps(page);
   await expect(homeIcon(page, NAME)).toHaveAttribute("aria-description", "Update available");
 
   // Opening it doesn't install it.
@@ -392,6 +394,7 @@ test('"ask" shows "Update available" and a badge, and installs on request', asyn
   await info.getByRole("button", { name: "Update to 1.1.0" }).click();
   await expect(info.getByTestId("update-last")).toHaveText(/^Updated to 1\.1\.0/);
   await info.getByRole("button", { name: "Done" }).click();
+  await openApps(page);
   await expect(homeIcon(page, NAME).locator(".update-badge")).toHaveCount(0);
   await openApp(page, NAME);
   await expectRunning(page, "1.1.0");
@@ -499,7 +502,7 @@ test("apps without an update URL show no update settings", async ({ page }) => {
   b.addExchange("/", 200, { "content-type": "text/html" }, html);
   b.setPrimaryURL("/");
   await dropFile(page, "plain.wbn", b.createBundle());
-  await homeIcon(page, "Plain").click({ button: "right" });
+  await clickApp(page, "Plain", { button: "right" });
   await page.getByRole("menuitem", { name: "App info" }).click();
   const info = page.getByRole("dialog", { name: "Plain" });
   await expect(info.getByText("Source")).toBeVisible();

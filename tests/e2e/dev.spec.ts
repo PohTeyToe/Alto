@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { DASHBOARD, appFrame, activeTab, homeIcon, goHome } from "./helpers";
+import { DASHBOARD, appFrame, activeTab, homeIcon, goHome, clickApp, openApps } from "./helpers";
 
 const repo = resolve(import.meta.dirname, "../..");
 const run = promisify(execFile);
@@ -109,6 +109,7 @@ test("dev app: create, write index.html, render, edit, live update, logs, promot
   await expect(page).toHaveURL(new RegExp(`/apps/${promoted.installedAppId}$`));
   await expect(appFrame(page).locator("#h")).toHaveText("Version three");
   await goHome(page);
+  await openApps(page);
   await expect(homeIcon(page, "Live")).toBeVisible();
 
   const listed = await tool<{ installed: { id: string }[]; dev: { id: string }[] }>(page, "list_apps");
@@ -143,12 +144,13 @@ test("appos push of the todo example installs it, pushing again updates it", asy
 
   const first = await run(process.execPath, ["scripts/appos.mjs", "push", "examples/todo"], { cwd: repo, env });
   expect(first.stdout).toMatch(/^Installed Todo → http:\/\/localhost:\d+\/apps\/[\w-]+/);
+  await openApps(page);
   await expect(homeIcon(page, "Todo")).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("Installed Todo");
 
   // The app runs from the pushed bundle, signed as the folder key's did:key.
   expect(first.stderr).toMatch(/Signed as did:key:z6Mk/);
-  await homeIcon(page, "Todo").click();
+  await clickApp(page, "Todo");
   const frame = appFrame(page);
   await expect(frame.getByText("Drop a bundle into appOS")).toBeVisible();
   await expect(activeTab(page)).toHaveAttribute("data-publisher", "Made on this device");
@@ -166,10 +168,11 @@ test("appos push of the todo example installs it, pushing again updates it", asy
   );
   expect(second.stdout).toMatch(/^Updated Todo/);
   expect(second.stderr.match(/did:key:\w+/)?.[0]).toBe(first.stderr.match(/did:key:\w+/)?.[0]);
+  await openApps(page);
   await expect(homeIcon(page, "Todo")).toHaveCount(1);
 
   // Same key, same origin, same data.
-  await homeIcon(page, "Todo").click();
+  await clickApp(page, "Todo");
   await expect(frame.getByText("Survives the update")).toBeVisible();
   await expect(activeTab(page)).toHaveAttribute("data-sandbox-origin", origin!);
   await goHome(page);

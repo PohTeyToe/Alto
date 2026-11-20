@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import { join } from "node:path";
 import { labelForUrl } from "../../src/lib/swbn/identity";
-import { activeTab, appFrame, goHome, homeIcon, openMenu, originForLabel } from "./helpers";
+import { activeTab, appFrame, goHome, homeIcon, openMenu, originForLabel, clickApp, openApps } from "./helpers";
 
 // Apps from a URL (decision 17): a server with a web app manifest, opened
 // by URL, run in the sandbox on the origin of its URL's hash, through the
@@ -91,13 +91,14 @@ test("an app from a URL runs in its own sandbox origin, hosted by its server", a
   const recent = page.getByRole("region", { name: "Recent" });
   await expect(recent).toContainText("Hosted Notes");
   await recent.getByRole("button", { name: "Add to Home" }).click();
+  await openApps(page);
   await expect(homeIcon(page, "Hosted Notes").locator("img")).toHaveAttribute("src", /^data:image\/svg\+xml;base64,/);
   await page.setViewportSize({ width: 390, height: 760 });
   await page.screenshot({ path: join(dir, "remote-home-phone.png") });
   await page.setViewportSize({ width: 1280, height: 720 });
 
   // App info says what it is: a URL, hosted by its server, nothing to download.
-  await homeIcon(page, "Hosted Notes").click({ button: "right" });
+  await clickApp(page, "Hosted Notes", { button: "right" });
   const items = page.getByRole("menu", { name: "Hosted Notes" }).getByRole("menuitem");
   await expect(items).toHaveText(["New", "Files", "App info", "Move", "Move to folder", "Remove"]);
   await page.getByRole("menuitem", { name: "App info" }).click();
@@ -109,7 +110,7 @@ test("an app from a URL runs in its own sandbox origin, hosted by its server", a
 
   // Reopened after a reload, straight from the sandbox, with its data.
   await page.reload();
-  await homeIcon(page, "Hosted Notes").click();
+  await clickApp(page, "Hosted Notes");
   await expect(appFrame(page).locator("#count")).toHaveText("Count 1");
 });
 

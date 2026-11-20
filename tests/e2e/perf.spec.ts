@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { installByDrop, openApp, appFrame, activeTab, homeIcon, goHome, closeActiveTab } from "./helpers";
+import { installByDrop, openApp, appFrame, activeTab, homeIcon, goHome, closeActiveTab, clickApp } from "./helpers";
 import { installTimingProbes, median, timeOpen } from "./timing";
 
 // Click-to-ready before fast reopen (commit 31b4815), measured in-browser on
@@ -94,7 +94,7 @@ test("a direct open falls back to booting when the sandbox lost the app", async 
   });
 
   await page.goto("/");
-  await homeIcon(page, "Todo").click();
+  await clickApp(page, "Todo");
   await expect(appFrame(page).getByRole("button", { name: "Add" })).toBeVisible();
   await expect(source).toHaveAttribute("data-open-path", "boot-transfer");
 });

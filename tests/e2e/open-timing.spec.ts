@@ -1,6 +1,6 @@
 import { test } from "@playwright/test";
 import { resolve } from "node:path";
-import { installByDrop, appFrame, homeIcon, goHome, closeActiveTab, PORT } from "./helpers";
+import { installByDrop, appFrame, homeIcon, goHome, closeActiveTab, PORT, clickApp } from "./helpers";
 import { installTimingProbes, median, timeOpen } from "./timing";
 
 // Measures click-to-app-ready for an installed app. Uses only markup shared
@@ -20,7 +20,7 @@ test("click-to-ready timings for an installed app", async ({ page }) => {
     await input.setInputFiles(bundle);
   } else {
     await installByDrop(page);
-    await homeIcon(page, "Todo").click();
+    await clickApp(page, "Todo");
   }
   await appFrame(page).getByRole("button", { name: "Add" }).waitFor();
 

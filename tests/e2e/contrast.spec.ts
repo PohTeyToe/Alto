@@ -1,5 +1,5 @@
 import { expect, test, type FrameLocator, type Locator } from "@playwright/test";
-import { installByDrop, openApp, appFrame, homeIcon } from "./helpers";
+import { installByDrop, openApp, appFrame, homeIcon, clickApp } from "./helpers";
 
 type RGB = [number, number, number];
 
@@ -77,7 +77,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
     await page.goto("/");
     await installByDrop(page);
-    await homeIcon(page, "Todo").click({ button: "right" });
+    await clickApp(page, "Todo", { button: "right" });
     const remove = page.getByRole("menuitem", { name: "Remove" });
     await expect(remove).toBeVisible();
 

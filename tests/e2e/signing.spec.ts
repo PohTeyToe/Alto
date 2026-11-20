@@ -4,7 +4,7 @@ import { labelForId, didKeyFor } from "../../src/lib/swbn/identity";
 import { signBundle, webCryptoSigner, type Signer } from "../../src/lib/swbn/integrity";
 import { toMultikey } from "../../src/lib/swbn/keys";
 import { BundleBuilder } from "wbn";
-import { TODO_WBN, dropFile, iconlessBundle, openApp, originForLabel, appFrame, activeTab, appError, homeIcon, goHome } from "./helpers";
+import { TODO_WBN, dropFile, iconlessBundle, openApp, originForLabel, appFrame, activeTab, appError, homeIcon, goHome, clickApp, openApps } from "./helpers";
 
 // Signed apps against whichever sandbox the dashboard uses (the deployed one
 // with VITE_APPOS_SANDBOX_ORIGIN). did:web documents are mocked by routing
@@ -64,7 +64,7 @@ test("a did:web app verifies through its DID document", async ({ page }) => {
   expect(await source.getAttribute("data-sandbox-origin")).toBe(originForLabel(await labelForId(WEB_DID)));
 
   await goHome(page);
-  await homeIcon(page, "Todo").click({ button: "right" });
+  await clickApp(page, "Todo", { button: "right" });
   await page.getByRole("menuitem", { name: "App info" }).click();
   const info = page.getByRole("dialog", { name: "Todo" });
   await expect(info.getByText(WEB_DID)).toBeVisible();
@@ -89,12 +89,13 @@ test("updates of a did:web app keep its data; a co-signed key rotation is accept
   // The publisher moves to a new key; the old key co-signs the handover.
   listed = [second];
   await dropFile(page, "todo-v2.swbn", await signBundle(todoWbn(), did, [second, first]));
+  await openApps(page);
   await expect(homeIcon(page, "Todo")).toHaveCount(1);
   await openApp(page);
   await expect(frame.getByText("Kept across updates")).toBeVisible();
   await expect(activeTab(page)).toHaveAttribute("title", /Keys changed since install/);
   await goHome(page);
-  await homeIcon(page, "Todo").click({ button: "right" });
+  await clickApp(page, "Todo", { button: "right" });
   await page.getByRole("menuitem", { name: "App info" }).click();
   await expect(page.getByRole("dialog").getByText(/^Keys changed/)).toBeVisible();
 });
@@ -163,7 +164,7 @@ test("a did:web app signed by a key its document doesn't list shows why it can't
   await mockDid(page, did, () => didDocument(did, listed));
   await page.goto("/");
   await dropFile(page, "x.swbn", await signBundle(iconlessBundle("Wrong key"), did, [other]));
-  await homeIcon(page, "Wrong key").click();
+  await clickApp(page, "Wrong key");
   await expect(appError(page)).toHaveText(/does not list the key that signed this bundle/);
 });
 
@@ -317,7 +318,7 @@ test("Download saves the verified .swbn; a fresh profile installs it as the same
   const did = /DID: (did:key:\w+)/.exec((await activeTab(page).getAttribute("title"))!)![1];
   await goHome(page);
 
-  await homeIcon(page, "Todo").click({ button: "right" });
+  await clickApp(page, "Todo", { button: "right" });
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("menuitem", { name: "Download" }).click(),
@@ -328,7 +329,7 @@ test("Download saves the verified .swbn; a fresh profile installs it as the same
   expect(parseSignedBundle(bytes).webBundleId).toBe(did);
 
   // App info has the same button.
-  await homeIcon(page, "Todo").click({ button: "right" });
+  await clickApp(page, "Todo", { button: "right" });
   await page.getByRole("menuitem", { name: "App info" }).click();
   const [again] = await Promise.all([
     page.waitForEvent("download"),

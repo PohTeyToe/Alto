@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { DASHBOARD, SANDBOX_ORIGIN_RE, dropFile, iconlessBundle, installByDrop, openApp, appFrame, activeTab, homeIcon, goHome } from "./helpers";
+import { DASHBOARD, SANDBOX_ORIGIN_RE, dropFile, iconlessBundle, installByDrop, openApp, appFrame, activeTab, homeIcon, goHome, openApps } from "./helpers";
 
 test("runs the todo bundle, its routes survive reload", async ({ page }) => {
   await page.goto("/");
@@ -45,6 +45,7 @@ test("runs the todo bundle, its routes survive reload", async ({ page }) => {
   await page.reload();
   await expect(frame.getByText("Written in the sandbox")).toBeVisible();
   await goHome(page);
+  await openApps(page);
   await expect(homeIcon(page, "Todo")).toBeVisible();
 });
 

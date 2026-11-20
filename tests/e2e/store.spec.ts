@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { activeTab, appFrame, goHome, homeIcon } from "./helpers";
+import { activeTab, appFrame, goHome, homeIcon, openApps } from "./helpers";
 
 // The built-in App Store (src/store): lists public/apps/catalog.json, adds an
 // app through the normal install path, and shows Open once it's on Home.
@@ -47,6 +47,7 @@ test("the App Store is on Home, adds Docs, and opens it", async ({ page }) => {
   await expect(open).toBeVisible();
   // Its launcher is on Home, and the App Store stays pinned after it.
   await goHome(page);
+  await openApps(page);
   await expect(homeIcon(page, "Docs")).toBeVisible();
   await expect(page.locator(".app-grid > li").last()).toHaveAttribute("data-builtin", "store");
 
@@ -66,6 +67,7 @@ test("the App Store is on Home, adds Docs, and opens it", async ({ page }) => {
 test("an app already on Home shows Open", async ({ page }) => {
   await mockDocsDid(page);
   await page.goto(`/?install=${encodeURIComponent("/apps/docs/docs.swbn")}`);
+  await openApps(page);
   await expect(homeIcon(page, "Docs")).toBeVisible();
   const store = await openStore(page);
   await expect(store.getByRole("button", { name: "Open Docs" })).toBeVisible();

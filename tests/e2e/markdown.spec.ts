@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { deflateRawSync } from "node:zlib";
-import { activeTab, appFrame, dropFile, goHome, homeIcon } from "./helpers";
+import { activeTab, appFrame, dropFile, goHome, homeIcon, clickApp, openApps } from "./helpers";
 
 // The Markdown app (apps/markdown) and file links: /a/<DID>/<name>#d=<data>
 // opens a local file filled from the link, and reopens the same one.
@@ -50,6 +50,7 @@ function linkFor(text: string) {
 test("a file link opens the document, titled by its H1, and reopens the same file", async ({ page }) => {
   await page.goto("/");
   await dropFile(page, "markdown.swbn", bundle);
+  await openApps(page);
   await expect(homeIcon(page, "Markdown")).toBeVisible();
 
   await page.goto(linkFor(DOC));
@@ -81,7 +82,7 @@ test("a file link opens the document, titled by its H1, and reopens the same fil
 test("New makes an empty document that opens in Edit", async ({ page }) => {
   await page.goto("/");
   await dropFile(page, "markdown.swbn", bundle);
-  await homeIcon(page, "Markdown").click();
+  await clickApp(page, "Markdown");
   const frame = appFrame(page);
   await expect(frame.getByRole("textbox", { name: "Markdown" })).toBeVisible();
   await frame.getByRole("textbox", { name: "Markdown" }).fill("# First\n");

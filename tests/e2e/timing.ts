@@ -1,4 +1,4 @@
-import { appFrame, homeIcon } from "./helpers";
+import { appFrame, homeIcon, clickApp } from "./helpers";
 import type { Page } from "@playwright/test";
 
 declare global {
@@ -45,7 +45,7 @@ export async function installTimingProbes(page: Page) {
 
 /** Clicks the app link and returns ms from click to the app's first render. */
 export async function timeOpen(page: Page, appName: string): Promise<number> {
-  await homeIcon(page, appName).click();
+  await clickApp(page, appName);
   const frame = appFrame(page);
   await frame.getByRole("button", { name: "Add" }).waitFor({ state: "visible" });
   const clickAt = await page.evaluate(() => window.__apposClickAt!);

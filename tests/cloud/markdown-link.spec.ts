@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { appFrame, dropFile, homeIcon } from "../e2e/helpers";
+import { appFrame, dropFile, homeIcon, openApps } from "../e2e/helpers";
 
 const repo = resolve(import.meta.dirname, "../..");
 const shots = process.env.SCREENSHOT_DIR ?? "test-results/screens";
@@ -30,6 +30,7 @@ test.afterAll(() => rmSync(dir, { recursive: true, force: true }));
 async function withMarkdown(page: Page) {
   await page.goto("/");
   await dropFile(page, "markdown.swbn", bundle);
+  await openApps(page);
   await expect(homeIcon(page, "Markdown")).toBeVisible();
 }
 

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { BundleBuilder } from "wbn";
-import { dropFile, homeIcon, openLauncher, placeWindow } from "./helpers";
+import { dropFile, homeIcon, openLauncher, placeWindow, clickApp, openApps } from "./helpers";
 import { mockBridge, useCanvasLayout } from "./desktop-mock";
 
 // Input inside canvas windows at any zoom: pointer events land under the
@@ -77,11 +77,12 @@ async function openProbe(page: Page) {
   await mockBridge(page);
   await page.goto("/");
   await dropFile(page, "probe.wbn", probeBundle());
+  await openApps(page);
   await expect(homeIcon(page, "Probe")).toBeVisible();
   await useCanvasLayout(page);
   await settle(page);
   await openLauncher(page);
-  await homeIcon(page, "Probe").click();
+  await clickApp(page, "Probe");
   await placeWindow(page);
   await expect(page.locator(`${FRAME}.loaded`)).toBeVisible({ timeout: 15_000 });
   await settle(page);
@@ -113,7 +114,7 @@ test("canvas: the focused window takes the keyboard at 30% zoom", async ({ page 
   await openProbe(page);
   // A second window (the built-in Terminal) to move focus to and back.
   await openLauncher(page);
-  await page.locator(".canvas-launcher .home").getByRole("button", { name: "Terminal", exact: true }).click();
+  await clickApp(page, "Terminal");
   // Below and right of the app's window, clear of its title bar.
   const box = (await page.getByTestId("canvas").boundingBox())!;
   await placeWindow(page, { x: box.x + box.width / 2 + 400, y: box.y + box.height / 2 + 250 });
@@ -186,7 +187,7 @@ test("tabs: pinch inside an app goes to the app", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await dropFile(page, "probe.wbn", probeBundle());
-  await homeIcon(page, "Probe").click();
+  await clickApp(page, "Probe");
   const frame = ".app-pane.active iframe.app-frame.loaded";
   await expect(page.locator(frame)).toBeVisible({ timeout: 15_000 });
   const box = (await page.locator(frame).boundingBox())!;

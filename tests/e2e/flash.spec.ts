@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { inflateSync } from "node:zlib";
-import { SANDBOX_BASE, installByDrop, sandboxUrlRe, appFrame, homeIcon, ACTIVE_FRAME } from "./helpers";
+import { SANDBOX_BASE, installByDrop, sandboxUrlRe, appFrame, homeIcon, ACTIVE_FRAME, clickApp } from "./helpers";
 const WHITE = "rgb(255, 255, 255)";
 
 /** RGB of a 1x1 PNG. With a single pixel every PNG filter is a no-op. */
@@ -58,7 +58,7 @@ test("opening an app in dark mode never paints white", async ({ page }) => {
 
   await page.goto("/");
   await installByDrop(page);
-  await homeIcon(page, "Todo").click();
+  await clickApp(page, "Todo");
   await expect(page.locator(".app-pane.active")).toBeVisible();
 
   const frame = appFrame(page);

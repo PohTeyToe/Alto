@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { appFrame, closeActiveTab, dropFile, goHome, homeIcon, homeTab, openApp } from "./helpers";
+import { appFrame, closeActiveTab, dropFile, goHome, homeIcon, homeTab, openApp, clickApp, openApps } from "./helpers";
 
 // The Docs app (apps/docs) is an ordinary signed app: the dashboard has no
 // docs of its own. 1) The committed release (public/apps/docs, served by the
@@ -35,6 +35,7 @@ test("the dashboard has no docs; the Docs app installs from its release feed", a
   await expect(page.getByRole("tablist", { name: "Open apps" }).getByRole("tab")).toHaveCount(0);
 
   await page.goto(`/?install=${encodeURIComponent("/apps/docs/docs.swbn")}`);
+  await openApps(page);
   await expect(homeIcon(page, NAME)).toBeVisible();
   await openApp(page, NAME);
   const frame = appFrame(page);
@@ -157,7 +158,7 @@ test.describe("new versions from pnpm docs:publish", () => {
       build: 2,
     });
     await closeActiveTab(page);
-    await homeIcon(page, NAME).click({ button: "right" });
+    await clickApp(page, NAME, { button: "right" });
     await page.getByRole("menuitem", { name: "App info" }).click();
     const info = page.getByRole("dialog", { name: NAME });
     // Installed by hand, it follows stable (the release feed) until it picks dev.

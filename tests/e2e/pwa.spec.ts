@@ -1,7 +1,7 @@
 import { devices, expect, test, type Page } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { PREVIEW, PREVIEW_DIR, TODO_WBN, goHome, homeIcon, homeTab, openMenu } from "./helpers";
+import { PREVIEW, PREVIEW_DIR, TODO_WBN, goHome, homeIcon, homeTab, openMenu, openApps } from "./helpers";
 
 // appOS as an installable PWA, against a production build (`vite preview`;
 // see playwright.config.ts): the manifest, the service worker, offline and
@@ -195,6 +195,7 @@ test("a bundle opened with installed appOS just runs, and lands in Recent (launc
   await expect(page.locator(".app-tabs .app-tab.active")).toContainText("Todo");
   // Not on Home: in Recent, until "Add to Home".
   await goHome(page);
+  await openApps(page);
   await expect(homeIcon(page, "Todo")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Recent" }).getByRole("link", { name: /Todo/ })).toBeVisible();
 });

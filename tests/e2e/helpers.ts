@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { BundleBuilder } from "wbn";
@@ -50,10 +50,17 @@ export const appsSheet = (page: Page) => page.getByRole("dialog", { name: "Apps"
 export async function openApps(page: Page) {
   const sheet = appsSheet(page);
   if (await sheet.isVisible()) return sheet;
-  await goHome(page);
-  await page.locator(".home").getByRole("button", { name: "Apps", exact: true }).click();
+  // On the canvas, Home is in its launcher.
+  const launcher = page.locator(".canvas-launcher .home");
+  const home = (await launcher.isVisible()) ? launcher : (await goHome(page), page.locator(".home"));
+  await home.getByRole("button", { name: "Apps", exact: true }).click();
   await expect(sheet).toBeVisible();
   return sheet;
+}
+/** Opens an app from Apps (or right-clicks it for its menu). */
+export async function clickApp(page: Page, name: string, opts?: Parameters<Locator["click"]>[0]) {
+  await openApps(page);
+  await homeIcon(page, name).click(opts);
 }
 /** An app's icon in Apps (open it first: openApps). */
 export const homeIcon = (page: Page, name: string) => appsSheet(page).getByRole("button", { name, exact: true });

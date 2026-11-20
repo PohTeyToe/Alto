@@ -218,7 +218,11 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
           setSheet(null);
           void launch(a.id);
         },
-        menu: (x, y) => setMenu({ label: a.name, x, y, items: appMenuItems(a) }),
+        // Apps is modal (the page under it is inert): the menu replaces it.
+        menu: (x, y) => {
+          setSheet(null);
+          setMenu({ label: a.name, x, y, items: appMenuItems(a) });
+        },
       }),
     ),
     ...builtins.map(
