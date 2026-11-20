@@ -7,7 +7,7 @@ const at = (p: unknown) => backendUrl(p, ORIGIN)?.href;
 
 describe("backend paths", () => {
   it("map into /api/cloud/app/v1 on the shell's own origin", () => {
-    expect(at("/room/Board/kitchen/sw/stream")).toBe(`${ORIGIN}/api/cloud/app/v1/room/Board/kitchen/sw/stream`);
+    expect(at("/actor/cloud-Board-kitchen/sw/stream")).toBe(`${ORIGIN}/api/cloud/app/v1/actor/cloud-Board-kitchen/sw/stream`);
     expect(at("/instance/Notes/_rpc?x=1")).toBe(`${ORIGIN}/api/cloud/app/v1/instance/Notes/_rpc?x=1`);
   });
 

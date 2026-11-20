@@ -1,5 +1,5 @@
 // Grains: the user's files (decision 19). A grain is one instance of an app,
-// local to this device or a cloud room, and references the app's code (the
+// local to this device or a cloud actor, and references the app's code (the
 // signed bundle in `apps`, cached out of sight). Home holds launchers (one
 // per app, listing its grains) and folders; grains opened from a link or a
 // file land in Recent until they are added to Home.
@@ -220,7 +220,7 @@ export type Eraser = (app: AppSummary) => Promise<void>;
  * Deletes a grain and its data. Local data: when it was the app's last local
  * grain, the app origin's storage is erased; otherwise the app is told at its
  * next launch (appos.onGrainRemoved), since grains share the origin. A cloud
- * grain leaves this device; the room stays for its other members.
+ * grain leaves this device; the actor stays for its other members.
  * App code no grain and no launcher references is removed.
  */
 export async function deleteGrain(id: string, erase: Eraser): Promise<void> {

@@ -29,7 +29,7 @@ createRoot(document.getElementById("root")!).render(
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
           <Route path="apps/:id" element={<AppRoute />} />
-          <Route path="a/:did/:room" element={<ShareOpen />} />
+          <Route path="a/:did/:id" element={<ShareOpen />} />
           <Route path="a/:did" element={<ShareOpen />} />
           <Route path="f/:id" element={<FileOpen />} />
           <Route path="dev" element={<Dev />} />

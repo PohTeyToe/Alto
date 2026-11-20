@@ -1,5 +1,5 @@
 // appOS cloud: runs app backends that signed bundles carry, one supervised
-// instance per user (or per shared room), each with its own SQLite.
+// instance per actor, each with its own SQLite.
 // Design and rules: docs/backend.md.
 //
 // The worker has no public route. Two callers reach it over service bindings:
@@ -14,7 +14,7 @@
 // Durable Objects:
 //   AppRunner   the supervisor of one instance; the app's class runs inside
 //               it as a facet (Worker Loader + ctx.facets) with its own SQLite
-//   AppStore    one per app DID: verified bundles by hash, room quotas
+//   AppStore    one per app DID: verified bundles by hash, actor quotas
 //   KeyStore    one: the platform key that signs app tokens
 //   Inbox       one per user: notifications apps sent them
 //   ShareRoom   one per shared canvas frame: relays the owner's screen to guests (share.ts)
@@ -106,8 +106,8 @@ const shellOrigins = (env: Env) => (env.APPOS_SHELL_ORIGINS ?? "").split(/\s+/).
 export const LIMITS = {
   /** Request bodies from app frames. */
   requestBytes: 1024 * 1024,
-  /** Rooms one user may own per app. */
-  roomsPerUser: 50,
+  /** Actors one user may own per app. */
+  actorsPerUser: 50,
   /** Bundles the cloud keeps per app. */
   bundlesPerApp: 50,
   /** A facet's SQLite; writes are refused above it. */
@@ -120,7 +120,7 @@ export const LIMITS = {
   scheduleDataBytes: 16 * 1024,
   /** Notifications per instance per hour. */
   notifyPerHour: 30,
-  membersPerRoom: 100,
+  membersPerActor: 100,
 } as const;
 
 const NO_STORE = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
@@ -232,20 +232,21 @@ export class AppStore extends DurableObject<Env> {
     const sql = ctx.storage.sql;
     sql.exec(`CREATE TABLE IF NOT EXISTS bundles (hash TEXT PRIMARY KEY, version TEXT, record TEXT, created INTEGER)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS chunks (hash TEXT, kind TEXT, idx INTEGER, data BLOB, PRIMARY KEY (hash, kind, idx))`);
+    // Each actor's owner. The table keeps its old name: it holds stored data.
     sql.exec(`CREATE TABLE IF NOT EXISTS rooms (class TEXT, name TEXT, owner TEXT, PRIMARY KEY (class, name))`);
-    // Who else holds a role in each room (an actor), for appos.actors.list().
+    // Who else holds a role in each actor, for appos.actors.list().
     sql.exec(`CREATE TABLE IF NOT EXISTS grants (class TEXT, name TEXT, user TEXT, role TEXT, PRIMARY KEY (class, name, user))`);
     sql.exec(`CREATE INDEX IF NOT EXISTS grants_user ON grants (user)`);
   }
 
-  /** Records (or with role null, drops) a user's role in a room. */
+  /** Records (or with role null, drops) a user's role in an actor. */
   setGrant(className: string, name: string, user: string, role: GrantRole | null) {
     const sql = this.ctx.storage.sql;
     if (role === null) sql.exec(`DELETE FROM grants WHERE class = ? AND name = ? AND user = ?`, className, name, user);
     else sql.exec(`INSERT OR REPLACE INTO grants (class, name, user, role) VALUES (?, ?, ?, ?)`, className, name, user, role);
   }
 
-  /** The actors (rooms) a user owns or holds a role in, newest owned first. */
+  /** The actors a user owns or holds a role in, newest owned first. */
   actorsOf(user: string): { id: string; name: string; role: Role }[] {
     const sql = this.ctx.storage.sql;
     const out: { id: string; name: string; role: Role }[] = [];
@@ -368,13 +369,13 @@ export class AppStore extends DurableObject<Env> {
     return fail("not-found", "Not found", 404);
   }
 
-  /** Records a new room's owner; false over the per-user quota. */
-  claimRoom(className: string, name: string, owner: string): boolean {
+  /** Records a new actor's owner; false over the per-user quota. */
+  claimActor(className: string, name: string, owner: string): boolean {
     const sql = this.ctx.storage.sql;
     const held = sql.exec(`SELECT owner FROM rooms WHERE class = ? AND name = ?`, className, name).toArray()[0];
     if (held) return held.owner === owner;
     const n = sql.exec(`SELECT count(*) AS n FROM rooms WHERE owner = ?`, owner).one().n as number;
-    if (n >= LIMITS.roomsPerUser) return false;
+    if (n >= LIMITS.actorsPerUser) return false;
     sql.exec(`INSERT INTO rooms (class, name, owner) VALUES (?, ?, ?)`, className, name, owner);
     return true;
   }
@@ -468,7 +469,6 @@ export interface Call {
 }
 
 interface Meta {
-  kind: "room";
   app: string;
   className: string;
   /** The actor's key. */
@@ -526,7 +526,7 @@ export class AppRunner extends DurableObject<Env> {
   }
   #name() {
     const m = this.#meta()!;
-    return ["room", m.app, m.className, m.name].join("\n");
+    return instanceName(m.app, { kind: "actor", className: m.className, name: m.name, path: "/" });
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -559,9 +559,9 @@ export class AppRunner extends DurableObject<Env> {
     if (!meta) {
       // Only appos.actors.create() makes an actor; any other path to one that doesn't exist finds nothing.
       if (target.call !== "_create") return fail("no-actor", "This actor does not exist.", 404);
-      const ok = await this.#store(call.app).claimRoom(target.className, target.name, user);
-      if (!ok) return fail("quota", `You can own at most ${LIMITS.roomsPerUser} actors in this app.`, 429);
-      meta = { kind: "room", app: call.app, className: target.className, name: target.name, owner: user, created: Date.now() };
+      const ok = await this.#store(call.app).claimActor(target.className, target.name, user);
+      if (!ok) return fail("quota", `You can own at most ${LIMITS.actorsPerUser} actors in this app.`, 429);
+      meta = { app: call.app, className: target.className, name: target.name, owner: user, created: Date.now() };
       this.#kv.put("meta", meta);
     }
     if (meta.app !== call.app || meta.className !== target.className) return fail("bad-call", "Instance mismatch.", 400);
@@ -573,7 +573,7 @@ export class AppRunner extends DurableObject<Env> {
       return json({ id: actorId({ host: "cloud", name: meta.className, key: meta.name }), name: meta.className, role: "owner" }, 201);
     }
     if (target.call === "_join") return this.#join(request, user, isMember);
-    if (!isMember) return fail("not-member", "You are not a member of this room. Ask for a share link.", 403);
+    if (!isMember) return fail("not-member", "You are not a member of this actor. Ask for a share link.", 403);
 
     switch (target.call) {
       case "_members":
@@ -687,8 +687,8 @@ export class AppRunner extends DurableObject<Env> {
           response: fail(
             now.denied ? "upgrade-denied" : "upgrade-pending",
             now.denied
-              ? `This room runs ${runs}; its owner declined ${wants}.`
-              : `This room runs ${runs}; the room owner must approve ${wants}.`,
+              ? `This actor runs ${runs}; its owner declined ${wants}.`
+              : `This actor runs ${runs}; its owner must approve ${wants}.`,
             409,
             {
               running: running.version,
@@ -788,7 +788,7 @@ export class AppRunner extends DurableObject<Env> {
     const pending = this.#kv.get<Pending>("pending");
     if (request.method === "GET") return json(this.#info(meta, meta.owner).pending ?? null);
     if (request.method !== "POST") return fail("method", "GET or POST.", 405);
-    if (!isOwner) return fail("forbidden", "Only the room owner can approve updates.", 403);
+    if (!isOwner) return fail("forbidden", "Only the actor's owner can approve updates.", 403);
     if (!pending) return fail("none", "No update is waiting.", 404);
     const body = (await request.json().catch(() => null)) as { approve?: unknown } | null;
     if (body?.approve === true) {
@@ -838,7 +838,7 @@ export class AppRunner extends DurableObject<Env> {
         app: meta.app,
         owner: meta.owner,
         version: running.version,
-        instance: { kind: meta.kind, className: meta.className, name: meta.name, owner: meta.owner },
+        instance: { className: meta.className, name: meta.name, owner: meta.owner },
       });
       this.#attached = true;
     }
@@ -863,12 +863,12 @@ export class AppRunner extends DurableObject<Env> {
     const view = (x: Grants) => ({ owner: x.owner, members: Object.keys(x.grants), roles: x.grants });
     if (request.method === "GET") return json(view(g));
     if (request.method !== "POST" && request.method !== "DELETE") return fail("method", "GET, POST or DELETE.", 405);
-    if (!isOwner) return fail("forbidden", "Only the room owner can change members.", 403);
+    if (!isOwner) return fail("forbidden", "Only the actor's owner can change members.", 403);
     // POST { user, role? } grants (an editor by default); DELETE { user } revokes.
     const body = (await request.json().catch(() => null)) as { user?: unknown; role?: unknown } | null;
     let next: Grants;
     try {
-      next = applyGrant(g, meta.owner, body?.user, request.method === "DELETE" ? null : (body?.role ?? "editor"), LIMITS.membersPerRoom);
+      next = applyGrant(g, meta.owner, body?.user, request.method === "DELETE" ? null : (body?.role ?? "editor"), LIMITS.membersPerActor);
     } catch (e) {
       if (e instanceof GrantError) return fail(e.code, e.message, e.status);
       throw e;
@@ -912,7 +912,7 @@ export class AppRunner extends DurableObject<Env> {
     if (!role) return fail("bad-key", "This share link is not valid (it may have been replaced).", 403);
     const meta = this.#meta()!;
     const g = this.#grants();
-    if (Object.keys(g.grants).length >= LIMITS.membersPerRoom) return fail("quota", "This room is full.", 429);
+    if (Object.keys(g.grants).length >= LIMITS.membersPerActor) return fail("quota", "This actor is full.", 429);
     this.#setGrants({ owner: g.owner, grants: { ...g.grants, [user]: role } });
     await this.#store(meta.app).setGrant(meta.className, meta.name, user, role);
     log("joined", { app: meta.app, role });
@@ -1062,14 +1062,14 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const hash = request.headers.get("x-appos-client-hash") ?? url.searchParams.get("appos_h") ?? "";
     let instance: InstanceTarget;
     if (target.kind === "create") {
-      // A new actor in the cloud: a room with a fresh key, owned by the caller.
+      // A new actor in the cloud with a fresh key, owned by the caller.
       if (request.method !== "POST") return fail("method", "POST.", 405);
       const record: Deployed | null = HASH.test(hash) ? await this.ctx.exports.AppStore.getByName(claims.aud).get(hash) : null;
       if (!record) return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash });
       if (!record.backend.classes.includes(target.className)) {
         return fail("no-class", `This app declares no actor ${target.className}.`, 404);
       }
-      instance = { kind: "room", className: target.className, name: toB64(crypto.getRandomValues(new Uint8Array(16))), call: "_create", path: "/" };
+      instance = { kind: "actor", className: target.className, name: toB64(crypto.getRandomValues(new Uint8Array(16))), call: "_create", path: "/" };
     } else instance = target;
     const call: Call = {
       app: claims.aud,

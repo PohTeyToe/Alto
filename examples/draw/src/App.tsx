@@ -220,7 +220,7 @@ function Board({ board, onNew }: { board: Actor; onNew: () => void }) {
           <summary aria-label="More">⋯</summary>
           <div className="menu">
             <button onClick={onNew}>New board</button>
-            <p className="muted small" data-testid="room">
+            <p className="muted small" data-testid="actor">
               Board {board.id}
             </p>
           </div>

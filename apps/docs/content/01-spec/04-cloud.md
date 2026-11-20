@@ -84,7 +84,7 @@ For shared state, use Statewire through `appos-statewire`. The actor is a Statew
 
 ```js
 // backend.js
-import { StatewireRoom, durable } from "appos-statewire/server";
+import { StatewireActor, durable } from "appos-statewire/server";
 const BoardHost = resource((restored) => {
   const [state] = useStatewireState(() => restored ?? { strokes: [] });
   const commands = useStatewireCommands({
@@ -92,7 +92,7 @@ const BoardHost = resource((restored) => {
   });
   return durable(state, commands);
 });
-export class Board extends StatewireRoom((restored) => BoardHost(restored)) {}
+export class Board extends StatewireActor((restored) => BoardHost(restored)) {}
 
 // the app
 import { cloudTransport } from "appos-statewire/client";

@@ -45,7 +45,7 @@ dashboard (https://appos.assistant-ui.workers.dev)
   own SQLite. The app's class runs as a facet (`ctx.facets.get`), with a
   database the supervisor can't read and that can't read the supervisor's.
 - **AppStore** has one instance per app DID. It holds verified bundles,
-  keyed by the SHA-512 of the inner `.wbn`, plus room ownership for quotas.
+  keyed by the SHA-512 of the inner `.wbn`, plus actor ownership for quotas.
 - **KeyStore** holds the platform key (Ed25519) that signs app tokens.
 - **Inbox** has one instance per user and holds the notifications apps sent.
 
@@ -58,7 +58,7 @@ dashboard (https://appos.assistant-ui.workers.dev)
 | Separate entrypoints for handle requests and the dashboard | Handle requests can't mint tokens or upload bundles. Dashboard requests can't reach instances. |
 | Bundles in Durable Object SQLite (1 MB chunks, 32 MB cap), not R2 | No extra product to enable and no wider CI token. The store is consistent per app, and the code sits next to the records that say it was verified. |
 | Platform key generated inside a Durable Object | No secret to provision or rotate in CI. The key never leaves the cloud worker. |
-| Backend version per instance, not per app | A newer client must not change a room other people use (see Versions). |
+| Backend version per instance, not per app | A newer client must not change an actor other people use (see Versions). |
 | Statewire over SSE (`StatewireHttp`), through the handle | Plain HTTP streams relay simply over a port (head, chunks, end, abort). WebSockets work too: the shell opens them with the token in the subprotocol and relays messages. |
 | Schedules run from the supervisor's alarm | Facets can't set alarms ("Facets currently cannot set alarms", in local workerd and on Cloudflare). |
 
@@ -137,13 +137,13 @@ export class Notes extends DurableObject {
 | | |
 |---|---|
 | `identity` | `{ app, user, roles }`: the app's DID, the verified user this code acts for, and their roles here (`["owner"]`, `["editor"]` or `["viewer"]`). That is the caller in a request; the owner in a schedule. Roles and actors: apps/docs/content/01-spec/08-web-actors.md. |
-| `instance` | `{ kind: "room", className, name, owner }`: the actor (its key is `name`) |
+| `instance` | `{ className, name, owner }`: the actor (its key is `name`) |
 | `caller()` | The verified caller of this request, or undefined. |
 | `version` | The backend version now running. |
 | `schedule(delayMs \| Date, data)` | Runs `onSchedule(data)` later, through the supervisor's alarm. Returns an id. At most 100 pending, 16 KB of data each, a year ahead. |
 | `cancelSchedule(id)` | |
 | `notify({ title, body?, user? })` | Stores a notification for the owner, or for a member. The dashboard shows it under the account menu. 30 an hour. Web Push is a follow-up. |
-| `members()` | Rooms: `{ owner, members }`. |
+| `members()` | The actor's `{ owner, members }`. |
 
 - Requests reach `fetch()` with the platform's `x-appos-user` header. The
   supervisor sets it and strips anything the frame sent.
@@ -222,7 +222,8 @@ be turned into calls to it.
 ## Actors and sharing
 
 - `POST /v1/actors/<Class>` makes an actor with a fresh key; its Durable
-  Object is named `room / app / Class / key`. Only this makes one; any other
+  Object is named `room / app / Class / key` (the old prefix stays, since it
+  names stored data). Only this makes one; any other
   path to an id that names none is `404 no-actor`. A user owns at most 50
   per app.
 - Grants: the owner gives and takes `editor` or `viewer` by user id
@@ -415,8 +416,8 @@ update. Keep local data versioned: an IndexedDB `version` with
   `updates.json`.
 - Not listed, or no feed:
   - **A member's newer client:** the upgrade waits for the owner. The newer
-    client gets `409 upgrade-pending`: "This room runs Draw 1.1.0; the room
-    owner must approve 1.2.0". The owner sees "Someone wants to update Draw to
+    client gets `409 upgrade-pending`: "This actor runs Draw 1.1.0; its owner
+    must approve 1.2.0". The owner sees "Someone wants to update Draw to
     1.2.0 (not in the published feed)" with Approve and Deny (`info()`, or
     `_upgrade`). If denied, the actor keeps its version and the requester gets
     `upgrade-denied`. A request for a newer version replaces a denied one.
@@ -461,19 +462,19 @@ Backends are generic; Statewire is the default for shared state.
 
 ```ts
 // backend
-import { StatewireRoom, durable } from "appos-statewire/server";
+import { StatewireActor, durable } from "appos-statewire/server";
 const BoardHost = resource((restored) => {
   const [state] = useStatewireState(() => restored ?? { strokes: [] });
   const commands = useStatewireCommands({ add(stroke) { state.strokes.push(stroke); } });
   return durable(state, commands);
 });
-export class Board extends StatewireRoom((restored) => BoardHost(restored)) {}
+export class Board extends StatewireActor((restored) => BoardHost(restored)) {}
 
 // frontend
 const { state, commands } = useStatewire({ transport: cloudTransport(board) }); // an Actor
 ```
 
-- `StatewireRoom` is `@statewire/cloudflare`'s `StatewireDurableObject`.
+- `StatewireActor` is `@statewire/cloudflare`'s `StatewireDurableObject`.
   Its `authorize` returns `{ user }` from the verified caller, so commands
   read `this.caller.auth.user`. The snapshot persists in the instance's
   SQLite (1 s debounce).
@@ -492,8 +493,8 @@ const { state, commands } = useStatewire({ transport: cloudTransport(board) }); 
 | CPU per invocation of app code | 5 s (`limits.cpuMs`) |
 | Subrequests per invocation | 50 |
 | Instance storage (facet SQLite) | 64 MB; above it, writes get 507 (checked every 25 writes) |
-| Rooms a user owns per app | 50 |
-| Members per room | 100 |
+| Actors a user owns per app | 50 |
+| Members per actor | 100 |
 | Bundles kept per app | 50 |
 | Backend module | 4 MB; bundle 32 MB |
 | Schedules | 100 pending per instance |
@@ -556,7 +557,7 @@ These run in CI under `wrangler dev`, against a mock accounts issuer.
   endorsement can't upgrade existing instances.
 - **Platform key rotation:** it lives in `KeyStore`, and rotating it signs
   everyone's apps out of their tokens (an hour at most).
-- **Deleting instances and rooms,** and per-app usage dashboards.
+- **Deleting actors,** and per-app usage dashboards.
 
 ## Operating
 

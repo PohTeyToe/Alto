@@ -49,7 +49,7 @@ function makeAppos(state) {
       const roles = current?.roles ?? (user === info.owner ? ["owner"] : []);
       return Object.freeze({ app: info.app, user, roles: Object.freeze([...roles]) });
     },
-    /** { kind: "user" | "room", className, name, owner } of this instance. */
+    /** { className, name, owner } of this actor (its key is name). */
     get instance() {
       if (!state.info) throw new Error("env.appos.instance is ready once the first request arrives.");
       return state.info.instance;
@@ -74,7 +74,7 @@ function makeAppos(state) {
     notify(message) {
       return platform().notify(message);
     },
-    /** Rooms: the owner and members. */
+    /** The actor's owner and members. */
     members() {
       return platform().members();
     },

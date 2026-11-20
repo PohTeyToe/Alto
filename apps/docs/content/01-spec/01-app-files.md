@@ -13,7 +13,7 @@ There is no install step. An app is code. What you open and keep are files: each
 - **Folders**: hold an app over another for a moment to make one, or over a folder to add it. Drag an app out of an open folder to put it back. Click the folder's name to rename it.
 - **Delete** a file (in its launcher, or Recent) and its data goes, after a confirm. Remove an app to delete all its files. App code no file and no launcher uses is removed from the device.
 
-Opening the same DID again updates the app and keeps its data. A share link `/a/<did>` with no room finds the app in the appOS cloud or through its DID document's update feed (an `AppOSUpdates` service).
+Opening the same DID again updates the app and keeps its data. A share link `/a/<did>` with no actor finds the app in the appOS cloud or through its DID document's update feed (an `AppOSUpdates` service).
 
 ## Apps from a URL
 

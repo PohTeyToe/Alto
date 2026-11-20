@@ -3,7 +3,7 @@
 // Built to dist/backend.js and declared in the manifest's appos.actors.
 import { resource } from "@assistant-ui/tap";
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
-import { StatewireRoom, durable, type AppOSAuth } from "appos-statewire/server";
+import { StatewireActor, durable, type AppOSAuth } from "appos-statewire/server";
 import { MAX_STROKES, validStroke, type BoardState, type Stroke } from "../src/board";
 
 type Ctx = { caller: { auth: unknown } };
@@ -44,8 +44,8 @@ const BoardHost = resource((restored: unknown) => {
   return durable(state, commands);
 });
 
-export class Board extends StatewireRoom((restored) => BoardHost(restored)) {
-  /** Runs once when a newer version of this backend takes over the room. */
+export class Board extends StatewireActor((restored) => BoardHost(restored)) {
+  /** Runs once when a newer version of this backend takes over the actor. */
   onUpgrade(from: string, to: string) {
     console.log(`Draw backend upgraded ${from} -> ${to}`);
   }

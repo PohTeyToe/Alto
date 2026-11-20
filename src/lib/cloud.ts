@@ -209,10 +209,10 @@ export async function notifications(): Promise<{ app: string; title: string; bod
     .notifications;
 }
 
-// --- Share links: /a/<app DID>/<room>?h=<bundle hash>#k=<room key>
+// --- Share links: /a/<app DID>/<actor id>?h=<bundle hash>#k=<invite key>
 
-export function shareLink(did: string, room: string, hash: string, key: string): string {
-  return `${location.origin}/a/${encodeURIComponent(did)}/${encodeURIComponent(room)}?h=${hash}#k=${key}`;
+export function shareLink(did: string, actor: string, hash: string, key: string): string {
+  return `${location.origin}/a/${encodeURIComponent(did)}/${encodeURIComponent(actor)}?h=${hash}#k=${key}`;
 }
 
 /** A link that opens the app on an actor, for people who already hold a role in it: a share link without a key. */
@@ -220,12 +220,12 @@ export function actorLink(did: string, id: string, hash: string): string {
   return `${location.origin}/a/${encodeURIComponent(did)}/${encodeURIComponent(id)}?h=${hash}`;
 }
 
-/** What a share link's room may be: a room name, or an actor id (src/lib/actors/model.ts). */
-export const LINK_ROOM = /^[A-Za-z0-9_-]{1,147}$/;
+/** A link's last segment: an actor id (src/lib/actors/model.ts), or a file link's name. */
+export const LINK_ID = /^[A-Za-z0-9_-]{1,147}$/;
 
-/** The app path a share link lands on: the SDK reads it (appos.launchRoom()). */
-export function roomStartPath(room: string, key: string): string {
-  return `/#appos-room=${encodeURIComponent(room)}&k=${key}`;
+/** The app path a share link lands on: the SDK reads it (appos.actors.launched()). */
+export function actorStartPath(actor: string, key: string): string {
+  return `/#appos-actor=${encodeURIComponent(actor)}&k=${key}`;
 }
 
 // --- File links: /a/<app DID>/<name>#d=<data>

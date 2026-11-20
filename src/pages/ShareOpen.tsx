@@ -9,9 +9,9 @@ import {
   fetchCloudBundle,
   FILE_LINK_DATA,
   latestCloudBundle,
-  LINK_ROOM,
+  actorStartPath,
+  LINK_ID,
   restoreReturnHash,
-  roomStartPath,
 } from "../lib/cloud";
 import { createGrain, findActorGrain, findLinkGrain, grainsOf } from "../lib/grains";
 import { parseActorId } from "../lib/actors/model";
@@ -131,7 +131,7 @@ export async function appForLink(did: string, hint: string | undefined, link: st
 }
 
 export function ShareOpen() {
-  const { did: rawDid = "", room = "" } = useParams();
+  const { did: rawDid = "", id = "" } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
@@ -154,20 +154,20 @@ export function ShareOpen() {
     (async () => {
       if (!parseDid(did)) throw new Error("This link does not name an app.");
       if (hint !== undefined && !/^[0-9a-f]{128}$/.test(hint)) throw new Error("This link's build hash is malformed.");
-      if (room && !LINK_ROOM.test(room)) throw new Error("This link's room name is malformed.");
+      if (id && !LINK_ID.test(id)) throw new Error("This link's id is malformed.");
       const app = await appForLink(did, hint, link);
-      const fileLink = data && room ? room : undefined;
+      const fileLink = data && id ? id : undefined;
       // Otherwise the link names an actor (a share link, or a link for someone who holds a role).
-      if (!fileLink && room && !parseActorId(room)) throw new Error("This link doesn't name a shared board.");
+      if (!fileLink && id && !parseActorId(id)) throw new Error("This link doesn't name a shared board.");
       const grain = fileLink
         ? ((await findLinkGrain(app.id, fileLink)) ?? (await createGrain(app, { link: fileLink, from: "link", kept: false })))
-        : ((room ? await findActorGrain(app.id, room) : (await grainsOf(app.id))[0]) ??
-          (await createGrain(app, room ? { kind: "cloud", actor: room, from: "link", kept: false } : { from: "link", kept: false })));
+        : ((id ? await findActorGrain(app.id, id) : (await grainsOf(app.id))[0]) ??
+          (await createGrain(app, id ? { kind: "cloud", actor: id, from: "link", kept: false } : { from: "link", kept: false })));
       if (dead) return;
       if (fileLink && data) setStartPath(grain.id, dataStartPath(data));
-      else if (key && room) setStartPath(grain.id, roomStartPath(room, key));
+      else if (key && id) setStartPath(grain.id, actorStartPath(id, key));
       launchLinks.set(grain.id, link);
-      // An open tab relaunches, so it lands in the room.
+      // An open tab relaunches, so it lands on the actor.
       if (getTabs().includes(grain.id)) closeTab(grain.id);
       navigate(`/apps/${grain.id}`, { replace: true });
     })().catch((e: unknown) => !dead && setError(e instanceof Error ? e.message : String(e)));

@@ -47,7 +47,7 @@ describe("routing", () => {
   it("parses actor paths only; underscore paths are the platform's", () => {
     expect(parseTarget("/v1/whoami")).toEqual({ kind: "whoami" });
     expect(parseTarget("/v1/actor/cloud-Board-kitchen/_join")).toEqual({
-      kind: "room",
+      kind: "actor",
       className: "Board",
       name: "kitchen",
       call: "_join",

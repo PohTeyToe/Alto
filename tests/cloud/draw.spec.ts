@@ -163,13 +163,13 @@ test("Bob, signed out, opens a share link: it just runs; he signs in, joins and 
   await bob.route("https://avatars.mock.test/**", (route) => route.abort());
   const b = await bob.newPage();
   await b.goto(link);
-  // No install step and no sheet: the room opens as a file, in a tab.
+  // No install step and no sheet: the actor opens as a file, in a tab.
   await expect(b).toHaveURL(/\/apps\/[\w-]+$/, { timeout: 20_000 });
   await expect(b.locator(".app-tab.active")).toHaveAttribute("data-publisher", "by simonfarshid.com ✓");
   // Signed out: the app's own sheet asks to sign in.
   await frame(b).getByRole("button", { name: "Sign in with assistant-ui" }).click();
   await completeSignIn(b, "bob");
-  // Back on the link (its #k restored), into the room.
+  // Back on the link (its #k restored), onto the actor.
   await expect.poll(() => strokes(b), { timeout: 30_000 }).toBe(2);
   // Not on the home screen: in Recent, shared.
   await homeTab(b).click();

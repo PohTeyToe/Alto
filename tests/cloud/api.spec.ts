@@ -232,7 +232,7 @@ test.describe("versions and upgrades", () => {
     const pending = await bob.json(`${a}/`);
     expect(pending.status).toBe(409);
     expect(pending.body.error).toBe("upgrade-pending");
-    expect(pending.body.message).toMatch(/runs 1\.0\.0; the room owner must approve 1\.1\.0/);
+    expect(pending.body.message).toMatch(/runs 1\.0\.0; its owner must approve 1\.1\.0/);
     // Older-or-equal clients keep working.
     expect((await alice.rpc(a, "version")).result).toBe("1.0.0");
     const info = (await alice.json(`${a}/_info`)).body;

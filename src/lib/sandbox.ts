@@ -85,12 +85,12 @@ async function cloudRequest(app: InstalledApp, grain: Grain | undefined, msg: Re
       return {};
     }
     case "appos:share-link": {
-      const room = typeof msg.room === "string" ? msg.room : "";
+      const actor = typeof msg.actor === "string" ? msg.actor : "";
       const key = typeof msg.key === "string" ? msg.key : "";
-      if (!parseActorId(room) || !/^[A-Za-z0-9_-]{16,64}$/.test(key)) {
+      if (!parseActorId(actor) || !/^[A-Za-z0-9_-]{16,64}$/.test(key)) {
         throw new CloudError("bad-request", "share-link needs an actor id and its key.");
       }
-      return { url: shareLink(did, room, await bundleHash(current.bundle), key) };
+      return { url: shareLink(did, actor, await bundleHash(current.bundle), key) };
     }
     case "appos:share-file": {
       // Moves this file to the cloud as a live file: no owner, the link is

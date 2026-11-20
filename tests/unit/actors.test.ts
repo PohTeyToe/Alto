@@ -58,9 +58,9 @@ describe("actor ids", () => {
     expect(() => actorId({ host: "cloud", name: "Board", key: "a/b" })).toThrow();
   });
 
-  it("route in the cloud to the room of that class and key", () => {
-    expect(parseTarget("/v1/actor/cloud-Board-k3y/_rpc")).toEqual({ kind: "room", className: "Board", name: "k3y", call: "_rpc", path: "/" });
-    expect(parseTarget("/v1/actor/cloud-Board-k3y/live")).toEqual({ kind: "room", className: "Board", name: "k3y", path: "/live" });
+  it("route in the cloud to the actor of that class and key", () => {
+    expect(parseTarget("/v1/actor/cloud-Board-k3y/_rpc")).toEqual({ kind: "actor", className: "Board", name: "k3y", call: "_rpc", path: "/" });
+    expect(parseTarget("/v1/actor/cloud-Board-k3y/live")).toEqual({ kind: "actor", className: "Board", name: "k3y", path: "/live" });
     expect(parseTarget("/v1/actor/local-Board-k3y/_rpc")).toBeUndefined();
     expect(parseTarget("/v1/actor/cloud-Board-k3y/_create")).toBeUndefined();
     expect(parseTarget("/v1/actors")).toEqual({ kind: "actors" });

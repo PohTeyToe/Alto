@@ -223,7 +223,7 @@ export function explain(error: CloudError) {
     case "update-required":
       showSheet({
         title: "Update to join",
-        text: updateRequiredText(appName, error.details, true),
+        text: updateRequiredText(appName, error.details),
         actions: [
           {
             label: "Update",
@@ -244,7 +244,7 @@ export function explain(error: CloudError) {
     case "upgrade-pending":
     case "upgrade-denied":
       showSheet({
-        title: error.code === "upgrade-pending" ? "Waiting for the room owner" : "Update declined",
+        title: error.code === "upgrade-pending" ? "Waiting for the owner" : "Update declined",
         text: error.message,
       });
       break;
@@ -497,7 +497,7 @@ function launchDataOnce(): string | undefined {
 
 /** The actor a share link opened this app on, and the link's key, as the shell passes them. */
 function launchLinkOnce(): { actor: string; key: string } | undefined {
-  const m = /^#appos-room=([^&]+)&k=([A-Za-z0-9_-]+)$/.exec(location.hash);
+  const m = /^#appos-actor=([^&]+)&k=([A-Za-z0-9_-]+)$/.exec(location.hash);
   if (!m) return undefined;
   history.replaceState(history.state, "", location.pathname + location.search);
   return { actor: decodeURIComponent(m[1]), key: m[2] };
@@ -656,7 +656,7 @@ const actors = {
  */
 async function share(id: string, role: "editor" | "viewer" = "editor"): Promise<string> {
   const { key } = await actorJson<{ key: string }>(`${new Actor(id).path}/_invite?role=${role}`);
-  return (await ask<{ url: string }>("appos:share-link", { room: id, key })).url;
+  return (await ask<{ url: string }>("appos:share-link", { actor: id, key })).url;
 }
 
 // --- Live files: a file whose data lives in the appOS cloud

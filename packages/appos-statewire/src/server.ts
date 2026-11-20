@@ -1,7 +1,7 @@
 // appos-statewire/server: a Statewire host as an appOS backend class.
 //
-//   import { StatewireRoom } from "appos-statewire/server";
-//   export class Board extends StatewireRoom((restored) => BoardHost(restored)) {}
+//   import { StatewireActor } from "appos-statewire/server";
+//   export class Board extends StatewireActor((restored) => BoardHost(restored)) {}
 //
 // and declare it in the manifest: "appos": { "actors": { "Board": { "main":
 // "backend.js" } } }. Each actor is one Statewire host whose snapshot lives
@@ -42,7 +42,7 @@ export function durable<S extends object, C>(state: S, commands: C) {
   };
 }
 
-export type StatewireRoomOptions = Omit<StatewireDurableObject.Options, "authorize">;
+export type StatewireActorOptions = Omit<StatewireDurableObject.Options, "authorize">;
 
 /** What command handlers see as `this.caller.auth`. */
 export interface AppOSAuth {
@@ -51,9 +51,9 @@ export interface AppOSAuth {
   roles: ("owner" | "editor" | "viewer")[];
 }
 
-export function StatewireRoom<Env = unknown>(
+export function StatewireActor<Env = unknown>(
   factory: StatewireDurableObject.TransportFactory<Env>,
-  options: StatewireRoomOptions = {},
+  options: StatewireActorOptions = {},
 ) {
   return StatewireDurableObject<Env>(factory, {
     ...options,

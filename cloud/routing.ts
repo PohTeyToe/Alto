@@ -22,14 +22,14 @@ export { isPlatformHost } from "../src/lib/swbn/identity";
 export const SHELL_APP_PREFIX = "/api/cloud/app/";
 export const API_PREFIX = "/v1/";
 const CLASS_RE = /^[A-Z][A-Za-z0-9_]{0,63}$/;
-const ROOM_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const KEY_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const PLATFORM_CALLS = new Set(["_members", "_invite", "_join", "_rpc", "_info", "_upgrade"]);
 /** The WebSocket subprotocol prefix that carries the token (browsers can't set headers on WebSockets). */
 export const BEARER_PROTOCOL = "appos.bearer.";
 export const APP_PROTOCOL = "appos";
 
-/** One actor (internally a room: a Durable Object per class and key). */
-export type InstanceTarget = { kind: "room"; className: string; name: string; call?: string; path: string };
+/** One actor: a Durable Object per class and key. */
+export type InstanceTarget = { kind: "actor"; className: string; name: string; call?: string; path: string };
 
 export type Target =
   | { kind: "whoami" }
@@ -52,17 +52,20 @@ export function parseTarget(pathname: string): Target | undefined {
     }
     return { call: undefined, path: `/${rest.join("/")}` };
   };
-  // An actor in the cloud is a room; actors on other hosts never come here.
+  // Only actors in the cloud come here; actors on other hosts never do.
   if (parts[0] === "actor" && parts.length >= 2) {
     const ref = parseActorId(parts[1]);
-    if (!ref || ref.host !== "cloud" || !ROOM_RE.test(ref.key)) return undefined;
+    if (!ref || ref.host !== "cloud" || !KEY_RE.test(ref.key)) return undefined;
     const rest = restOf(2);
-    return rest && { kind: "room", className: ref.name, name: ref.key, ...rest };
+    return rest && { kind: "actor", className: ref.name, name: ref.key, ...rest };
   }
   return undefined;
 }
 
-/** The Durable Object name of an instance. Newlines can't occur in any part. */
+/**
+ * The Durable Object name of an actor. Newlines can't occur in any part. The
+ * leading "room" is kept: it names stored data, so it never changes.
+ */
 export function instanceName(app: string, target: InstanceTarget): string {
   return ["room", app, target.className, target.name].join("\n");
 }

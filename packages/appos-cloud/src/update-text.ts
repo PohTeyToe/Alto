@@ -9,10 +9,7 @@ export function releaseText(details: Record<string, unknown>): string | undefine
 }
 
 /** The sheet's text for update-required. Never prints a missing version. */
-export function updateRequiredText(appName: string, details: Record<string, unknown>, inRoom: boolean): string {
+export function updateRequiredText(appName: string, details: Record<string, unknown>): string {
   const runs = releaseText(details);
-  const where = inRoom ? "room" : "backend";
-  return runs
-    ? `This ${where} runs ${appName} ${runs}. Update to join.`
-    : `This ${where} needs a newer ${appName}. Update to join.`;
+  return runs ? `This actor runs ${appName} ${runs}. Update to join.` : `This actor needs a newer ${appName}. Update to join.`;
 }

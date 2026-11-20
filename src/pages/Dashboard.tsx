@@ -330,7 +330,7 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
       title: `Delete ${title}?`,
       text:
         g.kind === "cloud"
-          ? "It leaves this device. The shared room stays for its other members."
+          ? "It leaves this device. People it's shared with keep it."
           : g.live
             ? "It leaves this device. Anyone with its link can still open it."
           : "Its data on this device is deleted. This can't be undone.",
@@ -346,8 +346,8 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
       title: `Remove ${app.name}?`,
       text:
         n > 1
-          ? `Its ${n} files and their data on this device are deleted. Shared rooms stay for their other members.`
-          : "Its data on this device is deleted. Shared rooms stay for their other members.",
+          ? `Its ${n} files and their data on this device are deleted. People they're shared with keep them.`
+          : "Its data on this device is deleted. People its files are shared with keep them.",
       action: "Remove",
       run: () => removeFromHome(app.id, eraseAppData),
     });
