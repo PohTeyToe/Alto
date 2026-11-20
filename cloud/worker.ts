@@ -111,6 +111,8 @@ export const LIMITS = {
   actorsPerUser: 50,
   /** Bundles the cloud keeps per app. */
   bundlesPerApp: 50,
+  /** Apps ShellEntry GET /actors lists one user's actors of (the most recent). */
+  appsPerUser: 200,
   /** A facet's SQLite; writes are refused above it. */
   storageBytes: 64 * 1024 * 1024,
   /** Per invocation of app code. */
@@ -490,6 +492,14 @@ export class Inbox extends DurableObject<Env> {
   }
   clear() {
     this.ctx.storage.kv.put("list", []);
+  }
+  /** The apps the user has actors of here (ShellEntry GET /actors reads them): noted when they list or make one. */
+  noteApp(did: string) {
+    const apps = this.apps();
+    if (!apps.includes(did)) this.ctx.storage.kv.put("apps", [...apps, did].slice(-LIMITS.appsPerUser));
+  }
+  apps(): string[] {
+    return this.ctx.storage.kv.get<string[]>("apps") ?? [];
   }
 }
 
@@ -1198,7 +1208,10 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (target.kind === "whoami") return json({ user: claims.sub, app: claims.aud });
     if (target.kind === "actors") {
       if (request.method !== "GET") return fail("method", "GET.", 405);
-      return json({ actors: await this.ctx.exports.AppStore.getByName(claims.aud).actorsOf(claims.sub) });
+      const actors = await this.ctx.exports.AppStore.getByName(claims.aud).actorsOf(claims.sub);
+      // So the user's other devices list them without the app (ShellEntry GET /actors).
+      if (actors.length) await this.ctx.exports.Inbox.getByName(claims.sub).noteApp(claims.aud);
+      return json({ actors });
     }
     if (target.kind === "trash") {
       // Tests only: the 30-day purge, at a time the test names.
@@ -1258,6 +1271,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const res: Response = await stub.fetch(
       new Request(url, { method: request.method, headers, body: request.body, redirect: "manual" }),
     );
+    if (target.kind === "create" && res.ok) await this.ctx.exports.Inbox.getByName(claims.sub).noteApp(claims.aud);
     if (target.kind === "create" && url.searchParams.has("home") && res.status === 201) {
       // Two first opens at once: the one marked first is the home file.
       const home = await this.ctx.exports.AppStore.getByName(claims.aud).setHome(claims.sub, instance.className, instance.name);
@@ -1348,6 +1362,19 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const { signing } = await platformKeys(this.ctx.exports);
       const { token, claims } = await mintAppToken(signing, { sub: user, aud: app, lbl: await labelForId(app) });
       return json({ token, user, exp: claims.exp, lifetime: TOKEN_LIFETIME_S });
+    }
+    if (path === "/actors" && request.method === "GET") {
+      // The user's actors of every app, each with its app: its newest build here, for a device without it.
+      const per = await Promise.all(
+        ((await this.ctx.exports.Inbox.getByName(user).apps()) as string[]).map(async (did) => {
+          const store = this.ctx.exports.AppStore.getByName(did);
+          const [actors, latest]: [ReturnType<AppStore["actorsOf"]>, Deployed | null] = await Promise.all([store.actorsOf(user), store.latest()]);
+          if (!latest) return [];
+          const src = `/api/cloud/bundles/${encodeURIComponent(did)}/${latest.bundleHash}`;
+          return actors.map((a) => ({ ...a, app: { did, src } }));
+        }),
+      );
+      return json({ files: per.flat() });
     }
     if (path === "/notifications" && request.method === "GET") {
       return json({ notifications: await this.ctx.exports.Inbox.getByName(user).list() });

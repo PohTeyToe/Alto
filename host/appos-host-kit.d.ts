@@ -107,7 +107,16 @@ export interface ActorHost {
   readonly id: string;
   create(app: HostedApp, name: string, opts?: { home?: boolean }): Promise<{ id: string }>;
   list(app: HostedApp): Promise<ActorEntry[]>;
+  files(): Promise<HostFile[]>;
   fetch(app: HostedApp, ref: ActorRef, req: ActorHostRequest): Promise<Response>;
+}
+export interface AppRef {
+  did: string;
+  name?: string;
+  src: string;
+}
+export interface HostFile extends ActorEntry {
+  app: AppRef;
 }
 export interface CloudSide {
   fetch(path: string, init: { method: string; headers?: Headers; body?: ArrayBuffer; signal?: AbortSignal }): Promise<Response>;
@@ -152,6 +161,7 @@ export declare class ActorHostClient implements ActorHost {
   readonly origin: string;
   create(app: HostedApp, name: string, opts?: { home?: boolean }): Promise<{ id: string }>;
   list(app: HostedApp): Promise<ActorEntry[]>;
+  files(): Promise<HostFile[]>;
   fetch(app: HostedApp, ref: ActorRef, req: ActorHostRequest): Promise<Response>;
 }
 

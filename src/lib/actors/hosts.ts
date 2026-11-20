@@ -20,6 +20,23 @@ export interface ActorEntry {
   home?: true;
 }
 
+/**
+ * The app a host's file belongs to, so a shell without it can show the file
+ * and get the app (01-spec/01-app-files.md, "Files from other devices").
+ */
+export interface AppRef {
+  did: string;
+  /** Its name, when the host knows it. */
+  name?: string;
+  /** Where to get it: its signed bundle (.swbn) or its update feed (JSON). Relative to the host. */
+  src: string;
+}
+
+/** One of the user's actors on a host, of any app (GET /files). */
+export interface HostFile extends ActorEntry {
+  app: AppRef;
+}
+
 /** A request to one actor, as the handle carries it. */
 export interface ActorHostRequest {
   method: string;
@@ -49,6 +66,8 @@ export interface ActorHost {
   /** `home`: the user's home file of this app there, made the first time (POST /actors/<Class>?home). */
   create(app: HostedApp, name: string, opts?: { home?: boolean }): Promise<{ id: string }>;
   list(app: HostedApp): Promise<ActorEntry[]>;
+  /** The user's actors there of every app, each with its app (GET /files). */
+  files(): Promise<HostFile[]>;
   fetch(app: HostedApp, ref: ActorRef, req: ActorHostRequest): Promise<Response>;
 }
 

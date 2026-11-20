@@ -145,3 +145,27 @@ test("Delete: the owner moves an actor to Trash, restores it, or deletes it now;
   expect((await post(alice, `/actor/${home}/_restore`)).body.error).toBe("no-actor");
   expect(await ids()).toEqual(expect.arrayContaining([plan, next.body.id]));
 });
+
+test("the shell's /api/cloud/actors: the person's actors of every app, each with its app's newest build, for a device without the app", async () => {
+  const [one, two] = [await makeApp({ signer: await newSigner(), version: "1.0.0" }), await makeApp({ signer: await newSigner(), version: "1.0.0" })];
+  const sub = `erin-${uniq()}`;
+  const shell = await Shell.as(sub);
+  const a = await Frame.open(shell, one, "1.0.0");
+  const b = await Frame.open(shell, two, "1.0.0");
+  const x = (await a.json("/actors/Probe", { method: "POST", body: "{}" })).body.id as string;
+  const y = (await b.json("/actors/Probe", { method: "POST", body: "{}" })).body.id as string;
+  const list = (await (await shell.fetch("/api/cloud/actors")).json()) as { files: { id: string; role: string; app: { did: string; src: string } }[] };
+  const src = (app: { did: string; hash: string }) => `/api/cloud/bundles/${encodeURIComponent(app.did)}/${app.hash}`;
+  expect(list.files).toEqual(
+    expect.arrayContaining([
+      { id: x, name: "Probe", role: "owner", app: { did: one.did, src: src(one) } },
+      { id: y, name: "Probe", role: "owner", app: { did: two.did, src: src(two) } },
+    ]),
+  );
+  expect(list.files).toHaveLength(2);
+  // src is the bundle itself.
+  expect(new Uint8Array(await (await shell.fetch(src(one))).arrayBuffer())).toEqual(one.swbn);
+  // Someone else has none; signed out is refused.
+  expect(((await (await (await Shell.as(`frank-${uniq()}`)).fetch("/api/cloud/actors")).json()) as { files: unknown[] }).files).toEqual([]);
+  expect((await Shell.anonymous().fetch("/api/cloud/actors")).status).toBe(401);
+});

@@ -4,13 +4,14 @@
 // home rule: an app with appos.home opens its home file on the default host,
 // made on first open; others open their only file, or list their files.
 import { CLOUD, parseActorId, type Role } from "./actors/model";
-import { actorHosts, defaultActorHost, type ActorEntry } from "./actors/hosts";
-import { getApp, listApps, type AppSummary, type InstalledApp } from "./apps";
+import { actorHosts, defaultActorHost, type ActorEntry, type AppRef, type HostFile } from "./actors/hosts";
+import { fetchBundle, getApp, installBundle, listApps, type AppSummary, type InstalledApp } from "./apps";
 import { actorCall, backendApp, listActors, listTrash, newActor, type TrashEntry } from "./backend";
-import { CloudError, loadAccount } from "./cloud";
+import { CloudError, cloudFiles, loadAccount } from "./cloud";
 import { createGrain, deleteActorGrains, deleteGrain, findActorGrain, grainsOf, hideActor, newGrain, type Eraser, type Grain } from "./grains";
-import { innerBundle } from "./swbn/integrity";
+import { innerBundle, isSigned, parseSignedBundle } from "./swbn/integrity";
 import { readManifest } from "./swbn/manifest";
+import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
 
 /** Where a file lives, for Home: "device", "cloud" or a host's name. */
 export type FileHost = string;
@@ -33,6 +34,8 @@ export interface HomeFile {
   workspace?: string[];
   /** When it was last opened here (or made). */
   at?: number;
+  /** Its app isn't on this device: `app` is a stand-in, and opening the file installs it from here first. */
+  install?: AppRef;
 }
 
 export const hostLabel = (host: FileHost) => (host === DEVICE ? "This device" : host === CLOUD ? "appOS cloud" : host);
@@ -41,10 +44,19 @@ export const hostLabel = (host: FileHost) => (host === DEVICE ? "This device" : 
  * Home's list: each app's actors (by app id) and this device's grains, one
  * entry per file, most recently opened first. A grain of an actor is that
  * actor's file; actors no host lists any more still show from their grain.
+ * `others`: hosts' files of apps not on this device, shown with the app their
+ * host names.
  */
-export function homeFiles(apps: AppSummary[], grains: Grain[], actors: Map<string, ActorEntry[]>, hidden: ReadonlySet<string> = new Set()): HomeFile[] {
+export function homeFiles(apps: AppSummary[], grains: Grain[], actors: Map<string, ActorEntry[]>, hidden: ReadonlySet<string> = new Set(), others: HostFile[] = []): HomeFile[] {
   const byId = new Map(apps.map((a) => [a.id, a]));
   const out = new Map<string, HomeFile>();
+  const installed = new Set(apps.map((a) => a.bundleId));
+  for (const f of others) {
+    const ref = parseActorId(f.id);
+    if (!ref || installed.has(f.app.did)) continue;
+    const app = { id: "", key: f.app.did, bundleId: f.app.did, name: f.app.name ?? f.name, size: 0, addedAt: 0 } as AppSummary;
+    out.set(f.id, { key: f.id, app, title: app.name, host: ref.host, actor: f.id, role: f.role, ...(f.home ? { home: true as const } : {}), install: f.app });
+  }
   for (const g of grains) {
     const app = byId.get(g.app);
     if (!app) continue;
@@ -81,9 +93,18 @@ export function homeFiles(apps: AppSummary[], grains: Grain[], actors: Map<strin
   return [...out.values()].filter((f) => !f.actor || (!inWorkspace.has(f.actor) && !hidden.has(f.actor))).sort((a, b) => (b.at ?? 0) - (a.at ?? 0) || a.title.localeCompare(b.title) || a.key.localeCompare(b.key));
 }
 
-/** Every installed app's actors and its cloud Trash, by app id. Apps from a URL have none. */
-export async function listAllActors(): Promise<{ actors: Map<string, ActorEntry[]>; trash: Map<string, TrashEntry[]> }> {
+/**
+ * Every installed app's actors and its cloud Trash, by app id (apps from a
+ * URL have none), and `others`: every host's files of apps not on this device.
+ */
+export async function listAllActors(): Promise<{ actors: Map<string, ActorEntry[]>; trash: Map<string, TrashEntry[]>; others: HostFile[] }> {
   const apps = await listApps();
+  const installed = new Set(apps.map((a) => a.bundleId));
+  // A host that doesn't answer (or predates GET /files) lists nothing.
+  const others = Promise.all([
+    loadAccount().then((a) => (a.status === "signed-in" ? cloudFiles() : [])).catch(() => []),
+    ...actorHosts().map((h) => h.files().catch(() => [])),
+  ]).then((l) => l.flat().filter((f) => !installed.has(f.app.did)));
   const lists = await Promise.all(
     apps
       .filter((a) => !a.remote)
@@ -93,7 +114,26 @@ export async function listAllActors(): Promise<{ actors: Map<string, ActorEntry[
         return [a.id, b ? await listActors(b) : [], b ? await listTrash(b) : []] as const;
       }),
   );
-  return { actors: new Map(lists.map(([id, l]) => [id, l])), trash: new Map(lists.map(([id, , t]) => [id, t])) };
+  return { actors: new Map(lists.map(([id, l]) => [id, l])), trash: new Map(lists.map(([id, , t]) => [id, t])), others: await others };
+}
+
+/** Gets the app a host named for one of its files: its bundle, or the newest build its update feed lists. */
+export async function installRef(ref: AppRef): Promise<AppSummary> {
+  let src = ref.src;
+  const res = await fetch(src, { credentials: "omit" });
+  if (!res.ok) throw new Error(`Couldn't get ${ref.name ?? "the app"} from ${src} (${res.status}).`);
+  let bytes: ArrayBuffer;
+  if ((res.headers.get("content-type") ?? "").includes("json")) {
+    const newest = pickUpdate(parseUpdateManifest(await res.json(), src), undefined);
+    if (!newest) throw new Error(`${src} lists no build of ${ref.name ?? "the app"}.`);
+    src = newest.src;
+    bytes = await fetchBundle(src);
+  } else bytes = await res.arrayBuffer();
+  // Only the app the host named: its file runs under that DID.
+  if (!isSigned(new Uint8Array(bytes)) || parseSignedBundle(new Uint8Array(bytes)).webBundleId !== ref.did) {
+    throw new Error(`${src} isn't ${ref.name ?? ref.did}.`);
+  }
+  return installBundle(bytes, { kind: "url", value: src });
 }
 
 // --- Delete (01-spec/01-app-files.md, "Delete")
@@ -101,7 +141,8 @@ export async function listAllActors(): Promise<{ actors: Map<string, ActorEntry[
 /** What Delete does to a file: "trash" (the cloud), "delete" (for good: another host, this device), or "remove" (only from Home here). */
 export function deleteKind(f: HomeFile): "trash" | "delete" | "remove" {
   if (!f.actor || f.workspace) return "delete";
-  if (f.role && f.role !== "owner") return "remove";
+  // Its app isn't here to delete it with.
+  if (f.install || (f.role && f.role !== "owner")) return "remove";
   return f.host === CLOUD ? "trash" : "delete";
 }
 
@@ -175,7 +216,8 @@ export async function grainForActor(app: Pick<InstalledApp, "id" | "bundleId" | 
 /** Opens a Home file: the grain id to navigate to. */
 export async function openHomeFile(f: HomeFile): Promise<string> {
   if (f.grain) return f.grain.id;
-  return grainForActor(f.app, f.actor!);
+  const app = f.install ? await installRef(f.install) : f.app;
+  return grainForActor(app, f.actor!);
 }
 
 export interface HomeDeps {

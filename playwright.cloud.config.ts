@@ -15,9 +15,9 @@ export default defineConfig({
   use: { baseURL: "http://localhost:10071", ...devices["Desktop Chrome"] },
   projects: [
     { name: "api", testMatch: /(api|share|livefile|actors)\.spec\.ts$/ },
-    { name: "e2e", testMatch: /(draw|share-ui|store-ui|markdown-link|host-ui|home-ui|delete-ui)\.spec\.ts$/ },
-    // Home on a phone: long press for a file's menu (WebKit, iPhone screen and touch).
-    { name: "phone", testMatch: /delete-ui\.spec\.ts$/, use: { ...devices["iPhone 15"] } },
+    { name: "e2e", testMatch: /(draw|share-ui|store-ui|markdown-link|host-ui|home-ui|delete-ui|host-files-ui)\.spec\.ts$/ },
+    // Home on a phone: long press for a file's menu, files whose app isn't here (WebKit, iPhone screen and touch).
+    { name: "phone", testMatch: /(delete-ui|host-files-ui)\.spec\.ts$/, use: { ...devices["iPhone 15"] } },
     // By hand, after a deploy: APPOS_LIVE=1 … --project live (skips otherwise).
     { name: "live", testMatch: /live\.spec\.ts$/ },
   ],

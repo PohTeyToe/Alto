@@ -7,6 +7,7 @@
 // /api/cloud/* (forwarded to the cloud with the access token). The Vite dev
 // server has neither, so a dev dashboard shows the cloud as unavailable.
 import { innerBundle } from "./swbn/integrity";
+import type { HostFile } from "./actors/hosts";
 import { FILE_KEY_HEADER } from "../livefile/protocol";
 import { useEffect, useState } from "react";
 
@@ -202,6 +203,12 @@ export async function appToken(did: string, fresh = false): Promise<AppToken> {
     if (e instanceof CloudError && e.code === "signed-out") void loadAccount(true);
     throw e;
   }
+}
+
+/** The signed-in person's cloud actors of every app, each with its app (src: its newest build here). */
+export async function cloudFiles(): Promise<HostFile[]> {
+  const { files } = await cloudJson<{ files: HostFile[] }>("/actors");
+  return files.map((f) => ({ ...f, app: { ...f.app, src: new URL(f.app.src, location.origin).href } }));
 }
 
 export async function notifications(): Promise<{ app: string; title: string; body?: string; at: number }[]> {

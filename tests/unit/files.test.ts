@@ -56,6 +56,18 @@ describe("Home's list", () => {
     ]);
   });
 
+  it("shows hosts' files of apps not on this device, with the app their host names; not once the app is here", () => {
+    const ref = { did: "did:key:zBoard", name: "Life Board", src: "https://home.example.com/board-app/board.swbn" };
+    const others = [{ ...entry("home.example.com-Board-main", { home: true }), app: ref }];
+    const files = homeFiles([draw], [], new Map(), new Set(), others);
+    expect(files.map((f) => [f.key, f.title, f.host, f.app.name, f.home, f.install])).toEqual([["home.example.com-Board-main", "Life Board", "home.example.com", "Life Board", true, ref]]);
+    // Its app isn't here to delete it with: it can only leave this Home.
+    expect(deleteKind(files[0])).toBe("remove");
+    // Without a name, the actor's class.
+    expect(homeFiles([], [], new Map(), new Set(), [{ ...others[0], app: { did: ref.did, src: ref.src } }])[0].title).toBe("Board");
+    expect(homeFiles([{ ...board, bundleId: "did:key:zBoard" }], [], new Map(), new Set(), others)).toEqual([]);
+  });
+
   it("shows a workspace instead of the actors it names", () => {
     const files = homeFiles(
       [draw],
@@ -187,6 +199,7 @@ describe("the home rule", () => {
       id: "home.example.com",
       create: async (_app, name, opts) => (seen.push(opts), { id: `home.example.com-${name}-h1` }),
       list: async () => [],
+      files: async () => [],
       fetch: async () => new Response(null, { status: 404 }),
     };
     const off = registerActorHost(host);

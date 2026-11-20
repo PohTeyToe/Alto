@@ -187,6 +187,29 @@ describe("ActorHostClient", () => {
     expect(elsewhere.status).toBe(404);
   });
 
+  it("files: every app's actors, with no app named, each with its app's DID, name and src (resolved against the host)", async () => {
+    const seen: (string | null)[] = [];
+    const fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      seen.push(`${init.method} ${new URL(String(input)).pathname}`, new Headers(init.headers).get(APP_HEADER));
+      return Response.json({
+        files: [
+          { id: "Board-main", name: "Board", role: "owner", home: true, app: { did: "did:key:zBoard", name: "Life Board", src: "/board-app/board.swbn" } },
+          { id: "Notes-n1", name: "Notes", role: "owner", app: { did: "did:key:zNotes", src: "https://feeds.example/notes/updates.json" } },
+          // Unusable: no src, a script URL, a bad id.
+          { id: "Notes-n2", name: "Notes", role: "owner", app: { did: "did:key:zNotes" } },
+          { id: "Notes-n3", name: "Notes", role: "owner", app: { did: "did:key:zNotes", src: "javascript:alert(1)" } },
+          { id: "../x", name: "Notes", role: "owner", app: { did: "did:key:zNotes", src: "/n.swbn" } },
+        ],
+      });
+    }) as typeof globalThis.fetch;
+    const client = new ActorHostClient({ url: URL_, token: TOKEN, key: await newDpopKey() }, { fetch });
+    expect(await client.files()).toEqual([
+      { id: "home.example.com-Board-main", name: "Board", role: "owner", home: true, app: { did: "did:key:zBoard", name: "Life Board", src: `${URL_}/board-app/board.swbn` } },
+      { id: "home.example.com-Notes-n1", name: "Notes", role: "owner", app: { did: "did:key:zNotes", src: "https://feeds.example/notes/updates.json" } },
+    ]);
+    expect(seen).toEqual(["GET /appos-host/v1/files", null]);
+  });
+
   it("a host that doesn't answer is a 503", async () => {
     const down = (async () => {
       throw new TypeError("fetch failed");

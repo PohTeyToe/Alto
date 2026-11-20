@@ -37,6 +37,11 @@
 //   POST /actors/<Class>          a new actor → 201 { id, name, role }
 //   POST /actors/<Class>?home     the app's home file: 201 when new, 200 after
 //                                 (GET /actors marks it home: true)
+//   GET  /files                   (no x-appos-app) the user's actors of every
+//                                 app → { files: [{ ...entry, app: { did,
+//                                 name?, src } }] }: src is the app's .swbn or
+//                                 update feed, so a shell without the app can
+//                                 show the file and get the app
 //
 // Ids on this wire have no host part ("Board-<key>"); this client adds the
 // host's name for the app ("home.example.com-Board-<key>") and takes it off.
@@ -56,7 +61,7 @@
 //
 // Pure: no DOM, no IndexedDB. The shell's wiring is saved-hosts.ts.
 import { CLOUD, HOST_RE, actorId, hostActorId, parseHostActorId, type ActorRef } from "./model";
-import type { ActorEntry, ActorHost, ActorHostRequest, HostedApp } from "./hosts";
+import type { ActorEntry, ActorHost, ActorHostRequest, HostFile, HostedApp } from "./hosts";
 import { innerBundle, sha512 } from "../swbn/integrity";
 
 export const HOST_API = "/appos-host/v1";
@@ -259,6 +264,18 @@ export class ActorHostClient implements ActorHost {
     return out;
   }
 
+  async files(): Promise<HostFile[]> {
+    const res = await this.#send(undefined, "GET", "/files");
+    if (!res.ok) throw await errorOf(res);
+    const out: HostFile[] = [];
+    for (const e of ((await res.json()) as { files: HostFile[] }).files) {
+      const id = this.#whole(e.id);
+      const src = webUrl(e.app?.src, this.#origin);
+      if (id && src && typeof e.app.did === "string") out.push({ ...e, id, app: { did: e.app.did, src, ...(typeof e.app.name === "string" && { name: e.app.name }) } });
+    }
+    return out;
+  }
+
   async fetch(app: HostedApp, ref: ActorRef, req: ActorHostRequest): Promise<Response> {
     if (ref.host !== this.id) return jsonError(404, "bad-actor", "Not an actor on this host.");
     try {
@@ -293,7 +310,7 @@ export class ActorHostClient implements ActorHost {
     if (!res.ok) throw await errorOf(res);
   }
 
-  async #send(app: HostedApp, method: string, path: string, req?: Partial<ActorHostRequest>, hash?: string): Promise<Response> {
+  async #send(app: HostedApp | undefined, method: string, path: string, req?: Partial<ActorHostRequest>, hash?: string): Promise<Response> {
     const doFetch = this.#deps.fetch ?? fetch;
     const headers = new Headers(req?.headers);
     // Set last: nothing the app sent overrides who the shell says it is.
@@ -301,10 +318,21 @@ export class ActorHostClient implements ActorHost {
     const url = `${this.#origin}${HOST_API}${path}`;
     headers.set("authorization", `DPoP ${this.#token}`);
     headers.set("dpop", await dpopProof(this.#key, method, url, this.#token));
-    headers.set(APP_HEADER, app.did);
+    if (app) headers.set(APP_HEADER, app.did);
     if (hash) headers.set("x-appos-client-hash", hash);
     const body = method === "GET" || method === "HEAD" ? undefined : req?.body;
     return doFetch(url, { method, headers, body, credentials: "omit", cache: "no-store", redirect: "error", signal: req?.signal });
+  }
+}
+
+/** An http(s) URL, resolved against `base`; undefined for anything else. */
+export function webUrl(raw: unknown, base: string): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  try {
+    const u = new URL(raw, base);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.href : undefined;
+  } catch {
+    return undefined;
   }
 }
 

@@ -8,6 +8,7 @@ There is no install step. An app is code. What you open are files. Home shows yo
 
 - **A file is an actor** on one of your hosts ([Web actors](08-web-actors.md)), or a file on this device. Home lists them from every host the shell is signed in to, in one list, newest first: the app's icon, the file's name, its host and when you last opened it.
 - **Open a file** and its app opens on it, in a tab.
+- **Files from other devices**: a host lists every file with its app (`GET /files` on a host, `/api/cloud/actors` in the cloud: `{ did, name?, src }`, `src` the app's `.swbn` or update feed). Home shows them even when the app isn't on this device yet; opening one gets the app from `src` (only if it is that DID), then opens the file. Until then, its menu has only **Remove from Home**.
 - **Apps** (on Home) lists the apps you have. Open one and it opens on its home file, if it has one. Otherwise it opens its only file, or lists its files with **New**.
 - **Open** a share link, or a `.swbn` opened with appOS, and it just runs, in a tab. Its file is on Home from then on.
 - **Drag** a `.swbn` onto appOS to get the app. An unsigned `.wbn` works too: it is signed on this device and becomes an app of your own. From a URL: `/?install=<url-of-bundle>` (the URL must allow cross-origin requests).

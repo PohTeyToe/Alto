@@ -145,6 +145,7 @@ describe("the shell's actor router", () => {
       seen,
       create: async (_app, name) => ({ id: `${id}-${name}-h1` }),
       list: async () => [{ id: `${id}-Board-h1`, name: "Board", role: "owner" }],
+      files: async () => [],
       fetch: async (_app, ref, r) => {
         seen.push(`${r.method} ${ref.key} ${r.path}`);
         return Response.json({ result: { user: "me", roles: ["owner"] } });

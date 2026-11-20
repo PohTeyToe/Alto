@@ -19,7 +19,7 @@ import { downloadApp, getApp, installFromUrl, listApps, onAppsChanged, type AppS
 import { useStoreAccess } from "../lib/catalog";
 import { useAccount } from "../lib/cloud";
 import { onHostsChanged } from "../lib/actors/saved-hosts";
-import type { ActorEntry } from "../lib/actors/hosts";
+import type { ActorEntry, HostFile } from "../lib/actors/hosts";
 import type { TrashEntry } from "../lib/backend";
 import {
   deleteFile,
@@ -99,6 +99,7 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
   const [grains, setGrains] = useState<Grain[]>([]);
   const [actors, setActors] = useState<Map<string, ActorEntry[]>>(new Map());
   const [trash, setTrash] = useState<Map<string, TrashEntry[]>>(new Map());
+  const [others, setOthers] = useState<HostFile[]>([]);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   /** A file's delete that its host refused: shown under its row, which stays. */
   const [rowError, setRowError] = useState<{ key: string; message: string } | null>(null);
@@ -167,6 +168,7 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
         if (mine !== run) return;
         setActors(m.actors);
         setTrash(m.trash);
+        setOthers(m.others);
       }, () => {});
     };
     refresh();
@@ -181,8 +183,8 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
 
   const trashed = useMemo(() => trashFiles([...(apps?.values() ?? [])], trash), [apps, trash]);
   const files = useMemo(
-    () => homeFiles([...(apps?.values() ?? [])], grains, actors, new Set([...hidden, ...trashed.map((t) => t.key)])),
-    [apps, grains, actors, hidden, trashed],
+    () => homeFiles([...(apps?.values() ?? [])], grains, actors, new Set([...hidden, ...trashed.map((t) => t.key)]), others),
+    [apps, grains, actors, hidden, trashed, others],
   );
 
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
@@ -272,8 +274,8 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
       x,
       y,
       items: [
-        { label: "App info", run: () => setSheet({ kind: "info", appId: f.app.id }) },
-        { separator: true, label: remove ? "Remove from Home" : "Delete…", danger: !remove, run: () => void confirmDelete(f) },
+        ...(f.install ? [] : [{ label: "App info", run: () => setSheet({ kind: "info", appId: f.app.id }) }]),
+        { separator: !f.install, label: remove ? "Remove from Home" : "Delete…", danger: !remove, run: () => void confirmDelete(f) },
       ],
     });
   }
