@@ -18,10 +18,10 @@ export interface Grain {
   app: string;
   /** The app's DID. */
   did: string;
-  /** "local": on this device only. "cloud": a room in the appOS cloud. */
+  /** "local": on this device only. "cloud": an actor someone shared (a share link). */
   kind: "local" | "cloud";
-  /** Cloud grains: the room's name. */
-  room?: string;
+  /** Cloud grains: the actor's id. */
+  actor?: string;
   /** Local grains made from a file link (/a/<did>/<name>#d=…): the link's name. */
   link?: string;
   /**
@@ -143,15 +143,12 @@ export function grainTitle(g: Pick<Grain, "title">, app: Pick<AppSummary, "name"
   return g.title || app?.name || "Untitled";
 }
 
-const roomName = () =>
-  `g-${[...crypto.getRandomValues(new Uint8Array(9))].map((b) => b.toString(36).padStart(2, "0")).join("").slice(0, 14)}`;
-
 /** Makes a grain of `app`. The first grain of an app takes the app's id. */
 export async function createGrain(
   app: Pick<InstalledApp, "id" | "bundleId" | "name">,
   opts: {
     kind?: "local" | "cloud";
-    room?: string;
+    actor?: string;
     link?: string;
     live?: { id: string; key: string };
     from: Grain["from"];
@@ -167,7 +164,7 @@ export async function createGrain(
     app: app.id,
     did: app.bundleId,
     kind,
-    ...(kind === "cloud" ? { room: opts.room ?? roomName() } : opts.link ? { link: opts.link } : {}),
+    ...(kind === "cloud" ? { actor: opts.actor } : opts.link ? { link: opts.link } : {}),
     ...(kind === "local" && opts.live ? { live: { id: opts.live.id, key: opts.live.key } } : {}),
     ...(opts.title ? { title: opts.title } : !first && opts.from === "new" ? { title: `${app.name} ${existing.length + 1}` } : {}),
     from: opts.from,
@@ -181,9 +178,9 @@ export async function createGrain(
   return grain;
 }
 
-/** The app's grain for a cloud room, if this device has one. */
-export async function findRoomGrain(appId: string, room: string): Promise<Grain | undefined> {
-  return (await listGrains()).find((g) => g.app === appId && g.kind === "cloud" && g.room === room);
+/** The app's grain for a shared actor, if this device has one. */
+export async function findActorGrain(appId: string, actor: string): Promise<Grain | undefined> {
+  return (await listGrains()).find((g) => g.app === appId && g.kind === "cloud" && g.actor === actor);
 }
 
 /** The app's local grain made from the file link named `link`, if this device has one. */
@@ -209,18 +206,9 @@ export function keepGrain(id: string) {
   return updateGrain(id, { kept: true });
 }
 
-/** True if the app's signed manifest declares a backend. */
-export function hasBackend(app: Pick<InstalledApp, "bundle">): boolean {
-  try {
-    return Boolean(readManifest(parseSignedBundle(new Uint8Array(app.bundle)).bundle).backend);
-  } catch {
-    return false;
-  }
-}
-
-/** "New" in a launcher: cloud when signed in and the app has a backend, else local. */
-export function newGrain(app: InstalledApp, { signedIn, kept = true }: { signedIn: boolean; kept?: boolean }) {
-  return createGrain(app, { kind: signedIn && hasBackend(app) ? "cloud" : "local", from: "new", kept });
+/** "New" in a launcher: a local file. An app that wants a shared one makes an actor (appos.actors.create). */
+export function newGrain(app: InstalledApp, { kept = true }: { kept?: boolean } = {}) {
+  return createGrain(app, { from: "new", kept });
 }
 
 // --- Removing

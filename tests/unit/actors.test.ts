@@ -15,7 +15,7 @@ import {
 import { registerActorHost, routeActor, type ActorHost, type CloudSide } from "../../src/lib/actors/hosts";
 
 describe("appos.actors in the manifest", () => {
-  it("is the new form of appos.backend: same normalized backend", () => {
+  it("names each actor's class and their one module", () => {
     expect(parseBackend({ actors: { Board: { main: "board.js" }, Notes: { main: "/board.js" } } })).toEqual({
       network: "none",
       backend: { main: "board.js", classes: ["Board", "Notes"] },
@@ -23,19 +23,8 @@ describe("appos.actors in the manifest", () => {
     });
   });
 
-  it("takes backend as an alias, alone or next to actors", () => {
-    expect(parseBackend({ backend: { main: "b.js", classes: ["Board"] } }).actors).toEqual({ Board: { main: "b.js" } });
-    // backend may carry only minClient when actors names the module.
-    expect(parseBackend({ actors: { Board: { main: "b.js" } }, backend: { minClient: 3 } }).backend).toEqual({
-      main: "b.js",
-      classes: ["Board"],
-      minClient: 3,
-    });
-    // Both list classes: the union, one module.
-    expect(parseBackend({ actors: { Board: { main: "b.js" } }, backend: { main: "b.js", classes: ["Room"] } }).backend?.classes).toEqual([
-      "Board",
-      "Room",
-    ]);
+  it("is the only form: appos.backend declares nothing", () => {
+    expect(parseBackend({ backend: { main: "b.js", classes: ["Board"] } })).toEqual({ network: "none" });
   });
 
   it("refuses bad names, paths, mixed modules and empty lists", () => {
@@ -46,8 +35,6 @@ describe("appos.actors in the manifest", () => {
       { actors: { Board: {} } },
       { actors: { Board: { main: "../b.js" } } },
       { actors: { Board: { main: "b.js" }, Notes: { main: "n.js" } } },
-      { actors: { Board: { main: "b.js" } }, backend: { main: "other.js", classes: ["Board"] } },
-      { actors: { Board: { main: "b.js" } }, backend: { minClient: "latest" } },
     ]) {
       const out = parseBackend(bad);
       expect(out.backendError, JSON.stringify(bad)).toBeTruthy();
@@ -103,11 +90,6 @@ describe("claims and grants", () => {
     expect(rolesOf(g, "alice")).toEqual(["owner"]);
     expect(rolesOf(g, "bob")).toEqual(["viewer"]);
     expect(rolesOf(g, "carol")).toEqual([]);
-  });
-
-  it("read members from before roles as editors; stored grants win", () => {
-    const g = grantsFrom("alice", { bob: "viewer" }, ["bob", "carol", "alice"]);
-    expect(g.grants).toEqual({ bob: "viewer", carol: "editor" });
   });
 
   it("only the owner grants and revokes; never the owner role", () => {

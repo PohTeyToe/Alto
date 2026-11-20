@@ -36,7 +36,6 @@ import { BUNDLE_MAX_BYTES, MANIFEST_MAX_BYTES, checkUpdateUrl, parseUpdateManife
 import {
   DeployError,
   MAX_BUNDLE_BYTES,
-  minRelease,
   releaseLess,
   releaseOf,
   sha256Hex,
@@ -71,6 +70,7 @@ import { ShareRoom, shareRoute } from "./share";
 import { FileQuota, LiveFile, liveFileRoute } from "./livefile";
 import { COMPATIBILITY_DATE, RUNTIME_VERSION, backendModules } from "./runtime";
 import {
+  TOKEN_ISSUER,
   TOKEN_LIFETIME_S,
   TokenError,
   generatePlatformKey,
@@ -468,10 +468,11 @@ export interface Call {
 }
 
 interface Meta {
-  kind: "user" | "room";
+  kind: "room";
   app: string;
   className: string;
-  name?: string;
+  /** The actor's key. */
+  name: string;
   owner: string;
   created: number;
 }
@@ -509,14 +510,13 @@ export class AppRunner extends DurableObject<Env> {
   #running() {
     return this.#kv.get<Deployed>("running");
   }
-  /** The owner and every grant. Rooms from before roles keep "members" (editors). */
+  /** The owner and every grant. */
   #grants(): Grants {
     const meta = this.#meta();
-    return grantsFrom(meta?.owner ?? "", this.#kv.get<Record<string, GrantRole>>("grants"), this.#kv.get<string[]>("members") ?? []);
+    return grantsFrom(meta?.owner ?? "", this.#kv.get<Record<string, GrantRole>>("grants"));
   }
   #setGrants(g: Grants) {
     this.#kv.put("grants", g.grants);
-    this.#kv.delete("members");
   }
   #members() {
     return Object.keys(this.#grants().grants);
@@ -526,9 +526,7 @@ export class AppRunner extends DurableObject<Env> {
   }
   #name() {
     const m = this.#meta()!;
-    return m.kind === "user"
-      ? ["user", m.app, m.className, m.owner].join("\n")
-      : ["room", m.app, m.className, m.name].join("\n");
+    return ["room", m.app, m.className, m.name].join("\n");
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -559,29 +557,20 @@ export class AppRunner extends DurableObject<Env> {
     let meta = this.#meta();
     if (target.call === "_create" && meta) return fail("exists", "This actor exists already.", 409);
     if (!meta) {
-      if (target.kind === "room") {
-        if (target.call === "_join") return fail("no-room", "This room does not exist.", 404);
-        const ok = await this.#store(call.app).claimRoom(target.className, target.name, user);
-        if (!ok) return fail("quota", `You can own at most ${LIMITS.roomsPerUser} rooms in this app.`, 429);
-      }
-      meta = {
-        kind: target.kind,
-        app: call.app,
-        className: target.className,
-        ...(target.kind === "room" ? { name: target.name } : {}),
-        owner: user,
-        created: Date.now(),
-      };
+      // Only appos.actors.create() makes an actor; any other path to one that doesn't exist finds nothing.
+      if (target.call !== "_create") return fail("no-actor", "This actor does not exist.", 404);
+      const ok = await this.#store(call.app).claimRoom(target.className, target.name, user);
+      if (!ok) return fail("quota", `You can own at most ${LIMITS.roomsPerUser} actors in this app.`, 429);
+      meta = { kind: "room", app: call.app, className: target.className, name: target.name, owner: user, created: Date.now() };
       this.#kv.put("meta", meta);
     }
     if (meta.app !== call.app || meta.className !== target.className) return fail("bad-call", "Instance mismatch.", 400);
     const isOwner = meta.owner === user;
-    if (meta.kind === "user" && !isOwner) return fail("forbidden", "This is another user's instance.", 403);
     const roles = rolesOf(this.#grants(), user);
     const isMember = roles.length > 0;
 
     if (target.call === "_create") {
-      return json({ id: actorId({ host: "cloud", name: meta.className, key: meta.name! }), name: meta.className, role: "owner" }, 201);
+      return json({ id: actorId({ host: "cloud", name: meta.className, key: meta.name }), name: meta.className, role: "owner" }, 201);
     }
     if (target.call === "_join") return this.#join(request, user, isMember);
     if (!isMember) return fail("not-member", "You are not a member of this room. Ask for a share link.", 403);
@@ -590,7 +579,7 @@ export class AppRunner extends DurableObject<Env> {
       case "_members":
         return this.#membersCall(request, meta, isOwner);
       case "_invite":
-        return this.#invite(request, meta, isOwner, roles);
+        return this.#invite(request, roles);
       case "_info":
         return json(this.#info(meta, user));
       case "_upgrade":
@@ -632,15 +621,12 @@ export class AppRunner extends DurableObject<Env> {
     const isOwner = meta.owner === user;
     const g = this.#grants();
     return {
-      kind: meta.kind,
+      id: actorId({ host: "cloud", name: meta.className, key: meta.name }),
       className: meta.className,
-      name: meta.name,
-      ...(meta.kind === "room" ? { id: actorId({ host: "cloud", name: meta.className, key: meta.name! }) } : {}),
       owner: meta.owner,
       isOwner,
       roles: rolesOf(g, user),
-      members: meta.kind === "room" ? Object.keys(g.grants) : undefined,
-      grants: meta.kind === "room" && isOwner ? g.grants : undefined,
+      grants: isOwner ? g.grants : undefined,
       running: running && { version: running.version, build: running.build, hash: running.bundleHash },
       pending: pending && {
         version: pending.version,
@@ -684,8 +670,8 @@ export class AppRunner extends DurableObject<Env> {
           log("feed-error", { app: call.app, message: e instanceof Error ? e.message : String(e) });
           return false;
         })) ||
-        // A user's own instance: their newer client is the owner's approval.
-        (meta.kind === "user" && (await this.#upgradeTo(hash, "owner")));
+        // The owner's own newer client is the owner's approval.
+        (isOwner && (await this.#upgradeTo(hash, "owner")));
       if (!upgraded) {
         if (!pending || pending.hash !== hash) {
           if (!(await store.get(hash))) {
@@ -714,20 +700,6 @@ export class AppRunner extends DurableObject<Env> {
           ),
         };
       }
-      running = this.#running()!;
-    }
-    const min = running.backend.minClient;
-    if (min !== undefined && releaseLess(client, minRelease(min))) {
-      const needs = typeof min === "number" ? `build ${min}` : min;
-      return {
-        ok: false,
-        response: fail(
-          "update-required",
-          `Update to ${releaseLabel(releaseOf(running))} to join: this backend needs ${needs} or newer.`,
-          426,
-          { version: running.version, build: running.build, hash: running.bundleHash },
-        ),
-      };
     }
     return { ok: true };
   }
@@ -887,7 +859,6 @@ export class AppRunner extends DurableObject<Env> {
   // --- Sharing
 
   async #membersCall(request: Request, meta: Meta, isOwner: boolean): Promise<Response> {
-    if (meta.kind !== "room") return fail("not-room", "Only rooms have members.", 400);
     const g = this.#grants();
     const view = (x: Grants) => ({ owner: x.owner, members: Object.keys(x.grants), roles: x.grants });
     if (request.method === "GET") return json(view(g));
@@ -904,30 +875,23 @@ export class AppRunner extends DurableObject<Env> {
     }
     this.#setGrants(next);
     const who = (body!.user as string).trim();
-    await this.#store(meta.app).setGrant(meta.className, meta.name!, who, next.grants[who] ?? null);
+    await this.#store(meta.app).setGrant(meta.className, meta.name, who, next.grants[who] ?? null);
     return json(view(next));
   }
 
-  /** The kv key of a role's invite: "invite" is the editors' (the one from before roles). */
+  /** The kv key of a role's invite key. */
   #inviteSlot(role: GrantRole) {
-    return role === "editor" ? "invite" : `invite:${role}`;
+    return `invite:${role}`;
   }
 
-  /**
-   * A room's invite key for a role (?role=viewer; editor by default): GET
-   * (members) reads it, POST (owner) rotates it. Viewers read only theirs.
-   */
-  async #invite(request: Request, meta: Meta, isOwner: boolean, roles: Role[]): Promise<Response> {
-    if (meta.kind !== "room") return fail("not-room", "Only rooms can be shared.", 400);
+  /** An actor's invite key for a role (?role=viewer; editor by default). Viewers get only theirs. */
+  async #invite(request: Request, roles: Role[]): Promise<Response> {
+    if (request.method !== "GET") return fail("method", "GET.", 405);
     const role = new URL(request.url).searchParams.get("role") ?? "editor";
     if (!isGrantRole(role)) return fail("bad-role", 'role is "editor" or "viewer".', 400);
     if (role === "editor" && roles.includes("viewer")) return fail("forbidden", "Viewers can share only as viewers.", 403);
     const slot = this.#inviteSlot(role);
     let key = this.#kv.get<string>(slot);
-    if (request.method === "POST") {
-      if (!isOwner) return fail("forbidden", "Only the room owner can rotate the share link.", 403);
-      key = undefined;
-    } else if (request.method !== "GET") return fail("method", "GET or POST.", 405);
     if (!key) {
       key = toB64(crypto.getRandomValues(new Uint8Array(24)));
       this.#kv.put(slot, key);
@@ -950,7 +914,7 @@ export class AppRunner extends DurableObject<Env> {
     const g = this.#grants();
     if (Object.keys(g.grants).length >= LIMITS.membersPerRoom) return fail("quota", "This room is full.", 429);
     this.#setGrants({ owner: g.owner, grants: { ...g.grants, [user]: role } });
-    await this.#store(meta.app).setGrant(meta.className, meta.name!, user, role);
+    await this.#store(meta.app).setGrant(meta.className, meta.name, user, role);
     log("joined", { app: meta.app, role });
     return json({ joined: true, role });
   }
@@ -992,7 +956,7 @@ export class AppRunner extends DurableObject<Env> {
     this.#kv.put("notify-rate", { hour, n });
     await this.ctx.exports.Inbox.getByName(user).add({
       app: meta.app,
-      instance: meta.kind === "room" ? `${meta.className}/${meta.name}` : meta.className,
+      instance: actorId({ host: "cloud", name: meta.className, key: meta.name }),
       title: m.title.slice(0, 200),
       ...(typeof m.body === "string" ? { body: m.body.slice(0, 1000) } : {}),
       at: Date.now(),
@@ -1004,9 +968,7 @@ export class AppRunner extends DurableObject<Env> {
   platformMembers() {
     const meta = this.#meta()!;
     const g = this.#grants();
-    return meta.kind === "room"
-      ? { owner: meta.owner, members: Object.keys(g.grants), roles: g.grants }
-      : { owner: meta.owner, members: [], roles: {} };
+    return { owner: meta.owner, members: Object.keys(g.grants), roles: g.grants };
   }
 
   async #arm() {
@@ -1133,7 +1095,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       headers.set(k, v);
     }
     headers.set("x-appos-call", JSON.stringify(call));
-    const stub = this.ctx.exports.AppRunner.getByName(instanceName(claims.aud, instance, claims.sub));
+    const stub = this.ctx.exports.AppRunner.getByName(instanceName(claims.aud, instance));
     const res: Response = await stub.fetch(
       new Request(url, { method: request.method, headers, body: request.body, redirect: "manual" }),
     );
@@ -1169,7 +1131,15 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname.replace(/^\/api\/cloud/, "");
-    const latest = /^\/bundles\/([^/]+)\/latest$/.exec(path);
+    if (path === "/keys" && request.method === "GET") {
+      // Public: the keys app tokens are signed with, so a local actor host
+      // (01-spec/08-web-actors.md, "Hosts") can verify the tokens the shell
+      // sends it. Only the public half: kty, crv, x.
+      const k = await this.ctx.exports.KeyStore.getByName("platform").key();
+      const { kty, crv, x } = k.publicJwk;
+      return json({ issuer: TOKEN_ISSUER, keys: [{ kid: k.kid, jwk: { kty, crv, x } }] }, 200, { "Cache-Control": "public, max-age=300" });
+    }
+    const latest =/^\/bundles\/([^/]+)\/latest$/.exec(path);
     if (latest && request.method === "GET") {
       // Public like bundles by hash: the newest build anyone ran with this cloud.
       const did = decodeURIComponent(latest[1]);

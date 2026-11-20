@@ -3,8 +3,7 @@
 //
 // An actor id names its host, its class and its key: "cloud-Board-<key>".
 // Class names have no "-", and hosts are lowercase letters, so the first two
-// "-" split it; the key is the rest. A room from before actors, "kitchen" of
-// Board, is the actor "cloud-Board-kitchen".
+// "-" split it; the key is the rest.
 
 /** Roles the platform assigns. The app decides what each may do. */
 export const ROLES = ["owner", "editor", "viewer"] as const;
@@ -54,18 +53,14 @@ export interface Claims {
   roles: Role[];
 }
 
-/**
- * Who holds what in one actor: the owner, plus grants. Rooms from before
- * roles kept a member list; every member there is an editor.
- */
+/** Who holds what in one actor: the owner, plus grants. */
 export interface Grants {
   owner: string;
   grants: Record<string, GrantRole>;
 }
 
-export function grantsFrom(owner: string, stored: Record<string, GrantRole> | undefined, legacyMembers: string[] = []): Grants {
+export function grantsFrom(owner: string, stored: Record<string, GrantRole> | undefined): Grants {
   const grants: Record<string, GrantRole> = {};
-  for (const m of legacyMembers) if (m !== owner) grants[m] = "editor";
   for (const [u, r] of Object.entries(stored ?? {})) if (u !== owner && isGrantRole(r)) grants[u] = r;
   return { owner, grants };
 }

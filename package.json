@@ -17,6 +17,7 @@
     "dashboard:build": "tsc --noEmit && VITE_APPOS_SANDBOX_ORIGIN='https://{key}.apps.auiusercontent.com' vite build",
     "deploy:dashboard": "pnpm dashboard:build && wrangler deploy -c wrangler.dashboard.jsonc --env=\"\"",
     "bundle": "node scripts/bundle.ts",
+    "host:kit": "node scripts/host-kit.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",

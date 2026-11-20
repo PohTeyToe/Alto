@@ -8,7 +8,7 @@ import { Frame, Shell } from "./client";
 const uniq = () => Math.random().toString(36).slice(2, 10);
 
 test("create an actor in the cloud, open it, and read claims; grants and invites set roles", async () => {
-  const app = await makeApp({ signer: await newSigner(), version: "1.0.0", actors: true });
+  const app = await makeApp({ signer: await newSigner(), version: "1.0.0" });
   const [a, b, c, d] = [`alice-${uniq()}`, `bob-${uniq()}`, `carol-${uniq()}`, `dave-${uniq()}`];
   const alice = await Frame.open(await Shell.as(a), app, "1.0.0");
   const bob = await Frame.open(await Shell.as(b), app, "1.0.0");
@@ -59,17 +59,4 @@ test("create an actor in the cloud, open it, and read claims; grants and invites
 
   // Only cloud ids reach the cloud.
   expect((await alice.json(`/actor/local-Probe-x/_info`)).status).toBe(404);
-});
-
-test("a room from before actors is the actor cloud-<Class>-<name>, its members editors", async () => {
-  const app = await makeApp({ signer: await newSigner(), version: "1.0.0" });
-  const room = `r-${uniq()}`;
-  const [a, b] = [`alice-${uniq()}`, `bob-${uniq()}`];
-  const alice = await Frame.open(await Shell.as(a), app, "1.0.0");
-  const bob = await Frame.open(await Shell.as(b), app, "1.0.0");
-  expect((await alice.json(`/room/Probe/${room}/_info`)).status).toBe(200);
-  const key = (await alice.json(`/room/Probe/${room}/_invite`)).body.key;
-  await bob.json(`/room/Probe/${room}/_join`, { method: "POST", body: JSON.stringify({ key }) });
-  expect((await bob.rpc(`/actor/cloud-Probe-${room}`, "identity")).result).toEqual({ app: app.did, user: b, roles: ["editor"] });
-  expect((await alice.json("/actors")).body.actors).toEqual([{ id: `cloud-Probe-${room}`, name: "Probe", role: "owner" }]);
 });

@@ -1,14 +1,12 @@
-// appos-cloud: what an app's frame uses to reach its backend in the appOS
-// cloud (docs/backend.md), and to know its own version.
+// appos-cloud: what an app's frame uses to reach its actors
+// (01-spec/08-web-actors.md), and to know its own version.
 //
 //   import { appos } from "appos-cloud";
-//   const cloud = await appos.cloud();          // signed-in user, or throws "signed-out"
-//   const mine = cloud.instance("UserState");   // this user's own instance
-//   const room = cloud.room("Board", "kitchen"); // a shared room
-//   await room.call("addStroke", stroke);        // RPC to a method of the class
-//   await room.fetch("/hello");                  // the class's fetch()
-//   const url = await cloud.shareLink(room);     // a link that lets others join
-//   await backend.fetch("/room/Board/kitchen/x"); // the handle under all of these
+//   const { id } = await appos.actors.create("Board"); // placement "auto", "cloud" or "local"
+//   const board = await appos.actors.open(id);
+//   await board.call("addStroke", stroke);              // RPC to a method of the class
+//   await board.fetch("/hello");                        // the class's fetch()
+//   const url = await appos.share(id, "viewer");        // a link that lets others join
 //
 // The backend has no URL. `fetch()` never reaches it, whatever URL it is
 // given: requests go through the backend handle (`backend.fetch`,
@@ -99,13 +97,14 @@ interface Hello {
  * The file this frame runs: one instance of the app. Local grains of one
  * app share its origin's storage, so keep each one's data under its id.
  * The primary grain (the app's first) owns what the origin held before
- * grains existed. A cloud grain is a room: open it with cloud.room(Class, room).
+ * grains existed. A cloud grain is an actor someone shared: open it with
+ * appos.actors.open(grain.actor).
  */
 export interface Grain {
   id: string;
   kind: "local" | "cloud";
   primary: boolean;
-  room?: string;
+  actor?: string;
   title?: string;
 }
 
@@ -212,19 +211,19 @@ export function showSheet(opts: {
 let appName = document.title || "this app";
 
 /** Shows the built-in sheet for a cloud problem the user can act on. */
-export function explain(error: CloudError, room?: Room) {
+export function explain(error: CloudError) {
   switch (error.code) {
     case "signed-out":
       showSheet({
         title: "Sign in to continue",
-        text: `Sign in with assistant-ui to use ${appName}'s shared data${room ? " and join this room" : ""}.`,
+        text: `Sign in with assistant-ui to use ${appName}'s shared data.`,
         actions: [{ label: "Sign in with assistant-ui", primary: true, run: () => void ask("appos:sign-in").catch(() => {}) }],
       });
       break;
     case "update-required":
       showSheet({
         title: "Update to join",
-        text: updateRequiredText(appName, error.details, !!room),
+        text: updateRequiredText(appName, error.details, true),
         actions: [
           {
             label: "Update",
@@ -338,7 +337,7 @@ function bridge(): Promise<MessagePort> {
   return port;
 }
 
-/** A backend path: "/instance/Notes/list", "/room/Board/kitchen/sw". Never a URL. */
+/** A backend path: "/actors", "/actor/cloud-Board-x/sw". Never a URL. */
 function backendPath(input: string | Request): string {
   let path: string;
   if (typeof input === "string") path = input;
@@ -349,7 +348,7 @@ function backendPath(input: string | Request): string {
     path = u.pathname + u.search;
   }
   if (!path.startsWith("/") || path.startsWith("//")) {
-    throw new TypeError(`backend.fetch takes a path like "/instance/Notes/list", not ${JSON.stringify(path)}.`);
+    throw new TypeError(`backend.fetch takes a path like "/actor/<id>/x", not ${JSON.stringify(path)}.`);
   }
   return path;
 }
@@ -364,11 +363,11 @@ async function bodyBytes(body: BodyInit | null | undefined): Promise<ArrayBuffer
 /**
  * The app's backend. It has no URL: `fetch()` can't reach it, so a URL that
  * came from anywhere (a link, a message, another site) never becomes a call
- * to it. Paths name an instance and what to send it:
+ * to it. Paths name an actor and what to send it:
  *
  *   /whoami
- *   /instance/<Class>/<path>          the user's own instance
- *   /room/<Class>/<name>/<path>       a shared room
+ *   /actors                    GET: the user's actors; POST /actors/<Class>: a new one
+ *   /actor/<id>/<path>         one actor
  */
 export const backend = {
   /** Sends a request to the backend; resolves to its streamed response. */
@@ -476,134 +475,7 @@ export class BackendSocket extends EventTarget {
   }
 }
 
-// --- Instances
-
 type Init = RequestInit & { json?: unknown };
-
-export class Instance {
-  /** The instance's path through the backend handle, like "/room/Board/kitchen". */
-  readonly path: string;
-  constructor(
-    readonly cloud: Cloud,
-    path: string,
-  ) {
-    this.path = path;
-  }
-
-  /** backend.fetch() to the class's own fetch handler, at `sub` under the instance. */
-  async fetch(sub = "/", init: Init = {}): Promise<Response> {
-    const headers = new Headers(init.headers);
-    let body = init.body;
-    if (init.json !== undefined) {
-      body = JSON.stringify(init.json);
-      headers.set("content-type", "application/json");
-    }
-    const { json: _, ...rest } = init;
-    const res = await backend.fetch(this.path + (sub.startsWith("/") ? sub : `/${sub}`).replace(/^\/$/, ""), {
-      ...rest,
-      headers,
-      body,
-    });
-    if (!res.ok && this.cloud.ui) {
-      const err = await errorOf(res.clone());
-      if (err) explain(err, this instanceof Room ? this : undefined);
-    }
-    return res;
-  }
-
-  /** Calls a method of the backend class. Throws CloudError on failure. */
-  async call<T = unknown>(method: string, ...args: unknown[]): Promise<T> {
-    const res = await this.fetch("/_rpc", { method: "POST", json: { method, args } });
-    if (!res.ok) throw (await errorOf(res)) ?? new CloudError("rpc-error", `${method} failed (${res.status})`, res.status);
-    return ((await res.json()) as { result: T }).result;
-  }
-
-  /** What the platform knows about the instance: owner, members, version, a pending update. */
-  async info(): Promise<InstanceInfo> {
-    return this.#platform<InstanceInfo>("/_info", { method: "GET" });
-  }
-
-  /** A WebSocket to the class's fetch handler, through the backend handle. */
-  websocket(sub = "/", protocols: string | string[] = []): Promise<BackendSocket> {
-    return backend.connect(this.path + (sub.startsWith("/") ? sub : `/${sub}`), protocols);
-  }
-
-  async #platform<T>(sub: string, init: Init): Promise<T> {
-    const res = await this.fetch(sub, init);
-    if (!res.ok) throw (await errorOf(res)) ?? new CloudError("error", `${sub} failed (${res.status})`, res.status);
-    return (await res.json()) as T;
-  }
-  protected platform<T>(sub: string, init: Init) {
-    return this.#platform<T>(sub, init);
-  }
-}
-
-export interface InstanceInfo {
-  kind: "user" | "room";
-  className: string;
-  name?: string;
-  owner: string;
-  isOwner: boolean;
-  members?: string[];
-  running?: { version: string; build?: number; hash: string };
-  pending?: { version: string; build?: number; hash: string; by: string; denied: boolean };
-}
-
-export class Room extends Instance {
-  constructor(
-    cloud: Cloud,
-    readonly className: string,
-    readonly name: string,
-  ) {
-    super(cloud, `/room/${className}/${encodeURIComponent(name)}`);
-  }
-  /** Joins with a share link's key; afterwards the user is a member. */
-  async join(key: string): Promise<void> {
-    await this.platform("/_join", { method: "POST", json: { key } });
-  }
-  members(): Promise<{ owner: string; members: string[] }> {
-    return this.platform("/_members", { method: "GET" });
-  }
-  /** Owner only: adds a user by id (what the dashboard shows as "Your appOS ID"). */
-  addMember(user: string) {
-    return this.platform<{ owner: string; members: string[] }>("/_members", { method: "POST", json: { user } });
-  }
-  removeMember(user: string) {
-    return this.platform<{ owner: string; members: string[] }>("/_members", { method: "DELETE", json: { user } });
-  }
-  /** The room's current invite key (made on first use). */
-  async inviteKey(): Promise<string> {
-    return (await this.platform<{ key: string }>("/_invite", { method: "GET" })).key;
-  }
-  /** Owner only: a new key; every older share link stops working. */
-  async rotateInvite(): Promise<string> {
-    return (await this.platform<{ key: string }>("/_invite", { method: "POST" })).key;
-  }
-  /** Owner only: approves or declines the update a newer client asked for. */
-  approveUpgrade(approve: boolean) {
-    return this.platform("/_upgrade", { method: "POST", json: { approve } });
-  }
-  /**
-   * Checks the room before connecting: shows the owner a waiting update
-   * (Approve / Deny). Returns the info.
-   */
-  async open(): Promise<InstanceInfo> {
-    const info = await this.info();
-    if (this.cloud.ui && info.isOwner && info.pending && !info.pending.denied) {
-      const p = info.pending;
-      showSheet({
-        title: "Update this room?",
-        text: `Room wants to update ${appName} to ${p.version} (not in the published feed). It runs ${info.running?.version ?? "?"} now.`,
-        dismissable: false,
-        actions: [
-          { label: "Deny", run: () => void this.approveUpgrade(false) },
-          { label: "Approve", primary: true, run: () => void this.approveUpgrade(true) },
-        ],
-      });
-    }
-    return info;
-  }
-}
 
 async function errorOf(res: Response): Promise<CloudError | undefined> {
   try {
@@ -615,48 +487,6 @@ async function errorOf(res: Response): Promise<CloudError | undefined> {
   return undefined;
 }
 
-// --- The cloud
-
-export class Cloud {
-  constructor(
-    readonly user: string,
-    readonly app: string,
-    readonly ui: boolean,
-  ) {}
-
-  /** This user's own instance of a class (one per user per app). */
-  instance(className: string): Instance {
-    return new Instance(this, `/instance/${className}`);
-  }
-
-  /** A shared room. Whoever opens it first owns it. */
-  room(className: string, name: string): Room {
-    return new Room(this, className, name);
-  }
-
-  /** Adds a user (their appOS ID) to a room you own. */
-  share(room: Room, user: string) {
-    return room.addMember(user);
-  }
-
-  /** A link that opens this app in appOS and joins the room (its key rides the #fragment). */
-  async shareLink(room: Room): Promise<string> {
-    const key = await room.inviteKey();
-    return (await ask<{ url: string }>("appos:share-link", { room: room.name, key })).url;
-  }
-}
-
-async function connect({ ui = true }: { ui?: boolean } = {}): Promise<Cloud> {
-  await ready().catch(() => undefined);
-  try {
-    const r = await ask<{ user: string; did: string }>("appos:cloud");
-    return new Cloud(r.user, r.did, ui);
-  } catch (e) {
-    if (ui && e instanceof CloudError) explain(e);
-    throw e;
-  }
-}
-
 /** A file link's data (/a/<did>/<name>#d=<data>), as the shell passes it: base64url text. */
 function launchDataOnce(): string | undefined {
   const m = /^#appos-data=([A-Za-z0-9_-]+)$/.exec(location.hash);
@@ -665,13 +495,13 @@ function launchDataOnce(): string | undefined {
   return m[1];
 }
 
-function launchRoom(): { room: string; key: string } | undefined {
+/** The actor a share link opened this app on, and the link's key, as the shell passes them. */
+function launchLinkOnce(): { actor: string; key: string } | undefined {
   const m = /^#appos-room=([^&]+)&k=([A-Za-z0-9_-]+)$/.exec(location.hash);
   if (!m) return undefined;
   history.replaceState(history.state, "", location.pathname + location.search);
-  return { room: decodeURIComponent(m[1]), key: m[2] };
+  return { actor: decodeURIComponent(m[1]), key: m[2] };
 }
-
 
 // --- Actors (01-spec/08-web-actors.md)
 //
@@ -693,12 +523,18 @@ export interface ActorEntry {
   url?: string;
 }
 
-export interface ActorInfo extends InstanceInfo {
+export interface ActorInfo {
   id: string;
+  className: string;
+  owner: string;
+  isOwner: boolean;
   /** The signed-in user's roles here. */
   roles: ActorRole[];
   /** The owner sees every grant: user → role. */
   grants?: Record<string, "editor" | "viewer">;
+  running?: { version: string; build?: number; hash: string };
+  /** A newer build a member asked for, waiting for the owner. */
+  pending?: { version: string; build?: number; hash: string; by: string; denied: boolean };
 }
 
 async function actorJson<T>(path: string, init: Init = {}): Promise<T> {
@@ -727,9 +563,14 @@ export class Actor {
     this.path = `/actor/${encodeURIComponent(id)}`;
   }
 
-  /** backend.fetch() to the actor's own fetch handler, at `sub` under it. */
-  fetch(sub = "/", init: RequestInit = {}): Promise<Response> {
-    return backend.fetch(this.path + (sub.startsWith("/") ? sub : `/${sub}`).replace(/^\/$/, ""), init);
+  /** backend.fetch() to the actor's own fetch handler, at `sub` under it. Problems the user can act on get the SDK's sheets. */
+  async fetch(sub = "/", init: RequestInit = {}): Promise<Response> {
+    const res = await backend.fetch(this.path + (sub.startsWith("/") ? sub : `/${sub}`).replace(/^\/$/, ""), init);
+    if (!res.ok) {
+      const err = await errorOf(res.clone());
+      if (err) explain(err);
+    }
+    return res;
   }
 
   /** Calls a method of the actor's class. Throws CloudError on failure. */
@@ -742,36 +583,24 @@ export class Actor {
     return backend.connect(this.path + (sub.startsWith("/") ? sub : `/${sub}`), protocols);
   }
 
+  /** Owner, roles, the build it runs. Shows the owner a newer build a member asked for (Approve / Deny). */
   async info(): Promise<ActorInfo> {
     const info = await actorJson<ActorInfo>(`${this.path}/_info`);
     this.roles = info.roles;
+    const p = info.pending;
+    if (info.isOwner && p && !p.denied) {
+      const decide = (approve: boolean) => void actorJson(`${this.path}/_upgrade`, { method: "POST", json: { approve } }).catch(() => {});
+      showSheet({
+        title: "Update this board?",
+        text: `Someone wants to update ${appName} to ${p.version} (not in the published feed). It runs ${info.running?.version ?? "?"} now.`,
+        dismissable: false,
+        actions: [
+          { label: "Deny", run: () => decide(false) },
+          { label: "Approve", primary: true, run: () => decide(true) },
+        ],
+      });
+    }
     return info;
-  }
-
-  /** Owner only: gives `user` (their appOS ID) a role. */
-  grant(user: string, role: "editor" | "viewer") {
-    return actorJson<{ owner: string; roles: Record<string, string> }>(`${this.path}/_members`, { method: "POST", json: { user, role } });
-  }
-
-  /** Owner only: takes `user`'s role away. */
-  revoke(user: string) {
-    return actorJson<{ owner: string; roles: Record<string, string> }>(`${this.path}/_members`, { method: "DELETE", json: { user } });
-  }
-
-  /** A link that gives whoever opens it `role` (editor by default). Viewers share as viewers. */
-  async inviteLink(role: "editor" | "viewer" = "editor"): Promise<string> {
-    const { key } = await actorJson<{ key: string }>(`${this.path}/_invite?role=${role}`);
-    return (await ask<{ url: string }>("appos:share-link", { room: this.id, key })).url;
-  }
-
-  /** Owner only: a new invite key for `role`; older links for it stop working. */
-  async rotateInvite(role: "editor" | "viewer" = "editor"): Promise<void> {
-    await actorJson(`${this.path}/_invite?role=${role}`, { method: "POST" });
-  }
-
-  /** Joins with a share link's key: afterwards the user holds the role the key grants. */
-  async join(key: string): Promise<ActorRole> {
-    return (await actorJson<{ role: ActorRole }>(`${this.path}/_join`, { method: "POST", json: { key } })).role;
   }
 }
 
@@ -797,50 +626,37 @@ const actors = {
     return (await actorJson<{ actors: ActorEntry[] }>("/actors")).actors;
   },
   /** Owner only: gives `user` a role in actor `id`. */
-  grant(id: string, user: string, role: "editor" | "viewer") {
-    return new Actor(id).grant(user, role);
+  /** Owner only: gives `user` (their appOS ID) a role in actor `id`. */
+  async grant(id: string, user: string, role: "editor" | "viewer"): Promise<void> {
+    await actorJson(`${new Actor(id).path}/_members`, { method: "POST", json: { user, role } });
   },
-  revoke(id: string, user: string) {
-    return new Actor(id).revoke(user);
+  /** Owner only: takes `user`'s role in actor `id` away. */
+  async revoke(id: string, user: string): Promise<void> {
+    await actorJson(`${new Actor(id).path}/_members`, { method: "DELETE", json: { user } });
   },
   /**
    * The actor a share link opened this app on, joined with the link's key
    * (once per launch). Undefined when the app was not opened from one.
    */
   async launched(): Promise<Actor | undefined> {
-    const l = launched;
-    // An actor id (host-Class-key), not a room name from before actors.
-    if (!l || !/^[a-z]{1,16}-[A-Z][A-Za-z0-9_]{0,63}-./.test(l.room)) return undefined;
-    launched = undefined;
-    const a = new Actor(l.room);
-    await a.join(l.key);
+    const l = launchLink;
+    launchLink = undefined;
+    if (!l) return undefined;
+    const a = new Actor(l.actor);
+    await actorJson(`${a.path}/_join`, { method: "POST", json: { key: l.key } });
     await a.info();
     return a;
   },
 };
 
 /**
- * Shares an actor. `users` get `roles[0]` right away (the owner's call);
- * every role in `roles` gets an invite link. The app draws its own share
- * sheet from the answer.
+ * A link that opens this app on actor `id` and gives whoever opens it `role`
+ * (editor by default; viewers can share only as viewers). The app shows it
+ * in its own share sheet.
  */
-async function share({
-  actor,
-  roles = ["editor"],
-  users = [],
-}: {
-  actor: string;
-  roles?: ("editor" | "viewer")[];
-  users?: string[];
-}): Promise<{ links: { role: "editor" | "viewer"; url: string }[]; granted: { user: string; role: "editor" | "viewer" }[] }> {
-  const a = new Actor(actor);
-  const granted: { user: string; role: "editor" | "viewer" }[] = [];
-  for (const user of users) {
-    await a.grant(user, roles[0] ?? "editor");
-    granted.push({ user, role: roles[0] ?? "editor" });
-  }
-  const links = await Promise.all([...new Set(roles)].map(async (role) => ({ role, url: await a.inviteLink(role) })));
-  return { links, granted };
+async function share(id: string, role: "editor" | "viewer" = "editor"): Promise<string> {
+  const { key } = await actorJson<{ key: string }>(`${new Actor(id).path}/_invite?role=${role}`);
+  return (await ask<{ url: string }>("appos:share-link", { room: id, key })).url;
 }
 
 // --- Live files: a file whose data lives in the appOS cloud
@@ -1154,17 +970,15 @@ const permissions = {
   },
 };
 
-let launched = launchRoom();
+let launchLink = launchLinkOnce();
 let launchedData = launchDataOnce();
 
 export const appos = {
-  /** Connects to the appOS cloud as the signed-in user. */
-  cloud: connect,
   /** The app's backend: backend.fetch(path), backend.connect(path). No URL reaches it. */
   backend,
-  /** The app's actors: create, open, list, grant (appos.actors in the manifest). */
+  /** The app's actors: create, open, list, grant, revoke, launched (appos.actors in the manifest). */
   actors,
-  /** Shares an actor: grants users a role, and makes invite links per role. */
+  /** A share link to an actor for a role: share(id, "viewer"). */
   share,
   /** { version, previousVersion }: previousVersion only on the first launch after an update. */
   ready,
@@ -1189,12 +1003,6 @@ export const appos = {
     if (current?.upgrade) void fn(current.upgrade.from, current.upgrade.to);
     else void ready().catch(() => {});
   },
-  /** The room a share link opened this app with ({ room, key }), the first time it is asked. */
-  launchRoom() {
-    const l = launched;
-    launched = undefined;
-    return l;
-  },
   /**
    * The data a file link opened this app with (/a/<did>/<name>#d=<data>),
    * the first time it is asked: base64url text in the app's own format. The
@@ -1218,11 +1026,8 @@ export const appos = {
   async grain(): Promise<Grain | undefined> {
     return (await getHello()).grain;
   },
-  /**
-   * Makes a new file of this app and opens it in its own tab: a cloud room
-   * when the user is signed in and the app has a backend, else local.
-   */
-  newGrain(): Promise<{ id: string; kind: "local" | "cloud"; room?: string }> {
+  /** Makes a new (local) file of this app and opens it in its own tab. */
+  newGrain(): Promise<{ id: string; kind: "local" | "cloud" }> {
     return ask("appos:new-grain");
   },
   /**

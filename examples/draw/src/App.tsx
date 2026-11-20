@@ -1,42 +1,49 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useStatewire } from "statewire";
-import { appos, CloudError, type Cloud, type Room } from "appos-cloud";
+import { appos, CloudError, type Actor } from "appos-cloud";
 import { cloudTransport } from "appos-statewire/client";
 import { COLORS, SIZES, type BoardCommands, type BoardState, type Stroke } from "./board";
 
 appos.setName("Draw");
 
-const ROOM_KEY = "draw:room";
-/** The board a share link opened Draw with, read once. */
-const LINK = appos.launchRoom();
-const newRoomName = () => `b-${crypto.getRandomValues(new Uint32Array(2)).reduce((s, n) => s + n.toString(36), "")}`;
+const BOARD_KEY = "draw:board";
 
 type Phase =
   | { kind: "connecting" }
   | { kind: "signed-out" }
   | { kind: "error"; message: string }
-  | { kind: "ready"; cloud: Cloud; room: Room };
+  | { kind: "ready"; board: Actor };
 
-/** Signs in, picks the board (a share link's, the last one, or a new one) and joins it. */
-function useBoardRoom(nonce: number): Phase {
+/** The board to show: a share link's, this file's, the last one, or a new one. */
+async function pickBoard(fresh: boolean): Promise<Actor> {
+  const linked = fresh ? undefined : await appos.actors.launched();
+  if (linked) return linked;
+  // A shared file is one board. A local file remembers the board it last
+  // showed, under its own id.
+  const grain = await appos.grain().catch(() => undefined);
+  if (grain?.actor) return appos.actors.open(grain.actor);
+  const key = grain && !grain.primary ? `${BOARD_KEY}:${grain.id}` : BOARD_KEY;
+  const last = fresh ? null : localStorage.getItem(key);
+  if (last) {
+    try {
+      return await appos.actors.open(last);
+    } catch (e) {
+      // Gone, or no longer ours: start a new one.
+      if (!(e instanceof CloudError) || !["no-actor", "not-member"].includes(e.code)) throw e;
+    }
+  }
+  const { id } = await appos.actors.create("Board");
+  localStorage.setItem(key, id);
+  return appos.actors.open(id);
+}
+
+function useBoard(nonce: number): Phase {
   const [phase, setPhase] = useState<Phase>({ kind: "connecting" });
   useEffect(() => {
     let dead = false;
     (async () => {
-      const cloud = await appos.cloud();
-      const link = nonce === 0 ? LINK : undefined;
-      // A cloud file is one board (its room). A local file remembers the
-      // board it last showed, under its own id (the primary one keeps the
-      // key from before files existed).
-      const grain = await appos.grain().catch(() => undefined);
-      const key = grain && !grain.primary ? `${ROOM_KEY}:${grain.id}` : ROOM_KEY;
-      let name = link?.room ?? grain?.room ?? localStorage.getItem(key) ?? newRoomName();
-      if (nonce > 0 && !link) name = newRoomName();
-      const room = cloud.room("Board", name);
-      if (link) await room.join(link.key);
-      await room.open();
-      if (!grain?.room) localStorage.setItem(key, name);
-      if (!dead) setPhase({ kind: "ready", cloud, room });
+      const board = await pickBoard(nonce > 0);
+      if (!dead) setPhase({ kind: "ready", board });
     })().catch((e: unknown) => {
       if (dead) return;
       if (e instanceof CloudError && e.code === "signed-out") setPhase({ kind: "signed-out" });
@@ -53,13 +60,12 @@ function useBoardRoom(nonce: number): Phase {
 
 export function App() {
   const [nonce, setNonce] = useState(0);
-  const phase = useBoardRoom(nonce);
+  const phase = useBoard(nonce);
   if (phase.kind === "ready") {
     return (
       <Board
-        key={phase.room.name}
-        cloud={phase.cloud}
-        room={phase.room}
+        key={phase.board.id}
+        board={phase.board}
         // A new board is a new file in appOS (its own tab); older appOS
         // without files switches this one.
         onNew={() => void appos.newGrain().catch(() => setNonce((n) => n + 1))}
@@ -84,9 +90,9 @@ export function App() {
   );
 }
 
-function Board({ cloud, room, onNew }: { cloud: Cloud; room: Room; onNew: () => void }) {
+function Board({ board, onNew }: { board: Actor; onNew: () => void }) {
   const { state, commands, connection } = useStatewire<BoardState | undefined, BoardCommands>({
-    transport: cloudTransport<BoardState, BoardCommands>(room),
+    transport: cloudTransport<BoardState, BoardCommands>(board),
   });
   const [color, setColor] = useState(COLORS[0]);
   const [size, setSize] = useState(SIZES[1]);
@@ -168,19 +174,11 @@ function Board({ cloud, room, onNew }: { cloud: Cloud; room: Room; onNew: () => 
   };
   const share = async () => {
     try {
-      const url = await cloud.shareLink(room);
+      const url = await appos.share(board.id);
       await navigator.clipboard.writeText(url).then(
         () => flash("Share link copied"),
         () => window.prompt("Copy this link", url),
       );
-    } catch (e) {
-      flash(e instanceof Error ? e.message : String(e));
-    }
-  };
-  const rotate = async () => {
-    try {
-      await room.rotateInvite();
-      flash("Old share links no longer work");
     } catch (e) {
       flash(e instanceof Error ? e.message : String(e));
     }
@@ -222,11 +220,8 @@ function Board({ cloud, room, onNew }: { cloud: Cloud; room: Room; onNew: () => 
           <summary aria-label="More">⋯</summary>
           <div className="menu">
             <button onClick={onNew}>New board</button>
-            <button onClick={() => void rotate()}>Reset share link</button>
             <p className="muted small" data-testid="room">
-              Board {room.name}
-              <br />
-              You: <span data-testid="me">{cloud.user}</span>
+              Board {board.id}
             </p>
           </div>
         </details>

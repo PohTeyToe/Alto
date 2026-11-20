@@ -10,7 +10,7 @@ are in `src/lib/swbn/identity.ts` and the Docs app's "Signing and identity"
 page (`apps/docs/content/02-signing.md`).
 
 There is no install step. Home holds files (grains: one instance of an app,
-local or a cloud room) in launchers and folders; links and opened files run
+local or a shared actor) in launchers and folders; links and opened files run
 at once and land in Recent (`src/lib/grains.ts`, `docs/backend.md`
 "Files").
 
@@ -98,9 +98,9 @@ Codex and Claude Code.
 
 ## Cloud backends
 
-A bundle can carry a backend (`appos.backend` in its manifest). The cloud
-worker `appos-cloud` (`cloud/`) runs it per signed-in user or per shared
-room, each instance a Durable Object facet with its own SQLite, loaded with
+A bundle can carry actors (`appos.actors` in its manifest). The cloud
+worker `appos-cloud` (`cloud/`) runs each actor as a Durable Object facet
+with its own SQLite, loaded with
 the Worker Loader from the verified bundle. Apps use `appos-cloud`
 (`packages/appos-cloud`) and, for shared state, `appos-statewire`. A
 backend has no URL: apps reach it through the SDK's handle

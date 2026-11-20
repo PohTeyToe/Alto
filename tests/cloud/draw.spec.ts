@@ -157,7 +157,7 @@ test("Bob, signed out, opens a share link: it just runs; he signs in, joins and 
   await frame(a1).getByRole("button", { name: "Share" }).click();
   await expect(frame(a1).getByRole("status")).toHaveText("Share link copied");
   link = await a1.evaluate(() => navigator.clipboard.readText());
-  expect(link).toMatch(new RegExp(`^${DASHBOARD}/a/did%3Aweb%3Asimonfarshid\\.com%3Aapps%3Adraw/b-[a-z0-9]+\\?h=${hash}#k=[A-Za-z0-9_-]+$`));
+  expect(link).toMatch(new RegExp(`^${DASHBOARD}/a/did%3Aweb%3Asimonfarshid\\.com%3Aapps%3Adraw/cloud-Board-[A-Za-z0-9_-]+\\?h=${hash}#k=[A-Za-z0-9_-]+$`));
 
   bob = await newContext(browser);
   await bob.route("https://avatars.mock.test/**", (route) => route.abort());
@@ -194,7 +194,6 @@ test("Bob, signed out, opens a share link: it just runs; he signs in, joins and 
   await expect.poll(() => strokes(a1)).toBe(3);
   await stroke(a1, 300);
   await expect.poll(() => strokes(b)).toBe(4);
-  await expect(frame(b).getByTestId("me")).toHaveText("bob");
 
   // Add to Home keeps the same file (origin and data) and puts Draw on Home.
   await homeTab(b).click();
@@ -206,7 +205,7 @@ test("Bob, signed out, opens a share link: it just runs; he signs in, joins and 
   await expect.poll(() => strokes(b), { timeout: 20_000 }).toBe(4);
 });
 
-test("Bob's new board is a new file, his alone, in a cloud room", async () => {
+test("Bob's new board is a new file, his alone, in a cloud actor", async () => {
   const b = bob.pages()[0];
   const before = new URL(b.url()).pathname;
   await frame(b).locator("summary[aria-label=More]").click();
@@ -228,24 +227,13 @@ test("Bob's new board is a new file, his alone, in a cloud room", async () => {
   await b.keyboard.press("Escape");
 });
 
-test("a wrong #k is refused; resetting the link ends the old one", async ({ browser }) => {
+test("a wrong #k is refused", async ({ browser }) => {
   const carol = await newContext(browser);
   const c = await carol.newPage();
   await signIn(c, "carol");
   await c.goto(link.replace(/#k=.*/, "#k=" + "A".repeat(32)));
   await expect(frame(c).getByRole("alert")).toHaveText(/no longer works/, { timeout: 20_000 });
-
-  // Alice resets the link; the old one stops working for Dave.
-  await frame(a1).locator("summary[aria-label=More]").click();
-  await frame(a1).getByRole("button", { name: "Reset share link" }).click();
-  await expect(frame(a1).getByRole("status")).toHaveText("Old share links no longer work");
-  const dave = await newContext(browser);
-  const d = await dave.newPage();
-  await signIn(d, "dave");
-  await d.goto(link);
-  await expect(frame(d).getByRole("alert")).toHaveText(/no longer works/, { timeout: 20_000 });
   await carol.close();
-  await dave.close();
 });
 
 test("a link's build hash is a hint: unknown opens the newest build; malformed is refused", async ({ browser }) => {

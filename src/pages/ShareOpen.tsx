@@ -13,7 +13,8 @@ import {
   restoreReturnHash,
   roomStartPath,
 } from "../lib/cloud";
-import { createGrain, findLinkGrain, findRoomGrain, grainsOf } from "../lib/grains";
+import { createGrain, findActorGrain, findLinkGrain, grainsOf } from "../lib/grains";
+import { parseActorId } from "../lib/actors/model";
 import { launchLinks, sandboxOrigin } from "../lib/sandbox";
 import { checkIdentity, labelForId, parseDid, updateFeedsFromDidDocument } from "../lib/swbn/identity";
 import { parseSignedBundle, verifySignatures } from "../lib/swbn/integrity";
@@ -23,9 +24,9 @@ import { parseUpdateManifest, pickUpdate } from "../lib/swbn/updates";
 import { closeTab, getTabs, setStartPath } from "../lib/tabs";
 import { installVerifiedUpdate } from "../lib/updates";
 
-// A share link: /a/<app DID>/<room>?h=<bundle hash>#k=<room key>
+// A share link: /a/<app DID>/<actor id>?h=<bundle hash>#k=<invite key>
 //
-// Opening it just runs it (decision 19): the room becomes a grain (a file)
+// Opening it just runs it (decision 19): the actor becomes a grain (a file)
 // in Recent, or the one this device already has, and opens in a tab. No
 // install step. `h` names the build to fetch when this device has no copy
 // of the app; it is a hint, never a requirement, and the newest build the
@@ -33,8 +34,8 @@ import { installVerifiedUpdate } from "../lib/updates";
 // verified like any app (signature, the DID's keys, label, appos.did), and
 // the sandbox never runs a version older than one its origin ran.
 //
-// A file link, /a/<app DID>/<name>#d=<data>, is a local file instead of a
-// room: this device's file for <name> (made on first open, in Recent), and
+// A file link, /a/<app DID>/<name>#d=<data>, is a local file instead of an
+// actor: this device's file for <name> (made on first open, in Recent), and
 // the app gets <data> at launch to fill it (appos.launchData()).
 
 interface Candidate {
@@ -156,10 +157,12 @@ export function ShareOpen() {
       if (room && !LINK_ROOM.test(room)) throw new Error("This link's room name is malformed.");
       const app = await appForLink(did, hint, link);
       const fileLink = data && room ? room : undefined;
+      // Otherwise the link names an actor (a share link, or a link for someone who holds a role).
+      if (!fileLink && room && !parseActorId(room)) throw new Error("This link doesn't name a shared board.");
       const grain = fileLink
         ? ((await findLinkGrain(app.id, fileLink)) ?? (await createGrain(app, { link: fileLink, from: "link", kept: false })))
-        : ((room ? await findRoomGrain(app.id, room) : (await grainsOf(app.id))[0]) ??
-          (await createGrain(app, room ? { kind: "cloud", room, from: "link", kept: false } : { from: "link", kept: false })));
+        : ((room ? await findActorGrain(app.id, room) : (await grainsOf(app.id))[0]) ??
+          (await createGrain(app, room ? { kind: "cloud", actor: room, from: "link", kept: false } : { from: "link", kept: false })));
       if (dead) return;
       if (fileLink && data) setStartPath(grain.id, dataStartPath(data));
       else if (key && room) setStartPath(grain.id, roomStartPath(room, key));

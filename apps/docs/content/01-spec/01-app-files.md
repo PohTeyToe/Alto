@@ -40,12 +40,12 @@ Every file of an app runs on the app's one origin, so local files share its stor
 ```js
 import { appos } from "appos-cloud";
 
-const file = await appos.grain();        // { id, kind: "local" | "cloud", primary, room?, title? }
+const file = await appos.grain();        // { id, kind: "local" | "cloud", primary, actor?, title? }
 const key = file?.primary ? "notes" : `notes:${file.id}`;
 appos.onGrainRemoved((ids) => ids.forEach((id) => localStorage.removeItem(`notes:${id}`)));
 await appos.newGrain();                  // a new file of this app, in its own tab
 ```
 
 - The app's first file is `primary`. It owns what the origin stored before files existed, so apps keep their data.
-- A cloud file is a room: open it with `cloud.room(Class, file.room)`. See [Cloud backends](04-cloud.md).
+- A cloud file is an actor someone shared: open it with `appos.actors.open(file.actor)`. See [Web actors](08-web-actors.md).
 - Deleting an app's last local file erases its origin's storage. Deleting one of several tells the app at its next launch (`onGrainRemoved`), since only it knows where that file's data is.

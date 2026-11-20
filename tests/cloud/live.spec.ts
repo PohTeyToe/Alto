@@ -60,12 +60,12 @@ test("backends have no URL on app origins; the shell's handle path refuses what 
   const health = await request.get(`${LIVE}/api/cloud/app/v1/health`);
   expect(await health.json()).toEqual({ ok: true });
   expect((await request.get(`${LIVE}/api/cloud/app/v1/whoami`)).status()).toBe(401);
-  const garbage = await request.get(`${LIVE}/api/cloud/app/v1/instance/Board/`, {
+  const garbage = await request.get(`${LIVE}/api/cloud/app/v1/actors`, {
     headers: { authorization: "Bearer a.b.c" },
   });
   expect(garbage.status()).toBe(401);
   // From an app frame's origin: refused before the token is read.
-  const fromApp = await request.get(`${LIVE}/api/cloud/app/v1/instance/Board/`, {
+  const fromApp = await request.get(`${LIVE}/api/cloud/app/v1/actors`, {
     headers: { authorization: "Bearer a.b.c", origin },
   });
   expect(fromApp.status()).toBe(403);

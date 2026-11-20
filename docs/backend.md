@@ -1,7 +1,7 @@
 # appOS cloud backends (v0)
 
 A signed app bundle can carry backend code. The appOS cloud runs it for
-signed-in assistant-ui users: one instance per user, or per shared room.
+signed-in assistant-ui users: one instance per actor (01-spec/08-web-actors.md).
 Each instance is sandboxed and has its own SQLite. Anonymous and local use of
 appOS stays as it is, without backends.
 
@@ -77,19 +77,18 @@ WebSockets from a facet. `wrangler dev` runs all of it locally (wrangler
   "version": "1.0.0",
   "appos": {
     "did": "did:web:simonfarshid.com:apps:draw",
-    "backend": { "main": "backend.js", "classes": ["Board"], "minClient": "1.0.0" },
+    "actors": { "Board": { "main": "backend.js" } },
     "network": "none",
     "update": "https://simonfarshid.com/apps/draw/updates.json"
   }
 }
 ```
 
-- `backend.main`: one bundled ES module inside the bundle, at most 4 MB. It
-  may import only `cloudflare:workers` and `node:*`; bundle everything else
-  in (`examples/draw/vite.config.ts` shows how).
-- `backend.classes`: 1 to 16 exported classes, each a `DurableObject`. A
-  class is a kind of instance (`cloud.instance("Notes")`, `cloud.room("Board", name)`).
-- `backend.minClient` (optional): older clients get "Update to join".
+- `actors.<Name>.main`: one bundled ES module inside the bundle, at most 4 MB,
+  the same for every actor. It may import only `cloudflare:workers` and
+  `node:*`; bundle everything else in (`examples/draw/vite.config.ts` shows how).
+- 1 to 16 actor names, each a `DurableObject` class `main` exports. An actor
+  is one instance of a class (`appos.actors.create("Board")`).
 - `network`: `"none"` (the default) or up to 32 host names. A backend
   reaches https on those hosts only.
 - It is signed with the rest of the bundle, so only the publisher sets it.
@@ -105,7 +104,7 @@ The cloud runs the sandbox's own checks (`src/lib/swbn/verify.ts`, now shared):
 3. the DID's current keys include a signer (did:web and did:plc documents
    are fetched by the cloud);
 4. `label(DID)` names the app;
-5. a well-formed `appos.backend` whose main module exists.
+5. well-formed `appos.actors` whose main module exists.
 
 Uploading only stores a bundle. It never changes what an instance runs.
 Before code reaches the Worker Loader, the supervisor checks the stored
@@ -138,7 +137,7 @@ export class Notes extends DurableObject {
 | | |
 |---|---|
 | `identity` | `{ app, user, roles }`: the app's DID, the verified user this code acts for, and their roles here (`["owner"]`, `["editor"]` or `["viewer"]`). That is the caller in a request; the owner in a schedule. Roles and actors: apps/docs/content/01-spec/08-web-actors.md. |
-| `instance` | `{ kind: "user" \| "room", className, name, owner }` |
+| `instance` | `{ kind: "room", className, name, owner }`: the actor (its key is `name`) |
 | `caller()` | The verified caller of this request, or undefined. |
 | `version` | The backend version now running. |
 | `schedule(delayMs \| Date, data)` | Runs `onSchedule(data)` later, through the supervisor's alarm. Returns an id. At most 100 pending, 16 KB of data each, a year ahead. |
@@ -219,34 +218,27 @@ be turned into calls to it.
   and private or special-use names even when `appos.network` lists them.
   The cloud's own fetches (DID documents, feeds, bundles) are GETs to public
   https hosts on 443, without redirects or credentials.
-- **Old SDKs** (before build 2 of Draw) asked for a token with
-  `appos:cloud-token` and fetched the old path. Such a build can't use its
-  cloud, and its SDK drops reply details (its "Update to join" sheet read
-  "Draw undefined"), so the shell installs the newest build the cloud holds
-  (`GET /api/cloud/bundles/<did>/latest`) itself, as a verified update, and
-  the frame reloads with it. With no newer build it answers `unavailable`.
-  Current SDKs say "needs a newer Draw" when an update-required has no
-  version.
 
-## Instances and sharing
+## Actors and sharing
 
-- `cloud.instance(Class)`: the caller's own instance, named
-  `user / app / Class / user id`. Nobody else reaches it.
-- `cloud.room(Class, name)`: a room, named `room / app / Class / name`.
-  Whoever opens it first owns it. A user owns at most 50 rooms per app.
-- Members: the owner adds and removes user ids (`_members`). Only the owner
-  and members reach the room. Everyone else gets `403 not-member`.
-- Invite key (`_invite`): members read the room's key, and the owner rotates
-  it (`POST`). Rotating it ends every older link. `_join { key }` with the
-  current key makes the caller a member. The comparison is constant time.
+- `POST /v1/actors/<Class>` makes an actor with a fresh key; its Durable
+  Object is named `room / app / Class / key`. Only this makes one; any other
+  path to an id that names none is `404 no-actor`. A user owns at most 50
+  per app.
+- Grants: the owner gives and takes `editor` or `viewer` by user id
+  (`_members`). Only people with a role reach the actor. Everyone else gets
+  `403 not-member`.
+- Invite keys (`_invite?role=`): one per role, made on first use. Members
+  read them; viewers only the viewer one. `_join { key }` gives the key's
+  role. The comparison is constant time. No rotation yet.
 - Share links:
 
-  `https://<dashboard>/a/<app DID>/<room>?h=<bundle hash>#k=<room key>`
+  `https://<dashboard>/a/<app DID>/<actor id>?h=<bundle hash>#k=<invite key>`
 
   - `h` is the SHA-512 of the inner `.wbn`, hex. It is a hint: which build
     to fetch when the recipient has no copy. It is never a requirement.
   - `#k` stays in the fragment, so it never reaches a server log.
-  - `cloud.shareLink(room)` builds one.
+  - `appos.share(id, role)` builds one.
 
 ## Opening a link
 
@@ -265,8 +257,8 @@ resolves the bundle in this order. Every bundle is fully verified
    `{ "type": "AppOSUpdates", "serviceEndpoint": ".../updates.json" }`
    service entry, highest version.
 
-The room becomes a cloud grain (a file) on this device, or reuses the one
-it has for that room, and opens in a tab. It lands in Recent on Home; "Add
+The actor becomes a cloud grain (a file) on this device, or reuses the one
+it has for that actor, and opens in a tab. It lands in Recent on Home; "Add
 to Home" keeps it in the app's launcher. There is no install sheet: the
 tab's tooltip and App info show the publisher, and the backend can only
 reach the hosts its signed manifest lists.
@@ -277,22 +269,22 @@ sessionStorage across the redirect).
 
 ## Files (grains)
 
-A grain is one instance of an app: local to a device, or a cloud room. It
+A grain is one instance of an app: local to a device, or a shared actor. It
 references the app's code, the verified bundle the dashboard caches. Home
 is a collection of launchers (one per app, listing its grains, with New)
 and folders; grains opened from links and files sit in Recent
 (`src/lib/grains.ts`, `src/pages/Dashboard.tsx`).
 
 - **Store:** the dashboard's IndexedDB `grains` (v4): `{ id, app, did,
-  kind, room?, link?, title?, from, primary?, kept, createdAt, openedAt? }`.
+  kind, actor?, link?, title?, from, primary?, kept, createdAt, openedAt? }`.
   Home's layout is `home-layout` in `meta`: app launchers and folders.
 - **Origins:** every grain of an app runs on the app's origin,
   `label(DID)`, so the cloud's token and origin rules are unchanged. Local
   grains share that origin's storage; the SDK tells the app which grain it
-  runs (`appos.grain()`) so it can keep them apart. A cloud grain's room is
-  `grain.room`.
-- **New:** a cloud grain (a fresh room, `g-…`) when signed in and the app
-  declares a backend, else local. From inside an app: `appos.newGrain()`.
+  runs (`appos.grain()`) so it can keep them apart. A cloud grain's actor is
+  `grain.actor`.
+- **New:** a local grain. From inside an app: `appos.newGrain()`. An app
+  that wants it shared creates an actor.
 - **Live files:** a local grain with `live: { id, key }` keeps its data in
   the cloud and syncs it with everyone who has its link (see "Live files"
   below). Home shows it as Shared.
@@ -311,7 +303,7 @@ and folders; grains opened from links and files sit in Recent
   and session storage, IndexedDB, caches, OPFS, cookies, and the sandbox's
   copy of the bundle). One of several is reported to the app at its next
   launch (`appos.onGrainRemoved`). A cloud grain leaves the device; the
-  room and its data stay for its members (instances aren't deleted yet).
+  actor and its data stay for its members (actors aren't deleted yet).
 - **Garbage collection:** app code that no grain and no launcher references
   is removed from the dashboard's cache.
 
@@ -422,27 +414,21 @@ update. Keep local data versioned: an IndexedDB `version` with
   entry's `src` and verifies it. `appos publish` writes `hash` into
   `updates.json`.
 - Not listed, or no feed:
-  - **Rooms:** the upgrade waits for the owner. The newer client gets
-    `409 upgrade-pending`: "This room runs Draw 1.1.0; the room owner must
-    approve 1.2.0". The owner sees "Room wants to update Draw to 1.2.0 (not
-    in the published feed)" with Approve and Deny (`room.open()`, or
-    `_upgrade`). If denied, the room keeps its version and the requester gets
+  - **A member's newer client:** the upgrade waits for the owner. The newer
+    client gets `409 upgrade-pending`: "This room runs Draw 1.1.0; the room
+    owner must approve 1.2.0". The owner sees "Someone wants to update Draw to
+    1.2.0 (not in the published feed)" with Approve and Deny (`info()`, or
+    `_upgrade`). If denied, the actor keeps its version and the requester gets
     `upgrade-denied`. A request for a newer version replaces a denied one.
     Older or equal clients keep working throughout.
-  - **A user's own instance:** the user is the owner, so their newer client
-    approves it implicitly.
+  - **The owner's newer client** approves it implicitly.
 - Every upgrade:
   - must be signed by a key the instance trusts: the DID's current keys
     include the signer, and the signer is pinned or endorsed by a pinned key
     (`checkIdentity` with the running identity; no takeover in the cloud);
   - must be a higher build. Nothing moves an instance to a lower one;
   - restarts the facet with the new class, then calls `onUpgrade(from, to)`.
-- If the running version's `minClient` (a build number, or a dot-version
-  for apps without builds) is above the client's build, the
-  client gets `426 update-required` with the running hash. The SDK's "Update
-  to join" sheet fetches that build from the cloud, installs it as a
-  verified update, and reloads.
-- Statewire rooms also negotiate their wire version (`Statewire-Version`,
+- Statewire actors also negotiate their wire version (`Statewire-Version`,
   `Statewire-Protocol`) on top of this.
 
 ## The client SDK (`appos-cloud`)
@@ -450,24 +436,19 @@ update. Keep local data versioned: an IndexedDB `version` with
 ```ts
 import { appos } from "appos-cloud";
 
-const cloud = await appos.cloud();            // throws CloudError "signed-out" (and shows the sheet)
-cloud.user;                                    // the user's id
-const mine = cloud.instance("Notes");
-await mine.call("add", "milk");                // RPC
-await mine.fetch("/list");                     // the class's fetch()
-const ws = await mine.websocket("/live");       // a WebSocket-like BackendSocket
-await backend.fetch("/instance/Notes/list");   // the handle under all of these (no URL)
-const room = cloud.room("Board", "kitchen");
-await room.open();                             // info; shows the owner a waiting upgrade
-await room.join(key);
-await cloud.share(room, otherUserId);          // owner: add a member
-const url = await cloud.shareLink(room);       // copy and send
-await room.rotateInvite();                     // old links stop working
-appos.launchRoom();                            // { room, key } when a share link opened the app
+const { id } = await appos.actors.create("Notes"); // signed out: CloudError "signed-out" (and the sheet)
+const notes = await appos.actors.open(id);     // info; shows the owner a waiting upgrade
+await notes.call("add", "milk");               // RPC
+await notes.fetch("/list");                    // the class's fetch()
+const ws = await notes.websocket("/live");     // a WebSocket-like BackendSocket
+await backend.fetch(`/actor/${id}/list`);      // the handle under all of these (no URL)
+await appos.actors.grant(id, otherUserId, "editor"); // owner
+const url = await appos.share(id, "viewer");   // copy and send
+await appos.actors.launched();                 // the actor a share link opened the app on, joined
 appos.onUpgrade((from, to) => migrate(from, to));
 ```
 
-The SDK asks the shell over postMessage (`appos:hello`, `appos:cloud`,
+The SDK asks the shell over postMessage (`appos:hello`,
 `appos:backend` with the handle's port, `appos:share-link`, `appos:sign-in`,
 `appos:update-from-cloud`). The shell
 answers only frames it opened, on their own origin. The SDK shows its own
@@ -489,14 +470,14 @@ const BoardHost = resource((restored) => {
 export class Board extends StatewireRoom((restored) => BoardHost(restored)) {}
 
 // frontend
-const { state, commands } = useStatewire({ transport: cloudTransport(room) });
+const { state, commands } = useStatewire({ transport: cloudTransport(board) }); // an Actor
 ```
 
 - `StatewireRoom` is `@statewire/cloudflare`'s `StatewireDurableObject`.
   Its `authorize` returns `{ user }` from the verified caller, so commands
   read `this.caller.auth.user`. The snapshot persists in the instance's
   SQLite (1 s debounce).
-- `cloudTransport(instance)` is `StatewireHttp` on `<instance>/sw`. It adds
+- `cloudTransport(actor)` is `StatewireHttp` on `<actor path>/sw`. It adds
   the app token and the build headers to every request, `/frames`
   included, because Statewire sends only its lease there. It shows the
   SDK's sheets on cloud refusals.
@@ -543,8 +524,8 @@ These run in CI under `wrangler dev`, against a mock accounts issuer.
   another DID are refused; an unknown hash never runs;
 - lower versions: deploy verification refuses a rollback, and an instance
   never moves down;
-- a non-member can't reach a room, and a wrong key or a rotated key is
-  refused;
+- a non-member can't reach an actor; a wrong key is refused; invite keys
+  give their role;
 - network `none` can't fetch, and an allowlist blocks other hosts and plain
   http;
 - RPC can't call platform or lifecycle methods;
@@ -563,8 +544,8 @@ These run in CI under `wrangler dev`, against a mock accounts issuer.
 - a share link opened signed out and without installing, then sign-in,
   join and live strokes both ways;
 - the link opens as a grain in Recent, without a sheet; Add to Home;
-- "New board" makes a new cloud grain, its own room and tab;
-- a wrong `#k`, a rotated key, and a bad or unknown build hash.
+- "New board" makes a new file and tab, with a new cloud actor;
+- a wrong `#k`, and a bad or unknown build hash.
 
 ## Out of scope in v0
 

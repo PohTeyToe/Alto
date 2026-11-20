@@ -8,13 +8,11 @@
 // (AppEntry) without cookies. A URL an app fetches never reaches a backend.
 //
 //   /v1/whoami                         who the token is for
-//   /v1/instance/<Class>/<rest>        the caller's own instance
-//   /v1/room/<Class>/<name>/<rest>     a shared room
 //   /v1/actors                         GET: the caller's actors (owned or granted)
 //   /v1/actors/<Class>                 POST: a new actor in the cloud
-//   /v1/actor/cloud-<Class>-<key>/<rest>  an actor: the room <key> of <Class>
-// <rest> is one of the platform's own calls (_members, _invite, _join, _rpc)
-// or anything else, which goes to the app's fetch() as /<rest>.
+//   /v1/actor/cloud-<Class>-<key>/<rest>  one actor
+// <rest> is one of the platform's own calls (_members, _invite, _join, _rpc,
+// _info, _upgrade) or anything else, which goes to the app's fetch() as /<rest>.
 import { labelForId } from "../src/lib/swbn/identity";
 import { parseActorId } from "../src/lib/actors/model";
 /** appOS's own hosts: backends never fetch these by URL, even when listed. */
@@ -30,9 +28,8 @@ const PLATFORM_CALLS = new Set(["_members", "_invite", "_join", "_rpc", "_info",
 export const BEARER_PROTOCOL = "appos.bearer.";
 export const APP_PROTOCOL = "appos";
 
-export type InstanceTarget =
-  | { kind: "user"; className: string; call?: string; path: string }
-  | { kind: "room"; className: string; name: string; call?: string; path: string };
+/** One actor (internally a room: a Durable Object per class and key). */
+export type InstanceTarget = { kind: "room"; className: string; name: string; call?: string; path: string };
 
 export type Target =
   | { kind: "whoami" }
@@ -55,14 +52,6 @@ export function parseTarget(pathname: string): Target | undefined {
     }
     return { call: undefined, path: `/${rest.join("/")}` };
   };
-  if (parts[0] === "instance" && parts.length >= 2 && CLASS_RE.test(parts[1])) {
-    const rest = restOf(2);
-    return rest && { kind: "user", className: parts[1], ...rest };
-  }
-  if (parts[0] === "room" && parts.length >= 3 && CLASS_RE.test(parts[1]) && ROOM_RE.test(parts[2])) {
-    const rest = restOf(3);
-    return rest && { kind: "room", className: parts[1], name: parts[2], ...rest };
-  }
   // An actor in the cloud is a room; actors on other hosts never come here.
   if (parts[0] === "actor" && parts.length >= 2) {
     const ref = parseActorId(parts[1]);
@@ -74,10 +63,8 @@ export function parseTarget(pathname: string): Target | undefined {
 }
 
 /** The Durable Object name of an instance. Newlines can't occur in any part. */
-export function instanceName(app: string, target: InstanceTarget, user: string): string {
-  return target.kind === "user"
-    ? ["user", app, target.className, user].join("\n")
-    : ["room", app, target.className, target.name].join("\n");
+export function instanceName(app: string, target: InstanceTarget): string {
+  return ["room", app, target.className, target.name].join("\n");
 }
 
 /** The token a request carries: Authorization: Bearer, or the WebSocket subprotocol. */

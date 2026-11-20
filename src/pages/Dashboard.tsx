@@ -24,7 +24,6 @@ import {
 import { openRemoteApp } from "../lib/remote-apps";
 import { useReorder } from "../components/useReorder";
 import { downloadApp, getApp, installFromUrl, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
-import { loadAccount } from "../lib/cloud";
 import { useStoreAccess } from "../lib/catalog";
 import {
   deleteGrain,
@@ -318,8 +317,7 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
   async function makeNew(appId: string) {
     const app = await getApp(appId);
     if (!app) return;
-    const signedIn = (await loadAccount()).status === "signed-in";
-    const g = await newGrain(app, { signedIn });
+    const g = await newGrain(app);
     markOpenStart();
     navigate(`/apps/${g.id}`);
   }

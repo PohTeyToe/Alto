@@ -1,6 +1,6 @@
-// The Draw backend: one Statewire host per board (a room), whose state is
-// the strokes, stored in the room's own SQLite by appos-statewire.
-// Built to dist/backend.js and declared in the manifest's appos.backend.
+// The Draw backend: one Statewire host per board (an actor), whose state is
+// the strokes, stored in the actor's own SQLite by appos-statewire.
+// Built to dist/backend.js and declared in the manifest's appos.actors.
 import { resource } from "@assistant-ui/tap";
 import { StatewireReject, useStatewireCommands, useStatewireState } from "statewire/host";
 import { StatewireRoom, durable, type AppOSAuth } from "appos-statewire/server";

@@ -17,6 +17,7 @@
     "sandbox",
     "dashboard",
     "cloud",
+    "host",
     "packages/*/src",
     "examples/*/src",
     "examples/*/backend",

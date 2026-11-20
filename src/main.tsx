@@ -12,11 +12,13 @@ import { ShareViewer } from "./share/Viewer";
 import { startUpdateChecks } from "./lib/updates";
 import { startPwa } from "./lib/pwa";
 import { pinViewport } from "./lib/viewport";
+import { startLocalHost } from "./lib/actors/local-pairing";
 import "./styles.css";
 
 startUpdateChecks();
 startPwa();
 pinViewport();
+void startLocalHost();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

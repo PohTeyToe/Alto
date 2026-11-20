@@ -79,6 +79,13 @@ export class Frame {
     return { status: res.status, body: (await res.json().catch(() => null)) as any };
   }
 
+  /** A new actor of `name` owned by this frame's user, in the cloud: its handle path, /actor/<id>. */
+  async actor(name = "Probe"): Promise<string> {
+    const r = await this.json(`/actors/${name}`, { method: "POST" });
+    if (r.status !== 201) throw new Error(`create: ${r.status} ${JSON.stringify(r.body)}`);
+    return `/actor/${r.body.id as string}`;
+  }
+
   withBuild(version: string, hash: string, build?: number) {
     return new Frame(this.origin, this.token, version, hash, build);
   }

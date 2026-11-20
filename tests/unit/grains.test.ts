@@ -64,8 +64,8 @@ describe("files", () => {
     expect(made.id).not.toBe("a1");
     expect(made.title).toBe("A1 2");
     expect(made.primary).toBeUndefined();
-    const cloud = await g.createGrain(app("a1"), { kind: "cloud", from: "new", kept: true });
-    expect(cloud.room).toMatch(/^g-[a-z0-9]{1,14}$/);
+    const cloud = await g.createGrain(app("a1"), { kind: "cloud", actor: "cloud-Board-k1", from: "link", kept: true });
+    expect(cloud.actor).toBe("cloud-Board-k1");
     expect((await g.grainsOf("a1")).length).toBe(3);
   });
 

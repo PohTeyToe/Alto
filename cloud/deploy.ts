@@ -5,7 +5,7 @@
 import { labelForId, type VerifiedIdentity } from "../src/lib/swbn/identity";
 import { parseSignedBundle } from "../src/lib/swbn/integrity";
 import { readBundleFile, type BackendInfo } from "../src/lib/swbn/manifest";
-import { asRelease, compareReleases, parseBuild, parseVersion, type Release } from "../src/lib/swbn/release";
+import { asRelease, compareReleases, parseVersion, type Release } from "../src/lib/swbn/release";
 import { verifyBundle, VerifyError } from "../src/lib/swbn/verify";
 
 /** A backend module is one bundled ES module; this is its cap. */
@@ -65,7 +65,7 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
  * version, if any): integrity block and every signature, appos.did ===
  * webBundleId, label(DID), the DID's current keys with the deployed keys
  * pinned (no takeover in the cloud), and a version not lower than the
- * highest deployed. The bundle must declare a well-formed appos.backend
+ * highest deployed. The bundle must declare well-formed appos.actors
  * whose main module exists.
  */
 export async function verifyDeploy(
@@ -100,11 +100,7 @@ export async function verifyDeploy(
   }
   const { manifest } = verified;
   if (manifest.backendError) throw new DeployError(manifest.backendError, "backend");
-  if (!manifest.backend) throw new DeployError("This app declares no appos.actors or appos.backend.", "no-backend");
-  const minClient = manifest.backend.minClient;
-  if (minClient !== undefined && !(typeof minClient === "string" ? parseVersion(minClient) : parseBuild(minClient))) {
-    throw new DeployError(`appos.backend.minClient ${JSON.stringify(minClient)} is not a build number or a version like 1.2.3.`, "backend");
-  }
+  if (!manifest.backend) throw new DeployError("This app declares no appos.actors.", "no-backend");
   const file = readBundleFile(verified.inner, `/${manifest.backend.main}`);
   if (!file) throw new DeployError(`The bundle has no ${manifest.backend.main}.`, "backend");
   if (file.length > MAX_BACKEND_BYTES) throw new DeployError("The backend module is over 4 MB.", "too-big", 413);
@@ -136,9 +132,6 @@ export async function verifyDeploy(
 
 /** A deployed record's own release. */
 export const releaseOf = (d: Pick<Deployed, "version" | "build">): Release => ({ version: d.version, build: d.build });
-
-/** minClient as a release: a number is a build, a string a dot-version. */
-export const minRelease = (min: string | number): Release => (typeof min === "number" ? { build: min } : { version: min });
 
 /**
  * a < b by build (release.ts). Without builds, versions that don't parse

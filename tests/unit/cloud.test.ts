@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { generatePlatformKey, importSigningKey, importVerifyingKey, mintAppToken, verifyAppToken, TOKEN_LIFETIME_S } from "../../cloud/token";
 import { bearerOf, checkShell, instanceName, isPlatformHost, parseTarget, type InstanceTarget } from "../../cloud/routing";
-import { minRelease, releaseLess, verifyDeploy } from "../../cloud/deploy";
+import { releaseLess, verifyDeploy } from "../../cloud/deploy";
 import { backendModules } from "../../cloud/runtime";
 import { labelForId, updateFeedsFromDidDocument } from "../../src/lib/swbn/identity";
 import { innerBundle } from "../../src/lib/swbn/integrity";
@@ -44,28 +44,26 @@ describe("app tokens", () => {
 });
 
 describe("routing", () => {
-  it("parses instance and room paths; underscore paths are the platform's", () => {
+  it("parses actor paths only; underscore paths are the platform's", () => {
     expect(parseTarget("/v1/whoami")).toEqual({ kind: "whoami" });
-    expect(parseTarget("/v1/instance/Notes/a/b")).toEqual({ kind: "user", className: "Notes", call: undefined, path: "/a/b" });
-    expect(parseTarget("/v1/room/Board/kitchen/_join")).toEqual({
+    expect(parseTarget("/v1/actor/cloud-Board-kitchen/_join")).toEqual({
       kind: "room",
       className: "Board",
       name: "kitchen",
       call: "_join",
       path: "/",
     });
-    expect(parseTarget("/v1/room/Board/kitchen/sw/stream")).toMatchObject({ path: "/sw/stream" });
-    expect(parseTarget("/v1/room/Board/kitchen/_secret")).toBeUndefined();
-    expect(parseTarget("/v1/instance/lowercase")).toBeUndefined();
-    expect(parseTarget("/v1/room/Board/has space")).toBeUndefined();
+    expect(parseTarget("/v1/actor/cloud-Board-kitchen/sw/stream")).toMatchObject({ path: "/sw/stream" });
+    expect(parseTarget("/v1/actor/cloud-Board-kitchen/_secret")).toBeUndefined();
+    expect(parseTarget("/v1/actor/local-Board-kitchen/x")).toBeUndefined();
+    expect(parseTarget("/v1/instance/Notes/a/b")).toBeUndefined();
+    expect(parseTarget("/v1/room/Board/kitchen/sw")).toBeUndefined();
     expect(parseTarget("/elsewhere")).toBeUndefined();
   });
 
-  it("names instances so users and rooms never collide", () => {
-    const t = parseTarget("/v1/instance/Notes") as InstanceTarget;
-    expect(instanceName("did:key:a", t, "u1")).toBe("user\ndid:key:a\nNotes\nu1");
-    const r = parseTarget("/v1/room/Notes/u1") as typeof t;
-    expect(instanceName("did:key:a", r, "u2")).toBe("room\ndid:key:a\nNotes\nu1");
+  it("names an actor's Durable Object by app, class and key", () => {
+    const t = parseTarget("/v1/actor/cloud-Notes-u1") as InstanceTarget;
+    expect(instanceName("did:key:a", t)).toBe("room\ndid:key:a\nNotes\nu1");
   });
 
   it("reads the token from Authorization or the WebSocket subprotocol", () => {
@@ -101,28 +99,26 @@ describe("routing", () => {
 
 describe("manifest backends", () => {
   it("accepts a well-formed declaration; network defaults to none", () => {
-    expect(parseBackend({ backend: { main: "backend.js", classes: ["Board"] } })).toEqual({
+    expect(parseBackend({ actors: { Board: { main: "backend.js" } } })).toEqual({
       network: "none",
       backend: { main: "backend.js", classes: ["Board"] },
       actors: { Board: { main: "backend.js" } },
     });
-    expect(parseBackend({ backend: { main: "/dist/b.mjs", classes: ["A", "B"], minClient: "1.2" }, network: ["api.example.com"] })).toEqual({
+    expect(parseBackend({ actors: { A: { main: "/dist/b.mjs" }, B: { main: "dist/b.mjs" } }, network: ["api.example.com"] })).toEqual({
       network: ["api.example.com"],
-      backend: { main: "dist/b.mjs", classes: ["A", "B"], minClient: "1.2" },
+      backend: { main: "dist/b.mjs", classes: ["A", "B"] },
       actors: { A: { main: "dist/b.mjs" }, B: { main: "dist/b.mjs" } },
     });
   });
 
   it("refuses paths out of the bundle, odd class names, bad networks", () => {
     for (const bad of [
-      { backend: { main: "../x.js", classes: ["A"] } },
-      { backend: { main: "x.ts", classes: ["A"] } },
-      { backend: { main: "x.js", classes: [] } },
-      { backend: { main: "x.js", classes: ["lower"] } },
-      { backend: { main: "x.js", classes: ["A", "A"] } },
-      { backend: { main: "x.js", classes: ["A"], minClient: "latest" } },
-      { backend: { main: "x.js", classes: ["A"] }, network: "*" },
-      { backend: { main: "x.js", classes: ["A"] }, network: ["https://x.com"] },
+      { actors: { A: { main: "../x.js" } } },
+      { actors: { A: { main: "x.ts" } } },
+      { actors: {} },
+      { actors: { lower: { main: "x.js" } } },
+      { actors: { A: { main: "x.js" } }, network: "*" },
+      { actors: { A: { main: "x.js" } }, network: ["https://x.com"] },
     ]) {
       expect(parseBackend(bad).backendError, JSON.stringify(bad)).toBeTruthy();
     }
@@ -177,7 +173,7 @@ describe("deploy verification", () => {
     await expect(verifyDeploy(v1.swbn, record)).rejects.toMatchObject({ code: "rollback", status: 409 });
     const other = await makeApp({ signer: await newSigner(), version: "3.0.0" });
     await expect(verifyDeploy(other.swbn, record)).rejects.toMatchObject({ code: "wrong-app" });
-    const broken = await makeApp({ signer, version: "3.0.0", appos: { backend: { main: "missing.js", classes: ["Probe"] } } });
+    const broken = await makeApp({ signer, version: "3.0.0", appos: { actors: { Probe: { main: "missing.js" } } } });
     await expect(verifyDeploy(broken.swbn, undefined)).rejects.toThrow("has no missing.js");
   });
 
@@ -188,16 +184,11 @@ describe("deploy verification", () => {
     expect(releaseLess("junk", "1.0")).toBe(false);
   });
 
-  it("compares builds: the instance's one-way release and minClient", () => {
-    // A stored record from before builds holds highest as a string.
+  it("compares builds: the instance's one-way release", () => {
     expect(releaseLess("1.0.0", { version: "0.0.1", build: 1 })).toBe(true);
     expect(releaseLess({ version: "0.0.1", build: 2 }, { version: "9.0.0" })).toBe(false);
     expect(releaseLess({ version: "0.0.1", build: 2 }, { version: "0.0.1", build: 3 })).toBe(true);
     expect(releaseLess({ version: "0.0.1", build: 2 }, { version: "0.0.1", build: 2 })).toBe(false);
-    expect(minRelease(5)).toEqual({ build: 5 });
-    expect(minRelease("1.2.0")).toEqual({ version: "1.2.0" });
-    expect(releaseLess({ version: "x", build: 4 }, minRelease(5))).toBe(true);
-    expect(releaseLess({ version: "1.0.0" }, minRelease(1))).toBe(true);
   });
 
   it("records the build and the highest release, and refuses a lower build", async () => {
@@ -212,9 +203,6 @@ describe("deploy verification", () => {
     const old = (await verifyDeploy(legacy.swbn, undefined)).record;
     expect(old.highest).toEqual({ version: "1.0.0" });
     expect((await verifyDeploy(b2.swbn, { ...old, highest: "1.0.0" })).record.highest).toEqual({ version: "0.0.1", build: 2 });
-    // minClient may be a build number.
-    const min = await makeApp({ signer, version: "0.0.2", build: 3, minClient: 3 });
-    expect((await verifyDeploy(min.swbn, undefined)).record.backend.minClient).toBe(3);
   });
 });
 

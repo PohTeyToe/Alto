@@ -2,21 +2,19 @@ import { getApp, onAppsChanged, sha256Hex, updateApp, type InstalledApp, type Ve
 import { serveBackend } from "./backend";
 import {
   CloudError,
-  LINK_ROOM,
-  appToken,
   bundleHash,
   createLiveFile,
-  ensureUploaded,
   fetchCloudBundle,
   latestCloudBundle,
   loadAccount,
   shareLink,
   signIn,
 } from "./cloud";
+import { parseActorId } from "./actors/model";
 import { getGrain, newGrain, takeRemoved, updateGrain, type Grain } from "./grains";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
-import { compareReleases, releaseLabel, type Release } from "./swbn/release";
+import { compareReleases, type Release } from "./swbn/release";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 import { installVerifiedUpdate } from "./updates";
 import { forwardPinch, pinchInPage, readInnerPinch } from "../canvas/pinch";
@@ -68,7 +66,7 @@ async function cloudRequest(app: InstalledApp, grain: Grain | undefined, msg: Re
                 id: grain.id,
                 kind: grain.kind,
                 primary: grain.primary === true,
-                ...(grain.room ? { room: grain.room } : {}),
+                ...(grain.actor ? { actor: grain.actor } : {}),
                 ...(grain.title ? { title: grain.title } : {}),
               },
             }
@@ -76,10 +74,9 @@ async function cloudRequest(app: InstalledApp, grain: Grain | undefined, msg: Re
         removed: await takeRemoved(app.id),
       };
     case "appos:new-grain": {
-      const acct = await loadAccount();
-      const made = await newGrain(current, { signedIn: acct.status === "signed-in" });
+      const made = await newGrain(current);
       window.dispatchEvent(new CustomEvent(OPEN_GRAIN, { detail: made.id }));
-      return { id: made.id, kind: made.kind, ...(made.room ? { room: made.room } : {}) };
+      return { id: made.id, kind: made.kind };
     }
     case "appos:set-title": {
       // The app names the file it runs, as a document names itself.
@@ -87,37 +84,11 @@ async function cloudRequest(app: InstalledApp, grain: Grain | undefined, msg: Re
       if (grain && title) await updateGrain(grain.id, { title });
       return {};
     }
-    case "appos:cloud": {
-      const acct = await loadAccount();
-      if (acct.status === "unavailable") throw new CloudError("unavailable", "The appOS cloud is not available here.");
-      if (acct.status !== "signed-in") throw new CloudError("signed-out", "Sign in with assistant-ui first.");
-      await ensureUploaded(did, current.bundle);
-      // The token stays here: the app reaches its backend through the handle.
-      const t = await appToken(did);
-      return { user: t.user, did };
-    }
-    case "appos:cloud-token": {
-      // SDKs from before the backend handle fetched a same-origin URL that
-      // no longer exists, so such a build can't use its cloud at all. Their
-      // "Update to join" sheet can't show a version (that SDK drops reply
-      // details), so the shell installs the newest verified build itself;
-      // the frame then reloads with it.
-      const latest = await latestCloudBundle(did);
-      if (!latest || !isNewer(latest, current)) {
-        throw new CloudError("unavailable", `This version of ${current.name} can't use its cloud, and no newer ${current.name} is available yet.`);
-      }
-      await updateFromCloud(app.id, did, current.name, latest.hash);
-      throw new CloudError("updating", `Updating ${current.name} to ${releaseLabel(latest)}…`, {
-        version: latest.version,
-        ...(latest.build !== undefined ? { build: latest.build } : {}),
-        hash: latest.hash,
-      });
-    }
     case "appos:share-link": {
       const room = typeof msg.room === "string" ? msg.room : "";
       const key = typeof msg.key === "string" ? msg.key : "";
-      if (!LINK_ROOM.test(room) || !/^[A-Za-z0-9_-]{16,64}$/.test(key)) {
-        throw new CloudError("bad-request", "share-link needs a room and its key.");
+      if (!parseActorId(room) || !/^[A-Za-z0-9_-]{16,64}$/.test(key)) {
+        throw new CloudError("bad-request", "share-link needs an actor id and its key.");
       }
       return { url: shareLink(did, room, await bundleHash(current.bundle), key) };
     }
@@ -127,7 +98,7 @@ async function cloudRequest(app: InstalledApp, grain: Grain | undefined, msg: Re
       if (!grain) throw new CloudError("no-file", "This app runs no file to share.");
       const now = await getGrain(grain.id);
       if (!now) throw new CloudError("no-file", "This file is gone.");
-      if (now.kind === "cloud") throw new CloudError("bad-request", "Cloud rooms share with cloud.shareLink().");
+      if (now.kind === "cloud") throw new CloudError("bad-request", "Shared actors share with appos.share().");
       if (now.live) return { url: liveFileUrl(location.origin, now.live.id, now.live.key), created: false };
       const data = typeof msg.data === "string" ? msg.data : undefined;
       if (data === undefined) throw new CloudError("bad-request", "share-file needs the file's data as text.");
@@ -487,8 +458,6 @@ export function launch(
       case "appos:hello":
       case "appos:new-grain":
       case "appos:set-title":
-      case "appos:cloud":
-      case "appos:cloud-token":
       case "appos:share-link":
       case "appos:share-file":
       case "appos:sign-in":

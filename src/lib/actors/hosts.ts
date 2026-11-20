@@ -30,6 +30,8 @@ export interface ActorHostRequest {
 /** The app on the other end of the handle. */
 export interface HostedApp {
   did: string;
+  /** Its signed bundle (.swbn), for hosts that run its actor code from it. */
+  bundle?: ArrayBuffer;
 }
 
 /**
@@ -118,7 +120,17 @@ export async function routeActor(app: HostedApp, req: ActorHostRequest, cloud: C
     const placed = choosePlacement(body.placement, { cloud: await cloud.signedIn(), local: local !== undefined });
     if ("error" in placed) return json({ error: placed.error, message: placed.message }, placed.error === "bad-placement" ? 400 : 409);
     if (placed.host === "local") {
-      const { id } = await local!.create(app, name);
+      let id: string;
+      try {
+        ({ id } = await local!.create(app, name));
+      } catch (e) {
+        // A host's refusal ({ code, status }) or no answer at all.
+        const { code, status } = e as { code?: unknown; status?: unknown };
+        const message = e instanceof Error ? e.message : String(e);
+        return typeof code === "string" && typeof status === "number" && status >= 400 && status < 600
+          ? json({ error: code, message }, status)
+          : json({ error: "no-host", message: `The local host didn't answer: ${message}` }, 503);
+      }
       return json({ id, name, role: "owner", placement: "local", url: await cloud.link(id) }, 201);
     }
     const res = await cloud.fetch(`/actors/${name}`, { method: "POST", headers: req.headers, signal: req.signal });

@@ -75,9 +75,6 @@ export interface AppSpec {
   classes?: string[];
   network?: "none" | string[];
   update?: string;
-  minClient?: string | number;
-  /** Declare the classes as appos.actors instead of appos.backend. */
-  actors?: boolean;
   /** Extra appos manifest members, or a broken backend declaration. */
   appos?: Record<string, unknown>;
 }
@@ -92,15 +89,7 @@ export async function makeApp(spec: AppSpec): Promise<{ swbn: Uint8Array; did: s
     appos: {
       did,
       ...(spec.build !== undefined ? { build: spec.build } : {}),
-      ...(spec.actors
-        ? { actors: Object.fromEntries((spec.classes ?? ["Probe"]).map((c) => [c, { main: "backend.js" }])) }
-        : {
-            backend: {
-              main: "backend.js",
-              classes: spec.classes ?? ["Probe"],
-              ...(spec.minClient !== undefined ? { minClient: spec.minClient } : {}),
-            },
-          }),
+      actors: Object.fromEntries((spec.classes ?? ["Probe"]).map((c) => [c, { main: "backend.js" }])),
       network: spec.network ?? "none",
       ...(spec.update ? { update: spec.update } : {}),
       ...spec.appos,

@@ -3,9 +3,9 @@
 //   import { StatewireRoom } from "appos-statewire/server";
 //   export class Board extends StatewireRoom((restored) => BoardHost(restored)) {}
 //
-// and declare it in the manifest: "appos": { "backend": { "main": "backend.js",
-// "classes": ["Board"] } }. Each instance (a room, or a user's own) is one
-// Statewire host whose snapshot lives in the instance's SQLite.
+// and declare it in the manifest: "appos": { "actors": { "Board": { "main":
+// "backend.js" } } }. Each actor is one Statewire host whose snapshot lives
+// in the actor's SQLite.
 //
 // The adapter is thin: @statewire/cloudflare already serves a host from a
 // Durable Object, and an appOS instance is one (a facet). What appOS adds:
