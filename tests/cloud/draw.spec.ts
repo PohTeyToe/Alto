@@ -217,6 +217,7 @@ test("Bob's new board is a new file, his alone, in a cloud actor", async () => {
   await clickApp(b, "Draw");
   const files = b.getByRole("dialog", { name: "Draw" }).getByRole("list", { name: "Draw files" });
   // At least these two (the cloud keeps Bob's boards from other runs).
+  await expect(files).toContainText("Draw 2");
   expect(await files.getByRole("listitem").count()).toBeGreaterThanOrEqual(2);
   await expect(files).toContainText("Draw 2");
   if (process.env.SCREENSHOT_DIR) await b.screenshot({ path: join(process.env.SCREENSHOT_DIR, "launcher-draw.png") });
