@@ -60,3 +60,24 @@ test("create an actor in the cloud, open it, and read claims; grants and invites
   // Only cloud ids reach the cloud.
   expect((await alice.json(`/actor/home.example.com-Probe-x/_info`)).status).toBe(404);
 });
+
+test("?home: the user's home file of the app, made once and the same one after; list() marks it", async () => {
+  const app = await makeApp({ signer: await newSigner(), version: "1.0.0" });
+  const [a, b] = [`alice-${uniq()}`, `bob-${uniq()}`];
+  const alice = await Frame.open(await Shell.as(a), app, "1.0.0");
+  const bob = await Frame.open(await Shell.as(b), app, "1.0.0");
+  const other = await alice.json("/actors/Probe", { method: "POST" });
+  const first = await alice.json("/actors/Probe?home", { method: "POST" });
+  expect(first.status).toBe(201);
+  expect(first.body).toMatchObject({ name: "Probe", role: "owner", home: true });
+  const again = await alice.json("/actors/Probe?home", { method: "POST" });
+  expect(again.status).toBe(200);
+  expect(again.body.id).toBe(first.body.id);
+  const list = (await alice.json("/actors")).body.actors as { id: string; home?: boolean }[];
+  expect(list.filter((x) => x.home).map((x) => x.id)).toEqual([first.body.id]);
+  expect(list.find((x) => x.id === other.body.id)?.home).toBeUndefined();
+  // Each user has their own.
+  const theirs = await bob.json("/actors/Probe?home", { method: "POST" });
+  expect(theirs.status).toBe(201);
+  expect(theirs.body.id).not.toBe(first.body.id);
+});
