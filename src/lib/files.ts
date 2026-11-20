@@ -7,6 +7,7 @@ import { CLOUD, parseActorId } from "./actors/model";
 import { defaultActorHost, type ActorEntry } from "./actors/hosts";
 import { getApp, listApps, type AppSummary, type InstalledApp } from "./apps";
 import { backendApp, listActors, newActor } from "./backend";
+import { CloudError } from "./cloud";
 import { createGrain, findActorGrain, grainsOf, newGrain, type Grain } from "./grains";
 import { innerBundle } from "./swbn/integrity";
 import { readManifest } from "./swbn/manifest";
@@ -161,6 +162,11 @@ export async function openApp(appId: string): Promise<string | undefined> {
 export async function newFile(app: InstalledApp): Promise<string> {
   const cls = app.remote ? undefined : firstClass(app);
   if (!cls) return (await newGrain(app)).id;
-  const made = await newActor(backendApp(app), cls);
-  return grainForActor(app, made.id, "new");
+  try {
+    return await grainForActor(app, (await newActor(backendApp(app), cls)).id, "new");
+  } catch (e) {
+    // No host to make it on (signed out of the cloud, or no cloud here): a file on this device, and the app says why.
+    if (e instanceof CloudError && (e.code === "signed-out" || e.code === "unavailable")) return (await newGrain(app)).id;
+    throw e;
+  }
 }

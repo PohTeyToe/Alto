@@ -227,8 +227,9 @@ test("canvas: the launcher searches Home, opens at the viewport centre, and keys
   await page.getByTestId("canvas").focus();
   await page.keyboard.press("ControlOrMeta+k");
   await expect(launcher).toBeVisible();
+  // The Apps button, then Draw's file (opened above).
   const items = launcher.locator(".home-apps, .file-row-open");
-  await expect(items.first()).toBeVisible();
+  await expect(items).toHaveCount(2);
   await page.keyboard.press("ArrowDown");
   await expect(items.first()).toBeFocused();
   await page.keyboard.press("ArrowRight");

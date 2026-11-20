@@ -80,7 +80,7 @@ test("home screen: icon from the manifest, App info and Remove", async ({ page }
   await page.getByRole("menuitem", { name: "Remove" }).click();
   // It asks first: the app's data goes too.
   const confirm = page.getByRole("alertdialog", { name: "Remove Todo?" });
-  await expect(confirm).toContainText("Its data on this device is deleted.");
+  await expect(confirm).toContainText("Its files on this device and their data are deleted.");
   await confirm.getByRole("button", { name: "Remove" }).click();
   await expect(page.getByText("No files yet. Drag an app file here.")).toBeVisible();
   await openApps(page);

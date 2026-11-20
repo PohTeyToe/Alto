@@ -129,7 +129,8 @@ export function Launcher() {
     if (e.target === input.current) {
       if (e.key === "Enter") {
         e.preventDefault();
-        all[0]?.click();
+        // The first match, not the Apps button.
+        (all.find((el) => !el.classList.contains("home-apps")) ?? all[0])?.click();
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
         all[0]?.focus();
