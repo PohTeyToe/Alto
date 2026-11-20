@@ -1,4 +1,4 @@
-// The "ai" capability: language models for apps (appos.ai in appos-cloud).
+// The "ai" capability: language models for apps (appos.ai in appos-client).
 //
 // The app sends AI SDK language-model call options (LanguageModelV4:
 // prompt, tools, maxOutputTokens, providerOptions…) over a MessagePort and
@@ -8,6 +8,8 @@
 // model or (later) an app that serves "ai" register the same way.
 import { CapabilityError } from "./errors";
 import { loadAiSettings } from "./settings";
+// The same option rules as every appos-host shell.
+import { AiError, sanitizeAiOptions } from "../../../packages/appos-host/src/ai-call";
 
 /** A model the shell can call: the AI SDK's LanguageModelV4, loosely typed. */
 export interface ShellModel {
@@ -52,45 +54,9 @@ async function pickProvider(): Promise<AiProvider> {
   throw new CapabilityError("not-configured", "Set up AI in appOS Settings.");
 }
 
-/** Call options an app may set. Headers and signals stay the shell's. */
-const OPTION_KEYS = [
-  "prompt",
-  "maxOutputTokens",
-  "temperature",
-  "stopSequences",
-  "topP",
-  "topK",
-  "presencePenalty",
-  "frequencyPenalty",
-  "responseFormat",
-  "seed",
-  "tools",
-  "toolChoice",
-  "reasoning",
-  "providerOptions",
-] as const;
-
-const MAX_REQUEST = 4 * 1024 * 1024;
-
-function sanitize(options: unknown): Record<string, unknown> {
-  if (!options || typeof options !== "object") throw new CapabilityError("bad-request", "ai needs call options.");
-  const o = options as Record<string, unknown>;
-  if (!Array.isArray(o.prompt)) throw new CapabilityError("bad-request", "ai needs a prompt.");
-  if (JSON.stringify(o).length > MAX_REQUEST) throw new CapabilityError("too-large", "The AI request is over 4 MB.");
-  const out: Record<string, unknown> = {};
-  for (const k of OPTION_KEYS) if (o[k] !== undefined) out[k] = o[k];
-  // Anthropic options an app may not set: where requests go, or what they cost beyond the prompt.
-  const anth = (out.providerOptions as Record<string, Record<string, unknown>> | undefined)?.anthropic;
-  if (anth) {
-    delete anth.container;
-    delete anth.mcpServers;
-  }
-  return out;
-}
-
 /** Errors as plain data: the AI SDK's carry functions and responses. */
 function plainError(e: unknown): { code: string; message: string } {
-  if (e instanceof CapabilityError) return { code: e.code, message: e.message };
+  if (e instanceof CapabilityError || e instanceof AiError) return { code: e.code, message: e.message };
   const err = e as { statusCode?: number; message?: string; name?: string };
   if (err?.statusCode === 401) return { code: "not-configured", message: "The AI provider refused the key. Check it in appOS Settings." };
   return { code: "provider", message: String(err?.message ?? e).slice(0, 2000) };
@@ -107,7 +73,7 @@ function plainPart(part: Record<string, unknown>): Record<string, unknown> | und
  * { done } or { error }, out. { abort } from the app stops it. `allowed`
  * runs the permission check (and prompt) first.
  */
-export function serveAi(port: MessagePort, allowed: () => Promise<boolean>): () => void {
+export function serveAi(port: MessagePort, allowed: () => Promise<boolean>, onNotConfigured?: () => void): () => void {
   const abort = new AbortController();
   const send = (m: unknown) => {
     try {
@@ -122,7 +88,7 @@ export function serveAi(port: MessagePort, allowed: () => Promise<boolean>): () 
     if (msg?.op !== "stream") return;
     try {
       if (!(await allowed())) throw new CapabilityError("denied", "AI is turned off for this app. Turn it on in appOS Settings.");
-      const options = sanitize(msg.options);
+      const options = sanitizeAiOptions(msg.options);
       const provider = await pickProvider();
       const model = await provider.model(typeof msg.model === "string" ? msg.model : undefined);
       const { stream } = await model.doStream({ ...options, abortSignal: abort.signal });
@@ -135,7 +101,10 @@ export function serveAi(port: MessagePort, allowed: () => Promise<boolean>): () 
       }
       send({ done: true });
     } catch (err) {
-      send({ error: plainError(err) });
+      const error = plainError(err);
+      // The shell offers Settings itself; the app only sees the code.
+      if (error.code === "not-configured") onNotConfigured?.();
+      send({ error });
     } finally {
       port.close();
     }

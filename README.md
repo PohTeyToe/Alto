@@ -107,8 +107,8 @@ Codex and Claude Code.
 A bundle can carry actors (`appos.actors` in its manifest). The cloud
 worker `appos-cloud` (`cloud/`) runs each actor as a Durable Object facet
 with its own SQLite, loaded with
-the Worker Loader from the verified bundle. Apps use `appos-cloud`
-(`packages/appos-cloud`) and, for shared state, `appos-statewire`. A
+the Worker Loader from the verified bundle. Apps use `appos-client`
+(`packages/appos-client`) and, for shared state, `appos-statewire`. A
 backend has no URL: apps reach it through the SDK's handle
 (`backend.fetch`, `backend.connect`), which the shell relays to
 `/api/cloud/app/*` with the app's token (`src/lib/backend.ts`). Sign-in
@@ -128,13 +128,25 @@ pnpm cloud:deploy    # deploy the cloud worker (before the sandbox and dashboard
 
 Apps ask appOS for capabilities by type, never by provider
 (`src/lib/capabilities/`, the Docs app's "AI, voice and permissions"):
-`appos.ai.model(id)` is an AI SDK language model the shell serves over a
-port, `appos.voice.transcribe()` streams text from the shell's microphone.
+`apposModel(id)` (`appos-client/ai-sdk`) is an AI SDK language model the
+shell serves over a port, `appos.voice.transcribe()` streams text from the shell's microphone.
 The shell picks the provider from Settings → AI & voice (the user's
 Anthropic key; on-device speech or ElevenLabs), holds the keys in its own
 IndexedDB, and asks once per app (`src/lib/permissions.ts`, grants keyed by
 DID, revocable in Settings and App info). A granted microphone also puts
 `allow="microphone"` on the app's frame from its next launch.
+
+## Embedding apps in a website
+
+`packages/appos-host` lets any website be an app's shell:
+`<AppOSApp src="…/app.swbn" services={{ ai: aiGateway({ url: "/api/ai" }) }} permissions={{ ai: "granted" }} />`.
+The app runs unchanged in this sandbox, on its own origin; the site answers
+its capability calls with its own services (`appos-host/server` is the
+gateway end) and sets default permissions. Signed `.swbn` bundles keep their
+DID; unsigned `.wbn` bundles from the site itself run on the origin of their
+URL (`appos pack`, or `pack()` from `appos-host/pack`). The site's origin must
+be an allowed sandbox parent (`sandbox/src/config.ts`). Design, security
+model and limits: `packages/appos-host/README.md`.
 
 ## Riff
 

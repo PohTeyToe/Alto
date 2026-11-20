@@ -1,7 +1,8 @@
-import { checkIdentity, IdentityError, KeysChangedError, labelForUrl, type VerifiedIdentity } from "../../src/lib/swbn/identity";
+import { bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelForUrl, type VerifiedIdentity } from "../../src/lib/swbn/identity";
+import { isSigned, isWebBundle } from "../../src/lib/swbn/integrity";
 import { normalizeAppUrl } from "../../src/lib/remote";
-import { ALLOWED_PARENTS, RESERVED_PREFIX, originLabel } from "./config";
-import { allowedParentOrigin } from "./parent";
+import { RESERVED_PREFIX, originLabel } from "./config";
+import { parentFrame } from "./parent";
 import {
   clearBundle,
   openStore,
@@ -9,8 +10,11 @@ import {
   readHighest,
   readMeta,
   readSignedBundle,
+  readUrlBundle,
   sha256Hex,
+  sha512Hex,
   writeBundle,
+  writeUrlBundle,
   writeIdentity,
   writeRemote,
 } from "./store";
@@ -41,6 +45,11 @@ import { identitySummary, verifyBundle, verifyStored } from "../../src/lib/swbn/
 //   parent -> boot    appos:remote { url, start, path? }  an app from a URL (src/lib/remote.ts):
 //                     this origin's label must be labelForUrl(url); then the
 //                     service worker serves that server's paths
+//   parent -> boot    appos:load-url { bundle, url, hash, path? }  an unsigned
+//                     .wbn (appos-host embeds): `url` must be on the parent's
+//                     own origin, https (or http on localhost), and this
+//                     origin's label labelForUrl(url). Whoever controls that
+//                     URL controls the app. appos:open finds it again by hash.
 //   parent -> boot    appos:erase                 the user deleted the app's last
 //                     local file: erases the origin's data and stored bundle
 //   boot   -> parent  appos:erased
@@ -117,6 +126,23 @@ async function go(
   location.replace(path ?? primaryPath);
 }
 
+/** An unsigned bundle at `url` may run here for `parent`: its own origin, and this origin's label. */
+async function urlBundleAllowed(url: unknown, parent: string): Promise<string> {
+  const id = bundleUrlId(url);
+  if (!id || id !== url) throw new Error("An unsigned bundle needs an https URL (or http on localhost), with no query.");
+  const from = new URL(id).origin;
+  if (from !== parent) throw new Error(`An unsigned bundle must come from the embedding site's own origin (${parent}), not ${from}.`);
+  if (!label || label !== (await labelForUrl(id))) throw new Error(`${location.host} is not the origin of ${id}.`);
+  return id;
+}
+
+async function goUrl(origin: string, hash: string, primaryPath: string, cached: boolean, url: string, path?: string) {
+  await registration;
+  await pageLoaded;
+  reply(origin, { type: "appos:loaded", hash, primaryPath, cached, identity: { id: url, method: "url" } });
+  location.replace(path ?? primaryPath);
+}
+
 function fail(origin: string, error: unknown) {
   busy = false;
   const message = error instanceof Error ? error.message : String(error);
@@ -181,9 +207,15 @@ async function eraseAppData() {
   }
 }
 
+/** Who may drive this page: an appOS shell, or an embedding site (frame-policy.ts). */
+const parent = parentFrame();
+/** What an embedding site may ask: open or load a bundle. Takeover, updates, URL apps and erase are appOS's. */
+const EMBED_MESSAGES = new Set(["appos:open", "appos:load", "appos:load-url"]);
+
 window.addEventListener("message", async (event) => {
   if (event.source !== window.parent) return;
-  if (!ALLOWED_PARENTS.includes(event.origin)) return;
+  if (!parent || !("trusted" in parent) || event.origin !== parent.origin) return;
+  if (!parent.trusted && !EMBED_MESSAGES.has((event.data as { type?: string } | null)?.type ?? "")) return;
   const data = event.data as {
     type?: string;
     bundle?: unknown;
@@ -249,7 +281,13 @@ window.addEventListener("message", async (event) => {
         db.close();
         await go(event.origin, meta.hash, meta.primaryPath, true, identity, path);
       } else {
+        const unsigned = await readUrlBundle(db);
         db.close();
+        if (unsigned?.hash === data.hash) {
+          await urlBundleAllowed(unsigned.url, event.origin);
+          await goUrl(event.origin, unsigned.hash, unsigned.primaryPath, true, unsigned.url, path);
+          return;
+        }
         busy = false;
         reply(event.origin, { type: "appos:need-bundle" });
       }
@@ -305,6 +343,29 @@ window.addEventListener("message", async (event) => {
     return;
   }
 
+  if (data?.type === "appos:load-url") {
+    if (!(data.bundle instanceof ArrayBuffer)) {
+      reply(event.origin, { type: "appos:error", message: "bundle missing" });
+      return;
+    }
+    busy = true;
+    try {
+      const url = await urlBundleAllowed((data as { url?: unknown }).url, event.origin);
+      const bytes = new Uint8Array(data.bundle);
+      if (isSigned(bytes)) throw new Error("This bundle is signed: send it with appos:load, so its signature is checked.");
+      if (!isWebBundle(bytes)) throw new Error("Not a Web Bundle (.wbn).");
+      say("Installing…");
+      const parsed = parseBundle(bytes);
+      const [hash, bundleHash, db] = await Promise.all([sha256Hex(bytes), sha512Hex(bytes), openStore()]);
+      await writeUrlBundle(db, parsed, { url, hash, bundleHash, primaryPath: parsed.primaryPath }, bytes);
+      db.close();
+      await goUrl(event.origin, hash, parsed.primaryPath, false, url, path);
+    } catch (error) {
+      fail(event.origin, error);
+    }
+    return;
+  }
+
   if (data?.type !== "appos:load") return;
   if (!(data.bundle instanceof ArrayBuffer)) {
     reply(event.origin, { type: "appos:error", message: "bundle missing" });
@@ -314,7 +375,7 @@ window.addEventListener("message", async (event) => {
   try {
     say("Checking signature…");
     const bytes = new Uint8Array(data.bundle);
-    const takeover = data.takeover === true;
+    const takeover = data.takeover === true && parent.trusted;
     const [hash, db] = await Promise.all([sha256Hex(bytes), openStore()]);
     const meta = await readMeta(db);
     const highest = await readHighest(db);
@@ -345,15 +406,18 @@ window.addEventListener("message", async (event) => {
   }
 });
 
-const parent = allowedParentOrigin();
 if (!parent) {
-  say("This sandbox only runs apps opened from appOS.");
+  say("This sandbox only runs apps opened from appOS or embedded in a site.");
+} else if (!("trusted" in parent)) {
+  say(parent.refused);
+  // Tell the page why, so it can show it (appos-host does).
+  if (parent.origin) window.parent.postMessage({ type: "appos:error", message: parent.refused, code: "refused-parent" }, parent.origin);
 } else if (!label) {
   say("This origin does not belong to an app.");
   window.parent.postMessage(
     { type: "appos:error", message: `${location.host} is not a per-app origin, so it cannot run apps.` },
-    parent,
+    parent.origin,
   );
 } else {
-  window.parent.postMessage({ type: "appos:ready" }, parent);
+  window.parent.postMessage({ type: "appos:ready" }, parent.origin);
 }
