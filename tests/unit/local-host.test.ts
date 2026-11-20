@@ -1,50 +1,70 @@
 // The shell's local actor host client (src/lib/actors/local-host.ts) against
-// a fake host: credentials it sends, the bundle round, token refresh, errors,
-// and the router placing an actor on it. The host side's own tests (and the
+// a fake host: adding a host (authorize URL, PKCE, DPoP-bound token), the
+// credentials every request carries, the bundle round, revoking, errors, and
+// the router placing an actor on it. The host side's own tests (and the
 // end-to-end run with a real host) are nomOS's (apps/web/server/appos-host).
 import { describe, expect, it } from "vitest";
 import { registerActorHost, routeActor, type ActorHostRequest, type CloudSide } from "../../src/lib/actors/hosts";
-import { HOST_KEY_HEADER, LocalActorHost, PAIRING_DID, hostOrigin, isHostKey } from "../../src/lib/actors/local-host";
-import { parseDid } from "../../src/lib/swbn/identity";
+import {
+  APP_HEADER,
+  LocalActorHost,
+  authorizeUrl,
+  hostOrigin,
+  isHostToken,
+  newAuthorization,
+  newDpopKey,
+  redeemCode,
+  revokeHostToken,
+} from "../../src/lib/actors/local-host";
 import { makeApp, newSigner } from "../cloud/apps";
 
-const KEY = "k".repeat(43);
+const TOKEN = "t".repeat(43);
 const URL_ = "https://home.example.com";
+const CLIENT = "https://appos.test/oauth-client.json";
+const REDIRECT = "https://appos.test/settings";
 
 interface Seen {
   method: string;
   path: string;
-  key: string | null;
   auth: string | null;
+  dpop: Record<string, unknown> | null;
+  dpopKey: JsonWebKey | null;
+  app: string | null;
   hash: string | null;
+  leaked: string[];
   credentials?: RequestCredentials;
   bytes: number;
+  form?: Record<string, string>;
 }
 
+const dec = (s: string) => JSON.parse(Buffer.from(s, "base64url").toString()) as Record<string, unknown>;
+const sha = async (s: string) => Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))).toString("base64url");
+
 /** A host that wants the bundle once, then answers. */
-function fakeHost({ expireFirst = false } = {}) {
+function fakeHost() {
   const seen: Seen[] = [];
   const bundles = new Set<string>();
-  let expired = expireFirst;
   const hostFetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
     const url = new URL(String(input));
     const h = new Headers(init.headers);
-    const body = init.body as ArrayBuffer | undefined;
+    const body = init.body as ArrayBuffer | URLSearchParams | undefined;
+    const proof = h.get("dpop");
     seen.push({
       method: init.method ?? "GET",
       path: url.pathname + url.search,
-      key: h.get(HOST_KEY_HEADER),
       auth: h.get("authorization"),
+      dpop: proof ? dec(proof.split(".")[1]) : null,
+      dpopKey: proof ? (dec(proof.split(".")[0]).jwk as JsonWebKey) : null,
+      app: h.get(APP_HEADER),
       hash: h.get("x-appos-client-hash"),
+      leaked: [...h.keys()].filter((k) => k === "x-appos-roles" || k === "x-appos-user"),
       credentials: init.credentials,
-      bytes: body?.byteLength ?? 0,
+      bytes: body instanceof ArrayBuffer ? body.byteLength : 0,
+      form: body instanceof URLSearchParams ? Object.fromEntries(body) : undefined,
     });
-    if (expired) {
-      expired = false;
-      return Response.json({ error: "bad-token", message: "token expired" }, { status: 401 });
-    }
     const path = url.pathname.replace("/appos-host/v1", "");
-    if (path === "/pair") return Response.json({ owner: "u1", host: "test" });
+    if (path === "/token" && init.method === "POST") return Response.json({ access_token: TOKEN, token_type: "DPoP" });
+    if (path === "/token" && init.method === "DELETE") return new Response(null, { status: 204 });
     if (path.startsWith("/bundles/")) {
       bundles.add(path.slice("/bundles/".length));
       return Response.json({ ok: true });
@@ -53,31 +73,16 @@ function fakeHost({ expireFirst = false } = {}) {
     if (!bundles.has(hash)) return Response.json({ error: "bundle-unknown", hash }, { status: 409 });
     if (path === "/actors/Board") return Response.json({ id: "local-Board-k1", name: "Board", role: "owner" }, { status: 201 });
     if (path === "/actors/Nope") return Response.json({ error: "no-class", message: "No actor Nope." }, { status: 404 });
-    if (path === "/actor/local-Board-k1/_rpc") return Response.json({ result: { user: "u1", roles: ["owner"] } });
+    if (path === "/actor/local-Board-k1/_rpc") return Response.json({ result: { user: "simon", roles: ["owner"] } });
     return Response.json({ error: "not-found" }, { status: 404 });
   }) as typeof globalThis.fetch;
   return { seen, fetch: hostFetch };
 }
 
-function deps(fetch: typeof globalThis.fetch, signedIn = true) {
-  const tokens: string[] = [];
-  return {
-    tokens,
-    deps: {
-      fetch,
-      signedIn: async () => signedIn,
-      token: async (did: string, fresh?: boolean) => {
-        tokens.push(`${did}${fresh ? " fresh" : ""}`);
-        return `tok-${tokens.length}`;
-      },
-    },
-  };
-}
-
-const req = (method: string, path: string, body?: unknown): ActorHostRequest => ({
+const req = (method: string, path: string, body?: unknown, headers: Record<string, string> = {}): ActorHostRequest => ({
   method,
   path,
-  headers: new Headers({ "content-type": "application/json" }),
+  headers: new Headers({ "content-type": "application/json", ...headers }),
   body: body === undefined ? undefined : (new TextEncoder().encode(JSON.stringify(body)).buffer as ArrayBuffer),
 });
 
@@ -87,81 +92,107 @@ const cloud = (signedIn = true): CloudSide => ({
   link: async (id) => `https://appos.test/a/app/${id}`,
 });
 
-describe("pairing input", () => {
-  it("takes https hosts (http only on loopback) and url-safe keys", () => {
+describe("adding a host", () => {
+  it("takes https hosts (http only on loopback) and opaque tokens", async () => {
     expect(hostOrigin("https://home.example.com/some/path")).toBe("https://home.example.com");
     expect(hostOrigin("http://localhost:8787")).toBe("http://localhost:8787");
     expect(hostOrigin("http://home.example.com")).toBeUndefined();
     expect(hostOrigin("https://user:pw@home.example.com")).toBeUndefined();
     expect(hostOrigin("javascript:alert(1)")).toBeUndefined();
-    expect(isHostKey(KEY)).toBe(true);
-    expect(isHostKey("short")).toBe(false);
-    expect(isHostKey("k".repeat(40) + " x")).toBe(false);
-    expect(() => new LocalActorHost({ url: "http://evil.example", key: KEY }, deps(fetch).deps)).toThrow();
+    expect(isHostToken(TOKEN)).toBe(true);
+    expect(isHostToken("short")).toBe(false);
+    const key = await newDpopKey();
+    expect(() => new LocalActorHost({ url: "http://evil.example", token: TOKEN, key })).toThrow();
+    expect(() => new LocalActorHost({ url: URL_, token: "x y", key })).toThrow();
   });
 
-  it("pairs with a token for the pairing DID, a DID nothing can sign for", async () => {
-    expect(parseDid(PAIRING_DID)?.method).toBe("key");
+  it("sends the user to the host's authorize page with the metadata URL as client_id, PKCE S256 and a state", async () => {
+    const a = await newAuthorization();
+    const u = new URL(authorizeUrl(`${URL_}/whatever`, { clientId: CLIENT, redirectUri: REDIRECT, challenge: a.challenge, state: a.state }));
+    expect(u.origin + u.pathname).toBe(`${URL_}/appos-host/authorize`);
+    expect(Object.fromEntries(u.searchParams)).toEqual({
+      response_type: "code",
+      client_id: CLIENT,
+      redirect_uri: REDIRECT,
+      code_challenge: a.challenge,
+      code_challenge_method: "S256",
+      state: a.state,
+    });
+    expect(a.challenge).toBe(await sha(a.verifier));
+    expect(a.verifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  });
+
+  it("trades the code (with the verifier and a DPoP proof) for a token, and revokes it with the same key", async () => {
     const host = fakeHost();
-    const d = deps(host.fetch);
-    expect(await new LocalActorHost({ url: URL_, key: KEY }, d.deps).pair()).toEqual({ owner: "u1", host: "test" });
-    expect(d.tokens).toEqual([PAIRING_DID]);
-    expect(host.seen[0]).toMatchObject({ method: "POST", path: "/appos-host/v1/pair", key: KEY, auth: "Bearer tok-1", credentials: "omit" });
+    const key = await newDpopKey();
+    const token = await redeemCode(URL_, { code: "c1", verifier: "v".repeat(43), clientId: CLIENT, redirectUri: REDIRECT, key }, host.fetch);
+    expect(token).toBe(TOKEN);
+    expect(host.seen[0]).toMatchObject({
+      method: "POST",
+      path: "/appos-host/v1/token",
+      auth: null,
+      credentials: "omit",
+      form: { grant_type: "authorization_code", code: "c1", code_verifier: "v".repeat(43), client_id: CLIENT, redirect_uri: REDIRECT },
+      dpop: { htm: "POST", htu: `${URL_}/appos-host/v1/token` },
+    });
+    expect(host.seen[0].dpop!.ath).toBeUndefined();
+    await revokeHostToken(URL_, token, key, host.fetch);
+    expect(host.seen[1]).toMatchObject({ method: "DELETE", auth: `DPoP ${TOKEN}`, dpop: { htm: "DELETE", ath: await sha(TOKEN) } });
+    expect(host.seen[1].dpopKey).toEqual(host.seen[0].dpopKey);
+  });
+
+  it("passes on the host's refusal", async () => {
+    const refuse = (async () => Response.json({ error: "invalid_grant", error_description: "That code is used or expired." }, { status: 400 })) as typeof fetch;
+    await expect(redeemCode(URL_, { code: "c", verifier: "v".repeat(43), clientId: CLIENT, redirectUri: REDIRECT, key: await newDpopKey() }, refuse)).rejects.toThrow(/used or expired/);
   });
 });
 
 describe("LocalActorHost", () => {
-  it("sends the bundle when the host asks, then runs the request; every request carries key and token", async () => {
+  it("sends the bundle when the host asks, then runs the request; every request carries the token, a fresh proof and the app", async () => {
     const signer = await newSigner();
     const { swbn, did, hash } = await makeApp({ signer, version: "1.0.0", classes: ["Board"] });
     const app = { did, bundle: swbn.slice().buffer as ArrayBuffer };
     const host = fakeHost();
-    const d = deps(host.fetch);
-    const local = new LocalActorHost({ url: URL_, key: KEY }, d.deps);
+    const local = new LocalActorHost({ url: URL_, token: TOKEN, key: await newDpopKey() }, { fetch: host.fetch });
+    expect(await local.available()).toBe(true);
     expect(await local.create(app, "Board")).toEqual({ id: "local-Board-k1" });
     expect(host.seen.map((s) => `${s.method} ${s.path}`)).toEqual([
       "POST /appos-host/v1/actors/Board",
       `PUT /appos-host/v1/bundles/${hash}`,
       "POST /appos-host/v1/actors/Board",
     ]);
-    expect(host.seen.every((s) => s.key === KEY && s.auth?.startsWith("Bearer ") && s.credentials === "omit")).toBe(true);
+    const ath = await sha(TOKEN);
+    for (const s of host.seen) {
+      expect(s).toMatchObject({ auth: `DPoP ${TOKEN}`, app: did, credentials: "omit", dpop: { htm: s.method, htu: `${URL_}${s.path}`, ath } });
+    }
+    expect(new Set(host.seen.map((s) => s.dpop!.jti)).size).toBe(3);
     expect(host.seen[0].hash).toBe(hash);
     expect(host.seen[1].bytes).toBe(swbn.byteLength);
-    expect(d.tokens.every((t) => t === did)).toBe(true);
-    // The host has it now: no second upload.
-    const res = await local.fetch(app, { host: "local", name: "Board", key: "k1" }, req("POST", "/_rpc", { method: "identity", args: [] }));
-    expect(await res.json()).toEqual({ result: { user: "u1", roles: ["owner"] } });
-    expect(host.seen.at(-1)?.path).toBe("/appos-host/v1/actor/local-Board-k1/_rpc");
+    // The host has it now: no second upload. What the app says about who it is never goes along.
+    const res = await local.fetch(app, { host: "local", name: "Board", key: "k1" }, req("POST", "/_rpc", { method: "identity", args: [] }, { "x-appos-roles": "viewer", "x-appos-user": "mallory", [APP_HEADER]: "did:key:other", authorization: "Bearer stolen" }));
+    expect(await res.json()).toEqual({ result: { user: "simon", roles: ["owner"] } });
+    expect(host.seen.at(-1)).toMatchObject({ path: "/appos-host/v1/actor/local-Board-k1/_rpc", app: did, auth: `DPoP ${TOKEN}`, leaked: [] });
     expect(host.seen.filter((s) => s.method === "PUT")).toHaveLength(1);
   });
 
-  it("asks for a fresh token once on 401", async () => {
-    const host = fakeHost({ expireFirst: true });
-    const d = deps(host.fetch);
-    await new LocalActorHost({ url: URL_, key: KEY }, d.deps).pair();
-    expect(d.tokens).toEqual([PAIRING_DID, `${PAIRING_DID} fresh`]);
-    expect(host.seen.map((s) => s.auth)).toEqual(["Bearer tok-1", "Bearer tok-2"]);
-  });
-
-  it("is available only while signed in; a host that doesn't answer is a 503", async () => {
+  it("a host that doesn't answer is a 503", async () => {
     const down = (async () => {
       throw new TypeError("fetch failed");
     }) as typeof fetch;
-    const out = new LocalActorHost({ url: URL_, key: KEY }, deps(down, false).deps);
-    expect(await out.available()).toBe(false);
+    const out = new LocalActorHost({ url: URL_, token: TOKEN, key: await newDpopKey() }, { fetch: down });
     const res = await out.fetch({ did: "x" }, { host: "local", name: "Board", key: "k1" }, req("GET", "/_info"));
     expect(res.status).toBe(503);
     expect(((await res.json()) as { error: string }).error).toBe("no-host");
   });
 });
 
-describe("the router with a paired host", () => {
+describe("the router with a connected host", () => {
   it("places local actors there, and passes on the host's refusals", async () => {
     const signer = await newSigner();
     const { swbn, did } = await makeApp({ signer, version: "1.0.0", classes: ["Board"] });
     const app = { did, bundle: swbn.slice().buffer as ArrayBuffer };
     const host = fakeHost();
-    const off = registerActorHost(new LocalActorHost({ url: URL_, key: KEY }, deps(host.fetch).deps));
+    const off = registerActorHost(new LocalActorHost({ url: URL_, token: TOKEN, key: await newDpopKey() }, { fetch: host.fetch }));
     try {
       const made = (await routeActor(app, req("POST", "/actors/Board", { placement: "local" }), cloud()))!;
       expect(made.status).toBe(201);
@@ -170,7 +201,7 @@ describe("the router with a paired host", () => {
       expect(refused.status).toBe(404);
       expect(await refused.json()).toEqual({ error: "no-class", message: "No actor Nope." });
       const call = (await routeActor(app, req("POST", "/actor/local-Board-k1/_rpc", { method: "identity" }), cloud()))!;
-      expect(await call.json()).toEqual({ result: { user: "u1", roles: ["owner"] } });
+      expect(await call.json()).toEqual({ result: { user: "simon", roles: ["owner"] } });
     } finally {
       off();
     }

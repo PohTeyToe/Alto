@@ -28,14 +28,6 @@ test.describe("sign-in and tokens", () => {
       expect(res.status).toBe(401);
     }
   });
-
-  test("the cloud's token keys are public: only their public half", async () => {
-    const res = await Shell.anonymous().fetch("/api/cloud/keys");
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { issuer: string; keys: { kid: string; jwk: Record<string, unknown> }[] };
-    expect(body.issuer).toBe("appos-cloud");
-    expect(Object.keys(body.keys[0].jwk).sort()).toEqual(["crv", "kty", "x"]);
-  });
 });
 
 test.describe("actors", () => {

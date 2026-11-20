@@ -70,7 +70,6 @@ import { ShareRoom, shareRoute } from "./share";
 import { FileQuota, LiveFile, liveFileRoute } from "./livefile";
 import { COMPATIBILITY_DATE, RUNTIME_VERSION, backendModules } from "./runtime";
 import {
-  TOKEN_ISSUER,
   TOKEN_LIFETIME_S,
   TokenError,
   generatePlatformKey,
@@ -1131,14 +1130,6 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname.replace(/^\/api\/cloud/, "");
-    if (path === "/keys" && request.method === "GET") {
-      // Public: the keys app tokens are signed with, so a local actor host
-      // (01-spec/08-web-actors.md, "Hosts") can verify the tokens the shell
-      // sends it. Only the public half: kty, crv, x.
-      const k = await this.ctx.exports.KeyStore.getByName("platform").key();
-      const { kty, crv, x } = k.publicJwk;
-      return json({ issuer: TOKEN_ISSUER, keys: [{ kid: k.kid, jwk: { kty, crv, x } }] }, 200, { "Cache-Control": "public, max-age=300" });
-    }
     const latest =/^\/bundles\/([^/]+)\/latest$/.exec(path);
     if (latest && request.method === "GET") {
       // Public like bundles by hash: the newest build anyone ran with this cloud.

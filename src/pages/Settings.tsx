@@ -11,14 +11,7 @@ import {
 import { VOICE_PROVIDERS } from "../lib/capabilities/voice";
 import { CAPABILITIES, allGrants, onPermissionsChanged, setGrant, type Capability, type Grants } from "../lib/permissions";
 import { stopVoice } from "../lib/capabilities/voice";
-import {
-  loadPairedHost,
-  onPairedHostChanged,
-  pairHost,
-  unpairHost,
-  type PairedHost,
-} from "../lib/actors/local-pairing";
-import { hostOrigin } from "../lib/actors/local-host";
+import { addHost, finishAddHost, loadHost, onHostChanged, removeHost, type ConnectedHost } from "../lib/actors/local-hosts";
 
 /** Settings: AI & voice (the user's own keys), and what each app may use. */
 export function Settings() {
@@ -76,100 +69,68 @@ export function Settings() {
   );
 }
 
-/**
- * A pairing link from the host (`/settings#appos-host=<url>&k=<key>`), read
- * once and taken off the address bar. The key rides the fragment, so no
- * server sees it.
- */
-function readPairingLink(): { url: string; key: string } | undefined {
-  const m = /^#appos-host=([^&]+)&k=([A-Za-z0-9_-]{32,128})$/.exec(location.hash);
-  if (!m) return undefined;
-  history.replaceState(history.state, "", location.pathname + location.search);
-  try {
-    return { url: decodeURIComponent(m[1]), key: m[2] };
-  } catch {
-    return undefined;
-  }
-}
+/** The host's answer to "Add a host", read once at load (it's in the URL). */
+let answer: Promise<ConnectedHost | undefined> | undefined;
 
-/** Settings → Local actor host: pair with a host on your own machine, for actors with placement "local". */
+/** Settings → Local actor host: a host on your own machine, for actors with placement "local". */
 function LocalHost() {
-  const [paired, setPaired] = useState<PairedHost | undefined | null>(null);
-  const [offer] = useState(readPairingLink);
-  const [url, setUrl] = useState(offer?.url ?? "");
-  const [key, setKey] = useState(offer?.key ?? "");
+  const [host, setHost] = useState<ConnectedHost | undefined | null>(null);
+  const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   useEffect(() => {
-    const load = () => void loadPairedHost().then((p) => setPaired(p));
-    load();
-    return onPairedHostChanged(load);
+    const load = () => void loadHost().then((h) => setHost(h));
+    answer ??= finishAddHost(location.search);
+    answer.then(load, (e: unknown) => (setError(e instanceof Error ? e.message : String(e)), load())).finally(() => (answer = undefined));
+    return onHostChanged(load);
   }, []);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(undefined);
-    pairHost({ url, key })
-      .then(() => {
-        setUrl("");
-        setKey("");
-      })
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
-      .finally(() => setBusy(false));
+    addHost(url).catch((err: unknown) => {
+      setError(err instanceof Error ? err.message : String(err));
+      setBusy(false);
+    });
   };
-  if (paired === null) return null;
+  if (host === null) return null;
   return (
     <section aria-labelledby="local-host">
       <h2 id="local-host">Local actor host</h2>
       <p className="settings-hint">
-        Actors an app creates with placement "local" run on this host, on your own machine, not in the appOS cloud. Only
-        you can reach them.
+        Actors an app creates with placement "local" run on this host, on your own machine, not in the appOS cloud.
       </p>
-      {paired ? (
-        <label className="settings-row">
-          <span>Paired with</span>
+      {host ? (
+        <div className="settings-row">
+          <span>Connected to</span>
           <span className="settings-saved">
-            <code>{new URL(paired.url).host}</code>
-            <button type="button" className="ghost" onClick={() => void unpairHost()}>
-              Unpair
+            <code>{new URL(host.url).host}</code>
+            <button type="button" className="ghost" onClick={() => void removeHost()}>
+              Remove
             </button>
           </span>
-        </label>
+        </div>
       ) : (
         <form className="settings-key" onSubmit={submit}>
           <label className="settings-row">
             <span>Host URL</span>
-            <input
-              type="url"
-              placeholder="https://…"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              aria-label="Host URL"
-              spellCheck={false}
-            />
-          </label>
-          <label className="settings-row">
-            <span>Pairing key</span>
             <span className="settings-saved">
               <input
-                type="password"
-                autoComplete="off"
+                type="text"
+                inputMode="url"
+                placeholder="home.example.com"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                aria-label="Host URL"
                 spellCheck={false}
-                value={key}
-                onChange={(e) => setKey(e.target.value)}
-                aria-label="Pairing key"
               />
-              <button disabled={busy || !url.trim() || !key.trim()}>{busy ? "Pairing…" : "Pair"}</button>
+              <button disabled={busy || !url.trim()}>{busy ? "Opening…" : "Add a host"}</button>
             </span>
           </label>
-          {error && <p className="settings-hint" role="alert">{error}</p>}
-          <p className="settings-hint">
-            {offer
-              ? `${hostOrigin(offer.url) ?? offer.url} asked to pair. Pair only if it is your own machine: your account becomes its owner.`
-              : "Open the pairing link your host shows, or paste its URL and key. Pairing makes your account its owner."}
-          </p>
+          <p className="settings-hint">You sign in on the host and approve appOS there.</p>
         </form>
       )}
+      {error && <p className="settings-hint" role="alert">{error}</p>}
     </section>
   );
 }

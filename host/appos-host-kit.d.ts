@@ -2,44 +2,6 @@
 // Kept by hand next to the source; tests/unit/host-kit.test.ts checks that
 // every name here is exported by the built module and the other way round.
 
-// --- App tokens (cloud/token.ts)
-export declare const TOKEN_ISSUER: "appos-cloud";
-export declare const TOKEN_LIFETIME_S: number;
-export interface AppTokenClaims {
-  iss: string;
-  /** The appOS user id. */
-  sub: string;
-  /** The app's DID. */
-  aud: string;
-  /** The origin label of the app's DID. */
-  lbl: string;
-  scope: string;
-  iat: number;
-  exp: number;
-  jti: string;
-}
-export interface SigningKey {
-  kid: string;
-  privateKey: CryptoKey;
-}
-export interface VerifyingKey {
-  kid: string;
-  publicKey: CryptoKey;
-}
-export declare class TokenError extends Error {
-  code: string;
-}
-export declare function mintAppToken(
-  key: SigningKey,
-  claims: { sub: string; aud: string; lbl: string },
-  now?: number,
-): Promise<{ token: string; claims: AppTokenClaims }>;
-/** Signature, type, issuer, scope and lifetime; the caller checks lbl and aud. */
-export declare function verifyAppToken(token: string, keys: VerifyingKey[], now?: number): Promise<AppTokenClaims>;
-export declare function generatePlatformKey(): Promise<{ kid: string; privateJwk: JsonWebKey; publicJwk: JsonWebKey }>;
-export declare function importSigningKey(kid: string, jwk: JsonWebKey): Promise<SigningKey>;
-export declare function importVerifyingKey(kid: string, jwk: JsonWebKey): Promise<VerifyingKey>;
-
 // --- Identity (src/lib/swbn/identity.ts)
 export declare function didKeyFor(raw: Uint8Array): string;
 export declare function labelForId(id: string): Promise<string>;
@@ -151,23 +113,29 @@ export declare function routeActor(app: HostedApp, req: ActorHostRequest, cloud:
 
 // --- The shell's local host client (src/lib/actors/local-host.ts)
 export declare const HOST_API: "/appos-host/v1";
-export declare const HOST_KEY_HEADER: "x-appos-host-key";
-export declare const PAIRING_DID: string;
+export declare const AUTHORIZE_PATH: "/appos-host/authorize";
+export declare const APP_HEADER: "x-appos-app";
 export declare function hostOrigin(raw: unknown): string | undefined;
-export declare function isHostKey(k: unknown): k is string;
+export declare function isHostToken(t: unknown): t is string;
+export declare function newAuthorization(): Promise<{ verifier: string; challenge: string; state: string }>;
+export declare function authorizeUrl(host: string, p: { clientId: string; redirectUri: string; challenge: string; state: string }): string;
+export declare function newDpopKey(): Promise<CryptoKeyPair>;
+export declare function dpopProof(key: CryptoKeyPair, method: string, url: string, accessToken?: string): Promise<string>;
+export declare function redeemCode(
+  host: string,
+  p: { code: string; verifier: string; clientId: string; redirectUri: string; key: CryptoKeyPair },
+  doFetch?: typeof fetch,
+): Promise<string>;
+export declare function revokeHostToken(host: string, token: string, key: CryptoKeyPair, doFetch?: typeof fetch): Promise<void>;
 export declare class LocalHostError extends Error {
   readonly code: string;
   readonly status: number;
 }
 export declare class LocalActorHost implements ActorHost {
   readonly id: "local";
-  constructor(
-    config: { url: string; key: string },
-    deps: { token(did: string, fresh?: boolean): Promise<string>; signedIn(): Promise<boolean>; fetch?: typeof fetch },
-  );
+  constructor(config: { url: string; token: string; key: CryptoKeyPair }, deps?: { fetch?: typeof fetch });
   readonly origin: string;
   available(): Promise<boolean>;
-  pair(): Promise<{ owner: string; host?: string }>;
   create(app: HostedApp, name: string): Promise<{ id: string }>;
   list(app: HostedApp): Promise<ActorEntry[]>;
   fetch(app: HostedApp, ref: ActorRef, req: ActorHostRequest): Promise<Response>;

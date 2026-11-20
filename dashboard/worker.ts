@@ -208,6 +208,25 @@ async function files(request: Request, env: Env): Promise<Response> {
   return env.CLOUD.fetch(new Request(url, { method: request.method, headers, body: write ? request.body : undefined }));
 }
 
+/**
+ * This shell as an OAuth client of local actor hosts (src/lib/actors/local-host.ts): its client metadata document,
+ * whose URL is its client_id. Hosts fetch it to learn its name and where they may send the user back.
+ */
+function clientMetadata(origin: string) {
+  return {
+    client_id: `${origin}/oauth-client.json`,
+    client_name: "appOS",
+    client_uri: origin,
+    logo_uri: `${origin}/icons/icon-192.png`,
+    redirect_uris: [`${origin}/settings`],
+    grant_types: ["authorization_code"],
+    response_types: ["code"],
+    token_endpoint_auth_method: "none",
+    application_type: "web",
+    dpop_bound_access_tokens: true,
+  };
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
@@ -236,6 +255,8 @@ export default {
       res = await cloud(request, env);
     } else if (pathname.startsWith("/api/")) {
       res = new Response("Not found\n", { status: 404 });
+    } else if (pathname === "/oauth-client.json") {
+      res = Response.json(clientMetadata(new URL(request.url).origin), { headers: { "Cache-Control": "public, max-age=300" } });
     } else if (isStorePath(pathname)) {
       res = signInReady(env)
         ? await storeFile(request, env)

@@ -15,7 +15,7 @@ export default defineConfig({
   use: { baseURL: "http://localhost:10071", ...devices["Desktop Chrome"] },
   projects: [
     { name: "api", testMatch: /(api|share|livefile|actors)\.spec\.ts$/ },
-    { name: "e2e", testMatch: /(draw|share-ui|store-ui|markdown-link)\.spec\.ts$/ },
+    { name: "e2e", testMatch: /(draw|share-ui|store-ui|markdown-link|host-ui)\.spec\.ts$/ },
     // By hand, after a deploy: APPOS_LIVE=1 … --project live (skips otherwise).
     { name: "live", testMatch: /live\.spec\.ts$/ },
   ],

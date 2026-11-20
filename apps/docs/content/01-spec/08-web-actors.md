@@ -41,7 +41,7 @@ const mine = await appos.actors.list(); // [{ id, name, role, url }]
 
 - `create(name, { placement })` takes `"auto"` (the default), `"cloud"` or `"local"`. It is a preference. appOS decides and says where the actor went.
 - `"auto"` picks the cloud when the user is signed in, so others can join. Otherwise it picks this device's host.
-- `"local"` fails with `no-local-host` when no host is paired.
+- `"local"` fails with `no-local-host` when no host is connected.
 - The id names the host and the class: `cloud-Board-<key>`, `local-Board-<key>`. Store it. `open(id)` finds the host.
 - Only `create` makes an actor. An id that names none is `no-actor`.
 - `url` opens the app on the actor, for anyone who holds a role in it.
@@ -56,13 +56,35 @@ const mine = await appos.actors.list(); // [{ id, name, role, url }]
 
 ### Local hosts
 
-- Pair one in Settings → Local actor host: open the host's pairing link (`/settings#appos-host=<url>&k=<key>`; the key stays in the fragment), or paste its URL and key. The first account to pair owns the host.
-- The shell calls the host at `<url>/appos-host/v1`. Every request carries the pairing key and an app token the cloud minted for this user and app.
-- The host checks the token with the cloud's public keys (`GET /api/cloud/keys`). It never trusts roles the shell or the app sends. Its actors' claims are `{ app, user, roles: ["owner"] }`, the owner's.
-- The host runs only code the app's signed bundle carries: it checks the bundle like the cloud does, under the DID the token names. One app's token never reaches another app's actors.
-- Each actor has its own SQLite file and runs sandboxed: no network, no files but its own.
-- Local placement needs a sign-in (the tokens come from the cloud).
-- Not yet on local hosts: `schedule()`, `notify()`, alarms, streaming bodies.
+A local host is its own OAuth authorization server. Any shell connects to any host with no registration and no shared account: the host signs its user in however it likes and decides who may approve.
+
+- **The shell's identity.** A shell's `client_id` is the https URL of its client metadata document, on the shell's origin (OAuth Client ID Metadata Document, as ATProto does it). appOS serves `/oauth-client.json`:
+
+  ```json
+  {
+    "client_id": "https://appos.example/oauth-client.json",
+    "client_name": "appOS",
+    "client_uri": "https://appos.example",
+    "redirect_uris": ["https://appos.example/settings"],
+    "token_endpoint_auth_method": "none",
+    "dpop_bound_access_tokens": true
+  }
+  ```
+
+- **Adding a host.** Settings → Local actor host → Add a host, with the host's URL. An authorization code flow with PKCE (S256, required):
+  - `GET <host>/appos-host/authorize?response_type=code&client_id&redirect_uri&code_challenge&code_challenge_method=S256&state`.
+  - The host fetches the document (https, no redirects, small and quick, cached briefly). `redirect_uri` must be in `redirect_uris` and on the `client_id`'s origin.
+  - The host signs its user in and asks: "appOS (appos.example) wants to run apps on this machine." It sends the browser back with a short-lived, single-use `code` and the `state`, or `error=access_denied`.
+  - `POST <host>/appos-host/v1/token`, form `grant_type=authorization_code&code&code_verifier&client_id&redirect_uri`, with a DPoP proof. The answer is `{ access_token, token_type: "DPoP" }`: an opaque host token, bound to the proof's key.
+- **DPoP.** The shell makes an ES256 key whose private half can't leave WebCrypto, and keeps it with the token. A token that leaks is no use without the key.
+- **Requests.** The shell calls the host at `<host>/appos-host/v1`. Each request carries `authorization: DPoP <token>`, a fresh `dpop` proof for its method and URL (with `ath`), and `x-appos-app: <DID>`, the app the shell runs. The shell checked the bundle's signature, so it names the app.
+- **Origins.** The host answers CORS for any origin, without credentials. It serves a request only when its `Origin` is the origin of the `client_id` the token was issued to.
+- **Secrets stay in the shell.** The token and key stay in the shell. App frames never see them, and an app's own headers never override them.
+- **Revoking.** Remove the host in Settings (it revokes the token: `DELETE /appos-host/v1/token`), or revoke the device on the host.
+- **Claims.** The host never trusts roles or users the shell or the app sends. Its actors' claims are `{ app, user, roles: ["owner"] }`: the DID the shell named, the host's own user.
+- **Code.** The host runs only code the app's signed bundle carries. It checks the bundle like the cloud does, under the DID the shell names, and keeps each app's actors apart.
+- **Sandbox.** Each actor has its own SQLite file and runs sandboxed: no network, no files but its own.
+- **Not yet on local hosts:** `schedule()`, `notify()`, alarms, streaming bodies.
 
 ## Claims
 
