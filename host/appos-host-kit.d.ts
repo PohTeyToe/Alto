@@ -90,6 +90,7 @@ export interface ActorEntry {
   name: string;
   role: Role;
   url?: string;
+  home?: true;
 }
 export interface ActorHostRequest {
   method: string;
@@ -104,7 +105,7 @@ export interface HostedApp {
 }
 export interface ActorHost {
   readonly id: string;
-  create(app: HostedApp, name: string): Promise<{ id: string }>;
+  create(app: HostedApp, name: string, opts?: { home?: boolean }): Promise<{ id: string }>;
   list(app: HostedApp): Promise<ActorEntry[]>;
   fetch(app: HostedApp, ref: ActorRef, req: ActorHostRequest): Promise<Response>;
 }
@@ -117,6 +118,12 @@ export interface CloudSide {
 export declare function registerActorHost(host: ActorHost): () => void;
 export declare function setDefaultActorHost(id: string | undefined): void;
 export declare function routeActor(app: HostedApp, req: ActorHostRequest, cloud: CloudSide): Promise<Response | undefined>;
+export declare function createActor(
+  app: HostedApp,
+  name: string,
+  cloud: CloudSide,
+  opts?: { home?: boolean; headers?: Headers; signal?: AbortSignal },
+): Promise<Response>;
 
 // --- The shell's host client (src/lib/actors/host-client.ts)
 export declare const HOST_API: "/appos-host/v1";
@@ -143,7 +150,7 @@ export declare class ActorHostClient implements ActorHost {
   readonly id: string;
   constructor(config: { url: string; token: string; key: CryptoKeyPair }, deps?: { fetch?: typeof fetch });
   readonly origin: string;
-  create(app: HostedApp, name: string): Promise<{ id: string }>;
+  create(app: HostedApp, name: string, opts?: { home?: boolean }): Promise<{ id: string }>;
   list(app: HostedApp): Promise<ActorEntry[]>;
   fetch(app: HostedApp, ref: ActorRef, req: ActorHostRequest): Promise<Response>;
 }

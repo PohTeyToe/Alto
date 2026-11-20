@@ -44,9 +44,22 @@ export const appFrame = (page: Page) => page.frameLocator(ACTIVE_FRAME);
 export const activeTab = (page: Page) => page.locator(".app-tabs .app-tab.active");
 /** The full-pane error of the app on screen. */
 export const appError = (page: Page) => page.locator(".app-pane.active [role=alert] p");
-/** An app's icon on the home screen (its tab link has the same name). */
-export const homeIcon = (page: Page, name: string) =>
-  page.locator(".home").getByRole("link", { name, exact: true });
+/** Home's Apps sheet. */
+export const appsSheet = (page: Page) => page.getByRole("dialog", { name: "Apps" });
+/** Opens Apps on Home (going Home first) and returns it. */
+export async function openApps(page: Page) {
+  const sheet = appsSheet(page);
+  if (await sheet.isVisible()) return sheet;
+  await goHome(page);
+  await page.locator(".home").getByRole("button", { name: "Apps", exact: true }).click();
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+/** An app's icon in Apps (open it first: openApps). */
+export const homeIcon = (page: Page, name: string) => appsSheet(page).getByRole("button", { name, exact: true });
+/** A file on Home, by its title. */
+export const homeFile = (page: Page, title: string) =>
+  page.locator(".home .file-row-open").filter({ has: page.locator(".file-row-title", { hasText: new RegExp(`^${escape(title)}$`) }) });
 /** appOS's own tab, first in the header: Home, and on Home its menu. */
 export const homeTab = (page: Page) => page.getByRole("button", { name: "appOS", exact: true });
 /** Back to the home screen through appOS's tab. */
@@ -89,15 +102,19 @@ export async function dropFile(page: Page, name: string, bytes: Uint8Array) {
   );
 }
 
-/** Drops a .wbn on the home screen and waits for its icon. */
+/** Drops a .wbn on the home screen and waits for it in Apps. */
 export async function installByDrop(page: Page, path = TODO_WBN, appName = "Todo") {
   await dropFile(page, basename(path), readFileSync(path));
+  await expect(page.getByText(`Added ${appName}`)).toBeVisible();
+  await openApps(page);
   await expect(homeIcon(page, appName)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(appsSheet(page)).toBeHidden();
 }
 
-/** Opens an installed app from the home screen. */
+/** Opens an installed app from Apps on Home. */
 export async function openApp(page: Page, appName = "Todo") {
-  await homeIcon(page, appName).click();
+  await (await openApps(page)).getByRole("button", { name: appName, exact: true }).click();
   await expect(page).toHaveURL(/\/apps\/[\w-]+$/);
 }
 

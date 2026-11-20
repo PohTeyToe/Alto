@@ -16,7 +16,7 @@ export { didKeyFor, labelForId, parseDid } from "../src/lib/swbn/identity";
 export { DeployError, MAX_BUNDLE_BYTES, releaseLess, releaseOf, verifyDeploy, type Deployed } from "../cloud/deploy";
 export { RESERVED_METHODS, RUNTIME_VERSION, backendModules } from "../cloud/runtime";
 export { CLOUD, ROLES, actorId, hostActorId, isRole, parseActorId, parseHostActorId, type ActorRef, type Claims, type Role } from "../src/lib/actors/model";
-export { registerActorHost, routeActor, setDefaultActorHost, type ActorEntry, type ActorHost, type CloudSide } from "../src/lib/actors/hosts";
+export { createActor, registerActorHost, routeActor, setDefaultActorHost, type ActorEntry, type ActorHost, type CloudSide } from "../src/lib/actors/hosts";
 export {
   APP_HEADER,
   AUTHORIZE_PATH,
