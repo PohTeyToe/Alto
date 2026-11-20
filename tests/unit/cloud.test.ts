@@ -2,7 +2,7 @@
 // backend declarations, and deploy verification (the sandbox's checks).
 import { describe, expect, it } from "vitest";
 import { generatePlatformKey, importSigningKey, importVerifyingKey, mintAppToken, verifyAppToken, TOKEN_LIFETIME_S } from "../../cloud/token";
-import { bearerOf, checkShell, instanceName, isPlatformHost, parseTarget } from "../../cloud/routing";
+import { bearerOf, checkShell, instanceName, isPlatformHost, parseTarget, type InstanceTarget } from "../../cloud/routing";
 import { minRelease, releaseLess, verifyDeploy } from "../../cloud/deploy";
 import { backendModules } from "../../cloud/runtime";
 import { labelForId, updateFeedsFromDidDocument } from "../../src/lib/swbn/identity";
@@ -62,7 +62,7 @@ describe("routing", () => {
   });
 
   it("names instances so users and rooms never collide", () => {
-    const t = parseTarget("/v1/instance/Notes") as Exclude<ReturnType<typeof parseTarget>, undefined | { kind: "whoami" }>;
+    const t = parseTarget("/v1/instance/Notes") as InstanceTarget;
     expect(instanceName("did:key:a", t, "u1")).toBe("user\ndid:key:a\nNotes\nu1");
     const r = parseTarget("/v1/room/Notes/u1") as typeof t;
     expect(instanceName("did:key:a", r, "u2")).toBe("room\ndid:key:a\nNotes\nu1");
@@ -104,10 +104,12 @@ describe("manifest backends", () => {
     expect(parseBackend({ backend: { main: "backend.js", classes: ["Board"] } })).toEqual({
       network: "none",
       backend: { main: "backend.js", classes: ["Board"] },
+      actors: { Board: { main: "backend.js" } },
     });
     expect(parseBackend({ backend: { main: "/dist/b.mjs", classes: ["A", "B"], minClient: "1.2" }, network: ["api.example.com"] })).toEqual({
       network: ["api.example.com"],
       backend: { main: "dist/b.mjs", classes: ["A", "B"], minClient: "1.2" },
+      actors: { A: { main: "dist/b.mjs" }, B: { main: "dist/b.mjs" } },
     });
   });
 

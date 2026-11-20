@@ -19,6 +19,7 @@ An app can carry its own backend in its signed bundle. appOS runs it in the clou
 
 - `main` is one bundled ES module in the bundle. It may import only `cloudflare:workers` and `node:*`.
 - `classes` are the Durable Object classes it exports. Each is a kind of instance.
+- `appos.actors` (`{ "Board": { "main": "backend.js" } }`) is the newer form of the same declaration ([Web actors](08-web-actors.md)). The cloud runs both the same way.
 - `network` is `"none"` (the default) or a list of hosts the backend may reach over https.
 - `minClient` (optional, in `backend`): a build number. Older builds of the app are asked to update before they connect.
 
@@ -40,7 +41,7 @@ export class Notes extends DurableObject {
 }
 ```
 
-- `env.appos.identity` is `{ app, user }`: the app's DID and the user the cloud verified. Apps never handle keys or sign-in tokens.
+- `env.appos.identity` is `{ app, user, roles }`: the app's DID, the user the cloud verified, and their roles in this instance (`owner`, `editor` or `viewer`). Apps never handle keys or sign-in tokens.
 - `env.appos.schedule(ms, data)` runs `onSchedule(data)` later. `env.appos.notify({ title })` shows a notification in the account menu.
 - Methods are callable from the app. Names starting with `_`, and `fetch`, `onSchedule` and `onUpgrade`, are not.
 
@@ -76,7 +77,8 @@ Backends follow the same rule. They reach appOS through `env.appos`, never throu
 
 ## Share rooms
 
-- Whoever opens a room first owns it. The owner adds members by their appOS ID (in the account menu), or shares a link.
+- A room is an actor: `cloud-<Class>-<room>` ([Web actors](08-web-actors.md)). `appos.actors.create()` makes one with a fresh key.
+- Whoever opens a room first owns it. The owner adds members by their appOS ID (in the account menu), or shares a link. Members are editors unless the owner grants `viewer`.
 - A share link opens the room as a file, in a tab, for anyone: no install step. It lands in Recent; Add to Home keeps it. Its room key stays in the `#` part of the link.
 - New, in an app's launcher, makes a new room when the user is signed in. The app reads it from `appos.grain().room` ([App files](01-app-files.md)).
 - Deleting a cloud file removes it from this device. The room and its data stay in the cloud for its members.
@@ -112,4 +114,4 @@ const { state, commands } = useStatewire({ transport: cloudTransport(room) });
 
 ## Limits
 
-1 MB requests, 5 s of CPU per call, 64 MB per instance, 50 rooms per user per app, 100 members per room. Not yet: a local mode that runs the backend in the browser, and Web Push for notifications.
+1 MB requests, 5 s of CPU per call, 64 MB per instance, 50 rooms per user per app, 100 members per room. Not yet: a host that runs actors on this device ([Web actors](08-web-actors.md#hosts)), and Web Push for notifications.

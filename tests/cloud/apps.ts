@@ -45,6 +45,7 @@ export class Probe extends DurableObject {
       this.ctx.storage.kv.put("note", await request.text());
       return new Response("saved");
     }
+    if (url.pathname === "/claims") return Response.json(this.env.appos.identity);
     return Response.json({ path: url.pathname, note: this.ctx.storage.kv.get("note") ?? null, user: request.headers.get("x-appos-user") });
   }
   identity() { return this.env.appos.identity; }
@@ -75,6 +76,8 @@ export interface AppSpec {
   network?: "none" | string[];
   update?: string;
   minClient?: string | number;
+  /** Declare the classes as appos.actors instead of appos.backend. */
+  actors?: boolean;
   /** Extra appos manifest members, or a broken backend declaration. */
   appos?: Record<string, unknown>;
 }
@@ -89,11 +92,15 @@ export async function makeApp(spec: AppSpec): Promise<{ swbn: Uint8Array; did: s
     appos: {
       did,
       ...(spec.build !== undefined ? { build: spec.build } : {}),
-      backend: {
-        main: "backend.js",
-        classes: spec.classes ?? ["Probe"],
-        ...(spec.minClient !== undefined ? { minClient: spec.minClient } : {}),
-      },
+      ...(spec.actors
+        ? { actors: Object.fromEntries((spec.classes ?? ["Probe"]).map((c) => [c, { main: "backend.js" }])) }
+        : {
+            backend: {
+              main: "backend.js",
+              classes: spec.classes ?? ["Probe"],
+              ...(spec.minClient !== undefined ? { minClient: spec.minClient } : {}),
+            },
+          }),
       network: spec.network ?? "none",
       ...(spec.update ? { update: spec.update } : {}),
       ...spec.appos,

@@ -47,6 +47,8 @@ export type StatewireRoomOptions = Omit<StatewireDurableObject.Options, "authori
 /** What command handlers see as `this.caller.auth`. */
 export interface AppOSAuth {
   user: string;
+  /** The caller's roles in this actor: ["owner"], ["editor"] or ["viewer"]. */
+  roles: ("owner" | "editor" | "viewer")[];
 }
 
 export function StatewireRoom<Env = unknown>(
@@ -60,7 +62,8 @@ export function StatewireRoom<Env = unknown>(
       // The supervisor sets this on every request it forwards; nothing else
       // reaches an instance.
       if (!user) throw new Error("appos-statewire: no verified user on this request");
-      return { user };
+      const roles = (headers["x-appos-roles"] ?? headers["X-Appos-Roles"] ?? "").split(",").filter(Boolean) as AppOSAuth["roles"];
+      return { user, roles };
     },
   });
 }

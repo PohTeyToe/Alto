@@ -5,7 +5,13 @@
 // The frame never sees the token, and no URL an app fetches reaches a
 // backend: the sandbox has no cloud path (docs/backend.md, "No fetch path
 // to a backend").
-import { CloudError, appToken, bundleHash, ensureUploaded, loadAccount } from "./cloud";
+//
+// Actor paths (/actors, /actor/<id>/…) go through the actor router first
+// (src/lib/actors/hosts.ts): it picks a new actor's host and sends requests
+// for actors on other hosts there.
+import { CloudError, actorLink, appToken, bundleHash, ensureUploaded, loadAccount } from "./cloud";
+import { parseActorId } from "./actors/model";
+import { routeActor, type CloudSide } from "./actors/hosts";
 
 /** What the bridge needs to know about the app on the other end. */
 export interface BackendApp {
@@ -55,6 +61,41 @@ async function token(did: string, fresh = false) {
 const jsonError = (status: number, error: string, message: string) =>
   new Response(JSON.stringify({ error, message }), { status, headers: { "content-type": "application/json" } });
 
+async function clientHeaders(app: BackendApp, h: Headers) {
+  h.set("x-appos-client-version", encodeURIComponent(app.version ?? "0"));
+  if (app.build !== undefined) h.set("x-appos-client-build", String(app.build));
+  h.set("x-appos-client-hash", await bundleHash(app.bundle));
+}
+
+/** Sends one handle request to the cloud with the app's token and build. */
+async function sendToCloud(app: BackendApp, url: URL, method: string, headers: Headers, body: ArrayBuffer | undefined, signal: AbortSignal) {
+  const h = new Headers(headers);
+  await clientHeaders(app, h);
+  const go = async (fresh: boolean) => {
+    h.set("authorization", `Bearer ${await token(app.did, fresh)}`);
+    return fetch(url, { method, headers: h, body, credentials: "omit", cache: "no-store", redirect: "manual", signal });
+  };
+  try {
+    await ensureUploaded(app.did, app.bundle);
+    const res = await go(false);
+    // An expired or rotated token: once more with a new one.
+    return res.status === 401 ? await go(true) : res;
+  } catch (e) {
+    if (signal.aborted) throw e;
+    return e instanceof CloudError ? jsonError(e.code === "signed-out" ? 401 : 503, e.code, e.message) : jsonError(502, "unavailable", String(e));
+  }
+}
+
+/** The cloud as the actor router sees it, for one app. */
+function cloudSide(app: BackendApp): CloudSide {
+  return {
+    fetch: (path, init) =>
+      sendToCloud(app, backendUrl(path)!, init.method, init.headers ?? new Headers(), init.body, init.signal ?? new AbortController().signal),
+    signedIn: async () => (await loadAccount()).status === "signed-in",
+    link: async (id) => actorLink(app.did, id, await bundleHash(app.bundle)),
+  };
+}
+
 /**
  * Serves one frame's handle port. `current` returns the app as it is now
  * (an update can replace the bundle while it runs). Returns a cleanup.
@@ -63,12 +104,6 @@ export function serveBackend(port: MessagePort, current: () => Promise<BackendAp
   const aborts = new Map<number, AbortController>();
   const sockets = new Map<number, WebSocket>();
   const send = (m: unknown, transfer: Transferable[] = []) => port.postMessage(m, transfer);
-
-  async function clientHeaders(app: BackendApp, h: Headers) {
-    h.set("x-appos-client-version", encodeURIComponent(app.version ?? "0"));
-    if (app.build !== undefined) h.set("x-appos-client-build", String(app.build));
-    h.set("x-appos-client-hash", await bundleHash(app.bundle));
-  }
 
   async function doFetch(m: Extract<Message, { op: "fetch" }>) {
     const abort = new AbortController();
@@ -87,21 +122,10 @@ export function serveBackend(port: MessagePort, current: () => Promise<BackendAp
         for (const [k, v] of Array.isArray(m.headers) ? m.headers : []) {
           if (typeof k === "string" && typeof v === "string" && !DROPPED.test(k)) headers.set(k, v);
         }
-        await clientHeaders(app, headers);
         const body = method === "GET" || method === "HEAD" ? undefined : m.body;
-        const go = async (fresh: boolean) => {
-          headers.set("authorization", `Bearer ${await token(app.did, fresh)}`);
-          return fetch(url, { method, headers, body, credentials: "omit", cache: "no-store", redirect: "manual", signal: abort.signal });
-        };
-        try {
-          await ensureUploaded(app.did, app.bundle);
-          res = await go(false);
-          // An expired or rotated token: once more with a new one.
-          if (res.status === 401) res = await go(true);
-        } catch (e) {
-          if (abort.signal.aborted) throw e;
-          res = e instanceof CloudError ? jsonError(e.code === "signed-out" ? 401 : 503, e.code, e.message) : jsonError(502, "unavailable", String(e));
-        }
+        res =
+          (await routeActor(app, { method, path: m.path, headers, body, signal: abort.signal }, cloudSide(app))) ??
+          (await sendToCloud(app, url, method, headers, body, abort.signal));
       }
       send({ op: "head", id: m.id, status: res.status, statusText: res.statusText, headers: [...res.headers] });
       if (res.body) {
@@ -124,6 +148,10 @@ export function serveBackend(port: MessagePort, current: () => Promise<BackendAp
     try {
       const url = backendUrl(m.path);
       if (!url) throw new CloudError("bad-path", "Not a backend path.");
+      const actor = /^\/actor\/([^/?]+)/.exec(m.path);
+      if (actor && parseActorId(actor[1])?.host !== "cloud") {
+        throw new CloudError("unsupported", "Live connections reach only actors in the cloud for now.");
+      }
       const app = await current();
       await ensureUploaded(app.did, app.bundle);
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";

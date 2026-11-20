@@ -25,6 +25,14 @@ function pathOf(url: string, base = "/"): string {
   return new URL(url, new URL(base, "https://bundle.invalid/")).pathname;
 }
 
+/**
+ * appos.actors: { Name: { main } }, the app's actors (01-spec/08-web-actors.md).
+ * appos.backend ({ main, classes }) is the older form of the same thing:
+ * each class is an actor whose main is backend.main. Both normalize to
+ * BackendInfo, so the cloud runs either the same way.
+ */
+export type ActorsInfo = Record<string, { main: string }>;
+
 /** appos.backend: code the cloud runs for this app (docs/backend.md). */
 export interface BackendInfo {
   /** The backend's entry module, a path inside the bundle ("backend.js"). */
@@ -51,8 +59,10 @@ export interface ManifestInfo {
   channels?: Record<string, string>;
   /** appos.update: the update manifest URL, if it is a string. */
   update?: string;
-  /** appos.backend, when it is well formed. */
+  /** appos.backend, or appos.actors in the same shape, when well formed. */
   backend?: BackendInfo;
+  /** The app's actors, from appos.actors or from appos.backend's classes. */
+  actors?: ActorsInfo;
   /** Why appos.backend was refused, when it is present but malformed. */
   backendError?: string;
   /**
@@ -68,9 +78,37 @@ const HOST = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-
 export const MAX_BACKEND_CLASSES = 16;
 export const MAX_NETWORK_HOSTS = 32;
 
-/** Validates appos.backend and appos.network; never throws. */
-export function parseBackend(appos: Record<string, unknown>): Pick<ManifestInfo, "backend" | "backendError" | "network"> {
-  const out: Pick<ManifestInfo, "backend" | "backendError" | "network"> = {};
+const cleanMain = (m: unknown) => {
+  const main = typeof m === "string" ? m.replace(/^\/+/, "") : undefined;
+  return main && MODULE_PATH.test(main) && !main.split("/").includes("..") ? main : undefined;
+};
+
+/**
+ * appos.actors: { Name: { main } }. v1 runs one bundled module per app, so
+ * every actor names the same main. Returns the normalized actors or an error.
+ */
+export function parseActors(v: unknown): { actors: ActorsInfo; main: string } | { error: string } {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return { error: 'appos.actors must be { "Name": { "main": "actor.js" } }.' };
+  const entries = Object.entries(v as Record<string, unknown>);
+  if (entries.length === 0 || entries.length > MAX_BACKEND_CLASSES) {
+    return { error: `appos.actors must list 1 to ${MAX_BACKEND_CLASSES} actors.` };
+  }
+  const actors: ActorsInfo = {};
+  let main: string | undefined;
+  for (const [name, a] of entries) {
+    if (!CLASS_NAME.test(name)) return { error: `appos.actors: "${name}" is not a class name, like Board.` };
+    const m = cleanMain(a && typeof a === "object" ? (a as { main?: unknown }).main : undefined);
+    if (!m) return { error: `appos.actors.${name}.main must be a .js path inside the bundle, like actor.js.` };
+    if (main !== undefined && m !== main) return { error: "appos.actors: every actor must name the same main module for now." };
+    main = m;
+    actors[name] = { main: m };
+  }
+  return { actors, main: main! };
+}
+
+/** Validates appos.backend, appos.actors and appos.network; never throws. */
+export function parseBackend(appos: Record<string, unknown>): Pick<ManifestInfo, "backend" | "backendError" | "network" | "actors"> {
+  const out: Pick<ManifestInfo, "backend" | "backendError" | "network" | "actors"> = {};
   const net = appos.network;
   if (net === undefined || net === "none") out.network = "none";
   else if (
@@ -82,25 +120,46 @@ export function parseBackend(appos: Record<string, unknown>): Pick<ManifestInfo,
   } else {
     out.backendError = `appos.network must be "none" or a list of up to ${MAX_NETWORK_HOSTS} lowercase host names.`;
   }
-  if (!("backend" in appos)) return out;
-  const b = appos.backend as { main?: unknown; classes?: unknown; minClient?: unknown } | null;
+  const hasBackend = "backend" in appos;
+  if (!hasBackend && !("actors" in appos)) return out;
+  let actors: { actors: ActorsInfo; main: string } | undefined;
+  if ("actors" in appos) {
+    const r = parseActors(appos.actors);
+    if ("error" in r) {
+      out.backendError = r.error;
+      return out;
+    }
+    actors = r;
+  }
+  // With appos.actors, appos.backend is optional and may carry only minClient.
+  const b = (hasBackend ? appos.backend : {}) as { main?: unknown; classes?: unknown; minClient?: unknown } | null;
   if (!b || typeof b !== "object") {
     out.backendError = "appos.backend must be { main, classes }.";
     return out;
   }
-  const main = typeof b.main === "string" ? b.main.replace(/^\/+/, "") : undefined;
-  if (!main || !MODULE_PATH.test(main) || main.split("/").includes("..")) {
+  const main = b.main === undefined && actors ? actors.main : cleanMain(b.main);
+  if (!main) {
     out.backendError = "appos.backend.main must be a .js path inside the bundle, like backend.js.";
     return out;
   }
+  if (actors && main !== actors.main) {
+    out.backendError = "appos.backend.main and appos.actors must name the same module.";
+    return out;
+  }
   if (
-    !Array.isArray(b.classes) ||
-    b.classes.length === 0 ||
-    b.classes.length > MAX_BACKEND_CLASSES ||
-    !b.classes.every((c) => typeof c === "string" && CLASS_NAME.test(c)) ||
-    new Set(b.classes).size !== b.classes.length
+    !(b.classes === undefined && actors) &&
+    (!Array.isArray(b.classes) ||
+      b.classes.length === 0 ||
+      b.classes.length > MAX_BACKEND_CLASSES ||
+      !b.classes.every((c) => typeof c === "string" && CLASS_NAME.test(c)) ||
+      new Set(b.classes).size !== b.classes.length)
   ) {
     out.backendError = `appos.backend.classes must list 1 to ${MAX_BACKEND_CLASSES} exported class names, like ["Room"].`;
+    return out;
+  }
+  const classes = [...new Set([...Object.keys(actors?.actors ?? {}), ...((b.classes as string[] | undefined) ?? [])])];
+  if (classes.length > MAX_BACKEND_CLASSES) {
+    out.backendError = `appos.actors and appos.backend.classes name more than ${MAX_BACKEND_CLASSES} classes.`;
     return out;
   }
   if (
@@ -114,9 +173,10 @@ export function parseBackend(appos: Record<string, unknown>): Pick<ManifestInfo,
   if (!out.backendError) {
     out.backend = {
       main,
-      classes: b.classes as string[],
+      classes,
       ...(b.minClient !== undefined ? { minClient: b.minClient as string | number } : {}),
     };
+    out.actors = Object.fromEntries(classes.map((c) => [c, { main }]));
   }
   return out;
 }
@@ -190,7 +250,7 @@ export function readManifest(wbn: Uint8Array): ManifestInfo {
       const channels = parseChannels(m.appos.channels);
       if (channels) out.channels = channels;
     }
-    if (m.appos && typeof m.appos === "object" && ("backend" in m.appos || "network" in m.appos)) {
+    if (m.appos && typeof m.appos === "object" && ("backend" in m.appos || "actors" in m.appos || "network" in m.appos)) {
       Object.assign(out, parseBackend(m.appos));
     }
     return out;

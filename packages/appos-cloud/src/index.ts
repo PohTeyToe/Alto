@@ -673,6 +673,176 @@ function launchRoom(): { room: string; key: string } | undefined {
 }
 
 
+// --- Actors (01-spec/08-web-actors.md)
+//
+// An actor is one instance of a class the manifest lists in appos.actors,
+// with its own state, addressed by an id. The app asks for one; appOS picks
+// where it runs (the cloud, this device, a peer). The id names that host,
+// so the app keeps it and never needs to know.
+
+export type ActorRole = "owner" | "editor" | "viewer";
+export type ActorPlacement = "local" | "cloud" | "auto";
+
+export interface ActorEntry {
+  id: string;
+  /** The actor's class, as appos.actors names it. */
+  name: string;
+  /** The signed-in user's role in it. */
+  role: ActorRole;
+  /** Opens the app on this actor, for people who hold a role in it. */
+  url?: string;
+}
+
+export interface ActorInfo extends InstanceInfo {
+  id: string;
+  /** The signed-in user's roles here. */
+  roles: ActorRole[];
+  /** The owner sees every grant: user → role. */
+  grants?: Record<string, "editor" | "viewer">;
+}
+
+async function actorJson<T>(path: string, init: Init = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  let body = init.body;
+  if (init.json !== undefined) {
+    body = JSON.stringify(init.json);
+    headers.set("content-type", "application/json");
+  }
+  const { json: _, ...rest } = init;
+  const res = await backend.fetch(path, { ...rest, headers, body });
+  if (!res.ok) {
+    const err = (await errorOf(res)) ?? new CloudError("error", `${path} failed (${res.status})`, res.status);
+    explain(err);
+    throw err;
+  }
+  return (await res.json()) as T;
+}
+
+/** A connection to one actor: RPC, fetch and a live socket, each with the user's claims. */
+export class Actor {
+  readonly path: string;
+  /** The signed-in user's roles, as of open(). */
+  roles: ActorRole[] = [];
+  constructor(readonly id: string) {
+    this.path = `/actor/${encodeURIComponent(id)}`;
+  }
+
+  /** backend.fetch() to the actor's own fetch handler, at `sub` under it. */
+  fetch(sub = "/", init: RequestInit = {}): Promise<Response> {
+    return backend.fetch(this.path + (sub.startsWith("/") ? sub : `/${sub}`).replace(/^\/$/, ""), init);
+  }
+
+  /** Calls a method of the actor's class. Throws CloudError on failure. */
+  async call<T = unknown>(method: string, ...args: unknown[]): Promise<T> {
+    return (await actorJson<{ result: T }>(`${this.path}/_rpc`, { method: "POST", json: { method, args } })).result;
+  }
+
+  /** A WebSocket to the actor's fetch handler. */
+  websocket(sub = "/", protocols: string | string[] = []): Promise<BackendSocket> {
+    return backend.connect(this.path + (sub.startsWith("/") ? sub : `/${sub}`), protocols);
+  }
+
+  async info(): Promise<ActorInfo> {
+    const info = await actorJson<ActorInfo>(`${this.path}/_info`);
+    this.roles = info.roles;
+    return info;
+  }
+
+  /** Owner only: gives `user` (their appOS ID) a role. */
+  grant(user: string, role: "editor" | "viewer") {
+    return actorJson<{ owner: string; roles: Record<string, string> }>(`${this.path}/_members`, { method: "POST", json: { user, role } });
+  }
+
+  /** Owner only: takes `user`'s role away. */
+  revoke(user: string) {
+    return actorJson<{ owner: string; roles: Record<string, string> }>(`${this.path}/_members`, { method: "DELETE", json: { user } });
+  }
+
+  /** A link that gives whoever opens it `role` (editor by default). Viewers share as viewers. */
+  async inviteLink(role: "editor" | "viewer" = "editor"): Promise<string> {
+    const { key } = await actorJson<{ key: string }>(`${this.path}/_invite?role=${role}`);
+    return (await ask<{ url: string }>("appos:share-link", { room: this.id, key })).url;
+  }
+
+  /** Owner only: a new invite key for `role`; older links for it stop working. */
+  async rotateInvite(role: "editor" | "viewer" = "editor"): Promise<void> {
+    await actorJson(`${this.path}/_invite?role=${role}`, { method: "POST" });
+  }
+
+  /** Joins with a share link's key: afterwards the user holds the role the key grants. */
+  async join(key: string): Promise<ActorRole> {
+    return (await actorJson<{ role: ActorRole }>(`${this.path}/_join`, { method: "POST", json: { key } })).role;
+  }
+}
+
+const actors = {
+  /**
+   * A new actor of class `name`, owned by the signed-in user. `placement` is
+   * a preference ("auto" by default); appOS decides and says where it went.
+   */
+  create(name: string, { placement = "auto" }: { placement?: ActorPlacement } = {}) {
+    return actorJson<ActorEntry & { url: string; placement: "local" | "cloud" }>(`/actors/${encodeURIComponent(name)}`, {
+      method: "POST",
+      json: { placement },
+    });
+  },
+  /** A connection to an actor the user holds a role in. Rejects with "not-member" otherwise. */
+  async open(id: string): Promise<Actor> {
+    const a = new Actor(id);
+    await a.info();
+    return a;
+  },
+  /** The actors the user owns or holds a role in, on every host. */
+  async list(): Promise<ActorEntry[]> {
+    return (await actorJson<{ actors: ActorEntry[] }>("/actors")).actors;
+  },
+  /** Owner only: gives `user` a role in actor `id`. */
+  grant(id: string, user: string, role: "editor" | "viewer") {
+    return new Actor(id).grant(user, role);
+  },
+  revoke(id: string, user: string) {
+    return new Actor(id).revoke(user);
+  },
+  /**
+   * The actor a share link opened this app on, joined with the link's key
+   * (once per launch). Undefined when the app was not opened from one.
+   */
+  async launched(): Promise<Actor | undefined> {
+    const l = launched;
+    // An actor id (host-Class-key), not a room name from before actors.
+    if (!l || !/^[a-z]{1,16}-[A-Z][A-Za-z0-9_]{0,63}-./.test(l.room)) return undefined;
+    launched = undefined;
+    const a = new Actor(l.room);
+    await a.join(l.key);
+    await a.info();
+    return a;
+  },
+};
+
+/**
+ * Shares an actor. `users` get `roles[0]` right away (the owner's call);
+ * every role in `roles` gets an invite link. The app draws its own share
+ * sheet from the answer.
+ */
+async function share({
+  actor,
+  roles = ["editor"],
+  users = [],
+}: {
+  actor: string;
+  roles?: ("editor" | "viewer")[];
+  users?: string[];
+}): Promise<{ links: { role: "editor" | "viewer"; url: string }[]; granted: { user: string; role: "editor" | "viewer" }[] }> {
+  const a = new Actor(actor);
+  const granted: { user: string; role: "editor" | "viewer" }[] = [];
+  for (const user of users) {
+    await a.grant(user, roles[0] ?? "editor");
+    granted.push({ user, role: roles[0] ?? "editor" });
+  }
+  const links = await Promise.all([...new Set(roles)].map(async (role) => ({ role, url: await a.inviteLink(role) })));
+  return { links, granted };
+}
+
 // --- Live files: a file whose data lives in the appOS cloud
 //
 // No owner and no sign-in: the file's link (/f/<id>#k=<key>) is the
@@ -992,6 +1162,10 @@ export const appos = {
   cloud: connect,
   /** The app's backend: backend.fetch(path), backend.connect(path). No URL reaches it. */
   backend,
+  /** The app's actors: create, open, list, grant (appos.actors in the manifest). */
+  actors,
+  /** Shares an actor: grants users a role, and makes invite links per role. */
+  share,
   /** { version, previousVersion }: previousVersion only on the first launch after an update. */
   ready,
   /** This build's manifest version (after ready()). */

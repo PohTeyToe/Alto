@@ -37,7 +37,7 @@ test.describe("per-user instances", () => {
     expect((await alice.json("/instance/Probe/x")).body).toEqual({ path: "/x", note: "alice's note", user: "alice" });
     expect((await bob.json("/instance/Probe/")).body).toEqual({ path: "/", note: null, user: "bob" });
     const id = await alice.rpc("/instance/Probe", "identity");
-    expect(id.result).toEqual({ app: app.did, user: "alice" });
+    expect(id.result).toEqual({ app: app.did, user: "alice", roles: ["owner"] });
     expect((await alice.json("/whoami")).body).toEqual({ user: "alice", app: app.did });
   });
 
@@ -148,7 +148,7 @@ test.describe("security", () => {
     // Only the owner rotates; members read the current key.
     const key = (await alice.json(`${room}/_invite`)).body.key as string;
     expect((await bob.json(`${room}/_invite`)).status).toBe(403);
-    expect((await bob.json(`${room}/_join`, { method: "POST", body: JSON.stringify({ key }) })).body).toEqual({ joined: true });
+    expect((await bob.json(`${room}/_join`, { method: "POST", body: JSON.stringify({ key }) })).body).toEqual({ joined: true, role: "editor" });
     expect((await bob.json(`${room}/`)).body.note).toBe("hello room");
     expect((await bob.json(`${room}/_invite`, { method: "POST" })).status).toBe(403);
     const rotated = (await alice.json(`${room}/_invite`, { method: "POST" })).body.key as string;
@@ -156,10 +156,11 @@ test.describe("security", () => {
     expect((await carol.json(`${room}/_join`, { method: "POST", body: JSON.stringify({ key }) })).body.error).toBe("bad-key");
     expect((await carol.json(`${room}/_join`, { method: "POST", body: JSON.stringify({ key: rotated }) })).body).toEqual({
       joined: true,
+      role: "editor",
     });
     // Members by id, owner only.
     const members = (await alice.json(`${room}/_members`)).body;
-    expect(members).toEqual({ owner: "alice", members: ["bob", "carol"] });
+    expect(members).toEqual({ owner: "alice", members: ["bob", "carol"], roles: { bob: "editor", carol: "editor" } });
   });
 
   test("a backend with network none can't fetch; an allowlist blocks other hosts", async () => {

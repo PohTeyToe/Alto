@@ -54,8 +54,19 @@ import {
   isPlatformHost,
   instanceName,
   parseTarget,
-  type Target,
+  type InstanceTarget,
 } from "./routing";
+import {
+  GrantError,
+  actorId,
+  applyGrant,
+  grantsFrom,
+  isGrantRole,
+  rolesOf,
+  type GrantRole,
+  type Grants,
+  type Role,
+} from "../src/lib/actors/model";
 import { ShareRoom, shareRoute } from "./share";
 import { FileQuota, LiveFile, liveFileRoute } from "./livefile";
 import { COMPATIBILITY_DATE, RUNTIME_VERSION, backendModules } from "./runtime";
@@ -222,6 +233,29 @@ export class AppStore extends DurableObject<Env> {
     sql.exec(`CREATE TABLE IF NOT EXISTS bundles (hash TEXT PRIMARY KEY, version TEXT, record TEXT, created INTEGER)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS chunks (hash TEXT, kind TEXT, idx INTEGER, data BLOB, PRIMARY KEY (hash, kind, idx))`);
     sql.exec(`CREATE TABLE IF NOT EXISTS rooms (class TEXT, name TEXT, owner TEXT, PRIMARY KEY (class, name))`);
+    // Who else holds a role in each room (an actor), for appos.actors.list().
+    sql.exec(`CREATE TABLE IF NOT EXISTS grants (class TEXT, name TEXT, user TEXT, role TEXT, PRIMARY KEY (class, name, user))`);
+    sql.exec(`CREATE INDEX IF NOT EXISTS grants_user ON grants (user)`);
+  }
+
+  /** Records (or with role null, drops) a user's role in a room. */
+  setGrant(className: string, name: string, user: string, role: GrantRole | null) {
+    const sql = this.ctx.storage.sql;
+    if (role === null) sql.exec(`DELETE FROM grants WHERE class = ? AND name = ? AND user = ?`, className, name, user);
+    else sql.exec(`INSERT OR REPLACE INTO grants (class, name, user, role) VALUES (?, ?, ?, ?)`, className, name, user, role);
+  }
+
+  /** The actors (rooms) a user owns or holds a role in, newest owned first. */
+  actorsOf(user: string): { id: string; name: string; role: Role }[] {
+    const sql = this.ctx.storage.sql;
+    const out: { id: string; name: string; role: Role }[] = [];
+    for (const r of sql.exec(`SELECT class, name FROM rooms WHERE owner = ? ORDER BY rowid DESC`, user).toArray()) {
+      out.push({ id: actorId({ host: "cloud", name: r.class as string, key: r.name as string }), name: r.class as string, role: "owner" });
+    }
+    for (const r of sql.exec(`SELECT class, name, role FROM grants WHERE user = ? ORDER BY rowid DESC`, user).toArray()) {
+      out.push({ id: actorId({ host: "cloud", name: r.class as string, key: r.name as string }), name: r.class as string, role: r.role as Role });
+    }
+    return out;
   }
 
   #write(hash: string, kind: string, bytes: Uint8Array) {
@@ -428,7 +462,8 @@ export interface Call {
   app: string;
   label: string;
   user: string;
-  target: Exclude<Target, { kind: "whoami" }>;
+  /** Its call may also be "_create": AppEntry's, never a client path. */
+  target: InstanceTarget;
   client: { version?: string; build?: number; hash?: string };
 }
 
@@ -474,8 +509,17 @@ export class AppRunner extends DurableObject<Env> {
   #running() {
     return this.#kv.get<Deployed>("running");
   }
+  /** The owner and every grant. Rooms from before roles keep "members" (editors). */
+  #grants(): Grants {
+    const meta = this.#meta();
+    return grantsFrom(meta?.owner ?? "", this.#kv.get<Record<string, GrantRole>>("grants"), this.#kv.get<string[]>("members") ?? []);
+  }
+  #setGrants(g: Grants) {
+    this.#kv.put("grants", g.grants);
+    this.#kv.delete("members");
+  }
   #members() {
-    return this.#kv.get<string[]>("members") ?? [];
+    return Object.keys(this.#grants().grants);
   }
   #store(app: string) {
     return this.ctx.exports.AppStore.getByName(app);
@@ -513,6 +557,7 @@ export class AppRunner extends DurableObject<Env> {
   async #handle(request: Request, call: Call): Promise<Response> {
     const { target, user } = call;
     let meta = this.#meta();
+    if (target.call === "_create" && meta) return fail("exists", "This actor exists already.", 409);
     if (!meta) {
       if (target.kind === "room") {
         if (target.call === "_join") return fail("no-room", "This room does not exist.", 404);
@@ -532,8 +577,12 @@ export class AppRunner extends DurableObject<Env> {
     if (meta.app !== call.app || meta.className !== target.className) return fail("bad-call", "Instance mismatch.", 400);
     const isOwner = meta.owner === user;
     if (meta.kind === "user" && !isOwner) return fail("forbidden", "This is another user's instance.", 403);
-    const isMember = isOwner || this.#members().includes(user);
+    const roles = rolesOf(this.#grants(), user);
+    const isMember = roles.length > 0;
 
+    if (target.call === "_create") {
+      return json({ id: actorId({ host: "cloud", name: meta.className, key: meta.name! }), name: meta.className, role: "owner" }, 201);
+    }
     if (target.call === "_join") return this.#join(request, user, isMember);
     if (!isMember) return fail("not-member", "You are not a member of this room. Ask for a share link.", 403);
 
@@ -541,7 +590,7 @@ export class AppRunner extends DurableObject<Env> {
       case "_members":
         return this.#membersCall(request, meta, isOwner);
       case "_invite":
-        return this.#invite(request, meta, isOwner);
+        return this.#invite(request, meta, isOwner, roles);
       case "_info":
         return json(this.#info(meta, user));
       case "_upgrade":
@@ -562,7 +611,7 @@ export class AppRunner extends DurableObject<Env> {
       const body = (await request.json().catch(() => null)) as { method?: unknown; args?: unknown } | null;
       if (!body || typeof body.method !== "string") return fail("bad-rpc", "Send { method, args }.", 400);
       try {
-        const result = await facet.__apposRpc(body.method, Array.isArray(body.args) ? body.args : [], user);
+        const result = await facet.__apposRpc(body.method, Array.isArray(body.args) ? body.args : [], { user, roles });
         return json({ result: result === undefined ? null : result });
       } catch (e) {
         return fail("rpc-error", e instanceof Error ? e.message : String(e), 400);
@@ -573,6 +622,7 @@ export class AppRunner extends DurableObject<Env> {
     const headers = new Headers(request.headers);
     headers.delete("x-appos-call");
     headers.set("x-appos-user", user);
+    headers.set("x-appos-roles", roles.join(","));
     return facet.fetch(new Request(url, { method: request.method, headers, body: request.body, redirect: "manual" }));
   }
 
@@ -580,13 +630,17 @@ export class AppRunner extends DurableObject<Env> {
     const running = this.#running();
     const pending = this.#kv.get<Pending>("pending");
     const isOwner = meta.owner === user;
+    const g = this.#grants();
     return {
       kind: meta.kind,
       className: meta.className,
       name: meta.name,
+      ...(meta.kind === "room" ? { id: actorId({ host: "cloud", name: meta.className, key: meta.name! }) } : {}),
       owner: meta.owner,
       isOwner,
-      members: meta.kind === "room" ? this.#members() : undefined,
+      roles: rolesOf(g, user),
+      members: meta.kind === "room" ? Object.keys(g.grants) : undefined,
+      grants: meta.kind === "room" && isOwner ? g.grants : undefined,
       running: running && { version: running.version, build: running.build, hash: running.bundleHash },
       pending: pending && {
         version: pending.version,
@@ -834,52 +888,71 @@ export class AppRunner extends DurableObject<Env> {
 
   async #membersCall(request: Request, meta: Meta, isOwner: boolean): Promise<Response> {
     if (meta.kind !== "room") return fail("not-room", "Only rooms have members.", 400);
-    if (request.method === "GET") return json({ owner: meta.owner, members: this.#members() });
+    const g = this.#grants();
+    const view = (x: Grants) => ({ owner: x.owner, members: Object.keys(x.grants), roles: x.grants });
+    if (request.method === "GET") return json(view(g));
+    if (request.method !== "POST" && request.method !== "DELETE") return fail("method", "GET, POST or DELETE.", 405);
     if (!isOwner) return fail("forbidden", "Only the room owner can change members.", 403);
-    const body = (await request.json().catch(() => null)) as { user?: unknown } | null;
-    const who = typeof body?.user === "string" ? body.user.trim() : "";
-    if (!who || who.length > 200 || /\s/.test(who)) return fail("bad-user", "Send { user: <user id> }.", 400);
-    let members = this.#members();
-    if (request.method === "POST") {
-      if (!members.includes(who) && who !== meta.owner) {
-        if (members.length >= LIMITS.membersPerRoom) return fail("quota", "This room is full.", 429);
-        members = [...members, who];
-      }
-    } else if (request.method === "DELETE") {
-      members = members.filter((m) => m !== who);
-    } else return fail("method", "GET, POST or DELETE.", 405);
-    this.#kv.put("members", members);
-    return json({ owner: meta.owner, members });
+    // POST { user, role? } grants (an editor by default); DELETE { user } revokes.
+    const body = (await request.json().catch(() => null)) as { user?: unknown; role?: unknown } | null;
+    let next: Grants;
+    try {
+      next = applyGrant(g, meta.owner, body?.user, request.method === "DELETE" ? null : (body?.role ?? "editor"), LIMITS.membersPerRoom);
+    } catch (e) {
+      if (e instanceof GrantError) return fail(e.code, e.message, e.status);
+      throw e;
+    }
+    this.#setGrants(next);
+    const who = (body!.user as string).trim();
+    await this.#store(meta.app).setGrant(meta.className, meta.name!, who, next.grants[who] ?? null);
+    return json(view(next));
   }
 
-  /** The room's invite key: GET (members) reads it, POST (owner) rotates it. */
-  async #invite(request: Request, meta: Meta, isOwner: boolean): Promise<Response> {
+  /** The kv key of a role's invite: "invite" is the editors' (the one from before roles). */
+  #inviteSlot(role: GrantRole) {
+    return role === "editor" ? "invite" : `invite:${role}`;
+  }
+
+  /**
+   * A room's invite key for a role (?role=viewer; editor by default): GET
+   * (members) reads it, POST (owner) rotates it. Viewers read only theirs.
+   */
+  async #invite(request: Request, meta: Meta, isOwner: boolean, roles: Role[]): Promise<Response> {
     if (meta.kind !== "room") return fail("not-room", "Only rooms can be shared.", 400);
-    let key = this.#kv.get<string>("invite");
+    const role = new URL(request.url).searchParams.get("role") ?? "editor";
+    if (!isGrantRole(role)) return fail("bad-role", 'role is "editor" or "viewer".', 400);
+    if (role === "editor" && roles.includes("viewer")) return fail("forbidden", "Viewers can share only as viewers.", 403);
+    const slot = this.#inviteSlot(role);
+    let key = this.#kv.get<string>(slot);
     if (request.method === "POST") {
       if (!isOwner) return fail("forbidden", "Only the room owner can rotate the share link.", 403);
       key = undefined;
     } else if (request.method !== "GET") return fail("method", "GET or POST.", 405);
     if (!key) {
       key = toB64(crypto.getRandomValues(new Uint8Array(24)));
-      this.#kv.put("invite", key);
+      this.#kv.put(slot, key);
     }
-    return json({ key });
+    return json({ key, role });
   }
 
   async #join(request: Request, user: string, isMember: boolean): Promise<Response> {
     if (isMember) return json({ joined: true });
     if (request.method !== "POST") return fail("method", "POST { key }.", 405);
     const body = (await request.json().catch(() => null)) as { key?: unknown } | null;
-    const key = this.#kv.get<string>("invite");
-    if (!key || typeof body?.key !== "string" || !timingSafeEqual(body.key, key)) {
-      return fail("bad-key", "This share link is not valid (it may have been replaced).", 403);
-    }
-    const members = this.#members();
-    if (members.length >= LIMITS.membersPerRoom) return fail("quota", "This room is full.", 429);
-    this.#kv.put("members", [...members, user]);
-    log("joined", { app: this.#meta()?.app });
-    return json({ joined: true });
+    const given = typeof body?.key === "string" ? body.key : "";
+    // The key names the role it grants.
+    const role = (["editor", "viewer"] as const).find((r) => {
+      const key = this.#kv.get<string>(this.#inviteSlot(r));
+      return key !== undefined && timingSafeEqual(given, key);
+    });
+    if (!role) return fail("bad-key", "This share link is not valid (it may have been replaced).", 403);
+    const meta = this.#meta()!;
+    const g = this.#grants();
+    if (Object.keys(g.grants).length >= LIMITS.membersPerRoom) return fail("quota", "This room is full.", 429);
+    this.#setGrants({ owner: g.owner, grants: { ...g.grants, [user]: role } });
+    await this.#store(meta.app).setGrant(meta.className, meta.name!, user, role);
+    log("joined", { app: meta.app, role });
+    return json({ joined: true, role });
   }
 
   // --- env.appos, through InstanceApi
@@ -930,7 +1003,10 @@ export class AppRunner extends DurableObject<Env> {
 
   platformMembers() {
     const meta = this.#meta()!;
-    return { owner: meta.owner, members: meta.kind === "room" ? this.#members() : [] };
+    const g = this.#grants();
+    return meta.kind === "room"
+      ? { owner: meta.owner, members: Object.keys(g.grants), roles: g.grants }
+      : { owner: meta.owner, members: [], roles: {} };
   }
 
   async #arm() {
@@ -1012,17 +1088,32 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const target = parseTarget(url.pathname);
     if (!target) return fail("not-found", "No such cloud path.", 404);
     if (target.kind === "whoami") return json({ user: claims.sub, app: claims.aud });
+    if (target.kind === "actors") {
+      if (request.method !== "GET") return fail("method", "GET.", 405);
+      return json({ actors: await this.ctx.exports.AppStore.getByName(claims.aud).actorsOf(claims.sub) });
+    }
     if (Number(request.headers.get("content-length")) > LIMITS.requestBytes) {
       return fail("too-big", "Request bodies are capped at 1 MB.", 413);
     }
     const version = clientVersion(request.headers.get("x-appos-client-version") ?? url.searchParams.get("appos_v") ?? "");
     const build = clientBuild(request.headers.get("x-appos-client-build") ?? url.searchParams.get("appos_b") ?? "");
     const hash = request.headers.get("x-appos-client-hash") ?? url.searchParams.get("appos_h") ?? "";
+    let instance: InstanceTarget;
+    if (target.kind === "create") {
+      // A new actor in the cloud: a room with a fresh key, owned by the caller.
+      if (request.method !== "POST") return fail("method", "POST.", 405);
+      const record: Deployed | null = HASH.test(hash) ? await this.ctx.exports.AppStore.getByName(claims.aud).get(hash) : null;
+      if (!record) return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash });
+      if (!record.backend.classes.includes(target.className)) {
+        return fail("no-class", `This app declares no actor ${target.className}.`, 404);
+      }
+      instance = { kind: "room", className: target.className, name: toB64(crypto.getRandomValues(new Uint8Array(16))), call: "_create", path: "/" };
+    } else instance = target;
     const call: Call = {
       app: claims.aud,
       label: claims.lbl,
       user: claims.sub,
-      target,
+      target: instance,
       client: {
         ...(version !== undefined ? { version } : {}),
         ...(build !== undefined ? { build } : {}),
@@ -1042,7 +1133,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       headers.set(k, v);
     }
     headers.set("x-appos-call", JSON.stringify(call));
-    const stub = this.ctx.exports.AppRunner.getByName(instanceName(claims.aud, target, claims.sub));
+    const stub = this.ctx.exports.AppRunner.getByName(instanceName(claims.aud, instance, claims.sub));
     const res: Response = await stub.fetch(
       new Request(url, { method: request.method, headers, body: request.body, redirect: "manual" }),
     );

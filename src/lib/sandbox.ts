@@ -2,6 +2,7 @@ import { getApp, onAppsChanged, sha256Hex, updateApp, type InstalledApp, type Ve
 import { serveBackend } from "./backend";
 import {
   CloudError,
+  LINK_ROOM,
   appToken,
   bundleHash,
   createLiveFile,
@@ -115,7 +116,7 @@ async function cloudRequest(app: InstalledApp, grain: Grain | undefined, msg: Re
     case "appos:share-link": {
       const room = typeof msg.room === "string" ? msg.room : "";
       const key = typeof msg.key === "string" ? msg.key : "";
-      if (!/^[A-Za-z0-9_-]{1,64}$/.test(room) || !/^[A-Za-z0-9_-]{16,64}$/.test(key)) {
+      if (!LINK_ROOM.test(room) || !/^[A-Za-z0-9_-]{16,64}$/.test(key)) {
         throw new CloudError("bad-request", "share-link needs a room and its key.");
       }
       return { url: shareLink(did, room, await bundleHash(current.bundle), key) };

@@ -9,6 +9,7 @@ import {
   fetchCloudBundle,
   FILE_LINK_DATA,
   latestCloudBundle,
+  LINK_ROOM,
   restoreReturnHash,
   roomStartPath,
 } from "../lib/cloud";
@@ -152,7 +153,7 @@ export function ShareOpen() {
     (async () => {
       if (!parseDid(did)) throw new Error("This link does not name an app.");
       if (hint !== undefined && !/^[0-9a-f]{128}$/.test(hint)) throw new Error("This link's build hash is malformed.");
-      if (room && !/^[A-Za-z0-9_-]{1,64}$/.test(room)) throw new Error("This link's room name is malformed.");
+      if (room && !LINK_ROOM.test(room)) throw new Error("This link's room name is malformed.");
       const app = await appForLink(did, hint, link);
       const fileLink = data && room ? room : undefined;
       const grain = fileLink

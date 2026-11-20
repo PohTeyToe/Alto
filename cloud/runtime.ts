@@ -7,7 +7,7 @@
 //
 // Bumping RUNTIME_VERSION changes every loader id, so warm isolates with an
 // older wrapper are not reused.
-export const RUNTIME_VERSION = "1";
+export const RUNTIME_VERSION = "2";
 export const COMPATIBILITY_DATE = "2026-10-01";
 
 /** Lifecycle and platform names a client may never call over _rpc. */
@@ -36,12 +36,18 @@ function makeAppos(state) {
     return state.platform;
   };
   return Object.freeze({
-    /** { app, user }: the app's DID and the verified user this code acts for now. */
+    /**
+     * { app, user, roles }: the app's DID, the verified user this code acts
+     * for now, and their roles here (["owner"], ["editor"] or ["viewer"]).
+     * The platform issues them; the app decides what each role may do.
+     */
     get identity() {
       const info = state.info;
       if (!info) throw new Error("env.appos.identity is ready once the first request arrives.");
       const current = als.getStore();
-      return Object.freeze({ app: info.app, user: current?.user ?? info.owner });
+      const user = current?.user ?? info.owner;
+      const roles = current?.roles ?? (user === info.owner ? ["owner"] : []);
+      return Object.freeze({ app: info.app, user, roles: Object.freeze([...roles]) });
     },
     /** { kind: "user" | "room", className, name, owner } of this instance. */
     get instance() {
@@ -92,11 +98,13 @@ function wrap(Base, name) {
     }
     fetch(request) {
       const user = request.headers.get("x-appos-user") ?? undefined;
+      const roles = (request.headers.get("x-appos-roles") ?? "").split(",").filter(Boolean);
       const handler = super.fetch;
       if (typeof handler !== "function") return new Response("This backend has no fetch handler.", { status: 501 });
-      return als.run(user ? { user } : undefined, () => handler.call(this, request));
+      return als.run(user ? { user, roles } : undefined, () => handler.call(this, request));
     }
-    async __apposRpc(method, args, user) {
+    async __apposRpc(method, args, caller) {
+      const { user, roles } = caller ?? {};
       if (typeof method !== "string" || method.startsWith("_") || RESERVED.has(method)) {
         throw new Error("Method " + method + " can't be called.");
       }
@@ -108,11 +116,11 @@ function wrap(Base, name) {
         proto = Object.getPrototypeOf(proto);
       }
       if (!fn) throw new Error("No method " + method + ".");
-      return als.run({ user }, () => fn.apply(this, Array.isArray(args) ? args : []));
+      return als.run({ user, roles: Array.isArray(roles) ? roles : [] }, () => fn.apply(this, Array.isArray(args) ? args : []));
     }
     async __apposScheduled(id, data) {
       if (typeof this.onSchedule !== "function") return false;
-      await als.run({ user: this.__apposState.info?.owner, scheduled: id }, () => this.onSchedule(data, { id }));
+      await als.run({ user: this.__apposState.info?.owner, roles: ["owner"], scheduled: id }, () => this.onSchedule(data, { id }));
       return true;
     }
     async __apposUpgrade(from, to) {

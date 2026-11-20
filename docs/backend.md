@@ -137,7 +137,7 @@ export class Notes extends DurableObject {
 
 | | |
 |---|---|
-| `identity` | `{ app, user }`: the app's DID and the verified user this code acts for. That is the caller in a request; the owner in a schedule. |
+| `identity` | `{ app, user, roles }`: the app's DID, the verified user this code acts for, and their roles here (`["owner"]`, `["editor"]` or `["viewer"]`). That is the caller in a request; the owner in a schedule. Roles and actors: apps/docs/content/01-spec/08-web-actors.md. |
 | `instance` | `{ kind: "user" \| "room", className, name, owner }` |
 | `caller()` | The verified caller of this request, or undefined. |
 | `version` | The backend version now running. |

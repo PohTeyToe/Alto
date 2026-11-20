@@ -100,7 +100,7 @@ export async function verifyDeploy(
   }
   const { manifest } = verified;
   if (manifest.backendError) throw new DeployError(manifest.backendError, "backend");
-  if (!manifest.backend) throw new DeployError("This app declares no appos.backend.", "no-backend");
+  if (!manifest.backend) throw new DeployError("This app declares no appos.actors or appos.backend.", "no-backend");
   const minClient = manifest.backend.minClient;
   if (minClient !== undefined && !(typeof minClient === "string" ? parseVersion(minClient) : parseBuild(minClient))) {
     throw new DeployError(`appos.backend.minClient ${JSON.stringify(minClient)} is not a build number or a version like 1.2.3.`, "backend");
