@@ -5,7 +5,7 @@ import { labelForId, parseDid } from "./swbn/identity";
 import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "./swbn/integrity";
 import { manifestDid, readManifest } from "./swbn/manifest";
 import type { UpdateMode } from "./swbn/updates";
-import { addToHome, createGrain, grainsOf, keepGrain, migrateToGrains } from "./grains";
+import { createGrain, grainsOf } from "./grains";
 import { hostedBy } from "./remote";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
@@ -43,17 +43,14 @@ export interface InstalledApp {
   build?: number;
   /** The signed manifest's appos.update: where newer builds are listed (the "stable" channel). */
   updateUrl?: string;
+  /** The signed manifest's appos.home: the app opens on its home file (src/lib/files.ts). */
+  home?: true;
   /** The signed manifest's appos.channels: more feeds by name, like beta. */
   channels?: Record<string, string>;
   /** OS updates for this app (src/lib/updates.ts). */
   updates?: UpdateState;
   /** A verified update waiting for the app to close (see updates.pending). */
   pendingBundle?: ArrayBuffer;
-  /**
-   * Before grains: opened from a share link and not installed. Read once by
-   * the grains migration (its grain goes to Recent); never set now.
-   */
-  temporary?: boolean;
   /** When the app was last opened. */
   lastOpenedAt?: number;
   /**
@@ -268,25 +265,15 @@ function summarize(app: InstalledApp): AppSummary {
 /**
  * Brings an app's code in. A signed bundle whose id is already here updates
  * that app instead, so its origin and data stay.
- *
- * `home` (the default, for a drop on Home, a push or "Install from URL"):
- * the app's launcher goes on Home, with its first grain. `home: false`
- * (opening a link or a file): the code is cached and the caller makes the
- * grain, which lands in Recent.
+ * It makes no file: opening the app does (src/lib/files.ts).
  */
-export async function installBundle(
-  bytes: ArrayBuffer,
-  source: AppSource,
-  { home = true }: { home?: boolean } = {},
-): Promise<AppSummary> {
+export async function installBundle(bytes: ArrayBuffer, source: AppSource): Promise<AppSummary> {
   const input = new Uint8Array(bytes);
   if (isSigned(input)) {
     const id = parseSignedBundle(input).webBundleId;
     const existing = (await listApps()).find((a) => a.bundleId === id);
     if (existing) {
-      const updated = await replaceBundle(existing.id, bytes, source);
-      if (home) await putOnHome(updated);
-      return updated;
+      return replaceBundle(existing.id, bytes, source);
     }
   }
   const ready = await prepare(input);
@@ -311,20 +298,11 @@ export async function installBundle(
     build: ready.manifest.build,
     updateUrl: ready.manifest.update,
     channels: ready.manifest.channels,
+    home: ready.manifest.home,
   };
-  await migrateToGrains();
   await req((await store("readwrite")).put(app));
-  if (home) await putOnHome(app);
   notifyAppsChanged();
   return summarize(app);
-}
-
-/** The app's launcher on Home, with a grain to open (its first, if it has none). */
-export async function putOnHome(app: Pick<InstalledApp, "id" | "bundleId" | "name">) {
-  const grains = await grainsOf(app.id);
-  if (grains.length === 0) await createGrain(app, { from: "home", kept: true });
-  else if (!grains.some((g) => g.kept)) await keepGrain(grains[0].id);
-  await addToHome(app.id);
 }
 
 /**
@@ -382,6 +360,7 @@ export async function replaceBundle(
     build: ready.manifest.build,
     updateUrl: ready.manifest.update,
     channels: ready.manifest.channels,
+    home: ready.manifest.home,
     // A re-push or a newer install supersedes what updates had found.
     updates: (existing.updates || followChannel(existing, ready.manifest)) && {
       ...existing.updates,
@@ -440,8 +419,8 @@ export async function installFromFile(file: File): Promise<AppSummary> {
  */
 export async function openFile(file: File): Promise<string> {
   if (!/\.s?wbn$/i.test(file.name)) throw new Error("Only app bundles (.swbn or .wbn) can be opened.");
-  const app = await installBundle(await file.arrayBuffer(), { kind: "file", value: file.name }, { home: false });
-  const grain = (await grainsOf(app.id))[0] ?? (await createGrain(app, { from: "file", kept: false }));
+  const app = await installBundle(await file.arrayBuffer(), { kind: "file", value: file.name });
+  const grain = (await grainsOf(app.id))[0] ?? (await createGrain(app, { from: "file" }));
   return grain.id;
 }
 

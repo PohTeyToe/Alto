@@ -16,6 +16,8 @@ export interface ActorEntry {
   role: Role;
   /** A link that opens the app on this actor, for people who hold a role. */
   url?: string;
+  /** The app's home file on its host (01-spec/01-app-files.md, "Home files"). */
+  home?: true;
 }
 
 /** A request to one actor, as the handle carries it. */
@@ -44,7 +46,8 @@ export interface HostedApp {
 export interface ActorHost {
   /** Its name in actor ids: its URL's host, like "home.example.com". Never "cloud". */
   readonly id: string;
-  create(app: HostedApp, name: string): Promise<{ id: string }>;
+  /** `home`: the user's home file of this app there, made the first time (POST /actors/<Class>?home). */
+  create(app: HostedApp, name: string, opts?: { home?: boolean }): Promise<{ id: string }>;
   list(app: HostedApp): Promise<ActorEntry[]>;
   fetch(app: HostedApp, ref: ActorRef, req: ActorHostRequest): Promise<Response>;
 }
@@ -63,6 +66,11 @@ export function registerActorHost(host: ActorHost): () => void {
 
 export function actorHosts(): ActorHost[] {
   return [...hosts.values()];
+}
+
+/** Where new actors go now: "cloud" or a registered host's id. */
+export function defaultActorHost(): string {
+  return hosts.has(defaultHost) ? defaultHost : CLOUD;
 }
 
 /** Where new actors go: "cloud" or a registered host's id. A host that isn't registered means the cloud. */
@@ -114,29 +122,7 @@ export async function routeActor(app: HostedApp, req: ActorHostRequest, cloud: C
   }
 
   const create = /^\/actors\/([A-Z][A-Za-z0-9_]{0,63})$/.exec(pathname);
-  if (create && req.method === "POST") {
-    const name = create[1];
-    // The user's default host; the app has no say.
-    const host = hosts.get(defaultHost);
-    if (host) {
-      let id: string;
-      try {
-        ({ id } = await host.create(app, name));
-      } catch (e) {
-        // A host's refusal ({ code, status }) or no answer at all.
-        const { code, status } = e as { code?: unknown; status?: unknown };
-        const message = e instanceof Error ? e.message : String(e);
-        return typeof code === "string" && typeof status === "number" && status >= 400 && status < 600
-          ? json({ error: code, message }, status)
-          : json({ error: "no-host", message: `${host.id} didn't answer: ${message}` }, 503);
-      }
-      return json({ id, name, role: "owner", host: host.id, url: await cloud.link(id) }, 201);
-    }
-    const res = await cloud.fetch(`/actors/${name}`, { method: "POST", headers: req.headers, signal: req.signal });
-    if (!res.ok) return res;
-    const made = (await res.json()) as { id: string; name: string; role: Role };
-    return json({ ...made, host: CLOUD, url: await cloud.link(made.id) }, 201);
-  }
+  if (create && req.method === "POST") return createActor(app, create[1], cloud, { headers: req.headers, signal: req.signal });
 
   const one = /^\/actor\/([^/?]+)(\/.*)?$/.exec(pathname);
   if (one) {
@@ -155,4 +141,37 @@ export async function routeActor(app: HostedApp, req: ActorHostRequest, cloud: C
     return host.fetch(app, ref, { ...req, path: rest });
   }
   return undefined;
+}
+
+/**
+ * A new actor of class `name` on the user's default host; the app has no say.
+ * `home` (the shell only, never an app's own create): the user's home file of
+ * this app there, the one that exists or a new one.
+ */
+export async function createActor(
+  app: HostedApp,
+  name: string,
+  cloud: CloudSide,
+  { home = false, headers = new Headers(), signal }: { home?: boolean; headers?: Headers; signal?: AbortSignal } = {},
+): Promise<Response> {
+  const mark = home ? { home: true as const } : {};
+  const host = hosts.get(defaultHost);
+  if (host) {
+    let id: string;
+    try {
+      ({ id } = await host.create(app, name, { home }));
+    } catch (e) {
+      // A host's refusal ({ code, status }) or no answer at all.
+      const { code, status } = e as { code?: unknown; status?: unknown };
+      const message = e instanceof Error ? e.message : String(e);
+      return typeof code === "string" && typeof status === "number" && status >= 400 && status < 600
+        ? json({ error: code, message }, status)
+        : json({ error: "no-host", message: `${host.id} didn't answer: ${message}` }, 503);
+    }
+    return json({ id, name, role: "owner", host: host.id, ...mark, url: await cloud.link(id) }, 201);
+  }
+  const res = await cloud.fetch(`/actors/${name}${home ? "?home" : ""}`, { method: "POST", headers, signal });
+  if (!res.ok) return res;
+  const made = (await res.json()) as { id: string; name: string; role: Role };
+  return json({ ...made, host: CLOUD, ...mark, url: await cloud.link(made.id) }, res.status);
 }

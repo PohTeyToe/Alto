@@ -541,56 +541,6 @@ a.ghost:hover {
   line-height: 16px;
 }
 
-/* Reordering. The dragged item follows the pointer with no transition;
-   the others slide into their preview slots. */
-
-.app-grid > li {
-  position: relative;
-}
-
-.app-grid.reordering > li {
-  transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.app-grid.reordering > li.is-dragging {
-  z-index: 2;
-  transition: none;
-}
-
-.app-grid.reordering > li.is-settling {
-  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-/* Everything else steps back a little while one icon is up. */
-.app-grid.reordering > li:not(.is-dragging) .icon-tile {
-  transform: scale(0.94);
-  filter: saturate(0.85);
-}
-
-.app-grid.reordering > li:not(.is-dragging) .app-label {
-  color: var(--muted);
-}
-
-.app-grid > li.is-lifted .icon-tile,
-.app-grid > li.is-dragging .icon-tile,
-.app-icon.is-moving .icon-tile {
-  transform: scale(1.08);
-  box-shadow: 0 10px 28px rgb(0 0 0 / 0.22);
-}
-
-.app-grid > li.is-dragging .app-label {
-  opacity: 0;
-}
-
-.app-grid > li.is-settling .icon-tile {
-  transform: none;
-  box-shadow: none;
-}
-
-.app-grid.reordering .app-label {
-  transition: opacity 0.12s ease, color 0.12s ease;
-}
-
 .app-reordering,
 .app-reordering * {
   cursor: grabbing !important;
@@ -1390,7 +1340,7 @@ button.ghost.danger:hover {
   text-align: center;
 }
 
-/* --- Files: launchers, folders, Recent (src/lib/grains.ts) */
+/* --- Files on Home, and Apps (src/lib/files.ts) */
 
 button.app-icon {
   height: auto;
@@ -1402,125 +1352,100 @@ button.app-icon {
   cursor: pointer;
 }
 
-/* A folder: up to four of its apps, small, on a plain tile. */
-.folder-tile {
-  --mini: calc(var(--icon, 72px) * 0.34);
-  display: grid;
-  grid-template-columns: repeat(2, var(--mini));
-  grid-auto-rows: var(--mini);
-  gap: calc(var(--icon, 72px) * 0.07);
-  place-content: center;
-  background: var(--subtle);
-}
-.folder-tile .icon-tile {
-  --icon: var(--mini);
-  border-radius: 24%;
-}
-.folder-tile .icon-tile.monogram {
-  font-size: calc(var(--mini) * 0.46);
-}
-
-/* Held over another icon: dropping makes or fills a folder. */
-.app-grid > li.is-drop-target .icon-tile {
-  transform: scale(1.12);
-  box-shadow:
-    0 0 0 2px var(--bg),
-    0 0 0 4px var(--muted);
-  filter: none;
-}
-/* Dragged out of a folder's sheet. */
-.app-grid > li.is-leaving .icon-tile {
-  opacity: 0.7;
-}
-
-.recent.after-grid {
-  margin-top: 40px;
-  padding-top: 24px;
-  border-top: 1px solid var(--border);
-}
-.recent h2 {
+.home-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin: 0 0 8px;
+}
+.home-head h2 {
+  margin: 0;
   font-size: 12px;
   font-weight: 500;
   color: var(--muted);
 }
-.recent ul {
+.home-apps {
+  gap: 6px;
+  font-size: 12px;
+}
+.files {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.recent-row {
+.file-row {
   display: flex;
   align-items: center;
   gap: 4px;
   border-radius: 8px;
 }
-.recent-row:hover {
+.file-row:hover {
   background: var(--subtle);
 }
-.recent-open {
+button.file-row-open {
   --icon: 32px;
   flex: 1;
   min-width: 0;
+  height: auto;
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 12px;
   padding: 6px 8px;
+  border: none;
+  background: none;
   color: var(--fg);
-  text-decoration: none;
+  font: inherit;
+  font-weight: 400;
+  text-align: left;
   border-radius: 8px;
   outline: none;
+  cursor: pointer;
 }
-.recent-open:focus-visible {
+.file-row-open:focus-visible {
   box-shadow: 0 0 0 2px var(--muted);
 }
-.recent-open .icon-tile {
+.file-row-open .icon-tile {
   border-radius: 24%;
 }
-.recent-open .icon-tile.monogram {
+.file-row-open .icon-tile.monogram {
   font-size: 14px;
 }
-.recent-text {
+.file-row-text {
   min-width: 0;
   display: grid;
 }
-.recent-title,
-.recent-meta {
+.file-row-title,
+.file-row-meta {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.recent-title {
+.file-row-title {
   font-size: 13px;
   font-weight: 500;
 }
-.recent-meta {
+.file-row-meta {
   font-size: 12px;
   color: var(--muted);
 }
-.recent-add {
-  flex: none;
-  font-size: 12px;
-}
-.recent-more {
+.file-row-more {
   flex: none;
   width: 28px;
   justify-content: center;
   padding: 0;
   margin-right: 4px;
 }
-.recent-all {
-  margin-top: 4px;
-  font-size: 12px;
+.apps-sheet {
+  width: min(520px, calc(100vw - 32px));
 }
-@media (hover: hover) {
-  .recent-add {
-    opacity: 0;
-  }
-  .recent-row:hover .recent-add,
-  .recent-add:focus-visible {
-    opacity: 1;
-  }
+.apps-sheet h2 {
+  margin-bottom: 16px;
+}
+.apps-sheet .app-grid {
+  --icon: 60px;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 20px 4px;
 }
 
 /* Sheets: an app's files, a folder, the folder picker, confirms. */

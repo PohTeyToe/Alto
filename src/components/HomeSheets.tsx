@@ -1,13 +1,11 @@
-// Home's menus and sheets: an app's launcher (its files, and New), a
-// folder, the folder picker and a confirm dialog. Native <dialog>s, styled
-// like App info.
+// Home's menus and sheets: Apps, an app's files (with New) and a confirm
+// dialog. Native <dialog>s, styled like App info.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AppIcon } from "./AppIcon";
 import { useTabInfo } from "../lib/tabs";
-import { useReorder } from "./useReorder";
 import { publisherLabel, type AppSummary } from "../lib/apps";
-import { grainTitle, moveOutOfFolder, renameFolder, setFolderApps, type Grain, type HomeEntry } from "../lib/grains";
+import { hostLabel, type HomeFile } from "../lib/files";
 
 /** Asks Home to show "Open by URL" (appOS's menu sends it). */
 export const OPEN_URL = "appos:open-url";
@@ -89,21 +87,68 @@ function useSheet(onClose: () => void) {
   };
 }
 
-/** An app's launcher: its files, newest first, and New. */
+/** One app shown in Apps: its icon and name, opened by a click; its menu by the button or a right-click. */
+export interface AppsItem {
+  key: string;
+  name: string;
+  icon?: string;
+  appKey: string;
+  open: () => void;
+  menu?: (x: number, y: number) => void;
+}
+
+/** Apps: every app here, the built-ins and the App Store. Opening one follows the home rule (src/lib/files.ts). */
+export function AppsSheet({ items, onClose }: { items: AppsItem[]; onClose: () => void }) {
+  const sheet = useSheet(onClose);
+  return (
+    <dialog {...sheet} className="app-info sheet apps-sheet" aria-labelledby="apps-title">
+      <h2 id="apps-title">Apps</h2>
+      {items.length === 0 ? (
+        <p className="sheet-empty">No apps yet. Drag an app file here.</p>
+      ) : (
+        <ul className="app-grid" aria-label="Apps">
+          {items.map((a) => (
+            <li key={a.key} data-id={a.key}>
+              <button
+                type="button"
+                className="app-icon"
+                onClick={a.open}
+                onContextMenu={(e) => {
+                  if (!a.menu) return;
+                  e.preventDefault();
+                  const r = e.currentTarget.getBoundingClientRect();
+                  a.menu(e.clientX || r.left + r.width / 2, e.clientY || r.bottom);
+                }}
+              >
+                <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />
+                <span className="app-label">{a.name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form method="dialog" className="app-info-actions">
+        <button className="ghost">Done</button>
+      </form>
+    </dialog>
+  );
+}
+
+/** An app's files, newest first, and New. */
 export function LauncherSheet({
   app,
-  grains,
+  files,
   onClose,
   onOpen,
   onNew,
   onDelete,
 }: {
   app: AppSummary;
-  grains: Grain[];
+  files: HomeFile[];
   onClose: () => void;
-  onOpen: (g: Grain) => void;
+  onOpen: (f: HomeFile) => void;
   onNew: () => void;
-  onDelete: (g: Grain) => void;
+  onDelete: (f: HomeFile) => void;
 }) {
   const sheet = useSheet(onClose);
   const publisher = publisherLabel(app);
@@ -116,24 +161,23 @@ export function LauncherSheet({
           <p className={`app-publisher${publisher.verified ? " verified" : ""}`}>{publisher.text}</p>
         </div>
       </div>
-      {grains.length === 0 ? (
+      {files.length === 0 ? (
         <p className="sheet-empty">No files yet.</p>
       ) : (
         <ul className="file-list" aria-label={`${app.name} files`}>
-          {grains.map((g) => (
-            <li key={g.id}>
-              <button className="file-open" onClick={() => onOpen(g)}>
-                <span className="file-title">{grainTitle(g, app)}</span>
-                <span className="file-meta">
-                  {g.kind === "cloud" || g.live ? "Shared" : "On this device"}
-                  {!g.kept && " · Recent"}
-                </span>
+          {files.map((f) => (
+            <li key={f.key}>
+              <button className="file-open" onClick={() => onOpen(f)}>
+                <span className="file-title">{f.title}</span>
+                <span className="file-meta">{hostLabel(f.host)}</span>
               </button>
-              <button className="ghost file-delete" aria-label={`Delete ${grainTitle(g, app)}`} onClick={() => onDelete(g)}>
-                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
-                  <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-                </svg>
-              </button>
+              {f.grain && (
+                <button className="ghost file-delete" aria-label={`Delete ${f.title}`} onClick={() => onDelete(f)}>
+                  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
+                    <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+                  </svg>
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -207,142 +251,6 @@ function BuiltinRow({ id, label, fallback, onOpen }: { id: string; label?: strin
         <span className="file-meta">Open</span>
       </button>
     </li>
-  );
-}
-
-type Folder = Extract<HomeEntry, { type: "folder" }>;
-
-/**
- * A folder: its apps, a name to edit, drag to reorder, drag out of the
- * sheet to put an app back on Home.
- */
-export function FolderSheet({
-  folder,
-  apps,
-  rename = false,
-  onClose,
-  onOpenApp,
-  onMenu,
-  onError,
-}: {
-  folder: Folder;
-  apps: AppSummary[];
-  rename?: boolean;
-  onClose: () => void;
-  onOpenApp: (appId: string) => void;
-  onMenu: (app: AppSummary, x: number, y: number) => void;
-  onError: (e: unknown) => void;
-}) {
-  const sheet = useSheet(onClose);
-  const [name, setName] = useState(folder.name);
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (rename) input.current?.select();
-  }, [rename]);
-  const save = () => {
-    if (name.trim() !== folder.name) void renameFolder(folder.id, name).catch(onError);
-  };
-  const reorder = useReorder<AppSummary>({
-    items: apps,
-    getId: (a) => a.id,
-    onLift: (a, x, y) => onMenu(a, x, y),
-    onDragStart: () => {},
-    onReorder: (next) => void setFolderApps(folder.id, next.map((a) => a.id)).catch(onError),
-    outside: () => sheet.ref.current,
-    onDropOutside: (a) => {
-      // The last app out closes the folder (it's gone).
-      if (apps.length <= 1) sheet.ref.current?.close();
-      void moveOutOfFolder(a.id).catch(onError);
-    },
-  });
-  return (
-    <dialog {...sheet} className="app-info sheet folder" aria-label={folder.name}>
-      <input
-        ref={input}
-        className="folder-name"
-        aria-label="Folder name"
-        value={name}
-        maxLength={60}
-        onChange={(e) => setName(e.target.value)}
-        onBlur={save}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            save();
-            input.current?.blur();
-          }
-        }}
-      />
-      <ul className="app-grid folder-grid" ref={reorder.gridRef}>
-        {apps.map((app) => (
-          <li key={app.id} data-id={app.id}>
-            <a
-              href={`/apps/${app.id}`}
-              className="app-icon"
-              draggable={false}
-              onDragStart={(e) => e.preventDefault()}
-              onPointerDown={(e) => reorder.onPointerDown(app.id, e)}
-              onClick={(e) => {
-                e.preventDefault();
-                if (reorder.consumeClick()) return;
-                onOpenApp(app.id);
-              }}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                if (reorder.touchActive()) return;
-                const r = e.currentTarget.getBoundingClientRect();
-                onMenu(app, e.clientX || r.left + r.width / 2, e.clientY || r.bottom);
-              }}
-            >
-              <AppIcon name={app.name} icon={app.icon} appKey={app.key} />
-              <span className="app-label">{app.name}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-      <p className="sheet-hint">Drag an app out to put it back on Home.</p>
-    </dialog>
-  );
-}
-
-/** Where to move an app: one of the folders, or a new one. */
-export function FolderPicker({
-  folders,
-  onClose,
-  onPick,
-}: {
-  folders: Folder[];
-  onClose: () => void;
-  onPick: (folderId: string | undefined, name?: string) => void;
-}) {
-  const sheet = useSheet(onClose);
-  const [name, setName] = useState("");
-  return (
-    <dialog {...sheet} className="app-info sheet picker" aria-labelledby="picker-title">
-      <h2 id="picker-title">Move to folder</h2>
-      {folders.length > 0 && (
-        <ul className="file-list">
-          {folders.map((f) => (
-            <li key={f.id}>
-              <button className="file-open" onClick={() => onPick(f.id)}>
-                <span className="file-title">{f.name}</span>
-                <span className="file-meta">{f.apps.length === 1 ? "1 app" : `${f.apps.length} apps`}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <form
-        className="picker-new"
-        onSubmit={(e) => {
-          e.preventDefault();
-          onPick(undefined, name.trim() || "Folder");
-        }}
-      >
-        <input aria-label="New folder name" placeholder="New folder" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
-        <button>Create</button>
-      </form>
-    </dialog>
   );
 }
 

@@ -11,7 +11,7 @@
 // for actors on other hosts there.
 import { CloudError, actorLink, appToken, bundleHash, ensureUploaded, loadAccount } from "./cloud";
 import { parseActorId } from "./actors/model";
-import { routeActor, type CloudSide } from "./actors/hosts";
+import { createActor, routeActor, type ActorEntry, type CloudSide } from "./actors/hosts";
 import { innerBundle } from "./swbn/integrity";
 import { readManifest } from "./swbn/manifest";
 
@@ -78,7 +78,8 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
     return fetch(url, { method, headers: h, body, credentials: "omit", cache: "no-store", redirect: "manual", signal });
   };
   try {
-    await ensureUploaded(app.did, app.bundle);
+    // Listing runs no code: no upload just to list (Home lists every app's actors).
+    if (!(method === "GET" && url.pathname === `${BASE}/actors`)) await ensureUploaded(app.did, app.bundle);
     const res = await go(false);
     // An expired or rotated token: once more with a new one.
     return res.status === 401 ? await go(true) : res;
@@ -113,6 +114,29 @@ function cloudSide(app: BackendApp): CloudSide {
     declared: async () => declaresActors(app.bundle),
     link: async (id) => actorLink(app.did, id, await bundleHash(app.bundle)),
   };
+}
+
+/** The app as the backend handle sees it. */
+export const backendApp = (app: { bundleId: string; version?: string; build?: number; bundle: ArrayBuffer }): BackendApp => ({
+  did: app.bundleId,
+  version: app.version,
+  build: app.build,
+  bundle: app.bundle,
+});
+
+/** The user's actors of this app on every host, as the app's appos.actors.list() sees them; [] when none answers. */
+export async function listActors(app: BackendApp): Promise<ActorEntry[]> {
+  const res = await routeActor(app, { method: "GET", path: "/actors", headers: new Headers() }, cloudSide(app)).catch(() => undefined);
+  if (!res?.ok) return [];
+  return ((await res.json()) as { actors: ActorEntry[] }).actors;
+}
+
+/** A new actor of this app on the default host, made by the shell (`home`: its home file there). Throws the host's refusal. */
+export async function newActor(app: BackendApp, name: string, { home = false } = {}): Promise<ActorEntry & { host: string }> {
+  const res = await createActor(app, name, cloudSide(app), { home });
+  const body = (await res.json().catch(() => null)) as (ActorEntry & { host: string; error?: string; message?: string }) | null;
+  if (!res.ok || !body) throw new CloudError(body?.error ?? "error", body?.message ?? `The host answered ${res.status}.`);
+  return body;
 }
 
 /**

@@ -1,19 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { AppIcon } from "../components/AppIcon";
-import { installFromUrl, listApps, onAppsChanged, putOnHome, type AppSummary } from "../lib/apps";
+import { installFromUrl, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { loadCatalog, type CatalogApp } from "../lib/catalog";
-import { getHome, listGrains, onGrainsChanged, sortRecent, type Grain, type HomeEntry } from "../lib/grains";
+import { openApp } from "../lib/files";
 import { markOpenStart } from "../lib/sandbox";
 import { setTabInfo } from "../lib/tabs";
 import { drawNextWindow } from "../canvas/Launcher";
 import "./store.css";
 
-interface Local {
-  apps: AppSummary[];
-  home: HomeEntry[];
-  grains: Grain[];
-}
 
 function omit<T>(o: Record<string, T>, key: string): Record<string, T> {
   const next = { ...o };
@@ -21,18 +16,16 @@ function omit<T>(o: Record<string, T>, key: string): Record<string, T> {
   return next;
 }
 
-const onHome = (home: HomeEntry[], appId: string) =>
-  home.some((e) => (e.type === "app" ? e.id === appId : e.type === "folder" && e.apps.includes(appId)));
 
 /**
- * The built-in App Store: the apps in public/apps/catalog.json. "Add to Home"
- * installs the signed bundle like any app (verified, with its update feed)
- * and puts its launcher on Home; apps already there show Open.
+ * The built-in App Store: the apps in public/apps/catalog.json. "Get"
+ * installs the signed bundle like any app (verified, with its update feed);
+ * apps already here show Open, which opens them as Apps does.
  */
 export function StorePane({ id, active, windowed }: { id: string; active: boolean; windowed?: boolean }) {
   const [catalog, setCatalog] = useState<CatalogApp[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [local, setLocal] = useState<Local>({ apps: [], home: [], grains: [] });
+  const [apps, setApps] = useState<AppSummary[]>([]);
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [failed, setFailed] = useState<Record<string, string>>({});
   const navigate = useNavigate();
@@ -56,25 +49,22 @@ export function StorePane({ id, active, windowed }: { id: string; active: boolea
   useEffect(() => {
     let stale = false;
     const refresh = () =>
-      void Promise.all([listApps(), getHome(), listGrains()]).then(([apps, home, grains]) => {
-        if (!stale) setLocal({ apps, home, grains });
+      void listApps().then((list) => {
+        if (!stale) setApps(list);
       });
     refresh();
     const offApps = onAppsChanged(refresh);
-    const offGrains = onGrainsChanged(refresh);
     return () => {
       stale = true;
       offApps();
-      offGrains();
     };
   }, []);
 
-  async function add(c: CatalogApp, installed: AppSummary | undefined) {
+  async function add(c: CatalogApp) {
     setBusy((b) => ({ ...b, [c.id]: true }));
     setFailed((f) => omit(f, c.id));
     try {
-      if (installed) await putOnHome(installed);
-      else await installFromUrl(c.bundle);
+      await installFromUrl(c.bundle);
     } catch (e) {
       setFailed((f) => ({ ...f, [c.id]: e instanceof Error ? e.message : String(e) }));
     } finally {
@@ -82,12 +72,18 @@ export function StorePane({ id, active, windowed }: { id: string; active: boolea
     }
   }
 
-  function open(app: AppSummary) {
-    const g = sortRecent(local.grains.filter((x) => x.app === app.id))[0];
-    markOpenStart();
-    // On the canvas, the window opens where it is drawn.
-    drawNextWindow();
-    navigate(`/apps/${g?.id ?? app.id}`);
+  async function open(c: CatalogApp, app: AppSummary) {
+    setFailed((f) => omit(f, c.id));
+    try {
+      const id = await openApp(app.id);
+      markOpenStart();
+      // On the canvas, the window opens where it is drawn.
+      drawNextWindow();
+      // Several files: Home lists them.
+      navigate(id ? `/apps/${id}` : "/");
+    } catch (e) {
+      setFailed((f) => ({ ...f, [c.id]: e instanceof Error ? e.message : String(e) }));
+    }
   }
 
   return (
@@ -114,8 +110,7 @@ export function StorePane({ id, active, windowed }: { id: string; active: boolea
         ) : (
           <ul className="store-list" aria-label="Apps">
             {catalog.map((c) => {
-              const installed = local.apps.find((a) => a.bundleId === c.id);
-              const added = !!installed && onHome(local.home, installed.id);
+              const installed = apps.find((a) => a.bundleId === c.id);
               const adding = !!busy[c.id];
               return (
                 <li key={c.id} className="store-row" data-app={c.id}>
@@ -132,18 +127,13 @@ export function StorePane({ id, active, windowed }: { id: string; active: boolea
                       </span>
                     )}
                   </div>
-                  {added ? (
-                    <button className="store-get" aria-label={`Open ${c.name}`} onClick={() => open(installed)}>
+                  {installed ? (
+                    <button className="store-get" aria-label={`Open ${c.name}`} onClick={() => void open(c, installed)}>
                       Open
                     </button>
                   ) : (
-                    <button
-                      className="store-get primary"
-                      aria-label={`Add ${c.name} to Home`}
-                      disabled={adding}
-                      onClick={() => void add(c, installed)}
-                    >
-                      {adding ? "Adding…" : "Add to Home"}
+                    <button className="store-get primary" aria-label={`Get ${c.name}`} disabled={adding} onClick={() => void add(c)}>
+                      {adding ? "Getting…" : "Get"}
                     </button>
                   )}
                 </li>

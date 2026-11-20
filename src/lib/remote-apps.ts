@@ -4,7 +4,7 @@
 // serves the URL's server through its proxy.
 import { listApps, notifyAppsChanged, type InstalledApp } from "./apps";
 import { req, store } from "./db";
-import { createGrain, grainsOf, migrateToGrains, type Grain } from "./grains";
+import { createGrain, grainsOf, type Grain } from "./grains";
 import { normalizeAppUrl } from "./remote";
 import { sandboxOrigin } from "./sandbox";
 import { devUpdateOrigins } from "./swbn/updates";
@@ -32,7 +32,6 @@ export async function openRemoteApp(raw: string): Promise<Grain> {
     error?: string;
   };
   if (!res.ok || !info.name || !info.start) throw new Error(info.error ?? `Could not read ${base}.`);
-  await migrateToGrains();
   const existing = (await listApps()).find((a) => a.bundleId === base);
   const prev = existing ? ((await req((await store("readonly")).get(existing.id))) as InstalledApp | undefined) : undefined;
   const app: InstalledApp = {
@@ -52,5 +51,5 @@ export async function openRemoteApp(raw: string): Promise<Grain> {
   };
   await req((await store("readwrite")).put(app));
   notifyAppsChanged();
-  return (await grainsOf(app.id))[0] ?? (await createGrain(app, { from: "link", kept: false }));
+  return (await grainsOf(app.id))[0] ?? (await createGrain(app, { from: "link" }));
 }

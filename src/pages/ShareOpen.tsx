@@ -125,7 +125,7 @@ export async function appForLink(did: string, hint: string | undefined, link: st
     if (!bytes) throw new Error("This app could not be found: the link's build is not in the appOS cloud and its publisher lists none.");
     await inspect(did, bytes, origin);
     // Cached, not on Home: the grain below goes to Recent.
-    app = await installBundle(bytes, { kind: "url", value: link }, { home: false });
+    app = await installBundle(bytes, { kind: "url", value: link });
   }
   return app;
 }
@@ -160,9 +160,9 @@ export function ShareOpen() {
       // Otherwise the link names an actor (a share link, or a link for someone who holds a role).
       if (!fileLink && id && !parseActorId(id)) throw new Error("This link doesn't name a shared board.");
       const grain = fileLink
-        ? ((await findLinkGrain(app.id, fileLink)) ?? (await createGrain(app, { link: fileLink, from: "link", kept: false })))
+        ? ((await findLinkGrain(app.id, fileLink)) ?? (await createGrain(app, { link: fileLink, from: "link" })))
         : ((id ? await findActorGrain(app.id, id) : (await grainsOf(app.id))[0]) ??
-          (await createGrain(app, id ? { kind: "cloud", actor: id, from: "link", kept: false } : { from: "link", kept: false })));
+          (await createGrain(app, id ? { kind: "cloud", actor: id, from: "link" } : { from: "link" })));
       if (dead) return;
       if (fileLink && data) setStartPath(grain.id, dataStartPath(data));
       else if (key && id) setStartPath(grain.id, actorStartPath(id, key));

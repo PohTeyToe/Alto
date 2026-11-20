@@ -35,6 +35,8 @@
 //
 //   GET  /actors                  this app's actors there → { actors }
 //   POST /actors/<Class>          a new actor → 201 { id, name, role }
+//   POST /actors/<Class>?home     the app's home file: 201 when new, 200 after
+//                                 (GET /actors marks it home: true)
 //
 // Ids on this wire have no host part ("Board-<key>"); this client adds the
 // host's name for the app ("home.example.com-Board-<key>") and takes it off.
@@ -236,8 +238,8 @@ export class ActorHostClient implements ActorHost {
     return ref && actorId({ host: this.id, ...ref });
   }
 
-  async create(app: HostedApp, name: string): Promise<{ id: string }> {
-    const res = await this.#withBundle(app, "POST", `/actors/${name}`);
+  async create(app: HostedApp, name: string, { home = false }: { home?: boolean } = {}): Promise<{ id: string }> {
+    const res = await this.#withBundle(app, "POST", `/actors/${name}${home ? "?home" : ""}`);
     if (!res.ok) throw await errorOf(res);
     const id = this.#whole(((await res.json()) as { id?: unknown }).id);
     if (!id) throw new HostError("bad-actor", "The host sent no usable actor id.");

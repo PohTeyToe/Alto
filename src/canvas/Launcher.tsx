@@ -64,8 +64,8 @@ export const useLauncherOpen = () =>
     () => open,
   );
 
-/** The items arrow keys move between: Home's icons and Recent's rows. */
-const NAV = ".home .app-grid .app-icon, .home .recent-open";
+/** The items arrow keys move between: Home's files and its Apps button. */
+const NAV = ".home .home-apps, .home .file-row-open";
 
 export function Launcher() {
   const isOpen = useLauncherOpen();

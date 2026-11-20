@@ -38,7 +38,7 @@ export function FileOpen() {
       const where = `${window.location.origin}/f/${id}`;
       const app = await appForLink(info.app, info.hash ?? undefined, where);
       const grain =
-        (await findLiveGrain(app.id, id)) ?? (await createGrain(app, { live: { id, key }, from: "link", kept: false }));
+        (await findLiveGrain(app.id, id)) ?? (await createGrain(app, { live: { id, key }, from: "link" }));
       if (grain.live?.key !== key) await updateGrain(grain.id, { live: { id, key } });
       if (dead) return;
       launchLinks.set(grain.id, where);

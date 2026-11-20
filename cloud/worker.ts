@@ -236,6 +236,20 @@ export class AppStore extends DurableObject<Env> {
     // Who else holds a role in each actor, for appos.actors.list().
     sql.exec(`CREATE TABLE IF NOT EXISTS grants (class TEXT, name TEXT, user TEXT, role TEXT, PRIMARY KEY (class, name, user))`);
     sql.exec(`CREATE INDEX IF NOT EXISTS grants_user ON grants (user)`);
+    // Each user's home file of this app (01-spec/01-app-files.md, "Home files").
+    sql.exec(`CREATE TABLE IF NOT EXISTS homes (owner TEXT PRIMARY KEY, class TEXT, name TEXT)`);
+  }
+
+  /** The user's home file of this app, if it has one. */
+  homeOf(owner: string): { className: string; name: string } | null {
+    const r = this.ctx.storage.sql.exec(`SELECT class, name FROM homes WHERE owner = ?`, owner).toArray()[0];
+    return r ? { className: r.class as string, name: r.name as string } : null;
+  }
+
+  /** Marks an actor the user's home file, unless one is already; returns the one that is. */
+  setHome(owner: string, className: string, name: string): { className: string; name: string } {
+    this.ctx.storage.sql.exec(`INSERT OR IGNORE INTO homes (owner, class, name) VALUES (?, ?, ?)`, owner, className, name);
+    return this.homeOf(owner)!;
   }
 
   /** Records (or with role null, drops) a user's role in an actor. */
@@ -246,11 +260,13 @@ export class AppStore extends DurableObject<Env> {
   }
 
   /** The actors a user owns or holds a role in, newest owned first. */
-  actorsOf(user: string): { id: string; name: string; role: Role }[] {
+  actorsOf(user: string): { id: string; name: string; role: Role; home?: true }[] {
     const sql = this.ctx.storage.sql;
-    const out: { id: string; name: string; role: Role }[] = [];
+    const out: { id: string; name: string; role: Role; home?: true }[] = [];
+    const home = this.homeOf(user);
     for (const r of sql.exec(`SELECT class, name FROM rooms WHERE owner = ? ORDER BY rowid DESC`, user).toArray()) {
-      out.push({ id: actorId({ host: "cloud", name: r.class as string, key: r.name as string }), name: r.class as string, role: "owner" });
+      const isHome = !!home && home.className === r.class && home.name === r.name;
+      out.push({ id: actorId({ host: "cloud", name: r.class as string, key: r.name as string }), name: r.class as string, role: "owner", ...(isHome && { home: true as const }) });
     }
     for (const r of sql.exec(`SELECT class, name, role FROM grants WHERE user = ? ORDER BY rowid DESC`, user).toArray()) {
       out.push({ id: actorId({ host: "cloud", name: r.class as string, key: r.name as string }), name: r.class as string, role: r.role as Role });
@@ -1068,6 +1084,11 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       if (!record.backend.classes.includes(target.className)) {
         return fail("no-class", `This app declares no actor ${target.className}.`, 404);
       }
+      // ?home: the user's home file of this app, the one there is or a new one (marked once it exists).
+      if (url.searchParams.has("home")) {
+        const home = await this.ctx.exports.AppStore.getByName(claims.aud).homeOf(claims.sub);
+        if (home) return json({ id: actorId({ host: "cloud", name: home.className, key: home.name }), name: home.className, role: "owner", home: true });
+      }
       instance = { kind: "actor", className: target.className, name: toB64(crypto.getRandomValues(new Uint8Array(16))), call: "_create", path: "/" };
     } else instance = target;
     const call: Call = {
@@ -1098,6 +1119,12 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const res: Response = await stub.fetch(
       new Request(url, { method: request.method, headers, body: request.body, redirect: "manual" }),
     );
+    if (target.kind === "create" && url.searchParams.has("home") && res.status === 201) {
+      // Two first opens at once: the one marked first is the home file.
+      const home = await this.ctx.exports.AppStore.getByName(claims.aud).setHome(claims.sub, instance.className, instance.name);
+      const status = home.name === instance.name ? 201 : 200;
+      return json({ id: actorId({ host: "cloud", name: home.className, key: home.name }), name: home.className, role: "owner", home: true }, status);
+    }
     if (res.status === 101 && res.webSocket) {
       const offered = (request.headers.get("sec-websocket-protocol") ?? "").split(",").map((s) => s.trim());
       const h = new Headers(res.headers);
