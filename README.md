@@ -9,19 +9,19 @@ and identity before storing a bundle, and a service worker at
 are in `src/lib/swbn/identity.ts` and the Docs app's "Signing and identity"
 page (`apps/docs/content/02-signing.md`).
 
-There is no install step. Home holds files (grains: one instance of an app,
-local or a shared actor) in launchers and folders; links and opened files run
-at once and land in Recent (`src/lib/grains.ts`, `docs/backend.md`
-"Files").
+There is no install step. Home shows files, not apps: every actor on every
+host the shell is signed in to, and files on this device, in one list
+(`src/lib/files.ts`, `docs/backend.md` "Files"). Apps are behind Apps; an
+app with `appos.home` opens its home file.
 
-The App Store (`src/store`) is built in, pinned on Home for members of the
+The App Store (`src/store`) is built in, in Apps for members of the
 assistant-ui organization (the `orgs` claim by slug, or accounts staff;
 `dashboard/store.ts`). The hosted worker answers the catalog and store-only
 app folders (`public/apps/riff/`) with 401 signed out and 403 to anyone
 else, and Home shows the store only when the catalog loads. Docs and Draw
 stay public, so their install links and feeds keep working for everyone. It
 lists `public/apps/catalog.json` (DID, name, one line, icon, publisher, feed,
-bundle; URLs relative to the catalog). "Add to Home" runs the normal install
+bundle; URLs relative to the catalog). "Get" runs the normal install
 (`installFromUrl`), so the app is verified against its DID and follows its
 manifest's feed. Each `bundle` must be its feed's newest build
 (`tests/unit/catalog.test.ts`).
@@ -231,7 +231,7 @@ like any app.
 appOS is a PWA. iPhone: open it in Safari, Share, Add to Home Screen (it
 then gets persistent storage). Desktop Chrome or Edge: the install icon in
 the address bar, or Install appOS in the appOS menu (click the appOS tab on Home). Installed on Chromium, it opens
-`.swbn`/`.wbn` files (`file_handlers`): they run, and land in Recent.
+`.swbn`/`.wbn` files (`file_handlers`): they run.
 
 - `public/manifest.webmanifest`, icons in `public/icons/` (redraw with
   `node scripts/icons.ts`), iOS meta tags in `index.html`.

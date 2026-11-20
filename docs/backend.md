@@ -259,8 +259,8 @@ resolves the bundle in this order. Every bundle is fully verified
    service entry, highest version.
 
 The actor becomes a cloud grain (a file) on this device, or reuses the one
-it has for that actor, and opens in a tab. It lands in Recent on Home; "Add
-to Home" keeps it in the app's launcher. There is no install sheet: the
+it has for that actor, and opens in a tab. It is on Home from then on.
+There is no install sheet: the
 tab's tooltip and App info show the publisher, and the backend can only
 reach the hosts its signed manifest lists.
 
@@ -270,43 +270,42 @@ sessionStorage across the redirect).
 
 ## Files (grains)
 
-A grain is one instance of an app: local to a device, or a shared actor. It
-references the app's code, the verified bundle the dashboard caches. Home
-is a collection of launchers (one per app, listing its grains, with New)
-and folders; grains opened from links and files sit in Recent
-(`src/lib/grains.ts`, `src/pages/Dashboard.tsx`).
+A grain is this device's record of a file: one instance of an app, local
+to the device, or an actor on any host. It references the app's code, the
+verified bundle the dashboard caches. Home lists every file: the actors
+each host lists for each app (`appos.actors.list` across hosts) and the
+grains, newest first (`src/lib/files.ts`, `src/pages/Dashboard.tsx`).
+Opening an actor makes its grain the first time. Apps are behind Apps.
 
 - **Store:** the dashboard's IndexedDB `grains` (v4): `{ id, app, did,
-  kind, actor?, link?, title?, from, primary?, kept, createdAt, openedAt? }`.
-  Home's layout is `home-layout` in `meta`: app launchers and folders.
+  kind, actor?, link?, live?, title?, from, primary?, createdAt, openedAt? }`.
+- **Home files:** an app with `appos.home` opens its home file on the
+  default host (`POST /actors/<Class>?home`, made once; the cloud keeps it
+  in AppStore's `homes` table), else another host's.
 - **Origins:** every grain of an app runs on the app's origin,
   `label(DID)`, so the cloud's token and origin rules are unchanged. Local
   grains share that origin's storage; the SDK tells the app which grain it
   runs (`appos.grain()`) so it can keep them apart. A cloud grain's actor is
   `grain.actor`.
-- **New:** a local grain. From inside an app: `appos.newGrain()`. An app
-  that wants it shared creates an actor.
+- **New** (on Home): an actor on the default host when the app declares
+  actors, else a local grain. From inside an app, `appos.newGrain()` makes
+  a local grain.
 - **Live files:** a local grain with `live: { id, key }` keeps its data in
   the cloud and syncs it with everyone who has its link (see "Live files"
-  below). Home shows it as Shared.
+  below).
 - **File links (old):** `/a/<app DID>/<name>#d=<data>` (base64url, up to
   256 KB) opens this device's local grain for that link (`link: <name>`),
-  made on first open in Recent, and lands the app on `/#appos-data=<data>`,
+  made on first open, and lands the app on `/#appos-data=<data>`,
   which the SDK hands over once (`appos.launchData()`). Reopening the link
   reopens the same grain; the app fills it only when it's new. Links shared
   before live files keep opening; Markdown makes live files now.
-- **Migration** (once per device): every installed app becomes a launcher
-  with one grain whose id is the app's id and which is `primary` (it owns
-  the origin's data from before grains). Tabs, `/apps/<id>` links and data
-  stay. Apps that were open only from a link go to Recent.
 - **Deleting:** a confirm, then the grain goes. A local grain that was the
   app's last erases the origin's storage (boot page `appos:erase`: local
   and session storage, IndexedDB, caches, OPFS, cookies, and the sandbox's
   copy of the bundle). One of several is reported to the app at its next
   launch (`appos.onGrainRemoved`). A cloud grain leaves the device; the
   actor and its data stay for its members (actors aren't deleted yet).
-- **Garbage collection:** app code that no grain and no launcher references
-  is removed from the dashboard's cache.
+- **Remove** (an app, in Apps): its grains, their data and its code.
 
 ## Live files
 
@@ -544,7 +543,7 @@ These run in CI under `wrangler dev`, against a mock accounts issuer.
 - a second tab in sync;
 - a share link opened signed out and without installing, then sign-in,
   join and live strokes both ways;
-- the link opens as a grain in Recent, without a sheet; Add to Home;
+- the link opens as a file on Home, without a sheet;
 - "New board" makes a new file and tab, with a new cloud actor;
 - a wrong `#k`, and a bad or unknown build hash.
 
