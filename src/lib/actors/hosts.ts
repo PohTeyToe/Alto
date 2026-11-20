@@ -140,7 +140,13 @@ export async function routeActor(app: HostedApp, req: ActorHostRequest, cloud: C
 
   const one = /^\/actor\/([^/?]+)(\/.*)?$/.exec(pathname);
   if (one) {
-    const ref = parseActorId(one[1]);
+    // An app may percent-encode the id as a path segment (a host's port: "localhost%3A8787-Board-x").
+    let ref;
+    try {
+      ref = parseActorId(decodeURIComponent(one[1]));
+    } catch {
+      ref = undefined;
+    }
     if (!ref) return json({ error: "bad-actor", message: "Not an actor id." }, 404);
     if (ref.host === CLOUD) return undefined;
     const host = hosts.get(ref.host);

@@ -221,6 +221,19 @@ describe("the shell's actor router", () => {
     expect(c.calls).toEqual([]);
   });
 
+  it("takes an id the app percent-encoded (a host with a port)", async () => {
+    const local = host("localhost:8787");
+    const off = registerActorHost(local);
+    try {
+      const res = (await routeActor(app, req("GET", `/actor/${encodeURIComponent("localhost:8787-Board-h1")}/api/x?y=1`), cloud()))!;
+      expect(res.status).toBe(200);
+      expect(local.seen).toEqual(["GET h1 /api/x?y=1"]);
+      expect((await routeActor(app, req("GET", "/actor/%E0%A4%A/_info"), cloud()))!.status).toBe(404);
+    } finally {
+      off();
+    }
+  });
+
   it("refuses to register the cloud's name or odd ids", () => {
     expect(() => registerActorHost(host("cloud"))).toThrow();
     expect(() => registerActorHost(host("Home.example.com"))).toThrow();
