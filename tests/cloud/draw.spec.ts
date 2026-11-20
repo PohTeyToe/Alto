@@ -124,7 +124,9 @@ test("Alice signs in, installs Draw, draws; a second tab sees the same board", a
   if (process.env.SCREENSHOT_DIR) await a1.screenshot({ path: join(process.env.SCREENSHOT_DIR, "menu-signed-in.png") });
   await a1.keyboard.press("Escape");
   await dropFile(a1, "draw.swbn", swbn);
-  await clickApp(a1, "Draw");
+  // A new board (the cloud keeps Alice's boards from other runs).
+  await clickApp(a1, "Draw", { button: "right" });
+  await a1.getByRole("menu", { name: "Draw" }).getByRole("menuitem", { name: "New" }).click();
   await expect(frame(a1).getByTestId("status")).toHaveText("connected", { timeout: 20_000 });
   await stroke(a1);
   await expect.poll(() => strokes(a1)).toBe(1);
@@ -193,8 +195,9 @@ test("Bob, signed out, opens a share link: it just runs; he signs in, joins and 
   await stroke(a1, 300);
   await expect.poll(() => strokes(b)).toBe(4);
 
-  // Its one file opens from Apps too: the same board.
-  await clickApp(b, "Draw");
+  // It opens from Home too, newest first: the same board.
+  await homeTab(b).click();
+  await b.locator(".home .file-row-open").first().click();
   await expect.poll(() => strokes(b), { timeout: 20_000 }).toBe(4);
 });
 
@@ -213,7 +216,8 @@ test("Bob's new board is a new file, his alone, in a cloud actor", async () => {
   // Apps lists Draw's two files.
   await clickApp(b, "Draw");
   const files = b.getByRole("dialog", { name: "Draw" }).getByRole("list", { name: "Draw files" });
-  await expect(files.getByRole("listitem")).toHaveCount(2);
+  // At least these two (the cloud keeps Bob's boards from other runs).
+  expect(await files.getByRole("listitem").count()).toBeGreaterThanOrEqual(2);
   await expect(files).toContainText("Draw 2");
   if (process.env.SCREENSHOT_DIR) await b.screenshot({ path: join(process.env.SCREENSHOT_DIR, "launcher-draw.png") });
   await b.keyboard.press("Escape");

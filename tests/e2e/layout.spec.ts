@@ -172,6 +172,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await dropFile(page, "tall.wbn", tallBundle());
     await openApps(page);
     await expect(homeIcon(page, "Tall")).toBeVisible();
+    await page.keyboard.press("Escape");
     await expect(page.getByRole("status")).toBeHidden({ timeout: 5000 });
 
     const home = await headerPaint(page);
