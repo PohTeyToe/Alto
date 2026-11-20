@@ -91,6 +91,22 @@ test("an opened file just runs and is on Home; Home's menu deletes it", async ({
   await page.getByRole("alertdialog", { name: "Delete Notes?" }).getByRole("button", { name: "Delete" }).click();
   await expect(rows(page)).toHaveCount(1);
   await expect(page.locator(".app-tabs .app-tab", { hasText: "Notes" })).toHaveCount(0);
+
+  // The Delete key on a file asks too; Cancel (the default) keeps it. A right-click is the menu.
+  await rows(page).first().locator(".file-row-open").press("Delete");
+  const confirm = page.getByRole("alertdialog", { name: "Delete Todo?" });
+  await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(confirm).toHaveCount(0);
+  await rows(page).first().locator(".file-row-open").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete…" }).click();
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirm).toHaveCount(0);
+  // Right after a Cancel, the key asks again.
+  await rows(page).first().locator(".file-row-open").press("Delete");
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await expect(rows(page)).toHaveCount(1);
 });
 
 test("removing an app deletes its files and their data on its origin", async ({ page }) => {

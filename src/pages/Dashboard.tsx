@@ -10,6 +10,7 @@ import {
   Menu,
   OPEN_URL,
   OpenUrlSheet,
+  TrashSheet,
   type AppsItem,
   type MenuItem,
 } from "../components/HomeSheets";
@@ -19,8 +20,24 @@ import { useStoreAccess } from "../lib/catalog";
 import { useAccount } from "../lib/cloud";
 import { onHostsChanged } from "../lib/actors/saved-hosts";
 import type { ActorEntry } from "../lib/actors/hosts";
-import { DEVICE, homeFiles, hostLabel, listAllActors, newFile, openApp, openHomeFile, type HomeFile } from "../lib/files";
-import { deleteGrain, listGrains, onGrainsChanged, removeAppWithFiles, type Grain } from "../lib/grains";
+import type { TrashEntry } from "../lib/backend";
+import {
+  deleteFile,
+  deleteKind,
+  homeFiles,
+  hostLabel,
+  listAllActors,
+  newFile,
+  openApp,
+  openHomeFile,
+  purgeFile,
+  restoreFile,
+  signedInTo,
+  trashFiles,
+  type HomeFile,
+  type TrashFile,
+} from "../lib/files";
+import { hiddenActors, listGrains, onGrainsChanged, removeAppWithFiles, type Grain } from "../lib/grains";
 import { eraseAppData, markOpenStart } from "../lib/sandbox";
 import { releaseLabel } from "../lib/swbn/release";
 import { useTabs } from "../lib/tabs";
@@ -41,8 +58,13 @@ type Sheet =
   | { kind: "launcher"; appId: string }
   | { kind: "info"; appId: string }
   | { kind: "open-url" }
+  | { kind: "trash" }
   | { kind: "builtin"; app: Builtin["key"] }
   | { kind: "confirm"; title: string; text: string; action: string; run: () => Promise<void> };
+
+const sheetKeys = new WeakMap<object, number>();
+let sheetCount = 0;
+const sheetKey = (s: object) => sheetKeys.get(s) ?? (sheetKeys.set(s, ++sheetCount), sheetCount);
 
 /** Built-in desktop apps (appOS Desktop only): shell UI, their tabs are their files. */
 interface Builtin {
@@ -76,12 +98,37 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
   const [apps, setApps] = useState<Map<string, AppSummary> | null>(null);
   const [grains, setGrains] = useState<Grain[]>([]);
   const [actors, setActors] = useState<Map<string, ActorEntry[]>>(new Map());
+  const [trash, setTrash] = useState<Map<string, TrashEntry[]>>(new Map());
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  /** A file's delete that its host refused: shown under its row, which stays. */
+  const [rowError, setRowError] = useState<{ key: string; message: string } | null>(null);
+  const [relist, setRelist] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ items: MenuItem[]; label: string; x: number; y: number } | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const closeMenu = useCallback(() => setMenu(null), []);
+  // A long press on a phone opens a file's menu, like a right-click; the click that ends it opens nothing.
+  const pressed = useRef(false);
+  const timer = useRef<number | undefined>(undefined);
+  const longPress = (open: (x: number, y: number) => void) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      pressed.current = false;
+      if (e.pointerType !== "touch") return;
+      const { clientX: x, clientY: y } = e;
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => {
+        pressed.current = true;
+        open(x, y);
+      }, 500);
+    },
+    onPointerUp: () => window.clearTimeout(timer.current),
+    onPointerCancel: () => window.clearTimeout(timer.current),
+    onPointerMove: (e: React.PointerEvent) => {
+      if (e.pointerType === "touch" && (Math.abs(e.movementX) > 4 || Math.abs(e.movementY) > 4)) window.clearTimeout(timer.current);
+    },
+  });
   const builtins = builtinApps();
   const tabs = useTabs();
   // The App Store: only for members of the assistant-ui organization.
@@ -92,11 +139,12 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
   useEffect(() => {
     let stale = false;
     const refresh = () =>
-      void Promise.all([listApps(), listGrains()]).then(
-        ([list, all]) => {
+      void Promise.all([listApps(), listGrains(), hiddenActors()]).then(
+        ([list, all, hide]) => {
           if (stale) return;
           setApps(new Map(list.map((a) => [a.id, a])));
           setGrains(all);
+          setHidden(hide);
         },
         (e: Error) => setError(e.message),
       );
@@ -115,7 +163,11 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
     let run = 0;
     const refresh = () => {
       const mine = ++run;
-      void listAllActors().then((m) => mine === run && setActors(m), () => {});
+      void listAllActors().then((m) => {
+        if (mine !== run) return;
+        setActors(m.actors);
+        setTrash(m.trash);
+      }, () => {});
     };
     refresh();
     const offApps = onAppsChanged(refresh);
@@ -125,9 +177,13 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
       offApps();
       offHosts();
     };
-  }, [account]);
+  }, [account, relist]);
 
-  const files = useMemo(() => homeFiles([...(apps?.values() ?? [])], grains, actors), [apps, grains, actors]);
+  const trashed = useMemo(() => trashFiles([...(apps?.values() ?? [])], trash), [apps, trash]);
+  const files = useMemo(
+    () => homeFiles([...(apps?.values() ?? [])], grains, actors, new Set([...hidden, ...trashed.map((t) => t.key)])),
+    [apps, grains, actors, hidden, trashed],
+  );
 
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
   const go = (grainId: string) => {
@@ -170,15 +226,68 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
     if (app) go(await newFile(app));
   }
 
-  function confirmDelete(f: HomeFile) {
-    const g = f.grain;
-    if (!g) return;
+  /** Deletes a file (after the confirm); a refusal shows under its row. */
+  const runDelete = (f: HomeFile) => async () => {
+    setRowError(null);
+    try {
+      await deleteFile(f, eraseAppData);
+    } catch (e) {
+      setRowError({ key: f.key, message: e instanceof Error ? e.message : String(e) });
+      return;
+    }
+    // Gone from its host: off Home now, and listed again.
+    if (f.actor) setActors((m) => new Map([...m].map(([k, l]) => [k, l.filter((e) => e.id !== f.actor)])));
+    setRelist((n) => n + 1);
+  };
+
+  /** Delete…: the one confirm, Cancel first. A shared file is only removed from this Home. */
+  async function confirmDelete(f: HomeFile) {
+    setRowError(null);
+    const kind = deleteKind(f);
+    if (kind === "remove") return void runDelete(f)();
+    if (!(await signedInTo(f.host))) return setRowError({ key: f.key, message: `Sign in to ${hostLabel(f.host)} to delete.` });
+    const home = f.home ? ` ${f.app.name} makes a new one the next time it opens.` : "";
+    const text = f.workspace
+      ? `Only the workspace goes. Its ${f.workspace.length} files stay on their hosts.`
+      : kind === "trash"
+        ? `It's deleted for good after 30 days. This removes it from ${hostLabel(f.host)} for everyone who has access.`
+        : f.actor
+          ? `This removes it from ${hostLabel(f.host)} for everyone who has access.`
+          : f.grain?.live
+            ? "It leaves this device. Anyone with its link can still open it."
+            : "Its data on this device is deleted. This can't be undone.";
     setSheet({
       kind: "confirm",
-      title: `Delete ${f.title}?`,
-      text: g.live ? "It leaves this device. Anyone with its link can still open it." : "Its data on this device is deleted. This can't be undone.",
-      action: "Delete",
-      run: () => deleteGrain(g.id, eraseAppData),
+      title: kind === "trash" ? `Move ${f.title} to Trash?` : `Delete ${f.title}?`,
+      text: text + home,
+      action: kind === "trash" ? "Move to Trash" : "Delete",
+      run: runDelete(f),
+    });
+  }
+
+  function fileMenu(f: HomeFile, x: number, y: number) {
+    const remove = deleteKind(f) === "remove";
+    setMenu({
+      label: f.title,
+      x,
+      y,
+      items: [
+        { label: "App info", run: () => setSheet({ kind: "info", appId: f.app.id }) },
+        { separator: true, label: remove ? "Remove from Home" : "Delete…", danger: !remove, run: () => void confirmDelete(f) },
+      ],
+    });
+  }
+
+  function confirmPurge(t: TrashFile) {
+    setSheet({
+      kind: "confirm",
+      title: `Delete ${t.title} now?`,
+      text: "It's deleted for good, for everyone who had access. This can't be undone.",
+      action: "Delete now",
+      run: async () => {
+        await purgeFile(t);
+        setRelist((n) => n + 1);
+      },
     });
   }
 
@@ -267,12 +376,19 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
       )}
       <div className="home-head">
         <h2 id="files-title">Files</h2>
-        <button type="button" className="ghost home-apps" aria-haspopup="dialog" onClick={() => setSheet({ kind: "apps" })}>
+        <span className="home-head-actions">
+          {trashed.length > 0 && (
+            <button type="button" className="ghost home-trash" aria-haspopup="dialog" onClick={() => setSheet({ kind: "trash" })}>
+              Trash
+            </button>
+          )}
+          <button type="button" className="ghost home-apps" aria-haspopup="dialog" onClick={() => setSheet({ kind: "apps" })}>
           <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
             {[3, 8, 13].flatMap((x) => [3, 8, 13].map((y) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.4" fill="currentColor" />))}
           </svg>
           Apps
         </button>
+        </span>
       </div>
       {/* A search finds apps too (the canvas launcher's "Search apps and files"). */}
       {q && appItems.length > 0 && (
@@ -296,7 +412,28 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
         <ul className="files" aria-labelledby="files-title">
           {shownFiles.map((f) => (
             <li key={f.key} className="file-row" data-file={f.key} data-host={f.host}>
-              <button className="file-row-open" onClick={() => void openHomeFile(f).then(go, fail)}>
+              <button
+                className="file-row-open"
+                onClick={(e) => {
+                  if (pressed.current) {
+                    pressed.current = false;
+                    e.preventDefault();
+                    return;
+                  }
+                  void openHomeFile(f).then(go, fail);
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  fileMenu(f, e.clientX, e.clientY);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Delete" || (e.key === "Backspace" && e.metaKey)) {
+                    e.preventDefault();
+                    void confirmDelete(f);
+                  }
+                }}
+                {...longPress((x, y) => fileMenu(f, x, y))}
+              >
                 <AppIcon name={f.app.name} icon={f.app.icon} appKey={f.app.key} />
                 <span className="file-row-text">
                   <span className="file-row-title">{f.title}</span>
@@ -310,17 +447,7 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
                 aria-label={`More for ${f.title}`}
                 onClick={(e) => {
                   const r = e.currentTarget.getBoundingClientRect();
-                  setMenu({
-                    label: f.title,
-                    x: r.right - 160,
-                    y: r.bottom + 4,
-                    items: [
-                      { label: "App info", run: () => setSheet({ kind: "info", appId: f.app.id }) },
-                      ...(f.grain && (f.host === DEVICE || f.grain.live)
-                        ? [{ separator: true, label: "Delete", danger: true, run: () => confirmDelete(f) }]
-                        : []),
-                    ],
-                  });
+                  fileMenu(f, r.right - 160, r.bottom + 4);
                 }}
               >
                 <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
@@ -329,6 +456,11 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
                   <circle cx="13" cy="8" r="1.5" fill="currentColor" />
                 </svg>
               </button>
+              {rowError?.key === f.key && (
+                <p className="error file-row-error" role="alert">
+                  {rowError.message}
+                </p>
+              )}
             </li>
           ))}
         </ul>
@@ -350,7 +482,10 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
             setSheet(null);
             void makeNew(launcherApp.id).catch(fail);
           }}
-          onDelete={(f) => confirmDelete(f)}
+          onDelete={(f) => {
+            setSheet(null);
+            void confirmDelete(f);
+          }}
         />
       )}
       {sheet?.kind === "builtin" &&
@@ -384,12 +519,28 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
           }}
         />
       )}
+      {sheet?.kind === "trash" && (
+        <TrashSheet
+          files={trashed}
+          onClose={() => setSheet(null)}
+          onRestore={async (t) => {
+            await restoreFile(t);
+            setRelist((n) => n + 1);
+          }}
+          onPurge={(t) => confirmPurge(t)}
+        />
+      )}
       {sheet?.kind === "confirm" && (
         <ConfirmDialog
+          // Each confirm is its own dialog: a closing one's late close event never closes the next.
+          key={sheetKey(sheet)}
           title={sheet.title}
           text={sheet.text}
           action={sheet.action}
-          onClose={() => setSheet(null)}
+          onClose={() => {
+            const mine = sheet;
+            setSheet((s) => (s === mine ? null : s));
+          }}
           onConfirm={() => {
             const run = sheet.run;
             setSheet(null);

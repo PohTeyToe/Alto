@@ -11,7 +11,13 @@ There is no install step. An app is code. What you open are files. Home shows yo
 - **Apps** (on Home) lists the apps you have. Open one and it opens on its home file, if it has one. Otherwise it opens its only file, or lists its files with **New**.
 - **Open** a share link, or a `.swbn` opened with appOS, and it just runs, in a tab. Its file is on Home from then on.
 - **Drag** a `.swbn` onto appOS to get the app. An unsigned `.wbn` works too: it is signed on this device and becomes an app of your own. From a URL: `/?install=<url-of-bundle>` (the URL must allow cross-origin requests).
-- **Delete** a file on this device and its data goes, after a confirm. Remove an app (in Apps) to delete its files on this device and its code. Actors stay on their hosts.
+- **Delete** a file: right-click it, long-press it on a phone, or press Delete on it. One confirm, Cancel first.
+  - A file you own on a host is deleted there, for everyone who has access. In the appOS cloud it goes to **Trash** for 30 days (Home → Trash: Restore, or Delete now), then for good. On other hosts it goes now.
+  - A file shared with you can't be deleted: **Remove from Home** hides it on this device. Opening it again brings it back.
+  - A file on this device goes with its data. A workspace goes alone: its files stay.
+  - A home file can be deleted. The app makes a new one the next time it opens.
+  - A host that refuses (not the owner, offline) leaves the file, with its error under it. A file on a host the shell isn't signed in to says "Sign in to <host> to delete".
+- Remove an app (in Apps) to delete its files on this device and its code. Actors stay on their hosts.
 - Later: folders.
 
 ### Home files

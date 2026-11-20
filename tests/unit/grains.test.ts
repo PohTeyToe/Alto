@@ -87,3 +87,16 @@ describe("workspaces", () => {
     expect((await g.grainsOf("a1")).length).toBe(1);
   });
 });
+
+describe("Remove from Home", () => {
+  it("hides a shared actor here and deletes its grains; opening it again brings it back", async () => {
+    await seed([app("a1")], ["a1"]);
+    const erase = vi.fn(async () => {});
+    await g.createGrain(app("a1"), { kind: "cloud", actor: "cloud-Board-s", from: "link" });
+    await g.hideActor("cloud-Board-s", erase);
+    expect([...(await g.hiddenActors())]).toEqual(["cloud-Board-s"]);
+    expect(await g.listGrains()).toEqual([]);
+    await g.createGrain(app("a1"), { kind: "cloud", actor: "cloud-Board-s", from: "link" });
+    expect([...(await g.hiddenActors())]).toEqual([]);
+  });
+});

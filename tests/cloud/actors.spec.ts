@@ -81,3 +81,67 @@ test("?home: the user's home file of the app, made once and the same one after; 
   expect(theirs.status).toBe(201);
   expect(theirs.body.id).not.toBe(first.body.id);
 });
+
+test("Delete: the owner moves an actor to Trash, restores it, or deletes it now; Trash empties after 30 days", async () => {
+  const app = await makeApp({ signer: await newSigner(), version: "1.0.0" });
+  const [a, b] = [`alice-${uniq()}`, `bob-${uniq()}`];
+  const alice = await Frame.open(await Shell.as(a), app, "1.0.0");
+  const bob = await Frame.open(await Shell.as(b), app, "1.0.0");
+  const post = (f: Frame, path: string, body: unknown = {}) => f.json(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const ids = () => alice.json("/actors").then((r) => (r.body.actors as { id: string }[]).map((x) => x.id));
+  const trash = () => alice.json("/trash").then((r) => r.body.actors as { id: string; title?: string; deleted: number }[]);
+
+  const home = (await alice.json("/actors/Probe?home", { method: "POST" })).body.id as string;
+  const plan = (await alice.json("/actors/Probe", { method: "POST" })).body.id as string;
+  const kept = (await alice.json("/actors/Probe", { method: "POST" })).body.id as string;
+  expect((await alice.rpc(`/actor/${plan}`, "identity")).status).toBe(200);
+  await post(alice, `/actor/${plan}/_members`, { user: b, role: "editor" });
+  expect((await bob.json("/actors")).body.actors.map((x: { id: string }) => x.id)).toEqual([plan]);
+
+  // Only the owner deletes: a shared person gets 403 and the file stays.
+  const refused = await post(bob, `/actor/${plan}/_delete`);
+  expect([refused.status, refused.body.error]).toEqual([403, "forbidden"]);
+  expect(await ids()).toContain(plan);
+
+  // Delete: off every list, unreachable, in its owner's Trash with its title.
+  const del = await post(alice, `/actor/${plan}/_delete`, { title: "Plan" });
+  expect(del.status).toBe(200);
+  expect(await ids()).not.toContain(plan);
+  expect((await bob.json("/actors")).body.actors).toEqual([]);
+  expect((await alice.rpc(`/actor/${plan}`, "identity")).error).toBe("no-actor");
+  expect((await bob.rpc(`/actor/${plan}`, "identity")).error).toBe("no-actor");
+  expect((await trash()).map((t) => [t.id, t.title])).toEqual([[plan, "Plan"]]);
+  expect((await bob.json("/trash")).body.actors).toEqual([]);
+  // Nobody else restores or purges it.
+  expect((await post(bob, `/actor/${plan}/_restore`)).status).toBe(404);
+  expect((await post(bob, `/actor/${plan}/_purge`)).status).toBe(404);
+
+  // Restore: back, for its members too.
+  expect((await post(alice, `/actor/${plan}/_restore`)).status).toBe(200);
+  expect(await ids()).toContain(plan);
+  expect((await bob.json("/actors")).body.actors.map((x: { id: string }) => x.id)).toEqual([plan]);
+  expect((await alice.rpc(`/actor/${plan}`, "identity")).status).toBe(200);
+  expect(await trash()).toEqual([]);
+
+  // A home file in Trash: the next open makes a new one.
+  await post(alice, `/actor/${home}/_delete`);
+  const next = await alice.json("/actors/Probe?home", { method: "POST" });
+  expect(next.status).toBe(201);
+  expect(next.body.id).not.toBe(home);
+
+  // Delete now: gone for good.
+  await post(alice, `/actor/${kept}/_delete`);
+  expect((await post(bob, `/actor/${kept}/_purge`)).status).toBe(404);
+  expect((await post(alice, `/actor/${kept}/_purge`)).status).toBe(200);
+  expect((await trash()).map((t) => t.id)).toEqual([home]);
+  expect((await alice.rpc(`/actor/${kept}`, "identity")).error).toBe("no-actor");
+
+  // The purge: nothing before 30 days, then the rest go for good.
+  const deleted = (await trash())[0].deleted;
+  const day = 86400_000;
+  expect((await alice.json(`/trash?now=${deleted + 29 * day}`, { method: "POST" })).body.purged).toBe(0);
+  expect((await alice.json(`/trash?now=${deleted + 30 * day}`, { method: "POST" })).body.purged).toBe(1);
+  expect(await trash()).toEqual([]);
+  expect((await post(alice, `/actor/${home}/_restore`)).body.error).toBe("no-actor");
+  expect(await ids()).toEqual(expect.arrayContaining([plan, next.body.id]));
+});

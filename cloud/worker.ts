@@ -61,7 +61,9 @@ import {
   applyGrant,
   grantsFrom,
   isGrantRole,
+  purgeAt,
   rolesOf,
+  trashExpired,
   type GrantRole,
   type Grants,
   type Role,
@@ -238,6 +240,74 @@ export class AppStore extends DurableObject<Env> {
     sql.exec(`CREATE INDEX IF NOT EXISTS grants_user ON grants (user)`);
     // Each user's home file of this app (01-spec/01-app-files.md, "Home files").
     sql.exec(`CREATE TABLE IF NOT EXISTS homes (owner TEXT PRIMARY KEY, class TEXT, name TEXT)`);
+    // Trash: when the owner deleted it (null: not deleted) and the title it had on Home.
+    for (const col of ["deleted INTEGER", "title TEXT"]) {
+      try {
+        sql.exec(`ALTER TABLE rooms ADD COLUMN ${col}`);
+      } catch {
+        // Added already.
+      }
+    }
+  }
+
+  /** Moves an owner's actor to Trash (its runner said so). No longer their home file: the next open makes a new one. */
+  async trash(app: string, className: string, name: string, owner: string, title: string | null, now: number) {
+    const sql = this.ctx.storage.sql;
+    this.ctx.storage.kv.put("did", app);
+    sql.exec(`UPDATE rooms SET deleted = ?, title = ? WHERE class = ? AND name = ? AND owner = ?`, now, title, className, name, owner);
+    sql.exec(`DELETE FROM homes WHERE owner = ? AND class = ? AND name = ?`, owner, className, name);
+    await this.#armPurge();
+  }
+
+  restore(className: string, name: string) {
+    this.ctx.storage.sql.exec(`UPDATE rooms SET deleted = NULL, title = NULL WHERE class = ? AND name = ?`, className, name);
+  }
+
+  /** Forgets an actor that is gone for good. */
+  forget(className: string, name: string) {
+    const sql = this.ctx.storage.sql;
+    for (const t of ["rooms", "grants", "homes"]) sql.exec(`DELETE FROM ${t} WHERE class = ? AND name = ?`, className, name);
+  }
+
+  /** An owner's Trash, newest first. */
+  trashOf(owner: string): { id: string; name: string; role: Role; title?: string; deleted: number }[] {
+    return this.ctx.storage.sql
+      .exec(`SELECT class, name, title, deleted FROM rooms WHERE owner = ? AND deleted IS NOT NULL ORDER BY deleted DESC`, owner)
+      .toArray()
+      .map((r) => ({
+        id: actorId({ host: "cloud", name: r.class as string, key: r.name as string }),
+        name: r.class as string,
+        role: "owner" as const,
+        ...(r.title ? { title: r.title as string } : {}),
+        deleted: r.deleted as number,
+      }));
+  }
+
+  /** Deletes for good every actor in Trash for 30 days at `now`; how many. */
+  async purge(now: number): Promise<number> {
+    const did = this.ctx.storage.kv.get<string>("did");
+    const rows = this.ctx.storage.sql.exec(`SELECT class, name, deleted FROM rooms WHERE deleted IS NOT NULL`).toArray();
+    let n = 0;
+    for (const r of rows) {
+      if (!did || !trashExpired(r.deleted as number, now)) continue;
+      const target: InstanceTarget = { kind: "actor", className: r.class as string, name: r.name as string, path: "/" };
+      await this.ctx.exports.AppRunner.getByName(instanceName(did, target)).platformPurge();
+      this.forget(target.className, target.name);
+      n++;
+    }
+    if (n) log("trash-purged", { app: did, n });
+    await this.#armPurge();
+    return n;
+  }
+
+  async #armPurge() {
+    const first = this.ctx.storage.sql.exec(`SELECT min(deleted) AS at FROM rooms WHERE deleted IS NOT NULL`).one().at as number | null;
+    if (first === null) await this.ctx.storage.deleteAlarm();
+    else await this.ctx.storage.setAlarm(purgeAt(first));
+  }
+
+  async alarm() {
+    await this.purge(Date.now());
   }
 
   /** The user's home file of this app, if it has one. */
@@ -264,11 +334,15 @@ export class AppStore extends DurableObject<Env> {
     const sql = this.ctx.storage.sql;
     const out: { id: string; name: string; role: Role; home?: true }[] = [];
     const home = this.homeOf(user);
-    for (const r of sql.exec(`SELECT class, name FROM rooms WHERE owner = ? ORDER BY rowid DESC`, user).toArray()) {
+    for (const r of sql.exec(`SELECT class, name FROM rooms WHERE owner = ? AND deleted IS NULL ORDER BY rowid DESC`, user).toArray()) {
       const isHome = !!home && home.className === r.class && home.name === r.name;
       out.push({ id: actorId({ host: "cloud", name: r.class as string, key: r.name as string }), name: r.class as string, role: "owner", ...(isHome && { home: true as const }) });
     }
-    for (const r of sql.exec(`SELECT class, name, role FROM grants WHERE user = ? ORDER BY rowid DESC`, user).toArray()) {
+    const granted = sql.exec(
+      `SELECT g.class, g.name, g.role FROM grants g JOIN rooms r ON r.class = g.class AND r.name = g.name WHERE g.user = ? AND r.deleted IS NULL ORDER BY g.rowid DESC`,
+      user,
+    );
+    for (const r of granted.toArray()) {
       out.push({ id: actorId({ host: "cloud", name: r.class as string, key: r.name as string }), name: r.class as string, role: r.role as Role });
     }
     return out;
@@ -389,7 +463,7 @@ export class AppStore extends DurableObject<Env> {
     const sql = this.ctx.storage.sql;
     const held = sql.exec(`SELECT owner FROM rooms WHERE class = ? AND name = ?`, className, name).toArray()[0];
     if (held) return held.owner === owner;
-    const n = sql.exec(`SELECT count(*) AS n FROM rooms WHERE owner = ?`, owner).one().n as number;
+    const n = sql.exec(`SELECT count(*) AS n FROM rooms WHERE owner = ? AND deleted IS NULL`, owner).one().n as number;
     if (n >= LIMITS.actorsPerUser) return false;
     sql.exec(`INSERT INTO rooms (class, name, owner) VALUES (?, ?, ?)`, className, name, owner);
     return true;
@@ -490,6 +564,8 @@ interface Meta {
   name: string;
   owner: string;
   created: number;
+  /** In Trash since then (the owner deleted it). */
+  deleted?: number;
 }
 
 interface Pending {
@@ -587,6 +663,12 @@ export class AppRunner extends DurableObject<Env> {
     if (target.call === "_create") {
       return json({ id: actorId({ host: "cloud", name: meta.className, key: meta.name }), name: meta.className, role: "owner" }, 201);
     }
+    // In Trash: only its owner reaches it, to restore it or delete it now.
+    const trashCall = target.call === "_delete" || target.call === "_restore" || target.call === "_purge";
+    if (meta.deleted !== undefined && !(isOwner && trashCall && target.call !== "_delete")) {
+      return fail("no-actor", "This file was deleted.", 404);
+    }
+    if (trashCall) return this.#trashCall(request, meta, target.call!, isOwner);
     if (target.call === "_join") return this.#join(request, user, isMember);
     if (!isMember) return fail("not-member", "You are not a member of this actor. Ask for a share link.", 403);
 
@@ -628,6 +710,55 @@ export class AppRunner extends DurableObject<Env> {
     headers.set("x-appos-user", user);
     headers.set("x-appos-roles", roles.join(","));
     return facet.fetch(new Request(url, { method: request.method, headers, body: request.body, redirect: "manual" }));
+  }
+
+  /** The shell's Delete, Restore and Delete now. Only the owner; shared people remove it from their Home instead. */
+  async #trashCall(request: Request, meta: Meta, call: string, isOwner: boolean): Promise<Response> {
+    if (request.method !== "POST") return fail("method", "POST.", 405);
+    if (!isOwner) return fail("forbidden", "Only the file's owner can delete it.", 403);
+    const store = this.#store(meta.app);
+    if (call === "_delete") {
+      const body = (await request.json().catch(() => null)) as { title?: unknown } | null;
+      const title = typeof body?.title === "string" && body.title.trim() ? body.title.trim().slice(0, 200) : null;
+      const deleted = Date.now();
+      this.#kv.put("meta", { ...meta, deleted });
+      // Its live connections end with it.
+      this.#stopFacet();
+      await store.trash(meta.app, meta.className, meta.name, meta.owner, title, deleted);
+      log("actor-trashed", { app: meta.app, class: meta.className });
+      return json({ deleted });
+    }
+    if (call === "_restore") {
+      const { deleted: _, ...rest } = meta;
+      this.#kv.put("meta", rest);
+      await store.restore(meta.className, meta.name);
+      return json({ restored: true });
+    }
+    await this.platformPurge();
+    await store.forget(meta.className, meta.name);
+    return json({ purged: true });
+  }
+
+  /** Deletes this actor and its data for good: Trash after 30 days, or Delete now. */
+  async platformPurge() {
+    this.#stopFacet();
+    try {
+      this.ctx.facets.delete("app");
+    } catch {
+      // It never ran.
+    }
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+  }
+
+  #stopFacet() {
+    try {
+      this.ctx.facets.abort("app", new Error("deleted"));
+    } catch {
+      // Not running.
+    }
+    this.#attached = false;
+    this.#facetHash = undefined;
   }
 
   #info(meta: Meta, user: string) {
@@ -1068,6 +1199,14 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (target.kind === "actors") {
       if (request.method !== "GET") return fail("method", "GET.", 405);
       return json({ actors: await this.ctx.exports.AppStore.getByName(claims.aud).actorsOf(claims.sub) });
+    }
+    if (target.kind === "trash") {
+      // Tests only: the 30-day purge, at a time the test names.
+      if (request.method === "POST" && this.env.APPOS_ENV === "test") {
+        return json({ purged: await this.ctx.exports.AppStore.getByName(claims.aud).purge(Number(url.searchParams.get("now") ?? Date.now())) });
+      }
+      if (request.method !== "GET") return fail("method", "GET.", 405);
+      return json({ actors: await this.ctx.exports.AppStore.getByName(claims.aud).trashOf(claims.sub) });
     }
     if (Number(request.headers.get("content-length")) > LIMITS.requestBytes) {
       return fail("too-big", "Request bodies are capped at 1 MB.", 413);

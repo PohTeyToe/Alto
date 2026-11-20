@@ -58,6 +58,7 @@ An actor host is a backend the shell is signed in to. Settings → Actor hosts l
 - **Any other host**, like nomOS on a Mac at `home.example.com`. Its name in ids is its URL's host. Its actors are the user's alone there and never touch the cloud.
 - The shell can be signed in to many hosts at once, each with its own token.
 - Not yet: live sockets to actors on other hosts, sharing them.
+- Later: Trash on other hosts. Their deletes are for good for now.
 - No separate places per host: Home and `list()` span them all.
 - Hosts on this device are optional, and not built yet. They'd come with a warning: no sharing, and the data goes with the device.
 
@@ -92,7 +93,16 @@ A host other than the cloud is its own OAuth authorization server. Any shell con
 - **Claims.** The host never trusts roles or users the shell or the app sends. Its actors' claims are `{ app, user, roles: ["owner"] }`: the DID the shell named, the host's own user.
 - **Code.** The host runs only code the app's signed bundle carries. It checks the bundle like the cloud does, under the DID the shell names, and keeps each app's actors apart.
 - **Sandbox.** Each actor has its own SQLite file and runs sandboxed: no network, no files but its own.
+- **Delete.** `POST /actor/<id>/_delete`, the shell's only (never an app's): the host deletes the actor and its data, or refuses (403 when the user doesn't own it). Then `GET /actors` no longer lists it, and a home file is made again on the next `?home`.
 - **Not yet on other hosts:** `schedule()`, `notify()`, alarms, streaming bodies.
+
+## Delete
+
+- Home deletes files, not apps: the calls below are the shell's. An app frame that sends them gets 403.
+- Only the owner deletes. Anyone else gets 403 `forbidden`.
+- `POST /actor/<id>/_delete` (`{ title? }`): in the cloud, the actor goes to Trash. Nobody reaches it, no list shows it, and it is no one's home file any more.
+- `GET /trash`: the owner's Trash, `[{ id, name, title?, deleted }]`. 30 days after `deleted` it goes for good.
+- `POST /actor/<id>/_restore` and `POST /actor/<id>/_purge` (Delete now): the owner's, on an actor in Trash.
 
 ## Claims
 

@@ -41,6 +41,8 @@
 // Ids on this wire have no host part ("Board-<key>"); this client adds the
 // host's name for the app ("home.example.com-Board-<key>") and takes it off.
 //   PUT  /bundles/<hash>          the signed bundle (.swbn); the host checks it
+//   POST /actor/<id>/_delete      the shell's Delete: gone with its data, or 403
+//                                 for a user who doesn't own it
 //   *    /actor/<id>/<rest>       one actor: _rpc, _info, or its fetch handler
 //
 // Requests for an app's actor code send x-appos-client-hash (the bundle's

@@ -5,7 +5,8 @@ import { createPortal } from "react-dom";
 import { AppIcon } from "./AppIcon";
 import { useTabInfo } from "../lib/tabs";
 import { publisherLabel, type AppSummary } from "../lib/apps";
-import { hostLabel, type HomeFile } from "../lib/files";
+import { deleteKind, hostLabel, type HomeFile, type TrashFile } from "../lib/files";
+import { daysLeft } from "../lib/actors/model";
 
 /** Asks Home to show "Open by URL" (appOS's menu sends it). */
 export const OPEN_URL = "appos:open-url";
@@ -175,7 +176,7 @@ export function LauncherSheet({
                 <span className="file-title">{f.title}</span>
                 <span className="file-meta">{hostLabel(f.host)}</span>
               </button>
-              {f.grain && (
+              {deleteKind(f) !== "remove" && (
                 <button className="ghost file-delete" aria-label={`Delete ${f.title}`} onClick={() => onDelete(f)}>
                   <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
                     <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
@@ -255,6 +256,61 @@ function BuiltinRow({ id, label, fallback, onOpen }: { id: string; label?: strin
         <span className="file-meta">Open</span>
       </button>
     </li>
+  );
+}
+
+/** Trash: the cloud files the user deleted, each with its days left, Restore and Delete now. */
+export function TrashSheet({
+  files,
+  onClose,
+  onRestore,
+  onPurge,
+}: {
+  files: TrashFile[];
+  onClose: () => void;
+  onRestore: (t: TrashFile) => Promise<void>;
+  onPurge: (t: TrashFile) => void;
+}) {
+  const sheet = useSheet(onClose);
+  const [error, setError] = useState<string | null>(null);
+  const now = Date.now();
+  return (
+    <dialog {...sheet} className="app-info sheet launcher trash" aria-labelledby="trash-title">
+      <h2 id="trash-title">Trash</h2>
+      <p className="sheet-text">Files here are deleted for good after 30 days.</p>
+      {files.length === 0 ? (
+        <p className="sheet-empty">Trash is empty.</p>
+      ) : (
+        <ul className="file-list" aria-label="Deleted files">
+          {files.map((t) => {
+            const left = daysLeft(t.deleted, now);
+            return (
+              <li key={t.key} data-file={t.key}>
+                <span className="file-open trash-file">
+                  <AppIcon name={t.app.name} icon={t.app.icon} appKey={t.app.key} />
+                  <span className="file-title">{t.title}</span>
+                  <span className="file-meta">{left === 1 ? "1 day left" : `${left} days left`}</span>
+                </span>
+                <button className="ghost" onClick={() => onRestore(t).then(() => setError(null), (e: Error) => setError(e.message))}>
+                  Restore
+                </button>
+                <button className="ghost danger" onClick={() => onPurge(t)}>
+                  Delete now
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {error && (
+        <p className="error sheet-error" role="alert">
+          {error}
+        </p>
+      )}
+      <form method="dialog" className="app-info-actions">
+        <button className="ghost">Done</button>
+      </form>
+    </dialog>
   );
 }
 

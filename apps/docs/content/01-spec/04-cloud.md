@@ -76,7 +76,7 @@ Actors follow the same rule. They reach appOS through `env.appos`, never through
 - The owner grants roles by appOS ID (in the account menu), or shares a link ([Web actors](08-web-actors.md#share)).
 - A share link opens the actor as a file, in a tab, for anyone: no install step. It is on Home from then on. Its invite key stays in the `#` part of the link. The app reads it from `appos.grain().actor` ([App files](01-app-files.md)).
 - New (in an app's file list, or `appos.newGrain()`) makes an actor on the default host. Signed out, with no other host, it makes a file on this device.
-- Deleting a shared file removes it from this device. The actor and its data stay in the cloud for its members.
+- Only the owner deletes an actor. It goes to Trash for 30 days, off every member's list, then for good. Members remove it from their Home instead ([App files](01-app-files.md)).
 
 ## Sync with Statewire
 

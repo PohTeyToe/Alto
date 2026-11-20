@@ -1429,6 +1429,25 @@ button.file-row-open {
   font-size: 12px;
   color: var(--muted);
 }
+.home-head-actions {
+  display: flex;
+  gap: 4px;
+}
+.home-trash {
+  font-size: 12px;
+}
+/* A long press opens the file's menu, not the phone's own. */
+.file-row {
+  flex-wrap: wrap;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.file-row-error {
+  flex-basis: 100%;
+  margin: 0 8px 6px 52px;
+  font-size: 12px;
+}
 .file-row-more {
   flex: none;
   width: 28px;
@@ -1535,6 +1554,28 @@ button.file-row-open {
   margin-right: 4px;
 }
 .file-delete:hover {
+  color: var(--danger);
+}
+.trash .file-list li {
+  gap: 4px;
+  padding-right: 4px;
+}
+.trash-file {
+  --icon: 24px;
+  align-items: center;
+  justify-content: flex-start;
+}
+.trash-file .file-title {
+  flex: 1;
+}
+.trash .file-list button.ghost {
+  flex: none;
+  font-size: 12px;
+  padding: 0 8px;
+}
+.trash .file-list button.ghost.danger {
+  background: none;
+  border-color: transparent;
   color: var(--danger);
 }
 .sheet button.danger {

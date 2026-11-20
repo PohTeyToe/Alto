@@ -117,3 +117,17 @@ export function applyGrant(g: Grants, by: string, user: unknown, role: unknown, 
   }
   return { owner: g.owner, grants };
 }
+
+// --- Trash (01-spec/08-web-actors.md, "Delete"): a deleted cloud actor waits 30 days, then goes for good.
+
+export const TRASH_DAYS = 30;
+const DAY = 86400_000;
+
+/** When an actor deleted at `deleted` goes for good. */
+export const purgeAt = (deleted: number) => deleted + TRASH_DAYS * DAY;
+
+/** Whether an actor deleted at `deleted` is due to go for good at `now`. */
+export const trashExpired = (deleted: number, now: number) => now >= purgeAt(deleted);
+
+/** Whole days until it goes, at least 0 ("1" on its last day). */
+export const daysLeft = (deleted: number, now: number) => Math.max(0, Math.ceil((purgeAt(deleted) - now) / DAY));

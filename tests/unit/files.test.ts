@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { packFiles } from "../../src/lib/pack";
 import { readManifest } from "../../src/lib/swbn/manifest";
 import { createActor, registerActorHost, setDefaultActorHost, type ActorEntry, type ActorHost, type CloudSide } from "../../src/lib/actors/hosts";
-import { homeFile, homeFiles } from "../../src/lib/files";
+import { deleteKind, homeFile, homeFiles, trashFiles } from "../../src/lib/files";
+import { daysLeft, purgeAt, trashExpired } from "../../src/lib/actors/model";
 import type { AppSummary } from "../../src/lib/apps";
 import type { Grain } from "../../src/lib/grains";
 
@@ -70,6 +71,54 @@ describe("Home's list", () => {
   it("keeps an actor's file from its grain when its host doesn't list it (offline, or removed)", () => {
     const files = homeFiles([draw], [grain({ id: "g1", app: "a2", kind: "cloud", actor: "home.example.com-Board-h1" })], new Map());
     expect(files.map((f) => [f.key, f.host])).toEqual([["home.example.com-Board-h1", "home.example.com"]]);
+  });
+});
+
+describe("Delete", () => {
+  const draw = app("a2", "Draw");
+  const files = () =>
+    homeFiles(
+      [draw],
+      [
+        grain({ id: "local", app: "a2", createdAt: 3 }),
+        grain({ id: "ws", app: "a2", kind: "cloud", actors: ["cloud-Board-w"], createdAt: 2 }),
+        grain({ id: "old", app: "a2", kind: "cloud", actor: "cloud-Board-old", createdAt: 1 }),
+      ],
+      new Map([["a2", [entry("cloud-Board-mine"), entry("cloud-Board-shared", { role: "editor" }), entry("home.example.com-Board-h"), entry("cloud-Board-w")]]]),
+    );
+  const kinds = () => Object.fromEntries(files().map((f) => [f.key, deleteKind(f)]));
+
+  it("a cloud file its owner deletes goes to Trash; other hosts and this device delete it; shared ones leave Home", () => {
+    expect(kinds()).toEqual({
+      local: "delete",
+      ws: "delete",
+      // Only this device remembers it (its role is unknown): its host decides.
+      "cloud-Board-old": "trash",
+      "cloud-Board-mine": "trash",
+      "cloud-Board-shared": "remove",
+      "home.example.com-Board-h": "delete",
+    });
+  });
+
+  it("Home leaves out files removed from it here, and those in Trash", () => {
+    const keys = homeFiles([draw], [grain({ id: "g", app: "a2", kind: "cloud", actor: "cloud-Board-t" })], new Map([["a2", [entry("cloud-Board-mine")]]]), new Set(["cloud-Board-t", "cloud-Board-mine"]));
+    expect(keys).toEqual([]);
+  });
+
+  it("Trash: each file's app and title, newest first", () => {
+    const t = trashFiles([draw], new Map([["a2", [{ id: "cloud-Board-a", name: "Board", deleted: 1 }, { id: "cloud-Board-b", name: "Board", title: "Plan", deleted: 5 }]], ["gone", [{ id: "cloud-Board-c", name: "Board", deleted: 9 }]]]));
+    expect(t.map((f) => [f.key, f.title])).toEqual([
+      ["cloud-Board-b", "Plan"],
+      ["cloud-Board-a", "Draw"],
+    ]);
+  });
+
+  it("Trash keeps a file 30 days", () => {
+    const day = 86400_000;
+    expect(purgeAt(0)).toBe(30 * day);
+    expect(trashExpired(0, 30 * day - 1)).toBe(false);
+    expect(trashExpired(0, 30 * day)).toBe(true);
+    expect([daysLeft(0, 0), daysLeft(0, day / 2), daysLeft(0, 29.5 * day), daysLeft(0, 31 * day)]).toEqual([30, 30, 1, 0]);
   });
 });
 

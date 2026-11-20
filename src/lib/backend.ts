@@ -78,8 +78,10 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
     return fetch(url, { method, headers: h, body, credentials: "omit", cache: "no-store", redirect: "manual", signal });
   };
   try {
-    // Listing runs no code: no upload just to list (Home lists every app's actors).
-    if (!(method === "GET" && url.pathname === `${BASE}/actors`)) await ensureUploaded(app.did, app.bundle);
+    // Listing and the shell's own calls run no code: no upload for them (Home lists every app's actors).
+    if (!(method === "GET" && /^\/(actors|trash)$/.test(url.pathname.slice(BASE.length))) && !shellOnly(url.pathname.slice(BASE.length))) {
+      await ensureUploaded(app.did, app.bundle);
+    }
     const res = await go(false);
     // An expired or rotated token: once more with a new one.
     return res.status === 401 ? await go(true) : res;
@@ -131,6 +133,43 @@ export async function listActors(app: BackendApp): Promise<ActorEntry[]> {
   return ((await res.json()) as { actors: ActorEntry[] }).actors;
 }
 
+/** Home's own calls on an actor (Delete, Restore, Delete now) and its Trash: never an app frame's. */
+export type ShellCall = "_delete" | "_restore" | "_purge";
+const shellOnly = (path: string) => /^\/trash(?:[/?]|$)|^\/actor\/[^/?]+\/_(?:delete|restore|purge)(?:[/?]|$)/.test(path);
+
+/** A shell call on one actor, on the host its id names. Throws the host's refusal, as a CloudError. */
+export async function actorCall(app: BackendApp, id: string, call: ShellCall, body?: unknown): Promise<void> {
+  const path = `/actor/${id}/${call}`;
+  const req = {
+    method: "POST",
+    path,
+    headers: new Headers({ "content-type": "application/json" }),
+    body: new TextEncoder().encode(JSON.stringify(body ?? {})).buffer as ArrayBuffer,
+  };
+  const side = cloudSide(app);
+  const res = (await routeActor(app, req, side)) ?? (await side.fetch(path, req));
+  if (res.ok) return;
+  const err = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+  throw new CloudError(err?.error ?? "error", err?.message ?? `The host answered ${res.status}.`);
+}
+
+/** This app's actors in the user's cloud Trash ([] signed out, or when the app has none there). */
+export async function listTrash(app: BackendApp): Promise<TrashEntry[]> {
+  if (!declaresActors(app.bundle) || (await loadAccount()).status !== "signed-in") return [];
+  const res = await cloudSide(app).fetch("/trash", { method: "GET" }).catch(() => undefined);
+  if (!res?.ok) return [];
+  return ((await res.json()) as { actors: TrashEntry[] }).actors;
+}
+
+export interface TrashEntry {
+  id: string;
+  name: string;
+  /** Its title on Home when it was deleted. */
+  title?: string;
+  /** When it was deleted (ms). */
+  deleted: number;
+}
+
 /** A new actor of this app on the default host, made by the shell (`home`: its home file there). Throws the host's refusal. */
 export async function newActor(app: BackendApp, name: string, { home = false, host }: { home?: boolean; host?: string } = {}): Promise<ActorEntry & { host: string }> {
   const res = await createActor(app, name, cloudSide(app), { home, host });
@@ -157,6 +196,7 @@ export function serveBackend(port: MessagePort, current: () => Promise<BackendAp
       let res: Response;
       if (!url) res = jsonError(400, "bad-path", "Not a backend path.");
       else if (!METHODS.has(method)) res = jsonError(405, "method", `${m.method} is not allowed.`);
+      else if (shellOnly(url.pathname.slice(BASE.length))) res = jsonError(403, "shell-only", "Only appOS's Home deletes and restores files.");
       else if (m.body !== undefined && (!(m.body instanceof ArrayBuffer) || m.body.byteLength > MAX_BODY)) {
         res = jsonError(413, "too-big", "Request bodies are capped at 1 MB.");
       } else {

@@ -10,9 +10,10 @@
 //   /v1/whoami                         who the token is for
 //   /v1/actors                         GET: the caller's actors (owned or granted)
 //   /v1/actors/<Class>                 POST: a new actor in the cloud
+//   /v1/trash                          GET: the caller's deleted actors, kept 30 days
 //   /v1/actor/cloud-<Class>-<key>/<rest>  one actor
 // <rest> is one of the platform's own calls (_members, _invite, _join, _rpc,
-// _info, _upgrade) or anything else, which goes to the app's fetch() as /<rest>.
+// _info, _upgrade; the shell's _delete, _restore, _purge) or anything else, which goes to the app's fetch() as /<rest>.
 import { labelForId } from "../src/lib/swbn/identity";
 import { parseActorId } from "../src/lib/actors/model";
 /** appOS's own hosts: backends never fetch these by URL, even when listed. */
@@ -23,7 +24,7 @@ export const SHELL_APP_PREFIX = "/api/cloud/app/";
 export const API_PREFIX = "/v1/";
 const CLASS_RE = /^[A-Z][A-Za-z0-9_]{0,63}$/;
 const KEY_RE = /^[A-Za-z0-9_-]{1,64}$/;
-const PLATFORM_CALLS = new Set(["_members", "_invite", "_join", "_rpc", "_info", "_upgrade"]);
+const PLATFORM_CALLS = new Set(["_members", "_invite", "_join", "_rpc", "_info", "_upgrade", "_delete", "_restore", "_purge"]);
 /** The WebSocket subprotocol prefix that carries the token (browsers can't set headers on WebSockets). */
 export const BEARER_PROTOCOL = "appos.bearer.";
 export const APP_PROTOCOL = "appos";
@@ -34,6 +35,7 @@ export type InstanceTarget = { kind: "actor"; className: string; name: string; c
 export type Target =
   | { kind: "whoami" }
   | { kind: "actors" }
+  | { kind: "trash" }
   | { kind: "create"; className: string }
   | InstanceTarget;
 
@@ -43,6 +45,7 @@ export function parseTarget(pathname: string): Target | undefined {
   const parts = pathname.slice(API_PREFIX.length).split("/");
   if (parts[0] === "whoami" && parts.length === 1) return { kind: "whoami" };
   if (parts[0] === "actors" && parts.length === 1) return { kind: "actors" };
+  if (parts[0] === "trash" && parts.length === 1) return { kind: "trash" };
   if (parts[0] === "actors" && parts.length === 2 && CLASS_RE.test(parts[1])) return { kind: "create", className: parts[1] };
   const restOf = (from: number) => {
     const rest = parts.slice(from);

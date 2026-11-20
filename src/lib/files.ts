@@ -3,12 +3,12 @@
 // file opens its app bound to it. An app opened without a file follows the
 // home rule: an app with appos.home opens its home file on the default host,
 // made on first open; others open their only file, or list their files.
-import { CLOUD, parseActorId } from "./actors/model";
-import { defaultActorHost, type ActorEntry } from "./actors/hosts";
+import { CLOUD, parseActorId, type Role } from "./actors/model";
+import { actorHosts, defaultActorHost, type ActorEntry } from "./actors/hosts";
 import { getApp, listApps, type AppSummary, type InstalledApp } from "./apps";
-import { backendApp, listActors, newActor } from "./backend";
-import { CloudError } from "./cloud";
-import { createGrain, findActorGrain, grainsOf, newGrain, type Grain } from "./grains";
+import { actorCall, backendApp, listActors, listTrash, newActor, type TrashEntry } from "./backend";
+import { CloudError, loadAccount } from "./cloud";
+import { createGrain, deleteActorGrains, deleteGrain, findActorGrain, grainsOf, hideActor, newGrain, type Eraser, type Grain } from "./grains";
 import { innerBundle } from "./swbn/integrity";
 import { readManifest } from "./swbn/manifest";
 
@@ -24,6 +24,8 @@ export interface HomeFile {
   host: FileHost;
   /** The actor it is, if it is one. */
   actor?: string;
+  /** The user's role in it, as its host lists it (unknown for one only this device remembers). */
+  role?: Role;
   /** This device's grain for it, once opened here. */
   grain?: Grain;
   home?: true;
@@ -40,7 +42,7 @@ export const hostLabel = (host: FileHost) => (host === DEVICE ? "This device" : 
  * entry per file, most recently opened first. A grain of an actor is that
  * actor's file; actors no host lists any more still show from their grain.
  */
-export function homeFiles(apps: AppSummary[], grains: Grain[], actors: Map<string, ActorEntry[]>): HomeFile[] {
+export function homeFiles(apps: AppSummary[], grains: Grain[], actors: Map<string, ActorEntry[]>, hidden: ReadonlySet<string> = new Set()): HomeFile[] {
   const byId = new Map(apps.map((a) => [a.id, a]));
   const out = new Map<string, HomeFile>();
   for (const g of grains) {
@@ -67,6 +69,7 @@ export function homeFiles(apps: AppSummary[], grains: Grain[], actors: Map<strin
         title: had?.grain?.title || app.name,
         host: ref.host,
         actor: e.id,
+        role: e.role,
         ...(had?.grain ? { grain: had.grain, at: had.at } : {}),
         ...(e.home ? { home: true as const } : {}),
       });
@@ -74,21 +77,94 @@ export function homeFiles(apps: AppSummary[], grains: Grain[], actors: Map<strin
   }
   // A workspace's actors show as the workspace.
   const inWorkspace = new Set(grains.filter((g) => g.actors && byId.has(g.app)).flatMap((g) => g.actors!));
-  return [...out.values()].filter((f) => !f.actor || !inWorkspace.has(f.actor)).sort((a, b) => (b.at ?? 0) - (a.at ?? 0) || a.title.localeCompare(b.title) || a.key.localeCompare(b.key));
+  // Removed from Home here, or in the cloud's Trash.
+  return [...out.values()].filter((f) => !f.actor || (!inWorkspace.has(f.actor) && !hidden.has(f.actor))).sort((a, b) => (b.at ?? 0) - (a.at ?? 0) || a.title.localeCompare(b.title) || a.key.localeCompare(b.key));
 }
 
-/** Every installed app's actors, by app id. Apps from a URL have none. */
-export async function listAllActors(): Promise<Map<string, ActorEntry[]>> {
+/** Every installed app's actors and its cloud Trash, by app id. Apps from a URL have none. */
+export async function listAllActors(): Promise<{ actors: Map<string, ActorEntry[]>; trash: Map<string, TrashEntry[]> }> {
   const apps = await listApps();
   const lists = await Promise.all(
     apps
       .filter((a) => !a.remote)
       .map(async (a) => {
         const full = await getApp(a.id);
-        return [a.id, full ? await listActors(backendApp(full)) : []] as const;
+        const b = full && backendApp(full);
+        return [a.id, b ? await listActors(b) : [], b ? await listTrash(b) : []] as const;
       }),
   );
-  return new Map(lists);
+  return { actors: new Map(lists.map(([id, l]) => [id, l])), trash: new Map(lists.map(([id, , t]) => [id, t])) };
+}
+
+// --- Delete (01-spec/01-app-files.md, "Delete")
+
+/** What Delete does to a file: "trash" (the cloud), "delete" (for good: another host, this device), or "remove" (only from Home here). */
+export function deleteKind(f: HomeFile): "trash" | "delete" | "remove" {
+  if (!f.actor || f.workspace) return "delete";
+  if (f.role && f.role !== "owner") return "remove";
+  return f.host === CLOUD ? "trash" : "delete";
+}
+
+/** Whether the shell is signed in to a file's host. */
+export async function signedInTo(host: FileHost): Promise<boolean> {
+  if (host === DEVICE) return true;
+  if (host === CLOUD) return (await loadAccount()).status === "signed-in";
+  return actorHosts().some((h) => h.id === host);
+}
+
+/**
+ * Deletes a Home file. A file on this device (or a workspace, or a live
+ * file) goes from this device. An actor its user owns is deleted on its host
+ * (the cloud's goes to Trash); one shared with them leaves this Home only.
+ * Throws the host's refusal; the file stays.
+ */
+export async function deleteFile(f: HomeFile, erase: Eraser): Promise<void> {
+  const kind = deleteKind(f);
+  if (!f.actor || f.workspace) return f.grain ? deleteGrain(f.grain.id, erase) : undefined;
+  if (kind === "remove") return hideActor(f.actor, erase);
+  if (!(await signedInTo(f.host))) throw new Error(`Sign in to ${hostLabel(f.host)} to delete.`);
+  const app = await getApp(f.app.id);
+  if (!app) throw new Error("That app is gone.");
+  try {
+    await actorCall(backendApp(app), f.actor, "_delete", { title: f.title });
+  } catch (e) {
+    // Gone from its host already: only this device remembered it.
+    if (!(e instanceof CloudError && e.code === "no-actor")) throw e;
+  }
+  await deleteActorGrains(f.actor, erase);
+}
+
+/** A file in the cloud's Trash. */
+export interface TrashFile {
+  key: string;
+  app: AppSummary;
+  title: string;
+  deleted: number;
+}
+
+export function trashFiles(apps: AppSummary[], trash: Map<string, TrashEntry[]>): TrashFile[] {
+  const byId = new Map(apps.map((a) => [a.id, a]));
+  const out: TrashFile[] = [];
+  for (const [appId, entries] of trash) {
+    const app = byId.get(appId);
+    if (app) for (const e of entries) out.push({ key: e.id, app, title: e.title || app.name, deleted: e.deleted });
+  }
+  return out.sort((a, b) => b.deleted - a.deleted);
+}
+
+/** Restore: back on Home, with its title. */
+export async function restoreFile(t: TrashFile): Promise<void> {
+  const app = await getApp(t.app.id);
+  if (!app) throw new Error("That app is gone.");
+  await actorCall(backendApp(app), t.key, "_restore");
+  await createGrain(app, { kind: "cloud", actor: t.key, from: "home", ...(t.title !== app.name ? { title: t.title } : {}) });
+}
+
+/** Delete now: gone for good, before its 30 days. */
+export async function purgeFile(t: TrashFile): Promise<void> {
+  const app = await getApp(t.app.id);
+  if (!app) throw new Error("That app is gone.");
+  await actorCall(backendApp(app), t.key, "_purge");
 }
 
 /** This device's grain for an actor file: the one it has, or a new one. Returns the grain's id to open. */

@@ -42,6 +42,7 @@ export interface Grain {
 }
 
 const REMOVED_PREFIX = "grains-removed:";
+const HIDDEN = "home-hidden";
 const CHANGED = "appos:grains-changed";
 
 export function notifyGrainsChanged() {
@@ -113,6 +114,8 @@ export async function createGrain(
     createdAt: Date.now(),
   };
   await putGrain(grain);
+  // Opened again (a share link, the picker): back on Home.
+  if (grain.actor) await unhide(grain.actor);
   notifyGrainsChanged();
   return grain;
 }
@@ -177,6 +180,31 @@ export async function removeAppWithFiles(appId: string, erase: Eraser): Promise<
     await erase(app).catch(() => {});
     await removeApp(appId);
   }
+  notifyGrainsChanged();
+}
+
+/** Actors removed from Home on this device (Remove from Home: shared files the user doesn't own). */
+export async function hiddenActors(): Promise<Set<string>> {
+  return new Set(((await req((await store("readonly", META)).get(HIDDEN))) as string[] | undefined) ?? []);
+}
+
+/** Remove from Home: the actor stays on its host for its owner and members; this device stops showing it. */
+export async function hideActor(actor: string, erase: Eraser): Promise<void> {
+  const s = await store("readwrite", META);
+  const list = ((await req(s.get(HIDDEN))) as string[] | undefined) ?? [];
+  await req(s.put([...new Set([...list, actor])].slice(-1000), HIDDEN));
+  await deleteActorGrains(actor, erase);
+}
+
+async function unhide(actor: string) {
+  const s = await store("readwrite", META);
+  const list = ((await req(s.get(HIDDEN))) as string[] | undefined) ?? [];
+  if (list.includes(actor)) await req(s.put(list.filter((a) => a !== actor), HIDDEN));
+}
+
+/** Deletes this device's grains of an actor (it was deleted on its host, or removed from Home). */
+export async function deleteActorGrains(actor: string, erase: Eraser): Promise<void> {
+  for (const g of await listGrains()) if (g.actor === actor) await deleteGrain(g.id, erase);
   notifyGrainsChanged();
 }
 
