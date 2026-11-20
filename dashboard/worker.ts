@@ -209,7 +209,7 @@ async function files(request: Request, env: Env): Promise<Response> {
 }
 
 /**
- * This shell as an OAuth client of local actor hosts (src/lib/actors/local-host.ts): its client metadata document,
+ * This shell as an OAuth client of actor hosts (src/lib/actors/host-client.ts): its client metadata document,
  * whose URL is its client_id. Hosts fetch it to learn its name and where they may send the user back.
  */
 function clientMetadata(origin: string) {

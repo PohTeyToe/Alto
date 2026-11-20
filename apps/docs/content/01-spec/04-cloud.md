@@ -48,7 +48,7 @@ export class Notes extends DurableObject {
 ```js
 import { appos } from "appos-cloud";
 
-const { id } = await appos.actors.create("Notes", { placement: "cloud" });
+const { id } = await appos.actors.create("Notes"); // on the default host, the cloud unless the user picked another
 const notes = await appos.actors.open(id);
 await notes.call("add", "milk");
 const link = await appos.share(id); // others join with it

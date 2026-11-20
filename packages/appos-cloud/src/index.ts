@@ -2,7 +2,7 @@
 // (01-spec/08-web-actors.md), and to know its own version.
 //
 //   import { appos } from "appos-cloud";
-//   const { id } = await appos.actors.create("Board"); // placement "auto", "cloud" or "local"
+//   const { id } = await appos.actors.create("Board"); // on the user's default host
 //   const board = await appos.actors.open(id);
 //   await board.call("addStroke", stroke);              // RPC to a method of the class
 //   await board.fetch("/hello");                        // the class's fetch()
@@ -506,12 +506,11 @@ function launchLinkOnce(): { actor: string; key: string } | undefined {
 // --- Actors (01-spec/08-web-actors.md)
 //
 // An actor is one instance of a class the manifest lists in appos.actors,
-// with its own state, addressed by an id. The app asks for one; appOS picks
-// where it runs (the cloud, this device, a peer). The id names that host,
-// so the app keeps it and never needs to know.
+// with its own state, addressed by an id. The app asks for one; appOS puts
+// it on the user's default host (the appOS cloud, or a backend they signed
+// in to). The id names that host, so the app keeps it and never needs to know.
 
 export type ActorRole = "owner" | "editor" | "viewer";
-export type ActorPlacement = "local" | "cloud" | "auto";
 
 export interface ActorEntry {
   id: string;
@@ -606,14 +605,11 @@ export class Actor {
 
 const actors = {
   /**
-   * A new actor of class `name`, owned by the signed-in user. `placement` is
-   * a preference ("auto" by default); appOS decides and says where it went.
+   * A new actor of class `name`, owned by the user, on their default host.
+   * `host` says where it went: "cloud" or the host's name.
    */
-  create(name: string, { placement = "auto" }: { placement?: ActorPlacement } = {}) {
-    return actorJson<ActorEntry & { url: string; placement: "local" | "cloud" }>(`/actors/${encodeURIComponent(name)}`, {
-      method: "POST",
-      json: { placement },
-    });
+  create(name: string) {
+    return actorJson<ActorEntry & { url: string; host: string }>(`/actors/${encodeURIComponent(name)}`, { method: "POST" });
   },
   /** A connection to an actor the user holds a role in. Rejects with "not-member" otherwise. */
   async open(id: string): Promise<Actor> {

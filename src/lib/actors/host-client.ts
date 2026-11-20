@@ -1,7 +1,7 @@
-// The "local" actor host: actors that run on the user's own machine (a host
-// like nomOS on their Mac), not in the appOS cloud (01-spec/08-web-actors.md,
-// "Hosts"). The shell registers one once the user adds a host (Settings →
-// Local actor host).
+// The shell's client for one actor host: a backend the user signed this
+// shell in to, like nomOS (01-spec/08-web-actors.md, "Hosts"). The shell
+// registers one per host the user adds (Settings → Actor hosts), each with
+// its own token and DPoP key.
 //
 // A host is its own OAuth authorization server, and any shell is a public
 // client with no registration: its client_id is the URL of its client
@@ -35,6 +35,9 @@
 //
 //   GET  /actors                  this app's actors there → { actors }
 //   POST /actors/<Class>          a new actor → 201 { id, name, role }
+//
+// Ids on this wire have no host part ("Board-<key>"); this client adds the
+// host's name for the app ("home.example.com-Board-<key>") and takes it off.
 //   PUT  /bundles/<hash>          the signed bundle (.swbn); the host checks it
 //   *    /actor/<id>/<rest>       one actor: _rpc, _info, or its fetch handler
 //
@@ -47,8 +50,8 @@
 //
 // The host token stays in the shell. App frames never see it.
 //
-// Pure: no DOM, no IndexedDB. The shell's wiring is local-hosts.ts.
-import { actorId, type ActorRef } from "./model";
+// Pure: no DOM, no IndexedDB. The shell's wiring is saved-hosts.ts.
+import { CLOUD, HOST_RE, actorId, hostActorId, parseHostActorId, type ActorRef } from "./model";
 import type { ActorEntry, ActorHost, ActorHostRequest, HostedApp } from "./hosts";
 import { innerBundle, sha512 } from "../swbn/integrity";
 
@@ -56,7 +59,7 @@ export const HOST_API = "/appos-host/v1";
 export const AUTHORIZE_PATH = "/appos-host/authorize";
 export const APP_HEADER = "x-appos-app";
 
-export interface LocalHostConfig {
+export interface HostConfig {
   /** The host's origin, https (http only for localhost). */
   url: string;
   /** This shell's host token. */
@@ -65,14 +68,11 @@ export interface LocalHostConfig {
   key: CryptoKeyPair;
 }
 
-export interface LocalHostDeps {
+export interface HostDeps {
   fetch?: typeof fetch;
 }
 
-/** The app as the local host needs it: its DID and signed bundle. */
-export type LocalApp = HostedApp & { bundle?: ArrayBuffer };
-
-export class LocalHostError extends Error {
+export class HostError extends Error {
   constructor(
     readonly code: string,
     message: string,
@@ -91,9 +91,11 @@ export function hostOrigin(raw: unknown): string | undefined {
   } catch {
     return undefined;
   }
-  const loopback = url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]";
+  const loopback = url.hostname === "localhost" || url.hostname === "127.0.0.1";
   if (url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) return undefined;
   if (url.username || url.password) return undefined;
+  // Its host names its actors: a DNS name (no IPv6 literals), never "cloud".
+  if (!HOST_RE.test(url.host) || url.host === CLOUD) return undefined;
   return url.origin;
 }
 
@@ -135,7 +137,7 @@ export async function newAuthorization(): Promise<{ verifier: string; challenge:
 /** Where the shell sends the user to approve it on the host. */
 export function authorizeUrl(host: string, p: { clientId: string; redirectUri: string; challenge: string; state: string }): string {
   const origin = hostOrigin(host);
-  if (!origin) throw new Error("A local host is https (or http on localhost).");
+  if (!origin) throw new Error("A host is https (or http on localhost).");
   const q = new URLSearchParams({
     response_type: "code",
     client_id: p.clientId,
@@ -154,7 +156,7 @@ export async function redeemCode(
   doFetch: typeof fetch = fetch,
 ): Promise<string> {
   const origin = hostOrigin(host);
-  if (!origin) throw new Error("A local host is https (or http on localhost).");
+  if (!origin) throw new Error("A host is https (or http on localhost).");
   const body = new URLSearchParams({
     grant_type: "authorization_code",
     code: p.code,
@@ -173,7 +175,7 @@ export async function redeemCode(
   });
   if (!res.ok) throw await errorOf(res);
   const out = (await res.json().catch(() => null)) as { access_token?: unknown } | null;
-  if (!isHostToken(out?.access_token)) throw new LocalHostError("bad-token", "The host sent no usable token.");
+  if (!isHostToken(out?.access_token)) throw new HostError("bad-token", "The host sent no usable token.");
   return out.access_token;
 }
 
@@ -205,18 +207,20 @@ async function hashOf(bundle: ArrayBuffer): Promise<string> {
 const jsonError = (status: number, error: string, message: string) =>
   new Response(JSON.stringify({ error, message }), { status, headers: { "content-type": "application/json" } });
 
-export class LocalActorHost implements ActorHost {
-  readonly id = "local";
+export class ActorHostClient implements ActorHost {
+  /** The host's name in actor ids: its URL's host. */
+  readonly id: string;
   readonly #origin: string;
   readonly #token: string;
   readonly #key: CryptoKeyPair;
-  readonly #deps: LocalHostDeps;
+  readonly #deps: HostDeps;
 
-  constructor(config: LocalHostConfig, deps: LocalHostDeps = {}) {
+  constructor(config: HostConfig, deps: HostDeps = {}) {
     const origin = hostOrigin(config.url);
-    if (!origin) throw new Error("A local host is https (or http on localhost).");
+    if (!origin) throw new Error("A host is https (or http on localhost).");
     if (!isHostToken(config.token)) throw new Error("That is not a host token.");
     this.#origin = origin;
+    this.id = new URL(origin).host;
     this.#token = config.token;
     this.#key = config.key;
     this.#deps = deps;
@@ -226,34 +230,47 @@ export class LocalActorHost implements ActorHost {
     return this.#origin;
   }
 
-  async available(): Promise<boolean> {
-    return true;
+  /** A wire id ("Board-<key>") as the app sees it, with this host's name; undefined for one that isn't an id. */
+  #whole(id: unknown): string | undefined {
+    const ref = parseHostActorId(id);
+    return ref && actorId({ host: this.id, ...ref });
   }
 
-  async create(app: LocalApp, name: string): Promise<{ id: string }> {
+  async create(app: HostedApp, name: string): Promise<{ id: string }> {
     const res = await this.#withBundle(app, "POST", `/actors/${name}`);
     if (!res.ok) throw await errorOf(res);
-    const { id } = (await res.json()) as { id: string };
+    const id = this.#whole(((await res.json()) as { id?: unknown }).id);
+    if (!id) throw new HostError("bad-actor", "The host sent no usable actor id.");
     return { id };
   }
 
-  async list(app: LocalApp): Promise<ActorEntry[]> {
+  async list(app: HostedApp): Promise<ActorEntry[]> {
     const res = await this.#send(app, "GET", "/actors");
     if (!res.ok) throw await errorOf(res);
-    return ((await res.json()) as { actors: ActorEntry[] }).actors;
+    const out: ActorEntry[] = [];
+    for (const e of ((await res.json()) as { actors: ActorEntry[] }).actors) {
+      const id = this.#whole(e.id);
+      if (id) out.push({ ...e, id });
+    }
+    return out;
   }
 
-  async fetch(app: LocalApp, ref: ActorRef, req: ActorHostRequest): Promise<Response> {
+  async fetch(app: HostedApp, ref: ActorRef, req: ActorHostRequest): Promise<Response> {
+    if (ref.host !== this.id) return jsonError(404, "bad-actor", "Not an actor on this host.");
     try {
-      return await this.#withBundle(app, req.method, `/actor/${actorId(ref)}${req.path}`, req);
+      const res = await this.#withBundle(app, req.method, `/actor/${hostActorId(ref)}${req.path}`, req);
+      if (req.path.split("?")[0] !== "/_info" || !res.ok) return res;
+      // _info names the actor by its whole id, as the app knows it.
+      const info = (await res.json()) as Record<string, unknown>;
+      return new Response(JSON.stringify({ ...info, id: actorId(ref), host: this.id }), { status: res.status, headers: { "content-type": "application/json" } });
     } catch (e) {
       if (req.signal?.aborted) throw e;
-      return e instanceof LocalHostError ? jsonError(e.status, e.code, e.message) : jsonError(503, "no-host", `The local host didn't answer: ${String(e)}`);
+      return e instanceof HostError ? jsonError(e.status, e.code, e.message) : jsonError(503, "no-host", `${this.id} didn't answer: ${String(e)}`);
     }
   }
 
   /** A request that runs the app's code: sends the bundle once if the host asks for it. */
-  async #withBundle(app: LocalApp, method: string, path: string, req?: ActorHostRequest): Promise<Response> {
+  async #withBundle(app: HostedApp, method: string, path: string, req?: ActorHostRequest): Promise<Response> {
     const hash = app.bundle ? await hashOf(app.bundle) : undefined;
     const go = () => this.#send(app, method, path, req, hash);
     let res = await go();
@@ -267,7 +284,7 @@ export class LocalActorHost implements ActorHost {
     return res;
   }
 
-  async #upload(app: LocalApp, hash: string) {
+  async #upload(app: HostedApp, hash: string) {
     const res = await this.#send(app, "PUT", `/bundles/${hash}`, { headers: new Headers({ "content-type": "application/octet-stream" }), body: app.bundle });
     if (!res.ok) throw await errorOf(res);
   }
@@ -287,7 +304,7 @@ export class LocalActorHost implements ActorHost {
   }
 }
 
-async function errorOf(res: Response): Promise<LocalHostError> {
+async function errorOf(res: Response): Promise<HostError> {
   const body = (await res.json().catch(() => null)) as { error?: string; message?: string; error_description?: string } | null;
-  return new LocalHostError(body?.error ?? "host-error", body?.message ?? body?.error_description ?? `The local host answered ${res.status}.`, res.status);
+  return new HostError(body?.error ?? "host-error", body?.message ?? body?.error_description ?? `The host answered ${res.status}.`, res.status);
 }

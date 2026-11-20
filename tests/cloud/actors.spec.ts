@@ -1,4 +1,4 @@
-// Web actors in cloud placement, through the real stack under wrangler dev
+// Web actors in the cloud, through the real stack under wrangler dev
 // (01-spec/08-web-actors.md): an app declared with appos.actors creates an
 // actor, opens it, and its class reads platform-issued claims.
 import { expect, test } from "@playwright/test";
@@ -58,5 +58,5 @@ test("create an actor in the cloud, open it, and read claims; grants and invites
   expect((await bob.json("/actors")).body.actors).toEqual([]);
 
   // Only cloud ids reach the cloud.
-  expect((await alice.json(`/actor/local-Probe-x/_info`)).status).toBe(404);
+  expect((await alice.json(`/actor/home.example.com-Probe-x/_info`)).status).toBe(404);
 });

@@ -1,5 +1,5 @@
-// Web actors: manifest parsing, ids, placement, claims and grants, and the
-// shell's router over pluggable hosts (01-spec/08-web-actors.md).
+// Web actors: manifest parsing, ids, claims and grants, and the shell's
+// router over many hosts with a default (01-spec/08-web-actors.md).
 import { describe, expect, it } from "vitest";
 import { parseTarget } from "../../cloud/routing";
 import { parseBackend } from "../../src/lib/swbn/manifest";
@@ -7,12 +7,13 @@ import {
   GrantError,
   actorId,
   applyGrant,
-  choosePlacement,
   grantsFrom,
+  hostActorId,
   parseActorId,
+  parseHostActorId,
   rolesOf,
 } from "../../src/lib/actors/model";
-import { registerActorHost, routeActor, type ActorHost, type CloudSide } from "../../src/lib/actors/hosts";
+import { registerActorHost, routeActor, setDefaultActorHost, type ActorHost, type CloudSide } from "../../src/lib/actors/hosts";
 
 describe("appos.actors in the manifest", () => {
   it("names each actor's class and their one module", () => {
@@ -48,11 +49,20 @@ describe("actor ids", () => {
     const id = actorId({ host: "cloud", name: "Board", key: "a-b_c" });
     expect(id).toBe("cloud-Board-a-b_c");
     expect(parseActorId(id)).toEqual({ host: "cloud", name: "Board", key: "a-b_c" });
-    expect(parseActorId("local-My_Board-k1")).toEqual({ host: "local", name: "My_Board", key: "k1" });
+    expect(parseActorId("home.example.com-My_Board-k1")).toEqual({ host: "home.example.com", name: "My_Board", key: "k1" });
+    expect(parseActorId("my-box.example.com-Board-a-B")).toEqual({ host: "my-box.example.com", name: "Board", key: "a-B" });
+    expect(parseActorId("localhost:8787-Board-k")).toEqual({ host: "localhost:8787", name: "Board", key: "k" });
+    expect(actorId({ host: "home.example.com", name: "Board", key: "main" })).toBe("home.example.com-Board-main");
+  });
+
+  it("on a host's own wire have no host part", () => {
+    expect(hostActorId({ name: "Board", key: "a-b" })).toBe("Board-a-b");
+    expect(parseHostActorId("Board-a-b")).toEqual({ name: "Board", key: "a-b" });
+    for (const bad of ["", "Board", "board-k", "Board-", "-k", "cloud-Board-k", 7]) expect(parseHostActorId(bad), String(bad)).toBeUndefined();
   });
 
   it("refuse anything else", () => {
-    for (const bad of ["", "cloud", "cloud-Board", "cloud-board-k", "Cloud-Board-k", "cloud-Board-", "cloud-Board-a/b", "cloud-Board-a.b", 7, null]) {
+    for (const bad of ["", "cloud", "cloud-Board", "cloud-board-k", "Cloud-Board-k", "cloud-Board-", "cloud-Board-a/b", "cloud-Board-a.b", "-Board-k", ".x-Board-k", "a_b-Board-k", "[::1]-Board-k", 7, null]) {
       expect(parseActorId(bad), String(bad)).toBeUndefined();
     }
     expect(() => actorId({ host: "cloud", name: "Board", key: "a/b" })).toThrow();
@@ -61,26 +71,11 @@ describe("actor ids", () => {
   it("route in the cloud to the actor of that class and key", () => {
     expect(parseTarget("/v1/actor/cloud-Board-k3y/_rpc")).toEqual({ kind: "actor", className: "Board", name: "k3y", call: "_rpc", path: "/" });
     expect(parseTarget("/v1/actor/cloud-Board-k3y/live")).toEqual({ kind: "actor", className: "Board", name: "k3y", path: "/live" });
-    expect(parseTarget("/v1/actor/local-Board-k3y/_rpc")).toBeUndefined();
+    expect(parseTarget("/v1/actor/home.example.com-Board-k3y/_rpc")).toBeUndefined();
     expect(parseTarget("/v1/actor/cloud-Board-k3y/_create")).toBeUndefined();
     expect(parseTarget("/v1/actors")).toEqual({ kind: "actors" });
     expect(parseTarget("/v1/actors/Board")).toEqual({ kind: "create", className: "Board" });
     expect(parseTarget("/v1/actors/board")).toBeUndefined();
-  });
-});
-
-describe("placement", () => {
-  it("is the host's call; the app's preference is a hint", () => {
-    expect(choosePlacement(undefined, { cloud: true, local: true })).toEqual({ host: "cloud" });
-    expect(choosePlacement("auto", { cloud: false, local: true })).toEqual({ host: "local" });
-    expect(choosePlacement("auto", { cloud: false, local: false })).toEqual({ host: "cloud" });
-    expect(choosePlacement("local", { cloud: true, local: true })).toEqual({ host: "local" });
-    expect(choosePlacement("cloud", { cloud: false, local: true })).toEqual({ host: "cloud" });
-  });
-
-  it("refuses local without a local host, and unknown placements", () => {
-    expect(choosePlacement("local", { cloud: true, local: false })).toMatchObject({ error: "no-local-host" });
-    expect(choosePlacement("mars", { cloud: true, local: true })).toMatchObject({ error: "bad-placement" });
   });
 });
 
@@ -142,14 +137,13 @@ describe("the shell's actor router", () => {
     };
   }
 
-  function localHost(): ActorHost & { seen: string[] } {
+  function host(id: string): ActorHost & { seen: string[] } {
     const seen: string[] = [];
     return {
-      id: "local",
+      id,
       seen,
-      available: async () => true,
-      create: async (_app, name) => ({ id: `local-${name}-l1` }),
-      list: async () => [{ id: "local-Board-l1", name: "Board", role: "owner" }],
+      create: async (_app, name) => ({ id: `${id}-${name}-h1` }),
+      list: async () => [{ id: `${id}-Board-h1`, name: "Board", role: "owner" }],
       fetch: async (_app, ref, r) => {
         seen.push(`${r.method} ${ref.key} ${r.path}`);
         return Response.json({ result: { user: "me", roles: ["owner"] } });
@@ -157,54 +151,63 @@ describe("the shell's actor router", () => {
     };
   }
 
-  it("creates in the cloud by default, with a link", async () => {
+  it("creates in the cloud by default, with a link; the app's body has no say", async () => {
     const c = cloud();
-    const res = (await routeActor(app, req("POST", "/actors/Board", {}), c))!;
+    const res = (await routeActor(app, req("POST", "/actors/Board", { placement: "local" }), c))!;
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual({
       id: "cloud-Board-new",
       name: "Board",
       role: "owner",
-      placement: "cloud",
+      host: "cloud",
       url: "https://appos.test/a/app/cloud-Board-new",
     });
     expect(c.calls).toEqual(["POST /actors/Board"]);
   });
 
-  it("without a local host, local placement is refused and cloud actors pass through", async () => {
+  it("passes cloud actors through, and an actor on a host it isn't signed in to is no-host", async () => {
     const c = cloud();
-    const res = (await routeActor(app, req("POST", "/actors/Board", { placement: "local" }), c))!;
-    expect(res.status).toBe(409);
-    expect(((await res.json()) as { error: string }).error).toBe("no-local-host");
     expect(await routeActor(app, req("POST", "/actor/cloud-Board-c1/_rpc", { method: "x" }), c)).toBeUndefined();
     expect(await routeActor(app, req("GET", "/instance/Notes/_info"), c)).toBeUndefined();
-    const lost = (await routeActor(app, req("GET", "/actor/local-Board-l1/_info"), c))!;
+    const lost = (await routeActor(app, req("GET", "/actor/home.example.com-Board-h1/_info"), c))!;
     expect(lost.status).toBe(503);
+    expect(((await lost.json()) as { error: string }).error).toBe("no-host");
   });
 
-  it("plugs in a local host: placement, routing and one list over both", async () => {
-    const host = localHost();
-    const off = registerActorHost(host);
+  it("many hosts: new actors on the default, each id to its own host, one list over all", async () => {
+    const home = host("home.example.com");
+    const work = host("work.example.com");
+    const offs = [registerActorHost(home), registerActorHost(work)];
     try {
       const c = cloud();
-      const made = (await routeActor(app, req("POST", "/actors/Board", { placement: "local" }), c))!;
-      expect(await made.json()).toMatchObject({ id: "local-Board-l1", placement: "local" });
-      // Signed out, "auto" goes local.
-      const auto = (await routeActor(app, req("POST", "/actors/Board", {}), cloud(false)))!;
-      expect(await auto.json()).toMatchObject({ placement: "local" });
-      const res = (await routeActor(app, req("POST", "/actor/local-Board-l1/_rpc?x=1", { method: "identity" }), c))!;
+      setDefaultActorHost("work.example.com");
+      const made = (await routeActor(app, req("POST", "/actors/Board"), c))!;
+      expect(await made.json()).toMatchObject({ id: "work.example.com-Board-h1", host: "work.example.com" });
+      setDefaultActorHost("home.example.com");
+      expect(await (await routeActor(app, req("POST", "/actors/Board"), cloud(false)))!.json()).toMatchObject({ host: "home.example.com" });
+      // A default that isn't registered (removed) means the cloud.
+      setDefaultActorHost("gone.example.com");
+      expect(await (await routeActor(app, req("POST", "/actors/Board"), c))!.json()).toMatchObject({ host: "cloud" });
+      const res = (await routeActor(app, req("POST", "/actor/home.example.com-Board-h1/_rpc?x=1", { method: "identity" }), c))!;
       expect(await res.json()).toEqual({ result: { user: "me", roles: ["owner"] } });
-      expect(host.seen).toEqual(["POST l1 /_rpc?x=1"]);
+      await routeActor(app, req("GET", "/actor/work.example.com-Board-h1/_info"), c);
+      expect(home.seen).toEqual(["POST h1 /_rpc?x=1"]);
+      expect(work.seen).toEqual(["GET h1 /_info"]);
       const list = (await (await routeActor(app, req("GET", "/actors"), c))!.json()) as { actors: { id: string; url: string }[] };
-      expect(list.actors.map((a) => a.id)).toEqual(["cloud-Board-c1", "local-Board-l1"]);
-      expect(list.actors[1].url).toBe("https://appos.test/a/app/local-Board-l1");
+      expect(list.actors.map((a) => a.id)).toEqual(["cloud-Board-c1", "home.example.com-Board-h1", "work.example.com-Board-h1"]);
+      expect(list.actors[1].url).toBe("https://appos.test/a/app/home.example.com-Board-h1");
+      // Signed out of the cloud, the other hosts still list.
+      const out = (await (await routeActor(app, req("GET", "/actors"), cloud(false)))!.json()) as { actors: { id: string }[] };
+      expect(out.actors.map((a) => a.id)).toEqual(["home.example.com-Board-h1", "work.example.com-Board-h1"]);
     } finally {
-      off();
+      setDefaultActorHost(undefined);
+      for (const off of offs) off();
     }
   });
 
   it("refuses to register the cloud's name or odd ids", () => {
-    expect(() => registerActorHost({ ...localHost(), id: "cloud" })).toThrow();
-    expect(() => registerActorHost({ ...localHost(), id: "Local" })).toThrow();
+    expect(() => registerActorHost(host("cloud"))).toThrow();
+    expect(() => registerActorHost(host("Home.example.com"))).toThrow();
+    expect(() => registerActorHost(host("a_b"))).toThrow();
   });
 });

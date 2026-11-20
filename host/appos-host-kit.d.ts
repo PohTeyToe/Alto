@@ -76,8 +76,14 @@ export interface ActorRef {
   name: string;
   key: string;
 }
+/** "cloud": the appOS cloud's name in actor ids. Other hosts are named by their URL's host. */
+export declare const CLOUD: "cloud";
+/** "<host>-<Class>-<key>", as apps see it. */
 export declare function actorId(ref: ActorRef): string;
 export declare function parseActorId(id: unknown): ActorRef | undefined;
+/** "<Class>-<key>": an id on a host's own wire, without the host. */
+export declare function hostActorId(ref: Omit<ActorRef, "host">): string;
+export declare function parseHostActorId(id: unknown): Omit<ActorRef, "host"> | undefined;
 export declare function isRole(r: unknown): r is Role;
 export interface ActorEntry {
   id: string;
@@ -98,7 +104,6 @@ export interface HostedApp {
 }
 export interface ActorHost {
   readonly id: string;
-  available(app: HostedApp): Promise<boolean>;
   create(app: HostedApp, name: string): Promise<{ id: string }>;
   list(app: HostedApp): Promise<ActorEntry[]>;
   fetch(app: HostedApp, ref: ActorRef, req: ActorHostRequest): Promise<Response>;
@@ -109,9 +114,10 @@ export interface CloudSide {
   link(id: string): Promise<string>;
 }
 export declare function registerActorHost(host: ActorHost): () => void;
+export declare function setDefaultActorHost(id: string | undefined): void;
 export declare function routeActor(app: HostedApp, req: ActorHostRequest, cloud: CloudSide): Promise<Response | undefined>;
 
-// --- The shell's local host client (src/lib/actors/local-host.ts)
+// --- The shell's host client (src/lib/actors/host-client.ts)
 export declare const HOST_API: "/appos-host/v1";
 export declare const AUTHORIZE_PATH: "/appos-host/authorize";
 export declare const APP_HEADER: "x-appos-app";
@@ -127,15 +133,15 @@ export declare function redeemCode(
   doFetch?: typeof fetch,
 ): Promise<string>;
 export declare function revokeHostToken(host: string, token: string, key: CryptoKeyPair, doFetch?: typeof fetch): Promise<void>;
-export declare class LocalHostError extends Error {
+export declare class HostError extends Error {
   readonly code: string;
   readonly status: number;
 }
-export declare class LocalActorHost implements ActorHost {
-  readonly id: "local";
+export declare class ActorHostClient implements ActorHost {
+  /** The host's name in actor ids: its URL's host. */
+  readonly id: string;
   constructor(config: { url: string; token: string; key: CryptoKeyPair }, deps?: { fetch?: typeof fetch });
   readonly origin: string;
-  available(): Promise<boolean>;
   create(app: HostedApp, name: string): Promise<{ id: string }>;
   list(app: HostedApp): Promise<ActorEntry[]>;
   fetch(app: HostedApp, ref: ActorRef, req: ActorHostRequest): Promise<Response>;

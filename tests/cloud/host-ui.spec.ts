@@ -1,12 +1,14 @@
-// Settings → Local actor host end to end, signed out of appOS (a host needs no
+// Settings → Actor hosts end to end, signed out of appOS (a host needs no
 // appOS account): Add a host sends the browser to a (mocked) host's authorize
 // page with this shell's client metadata URL, PKCE and a state; the host
 // sends it back with a code; the shell trades it, with a DPoP proof, for a
-// token; Remove revokes it. Also: a host that says no, and an answer whose
-// state is not ours.
+// token. Two hosts, each with its own token and key; one made the default;
+// Remove revokes one. Also: a host that says no, and an answer whose state is
+// not ours.
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 const HOST = "https://home.test";
+const WORK = "https://work.test";
 const dec = (s: string) => JSON.parse(Buffer.from(s, "base64url").toString()) as Record<string, any>;
 const sha = async (s: string) => Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s))).toString("base64url");
 const TOKEN = "h".repeat(43);
@@ -17,8 +19,8 @@ interface Seen {
   revoke?: { auth: string | null; proof: string };
 }
 
-/** A host on home.test: approves (or refuses) at /authorize, answers /token like nomOS. */
-async function mockHost(page: Page, { approve = true, state }: { approve?: boolean; state?: string } = {}) {
+/** A host (home.test by default): approves (or refuses) at /authorize, answers /token like nomOS. */
+async function mockHost(page: Page, { host = HOST, approve = true, state }: { host?: string; approve?: boolean; state?: string } = {}) {
   const seen: Seen = {};
   let challenge = "";
   const cors = (route: Route) => ({
@@ -26,7 +28,7 @@ async function mockHost(page: Page, { approve = true, state }: { approve?: boole
     "access-control-allow-headers": "authorization, dpop, content-type",
     "access-control-allow-methods": "GET, POST, DELETE",
   });
-  await page.route(`${HOST}/**`, async (route) => {
+  await page.route(`${host}/**`, async (route) => {
     const r = route.request();
     const url = new URL(r.url());
     if (url.pathname === "/appos-host/authorize") {
@@ -35,7 +37,7 @@ async function mockHost(page: Page, { approve = true, state }: { approve?: boole
       const back = new URL(url.searchParams.get("redirect_uri")!);
       back.searchParams.set("state", state ?? url.searchParams.get("state")!);
       back.searchParams.set(approve ? "code" : "error", approve ? "code-1" : "access_denied");
-      back.searchParams.set("iss", HOST);
+      back.searchParams.set("iss", host);
       return route.fulfill({ status: 302, headers: { location: back.href } });
     }
     if (r.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors(route) });
@@ -67,14 +69,19 @@ test("the shell's client metadata document names it and where hosts send the use
   });
 });
 
-test("add a host: authorize with PKCE, a DPoP-bound token, then remove it", async ({ page, baseURL }) => {
+test("two hosts: each authorized with PKCE and its own DPoP-bound token; one made the default; one removed", async ({ page, baseURL }) => {
   const seen = await mockHost(page);
+  const work = await mockHost(page, { host: WORK });
   await page.goto("/settings");
-  const section = page.getByRole("region", { name: "Local actor host" });
+  const section = page.getByRole("region", { name: "Actor hosts" });
+  const row = (name: string) => section.getByRole("listitem", { name });
+  // Only the cloud at first, and it is the default.
+  await expect(row("appOS cloud")).toContainText("Default");
+  await expect(row("appOS cloud").getByRole("button", { name: "Remove" })).toHaveCount(0);
+
   await section.getByLabel("Host URL").fill(`${HOST}/`);
   await section.getByRole("button", { name: "Add a host" }).click();
-  await expect(section.getByText("Connected to")).toBeVisible();
-  await expect(section.getByText("home.test")).toBeVisible();
+  await expect(row("home.test")).toBeVisible();
   // The code is gone from the address bar.
   expect(new URL(page.url()).search).toBe("");
 
@@ -92,22 +99,46 @@ test("add a host: authorize with PKCE, a DPoP-bound token, then remove it", asyn
   expect(dec(h)).toMatchObject({ typ: "dpop+jwt", alg: "ES256", jwk: { kty: "EC", crv: "P-256" } });
   expect(dec(p)).toMatchObject({ htm: "POST", htu: `${HOST}/appos-host/v1/token` });
 
+  // A second host, with a key of its own.
+  await section.getByLabel("Host URL").fill("work.test");
+  await section.getByRole("button", { name: "Add a host" }).click();
+  await expect(row("work.test")).toBeVisible();
+  await expect(row("home.test")).toBeVisible();
+  expect(dec(work.token!.proof.split(".")[1])).toMatchObject({ htu: `${WORK}/appos-host/v1/token` });
+  expect(dec(work.token!.proof.split(".")[0]).jwk).not.toEqual(dec(h).jwk);
+  // Adding a host doesn't move the default.
+  await expect(row("appOS cloud")).toContainText("Default");
+
+  await row("work.test").getByRole("button", { name: "Make default" }).click();
+  await expect(row("work.test")).toContainText("Default");
+  await expect(row("appOS cloud")).not.toContainText("Default");
+  await expect(row("appOS cloud").getByRole("button", { name: "Make default" })).toBeVisible();
+
   // Kept after a reload.
   await page.reload();
-  await expect(section.getByText("Connected to")).toBeVisible();
+  await expect(row("home.test")).toBeVisible();
+  await expect(row("work.test")).toContainText("Default");
 
-  await section.getByRole("button", { name: "Remove" }).click();
-  await expect(section.getByRole("button", { name: "Add a host" })).toBeVisible();
+  await row("home.test").getByRole("button", { name: "Remove" }).click();
+  await expect(row("home.test")).toHaveCount(0);
+  await expect(row("work.test")).toContainText("Default");
   await expect.poll(() => seen.revoke?.auth).toBe(`DPoP ${TOKEN}`);
+  expect(work.revoke).toBeUndefined();
   const proof = seen.revoke!.proof.split(".");
   expect(dec(proof[0]).jwk).toEqual(dec(h).jwk);
-  expect(dec(proof[1])).toMatchObject({ htm: "DELETE", ath: await sha(TOKEN) });
+  expect(dec(proof[1])).toMatchObject({ htm: "DELETE", htu: `${HOST}/appos-host/v1/token`, ath: await sha(TOKEN) });
+
+  // Removing the default makes the cloud the default again.
+  await row("work.test").getByRole("button", { name: "Remove" }).click();
+  await expect(row("work.test")).toHaveCount(0);
+  await expect(row("appOS cloud")).toContainText("Default");
+  await expect.poll(() => work.revoke?.auth).toBe(`DPoP ${TOKEN}`);
 });
 
 test("a host that says no, and an answer this page didn't ask for, connect nothing", async ({ page }) => {
   await mockHost(page, { approve: false });
   await page.goto("/settings");
-  const section = page.getByRole("region", { name: "Local actor host" });
+  const section = page.getByRole("region", { name: "Actor hosts" });
   // A bare host name is https.
   await section.getByLabel("Host URL").fill("home.test");
   await section.getByRole("button", { name: "Add a host" }).click();
@@ -120,4 +151,5 @@ test("a host that says no, and an answer this page didn't ask for, connect nothi
   await section.getByRole("button", { name: "Add a host" }).click();
   await expect(section.getByRole("alert")).toContainText("doesn't match a request from here");
   expect(seen.token).toBeUndefined();
+  await expect(section.getByRole("listitem")).toHaveCount(1);
 });

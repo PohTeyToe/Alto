@@ -1,9 +1,14 @@
-// Web actors (docs: 01-spec/08-web-actors.md): ids, roles and placement.
+// Web actors (docs: 01-spec/08-web-actors.md): ids and roles.
 // Pure; the cloud worker, the shell and the tests share it.
 //
-// An actor id names its host, its class and its key: "cloud-Board-<key>".
-// Class names have no "-", and hosts are lowercase letters, so the first two
-// "-" split it; the key is the rest.
+// An actor id names its host, its class and its key:
+// "cloud-Board-<key>", "home.example.com-Board-<key>". The host is "cloud"
+// or a host's name (its URL's host, lowercase); a class starts with a
+// capital and has no "-", so the first "-" before a capital ends the host
+// and the next "-" ends the class. The key is the rest.
+//
+// On a host's own wire an id has no host part: "Board-<key>" (hostActorId).
+// The shell adds the host, so a host never needs to know its own name.
 
 /** Roles the platform assigns. The app decides what each may do. */
 export const ROLES = ["owner", "editor", "viewer"] as const;
@@ -14,17 +19,17 @@ export type GrantRole = Exclude<Role, "owner">;
 export const isRole = (r: unknown): r is Role => typeof r === "string" && (ROLES as readonly string[]).includes(r);
 export const isGrantRole = (r: unknown): r is GrantRole => r === "editor" || r === "viewer";
 
-export type Placement = "local" | "cloud" | "auto";
-export const isPlacement = (p: unknown): p is Placement => p === "local" || p === "cloud" || p === "auto";
-
-const HOST_RE = /^[a-z]{1,16}$/;
+/** The appOS cloud's host name in actor ids. */
+export const CLOUD = "cloud";
+/** "cloud", or a host's name: a lowercase DNS name, maybe with a port. */
+export const HOST_RE = /^(?=.{1,259}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?$/;
 export const CLASS_RE = /^[A-Z][A-Za-z0-9_]{0,63}$/;
 const KEY_RE = /^[A-Za-z0-9_-]{1,64}$/;
 /** The longest id: host, class and key with their two dashes. */
-export const MAX_ACTOR_ID = 16 + 1 + 64 + 1 + 64;
+export const MAX_ACTOR_ID = 259 + 1 + 64 + 1 + 64;
 
 export interface ActorRef {
-  /** The host it runs on: "cloud", "local", or another registered host. */
+  /** The host it runs on: "cloud", or a host's name ("home.example.com"). */
   host: string;
   /** The actor's class, as the manifest names it. */
   name: string;
@@ -39,11 +44,23 @@ export function actorId({ host, name, key }: ActorRef): string {
 
 export function parseActorId(id: unknown): ActorRef | undefined {
   if (typeof id !== "string" || id.length > MAX_ACTOR_ID) return undefined;
-  const a = id.indexOf("-");
-  const b = a < 0 ? -1 : id.indexOf("-", a + 1);
-  if (b < 0) return undefined;
-  const ref = { host: id.slice(0, a), name: id.slice(a + 1, b), key: id.slice(b + 1) };
+  const m = /^([a-z0-9.:-]+?)-([A-Z][A-Za-z0-9_]*)-(.+)$/.exec(id);
+  if (!m) return undefined;
+  const ref = { host: m[1], name: m[2], key: m[3] };
   return HOST_RE.test(ref.host) && CLASS_RE.test(ref.name) && KEY_RE.test(ref.key) ? ref : undefined;
+}
+
+/** An id on a host's own wire, without the host: "Board-<key>". */
+export function hostActorId({ name, key }: Omit<ActorRef, "host">): string {
+  if (!CLASS_RE.test(name) || !KEY_RE.test(key)) throw new Error("Not a valid actor id.");
+  return `${name}-${key}`;
+}
+
+export function parseHostActorId(id: unknown): Omit<ActorRef, "host"> | undefined {
+  if (typeof id !== "string" || id.length > 64 + 1 + 64) return undefined;
+  const i = id.indexOf("-");
+  const ref = { name: id.slice(0, i), key: id.slice(i + 1) };
+  return i > 0 && CLASS_RE.test(ref.name) && KEY_RE.test(ref.key) ? ref : undefined;
 }
 
 /** What a request to an actor carries: platform-issued, never from the app. */
@@ -99,30 +116,4 @@ export function applyGrant(g: Grants, by: string, user: unknown, role: unknown, 
     grants[who] = role;
   }
   return { owner: g.owner, grants };
-}
-
-/** The hosts this device can place an actor on right now. */
-export interface HostsAvailable {
-  cloud: boolean;
-  local: boolean;
-}
-
-export type PlacementResult = { host: "cloud" | "local" } | { error: string; message: string };
-
-/**
- * Where a new actor runs. The app states a preference; the host decides.
- * "auto" takes the cloud when it is there (others can join), else this
- * device. With neither, the cloud, so the app gets the sign-in prompt.
- */
-export function choosePlacement(requested: unknown, hosts: HostsAvailable): PlacementResult {
-  const want = requested === undefined ? "auto" : requested;
-  if (!isPlacement(want)) return { error: "bad-placement", message: 'placement is "local", "cloud" or "auto".' };
-  if (want === "local") {
-    return hosts.local
-      ? { host: "local" }
-      : { error: "no-local-host", message: "This device has no local actor host. Use placement \"cloud\" or \"auto\"." };
-  }
-  if (want === "cloud") return { host: "cloud" };
-  if (hosts.cloud) return { host: "cloud" };
-  return hosts.local ? { host: "local" } : { host: "cloud" };
 }
