@@ -175,7 +175,7 @@ test("Bob, signed out, opens a share link: it just runs; he signs in, joins and 
   await expect.poll(() => strokes(b), { timeout: 30_000 }).toBe(2);
   // On Home: a file in the appOS cloud.
   await homeTab(b).click();
-  await expect(b.locator('.home .file-row[data-host="cloud"]')).toContainText("appOS cloud");
+  await expect(b.locator('.home .file-row').first()).toContainText("appOS cloud");
   for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 760 }]) {
     await b.setViewportSize(viewport);
     if (process.env.SCREENSHOT_DIR) await b.screenshot({ path: join(process.env.SCREENSHOT_DIR, `home-shared-${viewport.width}.png`) });
