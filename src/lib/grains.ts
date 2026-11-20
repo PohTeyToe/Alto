@@ -137,7 +137,7 @@ export async function updateGrain(id: string, patch: Partial<Pick<Grain, "title"
   notifyGrainsChanged();
 }
 
-/** A new file on this device (appos.newGrain()). Home's New makes an actor when the app has them (src/lib/files.ts). */
+/** A new file on this device. New (on Home, or appos.newGrain()) makes an actor instead when the app has them (src/lib/files.ts). */
 export function newGrain(app: Pick<InstalledApp, "id" | "bundleId" | "name">) {
   return createGrain(app, { from: "new" });
 }

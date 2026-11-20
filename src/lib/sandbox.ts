@@ -11,7 +11,8 @@ import {
   signIn,
 } from "./cloud";
 import { parseActorId } from "./actors/model";
-import { getGrain, newGrain, takeRemoved, updateGrain, type Grain } from "./grains";
+import { getGrain, takeRemoved, updateGrain, type Grain } from "./grains";
+import { newFile } from "./files";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
 import { compareReleases, type Release } from "./swbn/release";
@@ -74,7 +75,8 @@ async function cloudRequest(app: InstalledApp, grain: Grain | undefined, msg: Re
         removed: await takeRemoved(app.id),
       };
     case "appos:new-grain": {
-      const made = await newGrain(current);
+      // A file of this app as Home's New makes it: an actor when the app has them.
+      const made = (await getGrain(await newFile(current)))!;
       window.dispatchEvent(new CustomEvent(OPEN_GRAIN, { detail: made.id }));
       return { id: made.id, kind: made.kind };
     }

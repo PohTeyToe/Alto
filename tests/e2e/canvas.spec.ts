@@ -228,11 +228,12 @@ test("canvas: the launcher searches Home, opens at the viewport centre, and keys
   await page.getByTestId("canvas").focus();
   await page.keyboard.press("ControlOrMeta+k");
   await expect(launcher).toBeVisible();
-  await expect(launcher.locator(".app-icon").first()).toBeVisible();
+  const items = launcher.locator(".home-apps, .file-row-open");
+  await expect(items.first()).toBeVisible();
   await page.keyboard.press("ArrowDown");
-  await expect(launcher.locator(".app-icon").first()).toBeFocused();
+  await expect(items.first()).toBeFocused();
   await page.keyboard.press("ArrowRight");
-  await expect(launcher.locator(".app-icon").nth(1)).toBeFocused();
+  await expect(items.nth(1)).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(launcher).toBeHidden();
 

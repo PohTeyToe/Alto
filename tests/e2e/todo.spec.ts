@@ -53,12 +53,13 @@ test("home screen: icon from the manifest, App info and Remove", async ({ page }
   await page.goto("/");
   await installByDrop(page);
 
+  await openApps(page);
   const icon = homeIcon(page, "Todo");
   await expect(icon.locator("img")).toHaveAttribute("src", /^data:image\/svg\+xml;base64,/);
 
   await icon.click({ button: "right" });
   const menu = page.getByRole("menu", { name: "Todo" });
-  await expect(menu.getByRole("menuitem")).toHaveText(["New", "Files", "App info", "Download", "Move", "Move to folder", "Remove"]);
+  await expect(menu.getByRole("menuitem")).toHaveText(["New", "Files", "App info", "Download", "Remove"]);
   await menu.getByRole("menuitem", { name: "App info" }).click();
 
   const info = page.getByRole("dialog", { name: "Todo" });

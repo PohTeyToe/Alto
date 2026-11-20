@@ -76,7 +76,7 @@ test("a file link opens the document, titled by its H1, and reopens the same fil
   await page.goto(linkFor(DOC));
   await expect(appFrame(page).locator(".doc h1")).toHaveText("Renamed");
   await goHome(page);
-  await expect(page.locator(".recent li", { hasText: "Renamed" })).toHaveCount(1);
+  await expect(page.locator(".home .file-row", { hasText: "Renamed" })).toHaveCount(1);
 });
 
 test("New makes an empty document that opens in Edit", async ({ page }) => {

@@ -288,8 +288,8 @@ Opening an actor makes its grain the first time. Apps are behind Apps.
   runs (`appos.grain()`) so it can keep them apart. A cloud grain's actor is
   `grain.actor`.
 - **New** (on Home): an actor on the default host when the app declares
-  actors, else a local grain. From inside an app, `appos.newGrain()` makes
-  a local grain.
+  actors, else a local grain. `appos.newGrain()` from inside an app does
+  the same.
 - **Live files:** a local grain with `live: { id, key }` keeps its data in
   the cloud and syncs it with everyone who has its link (see "Live files"
   below).

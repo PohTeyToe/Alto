@@ -9,7 +9,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { packFiles } from "../../src/lib/pack";
 import { signBundle, type Signer } from "../../src/lib/swbn/integrity";
-import { dropFile, homeTab, openMenu } from "../e2e/helpers";
+import { clickApp, dropFile, homeTab, openMenu } from "../e2e/helpers";
 import { DASHBOARD, didDocument, newSigner, sha512Hex } from "./apps";
 import { mockRoute } from "./client";
 import { innerBundle } from "../../src/lib/swbn/integrity";
@@ -124,7 +124,7 @@ test("Alice signs in, installs Draw, draws; a second tab sees the same board", a
   if (process.env.SCREENSHOT_DIR) await a1.screenshot({ path: join(process.env.SCREENSHOT_DIR, "menu-signed-in.png") });
   await a1.keyboard.press("Escape");
   await dropFile(a1, "draw.swbn", swbn);
-  await a1.locator(".home").getByRole("link", { name: "Draw", exact: true }).click();
+  await clickApp(a1, "Draw");
   await expect(frame(a1).getByTestId("status")).toHaveText("connected", { timeout: 20_000 });
   await stroke(a1);
   await expect.poll(() => strokes(a1)).toBe(1);
@@ -171,14 +171,12 @@ test("Bob, signed out, opens a share link: it just runs; he signs in, joins and 
   await completeSignIn(b, "bob");
   // Back on the link (its #k restored), onto the actor.
   await expect.poll(() => strokes(b), { timeout: 30_000 }).toBe(2);
-  // Not on the home screen: in Recent, shared.
+  // On Home: a file in the appOS cloud.
   await homeTab(b).click();
-  await expect(b.locator(".home .app-grid")).toHaveCount(0);
-  const recent = b.getByRole("region", { name: "Recent" });
-  await expect(recent).toContainText("Shared");
+  await expect(b.locator('.home .file-row[data-host="cloud"]')).toContainText("appOS cloud");
   for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 760 }]) {
     await b.setViewportSize(viewport);
-    if (process.env.SCREENSHOT_DIR) await b.screenshot({ path: join(process.env.SCREENSHOT_DIR, `recent-shared-${viewport.width}.png`) });
+    if (process.env.SCREENSHOT_DIR) await b.screenshot({ path: join(process.env.SCREENSHOT_DIR, `home-shared-${viewport.width}.png`) });
   }
   await b.setViewportSize({ width: 1280, height: 720 });
   // Bob's avatar fails to load: his initial instead of a broken image.
@@ -195,13 +193,8 @@ test("Bob, signed out, opens a share link: it just runs; he signs in, joins and 
   await stroke(a1, 300);
   await expect.poll(() => strokes(b)).toBe(4);
 
-  // Add to Home keeps the same file (origin and data) and puts Draw on Home.
-  await homeTab(b).click();
-  await b.getByRole("region", { name: "Recent" }).getByRole("button", { name: "Add to Home" }).click();
-  await expect(b.locator(".home").getByRole("link", { name: "Draw", exact: true })).toBeVisible();
-  await expect(b.getByRole("region", { name: "Recent" })).toHaveCount(0);
-  // Its one file opens from the icon: the same board.
-  await b.locator(".home").getByRole("link", { name: "Draw", exact: true }).click();
+  // Its one file opens from Apps too: the same board.
+  await clickApp(b, "Draw");
   await expect.poll(() => strokes(b), { timeout: 20_000 }).toBe(4);
 });
 
@@ -217,9 +210,8 @@ test("Bob's new board is a new file, his alone, in a cloud actor", async () => {
   await expect.poll(() => strokes(b)).toBe(0);
   await stroke(b);
   await expect.poll(() => strokes(b)).toBe(1);
-  // Draw's launcher lists both files, shared.
-  await homeTab(b).click();
-  await b.locator(".home").getByRole("link", { name: "Draw", exact: true }).click();
+  // Apps lists Draw's two files.
+  await clickApp(b, "Draw");
   const files = b.getByRole("dialog", { name: "Draw" }).getByRole("list", { name: "Draw files" });
   await expect(files.getByRole("listitem")).toHaveCount(2);
   await expect(files).toContainText("Draw 2");

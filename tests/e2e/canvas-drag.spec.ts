@@ -215,17 +215,3 @@ for (const z of [0.5, 1, 1.5]) {
     });
   }
 }
-
-test("Home: a dragged icon stays under the cursor inside a scaled container", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await mockBridge(page);
-  await page.goto("/");
-  await installByDrop(page);
-  await useCanvasLayout(page);
-  await openLauncher(page);
-  // As Home in a zoomed canvas window: its grid drawn at 1.5x.
-  await page.addStyleTag({ content: ".canvas-launcher-body .home { transform: scale(1.5); transform-origin: 0 0; }" });
-  await page.waitForTimeout(300);
-  const li = page.locator(".home .app-grid > li[data-id]").first();
-  await dragKeepsGrab(page, li, li, 90, 40);
-});

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { activeTab, appFrame, goHome, homeIcon, openApps } from "./helpers";
+import { activeTab, appFrame, goHome, homeIcon, openApps, clickApp } from "./helpers";
 
 // The built-in App Store (src/store): lists public/apps/catalog.json, adds an
 // app through the normal install path, and shows Open once it's on Home.
@@ -19,39 +19,37 @@ async function mockDocsDid(page: Page) {
   );
 }
 
-const storeIcon = (page: Page) => page.locator(".home").getByRole("button", { name: "App Store", exact: true });
-
 async function openStore(page: Page) {
-  await goHome(page);
-  await storeIcon(page).click();
+  await clickApp(page, "App Store");
   await expect(page).toHaveURL(/\/apps\/store$/);
   const store = page.locator(".app-pane.active.store-pane");
   await expect(store.getByRole("heading", { level: 1, name: "App Store" })).toBeVisible();
   return store;
 }
 
-test("the App Store is on Home, adds Docs, and opens it", async ({ page }) => {
+test("the App Store is in Apps, gets Docs, and opens it", async ({ page }) => {
   await mockDocsDid(page);
   await page.goto("/");
-  await expect(storeIcon(page)).toBeVisible();
+  await openApps(page);
+  await expect(homeIcon(page, "App Store")).toBeVisible();
+  await page.keyboard.press("Escape");
   const store = await openStore(page);
   await expect(activeTab(page)).toContainText("App Store");
   const list = store.getByRole("list", { name: "Apps" });
   await expect(list.getByRole("listitem")).toHaveCount(4);
   await expect(list.locator(".store-name")).toHaveText(["Docs", "Draw", "Riff", "Markdown"]);
-  await expect(store.getByRole("button", { name: "Add Draw to Home" })).toBeVisible();
+  await expect(store.getByRole("button", { name: "Get Draw" })).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/store-desktop.png` });
 
-  await store.getByRole("button", { name: "Add Docs to Home" }).click();
+  await store.getByRole("button", { name: "Get Docs" }).click();
   const open = store.getByRole("button", { name: "Open Docs" });
   await expect(open).toBeVisible();
-  // Its launcher is on Home, and the App Store stays pinned after it.
-  await goHome(page);
+  // It is in Apps, and the App Store after it.
   await openApps(page);
   await expect(homeIcon(page, "Docs")).toBeVisible();
-  await expect(page.locator(".app-grid > li").last()).toHaveAttribute("data-builtin", "store");
+  await expect(page.getByRole("dialog", { name: "Apps" }).locator(".app-grid > li").last()).toHaveAttribute("data-id", "store");
 
-  await storeIcon(page).click();
+  await homeIcon(page, "App Store").click();
   await open.click();
   await expect(page).toHaveURL(/\/apps\/[\w-]+$/);
   await expect(page).not.toHaveURL(/\/apps\/store$/);
@@ -64,15 +62,15 @@ test("the App Store is on Home, adds Docs, and opens it", async ({ page }) => {
   expect(updateUrl).toBe("https://appos.assistant-ui.workers.dev/apps/docs/updates.json");
 });
 
-test("an app already on Home shows Open", async ({ page }) => {
+test("an app already here shows Open", async ({ page }) => {
   await mockDocsDid(page);
   await page.goto(`/?install=${encodeURIComponent("/apps/docs/docs.swbn")}`);
   await openApps(page);
   await expect(homeIcon(page, "Docs")).toBeVisible();
   const store = await openStore(page);
   await expect(store.getByRole("button", { name: "Open Docs" })).toBeVisible();
-  await expect(store.getByRole("button", { name: "Add Docs to Home" })).toHaveCount(0);
-  await expect(store.getByRole("button", { name: "Add Draw to Home" })).toBeVisible();
+  await expect(store.getByRole("button", { name: "Get Docs" })).toHaveCount(0);
+  await expect(store.getByRole("button", { name: "Get Draw" })).toBeVisible();
 });
 
 test("the App Store fits a phone", async ({ page }) => {

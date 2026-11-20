@@ -298,7 +298,8 @@ test("live: the demo did:web app verifies with no mocks", async ({ page }) => {
   const swbn = new Uint8Array(readFileSync(new URL("../fixtures/notes.swbn", import.meta.url)));
   await page.goto("/");
   await dropFile(page, "notes.swbn", swbn);
-  const icon = page.locator(".app-grid a.app-icon").first();
+  await openApps(page);
+  const icon = page.locator(".apps-sheet .app-icon").first();
   await expect(icon).toBeVisible();
   await icon.click();
   const source = activeTab(page);

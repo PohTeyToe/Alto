@@ -2,9 +2,10 @@
 // signed out and outside the assistant-ui organization, there for members,
 // and Riff adds from it. alice is a member, bob is not (mock-accounts.ts).
 import { expect, test, type Page } from "@playwright/test";
-import { openMenu } from "../e2e/helpers";
+import { openMenu, openApps } from "../e2e/helpers";
 
-const storeIcon = (page: Page) => page.locator(".home").getByRole("button", { name: "App Store", exact: true });
+/** The App Store in Apps (opens Apps first). */
+const storeIcon = async (page: Page) => (await openApps(page)).getByRole("button", { name: "App Store", exact: true });
 
 async function signIn(page: Page, who: string) {
   await page.goto("/");
@@ -21,24 +22,24 @@ test("signed out, Home has no App Store", async ({ page }) => {
   await expect(page.locator(".home")).toBeVisible();
   // Let the catalog check settle.
   await page.waitForResponse((r) => r.url().endsWith("/apps/catalog.json"));
-  await expect(storeIcon(page)).toHaveCount(0);
+  await expect(await storeIcon(page)).toHaveCount(0);
 });
 
 test("outside the organization, Home has no App Store", async ({ page }) => {
   await signIn(page, "bob");
   await page.reload();
   await page.waitForResponse((r) => r.url().endsWith("/apps/catalog.json"));
-  await expect(storeIcon(page)).toHaveCount(0);
+  await expect(await storeIcon(page)).toHaveCount(0);
 });
 
 test("a member sees the App Store and adds Riff", async ({ page }) => {
   await signIn(page, "alice");
-  await expect(storeIcon(page)).toBeVisible();
-  await storeIcon(page).click();
+  await expect(await storeIcon(page)).toBeVisible();
+  await (await storeIcon(page)).click();
   const store = page.locator(".app-pane.active.store-pane");
   const riff = store.locator(".store-row", { hasText: "Riff" });
   await expect(riff).toBeVisible();
   await expect(riff).toContainText("Settings → AI & voice");
-  await store.getByRole("button", { name: "Add Riff to Home" }).click();
+  await store.getByRole("button", { name: "Get Riff" }).click();
   await expect(store.getByRole("button", { name: "Open Riff" })).toBeVisible({ timeout: 30_000 });
 });
