@@ -71,6 +71,11 @@ export const homeFile = (page: Page, title: string) =>
 export const homeTab = (page: Page) => page.getByRole("button", { name: "appOS", exact: true });
 /** Back to the home screen through appOS's tab. */
 export async function goHome(page: Page) {
+  // Apps is modal: it closes first.
+  if (await appsSheet(page).isVisible()) {
+    await page.keyboard.press("Escape");
+    await expect(appsSheet(page)).toBeHidden();
+  }
   if (new URL(page.url()).pathname !== "/") await homeTab(page).click();
   await expect(page.locator(".home-tab")).toHaveClass(/active/);
 }

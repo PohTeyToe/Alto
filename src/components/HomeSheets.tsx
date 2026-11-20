@@ -93,6 +93,8 @@ export interface AppsItem {
   name: string;
   icon?: string;
   appKey: string;
+  /** "Update available", with a badge. */
+  update?: string;
   open: () => void;
   menu?: (x: number, y: number) => void;
 }
@@ -112,6 +114,7 @@ export function AppsSheet({ items, onClose }: { items: AppsItem[]; onClose: () =
               <button
                 type="button"
                 className="app-icon"
+                aria-description={a.update ? "Update available" : undefined}
                 onClick={a.open}
                 onContextMenu={(e) => {
                   if (!a.menu) return;
@@ -121,6 +124,7 @@ export function AppsSheet({ items, onClose }: { items: AppsItem[]; onClose: () =
                 }}
               >
                 <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />
+                {a.update && <span className="update-badge" aria-hidden="true" title={`Update available: ${a.update}`} />}
                 <span className="app-label">{a.name}</span>
               </button>
             </li>

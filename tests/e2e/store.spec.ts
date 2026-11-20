@@ -65,6 +65,8 @@ test("the App Store is in Apps, gets Docs, and opens it", async ({ page }) => {
 test("an app already here shows Open", async ({ page }) => {
   await mockDocsDid(page);
   await page.goto(`/?install=${encodeURIComponent("/apps/docs/docs.swbn")}`);
+  // The install link opens it.
+  await expect(page).toHaveURL(/\/apps\/[\w-]+$/);
   await openApps(page);
   await expect(homeIcon(page, "Docs")).toBeVisible();
   const store = await openStore(page);

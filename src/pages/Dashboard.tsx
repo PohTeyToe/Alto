@@ -22,6 +22,7 @@ import type { ActorEntry } from "../lib/actors/hosts";
 import { DEVICE, homeFiles, hostLabel, listAllActors, newFile, openApp, openHomeFile, type HomeFile } from "../lib/files";
 import { deleteGrain, listGrains, onGrainsChanged, removeAppWithFiles, type Grain } from "../lib/grains";
 import { eraseAppData, markOpenStart } from "../lib/sandbox";
+import { releaseLabel } from "../lib/swbn/release";
 import { useTabs } from "../lib/tabs";
 import { desktop, isBrowserId, isTerminalId, newBrowserId, newTerminalId, STORE_ID } from "../terminal/bridge";
 
@@ -214,6 +215,7 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
         name: a.name,
         icon: a.icon,
         appKey: a.key,
+        update: a.updates?.available && releaseLabel(a.updates.available),
         open: () => {
           setSheet(null);
           void launch(a.id);
@@ -272,9 +274,22 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
           Apps
         </button>
       </div>
-      {apps && shownFiles.length === 0 && (
+      {/* A search finds apps too (the canvas launcher's "Search apps and files"). */}
+      {q && appItems.length > 0 && (
+        <ul className="app-grid home-found" aria-label="Apps">
+          {appItems.map((a) => (
+            <li key={a.key} data-id={a.key}>
+              <button type="button" className="app-icon" onClick={a.open}>
+                <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />
+                <span className="app-label">{a.name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {apps && shownFiles.length === 0 && !(q && appItems.length) && (
         <p className="home-empty">
-          {q ? "No files match." : apps.size === 0 ? "No files yet. Drag an app file here." : "No files yet. Open an app in Apps."}
+          {q ? "Nothing matches." : apps.size === 0 ? "No files yet. Drag an app file here." : "No files yet. Open an app in Apps."}
         </p>
       )}
       {shownFiles.length > 0 && (

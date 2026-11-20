@@ -194,8 +194,7 @@ for (const z of [0.5, 1, 1.5]) {
       if (name === "Todo") await installByDrop(page);
       await useCanvasLayout(page);
       await openLauncher(page);
-      if (name === "Todo") await clickApp(page, name);
-      else await page.locator(".home").getByRole("button", { name, exact: true }).click();
+      await clickApp(page, name);
       await placeWindow(page);
       await settle(page);
       await atZoom(page, z);

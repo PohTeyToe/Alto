@@ -207,13 +207,12 @@ test("canvas: the launcher searches Home, opens at the viewport centre, and keys
   const launcher = page.getByRole("dialog", { name: "Launcher" });
   await expect(launcher).toBeVisible();
   await expect(launcher.getByRole("searchbox")).toBeFocused();
-  await expect(launcher.getByRole("button", { name: "App Store" })).toBeVisible();
+  await expect(launcher.getByRole("button", { name: "Apps", exact: true })).toBeVisible();
   await page.screenshot({ path: join(dir, "canvas-launcher.png"), animations: "disabled" });
   await page.keyboard.type("dra");
-  await openApps(page);
-  await expect(homeIcon(page, "Todo")).toHaveCount(0);
-  await openApps(page);
-  await expect(homeIcon(page, "Draw")).toBeVisible();
+  const found = launcher.locator(".home-found");
+  await expect(found.getByRole("button", { name: "Todo", exact: true })).toHaveCount(0);
+  await expect(found.getByRole("button", { name: "Draw", exact: true })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(launcher).toBeHidden();
   await placeWindow(page);
@@ -273,6 +272,7 @@ test("canvas: a pick is drawn where it goes; a click opens it at its default siz
   // Drag: the window fills the drawn rect (title bar included).
   await openLauncher(page);
   await clickApp(page, "Todo");
+  await expect(tool).toBeVisible();
   const a = { x: vp.x + 300, y: vp.y + 200 };
   const b = { x: a.x + 520, y: a.y + 360 };
   await page.mouse.move(a.x, a.y);

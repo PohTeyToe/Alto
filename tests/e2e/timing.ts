@@ -35,7 +35,7 @@ export async function installTimingProbes(page: Page) {
       addEventListener(
         "click",
         (e) => {
-          if ((e.target as Element | null)?.closest?.("a")) window.__apposClickAt = now();
+          if ((e.target as Element | null)?.closest?.("a, .app-icon, .file-row-open")) window.__apposClickAt = now();
         },
         true,
       );

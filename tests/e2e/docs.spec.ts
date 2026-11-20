@@ -35,6 +35,7 @@ test("the dashboard has no docs; the Docs app installs from its release feed", a
   await expect(page.getByRole("tablist", { name: "Open apps" }).getByRole("tab")).toHaveCount(0);
 
   await page.goto(`/?install=${encodeURIComponent("/apps/docs/docs.swbn")}`);
+  await expect(page).toHaveURL(/\/apps\/[\w-]+$/);
   await openApps(page);
   await expect(homeIcon(page, NAME)).toBeVisible();
   await openApp(page, NAME);

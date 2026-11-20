@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { DASHBOARD, SANDBOX_ORIGIN_RE, dropFile, iconlessBundle, installByDrop, openApp, appFrame, activeTab, homeIcon, goHome, openApps } from "./helpers";
+import { DASHBOARD, SANDBOX_ORIGIN_RE, dropFile, iconlessBundle, installByDrop, openApp, appFrame, activeTab, homeIcon, goHome, openApps , clickApp } from "./helpers";
 
 test("runs the todo bundle, its routes survive reload", async ({ page }) => {
   await page.goto("/");
@@ -76,19 +76,22 @@ test("home screen: icon from the manifest, App info and Remove", async ({ page }
   await page.keyboard.press("Escape");
   await expect(info).toBeHidden();
 
-  await icon.click({ button: "right" });
+  await clickApp(page, "Todo", { button: "right" });
   await page.getByRole("menuitem", { name: "Remove" }).click();
   // It asks first: the app's data goes too.
   const confirm = page.getByRole("alertdialog", { name: "Remove Todo?" });
   await expect(confirm).toContainText("Its data on this device is deleted.");
   await confirm.getByRole("button", { name: "Remove" }).click();
-  await expect(icon).toBeHidden();
-  await expect(page.getByText("Drag an app file here.")).toBeVisible();
+  await expect(page.getByText("No files yet. Drag an app file here.")).toBeVisible();
+  await openApps(page);
+  await expect(icon).toHaveCount(0);
 });
 
 test("apps without an icon get a monogram", async ({ page }) => {
   await page.goto("/");
   await dropFile(page, "notes.wbn", iconlessBundle("Notes"));
+  await expect(page.getByText("Added Notes")).toBeVisible();
+  await openApps(page);
   const icon = homeIcon(page, "Notes");
   await expect(icon.locator(".monogram")).toHaveText("N");
   await expect(icon.locator("img")).toHaveCount(0);
@@ -110,22 +113,17 @@ test("rejects files that are not Web Bundles", async ({ page }) => {
   await expect(page.getByRole("status")).toHaveText(/Only app bundles/);
 });
 
-test("?install=<url> installs from a URL", async ({ page }) => {
+test("?install=<url> installs from a URL and opens it", async ({ page }) => {
   await page.goto("/?install=/examples/todo.wbn");
-  const icon = homeIcon(page, "Todo");
-  await expect(icon).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
-
   const url = `${DASHBOARD}/examples/todo.wbn`;
-  await openApp(page);
+  await expect(page).toHaveURL(/\/apps\/[\w-]+$/);
   await expect(
     appFrame(page).getByText("Drop a bundle into appOS"),
   ).toBeVisible();
   await expect(activeTab(page)).toHaveAttribute("data-publisher", "Unsigned");
   await expect(activeTab(page)).toHaveAttribute("title", new RegExp(`From: ${url.replace(/[.]/g, "\\.")}`));
 
-  await goHome(page);
-  await icon.click({ button: "right" });
+  await clickApp(page, "Todo", { button: "right" });
   await page.getByRole("menuitem", { name: "App info" }).click();
   await expect(page.getByRole("dialog").getByText(url)).toBeVisible();
 });

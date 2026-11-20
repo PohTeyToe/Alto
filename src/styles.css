@@ -1436,6 +1436,9 @@ button.file-row-open {
   padding: 0;
   margin-right: 4px;
 }
+.home-found {
+  margin-bottom: 24px;
+}
 .apps-sheet {
   width: min(520px, calc(100vw - 32px));
 }
@@ -1446,6 +1449,11 @@ button.file-row-open {
   --icon: 60px;
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
   gap: 20px 4px;
+}
+@media (max-width: 520px) {
+  .apps-sheet .app-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
 }
 
 /* Sheets: an app's files, a folder, the folder picker, confirms. */
