@@ -45,6 +45,8 @@ export interface InstalledApp {
   updateUrl?: string;
   /** The signed manifest's appos.home: the app opens on its home file (src/lib/files.ts). */
   home?: true;
+  /** The signed manifest's appos.multiple: the picker picks several files, saved as a workspace (src/lib/picker.ts). */
+  multiple?: true;
   /** The signed manifest's appos.channels: more feeds by name, like beta. */
   channels?: Record<string, string>;
   /** OS updates for this app (src/lib/updates.ts). */
@@ -299,6 +301,7 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource): Prom
     updateUrl: ready.manifest.update,
     channels: ready.manifest.channels,
     home: ready.manifest.home,
+    multiple: ready.manifest.multiple,
   };
   await req((await store("readwrite")).put(app));
   notifyAppsChanged();
@@ -361,6 +364,7 @@ export async function replaceBundle(
     updateUrl: ready.manifest.update,
     channels: ready.manifest.channels,
     home: ready.manifest.home,
+    multiple: ready.manifest.multiple,
     // A re-push or a newer install supersedes what updates had found.
     updates: (existing.updates || followChannel(existing, ready.manifest)) && {
       ...existing.updates,

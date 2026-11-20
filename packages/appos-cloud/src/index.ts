@@ -105,6 +105,8 @@ export interface Grain {
   kind: "local" | "cloud";
   primary: boolean;
   actor?: string;
+  /** A workspace (appos.multiple): the actors it names, on any hosts. Open each and merge them. */
+  actors?: string[];
   title?: string;
 }
 
@@ -1022,7 +1024,24 @@ export const appos = {
   async grain(): Promise<Grain | undefined> {
     return (await getHello()).grain;
   },
-  /** Makes a new (local) file of this app and opens it in its own tab. */
+  /**
+   * The shell's file picker: this app's files on every host the user is
+   * signed in to, and New (on the host the user picks). Resolves to what the
+   * user picked or made, or null when they cancelled. Apps with
+   * appos.multiple may ask for several; the shell saves them as a workspace.
+   */
+  files: {
+    async open({ multiple = false }: { multiple?: boolean } = {}): Promise<{ ids: string[]; workspace?: string } | null> {
+      try {
+        // The user takes their time: no timeout to speak of.
+        return await ask<{ ids: string[]; workspace?: string }>("appos:files-open", { multiple }, 24 * 3600_000);
+      } catch (e) {
+        if (e instanceof CloudError && e.code === "cancelled") return null;
+        throw e;
+      }
+    },
+  },
+  /** Makes a new file of this app (an actor when it has them) and opens it in its own tab. */
   newGrain(): Promise<{ id: string; kind: "local" | "cloud" }> {
     return ask("appos:new-grain");
   },

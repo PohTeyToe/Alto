@@ -122,7 +122,7 @@ export declare function createActor(
   app: HostedApp,
   name: string,
   cloud: CloudSide,
-  opts?: { home?: boolean; headers?: Headers; signal?: AbortSignal },
+  opts?: { home?: boolean; host?: string; headers?: Headers; signal?: AbortSignal },
 ): Promise<Response>;
 
 // --- The shell's host client (src/lib/actors/host-client.ts)

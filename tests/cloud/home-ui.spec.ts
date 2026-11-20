@@ -197,3 +197,80 @@ test("screenshots of Home with files from two hosts", async ({ page }) => {
     }
   }
 });
+
+/** Asks the shell for its picker from inside the app's frame, as appos.files.open() does. */
+function askPicker(page: Page, multiple: boolean) {
+  const frame = page.frames().find((f) => f !== page.mainFrame() && /\.localhost:\d+/.test(f.url()))!;
+  return frame.evaluate(
+    (multiple) =>
+      new Promise<Record<string, unknown>>((resolve) => {
+        addEventListener("message", (e) => {
+          if ((e.data as { type?: string })?.type === "appos:files-open:reply") resolve(e.data as Record<string, unknown>);
+        });
+        parent.postMessage({ type: "appos:files-open", id: "pick-1", multiple }, "*");
+      }),
+    multiple,
+  );
+}
+
+test("the shell's picker: this app's files on every host; the app gets only the pick; several make a workspace on Home", async ({ page }) => {
+  const notes = await app("Notes", { multiple: true });
+  const other = await app("Other");
+  await mockHost(page, "https://home.test", [{ id: "Probe-h1", name: "Probe", role: "owner" }], notes.did);
+  const work = await mockHost(page, "https://work.test", [{ id: "Probe-w1", name: "Probe", role: "owner" }], notes.did);
+  await addHost(page, "https://home.test");
+  await addHost(page, "https://work.test", true);
+  await install(page, notes.name, {}, notes);
+  await install(page, other.name, {}, other);
+
+  // Two files: Apps lists them; open one.
+  await page.locator(".home").getByRole("button", { name: "Apps", exact: true }).click();
+  await page.getByRole("dialog", { name: "Apps" }).getByRole("button", { name: "Notes", exact: true }).click();
+  await page.getByRole("dialog", { name: "Notes" }).getByRole("button", { name: /home\.test/ }).click();
+  await expect(page.locator(".app-pane.active iframe.app-frame")).toBeVisible();
+  await expect.poll(() => page.frames().some((f) => /\.localhost:\d+/.test(f.url()))).toBe(true);
+
+  // One file: the picker lists this app's files with their hosts; New's host is the default.
+  let reply = askPicker(page, false);
+  const picker = page.getByRole("dialog", { name: "Open in Notes" });
+  await expect(picker).toBeVisible();
+  await expect(picker.getByRole("listitem")).toHaveCount(2);
+  await expect(picker.getByRole("combobox", { name: "Host" })).toHaveValue("work.test");
+  if (process.env.APPOS_SHOTS) await page.screenshot({ path: join(process.env.APPOS_SHOTS, "picker-desktop-light.png") });
+  await picker.getByRole("button", { name: "Notes on work.test" }).click();
+  expect(await reply).toMatchObject({ ids: ["work.test-Probe-w1"] });
+
+  // Cancelled: nothing.
+  reply = askPicker(page, false);
+  await expect(picker).toBeVisible();
+  await picker.getByRole("button", { name: "Cancel" }).click();
+  expect(await reply).toMatchObject({ error: "cancelled" });
+
+  // New on a host the user picks.
+  reply = askPicker(page, false);
+  await picker.getByRole("combobox", { name: "Host" }).selectOption("home.test");
+  await picker.getByRole("button", { name: "New", exact: true }).click();
+  const made = (await reply) as { ids: string[] };
+  expect(made.ids[0]).toMatch(/^home\.test-Probe-new/);
+  expect(work.filter((s) => s.startsWith("POST /actors/"))).toEqual([]);
+
+  // Several (appos.multiple): a workspace, on Home instead of its files.
+  reply = askPicker(page, true);
+  await picker.getByRole("checkbox", { name: "Notes on home.test" }).first().check();
+  await picker.getByRole("checkbox", { name: "Notes on work.test" }).check();
+  await picker.getByRole("button", { name: /^Open/ }).click();
+  const ws = (await reply) as { ids: string[]; workspace: string };
+  expect(ws.ids).toEqual(["home.test-Probe-h1", "work.test-Probe-w1"]);
+  expect(typeof ws.workspace).toBe("string");
+  await page.goto("/");
+  const row = page.locator(".home .file-row", { hasText: "Notes workspace" });
+  await expect(row).toContainText("2 files");
+  await expect(page.locator('.home .file-row[data-file="home.test-Probe-h1"]')).toHaveCount(0);
+  await expect(page.locator('.home .file-row[data-file="work.test-Probe-w1"]')).toHaveCount(0);
+  // The new one on home.test is no workspace's: it stays.
+  await expect(page.locator(`.home .file-row[data-file="${made.ids[0]}"]`)).toHaveCount(1);
+  if (process.env.APPOS_SHOTS) await page.screenshot({ path: join(process.env.APPOS_SHOTS, "home-workspace-desktop-light.png") });
+  // Opening it binds the app to the set.
+  await row.locator(".file-row-open").click();
+  await expect(page).toHaveURL(new RegExp(`/apps/${ws.workspace}$`));
+});

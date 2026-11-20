@@ -20,6 +20,8 @@ export interface Grain {
   kind: "local" | "cloud";
   /** Cloud grains: the actor's id. */
   actor?: string;
+  /** A workspace (apps with appos.multiple): the actors it names, on any hosts. Home shows it instead of them. */
+  actors?: string[];
   /** Local grains made from a file link (/a/<did>/<name>#d=…): the link's name. */
   link?: string;
   /**
@@ -88,6 +90,7 @@ export async function createGrain(
   opts: {
     kind?: "local" | "cloud";
     actor?: string;
+    actors?: string[];
     link?: string;
     live?: { id: string; key: string };
     from: Grain["from"];
@@ -102,7 +105,7 @@ export async function createGrain(
     app: app.id,
     did: app.bundleId,
     kind,
-    ...(kind === "cloud" ? { actor: opts.actor } : opts.link ? { link: opts.link } : {}),
+    ...(kind === "cloud" ? (opts.actors ? { actors: [...opts.actors] } : { actor: opts.actor }) : opts.link ? { link: opts.link } : {}),
     ...(kind === "local" && opts.live ? { live: { id: opts.live.id, key: opts.live.key } } : {}),
     ...(opts.title ? { title: opts.title } : !first && opts.from === "new" ? { title: `${app.name} ${existing.length + 1}` } : {}),
     from: opts.from,

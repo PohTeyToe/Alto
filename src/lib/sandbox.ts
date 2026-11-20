@@ -13,6 +13,7 @@ import {
 import { parseActorId } from "./actors/model";
 import { getGrain, takeRemoved, updateGrain, type Grain } from "./grains";
 import { newFile } from "./files";
+import { pickFiles } from "./picker";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
 import { compareReleases, type Release } from "./swbn/release";
@@ -68,6 +69,7 @@ async function cloudRequest(app: InstalledApp, grain: Grain | undefined, msg: Re
                 kind: grain.kind,
                 primary: grain.primary === true,
                 ...(grain.actor ? { actor: grain.actor } : {}),
+                ...(grain.actors ? { actors: grain.actors } : {}),
                 ...(grain.title ? { title: grain.title } : {}),
               },
             }
@@ -79,6 +81,12 @@ async function cloudRequest(app: InstalledApp, grain: Grain | undefined, msg: Re
       const made = (await getGrain(await newFile(current)))!;
       window.dispatchEvent(new CustomEvent(OPEN_GRAIN, { detail: made.id }));
       return { id: made.id, kind: made.kind };
+    }
+    case "appos:files-open": {
+      // The shell's picker: only what the user picks or makes there reaches the app.
+      const picked = await pickFiles(current, { multiple: msg.multiple === true });
+      if (!picked) throw new CloudError("cancelled", "Nothing was picked.");
+      return picked;
     }
     case "appos:set-title": {
       // The app names the file it runs, as a document names itself.
@@ -459,6 +467,7 @@ export function launch(
       }
       case "appos:hello":
       case "appos:new-grain":
+      case "appos:files-open":
       case "appos:set-title":
       case "appos:share-link":
       case "appos:share-file":

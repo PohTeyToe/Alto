@@ -26,6 +26,25 @@ There is no install step. An app is code. What you open are files. Home shows yo
 - Without the flag, an app opens to its files and New, as above.
 - Later: an app that opts in shows its home file from every host in one view.
 
+### Open and New
+
+```js
+const picked = await appos.files.open(); // { ids: [id] } or null
+const many = await appos.files.open({ multiple: true }); // { ids, workspace } with appos.multiple
+```
+
+- `appos.files.open()` shows the shell's one Open sheet: this app's files on every host, each with its host, and New on a host (the default one picked).
+- The app gets only what the user picked or made there. `appos.actors.list()` still lists the app's own files.
+- Home files skip the sheet: the shell opens them.
+
+### Workspaces
+
+- `appos.multiple: true` in the manifest: the app opens several files at once. Its picker picks several.
+- Picking several saves a workspace: a small file on this device that names the actors, on any hosts. No app code.
+- Home shows the workspace instead of its files. Opening it opens the app with them all: `appos.grain().actors`. The app merges them.
+- Single-file apps are unchanged.
+- Later: workspaces on a host, so they reach your other devices.
+
 Opening the same DID again updates the app and keeps its data. A share link `/a/<did>` with no actor finds the app in the appOS cloud or through its DID document's update feed (an `AppOSUpdates` service).
 
 ## Apps from a URL

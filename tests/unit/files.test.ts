@@ -22,6 +22,11 @@ describe("appos.home in the manifest", () => {
     expect(manifest({ home: "yes" }).home).toBeUndefined();
     expect(manifest({ home: false }).home).toBeUndefined();
   });
+
+  it("appos.multiple: true or absent", () => {
+    expect(manifest({ multiple: true }).multiple).toBe(true);
+    expect(manifest({ multiple: 2 }).multiple).toBeUndefined();
+  });
 });
 
 describe("Home's list", () => {
@@ -47,6 +52,18 @@ describe("Home's list", () => {
       // Never opened here: no time, after the rest.
       ["work.example.com-Board-w1", "Draw", "work.example.com", false, null],
       ["home.example.com-Board-main", "Life Board", "home.example.com", true, null],
+    ]);
+  });
+
+  it("shows a workspace instead of the actors it names", () => {
+    const files = homeFiles(
+      [draw],
+      [grain({ id: "ws", app: "a2", kind: "cloud", actors: ["cloud-Board-c1", "work.example.com-Board-w1"], title: "Draw workspace", openedAt: 9 })],
+      new Map([["a2", [entry("cloud-Board-c1"), entry("work.example.com-Board-w1"), entry("cloud-Board-c2")]]]),
+    );
+    expect(files.map((f) => [f.key, f.title, f.workspace?.length ?? 0])).toEqual([
+      ["ws", "Draw workspace", 2],
+      ["cloud-Board-c2", "Draw", 0],
     ]);
   });
 

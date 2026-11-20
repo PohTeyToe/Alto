@@ -51,6 +51,8 @@ export interface ManifestInfo {
   update?: string;
   /** appos.home: true when the app has a home file (01-spec/01-app-files.md, "Home files"). */
   home?: true;
+  /** appos.multiple: true when the app opens several files at once (a workspace). */
+  multiple?: true;
   /** appos.actors as the code to run (module and classes), when well formed. */
   backend?: BackendInfo;
   /** appos.actors. */
@@ -185,6 +187,7 @@ export function readManifest(wbn: Uint8Array): ManifestInfo {
       out.update = m.appos.update;
     }
     if (m.appos && typeof m.appos === "object" && m.appos.home === true) out.home = true;
+    if (m.appos && typeof m.appos === "object" && m.appos.multiple === true) out.multiple = true;
     if (m.version !== undefined) out.version = typeof m.version === "string" ? m.version : JSON.stringify(m.version);
     if (m.appos && typeof m.appos === "object" && "build" in m.appos) {
       const build = parseBuild(m.appos.build);

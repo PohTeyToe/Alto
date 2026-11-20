@@ -27,6 +27,8 @@ export interface HomeFile {
   /** This device's grain for it, once opened here. */
   grain?: Grain;
   home?: true;
+  /** A workspace: the actors it names (Home shows it instead of them). */
+  workspace?: string[];
   /** When it was last opened here (or made). */
   at?: number;
 }
@@ -50,7 +52,7 @@ export function homeFiles(apps: AppSummary[], grains: Grain[], actors: Map<strin
     const at = g.openedAt ?? g.createdAt;
     const had = out.get(key);
     if (had && (had.at ?? 0) >= at) continue;
-    out.set(key, { key, app, title: g.title || app.name, host, ...(g.actor ? { actor: g.actor } : {}), grain: g, at });
+    out.set(key, { key, app, title: g.title || app.name, host, ...(g.actor ? { actor: g.actor } : {}), ...(g.actors ? { workspace: g.actors } : {}), grain: g, at });
   }
   for (const [appId, entries] of actors) {
     const app = byId.get(appId);
@@ -70,7 +72,9 @@ export function homeFiles(apps: AppSummary[], grains: Grain[], actors: Map<strin
       });
     }
   }
-  return [...out.values()].sort((a, b) => (b.at ?? 0) - (a.at ?? 0) || a.title.localeCompare(b.title) || a.key.localeCompare(b.key));
+  // A workspace's actors show as the workspace.
+  const inWorkspace = new Set(grains.filter((g) => g.actors && byId.has(g.app)).flatMap((g) => g.actors!));
+  return [...out.values()].filter((f) => !f.actor || !inWorkspace.has(f.actor)).sort((a, b) => (b.at ?? 0) - (a.at ?? 0) || a.title.localeCompare(b.title) || a.key.localeCompare(b.key));
 }
 
 /** Every installed app's actors, by app id. Apps from a URL have none. */

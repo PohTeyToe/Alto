@@ -144,7 +144,8 @@ export async function routeActor(app: HostedApp, req: ActorHostRequest, cloud: C
 }
 
 /**
- * A new actor of class `name` on the user's default host; the app has no say.
+ * A new actor of class `name` on the user's default host (or the one the user
+ * picked in the shell's New); the app has no say.
  * `home` (the shell only, never an app's own create): the user's home file of
  * this app there, the one that exists or a new one.
  */
@@ -152,10 +153,12 @@ export async function createActor(
   app: HostedApp,
   name: string,
   cloud: CloudSide,
-  { home = false, headers = new Headers(), signal }: { home?: boolean; headers?: Headers; signal?: AbortSignal } = {},
+  { home = false, host: on, headers = new Headers(), signal }: { home?: boolean; host?: string; headers?: Headers; signal?: AbortSignal } = {},
 ): Promise<Response> {
   const mark = home ? { home: true as const } : {};
-  const host = hosts.get(defaultHost);
+  // `host`: one the user picked (the shell's New); else the default.
+  const host = hosts.get(on ?? defaultHost);
+  if (on && on !== CLOUD && !host) return json({ error: "no-host", message: `${on} isn't one of your hosts.` }, 503);
   if (host) {
     let id: string;
     try {

@@ -76,3 +76,14 @@ describe("files", () => {
     expect(erase).toHaveBeenCalled();
   });
 });
+
+describe("workspaces", () => {
+  it("a picked set saves once: the same set again is the same workspace", async () => {
+    await seed([app("a1")], ["a1"]);
+    const { saveWorkspace } = await import("../../src/lib/picker");
+    const ws = await saveWorkspace(app("a1"), ["cloud-Board-c1", "work.example.com-Board-w1"]);
+    expect([ws.kind, ws.actors, ws.title]).toEqual(["cloud", ["cloud-Board-c1", "work.example.com-Board-w1"], "A1 workspace"]);
+    expect((await saveWorkspace(app("a1"), ["work.example.com-Board-w1", "cloud-Board-c1"])).id).toBe(ws.id);
+    expect((await g.grainsOf("a1")).length).toBe(1);
+  });
+});

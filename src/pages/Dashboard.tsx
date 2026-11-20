@@ -301,7 +301,7 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
                 <span className="file-row-text">
                   <span className="file-row-title">{f.title}</span>
                   <span className="file-row-meta">
-                    {[f.title !== f.app.name && f.app.name, hostLabel(f.host), f.at !== undefined && ago(f.at)].filter(Boolean).join(" · ")}
+                    {[f.title !== f.app.name && f.app.name, f.workspace ? `${f.workspace.length} files` : hostLabel(f.host), f.at !== undefined && ago(f.at)].filter(Boolean).join(" · ")}
                   </span>
                 </span>
               </button>

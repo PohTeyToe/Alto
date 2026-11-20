@@ -9,6 +9,7 @@ import { closeTab, lastUsedTab, reorderTabs, useTabInfo, useTabs } from "./lib/t
 import { HomeTab } from "./components/HomeTab";
 import { OPEN_GRAIN, OPEN_SETTINGS } from "./lib/sandbox";
 import { PermissionPrompts } from "./components/PermissionPrompts";
+import { FilePicker } from "./components/FilePicker";
 import { AppHost, activeAppId } from "./pages/AppView";
 import { Canvas } from "./canvas/Canvas";
 import { useLayoutMode } from "./canvas/layoutMode";
@@ -59,6 +60,7 @@ export function Layout() {
       <DropToInstall />
       <PwaPrompts />
       <PermissionPrompts />
+      <FilePicker />
       <AgentBridge />
     </div>
   );

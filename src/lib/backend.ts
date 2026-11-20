@@ -132,8 +132,8 @@ export async function listActors(app: BackendApp): Promise<ActorEntry[]> {
 }
 
 /** A new actor of this app on the default host, made by the shell (`home`: its home file there). Throws the host's refusal. */
-export async function newActor(app: BackendApp, name: string, { home = false } = {}): Promise<ActorEntry & { host: string }> {
-  const res = await createActor(app, name, cloudSide(app), { home });
+export async function newActor(app: BackendApp, name: string, { home = false, host }: { home?: boolean; host?: string } = {}): Promise<ActorEntry & { host: string }> {
+  const res = await createActor(app, name, cloudSide(app), { home, host });
   const body = (await res.json().catch(() => null)) as (ActorEntry & { host: string; error?: string; message?: string }) | null;
   if (!res.ok || !body) throw new CloudError(body?.error ?? "error", body?.message ?? `The host answered ${res.status}.`);
   return body;
