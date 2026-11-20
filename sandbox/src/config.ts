@@ -16,6 +16,12 @@ export const ALLOWED_PARENTS = [
   "https://mac-mini.taile68139.ts.net:10031",
   // The public demo (wrangler.dashboard.jsonc, pnpm deploy:dashboard).
   "https://appos.assistant-ui.workers.dev",
+  // nomOS, which runs its Life Board as an appOS bundle (life-hub
+  // docs/board-actor.md, Phase 3): the web app, also what nomOS.app and the
+  // iPhone app load, and its dev server (pnpm dev).
+  "https://home.simonfarshid.com",
+  "http://localhost:3200",
+  "http://127.0.0.1:3200",
   // Test dashboards (APPOS_PORT=10071 pnpm test:e2e).
   "http://localhost:10071",
   "http://127.0.0.1:10071",
