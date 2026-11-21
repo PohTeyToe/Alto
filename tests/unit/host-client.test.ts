@@ -3,7 +3,7 @@
 // credentials every request carries, the bundle round, revoking, errors, and
 // the router placing actors on two of them. The host side's own tests (and the
 // end-to-end run with a real host) are nomOS's (apps/web/server/appos-host).
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { registerActorHost, routeActor, setDefaultActorHost, type ActorHostRequest, type CloudSide } from "../../src/lib/actors/hosts";
 import {
   APP_HEADER,
@@ -154,6 +154,40 @@ describe("adding a host", () => {
 });
 
 describe("ActorHostClient", () => {
+  it("a stream attach the host doesn't answer is given up after the dial limit with a 503 (Statewire redials); once it's back the next attach goes through", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { swbn, did } = await makeApp({ signer: await newSigner(), version: "1.0.0", classes: ["Board"] });
+      const app = { did, bundle: swbn.slice().buffer as ArrayBuffer };
+      let up = false;
+      const dials: string[] = [];
+      const fetchStub = ((input: RequestInfo | URL, init?: RequestInit) => {
+        dials.push(new URL(String(input)).pathname);
+        if (up) return Promise.resolve(new Response("ok"));
+        return new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(new Error("aborted")), { once: true }));
+      }) as typeof fetch;
+      const local = new ActorHostClient({ url: URL_, token: TOKEN, key: await newDpopKey() }, { fetch: fetchStub });
+      const ref = { host: "home.example.com", name: "Board", key: "k1" };
+      const first = local.fetch(app, ref, { method: "GET", path: "/sw/stream", headers: new Headers() });
+      // Real time for the proof's crypto; the dial's own clock is the fake one.
+      while (dials.length === 0) await new Promise((r) => setImmediate(r));
+      await vi.advanceTimersByTimeAsync(5_900);
+      let settled = false;
+      void first.then(() => (settled = true));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(settled, "still dialing before the limit").toBe(false);
+      await vi.advanceTimersByTimeAsync(200);
+      const res = await first;
+      expect(res.status).toBe(503);
+      expect(res.headers.get("retry-after")).toBe("1");
+      up = true;
+      expect((await local.fetch(app, ref, { method: "GET", path: "/sw/stream", headers: new Headers() })).status).toBe(200);
+      expect(dials.length).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("sends the bundle when the host asks, then runs the request; every request carries the token, a fresh proof and the app", async () => {
     const signer = await newSigner();
     const { swbn, did, hash } = await makeApp({ signer, version: "1.0.0", classes: ["Board"] });

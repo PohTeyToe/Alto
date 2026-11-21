@@ -63,6 +63,7 @@
 import { CLOUD, HOST_RE, actorId, hostActorId, parseHostActorId, type ActorRef } from "./model";
 import type { ActorEntry, ActorHost, ActorHostRequest, HostFile, HostedApp } from "./hosts";
 import { innerBundle, sha512 } from "../swbn/integrity";
+import { dialLimit } from "../dial";
 
 export const HOST_API = "/appos-host/v1";
 export const AUTHORIZE_PATH = "/appos-host/authorize";
@@ -213,8 +214,8 @@ async function hashOf(bundle: ArrayBuffer): Promise<string> {
   return h;
 }
 
-const jsonError = (status: number, error: string, message: string) =>
-  new Response(JSON.stringify({ error, message }), { status, headers: { "content-type": "application/json" } });
+const jsonError = (status: number, error: string, message: string, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify({ error, message }), { status, headers: { "content-type": "application/json", ...headers } });
 
 export class ActorHostClient implements ActorHost {
   /** The host's name in actor ids: its URL's host. */
@@ -286,7 +287,7 @@ export class ActorHostClient implements ActorHost {
       return new Response(JSON.stringify({ ...info, id: actorId(ref), host: this.id }), { status: res.status, headers: { "content-type": "application/json" } });
     } catch (e) {
       if (req.signal?.aborted) throw e;
-      return e instanceof HostError ? jsonError(e.status, e.code, e.message) : jsonError(503, "no-host", `${this.id} didn't answer: ${String(e)}`);
+      return e instanceof HostError ? jsonError(e.status, e.code, e.message) : jsonError(503, "no-host", `${this.id} didn't answer: ${String(e)}`, { "retry-after": "1" });
     }
   }
 
@@ -321,7 +322,12 @@ export class ActorHostClient implements ActorHost {
     if (app) headers.set(APP_HEADER, app.did);
     if (hash) headers.set("x-appos-client-hash", hash);
     const body = method === "GET" || method === "HEAD" ? undefined : req?.body;
-    return doFetch(url, { method, headers, body, credentials: "omit", cache: "no-store", redirect: "error", signal: req?.signal });
+    const dial = dialLimit(req?.signal, path);
+    try {
+      return await doFetch(url, { method, headers, body, credentials: "omit", cache: "no-store", redirect: "error", signal: dial.signal });
+    } finally {
+      dial.answered();
+    }
   }
 }
 

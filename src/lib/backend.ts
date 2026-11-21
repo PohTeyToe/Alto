@@ -12,6 +12,7 @@
 import { CloudError, actorLink, appToken, bundleHash, ensureUploaded, loadAccount } from "./cloud";
 import { parseActorId } from "./actors/model";
 import { createActor, routeActor, type ActorEntry, type CloudSide } from "./actors/hosts";
+import { dialLimit } from "./dial";
 import { innerBundle } from "./swbn/integrity";
 import { readManifest } from "./swbn/manifest";
 
@@ -75,7 +76,12 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
   await clientHeaders(app, h);
   const go = async (fresh: boolean) => {
     h.set("authorization", `Bearer ${await token(app.did, fresh)}`);
-    return fetch(url, { method, headers: h, body, credentials: "omit", cache: "no-store", redirect: "manual", signal });
+    const dial = dialLimit(signal, url.pathname);
+    try {
+      return await fetch(url, { method, headers: h, body, credentials: "omit", cache: "no-store", redirect: "manual", signal: dial.signal });
+    } finally {
+      dial.answered();
+    }
   };
   try {
     // Signed out: say so before uploading the bundle for nothing.
@@ -89,7 +95,7 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
     return res.status === 401 ? await go(true) : res;
   } catch (e) {
     if (signal.aborted) throw e;
-    return e instanceof CloudError ? jsonError(e.code === "signed-out" ? 401 : 503, e.code, e.message) : jsonError(502, "unavailable", String(e));
+    return e instanceof CloudError ? jsonError(e.code === "signed-out" ? 401 : 503, e.code, e.message) : jsonError(503, "unavailable", String(e));
   }
 }
 
