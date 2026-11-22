@@ -1,6 +1,12 @@
 {
   "versions": [
     {
+      "version": "0.0.4",
+      "build": 4,
+      "src": "riff-0.0.4-4.swbn",
+      "hash": "5c75f8596278eb13ec4b6d5d5c16ff0ca000dc3dcbe54f8b510a1a621ff87162353f0af87715f82a6ecdd226c2984f4e59b99ed30581478050924a1b0660c886"
+    },
+    {
       "version": "0.0.3",
       "build": 3,
       "src": "riff-0.0.3-3.swbn",

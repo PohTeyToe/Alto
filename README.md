@@ -197,6 +197,13 @@ App Store's copy: commit it and push to main. Store installs update from
 only; the dashboard fetches its own origin's feeds with the sign-in). Riff
 needs the person's own Anthropic key in Settings → AI & voice.
 
+Riff opened at `/embed` (the boot's `path`) shows one finished conversation,
+read-only, that its parent page sends: it posts `{ type: "riff:embed-ready" }`
+to the parent's origin, takes `{ type: "riff:embed", title, segments,
+subjectsText, speakerName? }` from that window only, and answers one it can't
+read with `riff:embed-failed`. It stores nothing and asks the shell nothing.
+nomOS's Calls page uses it (`apps/riff/src/lib/embed.ts`).
+
 ## Markdown
 
 `apps/markdown` (did:web:appos.assistant-ui.workers.dev:apps:markdown, DID

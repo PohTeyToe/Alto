@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { normalizeTimeline } from "@shared/timeline.ts";
-import { type PointEntry, type PointState, type SubjectEntry, type SubjectsFile, SubjectsFileSchema, type TimelineEntry } from "@shared/protocol.ts";
+import { normalizeTimeline } from "../../shared/timeline.ts";
+import { type PointEntry, type PointState, type SubjectEntry, type SubjectsFile, SubjectsFileSchema, type TimelineEntry } from "../../shared/protocol.ts";
 
 export const SUBJECTS_PATH = "/subjects.json";
 
