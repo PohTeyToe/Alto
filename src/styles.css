@@ -874,6 +874,33 @@ a.ghost:hover {
   visibility: hidden !important;
 }
 
+/* The side window's bar (src/pages/AppView.tsx SideWindow), over its pane. */
+.side-bar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 50%;
+  height: 33px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+}
+
+.side-bar-name {
+  flex: 1;
+  min-width: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 .app-message {
   position: absolute;
   inset: 0;

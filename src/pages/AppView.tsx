@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import {
   getApp,
   onAppsChanged,
@@ -9,7 +9,9 @@ import {
   type VerifiedSummary,
 } from "../lib/apps";
 import { launch, sandboxOrigin, type OpenTiming } from "../lib/sandbox";
-import { closeTab, getTabs, openTab, setTabInfo, takeStartPath, useTabs } from "../lib/tabs";
+import { closeTab, getTabs, openTab, setTabInfo, takeStartPath, useTabInfo, useTabs } from "../lib/tabs";
+import { closeSide, sideBack, sideForward, useWindows } from "../lib/windows";
+import { can } from "../lib/wm";
 import { updateApp } from "../lib/apps";
 import { appForLaunch, checkOnOpen } from "../lib/updates";
 import { getGrain, grainTitle, listGrains, onGrainsChanged, updateGrain, type Grain } from "../lib/grains";
@@ -52,9 +54,10 @@ export function activeAppId(pathname: string): string | undefined {
 /**
  * Every open tab's app, each in its own iframe that stays alive while other
  * tabs or pages show. Only the active tab is visible. Rendered by Layout, so
- * route changes never unmount the frames; closing a tab does.
+ * route changes never unmount the frames; closing a tab does. `side`: the
+ * file the side window shows (src/lib/windows.ts), beside the active tab's.
  */
-export function AppHost() {
+export function AppHost({ side }: { side?: string }) {
   const tabs = useTabs();
   const active = activeAppId(useLocation().pathname);
 
@@ -77,9 +80,43 @@ export function AppHost() {
   return (
     <div className={`app-host${active ? " active" : ""}`} aria-hidden={active ? undefined : true}>
       {tabs.map((id) => (
-        <TabPane key={id} id={id} active={id === active} />
+        <TabPane key={id} id={id} active={id === active || id === side} />
       ))}
+      {side && <SideWindow id={side} />}
     </div>
+  );
+}
+
+/**
+ * The side window's place and its bar: the two panes share the width, and
+ * the bar has back and forward (the side window's own stack), "open in the
+ * main window" and close. The panes stay where AppHost mounted them, so no
+ * frame reloads when a file moves beside or back.
+ */
+function SideWindow({ id }: { id: string }) {
+  const navigate = useNavigate();
+  const info = useTabInfo(id);
+  const steps = can(useWindows(), "side");
+  const pane = `.app-host .app-pane[data-app-id="${CSS.escape(id)}"]`;
+  return (
+    <>
+      <style>{`${pane}{left:50%;top:33px;border-left:1px solid var(--border)}.app-host .app-pane.active:not([data-app-id="${CSS.escape(id)}"]){right:50%}`}</style>
+      <div className="side-bar" data-side-window={id}>
+        <button className="ghost" aria-label="Back" title="Back" disabled={!steps.back} onClick={sideBack}>
+          ←
+        </button>
+        <button className="ghost" aria-label="Forward" title="Forward" disabled={!steps.forward} onClick={sideForward}>
+          →
+        </button>
+        <span className="side-bar-name">{info?.name ?? "…"}</span>
+        <button className="ghost" title="Open in the main window" onClick={() => navigate(`/apps/${id}`)}>
+          Open here
+        </button>
+        <button className="ghost" aria-label="Close the side window" title="Close" onClick={closeSide}>
+          ✕
+        </button>
+      </div>
+    </>
   );
 }
 

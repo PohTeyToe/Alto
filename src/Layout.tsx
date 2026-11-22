@@ -1,11 +1,12 @@
-import { useEffect, useRef, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useReorder } from "./components/useReorder";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { AgentBridge } from "./components/AgentBridge";
 import { AppIcon } from "./components/AppIcon";
 import { DropToInstall } from "./components/DropToInstall";
 import { PwaPrompts } from "./components/PwaPrompts";
-import { closeTab, lastUsedTab, reorderTabs, useTabInfo, useTabs } from "./lib/tabs";
+import { closeTab, getTabs, lastUsedTab, openTab, reorderTabs, useTabInfo, useTabs } from "./lib/tabs";
+import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { HomeTab } from "./components/HomeTab";
 import { OPEN_GRAIN, OPEN_SETTINGS } from "./lib/sandbox";
 import { PermissionPrompts } from "./components/PermissionPrompts";
@@ -24,9 +25,52 @@ export function Layout() {
   // back to leave them.
   const canvas = useLayoutMode() === "canvas";
   const onCanvas = canvas && (inApp || location.pathname === "/");
-  // An app asked for a new file of itself (appos.newGrain()): open it.
+  // The windows (src/lib/windows.ts): the route is the main window; on a wide
+  // screen, in the tabs layout, a file an app opened shows beside it.
+  const windows = useWindows();
+  const tabs = useTabs();
+  const active = activeAppId(location.pathname);
+  const [wide, setWide] = useState(isWide);
   useEffect(() => {
-    const open = (e: Event) => navigate(`/apps/${(e as CustomEvent<string>).detail}`);
+    const resize = () => setWide(isWide());
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, []);
+  const kept = sideId(windows);
+  const side = !canvas && wide && active && kept && kept !== active && tabs.includes(kept) ? kept : undefined;
+  // A link that names a side window (?side=<id>) opens its file's tab.
+  useEffect(() => {
+    const linked = new URLSearchParams(window.location.search).get("side");
+    if (linked) openTab(linked);
+  }, []);
+  useEffect(() => setMain(location.pathname), [location.pathname]);
+  // The side window's file opened in the main window: it moved there.
+  useEffect(() => {
+    if (kept && kept === active) closeSide();
+  }, [kept, active]);
+  // A closed tab leaves the side window's stack.
+  useEffect(() => pruneSide((id) => getTabs().includes(id)), [tabs]);
+  // The URL names the side window's screen, so a link or a reload shows both.
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if ((params.get("side") ?? undefined) === side) return;
+    if (side) params.set("side", side);
+    else params.delete("side");
+    const search = params.toString();
+    navigate({ pathname: location.pathname, search: search ? `?${search}` : "", hash: location.hash }, { replace: true });
+  }, [side, location.pathname, location.search, location.hash, navigate]);
+  // An app opened another file (appos.newGrain(), appos.files.openInApp(), a
+  // page's new window): beside it on a wide screen, else in its place, where
+  // back returns to the app that asked.
+  const canvasNow = useRef(canvas);
+  canvasNow.current = canvas;
+  useEffect(() => {
+    const open = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      const from = activeAppId(window.location.pathname);
+      if (!canvasNow.current && openFromApp(id, { wide: isWide(), from })) return void openTab(id);
+      navigate(`/apps/${id}`);
+    };
     window.addEventListener(OPEN_GRAIN, open);
     // The shell's "Set up AI" prompt, or an app's appos.openSettings().
     const settings = () => navigate("/settings");
@@ -54,7 +98,7 @@ export function Layout() {
       ) : (
         <main className={`main${inApp ? " in-app" : ""}`}>
           <Outlet />
-          <AppHost />
+          <AppHost side={side} />
         </main>
       )}
       <DropToInstall />
