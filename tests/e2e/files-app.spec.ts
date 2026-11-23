@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { activeTab, appFrame, dropFile, homeIcon, iconlessBundle, installByDrop, openApps } from "./helpers";
+import { activeTab, appFrame, dropFile, homeIcon, iconlessBundle, installByDrop, openApps, sideBar, sideFrame } from "./helpers";
 
 // The Files app (apps/files, 01-spec/01-app-files.md "The Files app"): every
 // app's files by host, then by app, and Open in <app>. Only the Files app's
@@ -57,9 +57,11 @@ test("lists every app's files by host, then app; Open in <app> opens the file th
   await expect(files.getByRole("region", { name: "appOS cloud" })).toContainText("No files here.");
   await expect(device.getByRole("list", { name: /^Files files/ })).toHaveCount(0);
 
+  // On a wide screen the file opens beside Files, in the side window.
   await device.getByRole("button", { name: "Open in Todo" }).click();
-  await expect(activeTab(page)).toContainText("Todo");
-  await expect(appFrame(page).getByRole("button", { name: "Add" })).toBeVisible();
+  await expect(sideBar(page)).toContainText("Todo");
+  await expect(sideFrame(page).getByRole("button", { name: "Add" })).toBeVisible();
+  await expect(activeTab(page)).toContainText("Files");
 });
 
 test("another app (any other DID) can't list files", async ({ page }) => {

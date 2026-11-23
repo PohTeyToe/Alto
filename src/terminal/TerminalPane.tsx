@@ -70,7 +70,7 @@ const dark = () => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?
 /** Each open terminal's visible text, by tab id (shared frames' previews). */
 export const terminalTexts = new Map<string, () => { text: string; dark: boolean }>();
 
-export function TerminalPane({ id, active, windowed }: { id: string; active: boolean; windowed?: boolean }) {
+export function TerminalPane({ id, active, windowed, side }: { id: string; active: boolean; windowed?: boolean; side?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal | null>(null);
   const [exited, setExited] = useState<number | null | undefined>(undefined);
@@ -190,7 +190,7 @@ export function TerminalPane({ id, active, windowed }: { id: string; active: boo
 
   return (
     <div
-      className={`app-pane terminal-pane${active ? " active" : ""}${windowed ? " windowed" : ""}`}
+      className={`app-pane terminal-pane${active ? " active" : ""}${windowed ? " windowed" : ""}${side ? " side" : ""}`}
       data-app-id={id}
       inert={!active && !windowed}
     >

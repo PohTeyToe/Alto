@@ -22,7 +22,7 @@ function omit<T>(o: Record<string, T>, key: string): Record<string, T> {
  * installs the signed bundle like any app (verified, with its update feed);
  * apps already here show Open, which opens them as Apps does.
  */
-export function StorePane({ id, active, windowed }: { id: string; active: boolean; windowed?: boolean }) {
+export function StorePane({ id, active, windowed, side }: { id: string; active: boolean; windowed?: boolean; side?: boolean }) {
   const [catalog, setCatalog] = useState<CatalogApp[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [apps, setApps] = useState<AppSummary[]>([]);
@@ -88,7 +88,7 @@ export function StorePane({ id, active, windowed }: { id: string; active: boolea
 
   return (
     <div
-      className={`app-pane store-pane${active ? " active" : ""}${windowed ? " windowed" : ""}`}
+      className={`app-pane store-pane${active ? " active" : ""}${windowed ? " windowed" : ""}${side ? " side" : ""}`}
       data-app-id={id}
       inert={!active && !windowed}
     >

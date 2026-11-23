@@ -80,7 +80,7 @@ export function AppHost({ side }: { side?: string }) {
   return (
     <div className={`app-host${active ? " active" : ""}`} aria-hidden={active ? undefined : true}>
       {tabs.map((id) => (
-        <TabPane key={id} id={id} active={id === active || id === side} />
+        <TabPane key={id} id={id} active={id === active || id === side} side={id === side} />
       ))}
       {side && <SideWindow id={side} />}
     </div>
@@ -121,20 +121,21 @@ function SideWindow({ id }: { id: string }) {
 }
 
 /** One open tab's content: an app's frame, or a built-in terminal, browser or the App Store.
- * `windowed`: shown as a canvas window (src/canvas), always visible. */
-export function TabPane({ id, active, windowed }: { id: string; active: boolean; windowed?: boolean }) {
+ * `windowed`: shown as a canvas window (src/canvas), always visible. `side`: shown
+ * in the side window (src/lib/windows.ts), beside the active tab. */
+export function TabPane({ id, active, windowed, side }: { id: string; active: boolean; windowed?: boolean; side?: boolean }) {
   return isTerminalId(id) ? (
-    <TerminalPane id={id} active={active} windowed={windowed} />
+    <TerminalPane id={id} active={active} windowed={windowed} side={side} />
   ) : isBrowserId(id) ? (
-    <BrowserPane id={id} active={active} windowed={windowed} />
+    <BrowserPane id={id} active={active} windowed={windowed} side={side} />
   ) : isStoreId(id) ? (
-    <StorePane id={id} active={active} windowed={windowed} />
+    <StorePane id={id} active={active} windowed={windowed} side={side} />
   ) : (
-    <AppPane id={id} active={active} windowed={windowed} />
+    <AppPane id={id} active={active} windowed={windowed} side={side} />
   );
 }
 
-function AppPane({ id, active, windowed }: { id: string; active: boolean; windowed?: boolean }) {
+function AppPane({ id, active, windowed, side }: { id: string; active: boolean; windowed?: boolean; side?: boolean }) {
   const [app, setApp] = useState<InstalledApp | null | undefined>(undefined);
   const [grain, setGrain] = useState<Grain | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -243,7 +244,7 @@ function AppPane({ id, active, windowed }: { id: string; active: boolean; window
 
   return (
     <div
-      className={`app-pane${active ? " active" : ""}${windowed ? " windowed" : ""}`}
+      className={`app-pane${active ? " active" : ""}${windowed ? " windowed" : ""}${side ? " side" : ""}`}
       data-app-id={id}
       inert={!active && !windowed}
     >

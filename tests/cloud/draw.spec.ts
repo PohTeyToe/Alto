@@ -9,7 +9,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { packFiles } from "../../src/lib/pack";
 import { signBundle, type Signer } from "../../src/lib/swbn/integrity";
-import { clickApp, dropFile, homeTab, openMenu, openRecentFiles } from "../e2e/helpers";
+import { ACTIVE_FRAME, clickApp, dropFile, homeTab, openMenu, openRecentFiles, sideBar } from "../e2e/helpers";
 import { DASHBOARD, didDocument, newSigner, sha512Hex } from "./apps";
 import { mockRoute } from "./client";
 import { innerBundle } from "../../src/lib/swbn/integrity";
@@ -88,7 +88,7 @@ async function account(page: Page) {
   return menu.getByTestId("avatar");
 }
 
-const frame = (page: Page) => page.frameLocator(".app-pane.active iframe.app-frame");
+const frame = (page: Page) => page.frameLocator(ACTIVE_FRAME);
 const canvas = (page: Page) => frame(page).getByTestId("canvas");
 
 async function stroke(page: Page, dx = 0) {
@@ -133,7 +133,7 @@ test("Alice signs in, installs Draw, draws; a second tab sees the same board", a
 
   // The board works through the backend handle; a plain fetch from the
   // app's frame reaches no backend: not on its own origin, not on the shell's.
-  const app = (await a1.locator(".app-pane.active iframe.app-frame").elementHandle())!;
+  const app = (await a1.locator(ACTIVE_FRAME).elementHandle())!;
   const inFrame = (await app.contentFrame())!;
   const plain = await inFrame.evaluate(async (dashboard) => {
     const own = await fetch("/__appos/cloud/v1/whoami");
@@ -206,9 +206,13 @@ test("Bob's new board is a new file, his alone, in a cloud actor", async () => {
   const before = new URL(b.url()).pathname;
   await frame(b).locator("summary[aria-label=More]").click();
   await frame(b).getByRole("button", { name: "New board" }).click();
-  // Its own tab.
+  // Its own tab, beside the first board on a wide screen; Open here moves it
+  // to the main window.
+  await expect(sideBar(b)).toContainText("Draw 2");
+  await sideBar(b).getByRole("button", { name: "Open here" }).click();
   await expect(b).not.toHaveURL(new RegExp(`${before}$`));
   await expect(b.locator(".app-tab.active")).toContainText("Draw 2");
+  await expect(sideBar(b)).toHaveCount(0);
   await expect(frame(b).getByTestId("status")).toHaveText("connected", { timeout: 20_000 });
   await expect.poll(() => strokes(b)).toBe(0);
   await stroke(b);

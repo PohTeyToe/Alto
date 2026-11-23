@@ -37,9 +37,14 @@ export const SANDBOX_BASE = TEMPLATE
   ? TEMPLATE.replace("{key}", "test")
   : `http://localhost:${SANDBOX_PORT}`;
 
-/** The iframe of the app tab on screen (others stay alive, hidden). */
-export const ACTIVE_FRAME = ".app-pane.active iframe.app-frame";
+/** The iframe of the app tab on screen in the main window (others stay alive, hidden). */
+export const ACTIVE_FRAME = ".app-pane.active:not(.side) iframe.app-frame";
 export const appFrame = (page: Page) => page.frameLocator(ACTIVE_FRAME);
+/** The iframe in the side window: a file an app opened, beside it on a wide screen (src/lib/windows.ts). */
+export const SIDE_FRAME = ".app-pane.side iframe.app-frame";
+export const sideFrame = (page: Page) => page.frameLocator(SIDE_FRAME);
+/** The side window's bar: back, forward, the file's name, Open here, close. */
+export const sideBar = (page: Page) => page.locator(".side-bar");
 /** The selected app tab in the header; it carries the app's test hooks. */
 export const activeTab = (page: Page) => page.locator(".app-tabs .app-tab.active");
 /** The full-pane error of the app on screen. */

@@ -65,7 +65,7 @@ function saveUrl(id: string, url: string | null) {
 /** Something in the shell that must draw over the page. */
 const overlayOpen = () => !!document.querySelector('[role="menu"], dialog[open], .menu, .canvas-launcher-backdrop');
 
-export function BrowserPane({ id, active, windowed }: { id: string; active: boolean; windowed?: boolean }) {
+export function BrowserPane({ id, active, windowed, side }: { id: string; active: boolean; windowed?: boolean; side?: boolean }) {
   const view = useRef<HTMLDivElement>(null);
   const address = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<BrowserState | null>(null);
@@ -281,7 +281,7 @@ export function BrowserPane({ id, active, windowed }: { id: string; active: bool
 
   return (
     <div
-      className={`app-pane browser-pane${active ? " active" : ""}${windowed ? " windowed" : ""}`}
+      className={`app-pane browser-pane${active ? " active" : ""}${windowed ? " windowed" : ""}${side ? " side" : ""}`}
       data-app-id={id}
       inert={!active && !windowed}
     >
