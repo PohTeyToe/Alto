@@ -214,7 +214,8 @@ export async function discoverHost(origin: string, doFetch: typeof fetch = fetch
       signal: AbortSignal.timeout(5_000),
     });
   } catch {
-    throw new HostError("no-host", `${host} didn't answer. Check the address.`);
+    // A network error, or an answer without CORS (a site that isn't an appOS host): the page can't tell which.
+    throw new HostError("no-host", `Couldn't read ${host}'s sign-in for appOS (${DISCOVERY_PATH}). Check the address; the host must serve it with CORS.`);
   }
   if (!res.ok) throw notHost(`it has no sign-in for appOS (${DISCOVERY_PATH} answered ${res.status}).`);
   const text = await res.text();

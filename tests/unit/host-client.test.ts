@@ -170,7 +170,7 @@ describe("adding a host", () => {
     const down = (async () => {
       throw new TypeError("Failed to fetch");
     }) as typeof fetch;
-    await expect(discoverHost(URL_, down)).rejects.toThrow(/didn't answer/);
+    await expect(discoverHost(URL_, down)).rejects.toThrow(/Couldn't read home.example.com's sign-in/);
   });
 
   it("sends the user to the host's authorization endpoint with the metadata URL as client_id, PKCE S256, a state and the login hint", async () => {
