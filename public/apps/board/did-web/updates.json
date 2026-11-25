@@ -1,6 +1,12 @@
 {
   "versions": [
     {
+      "version": "0.0.159",
+      "build": 159,
+      "src": "board-0.0.159-159.swbn",
+      "hash": "c7572fa863ad1f3996ec086bd81eeda0584bc80b575a044cd296571b6fdd2ee4f33f4e1ac9b4c0de65165429c8e189e90992944ca22d0d1772ded91f33186b3c"
+    },
+    {
       "version": "0.0.158",
       "build": 158,
       "src": "board-0.0.158-158.swbn",
@@ -23,12 +29,6 @@
       "build": 155,
       "src": "board-0.0.155-155.swbn",
       "hash": "ce2b978413f5f734a0bb7826f7b98c92780f6f94c3c11d50a4885f3c1e71410076227dbafc2e4418223866852922135e54e3c7f58995f28ffe8f505d1002f623"
-    },
-    {
-      "version": "0.0.154",
-      "build": 154,
-      "src": "board-0.0.154-154.swbn",
-      "hash": "1224859a0ce347a9f65712e9db90c62011b90a538441adebcc782656bfc3e732c6912feba0b4856ead405713c21e48008acb93394d7815bfa35a37afad8a3f13"
     }
   ]
 }
