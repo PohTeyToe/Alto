@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { notifications, signIn, signOut, useAccount, type AccountUser } from "../lib/cloud";
+import { notifications } from "../lib/cloud";
+import { useAccounts } from "../lib/accounts";
+import { Avatar } from "./Avatar";
 import { isIosSafari, isStandalone, promptInstall, usePwa } from "../lib/pwa";
 import { PRODUCT_NAME, PRODUCT_VERSION } from "../name";
 import { AppIcon } from "./AppIcon";
@@ -12,9 +14,9 @@ type Notice = Awaited<ReturnType<typeof notifications>>[number];
 
 /**
  * appOS's own tab, first in the header: Home from anywhere else; on Home, a
- * menu with Install appOS (Chromium's install dialog, or the iOS hint), the
- * person's assistant-ui account (Sign in, or who is signed in, their appOS
- * ID, the notifications apps sent them, Sign out) and Dev.
+ * menu with Manage accounts (the accounts the shell is signed in to), the
+ * notifications apps sent, Install appOS (Chromium's install dialog, or the
+ * iOS hint), Settings and Dev.
  */
 export function HomeTab() {
   const navigate = useNavigate();
@@ -90,11 +92,10 @@ export function HomeTab() {
 
 /** appOS's menu, under `anchor` (also the canvas launcher's, src/canvas/Launcher.tsx). */
 export function HomeMenu({ anchor, onDone }: { anchor: HTMLElement | null; onDone: () => void }) {
-  const account = useAccount();
+  const { accounts, cloud } = useAccounts();
   const navigate = useNavigate();
   const { canInstall } = usePwa();
   const installable = canInstall || (isIosSafari() && !isStandalone());
-  const user = account.status === "signed-in" ? account.user : null;
   // Fixed under the tab: the header clips its overflow.
   const r = anchor?.getBoundingClientRect();
   const item = (label: string, action: () => void) => (
@@ -115,12 +116,34 @@ export function HomeMenu({ anchor, onDone }: { anchor: HTMLElement | null; onDon
       aria-label={PRODUCT_NAME}
       style={{ left: Math.max(12, Math.min(r?.left ?? 12, window.innerWidth - 312)), top: (r?.bottom ?? 40) + 8 }}
     >
-      {user && <AccountSection user={user} />}
+      <button
+        role="menuitem"
+        className="home-menu-accounts"
+        aria-label="Manage accounts"
+        onClick={() => {
+          onDone();
+          navigate("/accounts");
+        }}
+      >
+        {accounts.length > 0 && (
+          <span className="avatar-stack" aria-hidden>
+            {accounts.slice(0, 3).map((a) => (
+              <Avatar key={a.host} label={a.label} image={a.image} small />
+            ))}
+          </span>
+        )}
+        <span className="home-menu-accounts-text">
+          Manage accounts
+          <small data-testid="accounts-summary">
+            {accounts.length === 0 ? "Not signed in" : accounts.length === 1 ? accounts[0].label : `${accounts.length} accounts`}
+          </small>
+        </span>
+      </button>
+      {cloud.status === "signed-in" && <Notifications />}
       {installable &&
         item(`Install ${PRODUCT_NAME}`, () =>
           canInstall ? void promptInstall() : window.dispatchEvent(new Event(SHOW_IOS_HINT)),
         )}
-      {account.status === "signed-out" && item("Sign in with assistant-ui", () => signIn())}
       {item("Settings", () => navigate("/settings"))}
       {item("Dev", () => navigate("/dev"))}
       {item("Open by URL…", () => window.dispatchEvent(new Event(OPEN_URL)))}
@@ -129,12 +152,6 @@ export function HomeMenu({ anchor, onDone }: { anchor: HTMLElement | null; onDon
         item(`Layout: ${getLayoutMode() === "canvas" ? "Canvas" : "Tabs"}`, () =>
           setLayoutMode(getLayoutMode() === "canvas" ? "tabs" : "canvas"),
         )}
-      {user && (
-        <>
-          <hr />
-          {item("Sign out", () => signOut())}
-        </>
-      )}
       <p className="home-menu-version" data-testid="appos-version">
         {PRODUCT_NAME} {PRODUCT_VERSION}
       </p>
@@ -142,52 +159,14 @@ export function HomeMenu({ anchor, onDone }: { anchor: HTMLElement | null; onDon
   );
 }
 
-/** The person's picture, or their initial when there is none or it fails to load. */
-function Avatar({ user }: { user: AccountUser }) {
-  const label = user.name ?? user.email ?? "?";
-  const [failed, setFailed] = useState<string | null>(null);
-  const image = user.image && failed !== user.image ? user.image : null;
-  return (
-    <span className="avatar" aria-hidden data-testid="avatar">
-      {image ? (
-        // Google's avatars refuse requests that carry a referrer.
-        <img src={image} alt="" referrerPolicy="no-referrer" onError={() => setFailed(image)} />
-      ) : (
-        label.slice(0, 1).toUpperCase()
-      )}
-    </span>
-  );
-}
-
-function AccountSection({ user }: { user: AccountUser }) {
+/** The cloud's notifications to the person: what apps sent them (appos.notify()). */
+function Notifications() {
   const [notes, setNotes] = useState<Notice[] | null>(null);
-  const [copied, setCopied] = useState(false);
   useEffect(() => {
     void notifications().then(setNotes, () => setNotes([]));
   }, []);
-  const label = user.name ?? user.email ?? "Account";
   return (
     <div className="home-account">
-      <div className="home-account-head">
-        <Avatar user={user} />
-        <div>
-          <p className="account-name" data-testid="account-name">
-            {label}
-          </p>
-          {user.email && user.name && <p className="account-email">{user.email}</p>}
-        </div>
-      </div>
-      <p className="account-label">Your appOS ID</p>
-      <p className="account-id">
-        <code data-testid="appos-id">{user.id}</code>
-        <button
-          role="menuitem"
-          className="ghost"
-          onClick={() => void navigator.clipboard.writeText(user.id).then(() => setCopied(true))}
-        >
-          {copied ? "Copied" : "Copy"}
-        </button>
-      </p>
       <p className="account-label">Notifications</p>
       {notes === null ? (
         <p className="account-empty">Loading…</p>

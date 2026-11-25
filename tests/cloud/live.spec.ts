@@ -20,18 +20,18 @@ test.skip(!process.env.APPOS_LIVE, "live checks run by hand (APPOS_LIVE=1)");
 test("the dashboard loads with the cloud wired in", async ({ page, request }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(LIVE);
-  await page.getByRole("button", { name: "appOS", exact: true }).click();
-  const signInItem = page.getByRole("menu", { name: "appOS" }).getByRole("menuitem", { name: "Sign in with assistant-ui" });
+  await page.goto(`${LIVE}/accounts`);
+  await page.getByRole("button", { name: "Add account" }).click();
+  const cloudChoice = page.getByRole("region", { name: "Add account" }).getByRole("button", { name: /^appOS Cloud/ });
   const session = await request.get(`${LIVE}/api/auth/session`);
   if (session.status() === 503) {
-    // Before the origin client's key is in place: no sign-in shown, 503s.
-    await expect(signInItem).toHaveCount(0);
+    // Before the origin client's key is in place: the appOS Cloud can't be picked, 503s.
+    await expect(cloudChoice).toBeDisabled();
     expect((await request.post(`${LIVE}/api/cloud/token`, { data: { app: DRAW }, headers: { origin: LIVE } })).status()).toBe(503);
   } else if (!signedIn) {
     // Signed out: "Sign in" shows, and the cloud refuses to mint tokens.
     expect(await session.json()).toEqual({ user: null });
-    await expect(signInItem).toBeVisible();
+    await expect(cloudChoice).toBeEnabled();
     expect((await request.post(`${LIVE}/api/cloud/token`, { data: { app: DRAW }, headers: { origin: LIVE } })).status()).toBe(401);
     // "Sign in" goes to accounts as the origin client, with PKCE.
     const login = await request.get(`${LIVE}/api/auth/login?return=/`, { maxRedirects: 0 });

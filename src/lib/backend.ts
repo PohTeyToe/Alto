@@ -57,7 +57,7 @@ type Message =
 async function token(did: string, fresh = false) {
   const acct = await loadAccount();
   if (acct.status === "unavailable") throw new CloudError("unavailable", "The appOS cloud is not available here.");
-  if (acct.status !== "signed-in") throw new CloudError("signed-out", "Sign in with assistant-ui first.");
+  if (acct.status !== "signed-in") throw new CloudError("signed-out", "Sign in to appOS Cloud first.");
   return (await appToken(did, fresh)).token;
 }
 

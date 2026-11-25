@@ -100,6 +100,48 @@ export async function openMenu(page: Page) {
   await expect(menu).toBeVisible();
   return menu;
 }
+/** Manage accounts' list of signed-in accounts. */
+export const accountList = (page: Page) => page.getByRole("list", { name: "Accounts" });
+/** The appOS Cloud account's row in Manage accounts. */
+export const cloudAccount = (page: Page) => accountList(page).getByRole("listitem").filter({ hasText: "appOS Cloud" });
+/** Manage accounts → Add account: the host choices (appOS Cloud, Custom…). */
+export async function addAccount(page: Page) {
+  await page.goto("/accounts");
+  await page.getByRole("button", { name: "Add account" }).click();
+  return page.getByRole("region", { name: "Add account" });
+}
+/** Add account → appOS Cloud: off to the accounts provider's sign-in. */
+export async function startCloudSignIn(page: Page) {
+  await (await addAccount(page)).getByRole("button", { name: /^appOS Cloud/ }).click();
+}
+/** Signs in to the appOS Cloud as `who` on the cloud suites' mock accounts page, then goes Home. */
+export async function signInToCloud(page: Page, who: string) {
+  await startCloudSignIn(page);
+  await page.getByLabel("Sign in as").fill(who);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(cloudAccount(page)).toBeVisible();
+  await page.goto("/");
+  await expect(page.locator(".home")).toBeVisible();
+}
+/** A host's sign-in metadata (RFC 8414), as an appOS host serves it at /.well-known/oauth-authorization-server. */
+export const hostMetadata = (origin: string) => ({
+  issuer: origin,
+  authorization_endpoint: `${origin}/appos-host/authorize`,
+  token_endpoint: `${origin}/appos-host/v1/token`,
+  response_types_supported: ["code"],
+  code_challenge_methods_supported: ["S256"],
+  dpop_signing_alg_values_supported: ["ES256"],
+  authorization_response_iss_parameter_supported: true,
+});
+/** Add account → Custom…: types the host's address and presses Enter; the host's sign-in is next. */
+export async function startHostSignIn(page: Page, address: string) {
+  const add = await addAccount(page);
+  await add.getByRole("button", { name: /^Custom/ }).click();
+  await add.getByLabel("Host address").fill(address);
+  await add.getByLabel("Host address").press("Enter");
+}
+/** A host's account row in Manage accounts, by the host's name ("home.test", "localhost:8787"). */
+export const hostAccountRow = (page: Page, host: string) => accountList(page).getByRole("listitem", { name: ` on ${host}` });
 /** Closes the selected app tab. */
 export async function closeActiveTab(page: Page) {
   await page.locator(".app-tabs .app-tab.active .app-tab-close").click();

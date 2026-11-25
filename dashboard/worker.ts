@@ -361,7 +361,7 @@ function clientMetadata(origin: string) {
     client_name: "appOS",
     client_uri: origin,
     logo_uri: `${origin}/icons/icon-192.png`,
-    redirect_uris: [`${origin}/settings`],
+    redirect_uris: [`${origin}/accounts`],
     grant_types: ["authorization_code"],
     response_types: ["code"],
     token_endpoint_auth_method: "none",

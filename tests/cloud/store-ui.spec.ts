@@ -4,20 +4,12 @@
 // has another email; carol is in the assistant-ui organization with another
 // email, which isn't enough (mock-accounts.ts).
 import { expect, test, type Page } from "@playwright/test";
-import { goHome, openMenu } from "../e2e/helpers";
+import { goHome, signInToCloud } from "../e2e/helpers";
 
 /** The App Store on Home (goes Home first). */
 const storeIcon = async (page: Page) => (await goHome(page), page.locator(".home").getByRole("button", { name: "App Store", exact: true }));
 
-async function signIn(page: Page, who: string) {
-  await page.goto("/");
-  await (await openMenu(page)).getByRole("menuitem", { name: "Sign in with assistant-ui" }).click();
-  await page.getByLabel("Sign in as").fill(who);
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.locator(".home")).toBeVisible();
-  await expect((await openMenu(page)).getByTestId("account-name")).toBeVisible();
-  await page.keyboard.press("Escape");
-}
+const signIn = signInToCloud;
 
 test("signed out, Home has no App Store", async ({ page }) => {
   await page.goto("/");

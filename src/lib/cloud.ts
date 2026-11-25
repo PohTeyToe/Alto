@@ -67,7 +67,7 @@ export function useAccount(): Account {
 
 const RETURN_HASH = "appos:return-hash";
 
-/** Starts "Sign in with assistant-ui"; comes back to `path` (the #fragment survives in sessionStorage). */
+/** Starts the appOS Cloud sign-in (assistant-ui accounts); comes back to `path` (the #fragment survives in sessionStorage). */
 export function signIn(path = location.pathname + location.search + location.hash) {
   const url = new URL(path, location.origin);
   try {

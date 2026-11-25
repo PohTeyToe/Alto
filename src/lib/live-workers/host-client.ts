@@ -1,7 +1,7 @@
 // The shell's client for one host: a backend the user signed this
 // shell in to, like nomOS (01-spec/08-live-workers.md, "Hosts"). The shell
-// registers one per host the user adds (Settings → Hosts), each with
-// its own token and DPoP key.
+// registers one per account the user adds on a host (Manage accounts → Add
+// account → Custom), each with its own token and DPoP key.
 //
 // A host is its own OAuth authorization server, and any shell is a public
 // client with no registration: its client_id is the URL of its client
@@ -11,17 +11,31 @@
 //   { client_id, client_name, client_uri, redirect_uris: [...],
 //     dpop_bound_access_tokens: true, token_endpoint_auth_method: "none" }
 //
-// Adding a host is an authorization code flow with PKCE (S256) and DPoP:
+// The user types the host's address (home.example.com, or you@home.example.com
+// like an email address). The shell reads the host's authorization server
+// metadata (RFC 8414), which says where to sign in and that it is an appOS host:
 //
-//   GET  <host>/appos-host/authorize?response_type=code&client_id=<doc URL>
+//   GET  <host>/.well-known/oauth-authorization-server   (CORS, no credentials)
+//        → { issuer: <host origin>, authorization_endpoint: <on that origin>,
+//            token_endpoint: <host>/appos-host/v1/token,
+//            response_types_supported: ["code"],
+//            code_challenge_methods_supported: ["S256"],
+//            dpop_signing_alg_values_supported: ["ES256"],
+//            authorization_response_iss_parameter_supported?: true }
+//
+// Then an authorization code flow with PKCE (S256) and DPoP:
+//
+//   GET  <authorization_endpoint>?response_type=code&client_id=<doc URL>
 //        &redirect_uri=<one of its redirect_uris>&code_challenge=…
-//        &code_challenge_method=S256&state=…
+//        &code_challenge_method=S256&state=…[&login_hint=<what was typed>]
 //        the host fetches the document, signs its user in however it likes,
 //        asks them ("<client_name> (<origin>) wants to run apps here"), and
 //        redirects back with ?code=…&state=… (or ?error=…&state=…)
 //   POST <host>/appos-host/v1/token   (form: grant_type=authorization_code,
 //        code, code_verifier, client_id, redirect_uri; a DPoP proof)
-//        → { access_token, token_type: "DPoP" }, bound to the proof's key
+//        → { access_token, token_type: "DPoP", account?: { name?, email?,
+//            picture? } }, bound to the proof's key; `account` is who signed
+//            in, for the shell's account list
 //   DELETE <host>/appos-host/v1/token  (with the token) revokes it
 //
 // The DPoP key is the shell's own (ES256, its private half not extractable,
@@ -66,7 +80,8 @@ import { innerBundle, sha512 } from "../swbn/integrity";
 import { dialLimit } from "../dial";
 
 export const HOST_API = "/appos-host/v1";
-export const AUTHORIZE_PATH = "/appos-host/authorize";
+/** Where a host says how to sign in to it (RFC 8414). */
+export const DISCOVERY_PATH = "/.well-known/oauth-authorization-server";
 export const APP_HEADER = "x-appos-app";
 
 export interface HostConfig {
@@ -144,27 +159,147 @@ export async function newAuthorization(): Promise<{ verifier: string; challenge:
   return { verifier, challenge, state: b64url(crypto.getRandomValues(new Uint8Array(16))) };
 }
 
-/** Where the shell sends the user to approve it on the host. */
-export function authorizeUrl(host: string, p: { clientId: string; redirectUri: string; challenge: string; state: string }): string {
-  const origin = hostOrigin(host);
-  if (!origin) throw new Error("A host is https (or http on localhost).");
-  const q = new URLSearchParams({
+/**
+ * What the user typed in Add account → Custom, as a host: an address
+ * (home.example.com, https://home.example.com/anything) or an email-like
+ * you@home.example.com, whose part after the @ is the host and which goes
+ * along as login_hint. Undefined for anything that isn't a host the shell may
+ * add (hostOrigin): never a script URL, never credentials in the URL.
+ */
+export function parseHostInput(raw: string): { origin: string; loginHint?: string } | undefined {
+  const typed = raw.trim();
+  if (!typed || typed.length > 320 || /\s/.test(typed)) return undefined;
+  if (!typed.includes("://")) {
+    const at = typed.lastIndexOf("@");
+    if (at > 0) {
+      if (typed.indexOf("@") !== at || /[/?#\\]/.test(typed)) return undefined;
+      const origin = hostOrigin(`https://${typed.slice(at + 1)}`);
+      return origin ? { origin, loginHint: typed } : undefined;
+    }
+    const origin = hostOrigin(`https://${typed}`);
+    return origin ? { origin } : undefined;
+  }
+  const origin = hostOrigin(typed);
+  return origin ? { origin } : undefined;
+}
+
+/** How to sign in to a host, from its metadata: where to send the user, and whether its answer names it (RFC 9207). */
+export interface HostSignIn {
+  origin: string;
+  authorizationEndpoint: string;
+  /** The host puts `iss` in its answer, so one without it is refused. */
+  iss: boolean;
+}
+
+const MAX_METADATA = 16 * 1024;
+
+/**
+ * Reads a host's authorization server metadata (RFC 8414) at
+ * <origin>/.well-known/oauth-authorization-server: no credentials, no
+ * redirects, 16 KB and 5 s at most. It is an appOS host when its issuer is
+ * its own origin, it signs in on that origin, its token endpoint is the
+ * appOS host's (<origin>/appos-host/v1/token), and it does codes, PKCE S256
+ * and DPoP ES256. Anything else is refused with a message for the user.
+ */
+export async function discoverHost(origin: string, doFetch: typeof fetch = fetch): Promise<HostSignIn> {
+  const host = new URL(origin).host;
+  const notHost = (why: string) => new HostError("not-a-host", `${host} isn't an appOS host: ${why}`);
+  let res: Response;
+  try {
+    res = await doFetch(`${origin}${DISCOVERY_PATH}`, {
+      credentials: "omit",
+      cache: "no-store",
+      redirect: "error",
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(5_000),
+    });
+  } catch {
+    throw new HostError("no-host", `${host} didn't answer. Check the address.`);
+  }
+  if (!res.ok) throw notHost(`it has no sign-in for appOS (${DISCOVERY_PATH} answered ${res.status}).`);
+  const text = await res.text();
+  if (text.length > MAX_METADATA) throw notHost("its sign-in metadata is too big.");
+  let doc: Record<string, unknown>;
+  try {
+    doc = JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    throw notHost("its sign-in metadata isn't JSON.");
+  }
+  if (!doc || typeof doc !== "object") throw notHost("its sign-in metadata isn't an object.");
+  if (doc.issuer !== origin) throw notHost("its sign-in metadata names another issuer.");
+  const authorize = typeof doc.authorization_endpoint === "string" ? sameOrigin(doc.authorization_endpoint, origin) : undefined;
+  if (!authorize) throw notHost("it signs in on another site.");
+  if (doc.token_endpoint !== `${origin}${HOST_API}/token`) throw notHost(`its token endpoint isn't ${HOST_API}/token.`);
+  const has = (list: unknown, v: string) => Array.isArray(list) && list.includes(v);
+  if (!has(doc.response_types_supported, "code")) throw notHost("it doesn't do the authorization code flow.");
+  if (!has(doc.code_challenge_methods_supported, "S256")) throw notHost("it doesn't do PKCE (S256).");
+  if (!has(doc.dpop_signing_alg_values_supported, "ES256")) throw notHost("it doesn't do DPoP (ES256).");
+  return { origin, authorizationEndpoint: authorize, iss: doc.authorization_response_iss_parameter_supported === true };
+}
+
+/** `raw` when it is a URL on `origin` with no fragment or credentials, else undefined. */
+function sameOrigin(raw: string, origin: string): string | undefined {
+  try {
+    const u = new URL(raw);
+    return u.origin === origin && !u.hash && !u.username && !u.password ? u.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Where the shell sends the user to sign in on the host and approve it: the host's authorization endpoint. */
+export function authorizeUrl(
+  signIn: HostSignIn,
+  p: { clientId: string; redirectUri: string; challenge: string; state: string; loginHint?: string },
+): string {
+  const url = sameOrigin(signIn.authorizationEndpoint, hostOrigin(signIn.origin) ?? "-");
+  if (!url) throw new Error("A host signs in on its own https origin (or http on localhost).");
+  const u = new URL(url);
+  const q = {
     response_type: "code",
     client_id: p.clientId,
     redirect_uri: p.redirectUri,
     code_challenge: p.challenge,
     code_challenge_method: "S256",
     state: p.state,
-  });
-  return `${origin}${AUTHORIZE_PATH}?${q}`;
+    ...(p.loginHint && { login_hint: p.loginHint }),
+  };
+  for (const [k, v] of Object.entries(q)) u.searchParams.set(k, v);
+  return u.href;
 }
 
-/** Trades the code the host redirected back with for this shell's host token, bound to `key`. */
+/** Who signed in on a host, as its token answer says: for the shell's account list. */
+export interface HostAccount {
+  name?: string;
+  email?: string;
+  /** An https picture. */
+  picture?: string;
+}
+
+/** The token answer's `account`, checked: short strings, an https picture; undefined when there's nothing usable. */
+export function hostAccount(raw: unknown): HostAccount | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const e = raw as Record<string, unknown>;
+  const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
+  const name = text(e.name, 100);
+  const email = text(e.email, 254);
+  let picture: string | undefined;
+  try {
+    const u = typeof e.picture === "string" && e.picture.length <= 2048 ? new URL(e.picture) : undefined;
+    picture = u?.protocol === "https:" && !u.username && !u.password ? u.href : undefined;
+  } catch {
+    picture = undefined;
+  }
+  const out = { ...(name && { name }), ...(email && { email }), ...(picture && { picture }) };
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Trades the code the host redirected back with for this shell's host token, bound to `key`, and who signed in. */
 export async function redeemCode(
   host: string,
   p: { code: string; verifier: string; clientId: string; redirectUri: string; key: CryptoKeyPair },
   doFetch: typeof fetch = fetch,
-): Promise<string> {
+): Promise<{ token: string; account?: HostAccount }> {
   const origin = hostOrigin(host);
   if (!origin) throw new Error("A host is https (or http on localhost).");
   const body = new URLSearchParams({
@@ -184,9 +319,10 @@ export async function redeemCode(
     redirect: "error",
   });
   if (!res.ok) throw await errorOf(res);
-  const out = (await res.json().catch(() => null)) as { access_token?: unknown } | null;
+  const out = (await res.json().catch(() => null)) as { access_token?: unknown; account?: unknown } | null;
   if (!isHostToken(out?.access_token)) throw new HostError("bad-token", "The host sent no usable token.");
-  return out.access_token;
+  const account = hostAccount(out.account);
+  return { token: out.access_token, ...(account && { account }) };
 }
 
 /** Revokes a host token (removing the host). */

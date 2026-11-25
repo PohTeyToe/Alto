@@ -7,6 +7,7 @@ import { AppRoute } from "./pages/AppView";
 import { FileOpen } from "./pages/FileOpen";
 import { Dev } from "./pages/Dev";
 import { Settings } from "./pages/Settings";
+import { Accounts } from "./pages/Accounts";
 import { ShareOpen } from "./pages/ShareOpen";
 import { ShareViewer } from "./share/Viewer";
 import { startUpdateChecks } from "./lib/updates";
@@ -41,6 +42,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="dev" element={<Dev />} />
           <Route path="dev/:id" element={<Dev />} />
           <Route path="settings" element={<Settings />} />
+          <Route path="accounts" element={<Accounts />} />
           {/* The docs are the Docs app now (apps/docs); old links go home. */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

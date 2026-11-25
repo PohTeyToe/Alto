@@ -134,21 +134,37 @@ export declare function createLiveWorker(
   opts?: { home?: boolean; host?: string; headers?: Headers; signal?: AbortSignal },
 ): Promise<Response>;
 
-// --- The shell's host client (src/lib/actors/host-client.ts)
+// --- The shell's host client (src/lib/live-workers/host-client.ts)
 export declare const HOST_API: "/appos-host/v1";
-export declare const AUTHORIZE_PATH: "/appos-host/authorize";
+export declare const DISCOVERY_PATH: "/.well-known/oauth-authorization-server";
 export declare const APP_HEADER: "x-appos-app";
 export declare function hostOrigin(raw: unknown): string | undefined;
 export declare function isHostToken(t: unknown): t is string;
 export declare function newAuthorization(): Promise<{ verifier: string; challenge: string; state: string }>;
-export declare function authorizeUrl(host: string, p: { clientId: string; redirectUri: string; challenge: string; state: string }): string;
+export interface HostSignIn {
+  origin: string;
+  authorizationEndpoint: string;
+  iss: boolean;
+}
+export interface HostAccount {
+  name?: string;
+  email?: string;
+  picture?: string;
+}
+export declare function parseHostInput(raw: string): { origin: string; loginHint?: string } | undefined;
+export declare function discoverHost(origin: string, doFetch?: typeof fetch): Promise<HostSignIn>;
+export declare function authorizeUrl(
+  signIn: HostSignIn,
+  p: { clientId: string; redirectUri: string; challenge: string; state: string; loginHint?: string },
+): string;
+export declare function hostAccount(raw: unknown): HostAccount | undefined;
 export declare function newDpopKey(): Promise<CryptoKeyPair>;
 export declare function dpopProof(key: CryptoKeyPair, method: string, url: string, accessToken?: string): Promise<string>;
 export declare function redeemCode(
   host: string,
   p: { code: string; verifier: string; clientId: string; redirectUri: string; key: CryptoKeyPair },
   doFetch?: typeof fetch,
-): Promise<string>;
+): Promise<{ token: string; account?: HostAccount }>;
 export declare function revokeHostToken(host: string, token: string, key: CryptoKeyPair, doFetch?: typeof fetch): Promise<void>;
 export declare class HostError extends Error {
   readonly code: string;

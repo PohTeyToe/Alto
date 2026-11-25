@@ -9,7 +9,7 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { appsSheet, dropFile, openApps, openRecentFiles } from "../e2e/helpers";
+import { appsSheet, dropFile, hostAccountRow, hostMetadata, openApps, openRecentFiles, startHostSignIn } from "../e2e/helpers";
 import { makeApp, newSigner } from "./apps";
 
 const TOKEN = "h".repeat(43);
@@ -32,6 +32,7 @@ async function mockHost(page: Page, host: string, liveWorkers: LiveWorker[], for
   await page.route(`${host}/**`, async (route) => {
     const r = route.request();
     const url = new URL(r.url());
+    if (url.pathname === "/.well-known/oauth-authorization-server") return route.fulfill({ headers: cors(route), json: hostMetadata(host) });
     if (url.pathname === "/appos-host/authorize") {
       const back = new URL(url.searchParams.get("redirect_uri")!);
       back.searchParams.set("state", url.searchParams.get("state")!);
@@ -68,15 +69,12 @@ async function mockHost(page: Page, host: string, liveWorkers: LiveWorker[], for
 }
 
 async function addHost(page: Page, host: string, makeDefault = false) {
-  await page.goto("/settings");
-  const section = page.getByRole("region", { name: "Hosts" });
-  await section.getByLabel("Host URL").fill(host);
-  await section.getByRole("button", { name: "Add a host" }).click();
-  const row = section.getByRole("listitem", { name: new URL(host).host });
+  await startHostSignIn(page, host);
+  const row = hostAccountRow(page, new URL(host).host);
   await expect(row).toBeVisible();
   if (makeDefault) {
     await row.getByRole("button", { name: "Make default" }).click();
-    await expect(row).toContainText("Default");
+    await expect(row).toContainText("New files go here");
   }
 }
 

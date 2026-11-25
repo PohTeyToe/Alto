@@ -9,7 +9,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { packFiles } from "../../src/lib/pack";
 import { signBundle, type Signer } from "../../src/lib/swbn/integrity";
-import { ACTIVE_FRAME, clickApp, dropFile, homeTab, openMenu, openRecentFiles, sideBar } from "../e2e/helpers";
+import { ACTIVE_FRAME, clickApp, cloudAccount, dropFile, openRecentFiles, sideBar, signInToCloud } from "../e2e/helpers";
 import { DASHBOARD, didDocument, newSigner, sha512Hex } from "./apps";
 import { mockRoute } from "./client";
 import { innerBundle } from "../../src/lib/swbn/integrity";
@@ -74,18 +74,13 @@ async function completeSignIn(page: Page, who: string) {
   await page.getByRole("button", { name: "Continue" }).click();
 }
 
-async function signIn(page: Page, who: string) {
-  await page.goto("/");
-  await (await openMenu(page)).getByRole("menuitem", { name: "Sign in with assistant-ui" }).click();
-  await completeSignIn(page, who);
-  await expect(page.locator(".home")).toBeVisible();
-}
+const signIn = signInToCloud;
 
-/** The account in appOS's menu, its avatar or initial; the menu is left open. */
+/** The appOS Cloud account in Manage accounts, its avatar or initial. */
 async function account(page: Page) {
-  const menu = await openMenu(page);
-  await expect(menu.getByTestId("account-name")).toBeVisible();
-  return menu.getByTestId("avatar");
+  await page.goto("/accounts");
+  await expect(cloudAccount(page).getByTestId("account-name")).toBeVisible();
+  return cloudAccount(page).getByTestId("avatar");
 }
 
 const frame = (page: Page) => page.frameLocator(ACTIVE_FRAME);
@@ -121,8 +116,8 @@ test("Alice signs in, installs Draw, draws; a second tab sees the same board", a
   const avatar = (await account(a1)).locator("img");
   await expect(avatar).toHaveAttribute("src", "https://avatars.mock.test/alice.png");
   await expect.poll(() => avatar.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(1);
-  if (process.env.SCREENSHOT_DIR) await a1.screenshot({ path: join(process.env.SCREENSHOT_DIR, "menu-signed-in.png") });
-  await a1.keyboard.press("Escape");
+  if (process.env.SCREENSHOT_DIR) await a1.screenshot({ path: join(process.env.SCREENSHOT_DIR, "accounts-signed-in.png") });
+  await a1.goto("/");
   await dropFile(a1, "draw.swbn", swbn);
   // A new board (the cloud keeps Alice's boards from other runs).
   await clickApp(a1, "Draw", { button: "right" });
@@ -169,7 +164,7 @@ test("Bob, signed out, opens a share link: it just runs; he signs in, joins and 
   await expect(b).toHaveURL(/\/apps\/[\w-]+$/, { timeout: 20_000 });
   await expect(b.locator(".app-tab.active")).toHaveAttribute("data-publisher", "by simonfarshid.com ✓");
   // Signed out: the app's own sheet asks to sign in.
-  await frame(b).getByRole("button", { name: "Sign in with assistant-ui" }).click();
+  await frame(b).getByRole("button", { name: "Sign in to appOS Cloud" }).click();
   await completeSignIn(b, "bob");
   // Back on the link (its #k restored), onto the LiveWorker.
   await expect.poll(() => strokes(b), { timeout: 30_000 }).toBe(2);
@@ -185,8 +180,9 @@ test("Bob, signed out, opens a share link: it just runs; he signs in, joins and 
   const avatar = await account(b);
   await expect(avatar).toHaveText("B");
   await expect(avatar.locator("img")).toHaveCount(0);
-  if (process.env.SCREENSHOT_DIR) await b.screenshot({ path: join(process.env.SCREENSHOT_DIR, "menu-avatar-fallback.png") });
-  await b.keyboard.press("Escape");
+  if (process.env.SCREENSHOT_DIR) await b.screenshot({ path: join(process.env.SCREENSHOT_DIR, "accounts-avatar-fallback.png") });
+  // Back past Home to the board.
+  await b.goBack();
   await b.goBack();
 
   // Live both ways.

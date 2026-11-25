@@ -9,20 +9,14 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { dropFile, openMenu, openRecentFiles } from "../e2e/helpers";
+import { dropFile, openRecentFiles, signInToCloud } from "../e2e/helpers";
 import { makeApp, newSigner } from "./apps";
 import { Frame, Shell } from "./client";
 
 const uniq = () => Math.random().toString(36).slice(2, 10);
 const row = (page: Page, key: string) => page.locator(`.home .file-row[data-file="${key}"]`);
 
-async function signIn(page: Page, who: string) {
-  await page.goto("/");
-  await (await openMenu(page)).getByRole("menuitem", { name: "Sign in with assistant-ui" }).click();
-  await page.getByLabel("Sign in as").fill(who);
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.locator(".home")).toBeVisible();
-}
+const signIn = signInToCloud;
 
 async function install(page: Page, name: string, swbn: Uint8Array) {
   await page.goto("/");

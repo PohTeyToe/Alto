@@ -265,8 +265,8 @@ export function explain(error: CloudError, liveWorkerPath?: string) {
     case "signed-out":
       showSheet({
         title: "Sign in to continue",
-        text: `Sign in with assistant-ui to use ${appName}'s shared data.`,
-        actions: [{ label: "Sign in with assistant-ui", primary: true, run: () => void ask("appos:sign-in").catch(() => {}) }],
+        text: `Sign in to appOS Cloud to use ${appName}'s shared data.`,
+        actions: [{ label: "Sign in to appOS Cloud", primary: true, run: () => void ask("appos:sign-in").catch(() => {}) }],
       });
       break;
     case "update-required":

@@ -3,22 +3,14 @@
 // through end-session with the token's logout proof (mock-accounts.ts checks
 // it like accounts does), and the next sign-in asks who you are again.
 import { expect, test, type Page } from "@playwright/test";
-import { openMenu } from "../e2e/helpers";
+import { cloudAccount, openMenu, signInToCloud, startCloudSignIn } from "../e2e/helpers";
 
 const ACCOUNTS = "http://localhost:10125";
 /** aui-auth's cookies for the test client on plain-http localhost (`__Host-aui.at`/`.rt` on https). */
 const AT = "aui-appos-test.at";
 const RT = "aui-appos-test.rt";
 
-async function signIn(page: Page, who: string) {
-  await page.goto("/");
-  await (await openMenu(page)).getByRole("menuitem", { name: "Sign in with assistant-ui" }).click();
-  await page.getByLabel("Sign in as").fill(who);
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.locator(".home")).toBeVisible();
-  await expect((await openMenu(page)).getByTestId("account-name")).toBeVisible();
-  await page.keyboard.press("Escape");
-}
+const signIn = signInToCloud;
 
 /** Cookies by name, on any path (cookies don't keep ports apart, so localhost's are both servers'). */
 const named = async (page: Page, ...names: string[]) =>
@@ -36,14 +28,15 @@ test("Sign out ends the assistant-ui session, revokes appOS's refresh token, and
   // Sign out takes the browser through accounts (a fetch would leave its session) and back to Home, signed out.
   const endSession = page.waitForRequest((r) => r.isNavigationRequest() && r.url().startsWith(`${ACCOUNTS}/api/auth/oauth2/end-session`));
   const home = page.waitForResponse((r) => r.request().isNavigationRequest() && r.url() === "http://localhost:10071/" && Boolean(r.request().redirectedFrom()?.url().endsWith("/api/auth/logout-complete")));
-  await (await openMenu(page)).getByRole("menuitem", { name: "Sign out" }).click();
+  await page.goto("/accounts");
+  await cloudAccount(page).getByRole("button", { name: "Sign out" }).click();
   const sent = new URL((await endSession).url());
   expect(sent.searchParams.get("client_id")).toBeTruthy();
   expect(sent.searchParams.get("logout_hint")).toBeTruthy();
   expect(sent.searchParams.get("post_logout_redirect_uri")).toBe("http://localhost:10071/api/auth/logout-complete");
   await home;
   await page.waitForLoadState();
-  await expect((await openMenu(page)).getByRole("menuitem", { name: "Sign in with assistant-ui" })).toBeVisible();
+  await expect((await openMenu(page)).getByTestId("accounts-summary")).toHaveText("Not signed in");
   await page.keyboard.press("Escape");
 
   // appOS's cookies and accounts' session are both gone; accounts ended this very session.
@@ -54,7 +47,7 @@ test("Sign out ends the assistant-ui session, revokes appOS's refresh token, and
   expect(await (await page.request.get("/api/auth/session")).json()).toEqual({ user: null });
 
   // Signing in again asks who you are instead of going straight through.
-  await (await openMenu(page)).getByRole("menuitem", { name: "Sign in with assistant-ui" }).click();
+  await startCloudSignIn(page);
   await expect(page.getByLabel("Sign in as")).toBeVisible();
 });
 
@@ -71,8 +64,8 @@ test("logout refuses a GET and a cross-site POST, and accounts keeps the session
     { maxRedirects: 0 },
   );
   expect(forged.status()).toBe(200);
-  await page.reload();
-  await expect((await openMenu(page)).getByTestId("account-name")).toBeVisible();
+  await page.goto("/accounts");
+  await expect(cloudAccount(page)).toBeVisible();
   expect((await named(page, "mock_user", "mock_sid")).length).toBe(2);
 });
 

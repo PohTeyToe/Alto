@@ -157,7 +157,7 @@ export async function routeLiveWorker(app: HostedApp, req: LiveWorkerHostRequest
     if (!ref) return json({ error: "bad-actor", message: "Not a LiveWorker id." }, 404);
     if (ref.host === CLOUD) return undefined;
     const host = hosts.get(ref.host);
-    if (!host) return json({ error: "no-host", message: `This live file is on ${ref.host}. Add that host in Settings → Hosts.` }, 503);
+    if (!host) return json({ error: "no-host", message: `This live file is on ${ref.host}. Add your account there in Manage accounts.` }, 503);
     const rest = req.path.slice(`/actor/${one[1]}`.length) || "/";
     return host.fetch(app, ref, { ...req, path: rest });
   }

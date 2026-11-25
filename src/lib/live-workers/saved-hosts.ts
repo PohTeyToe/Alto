@@ -1,19 +1,30 @@
-// Settings → Hosts: the hosts this shell is signed in to (each with
-// its URL, host token and DPoP key) and the default one, kept in the shell's
+// The accounts this shell holds on hosts other than the appOS cloud (Manage
+// accounts, src/pages/Accounts.tsx): one per host, each with its URL, host
+// token, DPoP key and who signed in, and the default host, kept in the shell's
 // IndexedDB on the dashboard origin. App frames run on their own origins and
 // never read them; requests to a host go from this page (host-client.ts).
 // Every saved host is registered with the LiveWorker router.
 //
-// The appOS cloud is in the list too, as "cloud": it can be the default, but
-// it is signed in to with the appOS account, not added or removed here.
+// The appOS cloud can be the default too, as "cloud", but its account is the
+// appOS Cloud sign-in (src/lib/cloud.ts), not added or removed here.
 //
-// Adding one: addHost() sends the page to the host's authorize page; the host
-// sends it back to /settings with a code, and finishAddHost() trades it for
-// the token. This shell's client_id is its metadata document
-// (/oauth-client.json, served by the dashboard worker).
+// Adding one: addHost() reads the host's sign-in metadata and sends the page
+// to its authorization endpoint; the host sends it back to /accounts with a
+// code, and finishAddHost() trades it for the token. This shell's client_id is
+// its metadata document (/oauth-client.json, served by the dashboard worker).
 import { META, SAVED_HOSTS, req, store } from "../db";
 import { registerLiveWorkerHost, setDefaultLiveWorkerHost } from "./hosts";
-import { LiveWorkerHostClient, authorizeUrl, hostOrigin, newAuthorization, newDpopKey, redeemCode, revokeHostToken } from "./host-client";
+import {
+  LiveWorkerHostClient,
+  authorizeUrl,
+  discoverHost,
+  newAuthorization,
+  newDpopKey,
+  parseHostInput,
+  redeemCode,
+  revokeHostToken,
+  type HostAccount,
+} from "./host-client";
 import { CLOUD } from "./model";
 
 const PENDING = "appos-host-pending";
@@ -26,6 +37,8 @@ export interface SavedHost {
   url: string;
   token: string;
   key: CryptoKeyPair;
+  /** Who signed in there, when the host said. */
+  account?: HostAccount;
   addedAt: number;
 }
 
@@ -37,7 +50,7 @@ export interface SavedHosts {
 
 /** This shell as an OAuth client: its metadata document's URL, and where hosts send the user back. */
 export const clientId = () => `${location.origin}/oauth-client.json`;
-export const redirectUri = () => `${location.origin}/settings`;
+export const redirectUri = () => `${location.origin}/accounts`;
 
 export async function loadHosts(): Promise<SavedHosts> {
   let saved: Partial<SavedHosts> | undefined;
@@ -75,18 +88,22 @@ export async function startHosts(): Promise<void> {
   register(await loadHosts());
 }
 
-/** Starts adding a host: off to its authorize page. Throws with a message for the settings page. */
+/**
+ * Starts adding an account on a host, from what the user typed (an address,
+ * or you@host): reads the host's sign-in metadata, then off to its
+ * authorization endpoint. Throws with a message for the accounts page.
+ */
 export async function addHost(raw: string): Promise<void> {
-  const typed = raw.trim();
-  const url = hostOrigin(typed.includes("://") ? typed : `https://${typed}`);
-  if (!url) throw new Error("The host's URL must be https (http only on localhost).");
+  const typed = parseHostInput(raw);
+  if (!typed) throw new Error("Type the host's address, like home.example.com (https; http only on localhost).");
+  const signIn = await discoverHost(typed.origin);
   const { verifier, challenge, state } = await newAuthorization();
-  sessionStorage.setItem(PENDING, JSON.stringify({ url, verifier, state }));
-  location.assign(authorizeUrl(url, { clientId: clientId(), redirectUri: redirectUri(), challenge, state }));
+  sessionStorage.setItem(PENDING, JSON.stringify({ url: typed.origin, verifier, state, iss: signIn.iss }));
+  location.assign(authorizeUrl(signIn, { clientId: clientId(), redirectUri: redirectUri(), challenge, state, loginHint: typed.loginHint }));
 }
 
 /**
- * The host's answer on /settings (`?code=…&state=…` or `?error=…`), once:
+ * The host's answer on /accounts (`?code=…&state=…` or `?error=…`), once:
  * the token for a code, kept with a new DPoP key. Adding a host again
  * replaces it. Undefined when the page wasn't opened by a host; throws with
  * a message when it went wrong.
@@ -97,16 +114,16 @@ export async function finishAddHost(search: string): Promise<SavedHost | undefin
   history.replaceState(history.state, "", location.pathname);
   const raw = sessionStorage.getItem(PENDING);
   sessionStorage.removeItem(PENDING);
-  const pending = raw ? (JSON.parse(raw) as { url: string; verifier: string; state: string }) : undefined;
-  if (!pending || pending.state !== q.get("state")) throw new Error("That answer from the host doesn't match a request from here. Add the host again.");
-  // RFC 9207: the host says who answered; another host's answer is refused.
+  const pending = raw ? (JSON.parse(raw) as { url: string; verifier: string; state: string; iss?: boolean }) : undefined;
+  if (!pending || pending.state !== q.get("state")) throw new Error("That answer from the host doesn't match a request from here. Add the account again.");
+  // RFC 9207: the host says who answered; another host's answer is refused, and so is none from a host that names itself.
   const iss = q.get("iss");
-  if (iss !== null && iss !== pending.url) throw new Error("That answer came from another host. Add the host again.");
+  if ((iss !== null || pending.iss) && iss !== pending.url) throw new Error("That answer came from another host. Add the account again.");
   const error = q.get("error");
   if (error) throw new Error(error === "access_denied" ? "The host said no." : `The host refused: ${q.get("error_description") ?? error}.`);
   const key = await newDpopKey();
-  const token = await redeemCode(pending.url, { code: q.get("code")!, verifier: pending.verifier, clientId: clientId(), redirectUri: redirectUri(), key });
-  const host: SavedHost = { id: new URL(pending.url).host, url: pending.url, token, key, addedAt: Date.now() };
+  const { token, account } = await redeemCode(pending.url, { code: q.get("code")!, verifier: pending.verifier, clientId: clientId(), redirectUri: redirectUri(), key });
+  const host: SavedHost = { id: new URL(pending.url).host, url: pending.url, token, key, ...(account && { account }), addedAt: Date.now() };
   const saved = await loadHosts();
   const old = saved.hosts.find((h) => h.id === host.id);
   await save({ ...saved, hosts: [...saved.hosts.filter((h) => h.id !== host.id), host] });
@@ -114,7 +131,7 @@ export async function finishAddHost(search: string): Promise<SavedHost | undefin
   return host;
 }
 
-/** Forgets a host here and revokes its token there. If it was the default, the cloud is. */
+/** Signs out of a host: forgets it here and revokes its token there. If it was the default, the cloud is. */
 export async function removeHost(id: string): Promise<void> {
   const saved = await loadHosts();
   const host = saved.hosts.find((h) => h.id === id);

@@ -10,7 +10,7 @@ import crypto from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { clickApp, dropFile, openMenu } from "../e2e/helpers";
+import { clickApp, dropFile, signInToCloud } from "../e2e/helpers";
 import { MOCK } from "./apps";
 
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -31,11 +31,7 @@ test.beforeAll(() => {
 });
 
 test("a signed-in person's route handler runs in the cloud, its model call served by appOS's AI gateway with their key", async ({ page }) => {
-  await page.goto("/");
-  await (await openMenu(page)).getByRole("menuitem", { name: "Sign in with assistant-ui" }).click();
-  await page.getByLabel("Sign in as").fill(`next-${Date.now()}`);
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.locator(".home")).toBeVisible();
+  await signInToCloud(page, `next-${Date.now()}`);
 
   // Her AI key, in Settings: kept in her account, shown only by its end.
   const key = `sk-ant-test-next-${Date.now()}`;

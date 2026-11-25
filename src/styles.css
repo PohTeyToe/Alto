@@ -131,31 +131,40 @@ body {
   padding: 8px 10px 0;
 }
 
-.home-account-head {
+.home-account hr {
+  margin: 8px -6px 4px;
+}
+
+/* Manage accounts, first in appOS's menu: the accounts' faces and a summary. */
+.menu button.home-menu-accounts {
+  height: auto;
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 4px;
+  padding: 6px 10px;
 }
 
-.home-account-head > div {
+.home-menu-accounts-text {
+  display: grid;
   min-width: 0;
 }
 
-.home-account-head p {
+.home-menu-accounts-text small {
+  color: var(--muted);
+  font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.home-account hr {
-  margin: 8px -6px 4px;
+.avatar-stack {
+  display: flex;
+  flex: none;
 }
 
-.home-menu .account-id button {
-  width: auto;
-  flex: none;
-  height: 24px;
+.avatar-stack .avatar + .avatar {
+  margin-left: -8px;
 }
 
 /* The person's picture, or their initial. */
@@ -171,6 +180,13 @@ body {
   display: grid;
   place-items: center;
   overflow: hidden;
+}
+
+.avatar-small {
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+  border: 2px solid var(--bg);
 }
 
 .avatar img {
@@ -1365,13 +1381,9 @@ button.ghost.danger:hover {
 .home-account p {
   margin: 0 0 6px;
 }
-.home-account-head p {
-  margin: 0;
-}
 .account-name {
   font-weight: 600;
 }
-.account-email,
 .account-empty {
   color: var(--muted);
 }
@@ -1384,6 +1396,7 @@ button.ghost.danger:hover {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 .account-id code {
   flex: 1;
@@ -1983,4 +1996,219 @@ label.file-open .file-title {
 .ai-limit-notice span {
   flex: 1;
   min-width: 0;
+}
+
+/* Manage accounts (/accounts) */
+
+.accounts-error {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--border));
+  border-radius: 8px;
+  color: var(--danger);
+  font-size: 14px;
+}
+
+.accounts-empty {
+  margin: 8px 0 20px;
+  padding: 28px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  text-align: center;
+}
+
+.accounts-empty-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.accounts-empty .settings-hint {
+  margin: 4px 0 0;
+}
+
+.account-list {
+  margin: 8px 0 20px;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.account-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 12px 14px;
+}
+
+.account-row + .account-row {
+  border-top: 1px solid var(--border);
+}
+
+.account-row .avatar {
+  width: 40px;
+  height: 40px;
+}
+
+.account-row-who {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.account-row-who p {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-row-host {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.account-row-host code {
+  font-size: 12px;
+}
+
+.account-row-who .account-default {
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+.account-row .account-id {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.account-row .account-id code {
+  flex: 0 1 auto;
+}
+
+.account-row .account-id .account-label {
+  flex: none;
+  margin: 0 !important;
+}
+
+.account-row .account-id button {
+  height: 22px;
+  flex: none;
+}
+
+.account-row-actions {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+/* On a phone, the actions go under the account, lined up with its name. */
+@media (max-width: 480px) {
+  .account-row-actions {
+    margin-left: 44px;
+  }
+}
+
+.add-account {
+  margin: 0 0 32px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.settings .add-account {
+  border-top: 1px solid var(--border);
+}
+
+.add-account h2 {
+  margin: 0 0 4px;
+}
+
+.host-choices {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+}
+
+button.host-choice {
+  width: 100%;
+  height: auto;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--fg);
+  font-weight: 400;
+  text-align: left;
+}
+
+button.host-choice:hover:not(:disabled),
+button.host-choice:focus-visible {
+  outline: none;
+  border-color: var(--muted);
+  background: var(--subtle);
+}
+
+button.host-choice > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+
+button.host-choice small {
+  color: var(--muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.host-choice-icon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 8px;
+}
+
+.host-choice-custom {
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--muted);
+  color: var(--muted);
+  font-size: 18px;
+}
+
+.host-address {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.host-address input {
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  width: 100%;
+  min-width: 0;
+}
+
+.host-address input:focus {
+  outline: none;
+  border-color: var(--muted);
+}
+
+.add-account-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }

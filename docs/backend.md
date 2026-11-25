@@ -30,7 +30,7 @@ dashboard worker ──service binding──▶ appos-cloud AppEntry
                                           its own SQLite, network per manifest
 
 dashboard (https://appos.assistant-ui.workers.dev)
-  /api/auth/*   aui-auth, origin client: "Sign in with assistant-ui"
+  /api/auth/*   aui-auth, origin client: Add account → appOS Cloud
   /api/cloud/*  ──service binding──▶ appos-cloud ShellEntry
                 (app tokens, bundle upload and download, notifications)
   /api/cloud/app/*  ──service binding──▶ appos-cloud AppEntry
@@ -232,7 +232,7 @@ LiveWorker or a frame.
 
 Cloud backends need an assistant-ui account.
 
-- **Dashboard:** "Sign in with assistant-ui" uses aui-auth as the **origin
+- **Dashboard:** Manage accounts → Add account → appOS Cloud uses aui-auth as the **origin
   client** `https://appos.assistant-ui.workers.dev` (assistant-internal
   `docs/first-party-auth.md`, section 9). It needs no registered client. The
   Worker proves its origin with `AUI_ORIGIN_CLIENT_KEY`, a key the "Worker
@@ -430,8 +430,8 @@ There is no install sheet: the
 tab's tooltip and App info show the publisher, and the backend can only
 reach the hosts its signed manifest lists.
 
-If the user is signed out, the app's own sheet says "Sign in with
-assistant-ui to join". Sign-in returns to the link with its `#k` (kept in
+If the user is signed out, the app's own sheet says "Sign in to appOS
+Cloud". Sign-in returns to the link with its `#k` (kept in
 sessionStorage across the redirect).
 
 ## Live files

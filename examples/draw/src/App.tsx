@@ -78,7 +78,7 @@ export function App() {
       {phase.kind === "signed-out" && (
         <>
           <h1>Draw together</h1>
-          <p className="muted">Sign in with assistant-ui to draw on shared boards.</p>
+          <p className="muted">Sign in to appOS Cloud to draw on shared boards.</p>
         </>
       )}
       {phase.kind === "error" && (

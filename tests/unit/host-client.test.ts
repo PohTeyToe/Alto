@@ -9,10 +9,13 @@ import {
   APP_HEADER,
   LiveWorkerHostClient,
   authorizeUrl,
+  discoverHost,
+  hostAccount,
   hostOrigin,
   isHostToken,
   newAuthorization,
   newDpopKey,
+  parseHostInput,
   redeemCode,
   revokeHostToken,
 } from "../../src/lib/live-workers/host-client";
@@ -21,7 +24,7 @@ import { makeApp, newSigner } from "../cloud/apps";
 const TOKEN = "t".repeat(43);
 const URL_ = "https://home.example.com";
 const CLIENT = "https://appos.test/oauth-client.json";
-const REDIRECT = "https://appos.test/settings";
+const REDIRECT = "https://appos.test/accounts";
 
 interface Seen {
   method: string;
@@ -63,7 +66,8 @@ function fakeHost() {
       form: body instanceof URLSearchParams ? Object.fromEntries(body) : undefined,
     });
     const path = url.pathname.replace("/appos-host/v1", "");
-    if (path === "/token" && init.method === "POST") return Response.json({ access_token: TOKEN, token_type: "DPoP" });
+    if (path === "/token" && init.method === "POST")
+      return Response.json({ access_token: TOKEN, token_type: "DPoP", account: { name: "Simon", email: "simon@example.com", picture: "https://home.example.com/me.png", extra: 1 } });
     if (path === "/token" && init.method === "DELETE") return new Response(null, { status: 204 });
     if (path.startsWith("/bundles/")) {
       bundles.add(path.slice("/bundles/".length));
@@ -112,27 +116,90 @@ describe("adding a host", () => {
     expect(() => new LiveWorkerHostClient({ url: URL_, token: "x y", key })).toThrow();
   });
 
-  it("sends the user to the host's authorize page with the metadata URL as client_id, PKCE S256 and a state", async () => {
+  it("reads what was typed as a host: an address, a URL, or you@host (its login_hint); nothing else", () => {
+    expect(parseHostInput(" home.example.com ")).toEqual({ origin: URL_ });
+    expect(parseHostInput("https://home.example.com/some/path?x#y")).toEqual({ origin: URL_ });
+    expect(parseHostInput("simon@home.example.com")).toEqual({ origin: URL_, loginHint: "simon@home.example.com" });
+    expect(parseHostInput("localhost:8787")).toEqual({ origin: "https://localhost:8787" });
+    expect(parseHostInput("http://localhost:8787")).toEqual({ origin: "http://localhost:8787" });
+    for (const bad of ["", "javascript:alert(1)", "http://home.example.com", "https://u:p@home.example.com", "a@b@home.example.com", "simon@home.example.com/x", "home example.com", "cloud", "data:text/html,hi"]) {
+      expect(parseHostInput(bad), bad).toBeUndefined();
+    }
+  });
+
+  const metadata = (over: Record<string, unknown> = {}) => ({
+    issuer: URL_,
+    authorization_endpoint: `${URL_}/appos-host/authorize`,
+    token_endpoint: `${URL_}/appos-host/v1/token`,
+    response_types_supported: ["code"],
+    code_challenge_methods_supported: ["S256"],
+    dpop_signing_alg_values_supported: ["ES256"],
+    authorization_response_iss_parameter_supported: true,
+    ...over,
+  });
+  const serving = (body: unknown, status = 200) => {
+    const seen: { url: string; init: RequestInit }[] = [];
+    const f = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      seen.push({ url: String(input), init });
+      return typeof body === "string" ? new Response(body, { status }) : Response.json(body, { status });
+    }) as typeof fetch;
+    return { seen, fetch: f };
+  };
+
+  it("finds a host's sign-in in its RFC 8414 metadata, fetched without credentials or redirects", async () => {
+    const host = serving(metadata());
+    expect(await discoverHost(URL_, host.fetch)).toEqual({ origin: URL_, authorizationEndpoint: `${URL_}/appos-host/authorize`, iss: true });
+    expect(host.seen[0].url).toBe(`${URL_}/.well-known/oauth-authorization-server`);
+    expect(host.seen[0].init).toMatchObject({ credentials: "omit", redirect: "error" });
+    expect((await discoverHost(URL_, serving(metadata({ authorization_response_iss_parameter_supported: undefined })).fetch)).iss).toBe(false);
+  });
+
+  it("refuses a host that isn't an appOS host or would sign in somewhere else", async () => {
+    const refused = async (body: unknown, re: RegExp, status = 200) => expect(discoverHost(URL_, serving(body, status).fetch)).rejects.toThrow(re);
+    await refused({ error: "not-found" }, /no sign-in for appOS/, 404);
+    await refused("<html>", /isn't JSON/);
+    await refused("x".repeat(17 * 1024), /too big/);
+    await refused(metadata({ issuer: "https://evil.example" }), /another issuer/);
+    await refused(metadata({ authorization_endpoint: "https://evil.example/authorize" }), /another site/);
+    await refused(metadata({ authorization_endpoint: "javascript:alert(1)" }), /another site/);
+    await refused(metadata({ authorization_endpoint: `${URL_}/authorize#x` }), /another site/);
+    await refused(metadata({ token_endpoint: `${URL_}/oauth/token` }), /token endpoint/);
+    await refused(metadata({ code_challenge_methods_supported: ["plain"] }), /PKCE/);
+    await refused(metadata({ dpop_signing_alg_values_supported: undefined }), /DPoP/);
+    await refused(metadata({ response_types_supported: ["token"] }), /authorization code/);
+    const down = (async () => {
+      throw new TypeError("Failed to fetch");
+    }) as typeof fetch;
+    await expect(discoverHost(URL_, down)).rejects.toThrow(/didn't answer/);
+  });
+
+  it("sends the user to the host's authorization endpoint with the metadata URL as client_id, PKCE S256, a state and the login hint", async () => {
     const a = await newAuthorization();
-    const u = new URL(authorizeUrl(`${URL_}/whatever`, { clientId: CLIENT, redirectUri: REDIRECT, challenge: a.challenge, state: a.state }));
-    expect(u.origin + u.pathname).toBe(`${URL_}/appos-host/authorize`);
+    const signIn = { origin: URL_, authorizationEndpoint: `${URL_}/signin?tenant=me&state=old`, iss: true };
+    const u = new URL(authorizeUrl(signIn, { clientId: CLIENT, redirectUri: REDIRECT, challenge: a.challenge, state: a.state, loginHint: "simon@home.example.com" }));
+    expect(u.origin + u.pathname).toBe(`${URL_}/signin`);
     expect(Object.fromEntries(u.searchParams)).toEqual({
+      tenant: "me",
       response_type: "code",
       client_id: CLIENT,
       redirect_uri: REDIRECT,
       code_challenge: a.challenge,
       code_challenge_method: "S256",
       state: a.state,
+      login_hint: "simon@home.example.com",
     });
     expect(a.challenge).toBe(await sha(a.verifier));
     expect(a.verifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    // Never off the host's own origin.
+    expect(() => authorizeUrl({ ...signIn, authorizationEndpoint: "https://evil.example/x" }, { clientId: CLIENT, redirectUri: REDIRECT, challenge: "c", state: "s" })).toThrow();
   });
 
-  it("trades the code (with the verifier and a DPoP proof) for a token, and revokes it with the same key", async () => {
+  it("trades the code (with the verifier and a DPoP proof) for a token and who signed in, and revokes it with the same key", async () => {
     const host = fakeHost();
     const key = await newDpopKey();
-    const token = await redeemCode(URL_, { code: "c1", verifier: "v".repeat(43), clientId: CLIENT, redirectUri: REDIRECT, key }, host.fetch);
+    const { token, account } = await redeemCode(URL_, { code: "c1", verifier: "v".repeat(43), clientId: CLIENT, redirectUri: REDIRECT, key }, host.fetch);
     expect(token).toBe(TOKEN);
+    expect(account).toEqual({ name: "Simon", email: "simon@example.com", picture: "https://home.example.com/me.png" });
     expect(host.seen[0]).toMatchObject({
       method: "POST",
       path: "/appos-host/v1/token",
@@ -145,6 +212,14 @@ describe("adding a host", () => {
     await revokeHostToken(URL_, token, key, host.fetch);
     expect(host.seen[1]).toMatchObject({ method: "DELETE", auth: `DPoP ${TOKEN}`, dpop: { htm: "DELETE", ath: await sha(TOKEN) } });
     expect(host.seen[1].dpopKey).toEqual(host.seen[0].dpopKey);
+  });
+
+  it("keeps only a usable account from the token answer", () => {
+    expect(hostAccount(undefined)).toBeUndefined();
+    expect(hostAccount({})).toBeUndefined();
+    expect(hostAccount({ name: "  ", picture: "javascript:alert(1)" })).toBeUndefined();
+    expect(hostAccount({ name: "x".repeat(300), picture: "http://home.example.com/me.png" })).toEqual({ name: "x".repeat(100) });
+    expect(hostAccount({ email: "a@b.c", picture: "data:image/png;base64,AA" })).toEqual({ email: "a@b.c" });
   });
 
   it("passes on the host's refusal", async () => {

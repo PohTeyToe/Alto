@@ -52,11 +52,11 @@ const mine = await appos.liveWorkers.list(); // [{ id, name, role, url, home? }]
 
 ## Hosts
 
-A host is a backend the shell is signed in to. Settings → Hosts lists them. The user picks the default one, where new LiveWorkers go.
+A host is a backend the shell is signed in to. The shell holds one account per host; Manage accounts (in appOS's menu) lists them, adds them and signs out of them. The user picks the default one, where new LiveWorkers go.
 
-- **cloud**: the appOS cloud, signed in to with the appOS account. Each LiveWorker is a Durable Object with its own SQLite ([Cloud backends](04-cloud.md)). The default until the user picks another.
+- **cloud**: the appOS Cloud, signed in to with an assistant-ui account (Add account → appOS Cloud). Each LiveWorker is a Durable Object with its own SQLite ([Cloud backends](04-cloud.md)). The default until the user picks another.
 - **Any other host**, like nomOS on a Mac at `home.example.com`. Its name in ids is its URL's host. Its LiveWorkers are the user's alone there and never touch the cloud.
-- The shell can be signed in to many hosts at once, each with its own token.
+- The shell can be signed in to many hosts at once, each with its own token. Each file names its host, so it opens with that host's account; an app never picks or sees an account.
 - Not yet: live sockets to LiveWorkers on other hosts, sharing them.
 - Later: Trash on other hosts. Their deletes are for good for now.
 - No separate places per host: Home and `list()` span them all.
@@ -73,23 +73,39 @@ A host other than the cloud is its own OAuth authorization server. Any shell con
     "client_id": "https://appos.example/oauth-client.json",
     "client_name": "appOS",
     "client_uri": "https://appos.example",
-    "redirect_uris": ["https://appos.example/settings"],
+    "redirect_uris": ["https://appos.example/accounts"],
     "token_endpoint_auth_method": "none",
     "dpop_bound_access_tokens": true
   }
   ```
 
-- **Adding a host.** Settings → Hosts → Add a host, with the host's URL. Adding one again replaces its token. An authorization code flow with PKCE (S256, required):
-  - `GET <host>/appos-host/authorize?response_type=code&client_id&redirect_uri&code_challenge&code_challenge_method=S256&state`.
+- **Finding a host's sign-in.** Manage accounts → Add account → Custom…, with the host's address (`home.example.com`, or `you@home.example.com` like an email address: the part after the @ is the host, and the whole is sent as `login_hint`). https only (http only on localhost), no credentials in the URL. The shell reads the host's authorization server metadata (RFC 8414), with no credentials and no redirects:
+
+  ```json
+  GET https://home.example.com/.well-known/oauth-authorization-server
+  {
+    "issuer": "https://home.example.com",
+    "authorization_endpoint": "https://home.example.com/appos-host/authorize",
+    "token_endpoint": "https://home.example.com/appos-host/v1/token",
+    "response_types_supported": ["code"],
+    "code_challenge_methods_supported": ["S256"],
+    "dpop_signing_alg_values_supported": ["ES256"],
+    "authorization_response_iss_parameter_supported": true
+  }
+  ```
+
+  It is an appOS host when `issuer` is its own origin, `authorization_endpoint` is on that origin, `token_endpoint` is `<origin>/appos-host/v1/token`, and it does codes, S256 and ES256. It answers with CORS for any origin. Anything else is refused before the page leaves.
+- **Adding a host.** Adding one again replaces its token. An authorization code flow with PKCE (S256, required):
+  - `GET <authorization_endpoint>?response_type=code&client_id&redirect_uri&code_challenge&code_challenge_method=S256&state[&login_hint]`.
   - The host fetches the document (https, no redirects, small and quick, cached briefly). `redirect_uri` must be in `redirect_uris` and on the `client_id`'s origin.
-  - The host signs its user in and asks: "appOS (appos.example) wants to run apps on this machine." It sends the browser back with a short-lived, single-use `code` and the `state`, or `error=access_denied`.
-  - `POST <host>/appos-host/v1/token`, form `grant_type=authorization_code&code&code_verifier&client_id&redirect_uri`, with a DPoP proof. The answer is `{ access_token, token_type: "DPoP" }`: an opaque host token, bound to the proof's key.
+  - The host signs its user in and asks: "appOS (appos.example) wants to run apps on this machine." It sends the browser back with a short-lived, single-use `code`, the `state` and `iss` (required when its metadata says `authorization_response_iss_parameter_supported`), or `error=access_denied`.
+  - `POST <host>/appos-host/v1/token`, form `grant_type=authorization_code&code&code_verifier&client_id&redirect_uri`, with a DPoP proof. The answer is `{ access_token, token_type: "DPoP", account? }`: an opaque host token, bound to the proof's key, and who signed in, `{ name?, email?, picture? }` (an https picture), which Manage accounts shows.
 - **DPoP.** The shell makes an ES256 key whose private half can't leave WebCrypto, and keeps it with the token. A token that leaks is no use without the key.
 - **Home files.** `GET /actors` marks the app's home file with `home: true`. `POST /actors/<Class>?home` answers it, made the first time (201) and the same one after (200). Only the shell sends `?home`; an app's own create never does.
 - **Requests.** The shell calls the host at `<host>/appos-host/v1`. Ids on this wire have no host part (`Board-<key>`); the shell adds and takes off the host's name. Each request carries `authorization: DPoP <token>`, a fresh `dpop` proof for its method and URL (with `ath`), and `x-appos-app: <DID>`, the app the shell runs. The shell checked the bundle's signature, so it names the app.
 - **Origins.** The host answers CORS for any origin, without credentials. It serves a request only when its `Origin` is the origin of the `client_id` the token was issued to.
 - **Secrets stay in the shell.** The token and key stay in the shell. App frames never see them, and an app's own headers never override them.
-- **Revoking.** Remove the host in Settings (it revokes the token: `DELETE /appos-host/v1/token`), or revoke the device on the host.
+- **Revoking.** Sign out of the host in Manage accounts (it revokes the token: `DELETE /appos-host/v1/token`), or revoke the device on the host.
 - **Claims.** The host never trusts roles or users the shell or the app sends. Its LiveWorkers' claims are `{ app, user, roles: ["owner"] }`: the DID the shell named, the host's own user.
 - **Code.** The host runs only code the app's signed bundle carries. It checks the bundle like the cloud does, under the DID the shell names, and keeps each app's LiveWorkers apart.
 - **Sandbox.** Each LiveWorker has its own SQLite file and runs sandboxed: no network, no files but its own.

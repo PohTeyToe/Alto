@@ -23,10 +23,11 @@ test("appOS's tab goes Home; on Home it opens the menu", async ({ page }) => {
   await expect(menu).toBeHidden();
   await page.screenshot({ path: join(dir, "header-home.png"), clip: { x: 0, y: 0, width: 1280, height: 48 } });
 
-  // On Home: the menu. Dev is there; Install appOS is not (not installable).
+  // On Home: the menu. Manage accounts first (none here), Dev is there; Install appOS is not (not installable).
   await tab.click();
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("menuitem")).toHaveText(["Settings", "Dev", "Open by URL…"]);
+  await expect(menu.getByRole("menuitem")).toHaveText([/^Manage accounts/, "Settings", "Dev", "Open by URL…"]);
+  await expect(menu.getByTestId("accounts-summary")).toHaveText("Not signed in");
   await expect(menu.getByTestId("appos-version")).toHaveText("appOS 0.0.1");
   await page.screenshot({ path: join(dir, "menu-desktop.png") });
 
@@ -35,13 +36,14 @@ test("appOS's tab goes Home; on Home it opens the menu", async ({ page }) => {
   await expect(menu).toBeHidden();
   await tab.focus();
   await page.keyboard.press("Enter");
-  await expect(menu.getByRole("menuitem", { name: "Settings" })).toBeFocused();
+  await expect(menu.getByRole("menuitem", { name: "Manage accounts" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(tab).toBeFocused();
 
   // Space opens it too; Settings opens the Settings page.
   await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/settings$/);
   await expect(menu).toBeHidden();

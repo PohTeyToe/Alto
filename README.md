@@ -123,6 +123,21 @@ The relay token is created in `.appos-token` (gitignored) and printed when
 `pnpm dev` starts. The Docs app's "Build with agents" page has setup for
 Codex and Claude Code.
 
+## Accounts
+
+Manage accounts (first in appOS's menu, `/accounts`, `src/pages/Accounts.tsx`)
+lists the accounts the shell is signed in to, one per host, none at first:
+the appOS Cloud (assistant-ui accounts, `src/lib/cloud.ts`) and other appOS
+hosts such as nomOS (`src/lib/live-workers/saved-hosts.ts`). Add account →
+appOS Cloud, or Custom… with the host's address (`home.example.com`, or
+`you@home.example.com`). A custom host must serve RFC 8414 metadata at
+`/.well-known/oauth-authorization-server` naming its own origin as issuer,
+its authorization endpoint on that origin and `/appos-host/v1/token`; the
+shell then runs the code flow with PKCE and DPoP and comes back to
+`/accounts` (the Docs app's "LiveWorkers" page, "Other hosts"). Each file
+names its host, so apps keep working with that host's account. Sign out per
+account; one host is the default for new files.
+
 ## Cloud backends
 
 A bundle can carry LiveWorkers (`appos.actors` in its manifest). The cloud

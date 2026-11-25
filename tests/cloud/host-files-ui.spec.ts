@@ -11,7 +11,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createServer, type Server } from "node:http";
 import { didKeyOf, makeApp, newSigner } from "./apps";
-import { openRecentFiles } from "../e2e/helpers";
+import { hostAccountRow, hostMetadata, openRecentFiles, startHostSignIn } from "../e2e/helpers";
 
 test.use({ bypassCSP: true });
 
@@ -46,6 +46,7 @@ async function mockHost(files: HostFile[], served: Record<string, Uint8Array | o
       res.writeHead(status, { ...cors, "content-type": type });
       res.end(body instanceof Uint8Array ? Buffer.from(body) : JSON.stringify(body));
     };
+    if (url.pathname === "/.well-known/oauth-authorization-server") return send(200, hostMetadata(origin));
     if (url.pathname === "/appos-host/authorize") {
       const back = new URL(url.searchParams.get("redirect_uri")!);
       back.searchParams.set("state", url.searchParams.get("state")!);
@@ -90,11 +91,8 @@ async function feeds(page: Page, served: Record<string, Uint8Array | object>) {
 }
 
 async function addHost(page: Page, host: { origin: string; id: string }) {
-  await page.goto("/settings");
-  const section = page.getByRole("region", { name: "Hosts" });
-  await section.getByLabel("Host URL").fill(host.origin);
-  await section.getByRole("button", { name: "Add a host" }).click();
-  await expect(section.getByRole("listitem", { name: host.id })).toBeVisible();
+  await startHostSignIn(page, host.origin);
+  await expect(hostAccountRow(page, host.id)).toBeVisible();
 }
 
 /** The LiveWorker this device's live file for a tab binds (IndexedDB "appos", store "liveFiles"). */

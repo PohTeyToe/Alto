@@ -2,20 +2,13 @@
 // to accounts again (dashboard/renewal.ts, LIFE-3042). The stand-in accounts refuses a spent refresh token outright,
 // so without the record each case below ends signed out.
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { openMenu } from "../e2e/helpers";
+import { cloudAccount, signInToCloud } from "../e2e/helpers";
 
 const ACCOUNTS = "http://localhost:10125";
 const AT = "aui-appos-test.at";
 const RT = "aui-appos-test.rt";
 
-async function signIn(page: Page, who: string) {
-  await page.goto("/");
-  await (await openMenu(page)).getByRole("menuitem", { name: "Sign in with assistant-ui" }).click();
-  await page.getByLabel("Sign in as").fill(who);
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.locator(".home")).toBeVisible();
-  await page.keyboard.press("Escape");
-}
+const signIn = signInToCloud;
 
 const cookie = async (context: BrowserContext, name: string) => (await context.cookies()).find((c) => c.name === name && c.value !== "")?.value;
 /** The browser's jar holds this refresh token and no access token: the next request renews. */
@@ -45,8 +38,8 @@ test("an answer whose cookies never reached the browser: the spent token is answ
   const third = (await cookie(context, RT))!;
   expect([first, second]).not.toContain(third);
   // The page still works signed in.
-  await page.goto("/");
-  await expect((await openMenu(page)).getByTestId("account-name")).toBeVisible();
+  await page.goto("/accounts");
+  await expect(cloudAccount(page)).toBeVisible();
 });
 
 test("a tab that slept past a renewal sends its old cookies: nothing is spent and the browser's newer cookies stay", async ({ page, context, playwright }) => {

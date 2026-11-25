@@ -19,16 +19,19 @@ export { CLOUD, ROLES, liveWorkerId, hostLiveWorkerId, isRole, parseLiveWorkerId
 export { createLiveWorker, registerLiveWorkerHost, routeLiveWorker, setDefaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type CloudSide } from "../src/lib/live-workers/hosts";
 export {
   APP_HEADER,
-  AUTHORIZE_PATH,
+  DISCOVERY_PATH,
   HOST_API,
   LiveWorkerHostClient,
   HostError,
   authorizeUrl,
+  discoverHost,
   dpopProof,
+  hostAccount,
   hostOrigin,
   isHostToken,
   newAuthorization,
   newDpopKey,
+  parseHostInput,
   redeemCode,
   revokeHostToken,
 } from "../src/lib/live-workers/host-client";
@@ -61,4 +64,4 @@ export { BLOB_KEY, BLOB_LIMITS, BlobError, Blobs, memoryBlobObjects, type BlobEx
 export { fileBlobObjects } from "./file-blobs";
 
 /** Bumped when the kit's API or wire changes; a host may check it. */
-export const KIT_VERSION = 9;
+export const KIT_VERSION = 10;

@@ -14,8 +14,6 @@ import {
 import { VOICE_PROVIDERS } from "../lib/capabilities/voice";
 import { CAPABILITIES, allGrants, onPermissionsChanged, setGrant, type Capability, type Grants } from "../lib/permissions";
 import { stopVoice } from "../lib/capabilities/voice";
-import { addHost, finishAddHost, loadHosts, onHostsChanged, removeHost, setDefaultHost, type SavedHost, type SavedHosts } from "../lib/live-workers/saved-hosts";
-import { CLOUD } from "../lib/live-workers/model";
 
 /** Settings: AI & voice (the user's own keys), and what each app may use. */
 export function Settings() {
@@ -62,84 +60,8 @@ export function Settings() {
           </>
         )}
       </section>
-      <LiveWorkerHosts />
       <AppPermissions />
     </div>
-  );
-}
-
-/** The host's answer to "Add a host", read once at load (it's in the URL). */
-let answer: Promise<SavedHost | undefined> | undefined;
-
-/** Settings → Hosts: the backends this shell is signed in to, the cloud among them, and the default. */
-function LiveWorkerHosts() {
-  const [saved, setSaved] = useState<SavedHosts | null>(null);
-  const [url, setUrl] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  useEffect(() => {
-    const load = () => void loadHosts().then(setSaved);
-    answer ??= finishAddHost(location.search);
-    answer.then(load, (e: unknown) => (setError(e instanceof Error ? e.message : String(e)), load())).finally(() => (answer = undefined));
-    return onHostsChanged(load);
-  }, []);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(undefined);
-    addHost(url).catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : String(err));
-      setBusy(false);
-    });
-  };
-  if (saved === null) return null;
-  const rows = [{ id: CLOUD, label: "appOS cloud" }, ...saved.hosts.map((h) => ({ id: h.id, label: h.id }))];
-  return (
-    <section aria-labelledby="hosts">
-      <h2 id="hosts">Hosts</h2>
-      <p className="settings-hint">Apps keep their live files on these hosts. New live files go to the default host.</p>
-      <ul className="grant-list" aria-label="Hosts">
-        {rows.map((h) => (
-          <li key={h.id} aria-label={h.label}>
-            <span>
-              {h.id === CLOUD ? h.label : <code>{h.label}</code>}
-              {saved.default === h.id && <span className="settings-hint"> · Default</span>}
-            </span>
-            <span className="settings-saved">
-              {saved.default !== h.id && (
-                <button type="button" className="ghost" onClick={() => void setDefaultHost(h.id)}>
-                  Make default
-                </button>
-              )}
-              {h.id !== CLOUD && (
-                <button type="button" className="ghost" onClick={() => void removeHost(h.id)}>
-                  Remove
-                </button>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <form className="settings-key" onSubmit={submit}>
-        <label className="settings-row">
-          <span>Host URL</span>
-          <span className="settings-saved">
-            <input
-              type="text"
-              inputMode="url"
-              placeholder="home.example.com"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              aria-label="Host URL"
-              spellCheck={false}
-            />
-            <button disabled={busy || !url.trim()}>{busy ? "Opening…" : "Add a host"}</button>
-          </span>
-        </label>
-        <p className="settings-hint">You sign in on the host and approve appOS there.</p>
-      </form>
-      {error && <p className="settings-hint" role="alert">{error}</p>}
-    </section>
   );
 }
 
