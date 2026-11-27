@@ -75,6 +75,10 @@ import {
   type Role,
 } from "../src/lib/live-workers/model";
 import { ShareRoom, shareRoute } from "./share";
+import { AgentGrants, isRefusal, type AgentGrant, type Refusal as AgentRefusal } from "./agents";
+import { OAuthClients } from "./oauth-clients";
+import { oauthRoute } from "./oauth-routes";
+import type { Via as OAuthVia } from "./oauth";
 import { LIMITS_ACL, keyHash, linkForKey, linkKey, linkState, liveLinks, lowered, makeLink, newLinkId, type AccessEvent, type AccessType, type Link, type Via } from "./acl";
 import { FileQuota, LiveFile, liveFileRoute } from "./livefile";
 import { HookRelay, relayRoute } from "./relay";
@@ -285,19 +289,28 @@ async function bodyBytes(request: Request): Promise<BodyInit | null | undefined>
 
 /** GETs a public https URL: no redirects, capped, timed out. */
 async function getPublic(env: Env, raw: string, max: number, timeoutMs: number): Promise<Uint8Array> {
+  return (await getPublicWith(env, raw, max, timeoutMs)).bytes;
+}
+
+/**
+ * getPublic, with the answer's Cache-Control (an OAuth client's metadata document is kept as long as it says).
+ * `internal`: the dashboard's store-only folders are read through its entrypoint; without it (a client's document),
+ * every URL is fetched as anyone on the internet would.
+ */
+async function getPublicWith(env: Env, raw: string, max: number, timeoutMs: number, internal = true): Promise<{ bytes: Uint8Array; cacheControl: string | null }> {
   const url = checkUpdateUrl(raw);
   if (typeof url === "string") throw new Error(url);
   const init: RequestInit = { redirect: "manual", signal: AbortSignal.timeout(timeoutMs) };
   // The dashboard's store-only folders: through its internal entrypoint, never a public request.
   const res =
-    env.STORE_FILES && url.origin === env.APPOS_STORE_ORIGIN && isStorePath(url.pathname)
+    internal && env.STORE_FILES && url.origin === env.APPOS_STORE_ORIGIN && isStorePath(url.pathname)
       ? await env.STORE_FILES.fetch(new Request(url.href, init))
       : await publicFetch(env)(url.href, init);
   if (res.status >= 300 && res.status < 400) throw new Error(`${url.href} redirects; redirects are not followed`);
   if (!res.ok) throw new Error(`${url.host} answered ${res.status}`);
   const bytes = await readCapped(res.body, max, res.headers.get("content-length"));
   if (!bytes) throw new Error(`${url.href} is too big`);
-  return bytes;
+  return { bytes, cacheControl: res.headers.get("cache-control") };
 }
 
 // --- Following the feeds (docs/backend.md, "Versions")
@@ -899,6 +912,10 @@ export class Drive extends DurableObject<Env> {
   }
   resolve(segments: string[]) {
     return this.#tree.resolve(segments) ?? null;
+  }
+  /** The file a URL path reaches and the path inside it (drive.ts locate): a resource an agent names (cloud/oauth.ts). */
+  locate(segments: string[]) {
+    return this.#tree.locate(segments) ?? null;
   }
   trash(app: string, id: string) {
     this.#tree.trash(app, id, Date.now());
@@ -1969,6 +1986,8 @@ export class AppRunner extends DurableObject<Env> {
     const rev = this.#bump();
     const type: AccessType = how.type ?? (role === null ? "revoked" : was ? "role" : "granted");
     if (role === was && type !== "revoked" && type !== "left") return;
+    // Out: the agents they let in go with them (docs/oauth.md).
+    if (role === null) this.#agents().revokeUser(user);
     // Out or lower: their open connections end now; the next request finds the new role.
     if (role === null || lowered(was, role)) this.#closeConnections(user);
     await this.#access({ type, user, ...(role ? { role } : {}), ...(was ? { was } : {}), rev, at: Date.now() });
@@ -2498,6 +2517,86 @@ export class AppRunner extends DurableObject<Env> {
     return out;
   }
 
+  // --- Agents: OAuth grants on this file (cloud/agents.ts, docs/oauth.md)
+
+  #agents() {
+    return new AgentGrants(this.#kv);
+  }
+  #roleNow(user: string): Role | null {
+    return rolesOf(this.#grants(), user)[0] ?? null;
+  }
+  #agentFile(app: string, className: string): Meta | undefined {
+    const meta = this.#meta();
+    return meta && meta.deleted === undefined && meta.app === app && meta.className === className ? meta : undefined;
+  }
+
+  /** The consent page's Allow: a grant for `user`'s agent, with its authorization code. Refused for someone with no role here. */
+  async platformAgentConsent(input: {
+    app: string;
+    className: string;
+    user: string;
+    client: string;
+    name: string;
+    kind: "cimd" | "dcr";
+    via: OAuthVia;
+    resource: string;
+    redirect: string;
+    challenge: string;
+  }): Promise<{ grant: string; secret: string; role: Role } | AgentRefusal> {
+    if (!this.#agentFile(input.app, input.className)) return { error: "access_denied", description: "You don't have access to this file." };
+    const role = this.#roleNow(input.user);
+    if (!role) return { error: "access_denied", description: "You don't have access to this file." };
+    const { app: _a, className: _c, ...rest } = input;
+    const { evicted, ...made } = await this.#agents().consent({ ...rest, role });
+    // Grants that made room (a person's oldest past OAUTH.grantsPerUser, or ones that can no longer live) end as a
+    // revoke ends them: what they have open closes too.
+    for (const g of evicted) this.#agentGone(g);
+    log("agent-consent", { app: input.app, via: input.via, kind: input.kind });
+    return { ...made, role };
+  }
+
+  /**
+   * The token endpoint's authorization_code grant, against this file's grant. A file that is gone answers as a code
+   * that isn't valid: nobody learns from it whether a file is there.
+   */
+  async platformAgentRedeem(input: { app: string; className: string; grant: string; secret: string; client: string; redirect: unknown; verifier: unknown; resource?: string }): Promise<{ user: string; role: Role; via: OAuthVia; resource: string; refresh: string } | AgentRefusal> {
+    if (!this.#agentFile(input.app, input.className)) return { error: "invalid_grant", description: "This authorization code is not valid." };
+    const r = await this.#agents().redeem({ ...input, roleOf: (u) => this.#roleNow(u) });
+    if (isRefusal(r)) {
+      if (r.revoked) this.#agentGone(r.revoked);
+      return { error: r.error, description: r.description };
+    }
+    return { user: r.grant.user, role: r.role, via: r.grant.via, resource: r.grant.resource, refresh: r.refresh };
+  }
+
+  /** The token endpoint's refresh_token grant, against this file's grant; a file that is gone as a token that isn't valid. */
+  async platformAgentRefresh(input: { app: string; className: string; grant: string; secret: string; client: string; resource?: string }): Promise<{ user: string; role: Role; via: OAuthVia; resource: string; refresh: string } | AgentRefusal> {
+    if (!this.#agentFile(input.app, input.className)) return { error: "invalid_grant", description: "This refresh token is not valid." };
+    const r = await this.#agents().refresh({ ...input, roleOf: (u) => this.#roleNow(u) });
+    if (isRefusal(r)) {
+      if (r.revoked) this.#agentGone(r.revoked);
+      return { error: r.error, description: r.description };
+    }
+    return { user: r.grant.user, role: r.role, via: r.grant.via, resource: r.grant.resource, refresh: r.refresh };
+  }
+
+  /**
+   * Revokes a grant for its client (RFC 7009), with one of its tokens as proof: a refresh token's secret (current or
+   * rotated out, checked against the hashes), or `verified` for an access token whose signature ShellEntry checked.
+   * True when one went.
+   */
+  async platformAgentRevoke(grant: string, client: string, proof: { secret: string } | { verified: true }): Promise<boolean> {
+    const g = await this.#agents().revokeWith(grant, client, proof);
+    if (!g) return false;
+    this.#agentGone(g);
+    return true;
+  }
+
+  /** A grant went: its tokens are refused from the next request on. */
+  #agentGone(g: AgentGrant) {
+    log("agent-revoked", { app: this.#meta()?.app, via: g.via });
+  }
+
   /** Notes a member's name and avatar from their token, when they changed. */
   #seen(user: string, profile: Profile | undefined) {
     if (!profile) return;
@@ -2835,7 +2934,7 @@ function forwardedHeaders(request: Request): Headers {
 
 let verifyShared: ReturnType<typeof sharedVerify> | undefined;
 
-export { ShareRoom, LiveFile, FileQuota, AiAccount, HookRelay, SignInRenewals };
+export { ShareRoom, LiveFile, FileQuota, AiAccount, HookRelay, SignInRenewals, OAuthClients };
 
 /** On an app server's response: a model call it made was refused ("ask", "denied", "no-key", "over-limit"). */
 const AI_REFUSED_HEADER = "x-appos-ai-refused";
@@ -3027,6 +3126,32 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       headers.set("x-appos-hook", hook[3]);
       return this.ctx.exports.AppRunner.getByName(instanceName(did, target)).fetch(new Request("https://runner.invalid/_hook", { method: "POST", headers, body: request.body }));
     }
+    // appOS as the OAuth server for agents (cloud/oauth-routes.ts, docs/oauth.md): the public endpoints need no
+    // sign-in; the consent page's calls check it themselves.
+    const oauth = await oauthRoute(request, path, {
+      origin: shellOrigins(this.env)[0] ?? "",
+      exports: this.ctx.exports,
+      keys: () => platformKeys(this.ctx.exports),
+      fetchDoc: (u, max) => getPublicWith(this.env, u, max, 5000, false),
+      ownHost: (h) => {
+        const hostOf = (o: string | undefined) => {
+          try {
+            return o ? new URL(o).hostname : "";
+          } catch {
+            return "";
+          }
+        };
+        return isPlatformHost(h) || shellOrigins(this.env).some((o) => hostOf(o) === h) || hostOf(this.env.APPOS_STORE_ORIGIN) === h;
+      },
+      person: async () => {
+        const p = await this.#person(request);
+        if (!p) return undefined;
+        const handle: string | null = await this.ctx.exports.Directory.getByName("all").handleOf(p.sub);
+        return { sub: p.sub, ...(p.name ? { name: p.name } : {}), ...(handle ? { handle } : {}) };
+      },
+      log,
+    });
+    if (oauth) return oauth;
     // Live files have no owner: the link's key is the credential, so no sign-in.
     const file = await liveFileRoute(request, path, this.ctx.exports);
     if (file) return file;
