@@ -4,6 +4,8 @@ packages:
   - "."
   - "packages/*"
   - "apps/riff"
+  # Harvest's backend on statewire 0.31 (its MCP host), apart from the rest on 0.28.4.
+  - "apps/harvest"
   - "examples/next-hello"
 # wrangler works without these install scripts; skip them.
 allowBuilds:
@@ -11,3 +13,5 @@ allowBuilds:
   workerd: false
 minimumReleaseAgeExclude:
   - aui-auth@0.2.3
+  - statewire@0.31.0
+  - toolport@0.2.0
