@@ -78,7 +78,7 @@ import { ShareRoom, shareRoute } from "./share";
 import { AgentGrants, isRefusal, type AgentGrant, type Refusal as AgentRefusal } from "./agents";
 import { OAuthClients } from "./oauth-clients";
 import { oauthRoute } from "./oauth-routes";
-import type { Via as OAuthVia } from "./oauth";
+import { OAUTH, capRole, parseResource, parseResourcePath, resourceMetadataUrl, underResource, type Via as OAuthVia } from "./oauth";
 import { LIMITS_ACL, keyHash, linkForKey, linkKey, linkState, liveLinks, lowered, makeLink, newLinkId, type AccessEvent, type AccessType, type Link, type Via } from "./acl";
 import { FileQuota, LiveFile, liveFileRoute } from "./livefile";
 import { HookRelay, relayRoute } from "./relay";
@@ -97,8 +97,11 @@ import { DriveError, ROOT, Tree, baseName, type Assignment, type DriveFile, type
 import { Directory as HandleDirectory, HandleError, cleanHandle } from "./handles";
 import { addressPath, parseGitAddress } from "../src/lib/address";
 import {
+  FILE_TOKEN_TYPE,
   TOKEN_LIFETIME_S,
   TokenError,
+  peekTokenType,
+  verifyFileToken,
   cleanImage,
   cleanName,
   generatePlatformKey,
@@ -220,14 +223,31 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
 const signedOut = () => fail("signed-out", "Sign in to appOS to use this app's cloud.", 401);
 
 /**
- * Git at a file's address, refused (AppEntry #gitAtAddress): the one answer for an address that names nothing and
- * for every refusal of one that does, so nobody learns a file is there. A Basic challenge, so git asks for a token.
+ * A file's address, refused (AppEntry #atAddress): the one answer for an address that names nothing and for every
+ * refusal of one that does, so nobody learns a file is there. Its challenge names the resource's metadata (RFC 9728),
+ * from the path alone: appOS's OAuth server for an agent (docs/oauth.md). At git's routes the resource is the
+ * repository (…/<name>.git), and a Basic challenge follows, so git asks for a password: an appOS token, or one from
+ * the file's app for a file its owner opened to the web. `invalid` says a token came and wasn't good here.
  */
-const nothingAtAddress = () =>
-  new Response("Nothing here, or not for you. Git asks for a password: give it an access token from the file's app.\n", {
-    status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="appOS", charset="UTF-8"', "Content-Type": "text/plain; charset=utf-8", ...NO_STORE },
-  });
+function nothingAtAddress(origin: string, pathname: string, invalid = false): Response {
+  const git = parseGitAddress(pathname);
+  const resource = git ? pathname.slice(0, -git.route.length) : pathname;
+  const headers = new Headers({ "Content-Type": git ? "text/plain; charset=utf-8" : "application/json", ...NO_STORE });
+  headers.append("WWW-Authenticate", `Bearer resource_metadata="${resourceMetadataUrl(`${origin}${resource}`)}"${invalid ? ', error="invalid_token"' : ""}`);
+  if (git) headers.append("WWW-Authenticate", 'Basic realm="appOS", charset="UTF-8"');
+  const body = git
+    ? "Nothing here, or not for you. Git asks for a password: give it an appOS token for this repository, or an access token from the file's app.\n"
+    : JSON.stringify({ error: invalid ? "invalid_token" : "signed-out", message: "Nothing here, or not for you. Sign in through appOS (the resource metadata in WWW-Authenticate) for a token for this address." });
+  return new Response(body, { status: 401, headers });
+}
+
+/** Set by the runner on its own refusal of an agent's token (the edge answers it as nothing at the address). */
+const AGENT_REFUSED = "x-appos-agent-refused";
+function agentRefused(): Response {
+  const r = fail("bad-token", "This token's grant is revoked or gone.", 401);
+  r.headers.set(AGENT_REFUSED, "1");
+  return r;
+}
 
 function fail(error: string, message: string, status: number, extra: Record<string, unknown> = {}): Response {
   return json({ error, message, ...extra }, status);
@@ -1125,10 +1145,12 @@ export interface Call {
   client: { version?: string; build?: number; hash?: string };
   /** The caller's name and avatar, from their app token. */
   profile?: Profile;
-  /** "cli": the token was minted for a CLI (no bundle of its own; the running build serves it). */
-  via?: "cli";
-  /** A request from the open web: no user, no token (AppEntry #gitAtAddress; docs/backend.md, "Open to the web"). */
+  /** "cli": the token was minted for a CLI (no bundle of its own; the running build serves it). An agent's file token says how it came. */
+  via?: OAuthVia;
+  /** A request from the open web: no user, no token (AppEntry #atAddress; docs/backend.md, "Open to the web"). */
   open?: true;
+  /** An agent's file token at the file's address (AppEntry #atAddress, docs/oauth.md): the grant it came from, and its aud. */
+  agent?: { grant: string; client: string; role: Role; resource: string; exp: number };
 }
 
 interface Meta {
@@ -1246,6 +1268,8 @@ export class AppRunner extends DurableObject<Env> {
     if (call.open) return this.#openWebRequest(request, call);
     const { target, user } = call;
     let meta = this.#meta();
+    // An agent's file token reaches a LiveWorker that exists, and only its fetch(): anything else is the edge's 401.
+    if (call.agent && (!meta || meta.app !== call.app || meta.className !== target.className || target.call !== undefined)) return agentRefused();
     if (target.call === "_create" && meta) return fail("exists", "This live file exists already.", 409);
     if (!meta) {
       // Only appos.liveWorkers.create() makes a LiveWorker; any other path to one that doesn't exist finds nothing.
@@ -1257,8 +1281,27 @@ export class AppRunner extends DurableObject<Env> {
     }
     if (meta.app !== call.app || meta.className !== target.className) return fail("bad-call", "LiveWorker mismatch.", 400);
     const isOwner = meta.owner === user;
-    const roles = rolesOf(this.#grants(), user);
+    let roles = rolesOf(this.#grants(), user);
     const isMember = roles.length > 0;
+    // An agent's file token (docs/oauth.md): its grant must still live here, for its person and client, for the very
+    // resource the token names, and its person must still hold a role (no role: the grant is revoked, and what it has
+    // open closes). It reaches the app's fetch() only, with the lowest of the grant's role, the person's role now and
+    // the token's, and as the grant says it came (via), never as a header or the token says.
+    let agent: AgentGrant | undefined;
+    if (call.agent) {
+      if (meta.deleted !== undefined) return agentRefused();
+      if (!isMember) {
+        const gone = this.#agents().get(call.agent.grant);
+        if (gone?.user === user) {
+          this.#agents().revoke(gone.id);
+          await this.#agentGone(gone);
+        }
+        return agentRefused();
+      }
+      agent = this.#agents().check(call.agent.grant, user, call.agent.client, call.agent.resource);
+      if (!agent) return agentRefused();
+      roles = [capRole(capRole(agent.role, roles[0]!), call.agent.role)];
+    }
 
     if (target.call === "_create") {
       return json({ id: liveWorkerId({ host: "cloud", name: meta.className, key: meta.name }), name: meta.className, role: "owner" }, 201);
@@ -1310,7 +1353,7 @@ export class AppRunner extends DurableObject<Env> {
 
     // What changed in who may come in reaches the app before this request does.
     await this.#deliverAccess();
-    const via = call.via;
+    const via = agent ? agent.via : call.via;
     if (request.method !== "GET" && request.method !== "HEAD" && (await this.#overQuota())) {
       return fail("storage-full", `This live file is over its ${LIMITS.storageBytes >> 20} MB storage quota.`, 507);
     }
@@ -1335,16 +1378,20 @@ export class AppRunner extends DurableObject<Env> {
     headers.delete("x-appos-call");
     headers.set("x-appos-user", user);
     headers.set("x-appos-roles", roles.join(","));
-    // A CLI's token (an agent's, for now on its person's account): the app may tell it from the person's page.
+    // A CLI's or an agent's token: the app may tell it from the person's page.
     if (via) headers.set("x-appos-via", via);
     else headers.delete("x-appos-via");
+    // An agent's grant: its WebSockets are tagged with it, so revoking it closes them (runtime.ts).
+    if (agent) headers.set("x-appos-grant", agent.id);
+    else headers.delete("x-appos-grant");
     const body = await bodyBytes(request);
     if (body === undefined) return fail("too-big", "Request bodies are capped at 1 MB.", 413);
     const write = request.method !== "GET" && request.method !== "HEAD";
     if (write) await this.#changesFirst();
     const res: Response = await this.#withFacet((facet) => facet.fetch(new Request(url, { method: request.method, headers, body, redirect: "manual" })));
     if (write) this.#noteChange();
-    return this.#track(user, res);
+    // An agent's event stream ends when its token does (its WebSockets: docs/oauth.md, "At a file's address").
+    return this.#track(agent ? [user, `grant:${agent.id}`] : [user], res, agent && call.agent ? call.agent.exp * 1000 : undefined);
   }
 
   /** The shell's Delete, Restore and Delete now. Only the owner; shared people remove it from their Home instead. */
@@ -1450,7 +1497,7 @@ export class AppRunner extends DurableObject<Env> {
     const { version, build, hash } = call.client;
     const client: Release = { version, build };
     // A CLI carries no bundle: the build the LiveWorker runs serves it, and it never starts one (#followFeeds may have moved it to its feed's newest).
-    if (call.via === "cli" && !hash) {
+    if ((call.via === "cli" || call.agent) && !hash) {
       if (this.#running()) return { ok: true };
       return { ok: false, response: fail("not-started", "Open this file in appOS once; a CLI can't start its LiveWorker.", 409) };
     }
@@ -2173,19 +2220,29 @@ export class AppRunner extends DurableObject<Env> {
   /** Each person's open streams (SSE answers from the app), to end when their access ends. */
   #streams = new Map<string, Set<() => void>>();
 
-  /** An event stream answer for `user`, tracked so #closeConnections can end it. Other answers pass as they are. */
-  #track(user: string, res: Response): Response {
+  /**
+   * An event stream answer, tracked under `keys` (its person; an agent's also under grant:<id>) so #closeConnections
+   * can end it. Other answers pass as they are.
+   */
+  #track(keys: string[], res: Response, until?: number): Response {
     if (!res.body || !(res.headers.get("content-type") ?? "").includes("text/event-stream")) return res;
     const reader = res.body.getReader();
-    const set = this.#streams.get(user) ?? new Set();
-    this.#streams.set(user, set);
+    const sets = keys.map((k) => {
+      const set = this.#streams.get(k) ?? new Set();
+      this.#streams.set(k, set);
+      return [k, set] as const;
+    });
     let ctrl!: ReadableStreamDefaultController<Uint8Array>;
     let ended = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const end = () => {
       if (ended) return;
       ended = true;
-      set.delete(end);
-      if (!set.size) this.#streams.delete(user);
+      if (timer !== undefined) clearTimeout(timer);
+      for (const [k, set] of sets) {
+        set.delete(cut);
+        if (!set.size) this.#streams.delete(k);
+      }
     };
     const cut = () => {
       end();
@@ -2196,7 +2253,9 @@ export class AppRunner extends DurableObject<Env> {
       }
       reader.cancel("access").catch(() => {});
     };
-    set.add(cut);
+    for (const [, set] of sets) set.add(cut);
+    // A stream that may last only so long (an agent's token's expiry): cut then.
+    if (until !== undefined) timer = setTimeout(cut, Math.max(0, until - Date.now()));
     const body = new ReadableStream<Uint8Array>({
       start: (c) => {
         ctrl = c;
@@ -2406,7 +2465,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * Where the open web reaches this LiveWorker: git at its file's address plus ".git" (AppEntry #gitAtAddress). No
+   * Where the open web reaches this LiveWorker: git at its file's address plus ".git" (AppEntry #atAddress). No
    * url while the file has no address: its owner has no handle yet (claimed on their next Home visit) or it isn't
    * in their files. The address changes when the file is renamed or moved, or its owner's handle changes.
    */
@@ -2433,7 +2492,7 @@ export class AppRunner extends DurableObject<Env> {
   async #openWebCall(request: Request, meta: Meta, call: Call, isOwner: boolean): Promise<Response> {
     if (request.method !== "POST") return fail("method", "POST.", 405);
     if (!isOwner) return fail("forbidden", "Only the file's owner opens it to the web.", 403);
-    if (call.via === "cli") return fail("forbidden", "Only appOS's own prompt opens a file to the web.", 403);
+    if (call.via || call.agent) return fail("forbidden", "Only appOS's own prompt opens a file to the web.", 403);
     const body = (await request.json().catch(() => null)) as { open?: unknown } | null;
     if (typeof body?.open !== "boolean") return fail("bad-request", "Send { open: true } or { open: false }.", 400);
     if (body.open) {
@@ -2446,7 +2505,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * A request from the open web (AppEntry #gitAtAddress: no platform sign-in). It reaches the app's fetch() only when the
+   * A request from the open web (AppEntry #atAddress: no platform sign-in). It reaches the app's fetch() only when the
    * owner opened this file and the running build declares appos.openWeb; anything else gets the same 401 as before.
    * It carries no identity header, so the app sees nobody the platform vouches for (runtime.ts: caller() is
    * { roles: [], web: true }), and Authorization arrives untouched for the app to check. The body streams through
@@ -2550,7 +2609,7 @@ export class AppRunner extends DurableObject<Env> {
     const { evicted, ...made } = await this.#agents().consent({ ...rest, role });
     // Grants that made room (a person's oldest past OAUTH.grantsPerUser, or ones that can no longer live) end as a
     // revoke ends them: what they have open closes too.
-    for (const g of evicted) this.#agentGone(g);
+    for (const g of evicted) await this.#agentGone(g);
     log("agent-consent", { app: input.app, via: input.via, kind: input.kind });
     return { ...made, role };
   }
@@ -2563,7 +2622,7 @@ export class AppRunner extends DurableObject<Env> {
     if (!this.#agentFile(input.app, input.className)) return { error: "invalid_grant", description: "This authorization code is not valid." };
     const r = await this.#agents().redeem({ ...input, roleOf: (u) => this.#roleNow(u) });
     if (isRefusal(r)) {
-      if (r.revoked) this.#agentGone(r.revoked);
+      if (r.revoked) await this.#agentGone(r.revoked);
       return { error: r.error, description: r.description };
     }
     return { user: r.grant.user, role: r.role, via: r.grant.via, resource: r.grant.resource, refresh: r.refresh };
@@ -2574,7 +2633,7 @@ export class AppRunner extends DurableObject<Env> {
     if (!this.#agentFile(input.app, input.className)) return { error: "invalid_grant", description: "This refresh token is not valid." };
     const r = await this.#agents().refresh({ ...input, roleOf: (u) => this.#roleNow(u) });
     if (isRefusal(r)) {
-      if (r.revoked) this.#agentGone(r.revoked);
+      if (r.revoked) await this.#agentGone(r.revoked);
       return { error: r.error, description: r.description };
     }
     return { user: r.grant.user, role: r.role, via: r.grant.via, resource: r.grant.resource, refresh: r.refresh };
@@ -2588,13 +2647,21 @@ export class AppRunner extends DurableObject<Env> {
   async platformAgentRevoke(grant: string, client: string, proof: { secret: string } | { verified: true }): Promise<boolean> {
     const g = await this.#agents().revokeWith(grant, client, proof);
     if (!g) return false;
-    this.#agentGone(g);
+    await this.#agentGone(g);
     return true;
   }
 
-  /** A grant went: its tokens are refused from the next request on. */
-  #agentGone(g: AgentGrant) {
+  /**
+   * A grant went: its tokens are refused from the next request on (AppEntry asks here on every one), and what it has
+   * open ends now: its event streams, and its WebSockets (4403, the facet closes those it tagged with the grant).
+   */
+  async #agentGone(g: AgentGrant) {
     log("agent-revoked", { app: this.#meta()?.app, via: g.via });
+    for (const cut of [...(this.#streams.get(`grant:${g.id}`) ?? [])]) cut();
+    const meta = this.#meta();
+    if (meta && this.#running()?.backend?.classes.includes(meta.className)) {
+      await this.#withFacet((facet) => facet.__apposCloseGrant(g.id)).catch((e) => log("agent-close-error", { message: e instanceof Error ? e.message : String(e) }));
+    }
   }
 
   /** Notes a member's name and avatar from their token, when they changed. */
@@ -2704,12 +2771,37 @@ function clientBuild(raw: string): number | undefined {
   return /^[1-9][0-9]{0,9}$/.test(raw) ? parseBuild(Number(raw)) : undefined;
 }
 
+/**
+ * What an Authorization header carries at a file's address: an appOS file token (as a Bearer, or as git's Basic
+ * password or user), another bearer, or something else (a Basic login for the app itself: the open web's).
+ */
+function credentialOf(auth: string | null): { kind: "appos"; token: string } | { kind: "bearer" } | { kind: "other" } | undefined {
+  if (!auth) return undefined;
+  const space = auth.indexOf(" ");
+  const scheme = (space < 0 ? auth : auth.slice(0, space)).toLowerCase();
+  const value = space < 0 ? "" : auth.slice(space + 1).trim();
+  if (scheme === "bearer") return peekTokenType(value) === FILE_TOKEN_TYPE ? { kind: "appos", token: value } : { kind: "bearer" };
+  if (scheme === "basic") {
+    let decoded = "";
+    try {
+      decoded = new TextDecoder().decode(Uint8Array.from(atob(value), (c) => c.charCodeAt(0)));
+    } catch {
+      return { kind: "other" };
+    }
+    const colon = decoded.indexOf(":");
+    for (const part of colon < 0 ? [decoded] : [decoded.slice(colon + 1), decoded.slice(0, colon)]) {
+      if (peekTokenType(part) === FILE_TOKEN_TYPE) return { kind: "appos", token: part };
+    }
+  }
+  return { kind: "other" };
+}
+
 export class AppEntry extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (!url.pathname.startsWith(API_PREFIX)) return fail("not-found", "Not found", 404);
     if (url.pathname === `${API_PREFIX}health`) return json({ ok: true });
-    if (url.pathname.startsWith(`${API_PREFIX}at/`)) return this.#gitAtAddress(request, url);
+    if (url.pathname.startsWith(`${API_PREFIX}at/`)) return this.#atAddress(request, url);
     const token = bearerOf(request);
     if (!token) return signedOut();
     const { verifying } = await platformKeys(this.ctx.exports);
@@ -2815,24 +2907,32 @@ export class AppEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * Git at a file's address, from the open web (docs/backend.md, "Open to the web"): the dashboard sends
-   * /<handle>/<folders>/<name>.git/<git's route> here as /v1/at/<that path>. The address names a file as it does
-   * for /api/cloud/path, without a user (none signs in here), and the request reaches that file's fetch() at the
-   * route only if its owner opened it (AppRunner #openWebRequest), with Authorization untouched for the app to
-   * check. An address that names nothing, and every refusal of one that does (the platform's or the app's), is the
-   * same 401, so nobody learns a file is there. Never from a page, never with a platform token: a bearer would
-   * reach the app, and a CLI has its LiveWorker's CLI URL for that. Nothing a client sent as x-appos-* goes on.
+   * A file's address and what is under it (docs/oauth.md, docs/backend.md "Open to the web"): the dashboard sends
+   * /<handle>/<folders>/<name>[/<path>] here as /v1/at/<that path>, for any request that isn't a page load. Three
+   * ways in, never from a page (an Origin, fetch metadata or a cookie is refused before anything is looked up):
+   *   - an agent's appOS file token (Bearer, or the password of git's Basic): checked here (#asAgent), then the
+   *     file's runner checks its grant and stamps the request as it stamps the shell's;
+   *   - git's routes at a file its owner opened to the web, with no appOS token: anonymous, Authorization untouched
+   *     for the app to check (AppRunner #openWebRequest). Any other bearer never goes there;
+   *   - anything else: the 401 with appOS's OAuth challenge (nothingAtAddress), the same whether a file is there or
+   *     not, and whatever refused it.
+   * Nothing a client sent as x-appos-* goes on.
    */
-  async #gitAtAddress(request: Request, url: URL): Promise<Response> {
+  async #atAddress(request: Request, url: URL): Promise<Response> {
     const h = request.headers;
-    if (h.get("origin") !== null || h.get("sec-fetch-site") !== null || h.get("cookie") !== null || h.get("upgrade") !== null) return nothingAtAddress();
-    if (/^bearer\s/i.test(h.get("authorization") ?? "")) return nothingAtAddress();
-    const address = parseGitAddress(url.pathname.slice(`${API_PREFIX}at`.length));
-    if (!address || address.segments.length === 0) return nothingAtAddress();
+    const origin = shellOrigins(this.env)[0] ?? "";
+    const pathname = url.pathname.slice(`${API_PREFIX}at`.length);
+    const nothing = (invalid = false) => nothingAtAddress(origin, pathname, invalid);
+    if (h.get("origin") !== null || h.get("sec-fetch-site") !== null || h.get("cookie") !== null) return nothing();
+    const credential = credentialOf(h.get("authorization"));
+    if (credential?.kind === "appos") return this.#asAgent(request, url, pathname, credential.token, origin);
+    if (credential?.kind === "bearer" || h.get("upgrade") !== null) return nothing(credential?.kind === "bearer");
+    const address = parseGitAddress(pathname);
+    if (!address || address.segments.length === 0) return nothing();
     const owner: string | null = await this.ctx.exports.Directory.getByName("all").userOf(address.handle);
     const hit: { app: string; id: string } | null = owner ? await this.ctx.exports.Drive.getByName(owner).resolve(address.segments) : null;
     const ref = hit ? parseLiveWorkerId(hit.id) : undefined;
-    if (!hit || !ref || ref.host !== "cloud" || !parseDid(hit.app)) return nothingAtAddress();
+    if (!hit || !ref || ref.host !== "cloud" || !parseDid(hit.app)) return nothing();
     const target: InstanceTarget = { kind: "actor", className: ref.name, name: ref.key, path: address.route };
     const call: Call = { app: hit.app, label: "", user: "", target, client: {}, open: true };
     const headers = new Headers();
@@ -2849,11 +2949,68 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     // Not open, the rate limit, the body limit, no token, a wrong one, someone without a role: one answer.
     if (res.status >= 400 && res.status < 500) {
       await res.body?.cancel().catch(() => {});
-      return nothingAtAddress();
+      return nothing();
     }
     const out = new Response(res.body, res);
     out.headers.set("Cache-Control", "no-store");
     out.headers.set("X-Content-Type-Options", "nosniff");
+    return out;
+  }
+
+  /**
+   * An agent's file token at an address (docs/oauth.md). It passes only when every one of these holds; any that
+   * doesn't is the same 401 (invalid_token), so a token for one file says nothing about another:
+   *   - it is a platform file token (signature, type, an hour at most), issued by this deployment (iss);
+   *   - its resource (aud) is on this deployment's origin, and the request is that resource or under it, segment by
+   *     segment;
+   *   - the address reaches, now, the very file it was issued for (its app and LiveWorker id): a file renamed away,
+   *     deleted, or made again at the same path is not it;
+   *   - the file's runner still holds its grant, for its person, who still holds a role there (AppRunner #handle).
+   * The token goes no further than here: the app gets the platform's stamp, never Authorization.
+   */
+  async #asAgent(request: Request, url: URL, pathname: string, token: string, origin: string): Promise<Response> {
+    const refused = () => nothingAtAddress(origin, pathname, true);
+    const { verifying } = await platformKeys(this.ctx.exports);
+    let claims;
+    try {
+      claims = await verifyFileToken(token, [verifying], OAUTH.accessS);
+    } catch (e) {
+      if (e instanceof TokenError) return refused();
+      throw e;
+    }
+    const aud = parseResource(claims.aud, origin);
+    const here = parseResourcePath(pathname, origin);
+    if (!origin || claims.iss !== origin || !aud || !here || aud.handle !== here.handle || !underResource(aud.segments, here.segments)) return refused();
+    const owner: string | null = await this.ctx.exports.Directory.getByName("all").userOf(here.handle);
+    const hit: { app: string; id: string; at: number; rest: string[] } | null = owner ? await this.ctx.exports.Drive.getByName(owner).locate(here.segments) : null;
+    const ref = hit ? parseLiveWorkerId(hit.id) : undefined;
+    if (!hit || !ref || ref.host !== "cloud" || hit.app !== claims.app || hit.id !== claims.lw) return refused();
+    // What is under the file goes to its fetch() as the client wrote it; names starting with "_" are the platform's.
+    if (hit.rest[0]?.startsWith("_")) return refused();
+    const raw = pathname.split("/").slice(2 + hit.at + 1);
+    const target: InstanceTarget = { kind: "actor", className: ref.name, name: ref.key, path: `/${raw.join("/")}` };
+    if (Number(request.headers.get("content-length")) > LIMITS.requestBytes) return fail("too-big", "Request bodies are capped at 1 MB.", 413);
+    // How it came (via) is the grant's to say (AppRunner #handle), not the token's.
+    const call: Call = { app: hit.app, label: "", user: claims.sub, target, client: {}, agent: { grant: claims.gid, client: claims.client_id, role: claims.role, resource: aud.url, exp: claims.exp } };
+    // As the shell's: no credentials, nothing the platform sets.
+    const headers = forwardedHeaders(request);
+    headers.set("x-appos-call", JSON.stringify(call));
+    const write = request.method !== "GET" && request.method !== "HEAD";
+    const res: Response = await this.ctx.exports.AppRunner.getByName(instanceName(hit.app, target)).fetch(
+      new Request(url, { method: request.method, headers, body: write ? request.body : null, redirect: "manual" }),
+    );
+    if (res.headers.get(AGENT_REFUSED) !== null) {
+      await res.body?.cancel().catch(() => {});
+      return refused();
+    }
+    if (res.status === 101 && res.webSocket) return new Response(null, { status: 101, webSocket: res.webSocket, headers: res.headers });
+    // The app answers at appOS's own origin: no cookies for it, nothing of the platform's, and nothing a browser runs.
+    const out = new Response(res.body, res);
+    out.headers.delete("set-cookie");
+    for (const k of [...out.headers.keys()]) if (k.toLowerCase().startsWith("x-appos-")) out.headers.delete(k);
+    out.headers.set("Cache-Control", "no-store");
+    out.headers.set("X-Content-Type-Options", "nosniff");
+    out.headers.set("Content-Security-Policy", "sandbox; default-src 'none'");
     return out;
   }
 
@@ -3150,6 +3307,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         return { sub: p.sub, ...(p.name ? { name: p.name } : {}), ...(handle ? { handle } : {}) };
       },
       log,
+      test: this.env.APPOS_ENV === "test",
     });
     if (oauth) return oauth;
     // Live files have no owner: the link's key is the credential, so no sign-in.

@@ -20,6 +20,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath } from "./store";
 import { renewOnce, type RenewalStore } from "./renewal";
 import { parseGitAddress } from "../src/lib/address";
+import { parseResourcePath } from "../cloud/oauth";
 import { OAUTH_FRONT, ipKey } from "../cloud/oauth-routes";
 
 interface Env {
@@ -285,17 +286,31 @@ async function cli(request: Request, env: Env): Promise<Response> {
 }
 
 /**
- * Git at a file's address (docs/backend.md, "Open to the web"): /<handle>/<folders>/<name>.git/info/refs,
- * git-upload-pack and git-receive-pack (src/lib/address.ts), to the cloud's AppEntry as /v1/at/<that path>. It
- * resolves the address and reaches the file only if its owner opened it to the web; the app checks the token git
- * sends as its password. No session and no cookie go along, and never from a page: an Origin, fetch metadata or a
- * cookie refuses it before the address is looked at.
+ * A browser loading a page: a navigation (Sec-Fetch-Mode, which every current browser sends), or, from one that
+ * sends no fetch metadata, a GET for HTML without credentials. A file's address is then the shell's page
+ * (src/pages/PathOpen.tsx); anything else at it is for the file (address()).
  */
-async function gitAddress(request: Request, env: Env): Promise<Response> {
+function isPageLoad(request: Request): boolean {
+  const h = request.headers;
+  const mode = h.get("sec-fetch-mode");
+  const dest = h.get("sec-fetch-dest");
+  if (mode === "navigate" || dest === "document") return true;
+  if (mode !== null || dest !== null || h.get("sec-fetch-site") !== null) return false;
+  return (request.method === "GET" || request.method === "HEAD") && !h.has("authorization") && (h.get("accept") ?? "").includes("text/html");
+}
+
+/**
+ * A file's address and what is under it, for programs (docs/oauth.md; docs/backend.md, "Open to the web"):
+ * /<handle>/<folders>/<name>[/<path>], to the cloud's AppEntry as /v1/at/<that path>. An agent with an appOS token
+ * for it reaches the file's fetch() as its person; git's routes reach a file its owner opened to the web; anything
+ * else gets the 401 that names appOS's OAuth server. No session and no cookie go along, and never from a page: an
+ * Origin, fetch metadata or a cookie refuses it before the address is looked at. WebSockets pass through.
+ */
+async function address(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD_APP) return Response.json({ error: "no-cloud" }, { status: 404 });
   const h = request.headers;
   if (h.get("origin") !== null || h.get("sec-fetch-site") !== null || h.get("cookie") !== null) {
-    return Response.json({ error: "browser", message: "Git reaches this address; browsers open the file without .git." }, { status: 403, headers: { "Cache-Control": "no-store" } });
+    return Response.json({ error: "browser", message: "Programs reach this address with a token; browsers open the file at it." }, { status: 403, headers: { "Cache-Control": "no-store" } });
   }
   const url = new URL(request.url);
   const headers = new Headers();
@@ -464,6 +479,8 @@ export default {
   async fetch(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     const { pathname } = new URL(request.url);
     let res: Response;
+    // An answer from a file's address: the app's (or the cloud's 401), never the shell's page.
+    let addressed = false;
     const needsSignIn =
       pathname.startsWith("/api/auth/") ||
       // Bundles by hash are public (share links open apps for anyone).
@@ -510,8 +527,10 @@ export default {
       res = signInReady(env)
         ? await storeFile(request, env, ctx)
         : Response.json({ error: "sign-in-not-configured" }, { status: 503 });
-    } else if (parseGitAddress(pathname)) {
-      res = await gitAddress(request, env);
+    } else if (parseGitAddress(pathname) || (parseResourcePath(pathname, "") && !isPageLoad(request))) {
+      res = await address(request, env);
+      if (res.status === 101) return res;
+      addressed = true;
     } else if (pathname.startsWith("/__appos/")) {
       res = new Response("Not found: this is a hosted build without the dev server.\n", {
         status: 404,
@@ -525,7 +544,11 @@ export default {
     h.set("X-Content-Type-Options", "nosniff");
     h.set("Referrer-Policy", "strict-origin-when-cross-origin");
     h.set("X-Frame-Options", "DENY");
-    if ((h.get("Content-Type") ?? "").startsWith("text/html")) {
+    if (addressed) {
+      // Served at appOS's own origin but written by an app: nothing in it runs, whatever its type says (the cloud sets
+      // the same on an agent's answers; the shell's page CSP would let scripts from 'self' run).
+      h.set("Content-Security-Policy", "sandbox; default-src 'none'");
+    } else if ((h.get("Content-Type") ?? "").startsWith("text/html")) {
       h.set("Content-Security-Policy", csp(env.APPOS_APPS_SRC ?? APPS_SRC, issuerOf(env)));
       h.set("Cache-Control", "no-cache");
     } else if (pathname === "/sw.js" || pathname === "/manifest.webmanifest") {
