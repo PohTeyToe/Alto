@@ -6,7 +6,7 @@
 // is kept here.
 import "./styles.css";
 import { appos, CloudError, type LiveWorker } from "appos-client";
-import type { Item, Mark, Page, State } from "../backend/items";
+import type { Item, Mark, Page, State } from "../backend/src/items";
 
 /** `agent`: a state only an agent sets, shown while it has items (or is the one showing). */
 const FILTERS: { state: State; label: string; empty: string; agent?: true }[] = [
