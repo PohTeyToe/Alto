@@ -1,6 +1,12 @@
 {
   "versions": [
     {
+      "version": "0.0.18",
+      "build": 18,
+      "src": "codestorage-0.0.18-18.swbn",
+      "hash": "b7f82c9d55f525f0ef94f7a9255ec1d88954667c9bfd5a5c5e88fa80bae0e19cd09f66945a26ba8abff5dee22ae4a123be9b627a103319aa5beda18ab8e352ab"
+    },
+    {
       "version": "0.0.17",
       "build": 17,
       "src": "codestorage-0.0.17-17.swbn",
