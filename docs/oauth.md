@@ -48,7 +48,8 @@ answer CORS for any origin. The consent page's own calls are `POST /api/cloud/oa
 
 A resource is a file's address, or a URL under it: `<origin>/<handle>/<folders>/<name>[/<path inside>]`, for
 example `…/simon/Work/Q4%20plan/mcp` or `…/simon/engine.git`. Segments are compared decoded and segment by segment,
-ignoring case (as the Drive does). A token for `…/notes` works at `…/notes/mcp` and never at `…/notes-2`. One
+ignoring case (as the Drive does). A token for `…/notes` works at `…/notes/mcp` and never at `…/notes-2`; one for
+`…/notes/mcp`, the file's MCP server, works at exactly that path (docs/backend.md, "MCP"). One
 trailing slash is dropped. Queries, fragments, empty segments and dot segments are refused.
 
 The 401 and the resource metadata reflect the URL that was asked for and never look up the file. A file's
@@ -97,7 +98,8 @@ are refused (403 `browser`): pages never use tokens here.
     exactly the token's `aud`. That person must still hold a role there. If they don't, the grant is revoked on the
     spot and what it has open closes;
   - the path inside the file doesn't start with `_` (the platform's names).
-- **What the app gets:** its class's `fetch()` at the path inside the file, with the query, and the platform's stamp:
+- **What the app gets:** its class's `fetch()` at the path inside the file (`/mcp` is `onMcp()`'s, for a build that
+  declares `appos.mcp`, and such a build's `GET /agent` the platform's: docs/backend.md, "MCP"), with the query, and the platform's stamp:
   `x-appos-user`, `x-appos-roles` (the lowest of the grant's role, the person's role now and the token's),
   `x-appos-via` (`mcp`, `cli` or `git`, as the grant says, never the token or a header) and `x-appos-grant`. An
   address never reaches the platform's own calls (`_openweb`, `_delete`, `_members`, `_links`, `_agents`, `_rpc`, …),
