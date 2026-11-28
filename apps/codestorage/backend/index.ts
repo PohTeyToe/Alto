@@ -22,14 +22,18 @@
 // Heavy work (a push's pack, a fetch's, a bundle in or out, an upload made a
 // file) takes its turn at the isolate's gate (gate.ts), one at a time across
 // every repository the isolate runs; one whose turn doesn't come soon is told
-// the server is busy.
+// the server is busy. Packed objects are read through the object store
+// (objects.ts), never a pack whole, and what a request reads is counted.
 import "../src/buffer";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { leanCommit, MovedError, OBJECT_MAX, OID, Repo as GitRepo, type Author, type Changes } from "../src/git";
 import { unframeFiles } from "../src/batch";
 import { sqlAnswers } from "./answers";
-import { BadGzip, BodyTooLarge, BodyTooSlow, GIT_PUSH_MAX, readBody, readHead } from "./body";
-import { BUSY, HEAVY, heavy, pushes } from "./gate";
+import { BadGzip, BodyTooLarge, BodyTooSlow, GIT_PUSH_MAX, NoPlaceForBody, readBody, readHead } from "./body";
+import { BUSY, HEAVY, heavy, inTurn, negotiations, NoTurn, pushes, sending, type Place } from "./gate";
+import { objectsToSend, packOf } from "./fetch";
+import { Reach, StillWalking } from "./reach";
+import { Budget, PackObjects, READ, ReadTooMuch, withBudget } from "./objects";
 import { advertise, asksForPack, hasCommands, receivePack, refuseFetch, refusePush, refuseService, uploadPack } from "./smart-http";
 import { SqlFs } from "./sqlfs";
 
@@ -64,7 +68,10 @@ const UPLOAD_MAX = OBJECT_MAX;
  */
 const UPLOADS_OPEN = 4;
 const UPLOAD_TTL = 60 * 60 * 1000;
-/** git's fetch sends wants and haves, a few kilobytes a round; even a long negotiation stays far under this. */
+/**
+ * git's fetch sends wants and haves, a few kilobytes a round; even a long negotiation stays far under this. One past
+ * HEAVY.negotiationSmall is read on only in one of the isolate's few places for it (gate.ts, `negotiations`).
+ */
 const GIT_FETCH_MAX = 8 * 1024 * 1024;
 /** The app's own calls (a file, a batch of small files): the shell carries 1 MB; this is what that may gunzip to. */
 const CALL_MAX = 8 * 1024 * 1024;
@@ -85,6 +92,82 @@ async function heavily(user: string, work: () => Promise<Response>, refused: () 
   } finally {
     release();
   }
+}
+
+/**
+ * `user`'s answer made as it's sent (a clone's pack, a bundle): what's planned is worked out in its turn at the gate,
+ * the rest in one of the isolate's places for answers being sent (gate.ts, `sending`), never in a turn, so a client
+ * that reads slowly holds up no one. The place is a lease each read renews: an answer not read for
+ * HEAVY.streamIdleMs (or whose LiveWorker was aborted) is cut off and its place freed. `refused` if there's no place
+ * or turn.
+ */
+async function sentAsMade(user: string, work: () => Promise<Response>, refused: () => Response | Promise<Response> = busy): Promise<Response> {
+  const place = await sending.take(user);
+  if (!place) return refused();
+  let res: Response;
+  try {
+    res = await heavily(user, work, refused);
+  } catch (e) {
+    place();
+    throw e;
+  }
+  if (!res.body) {
+    place();
+    return res;
+  }
+  const reader = res.body.getReader();
+  let out: ReadableStreamDefaultController<Uint8Array> | undefined;
+  let finished = false;
+  let cut = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const done = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timer);
+    place();
+  };
+  /** The client read: its place renewed, and it has HEAVY.streamIdleMs to read again. */
+  const read = () => {
+    place.renew();
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (finished) return;
+      done();
+      cut = true;
+      out?.error(new Error("This answer wasn't read for too long."));
+      reader.cancel("idle").catch(() => {});
+    }, HEAVY.streamIdleMs);
+  };
+  read();
+  const body = new ReadableStream<Uint8Array>(
+    {
+      start(controller) {
+        out = controller;
+      },
+      async pull(controller) {
+        read();
+        try {
+          const { done: end, value } = await reader.read();
+          // Cut off while it was made: the stream has failed already.
+          if (cut) return;
+          if (end) {
+            done();
+            controller.close();
+          } else controller.enqueue(value);
+        } catch (e) {
+          if (cut) return;
+          done();
+          controller.error(e);
+        }
+      },
+      cancel(reason) {
+        done();
+        return reader.cancel(reason);
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  return new Response(body, { status: res.status, headers: res.headers });
 }
 const bytes = (data: Uint8Array) => new Response(data as BodyInit, { headers: { "content-type": "application/octet-stream", "cache-control": "no-store" } });
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -109,36 +192,42 @@ function basicPassword(header: string | null): string | undefined {
 
 export class Repo extends DurableObject<Env> {
   #fs: SqlFs;
+  #objects: PackObjects;
+  #reach: Reach;
   #repo?: Promise<GitRepo<SqlFs>>;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.#fs = new SqlFs(ctx.storage.sql);
+    this.#objects = new PackObjects(ctx.storage.sql, this.#fs, (fn) => this.#transaction(fn));
+    this.#reach = new Reach(ctx.storage.sql, this.#objects, (fn) => this.#transaction(fn));
     const sql = ctx.storage.sql;
     sql.exec(`CREATE TABLE IF NOT EXISTS tokens (id TEXT PRIMARY KEY, hash TEXT UNIQUE NOT NULL, user TEXT NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL, used INTEGER)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS uploads (id TEXT NOT NULL, n INTEGER NOT NULL, data BLOB NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (id, n))`);
   }
 
   #git(): Promise<GitRepo<SqlFs>> {
-    return (this.#repo ??= GitRepo.open(this.#fs, sqlAnswers(this.ctx.storage.sql)));
+    return (this.#repo ??= GitRepo.open(this.#fs, sqlAnswers(this.ctx.storage.sql), this.#objects));
   }
 
   #rows(query: string, ...bindings: unknown[]) {
     return this.ctx.storage.sql.exec(query, ...bindings).toArray();
   }
 
-  #server(repo: GitRepo<SqlFs>) {
+  /** `fn` in one SQLite transaction. */
+  #transaction<T>(fn: () => T): T {
     const storage = this.ctx.storage as unknown as { transactionSync<T>(fn: () => T): T };
-    const transaction = <T>(fn: () => T): T => {
-      try {
-        return storage.transactionSync(fn);
-      } catch (e) {
-        // Rolled back: the files SqlFs keeps in mind may not be the ones in SQLite.
-        this.#fs.forget();
-        throw e;
-      }
-    };
-    return { repo, fs: this.#fs, transaction };
+    try {
+      return storage.transactionSync(fn);
+    } catch (e) {
+      // Rolled back: the files SqlFs keeps in mind may not be the ones in SQLite.
+      this.#fs.forget();
+      throw e;
+    }
+  }
+
+  #server(repo: GitRepo<SqlFs>) {
+    return { repo, fs: this.#fs, objects: this.#objects, reach: this.#reach, transaction: <T>(fn: () => T): T => this.#transaction(fn) };
   }
 
   /** The file's name, as Home, the picker and the Files app show it. */
@@ -148,10 +237,9 @@ export class Repo extends DurableObject<Env> {
 
   async fetch(request: Request): Promise<Response> {
     try {
-      return await this.#fetch(request);
+      // What it reads counted against a budget of its own (objects.ts), an answer sent as it's made included.
+      return await withBudget(new Budget(READ.budget), () => this.#fetch(request));
     } finally {
-      // isomorphic-git's cache holds each pack a request read, whole: kept across requests, it would come to every
-      // pack the repository has. (A request still running reads them again.)
       (await this.#repo?.catch(() => undefined))?.reset();
     }
   }
@@ -171,6 +259,9 @@ export class Repo extends DurableObject<Env> {
       } catch (e) {
         if (e instanceof MovedError) return error(409, "moved", e.message);
         if (e instanceof BodyTooLarge) return error(413, "too-big", e.message);
+        if (e instanceof ReadTooMuch) return error(413, "too-much", e.message);
+        if (e instanceof NoTurn) return busy();
+        if (e instanceof StillWalking) return Response.json({ error: "busy", message: e.message }, { status: 503, headers: { "cache-control": "no-store", "retry-after": "2" } });
         return error(400, "bad-request", e instanceof Error ? e.message : String(e));
       }
     }
@@ -219,13 +310,19 @@ export class Repo extends DurableObject<Env> {
     const access = await this.#gitAccess(request, push);
     if (access instanceof Response) return access;
     const { user } = access;
-    const deadline = { totalMs: HEAVY.bodyMs, idleMs: HEAVY.idleMs };
+    // A fetch's negotiation is a few KB: it has a short deadline of its own, so a slow one holds its place briefly.
+    const deadline = { totalMs: push ? HEAVY.bodyMs : HEAVY.negotiationMs, idleMs: HEAVY.idleMs };
+    /** A fetch's place for a negotiation past HEAVY.negotiationSmall, if it took one. */
+    let negotiation: Place | undefined;
+    const past = push ? undefined : { at: HEAVY.negotiationSmall, take: () => !!(negotiation = negotiations.now(user)) };
     // Capped as it is read, gunzipped or not: a push at the limit the app declares for git (manifest.json,
-    // appos.openWeb.maxBody), a fetch's negotiation far below it; and never slower than `deadline`.
+    // appos.openWeb.maxBody), a fetch's negotiation far below it (past a few KB, only in a place for it); and never
+    // slower than `deadline`.
     const read = async (): Promise<Uint8Array | Response> => {
       try {
-        return await readBody(request, push ? GIT_PUSH_MAX : GIT_FETCH_MAX, deadline);
+        return await readBody(request, push ? GIT_PUSH_MAX : GIT_FETCH_MAX, deadline, past);
       } catch (e) {
+        if (e instanceof NoPlaceForBody) return refuseFetch(BUSY);
         if (e instanceof BodyTooSlow) return push ? refusePush(e.head, `${e.message.replace(/^This request's body/, "the push")} Push again.`, "too slow") : refuseFetch(e.message);
         if (e instanceof BodyTooLarge || e instanceof BadGzip) return new Response(`${e.message}\n`, { status: e instanceof BadGzip ? 400 : 413, headers: { "content-type": "text/plain" } });
         throw e;
@@ -245,11 +342,16 @@ export class Repo extends DurableObject<Env> {
         place();
       }
     }
-    // A fetch's negotiation is a few kilobytes: read first, then a fetch of a pack takes its turn, refs don't.
-    const body = await read();
-    if (body instanceof Response) return body;
-    const answer = async () => uploadPack(this.#server(await this.#git()), body);
-    return asksForPack(body) ? heavily(user, answer, () => refuseFetch(BUSY)) : answer();
+    // A fetch's negotiation is a few kilobytes: read first, then a fetch of a pack takes its turn, refs don't. A
+    // negotiation's place is held until its answer is planned.
+    try {
+      const body = await read();
+      if (body instanceof Response) return body;
+      const answer = async () => uploadPack(this.#server(await this.#git()), body);
+      return await (asksForPack(body) ? sentAsMade(user, answer, () => refuseFetch(BUSY)) : answer());
+    } finally {
+      negotiation?.();
+    }
   }
 
   // --- The app's calls
@@ -271,6 +373,12 @@ export class Repo extends DurableObject<Env> {
       return json({ head: await repo.defaultBranch(), branches, name: this.title() ?? null, description: await repo.description(), role: caller.roles[0] });
     }
     if (method === "GET" && path === "/log") return json((await repo.log(q("branch"), Math.min(Number(q("depth")) || 300, 1000), q("path") || undefined)).map(leanCommit));
+    // Calls about a commit by its id answer only for a commit a ref reaches: a deleted branch's commits (and what's in
+    // them) are no one's to read, as git won't fetch them either.
+    const commitArg = method === "GET" ? (["/last", "/activity", "/languages", "/tree", "/file"].includes(path) ? q("commit") : parts[0] === "commit" || parts[0] === "changes" ? parts[1] : parts[0] === "blob" ? q("commit") : undefined) : undefined;
+    // A row of what the refs reach, kept as they move (reach.ts); brought up to date in a turn if they moved otherwise.
+    const turn = <T>(fn: () => Promise<T>) => inTurn(caller.user, fn);
+    if (commitArg !== undefined && OID.test(commitArg) && !(await this.#reach.reached(repo, commitArg, turn))) return error(404, "not-found", "No such commit on any branch or tag.");
     // What the repository's pages show about one commit: each row's last commit, who made the history, the languages.
     if (method === "GET" && path === "/last") return json(OID.test(q("commit")) ? await repo.lastCommits(q("commit"), q("dir")) : {});
     if (method === "GET" && path === "/activity" && OID.test(q("commit"))) return json(await repo.activity(q("commit")));
@@ -282,11 +390,34 @@ export class Repo extends DurableObject<Env> {
       const data = OID.test(q("commit")) ? await repo.read(q("commit"), q("path")) : undefined;
       return data ? bytes(data) : error(404, "not-found", "No such file.");
     }
-    if (method === "GET" && parts[0] === "blob" && OID.test(parts[1] ?? "")) return bytes(await repo.readBlob(parts[1]));
+    // A blob of a commit's changes (the diff a commit's page shows), for a commit a ref reaches.
+    if (method === "GET" && parts[0] === "blob" && OID.test(parts[1] ?? "")) {
+      if (!OID.test(q("commit"))) return error(400, "bad-request", "Ask for a blob with the commit whose changes it's of (?commit=).");
+      const changes = await repo.changesIn(q("commit"));
+      if (!changes.some((c) => c.before === parts[1] || c.after === parts[1])) return error(404, "not-found", "No such blob in that commit's changes.");
+      return bytes(await repo.readBlob(parts[1]));
+    }
     if (method === "GET" && path === "/bundle") {
-      return heavily(caller.user, async () => {
-        const bundle = await repo.exportBundle();
-        return bundle ? bytes(bundle) : new Response(null, { status: 204 });
+      // The whole repository as a git bundle: its refs, then the pack a clone gets, made as it's sent.
+      return sentAsMade(caller.user, async () => {
+        const refs = await repo.refs();
+        if (!refs.length) return new Response(null, { status: 204 });
+        const plan = await objectsToSend(repo, this.#objects, refs.map(([oid]) => oid), []);
+        const pack = packOf(repo, this.#objects, plan, false).stream.getReader();
+        const head = new TextEncoder().encode(`# v2 git bundle\n${refs.map(([oid, ref]) => `${oid} ${ref}\n`).join("")}\n`);
+        const body = new ReadableStream<Uint8Array>(
+          {
+            start: (controller) => controller.enqueue(head),
+            pull: async (controller) => {
+              const { done, value } = await pack.read();
+              if (done) controller.close();
+              else controller.enqueue(value);
+            },
+            cancel: (reason) => pack.cancel(reason),
+          },
+          { highWaterMark: 0 },
+        );
+        return new Response(body, { headers: { "content-type": "application/octet-stream", "cache-control": "no-store" } });
       });
     }
     if (path === "/name") {
@@ -334,6 +465,8 @@ export class Repo extends DurableObject<Env> {
     if (method === "POST" && path === "/branch") {
       const { name, from } = (await request.json()) as { name?: unknown; from?: unknown };
       if (typeof name !== "string" || typeof from !== "string" || !OID.test(from)) return error(400, "bad-request", "Send { name, from }.");
+      // From a commit a ref reaches: a deleted branch isn't made again by its id.
+      if (!(await this.#reach.reached(repo, from, turn))) return error(404, "not-found", "No such commit on any branch or tag.");
       await repo.createBranch(name, from);
       return json({ ok: true }, 201);
     }

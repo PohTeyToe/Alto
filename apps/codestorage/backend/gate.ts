@@ -8,7 +8,10 @@
 // its turn (within HEAVY.bodyMs, and never HEAVY.idleMs without a byte), in one of a few places for pushes in hand
 // (Slots: their bodies are what's held meanwhile). One person has one push in hand at a time (the rest of theirs
 // wait for it), and only a few of anyone's requests wait at once, so one person's slow pushes fill neither the places
-// nor the queue for everyone else.
+// nor the queue for everyone else. An answer made as it's sent (a clone's pack) is planned in a turn, then sent from
+// one of a few places for answers (`sending`), outside any turn, so a client that reads slowly holds up no one. A
+// fetch's negotiation is a few KB and is read before any turn; one far past that needs one of a few places
+// (`negotiations`) to be read on.
 //
 // Nothing here relies on its holder letting go: a request whose LiveWorker is aborted (its file deleted, or restarted
 // near its subrequest cap) never runs another line, its `finally` included. So each turn and each place is a lease,
@@ -30,7 +33,23 @@ export const HEAVY = {
   /** How long a push's body may take to arrive, and how long it may go without a byte. */
   bodyMs: 120_000,
   idleMs: 10_000,
+  /** Answers sent as they're made at once, one person's, and how long one may go unread before it's cut off. */
+  streams: 4,
+  streamsPerUser: 2,
+  streamIdleMs: 30_000,
+  /**
+   * A fetch's negotiation past `negotiationSmall` bytes (git's are a few KB a round; it may be up to 8 MB) is held in one
+   * of `negotiations` places, `negotiationsPerUser` a person's; without one it's refused busy at once. A negotiation
+   * may take `negotiationMs` to arrive, so two people sending slowly hold the places for that long at most.
+   */
+  negotiationSmall: 64 * 1024,
+  negotiations: 2,
+  negotiationsPerUser: 1,
+  negotiationMs: 10_000,
 };
+
+/** A place held: gives it back; `renew()` starts its lease again. */
+export type Place = (() => void) & { renew(): void };
 
 const POLL_MS = 25;
 /** A waiter not seen looking again for this long has stopped (a request's CPU can hold every other off for 5 s). */
@@ -137,17 +156,22 @@ export class Slots {
   }
 
   /** A place for `user` now, if one may be had. */
-  #grab(user: string): (() => void) | undefined {
+  #grab(user: string): Place | undefined {
     this.#prune();
     const { most, perUser, leaseMs } = this.limits();
     if (this.#held.size >= most || [...this.#held].filter((l) => l.user === user).length >= perUser) return undefined;
     const lease = { user, until: this.clock.now() + leaseMs };
     this.#held.add(lease);
-    return () => void this.#held.delete(lease);
+    return Object.assign(() => void this.#held.delete(lease), { renew: () => void (lease.until = this.clock.now() + this.limits().leaseMs) });
   }
 
-  /** A place for `user`, and a function that gives it back; undefined if none comes in time. */
-  async take(user: string): Promise<(() => void) | undefined> {
+  /** A place for `user` now, without waiting for one; undefined if there's none. */
+  now(user: string): Place | undefined {
+    return this.#grab(user);
+  }
+
+  /** A place for `user`, a function that gives it back (and renews its lease); undefined if none comes in time. */
+  async take(user: string): Promise<Place | undefined> {
     const now = this.#grab(user);
     if (now) return now;
     const { waitMs, waitingPerUser } = this.limits();
@@ -180,5 +204,47 @@ export const pushes = new Slots(() => ({
   waitingPerUser: HEAVY.queuePerUser,
 }));
 
+/**
+ * The isolate's places for answers being sent as they're made (a clone's pack): each holds what was planned for it
+ * (some 30 bytes an object, fetch.ts) and a few parts, and its lease is renewed each time its client reads.
+ */
+export const sending = new Slots(() => ({
+  most: HEAVY.streams,
+  perUser: HEAVY.streamsPerUser,
+  leaseMs: HEAVY.streamIdleMs,
+  waitMs: HEAVY.waitMs,
+  waitingPerUser: HEAVY.queuePerUser,
+}));
+
+/**
+ * The isolate's places for fetches' negotiations past HEAVY.negotiationSmall bytes, taken as the body passes it (never
+ * waited for), and held until the answer is planned: so they hold at most a few times 8 MB at once.
+ */
+export const negotiations = new Slots(() => ({
+  most: HEAVY.negotiations,
+  perUser: HEAVY.negotiationsPerUser,
+  leaseMs: HEAVY.negotiationMs + 2 * HEAVY.waitMs + HEAVY.leaseMs,
+  waitMs: 0,
+  waitingPerUser: 0,
+}));
+
 /** What a request that didn't get its turn is told. */
 export const BUSY = "CodeStorage is busy with another push or clone here: try again in a moment.";
+
+/** No turn came in time. */
+export class NoTurn extends Error {
+  constructor() {
+    super(BUSY);
+  }
+}
+
+/** `fn` in `user`'s turn at the gate; NoTurn if none comes in time. */
+export async function inTurn<T>(user: string, fn: () => Promise<T>): Promise<T> {
+  const release = await heavy.enter(user);
+  if (!release) throw new NoTurn();
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
+}
