@@ -1713,13 +1713,28 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   #stopFacet() {
+    this.#endFacet("deleted");
+    this.#facetHash = undefined;
+  }
+
+  /** Ends the running facet, and the streams it answered (#cutStreams). */
+  #endFacet(reason: string) {
     try {
-      this.ctx.facets.abort("app", new Error("deleted"));
+      this.ctx.facets.abort("app", new Error(reason));
     } catch {
       // Not running.
     }
     this.#attached = false;
-    this.#facetHash = undefined;
+    this.#cutStreams();
+  }
+
+  /**
+   * Ends every stream a facet answered (#track), when that facet is gone, so their clients reconnect to the next one
+   * and resume from their cursors. The abort alone leaves them open: on Cloudflare an MCP event stream outlived its
+   * facet's upgrade by minutes, the old build still beating, while the new one handled the file's changes.
+   */
+  #cutStreams() {
+    for (const cut of [...this.#open]) cut();
   }
 
   async #info(meta: Meta, user: string) {
@@ -2012,13 +2027,11 @@ export class AppRunner extends DurableObject<Env> {
     const running = this.#running()!;
     const meta = this.#meta()!;
     if (this.#facetHash && this.#facetHash !== running.bundleHash) {
-      this.ctx.facets.abort("app", new Error("upgraded"));
-      this.#attached = false;
+      this.#endFacet("upgraded");
     } else if (this.#attached && this.#budget.restartDue(this.#busy)) {
       // Near or over its subrequest cap: a new facet, which ends the streams the old one was charging.
       log("facet-restarted", { app: meta.app, calls: this.#budget.calls });
-      this.ctx.facets.abort("app", new Error("The LiveWorker restarted; try again."));
-      this.#attached = false;
+      this.#endFacet("The LiveWorker restarted; try again.");
     }
     this.#facetHash = running.bundleHash;
     const facet = this.ctx.facets.get("app", async () => {
@@ -2119,6 +2132,7 @@ export class AppRunner extends DurableObject<Env> {
         // (runtime.ts FACET_UNATTACHED): it is attached, and the call made once more.
         if (!again && isUnattached(e)) {
           this.#attached = false;
+          this.#cutStreams();
           continue;
         }
         this.#budget.failed(e, which);
@@ -2488,6 +2502,8 @@ export class AppRunner extends DurableObject<Env> {
 
   /** Each person's open streams (SSE answers from the app), to end when their access ends. */
   #streams = new Map<string, Set<() => void>>();
+  /** Every open stream, a signed URL's too, to end when the facet that answered it does (#cutStreams). */
+  #open = new Set<() => void>();
 
   /**
    * An event stream answer, tracked under `keys` (its person; an agent's also under grant:<id>) so #closeConnections
@@ -2497,6 +2513,7 @@ export class AppRunner extends DurableObject<Env> {
   #track(keys: string[], res: Response, until?: number): Response {
     let sets: (readonly [string, Set<() => void>])[] = [];
     const made = endable(res, until, () => {
+      this.#open.delete(made!.cut);
       for (const [k, set] of sets) {
         set.delete(made!.cut);
         if (!set.size) this.#streams.delete(k);
@@ -2509,6 +2526,7 @@ export class AppRunner extends DurableObject<Env> {
       return [k, set] as const;
     });
     for (const [, set] of sets) set.add(made.cut);
+    this.#open.add(made.cut);
     return made.res;
   }
 
