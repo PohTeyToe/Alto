@@ -38,7 +38,7 @@
 // react-shim, so a hook inside the resource below runs as tap's.
 import { resource } from "@assistant-ui/tap";
 import { useEffect } from "react";
-import { statewireFile, type AppOSAuth, type FileEvents } from "appos-statewire/server";
+import { statewireFile, type AppOSClaims, type FileEvents } from "appos-statewire/server";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useMcpEvent, useMcpServer, waitForEvents } from "statewire/mcp";
 import { tool } from "toolport";
@@ -79,8 +79,8 @@ export function untilOf(when: string, now = Date.now()): number | undefined {
   return rel ? now + Number(rel[1]) * UNIT[rel[2] as keyof typeof UNIT] : sinceOf(when, now);
 }
 
-const canTriage = (caller: AppOSAuth) => caller.roles.includes("owner") || caller.roles.includes("editor");
-const callerOf = (ctx: StatewireHost.Ctx) => ctx.caller.auth as AppOSAuth;
+const canTriage = (claims: AppOSClaims) => claims.roles.includes("owner") || claims.roles.includes("editor");
+const claimsOf = (ctx: StatewireHost.Ctx) => ctx.caller.claims as AppOSClaims;
 
 /** An item as list answers it and `posted` carries it (items.ts Listed). */
 const ITEM = {
@@ -121,7 +121,7 @@ const HarvestHost = resource((file: HarvestFile) => {
   const commands = useStatewireCommands({
     /** A new item, its card and where it came from (repo, commit, run, cwd) the caller's word. Answers its id. */
     post(text: string, card?: string, origin?: Record<string, unknown>) {
-      if (!canTriage(callerOf(this))) throw new StatewireReject("Only the file's owner and editors post here.", { code: "forbidden" });
+      if (!canTriage(claimsOf(this))) throw new StatewireReject("Only the file's owner and editors post here.", { code: "forbidden" });
       if (typeof text !== "string" || !text.trim()) throw new StatewireReject("Send some text.", { code: "empty" });
       if (new TextEncoder().encode(text).byteLength > MAX_BYTES) throw new StatewireReject("An item is at most 1 MB.", { code: "too-big" });
       const key = typeof card === "string" ? card.trim() : card;
@@ -131,7 +131,7 @@ const HarvestHost = resource((file: HarvestFile) => {
     },
     /** An agent's triage: the status, why, where it happened, and for snoozed when it comes back (ms; items.ts parseMark). */
     mark(id: string, status: string, note?: string, links?: string[], until?: number) {
-      if (!canTriage(callerOf(this))) throw new StatewireReject("Only the file's owner and editors triage.", { code: "forbidden" });
+      if (!canTriage(claimsOf(this))) throw new StatewireReject("Only the file's owner and editors triage.", { code: "forbidden" });
       const mark = parseMark({ status, note, ...(links !== undefined && { links }), ...(until !== undefined && { until }) });
       if ("error" in mark) throw new StatewireReject(mark.error, { code: "bad-mark" });
       if (typeof id !== "string" || !file.mark(id, mark, this.caller)) throw new StatewireReject("No such item.", { code: "not-found" });
