@@ -54,7 +54,7 @@ import { fileEvents, type FileEvents } from "appos-statewire/server";
 import { blueprintsHost, callerNow, eventOf } from "./mcp";
 import { Refusal, STATUSES, Store, byOf, ruleText, seenOf, titleOf, type Change, type Proposal, type Status } from "./store";
 import { unified } from "./diff";
-import { Reviews, UNWRITTEN, principleKey } from "./reviews";
+import { Reviews, UNWRITTEN, lineOf, principleKey } from "./reviews";
 
 interface Env {
   appos: {
@@ -331,11 +331,12 @@ export class Blueprints extends DurableObject<Env> {
 
   /**
    * What a miss can name: the philosophy's principles as it is now (or the pending proposal the review read, before its
-   * first version), then the ones the review's hunches named or, unwritten, rest on.
+   * first version), then the names the review's hunches used that open none of them.
    */
   #principles(blueprint: string, proposal: number | undefined, used: string[]): string[] {
-    const out = this.#reviews.principles(blueprint, proposal);
-    for (const p of used) if (!out.some((q) => principleKey(q) === principleKey(p))) out.push(p);
+    const lines = this.#reviews.principles(blueprint, proposal);
+    const out = [...lines];
+    for (const p of used) if (!lineOf(p, lines) && !out.some((q) => principleKey(q) === principleKey(p))) out.push(p);
     return out;
   }
 
