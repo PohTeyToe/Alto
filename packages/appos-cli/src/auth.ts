@@ -12,13 +12,38 @@
  * renewal from ending a login it shouldn't.
  *
  * A local development board (`board dev-server`) takes no sign-in: the entry names the member to act as.
+ *
+ * One module for every CLI that signs in with an appOS host: this one, the harvest CLI (apps/harvest/cli) and the Board
+ * CLI (assistant-ui/board packages/cli, whose copy its `pnpm sync:appos` makes from here). Change it here. It needs
+ * nothing of its CLI but config.ts's folder, its JSON files and a board's entry (`configDir`, `readJson`, `writeJson`,
+ * `BoardEntry`).
  */
 import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { cli, defaultCredentialsFile } from "aui-auth/cli";
-import { cachedToken, hostIssuer, saveHostIssuer, saveToken, type BoardEntry } from "./config.ts";
+import { configDir, readJson, writeJson, type BoardEntry } from "./config.ts";
 
 const REFRESH_BEFORE_MS = 5 * 60_000;
 const CLI_PATH = "/api/cloud/cli/";
+
+type Token = { token: string; expiresAt: number };
+const tokensFile = () => join(configDir(), "tokens.json");
+export const cachedToken = (url: string): Token | undefined => readJson<Record<string, Token>>(tokensFile(), {})[url];
+export function saveToken(url: string, token: Token | undefined): void {
+  const all = readJson<Record<string, Token>>(tokensFile(), {});
+  if (token) all[url] = token;
+  else delete all[url];
+  writeJson(tokensFile(), all);
+}
+
+const hostsFile = () => join(configDir(), "hosts.json");
+export const hostIssuer = (host: string): string | undefined => readJson<Record<string, { issuer: string }>>(hostsFile(), {})[host]?.issuer;
+export function saveHostIssuer(host: string, issuer: string): void {
+  const all = readJson<Record<string, { issuer: string }>>(hostsFile(), {});
+  if (all[host]?.issuer === issuer) return;
+  all[host] = { issuer };
+  writeJson(hostsFile(), all);
+}
 
 export const isLoopback = (url: string) => {
   const host = new URL(url).hostname;
