@@ -36,6 +36,14 @@ label. A host can serve the app a LiveWorker whose `/source` answers a signed
 source URL (nomOS does: its release's design scenes, pins as threads to nom).
 Typed URLs and file links (`/a/<did>/<name>#d=<base64url URL>`) work too.
 
+The hosted appOS is for members only for now (`APPOS_MEMBERS_ONLY` in
+`wrangler.dashboard.jsonc`, `dashboard/members-only.ts`): its page, its code
+and the signed-in cloud routes answer only the App Store's members below.
+Anyone else gets a page that offers sign-in. What programs fetch is
+unchanged: sign-in, the CLI's and hosts' routes, webhooks, signed uploads,
+bundles, agents' OAuth, files' addresses, public app folders, the CLI's
+package, and the manifest and icons. Remove the variable to open appOS up.
+
 The App Store (`src/store`) is built in, in Apps for people signed in with
 a verified email, @assistant-ui.com or one the dashboard worker's
 `STORE_EXTRA_MEMBERS` lists (comma separated), or as accounts staff

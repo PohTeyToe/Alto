@@ -18,6 +18,7 @@ import aui from "../aui.json";
 import { csp } from "./csp";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath } from "./store";
+import { isProgramFile, refusal } from "./members-only";
 import { COMMITTED_BUILD, catalogFile, feedPath, topBuild, uploadSrc, withUploads, type Feed, type Upload } from "./store-uploads";
 import { renewOnce, type RenewalStore } from "./renewal";
 import { parseGitAddress } from "../src/lib/address";
@@ -44,6 +45,8 @@ interface Env {
   APPOS_APPS_SRC?: string;
   /** More emails that see the App Store once verified, comma separated (a secret; dashboard/store.ts). */
   STORE_EXTRA_MEMBERS?: string;
+  /** Set: only App Store members load the shell or use the signed-in cloud routes (dashboard/members-only.ts). */
+  APPOS_MEMBERS_ONLY?: string;
   /** Dynamic client registrations (POST /oauth/register) per client IP (an IPv6 /64) per minute, before the cloud. */
   REGISTER_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
 }
@@ -191,6 +194,21 @@ async function appFile(request: Request, env: Env): Promise<Response> {
 }
 
 /**
+ * The shell's page and files. With APPOS_MEMBERS_ONLY they are for members (dashboard/members-only.ts): a file
+ * programs fetch is served to anyone, unless the path named no file and fell back to the shell's page.
+ */
+async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response> {
+  if (!env.APPOS_MEMBERS_ONLY) return appFile(request, env);
+  if (isProgramFile(new URL(request.url).pathname)) {
+    const res = await appFile(request, env);
+    if (!(res.headers.get("Content-Type") ?? "").startsWith("text/html")) return res;
+  }
+  const { session, setCookies } = await sessionOf(request, env, ctx);
+  const no = refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request));
+  return withCookies(no ?? (await appFile(request, env)), setCookies);
+}
+
+/**
  * POST /api/cloud/store/<DID>: a build for a catalog app (`curl --data-binary @<app>.swbn`). No session and no
  * cookies go along: the cloud checks the bundle's signature against the app's DID, and takes it only above the
  * newest build its committed feed lists, which goes along, and above the last upload.
@@ -248,6 +266,9 @@ async function cloud(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     return Response.json({ error: "cross-origin" }, { status: 403 });
   }
   const { session, setCookies } = await sessionOf(request, env, ctx);
+  // Bundles stay public (share links, hosts and publish scripts read them).
+  const no = env.APPOS_MEMBERS_ONLY && !url.pathname.startsWith("/api/cloud/bundles/") ? refusal(request, session, env.STORE_EXTRA_MEMBERS, false) : null;
+  if (no) return withCookies(no, setCookies);
   const headers = new Headers();
   for (const name of ["content-type", "content-length"]) {
     const v = request.headers.get(name);
@@ -388,6 +409,8 @@ async function share(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   const url = new URL(request.url);
   if (request.headers.get("origin") !== url.origin) return Response.json({ error: "cross-origin" }, { status: 403 });
   const { session, setCookies } = await sessionOf(request, env, ctx);
+  const no = env.APPOS_MEMBERS_ONLY ? refusal(request, session, env.STORE_EXTRA_MEMBERS, false) : null;
+  if (no) return withCookies(no, setCookies);
   const headers = new Headers();
   for (const name of ["content-type", "content-length", "upgrade", "connection", "sec-websocket-key", "sec-websocket-version", "sec-websocket-protocol", "sec-websocket-extensions"]) {
     const v = request.headers.get(name);
@@ -597,7 +620,7 @@ export default {
         headers: { "Content-Type": "text/plain; charset=utf-8" },
       });
     } else {
-      res = await appFile(request, env);
+      res = await shellFile(request, env, ctx);
     }
     const out = new Response(res.body, res);
     const h = out.headers;

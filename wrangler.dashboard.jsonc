@@ -18,7 +18,8 @@
   // Sign-in through assistant-ui accounts (aui-auth, client "appos"; see
   // aui.json), and /api/cloud/* to the cloud worker's ShellEntry.
   "compatibility_flags": ["nodejs_compat"],
-  "vars": { "AUI_ENV": "production" },
+  // APPOS_MEMBERS_ONLY: only App Store members load the shell (dashboard/members-only.ts). Remove it to open appOS up.
+  "vars": { "AUI_ENV": "production", "APPOS_MEMBERS_ONLY": "1" },
   // CLOUD_APP: /api/cloud/app/*, what apps send through their backend handle.
   "services": [
     { "binding": "CLOUD", "service": "appos-cloud", "entrypoint": "ShellEntry" },

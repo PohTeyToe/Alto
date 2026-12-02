@@ -112,12 +112,13 @@ jobs:
             for i in 1 2 3 4 5 6; do
               code=$(curl -s -o /dev/null -w '%{http_code}' "$1" || true)
               echo "$1 -> $code"
-              [ "$code" = 200 ] && return 0
+              [ "$code" = "${2:-200}" ] && return 0
               sleep 10
             done
             return 1
           }
-          check https://appos.assistant-ui.workers.dev/
+          # appOS is for members only for now (dashboard/members-only.ts): signed out, the page asks for sign-in.
+          check https://appos.assistant-ui.workers.dev/ 401
           check https://appos.assistant-ui.workers.dev/appos-cli.json
           check https://ci-smoke.apps.auiusercontent.com/__appos/boot.html
           # The cloud's AppEntry, through the dashboard's binding (what the
