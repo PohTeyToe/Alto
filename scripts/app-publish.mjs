@@ -89,4 +89,4 @@ node([join(repo, "node_modules/vite/bin/vite.js"), "build", "--config", join(app
 node([join(repo, "scripts/appos.mjs"), "publish", app, "--key", key, "--out", out, "--feed", "updates.json", "--no-build"]);
 // A stable name for install links.
 copyFileSync(join(out, `${name}-${version}-${build}.swbn`), join(out, `${name}.swbn`));
-console.log(`\n${title} ${version} → ${out}\nInstall: https://appos.assistant-ui.workers.dev/?install=/apps/${name}/${name}.swbn`);
+console.log(`\n${title} ${version} → ${out}\nInstall: https://app-os.assistant-ui.workers.dev/?install=/apps/${name}/${name}.swbn`);

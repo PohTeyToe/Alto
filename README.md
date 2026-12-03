@@ -281,7 +281,7 @@ is a local file, Riff's server engine runs in the page, AI and voice come
 from the shell. `pnpm riff:publish` signs a dev build (did:key,
 `~/.config/appos/keys/riff.pem`) into `~/.appos/docs-feed/riff`, which the
 local feed server (`pnpm docs:serve`) serves on the tailnet. Install link:
-`https://appos.assistant-ui.workers.dev/?install=https://mac-mini.taile68139.ts.net:10061/riff/riff.swbn`.
+`https://app-os.assistant-ui.workers.dev/?install=https://mac-mini.taile68139.ts.net:10061/riff/riff.swbn`.
 `pnpm riff:publish --release` signs a release into `public/apps/riff/`, the
 App Store's copy: commit it and push to main. Store installs update from
 `https://appos.assistant-ui.workers.dev/apps/riff/updates.json` (members
@@ -303,7 +303,7 @@ each file is one document, kept in the app origin's IndexedDB under the
 live file id, titled by its first H1. New makes a file; Import or a dropped .md
 fills an empty one, else opens as a new file; Copy link moves the document
 to the cloud, shared by link, and copies its short link.
-Install: `https://appos.assistant-ui.workers.dev/?install=/apps/markdown/markdown.swbn`.
+Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/markdown/markdown.swbn`.
 Release: `pnpm markdown:publish` signs the next build into
 `public/apps/markdown/` with `~/.config/appos/keys/appos-markdown.pem`
 (nomOS secret `APPOS_MARKDOWN_KEY`); commit and push.
@@ -376,7 +376,7 @@ in 1 MB parts (`backend/sqlfs.ts`), written through isomorphic-git
   on this device (IndexedDB, `src/store.ts`) and offers Move to server: a new
   file on the server takes in its history (a bundle, uploaded in parts), name
   and draft, and the old file empties.
-- Install: `https://appos.assistant-ui.workers.dev/?install=/apps/codestorage/codestorage.swbn`.
+- Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/codestorage/codestorage.swbn`.
   Release: `pnpm codestorage:publish` signs the next build into
   `public/apps/codestorage/` with `~/.config/appos/keys/appos-codestorage.pem`
   (nomOS secret `APPOS_CODESTORAGE_KEY`); commit and push.
@@ -411,8 +411,8 @@ share needs a sign-in. Tests: `tests/unit/share.test.ts`,
 The docs are their own signed appOS app, `apps/docs` (did:web:simonfarshid.com:apps:docs,
 `https://simonfarshid.com/apps/docs/did.json`). The dashboard has no docs of
 its own. Install it from
-`https://appos.assistant-ui.workers.dev/?install=/apps/docs/docs.swbn`, or
-the share link `https://appos.assistant-ui.workers.dev/a/did:web:simonfarshid.com:apps:docs`
+`https://app-os.assistant-ui.workers.dev/?install=/apps/docs/docs.swbn`, or
+the share link `https://app-os.assistant-ui.workers.dev/a/did:web:simonfarshid.com:apps:docs`
 (found through the DID document's `AppOSUpdates` service). Installed copies
 update from `https://appos.assistant-ui.workers.dev/apps/docs/updates.json`
 like any app.

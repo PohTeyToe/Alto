@@ -74,7 +74,7 @@ function publishOnce() {
   node([join(repo, "scripts/appos.mjs"), "publish", app, "--key", key, "--out", out, "--feed", "updates.json", "--no-build"]);
   // A stable name for install links and dropping on appOS.
   copyFileSync(join(out, `riff-${version}-${build}.swbn`), join(out, "riff.swbn"));
-  console.log(`\nRiff ${version} (build ${build}) → ${out}\nInstall: https://appos.assistant-ui.workers.dev/?install=${feedUrl.replace("updates.json", "riff.swbn")}`);
+  console.log(`\nRiff ${version} (build ${build}) → ${out}\nInstall: https://app-os.assistant-ui.workers.dev/?install=${feedUrl.replace("updates.json", "riff.swbn")}`);
   if (release) console.log("Commit public/apps/riff and push to main; CI deploys it.");
 }
 

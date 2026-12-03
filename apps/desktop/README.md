@@ -15,7 +15,7 @@ APPOS_URL=http://localhost:10141 pnpm desktop:dev   # any dashboard
 
 `pnpm desktop:build` packages an unsigned macOS app at
 `apps/desktop/dist/mac-arm64/appOS Desktop.app`. The packaged app opens the
-deployed demo (`https://appos.assistant-ui.workers.dev`); `--url=<origin>` or
+deployed demo (`https://app-os.assistant-ui.workers.dev`); `--url=<origin>` or
 `APPOS_URL` overrides it. `pnpm desktop:smoke` starts it hidden, opens a
 terminal through the real bridge, checks the shell answers, and quits.
 

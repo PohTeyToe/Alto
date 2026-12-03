@@ -27,7 +27,7 @@ const { viewBounds } = require("./view-bounds.cjs");
 const os = require("node:os");
 const path = require("node:path");
 
-const DEMO_URL = "https://appos.assistant-ui.workers.dev";
+const DEMO_URL = "https://app-os.assistant-ui.workers.dev";
 const DEV_URL = "http://localhost:10031";
 
 function argValue(name) {
