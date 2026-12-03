@@ -313,7 +313,7 @@ test("board agent --help is its usage, the launch and the subcommands; board age
 
 test("a refusal's update command: the checkout's install script, or npm for the published package", () => {
   assert.match(updateCommand(fileURLToPath(new URL("..", import.meta.url))), /^git -C \S+ pull && pnpm -C \S+\/packages\/appos-cli\/ build$/);
-  assert.equal(updateCommand(dir), "npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/appos-cli.tgz'");
+  assert.equal(updateCommand(dir), "npm i -g --allow-remote=all 'https://app-os.assistant-ui.workers.dev/appos-cli.tgz'");
 });
 
 test("board agent --channels (AUI-455): the channel plugin and the development flag, the monitor off; not with -p; the board plugin as it was", async () => {

@@ -118,7 +118,7 @@ test("npm's global install of appos-cli updates itself; a checkout's and anythin
   assert.equal(updateCommand(dir), "appos update");
   assert.match(updateCommand(CLI_DIR), /pull && pnpm -C .+ build$/);
   assert.equal(installLine("https://appos.example"), "npm i -g --allow-remote=all 'https://appos.example/appos-cli.tgz'");
-  assert.equal(siteOf({}), "https://appos.assistant-ui.workers.dev");
+  assert.equal(siteOf({}), "https://app-os.assistant-ui.workers.dev");
   assert.equal(siteOf({ APPOS_SITE: "http://127.0.0.1:9/" }), "http://127.0.0.1:9");
 });
 

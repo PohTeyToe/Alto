@@ -71,7 +71,7 @@ export const updatesItself = (cliDir = CLI_DIR, env: NodeJS.ProcessEnv = process
 export function updateCommand(cliDir = CLI_DIR): string {
   const install = installOf(cliDir);
   if (install.kind === "checkout") return `git -C ${install.root} pull && pnpm -C ${cliDir} build`;
-  const site = (process.env.APPOS_SITE || "https://appos.assistant-ui.workers.dev").replace(/\/+$/, "");
+  const site = (process.env.APPOS_SITE || "https://app-os.assistant-ui.workers.dev").replace(/\/+$/, "");
   return install.kind === "npm" ? "appos update" : `npm i -g --allow-remote=all '${site}/appos-cli.tgz'`;
 }
 

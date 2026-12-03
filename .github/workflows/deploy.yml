@@ -121,6 +121,7 @@ jobs:
           check https://app-os.assistant-ui.workers.dev/ 401
           # The old address has no page, only what programs fetch (APPOS_PROGRAMS_ONLY).
           check https://appos.assistant-ui.workers.dev/ 404
+          check https://app-os.assistant-ui.workers.dev/appos-cli.json
           check https://appos.assistant-ui.workers.dev/appos-cli.json
           check https://ci-smoke.apps.auiusercontent.com/__appos/boot.html
           # The cloud's AppEntry, through the dashboard's binding (what the
