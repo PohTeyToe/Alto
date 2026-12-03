@@ -45,6 +45,12 @@ unchanged: sign-in, the CLI's and hosts' routes, webhooks, signed uploads,
 bundles, agents' OAuth, files' addresses, public app folders, the CLI's
 package, and the manifest and icons. Remove the variable to open appOS up.
 
+The page lives at `https://app-os.assistant-ui.workers.dev` (the `app-os`
+Worker, the same build). The old address,
+`https://appos.assistant-ui.workers.dev`, has no page (`APPOS_PROGRAMS_ONLY`):
+it answers only what programs fetch, and stays the address in app IDs,
+update feeds and the URLs the cloud makes until those move.
+
 The App Store (`src/store`) is built in, in Apps for people signed in with
 a verified email, @assistant-ui.com or one the dashboard worker's
 `STORE_EXTRA_MEMBERS` lists (comma separated), or as accounts staff

@@ -1,4 +1,5 @@
-// The public appOS demo: the dashboard at appos.<subdomain>.workers.dev.
+// appOS's dashboard Workers. This one, appos.<subdomain>.workers.dev, is the old address: no page, only what
+// programs fetch. The page lives on app-os (env "app-os" below).
 // Build with the deployed sandbox origin, then deploy: pnpm deploy:dashboard.
 {
   "name": "appos",
@@ -18,8 +19,9 @@
   // Sign-in through assistant-ui accounts (aui-auth, client "appos"; see
   // aui.json), and /api/cloud/* to the cloud worker's ShellEntry.
   "compatibility_flags": ["nodejs_compat"],
-  // APPOS_MEMBERS_ONLY: only App Store members load the shell (dashboard/members-only.ts). Remove it to open appOS up.
-  "vars": { "AUI_ENV": "production", "APPOS_MEMBERS_ONLY": "1" },
+  // APPOS_PROGRAMS_ONLY: no page and no signed-in cloud routes here, for anyone (dashboard/worker.ts): CLIs, hosts,
+  // webhooks, agents and app files only. APPOS_MEMBERS_ONLY: a CLI's sign-in must be a member's (dashboard/members-only.ts).
+  "vars": { "AUI_ENV": "production", "APPOS_MEMBERS_ONLY": "1", "APPOS_PROGRAMS_ONLY": "1" },
   // CLOUD_APP: /api/cloud/app/*, what apps send through their backend handle.
   "services": [
     { "binding": "CLOUD", "service": "appos-cloud", "entrypoint": "ShellEntry" },
