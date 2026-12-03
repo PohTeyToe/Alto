@@ -136,7 +136,7 @@ export interface Env {
   APPOS_ENV: string;
   /** The accounts origin whose access tokens the shell presents. */
   AUI_ISSUER: string;
-  /** The dashboard's resource, urn:aui:<client id>. */
+  /** The dashboards' resources (space-separated): each one's origin client id. */
   AUI_AUDIENCE: string;
   /**
    * Tests only: every public fetch the cloud makes (DID documents, update
@@ -3876,7 +3876,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (!auth?.startsWith("Bearer ")) return undefined;
     // This host's auth adapter (cloud/auth.ts): assistant-ui accounts.
     // Shared between requests, safely (cloud/auth.ts, sharedVerify): this request is kept alive until its verify is done.
-    verifyShared ??= sharedVerify(() => accountsAuth({ issuer: this.env.AUI_ISSUER, audience: this.env.AUI_AUDIENCE }), (error) => log("verify-retry", { error }));
+    verifyShared ??= sharedVerify(() => accountsAuth({ issuer: this.env.AUI_ISSUER, audience: this.env.AUI_AUDIENCE.split(/\s+/).filter(Boolean) }), (error) => log("verify-retry", { error }));
     const p = await verifyShared(auth.slice(7), (promise) => this.ctx.waitUntil(promise));
     // Members only (dashboard/members-only.ts): the dashboard names the extra members on a CLI's requests, whose
     // sign-in only the cloud verifies. Only the dashboard's binding reaches this entrypoint, with headers it wrote.

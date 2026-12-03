@@ -44,7 +44,7 @@ export interface AuthAdapter {
 }
 
 /** assistant-ui accounts: access tokens for this host's audience, verified against accounts' key set. */
-export function accountsAuth(config: { issuer: string; audience: string }): AuthAdapter {
+export function accountsAuth(config: { issuer: string; audience: string | string[] }): AuthAdapter {
   const verifier = createVerifier(config);
   return {
     async verify(token) {

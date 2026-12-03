@@ -27,11 +27,13 @@
     "APPOS_ENV": "production",
     "AUI_ISSUER": "https://accounts.assistant-ui.com",
     // The dashboard's origin client: its tokens name its origin as audience
-    // (docs/backend.md, "Sign-in").
-    "AUI_AUDIENCE": "https://appos.assistant-ui.workers.dev",
+    // (docs/backend.md, "Sign-in"). Two while appOS's page moves to app-os (AUI-602): the page signs in there, and
+    // CLIs and hosts still sign in at the old address.
+    "AUI_AUDIENCE": "https://appos.assistant-ui.workers.dev https://app-os.assistant-ui.workers.dev",
     // The only page that may send app backend requests (an app's handle,
     // relayed by the shell). App origins have no path to AppEntry.
-    "APPOS_SHELL_ORIGINS": "https://appos.assistant-ui.workers.dev",
+    // The first is the address the cloud writes into the URLs it makes (files' addresses, webhooks, CLI URLs).
+    "APPOS_SHELL_ORIGINS": "https://appos.assistant-ui.workers.dev https://app-os.assistant-ui.workers.dev",
     "APPOS_STORE_ORIGIN": "https://appos.assistant-ui.workers.dev"
   },
   // Store-only app folders (feeds, bundles) are read through the dashboard's StoreFiles entrypoint.
