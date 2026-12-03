@@ -43,9 +43,14 @@ export function isStorePath(pathname: string) {
  * outside collaborators can be members.
  */
 export function isStoreMember(session: Session, extraMembers = ""): boolean {
-  if (session.staff) return true;
-  if (session.principal.claims.email_verified !== true) return false;
-  const email = session.user.email?.trim().toLowerCase() ?? "";
+  return isMember({ staff: session.staff, email: session.user.email, emailVerified: session.principal.claims.email_verified === true }, extraMembers);
+}
+
+/** The same rule from a verified token's claims (the cloud checks a CLI's sign-in with it: cloud/auth.ts). */
+export function isMember(who: { staff: boolean; email: string | null | undefined; emailVerified: boolean }, extraMembers = ""): boolean {
+  if (who.staff) return true;
+  if (!who.emailVerified) return false;
+  const email = who.email?.trim().toLowerCase() ?? "";
   const at = email.lastIndexOf("@");
   if (at <= 0) return false;
   return (

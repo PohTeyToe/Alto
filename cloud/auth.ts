@@ -11,6 +11,7 @@ import { parseDid } from "../src/lib/swbn/identity";
 import { fromBase64, toBase64Url } from "../src/lib/swbn/keys";
 import { cleanImage, cleanName } from "./token";
 import { handleFrom } from "./handles";
+import { isMember } from "../dashboard/store";
 
 /** A person as a host knows them: an opaque id, and what to show. Never an email. */
 export interface Person {
@@ -19,7 +20,18 @@ export interface Person {
   image?: string;
   /** The handle to claim on their first sign-in (cloud/handles.ts): the email's local part made URL-safe, never the email. */
   handle?: string;
+  /**
+   * Whether they are an App Store member (dashboard/store.ts), given the extra members' emails. Only accounts'
+   * sign-ins say; the email stays in here.
+   */
+  member?(extraMembers: string): boolean;
 }
+
+/** On a CLI's request while appOS is for members only: the extra members' emails (the dashboard's STORE_EXTRA_MEMBERS). */
+export const MEMBERS_ONLY = "x-appos-members-only";
+
+/** The sign-in is good, but appOS is for members only and this person isn't one (dashboard/members-only.ts): a 403. */
+export class NotAMember extends Error {}
 
 export interface AuthAdapter {
   /** The person an access token names, or null for a token that isn't good here. */
@@ -43,6 +55,7 @@ export function accountsAuth(config: { issuer: string; audience: string }): Auth
         ...(cleanName(p.name) ? { name: cleanName(p.name) } : {}),
         ...(cleanImage(p.picture) ? { image: cleanImage(p.picture) } : {}),
         ...(p.email ? { handle: handleFrom(p.email) } : {}),
+        member: (extraMembers) => isMember({ staff: p.staff, email: p.email, emailVerified: p.claims.email_verified === true }, extraMembers),
       };
     },
   };

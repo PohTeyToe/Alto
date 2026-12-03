@@ -24,6 +24,7 @@ import { renewOnce, type RenewalStore } from "./renewal";
 import { parseGitAddress } from "../src/lib/address";
 import { parseResourcePath } from "../cloud/oauth";
 import { OAUTH_FRONT, ipKey } from "../cloud/oauth-routes";
+import { MEMBERS_ONLY } from "../cloud/auth";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -324,7 +325,13 @@ async function hook(request: Request, env: Env): Promise<Response> {
  *     sit under it. The DID in the path only says which token to ask for;
  *     the token decides which app is reached. Without a bearer: 401. The open
  *     web reaches a file at its address instead (gitAddress).
+ *
+ * With APPOS_MEMBERS_ONLY the cloud answers a sign-in that isn't a member's with 403 not-a-member, so no new app
+ * token is made for one (an app token lasts an hour).
  */
+/** For the cloud, on a CLI's sign-in: with APPOS_MEMBERS_ONLY it lets only members through (cloud/auth.ts MEMBERS_ONLY). */
+const membersOnly = (env: Env): Record<string, string> => (env.APPOS_MEMBERS_ONLY ? { [MEMBERS_ONLY]: env.STORE_EXTRA_MEMBERS ?? "" } : {});
+
 async function cli(request: Request, env: Env): Promise<Response> {
   const noStore = { "Cache-Control": "no-store" };
   const url = new URL(request.url);
@@ -346,7 +353,7 @@ async function cli(request: Request, env: Env): Promise<Response> {
   // ("File paths") and their workspace (cloud/workspace.ts): the owner's accounts token, as on the token route.
   if (/^\/api\/cloud\/cli\/(relay|drive|path|workspace)(\/|$)/.test(url.pathname)) {
     if (!auth?.startsWith("Bearer ")) return Response.json({ error: "signed-out", message: "Send the device login's access token as a bearer." }, { status: 401, headers: noStore });
-    const headers = new Headers({ Authorization: auth });
+    const headers = new Headers({ Authorization: auth, ...membersOnly(env) });
     const type = h.get("content-type");
     if (type) headers.set("content-type", type);
     return env.CLOUD.fetch(new Request(url, { method: request.method, headers, body: write ? request.body : undefined }));
@@ -356,7 +363,7 @@ async function cli(request: Request, env: Env): Promise<Response> {
   if (!auth?.startsWith("Bearer ")) {
     return Response.json({ error: "signed-out", message: "Send the device login's access token as a bearer." }, { status: 401, headers: noStore });
   }
-  const headers = new Headers({ Authorization: auth });
+  const headers = new Headers({ Authorization: auth, ...membersOnly(env) });
   for (const name of ["content-type", "content-length"]) {
     const v = h.get(name);
     if (v) headers.set(name, v);

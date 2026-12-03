@@ -26,7 +26,7 @@
 //   LiveFile    one per live file: no owner, the link is the key; text + live sync (livefile.ts)
 //   FileQuota   one per client IP: how many live files it made lately (livefile.ts)
 import { DurableObject, WorkerEntrypoint, type DurableObjectState, type FacetStub } from "cloudflare:workers";
-import { SignInUnavailable, accountsAuth, sharedVerify } from "./auth";
+import { MEMBERS_ONLY, NotAMember, SignInUnavailable, accountsAuth, sharedVerify } from "./auth";
 import { fetchDidDocument } from "../sandbox/api";
 import {
   checkIdentity,
@@ -3878,6 +3878,10 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // Shared between requests, safely (cloud/auth.ts, sharedVerify): this request is kept alive until its verify is done.
     verifyShared ??= sharedVerify(() => accountsAuth({ issuer: this.env.AUI_ISSUER, audience: this.env.AUI_AUDIENCE }), (error) => log("verify-retry", { error }));
     const p = await verifyShared(auth.slice(7), (promise) => this.ctx.waitUntil(promise));
+    // Members only (dashboard/members-only.ts): the dashboard names the extra members on a CLI's requests, whose
+    // sign-in only the cloud verifies. Only the dashboard's binding reaches this entrypoint, with headers it wrote.
+    const members = request.headers.get(MEMBERS_ONLY);
+    if (p && members !== null && !p.member?.(members)) throw new NotAMember();
     return p ? { sub: p.id, name: p.name, image: p.image, handle: p.handle } : undefined;
   }
 
@@ -4012,6 +4016,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       return await this.#route(request);
     } catch (e) {
       // Never a bare 500 to the shell: JSON it can read, and retry.
+      if (e instanceof NotAMember) return fail("not-a-member", "appOS is private for now, and this account has no access.", 403);
       if (e instanceof SignInUnavailable) {
         log("sign-in-unavailable", { error: e.message.slice(0, 200) });
         return fail("sign-in-unavailable", "appOS couldn't check your sign-in just now. Try again.", 503);
