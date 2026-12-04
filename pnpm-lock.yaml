@@ -51,8 +51,8 @@ importers:
         specifier: 8.5.3
         version: 8.5.3(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       statewire:
-        specifier: 0.33.0
-        version: 0.33.0(@modelcontextprotocol/server@2.4.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.0)
+        specifier: 0.33.1
+        version: 0.33.1(@modelcontextprotocol/server@2.4.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.0)
       wbn:
         specifier: 0.0.10
         version: 0.0.10
@@ -148,8 +148,8 @@ importers:
         specifier: 19.3.1
         version: 19.3.1
       statewire:
-        specifier: 0.33.0
-        version: 0.33.0(@modelcontextprotocol/server@2.4.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.0)
+        specifier: 0.33.1
+        version: 0.33.1(@modelcontextprotocol/server@2.4.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.0)
       toolport:
         specifier: 0.2.0
         version: 0.2.0
@@ -182,8 +182,8 @@ importers:
         specifier: 19.3.1
         version: 19.3.1
       statewire:
-        specifier: 0.33.0
-        version: 0.33.0(@modelcontextprotocol/server@2.4.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.0)
+        specifier: 0.33.1
+        version: 0.33.1(@modelcontextprotocol/server@2.4.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.0)
       toolport:
         specifier: 0.2.0
         version: 0.2.0
@@ -216,8 +216,8 @@ importers:
         specifier: 19.3.1
         version: 19.3.1
       statewire:
-        specifier: 0.33.0
-        version: 0.33.0(@modelcontextprotocol/server@2.4.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.0)
+        specifier: 0.33.1
+        version: 0.33.1(@modelcontextprotocol/server@2.4.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.0)
       toolport:
         specifier: 0.2.0
         version: 0.2.0
@@ -358,8 +358,8 @@ importers:
         specifier: workspace:*
         version: link:../appos-client
       statewire:
-        specifier: 0.33.0
-        version: 0.33.0(@modelcontextprotocol/server@2.4.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.0)
+        specifier: 0.33.1
+        version: 0.33.1(@modelcontextprotocol/server@2.4.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.0)
 
   packages/appos-ui:
     dependencies:
@@ -3061,8 +3061,8 @@ packages:
     resolution: {integrity: sha512-J7ZjMvHd9O1fcT/5V09QWaaSl2BbWx3F6O08spde82Namf9UB0GxRVIPiNbVsdKkoizHiSpTodo3vp2bAy91MA==}
     engines: {node: '>=6.0.0'}
 
-  statewire@0.33.0:
-    resolution: {integrity: sha512-sewakWFc4TqlGH6SozhoujMOL9H5GiYzY4Nv71EeP0M0n/XDSOa62EHyzSus8E+jSnn7IUxmqp5//vloAT/c6A==}
+  statewire@0.33.1:
+    resolution: {integrity: sha512-5jBF1y56YmkY+0YSfpmvci4AZKDo1hyBGK3D/SiElG5uNLb0Ko8deR13xT8Fp0rjp58/e2b+k8UEmU/npeeg5Q==}
     peerDependencies:
       '@modelcontextprotocol/server': ^2.4.0
       react: ^18 || ^19
@@ -3125,6 +3125,11 @@ packages:
 
   toolport@0.2.0:
     resolution: {integrity: sha512-5yV7N9E/6eSGDXAHs6TAOAtZ/e/B1XM2MjD6bd6PeAV8ReFMS1uRJBDo96auecUPL30y1swx2EfSnoz9REAqTA==}
+    engines: {node: '>=20.19.0'}
+    hasBin: true
+
+  toolport@0.3.0:
+    resolution: {integrity: sha512-kl7hH0w8GGkd8cioKYFvyiAdkyTdqewwF0v8ajgviNLHyUodRUS8mlxBMB9ZmvlGVXEhQGZs4rF8muZktqwXqw==}
     engines: {node: '>=20.19.0'}
     hasBin: true
 
@@ -4748,7 +4753,7 @@ snapshots:
   '@statewire/cloudflare@0.9.0(@cloudflare/workers-types@5.20261127.1)(@modelcontextprotocol/server@2.4.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.0)':
     dependencies:
       '@assistant-ui/tap': 0.9.27(@types/react@19.3.3)(react@19.3.1)
-      statewire: 0.33.0(@modelcontextprotocol/server@2.4.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.0)
+      statewire: 0.33.1(@modelcontextprotocol/server@2.4.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.0)
     optionalDependencies:
       '@cloudflare/workers-types': 5.20261127.1
     transitivePeerDependencies:
@@ -5827,12 +5832,12 @@ snapshots:
 
   source-map-js@1.2.4: {}
 
-  statewire@0.33.0(@modelcontextprotocol/server@2.4.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.0):
+  statewire@0.33.1(@modelcontextprotocol/server@2.4.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.0):
     dependencies:
       '@assistant-ui/passport': 0.1.6
       '@assistant-ui/tap': 0.9.27(@types/react@19.3.3)(react@19.3.1)
       react: 19.3.1
-      toolport: 0.2.0
+      toolport: 0.3.0
     optionalDependencies:
       '@modelcontextprotocol/server': 2.4.0
       ws: 8.23.0
@@ -5874,6 +5879,11 @@ snapshots:
   to-data-view@2.0.0: {}
 
   toolport@0.2.0:
+    dependencies:
+      '@modelcontextprotocol/client': 2.4.0
+      tsx: 4.23.15
+
+  toolport@0.3.0:
     dependencies:
       '@modelcontextprotocol/client': 2.4.0
       tsx: 4.23.15

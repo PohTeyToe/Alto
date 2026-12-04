@@ -212,19 +212,29 @@ async function cloudAnswer<T>(res: Response): Promise<T> {
 }
 
 const uploaded = new Set<string>();
+// A redial while the bundle is still going up waits on that upload instead of sending it again.
+const uploading = new Map<string, Promise<void>>();
 
 /** Makes sure the cloud holds this bundle (it verifies it); uploads only if unknown. */
 export async function ensureUploaded(did: string, swbn: ArrayBuffer): Promise<string> {
   const hash = await bundleHash(swbn);
   if (uploaded.has(hash)) return hash;
-  const base = `/bundles/${encodeURIComponent(did)}`;
-  try {
-    await cloudJson(`${base}/${hash}/info`);
-  } catch (e) {
-    if (!(e instanceof CloudError) || e.code !== "not-found") throw e;
-    await cloudJson(base, { method: "POST", body: swbn, headers: { "content-type": "application/octet-stream" } });
+  const key = `${did} ${hash}`;
+  let pending = uploading.get(key);
+  if (!pending) {
+    const base = `/bundles/${encodeURIComponent(did)}`;
+    pending = (async () => {
+      try {
+        await cloudJson(`${base}/${hash}/info`);
+      } catch (e) {
+        if (!(e instanceof CloudError) || e.code !== "not-found") throw e;
+        await cloudJson(base, { method: "POST", body: swbn, headers: { "content-type": "application/octet-stream" } });
+      }
+      uploaded.add(hash);
+    })().finally(() => uploading.delete(key));
+    uploading.set(key, pending);
   }
-  uploaded.add(hash);
+  await pending;
   return hash;
 }
 

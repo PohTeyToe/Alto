@@ -299,6 +299,37 @@ describe("LiveWorkerHostClient", () => {
     expect(elsewhere.status).toBe(404);
   });
 
+  it("a redial while the bundle is going up waits on that upload: the bundle is sent once", async () => {
+    const signer = await newSigner();
+    const { swbn, did, hash } = await makeApp({ signer, version: "1.0.0", classes: ["Board"] });
+    const app = { did, bundle: swbn.slice().buffer as ArrayBuffer };
+    const host = fakeHost();
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let puts = 0;
+    let asked = 0;
+    const fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      if (init.method === "PUT") {
+        puts += 1;
+        await held;
+      }
+      const res = await host.fetch(input, init);
+      if (res.status === 409) asked += 1;
+      return res;
+    }) as typeof globalThis.fetch;
+    const local = new LiveWorkerHostClient({ url: URL_, token: TOKEN, key: await newDpopKey() }, { fetch });
+    const ref = { host: "home.example.com", name: "Board", key: "k1" };
+    const first = local.fetch(app, ref, req("GET", "/_info"));
+    const redial = local.fetch(app, ref, req("GET", "/_info"));
+    // Both asked for the bundle while it was going up.
+    await vi.waitFor(() => expect(asked).toBe(2));
+    expect(puts).toBe(1);
+    release();
+    expect((await first).status).toBe(200);
+    expect((await redial).status).toBe(200);
+    expect(host.seen.filter((s) => s.method === "PUT")).toEqual([expect.objectContaining({ path: `/appos-host/v1/bundles/${hash}` })]);
+  });
+
   it("files: every app's LiveWorkers, with no app named, each with its app's DID, name and src (resolved against the host)", async () => {
     const seen: (string | null)[] = [];
     const fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {

@@ -370,6 +370,8 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
   readonly #token: string;
   readonly #key: CryptoKeyPair;
   readonly #deps: HostDeps;
+  /** A redial while the bundle is still going up waits on that upload instead of sending it again. */
+  readonly #uploading = new Map<string, Promise<void>>();
 
   constructor(config: HostConfig, deps: HostDeps = {}) {
     const origin = hostOrigin(config.url);
@@ -452,9 +454,17 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
     return res;
   }
 
-  async #upload(app: HostedApp, hash: string) {
-    const res = await this.#send(app, "PUT", `/bundles/${hash}`, { headers: new Headers({ "content-type": "application/octet-stream" }), body: app.bundle });
-    if (!res.ok) throw await errorOf(res);
+  #upload(app: HostedApp, hash: string): Promise<void> {
+    const key = `${app.did} ${hash}`;
+    let pending = this.#uploading.get(key);
+    if (!pending) {
+      pending = (async () => {
+        const res = await this.#send(app, "PUT", `/bundles/${hash}`, { headers: new Headers({ "content-type": "application/octet-stream" }), body: app.bundle });
+        if (!res.ok) throw await errorOf(res);
+      })().finally(() => this.#uploading.delete(key));
+      this.#uploading.set(key, pending);
+    }
+    return pending;
   }
 
   async #send(app: HostedApp | undefined, method: string, path: string, req?: Partial<LiveWorkerHostRequest>, hash?: string): Promise<Response> {

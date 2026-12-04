@@ -1,6 +1,7 @@
 // A stream attach (a LiveWorker's /sw/stream) that gets no answer is given up after DIAL_MS, so Statewire redials at
 // once instead of waiting out its own 30 s: a host that restarted leaves the connection the browser reuses dead,
 // and a new dial opens a fresh one. Only the wait for the response head is limited; the stream after it isn't.
+// Statewire 0.33.1 gives up after 6 s itself; this stays for apps built on an older one.
 
 export const DIAL_MS = 6_000;
 
