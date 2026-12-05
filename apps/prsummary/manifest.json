@@ -1,0 +1,12 @@
+{
+  "name": "PR Summaries",
+  "short_name": "PR Summaries",
+  "description": "One-page summaries of GitHub pull requests, written by Claude reading the PR.",
+  "start_url": "/",
+  "display": "standalone",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }],
+  "appos": {
+    "did": "did:key:z6MkphCSiNbuFPvgykkCGAQa2tnw7MqWx3P9y7Y2h7dWER6E",
+    "update": "https://app-os.assistant-ui.workers.dev/apps/prsummary/updates.json"
+  }
+}

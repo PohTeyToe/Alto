@@ -60,7 +60,8 @@ Each Worker has its own list: set app-os's (the page's) with
 and the old address's (CLI sign-ins there) with `--env=""`.
 Organization membership isn't enough. The hosted worker answers the catalog
 and store-only app folders (`STORE_ONLY_DIRS`:
-`public/apps/riff/`, `public/apps/indexical/`, `public/apps/board/`) with 401
+`public/apps/riff/`, `public/apps/indexical/`, `public/apps/board/`,
+`public/apps/prsummary/`) with 401
 signed out and 403 to anyone else, and Home shows the store only when the
 catalog loads. Every other app folder (Docs, Draw, Files and the rest) stays public,
 and install links (`/?install=<url>`) don't go through the store, so they
@@ -295,6 +296,22 @@ to the parent's origin, takes `{ type: "riff:embed", title, segments,
 subjectsText, speakerName? }` from that window only, and answers one it can't
 read with `riff:embed-failed`. It stores nothing and asks the shell nothing.
 nomOS's Calls page uses it (`apps/riff/src/lib/embed.ts`).
+
+## PR Summaries
+
+`apps/prsummary` is pr-summary (github.com/assistant-ui/pr-summary) as an
+App Store app: paste a PR link, Claude explores the PR with bash and writes
+one scannable page, drawn with pr-summary's review blocks. It all runs in
+the app's frame: the PR comes from GitHub with the person's own token (kept
+in the app's storage on that device), just-bash holds the PR's files in
+memory, and Claude is appOS's AI capability on their own Anthropic key and
+the app's spend limit. `vendor/` is pr-summary's core and review block
+views, copied unchanged. Store-only, so its DID is a did:key and its feed is
+on app-os (`https://app-os.assistant-ui.workers.dev/apps/prsummary/updates.json`),
+which members fetch signed in. Release: `pnpm prsummary:publish` (key
+`~/.config/appos/keys/appos-prsummary.pem`, nomOS secret
+`APPOS_PRSUMMARY_KEY`); commit and push. Tests:
+`tests/unit/prsummary.test.ts`.
 
 ## Markdown
 

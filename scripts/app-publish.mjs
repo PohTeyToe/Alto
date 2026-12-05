@@ -87,6 +87,8 @@ const env = { ...process.env, INIT_CWD: repo, [`${ENV}_VERSION`]: version, [`${E
 const node = (a) => execFileSync(process.execPath, a, { cwd: repo, env, stdio: ["ignore", "inherit", "inherit"] });
 node([join(repo, "node_modules/vite/bin/vite.js"), "build", "--config", join(app, "vite.config.ts"), "--logLevel", "warn"]);
 node([join(repo, "scripts/appos.mjs"), "publish", app, "--key", key, "--out", out, "--feed", "updates.json", "--no-build"]);
-// A stable name for install links.
-copyFileSync(join(out, `${name}-${version}-${build}.swbn`), join(out, `${name}.swbn`));
+// A stable name for install links. The signed file is named for the manifest's name ("PR Summaries" →
+// pr-summaries-…), which isn't always the folder's: the feed says which file it wrote.
+const written = JSON.parse(readFileSync(file, "utf8")).versions.find((v) => v.build === build).src;
+copyFileSync(join(out, written), join(out, `${name}.swbn`));
 console.log(`\n${title} ${version} → ${out}\nInstall: https://app-os.assistant-ui.workers.dev/?install=/apps/${name}/${name}.swbn`);

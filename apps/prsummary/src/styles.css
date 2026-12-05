@@ -1,0 +1,238 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-brand: var(--brand);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --color-code-keyword: var(--code-keyword);
+  --color-code-type: var(--code-type);
+  --color-code-fn: var(--code-fn);
+  --color-code-string: var(--code-string);
+  --color-code-number: var(--code-number);
+  --color-code-comment: var(--code-comment);
+  --color-code-punct: var(--code-punct);
+  --color-code-op: var(--code-op);
+  --color-code-param: var(--code-param);
+}
+
+:root {
+  --brand: oklch(0.51 0.23 279);
+  --background: oklch(1 0 0);
+  --canvas: oklch(0.985 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.52 0 0);
+  --border: oklch(0.92 0 0);
+  --ring: oklch(0.708 0 0);
+
+  --code-fg: var(--foreground);
+  --code-keyword: oklch(54.1% 0.281 293.009);
+  --code-type: oklch(51.1% 0.096 186.391);
+  --code-fn: oklch(54.6% 0.245 262.881);
+  --code-string: oklch(55.5% 0.163 48.998);
+  --code-number: oklch(64.6% 0.222 41.116);
+  --code-comment: var(--muted-foreground);
+  --code-punct: color-mix(in oklab, var(--foreground) 50%, transparent);
+  --code-op: color-mix(in oklab, var(--foreground) 55%, transparent);
+  --code-param: color-mix(in oklab, var(--foreground) 80%, transparent);
+}
+
+.dark {
+  --brand: oklch(0.7 0.16 281);
+  --background: oklch(0.178 0.002 280);
+  --canvas: oklch(0.155 0.002 280);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0.002 280);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --border: oklch(1 0 0 / 10%);
+  --ring: oklch(0.556 0 0);
+
+  --code-keyword: oklch(81.1% 0.111 293.571);
+  --code-type: oklch(85.5% 0.138 181.071);
+  --code-fn: oklch(82.8% 0.111 230.318);
+  --code-string: oklch(92.4% 0.12 95.746);
+  --code-number: oklch(83.7% 0.128 66.29);
+}
+
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Markdown: GitHub's rendered PR body on the left, the summary on the right. */
+.md {
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.md > * + * {
+  margin-top: 0.75em;
+}
+.md h1,
+.md h2,
+.md h3,
+.md h4 {
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.md h1 {
+  font-size: 1.35em;
+}
+.md h2 {
+  font-size: 1.05em;
+  margin-top: 1.5em;
+}
+.md h3,
+.md h4 {
+  font-size: 1em;
+  margin-top: 1.25em;
+}
+.md h1:first-child,
+.md h2:first-child,
+.md h3:first-child {
+  margin-top: 0;
+}
+.md a {
+  color: var(--brand);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--brand) 35%, transparent);
+  text-underline-offset: 2px;
+}
+.md ul,
+.md ol {
+  padding-left: 1.25em;
+}
+.md ul {
+  list-style: disc;
+}
+.md ol {
+  list-style: decimal;
+}
+.md li + li {
+  margin-top: 0.25em;
+}
+.md li > ul,
+.md li > ol {
+  margin-top: 0.25em;
+}
+.md li:has(> input[type="checkbox"]) {
+  list-style: none;
+  margin-left: -1.25em;
+}
+.md input[type="checkbox"] {
+  margin-right: 0.4em;
+  vertical-align: -0.1em;
+}
+.md code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+  border-radius: 4px;
+  padding: 0.1em 0.3em;
+}
+.md pre {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  background: color-mix(in oklab, var(--foreground) 4%, transparent);
+  border: 1px solid color-mix(in oklab, var(--foreground) 7%, transparent);
+  border-radius: 8px;
+  padding: 10px 12px;
+  overflow-x: auto;
+}
+.md pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+}
+.md blockquote {
+  border-left: 2px solid var(--border);
+  padding-left: 12px;
+  color: var(--muted-foreground);
+}
+.md hr {
+  border: 0;
+  height: 1px;
+  background: var(--border);
+}
+.md img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+.md table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.md th,
+.md td {
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+  text-align: left;
+}
+.md th {
+  font-weight: 600;
+  background: color-mix(in oklab, var(--foreground) 3%, transparent);
+}
+.md details {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 12px;
+}
+.md summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+.md details[open] > summary {
+  margin-bottom: 0.5em;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+.skeleton {
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--foreground) 5%, transparent) 25%,
+    color-mix(in oklab, var(--foreground) 10%, transparent) 50%,
+    color-mix(in oklab, var(--foreground) 5%, transparent) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

@@ -61,8 +61,8 @@ describe("public/apps/catalog.json", () => {
   const apps = parseCatalog(JSON.parse(readFileSync(resolve(PUBLIC, "apps/catalog.json"), "utf8")), BASE);
   const local = (url: string) => resolve(PUBLIC, new URL(url).pathname.slice(1));
 
-  it("lists Docs, Draw, Riff, Markdown, Files, Lightbox, CodeStorage, Indexical, Board and Harvest", () => {
-    expect(apps.map((a) => a.name)).toEqual(["Docs", "Draw", "Riff", "Markdown", "Files", "Lightbox", "CodeStorage", "Indexical", "Board", "Harvest"]);
+  it("lists Docs, Draw, Riff, Markdown, Files, Lightbox, CodeStorage, Indexical, Board, Harvest and PR Summaries", () => {
+    expect(apps.map((a) => a.name)).toEqual(["Docs", "Draw", "Riff", "Markdown", "Files", "Lightbox", "CodeStorage", "Indexical", "Board", "Harvest", "PR Summaries"]);
   });
 
   for (const app of apps) {
@@ -70,7 +70,8 @@ describe("public/apps/catalog.json", () => {
       const signed = parseSignedBundle(new Uint8Array(readFileSync(local(app.bundle))));
       expect(signed.webBundleId).toBe(app.id);
       const manifest = readManifest(signed.bundle);
-      expect(manifest.update).toBe(app.feed);
+      // A store-only app's feed can be on app-os, the page's address: members fetch it there signed in (src/lib/updates.ts).
+      expect([app.feed, app.feed!.replace("://appos.", "://app-os.")]).toContain(manifest.update);
       expect(app.icon && existsSync(local(app.icon))).toBe(true);
       // The bundle is the feed's newest build, so adding never starts behind.
       const feed = parseUpdateManifest(JSON.parse(readFileSync(local(app.feed!), "utf8")), app.feed!);

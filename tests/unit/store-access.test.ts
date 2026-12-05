@@ -27,6 +27,7 @@ describe("isStorePath", () => {
     expect(isStorePath("/apps/riff/riff.swbn")).toBe(true);
     expect(isStorePath("/apps/riff/updates.json")).toBe(true);
     expect(isStorePath("/apps/riff")).toBe(true);
+    expect(isStorePath("/apps/prsummary/prsummary.swbn")).toBe(true);
   });
   it("sees through encoding, case and repeated slashes", () => {
     expect(isStorePath("/apps/%63atalog.json")).toBe(true);

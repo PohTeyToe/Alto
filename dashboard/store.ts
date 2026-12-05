@@ -14,7 +14,7 @@ export const STORE_EMAIL_DOMAIN = "assistant-ui.com";
  * not here: their install links and update feeds predate the store, and
  * everyone's installed copies update from them.
  */
-export const STORE_ONLY_DIRS = new Set(["riff", "indexical", "board"]);
+export const STORE_ONLY_DIRS = new Set(["riff", "indexical", "board", "prsummary"]);
 
 /** The path as the static assets would resolve it: decoded, no repeated slashes, any case. */
 export function normalize(pathname: string) {

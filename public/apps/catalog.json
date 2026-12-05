@@ -89,6 +89,15 @@
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "harvest/updates.json",
       "bundle": "harvest/harvest.swbn"
+    },
+    {
+      "id": "did:key:z6MkphCSiNbuFPvgykkCGAQa2tnw7MqWx3P9y7Y2h7dWER6E",
+      "name": "PR Summaries",
+      "description": "One-page summaries of GitHub pull requests, written by Claude. Needs a GitHub token and your Anthropic key in Settings \u2192 AI & voice.",
+      "icon": "prsummary/icon.svg",
+      "publisher": "assistant-ui",
+      "feed": "prsummary/updates.json",
+      "bundle": "prsummary/prsummary.swbn"
     }
   ]
 }
