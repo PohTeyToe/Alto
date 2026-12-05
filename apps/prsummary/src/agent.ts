@@ -92,7 +92,7 @@ export async function runAgent(
   return { markdown: `${done}\n`, steps };
 }
 
-/** Fetches the PR with the person's GitHub token and summarizes it. */
+/** Fetches the PR as the person (through appOS's GitHub, or their pasted token: src/github.ts) and summarizes it. */
 export async function summarize(ref: PrRef, githubToken: string, model: LanguageModel, opts: { log?: Progress; signal?: AbortSignal } = {}): Promise<Summary> {
   const log = opts.log ?? (() => {});
   log(`Reading ${ref.owner}/${ref.repo}#${ref.pr} from GitHub…`);

@@ -1,5 +1,5 @@
-// What PR Summaries keeps, in its own origin's localStorage on this device: the person's GitHub token and the
-// summaries written so far (newest first, at most MAX).
+// What PR Summaries keeps, in its own origin's localStorage on this device: the summaries written so far (newest
+// first, at most MAX), and a GitHub token only if the person pasted one (the fallback while appOS has no GitHub).
 export type Saved = { key: string; ref: string; title: string; url: string; headSha: string; markdown: string; at: number };
 
 const TOKEN = "prsummary:github-token";
