@@ -27,6 +27,7 @@
 // When: as an app's frame opens (it waits a moment for the check, so it
 // opens on a newer build instead of relaunching with it: appForOpen), every
 // CHECK_INTERVAL_MS while appOS is open, and "Check for updates" in App info.
+import { isStorePath } from "../../dashboard/store";
 import {
   getApp,
   listApps,
@@ -178,11 +179,39 @@ async function withManifest(app: InstalledApp): Promise<InstalledApp> {
   return { ...app, version, build, updateUrl, channels };
 }
 
+/**
+ * appOS's old address, and the address its page moved to (AUI-602). Both Workers serve the same app folders, and an
+ * App Store app's folder answers only a member's sign-in (dashboard/store.ts), which the page has on its own address
+ * only. Riff, Indexical and Board builds name their feed on the old address in their signed manifests, so on the new
+ * address the shell reads those files (the feed, and the builds it lists there) from itself, signed in (AUI-697).
+ * The feed URL the app names is still the one checked and the one its builds resolve against; nothing else is
+ * moved: other paths on the old address are public (uploaded builds by hash too), and go through the sandbox.
+ */
+const MOVED_ORIGINS: Readonly<Record<string, string>> = {
+  "https://appos.assistant-ui.workers.dev": "https://app-os.assistant-ui.workers.dev",
+};
+
+/** Where this shell reads an update URL: an App Store app's file on the old address from its own (AUI-697). */
+export function updateLocation(url: string): string {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return url;
+  }
+  // Test hook (cloud e2e): the test dashboard stands in for app-os.
+  const movedTo = u.origin in MOVED_ORIGINS ? ((globalThis as { __apposMovedTo?: string }).__apposMovedTo ?? MOVED_ORIGINS[u.origin]) : undefined;
+  if (movedTo !== location.origin || !isStorePath(u.pathname)) return url;
+  // Swapped as text: resolving "//apps/…" against the origin would read it as another host.
+  return `${location.origin}${u.pathname}${u.search}`;
+}
+
 /** Exported for tests. */
-export async function proxyFetch(app: Pick<InstalledApp, "key">, type: "manifest" | "bundle", url: string): Promise<Response> {
+export async function proxyFetch(app: Pick<InstalledApp, "key">, type: "manifest" | "bundle", raw: string): Promise<Response> {
   // A feed on this dashboard's own origin needs no CORS proxy, and goes with
   // the sign-in: App Store apps' feeds are for signed-in members only
   // (dashboard/store.ts). Everything else goes through the app's sandbox.
+  const url = updateLocation(raw);
   const own = new URL(url).origin === location.origin;
   const endpoint = own ? url : `${sandboxOrigin(app.key)}/__appos/fetch-update?type=${type}&url=${encodeURIComponent(url)}`;
   let res: Response;

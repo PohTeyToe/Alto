@@ -4,7 +4,7 @@
 // has another email; carol is in the assistant-ui organization with another
 // email, which isn't enough (mock-accounts.ts).
 import { expect, test, type Page } from "@playwright/test";
-import { goHome, signInToCloud } from "../e2e/helpers";
+import { clickApp, goHome, signInToCloud } from "../e2e/helpers";
 
 /** The App Store on Home (goes Home first). */
 const storeIcon = async (page: Page) => (await goHome(page), page.locator(".home").getByRole("button", { name: "App Store", exact: true }));
@@ -43,4 +43,32 @@ test("an assistant-ui.com account sees the App Store, with Indexical, and adds R
   await expect(store.locator(".store-row", { hasText: "Indexical" })).toBeVisible();
   await store.getByRole("button", { name: "Get Riff" }).click();
   await expect(store.getByRole("button", { name: "Open Riff" })).toBeVisible({ timeout: 30_000 });
+});
+
+// Riff's builds name their feed on appOS's old address, whose store folders answer only a member's sign-in, and
+// the sign-in is on app-os (AUI-697). The test dashboard stands in for app-os (the __apposMovedTo hook): the
+// check reads the feed from it, signed in, where an unsigned request through the sandbox got 401.
+test("Riff from the store checks for updates against this dashboard, signed in, though its build names the old address", { tag: "@e2e" }, async ({ page }) => {
+  await page.addInitScript(() => {
+    (globalThis as { __apposMovedTo?: string }).__apposMovedTo = location.origin;
+  });
+  await signIn(page, "alice");
+  await (await storeIcon(page)).click();
+  const store = page.locator(".app-pane.active.store-pane");
+  await store.getByRole("button", { name: "Get Riff" }).click();
+  await expect(store.getByRole("button", { name: "Open Riff" })).toBeVisible({ timeout: 30_000 });
+  await clickApp(page, "Riff", { button: "right" });
+  await page.getByRole("menuitem", { name: "App info" }).click();
+  const info = page.getByRole("dialog", { name: "Riff" });
+  await expect(info.getByText("https://appos.assistant-ui.workers.dev/apps/riff/updates.json")).toBeVisible();
+  const origin = new URL(page.url()).origin;
+  const proxied: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/__appos/fetch-update")) proxied.push(r.url());
+  });
+  const feed = page.waitForResponse((r) => r.url() === `${origin}/apps/riff/updates.json`);
+  await info.getByRole("button", { name: "Check for updates" }).click();
+  expect((await feed).status()).toBe(200);
+  await expect(info.getByTestId("update-status")).toHaveText(/up to date/);
+  expect(proxied).toEqual([]);
 });
