@@ -102,11 +102,11 @@ describe("isStoreMember", () => {
       expect(isStoreMember(session({ email, emailVerified: true }), list), String(email)).toBe(false);
     }
   });
-  it("app-os's list (AUI-690): lets in luca@steingen.net verified, and still turns away other outside emails", () => {
-    const appOs = "luca@steingen.net";
-    expect(isStoreMember(session({ email: "luca@steingen.net", emailVerified: true }), appOs)).toBe(true);
-    expect(isStoreMember(session({ email: "luca@steingen.net", emailVerified: false }), appOs)).toBe(false);
-    for (const email of ["someone@gmail.com", "luca@steingen.com", "other@steingen.net", "luca@steingen.net.evil.com"]) {
+  it("app-os's list (AUI-690): lets in an outside member's verified email, and still turns away other outside emails", () => {
+    const appOs = "member@example.com";
+    expect(isStoreMember(session({ email: "member@example.com", emailVerified: true }), appOs)).toBe(true);
+    expect(isStoreMember(session({ email: "member@example.com", emailVerified: false }), appOs)).toBe(false);
+    for (const email of ["someone@gmail.com", "member@example.org", "other@example.com", "member@example.com.evil.com"]) {
       expect(isStoreMember(session({ email, emailVerified: true }), appOs), email).toBe(false);
     }
   });
