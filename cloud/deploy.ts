@@ -4,7 +4,7 @@
 // did not pass here.
 import { labelForId, type VerifiedIdentity } from "../src/lib/swbn/identity";
 import { parseSignedBundle } from "../src/lib/swbn/integrity";
-import { readBundleFile, type BackendInfo, type OpenWebInfo, type ServerInfo } from "../src/lib/swbn/manifest";
+import { readBundleFile, type BackendInfo, type GithubInfo, type OpenWebInfo, type ServerInfo } from "../src/lib/swbn/manifest";
 import { asRelease, compareReleases, parseVersion, type Release } from "../src/lib/swbn/release";
 import { verifyBundle, VerifyError } from "../src/lib/swbn/verify";
 
@@ -42,6 +42,8 @@ export interface Deployed {
   mcp?: true;
   /** appos.embeddable: the pages of the app other apps may show inside theirs (appos.embed), by path (src/lib/embeds.ts). */
   embeddable?: string[];
+  /** appos.github: the user's GitHub through env.appos.github, with these scopes (cloud/github.ts, 01-spec/09-github.md). */
+  github?: GithubInfo;
   /** SHA-256 of the LiveWorkers' module text, hex; checked again before it runs ("" without LiveWorkers). */
   codeHash: string;
   deployedAt: number;
@@ -141,6 +143,7 @@ export async function verifyDeploy(
       ...(manifest.openWeb ? { openWeb: manifest.openWeb } : {}),
       ...(manifest.mcp ? { mcp: true as const } : {}),
       ...(manifest.embeddable ? { embeddable: manifest.embeddable } : {}),
+      ...(manifest.github ? { github: manifest.github } : {}),
       network: manifest.network ?? "none",
       codeHash: liveWorkers ? await sha256Hex(liveWorkers.file) : "",
       deployedAt: now,

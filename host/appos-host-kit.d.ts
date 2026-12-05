@@ -49,6 +49,8 @@ export interface Deployed {
   mcp?: true;
   /** appos.embeddable: the pages of the app other apps may show inside theirs (appos.embed), by path. */
   embeddable?: string[];
+  /** appos.github: the user's GitHub through env.appos.github, with these scopes. A host without the service ignores it. */
+  github?: { scopes: ("read" | "write")[] };
   /** SHA-256 of the actor module, hex ("" without LiveWorkers). */
   codeHash: string;
   deployedAt: number;

@@ -83,6 +83,11 @@ export interface ManifestInfo {
   permissions?: FramePermission[];
   /** appos.embeddable: the pages of the app other apps may show inside theirs (appos.embed), by path. */
   embeddable?: string[];
+  /**
+   * appos.github: the app uses the user's GitHub through appOS (01-spec/09-github.md), with these scopes ("read",
+   * and "write" for an app that changes things). appOS holds the token and makes the calls; the app never sees it.
+   */
+  github?: GithubInfo;
   /** appos.actors as the code to run (module and classes), when well formed. */
   backend?: BackendInfo;
   /** appos.actors. */
@@ -117,6 +122,27 @@ export function parsePermissions(v: unknown): FramePermission[] | undefined {
   if (!Array.isArray(v)) return undefined;
   const out = [...new Set(v.filter((p): p is FramePermission => typeof p === "string" && Object.hasOwn(FRAME_PERMISSIONS, p)))];
   return out.length ? out : undefined;
+}
+
+/** What appos.github may ask for: "read" (GET, HEAD and GraphQL queries) and "write" (every other call). */
+export const GITHUB_SCOPES = ["read", "write"] as const;
+export type GithubScope = (typeof GITHUB_SCOPES)[number];
+export interface GithubInfo {
+  scopes: GithubScope[];
+}
+
+/**
+ * appos.github: { "scopes": ["read"] } (or true, the same). "write" implies "read". Unknown scopes are ignored (a
+ * newer appOS may know them); a declaration with none it knows, or of another shape, is no declaration.
+ */
+export function parseGithub(v: unknown): GithubInfo | undefined {
+  if (v === true) return { scopes: ["read"] };
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const list = (v as { scopes?: unknown }).scopes;
+  if (!Array.isArray(list)) return undefined;
+  const known = new Set(list.filter((s): s is GithubScope => typeof s === "string" && (GITHUB_SCOPES as readonly string[]).includes(s)));
+  if (!known.size) return undefined;
+  return { scopes: known.has("write") ? ["read", "write"] : ["read"] };
 }
 
 /** A page's path as appos.embeddable lists it: on the app's origin, never the sandbox's own (/__appos/). */
@@ -326,6 +352,8 @@ export function readManifest(wbn: Uint8Array): ManifestInfo {
       if (permissions) out.permissions = permissions;
       const embeddable = parseEmbeddable(m.appos.embeddable);
       if (embeddable) out.embeddable = embeddable;
+      const github = parseGithub(m.appos.github);
+      if (github) out.github = github;
     }
     if (m.version !== undefined) out.version = typeof m.version === "string" ? m.version : JSON.stringify(m.version);
     if (m.appos && typeof m.appos === "object" && "build" in m.appos) {
