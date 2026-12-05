@@ -407,6 +407,27 @@ in 1 MB parts (`backend/sqlfs.ts`), written through isomorphic-git
   push, pull, fetch, branches, tags, force, auth) and
   `tests/cloud/codestorage-ui.spec.ts` (the prompt, tokens, Move to server).
 
+## TraceHub
+
+`apps/tracehub` (did:web:appos.assistant-ui.workers.dev:apps:tracehub, DID document
+`public/apps/tracehub/did.json`) is a TraceHub host of your own: each file is one host, and a person's home file,
+`…/<handle>/TraceHub`, is the address `tracehub setup` asks for. The tracehub CLI signs in to that file through
+appOS's OAuth (its client document is `https://tracehub.aui.dev/cli/appos-client.json`) and uploads, retracts and
+reads at the file's address with the hosted API's own routes (`backend/index.ts`): `PUT
+/repos/<owner>/<repo>/traces/<id>/sessions/<name>` (gzipped: appOS takes 1 MB a request), `PUT
+…/commits/<sha>/traces/<id>`, `DELETE …/traces/<id>`, and `GET /t/…` and `/c/…` with `.json`.
+
+- **Who:** everyone with a role in the file reads its traces; owners and editors upload; only who uploaded a session
+  replaces or retracts it. Without GitHub there are no pull request pages, checks or attached context.
+- **TraceHub's own code:** the trace format, redaction, storage and pages are copies from assistant-ui/tracehub in
+  `apps/tracehub/upstream/` (`pnpm tracehub:sync [<commit>]`; change them there). Storage runs on the file's SQLite
+  (gzipped, in 1 MB parts) and redacts on write and read as the hosted Worker does. A trace shows in TraceHub's own
+  page, rendered here and shown in a sandboxed frame without the app's origin.
+- Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/tracehub/tracehub.swbn`, or Get in the App Store.
+  Release: `pnpm tracehub:publish` signs the next build into `public/apps/tracehub/` with
+  `~/.config/appos/keys/appos-tracehub.pem`; commit and push.
+- Test: `tests/cloud/tracehub-ui.spec.ts` (`APPOS_SHOTS=<dir>` for screenshots).
+
 ## Shared frames
 
 A frame on the canvas (a rectangle around windows) can be shared: right-click

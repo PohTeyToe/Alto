@@ -42,7 +42,11 @@ function Connect({ address }: { address?: string }) {
         </li>
         <li>
           When it asks for the TraceHub host, give it this file's address{address ? ":" : " (Copy link in Files)."}
-          {address && <code className="mt-1 block font-mono break-all select-all">{address}</code>}
+          {address && (
+            <code aria-label="Host address" className="mt-1 block font-mono break-all select-all">
+              {address}
+            </code>
+          )}
         </li>
         <li>Allow the CLI in the browser. Your next push uploads the traces of its commits here.</li>
       </ol>
@@ -123,13 +127,15 @@ function Trace({ worker, host, owner, repo, trace }: { worker: LiveWorker; host:
   return html ? <iframe title={`Trace ${trace}`} className="block h-full w-full border-0" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcDoc={html} /> : null;
 }
 
+/** A file's address, not the stand-in (appos:file:…) of a file that has none yet. */
+const real = (address: string | undefined) => (address && /^https?:\/\//.test(address) ? address : undefined);
+
 /** The file's address, the host URL the CLI asks for: its own entry when it is the person's only host, else the one opened last. */
 async function addressOf(): Promise<string | undefined> {
   try {
     const mine = await appos.files.list();
-    if (mine.length === 1) return mine[0]!.address.startsWith("https://") ? mine[0]!.address : undefined;
-    const last = (await appos.files.recent({ limit: 1 }))[0]?.address;
-    return last?.startsWith("https://") ? last : undefined;
+    if (mine.length === 1) return real(mine[0]!.address);
+    return real((await appos.files.recent({ limit: 1 }))[0]?.address);
   } catch {
     return undefined;
   }

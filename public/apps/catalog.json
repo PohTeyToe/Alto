@@ -98,6 +98,15 @@
       "publisher": "assistant-ui",
       "feed": "prsummary/updates.json",
       "bundle": "prsummary/prsummary.swbn"
+    },
+    {
+      "id": "did:web:appos.assistant-ui.workers.dev:apps:tracehub",
+      "name": "TraceHub",
+      "description": "Your own TraceHub host: the agent conversations behind your commits, from the tracehub CLI.",
+      "icon": "tracehub/icon.svg",
+      "publisher": "appos.assistant-ui.workers.dev",
+      "feed": "tracehub/updates.json",
+      "bundle": "tracehub/tracehub.swbn"
     }
   ]
 }
