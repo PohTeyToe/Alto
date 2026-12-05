@@ -102,6 +102,14 @@ describe("isStoreMember", () => {
       expect(isStoreMember(session({ email, emailVerified: true }), list), String(email)).toBe(false);
     }
   });
+  it("app-os's list (AUI-690): lets in luca@steingen.net verified, and still turns away other outside emails", () => {
+    const appOs = "luca@steingen.net";
+    expect(isStoreMember(session({ email: "luca@steingen.net", emailVerified: true }), appOs)).toBe(true);
+    expect(isStoreMember(session({ email: "luca@steingen.net", emailVerified: false }), appOs)).toBe(false);
+    for (const email of ["someone@gmail.com", "luca@steingen.com", "other@steingen.net", "luca@steingen.net.evil.com"]) {
+      expect(isStoreMember(session({ email, emailVerified: true }), appOs), email).toBe(false);
+    }
+  });
   it("changes nothing for anyone when the list is unset, empty or only separators", () => {
     for (const extra of [undefined, "", " , ", ","]) {
       expect(isStoreMember(session({ email: "member@assistant-ui.com", emailVerified: true }), extra)).toBe(true);

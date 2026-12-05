@@ -32,8 +32,9 @@
   "observability": { "enabled": true },
   "env": {
     // appOS's page: app-os.<subdomain>.workers.dev, the same build, for members only (AUI-602). It signs in as its
-    // own origin client (APPOS_ORIGIN; its key from the worker-key job) and has no STORE_EXTRA_MEMBERS: verified
-    // @assistant-ui.com emails and accounts staff. Deploy: pnpm deploy:dashboard.
+    // own origin client (APPOS_ORIGIN; its key from the worker-key job). Members: verified @assistant-ui.com emails,
+    // accounts staff, and the verified emails its own STORE_EXTRA_MEMBERS secret lists (since Dec 5, AUI-690; set with
+    // `wrangler secret put STORE_EXTRA_MEMBERS -c wrangler.dashboard.jsonc --env=app-os`). Deploy: pnpm deploy:dashboard.
     "app-os": {
       "name": "app-os",
       "workers_dev": true,
