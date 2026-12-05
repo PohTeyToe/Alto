@@ -46,6 +46,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="dev" element={<Dev />} />
           <Route path="dev/:id" element={<Dev />} />
           <Route path="settings" element={<Settings />} />
+          <Route path="settings/github" element={<Settings />} />
           <Route path="accounts" element={<Accounts />} />
           {/* A file's address: /<owner's handle>/<folders>/<name> (src/pages/PathOpen.tsx). Handles never name a route above. */}
           <Route path=":handle/*" element={<PathOpen />} />
