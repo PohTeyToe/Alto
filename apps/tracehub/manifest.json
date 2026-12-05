@@ -1,0 +1,15 @@
+{
+  "name": "TraceHub",
+  "short_name": "TraceHub",
+  "description": "A TraceHub host: the agent conversations behind your commits, uploaded by the tracehub CLI and read here.",
+  "start_url": "/",
+  "display": "standalone",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }],
+  "appos": {
+    "did": "did:web:appos.assistant-ui.workers.dev:apps:tracehub",
+    "extension": "tracehub",
+    "placement": "server",
+    "update": "https://appos.assistant-ui.workers.dev/apps/tracehub/updates.json",
+    "actors": { "Host": { "main": "backend.js" } }
+  }
+}

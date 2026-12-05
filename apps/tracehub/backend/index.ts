@@ -1,0 +1,287 @@
+// A TraceHub host: one file of the TraceHub app is one host, and its address is the host URL the tracehub CLI asks
+// for in `tracehub setup`. The CLI uploads, retracts and reads there with the hosted API's own routes; the platform
+// signs it in (appOS's sign-in for files) and stamps who it is. Traces are kept in the file's SQLite and stored,
+// redacted and built into documents by TraceHub's own code (upstream/, `pnpm tracehub:sync`).
+//
+// Who sees what: everyone with a role in the file reads its traces; owners and editors upload; only who uploaded a
+// session replaces or retracts it, as on the web. There is no GitHub here: no pull requests, checks or translations.
+import { DurableObject } from "cloudflare:workers";
+import type { Agent } from "../upstream/src/protocol/sessionRef";
+import { parseSessionName } from "../upstream/src/protocol/sessionRef";
+import { parseTraceUpload } from "../upstream/src/protocol/trace";
+import { isTraceId } from "../upstream/src/protocol/trailers";
+import type { CommitTraces, TraceDocument, Uploader } from "../upstream/src/protocol/pages";
+import type { Bucket } from "../upstream/tracehub/src/storage/bucket";
+import { repoScope, type RepoScope } from "../upstream/tracehub/src/storage/keys";
+import {
+  OwnershipError,
+  readTrace,
+  readTraceDocument,
+  retractTrace,
+  RetractionError,
+  putTrace,
+  traceSessions,
+} from "../upstream/tracehub/src/storage/traces";
+import { gunzip, gzip } from "../src/gzip";
+import type { RepoSummary, TraceSummary } from "../src/api";
+
+type Role = "owner" | "editor" | "viewer";
+interface Caller {
+  user?: string;
+  roles: Role[];
+  via?: string;
+}
+interface Env {
+  appos: {
+    caller(): Caller | undefined;
+    profiles(): Promise<{ id: string; role: Role | null; name?: string; image?: string }[]>;
+  };
+}
+
+/** What one upload may be once unzipped: the hosted API's limit. The platform takes at most 1 MB a request. */
+const MAX_TRACE_BYTES = 8 * 1024 * 1024;
+/** Stored values are gzipped and kept in parts of this size: a SQLite value holds at most 2 MB. */
+const PART = 1024 * 1024;
+const SHA = /^[0-9a-f]{40}$/;
+const TRACE_KEY = /^([^/]+)\/([^/]+)\/traces\/([0-9a-f]{16})\/([^/]+)$/;
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+/** The hosted API's refusals are `{ error }`, which the CLI prints. */
+const error = (status: number, message: string) => json({ error: message }, status);
+
+type Row = Record<string, string | number | ArrayBuffer | null>;
+
+export class Host extends DurableObject<Env> {
+  #ready = false;
+
+  #sql<T extends Row = Row>(query: string, ...params: unknown[]): T[] {
+    return this.ctx.storage.sql.exec(query, ...params).toArray() as T[];
+  }
+
+  #setup() {
+    if (this.#ready) return;
+    this.#sql(`CREATE TABLE IF NOT EXISTS objects (key TEXT NOT NULL, part INTEGER NOT NULL, data BLOB NOT NULL, PRIMARY KEY (key, part))`);
+    // What the page lists, kept as sessions are stored: one row per session of a trace.
+    this.#sql(
+      `CREATE TABLE IF NOT EXISTS sessions (owner TEXT NOT NULL, repo TEXT NOT NULL, trace TEXT NOT NULL, name TEXT NOT NULL,
+        agent TEXT NOT NULL, title TEXT, committed TEXT NOT NULL, uploaded TEXT NOT NULL, uploader TEXT NOT NULL,
+        retracted INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (owner, repo, trace, name))`,
+    );
+    this.#sql(`CREATE TABLE IF NOT EXISTS commits (owner TEXT NOT NULL, repo TEXT NOT NULL, sha TEXT NOT NULL, trace TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (owner, repo, sha, trace))`);
+    this.#ready = true;
+  }
+
+  /** TraceHub's storage on this file's SQLite: what R2 is to the hosted Worker. */
+  #bucket: Bucket = {
+    put: async (key, value) => {
+      const bytes = await gzip(value);
+      (this.ctx.storage as unknown as { transactionSync(fn: () => void): void }).transactionSync(() => {
+        this.#sql(`DELETE FROM objects WHERE key = ?`, key);
+        for (let at = 0, part = 0; at < bytes.length || part === 0; at += PART, part++) this.#sql(`INSERT INTO objects (key, part, data) VALUES (?, ?, ?)`, key, part, bytes.subarray(at, at + PART));
+        this.#index(key, value);
+      });
+    },
+    get: async (key) => {
+      const bytes = this.#stored(key);
+      if (!bytes) return null;
+      const text = (await gunzip(bytes)) ?? "";
+      return { key, text: async () => text };
+    },
+    delete: async (key) => {
+      this.#sql(`DELETE FROM objects WHERE key = ?`, key);
+    },
+    list: async ({ prefix }) => ({
+      objects: this.#sql<{ key: string }>(`SELECT DISTINCT key FROM objects WHERE substr(key, 1, ?) = ? ORDER BY key`, prefix.length, prefix).map(({ key }) => ({ key })),
+      truncated: false,
+    }),
+  };
+
+  #stored(key: string): Uint8Array | undefined {
+    const parts = this.#sql<{ data: ArrayBuffer }>(`SELECT data FROM objects WHERE key = ? ORDER BY part`, key);
+    if (!parts.length) return undefined;
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.data.byteLength, 0));
+    let at = 0;
+    for (const p of parts) {
+      out.set(new Uint8Array(p.data), at);
+      at += p.data.byteLength;
+    }
+    return out;
+  }
+
+  /** Keeps the page's list in step with a stored session or its tombstone. */
+  #index(key: string, value: string) {
+    const m = TRACE_KEY.exec(key);
+    if (!m) return;
+    const [, owner, repo, trace, name] = m;
+    const r = JSON.parse(value) as { agent: Agent; title?: string; committedAt: string; uploadedAt?: string; retractedAt?: string; uploader: Uploader };
+    this.#sql(
+      `INSERT OR REPLACE INTO sessions (owner, repo, trace, name, agent, title, committed, uploaded, uploader, retracted) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      owner,
+      repo,
+      trace,
+      name,
+      r.agent,
+      r.title ?? null,
+      r.committedAt,
+      r.retractedAt ?? r.uploadedAt ?? "",
+      r.uploader.id,
+      r.retractedAt ? 1 : 0,
+    );
+  }
+
+  /** The file's title on Home, the picker and the Files app. */
+  title(): string {
+    return "TraceHub";
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    this.#setup();
+    const caller = this.env.appos.caller();
+    if (!caller?.user || !caller.roles.length) return error(401, "Sign in to appOS with a role in this TraceHub host.");
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/\/+$/, "") || "/";
+    try {
+      return (await this.#route(request, path, caller as Caller & { user: string })) ?? error(404, "not found");
+    } catch (e) {
+      if (e instanceof SyntaxError) return error(400, "body must be JSON");
+      throw e;
+    }
+  }
+
+  async #route(request: Request, path: string, caller: Caller & { user: string }): Promise<Response | undefined> {
+    const method = request.method.toUpperCase();
+    const seg = path.split("/").slice(1).map(decodeURIComponent);
+    if (path === "/healthz") return json({ ok: true });
+
+    // The hosted API's routes, for the CLI.
+    if (seg[0] === "repos" && seg.length >= 4) {
+      const scope = repoScope({ owner: seg[1]!, repo: seg[2]! });
+      if (!scope) return error(400, "owner and repository must be GitHub names");
+      if (seg[3] === "traces" && seg[5] === "sessions" && seg.length === 7 && method === "PUT") return this.#upload(request, scope, seg[4]!, seg[6]!, caller);
+      if (seg[3] === "traces" && seg.length === 5 && method === "DELETE") return this.#retract(scope, seg[4]!, caller);
+      if (seg[3] === "commits" && seg[5] === "traces" && seg.length === 7 && method === "PUT") return this.#link(scope, seg[4]!, seg[6]!, caller);
+      if (seg[3] === "pulls") return error(404, "This TraceHub host keeps no pull requests: it has no GitHub App. Traces and commits work.");
+      return undefined;
+    }
+    // The pages' data: /t/<owner>/<repo>/<trace>.json and /c/<owner>/<repo>/<sha>.json.
+    if ((seg[0] === "t" || seg[0] === "c" || seg[0] === "pr") && seg.length >= 4 && method === "GET") {
+      if (seg[0] === "pr") return error(404, "This TraceHub host keeps no pull requests: it has no GitHub App. Open a trace or a commit.");
+      const scope = repoScope({ owner: seg[1]!, repo: seg[2]! });
+      const id = (seg.length === 5 && seg[4] === "json" ? seg[3]! : seg[3]!.replace(/\.json$/, "")).toLowerCase();
+      if (!scope) return error(400, "owner and repository must be GitHub names");
+      if (seg[0] === "t") return this.#tracePage(scope, id);
+      if (!SHA.test(id)) return error(400, "a commit is its 40-hex sha");
+      return json({ version: 1, owner: scope.owner, repo: scope.repo, sha: id, traces: await this.#commitTraces(scope, id) } satisfies CommitTraces);
+    }
+    // The page's own reads.
+    if (seg[0] === "api" && method === "GET") return this.#api(seg.slice(1), caller);
+    return undefined;
+  }
+
+  async #uploader(user: string): Promise<Uploader> {
+    const me = (await this.env.appos.profiles().catch(() => [])).find((p) => p.id === user);
+    // `login` names the person on GitHub on the hosted pages; here it is their appOS id, and the page shows their name.
+    return { id: user, login: user, name: me?.name ?? "Someone" };
+  }
+
+  async #upload(request: Request, scope: RepoScope, traceId: string, name: string, caller: Caller & { user: string }): Promise<Response> {
+    if (!caller.roles.some((r) => r === "owner" || r === "editor")) return error(403, "Viewers read this TraceHub host; ask its owner to make you an editor to upload.");
+    const ref = parseSessionName(name);
+    if (!ref) return error(400, "session name must be <claude|codex|opencode>-<id>.jsonl");
+    if (!isTraceId(traceId)) return error(400, "id must be a 16-hex trace id");
+    const raw = new Uint8Array(await request.arrayBuffer());
+    // The CLI gzips what it sends an app host, which takes 1 MB a request.
+    const text = (request.headers.get("content-type") ?? "").startsWith("application/gzip") ? await gunzip(raw, MAX_TRACE_BYTES) : new TextDecoder().decode(raw);
+    if (text === undefined || text.length > MAX_TRACE_BYTES) return error(413, `trace is larger than ${MAX_TRACE_BYTES} bytes`);
+    const upload = parseTraceUpload(JSON.parse(text));
+    if (!upload || upload.agent !== ref.agent) return error(400, "body must be a trace: agent, committedAt, turns, sourcemap and context?");
+    try {
+      const stored = await putTrace(this.#bucket, scope, traceId, { ...ref, name }, upload, await this.#uploader(caller.user), new Date());
+      return json({ name, traceId, ...stored });
+    } catch (e) {
+      if (e instanceof OwnershipError) return error(403, e.message);
+      if (e instanceof RetractionError) return error(409, e.message);
+      throw e;
+    }
+  }
+
+  async #retract(scope: RepoScope, traceId: string, caller: Caller & { user: string }): Promise<Response> {
+    if (!isTraceId(traceId)) return error(400, "id must be a 16-hex trace id");
+    const retracted = await retractTrace(this.#bucket, scope, traceId, await this.#uploader(caller.user), new Date());
+    if (retracted === undefined) return error(404, "no session of this trace was uploaded by you");
+    return json({ retracted });
+  }
+
+  /** Links a trace to a commit: who uploaded one of its sessions says which commit it is. */
+  async #link(scope: RepoScope, sha: string, traceId: string, caller: Caller & { user: string }): Promise<Response> {
+    if (!SHA.test(sha)) return error(400, "sha must be a 40-hex commit");
+    if (!isTraceId(traceId)) return error(400, "id must be a 16-hex trace id");
+    const sessions = await traceSessions(this.#bucket, scope, traceId);
+    if (!sessions.some((s) => s.uploader.id === caller.user)) return error(404, "no session of this trace was uploaded by you");
+    this.#sql(`INSERT OR IGNORE INTO commits (owner, repo, sha, trace, at) VALUES (?, ?, ?, ?, ?)`, scope.owner, scope.repo, sha, traceId, new Date().toISOString());
+    return json({ sha, traceId, pulls: [] });
+  }
+
+  async #tracePage(scope: RepoScope, traceId: string): Promise<Response> {
+    if (!isTraceId(traceId)) return error(400, "id must be a 16-hex trace id");
+    const doc = await readTraceDocument(this.#bucket, scope, traceId);
+    if (!doc) return error(404, `No trace has been uploaded under ${traceId} yet.`);
+    if (!doc.sessions.length) return error(410, "Its author retracted this trace.");
+    return json(doc satisfies TraceDocument);
+  }
+
+  async #commitTraces(scope: RepoScope, sha: string): Promise<TraceDocument[]> {
+    const ids = this.#sql<{ trace: string }>(`SELECT trace FROM commits WHERE owner = ? AND repo = ? AND sha = ? ORDER BY at`, scope.owner, scope.repo, sha).map((r) => r.trace);
+    const docs = await Promise.all(ids.map((id) => readTraceDocument(this.#bucket, scope, id)));
+    return docs.filter((d): d is TraceDocument => !!d && d.sessions.length > 0);
+  }
+
+  async #api(seg: string[], caller: Caller & { user: string }): Promise<Response | undefined> {
+    if (seg.length === 1 && seg[0] === "host") {
+      const repos = this.#sql<{ owner: string; repo: string; traces: number; latest: string }>(
+        `SELECT owner, repo, COUNT(DISTINCT trace) AS traces, MAX(committed) AS latest FROM sessions WHERE retracted = 0 GROUP BY owner, repo ORDER BY latest DESC`,
+      );
+      const role = caller.roles.includes("owner") ? "owner" : caller.roles.includes("editor") ? "editor" : "viewer";
+      const people = (await this.env.appos.profiles().catch(() => [])).map(({ id, name, image }) => ({ id, name, image }));
+      return json({ role, me: caller.user, repos: repos satisfies RepoSummary[], people });
+    }
+    const scope = seg.length >= 3 && seg[0] === "repos" ? repoScope({ owner: seg[1]!, repo: seg[2]! }) : undefined;
+    if (!scope) return undefined;
+    if (seg.length === 4 && seg[3] === "traces") return json(this.#traceList(scope));
+    if (seg.length === 5 && seg[3] === "traces" && isTraceId(seg[4]!)) {
+      const names = this.#sql<{ name: string }>(`SELECT name FROM sessions WHERE owner = ? AND repo = ? AND trace = ? ORDER BY name`, scope.owner, scope.repo, seg[4]).map((r) => r.name);
+      return json({ names, commits: this.#commitsOf(scope, seg[4]!) });
+    }
+    if (seg.length === 7 && seg[3] === "traces" && seg[5] === "sessions" && isTraceId(seg[4]!)) {
+      // One session as the pages show it, gzipped: the page's requests through appOS carry at most 1 MB.
+      const record = await readTrace(this.#bucket, scope, seg[4]!, seg[6]!);
+      if (!record) return error(404, "no such session");
+      return new Response((await gzip(JSON.stringify(record))) as Uint8Array<ArrayBuffer>, { headers: { "content-type": "application/gzip", "cache-control": "no-store" } });
+    }
+    return undefined;
+  }
+
+  #commitsOf(scope: RepoScope, traceId: string): string[] {
+    return this.#sql<{ sha: string }>(`SELECT sha FROM commits WHERE owner = ? AND repo = ? AND trace = ? ORDER BY at`, scope.owner, scope.repo, traceId).map((r) => r.sha);
+  }
+
+  /** A repository's traces, newest commit first, each with its sessions' agents, uploaders and titles. */
+  #traceList(scope: RepoScope): TraceSummary[] {
+    const rows = this.#sql<{ trace: string; agent: Agent; title: string | null; committed: string; uploader: string }>(
+      `SELECT trace, agent, title, committed, uploader FROM sessions WHERE owner = ? AND repo = ? AND retracted = 0 ORDER BY committed DESC`,
+      scope.owner,
+      scope.repo,
+    );
+    const byTrace = new Map<string, TraceSummary>();
+    for (const r of rows) {
+      let t = byTrace.get(r.trace);
+      if (!t) byTrace.set(r.trace, (t = { traceId: r.trace, committedAt: r.committed, sessions: 0, agents: [], uploaders: [], commits: this.#commitsOf(scope, r.trace) }));
+      t.sessions++;
+      if (!t.title && r.title) t.title = r.title;
+      if (!t.agents.includes(r.agent)) t.agents.push(r.agent);
+      if (!t.uploaders.includes(r.uploader)) t.uploaders.push(r.uploader);
+    }
+    return [...byTrace.values()];
+  }
+}
