@@ -406,6 +406,35 @@ that agent) → appOS (sign-in, manifests, routing). Sign-in, grants and attachi
   `{ "surface": "mcp", "mcp": "<origin>/<handle>/mcp" }`, as a file's `/agent` does.
 - Tests: tests/unit/workspace-mcp.test.ts, tests/cloud/workspace-mcp.spec.ts.
 
+### GitHub
+
+The user's GitHub as a service (apps/docs/content/01-spec/09-github.md): connected once in Settings, used by apps that
+declare `appos.github`, and the token never reaches one.
+
+- **Where it lives.** One `GithubAccount` Durable Object per user (cloud/github-account.ts): the sign-in to appOS's
+  GitHub App (AES-GCM with `APPOS_AI_KEYS_SECRET`, bound to `github:<user>`), who it is (login, avatar), each app's
+  decision `{ allowed, scopes }`, and pending sign-in states (10 minutes, single use). Every call runs there, so the
+  token leaves it only as the Authorization of a request to api.github.com. Expiring tokens are refreshed there,
+  one refresh at a time; GitHub's 401 forgets the sign-in (`reconnect`).
+- **The rules** (cloud/github.ts, unit tested): read scope is GET, HEAD and GraphQL queries (a document that says
+  `mutation` or `subscription` outside strings and comments is a write); the token and App endpoints and
+  `/user/emails` are never sent; the app's headers are filtered both ways; bodies 1 MB out, 8 MB back.
+- **Shell routes** (ShellEntry `/github…`): `GET /github`, `POST /github/connect` (`{}` starts: GitHub's URL with
+  `redirect_uri` `<shell origin>/settings/github`; `{ code, state }` finishes), `DELETE /github` (revokes the grant
+  at GitHub: `DELETE /applications/<client>/grant`), `PUT /github/apps`, and `POST /github/call { app, scopes,
+  request }`, an app frame's call. The shell names the scopes from the bundle it verified, as it names the app for AI.
+- **LiveWorkers.** For a build that declares `appos.github`, the supervisor gives each request and RPC into the facet a
+  random ticket (`x-appos-github`, or the RPC's caller), mapped to the caller's user id in the AppRunner only while
+  that call runs (5 minutes at most). `env.appos.github` sends the ticket, never a user, with each call
+  (`InstanceApi.github` → `AppRunner.platformGithub`), so app code can only act as the person it is serving now;
+  `caller()` never shows the ticket. No ticket (schedules, webhooks, the open web): `no-caller`.
+- **Config.** Worker secrets `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` on appos-cloud (nomOS secrets
+  `APPOS_GITHUB_CLIENT_ID`, `APPOS_GITHUB_CLIENT_SECRET`), var `GITHUB_APP_SLUG` for Settings' install link. Without
+  them `GET /github` says `configured: false` and calls fail `not-configured`. Tests point `APPOS_TEST_GITHUB` at the
+  mock (tests/cloud/mock-github.ts).
+- Tests: tests/unit/github.test.ts, tests/cloud/github.spec.ts (Settings' connect and disconnect, a page's calls by
+  scope, a LiveWorker's write-access check as TraceHub makes it, no-caller in onSchedule, an undeclared app).
+
 ### Webhooks
 
 For services that can only call a URL (GitHub). It narrows decision 18 instead of dropping it: no URL reaches a
