@@ -31,6 +31,7 @@
       "main.cjs",
       "preload.cjs",
       "update.cjs",
+      "start-url.cjs",
       "browser-preload.cjs",
       "view-bounds.cjs",
       "package.json",

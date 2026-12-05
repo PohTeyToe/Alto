@@ -27,15 +27,14 @@ const { viewBounds } = require("./view-bounds.cjs");
 const os = require("node:os");
 const path = require("node:path");
 
-const DEMO_URL = "https://app-os.assistant-ui.workers.dev";
-const DEV_URL = "http://localhost:10031";
+const { DEMO_URL, startUrl } = require("./start-url.cjs");
 
 function argValue(name) {
   const hit = process.argv.find((a) => a.startsWith(`${name}=`));
   return hit ? hit.slice(name.length + 1) : undefined;
 }
 
-const START_URL = new URL(argValue("--url") ?? process.env.APPOS_URL ?? (app.isPackaged ? DEMO_URL : DEV_URL));
+const START_URL = startUrl({ argv: process.argv, env: process.env, packaged: app.isPackaged });
 const SHELL_ORIGIN = START_URL.origin;
 const SMOKE = process.env.APPOS_SMOKE === "1";
 // The smoke test runs in a throwaway profile, never the person's own.
