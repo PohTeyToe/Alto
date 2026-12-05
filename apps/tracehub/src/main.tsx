@@ -59,7 +59,7 @@ function Repos({ host, address }: { host: HostSummary; address?: string }) {
   return (
     <>
       {host.repos.map((r) => (
-        <button key={`${r.owner}/${r.repo}`} className="flex w-full items-baseline gap-3 border-b py-2.5 text-left hover:bg-foreground/[0.03]" onClick={() => go(r.owner, r.repo)}>
+        <button key={`${r.owner}/${r.repo}`} className="-mx-2 flex w-[calc(100%+1rem)] items-baseline gap-3 border-b px-2 py-2.5 text-left hover:bg-foreground/[0.03]" onClick={() => go(r.owner, r.repo)}>
           <span className="min-w-0 flex-1 truncate font-medium">
             {r.owner}/{r.repo}
           </span>
@@ -85,7 +85,7 @@ function Traces({ worker, host, owner, repo }: { worker: LiveWorker; host: HostS
   return (
     <>
       {traces.map((t) => (
-        <button key={t.traceId} className="block w-full border-b py-2.5 text-left hover:bg-foreground/[0.03]" onClick={() => go(owner, repo, t.traceId)}>
+        <button key={t.traceId} className="-mx-2 block w-[calc(100%+1rem)] border-b px-2 py-2.5 text-left hover:bg-foreground/[0.03]" onClick={() => go(owner, repo, t.traceId)}>
           <span className="block truncate font-medium">{t.title ?? `Trace ${t.traceId}`}</span>
           <span className={`block text-meta ${MUTED}`}>
             {t.uploaders.map((u) => nameOf(host.people, u)).join(", ")} · {t.agents.join(", ")} · {t.sessions} {t.sessions === 1 ? "session" : "sessions"}

@@ -3,8 +3,8 @@
 // signs it in (appOS's sign-in for files) and stamps who it is. Traces are kept in the file's SQLite and stored,
 // redacted and built into documents by TraceHub's own code (upstream/, `pnpm tracehub:sync`).
 //
-// Who sees what: everyone with a role in the file reads its traces; owners and editors upload; only who uploaded a
-// session replaces or retracts it, as on the web. There is no GitHub here: no pull requests, checks or translations.
+// Who sees what is backend/access.ts's one decision, per repository; only who uploaded a session replaces or retracts
+// it, as on the web. There is no GitHub here: no pull requests, checks or translations.
 import { DurableObject } from "cloudflare:workers";
 import type { Agent } from "../upstream/src/protocol/sessionRef";
 import { parseSessionName } from "../upstream/src/protocol/sessionRef";
@@ -25,12 +25,8 @@ import {
 import { gunzip, gzip } from "../src/gzip";
 import type { RepoSummary, TraceSummary } from "../src/api";
 
-type Role = "owner" | "editor" | "viewer";
-interface Caller {
-  user?: string;
-  roles: Role[];
-  via?: string;
-}
+import { access, type Caller, type Role } from "./access";
+
 interface Env {
   appos: {
     caller(): Caller | undefined;
@@ -138,7 +134,7 @@ export class Host extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     this.#setup();
     const caller = this.env.appos.caller();
-    if (!caller?.user || !caller.roles.length) return error(401, "Sign in to appOS with a role in this TraceHub host.");
+    if (!caller?.user) return error(401, "Sign in to appOS with a role in this TraceHub host.");
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
     try {
@@ -158,6 +154,8 @@ export class Host extends DurableObject<Env> {
     if (seg[0] === "repos" && seg.length >= 4) {
       const scope = repoScope({ owner: seg[1]!, repo: seg[2]! });
       if (!scope) return error(400, "owner and repository must be GitHub names");
+      const may = await access(caller, scope);
+      if (!may.read) return error(403, may.reason ?? "forbidden");
       if (seg[3] === "traces" && seg[5] === "sessions" && seg.length === 7 && method === "PUT") return this.#upload(request, scope, seg[4]!, seg[6]!, caller);
       if (seg[3] === "traces" && seg.length === 5 && method === "DELETE") return this.#retract(scope, seg[4]!, caller);
       if (seg[3] === "commits" && seg[5] === "traces" && seg.length === 7 && method === "PUT") return this.#link(scope, seg[4]!, seg[6]!, caller);
@@ -170,6 +168,8 @@ export class Host extends DurableObject<Env> {
       const scope = repoScope({ owner: seg[1]!, repo: seg[2]! });
       const id = (seg.length === 5 && seg[4] === "json" ? seg[3]! : seg[3]!.replace(/\.json$/, "")).toLowerCase();
       if (!scope) return error(400, "owner and repository must be GitHub names");
+      const may = await access(caller, scope);
+      if (!may.read) return error(403, may.reason ?? "forbidden");
       if (seg[0] === "t") return this.#tracePage(scope, id);
       if (!SHA.test(id)) return error(400, "a commit is its 40-hex sha");
       return json({ version: 1, owner: scope.owner, repo: scope.repo, sha: id, traces: await this.#commitTraces(scope, id) } satisfies CommitTraces);
@@ -186,7 +186,8 @@ export class Host extends DurableObject<Env> {
   }
 
   async #upload(request: Request, scope: RepoScope, traceId: string, name: string, caller: Caller & { user: string }): Promise<Response> {
-    if (!caller.roles.some((r) => r === "owner" || r === "editor")) return error(403, "Viewers read this TraceHub host; ask its owner to make you an editor to upload.");
+    const may = await access(caller, scope);
+    if (!may.upload) return error(403, may.reason ?? "forbidden");
     const ref = parseSessionName(name);
     if (!ref) return error(400, "session name must be <claude|codex|opencode>-<id>.jsonl");
     if (!isTraceId(traceId)) return error(400, "id must be a 16-hex trace id");
@@ -215,6 +216,8 @@ export class Host extends DurableObject<Env> {
 
   /** Links a trace to a commit: who uploaded one of its sessions says which commit it is. */
   async #link(scope: RepoScope, sha: string, traceId: string, caller: Caller & { user: string }): Promise<Response> {
+    const may = await access(caller, scope);
+    if (!may.upload) return error(403, may.reason ?? "forbidden");
     if (!SHA.test(sha)) return error(400, "sha must be a 40-hex commit");
     if (!isTraceId(traceId)) return error(400, "id must be a 16-hex trace id");
     const sessions = await traceSessions(this.#bucket, scope, traceId);
@@ -242,12 +245,16 @@ export class Host extends DurableObject<Env> {
       const repos = this.#sql<{ owner: string; repo: string; traces: number; latest: string }>(
         `SELECT owner, repo, COUNT(DISTINCT trace) AS traces, MAX(committed) AS latest FROM sessions WHERE retracted = 0 GROUP BY owner, repo ORDER BY latest DESC`,
       );
+      const readable: typeof repos = [];
+      for (const r of repos) if ((await access(caller, r)).read) readable.push(r);
       const role = caller.roles.includes("owner") ? "owner" : caller.roles.includes("editor") ? "editor" : "viewer";
       const people = (await this.env.appos.profiles().catch(() => [])).map(({ id, name, image }) => ({ id, name, image }));
-      return json({ role, me: caller.user, repos: repos satisfies RepoSummary[], people });
+      return json({ role, me: caller.user, repos: readable satisfies RepoSummary[], people });
     }
     const scope = seg.length >= 3 && seg[0] === "repos" ? repoScope({ owner: seg[1]!, repo: seg[2]! }) : undefined;
     if (!scope) return undefined;
+    const may = await access(caller, scope);
+    if (!may.read) return error(403, may.reason ?? "forbidden");
     if (seg.length === 4 && seg[3] === "traces") return json(this.#traceList(scope));
     if (seg.length === 5 && seg[3] === "traces" && isTraceId(seg[4]!)) {
       const names = this.#sql<{ name: string }>(`SELECT name FROM sessions WHERE owner = ? AND repo = ? AND trace = ? ORDER BY name`, scope.owner, scope.repo, seg[4]).map((r) => r.name);
