@@ -3,11 +3,15 @@
 //
 //   pnpm riff:publish --release  a release for the App Store: signed into
 //                                public/apps/riff/ (the dashboard Worker serves
-//                                it at https://appos.assistant-ui.workers.dev/apps/riff/,
-//                                to assistant-ui accounts only,
+//                                it at https://app-os.assistant-ui.workers.dev/apps/riff/,
+//                                to App Store members only,
 //                                dashboard/store.ts). Commit it and push to
 //                                main. Its manifest's update feed is that folder's
-//                                updates.json, and its dev channel the local feed.
+//                                updates.json on app-os, where the page and its
+//                                sign-in are (builds before 0.0.7 name the old
+//                                address, which the shell reads from app-os:
+//                                src/lib/updates.ts updateLocation), and its dev
+//                                channel the local feed.
 //   pnpm riff:publish            a dev build to the local feed. Nothing public:
 //                                ~/.appos/docs-feed/riff, which `pnpm docs:serve`
 //                                (the Mac mini's feed server on 127.0.0.1:10061,
@@ -28,7 +32,7 @@ const app = join(repo, "apps/riff");
 const FEED_DIR = join(homedir(), ".appos/docs-feed/riff");
 const FEED_URL = "https://mac-mini.taile68139.ts.net:10061/riff/updates.json";
 const RELEASE_DIR = join(repo, "public/apps/riff");
-const RELEASE_URL = "https://appos.assistant-ui.workers.dev/apps/riff/updates.json";
+const RELEASE_URL = "https://app-os.assistant-ui.workers.dev/apps/riff/updates.json";
 
 const args = process.argv.slice(2);
 const flag = (name) => {

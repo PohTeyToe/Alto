@@ -65,7 +65,11 @@ and store-only app folders (`STORE_ONLY_DIRS`:
 signed out and 403 to anyone else, and Home shows the store only when the
 catalog loads. Every other app folder (Docs, Draw, Files and the rest) stays public,
 and install links (`/?install=<url>`) don't go through the store, so they
-keep working for everyone. It
+keep working for everyone. Store-only feeds and builds are read signed in, so
+the page reads them from its own address: copies whose manifests name the
+old address (Riff before 0.0.7, Indexical, Board) are checked against the
+same files on app-os (`updateLocation` in `src/lib/updates.ts`), and the
+cloud reads either address's through `STORE_FILES` (`APPOS_STORE_ORIGIN`). It
 lists `public/apps/catalog.json` (DID, name, one line, icon, publisher, feed,
 bundle; URLs relative to the catalog). "Get" runs the normal install
 (`installFromUrl`), so the app is verified against its DID and follows its
@@ -286,7 +290,7 @@ local feed server (`pnpm docs:serve`) serves on the tailnet. Install link:
 `https://app-os.assistant-ui.workers.dev/?install=https://mac-mini.taile68139.ts.net:10061/riff/riff.swbn`.
 `pnpm riff:publish --release` signs a release into `public/apps/riff/`, the
 App Store's copy: commit it and push to main. Store installs update from
-`https://appos.assistant-ui.workers.dev/apps/riff/updates.json` (members
+`https://app-os.assistant-ui.workers.dev/apps/riff/updates.json` (members
 only; the dashboard fetches its own origin's feeds with the sign-in). Riff
 needs the person's own Anthropic key in Settings → AI & voice.
 

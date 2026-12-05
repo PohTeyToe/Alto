@@ -157,9 +157,9 @@ export interface Env {
   /** Tests only: LINK_SETTLE_MS (ms). Refused in production. */
   APPOS_TEST_LINK_SETTLE_MS?: string;
   /**
-   * The hosted dashboard's origin. Its store-only app folders (dashboard/store.ts)
-   * answer 401 to the public, so feeds and bundles there are read through
-   * STORE_FILES, the dashboard's StoreFiles entrypoint, instead.
+   * The hosted dashboard's origins, space separated (the old address and app-os serve the same files). Their
+   * store-only app folders (dashboard/store.ts) answer 401 to the public, so feeds and bundles there are read
+   * through STORE_FILES, the dashboard's StoreFiles entrypoint, instead.
    */
   APPOS_STORE_ORIGIN?: string;
   STORE_FILES?: { fetch(request: Request): Promise<Response> };
@@ -187,6 +187,7 @@ function r2Objects(bucket: R2BucketLike, prefix: string): BlobObjects {
 }
 
 const shellOrigins = (env: Env) => (env.APPOS_SHELL_ORIGINS ?? "").split(/\s+/).filter(Boolean);
+const storeOrigins = (env: Env) => (env.APPOS_STORE_ORIGIN ?? "").split(/\s+/).filter(Boolean);
 
 // --- Limits (docs/backend.md, "Quotas")
 /** A full store (LIMITS.bundlesPerApp) prunes down to this many bundles, so it doesn't prune on every new build. */
@@ -359,7 +360,7 @@ async function getPublicWith(env: Env, raw: string, max: number, timeoutMs: numb
   const init: RequestInit = { redirect: "manual", signal: AbortSignal.timeout(timeoutMs) };
   // The dashboard's store-only folders: through its internal entrypoint, never a public request.
   const res =
-    internal && env.STORE_FILES && url.origin === env.APPOS_STORE_ORIGIN && isStorePath(url.pathname)
+    internal && env.STORE_FILES && storeOrigins(env).includes(url.origin) && isStorePath(url.pathname)
       ? await env.STORE_FILES.fetch(new Request(url.href, init))
       : await publicFetch(env)(url.href, init);
   if (res.status >= 300 && res.status < 400) throw new Error(`${url.href} redirects; redirects are not followed`);
@@ -4141,7 +4142,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
             return "";
           }
         };
-        return isPlatformHost(h) || shellOrigins(this.env).some((o) => hostOf(o) === h) || hostOf(this.env.APPOS_STORE_ORIGIN) === h;
+        return isPlatformHost(h) || shellOrigins(this.env).some((o) => hostOf(o) === h) || storeOrigins(this.env).some((o) => hostOf(o) === h);
       },
       person: async () => {
         const p = await this.#person(request);

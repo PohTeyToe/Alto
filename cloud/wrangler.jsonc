@@ -34,7 +34,8 @@
     // relayed by the shell). App origins have no path to AppEntry.
     // The first is the address the cloud writes into the URLs it makes (files' addresses, webhooks, CLI URLs).
     "APPOS_SHELL_ORIGINS": "https://appos.assistant-ui.workers.dev https://app-os.assistant-ui.workers.dev",
-    "APPOS_STORE_ORIGIN": "https://appos.assistant-ui.workers.dev"
+    // Store-only app folders on either address (the same files) are read through STORE_FILES, never publicly.
+    "APPOS_STORE_ORIGIN": "https://appos.assistant-ui.workers.dev https://app-os.assistant-ui.workers.dev"
   },
   // Store-only app folders (feeds, bundles) are read through the dashboard's StoreFiles entrypoint.
   "services": [{ "binding": "STORE_FILES", "service": "appos", "entrypoint": "StoreFiles" }],
@@ -63,7 +64,7 @@
         // A workspace's link on a file may be swept from its Share sheet after 1 s (production: LINK_SETTLE_MS, a minute).
         "APPOS_TEST_LINK_SETTLE_MS": "1000",
         // The test dashboard serves the same public/apps/ files.
-        "APPOS_STORE_ORIGIN": "https://appos.assistant-ui.workers.dev"
+        "APPOS_STORE_ORIGIN": "https://appos.assistant-ui.workers.dev https://app-os.assistant-ui.workers.dev"
       },
       "services": [{ "binding": "STORE_FILES", "service": "appos-test", "entrypoint": "StoreFiles" }]
     }
