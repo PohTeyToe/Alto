@@ -5,17 +5,19 @@
 const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b));
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
-let cryptoKey: { secret: string; key: Promise<CryptoKey> } | undefined;
+// Kept as the key once imported, never as a promise another request awaits (cloud/worker.ts platformKeys, AUI-706).
+let cryptoKey: { secret: string; key: CryptoKey } | undefined;
 
 /** The AES-GCM key from the secret; throws if it is missing or malformed. */
 export function keysKey(secret: string | undefined): Promise<CryptoKey> {
   if (!secret) throw new Error("APPOS_AI_KEYS_SECRET is not set");
-  if (cryptoKey?.secret !== secret) {
-    const raw = unb64(secret);
-    if (raw.length !== 32) throw new Error("APPOS_AI_KEYS_SECRET is not 32 bytes");
-    cryptoKey = { secret, key: crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]) };
-  }
-  return cryptoKey.key;
+  if (cryptoKey?.secret === secret) return Promise.resolve(cryptoKey.key);
+  const raw = unb64(secret);
+  if (raw.length !== 32) throw new Error("APPOS_AI_KEYS_SECRET is not 32 bytes");
+  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]).then((key) => {
+    cryptoKey = { secret, key };
+    return key;
+  });
 }
 
 export async function sealKey(key: CryptoKey, user: string, plain: string): Promise<{ iv: string; ct: string }> {

@@ -432,7 +432,11 @@ type Ran = { bundleHash: string; version: string; build?: number };
 
 // --- Platform key
 
-let keyCache: Promise<{ signing: SigningKey; verifying: VerifyingKey }> | undefined;
+// The platform's keys and the signed-URL key are kept once read, as keys, never as a shared promise: a promise one
+// request starts and others await can't settle once that request ends (an aborted call ends it), and the runtime then
+// fails every request on the isolate that awaits it ("This promise was created by a request that has since ended",
+// AUI-706). A request that finds none kept reads them itself.
+let keyCache: { signing: SigningKey; verifying: VerifyingKey } | undefined;
 
 export class KeyStore extends DurableObject<Env> {
   async key(): Promise<{ kid: string; privateJwk: JsonWebKey; publicJwk: JsonWebKey }> {
@@ -459,28 +463,17 @@ export class KeyStore extends DurableObject<Env> {
   }
 }
 
-let urlKeyCache: Promise<CryptoKey> | undefined;
+let urlKeyCache: CryptoKey | undefined;
 /** The HMAC key signed URLs are made and checked with. */
-function urlKey(exports: any): Promise<CryptoKey> {
-  urlKeyCache ??= (async () => importUrlKey(new Uint8Array(await exports.KeyStore.getByName("platform").urlSecret())))().catch((e) => {
-    urlKeyCache = undefined;
-    throw e;
-  });
-  return urlKeyCache;
+async function urlKey(exports: any): Promise<CryptoKey> {
+  if (urlKeyCache) return urlKeyCache;
+  return (urlKeyCache = await importUrlKey(new Uint8Array(await exports.KeyStore.getByName("platform").urlSecret())));
 }
 
-function platformKeys(exports: any) {
-  keyCache ??= (async () => {
-    const k = await exports.KeyStore.getByName("platform").key();
-    return {
-      signing: await importSigningKey(k.kid, k.privateJwk),
-      verifying: await importVerifyingKey(k.kid, k.publicJwk),
-    };
-  })().catch((e) => {
-    keyCache = undefined;
-    throw e;
-  });
-  return keyCache;
+async function platformKeys(exports: any): Promise<{ signing: SigningKey; verifying: VerifyingKey }> {
+  if (keyCache) return keyCache;
+  const k = await exports.KeyStore.getByName("platform").key();
+  return (keyCache = { signing: await importSigningKey(k.kid, k.privateJwk), verifying: await importVerifyingKey(k.kid, k.publicJwk) });
 }
 
 // --- AppStore: verified bundles of one app, by hash
