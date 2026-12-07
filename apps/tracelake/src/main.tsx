@@ -187,7 +187,7 @@ function Import({ worker }: { worker: LiveWorker }) {
     worker
       .info()
       .then(async (info) => {
-        const address = (info as { address?: string }).address;
+        const { address } = info;
         // A build signed with its own did:key (dev, tests) publishes no CLI: the command alone, for a tracelake at hand.
         const got = address && ((await appos.cliLine("tracelake", ["login", address])) ?? `tracelake login ${address}`);
         if (live) setLine(got || null);
