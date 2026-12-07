@@ -55,9 +55,10 @@ The App Store (`src/store`) is built in, in Apps for people signed in with
 a verified email, @assistant-ui.com or one the dashboard worker's
 `STORE_EXTRA_MEMBERS` lists (comma separated), or as accounts staff
 (`dashboard/store.ts`).
-Each Worker has its own list: set app-os's (the page's) with
-`wrangler secret put STORE_EXTRA_MEMBERS -c wrangler.dashboard.jsonc --env=app-os`,
-and the old address's (CLI sign-ins there) with `--env=""`.
+Only app-os (the page) has the list; set it with
+`wrangler secret put STORE_EXTRA_MEMBERS -c wrangler.dashboard.jsonc --env=app-os`.
+The old address has none, so a CLI signs in there only with an
+@assistant-ui.com email or as staff.
 Organization membership isn't enough. The hosted worker answers the catalog
 and store-only app folders (`STORE_ONLY_DIRS`:
 `public/apps/riff/`, `public/apps/indexical/`, `public/apps/board/`,
