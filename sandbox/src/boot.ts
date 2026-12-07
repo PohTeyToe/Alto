@@ -1,8 +1,9 @@
 import { bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelForUrl, type VerifiedIdentity } from "../../src/lib/swbn/identity";
 import { isSigned, isWebBundle } from "../../src/lib/swbn/integrity";
 import { normalizeAppUrl } from "../../src/lib/remote";
-import { RESERVED_PREFIX, originLabel } from "./config";
+import { originLabel } from "./config";
 import { parentFrame } from "./parent";
+import { appPath } from "./app-path";
 import {
   clearBundle,
   openStore,
@@ -138,15 +139,6 @@ async function navigate(origin: string, loaded: Loaded, path: string | undefined
   location.replace(path ?? loaded.primaryPath);
 }
 
-/** A same-origin app path to land on, or undefined. */
-function landingPath(path: unknown): string | undefined {
-  if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//")) {
-    return undefined;
-  }
-  if (path.startsWith(RESERVED_PREFIX)) return undefined;
-  return path;
-}
-
 /** An unsigned bundle at `url` may run here for `parent`: its own origin, and this origin's label. */
 async function urlBundleAllowed(url: unknown, parent: string): Promise<string> {
   const id = bundleUrlId(url);
@@ -260,7 +252,7 @@ window.addEventListener("message", async (event) => {
     current?: unknown;
     ack?: unknown;
   };
-  const path = landingPath(data?.path);
+  const path = appPath(data?.path);
   const ack = data?.ack === true;
   if (busy) return;
 
@@ -291,7 +283,7 @@ window.addEventListener("message", async (event) => {
       if (base !== url || !label || label !== (await labelForUrl(base))) {
         throw new Error(`${location.host} is not the origin of ${String(url)}.`);
       }
-      const startPath = landingPath(start) ?? new URL(base).pathname;
+      const startPath = appPath(start) ?? new URL(base).pathname;
       const db = await openStore();
       await writeRemote(db, { base, start: startPath });
       db.close();

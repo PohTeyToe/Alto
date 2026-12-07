@@ -1010,10 +1010,10 @@ async function dev(target, opts) {
 
   const runner = coalesce(cycle, ms);
   await cycle();
-  console.error(`Watching ${relative(process.cwd(), dir) || "."} for changes (Ctrl-C to stop).`);
   const watcher = watch(dir, { recursive: true }, (_event, file) => {
     if (isSourceChange(file ? String(file) : "")) runner.trigger();
   });
+  console.error(`Watching ${relative(process.cwd(), dir) || "."} for changes (Ctrl-C to stop).`);
   const stop = () => {
     runner.cancel();
     watcher.close();

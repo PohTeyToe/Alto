@@ -1,25 +1,31 @@
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 1ccec1e0da21464058e79e266d803248c37693cd: change it there, then pnpm sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { BOOLEANS, Usage, flag, has, parseArgs, refuseUnknownFlags, usageIn, type Args } from "./args.ts";
+import { textFromStdin } from "./stdin-text.ts";
 import { SignedOut, auth, forgetToken, hostOf, isLoopback, signIn, signInAt, userName } from "./auth.ts";
 import { attached, boardFor, boardLine, fullKey, severalAttached, type Attached } from "./boards.ts";
 import { BoardClient, Refused } from "./client.ts";
 import { boards, dropSessionState, position, saveBoards, saveSessionState, sessionState, type BoardEntry } from "./config.ts";
-import { register, runHook, saveNamed } from "./hooks.ts";
+import { register, registerOn, runHook, saveNamed, stepForRun } from "./hooks.ts";
 import { envHarness, envSession, identityOf } from "./identity.ts";
+import { movedEndingRefusal } from "./moved-ending.ts";
 import { serveMcp } from "./mcp.ts";
 import { serveChannel } from "./channel.ts";
 import { channelWatch } from "./channel-check.ts";
 import { launches, runAgent, type Setup } from "./agent.ts";
 import { leave, rename } from "./presence.ts";
 import { addressOf, keepByCliUrl, pageCliUrl, resolveAddress } from "./address.ts";
+import { AntigravityError, antigravityHearing, installAntigravity } from "./antigravity.ts";
+import { runAntigravity, runListen } from "./antigravity-wake.ts";
 import { CodexError, installCodex, type CodexInstall } from "./codex.ts";
 import { runCodexWake } from "./codex-wake.ts";
 import { TomlError } from "./codex-toml.ts";
 import { settledSteps } from "./settled.ts";
 import { INBOX_LANE, InboxClient, copyId, entriesText, inboxClient, personalInbox, savePersonalInbox, sourceOf, type InboxEntry } from "./inbox.ts";
 import { WorkspaceClient, actorOfUrl, findWorkspace, workspaceText, type ProjectRef, type WorkspaceInfo } from "./workspace.ts";
+import { datesText, startOf as dayStart, withNamedDates, type Moved } from "./dates.ts";
 import { STAYS_IN_SESSION, citeQuote, docHeader, sessionName, sessionText, sessionsText, severalOpen, withSection, type OpenSession, type Session, type SessionDoc, type SessionMessage, type SessionView } from "./session.ts";
 import { filePlaces, findAttachment } from "./attachment.ts";
 import { readSecret, redact, redactPlaces, redactedText } from "./redact.ts";
@@ -29,17 +35,30 @@ import { startOf, type Wake } from "./prompts.ts";
 import { newEvents, stream } from "./stream.ts";
 import { NOT_NEEDED, SKILL_STARTED, connectPrompt, connectStart, durationMs, hearingOf, listening, pausedLine } from "./connect.ts";
 import { pluginStreamAlive, streamAlive } from "./listening.ts";
+import { appos, edition } from "./edition.ts";
 import { joinedOf, markJoined, pluginOf } from "./join.ts";
 import { OneBoard, runAcross, runOnBoard, type Effects } from "./remote.ts";
-import { CLI_VERSION, forgetHeard, isUpdateRequired, nudgeLine, updateLine, waitForUpdate } from "./update.ts";
+import { CLI_VERSION, forgetHeard, isUpdateRequired, movedLine, nudgeLine, updateLine, waitForUpdate } from "./update.ts";
 import { autoUpdate, cliName, newsLine, selfUpdate } from "./self-update.ts";
 import { INBOX, NEXT, UNVERIFIED_ASK, agentOf, clip, inInbox, inboxText, isGone, memberName, projectPath, resolveProject, stepText, taskLine, threadText, type Check } from "./text.ts";
+import { clock } from "./when.ts";
 import { CODE_USAGE, devicesText, pair, unpair } from "./pairing.ts";
 import { answerOf, byAgent, checkAgentMessage, checkEcho, checkMessage, checkOf, checkSessionMessage, checking, devices, inPerson, notePosted, signedFileHash, unverified } from "./trust.ts";
 import { sha256 } from "./signing.ts";
 
 /** The package's version (package.json), as `board version` and `board mcp` give it. */
 export const VERSION: string = CLI_VERSION;
+
+/** `board update` in the help: the Board CLI's, from its boards; the appOS CLI's, from the appOS site (edition.ts). */
+const UPDATE_HELP = appos()
+  ? `  board update                     The same as appos update: install the appOS CLI the appOS site serves, when it is
+                                   newer than this one and a signed release; never an older one.`
+  : `  board update                     Install the newest board CLI an attached board serves (each Board build serves its
+                                   own), when it is newer than this one; never an older one. The CLI does this itself,
+                                   in the background, at most once an hour and when board agent starts, and the next
+                                   command says so in one line: board updated to <version>. BOARD_AUTO_UPDATE=0 turns
+                                   that off. Only npm's global install updates itself; a checkout's CLI updates with
+                                   git pull and packages/cli/scripts/install.sh.`;
 
 export const HELP = `board: read and write a board, follow its events, register this session on it.
 
@@ -102,6 +121,13 @@ Read (and the board's own commands below: its tasks, a task, its log, presence, 
                                    shows one project with both boards' tasks, each task still on its own board. The link
                                    is your workspace's: each board keeps its projects, and nobody else sees it. unlink:
                                    each on its own again. links: every link.
+  board dates [list] [--json] | set <name> <YYYY-MM-DD> [--why <text>] | remove <name>
+                                   Named dates (in your workspace): a day named once ("Back from the trip") that snoozes and
+                                   time waits follow: board snooze <KEY> --until '<name>' (or @<name>; step add|edit
+                                   --until too). set: a new one, or one moved: every open snooze or wait that follows it
+                                   on your boards moves with it, and each task's agent is asked to check it still holds.
+                                   --why: what it is ("an estimate: not booked yet"). remove: what followed it
+                                   keeps its time as a plain date.
   board session [show [<id> | --session <id>] | list] [--json]
                                    Your sessions (in your workspace): each a stretch of focused thinking with its own
                                    thread and the tasks it holds from any board. Several can be open at once, a tab of
@@ -131,10 +157,11 @@ Read (and the board's own commands below: its tasks, a task, its log, presence, 
                                    (its revision on stderr). --set-file replaces it whole over the revision you read
                                    (--base; 0 for none yet): changed since (another agent's write), it's refused with the
                                    notes as they are now. --edit-section: one section's lines (a new heading goes at the
-                                   end; empty: out). Their owner's Update arrives as session.doc.asked on board stream.
+                                   end; an empty file: out). Empty stdin is refused. Their owner's Update arrives as session.doc.asked on board stream.
   board session attach|detach <KEY>… [--session <id>]
-                                   Tasks into the session or out of it. board add attaches what it files while one
-                                   session is open, or to the one --session names (--no-session: none).
+                                   Tasks into the session or out of it. board add puts what it files in the one
+                                   --session names, else in your owner's current session: the one he wrote in last,
+                                   if within the hour (none: no session). --no-session: none. A task can be in several.
   board session wrap [--session <id>]
                                    Start the close: the rounds follow in its thread (a digest, then each loose end).
   board session reopen [--session <id>]
@@ -151,8 +178,9 @@ Read (and the board's own commands below: its tasks, a task, its log, presence, 
 
 Write (and the board's own commands below: file, claim, start and finish a task; its steps, phase, ending and fields)
   board run start <KEY> [<N>] [--summary <text>] [--run <id>]
-                                       Say a worker is on the task: a run on step N (default: the agent's step under
-                                       way, else its next one). Prints the run's id; several workers, several runs.
+                                       Say a worker is on the task: a run on step N (default: the step the run is on,
+                                       else the agent's only open one). Prints the run's id; several workers, several
+                                       runs. A run that moves to another step leaves the last one open again.
                                        Until the run ends the watcher doesn't call the task idle; board run beat and
                                        board run end (the board's) keep it alive and end it. The plugin's hooks run
                                        these for a harness's sessions and sub-agents (README: Runs); they are for other
@@ -232,12 +260,16 @@ Events
                                    As the plugin's monitor (no --board, --from or --json): with BOARD_MONITOR=off it ends
                                    at once, and with BOARD_CHANNEL=on (board agent --channels) it waits quietly for the
                                    session, which hears the board through the channel. board monitor: the same.
+                                   With BOARD_HEARS=off it is a copy: the same rows, and the board never counts it as
+                                   the agent hearing it (a host's record of the lane while the agent hears it itself).
   board events [--wait <seconds>] [--since <seq>] [--board <PREFIX>] [--save]
                                    What is new, once: from the agent's saved position (or --since). It leaves the
                                    position where it is, so a look never moves where board stream goes on from;
                                    --save moves it past what it printed (for an agent with no stream running).
                                    With your workspace attached (and no --board or --since), its Inbox's entries and
-                                   your session's messages come too, as in board stream.
+                                   your session's messages come too, as in board stream. A board that can't be read
+                                   (refused, signed out, unreachable) says why on stderr and the command exits 1; the
+                                   others' events still print.
                                    What moves it otherwise: board stream as it goes, the Codex plugin's Stop hook when
                                    it hands the agent news, the MCP tool "events", and an agent's first registration.
   board ping [<id>] [--board <PREFIX>]
@@ -255,28 +287,32 @@ Agents
                                    someone at the terminal; in an agent's shell it says what its owner runs), registers
                                    the session as the plugin does, and prints its start (as board skill) with how it
                                    hears the board: in Claude Code, its Monitor tool on board stream --for 29m, started
-                                   again each time it pauses; in Codex and other agents, board events --save at each
-                                   turn's end (nothing wakes them while idle). Run again, it does the same and keeps a
+                                   again each time it pauses; in Antigravity, board antigravity listen as a daemon
+                                   command, which wakes it when idle; in Codex and other agents, board events --save at
+                                   each turn's end (nothing wakes them while idle). Run again, it does the same and keeps a
                                    stream that runs. Permission prompts on the Board and a session that starts on the
                                    board by itself need the plugin (board agent). It never pairs a device.
                                    With the board plugin in the session (on for every session, and quiet until one
                                    joins), this is how a session joins: its hooks act for it from then on, also at its
                                    resumes, until board leave. In Claude Code the plugin's monitor brings the events, and
                                    the session is told to start it with the skill board:connect (/board:connect, which
-                                   runs board connect --monitor); in Codex the plugin's Stop hook hands it its news.
-  board agent [--claude | --codex] [--channels] [--print-command] [<agent arguments>]
-                                   A coding agent on your board. In a terminal it asks which: Claude Code or Codex,
-                                   each marked installed (its version) or not, the last one picked here first. One
-                                   that isn't installed it offers to install (npm install -g @anthropic-ai/claude-code,
-                                   or @openai/codex), and runs that only when you say yes. --claude or --codex, or
-                                   outside a terminal: no question (the last one picked, else Claude Code).
+                                   runs board connect --monitor); in Codex and Antigravity the plugin's Stop hook hands
+                                   it its news.
+  board agent [--claude | --codex | --antigravity] [--channels] [--print-command] [<agent arguments>]
+                                   A coding agent on your board. In a terminal it asks which: Claude Code, Codex or
+                                   Antigravity, each marked installed (its version) or not, the last one picked here
+                                   first. Claude Code or Codex missing, it offers to install it (npm install -g
+                                   @anthropic-ai/claude-code, or @openai/codex), and runs that only when you say yes;
+                                   Antigravity's installer it names for you to run. A flag, or outside a terminal: no
+                                   question (the last one picked, else Claude Code).
                                    Claude Code runs with the board plugin loaded for that run only (--plugin-dir, the
                                    plugin this CLI ships; never turned on for you or a project), and board-monitor
                                    beside it (BOARD_MONITOR=on), so the session hears the board from its start; Codex
-                                   runs as board codex runs it. Every other argument goes to the agent: board agent -c, board agent
+                                   runs as board codex runs it, Antigravity as board antigravity runs it. Every other
+                                   argument goes to the agent: board agent -c, board agent
                                    'Fix the login'. --print-command: print the command instead. A prompt that is a
                                    subcommand below: board agent -- list. Another claude: BOARD_CLAUDE=<path>; codex:
-                                   BOARD_CODEX=<path>.
+                                   BOARD_CODEX=<path>; agy: BOARD_ANTIGRAVITY=<path>.
                                    With no board attached here it asks for the board's URL first and attaches it
                                    (board attach), and it offers a sign-in an attached board's host is missing;
                                    outside a terminal it says what to run instead.
@@ -314,8 +350,20 @@ Other
                                    writable, the network on so its board commands work) and prints what the agent says;
                                    the arguments go to the app server then. docs/codex-integration.md compares it with
                                    the plugin.
-  board update                     The same as appos update: install the appOS CLI the appOS site serves, when it is
-                                   newer than this one and a signed release; never an older one.
+  board install antigravity        Put the board plugin in Antigravity, on (agy plugin install; the app, IDE and CLI
+                                   share it): a conversation that joins (board connect) registers, starts with the
+                                   board's guide and hears the board's news as each turn ends. Run it again after a git
+                                   pull. The agy program: BOARD_ANTIGRAVITY, else agy on the PATH, else ~/.local/bin/agy.
+  board antigravity [--headless] [<agy arguments>]
+                                   Antigravity's CLI (agy) on the board, its first prompt telling the agent to start
+                                   board antigravity listen. --headless: no terminal (agy's stream-json mode), for a
+                                   standing agent; it prints what the agent says and runs until stopped. agy's flags go
+                                   after a --. docs/antigravity-integration.md says what Antigravity can and can't do.
+  board antigravity listen         Inside an Antigravity conversation, run by its agent as a background daemon command:
+                                   puts each of the agent's board events into the conversation (agentapi send-message),
+                                   waking it when idle. Joins the conversation to the board if it hadn't. Ends, with the
+                                   agent's goodbye, when Antigravity exits.
+${UPDATE_HELP}
   board skill                      What an agent reads as its session starts, as the attached boards serve it: for an
                                    agent without the board plugin (inside a session: that session's own).
   board hook <Event>               What the plugins' hooks call (hook input on stdin).
@@ -328,7 +376,11 @@ with its usage, and nothing is sent. A command not listed here goes to the board
 or the only one attached), which runs it if it is one of the board's own commands, as you (in an agent's session, as
 your agent). Named no board with several attached, it goes to each: one that lists (board tasks) lists each board's, and
 one for a single board is refused before anything runs. board help lists the board's own commands after these, from
-the board (--board <PREFIX>: that one's; else the first attached).`;
+the board (--board <PREFIX>: that one's; else the first attached).
+
+A text given as - is read from stdin: board note <KEY> - < note.txt, board step done <KEY> 2 --result -, board reply
+<KEY> -. Empty stdin is refused, and nothing is written. A write is safe to wait on: sent again while the board
+restarts or the connection drops, it is done once.`;
 
 type Out = { out: (text: string) => void; err: (text: string) => void };
 /** A byte count as a limit reads: "1 GB", "25 MB". */
@@ -359,6 +411,9 @@ const FLAGS: Record<string, readonly string[]> = {
   "routing set": ["file", "template"],
   inbox:["board", "all", "source", "dev-user", "file"],
   workspace: ["dev-user"],
+  "dates list": [],
+  "dates set": ["why"],
+  "dates remove": [],
   "project link": [],
   "project unlink": [],
   "project links": [],
@@ -403,13 +458,15 @@ const FLAGS: Record<string, readonly string[]> = {
   channel: [],
   "install codex": ["codex-home"],
   codex: ["headless", "codex-home"],
+  "install antigravity": [],
+  antigravity: ["headless"],
   skill: [],
   // --background: the one a command starts beside itself (self-update.ts), which says nothing.
   update: ["background"],
   "dev-server": ["port", "file", "cli"],
 };
 const ALIASES: Record<string, string> = { "--help": "help", "-h": "help", "--version": "version", attachments: "attachment" };
-const WITH_SUBCOMMANDS = new Set(["agent", "run", "routing", "attachment", "session", "project", "install"]);
+const WITH_SUBCOMMANDS = new Set(["agent", "run", "routing", "attachment", "session", "project", "install", "dates"]);
 /** The commands this CLI has (run's cases), whose --help is HELP. Any other goes to the board (remote.ts). */
 export const LOCAL = new Set([...Object.keys(FLAGS).map((name) => name.split(" ")[0]!), ...WITH_SUBCOMMANDS, ...Object.keys(ALIASES), "hook", "approve", "remove-member", "slow-lane"]);
 
@@ -482,9 +539,18 @@ function hostsFor(args: Args): string[] {
   return [...new Set(entries.map(([, entry]) => signInAt(entry.url)))];
 }
 
-const AFTER_ATTACH = `Next: start Claude Code. With the appos plugin (appos setup puts it in Claude Code; the first attach here
+const AFTER_ATTACH = appos()
+  ? `Next: start Claude Code. With the appos plugin (appos setup puts it in Claude Code; the first attach here
 does that), every session follows this board from its start. Any other agent: tell it to run "appos skill" and follow
-what it prints.`;
+what it prints.`
+  : `Next:
+  In Claude Code:  claude plugin marketplace add assistant-ui/board && claude plugin install board@agentbase
+                   (from a checkout: claude plugin marketplace add <checkout> && claude plugin install board@agentbase)
+  In Codex:        board install codex   (the plugin, on, its hooks trusted; --codex-home <dir> for another home)
+  In Antigravity:  board install antigravity   (the plugin, on, for its app, IDE and CLI)
+  Any agent:       tell it to run "board skill" and follow what it prints
+With the plugin, a session joins the board when it runs board connect (in Claude Code: /board:connect), and board agent
+starts one that has; until then the plugin does nothing in it.`;
 
 async function attach(io: Out, args: Args, human = true): Promise<void> {
   const raw = need(args._[0], "the board's URL");
@@ -594,9 +660,8 @@ async function inboxCommand(io: Out, args: Args): Promise<number> {
         throw new Usage(`Can't read ${path}: ${(error as NodeJS.ErrnoException).code === "ENOENT" ? "no such file" : (error as Error).message}.`);
       }
     });
-    const attachments: string[] = [];
-    for (const file of files) attachments.push((await client.upload(file.name, file.bytes)).id);
-    const { entry } = await client.inboxCommand("inbox.post", { text, ...(source && { source }), ...(attachments.length && { attachments }) });
+    let attachments: string[] = [];
+    const { entry } = await client.withUploads(files, (ids) => ((attachments = ids), client.inboxCommand("inbox.post", { text, ...(source && { source }), ...(ids.length && { attachments: ids }) })));
     const withFiles = attachments.length ? ` with ${attachments.length === 1 ? "1 file" : `${attachments.length} files`}` : "";
     print(io, args, entry, () => `In your Inbox${withFiles}: ${entry.id}. Place it with: board place ${entry.id} <KEY>`);
     return 0;
@@ -785,6 +850,63 @@ async function projectCommand(io: Out, args: Args): Promise<number> {
   return 0;
 }
 
+/**
+ * `board dates [list] | set <name> <YYYY-MM-DD> [--why] | remove <name>` (AUI-565): named dates, kept in the workspace
+ * (dates.ts). A set or a remove then goes to each board of the workspace attached here (its `dates.move`): what
+ * follows the date there moves with it (or, removed, keeps its time), and the board asks each task's agent to check it.
+ */
+async function datesCommand(io: Out, args: Args): Promise<number> {
+  const [sub = "list", ...rest] = args._;
+  const usage = "Usage: board dates [list] | set <name> <YYYY-MM-DD> [--why <text>] | remove <name>";
+  const client = sessionClient();
+  if (sub === "list") {
+    if (rest.length) throw new Usage(usage);
+    const dates = await client.dates();
+    print(io, args, { dates }, () => datesText(dates));
+    return 0;
+  }
+  if (sub !== "set" && sub !== "remove") throw new Usage(usage);
+  const words = sub === "set" ? rest.slice(0, -1) : rest;
+  const name = words.join(" ").replace(/^@/, "").trim();
+  if (!name) throw new Usage(usage);
+  const day = sub === "set" ? rest.at(-1) : undefined;
+  if (sub === "set" && !/^\d{4}-\d{2}-\d{2}$/.test(day ?? "")) throw new Usage(`The day is YYYY-MM-DD (2027-02-16), last.\n${usage}`);
+  const why = flag(args, "why");
+  const r = await client.dateCommand(sub === "set" ? "workspace.date_set" : "workspace.date_remove", { name, ...(day && { date: day }), ...(why !== undefined && { why }) });
+  const date = r.date ?? r.removed;
+  if (!date) {
+    print(io, args, { ok: true, changed: false, dates: r.dates }, () => `No named date "${name}": nothing to remove.`);
+    return 0;
+  }
+  // Each board of the workspace attached here: what follows the date there moves with it, or keeps its time.
+  const until = sub === "set" ? dayStart(date.date).toISOString() : null;
+  const linked = new Set((await client.workspaceInfo().catch(() => undefined))?.boards.map((b) => b.prefix) ?? []);
+  const boards = attached().filter((b) => !linked.size || linked.has(b.prefix));
+  const results = await Promise.all(
+    boards.map((b) =>
+      b.client.command<{ moved: Moved[] }>("dates.move", { name: date.name, until }).then(
+        (x) => ({ board: b.prefix, moved: x.value.moved }),
+        (e: unknown) => ({ board: b.prefix, error: e instanceof Error ? e.message : String(e) }),
+      ),
+    ),
+  );
+  const moved = results.flatMap((x) => ("moved" in x ? x.moved : []));
+  const failed = results.filter((x): x is { board: string; error: string } => "error" in x);
+  const day10 = (t: string) => t.slice(0, 10);
+  print(io, args, { ok: true, changed: r.changed, date, ...(r.was && { was: r.was }), moved, ...(failed.length && { unmoved: failed }) }, () =>
+    [
+      sub === "remove" ? `Removed '${date.name}' (${date.date}).` : r.was && r.was.date !== date.date ? `'${date.name}' is ${date.date} now (was ${r.was.date}).` : `'${date.name}' is ${date.date}${date.why ? ` (${date.why})` : ""}.`,
+      ...(moved.length
+        ? [sub === "remove" ? "These keep their time as a plain date:" : "Moved with it:", ...moved.map((m) => `  ${m.key}  ${m.until ? `to ${day10(m.until)} (was ${day10(m.from)})` : `stays ${day10(m.from)}`}`), "Each task's agent is asked to check it still holds."]
+        : sub === "set" && r.changed && !r.was
+          ? [`Nothing follows it yet: board snooze <KEY> --until '${date.name}'`]
+          : []),
+      ...failed.map((f) => `${f.board}: not told (${f.error}). Run this again to move what follows it there.`),
+    ].join("\n"),
+  );
+  return failed.length ? 1 : 0;
+}
+
 /** The workspace attached here, for its sessions; none attached: the usage that says how. */
 function sessionClient(): WorkspaceClient {
   const entry = personalInbox();
@@ -793,27 +915,24 @@ function sessionClient(): WorkspaceClient {
 }
 
 /**
- * A task just filed, into its session (session.ts): what an agent files while its owner is in one belongs to it: the one
- * `named` (board add --session), else the one open. Several open and none named (AUI-417): none, and it says how. No
- * workspace here, no session open, or the workspace can't be reached: the task is filed all the same.
+ * A task just filed, into its session (session.ts): the one `named` (board add --session), else its owner's current
+ * session, the one he wrote in last within the hour (the workspace's session.join, AUI-722). None lately: it joins none.
+ * No workspace here, or one that can't be reached: the task is filed all the same.
  */
 async function attachToSession(io: Out, key: string, named?: string): Promise<void> {
   const entry = personalInbox();
   if (!entry) return;
   try {
     const client = new WorkspaceClient(entry, identityOf());
-    const view = await client.session(named);
-    const session = view.session;
-    if (!named && view.open && view.open.length > 1) {
-      io.err(`${key} is in no session: ${view.open.length} are open (${view.open.map((s) => s.id).join(", ")}). board session attach ${key} --session <id> puts it in one.`);
+    if (!named) {
+      const r = await client.sessionCommand("session.join", { keys: [key] });
+      if (r.session) io.err(`${key} is in your owner's current session ${sessionName(r.session)} (board session detach ${key} --session ${r.session.id} takes it out).`);
       return;
     }
-    if (!session || session.state === "ended") {
-      if (named) io.err(`${key} is in no session: ${named} has ended.`);
-      return;
-    }
-    await client.sessionCommand("session.attach", { keys: [key], ...(named && { session: named }) });
-    io.err(`${key} is attached to the session ${sessionName(session)} (board session detach ${key}${named ? ` --session ${named}` : ""} takes it out).`);
+    const session = (await client.session(named)).session;
+    if (!session || session.state === "ended") return void io.err(`${key} is in no session: ${named} has ended.`);
+    await client.sessionCommand("session.attach", { keys: [key], session: named });
+    io.err(`${key} is attached to the session ${sessionName(session)} (board session detach ${key} --session ${named} takes it out).`);
   } catch {
     // An older workspace (no sessions) or none reachable: nothing to attach to.
   }
@@ -908,7 +1027,7 @@ function withoutFlags(argv: readonly string[], names: readonly string[]): string
  * `board add '<title>' --message <id>` where `id` is one of the owner's messages in a session (AUI-480; the owner, Nov
  * 28: "if you start tasks, you should be able to cite me: 'I created this thread because of this ask'"). The message
  * stays in the session. The task is filed on its board as any board add (the board's own command), its description
- * opening with his words quoted (when, which session, a link back to the message): where it came from, not a message
+ * opening with his words quoted (which session, when, a link to his message there): where it came from, not a message
  * of his on the card. Then the session has its agent's reply under his message, "started <task>", with the task's
  * chip (session.started, which puts the task in that session too). Undefined: `id` is no session's message here (a
  * task's conversation's: the board's own add, as before).
@@ -930,7 +1049,7 @@ async function addFromSession(io: Out, args: Args, argv: string[]): Promise<numb
   if (!info.sessionCommands?.includes("session.started")) throw new Usage("Your workspace can't show a task started from a session message yet (an older build): it can with the next Board update. Nothing was filed.");
   const board = boardFor({ board: flag(args, "board") });
   const own = flag(args, "description");
-  const description = [citeQuote(m, session, `${board.entry.url.replace(/\/+$/, "")}/?session=${encodeURIComponent(session.id)}&message=${encodeURIComponent(m.id)}`), ...(own?.trim() ? [own] : [])].join("\n\n");
+  const description = [citeQuote(m, session), ...(own?.trim() ? [own] : [])].join("\n\n");
   // The board files it into the session itself (its --session effect): here, it's the agent's reply under his message.
   const [, ...rest] = withoutFlags(argv, ["message", "session", "description"]);
   let filed: string | undefined;
@@ -1053,7 +1172,7 @@ async function sessionCommand(io: Out, given: Args): Promise<number> {
     if (minutes !== undefined && !/^\d+$/.test(minutes)) throw new Usage("--minutes is a whole number of minutes.");
     const title = rest.join(" ").trim();
     const r = await client.sessionCommand("session.start", { ...(title && { title }), ...(minutes && { minutes: Number(minutes) }) }).catch(noSessions);
-    print(io, args, r, () => `Started the session ${sessionName(r.session!)} (${r.session!.id})${r.session!.endsAt ? `, until ${new Date(r.session!.endsAt).toISOString().slice(11, 16)} UTC` : ""}.`);
+    print(io, args, r, () => `Started the session ${sessionName(r.session!)} (${r.session!.id})${r.session!.endsAt ? `, until ${clock(r.session!.endsAt)}` : ""}.`);
     return 0;
   }
   if (sub === "say") {
@@ -1147,11 +1266,15 @@ async function sessionDoc(io: Out, args: Args, client: WorkspaceClient, noSessio
   }
   if (has(args, "rev")) throw new Usage("--rev reads an older revision; a write goes over the latest (--base).");
   const read = (path: string) => {
+    let text: string;
     try {
-      return readFileSync(path === "-" ? 0 : path, "utf8");
+      text = readFileSync(path === "-" ? 0 : path, "utf8");
     } catch (error) {
       throw new Usage(`Can't read ${path === "-" ? "stdin" : path}: ${(error as NodeJS.ErrnoException).code === "ENOENT" ? "no such file" : (error as Error).message}. Nothing was written.`);
     }
+    // Empty stdin is a pipe that carried nothing, never a wish to clear them: that takes an empty file.
+    if (path === "-" && !text.trim()) throw new Usage(`Nothing came on stdin, so nothing was written. To clear ${section === undefined ? "the notes" : "the section"} on purpose, give an empty file: ${section === undefined ? "--set-file" : "--text-file"} /dev/null`);
+    return text;
   };
   let text: string;
   let over: number;
@@ -1163,7 +1286,7 @@ async function sessionDoc(io: Out, args: Args, client: WorkspaceClient, noSessio
     session = (await sessionView(client, id).catch(noSessions)).session ?? notOpen();
   } else {
     const body = fileOf("text-file");
-    if (body === undefined) throw new Usage(`Give the section's lines on stdin or in a file: board session doc --edit-section '${section}' --text-file -   (empty: the section goes). Nothing was written.`);
+    if (body === undefined) throw new Usage(`Give the section's lines on stdin or in a file: board session doc --edit-section '${section}' --text-file -   (an empty file: the section goes). Nothing was written.`);
     const words = read(body);
     const view = await sessionView(client, id).catch(noSessions);
     session = view.session ?? notOpen();
@@ -1321,7 +1444,7 @@ async function registerAgent(board: Attached, options: { session?: string; name?
     ...(options.bosun && { bosun: true }),
   };
   const client = new BoardClient(board.entry, { agent: id, session: options.session });
-  await client.command("agent.register", args);
+  await registerOn(client, args);
   // A first registration reads the lane from here on; a resume keeps its place.
   if (position(board.prefix, id) === undefined) await newEvents([{ ...board, client }], { waitMs: 0 });
   const doc = await client.document();
@@ -1794,6 +1917,7 @@ async function connecting(io: Out, args: Args, human: boolean, fromSkill: boolea
   // How this session hears the board, by its harness and what already brings it the board (connect.ts hearingOf): the
   // board plugin's monitor or Stop hook when the plugin is in the session (its SessionStart noted it, join.ts).
   const harness = envHarness();
+  const antigravity = harness === "antigravity";
   const { wake, already, skill } = hearingOf({ harness, env: process.env, wake: state?.wake, streaming: streamAlive([agent, session]), plugin: pluginOf(session), pluginStream: pluginStreamAlive(session), fromSkill });
   // BOARD_STREAM_FOR: a shorter window than the Monitor's, for a trial that wants to see the stream re-armed.
   const forText = process.env.BOARD_STREAM_FOR && durationMs(process.env.BOARD_STREAM_FOR) ? process.env.BOARD_STREAM_FOR : undefined;
@@ -1801,7 +1925,7 @@ async function connecting(io: Out, args: Args, human: boolean, fromSkill: boolea
   markJoined(session);
   // The skill after `board connect` (it said to invoke it): on the board already, so one line instead of its start again.
   const again = fromSkill && !!state && !state.leftAt && boardsHere.every((b) => (state as { boards?: string[] }).boards?.includes(b.prefix));
-  const start = await register(session, state, boardsHere, process.cwd(), harness, { wake, env: process.env, start: (served) => connectStart(served, listening(harness, already, forText, skill)) });
+  const start = await register(session, state, boardsHere, process.cwd(), harness, { wake, env: process.env, start: (served) => connectStart(served, antigravity ? antigravityHearing(streamAlive([agent, session]), "## Hearing the board (from board connect, the board CLI on this machine)") : listening(harness, already, forText, skill)) });
   if (!start) {
     io.err("No attached board took this session's registration. board boards lists them; board agent register says why.");
     return 1;
@@ -1902,19 +2026,21 @@ async function runStart(io: Out, args: Args): Promise<void> {
   const { task } = await board.client.task(key);
   const runs = task.steps.flatMap((s, i) => (s.type === "agent.run" ? (s.data.runs ?? []).filter((r) => !r.endedAt).map((r) => ({ agent: r.agent, n: i + 1 })) : []));
   const named = args._[2]?.replace(/^#/, "");
+  const id = flag(args, "run") ?? `${identityOf().agent ?? "run"}-${Math.random().toString(36).slice(2, 8)}`;
   let n: number;
   if (named) {
     if (!/^\d+$/.test(named)) throw new Usage("The step is its number: board run start KEY N");
     n = Number(named);
   } else {
+    // The step the run is on already, else the only open one: never a guess among several (AUI-710).
     const open = task.steps.map((s, i) => ({ s, n: i + 1 })).filter(({ s }) => s.type === "agent.run" && s.state !== "closed" && s.state !== "outcome");
-    const pick = open.find(({ s }) => s.state === "doing") ?? open[0];
-    if (!pick) throw new Usage(`${key} has no open step of the agent's to run on. Add one: board step add ${key} '<what>' --start`);
-    n = pick.n;
+    const pick = stepForRun(task, id);
+    if (pick === undefined)
+      throw new Usage(open.length ? `${key} has ${open.length} open steps of the agent's (${open.map((o) => o.n).join(", ")}). Name the one to run on: board run start ${key} <N>` : `${key} has no open step of the agent's to run on. Add one: board step add ${key} '<what>' --start`);
+    n = pick + 1;
   }
   const step = task.steps[n - 1];
   if (!step) throw new Usage(`${key} has no step ${n}.`);
-  const id = flag(args, "run") ?? `${identityOf().agent ?? "run"}-${Math.random().toString(36).slice(2, 8)}`;
   const summary = flag(args, "summary") ?? (args._.slice(3).join(" ") || stepText(step));
   const { value } = await board.client.op(key, [
     { op: "run.start", step: `#${n}`, agent: id, summary },
@@ -1974,10 +2100,15 @@ const effectsOn = (io: Out, board: Attached): Effects => ({
  * that key's board; naming none, it is said here as boardFor says it. --help is one board's: the first attached, unless
  * one is named. Undefined when the board has no such command, or no board is attached.
  */
-async function onBoard(argv: string[], args: Args, io: Out): Promise<number | undefined> {
+async function onBoard(given: string[], args: Args, io: Out): Promise<number | undefined> {
+  // `--until <name>`: a named date of the workspace's (dates.ts), sent as its time and its name.
+  const argv = has(args, "help") ? given : await withNamedDates(given, () => sessionClient().dates());
   const [command = "help", ...rest] = argv;
   const key = args._[0] && TASK_KEY_PATTERN.test(args._[0].toUpperCase()) ? args._[0] : undefined;
   const all = attached();
+  // An agent's ending that names another board's task is a move: Same as the new card (moved-ending.ts).
+  const moved = !has(args, "help") && identityOf().agent ? movedEndingRefusal(command, args, all.map((b) => b.prefix)) : undefined;
+  if (moved) throw new Usage(moved);
   const named = flag(args, "board") !== undefined || !!key;
   const on = (board: Attached) => runOnBoard(board.client, command, rest, io, { effects: effectsOn(io, board) });
   if (named || all.length === 1 || (all.length && has(args, "help"))) return on(named ? boardFor({ key, board: flag(args, "board") }) : all[0]!);
@@ -2110,6 +2241,8 @@ async function run(command: string, args: Args, io: Out, argv: string[] = [comma
       return await workspaceCommand(io, args);
     case "project":
       return await projectCommand(io, args);
+    case "dates":
+      return await datesCommand(io, args);
     case "session":
       return await sessionCommand(io, args);
     case "pair": {
@@ -2194,9 +2327,9 @@ async function run(command: string, args: Args, io: Out, argv: string[] = [comma
       const over = max ? paths.findIndex((_, i) => sizes[i]! > max) : -1;
       if (over >= 0) throw new Usage(`${paths[over]} is too large: a file is at most ${sizeLabel(max!)} on this board.`);
       const files = paths.map((path) => ({ name: basename(path), bytes: new Uint8Array(readFileSync(path)) }));
-      const attachments: string[] = [];
-      for (const file of files) attachments.push((await board.client.upload(file.name, file.bytes)).id);
-      const { value } = await board.client.command<Message>("message.post", { task: key, text, ...(replyTo && { replyTo }), ...(attachments.length && { attachments }) });
+      let attachments: string[] = [];
+      // A refused post takes its uploads back off the board (withUploads), so a retry finds room.
+      const { value } = await board.client.withUploads(files, (ids) => ((attachments = ids), board.client.command<Message>("message.post", { task: key, text, ...(replyTo && { replyTo }), ...(ids.length && { attachments: ids }) })));
       // Posted here (AUI-465): an agent on this machine reading it later knows it came from a CLI here, not the board.
       if (value?.id) notePosted(board.prefix, value.id, { task: key, text, replyTo, files: attachments });
       print(io, args, value, () => `Replied on ${key} (${value.id})${attachments.length ? ` with ${attachments.length === 1 ? "1 file" : `${attachments.length} files`}` : ""}.`);
@@ -2375,8 +2508,11 @@ async function run(command: string, args: Args, io: Out, argv: string[] = [comma
           // It starts with what already waits on its agent, once a session (AUI-451).
           ...(own && { identity: identityOf(), attached: () => ({ boards: attached(), inbox: inboxClient(identityOf()) }), open: true }),
           // The board plugin's monitor: marked as the plugin's, so board connect knows it runs (listening.ts pluginKey).
-          // And it keeps its lines for a restart in the session (replay.ts): APPOS_REPLAY=0 turns that off.
-          ...(session && { plugin: true, ...(process.env.APPOS_REPLAY !== "0" && { replay: session }) }),
+          ...(session && { plugin: true }),
+          // The appOS CLI's keeps its lines for a restart in the session (replay.ts): APPOS_REPLAY=0 turns that off.
+          ...(session && appos() && process.env.APPOS_REPLAY !== "0" && { replay: session }),
+          // A record of the lane, not the agent hearing it (BOARD_HEARS=off: nomOS's feed while nom has the board's channel).
+          ...(process.env.BOARD_HEARS === "off" && { copy: true }),
         });
       } catch (error) {
         paused?.say(error instanceof Error ? error.message : String(error));
@@ -2396,9 +2532,11 @@ async function run(command: string, args: Args, io: Out, argv: string[] = [comma
       const since = flag(args, "since");
       // Your own workspace's lane too, as board stream reads it (not with --board, which names one board; nor --since).
       const inbox = flag(args, "board") || since !== undefined ? undefined : inboxClient(identityOf());
-      const events = await newEvents(chosen, { since: since === undefined ? undefined : Number(since), waitMs: Math.min(100, Number(flag(args, "wait") ?? 0)) * 1000, keep: !has(args, "save"), ...(inbox && { inbox }) });
+      const { events, failed } = await newEvents(chosen, { since: since === undefined ? undefined : Number(since), waitMs: Math.min(100, Number(flag(args, "wait") ?? 0)) * 1000, keep: !has(args, "save"), ...(inbox && { inbox }) });
       io.out(JSON.stringify(events));
-      return 0;
+      // A lane that couldn't be read says why, and the command fails; the others' events are above.
+      for (const f of failed) io.err(`${f.board}: not read. ${f.error}`);
+      return failed.length ? 1 : 0;
     }
     case "ping": {
       const board = boardFor({ board: flag(args, "board") });
@@ -2429,6 +2567,24 @@ async function run(command: string, args: Args, io: Out, argv: string[] = [comma
         throw error;
       } finally {
         for (const signal of ["SIGTERM", "SIGHUP", "SIGINT"] as const) process.off(signal, end);
+      }
+    }
+    case "antigravity": {
+      const listen = args._[0] === "listen";
+      const headless = has(args, "headless");
+      const controller = new AbortController();
+      const end = () => controller.abort();
+      // The listener is a daemon of the conversation's: any stop ends it. agy in this terminal has its own Ctrl-C.
+      const signals = ["SIGTERM", "SIGHUP", ...(listen || headless ? ["SIGINT"] : [])] as const;
+      for (const signal of signals) process.once(signal, end);
+      try {
+        if (listen) {
+          if (args._.length > 1 || headless) throw new Usage("board antigravity listen takes nothing more. See: board help antigravity");
+          return await runListen({ out: io.out, err: io.err, signal: controller.signal });
+        }
+        return await runAntigravity({ headless, extra: args._, out: io.out, err: io.err, signal: controller.signal });
+      } finally {
+        for (const signal of signals) process.off(signal, end);
       }
     }
     case "connect":
@@ -2493,10 +2649,28 @@ async function onBoardOrUnknown(command: string, argv: string[], args: Args, io:
   throw new Usage(`Unknown command "${command}".${meant ? ` Did you mean: ${meant}?` : ""} See: board help${attached().length ? "" : ". No board is attached here to run it: board attach <url>"}`);
 }
 
-/** `board install codex`: the board plugin in Codex with its hooks trusted (codex.ts). */
+/** `board install codex`: the board plugin in Codex with its hooks trusted (codex.ts); `board install antigravity` (antigravity.ts). */
 async function installCommand(io: Out, args: Args): Promise<number> {
   const [harness, ...rest] = args._;
-  if (harness !== "codex" || rest.length) throw new Usage("board install codex [--codex-home <dir>]   (Claude Code: claude plugin install board@agentbase)");
+  if (harness === "antigravity" && !rest.length) {
+    try {
+      const result = await installAntigravity();
+      print(io, args, { ok: true, ...result }, () =>
+        [
+          `Antigravity: the board plugin is on${result.path ? ` (${result.path})` : ""}, for the Antigravity app, IDE and CLI alike.`,
+          "New conversations run its hooks, and stay quiet until one joins your boards with board connect (or board agent --antigravity starts it).",
+          "After a git pull, run this again: Antigravity runs the copy it installed.",
+        ].join("\n"),
+      );
+      return 0;
+    } catch (error) {
+      if (!(error instanceof AntigravityError)) throw error;
+      if (has(args, "json")) io.out(JSON.stringify({ ok: false, message: error.message }));
+      else io.err(error.message);
+      return 1;
+    }
+  }
+  if (harness !== "codex" || rest.length) throw new Usage("board install codex [--codex-home <dir>] | board install antigravity   (Claude Code: claude plugin install board@agentbase)");
   const home = args.flags["codex-home"];
   if (home === true) throw new Usage("--codex-home <dir>: the Codex home the harness uses (its CODEX_HOME).");
   let result: CodexInstall;
@@ -2517,7 +2691,10 @@ async function installCommand(io: Out, args: Args): Promise<number> {
   return 0;
 }
 
-/** `appos update` (self-update.ts): the CLI the appOS site serves, now. --background says nothing. */
+/**
+ * `board update` (self-update.ts): the newest CLI an attached board serves, now (the appOS CLI's `appos update`: the one
+ * the appOS site serves, its own self-update.ts). --background says nothing.
+ */
 async function updateCli(io: Out, args: Args): Promise<number> {
   const background = has(args, "background");
   const result = await selfUpdate({ background });
@@ -2529,11 +2706,12 @@ async function updateCli(io: Out, args: Args): Promise<number> {
     io.out(JSON.stringify({ ok, ...result }));
     return ok ? 0 : 1;
   }
-  for (const note of result.notes) io.err(`appos: ${note}`);
-  if (result.done === "updated") io.out(`appos updated to ${cliName(result.to)}, from ${result.site}; it was ${cliName(result.from)}.`);
-  else if (result.done === "current") io.out(`appos is up to date: ${cliName(result.cli)}. The appOS site serves no newer one.`);
-  else if (result.done === "skipped") io.err(`appos: ${result.why}`);
-  else io.err(`appos: the update${result.to ? ` to ${cliName(result.to)}` : ""} failed: ${result.why}`);
+  const me = edition.cli;
+  for (const note of result.notes) io.err(`${me}: ${note}`);
+  if (result.done === "updated") io.out(`${me} updated to ${cliName(result.to)}, from ${result.source}; it was ${cliName(result.from)}.`);
+  else if (result.done === "current") io.out(`${me} is up to date: ${cliName(result.cli)}. ${appos() ? "The appOS site serves no newer one." : "No attached board serves a newer one."}`);
+  else if (result.done === "skipped") io.err(`${me}: ${result.why}`);
+  else io.err(`${me}: the update${result.to ? ` to ${cliName(result.to)}` : ""} failed: ${result.why}`);
   return ok ? 0 : 1;
 }
 
@@ -2657,16 +2835,29 @@ export const agentSetup: Setup = {
 /** Commands whose output a program reads, or that nobody sees: the news of an update waits for another. */
 const NO_NEWS = new Set(["hook", "mcp", "stream", "events", "update"]);
 
-export async function main(argv: string[], io: Out = std): Promise<number> {
-  const [command = "help", ...rest] = argv;
+/** The commands that read stdin themselves (a hook's input, a server's messages): a `-` among their arguments is theirs. */
+const OWN_STDIN = new Set(["hook", "mcp", "channel"]);
+
+export async function main(given: string[], io: Out = std): Promise<number> {
   // `board agent` with no subcommand of its own is Claude Code with the board plugin: its arguments are claude's. It
   // checks for a newer CLI as it starts, beside claude (self-update.ts).
-  if (command === "agent" && launches(rest)) {
+  if (given[0] === "agent" && launches(given.slice(1))) {
     autoUpdate({ force: true });
-    const news = newsLine();
-    if (news) io.err(news);
-    return runAgent(rest, io, { usage: usageOf("agent"), setup: agentSetup });
+    for (const line of [newsLine(), movedLine()]) if (line) io.err(line);
+    return runAgent(given.slice(1), io, { usage: usageOf("agent"), setup: agentSetup });
   }
+  // `-` in place of a text is the text on stdin (stdin-text.ts); empty stdin is refused here, before anything is sent.
+  let argv = given;
+  if (!OWN_STDIN.has(given[0] ?? "")) {
+    try {
+      argv = textFromStdin(given);
+    } catch (error) {
+      if (!(error instanceof Usage)) throw error;
+      io.err(error.message);
+      return 2;
+    }
+  }
+  const [command = "help", ...rest] = argv;
   const args = parseArgs(rest, BOOLEANS);
   if (has(args, "help") && LOCAL.has(command) && !boardHalf(command, args)) {
     io.out(HELP);
@@ -2675,13 +2866,13 @@ export async function main(argv: string[], io: Out = std): Promise<number> {
   // At most once an hour, a newer CLI from an attached board, installed beside this command (self-update.ts).
   if (command !== "update") autoUpdate();
   // A board that answered said a newer CLI is out: one quiet line on stderr, at most once a day (update.ts). Or this
-  // CLI updated itself: one line says so, once.
+  // CLI updated itself: one line says so, once. And an npm install says, once a day, that the CLI moved to appOS.
   forgetHeard();
   const nudge = () => {
     const line = nudgeLine();
     if (line) io.err(line);
-    const news = NO_NEWS.has(command) ? undefined : newsLine();
-    if (news) io.err(news);
+    if (NO_NEWS.has(command)) return;
+    for (const said of [newsLine(), movedLine()]) if (said) io.err(said);
   };
   try {
     // --help of a command this CLI doesn't have is the board's, when the board has the command; else HELP. It never

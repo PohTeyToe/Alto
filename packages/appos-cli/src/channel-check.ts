@@ -1,3 +1,4 @@
+// A copy of assistant-ui/board packages/cli/src/channel-check.ts at 1ccec1e0da21464058e79e266d803248c37693cd: change it there, then pnpm sync:board.
 /**
  * Whether a `board agent --channels` session hears its boards (AUI-474). Two ways it silently didn't, in the trial
  * (AUI-455), with the session looking healthy:
@@ -18,6 +19,7 @@ import { spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
+import { reinstallCommand } from "./update.ts";
 
 /** How long after the monitor starts the channel server has to be started by Claude Code (it starts with the session). */
 export const SERVER_WAIT_MS = 30_000;
@@ -125,13 +127,13 @@ export function channelPreflight(env: NodeJS.ProcessEnv = process.env, probe = p
     : undefined;
   const bin = boardOnPath(env);
   if (!bin)
-    return { error: "board agent --channels: the channel runs `board channel` from your PATH, and there's no board on it. Run appos setup, which adds it, then run board agent --channels again." };
+    return { error: `board agent --channels: the channel runs \`board channel\` from your PATH, and there's no board on it. Install the CLI again (${reinstallCommand()}), then run board agent --channels again.` };
   const { ok, said } = probe(bin, env);
   if (!ok)
     return {
       error: [
         `board agent --channels: the board on your PATH (${bin}) has no channel command${said ? ` (it says: ${said})` : ""}. The channel runs that one, so the session would hear nothing, and Claude Code would skip the server after.`,
-        "Update it (appos update; a Board CLI: board update, or pull and install the checkout it runs), then run board agent --channels again.",
+        "Update it (board update, or pull and install the checkout it runs), then run board agent --channels again.",
       ].join("\n"),
       ...(warning && { warning }),
     };

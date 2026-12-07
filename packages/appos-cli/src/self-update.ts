@@ -281,7 +281,7 @@ export const runNpm: Npm = (args) =>
   });
 
 export type UpdateResult =
-  | { done: "updated"; from: Cli; to: Cli; site: string; release: { build: number; sha256: string }; notes: string[] }
+  | { done: "updated"; from: Cli; to: Cli; source: string; release: { build: number; sha256: string }; notes: string[] }
   | { done: "current"; cli: Cli; notes: string[] }
   | { done: "skipped"; why: string; notes: string[] }
   | { done: "failed"; to?: Cli; why: string; notes: string[]; refused?: true };
@@ -349,7 +349,7 @@ export async function selfUpdate(
     });
     if (verified && !miss) {
       if (options.background) writeJson(newsFile(), { updated: verified.to });
-      return { done: "updated", from: mine, to: verified.to, site, release: { build: verified.build, sha256: verified.sha256 }, notes };
+      return { done: "updated", from: mine, to: verified.to, source: site, release: { build: verified.build, sha256: verified.sha256 }, notes };
     }
     const why = miss!.refused ? `${miss!.why}, so it isn't installed, and this CLI stays ${cliName(mine)}.` : miss!.why;
     // Said once for that CLI: a retry a day later that fails again says nothing more.

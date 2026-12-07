@@ -307,6 +307,22 @@ test.describe("touch reorder", () => {
   });
 });
 
+test("going Home while an app is still loading stays Home: its first location report doesn't take the URL back", async ({ page }) => {
+  await page.goto("/");
+  for (const name of ["Red", "Green", "Blue"]) await dropFile(page, `${name}.wbn`, iconlessBundle(name));
+  await openApps(page);
+  // A slow machine (CI): the app's page reports where it is after the person has left it.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 8 });
+  for (const name of ["Red", "Green", "Blue"]) {
+    await open(page, name);
+    await homeTab(page).click();
+    await expect(page.locator(".home-tab")).toHaveClass(/active/);
+    await page.waitForTimeout(1500);
+    expect(new URL(page.url()).pathname).toBe("/");
+  }
+});
+
 test("with reduced motion a dropped tab snaps into place", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await threeTabs(page);

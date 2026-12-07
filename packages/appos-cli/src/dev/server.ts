@@ -1,3 +1,4 @@
+// A copy of assistant-ui/board packages/cli/src/dev/server.ts at 1ccec1e0da21464058e79e266d803248c37693cd: change it there, then pnpm sync:board.
 /**
  * `board dev-server`: a board on this machine. It is the board app's own engine and HTTP handler (apps/board, loaded
  * as `board-app/node`), served on loopback, in memory or in a SQLite file. Only the caller differs from the cloud:
@@ -12,7 +13,6 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import { Readable } from "node:stream";
 import { CLI_CONTRACT } from "../protocol.ts";
 import { packageOf } from "../self-update.ts";
-import { boardApp } from "./board-app.ts";
 
 type Profile = { id: string; role: "owner" | "editor" | "viewer"; name?: string };
 /** What this file uses of `board-app/node` (its types are not loaded: the app is TypeScript Node runs as is). */
@@ -87,6 +87,7 @@ export type DevServer = {
   close: () => Promise<void>;
 };
 
+const BOARD_APP = "board-app/node";
 
 type Exec = (sql: string, ...params: (string | number | null)[]) => Record<string, unknown>[];
 
@@ -107,12 +108,10 @@ const store = async (app: BoardApp, file: string | undefined): Promise<unknown> 
 
 export async function startDevServer(options: DevServerOptions = {}): Promise<DevServer> {
   let app: BoardApp;
-  const entry = boardApp("node");
-  if (!entry) throw new Error("No Board engine here: a local board runs the board app of a Board checkout (assistant-ui/board). Name its apps/board folder in APPOS_BOARD_APP (after pnpm install there).");
   try {
-    app = (await import(entry)) as BoardApp;
+    app = (await import(BOARD_APP)) as BoardApp;
   } catch (error) {
-    throw new Error(`The board app is not here to run (${error instanceof Error ? error.message.split("\n")[0] : String(error)}). A local board needs a Board checkout (pnpm install there), named in APPOS_BOARD_APP, and Node 22.18 or later.`);
+    throw new Error(`The board app is not here to run (${error instanceof Error ? error.message.split("\n")[0] : String(error)}). A local board needs the Board's checkout (assistant-ui/board, pnpm install there; the appOS CLI's copy of this has no board app beside it) and Node 22.18 or later.`);
   }
   const people = new Map<string, Profile>();
   let alarm: NodeJS.Timeout | undefined;

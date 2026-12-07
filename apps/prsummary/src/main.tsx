@@ -1,5 +1,6 @@
-// PR Summaries' page: a PR link in, pr-summary's one-page summary out, drawn with its review blocks. The GitHub
-// token and the summaries stay in this app's storage on this device; Claude runs through appOS (src/agent.ts).
+// PR Summaries' page: a PR link in, pr-summary's one-page summary out, drawn with its review blocks. GitHub comes
+// through appOS's GitHub service (src/github.ts), or a pasted token while appOS has none connected; summaries stay
+// in this app's storage on this device; Claude runs through appOS (src/agent.ts).
 import "./styles.css";
 import { appos } from "appos-client";
 import { apposModel } from "appos-client/ai-sdk";
@@ -7,6 +8,7 @@ import { ArrowUpRight, GitPullRequest, KeyRound, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { MODEL, summarize } from "./agent";
+import { APPOS_TOKEN, isUnavailable, routeGithubThroughAppos } from "./github";
 import { loadSummaries, loadToken, saveSummaries, saveToken, type Saved } from "./store";
 import { parsePrRef, type PrRef } from "../vendor/src/github";
 import { Markdown } from "../vendor/web/src/markdown";
@@ -16,13 +18,17 @@ const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new";
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const label = (r: PrRef) => `${r.owner}/${r.repo}#${r.pr}`;
 
-/** GitHub's errors, said as what to do. */
-function githubProblem(e: unknown, ref: PrRef): string {
+/** GitHub's errors, said as what to do. `viaAppos`: the call went through appOS's GitHub service. */
+function githubProblem(e: unknown, ref: PrRef, viaAppos: boolean): string {
   const m = message(e);
+  if (viaAppos && /^GitHub 40[34]/.test(m))
+    return `GitHub didn't show ${label(ref)} to you through appOS. If it's private, install appOS's GitHub App on ${ref.owner} (appOS Settings → GitHub), or check the link.`;
   if (/^GitHub 401/.test(m)) return "GitHub refused the token. Paste a new one under GitHub token.";
   if (/^GitHub 40[34]/.test(m)) return `GitHub didn't show ${label(ref)} to your token. Give the token read access to ${ref.owner}/${ref.repo} (Contents and Pull requests), or check the link.`;
   return m;
 }
+
+routeGithubThroughAppos();
 
 // Links leave the app as new pages: a sandboxed frame's popups can't open sites that send COOP (appos.openExternal).
 document.addEventListener("click", (e) => {
@@ -37,7 +43,7 @@ const QUIET = "h-9 shrink-0 rounded-md border border-border px-3 text-[13.5px] f
 const INPUT =
   "h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-3 font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-muted-foreground/70 focus:border-foreground/30 focus:ring-2 focus:ring-ring/30";
 
-function TokenForm({ onSaved, onCancel }: { onSaved: (token: string) => void; onCancel?: () => void }) {
+function TokenForm({ onSaved, onCancel, why }: { onSaved: (token: string) => void; onCancel?: () => void; why?: string }) {
   const [value, setValue] = useState("");
   const [problem, setProblem] = useState<string>();
   const [checking, setChecking] = useState(false);
@@ -62,8 +68,9 @@ function TokenForm({ onSaved, onCancel }: { onSaved: (token: string) => void; on
       <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
         <KeyRound className="size-4" aria-hidden /> GitHub token
       </h2>
+      {why && <p className="mt-1.5 text-[13.5px] leading-relaxed">{why}</p>}
       <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
-        PR Summaries reads pull requests with your own GitHub token. Make a{" "}
+        PR Summaries reads pull requests through appOS once you connect GitHub in appOS Settings → GitHub. Until then, it can use your own GitHub token: make a{" "}
         <a href={TOKEN_URL} className="text-brand underline underline-offset-2">
           fine-grained token
         </a>{" "}
@@ -114,7 +121,9 @@ function SummaryView({ s, onAgain, busy }: { s: Saved; onAgain: () => void; busy
 }
 
 function App() {
+  // A pasted token, the fallback; used only while appOS has no GitHub for this app (`needToken` says why).
   const [token, setToken] = useState(loadToken);
+  const [needToken, setNeedToken] = useState<string>();
   const [editingToken, setEditingToken] = useState(false);
   const [saved, setSaved] = useState(loadSummaries);
   const [input, setInput] = useState("");
@@ -130,7 +139,6 @@ function App() {
   }, [shown, saved]);
 
   async function run(ref: PrRef, again = false) {
-    if (!token) return;
     const name = label(ref);
     const existing = saved.find((s) => s.ref === name);
     if (existing && !again) {
@@ -143,13 +151,28 @@ function App() {
     setProblem(undefined);
     setShown(undefined);
     setLog([]);
+    const opts = { log: (l: string) => setLog((prev) => [...prev, l]), signal: abort.current.signal };
+    // appOS's GitHub first; a pasted token only when appOS has none to offer (it then shows Connect GitHub itself).
+    let viaAppos = !needToken || !token;
     try {
-      const s = await summarize(ref, token, apposModel(MODEL), { log: (l) => setLog((prev) => [...prev, l]), signal: abort.current.signal });
+      let s;
+      try {
+        s = await summarize(ref, viaAppos ? APPOS_TOKEN : token, apposModel(MODEL), opts);
+      } catch (e) {
+        if (!viaAppos || !isUnavailable(e)) throw e;
+        viaAppos = false;
+        if (!token) {
+          setNeedToken("appOS has no GitHub connected for PR Summaries. Connect it in appOS Settings → GitHub, then summarize again.");
+          return;
+        }
+        setNeedToken("appOS has no GitHub connected for PR Summaries, so it uses your pasted token.");
+        s = await summarize(ref, token, apposModel(MODEL), opts);
+      }
       const entry: Saved = { key: `${name}@${s.headSha}`, ref: name, title: s.title, url: s.url, headSha: s.headSha, markdown: s.markdown, at: Date.now() };
       setSaved((prev) => [entry, ...prev.filter((p) => p.ref !== name)]);
       setShown(entry.key);
     } catch (e) {
-      if (!abort.current.signal.aborted) setProblem(/^GitHub /.test(message(e)) ? githubProblem(e, ref) : message(e));
+      if (!abort.current.signal.aborted) setProblem(/^GitHub /.test(message(e)) ? githubProblem(e, ref, viaAppos) : message(e));
     } finally {
       setBusy(undefined);
     }
@@ -170,14 +193,16 @@ function App() {
   const current = saved.find((s) => s.key === shown);
 
   let body: ReactNode;
-  if (!token || editingToken)
+  // The token form only when appOS has no GitHub for this app and no token is pasted yet, or to change the token.
+  if ((needToken && !token) || editingToken)
     body = (
       <TokenForm
+        why={needToken}
         onSaved={(t) => {
           setToken(t);
           setEditingToken(false);
         }}
-        onCancel={token ? () => setEditingToken(false) : undefined}
+        onCancel={token || needToken ? () => (setEditingToken(false), setNeedToken(undefined)) : undefined}
       />
     );
   else
@@ -238,7 +263,7 @@ function App() {
             <GitPullRequest className="size-4" aria-hidden />
             PR Summaries
           </button>
-          {token && !editingToken && (
+          {needToken && token && !editingToken && (
             <button type="button" onClick={() => setEditingToken(true)} className="ml-auto flex items-center gap-1.5 text-[12.5px] text-muted-foreground hover:text-foreground">
               <KeyRound className="size-3.5" aria-hidden /> GitHub token
             </button>

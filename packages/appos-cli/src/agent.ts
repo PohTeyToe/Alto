@@ -1,6 +1,7 @@
+// A copy of assistant-ui/board packages/cli/src/agent.ts at 1ccec1e0da21464058e79e266d803248c37693cd: change it there, then pnpm sync:board.
 /**
- * `board agent [--claude | --codex] [--channels] [<agent arguments>]`: a coding agent on the board. In a terminal with
- * neither flag it asks which (AUI-488, @clack/prompts): Claude Code or Codex, each marked installed or not, the last one
+ * `board agent [--claude | --codex | --antigravity] [--channels] [<agent arguments>]`: a coding agent on the board. In a
+ * terminal with no flag it asks which (AUI-488, @clack/prompts): Claude Code, Codex or Antigravity, each marked installed or not, the last one
  * picked here first (coding-agents.ts). A missing one it offers to install, showing the command, and runs it only on a
  * yes. Outside a terminal, or with a flag, it asks nothing: the last one picked, else Claude Code.
  *
@@ -13,7 +14,8 @@
  * dormant until one joins), and a session `board agent` starts has joined (BOARD_LAUNCH) and hears the board at once.
  * Once claude exits, for any reason, each session it ran that didn't say its goodbye says it now (AUI-447,
  * presence.ts): its agent disconnects at once. Codex runs as `board codex` runs it (codex-wake.ts:
- * its TUI on an app server of this CLI's, the session registered, the board's events put into its thread).
+ * its TUI on an app server of this CLI's, the session registered, the board's events put into its thread), and
+ * Antigravity as `board antigravity` runs it (antigravity-wake.ts: agy told to start the board's listener first).
  *
  * Every other argument goes to the agent as it is (`board agent -c`, `board agent 'Fix the login'`), the agent has the
  * terminal, and `board agent` exits with its code.
@@ -40,7 +42,8 @@ import { CodexError } from "./codex.ts";
 import { AGENT_NAME, CODING_AGENTS, INSTALL, detect, lastPicked, locate, notInstalled, pickLabel, runInstall, savePicked, versionOf, type CodingAgent, type Installer } from "./coding-agents.ts";
 import { boards } from "./config.ts";
 import { goodbyeLaunch } from "./presence.ts";
-import { installLine } from "./self-update.ts";
+import { reinstallCommand } from "./update.ts";
+import { appos } from "./edition.ts";
 
 /** The `board agent` subcommands that are the CLI's own; any other first argument launches a coding agent. */
 export const AGENT_SUBCOMMANDS = ["register", "list", "beat", "idle", "gone", "adopt", "assign"];
@@ -108,9 +111,9 @@ export type Launch = {
 };
 
 /** `board agent`'s own flags; every other argument is the agent's. */
-const OWN_FLAGS = ["--print-command", "--channels", "--claude", "--codex"];
+const OWN_FLAGS = ["--print-command", "--channels", "--claude", "--codex", "--antigravity"];
 
-export type AgentArgs = { print: boolean; channels: boolean; claude: boolean; codex: boolean; pass: string[] };
+export type AgentArgs = { print: boolean; channels: boolean; claude: boolean; codex: boolean; antigravity: boolean; pass: string[] };
 
 /**
  * `board agent <rest>` split: its own flags (OWN_FLAGS), anywhere before a `--` (`--help` or `-h` first is runAgent's),
@@ -123,7 +126,7 @@ export function agentArgs(rest: string[]): AgentArgs {
   let pass = [...before.filter((a) => !OWN_FLAGS.includes(a)), ...(end < 0 ? [] : rest.slice(end))];
   if (pass[0] === "--") pass = pass.slice(1);
   const own = (flag: string) => before.includes(flag);
-  return { print: own("--print-command"), channels: own("--channels"), claude: own("--claude"), codex: own("--codex"), pass };
+  return { print: own("--print-command"), channels: own("--channels"), claude: own("--claude"), codex: own("--codex"), antigravity: own("--antigravity"), pass };
 }
 
 /**
@@ -271,6 +274,12 @@ async function pick(form: Form, env: NodeJS.ProcessEnv, codexApp: string | undef
  * Outside a terminal: what to run, and 127. Answers nothing once the agent is installed, else the code to exit with.
  */
 async function offerInstall(agent: CodingAgent, form: Form, how: { tty: boolean; io: Out; install: Installer; env: NodeJS.ProcessEnv; codexApp?: string }): Promise<number | undefined> {
+  // Antigravity's installer is a script piped to a shell: named for the person to run, never run for them.
+  if (agent === "antigravity") {
+    if (how.tty) form.cancel(`${AGENT_NAME[agent]} isn't installed here.`);
+    how.io.err(notInstalled(agent, ""));
+    return 127;
+  }
   const name = AGENT_NAME[agent];
   const command = shellLine(INSTALL[agent]);
   if (!how.tty) {
@@ -331,6 +340,22 @@ async function prepare(ready: Readiness, setup: Setup, form: Form, name: string)
   return undefined;
 }
 
+/** Starts Antigravity as `board antigravity` does (antigravity-wake.ts, loaded only here); SIGTERM and SIGHUP end it. */
+async function startAntigravity(args: string[], io: Out, env: NodeJS.ProcessEnv): Promise<number> {
+  const { runAntigravity } = await import("./antigravity-wake.ts");
+  const controller = new AbortController();
+  const end = () => controller.abort();
+  process.once("SIGTERM", end).once("SIGHUP", end);
+  try {
+    return await runAntigravity({ extra: args, env, out: io.out, err: io.err, signal: controller.signal });
+  } catch (error) {
+    io.err(error instanceof Error ? error.message : String(error));
+    return error instanceof Usage ? 2 : 1;
+  } finally {
+    process.off("SIGTERM", end).off("SIGHUP", end);
+  }
+}
+
 /** Starts Codex as `board codex` does (codex-wake.ts, loaded only here), its TUI in this terminal; SIGTERM and SIGHUP end it. */
 async function startCodex(args: string[], io: Out, env: NodeJS.ProcessEnv): Promise<number> {
   const { runCodexWake } = await import("./codex-wake.ts");
@@ -361,6 +386,8 @@ export type AgentOptions = {
   install?: Installer;
   /** Starts Codex with the agent's arguments (startCodex; a test's stand-in). */
   codex?: (args: string[], io: Out, env: NodeJS.ProcessEnv) => Promise<number>;
+  /** Starts Antigravity with the agent's arguments (startAntigravity; a test's stand-in). */
+  antigravity?: (args: string[], io: Out, env: NodeJS.ProcessEnv) => Promise<number>;
   /** The Codex app's program (findCodex's own: Codex.app's on macOS, none elsewhere; a test's, its own or none). */
   codexApp?: string;
   /** Where this machine's Claude Code managed settings are (channel-check.ts managedSettingsDir; a test's). */
@@ -381,8 +408,8 @@ export async function runAgent(rest: string[], io: Out, options: AgentOptions): 
     return 0;
   }
   const own = agentArgs(rest);
-  if (own.claude && own.codex) {
-    io.err("board agent: --claude or --codex, not both.");
+  if (Number(own.claude) + Number(own.codex) + Number(own.antigravity) > 1) {
+    io.err("board agent: one of --claude, --codex or --antigravity.");
     return 2;
   }
   // --channels is Claude Code's: it names Claude Code.
@@ -390,9 +417,13 @@ export async function runAgent(rest: string[], io: Out, options: AgentOptions): 
     io.err("board agent --channels is Claude Code's (its Board channel); Codex hears the board through board codex. Leave out --channels or --codex.");
     return 2;
   }
+  if (own.antigravity && own.channels) {
+    io.err("board agent --channels is Claude Code's (its Board channel); Antigravity hears the board through board antigravity listen. Leave out --channels or --antigravity.");
+    return 2;
+  }
   const tty = options.tty ?? Boolean(process.stdin.isTTY && process.stdout.isTTY);
   const form = new Form(options.form ?? {});
-  const named: CodingAgent | undefined = own.codex ? "codex" : own.claude || own.channels ? "claude" : undefined;
+  const named: CodingAgent | undefined = own.codex ? "codex" : own.antigravity ? "antigravity" : own.claude || own.channels ? "claude" : undefined;
   // The picker only where someone answers it, and not for --print-command (a script's): else the last one picked.
   const asks = !named && tty && !own.print;
   const picked = asks ? await pick(form, env, options.codexApp) : undefined;
@@ -410,13 +441,13 @@ export async function runAgent(rest: string[], io: Out, options: AgentOptions): 
   const route = own.channels && agent === "claude" ? channelRoute(env, options.managedDir) : undefined;
   const launch = claudeCommand(rest, { pluginDir, monitorDir, channelDir, env, ...(route && { route }) });
   if (agent === "claude") {
-    if (!existsSync(join(pluginDir, ".claude-plugin", "plugin.json"))) return fail(1, `board agent: the board plugin isn't in ${pluginDir}. Install the CLI again: ${installLine()}`);
-    if (!existsSync(join(monitorDir, ".claude-plugin", "plugin.json"))) return fail(1, `board agent: the board-monitor plugin isn't in ${monitorDir}. Install the CLI again: ${installLine()}`);
+    if (!existsSync(join(pluginDir, ".claude-plugin", "plugin.json"))) return fail(1, `board agent: the board plugin isn't in ${pluginDir}. Install the CLI again: ${reinstallCommand()}`);
+    if (!existsSync(join(monitorDir, ".claude-plugin", "plugin.json"))) return fail(1, `board agent: the board-monitor plugin isn't in ${monitorDir}. Install the CLI again: ${reinstallCommand()}`);
     if (launch.channels && route === "development") {
       // Claude Code ignores the development channel flag with -p: the session would hear nothing, monitor off.
       if (launch.args.some((a) => a === "-p" || a === "--print"))
         return fail(2, "board agent --channels needs an interactive session: Claude Code ignores development channels with -p. Leave out --channels (the plugin's monitor) or -p.");
-      if (!existsSync(join(channelDir, ".claude-plugin", "plugin.json"))) return fail(1, `board agent: the board-channel plugin isn't in ${channelDir}. Install the CLI again: ${installLine()}`);
+      if (!existsSync(join(channelDir, ".claude-plugin", "plugin.json"))) return fail(1, `board agent: the board-channel plugin isn't in ${channelDir}. Install the CLI again: ${reinstallCommand()}`);
       // Allowlisted here but not installed: the development channel, and what would take the dialog away.
       if (channelAllowlisted(options.managedDir))
         io.err(
@@ -451,6 +482,14 @@ export async function runAgent(rest: string[], io: Out, options: AgentOptions): 
     }
     return (options.codex ?? startCodex)(own.pass, io, env);
   }
+  if (agent === "antigravity") {
+    // `board antigravity` takes a `--` before arguments of agy's that are flags (its own is --headless).
+    if (own.print) {
+      io.out(shellLine(["board", "antigravity", ...(own.pass.some((a) => a.startsWith("--")) ? ["--"] : []), ...own.pass]));
+      return 0;
+    }
+    return (options.antigravity ?? startAntigravity)(own.pass, io, env);
+  }
   if (launch.print) {
     io.out(shellLine([...Object.entries(launch.env).map(([k, v]) => `${k}=${v}`), launch.bin, ...launch.args]));
     return 0;
@@ -475,7 +514,7 @@ export async function runAgent(rest: string[], io: Out, options: AgentOptions): 
   const began = Date.now();
   return new Promise((resolve) => {
     let settled = false;
-    const child = spawn(launch.bin, launch.args, { stdio: "inherit", env: { ...env, ...launch.env, BOARD_LAUNCH: id, APPOS_LAUNCH: "1", ...(status && { BOARD_CHANNEL_STATUS: status }) } });
+    const child = spawn(launch.bin, launch.args, { stdio: "inherit", env: { ...env, ...launch.env, BOARD_LAUNCH: id, ...(appos() && { APPOS_LAUNCH: "1" }), ...(status && { BOARD_CHANNEL_STATUS: status }) } });
     const keep = () => {};
     const pass = (signal: NodeJS.Signals) => child.kill(signal);
     process.on("SIGINT", keep).on("SIGTERM", pass).on("SIGHUP", pass);

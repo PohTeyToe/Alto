@@ -1,0 +1,251 @@
+// Bakeoff's runs, in the file's SQLite. A run is a prompt for one agent: queued, then running on a runner, then done
+// or failed. While it runs, the runner appends the agent's output (the log) and keeps its files up to date with the
+// working tree so far (provisional: what changed since its last send); when it ends, the runner sends what changed
+// since then, so the files are the repository's at its last commit, and the agent's commits. A run starts from an
+// empty repository, so its files are its whole diff: every file is added.
+
+export const AGENTS = { "claude-code": "Claude Code" } as const;
+export type Agent = keyof typeof AGENTS;
+export const isAgent = (agent: unknown): agent is Agent => typeof agent === "string" && Object.hasOwn(AGENTS, agent);
+
+/** The models a run can ask each agent for, by the name the agent takes (its --model), the first its default. */
+export const MODELS: Record<Agent, Record<string, string>> = { "claude-code": { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku" } };
+export const defaultModel = (agent: Agent) => Object.keys(MODELS[agent])[0]!;
+export const isModel = (agent: Agent, model: unknown): model is string => typeof model === "string" && Object.hasOwn(MODELS[agent], model);
+
+/** The effort levels each agent takes (its --effort), and the one it uses when none is asked for. */
+export const EFFORTS: Record<Agent, { levels: readonly string[]; default: string }> = {
+  // Claude Code 2.1's --effort; Opus, Sonnet and Haiku 5.5 default to medium (code.claude.com/docs/en/model-config).
+  "claude-code": { levels: ["low", "medium", "high", "xhigh", "max"], default: "medium" },
+};
+export const isEffort = (agent: Agent, effort: unknown): effort is string => typeof effort === "string" && EFFORTS[agent].levels.includes(effort);
+
+export type Status = "queued" | "running" | "done" | "failed";
+
+/** A run as the list shows it. */
+export interface Run {
+  id: number;
+  prompt: string;
+  agent: Agent;
+  /** The model asked for (MODELS), then the one the agent says it runs, once it starts. Runs before build 3 have none. */
+  model?: string;
+  /** The effort level asked for (EFFORTS). Runs before build 5 have none. */
+  effort?: string;
+  status: Status;
+  /** When it was queued, started and ended (ms). */
+  created: number;
+  started?: number;
+  finished?: number;
+  /** The runner that took it (its name). */
+  runner?: string;
+  /** Why it failed, in the runner's words. */
+  error?: string;
+  /** Its files and their lines, once it ended. */
+  files: number;
+  lines: number;
+}
+
+/**
+ * One piece of the agent's output: what it said, a tool it called (its name, then its main argument), what the tool
+ * answered, or the runner's own note. A call and its result share `call`, the agent's id for the call; a result the
+ * tool failed with has `error`. Runs from before build 3 have calls without ids or results.
+ */
+export interface Entry {
+  kind: "text" | "tool" | "result" | "note";
+  text: string;
+  at: number;
+  call?: string;
+  error?: true;
+  /** A tool call's own summary of itself, when it gives one (Claude Code's Bash and Task take a description). */
+  title?: string;
+}
+export const KINDS: readonly Entry["kind"][] = ["text", "tool", "result", "note"];
+
+/**
+ * A file of the run's repository: at its end, or while it runs, in the working tree so far. `text` is absent for a
+ * binary file or one too large to keep.
+ */
+export interface File {
+  path: string;
+  size: number;
+  lines: number;
+  text?: string;
+  skipped?: "binary" | "too-large";
+}
+
+/** A commit the run's repository has: the agent's own, then the runner's of what it left uncommitted. */
+export interface Commit {
+  sha: string;
+  subject: string;
+  by: "agent" | "runner";
+}
+
+/** What a run's page shows beside its row: the output, the files and the commits. */
+export interface Detail {
+  log: Entry[];
+  files: File[];
+  commits: Commit[];
+}
+
+/** What a run may hold. A runner cuts to these before it sends, and the file refuses past them. */
+export const LIMITS = {
+  prompt: 20_000,
+  entry: 8_000,
+  /** A tool call's id. */
+  call: 100,
+  /** A tool call's title. */
+  title: 300,
+  entries: 5_000,
+  files: 2_000,
+  path: 1_000,
+  fileText: 512 * 1024,
+  /** All of a run's file texts together, in characters. */
+  runText: 6 * 1024 * 1024,
+  commits: 200,
+  subject: 300,
+  error: 2_000,
+} as const;
+
+type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
+
+const runOf = (r: Record<string, unknown>): Run => ({
+  id: Number(r.id),
+  prompt: String(r.prompt),
+  agent: String(r.agent) as Agent,
+  ...(r.model != null && { model: String(r.model) }),
+  ...(r.effort != null && { effort: String(r.effort) }),
+  status: String(r.status) as Status,
+  created: Number(r.created),
+  ...(r.started != null && { started: Number(r.started) }),
+  ...(r.finished != null && { finished: Number(r.finished) }),
+  ...(r.runner != null && { runner: String(r.runner) }),
+  ...(r.error != null && { error: String(r.error) }),
+  files: Number(r.files),
+  lines: Number(r.lines),
+});
+
+export class Store {
+  readonly #sql: Sql;
+
+  constructor(sql: Sql) {
+    this.#sql = sql;
+    sql(`CREATE TABLE IF NOT EXISTS runs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, prompt TEXT NOT NULL, agent TEXT NOT NULL, status TEXT NOT NULL,
+      created INTEGER NOT NULL, started INTEGER, finished INTEGER, runner TEXT, error TEXT,
+      files INTEGER NOT NULL DEFAULT 0, lines INTEGER NOT NULL DEFAULT 0, commits TEXT NOT NULL DEFAULT '[]')`);
+    sql(`CREATE TABLE IF NOT EXISTS log (run INTEGER NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (run, seq))`);
+    // Columns build 3 added: a run's model; a tool call's id, on the call and its result, and whether the result is
+    // an error.
+    // Build 5: a run's effort, and a tool call's title.
+    for (const [table, column] of [["runs", "model TEXT"], ["log", "call TEXT"], ["log", "error INTEGER"], ["runs", "effort TEXT"], ["log", "title TEXT"]]) {
+      try {
+        sql(`ALTER TABLE ${table} ADD COLUMN ${column}`);
+      } catch {
+        // Added already.
+      }
+    }
+    sql(`CREATE TABLE IF NOT EXISTS files (run INTEGER NOT NULL, path TEXT NOT NULL, size INTEGER NOT NULL, lines INTEGER NOT NULL, text TEXT, skipped TEXT, PRIMARY KEY (run, path))`);
+  }
+
+  /** Every run, newest first. */
+  all(): Run[] {
+    return this.#sql(`SELECT * FROM runs ORDER BY id DESC`).map(runOf);
+  }
+
+  get(id: number): Run | undefined {
+    const [r] = this.#sql(`SELECT * FROM runs WHERE id = ?`, id);
+    return r && runOf(r);
+  }
+
+  add(prompt: string, agent: Agent, model: string, effort: string, now = Date.now()): Run {
+    const [r] = this.#sql(`INSERT INTO runs (prompt, agent, model, effort, status, created) VALUES (?, ?, ?, ?, 'queued', ?) RETURNING *`, prompt, agent, model, effort, now);
+    return runOf(r!);
+  }
+
+  /** The model the agent says the run runs on. */
+  setModel(id: number, model: string): Run {
+    const [r] = this.#sql(`UPDATE runs SET model = ? WHERE id = ? RETURNING *`, model, id);
+    return runOf(r!);
+  }
+
+  /** The oldest queued run for one of `agents`, now running on `runner`; first, the runs `runner` left running fail. */
+  claim(runner: string, agents: readonly Agent[], now = Date.now()): { run?: Run; abandoned: Run[] } {
+    const abandoned = this.#sql(`UPDATE runs SET status = 'failed', finished = ?, error = 'The runner stopped during this run.' WHERE status = 'running' AND runner = ? RETURNING *`, now, runner).map(runOf);
+    if (!agents.length) return { abandoned };
+    const [r] = this.#sql(
+      `UPDATE runs SET status = 'running', started = ?, runner = ? WHERE id = (SELECT id FROM runs WHERE status = 'queued' AND agent IN (${agents.map(() => "?").join(", ")}) ORDER BY id LIMIT 1) RETURNING *`,
+      now,
+      runner,
+      ...agents,
+    );
+    return { run: r && runOf(r), abandoned };
+  }
+
+  detail(id: number): Detail {
+    const [r] = this.#sql(`SELECT commits FROM runs WHERE id = ?`, id);
+    return {
+      log: this.#sql(`SELECT kind, text, at, call, error, title FROM log WHERE run = ? ORDER BY seq`, id).map((e) => ({
+        kind: String(e.kind) as Entry["kind"],
+        text: String(e.text),
+        at: Number(e.at),
+        ...(e.call != null && { call: String(e.call) }),
+        ...(e.error ? { error: true as const } : {}),
+        ...(e.title != null && { title: String(e.title) }),
+      })),
+      files: this.#sql(`SELECT path, size, lines, text, skipped FROM files WHERE run = ? ORDER BY path`, id).map((f) => ({
+        path: String(f.path),
+        size: Number(f.size),
+        lines: Number(f.lines),
+        ...(f.text != null && { text: String(f.text) }),
+        ...(f.skipped != null && { skipped: String(f.skipped) as File["skipped"] }),
+      })),
+      commits: r ? (JSON.parse(String(r.commits)) as Commit[]) : [],
+    };
+  }
+
+  entries(id: number): number {
+    return Number(this.#sql(`SELECT count(*) AS n FROM log WHERE run = ?`, id)[0]!.n);
+  }
+
+  log(id: number, entries: readonly Omit<Entry, "at">[], now = Date.now()): Entry[] {
+    let seq = this.entries(id);
+    return entries.map((e) => {
+      this.#sql(`INSERT INTO log (run, seq, kind, text, at, call, error, title) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, id, seq++, e.kind, e.text, now, e.call ?? null, e.error ? 1 : null, e.title ?? null);
+      return { ...e, at: now };
+    });
+  }
+
+  /** The run's files but `except` (paths): how many, and their texts' characters together. */
+  fileTotals(id: number, except: readonly string[] = []): { files: number; chars: number } {
+    const [r] = this.#sql(
+      `SELECT count(*) AS n, coalesce(sum(length(text)), 0) AS chars FROM files WHERE run = ? AND path NOT IN (SELECT value FROM json_each(?))`,
+      id,
+      JSON.stringify(except),
+    );
+    return { files: Number(r!.n), chars: Number(r!.chars) };
+  }
+
+  /** Adds or replaces files of the run, and removes the paths in `removed`. */
+  putFiles(id: number, files: readonly File[], removed: readonly string[] = []): void {
+    if (removed.length) this.#sql(`DELETE FROM files WHERE run = ? AND path IN (SELECT value FROM json_each(?))`, id, JSON.stringify(removed));
+    for (const f of files) {
+      this.#sql(`INSERT OR REPLACE INTO files (run, path, size, lines, text, skipped) VALUES (?, ?, ?, ?, ?, ?)`, id, f.path, f.size, f.lines, f.text ?? null, f.skipped ?? null);
+    }
+  }
+
+  finish(id: number, status: "done" | "failed", commits: readonly Commit[], error: string | undefined, now = Date.now()): Run {
+    const [r] = this.#sql(
+      `UPDATE runs SET status = ?, finished = ?, error = ?, commits = ?,
+        files = (SELECT count(*) FROM files WHERE run = ?), lines = (SELECT coalesce(sum(lines), 0) FROM files WHERE run = ?)
+       WHERE id = ? RETURNING *`,
+      status,
+      now,
+      error ?? null,
+      JSON.stringify(commits),
+      id,
+      id,
+      id,
+    );
+    return runOf(r!);
+  }
+}

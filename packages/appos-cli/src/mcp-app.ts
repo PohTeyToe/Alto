@@ -8,7 +8,6 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 import { Usage } from "./args.ts";
 import { SignedOut, bearer, forgetToken } from "./auth.ts";
 import type { FileEntry } from "./surface.ts";
-import { CLI_VERSION } from "./update.ts";
 
 type Out = { out: (text: string) => void; err: (text: string) => void };
 type Tool = { name: string; description?: string; inputSchema?: { properties?: Record<string, { type?: string | string[]; description?: string }>; required?: string[] } };
@@ -17,8 +16,15 @@ type Result = { content?: { type: string; text?: string }[]; structuredContent?:
 /** A file's MCP server as this CLI reaches it: its CLI URL (which its app token covers), its command, and its endpoint. */
 export type McpFile = Pick<FileEntry, "url" | "command" | "endpoint">;
 
-async function connectOnce(file: McpFile, fetcher: typeof fetch): Promise<Client> {
-  const client = new Client({ name: "appos-cli", version: CLI_VERSION }, { versionNegotiation: { mode: "auto" } });
+/**
+ * The program that calls, as MCP's handshake names it: the caller's own name and version. This module reads nothing
+ * of its own from disk, so a CLI bundled into one file from it (the harvest CLI, Bakeoff's runner) runs anywhere; each
+ * puts its own version in at its build.
+ */
+export type McpCaller = { name: string; version: string };
+
+async function connectOnce(file: McpFile, caller: McpCaller, fetcher: typeof fetch): Promise<Client> {
+  const client = new Client(caller, { versionNegotiation: { mode: "auto" } });
   const token = await bearer({ url: file.url, name: file.command }, fetcher);
   await client.connect(new StreamableHTTPClientTransport(new URL(file.endpoint), { fetch: fetcher, requestInit: { headers: { authorization: `Bearer ${token}` } } }));
   return client;
@@ -28,14 +34,14 @@ async function connectOnce(file: McpFile, fetcher: typeof fetch): Promise<Client
  * A connected client of the file's MCP server, signed in as this CLI is; the harvest CLI's too (appOS apps/harvest/cli).
  * A token the server refused (expired, revoked): once more with a new one. Signed out: SignedOut, as auth.ts says it.
  */
-export async function connect(file: McpFile, fetcher: typeof fetch = fetch): Promise<Client> {
+export async function connect(file: McpFile, caller: McpCaller, fetcher: typeof fetch = fetch): Promise<Client> {
   try {
-    return await connectOnce(file, fetcher);
+    return await connectOnce(file, caller, fetcher);
   } catch (error) {
     if (error instanceof SignedOut) throw error;
     forgetToken({ url: file.url, name: file.command });
     try {
-      return await connectOnce(file, fetcher);
+      return await connectOnce(file, caller, fetcher);
     } catch (again) {
       if (again instanceof SignedOut) throw again;
       throw new Error(`${file.command}'s MCP server didn't answer (${error instanceof Error ? error.message : String(error)}).`);
@@ -91,11 +97,11 @@ export function toolsText(command: string, tools: readonly Tool[]): string {
 }
 
 /** Runs `appos <command> …` on the file's MCP server; its exit code. */
-export async function runMcp(file: FileEntry, argv: readonly string[], io: Out, fetcher: typeof fetch = fetch): Promise<number> {
+export async function runMcp(file: FileEntry, argv: readonly string[], io: Out, caller: McpCaller, fetcher: typeof fetch = fetch): Promise<number> {
   const json = argv.includes("--json");
   const rest = argv.filter((a) => a !== "--json");
   const help = rest.length === 0 || rest[0] === "--help" || rest[0] === "-h" || rest[0] === "help";
-  const client = await connect(file, fetcher);
+  const client = await connect(file, caller, fetcher);
   try {
     const { tools } = (await client.listTools()) as { tools: Tool[] };
     if (help) {

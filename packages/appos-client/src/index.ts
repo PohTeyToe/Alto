@@ -1156,7 +1156,7 @@ async function shareFile(data: string): Promise<{ url: string; created: boolean 
 // set up (their own key, a device model, later a gateway), holds the keys
 // and the microphone, and asks the user once per app.
 
-export type Capability = "ai" | "microphone";
+export type Capability = "ai" | "microphone" | "github";
 export type PermissionState = "granted" | "denied" | "prompt";
 
 /** A port to the shell for one AI call or voice session. */
@@ -1289,6 +1289,59 @@ const permissions = {
     return (await ask<{ state: PermissionState }>("appos:permission", { cap, request: true }, 10 * 60_000)).state;
   },
 };
+
+// --- GitHub through appOS (the "github" capability, 01-spec/09-github.md)
+//
+// The person connects GitHub once in appOS Settings; an app whose manifest declares appos.github calls GitHub's API
+// here and appOS makes the call as them. The app never sees the token.
+
+export interface GithubInit {
+  method?: string;
+  /** accept, content-type, if-none-match, if-modified-since and x-github-api-version go out; appOS sets the rest. */
+  headers?: Record<string, string> | Headers;
+  /** A string, or an object sent as JSON. */
+  body?: string | Record<string, unknown> | null;
+}
+
+/**
+ * GitHub's REST or GraphQL API as the person: github.fetch("/repos/o/r/pulls/1") answers a Response. The first call
+ * asks the person (appOS's prompt). Throws a CloudError when appOS won't make the call: "not-connected" (appOS then
+ * offers Connect GitHub itself), "denied", "scope" (a write the app may not make), "not-declared", "reconnect",
+ * "bad-request".
+ */
+async function githubFetch(path: string, init: GithubInit = {}): Promise<Response> {
+  const headers: Record<string, string> = {};
+  if (init.headers) new Headers(init.headers).forEach((v, k) => (headers[k] = v));
+  const body = init.body === undefined || init.body === null ? null : typeof init.body === "string" ? init.body : JSON.stringify(init.body);
+  const { answer } = await ask<{ answer: { status: number; headers: Record<string, string>; body: string } }>(
+    "appos:github",
+    { request: { method: init.method ?? "GET", path, headers, body } },
+    10 * 60_000,
+  );
+  const empty = answer.status === 204 || answer.status === 304 || (init.method ?? "GET").toUpperCase() === "HEAD";
+  return new Response(empty ? null : answer.body, { status: answer.status, headers: answer.headers });
+}
+
+const GITHUB_PERMISSIONS = ["admin", "maintain", "push", "triage", "pull"] as const;
+export type GithubPermission = "admin" | "maintain" | "write" | "triage" | "read";
+
+/**
+ * The person's access to owner/repo on GitHub: "admin", "maintain", "write", "triage", "read", or null when GitHub
+ * shows them none (a private repository they can't see, one that doesn't exist or moved).
+ */
+async function githubPermission(owner: string, repo: string): Promise<GithubPermission | null> {
+  const res = await githubFetch(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`);
+  if (res.status !== 200) {
+    if ([301, 302, 307, 403, 404].includes(res.status)) return null;
+    throw new CloudError("github", `GitHub answered ${res.status} for ${owner}/${repo}.`, res.status);
+  }
+  const r = (await res.json()) as { full_name?: string; permissions?: Record<string, boolean> };
+  if ((r.full_name ?? "").toLowerCase() !== `${owner}/${repo}`.toLowerCase()) return null;
+  const top = GITHUB_PERMISSIONS.find((k) => r.permissions?.[k] === true);
+  return top === "push" ? "write" : top === "pull" ? "read" : (top ?? null);
+}
+
+const github = { fetch: githubFetch, permission: githubPermission };
 
 let launchLink = launchLinkOnce();
 let launchedData = launchDataOnce();
@@ -1567,6 +1620,8 @@ export const appos = {
   ai: { stream: aiStream },
   /** Live transcription through the shell (the "microphone" capability). */
   voice: { transcribe },
+  /** GitHub through appOS, as the person (the "github" capability; appos.github in the manifest): fetch, permission. */
+  github,
   /** Light or dark, from the shell: get(), onChange(fn), autoApply(false). Applied to <html> by default. */
   theme,
 };

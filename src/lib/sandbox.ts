@@ -24,8 +24,9 @@ import { compareReleases, type Release } from "./swbn/release";
 import { errorReportLog, logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, installVerifiedUpdate, updateNow } from "./updates";
 import { forwardPinch, pinchInPage, readInnerPinch } from "../canvas/pinch";
-import { askToRaiseLimit, askToSetUpAi, grantsOf, isCapability, requestPermission } from "./permissions";
+import { askToConnectGithub, askToRaiseLimit, askToSetUpAi, grantsOf, isCapability, requestPermission } from "./permissions";
 import { pushPolicies } from "./ai-account";
+import { GithubError, githubCall, loadCloudGithub, pushGithubPolicy } from "./github-account";
 import { serveAi } from "./capabilities/ai";
 import { serveVoice } from "./capabilities/voice";
 import { colorSchemeMessage, watchColorScheme, type ColorScheme } from "./color-scheme";
@@ -640,6 +641,43 @@ export function launch(
         );
         break;
       }
+      case "appos:github": {
+        // The GitHub service (01-spec/09-github.md): { request } in, GitHub's { answer } or { error } out. The cloud
+        // makes the call with the person's token, under the scopes the app's signed manifest declares; the frame
+        // never sees the token. The permission prompt runs on the first call, and Connect GitHub when there is none.
+        const msg = event.data as { id?: unknown; request?: unknown };
+        const reply = (body: Record<string, unknown>) => post({ type: "appos:github:reply", id: typeof msg.id === "string" ? msg.id : "", ...body });
+        const a = await currentApp();
+        if (app.remote || !a.github) {
+          reply({ error: "not-declared", message: "This app doesn't declare appos.github in its manifest, so appOS makes no GitHub calls for it." });
+          break;
+        }
+        const github = a.github;
+        try {
+          if ((await loadAccount()).status !== "signed-in") throw new GithubError("not-connected", "Sign in to appOS and connect GitHub in Settings.");
+          // Nothing to allow until GitHub is connected: Connect GitHub first, the app's prompt after.
+          let gh = await loadCloudGithub();
+          if (!gh?.connected) gh = await loadCloudGithub(true);
+          if (gh && !gh.configured) throw new GithubError("not-configured", "GitHub isn't set up on this appOS yet.");
+          if (!gh?.connected) throw new GithubError("not-connected", "Connect GitHub in appOS Settings first.");
+          if (!(await requestPermission(a, "github"))) throw new GithubError("denied", "GitHub is turned off for this app. Turn it on in appOS Settings.");
+          let answer;
+          try {
+            answer = await githubCall(a.bundleId, github.scopes, msg.request);
+          } catch (e) {
+            // Allowed here, not yet in the account (it was offline): send the grant, then once more.
+            if (!(e instanceof GithubError && e.code === "ask")) throw e;
+            await pushGithubPolicy(a.bundleId, { allowed: true, scopes: github.scopes });
+            answer = await githubCall(a.bundleId, github.scopes, msg.request);
+          }
+          reply({ answer });
+        } catch (e) {
+          const err = e instanceof GithubError ? e : new GithubError("unavailable", e instanceof Error ? e.message : String(e));
+          if (err.code === "not-connected" || err.code === "reconnect") askToConnectGithub(a, (await loadAccount()).status !== "signed-in");
+          reply({ error: err.code, message: err.message });
+        }
+        break;
+      }
       case "appos:permission": {
         // { cap, request }: the grant now, or (request) after asking.
         const msg = event.data as { id?: unknown; cap?: unknown; request?: unknown };
@@ -650,9 +688,13 @@ export function launch(
           break;
         }
         const a = await currentApp();
-        const state = msg.request
-          ? (await requestPermission(a, msg.cap)) ? "granted" : "denied"
-          : ((await grantsOf(a.bundleId))[msg.cap] ?? "prompt");
+        // GitHub only for an app whose signed manifest declares appos.github, signed in to appOS.
+        const noGithub = msg.cap === "github" && (!a.github || app.remote || (await loadAccount()).status !== "signed-in");
+        const state = noGithub
+          ? "denied"
+          : msg.request
+            ? (await requestPermission(a, msg.cap)) ? "granted" : "denied"
+            : ((await grantsOf(a.bundleId))[msg.cap] ?? "prompt");
         reply({ state });
         break;
       }
@@ -783,7 +825,6 @@ export function launch(
 
   const known = app.sandbox;
   if (
-    !startPath &&
     !takeover &&
     known &&
     known.origin === origin &&
@@ -792,7 +833,8 @@ export function launch(
   ) {
     path = "direct";
     expectAppLoad = true;
-    iframe.src = `${origin}${known.primaryPath}`;
+    // The service worker answers a page the bundle doesn't hold with its primary document, as the boot page's landing.
+    iframe.src = `${origin}${startPath ?? known.primaryPath}`;
   } else {
     boot();
   }

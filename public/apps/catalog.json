@@ -100,6 +100,24 @@
       "bundle": "prsummary/prsummary.swbn"
     },
     {
+      "id": "did:web:appos.assistant-ui.workers.dev:apps:bakeoff",
+      "name": "Bakeoff",
+      "description": "Runs a coding agent on a prompt in an empty repository, and shows what it built.",
+      "icon": "bakeoff/icon.svg",
+      "publisher": "appos.assistant-ui.workers.dev",
+      "feed": "bakeoff/updates.json",
+      "bundle": "bakeoff/bakeoff.swbn"
+    },
+    {
+      "id": "did:web:appos.assistant-ui.workers.dev:apps:switchboard",
+      "name": "Switchboard",
+      "description": "One address for every tool your agents use: add MCP servers once, every call is logged.",
+      "icon": "switchboard/icon.svg",
+      "publisher": "appos.assistant-ui.workers.dev",
+      "feed": "switchboard/updates.json",
+      "bundle": "switchboard/switchboard.swbn"
+    },
+    {
       "id": "did:web:appos.assistant-ui.workers.dev:apps:tracehub",
       "name": "TraceHub",
       "description": "Your own TraceHub host: the agent conversations behind your commits, from the tracehub CLI.",

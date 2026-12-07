@@ -187,7 +187,7 @@ export interface AppSpec {
   name?: string;
   backend?: string;
   classes?: string[];
-  network?: "none" | string[];
+  network?: "none" | "public" | string[];
   update?: string;
   /** Extra appos manifest members, or a broken backend declaration. */
   appos?: Record<string, unknown>;

@@ -1,0 +1,163 @@
+// Switchboard's file, in its SQLite: the connections (each with its key, which only this module reads back, and its
+// tool list as it was last read), and the log.
+//
+// A key never leaves here except as `keyOf(slug)`, which the host hands straight to the connection's fetch. Nothing
+// the page or an agent reads includes it: `connections()` says only whether one is set.
+//
+// The log is one table for everything that passes through the file: v1 writes `call` entries; incoming events from
+// connections will be `event` entries in the same table (the event half).
+import type { Tool } from "./upstream";
+
+type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
+
+export type ConnectionStatus = "ok" | "error";
+
+/** A connection as the page and agents see it: never its key. */
+export type Connection = {
+  slug: string;
+  name: string;
+  url: string;
+  hasKey: boolean;
+  status: ConnectionStatus;
+  /** Why it failed, when it did. */
+  error?: string;
+  /** Its tools as last read, each as the connection describes it. */
+  tools: Tool[];
+  /** When its tools were last read (ms). */
+  readAt?: number;
+  addedAt: number;
+};
+
+export type LogEntry = {
+  id: number;
+  kind: "call" | "event";
+  connection: string;
+  /** The tool called (or, later, the event's name). */
+  name: string;
+  /** Who: the person behind the agent that called. */
+  by: string;
+  at: number;
+  ok: boolean;
+  ms: number;
+  /** The arguments, as JSON cut to LOG_DETAIL_CHARS, then the error when it failed. */
+  detail: string;
+};
+
+/** How many log entries a file keeps, and how many the page shows. */
+export const LOG_KEPT = 1000;
+export const LOG_SHOWN = 100;
+export const LOG_DETAIL_CHARS = 1000;
+/** The most connections a file holds. */
+export const MAX_CONNECTIONS = 50;
+/** A connection's slug: lowercase letters, digits and dashes, unique in the file. */
+export const SLUG_CHARS = 32;
+
+/** The slug for a connection's name, unique among `taken` (appOS's workspace rule: cloud/workspace.ts slugFor). */
+export function slugFor(name: string, taken: ReadonlySet<string>): string {
+  const base =
+    name
+      .normalize("NFKD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, SLUG_CHARS)
+      .replace(/-+$/, "") || "connection";
+  if (!taken.has(base)) return base;
+  for (let n = 2; ; n++) {
+    const suffix = `-${n}`;
+    const candidate = `${base.slice(0, SLUG_CHARS - suffix.length).replace(/-+$/, "")}${suffix}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
+/** A connection's URL: https, with no credentials or fragment. */
+export function parseConnectionUrl(value: unknown): string | undefined {
+  if (typeof value !== "string" || value.length > 2048) return undefined;
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return undefined;
+  }
+  if (url.protocol !== "https:") return undefined;
+  if (url.username || url.password || url.hash) return undefined;
+  return url.href;
+}
+
+export class Store {
+  readonly #sql: Sql;
+
+  constructor(sql: Sql) {
+    this.#sql = sql;
+    sql(`CREATE TABLE IF NOT EXISTS connections (
+      slug TEXT PRIMARY KEY, name TEXT NOT NULL, url TEXT NOT NULL, key TEXT,
+      status TEXT NOT NULL, error TEXT, tools TEXT NOT NULL, read_at INTEGER, added_at INTEGER NOT NULL)`);
+    sql(`CREATE TABLE IF NOT EXISTS log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, connection TEXT NOT NULL, name TEXT NOT NULL,
+      by TEXT NOT NULL, at INTEGER NOT NULL, ok INTEGER NOT NULL, ms INTEGER NOT NULL, detail TEXT NOT NULL)`);
+  }
+
+  connections(): Connection[] {
+    return this.#sql(`SELECT slug, name, url, key IS NOT NULL AS has_key, status, error, tools, read_at, added_at FROM connections ORDER BY added_at, slug`).map((r) => ({
+      slug: String(r.slug),
+      name: String(r.name),
+      url: String(r.url),
+      hasKey: Boolean(r.has_key),
+      status: r.status === "ok" ? "ok" : "error",
+      ...(r.error != null && { error: String(r.error) }),
+      tools: JSON.parse(String(r.tools)) as Tool[],
+      ...(r.read_at != null && { readAt: Number(r.read_at) }),
+      addedAt: Number(r.added_at),
+    }));
+  }
+
+  /** The connection's key, for its fetch only. */
+  keyOf(slug: string): string | undefined {
+    const [row] = this.#sql(`SELECT key FROM connections WHERE slug = ?`, slug);
+    return row?.key == null ? undefined : String(row.key);
+  }
+
+  add(c: { slug: string; name: string; url: string; key?: string }, now = Date.now()): void {
+    this.#sql(`INSERT INTO connections (slug, name, url, key, status, tools, added_at) VALUES (?, ?, ?, ?, 'error', '[]', ?)`, c.slug, c.name, c.url, c.key ?? null, now);
+  }
+
+  /** A new URL, a new key, or both. A new URL without a new key drops the old key: it was for the old server. */
+  change(slug: string, change: { url?: string; key?: string | null }): void {
+    if (change.url !== undefined) this.#sql(`UPDATE connections SET url = ?, key = ? WHERE slug = ?`, change.url, change.key ?? null, slug);
+    else if (change.key !== undefined) this.#sql(`UPDATE connections SET key = ? WHERE slug = ?`, change.key, slug);
+  }
+
+  read(slug: string, result: { tools: Tool[] } | { error: string }, now = Date.now()): void {
+    if ("tools" in result) this.#sql(`UPDATE connections SET status = 'ok', error = NULL, tools = ?, read_at = ? WHERE slug = ?`, JSON.stringify(result.tools), now, slug);
+    else this.#sql(`UPDATE connections SET status = 'error', error = ?, read_at = ? WHERE slug = ?`, result.error, now, slug);
+  }
+
+  remove(slug: string): boolean {
+    return this.#sql(`DELETE FROM connections WHERE slug = ? RETURNING slug`, slug).length > 0;
+  }
+
+  log(entry: Omit<LogEntry, "id">): LogEntry {
+    const [row] = this.#sql(
+      `INSERT INTO log (kind, connection, name, by, at, ok, ms, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+      entry.kind, entry.connection, entry.name, entry.by, entry.at, entry.ok ? 1 : 0, entry.ms, entry.detail,
+    );
+    const id = Number(row!.id);
+    this.#sql(`DELETE FROM log WHERE id <= ?`, id - LOG_KEPT);
+    return { id, ...entry };
+  }
+
+  recent(limit = LOG_SHOWN): LogEntry[] {
+    return this.#sql(`SELECT id, kind, connection, name, by, at, ok, ms, detail FROM log ORDER BY id DESC LIMIT ?`, limit).map((r) => ({
+      id: Number(r.id),
+      kind: r.kind === "event" ? "event" : "call",
+      connection: String(r.connection),
+      name: String(r.name),
+      by: String(r.by),
+      at: Number(r.at),
+      ok: Boolean(r.ok),
+      ms: Number(r.ms),
+      detail: String(r.detail),
+    }));
+  }
+}

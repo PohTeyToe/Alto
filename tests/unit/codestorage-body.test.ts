@@ -7,7 +7,8 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { constants, createGzip, gzipSync } from "node:zlib";
-import { describe, expect, it } from "vitest";
+import { Gunzip } from "fflate";
+import { describe, expect, it, vi } from "vitest";
 import { BodyTooLarge, GIT_PUSH_MAX, readBody } from "../../apps/codestorage/backend/body";
 import { OPEN_WEB_MAX_BODY } from "../../src/lib/swbn/manifest";
 
@@ -21,6 +22,13 @@ function named(nameLength: number, payload: Uint8Array): Uint8Array<ArrayBuffer>
   out[10 + nameLength] = 0;
   out.set(gz.subarray(10), 10 + nameLength + 1);
   return out;
+}
+
+/** From now, how many bytes of gzip readBody has fed its gunzip so far: the work it did, counted, not timed. */
+function gunzipped(): () => number {
+  const push = vi.spyOn(Gunzip.prototype, "push");
+  push.mockClear();
+  return () => push.mock.calls.reduce((n, [chunk]) => n + chunk.byteLength, 0);
 }
 
 /** A gzip bomb: `mb` megabytes of zeros, a thousandth of that once compressed. */
@@ -101,11 +109,9 @@ describe("readBody", () => {
     const bomb = await gzipBomb(512);
     expect(bomb.byteLength).toBeLessThan(MB);
     const body = counted(bomb, 4 * 1024);
-    const started = Date.now();
     await expect(readBody(post(body.stream, { "content-encoding": "gzip" }), 8 * MB)).rejects.toBeInstanceOf(BodyTooLarge);
     // 8 MB of zeros is about 8 KB of gzip; with the stream's read-ahead it stopped within a fraction of the bomb.
     expect(body.seen.bytes).toBeLessThan(bomb.byteLength / 2);
-    expect(Date.now() - started).toBeLessThan(5000);
   }, 30_000);
 
   it("gzip that stops short is refused, not read as what it gave so far", async () => {
@@ -124,15 +130,15 @@ describe("readBody", () => {
     expect(await readBody(post(gzipSync(random, { level: 0 }), { "content-encoding": "gzip" }), MB)).toEqual(random);
   });
 
-  it("a gzip header that never ends (2 MB of file name) is refused at 128 KB, in milliseconds", async () => {
+  it("a gzip header that never ends (2 MB of file name) is refused at 128 KB", async () => {
     // fflate rejoins and rescans a header on every kilobyte until it ends: unchecked, this one took about 2 s and
     // returned an empty body (12 MB of it, 76 s).
     const header = new Uint8Array(10 + 2 * MB).fill(0x41);
     header.set([0x1f, 0x8b, 8, 0x08, 0, 0, 0, 0, 0, 0xff]);
-    const started = performance.now();
+    const fed = gunzipped();
     const refused = await readBody(post(counted(header, MB).stream, { "content-encoding": "gzip" }), GIT_PUSH_MAX).catch((e: unknown) => e);
-    expect(performance.now() - started).toBeLessThan(100);
     expect(refused).toBeInstanceOf(BodyTooLarge);
+    expect(fed()).toBeLessThanOrEqual(128 * 1024 + 1024);
     expect((refused as Error).message).toMatch(/gzip ran past 131072 bytes without gunzipping to anything/);
   });
 
@@ -140,25 +146,25 @@ describe("readBody", () => {
     const empty = gzipSync(new Uint8Array());
     const members = new Uint8Array(empty.byteLength * 100_000);
     for (let i = 0; i < 100_000; i++) members.set(empty, i * empty.byteLength);
-    let started = performance.now();
+    let fed = gunzipped();
     await expect(readBody(post(members, { "content-encoding": "gzip" }), GIT_PUSH_MAX)).rejects.toThrow(/more than one gzip member/);
-    expect(performance.now() - started).toBeLessThan(100);
+    expect(fed()).toBeLessThanOrEqual(1024);
     // Each header under 128 KB, each member one byte: the idle limit alone would let this run for most of a second.
     const one = named(120 * 1024, new Uint8Array([7]));
     const long = new Uint8Array(one.byteLength * 100);
     for (let i = 0; i < 100; i++) long.set(one, i * one.byteLength);
-    started = performance.now();
+    fed = gunzipped();
     await expect(readBody(post(long, { "content-encoding": "gzip" }), GIT_PUSH_MAX)).rejects.toThrow(/more than one gzip member/);
-    expect(performance.now() - started).toBeLessThan(200);
+    expect(fed()).toBeLessThanOrEqual(2 * one.byteLength + 1024);
   });
 
   it("a gzip bomb in one part (as the platform hands a body to the app) stops at the cap too", async () => {
     // 1000 MB of zeros in about 1 MB, all of it in one part: gunzipped a kilobyte at a time, never whole.
     const bomb = gzipSync(new Uint8Array(1000 * MB), { level: 9 });
     expect(bomb.byteLength).toBeLessThan(MB);
-    const started = Date.now();
+    const fed = gunzipped();
     await expect(readBody(post(bomb, { "content-encoding": "gzip" }), 8 * MB)).rejects.toBeInstanceOf(BodyTooLarge);
-    expect(Date.now() - started).toBeLessThan(1000);
+    expect(fed()).toBeLessThan(bomb.byteLength / 2);
   }, 30_000);
 });
 

@@ -1,3 +1,4 @@
+// A copy of assistant-ui/board packages/cli/src/remote.ts at 1ccec1e0da21464058e79e266d803248c37693cd: change it there, then pnpm sync:board.
 /**
  * A command this CLI doesn't have, run by the board it is for (AUI-437): the board's own commands
  * (apps/board/src/actor/cli.ts) through `POST <board url>/cli { command, args, cwd }`, with this CLI's sign-in for that
@@ -11,8 +12,9 @@
  * across boards and refuses one for a single board before anything runs (409 one-board).
  *
  * The board's text is printed as text, never as terminal control: escape sequences and control characters (but tab and
- * newline) are dropped, and a line over MAX_LINE is left out with a note. Nothing is retried and nothing resumes: an
- * answer that ends before its exit code exits 75 (EX_TEMPFAIL), and the command can be run again.
+ * newline) are dropped, and a line over MAX_LINE is left out with a note. A command carries one Idempotency-Key, by which
+ * the board keys the writes it makes: sent again while its outcome is unknown (BoardClient.cli, runOnBoard), it writes
+ * nothing twice. Nothing resumes: an answer that still ends before its exit code exits 75 (EX_TEMPFAIL).
  */
 import { Refused, type BoardClient } from "./client.ts";
 
@@ -35,8 +37,18 @@ export const printable = (text: string): string => text.replace(ESCAPES, "").rep
 /** What a board's answer may ask of this machine: a task it filed, into your session (`id`: the one named). */
 export type Effects = { attach?: (key: string, session?: string) => Promise<void> };
 
-/** Prints one answer of POST /cli as it comes; answers its exit code (CUT when it ended before giving one). */
+/** Prints one answer of POST /cli as it comes; answers its exit code (CUT, and says so, when it ended before giving one). */
 export async function printAnswer(body: AsyncIterable<Uint8Array>, io: Out, effects: Effects = {}): Promise<number> {
+  const exit = await readAnswer(body, io, effects);
+  if (exit !== undefined) return exit;
+  io.err(CUT_LINE);
+  return CUT;
+}
+
+const CUT_LINE = "board: the board's answer ended before the command did, so it may or may not have run. Check, then run it again if it didn't.";
+
+/** Prints one answer of POST /cli as it comes; answers its exit code, or undefined when it ended before giving one. */
+async function readAnswer(body: AsyncIterable<Uint8Array>, io: Out, effects: Effects): Promise<number | undefined> {
   const decoder = new TextDecoder();
   let exit: number | undefined;
   let line = "";
@@ -90,17 +102,34 @@ export async function printAnswer(body: AsyncIterable<Uint8Array>, io: Out, effe
   } catch {
     // The connection went: the answer was cut, unless it had ended.
   }
-  if (exit === undefined) {
-    io.err("board: the board's answer ended before the command did, so it may or may not have run. Check, then run it again if it didn't.");
-    return CUT;
-  }
   return exit;
 }
 
-/** Runs `command` on the board, as `client`'s sign-in and identity; undefined when the board has no such command. */
+/** How many times a command whose answer was cut before it said anything is sent again, under its one key. */
+const CUT_TRIES = 2;
+
+/**
+ * Runs `command` on the board, as `client`'s sign-in and identity; undefined when the board has no such command. One
+ * `Idempotency-Key` for the whole run: an answer cut before it said anything (the board restarted under the command) is
+ * asked for again under it, CUT_TRIES times, and the board writes nothing a second time. One cut after it printed
+ * something is not asked again (its lines would print twice): it exits CUT, as before.
+ */
 export async function runOnBoard(client: BoardClient, command: string, args: string[], io: Out, options: { cwd?: string; effects?: Effects } = {}): Promise<number | undefined> {
-  const response = await client.cli(command, args, options.cwd ?? process.cwd());
-  return response && printAnswer(response.body as unknown as AsyncIterable<Uint8Array>, io, options.effects);
+  const key = crypto.randomUUID();
+  for (let tries = 0; ; tries++) {
+    const response = await client.cli(command, args, options.cwd ?? process.cwd(), { key });
+    if (!response) return undefined;
+    let said = false;
+    const heard: Out = { out: (text) => ((said = true), io.out(text)), err: (text) => ((said = true), io.err(text)) };
+    const attach = options.effects?.attach;
+    const effects: Effects = attach ? { attach: (task, session) => ((said = true), attach(task, session)) } : {};
+    const exit = await readAnswer(response.body as unknown as AsyncIterable<Uint8Array>, heard, effects);
+    if (exit !== undefined) return exit;
+    if (said || tries >= CUT_TRIES) {
+      io.err(CUT_LINE);
+      return CUT;
+    }
+  }
 }
 
 /**

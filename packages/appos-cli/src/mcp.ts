@@ -1,3 +1,4 @@
+// A copy of assistant-ui/board packages/cli/src/mcp.ts at 1ccec1e0da21464058e79e266d803248c37693cd: change it there, then pnpm sync:board.
 /**
  * `board mcp`: a stdio MCP server with the board's events for harnesses that can't follow a stream. Two read tools,
  * `events` and `tasks`; no write tools (writes go through the CLI).
@@ -71,8 +72,8 @@ export async function callTool(name: string, args: Record<string, any>, boards?:
     if (chosen.every((b) => !b.client.identity.agent)) throw new Error(NO_AGENT);
     const since = typeof args.since === "number" ? args.since : undefined;
     const lane = args.board || since !== undefined ? undefined : inbox;
-    const events = await newEvents(chosen, { since, waitMs: Math.min(100, Math.max(0, Number(args.wait_s ?? 0))) * 1000, ...(lane && { inbox: lane }) });
-    return JSON.stringify({ events });
+    const { events, failed } = await newEvents(chosen, { since, waitMs: Math.min(100, Math.max(0, Number(args.wait_s ?? 0))) * 1000, ...(lane && { inbox: lane }) });
+    return JSON.stringify({ events, ...(failed.length && { failed }) });
   }
   if (name === "tasks") {
     const parts = await Promise.all(chosen.map(async (b) => taskList(await b.client.document(), { everyone: args.everyone === true })));

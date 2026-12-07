@@ -15,6 +15,7 @@ import { VoiceNotice } from "./components/VoiceNotice";
 import { FilePicker } from "./components/FilePicker";
 import { AppHost, activeAppId } from "./pages/AppView";
 import { Canvas } from "./canvas/Canvas";
+import { withParam } from "./lib/app-url";
 import { useLayoutMode } from "./canvas/layoutMode";
 
 export function Layout() {
@@ -54,12 +55,9 @@ export function Layout() {
   useEffect(() => pruneSide((id) => getTabs().includes(id)), [tabs]);
   // The URL names the side window's screen, so a link or a reload shows both.
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    if ((params.get("side") ?? undefined) === side) return;
-    if (side) params.set("side", side);
-    else params.delete("side");
-    const search = params.toString();
-    navigate({ pathname: location.pathname, search: search ? `?${search}` : "", hash: location.hash }, { replace: true });
+    if ((new URLSearchParams(location.search).get("side") ?? undefined) === side) return;
+    // The app's own params stay as they were (src/lib/app-url.ts).
+    navigate({ pathname: location.pathname, search: withParam(location.search, "side", side), hash: location.hash }, { replace: true });
   }, [side, location.pathname, location.search, location.hash, navigate]);
   // An app opened another file (appos.newLiveFile(), appos.files.openInApp(), a
   // page's new window): beside it on a wide screen, else in its place, where

@@ -54,7 +54,7 @@ test("an agent signed in to a Harvest file lists, posts, marks and hears posted"
   const name = `Harvest ${uniq()}`;
   const id = (await owner.json(`/actors/Harvest?name=${encodeURIComponent(name)}`, { method: "POST" })).body.id as string;
   const file = `/actor/${id}`;
-  // The file runs once (its first call starts it).
+  // The file runs from its creation.
   expect((await owner.json(`${file}/items`)).status).toBe(200);
   expect((await (await shell.fetch("/api/cloud/actors")).json()).handle).toBe(sub);
   const server = new URL(`${DASHBOARD}/${sub}/${encodeURIComponent(name)}/mcp`);

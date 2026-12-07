@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { AiSpendRow } from "../components/SpendLimit";
 import { loadCloudAi, onCloudAiChanged, removeCloudKey, saveCloudKey, type CloudAi } from "../lib/ai-account";
 import { useAccount } from "../lib/cloud";
@@ -12,7 +13,15 @@ import {
   type VoiceChoice,
 } from "../lib/capabilities/settings";
 import { VOICE_PROVIDERS } from "../lib/capabilities/voice";
-import { CAPABILITIES, allGrants, onPermissionsChanged, setGrant, type Capability, type Grants } from "../lib/permissions";
+import { CAPABILITIES, allGrants, grantsOf, onPermissionsChanged, setGrant, type Capability, type Grants } from "../lib/permissions";
+import {
+  disconnectGithub,
+  finishGithubConnect,
+  loadCloudGithub,
+  onCloudGithubChanged,
+  startGithubConnect,
+  type CloudGithub,
+} from "../lib/github-account";
 import { stopVoice } from "../lib/capabilities/voice";
 
 /** Settings: AI & voice (the user's own keys), and what each app may use. */
@@ -60,8 +69,101 @@ export function Settings() {
           </>
         )}
       </section>
+      <GithubSection />
       <AppPermissions />
     </div>
+  );
+}
+
+/**
+ * GitHub (01-spec/09-github.md): connected once, in the appOS account. Apps that declare appos.github then ask to use
+ * it; appOS makes their calls and they never see the token. GitHub sends the browser back to /settings/github, where
+ * this finishes the sign-in.
+ */
+function GithubSection() {
+  const account = useAccount();
+  const signedIn = account.status === "signed-in";
+  const [gh, setGh] = useState<CloudGithub | null>(null);
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const finishing = useRef(false);
+  useEffect(() => {
+    if (!signedIn) return setGh(null);
+    const load = () => void loadCloudGithub().then(setGh);
+    load();
+    return onCloudGithubChanged(load);
+  }, [signedIn]);
+  // Back from GitHub's sign-in: finish it once, then leave the code out of the address.
+  useEffect(() => {
+    if (location.pathname !== "/settings/github" || !signedIn || finishing.current) return;
+    const q = new URLSearchParams(location.search);
+    const code = q.get("code");
+    const state = q.get("state");
+    finishing.current = true;
+    void (async () => {
+      if (q.get("error")) setError(q.get("error_description") ?? "GitHub didn't connect.");
+      else if (code && state) await finishGithubConnect(code, state).then(() => setError(undefined), (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+      navigate("/settings", { replace: true });
+    })();
+  }, [location.pathname, location.search, signedIn, navigate]);
+  // Decisions made on another device show here too.
+  useEffect(() => {
+    if (!gh) return;
+    void (async () => {
+      for (const [did, p] of Object.entries(gh.apps)) {
+        if (!(await grantsOf(did)).github) await setGrant(did, "github", p.allowed ? "granted" : "denied");
+      }
+    })();
+  }, [gh]);
+  const act = (fn: () => Promise<void>) => {
+    setBusy(true);
+    fn().then(
+      () => setError(undefined),
+      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+    ).finally(() => setBusy(false));
+  };
+  return (
+    <section aria-labelledby="github">
+      <h2 id="github">GitHub</h2>
+      <p className="settings-hint">
+        Connect GitHub once; apps that use it ask you first, and appOS makes their GitHub calls as you. Apps never see your
+        GitHub sign-in. Read-only unless you allow an app more.
+      </p>
+      {!signedIn ? (
+        <p className="settings-hint">Sign in to appOS to connect GitHub.</p>
+      ) : !gh ? null : !gh.configured ? (
+        <p className="settings-hint">GitHub isn't set up on this appOS yet.</p>
+      ) : gh.connected ? (
+        <div className="settings-row">
+          <span className="settings-saved">
+            {gh.connected.avatar && <img src={gh.connected.avatar} alt="" width={20} height={20} style={{ borderRadius: "50%" }} />}
+            <span data-testid="github-login">@{gh.connected.login}</span>
+          </span>
+          <button type="button" className="ghost" disabled={busy} onClick={() => act(disconnectGithub)}>
+            Disconnect
+          </button>
+        </div>
+      ) : (
+        <div className="settings-row">
+          <span>Not connected</span>
+          <button type="button" disabled={busy} onClick={() => act(startGithubConnect)}>
+            Connect GitHub
+          </button>
+        </div>
+      )}
+      {gh?.connected && gh.install && (
+        <p className="settings-hint">
+          For private repositories, <a href={gh.install} target="_blank" rel="noreferrer">install appOS's GitHub App</a> on the account or organization that owns them.
+        </p>
+      )}
+      {error && (
+        <p className="settings-hint" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -225,7 +327,7 @@ function AppPermissions() {
     <section aria-labelledby="app-permissions">
       <h2 id="app-permissions">App permissions</h2>
       {asked.length === 0 ? (
-        <p className="settings-hint">No app has asked for AI or the microphone yet.</p>
+        <p className="settings-hint">No app has asked for AI, the microphone or GitHub yet.</p>
       ) : (
         asked.map((a) => (
           <div key={a.id} className="settings-app">

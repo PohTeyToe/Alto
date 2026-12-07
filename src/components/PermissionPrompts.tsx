@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AppIcon } from "./AppIcon";
 import {
   CAPABILITIES,
+  GITHUB_WRITE_DETAIL,
   answerPrompt,
   currentPrompt,
   currentSetupNotice,
@@ -44,6 +45,7 @@ export function PermissionPrompts() {
 /** "Draw wants to use AI. Set up AI in Settings." The app needs no code for it. */
 function SetupDialog({ notice }: { notice: SetupNotice }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const github = notice.kind === "github";
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -61,15 +63,23 @@ function SetupDialog({ notice }: { notice: SetupNotice }) {
     >
       <div className="app-info-head">
         <AppIcon name={notice.appName} icon={notice.icon} appKey={notice.appKey} />
-        <h2 id="ai-setup-title">{notice.appName} wants to use AI</h2>
+        <h2 id="ai-setup-title">
+          {notice.appName} wants to use {github ? "your GitHub" : "AI"}
+        </h2>
       </div>
-      <p className="notice">No AI key yet. Add your AI key in Settings → AI & voice, then try again.</p>
+      <p className="notice">
+        {!github
+          ? "No AI key yet. Add your AI key in Settings → AI & voice, then try again."
+          : notice.signedOut
+            ? "GitHub works through your appOS account. Sign in to appOS, connect GitHub in Settings → GitHub, then try again."
+            : "GitHub isn't connected yet. Connect it in Settings → GitHub, then try again."}
+      </p>
       <div className="app-info-actions permission-actions">
         <button type="button" className="ghost" onClick={dismissSetupNotice}>
           Not now
         </button>
         <button type="button" autoFocus onClick={open}>
-          Set up AI
+          {github ? "Connect GitHub" : "Set up AI"}
         </button>
       </div>
     </dialog>
@@ -106,7 +116,7 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
           {prompt.appName} {cap.ask}
         </h2>
       </div>
-      <p className="notice">{cap.detail}</p>
+      <p className="notice">{prompt.cap === "github" && prompt.scopes?.includes("write") ? GITHUB_WRITE_DETAIL : cap.detail}</p>
       {ai && <LimitPicker value={DEFAULT_LIMIT} onChange={setLimit} />}
       <p className="notice">You can change this in Settings.</p>
       <div className="app-info-actions permission-actions">

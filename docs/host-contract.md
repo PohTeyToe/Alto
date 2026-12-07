@@ -20,7 +20,9 @@ and a host other than the cloud takes them from the host kit (`pnpm host:kit`, `
 
 - the platform module that wraps an app's class and gives it `env.appos` (`cloud/runtime.ts`);
 - bundle verification (`cloud/deploy.ts`), whose record carries what a host reads of the manifest (`appos.mcp`,
-  `appos.embeddable`);
+  `appos.embeddable`, `appos.network`). The kit's `verifyDeploy` refuses an app whose `appos.network` is `"public"`
+  (`DeployError` `network-public`): only the cloud runs one, behind its Gateway (`cloud/egress.ts`), since a host
+  beside a LAN can't keep it off private addresses. A host enforces a listed `appos.network` itself;
 - schedules (`cloud/schedules.ts`);
 - blob storage (`cloud/blobs.ts`; `fileBlobObjects` for a host that keeps files on its own disk);
 - the auth adapter interface and the single-account provider (`cloud/auth.ts`);
@@ -189,7 +191,8 @@ nothing.
     `Authorization: Bearer <app token>`;
   - never from a browser: a request with `Origin`, `Sec-Fetch-Site` or (on the token route) `Cookie` is
     refused with 403 `browser`.
-  - A CLI can't make a LiveWorker or start one that never ran (409 `not-started`).
+  - A CLI makes a LiveWorker with `x-appos-client-hash` of a build the host holds (else 409 `bundle-unknown`).
+    It runs that build from the start, so the CLI can call it at once.
 - **Errors** are `{ error, message }` with these codes on every host: `signed-out`, `bad-token`,
   `wrong-origin`, `browser`, `not-member`, `no-actor`, `not-started`, `bundle-unknown`, `storage-full`,
   `too-big`, `rate-limited`, `no-mcp`; and on a personal host `wrong-app`.
@@ -258,7 +261,7 @@ behave as before.
 
 | | Direction | Shape | Meaning |
 |---|---|---|---|
-| `appos:navigate` | shell → app page | `{ type: "appos:navigate", path }` | Go to `path` after boot. The sandbox's script does it for every app: `history.pushState(null, "", path)`, then a `popstate` event, so the app's router follows as it does for back and forward. The page reports its location once (`appos:location`, from the `popstate`). `path` is a path on the app's origin: it starts with `/`, not `//` or `/\`, and not `/__appos/`. Anything else is ignored without an answer. When the page is already there (same path and query, and the same hash or none given) nothing happens, so an app that handles the message itself with the same meaning moves once. No reply. |
+| `appos:navigate` | shell → app page | `{ type: "appos:navigate", path }` | Go to `path` after boot. The sandbox's script does it for every app: `history.pushState(null, "", path)`, then a `popstate` event, so the app's router follows as it does for back and forward. The page reports its location once (`appos:location`, from the `popstate`). `path` is a path on the app's origin as `sandbox/src/app-path.ts` checks it, the one check the boot page, this script and appOS's URL share: it starts with `/`, parses to no other origin (not `//host` or `/\host`), is not under `/__appos/`, and is at most 2,048 characters once normalized. Anything else is ignored without an answer. When the page is already there (same path and query, and the same hash or none given) nothing happens, so an app that handles the message itself with the same meaning moves once. No reply. |
 | `appos:badge` | app page → shell | `{ type: "appos:badge", count }`, `count` a whole number ≥ 0 | A count for the shell to show on the app's tile or tab (unread items); `0` clears it. The SDK sends it with `appos.setBadge(count)` (a `RangeError` for anything but a whole number ≥ 0). No reply. A shell may show it or ignore it; appOS takes it and shows nothing yet. |
 | `appos:error-report` | app page → shell | `{ type: "appos:error-report", report }`, `report` a plain object with a string `code` | An error the app's page reports so its shell can file it: the Board page sends one for each error the person was shown and each uncaught error, rejection and render error, deduplicated in the page (board-ui `page-errors.ts` has the report's fields; it carries codes, never what people typed). No reply. The shell decides where it goes: nomOS files it into its error list; appOS has no error store, so it logs it to the console and to the app's log (the Dev page). |
 | `appos:key` | app page → shell | `{ type: "appos:key", key, code, meta, ctrl, alt, shift }`: `key` and `code` as the `KeyboardEvent` has them, the rest booleans | A key with ⌘ or Ctrl held that the app didn't take, so the shell can act on its own shortcuts (back, forward, its menus) while focus is in the app. The sandbox's script sends it for every app: a trusted `keydown` with `metaKey` or `ctrlKey`, still not `defaultPrevented` once the app's own handlers ran (it looks a task later). Never plain typing: not for a key without ⌘ or Ctrl (⌥ alone types characters on a Mac), AltGr, a modifier on its own, a key repeat, or a key during composition. An app that handles a shortcut calls `preventDefault()` and the shell hears nothing. No reply. A shell may act on it or ignore it; appOS ignores it. |

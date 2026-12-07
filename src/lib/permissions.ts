@@ -12,7 +12,7 @@ import { META, req, store } from "./db";
 import { setLimit } from "./ai-budget";
 import type { SpendLimit } from "./ai-spend";
 
-export type Capability = "ai" | "microphone";
+export type Capability = "ai" | "microphone" | "github";
 export type Grant = "granted" | "denied";
 export type Grants = Partial<Record<Capability, Grant>>;
 
@@ -27,7 +27,17 @@ export const CAPABILITIES: Record<Capability, { label: string; ask: string; deta
     ask: "wants to use your microphone",
     detail: "It can hear you while it records. appOS shows when it is listening.",
   },
+  github: {
+    label: "GitHub",
+    ask: "wants to use your GitHub",
+    detail:
+      "appOS makes GitHub calls for it as you: it can read the repositories, pull requests and issues your GitHub account can see. It never sees your GitHub sign-in.",
+  },
 };
+
+/** The prompt's words for an app that may also change things on GitHub (appos.github scopes include "write"). */
+export const GITHUB_WRITE_DETAIL =
+  "appOS makes GitHub calls for it as you: it can read and change the repositories, pull requests and issues your GitHub account can, as far as appOS's GitHub App allows. It never sees your GitHub sign-in.";
 
 export const isCapability = (v: unknown): v is Capability => typeof v === "string" && v in CAPABILITIES;
 
@@ -73,6 +83,8 @@ export interface Prompt {
   icon?: string;
   appKey: string;
   cap: Capability;
+  /** GitHub: the scopes the app's manifest declares (the prompt says when it may write). */
+  scopes?: string[];
   answer: (grant: Grant | undefined, limit?: SpendLimit) => void;
 }
 
@@ -98,7 +110,7 @@ const changed = () => promptListeners.forEach((fn) => fn());
  * now and asks again next time.
  */
 export function requestPermission(
-  app: { bundleId: string; name: string; icon?: string; key: string },
+  app: { bundleId: string; name: string; icon?: string; key: string; github?: { scopes: string[] } },
   cap: Capability,
 ): Promise<boolean> {
   const did = app.bundleId;
@@ -108,8 +120,16 @@ export function requestPermission(
   const p = (async () => {
     const grant = (await grantsOf(did))[cap];
     if (grant) return grant === "granted";
+    // GitHub's decisions live in the account (src/lib/github-account.ts): one made on another device holds here too.
+    if (cap === "github") {
+      const known = await (await import("./github-account")).accountGithubGrant(did);
+      if (known) {
+        await setGrant(did, cap, known);
+        return known === "granted";
+      }
+    }
     const [answer, limit] = await new Promise<[Grant | undefined, SpendLimit | undefined]>((resolve) => {
-      queue.push({ id: ++seq, did, appName: app.name, icon: app.icon, appKey: app.key, cap, answer: (g, l) => resolve([g, l]) });
+      queue.push({ id: ++seq, did, appName: app.name, icon: app.icon, appKey: app.key, cap, ...(cap === "github" && app.github ? { scopes: app.github.scopes } : {}), answer: (g, l) => resolve([g, l]) });
       changed();
     });
     // AI's prompt also sets the app's daily spend limit (src/lib/ai-budget.ts), first, so the grant syncs with it.
@@ -138,6 +158,10 @@ export interface SetupNotice {
   appName: string;
   icon?: string;
   appKey: string;
+  /** What to set up: AI (the default), or GitHub (connect it, signed in). */
+  kind?: "github";
+  /** GitHub: appOS isn't signed in, so there is nothing to connect it to yet. */
+  signedOut?: boolean;
 }
 
 let setup: SetupNotice | undefined;
@@ -149,6 +173,13 @@ export function currentSetupNotice(): SetupNotice | undefined {
 export function askToSetUpAi(app: { name: string; icon?: string; key: string }) {
   if (setup) return;
   setup = { appName: app.name, icon: app.icon, appKey: app.key };
+  changed();
+}
+
+/** "PR Summaries wants to use your GitHub. Connect GitHub in Settings." An app's GitHub call found none connected. */
+export function askToConnectGithub(app: { name: string; icon?: string; key: string }, signedOut = false) {
+  if (setup) return;
+  setup = { appName: app.name, icon: app.icon, appKey: app.key, kind: "github", ...(signedOut ? { signedOut } : {}) };
   changed();
 }
 

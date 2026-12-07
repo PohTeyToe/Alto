@@ -21,6 +21,7 @@ import { StorePane } from "../store/StorePane";
 import { grantsOf, onPermissionsChanged } from "../lib/permissions";
 import { BASE_FRAME_ALLOW, frameAllow } from "../lib/swbn/manifest";
 import { TerminalPane } from "../terminal/TerminalPane";
+import { appPathIn, appUrl, cleanAppPath } from "../lib/app-url";
 import { BrowserPane } from "../browser/BrowserPane";
 
 /** The /apps/:id route: selects (or opens) that live file's tab. `id` is a
@@ -46,9 +47,9 @@ export function AppRoute() {
   return null;
 }
 
-/** The id of the app tab the route points at, if any. */
+/** The id of the app tab the route points at, if any: /apps/<id>, then the page its app is on (src/lib/app-url.ts). */
 export function activeAppId(pathname: string): string | undefined {
-  return /^\/apps\/([^/]+)$/.exec(pathname)?.[1];
+  return /^\/apps\/([^/]+)(?:\/|$)/.exec(pathname)?.[1];
 }
 
 /**
@@ -150,7 +151,15 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
   const [access, setAccess] = useState<AccessProblem | null>(null);
   const account = useAccount();
   const navigate = useNavigate();
+  const location = useLocation();
   const frame = useRef<HTMLIFrameElement>(null);
+  // The pane the route names (the main window, or the canvas's focused one) shows its app's page in the URL, and
+  // follows the URL when back, forward or a link moves it (src/lib/app-url.ts). `at`: the page the app last said it
+  // is on (appos:location), cleaned; undefined before it says, or when its path doesn't pass.
+  const routed = active && !side;
+  const at = useRef<string | undefined>(undefined);
+  const navigateNow = useRef(navigate);
+  navigateNow.current = navigate;
   // The mic is delegated into the frame only once the app has the grant
   // (src/lib/permissions.ts). A change applies from its next navigation, so
   // a running app is never reloaded for it; appos.voice needs no delegation.
@@ -207,7 +216,9 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
     setAccess(null);
     const run = takeover;
     setTakeover(false);
-    const startPath = takeStartPath(id);
+    // A share link's landing, else the page the URL names (a reload, a copied link).
+    const startPath = takeStartPath(id) ?? (routed ? appPathIn(window.location.pathname, window.location.search, window.location.hash) : undefined);
+    at.current = undefined;
     let ran = false;
     const stop = launch(
       frame.current,
@@ -225,6 +236,10 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
         onHide: () => setLoaded(false),
         onIdentity: setIdentity,
         onAccess: setAccess,
+        onLocation: (path) => {
+          at.current = cleanAppPath(path);
+          showInUrl(id, at.current, navigateNow.current);
+        },
       },
       { takeover: run, startPath, liveFile: liveFile, pinchToCanvas: !!windowed },
     );
@@ -236,6 +251,15 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
     // `takeover` is read once per launch; a generation bump starts it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app, generation]);
+
+  // The URL moved (back or forward, a tab's link): a page it names goes to the app, which moves as for its own back
+  // (appos:navigate); the file's URL alone shows where the app is.
+  useEffect(() => {
+    if (!routed || !app || at.current === undefined) return;
+    const wanted = appPathIn(location.pathname, location.search, location.hash);
+    if (wanted === undefined) showInUrl(id, at.current, navigate);
+    else if (wanted !== at.current) frame.current?.contentWindow?.postMessage({ type: "appos:navigate", path: wanted }, sandboxOrigin(app.key));
+  }, [routed, app, id, location.pathname, location.search, location.hash, navigate]);
 
   // What the header tab shows: name, icon, tooltip and test hooks. While the open waits for an update, the installed
   // app's.
@@ -327,6 +351,18 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
       )}
     </div>
   );
+}
+
+/**
+ * Puts the app's page `path` in the URL in place of what's there (no history entry: the app's own move made one), while
+ * the URL names file `id`. Read from the address bar itself, not a render: a page that reports as the person leaves
+ * (its first load, as they go Home) must not take the URL back.
+ */
+function showInUrl(id: string, path: string | undefined, navigate: ReturnType<typeof useNavigate>) {
+  const { pathname, search, hash } = window.location;
+  if (activeAppId(pathname) !== id) return;
+  const url = appUrl(id, path ?? "/", new URLSearchParams(search).get("side") ?? undefined);
+  if (url !== pathname + search + hash) void navigate(url, { replace: true });
 }
 
 /**

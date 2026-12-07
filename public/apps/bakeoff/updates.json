@@ -1,0 +1,40 @@
+{
+  "versions": [
+    {
+      "version": "0.0.6",
+      "build": 6,
+      "src": "bakeoff-0.0.6-6.swbn",
+      "hash": "8fe5c9547848d8326ae78c18c3932c6cf836b8e23833678ac48bd9917dc35aee29ec57e97c4611eb1350ca23e8d2c623127ab10ca525199cbb505ed968338829"
+    },
+    {
+      "version": "0.0.5",
+      "build": 5,
+      "src": "bakeoff-0.0.5-5.swbn",
+      "hash": "1a5edfe84b2d4e717730102fdf8d3eeacf3b89ca746cb5a37b7489362febaffbf0aff3359097527bbaff273befd753ed87b91762e6e61c48cb1bffb73806e83a"
+    },
+    {
+      "version": "0.0.4",
+      "build": 4,
+      "src": "bakeoff-0.0.4-4.swbn",
+      "hash": "845defb6bcba1db8b8843ee0d13c475c606f915702e414364f9a5eaf0b6f7f5da0922e137b327b74c812e219f48b247576f1bbc9521ea5173b6c63e8cf9a189f"
+    },
+    {
+      "version": "0.0.3",
+      "build": 3,
+      "src": "bakeoff-0.0.3-3.swbn",
+      "hash": "3c2eb67e34f03706c264c7877e4859484b6788dfc98d0c054379d03025effdb51d00f947370cc8afd8b7cfdd2e90293883a23ab312c77545f970990f18dcbc31"
+    },
+    {
+      "version": "0.0.2",
+      "build": 2,
+      "src": "bakeoff-0.0.2-2.swbn",
+      "hash": "34670490b403ea93332a3d3f98926873bef635edf01144446895f7b588b5d18a8d084764e6c04b78e3eb85babdb1960f8343c9db2e3f0ce61fdf46807424a1e9"
+    },
+    {
+      "version": "0.0.1",
+      "build": 1,
+      "src": "bakeoff-0.0.1-1.swbn",
+      "hash": "0f1951f73e840f72802bcba52a491cde09918d6da3b9ba1cf766530f424d4bd10898ae694fc322f7b308ae0a82a7295a42d74472cecf5f05fddc4dcc33b80992"
+    }
+  ]
+}

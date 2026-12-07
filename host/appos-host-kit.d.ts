@@ -42,13 +42,16 @@ export interface Deployed {
   /** appos.server, if the app has one. */
   server?: { main: string; routes: string[]; codeHash: string };
   update?: string;
-  network: "none" | string[];
+  /** appos.network: "none", the hosts listed, or "public" (any public host). */
+  network: "none" | "public" | string[];
   /** appos.openWeb: its files' owners may open one to the open web, with this largest body. */
   openWeb?: OpenWebInfo;
   /** appos.mcp: each file serves MCP at its address + /mcp, the LiveWorker's onMcp. */
   mcp?: true;
   /** appos.embeddable: the pages of the app other apps may show inside theirs (appos.embed), by path. */
   embeddable?: string[];
+  /** appos.github: the user's GitHub through env.appos.github, with these scopes. A host without the service ignores it. */
+  github?: { scopes: ("read" | "write")[] };
   /** SHA-256 of the actor module, hex ("" without LiveWorkers). */
   codeHash: string;
   deployedAt: number;
@@ -60,7 +63,9 @@ export declare class DeployError extends Error {
 }
 /**
  * The cloud's deploy checks: signatures, appos.did, label, the DID's keys
- * (pinned over `previous`), no downgrade, and the actor module's text.
+ * (pinned over `previous`), no downgrade, and the actor module's text. A host
+ * also refuses an app whose network is "public" (DeployError "network-public"):
+ * only the cloud runs those.
  */
 export declare function verifyDeploy(
   bytes: Uint8Array,

@@ -1,6 +1,6 @@
 // An event stream the platform can end (cloud/streams.ts): at an agent's token's or a signed URL's expiry, or when
 // its person's access ends. The edge's wiring: tests/cloud/signed-url.spec.ts and tests/cloud/agents.spec.ts.
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { endable } from "../../cloud/streams";
 
 const enc = new TextEncoder();
@@ -23,28 +23,32 @@ function events() {
   return { app, res: new Response(body, { headers: { "content-type": "text/event-stream", "x-app": "kept" } }) };
 }
 
-async function drain(res: Response, within: number) {
+/** `res` read to its end: how many events came, and how long (in the test's fake time) until it ended. */
+async function drain(res: Response) {
   const reader = res.body!.getReader();
   const started = Date.now();
   let events = 0;
-  for (;;) {
-    const r = await reader.read();
-    if (r.done) return { events, ms: Date.now() - started };
-    events += 1;
-    if (Date.now() - started > within) throw new Error("still streaming");
-  }
+  while (!(await reader.read()).done) events += 1;
+  return { events, ms: Date.now() - started };
 }
 
 describe("endable", () => {
+  // Time is fake, moved only by the test, so a busy machine never decides one.
+  beforeEach(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] }));
+  afterEach(() => vi.useRealTimers());
+
   it("ends an event stream when it expires, and cancels the app's side", async () => {
     const { app, res } = events();
     let ended = 0;
     const made = endable(res, Date.now() + 300, () => ended++)!;
     expect(made.res.headers.get("x-app")).toBe("kept");
-    const { events: got, ms } = await drain(made.res, 2000);
+    const drained = drain(made.res);
+    await vi.advanceTimersByTimeAsync(299);
+    expect(app.cancelled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    const { events: got, ms } = await drained;
     expect(got).toBeGreaterThan(1);
-    expect(ms).toBeGreaterThanOrEqual(250);
-    expect(ms).toBeLessThan(1000);
+    expect(ms).toBe(300);
     expect(app.cancelled).toBe(true);
     expect(ended).toBe(1);
   });
@@ -52,7 +56,9 @@ describe("endable", () => {
   it("ends one that has expired already at once", async () => {
     const { app, res } = events();
     const made = endable(res, Date.now() - 1000)!;
-    expect((await drain(made.res, 500)).ms).toBeLessThan(200);
+    const drained = drain(made.res);
+    await vi.advanceTimersByTimeAsync(0);
+    expect((await drained).ms).toBe(0);
     expect(app.cancelled).toBe(true);
   });
 
@@ -61,7 +67,9 @@ describe("endable", () => {
     let ended = 0;
     const made = endable(res, Date.now() + 60_000, () => ended++)!;
     setTimeout(made.cut, 100);
-    expect((await drain(made.res, 2000)).ms).toBeLessThan(1000);
+    const drained = drain(made.res);
+    await vi.advanceTimersByTimeAsync(100);
+    expect((await drained).ms).toBe(100);
     made.cut();
     expect(app.cancelled).toBe(true);
     expect(ended).toBe(1);

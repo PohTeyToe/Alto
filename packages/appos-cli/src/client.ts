@@ -1,3 +1,4 @@
+// A copy of assistant-ui/board packages/cli/src/client.ts at 1ccec1e0da21464058e79e266d803248c37693cd: change it there, then pnpm sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -33,6 +34,13 @@ export const retryWritesUntil = (at: number) => void (writesUntil = at);
 /** Answers that mean the board (or the host in front of it) is restarting: the write's outcome is unknown. */
 const RESTARTING = new Set([502, 503, 504]);
 
+/** A fetch that never reached a server (no such host, nothing listening, no route, a port fetch refuses): what it carried was not done. */
+const UNSENT = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH", "UND_ERR_CONNECT_TIMEOUT"]);
+const neverSent = (error: unknown) => {
+  const cause = (error as { cause?: { code?: unknown; message?: unknown } } | undefined)?.cause;
+  return UNSENT.has(String(cause?.code)) || cause?.message === "bad port";
+};
+
 /** A write whose outcome stayed unknown after every try: it may have happened. */
 export class WriteUnknown extends Error {
   constructor(method: string, path: string, cause: unknown) {
@@ -62,6 +70,8 @@ function refusedOf(status: number, parsed: unknown, text: string): Refused {
 }
 
 export type Identity = { agent?: string; session?: string };
+/** An item of a board's agent inbox (apps/board/src/engine/agent-inbox.ts). Its `text` is the board's words. */
+export type InboxItem = { id: string; kind: "outcome" | "words" | "turn"; task: string; title: string; text: string; command: string; waitedOn?: string; stopped?: { agent?: string; at: string } };
 export type Op = { op: string } & Record<string, unknown>;
 /** Where a connection to a lane starts; asked for (`follow`'s `open`), what already waits on the agent there. */
 export type LaneStart = { seq: number; head: number; open?: BoardEvent[]; more?: number };
@@ -88,9 +98,6 @@ function servedOf(v: unknown): Served | undefined {
   };
 }
 
-/** An item of a board's agent inbox (apps/board/src/engine/agent-inbox.ts). Its `text` is the board's words. */
-export type InboxItem = { id: string; kind: "outcome" | "words" | "turn"; task: string; title: string; text: string; command: string; waitedOn?: string; stopped?: { agent?: string; at: string } };
-
 export class BoardClient {
   readonly entry: BoardEntry;
   readonly identity: Identity;
@@ -109,8 +116,8 @@ export class BoardClient {
       "x-board-cli-contract": String(CLI_CONTRACT),
       ...(this.identity.agent && { "x-board-agent": this.identity.agent }),
       ...(this.identity.session && { "x-board-session": this.identity.session }),
-      // The agent inbox's item this command handles (`appos … --re <item>`, appos.ts): the board marks it handled by
-      // the write (apps/board/src/engine/agent-inbox.ts).
+      // The agent inbox's item this command handles (the appOS CLI's `appos … --re <item>`, agent-inbox.ts): the board
+      // marks it handled by the write (apps/board/src/engine/agent-inbox.ts).
       ...(process.env.APPOS_RE && { "appos-re": process.env.APPOS_RE }),
       ...extra,
     };
@@ -127,32 +134,42 @@ export class BoardClient {
   retry: { budgetMs: number; sleep: (ms: number) => Promise<void> } = { budgetMs: WRITE_RETRY_MS, sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
 
   /**
-   * One request. A write (anything but GET) carries one `Idempotency-Key` for all its tries: when its outcome is
-   * unknown (no connection, the connection dropped, the board or its host answered 502, 503 or 504 while restarting),
-   * it is sent again with the same key until the board answers, for up to `retry.budgetMs` (and never past
-   * retryWritesUntil's time); the board does it once
+   * Sends one write until the board answers it: when its outcome is unknown (no connection, the connection dropped, the
+   * board or its host answered 502, 503 or 504 while restarting), `send` runs again, for up to `retry.budgetMs` (and
+   * never past retryWritesUntil's time). Every try carries the write's one `Idempotency-Key`, so the board does it once
    * and answers a repeat with the first answer. Still unknown at the end: WriteUnknown, which says it may have happened.
+   * `unlessUnsent`: a try that never reached anything (neverSent) fails at once, as it is: nothing happened.
    */
-  protected async request<T>(method: string, path: string, body?: unknown, retried = false, key = method === "GET" ? undefined : crypto.randomUUID()): Promise<T> {
-    let response: Response;
+  async #untilAnswered(method: string, path: string, send: () => Promise<Response>, unlessUnsent = false): Promise<Response> {
     const end = Math.min(Date.now() + this.retry.budgetMs, writesUntil);
     for (let wait = 500; ; wait = Math.min(wait * 2, 8_000)) {
       let lost: unknown;
       try {
-        response = await this.fetcher(this.url(path), {
-          method,
-          headers: await this.headers({ ...(body !== undefined && { "content-type": "application/json" }), ...(key && { "idempotency-key": key }) }),
-          ...(body !== undefined && { body: JSON.stringify(body) }),
-        });
-        if (!key || !RESTARTING.has(response.status)) break;
+        const response = await send();
+        if (!RESTARTING.has(response.status)) return response;
+        await response.body?.cancel().catch(() => {});
         lost = new Error(`the board answered ${response.status}`);
       } catch (error) {
-        if (!key || error instanceof SignedOut) throw error;
+        if (error instanceof SignedOut || (unlessUnsent && neverSent(error))) throw error;
         lost = error;
       }
       if (Date.now() + wait > end) throw new WriteUnknown(method, path, lost);
       await this.retry.sleep(wait);
     }
+  }
+
+  /**
+   * One request. A write (anything but GET) carries one `Idempotency-Key` for all its tries and is sent until the board
+   * answers it (#untilAnswered); a read is sent once.
+   */
+  protected async request<T>(method: string, path: string, body?: unknown, retried = false, key: string | undefined = method === "GET" ? undefined : crypto.randomUUID()): Promise<T> {
+    const send = async () =>
+      this.fetcher(this.url(path), {
+        method,
+        headers: await this.headers({ ...(body !== undefined && { "content-type": "application/json" }), ...(key && { "idempotency-key": key }) }),
+        ...(body !== undefined && { body: JSON.stringify(body) }),
+      });
+    const response = key ? await this.#untilAnswered(method, path, send) : await send();
     if (response.status === 401 && !retried && this.entry.dev === undefined) {
       forgetToken(this.entry);
       return this.request(method, path, body, true, key);
@@ -170,6 +187,17 @@ export class BoardClient {
    * of at most 1 MB, as the page does). Its id goes on the message (`message.post`'s `attachments`); the board sniffs its type.
    */
   async upload(name: string, bytes: Uint8Array): Promise<{ id: string; name: string; type: string; size: number }> {
+    const begun: { id?: string } = {};
+    try {
+      return await this.#upload(name, bytes, (id) => (begun.id = id));
+    } catch (error) {
+      // A part after the first refused: the file begun is removed, not left waiting for a message (AUI-580). Not when
+      // the board didn't answer: the removal wouldn't reach it either, and the board lets go of it within the hour.
+      if (begun.id && error instanceof Refused) await this.removeUpload(begun.id).catch(() => undefined);
+      throw error;
+    }
+  }
+  async #upload(name: string, bytes: Uint8Array, started: (id: string) => void): Promise<{ id: string; name: string; type: string; size: number }> {
     let file: { id: string; name: string; type: string; size: number } | undefined;
     for (let at = 0; at < bytes.byteLength || !file; at += UPLOAD_PART_BYTES) {
       const part = bytes.slice(at, at + UPLOAD_PART_BYTES);
@@ -184,9 +212,33 @@ export class BoardClient {
       const parsed = parseJson(text) as { id?: string; name?: string; type?: string; size?: number } | undefined;
       if (!response.ok || !parsed?.id) throw refusedOf(response.status, parsed, text);
       file = { id: parsed.id, name: parsed.name ?? name, type: parsed.type ?? "application/octet-stream", size: parsed.size ?? part.byteLength };
+      started(file.id);
       if (!bytes.byteLength) break;
     }
     return file;
+  }
+
+  /** Removes a file of the caller's not on a message yet (`DELETE attachments/<id>`); the board refuses one on a message. */
+  async removeUpload(id: string): Promise<void> {
+    await this.request("DELETE", `attachments/${encodeURIComponent(id)}`);
+  }
+
+  /**
+   * Uploads `files`, then `post`s with their ids. A post the board refused (or an upload refused after the first went)
+   * removes the files it uploaded, so they don't wait on the board for a message that never comes (AUI-580: they filled
+   * the board's cap of files waiting per member, and every upload after was refused). Not when the board didn't answer
+   * (the post's outcome unknown, the connection gone): the post may have gone with them, a removal wouldn't reach the
+   * board either, and the board lets go of a file waiting an hour on its own.
+   */
+  async withUploads<T>(files: readonly { name: string; bytes: Uint8Array }[], post: (ids: string[]) => Promise<T>): Promise<T> {
+    const ids: string[] = [];
+    try {
+      for (const file of files) ids.push((await this.upload(file.name, file.bytes)).id);
+      return await post(ids);
+    } catch (error) {
+      if (error instanceof Refused) await Promise.allSettled(ids.map((id) => this.removeUpload(id)));
+      throw error;
+    }
   }
 
   /** A message's file (`GET attachments/<id>`): its bytes, type and name, as the board serves them to its members. */
@@ -215,21 +267,32 @@ export class BoardClient {
    * cwd, across? }`, with the headers every request has: this sign-in's person, and this client's agent and session
    * (x-board-agent, x-board-session), as whom the board runs it. Its answer, application/x-ndjson as the command runs
    * (remote.ts prints it); undefined when the board has no such command (404 unknown-command). A board from before its
-   * own commands, or before this body, is refused as board-behind: nothing ran. Sent once: no retry on a lost answer.
+   * own commands, or before this body, is refused as board-behind: nothing ran. It carries one `Idempotency-Key` for all
+   * its tries (`key`: the one a caller's own further try reuses, remote.ts) and is sent until the board answers
+   * (#untilAnswered; one that never reached a server fails at once): the board keys each write the command makes by
+   * it, so a command sent again writes nothing twice.
    * `across`: it goes to every attached board, none named (remote.ts). `tz`: this machine's time zone, in which the
    * board reads a time typed with no zone (--until 2026-11-27T09:00), as this CLI read it when it ran the command here.
    */
-  async cli(command: string, args: string[], cwd: string, options: { across?: boolean } = {}, retried = false): Promise<Response | undefined> {
+  async cli(command: string, args: string[], cwd: string, options: { across?: boolean; key?: string } = {}, retried = false): Promise<Response | undefined> {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const response = await this.fetcher(`${this.entry.url.replace(/\/$/, "")}/cli`, {
-      method: "POST",
-      headers: await this.headers({ "content-type": "application/json", accept: "application/x-ndjson" }),
-      body: JSON.stringify({ command, args, cwd, ...(options.across && { across: true }), ...(tz && { tz }) }),
-    });
+    const key = options.key ?? crypto.randomUUID();
+    // Most of these commands only read: a board that can't be reached at all says so at once, as a read does.
+    const response = await this.#untilAnswered(
+      "POST",
+      "cli",
+      async () =>
+        this.fetcher(`${this.entry.url.replace(/\/$/, "")}/cli`, {
+          method: "POST",
+          headers: await this.headers({ "content-type": "application/json", accept: "application/x-ndjson", "idempotency-key": key }),
+          body: JSON.stringify({ command, args, cwd, ...(options.across && { across: true }), ...(tz && { tz }) }),
+        }),
+      true,
+    );
     if (response.status === 401 && !retried && this.entry.dev === undefined) {
       await response.body?.cancel().catch(() => {});
       forgetToken(this.entry);
-      return this.cli(command, args, cwd, options, true);
+      return this.cli(command, args, cwd, { ...options, key }, true);
     }
     hearLatest(response.headers);
     if (!response.ok || !response.body) {
@@ -276,16 +339,16 @@ export class BoardClient {
   }
 
   document = () => this.request<DocumentResponse>("GET", "document");
+  /** What waits on this agent (`GET agent-inbox`, the board's /agent/inbox); a board from before it: 404 (Refused). */
+  agentInbox = () => this.request<{ items: InboxItem[]; more?: number }>("GET", "agent-inbox");
+  /** An item that needs nothing, with why; or the items this agent stopped with (the Stop hook let go). */
+  inboxWrite = (body: { dismiss: { id: string; why: string } } | { stopped: string[] }) => this.request<{ dismissed?: string; stopped?: string[] }>("POST", "agent-inbox", body);
   /** The board's info: `maxAttachmentBytes`, the most one file may be (the board protocol's 1 GB, or its host's own cap). */
   info = () => this.request<{ maxAttachmentBytes?: number }>("GET", "info");
   /** The board CLI this board serves (self-update.ts): a signed URL of its package, good for an hour, and which CLI it is. */
   cliInstall = () => this.request<{ url?: unknown; cli?: unknown }>("GET", "cli-install");
   task =(key: string) => this.request<{ task: Task; log: LogEntry[] }>("GET", `tasks/${encodeURIComponent(key)}`);
   presence = () => this.request<Presence>("GET", "presence");
-  /** What waits on this agent (`GET agent-inbox`, the board's /agent/inbox); a board from before it: 404 (Refused). */
-  agentInbox = () => this.request<{ items: InboxItem[]; more?: number }>("GET", "agent-inbox");
-  /** An item that needs nothing, with why; or the items this agent stopped with (the Stop hook let go). */
-  inboxWrite = (body: { dismiss: { id: string; why: string } } | { stopped: string[] }) => this.request<{ dismissed?: string; stopped?: string[] }>("POST", "agent-inbox", body);
   /** Bosun's state of each open task that has a condition (a board without Bosun: none). */
   bosun = () => this.request<{ tasks: BosunState[] }>("GET", "bosun/states");
   conversation = (key: string) => this.request<Conversation>("GET", `conversations/${encodeURIComponent(key)}`);
@@ -295,7 +358,8 @@ export class BoardClient {
   command =<T = unknown>(command: string, args: Record<string, unknown>) => this.request<CommandResult<T>>("POST", "commands", { command, args });
   /** One of the conversations' commands the page sends (`POST threads/commands`), as this caller: e.g. moveMessage. */
   threadsCommand = <T = unknown>(name: string, args: unknown[]) => this.request<T>("POST", "threads/commands", { name, args });
-  op = (key: string, ops: Op[]) => this.command<Task>("op", { key, ops });
+  /** `once`: the write's own Idempotency-Key, for one that several callers may send at the same time (hooks.ts): done once. */
+  op = (key: string, ops: Op[], once?: string) => this.request<CommandResult<Task>>("POST", "commands", { command: "op", args: { key, ops } }, false, once);
 
   /**
    * Follows the events lane from a position (`now`: from its head). Calls `onStart` once per connection with where it
@@ -310,22 +374,22 @@ export class BoardClient {
    * `open`: the start says what already waits on this agent (`open=1`, AUI-451): its `open` rows, as the lane would
    * carry them, but those this connection replays, and how many more there are (`more`). A board from before it says none.
    */
-  async follow(from: number | "now", handlers: LaneHandlers, signal?: AbortSignal, maxAgeMs?: number, ask: { open?: boolean } = {}): Promise<void> {
+  async follow(from: number | "now", handlers: LaneHandlers, signal?: AbortSignal, maxAgeMs?: number, ask: { open?: boolean; copy?: boolean } = {}): Promise<void> {
     const aged = new AbortController();
     const old = maxAgeMs ? setTimeout(() => aged.abort(), maxAgeMs) : undefined;
     const stop = () => aged.abort();
     if (signal?.aborted) aged.abort();
     signal?.addEventListener("abort", stop, { once: true });
     try {
-      await this.#follow(from, handlers, aged.signal, ask.open === true);
+      await this.#follow(from, handlers, aged.signal, ask.open === true, ask.copy === true);
     } finally {
       clearTimeout(old);
       signal?.removeEventListener("abort", stop);
     }
   }
 
-  async #follow(from: number | "now", handlers: LaneHandlers, signal: AbortSignal, open: boolean): Promise<void> {
-    const response = await this.fetcher(this.url(`events?from=${from}${open ? "&open=1" : ""}`), { headers: await this.headers({ accept: "text/event-stream" }), signal }).catch((error: unknown) => {
+  async #follow(from: number | "now", handlers: LaneHandlers, signal: AbortSignal, open: boolean, copy: boolean): Promise<void> {
+    const response = await this.fetcher(this.url(`events?from=${from}${open ? "&open=1" : ""}${copy ? "&hears=0" : ""}`), { headers: await this.headers({ accept: "text/event-stream" }), signal }).catch((error: unknown) => {
       // Aborted before the lane answered (its age, or the caller's stop): nothing came on this connection.
       if (signal.aborted) return undefined;
       throw error;

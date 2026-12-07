@@ -63,6 +63,7 @@ import {
   parseTarget,
   type InstanceTarget,
 } from "./routing";
+import { checkEgress, dohResolver, type Network } from "./egress";
 import {
   GrantError,
   liveWorkerId,
@@ -97,6 +98,9 @@ import { BlobError, Blobs, type BlobObjects } from "./blobs";
 import { APPOS_GATEWAY_KEY, gatewayError, gatewayResponse, isApposGatewayCall, modelCall, type CallBudget, type Refusal } from "./ai";
 import { AiAccount, parsePolicy, type AppPolicy } from "./ai-account";
 import { isAiKey } from "./ai-keys";
+import { GithubAccount, parseGithubPolicy, type GithubPolicy, type GithubResult } from "./github-account";
+import { REFUSAL_MESSAGES as GITHUB_REFUSALS, type GithubRefusalCode } from "./github";
+import { parseGithub } from "../src/lib/swbn/manifest";
 import { NO_KEY_MESSAGE, costMicros, overLimitMessage } from "../src/lib/ai-spend";
 import { SecretsError, verifySecrets } from "./secrets";
 import { DriveError, ROOT, Tree, baseName, type Assignment, type DriveFile, type Folder, type Unnamed } from "./drive";
@@ -150,6 +154,13 @@ export interface Env {
   APPOS_AI_KEYS_SECRET?: string;
   /** Tests only: the AI gateway's model calls go to `${APPOS_TEST_AI}/v1/messages`. */
   APPOS_TEST_AI?: string;
+  /** appOS's GitHub App (cloud/github-account.ts): client id and secret, Worker secrets. Without them GitHub is off. */
+  GITHUB_CLIENT_ID?: string;
+  GITHUB_CLIENT_SECRET?: string;
+  /** appOS's GitHub App's slug (a var), for Settings' install link. */
+  GITHUB_APP_SLUG?: string;
+  /** Tests only: GitHub's web and API on the mock (…/web, …/api). Refused in production. */
+  APPOS_TEST_GITHUB?: string;
   /** Tests only: a LiveWorker's facet restarts after this many env.appos calls (FACET_BUDGET.restartAt). */
   APPOS_TEST_FACET_RESTART_AT?: string;
   /** Tests only: an app's store reads its feeds this often (ms) instead of FEED_POLL_MS. Refused in production. */
@@ -229,6 +240,9 @@ export const LIMITS = {
   // each app's daily spend limit (cloud/ai-account.ts), at most
   // MAX_OUTPUT_TOKENS a call (cloud/ai.ts).
 } as const;
+
+/** The longest a request's env.appos.github ticket lives, even while the request still runs (AppRunner #githubTicket). */
+const GITHUB_TICKET_MS = 5 * 60_000;
 
 const NO_STORE = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 
@@ -419,7 +433,11 @@ type Ran = { bundleHash: string; version: string; build?: number };
 
 // --- Platform key
 
-let keyCache: Promise<{ signing: SigningKey; verifying: VerifyingKey }> | undefined;
+// The platform's keys and the signed-URL key are kept once read, as keys, never as a shared promise: a promise one
+// request starts and others await can't settle once that request ends (an aborted call ends it), and the runtime then
+// fails every request on the isolate that awaits it ("This promise was created by a request that has since ended",
+// AUI-706). A request that finds none kept reads them itself.
+let keyCache: { signing: SigningKey; verifying: VerifyingKey } | undefined;
 
 export class KeyStore extends DurableObject<Env> {
   async key(): Promise<{ kid: string; privateJwk: JsonWebKey; publicJwk: JsonWebKey }> {
@@ -446,28 +464,17 @@ export class KeyStore extends DurableObject<Env> {
   }
 }
 
-let urlKeyCache: Promise<CryptoKey> | undefined;
+let urlKeyCache: CryptoKey | undefined;
 /** The HMAC key signed URLs are made and checked with. */
-function urlKey(exports: any): Promise<CryptoKey> {
-  urlKeyCache ??= (async () => importUrlKey(new Uint8Array(await exports.KeyStore.getByName("platform").urlSecret())))().catch((e) => {
-    urlKeyCache = undefined;
-    throw e;
-  });
-  return urlKeyCache;
+async function urlKey(exports: any): Promise<CryptoKey> {
+  if (urlKeyCache) return urlKeyCache;
+  return (urlKeyCache = await importUrlKey(new Uint8Array(await exports.KeyStore.getByName("platform").urlSecret())));
 }
 
-function platformKeys(exports: any) {
-  keyCache ??= (async () => {
-    const k = await exports.KeyStore.getByName("platform").key();
-    return {
-      signing: await importSigningKey(k.kid, k.privateJwk),
-      verifying: await importVerifyingKey(k.kid, k.publicJwk),
-    };
-  })().catch((e) => {
-    keyCache = undefined;
-    throw e;
-  });
-  return keyCache;
+async function platformKeys(exports: any): Promise<{ signing: SigningKey; verifying: VerifyingKey }> {
+  if (keyCache) return keyCache;
+  const k = await exports.KeyStore.getByName("platform").key();
+  return (keyCache = { signing: await importSigningKey(k.kid, k.privateJwk), verifying: await importVerifyingKey(k.kid, k.publicJwk) });
 }
 
 // --- AppStore: verified bundles of one app, by hash
@@ -1257,13 +1264,13 @@ function aiBudget(exports: any, user: string, app: string): CallBudget {
 // --- What app code may reach
 
 /**
- * globalOutbound for apps that declare hosts: https to those hosts only.
+ * globalOutbound for apps that declare a network: https to the hosts it lists, or to any public host ("public").
  * An app server's (props.ai) also reaches appOS's AI gateway: requests to
  * the Vercel AI Gateway host with appOS's key (cloud/ai.ts).
  */
 export class Gateway extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
-    const { allow, app, ai, user } = this.ctx.props as { allow: string[]; app: string; ai?: boolean; user?: string };
+    const { allow, app, ai, user } = this.ctx.props as { allow: Network; app: string; ai?: boolean; user?: string };
     const url = new URL(request.url);
     if (ai && isApposGatewayCall(request)) {
       if (!user) return gatewayError(424, "failed_dependency", "appOS's AI gateway serves signed-in users' calls only.");
@@ -1276,17 +1283,14 @@ export class Gateway extends WorkerEntrypoint<Env> {
       log("ai", { app, status: res.status, model: request.headers.get("ai-language-model-id") });
       return res;
     }
-    if (url.protocol !== "https:" || url.port !== "" || !allow.includes(url.hostname)) {
-      log("egress-blocked", { app, host: url.hostname });
-      return new Response(`appOS: ${url.host} is not in this app's appos.network.`, { status: 403 });
+    // The rules (cloud/egress.ts): a listed host, or any for "public"; never the platform, a private name, or a
+    // name that resolves to a private address. Backends reach appOS services only through env.appos (bindings).
+    const verdict = await checkEgress(url, allow, { resolve: dohResolver((input, init) => fetch(input, init)), isPublicHost, isPlatformHost });
+    if (!verdict.ok) {
+      log("egress-blocked", { app, host: url.hostname, why: verdict.reason });
+      return new Response(verdict.message, { status: verdict.status });
     }
-    // A listed host is still never the platform or a private network:
-    // backends reach appOS services only through env.appos (bindings).
-    if (!isPublicHost(url.hostname) || isPlatformHost(url.hostname)) {
-      log("egress-blocked", { app, host: url.hostname, why: "platform" });
-      return new Response(`appOS: ${url.host} is an appOS or private host; backends can't fetch it.`, { status: 403 });
-    }
-    // Redirects come back to the app, whose next fetch passes here again.
+    // Redirects come back to the app, whose next fetch passes here again, so each hop is checked.
     return fetch(new Request(request, { redirect: "manual" }));
   }
 }
@@ -1332,6 +1336,9 @@ export class InstanceApi extends WorkerEntrypoint<Env> {
   }
   webhookUrl() {
     return this.#runner().platformWebhookUrl();
+  }
+  github(ticket: unknown, request: unknown) {
+    return this.#runner().platformGithub(ticket, request);
   }
   signUrl(path: unknown, options: unknown) {
     return this.#runner().platformSignUrl(path, options);
@@ -1419,6 +1426,12 @@ export class AppRunner extends DurableObject<Env> {
   #schedules: Schedules;
   /** What the running facet called through env.appos, and when to restart it (cloud/facet-budget.ts). */
   #budget: FacetBudget;
+  /**
+   * env.appos.github's link to the person a request runs for: a random ticket per request into the facet, for a build
+   * that declares appos.github, kept here only while that request runs (and never past GITHUB_TICKET_MS). The facet
+   * names the ticket, never a user, so app code can't make GitHub calls as anyone but the person it is serving now.
+   */
+  #githubTickets = new Map<string, { user: string; exp: number }>();
   /** Calls into the facet now running (#withFacet). */
   #busy = 0;
   /**
@@ -1522,10 +1535,16 @@ export class AppRunner extends DurableObject<Env> {
     if (!meta) {
       // Only appos.liveWorkers.create() makes a LiveWorker; any other path to one that doesn't exist finds nothing.
       if (target.call !== "_create") return fail("no-actor", "This live file does not exist.", 404);
-      const ok = await this.#store(call.app).claimLiveWorker(target.className, target.name, user);
+      // It starts on the build that made it, as on a personal host, so a CLI that made it can call it at once.
+      const store = this.#store(call.app);
+      const record: Deployed | null = call.client.hash ? await store.get(call.client.hash) : null;
+      if (!record) return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash: call.client.hash ?? "" });
+      const ok = await store.claimLiveWorker(target.className, target.name, user);
       if (!ok) return fail("quota", `You can own at most ${LIMITS.liveWorkersPerUser} live files in this app.`, 429);
       meta = { app: call.app, className: target.className, name: target.name, owner: user, created: Date.now() };
       this.#kv.put("meta", meta);
+      this.#kv.put("running", record);
+      log("instance-started", { app: call.app, version: record.version });
     }
     if (meta.app !== call.app || meta.className !== target.className) return fail("bad-call", "LiveWorker mismatch.", 400);
     const isOwner = meta.owner === user;
@@ -1627,9 +1646,10 @@ export class AppRunner extends DurableObject<Env> {
       if (!body || typeof body.method !== "string") return fail("bad-rpc", "Send { method, args }.", 400);
       try {
         await this.#changesFirst();
+        const ticket = this.#githubTicket(user);
         const result = await this.#withFacet((facet) =>
-          facet.__apposRpc(body.method as string, Array.isArray(body.args) ? body.args : [], { user, roles, ...(via ? { via } : {}) }),
-        );
+          facet.__apposRpc(body.method as string, Array.isArray(body.args) ? body.args : [], { user, roles, ...(via ? { via } : {}), ...(ticket ? { github: ticket } : {}) }),
+        ).finally(() => ticket && this.#githubTickets.delete(ticket));
         this.#noteChange();
         return json({ result: result === undefined ? null : result });
       } catch (e) {
@@ -1651,6 +1671,10 @@ export class AppRunner extends DurableObject<Env> {
     else headers.delete("x-appos-grant");
     // Only a personal host's sign-in names an agent (x-appos-agent, docs/host-contract.md "People"); the cloud's never does.
     headers.delete("x-appos-agent");
+    // env.appos.github's ticket for this request (#githubTicket), for a build that declares appos.github.
+    const ticket = this.#githubTicket(user);
+    if (ticket) headers.set("x-appos-github", ticket);
+    else headers.delete("x-appos-github");
     // An agent's git push (AppEntry #asAgent) streams in up to the limit the build declares for git
     // (appos.openWeb.maxBody, as the open web's does), whether or not the file is open to the web, but only when its
     // capped role may write (owner or editor): a viewer's token stays at 1 MB, so it can't stream a large body into an
@@ -1680,6 +1704,8 @@ export class AppRunner extends DurableObject<Env> {
       await capped?.rest();
       if (capped?.over()) return tooBig(pushLimit!);
       throw e;
+    } finally {
+      if (ticket) this.#githubTickets.delete(ticket);
     }
     if (capped?.over()) {
       await res.body?.cancel().catch(() => {});
@@ -1805,7 +1831,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * Decides which backend version serves this client (docs/backend.md,
-   * "Versions"): the first client's bundle starts the instance; a newer
+   * "Versions"): the build that made the instance runs it (one that never ran starts on the first client's); a newer
    * client upgrades it only if the running version's own feed lists that
    * version, or the owner approves (a user's own instance: implicitly).
    */
@@ -2693,6 +2719,36 @@ export class AppRunner extends DurableObject<Env> {
    * the owner closes the file; it is in the path because a webhook sender can't carry a fragment or a header of ours,
    * so it reaches request logs. It only says "deliver to this LiveWorker": onWebhook checks who sent it.
    */
+  /** A ticket for env.appos.github in a request `user` makes, when the running build declares appos.github. */
+  #githubTicket(user: string): string | undefined {
+    if (!this.#running()?.github) return undefined;
+    const now = Date.now();
+    for (const [t, v] of this.#githubTickets) if (v.exp < now) this.#githubTickets.delete(t);
+    const ticket = toB64(crypto.getRandomValues(new Uint8Array(24)));
+    this.#githubTickets.set(ticket, { user, exp: now + GITHUB_TICKET_MS });
+    return ticket;
+  }
+
+  /**
+   * env.appos.github: one GitHub call for the person whose request holds `ticket` (#githubTicket), made by their
+   * GithubAccount with their token under what they allowed this app (cloud/github-account.ts). Answers GitHub's
+   * { status, headers, body }, or { refused, message }: no ticket (a schedule, a webhook, the open web), not
+   * connected, not allowed, a scope the app lacks.
+   */
+  async platformGithub(ticket: unknown, request: unknown): Promise<GithubResult> {
+    this.#budget.charge();
+    const meta = this.#meta();
+    const declared = this.#running()?.github?.scopes;
+    if (!meta || !declared) return { refused: "not-declared", message: GITHUB_REFUSALS["not-declared"] };
+    const held = typeof ticket === "string" ? this.#githubTickets.get(ticket) : undefined;
+    if (!held || held.exp < Date.now()) {
+      return { refused: "no-caller", message: GITHUB_REFUSALS["no-caller"] };
+    }
+    const r: GithubResult = await this.ctx.exports.GithubAccount.getByName(held.user).call({ app: meta.app, declared }, request);
+    log("github", { app: meta.app, via: "liveworker", ...("ok" in r ? { status: r.ok.status } : { refused: r.refused }) });
+    return r;
+  }
+
   async platformWebhookUrl(): Promise<string> {
     this.#budget.charge();
     const meta = this.#meta()!;
@@ -3789,7 +3845,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       modules: { "server.js": { js: code } },
       env: { AI_GATEWAY_API_KEY: APPOS_GATEWAY_KEY, ...secrets.values },
       globalOutbound: this.ctx.exports.Gateway({
-        props: { allow: record.network === "none" ? [] : record.network, app: record.did, ai: true, user: claims.sub },
+        props: { allow: record.network, app: record.did, ai: true, user: claims.sub },
       }),
       limits: { cpuMs: LIMITS.cpuMs, subRequests: LIMITS.subRequests },
       tails: [this.ctx.exports.Tail({ props: { app: record.did } })],
@@ -3849,7 +3905,7 @@ function forwardedHeaders(request: Request): Headers {
 
 let verifyShared: ReturnType<typeof sharedVerify> | undefined;
 
-export { ShareRoom, LiveFile, FileQuota, AiAccount, HookRelay, SignInRenewals, OAuthClients };
+export { ShareRoom, LiveFile, FileQuota, AiAccount, GithubAccount, HookRelay, SignInRenewals, OAuthClients };
 
 /** On an app server's response: a model call it made was refused ("ask", "denied", "no-key", "over-limit"). */
 const AI_REFUSED_HEADER = "x-appos-ai-refused";
@@ -4275,6 +4331,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       });
     }
     if (path === "/ai" || path.startsWith("/ai/")) return aiRoute(request, path, user, this.env, this.ctx.exports);
+    if (path === "/github" || path.startsWith("/github/")) return githubRoute(request, path, user, this.env, this.ctx.exports);
     if (path === "/notifications" && request.method === "GET") {
       return json({ notifications: await this.ctx.exports.Inbox.getByName(user).list() });
     }
@@ -4365,6 +4422,86 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
     }
   } catch (e) {
     if (e instanceof SyntaxError) return fail("bad-request", "Send JSON, under 4 MB.", 400);
+    throw e;
+  }
+  return fail("not-found", "Not found", 404);
+}
+
+/** How each GitHub refusal answers (cloud/github.ts): what the shell tells the person, or the app. */
+const GITHUB_STATUS: Record<GithubRefusalCode, number> = {
+  "bad-request": 400,
+  "not-configured": 503,
+  "not-connected": 403,
+  "not-declared": 403,
+  ask: 403,
+  denied: 403,
+  scope: 403,
+  reconnect: 403,
+  "too-large": 502,
+  unavailable: 502,
+  "no-caller": 403,
+};
+
+/**
+ * Settings' GitHub (01-spec/09-github.md): GET /github (configured?, who it's connected as, each app's decision),
+ * POST /github/connect { } (GitHub's sign-in URL) and { code, state } (finish it), DELETE /github (disconnect), PUT
+ * /github/apps (decisions by DID), and POST /github/call { app, scopes, request }: an app frame's call, which the shell
+ * relays with the scopes the app's signed manifest declares. The token never leaves the user's GithubAccount.
+ */
+async function githubRoute(request: Request, path: string, user: string, env: Env, exports: any): Promise<Response> {
+  const account = exports.GithubAccount.getByName(user);
+  const body = async () => {
+    const raw = await readRequestCapped(request, 2 * 1024 * 1024);
+    if (!raw) throw new SyntaxError("too big");
+    return JSON.parse(new TextDecoder().decode(raw)) as Record<string, unknown>;
+  };
+  const refused = (r: { refused: GithubRefusalCode; message: string }) => fail(r.refused, r.message, GITHUB_STATUS[r.refused] ?? 403);
+  try {
+    if (path === "/github" && request.method === "GET") return json(await account.summary());
+    if (path === "/github" && request.method === "DELETE") {
+      const out = await account.disconnect();
+      log("github-disconnected", { revoked: out.revoked });
+      return json(out);
+    }
+    if (path === "/github/connect" && request.method === "POST") {
+      if (!env.APPOS_AI_KEYS_SECRET) return fail("unavailable", "This cloud can't keep GitHub sign-ins yet.", 503);
+      const { code, state } = await body();
+      if (code === undefined && state === undefined) {
+        // GitHub sends the browser back to the page that asked: one of the shell's own origins (the dashboard forwards
+        // the request at its own URL, and only writes from that origin).
+        const origin = new URL(request.url).origin;
+        if (!shellOrigins(env).includes(origin)) return fail("bad-origin", "Connect GitHub from appOS's own page.", 403);
+        const r = await account.startConnect(user, `${origin}/settings/github`);
+        return "refused" in r ? refused(r) : json(r);
+      }
+      if (typeof code !== "string" || typeof state !== "string" || code.length > 512 || state.length > 128) return fail("bad-request", "Send { code, state }.", 400);
+      const r = await account.finishConnect(user, code, state);
+      if ("refused" in r) return refused(r);
+      log("github-connected", {});
+      return json(r);
+    }
+    if (path === "/github/apps" && request.method === "PUT") {
+      const raw = await body();
+      const patch: Record<string, GithubPolicy | null> = {};
+      for (const [did, v] of Object.entries(raw)) {
+        const p = parseGithubPolicy(v);
+        if (!parseDid(did) || p === undefined) return fail("bad-policy", `Not a policy for ${did.slice(0, 80)}.`, 400);
+        patch[did] = p;
+      }
+      if (Object.keys(patch).length > LIMITS.appsPerUser) return fail("bad-policy", "Too many apps at once.", 400);
+      await account.setPolicies(user, patch);
+      return json({ ok: true });
+    }
+    if (path === "/github/call" && request.method === "POST") {
+      const { app, scopes, request: call } = await body();
+      if (typeof app !== "string" || !parseDid(app)) return fail("bad-did", "Name the app by its DID.", 400);
+      const declared = parseGithub({ scopes })?.scopes;
+      const r: GithubResult = await account.call({ app, declared }, call);
+      log("github", { app, via: "shell", ...("ok" in r ? { status: r.ok.status } : { refused: r.refused }) });
+      return "ok" in r ? json(r.ok) : refused(r);
+    }
+  } catch (e) {
+    if (e instanceof SyntaxError) return fail("bad-request", "Send JSON, under 2 MB.", 400);
     throw e;
   }
   return fail("not-found", "Not found", 404);

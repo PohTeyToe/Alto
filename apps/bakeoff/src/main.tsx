@@ -1,0 +1,614 @@
+// Bakeoff's page: a prompt and an agent to run it, the runs, and each run's page, where you read what the agent built.
+// The state and commands are the file's Statewire host's (backend/src/host.ts), over cloudTransport: the runs are its
+// state, and a run's output, files and commits are its keyed document, which open(id) asks for. A runner on a machine
+// of the owner's (runner/runner.ts) takes each queued run. Drawn with appos-ui; code in color with appos-ui/highlight;
+// a run's output is a conversation drawn with assistant-ui (output.tsx).
+//
+// The app's name is manifest.json's (NAME below): the page says nothing else. Its id, bakeoff, stays.
+import "./styles.css";
+import { appos, CloudError, type LiveWorker } from "appos-client";
+import { cloudTransport } from "appos-statewire/client";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, PANEL, SEGMENT, SEGMENT_ON, SEGMENTS, cn } from "appos-ui";
+import { highlight } from "appos-ui/highlight";
+import { ArrowUp, Bot, ChevronDown, ChevronLeft, ChevronRight, Clock, Cpu, FileCode, Folder, Gauge, GitCommitHorizontal, LoaderCircle, MessageSquare, RotateCcw, Server } from "lucide-react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import { useStatewire } from "statewire";
+import manifest from "../manifest.json";
+import { DETAIL_PROTOCOL, type Commands, type State } from "../backend/src/host";
+import { AGENTS, EFFORTS, MODELS, defaultModel, type Agent, type Detail, type File, type Run } from "../backend/src/store";
+
+/** The output's code (assistant-ui and Markdown), loaded when a run's output is first shown. */
+const Output = lazy(() => import("./output").then((m) => ({ default: m.Output })));
+
+const NAME = manifest.name;
+document.title = NAME;
+
+const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
+type Client = ReturnType<typeof useStatewire<State | undefined, Commands>>;
+
+// --- Where the page is: / the runs, /runs/<id> one run (/runs/<id>/output its output). Real paths, so appOS's address
+// bar shows them and a reload or a copied link lands on the same run (appOS docs/backend.md, "Your page's URL").
+
+type Place = { run?: number; output?: boolean };
+const placeOf = (path: string): Place => {
+  const m = /^\/runs\/(\d+)(\/output)?$/.exec(path);
+  return m ? { run: Number(m[1]), output: !!m[2] } : {};
+};
+/** A step in history to `path`, and the popstate the page reads its place from, as back and forward give. */
+const goTo = (path: string) => {
+  if (path === location.pathname) return;
+  history.pushState(null, "", path);
+  dispatchEvent(new PopStateEvent("popstate"));
+};
+const go = (place: Place) => goTo(place.run === undefined ? "/" : `/runs/${place.run}${place.output ? "/output" : ""}`);
+// A click on one of the page's own links moves it in place; a new tab or window (a modifier, a middle click) as usual.
+window.addEventListener("click", (e) => {
+  const a = e.target instanceof Element ? e.target.closest("a") : null;
+  if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.origin !== location.origin) return;
+  e.preventDefault();
+  goTo(a.pathname);
+});
+function usePlace(): Place {
+  const path = useSyncExternalStore(
+    (listen) => (addEventListener("popstate", listen), () => removeEventListener("popstate", listen)),
+    () => location.pathname,
+  );
+  return placeOf(path);
+}
+
+// --- Words for times and sizes.
+
+const plural = (n: number, word: string) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
+function ago(at: number, now = Date.now()): string {
+  const s = Math.max(0, Math.round((now - at) / 1000));
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.round(s / 60)}m ago`;
+  if (s < 86400) return `${Math.round(s / 3600)}h ago`;
+  return new Date(at).toLocaleDateString("en", { month: "short", day: "numeric" });
+}
+function took(from: number, to: number): string {
+  const s = Math.round((to - from) / 1000);
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;
+}
+const size = (bytes: number) => (bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
+
+const STATUS: Record<Run["status"], { label: string; pill: string; dot: string }> = {
+  queued: { label: "Queued", pill: "bg-foreground/[0.06] text-muted-foreground", dot: "bg-muted-foreground/60" },
+  running: { label: "Running", pill: "bg-brand/10 text-brand", dot: "bg-brand animate-pulse" },
+  done: { label: "Done", pill: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400", dot: "bg-emerald-500" },
+  failed: { label: "Failed", pill: "bg-destructive/10 text-destructive", dot: "bg-destructive" },
+};
+/** The time now, again every second while `on`: for a clock that runs while a run does. */
+function useNow(on: boolean): number {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!on) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [on]);
+  return now;
+}
+
+/** A run's status; a running one says how long it has run, to the second. */
+function Status({ run }: { run: Run }) {
+  const s = STATUS[run.status];
+  const now = useNow(run.status === "running");
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-meta font-medium", s.pill)}>
+      <span aria-hidden className={cn("size-1.5 rounded-full", s.dot)} />
+      {s.label}
+      {run.status === "running" && run.started !== undefined && <span className="tabular-nums">{took(run.started, Math.max(now, run.started))}</span>}
+    </span>
+  );
+}
+
+/** A run's facts in a row: its status, agent, runner, time taken and age. */
+function Facts({ run }: { run: Run }) {
+  // A running run's time is in its status.
+  const end = run.finished;
+  const fact = "inline-flex items-center gap-1 [&_svg]:size-3.5 [&_svg]:shrink-0";
+  return (
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-meta text-muted-foreground">
+      <Status run={run} />
+      <span className={fact}>
+        <Bot aria-hidden />
+        {AGENTS[run.agent]}
+      </span>
+      {run.model && (
+        <span className={fact}>
+          <Cpu aria-hidden />
+          {run.model}
+        </span>
+      )}
+      {run.effort && (
+        <span className={fact}>
+          <Gauge aria-hidden />
+          {`${run.effort} effort`}
+        </span>
+      )}
+      {run.runner && (
+        <span className={fact}>
+          <Server aria-hidden />
+          {run.runner}
+        </span>
+      )}
+      {run.started && end && (
+        <span className={fact}>
+          <Clock aria-hidden />
+          {took(run.started, end)}
+        </span>
+      )}
+      <span>{ago(run.created)}</span>
+    </span>
+  );
+}
+
+// --- The runs.
+
+/** The model name a run asked for, from the one it ran on ("claude-opus-…" asked for opus). */
+const askedOf = (run: Run) => Object.keys(MODELS[run.agent]).find((m) => run.model?.includes(m)) ?? defaultModel(run.agent);
+
+/** Prompts to start from, shown while the composer is empty. */
+const EXAMPLES = [
+  "Build me a tic-tac-toe game where I can play against AI",
+  "A pomodoro timer with a task list",
+  "Snake, playable with arrow keys and swipes",
+  "A markdown notes app that keeps notes in the browser",
+];
+
+/** One of the composer's pickers: a pill with its icon and the picked value, opening a menu of the choices. */
+function Picker({ label, icon: Icon, value, options, onPick }: { label: string; icon: typeof Bot; value: string; options: Record<string, string>; onPick: (value: string) => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`${label}: ${options[value] ?? value}`}
+        className="inline-flex h-7 min-w-0 items-center gap-1.5 rounded-full px-2.5 text-meta font-medium text-muted-foreground outline-none transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 data-[state=open]:bg-foreground/[0.06] data-[state=open]:text-foreground"
+      >
+        <Icon aria-hidden className="size-3.5 shrink-0" />
+        <span className="truncate">{options[value] ?? value}</span>
+        <ChevronDown aria-hidden className="size-3 shrink-0 opacity-60" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-40">
+        <DropdownMenuLabel className="text-caption text-muted-foreground">{label}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={value} onValueChange={onPick}>
+          {Object.entries(options).map(([id, name]) => (
+            <DropdownMenuRadioItem key={id} value={id}>
+              {name}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** The composer: the prompt, growing with it, and under it the agent, model and effort pickers and the send button. */
+function NewRun({ client, from }: { client: Client; from?: Run }) {
+  const [prompt, setPrompt] = useState(from?.prompt ?? "");
+  const [agent, setAgent] = useState<Agent>(from?.agent ?? "claude-code");
+  const [model, setModel] = useState(from ? askedOf(from) : defaultModel("claude-code"));
+  const [effort, setEffort] = useState(from?.effort ?? EFFORTS[from?.agent ?? "claude-code"].default);
+  const [problem, setProblem] = useState<string>();
+  const box = useRef<HTMLTextAreaElement>(null);
+  // As tall as its text, up to a cap where it scrolls.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [prompt]);
+  const ready = !!prompt.trim();
+  function start(e: FormEvent) {
+    e.preventDefault();
+    if (!ready) return;
+    client.commands.start(prompt, agent, model, effort).then(
+      ({ id }) => go({ run: id }),
+      (err: unknown) => setProblem(errorText(err)),
+    );
+  }
+  return (
+    <form aria-label="New run" className="flex flex-col gap-3 py-4" onSubmit={start}>
+      <div className="flex cursor-text flex-col rounded-bubble border border-foreground/[0.12] bg-background shadow-xs transition-[border-color,box-shadow] focus-within:border-foreground/25 focus-within:shadow-sm dark:bg-foreground/[0.04]" onClick={(e) => e.target === e.currentTarget && box.current?.focus()}>
+        <textarea
+          ref={box}
+          aria-label="Prompt"
+          placeholder="What should the agent build?"
+          value={prompt}
+          rows={2}
+          className="max-h-[40vh] min-h-16 w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-message outline-none placeholder:text-muted-foreground"
+          onChange={(e) => setPrompt(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) start(e);
+          }}
+        />
+        <div className="flex items-end gap-0.5 px-2 pb-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-0.5">
+            <Picker
+              label="Agent"
+              icon={Bot}
+              value={agent}
+              options={AGENTS}
+              onPick={(id) => {
+                const next = id as Agent;
+                setAgent(next);
+                setModel(defaultModel(next));
+                setEffort(EFFORTS[next].default);
+              }}
+            />
+            <Picker label="Model" icon={Cpu} value={model} options={MODELS[agent]} onPick={setModel} />
+            <Picker label="Effort" icon={Gauge} value={effort} options={Object.fromEntries(EFFORTS[agent].levels.map((l) => [l, `${l[0]!.toUpperCase()}${l.slice(1)} effort`]))} onPick={setEffort} />
+          </div>
+          <span className="flex-1" />
+          <button
+            type="submit"
+            aria-label="Run"
+            title="Run (⌘↵)"
+            disabled={!ready}
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background outline-none transition-[background-color,color,transform] hover:bg-foreground/85 focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-95 disabled:bg-foreground/[0.08] disabled:text-muted-foreground/60"
+          >
+            <ArrowUp aria-hidden className="size-4" strokeWidth={2.25} />
+          </button>
+        </div>
+      </div>
+      {problem && <p className="px-1 text-meta text-destructive">{problem}</p>}
+      {!prompt && (
+        <ul aria-label="Examples" className="flex flex-wrap gap-2">
+          {EXAMPLES.map((text) => (
+            <li key={text}>
+              <button
+                type="button"
+                className="rounded-full border border-foreground/[0.1] px-3 py-1.5 text-left text-meta text-muted-foreground outline-none transition-colors hover:border-foreground/20 hover:bg-foreground/[0.03] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+                onClick={() => {
+                  setPrompt(text);
+                  box.current?.focus();
+                }}
+              >
+                {text}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </form>
+  );
+}
+
+function Runs({ client, runs }: { client: Client; runs: Run[] }) {
+  return (
+    <div className="mx-auto max-w-3xl">
+      <NewRun client={client} />
+      <ul aria-label="Runs" className="border-t">
+        {runs.map((run) => (
+          <li key={run.id} className="border-b">
+            <a href={`/runs/${run.id}`} className="-mx-2 flex flex-col gap-1.5 rounded-control px-2 py-3 outline-none hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.05]">
+              <span className="line-clamp-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{run.prompt}</span>
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground">
+                <Status run={run} />
+                <span>{AGENTS[run.agent]}</span>
+                {run.model && <span>{run.model}</span>}
+                {run.status === "done" || run.status === "failed" ? <span>{`${plural(run.files, "file")}, ${plural(run.lines, "line")}`}</span> : null}
+                <span>{ago(run.created)}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      {!runs.length && <p className="py-6 text-center text-muted-foreground">No runs yet. Write a prompt and an agent builds it in an empty repository.</p>}
+    </div>
+  );
+}
+
+// --- A run.
+
+/** The run's document, once the page asked for it: its output, files and commits, as the runner reports them. */
+function useDetail(client: Client, id: number): Detail | undefined {
+  const { documents, connection } = client;
+  const live = connection.status === "connected";
+  useEffect(() => {
+    if (live) void client.commands.open(id).catch(() => {});
+  }, [client.commands, id, live]);
+  return useSyncExternalStore(
+    (listen) => documents?.subscribe(listen) ?? (() => {}),
+    () => documents?.get(DETAIL_PROTOCOL, [String(id)]) as Detail | undefined,
+  );
+}
+
+function RunPage({ client, run, output, again }: { client: Client; run: Run; output: boolean; again: boolean }) {
+  const detail = useDetail(client, run.id);
+  const tabs = [
+    { label: "Files", icon: FileCode, on: false, count: detail?.files.length },
+    { label: "Output", icon: MessageSquare, on: true, count: undefined },
+  ];
+  return (
+    <>
+      <section aria-label="Prompt" className={cn(PANEL, "mt-4 flex flex-col gap-3")}>
+        <p className="text-message whitespace-pre-wrap [overflow-wrap:anywhere]">{run.prompt}</p>
+        <Facts run={run} />
+        {run.error && <p className="text-meta text-destructive">{run.error}</p>}
+      </section>
+      {again && <NewRun client={client} from={run} />}
+      <nav aria-label="Show" className={cn(SEGMENTS, "mt-5 w-fit")}>
+        {tabs.map(({ label, icon: Icon, on, count }) => (
+          <button key={label} type="button" aria-pressed={output === on} className={cn(SEGMENT, "inline-flex items-center gap-1.5", output === on && SEGMENT_ON)} onClick={() => go({ run: run.id, output: on })}>
+            <Icon aria-hidden className="size-3.5" />
+            {label}
+            {count !== undefined && <span className="text-muted-foreground tabular-nums">{count}</span>}
+          </button>
+        ))}
+      </nav>
+      {!detail ? null : output ? (
+        <Suspense>
+          <Output log={detail.log} status={run.status} />
+        </Suspense>
+      ) : (
+        <Files run={run} detail={detail} />
+      )}
+    </>
+  );
+}
+
+// --- A run's files.
+
+/** Lockfiles by name: a package manager writes them, and nobody reads them through. */
+const LOCKFILES = new Set(["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "Cargo.lock", "poetry.lock", "uv.lock", "Gemfile.lock", "go.sum", "composer.lock"]);
+/** A file that says in its first lines that a tool wrote it. */
+const GENERATED = /@generated|\bauto-?generated\b|\bgenerated by\b|\bdo not edit\b/i;
+/** Past this many lines a file starts collapsed: about a screen and a half of scrolling, past which it buries the rest. */
+const LONG_LINES = 400;
+
+/** Why a file starts collapsed, or undefined when it starts open. The one rule for it. */
+function collapsedBecause(file: File): "lockfile" | "generated" | "large" | undefined {
+  if (file.text === undefined) return undefined;
+  if (LOCKFILES.has(file.path.slice(file.path.lastIndexOf("/") + 1))) return "lockfile";
+  if (GENERATED.test(file.text.split("\n", 5).join("\n"))) return "generated";
+  if (file.lines > LONG_LINES) return "large";
+  return undefined;
+}
+
+/** The repository's files, as a tree beside every file shown whole, PR style. From an empty start, they are the diff. */
+function Files({ run, detail }: { run: Run; detail: Detail }) {
+  /** The files opened or closed by hand; the rest are as collapsedBecause says. */
+  const [toggled, setToggled] = useState<Map<string, boolean>>(() => new Map());
+  const running = run.status === "running";
+  if (!detail.files.length) {
+    return (
+      <p className="py-10 text-center text-muted-foreground">
+        {running ? "No files yet. They show here as the agent writes them." : run.status === "queued" ? "The run waits for a runner." : "The agent left no files."}
+      </p>
+    );
+  }
+  const isOpen = (f: File) => toggled.get(f.path) ?? !collapsedBecause(f);
+  const set = (path: string, open: boolean) => setToggled((m) => new Map(m).set(path, open));
+  const show = (f: File) => {
+    set(f.path, true);
+    requestAnimationFrame(() => document.getElementById(anchor(f.path))?.scrollIntoView({ block: "start" }));
+  };
+  const lines = detail.files.reduce((n, f) => n + f.lines, 0);
+  return (
+    <>
+      {running && (
+        <p role="status" className="mt-4 flex items-center gap-2 rounded-surface bg-brand/[0.07] px-3 py-2 text-meta text-foreground/80">
+          <LoaderCircle aria-hidden className="size-3.5 shrink-0 animate-spin text-brand" />
+          The agent is still working: these are its files so far, and they follow as it writes. Its last commit replaces them when it ends.
+        </p>
+      )}
+      <div className="grid gap-6 py-4 md:grid-cols-[15rem_minmax(0,1fr)]">
+        <nav aria-label="Files" className="flex flex-col gap-4 md:sticky md:top-[calc(var(--bar-h)+1rem)] md:max-h-[calc(100vh-var(--bar-h)-2rem)] md:self-start md:overflow-y-auto">
+          <div>
+            <p className="px-2 pb-1.5 text-meta text-muted-foreground">
+              {`${plural(detail.files.length, "file")} ${running ? "so far" : "added"}, `}
+              <span className="text-emerald-600 tabular-nums dark:text-emerald-400">{`+${lines.toLocaleString("en")}`}</span>
+            </p>
+            <Tree files={detail.files} onPick={show} />
+          </div>
+          {detail.commits.length > 0 && (
+            <div>
+              <p className="px-2 pb-1.5 text-meta text-muted-foreground">Commits</p>
+              <ol className="flex flex-col gap-1.5 px-2 text-meta">
+                {detail.commits.map((c) => (
+                  <li key={c.sha} className="flex items-start gap-2">
+                    <GitCommitHorizontal aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                    <span className={cn("min-w-0 flex-1 [overflow-wrap:anywhere]", c.by === "runner" && "text-muted-foreground")}>{c.subject}</span>
+                    <span className="shrink-0 font-mono text-caption text-muted-foreground">{c.sha.slice(0, 7)}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </nav>
+        <div className="flex min-w-0 flex-col gap-4">
+          {inOrder(treeOf(detail.files)).map((f) => (
+            <FileBox key={f.path} file={f} open={isOpen(f)} onToggle={() => set(f.path, !isOpen(f))} />
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+type Folder = { name: string; folders: Map<string, Folder>; files: File[] };
+function treeOf(files: File[]): Folder {
+  const root: Folder = { name: "", folders: new Map(), files: [] };
+  for (const f of files) {
+    const parts = f.path.split("/");
+    let at = root;
+    for (const part of parts.slice(0, -1)) {
+      let next = at.folders.get(part);
+      if (!next) at.folders.set(part, (next = { name: part, folders: new Map(), files: [] }));
+      at = next;
+    }
+    at.files.push(f);
+  }
+  return root;
+}
+/** A folder's files in the tree's order: its folders' first, by name, then its own. */
+const inOrder = (folder: Folder): File[] => [
+  ...[...folder.folders.values()].sort((a, b) => a.name.localeCompare(b.name)).flatMap(inOrder),
+  ...folder.files.sort((a, b) => a.path.localeCompare(b.path)),
+];
+const anchor = (path: string) => `file-${encodeURIComponent(path)}`;
+
+function Tree({ files, onPick }: { files: File[]; onPick: (file: File) => void }) {
+  const indent = (depth: number) => ({ paddingLeft: `calc(${depth} * 0.875rem + 0.5rem)` });
+  const show = (folder: Folder, depth: number): ReactNode => (
+    <>
+      {[...folder.folders.values()]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((sub) => (
+          <li key={`d:${sub.name}`}>
+            <span className="flex h-7 items-center gap-1.5 truncate text-muted-foreground" style={indent(depth)}>
+              <Folder aria-hidden className="size-3.5 shrink-0" />
+              {sub.name}
+            </span>
+            <ul>{show(sub, depth + 1)}</ul>
+          </li>
+        ))}
+      {folder.files
+        .sort((a, b) => a.path.localeCompare(b.path))
+        .map((f) => (
+          <li key={f.path}>
+            <button type="button" className="flex h-7 w-full items-center gap-1.5 rounded-control pr-2 text-left outline-none hover:bg-foreground/[0.05] focus-visible:bg-foreground/[0.07]" style={indent(depth)} onClick={() => onPick(f)}>
+              <FileCode aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate">{f.path.slice(f.path.lastIndexOf("/") + 1)}</span>
+              <span className="shrink-0 text-caption text-emerald-600 tabular-nums dark:text-emerald-400">{`+${f.lines.toLocaleString("en")}`}</span>
+            </button>
+          </li>
+        ))}
+    </>
+  );
+  return <ul className="text-meta">{show(treeOf(files), 0)}</ul>;
+}
+
+/** Past this, a file shows plain: highlighting it would hold up the page. */
+const HIGHLIGHT_MAX = 200_000;
+
+function FileBox({ file, open, onToggle }: { file: File; open: boolean; onToggle: () => void }) {
+  const why = collapsedBecause(file);
+  return (
+    <section id={anchor(file.path)} aria-label={file.path} className="scroll-mt-[calc(var(--bar-h)+0.75rem)] overflow-hidden rounded-surface border">
+      <button type="button" aria-expanded={open} className={cn("flex w-full items-center gap-2 bg-foreground/[0.025] px-3 py-2 text-left outline-none hover:bg-foreground/[0.045] focus-visible:bg-foreground/[0.06]", open && "border-b")} onClick={onToggle}>
+        <ChevronRight aria-hidden className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
+        <span className="min-w-0 flex-1 truncate font-mono text-meta font-medium">{file.path}</span>
+        {why && <span className="shrink-0 rounded-full bg-foreground/[0.06] px-1.5 py-px text-caption text-muted-foreground">{why === "large" ? `${LONG_LINES}+ lines` : why}</span>}
+        <span className="shrink-0 font-mono text-meta text-emerald-600 tabular-nums dark:text-emerald-400">{`+${file.lines.toLocaleString("en")}`}</span>
+        <span className="hidden shrink-0 text-meta text-muted-foreground sm:inline">{size(file.size)}</span>
+      </button>
+      {open && <FileBody file={file} />}
+    </section>
+  );
+}
+
+function FileBody({ file }: { file: File }) {
+  const [html, setHtml] = useState<string>();
+  useEffect(() => {
+    let live = true;
+    setHtml(undefined);
+    if (file.text !== undefined && file.text.length <= HIGHLIGHT_MAX) void highlight(file.text, file.path).then((h) => live && setHtml(h), () => {});
+    return () => {
+      live = false;
+    };
+  }, [file.text, file.path]);
+  if (file.text === undefined) return <p className="px-4 py-3 text-meta text-muted-foreground">{file.skipped === "binary" ? "A binary file." : "Too large to show here."}</p>;
+  if (!file.text) return <p className="px-4 py-3 text-meta text-muted-foreground">This file is empty.</p>;
+  const numbers = Array.from({ length: file.text.endsWith("\n") ? file.lines : file.lines + 1 }, (_, i) => i + 1).join("\n");
+  return (
+    <div className="flex overflow-x-auto font-mono text-meta leading-5">
+      <pre aria-hidden className="sticky left-0 shrink-0 bg-background py-3 pr-3 pl-4 text-right text-muted-foreground/60 select-none">
+        {numbers}
+      </pre>
+      {html !== undefined ? (
+        <pre className="flex-1 py-3 pr-4" dangerouslySetInnerHTML={{ __html: `<code>${html}</code>` }} />
+      ) : (
+        <pre className="flex-1 py-3 pr-4">
+          <code>{file.text}</code>
+        </pre>
+      )}
+    </div>
+  );
+}
+
+// --- The page.
+
+function Bakeoff({ worker }: { worker: LiveWorker }) {
+  const [transport] = useState(() => cloudTransport<State, Commands>(worker));
+  const client = useStatewire<State | undefined, Commands>({ transport });
+  const place = usePlace();
+  const [again, setAgain] = useState(false);
+  useEffect(() => setAgain(false), [place.run]);
+  const runs = client.state?.runs;
+  const run = place.run === undefined ? undefined : runs?.find((r) => r.id === place.run);
+  return (
+    <>
+      {place.run === undefined ? (
+        <Bar>
+          <h1 className="text-title">{NAME}</h1>
+        </Bar>
+      ) : (
+        <Bar>
+          <Button asChild variant="ghost" size="icon" className="-ml-2 text-muted-foreground">
+            <a href="/" aria-label={NAME} title={NAME}>
+              <ChevronLeft />
+            </a>
+          </Button>
+          <h1 className="min-w-0 flex-1 truncate text-title">{`Run ${place.run}`}</h1>
+          {run && (
+            <Button variant="outline" size="sm" aria-expanded={again} onClick={() => setAgain((a) => !a)}>
+              <RotateCcw />
+              Run again
+            </Button>
+          )}
+        </Bar>
+      )}
+      <main className="mx-auto max-w-6xl px-gutter pb-10">
+        {!runs ? null : place.run === undefined ? (
+          <Runs client={client} runs={runs} />
+        ) : run ? (
+          <RunPage client={client} run={run} output={!!place.output} again={again} />
+        ) : (
+          <p className="py-10 text-center text-muted-foreground">No such run.</p>
+        )}
+      </main>
+    </>
+  );
+}
+
+function Bar({ children }: { children: ReactNode }) {
+  return <header className="sticky top-0 z-10 flex h-bar items-center gap-2 border-b bg-background px-gutter">{children}</header>;
+}
+
+function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
+  return (
+    <div className="text-body">
+      {worker ? (
+        <Bakeoff worker={worker} />
+      ) : (
+        <>
+          <Bar>
+            <h1 className="text-title">{NAME}</h1>
+          </Bar>
+          <p className="py-10 text-center text-muted-foreground">{problem}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The file appOS opened the app on, or the person's home file. */
+async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
+  let id: string | undefined;
+  try {
+    id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Bakeoff" }))?.ids[0];
+  } catch (e) {
+    return { problem: `Open ${NAME} from appOS. (${errorText(e)})` };
+  }
+  if (!id) return { problem: `Open a ${NAME} file from appOS's Home.` };
+  try {
+    return { worker: await appos.liveWorkers.open(id) };
+  } catch (e) {
+    return { problem: errorText(e) };
+  }
+}
+
+void start().then((shown) => createRoot(document.getElementById("root")!).render(<Page {...shown} />));

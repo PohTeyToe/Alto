@@ -71,7 +71,7 @@ import { createRoot } from "react-dom/client";
 import { asText, formatSize, imageType, lineDiff, type DiffLine } from "./content";
 import type { RepoFs } from "./fs";
 import { cleanPath, DEFAULT_BRANCH, Repo, type Activity, type Author, type Commit, type Entry, type FileChange, type LanguageBytes } from "./git";
-import { highlight } from "./highlight";
+import { highlight } from "appos-ui/highlight";
 import { filesFromPick, filesFromZip, nameFrom } from "./importer";
 import { CommitsChart, ContributorsList, LanguageBar } from "./insights";
 import { renderMarkdown } from "./markdown";

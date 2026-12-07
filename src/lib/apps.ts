@@ -3,7 +3,7 @@ import { META, req, store } from "./db";
 import { hasKey, signWithKey, signWithNewKey } from "./signing";
 import { labelForId, parseDid } from "./swbn/identity";
 import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "./swbn/integrity";
-import { manifestDid, readManifest, type FramePermission } from "./swbn/manifest";
+import { manifestDid, readManifest, type FramePermission, type GithubInfo } from "./swbn/manifest";
 import type { UpdateMode } from "./swbn/updates";
 import { createLiveFile, liveFilesOf } from "./live-files";
 import { hostedBy } from "./remote";
@@ -47,8 +47,12 @@ export interface InstalledApp {
   home?: true;
   /** The signed manifest's appos.permissions: what its frame is delegated (swbn/manifest.ts). */
   permissions?: FramePermission[];
+  /** The signed manifest's appos.network: what its backend may fetch, shown in App info (cloud/egress.ts). */
+  network?: "none" | "public" | string[];
   /** The signed manifest's appos.embeddable: its pages other apps may show inside theirs (src/lib/embeds.ts). */
   embeddable?: string[];
+  /** The signed manifest's appos.github: the app uses the user's GitHub through appOS, with these scopes (01-spec/09-github.md). */
+  github?: GithubInfo;
   /** The signed manifest's appos.multiple: the picker picks several files, saved as a workspace (src/lib/picker.ts). */
   multiple?: true;
   /** The signed manifest's appos.extension: shown after its files' names, never part of them. */
@@ -313,7 +317,9 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource): Prom
     extension: ready.manifest.extension,
     placement: ready.manifest.placement,
     permissions: ready.manifest.permissions,
+    network: ready.manifest.network,
     embeddable: ready.manifest.embeddable,
+    github: ready.manifest.github,
   };
   await req((await store("readwrite")).put(app));
   notifyAppsChanged();
@@ -380,7 +386,9 @@ export async function replaceBundle(
     extension: ready.manifest.extension,
     placement: ready.manifest.placement,
     permissions: ready.manifest.permissions,
+    network: ready.manifest.network,
     embeddable: ready.manifest.embeddable,
+    github: ready.manifest.github,
     // A re-push or a newer install supersedes what updates had found.
     updates: (existing.updates || followChannel(existing, ready.manifest)) && {
       ...existing.updates,

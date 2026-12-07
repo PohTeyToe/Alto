@@ -19,10 +19,13 @@
 // Anthropic: appOS's AI gateway (cloud/ai.ts) sends its model calls to
 // /__mock/anthropic/v1/messages in tests (APPOS_TEST_AI); GET
 // /__control/ai-calls lists them.
+//
+// GitHub: its sign-in and a few API routes under /__mock/github (APPOS_TEST_GITHUB), in mock-github.ts.
 import { createHmac, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createLocalIssuer } from "aui-auth/testing";
 import { fakeAnthropicResponse, type FakeCall } from "./fake-anthropic.ts";
+import { mockGithub } from "./mock-github.ts";
 import { ports } from "./ports.ts";
 
 const PORT = ports.accounts;
@@ -84,6 +87,8 @@ createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? "/", ORIGIN);
     if (url.pathname === "/health") return void res.end("ok");
+    // GitHub, for appOS's GitHub service (APPOS_TEST_GITHUB; tests/cloud/mock-github.ts).
+    if (await mockGithub(req, res, url, () => body(req))) return;
 
     if (url.pathname === "/__control/route" && req.method === "POST") {
       const r = JSON.parse((await body(req)).toString()) as { url: string; status?: number; contentType?: string; body: string };

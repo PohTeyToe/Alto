@@ -90,8 +90,14 @@ WebSockets from a facet. `wrangler dev` runs all of it locally (wrangler
   `node:*`; bundle everything else in (`examples/draw/vite.config.ts` shows how).
 - 1 to 16 LiveWorker names, each a `DurableObject` class `main` exports. A LiveWorker
   is one instance of a class (`appos.liveWorkers.create("Board")`).
-- `network`: `"none"` (the default) or up to 32 host names. A backend
-  reaches https on those hosts only.
+- `network`: `"none"` (the default), up to 32 host names, or `"public"`. A
+  backend reaches https on those hosts only, or on any public host for
+  `"public"` (an app that fetches URLs its user picks, such as Switchboard;
+  App info says so). Either way the gateway (`cloud/egress.ts`) refuses IP
+  literals, private names and appOS's own hosts, and a host whose A or AAAA
+  answer (DNS over HTTPS, asked for every request) holds a loopback,
+  private, link-local, CGNAT/Tailscale, multicast or reserved address. It
+  never follows a redirect: the app's next fetch is checked again.
 - It is signed with the rest of the bundle, so only the publisher sets it.
 - `server: { main, routes }`: one `export default { fetch }` module, the
   app's stateless server Worker, reached at `backend.fetch("/server/<path>")`.
@@ -319,10 +325,20 @@ Rules:
   a `Cookie` header is refused (403 `browser`): a page can't turn the
   person's session into a CLI token. AppEntry refuses a `via: "cli"` token
   on any request with an `Origin` or `Sec-Fetch-Site`.
-- A CLI has no bundle, so it sends no build headers. The build the LiveWorker
-  runs serves it. It can't make a LiveWorker (`bundle-unknown`) or start one
-  that never ran (409 `not-started`: open the file in appOS once), and it
-  never upgrades one.
+- A CLI makes a LiveWorker with `POST
+  <dashboard>/api/cloud/cli/app/<DID>/actors/<Class>` (add `?home` for the
+  person's home file) and `x-appos-client-hash` set to a build the cloud
+  holds (else 409 `bundle-unknown`). The new file runs that build at once,
+  as a page's does.
+- Its other calls carry no build headers. The build the LiveWorker runs
+  serves them, and they never upgrade it. A LiveWorker that never ran
+  answers them 409 `not-started`; a request with `x-appos-client-version`
+  and `x-appos-client-hash` of a build the cloud holds starts it.
+- A CLI can't upload a build. `POST /api/cloud/bundles/<DID>` takes only
+  the signed-in page's own requests. An App Store app's signed build goes
+  up with `POST /api/cloud/store/<DID>`. Any other app's build reaches the
+  cloud only from appOS, the first time the open app asks for its cloud
+  ("Deploying").
 - The CLI is its user: same roles, same limits. In the cloud nothing marks a
   request as "an agent" for the platform beyond `via`; an app may read its own
   headers for that. On a personal host the CLI's sign-in is an agent's, for one
@@ -405,6 +421,35 @@ that agent) → appOS (sign-in, manifests, routing). Sign-in, grants and attachi
 - **CLI:** `GET <origin>/<handle>/agent`, with a token for the workspace (`<origin>/<handle>`), answers
   `{ "surface": "mcp", "mcp": "<origin>/<handle>/mcp" }`, as a file's `/agent` does.
 - Tests: tests/unit/workspace-mcp.test.ts, tests/cloud/workspace-mcp.spec.ts.
+
+### GitHub
+
+The user's GitHub as a service (apps/docs/content/01-spec/09-github.md): connected once in Settings, used by apps that
+declare `appos.github`, and the token never reaches one.
+
+- **Where it lives.** One `GithubAccount` Durable Object per user (cloud/github-account.ts): the sign-in to appOS's
+  GitHub App (AES-GCM with `APPOS_AI_KEYS_SECRET`, bound to `github:<user>`), who it is (login, avatar), each app's
+  decision `{ allowed, scopes }`, and pending sign-in states (10 minutes, single use). Every call runs there, so the
+  token leaves it only as the Authorization of a request to api.github.com. Expiring tokens are refreshed there,
+  one refresh at a time; GitHub's 401 forgets the sign-in (`reconnect`).
+- **The rules** (cloud/github.ts, unit tested): read scope is GET, HEAD and GraphQL queries (a document that says
+  `mutation` or `subscription` outside strings and comments is a write); the token and App endpoints and
+  `/user/emails` are never sent; the app's headers are filtered both ways; bodies 1 MB out, 8 MB back.
+- **Shell routes** (ShellEntry `/github…`): `GET /github`, `POST /github/connect` (`{}` starts: GitHub's URL with
+  `redirect_uri` `<shell origin>/settings/github`; `{ code, state }` finishes), `DELETE /github` (revokes the grant
+  at GitHub: `DELETE /applications/<client>/grant`), `PUT /github/apps`, and `POST /github/call { app, scopes,
+  request }`, an app frame's call. The shell names the scopes from the bundle it verified, as it names the app for AI.
+- **LiveWorkers.** For a build that declares `appos.github`, the supervisor gives each request and RPC into the facet a
+  random ticket (`x-appos-github`, or the RPC's caller), mapped to the caller's user id in the AppRunner only while
+  that call runs (5 minutes at most). `env.appos.github` sends the ticket, never a user, with each call
+  (`InstanceApi.github` → `AppRunner.platformGithub`), so app code can only act as the person it is serving now;
+  `caller()` never shows the ticket. No ticket (schedules, webhooks, the open web): `no-caller`.
+- **Config.** Worker secrets `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` on appos-cloud (nomOS secrets
+  `APPOS_GITHUB_CLIENT_ID`, `APPOS_GITHUB_CLIENT_SECRET`), var `GITHUB_APP_SLUG` for Settings' install link. Without
+  them `GET /github` says `configured: false` and calls fail `not-configured`. Tests point `APPOS_TEST_GITHUB` at the
+  mock (tests/cloud/mock-github.ts).
+- Tests: tests/unit/github.test.ts, tests/cloud/github.spec.ts (Settings' connect and disconnect, a page's calls by
+  scope, a LiveWorker's write-access check as TraceHub makes it, no-caller in onSchedule, an undeclared app).
 
 ### Webhooks
 
@@ -577,7 +622,8 @@ be turned into calls to it.
 - **Backends** reach appOS only through `env.appos` (bindings with
   props, so app code can't name another instance). The gateway refuses
   appOS's own hosts (`*.auiusercontent.com`, `*.assistant-ui.workers.dev`)
-  and private or special-use names even when `appos.network` lists them.
+  and private or special-use names even when `appos.network` lists them,
+  and any host that resolves to a private address (`cloud/egress.ts`).
   The cloud's own fetches (DID documents, feeds, bundles) are GETs to public
   https hosts on 443, without redirects or credentials, except the store-only
   app folders, which it reads through the dashboard's `StoreFiles`
@@ -760,6 +806,26 @@ https://appos.assistant-ui.workers.dev/simon/Work/Q4%20plan.board
 - **Git at an address:** a file open to the web takes git's smart HTTP at its address plus `.git`
   (`…/simon/Work/Q4%20plan.git`), for its owner's and members' tokens ("Open to the web").
 
+## Your page's URL
+
+An open file's URL in appOS is `/apps/<file id>`, then the path your page is on, so the address bar shows it:
+Bakeoff's run 3 is `/apps/<file id>/runs/3`. Copying it, reloading, or opening it in a new tab lands on the same page
+of the same file, and back and forward move your page with the URL. Your app's root (`/`) is the file's own URL.
+
+- **Use real paths and plain history.** `history.pushState`, `replaceState`, back and forward, a hash change: the
+  sandbox's script on every page reports where it is (`appos:location`), so any router works with no code of yours.
+  A page reached only in memory (state, no path) can't be linked to.
+- **Every path serves your page.** The sandbox answers a navigation to a path your bundle doesn't hold with your
+  primary document, so a link or a reload on `/runs/3` gets your page, which reads `location` as it starts.
+- **appOS moves you with `appos:navigate`** (docs/host-contract.md §8): a `pushState` and a `popstate`, as back gives,
+  so your router follows.
+- **What appOS takes:** a path on your own origin, at most 2,048 characters once normalized and percent-encoded,
+  never `/__appos/`. Anything else, and appOS's own launch fragments (`#appos-…`), stays out of the URL, which then
+  names the file alone. The query is yours, except `side`, appOS's side window. Your frame can't navigate appOS
+  itself (no `allow-top-navigation`), so this is the only way your page reaches its address bar.
+- `<file id>` is this browser's record of the file (a live file), so the URL opens here. A file's address
+  (`/<handle>/<folders>/<name>`, "File paths" above) names the file on any device, and opens on the app's start page.
+
 ## Handles
 
 Each person has a handle in the cloud (`cloud/handles.ts`, one `Directory`): unique, URL-safe (2 to 32 lowercase
@@ -865,7 +931,7 @@ update. Keep local data versioned: an IndexedDB `version` with
 
 **Backend: each instance runs one version and decides on upgrades itself.**
 
-- The first client's build starts the instance.
+- The build the instance was made with starts it.
 - Every request carries the client's version, build and hash
   (`x-appos-client-version`, percent-encoded; `x-appos-client-build`;
   `x-appos-client-hash`). Clients of any build connect; an older or equal

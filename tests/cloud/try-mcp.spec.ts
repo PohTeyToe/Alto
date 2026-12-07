@@ -49,8 +49,6 @@ test("calls an app's MCP tools by hand", async () => {
   const fileName = `${manifest.name} ${uniq()}`;
   const made = await owner.json(`/actors/${classes[0]}?name=${encodeURIComponent(fileName)}`, { method: "POST" });
   expect(made.status, JSON.stringify(made.body)).toBe(201);
-  // A file runs once from appOS before an agent can reach it: any call into it starts it, whatever it answers.
-  await (await owner.fetch(`/actor/${made.body.id as string}/`)).body?.cancel();
   expect((await (await shell.fetch("/api/cloud/actors")).json()).handle).toBe(sub);
   const server = new URL(`${DASHBOARD}/${sub}/${encodeURIComponent(fileName)}/mcp`);
 

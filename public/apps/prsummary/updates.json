@@ -1,6 +1,12 @@
 {
   "versions": [
     {
+      "version": "0.0.2",
+      "build": 2,
+      "src": "pr-summaries-0.0.2-2.swbn",
+      "hash": "19094549823633af416db4f4dbabbf9ec1e689ba74e062c18e745ca6330e33b1456c58cf0595b52efec03c0ab9f55b371bb9155353c629b58053a3b971d7ab0d"
+    },
+    {
       "version": "0.0.1",
       "build": 1,
       "src": "pr-summaries-0.0.1-1.swbn",

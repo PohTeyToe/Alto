@@ -58,6 +58,15 @@ describe("host kit", () => {
     await expect(kit.verifyDeploy(bad, undefined)).rejects.toThrow();
   });
 
+  it('refuses an app whose network is "public": only the cloud runs one, behind its Gateway', async () => {
+    const signer = await newSigner();
+    const { swbn } = await makeApp({ signer, version: "1.0.0", classes: ["Board"], backend: "export class Board {}", network: "public" });
+    await expect(kit.verifyDeploy(swbn, undefined)).rejects.toMatchObject({ code: "network-public", message: expect.stringContaining("appOS's cloud") });
+    // A listed host is still fine on a host, which enforces its own list.
+    const listed = await makeApp({ signer, version: "1.0.1", classes: ["Board"], backend: "export class Board {}", network: ["example.com"] });
+    expect((await kit.verifyDeploy(listed.swbn, undefined)).record.network).toEqual(["example.com"]);
+  });
+
   it("its Deployed names every field verifyDeploy sets, for a bundle that declares them all", async () => {
     expect([recordMatches, resultMatches, signInMatches]).toEqual([true, true, true]);
     const signer = await newSigner();
