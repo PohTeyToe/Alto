@@ -312,6 +312,8 @@ describe("Bakeoff", () => {
     const other = await agent(bakeoff(), agentOf("simon", "owner"));
     const fast = (await ok(other, "get", { id: (await ok(other, "start", { prompt: "Fast", model: "haiku", effort: "high" })).id })).run;
     expect([fast.model, fast.effort]).toEqual(["haiku", "high"]);
+    expect((await ok(other, "get", { id: (await ok(other, "start", { prompt: "Fable", model: "fable" })).id })).run.model).toBe("fable");
+    expect((await call(other, "start", { prompt: "Hi", agent: "antigravity", model: "fable" })).isError).toBe(true);
     expect((await call(other, "start", { prompt: "Hi", effort: "ultra" })).isError).toBe(true);
     const { id } = await ok(owner, "start", { prompt: "Hi" });
     expect((await call(owner, "log", { id, entries: [{ kind: "text", text: "x" }] })).content[0]!.text).toContain("queued, not running");

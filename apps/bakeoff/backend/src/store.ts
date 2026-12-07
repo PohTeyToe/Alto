@@ -10,7 +10,7 @@ export const isAgent = (agent: unknown): agent is Agent => typeof agent === "str
 
 /** The models a run can ask each agent for, by the name the agent takes (its --model), the first its default. */
 export const MODELS: Record<Agent, Record<string, string>> = {
-  "claude-code": { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku" },
+  "claude-code": { opus: "Opus", fable: "Fable", sonnet: "Sonnet", haiku: "Haiku" },
   // agy 1.5's models (agy models), by family: its --effort picks the level.
   antigravity: { "gemini-4-neon": "Gemini 4 Neon", "gemini-4-carbon": "Gemini 4 Carbon", "gemini-4-hydrogen": "Gemini 4 Hydrogen", "claude-opus-5-5": "Claude Opus 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5" },
 };
