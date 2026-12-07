@@ -163,7 +163,7 @@ export class Notes extends DurableObject {
 | `people()` | `profiles()` plus everyone who held a role here once, with `role: null`: names for past authors. A host that keeps no such list answers `profiles()`. |
 | `webhookUrl()` | A public URL that delivers a POST to `onWebhook(request)` ("Webhooks" below). |
 | `signUrl(path, { ttlSeconds }?)` | A URL of `path` under the file's address that GET and HEAD reach with no sign-in until it expires (15 minutes unless asked, an hour at most), as nobody: `caller()` `{ roles: [], signed: true }` ("Signed URLs" below). Undefined while the file has no address. |
-| `blobs` | The LiveWorker's files: `put(key, bytes, { type?, append? })`, `get(key)` (a stream), `head`, `delete`, `list`. 1 MB a put, 1 GB a blob, 1 GB a LiveWorker unless its owner gives it more ("More room for files"). In the cloud they live in R2 (`appos-blobs`), each LiveWorker under a prefix of its own. docs/host-contract.md, "Blobs". |
+| `blobs` | The LiveWorker's files: `put(key, bytes, { type?, append? })`, `get(key)` (a stream), `head`, `delete`, `list({ after?, limit? })` (a page of up to 1,000, oldest first; its last blob is the cursor for the next). 1 MB a put, 1 GB a blob, 1 GB a LiveWorker unless its owner gives it more ("More room for files"). In the cloud they live in R2 (`appos-blobs`), each LiveWorker under a prefix of its own. docs/host-contract.md, "Blobs". |
 | `host` | `call(name, payload)`: a service of the host this LiveWorker runs on, by name, JSON in and out. Undefined where the host offers none (the cloud offers none): check for it, and keep working without it. |
 
 - Requests reach `fetch()` with the platform's `x-appos-user`,

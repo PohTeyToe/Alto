@@ -8,7 +8,7 @@ import { AGENT_NAME } from "./auth";
 
 // Bumping RUNTIME_VERSION changes every loader id, so warm isolates with an
 // older wrapper are not reused.
-export const RUNTIME_VERSION = "18";
+export const RUNTIME_VERSION = "19";
 export const COMPATIBILITY_DATE = "2026-10-01";
 
 /** Lifecycle and platform names a client may never call over _rpc. */
@@ -242,8 +242,9 @@ function makeAppos(state) {
     /**
      * Blob storage: this LiveWorker's files (what doesn't belong in its SQLite). Keys are the LiveWorker's own names
      * (letters, digits, . _ -, up to 128). A put is at most 1 MB; larger files are appended part by part, up to
-     * 1 GB a blob. get() answers { key, size, type, body } with body a ReadableStream, or null. Undefined on a
-     * host without blob storage.
+     * 1 GB a blob. get() answers { key, size, type, body } with body a ReadableStream, or null. list({ after?, limit? })
+     * answers a page of up to 1,000, oldest first; pass its last blob as after for the next. Undefined on a host without
+     * blob storage.
      */
     get blobs() {
       const p = platform();
@@ -272,7 +273,8 @@ function makeAppos(state) {
           return { ...info, body };
         },
         delete: (key) => p.blobDelete(key),
-        list: () => p.blobList(),
+        // One page, oldest first: list({ after: <the last blob of a page>, limit }) for the next (cloud/blobs.ts).
+        list: (options) => p.blobList(options ?? {}),
       });
     },
     /**

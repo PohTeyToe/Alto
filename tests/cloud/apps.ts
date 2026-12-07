@@ -114,7 +114,11 @@ export class Probe extends DurableObject {
         return Response.json({ error: String(e.message).split(":")[0], message: e.message }, { status: 400 });
       }
     }
-    if (url.pathname === "/blobs") return Response.json(await this.env.appos.blobs.list());
+    if (url.pathname === "/blobs") {
+      // ?limit=&after=<the last blob of a page, as JSON>: one page.
+      const limit = url.searchParams.get("limit"), after = url.searchParams.get("after");
+      return Response.json(await this.env.appos.blobs.list({ ...(limit ? { limit: Number(limit) } : {}), ...(after ? { after: JSON.parse(after) } : {}) }));
+    }
     return Response.json({ path: url.pathname, note: this.ctx.storage.kv.get("note") ?? null, user: request.headers.get("x-appos-user") });
   }
   webSocketMessage(ws, message) { ws.send("echo " + message); }

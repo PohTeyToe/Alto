@@ -70,6 +70,62 @@ for (const [name, make] of [
   });
 }
 
+describe("list", () => {
+  it("pages oldest first, 1,000 at most, with the last blob of a page as the cursor; ties in time go by key", async () => {
+    let t = 0;
+    const b = new Blobs({ exec: sqlite(), objects: memoryBlobObjects(), now: () => Math.floor(t++ / 2) });
+    for (let i = 0; i < 1205; i++) await b.put(`k${String(i).padStart(4, "0")}`, bytes(1, 1));
+    // The old call: the first page.
+    const first = b.list();
+    expect(first).toHaveLength(BLOB_LIMITS.page);
+    expect(first[0]!.key).toBe("k0000");
+    const rest = b.list({ after: first.at(-1) });
+    expect(rest.map((x) => x.key)).toEqual(Array.from({ length: 205 }, (_, i) => `k${String(i + 1000).padStart(4, "0")}`));
+    expect(b.list({ after: rest.at(-1) })).toEqual([]);
+    // Small pages walk the same order; two blobs share each `at`.
+    const walked: string[] = [];
+    for (let page = b.list({ limit: 7 }); page.length; page = b.list({ after: page.at(-1), limit: 7 })) walked.push(...page.map((x) => x.key));
+    expect(walked).toEqual([...first, ...rest].map((x) => x.key));
+    // A cursor whose blob is gone still works: it names a place, not a row.
+    await b.delete("k0003");
+    expect(b.list({ after: { at: 1, key: "k0003" }, limit: 2 }).map((x) => x.key)).toEqual(["k0004", "k0005"]);
+    // Nonsense limits and cursors read as none.
+    expect(b.list({ limit: 0 })).toHaveLength(BLOB_LIMITS.page);
+    expect(b.list({ limit: 5000, after: "k0001" })).toHaveLength(BLOB_LIMITS.page);
+  });
+});
+
+describe("totals", () => {
+  it("count what the index holds through puts, appends, replaces and deletes, and are counted once for blobs from before them", async () => {
+    const exec = sqlite();
+    const base = 4 * BLOB_LIMITS.partBytes;
+    const b = new Blobs({ exec, objects: memoryBlobObjects(), base });
+    const sum = () => exec(`SELECT coalesce(sum(size), 0) AS bytes, count(*) AS count FROM blobs`)[0];
+    const totals = () => exec(`SELECT bytes, count FROM blob_totals`)[0];
+    await b.put("a", bytes(10, 1));
+    await b.put("a", bytes(5, 1), { append: true });
+    await b.put("b", bytes(7, 1));
+    await b.put("a", bytes(3, 1));
+    expect(totals()).toEqual({ bytes: 10, count: 2 });
+    await b.delete("b");
+    await b.delete("nope");
+    expect(totals()).toEqual(sum());
+    // A LiveWorker whose blobs came before the totals: counted from the index once, then kept.
+    exec(`DROP TABLE blob_totals`);
+    const again = new Blobs({ exec, objects: memoryBlobObjects(), base });
+    expect(totals()).toEqual({ bytes: 3, count: 1 });
+    await again.put("c", bytes(BLOB_LIMITS.partBytes, 1));
+    expect(totals()).toEqual(sum());
+    // The room check reads them: three parts and a bit in a room for four.
+    for (let i = 0; i < 2; i++) await again.put(`d${i}`, bytes(BLOB_LIMITS.partBytes, 1));
+    await expect(again.put("e", bytes(BLOB_LIMITS.partBytes, 1))).rejects.toMatchObject({ code: "full" });
+    // Replacing a blob counts only its new size.
+    expect(await again.put("d0", bytes(BLOB_LIMITS.partBytes - 3, 1))).toMatchObject({ size: BLOB_LIMITS.partBytes - 3 });
+    await again.clear();
+    expect(totals()).toEqual({ bytes: 0, count: 0 });
+  });
+});
+
 describe("room", () => {
   // A small base stands for the 1 GB every LiveWorker has, so filling it takes a few parts.
   const base = 4 * BLOB_LIMITS.partBytes;

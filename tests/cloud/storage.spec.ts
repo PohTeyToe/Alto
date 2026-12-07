@@ -62,6 +62,11 @@ test("the owner gives a file more room within the cloud's most; its blobs use it
   expect((await owner.json(`${liveWorker}/_storage`, post({ bytes: 0 }))).body.storage).toEqual({ bytes: BASE, blobs: 10_000, most: MOST });
   expect(((await owner.json("/actors")).body.actors as { id: string; storage?: number }[]).find((a) => liveWorker.endsWith(a.id))?.storage).toBeUndefined();
   expect((await (await owner.fetch(`${liveWorker}/blobs`)).json()).map((b: { key: string }) => b.key)).toEqual(["a", "c"]);
+  // A page at a time: the last blob of one is the cursor for the next.
+  const page = (await (await owner.fetch(`${liveWorker}/blobs?limit=1`)).json()) as { key: string }[];
+  expect(page.map((b) => b.key)).toEqual(["a"]);
+  const next = (await (await owner.fetch(`${liveWorker}/blobs?limit=1&after=${encodeURIComponent(JSON.stringify(page[0]))}`)).json()) as { key: string }[];
+  expect(next.map((b) => b.key)).toEqual(["c"]);
   const c = await owner.fetch(`${liveWorker}/blob/c`);
   expect([c.status, (await c.arrayBuffer()).byteLength]).toEqual([200, 8 * MB]);
   expect(await putOne(owner, liveWorker, "b")).toBe("full");

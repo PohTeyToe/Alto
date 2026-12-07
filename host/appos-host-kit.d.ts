@@ -363,7 +363,7 @@ export interface BlobInfo {
   parts: number;
   at: number;
 }
-export declare const BLOB_LIMITS: { readonly partBytes: number; readonly blobBytes: number; readonly totalBytes: number; readonly count: number };
+export declare const BLOB_LIMITS: { readonly partBytes: number; readonly blobBytes: number; readonly totalBytes: number; readonly count: number; readonly page: number };
 export declare const BLOB_KEY: RegExp;
 export declare class BlobError extends Error {
   readonly code: "bad-key" | "too-big" | "full" | "no-blob" | "bad-part" | "host-limit";
@@ -388,7 +388,8 @@ export declare class Blobs {
   head(key: unknown): BlobInfo | null;
   part(key: unknown, n: unknown): Promise<Uint8Array | null>;
   delete(key: unknown): Promise<boolean>;
-  list(): BlobInfo[];
+  /** A page of at most `limit` (1,000), oldest first; `after` is the last blob of the page before. */
+  list(options?: { after?: unknown; limit?: unknown }): BlobInfo[];
   clear(): Promise<void>;
 }
 export declare function memoryBlobObjects(): BlobObjects & { names(): string[] };

@@ -98,7 +98,7 @@ it its own SQLite for the LiveWorker (the index) and an object store for the byt
 | `blobs.get(key)` → `{ key, size, type, parts, at, body }` or null | `body` is a `ReadableStream` of the whole blob. |
 | `blobs.head(key)` → the same without `body`, or null | |
 | `blobs.delete(key)` → boolean | |
-| `blobs.list()` → infos, oldest first | |
+| `blobs.list({ after?, limit? })` → infos, oldest first | One page: at most `limit`, 1,000 unless asked and at most. The cursor is the last blob of a page: pass it as `after` for the next (its `at` and `key` are read, so it works after that blob is gone). A shorter page is the last. Called with nothing, the first page. |
 
 - **Keys** are the LiveWorker's own names: 1 to 128 of letters, digits, `.`, `_`, `-`, a letter or digit first. A
   blob belongs to one LiveWorker; no other LiveWorker, of this app or another, can name it.
@@ -120,6 +120,8 @@ it its own SQLite for the LiveWorker (the index) and an object store for the byt
     answers `{ storage }`;
   - keeps the grant where the index is (`Blobs` keeps it in the same SQLite), and drops it with the blobs when the
     LiveWorker is deleted for good (`clear()`).
+  A put checks the room against running totals of the index (`blob_totals`, written in the same synchronous turn as
+  the row), never a sum over every blob; `Blobs` counts them once from the index where they are missing.
   Lowering it never deletes anything: blobs over the room stay readable, and a put past it fails `full` until the app
   deletes enough. An app asks with `appos.requestStorage(bytes)` on its page (docs/backend.md, "More room for
   files"), and the same request on a host that gives nothing, or not that much, is refused `host-limit` before anyone

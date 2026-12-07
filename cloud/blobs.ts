@@ -32,6 +32,8 @@ export const BLOB_LIMITS = {
   totalBytes: 1024 * 1024 * 1024,
   /** Blobs per LiveWorker for that much room; more room allows as many more per GB. */
   count: 10_000,
+  /** The most blobs one list() answers. */
+  page: 1000,
 } as const;
 
 /** A LiveWorker's room for blobs: what it may hold now, and the most its host would give it. */
@@ -84,6 +86,24 @@ export class Blobs {
     this.#most = Math.max(this.#base, runtime.most ?? 0);
     runtime.exec(`CREATE TABLE IF NOT EXISTS blobs (key TEXT PRIMARY KEY, size INTEGER NOT NULL, type TEXT NOT NULL, parts INTEGER NOT NULL, at INTEGER NOT NULL)`);
     runtime.exec(`CREATE TABLE IF NOT EXISTS blob_room (id INTEGER PRIMARY KEY CHECK (id = 1), bytes INTEGER NOT NULL)`);
+    // list() pages in this order.
+    runtime.exec(`CREATE INDEX IF NOT EXISTS blobs_at ON blobs (at, key)`);
+    // The index's totals, so a put checks the room without summing every row. Written in the same synchronous turn as
+    // the row they count (one transaction on Durable Objects). Counted once from the index where they are missing (a
+    // LiveWorker with blobs from before them).
+    runtime.exec(`CREATE TABLE IF NOT EXISTS blob_totals (id INTEGER PRIMARY KEY CHECK (id = 1), bytes INTEGER NOT NULL, count INTEGER NOT NULL)`);
+    if (!runtime.exec(`SELECT 1 FROM blob_totals WHERE id = 1`).length) {
+      runtime.exec(`INSERT INTO blob_totals (id, bytes, count) SELECT 1, coalesce(sum(size), 0), count(*) FROM blobs`);
+    }
+  }
+
+  /** Every blob's bytes and how many there are. */
+  #totals(): { bytes: number; count: number } {
+    const r = this.#exec(`SELECT bytes, count FROM blob_totals WHERE id = 1`)[0]!;
+    return { bytes: r.bytes as number, count: r.count as number };
+  }
+  #addToTotals(bytes: number, count: number) {
+    this.#exec(`UPDATE blob_totals SET bytes = bytes + ?, count = count + ? WHERE id = 1`, bytes, count);
   }
 
   /** The room this LiveWorker has now: its owner's grant, within what the host gives today, or the base. */
@@ -124,16 +144,20 @@ export class Blobs {
     const base = append ? existing! : null;
     const size = (base?.size ?? 0) + bytes.byteLength;
     if (size > BLOB_LIMITS.blobBytes) throw new BlobError("too-big", `A blob is at most ${BLOB_LIMITS.blobBytes >> 30} GB.`);
-    const used = this.#exec(`SELECT coalesce(sum(size), 0) AS n, count(*) AS c FROM blobs WHERE key != ?`, key)[0]!;
+    // Every other blob: the totals less this key's own.
+    const totals = this.#totals();
     const room = this.room();
-    if ((used.n as number) + size > room.bytes) throw new BlobError("full", `This file's attachments would be over its room of ${gb(room.bytes)}.`);
-    if (!existing && (used.c as number) >= room.blobs) throw new BlobError("full", `At most ${room.blobs} blobs.`);
+    if (totals.bytes - (existing?.size ?? 0) + size > room.bytes) throw new BlobError("full", `This file's attachments would be over its room of ${gb(room.bytes)}.`);
+    if (!existing && totals.count >= room.blobs) throw new BlobError("full", `At most ${room.blobs} blobs.`);
     const type = typeof options.type === "string" && TYPE.test(options.type) && options.type.length <= 100 ? options.type : (base?.type ?? "application/octet-stream");
     const part = base ? base.parts : 0;
     // The bytes first, the index after: a part the index doesn't count is never read.
     await this.#objects.put(`${key}/${part}`, bytes);
     if (existing && !append && existing.parts > 1) await this.#objects.delete(Array.from({ length: existing.parts - 1 }, (_, i) => `${key}/${i + 1}`));
     const at = base?.at ?? this.#now();
+    // The row as it is now (another put may have changed it while the bytes went), so the totals move by what changes.
+    const was = this.#row(key);
+    this.#addToTotals(size - (was?.size ?? 0), was ? 0 : 1);
     this.#exec(`INSERT INTO blobs (key, size, type, parts, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (key) DO UPDATE SET size = excluded.size, type = excluded.type, parts = excluded.parts, at = excluded.at`, key, size, type, part + 1, at);
     return { key, size, type, parts: part + 1, at };
   }
@@ -155,18 +179,32 @@ export class Blobs {
     const info = this.#row(key);
     if (!info) return false;
     this.#exec(`DELETE FROM blobs WHERE key = ?`, key);
+    this.#addToTotals(-info.size, -1);
     await this.#objects.delete(Array.from({ length: info.parts }, (_, i) => `${key}/${i}`));
     return true;
   }
 
-  list(): BlobInfo[] {
-    return this.#exec(`SELECT key, size, type, parts, at FROM blobs ORDER BY at`).map((r) => ({ key: r.key as string, size: r.size as number, type: r.type as string, parts: r.parts as number, at: r.at as number }));
+  /**
+   * One page of blobs, oldest first (by `at`, then key): at most `limit` (1,000 unless asked, 1,000 at most). The
+   * cursor is the last blob of a page: pass it as `after` for the next one (only its `at` and `key` are read). A page
+   * shorter than `limit` is the last.
+   */
+  list(options: { after?: unknown; limit?: unknown } = {}): BlobInfo[] {
+    const n = options.limit;
+    const limit = typeof n === "number" && Number.isInteger(n) && n >= 1 ? Math.min(n, BLOB_LIMITS.page) : BLOB_LIMITS.page;
+    const after = options.after as { at?: unknown; key?: unknown } | null | undefined;
+    const rows =
+      after && typeof after === "object" && typeof after.at === "number" && typeof after.key === "string"
+        ? this.#exec(`SELECT key, size, type, parts, at FROM blobs WHERE (at, key) > (?, ?) ORDER BY at, key LIMIT ?`, after.at, after.key, limit)
+        : this.#exec(`SELECT key, size, type, parts, at FROM blobs ORDER BY at, key LIMIT ?`, limit);
+    return rows.map((r) => ({ key: r.key as string, size: r.size as number, type: r.type as string, parts: r.parts as number, at: r.at as number }));
   }
 
   /** Deletes every blob and its room (the LiveWorker was deleted for good). */
   async clear(): Promise<void> {
-    const all = this.list();
+    const all = this.#exec(`SELECT key, parts FROM blobs`) as { key: string; parts: number }[];
     this.#exec(`DELETE FROM blobs`);
+    this.#exec(`UPDATE blob_totals SET bytes = 0, count = 0`);
     this.#exec(`DELETE FROM blob_room`);
     for (const b of all) await this.#objects.delete(Array.from({ length: b.parts }, (_, i) => `${b.key}/${i}`));
   }

@@ -1369,8 +1369,8 @@ export class InstanceApi extends WorkerEntrypoint<Env> {
   blobDelete(key: unknown) {
     return this.#runner().platformBlobDelete(key);
   }
-  blobList() {
-    return this.#runner().platformBlobList();
+  blobList(options: unknown) {
+    return this.#runner().platformBlobList(options);
   }
 }
 
@@ -2731,8 +2731,8 @@ export class AppRunner extends DurableObject<Env> {
   platformBlobDelete(key: unknown) {
     return this.#blobCall((b) => b.delete(key));
   }
-  platformBlobList() {
-    return this.#blobCall((b) => b.list());
+  platformBlobList(options: unknown) {
+    return this.#blobCall((b) => b.list((options ?? {}) as { after?: unknown; limit?: unknown }));
   }
 
   platformSchedule(at: unknown, data: unknown, options?: unknown): Promise<string> {
