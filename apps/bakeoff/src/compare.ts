@@ -38,9 +38,14 @@ export interface Compared {
   file: File;
   /** The file in the base, when it had one. */
   before?: File;
-  /** Lines only the run's version has, and only the base's: a count, not a diff, so lines that moved count as kept. */
-  add: number;
-  del: number;
+  /**
+   * Lines only the run's version has, and only the base's: a count, not a diff, so lines that moved count as kept. None
+   * for a changed file kept without its text (uncounted).
+   */
+  add?: number;
+  del?: number;
+  /** A changed text file whose lines couldn't be counted: kept without its text, past what the runner keeps (collect.mjs). */
+  uncounted?: true;
 }
 
 /** The run's files against its base's, every path of either, by path. */
@@ -54,21 +59,25 @@ export function compare(files: readonly File[], base: readonly File[]): Compared
       if (file.text === was.text) return { path: file.path, change: "same", file, before: was, add: 0, del: 0 };
       return { path: file.path, change: "changed", file, before: was, ...lineCounts(was.text, file.text) };
     }
-    // A file kept without its text (binary, too large) on either side: changed if anything known of it did.
+    // A file kept without its text (binary, too large) on either side: changed if anything known of it did. A binary
+    // side has no lines. A text one too large to keep has them, but which changed isn't known: not every one did.
     const same = file.size === was.size && file.lines === was.lines && file.text === was.text;
-    return { path: file.path, change: same ? "same" : "changed", file, before: was, add: same ? 0 : file.lines, del: same ? 0 : was.lines };
+    if (same) return { path: file.path, change: "same", file, before: was, add: 0, del: 0 };
+    if (file.skipped !== "binary" && was.skipped !== "binary") return { path: file.path, change: "changed", file, before: was, uncounted: true };
+    return { path: file.path, change: "changed", file, before: was, add: file.lines, del: was.lines };
   });
   for (const was of before.values()) out.push({ path: was.path, change: "removed", file: was, before: was, add: 0, del: was.lines });
   return out.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-/** How many files changed each way, and the lines added and removed. */
-export function totals(compared: readonly Compared[]): Record<Change, number> & { add: number; del: number } {
-  const t = { added: 0, changed: 0, removed: 0, same: 0, add: 0, del: 0 };
+/** How many files changed each way, the lines added and removed, and how many files' lines weren't counted. */
+export function totals(compared: readonly Compared[]): Record<Change, number> & { add: number; del: number; uncounted: number } {
+  const t = { added: 0, changed: 0, removed: 0, same: 0, add: 0, del: 0, uncounted: 0 };
   for (const c of compared) {
     t[c.change]++;
-    t.add += c.add;
-    t.del += c.del;
+    t.add += c.add ?? 0;
+    t.del += c.del ?? 0;
+    if (c.uncounted) t.uncounted++;
   }
   return t;
 }

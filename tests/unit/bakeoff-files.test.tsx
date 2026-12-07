@@ -76,6 +76,21 @@ describe("A Bakeoff run's files against its base", () => {
     expect(diffs).toEqual([]);
   });
 
+  it("shows a changed file kept without its text as uncounted, and the totals say not every file's lines were", async () => {
+    const big = (lines: number): File => ({ path: "data.json", size: lines * 50, lines, skipped: "too-large" });
+    await show(run("done"), [file("a.ts", "a\nb\n")], [file("a.ts", "a\n")]);
+    expect(host.textContent).toContain("+1");
+    act(() => root!.unmount());
+    await show(run("done"), [file("a.ts", "a\nb\n"), big(40_001)], [file("a.ts", "a\n"), big(40_000)]);
+    await tasks();
+    // Never every line rewritten: no count on its box, which starts closed, nor in the totals.
+    expect(box("data.json").querySelector("button")!.getAttribute("aria-expanded")).toBe("false");
+    expect(box("data.json").textContent).toContain("uncounted");
+    expect(host.textContent).not.toMatch(/40,00\d/);
+    expect(host.textContent).toContain("not every file's lines could be counted");
+    expect(box("a.ts").textContent).toContain("+1");
+  });
+
   it("diffs a file only when its box is open, once, and not one too large to diff", async () => {
     const lock = (n: number) => `${Array.from({ length: 500 }, (_, i) => `"dep-${i}": "${n}.0.0",`).join("\n")}\n`;
     const huge = "x".repeat(DIFF_MAX);

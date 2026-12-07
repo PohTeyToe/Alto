@@ -693,8 +693,26 @@ describe("A Bakeoff run against its base", () => {
       ["new.ts", "added", 2, 0],
       ["same.md", "same", 0, 0],
     ]);
-    expect(totals(compared)).toEqual({ added: 1, changed: 2, removed: 1, same: 1, add: 5, del: 5 });
+    expect(totals(compared)).toEqual({ added: 1, changed: 2, removed: 1, same: 1, add: 5, del: 5, uncounted: 0 });
     // Against the empty repository, every file is added whole.
     expect(compare(files, []).every((c) => c.change === "added" && c.add === c.file.lines)).toBe(true);
+  });
+
+  it("leaves a changed text file kept without its text uncounted, not every line rewritten, and its totals say so", () => {
+    // Past what the runner keeps (collect.mjs), a text file keeps its lines but not its text: on one side or both.
+    const big = (lines: number) => ({ size: lines * 50, lines, text: undefined, skipped: "too-large" as const });
+    const base = [file("a.ts", "one\n"), file("data.json", undefined, big(40_000)), file("notes.md", "a\nb\n"), file("same.json", undefined, big(30_000))];
+    const files = [file("a.ts", "one\ntwo\n"), file("data.json", undefined, big(40_001)), file("notes.md", undefined, big(50_000)), file("same.json", undefined, big(30_000))];
+    const compared = compare(files, base);
+    expect(compared.map((c) => [c.path, c.change, c.add, c.del, c.uncounted])).toEqual([
+      ["a.ts", "changed", 1, 0, undefined],
+      ["data.json", "changed", undefined, undefined, true],
+      ["notes.md", "changed", undefined, undefined, true],
+      ["same.json", "same", 0, 0, undefined],
+    ]);
+    expect(totals(compared)).toEqual({ added: 0, changed: 3, removed: 0, same: 1, add: 1, del: 0, uncounted: 2 });
+    // Added or removed whole, its lines are known all the same.
+    expect(compare([file("data.json", undefined, big(40_000))], []).map((c) => [c.add, c.del, c.uncounted])).toEqual([[40_000, 0, undefined]]);
+    expect(compare([], [file("data.json", undefined, big(40_000))]).map((c) => [c.add, c.del, c.uncounted])).toEqual([[0, 40_000, undefined]]);
   });
 });

@@ -41,7 +41,7 @@ const reason = (c: Compared) => (c.change === "same" ? "unchanged" : collapsedBe
 
 /** A file's lines added and removed, in green and red. */
 function Counts({ c, className }: { c: Compared; className?: string }) {
-  if (c.change === "same") return null;
+  if (c.change === "same" || c.add === undefined || c.del === undefined) return null;
   return (
     <span className={cn("shrink-0 tabular-nums", className)}>
       {c.change !== "removed" && <span className="text-emerald-600 dark:text-emerald-400">{`+${c.add.toLocaleString("en")}`}</span>}
@@ -176,10 +176,14 @@ function BaseBar({ run, runs, base, fallback, baseRun, compared, onBase }: { run
         {t && (
           <span className="flex flex-wrap items-center gap-x-2">
             {(["added", "changed", "removed", "same"] as const).map((k) => t[k] > 0 && <span key={k}>{`${t[k].toLocaleString("en")} ${CHANGE_WORDS[k]}`}</span>)}
-            <span className="tabular-nums">
-              {t.add > 0 && <span className="text-emerald-600 dark:text-emerald-400">{`+${t.add.toLocaleString("en")}`}</span>}
-              {t.del > 0 && <span className="ml-1 text-red-600 dark:text-red-400">{`−${t.del.toLocaleString("en")}`}</span>}
-            </span>
+            {t.uncounted > 0 ? (
+              <span>{"not every file's lines could be counted"}</span>
+            ) : (
+              <span className="tabular-nums">
+                {t.add > 0 && <span className="text-emerald-600 dark:text-emerald-400">{`+${t.add.toLocaleString("en")}`}</span>}
+                {t.del > 0 && <span className="ml-1 text-red-600 dark:text-red-400">{`−${t.del.toLocaleString("en")}`}</span>}
+              </span>
+            )}
           </span>
         )}
       </div>
