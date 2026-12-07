@@ -10,7 +10,7 @@ import { appos, CloudError, type LiveWorker } from "appos-client";
 import { cloudTransport } from "appos-statewire/client";
 import { Button, PANEL, SEGMENT, SEGMENT_ON, SEGMENTS, Textarea, cn } from "appos-ui";
 import { highlight } from "appos-ui/highlight";
-import { Bot, ChevronLeft, ChevronRight, Clock, Cpu, FileCode, Folder, Gauge, GitCommitHorizontal, MessageSquare, RotateCcw, Server } from "lucide-react";
+import { Bot, ChevronLeft, ChevronRight, Clock, Cpu, FileCode, Folder, Gauge, GitCommitHorizontal, LoaderCircle, MessageSquare, RotateCcw, Server } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
@@ -79,19 +79,35 @@ const STATUS: Record<Run["status"], { label: string; pill: string; dot: string }
   done: { label: "Done", pill: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400", dot: "bg-emerald-500" },
   failed: { label: "Failed", pill: "bg-destructive/10 text-destructive", dot: "bg-destructive" },
 };
+/** The time now, again every second while `on`: for a clock that runs while a run does. */
+function useNow(on: boolean): number {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!on) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [on]);
+  return now;
+}
+
+/** A run's status; a running one says how long it has run, to the second. */
 function Status({ run }: { run: Run }) {
   const s = STATUS[run.status];
+  const now = useNow(run.status === "running");
   return (
     <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-meta font-medium", s.pill)}>
       <span aria-hidden className={cn("size-1.5 rounded-full", s.dot)} />
       {s.label}
+      {run.status === "running" && run.started !== undefined && <span className="tabular-nums">{took(run.started, Math.max(now, run.started))}</span>}
     </span>
   );
 }
 
 /** A run's facts in a row: its status, agent, runner, time taken and age. */
 function Facts({ run }: { run: Run }) {
-  const end = run.finished ?? (run.status === "running" ? Date.now() : undefined);
+  // A running run's time is in its status.
+  const end = run.finished;
   const fact = "inline-flex items-center gap-1 [&_svg]:size-3.5 [&_svg]:shrink-0";
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-meta text-muted-foreground">
@@ -300,8 +316,13 @@ function collapsedBecause(file: File): "lockfile" | "generated" | "large" | unde
 function Files({ run, detail }: { run: Run; detail: Detail }) {
   /** The files opened or closed by hand; the rest are as collapsedBecause says. */
   const [toggled, setToggled] = useState<Map<string, boolean>>(() => new Map());
+  const running = run.status === "running";
   if (!detail.files.length) {
-    return <p className="py-10 text-center text-muted-foreground">{run.status === "queued" || run.status === "running" ? "The files come when the run ends." : "The agent left no files."}</p>;
+    return (
+      <p className="py-10 text-center text-muted-foreground">
+        {running ? "No files yet. They show here as the agent writes them." : run.status === "queued" ? "The run waits for a runner." : "The agent left no files."}
+      </p>
+    );
   }
   const isOpen = (f: File) => toggled.get(f.path) ?? !collapsedBecause(f);
   const set = (path: string, open: boolean) => setToggled((m) => new Map(m).set(path, open));
@@ -311,36 +332,44 @@ function Files({ run, detail }: { run: Run; detail: Detail }) {
   };
   const lines = detail.files.reduce((n, f) => n + f.lines, 0);
   return (
-    <div className="grid gap-6 py-4 md:grid-cols-[15rem_minmax(0,1fr)]">
-      <nav aria-label="Files" className="flex flex-col gap-4 md:sticky md:top-[calc(var(--bar-h)+1rem)] md:max-h-[calc(100vh-var(--bar-h)-2rem)] md:self-start md:overflow-y-auto">
-        <div>
-          <p className="px-2 pb-1.5 text-meta text-muted-foreground">
-            {`${plural(detail.files.length, "file")} added, `}
-            <span className="text-emerald-600 tabular-nums dark:text-emerald-400">{`+${lines.toLocaleString("en")}`}</span>
-          </p>
-          <Tree files={detail.files} onPick={show} />
-        </div>
-        {detail.commits.length > 0 && (
+    <>
+      {running && (
+        <p role="status" className="mt-4 flex items-center gap-2 rounded-surface bg-brand/[0.07] px-3 py-2 text-meta text-foreground/80">
+          <LoaderCircle aria-hidden className="size-3.5 shrink-0 animate-spin text-brand" />
+          The agent is still working: these are its files so far, and they follow as it writes. Its last commit replaces them when it ends.
+        </p>
+      )}
+      <div className="grid gap-6 py-4 md:grid-cols-[15rem_minmax(0,1fr)]">
+        <nav aria-label="Files" className="flex flex-col gap-4 md:sticky md:top-[calc(var(--bar-h)+1rem)] md:max-h-[calc(100vh-var(--bar-h)-2rem)] md:self-start md:overflow-y-auto">
           <div>
-            <p className="px-2 pb-1.5 text-meta text-muted-foreground">Commits</p>
-            <ol className="flex flex-col gap-1.5 px-2 text-meta">
-              {detail.commits.map((c) => (
-                <li key={c.sha} className="flex items-start gap-2">
-                  <GitCommitHorizontal aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
-                  <span className={cn("min-w-0 flex-1 [overflow-wrap:anywhere]", c.by === "runner" && "text-muted-foreground")}>{c.subject}</span>
-                  <span className="shrink-0 font-mono text-caption text-muted-foreground">{c.sha.slice(0, 7)}</span>
-                </li>
-              ))}
-            </ol>
+            <p className="px-2 pb-1.5 text-meta text-muted-foreground">
+              {`${plural(detail.files.length, "file")} ${running ? "so far" : "added"}, `}
+              <span className="text-emerald-600 tabular-nums dark:text-emerald-400">{`+${lines.toLocaleString("en")}`}</span>
+            </p>
+            <Tree files={detail.files} onPick={show} />
           </div>
-        )}
-      </nav>
-      <div className="flex min-w-0 flex-col gap-4">
-        {inOrder(treeOf(detail.files)).map((f) => (
-          <FileBox key={f.path} file={f} open={isOpen(f)} onToggle={() => set(f.path, !isOpen(f))} />
-        ))}
+          {detail.commits.length > 0 && (
+            <div>
+              <p className="px-2 pb-1.5 text-meta text-muted-foreground">Commits</p>
+              <ol className="flex flex-col gap-1.5 px-2 text-meta">
+                {detail.commits.map((c) => (
+                  <li key={c.sha} className="flex items-start gap-2">
+                    <GitCommitHorizontal aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                    <span className={cn("min-w-0 flex-1 [overflow-wrap:anywhere]", c.by === "runner" && "text-muted-foreground")}>{c.subject}</span>
+                    <span className="shrink-0 font-mono text-caption text-muted-foreground">{c.sha.slice(0, 7)}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </nav>
+        <div className="flex min-w-0 flex-col gap-4">
+          {inOrder(treeOf(detail.files)).map((f) => (
+            <FileBox key={f.path} file={f} open={isOpen(f)} onToggle={() => set(f.path, !isOpen(f))} />
+          ))}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 

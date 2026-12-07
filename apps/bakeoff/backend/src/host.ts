@@ -12,7 +12,9 @@
 //              log { id, entries, model? }           the runner: the agent's output, as it comes: what it said, its
 //                                                    tool calls and their results, and notes; and the model the
 //                                                    agent says it runs on
-//              add_files { id, files }               the runner: the run's files at its end, in batches under 1 MB
+//              add_files { id, files, removed? }     the runner: the run's files that are new or changed, and the
+//                                                    paths gone, since its last send, in batches under 1 MB: while
+//                                                    it runs, the working tree so far; at its end, its last commit
 //              finish { id, status, commits, error? }   the runner: the run ends
 //              wait_for_events { names?, cursor? }   statewire's: waits for `queued`, a new run
 //
@@ -32,7 +34,7 @@ export type Commands = {
   open(id: number): Record<string, never>;
   claim(runner: string, agents: Agent[]): { run: Run | null };
   log(id: number, entries: Omit<Entry, "at">[], model?: string): { entries: number };
-  addFiles(id: number, files: File[]): { files: number };
+  addFiles(id: number, files: File[], removed?: string[]): { files: number };
   finish(id: number, status: "done" | "failed", commits: Commit[], error?: string): Run;
 };
 
@@ -147,23 +149,30 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       if (detail) remount(run.id, { ...detail, log: [...detail.log, ...added] });
       return { entries: detail ? detail.log.length + added.length : file.runs.entries(run.id) };
     },
-    addFiles(id: number, files: File[]) {
+    addFiles(id: number, files: File[], removed: string[] = []) {
       writer(this, "report on runs");
       const run = running(id);
       if (!Array.isArray(files)) reject("files is a list.", "bad-files");
+      if (!Array.isArray(removed) || removed.length > LIMITS.files) reject(`removed is a list of at most ${LIMITS.files} paths.`, "bad-files");
+      const path = (p: unknown) => {
+        text(p, LIMITS.path, "A path");
+        if (!p || (p as string).startsWith("/") || (p as string).split("/").includes("..")) reject(`${JSON.stringify(p)} isn't a path in the repository.`, "bad-files");
+        return p as string;
+      };
+      for (const p of removed) path(p);
       const clean = files.map((f): File => {
         if (!f || typeof f !== "object") return reject("A file is { path, size, lines, text? | skipped? }.", "bad-files");
-        text(f.path, LIMITS.path, "A path");
-        if (!f.path || f.path.startsWith("/") || f.path.split("/").includes("..")) reject(`${JSON.stringify(f.path)} isn't a path in the repository.`, "bad-files");
+        path(f.path);
         if (!Number.isSafeInteger(f.size) || f.size < 0 || !Number.isSafeInteger(f.lines) || f.lines < 0) reject("A file's size and lines are whole numbers.", "bad-files");
         if (f.text !== undefined) return { path: f.path, size: f.size, lines: f.lines, text: text(f.text, LIMITS.fileText, "A file's text") };
         if (f.skipped !== "binary" && f.skipped !== "too-large") reject("A file without text says why: skipped is binary or too-large.", "bad-files");
         return { path: f.path, size: f.size, lines: f.lines, skipped: f.skipped };
       });
-      const totals = file.runs.fileTotals(run.id);
+      // What stays: the run's other files, those not replaced or removed.
+      const totals = file.runs.fileTotals(run.id, [...clean.map((f) => f.path), ...removed]);
       if (totals.files + clean.length > LIMITS.files) reject(`A run keeps at most ${LIMITS.files} files.`, "full");
       if (totals.chars + clean.reduce((n, f) => n + (f.text?.length ?? 0), 0) > LIMITS.runText) reject(`A run keeps at most ${LIMITS.runText} characters of files.`, "full");
-      file.runs.addFiles(run.id, clean);
+      file.runs.putFiles(run.id, clean, removed);
       if (mounted.has(run.id)) remount(run.id, file.runs.detail(run.id));
       return { files: totals.files + clean.length };
     },
@@ -254,7 +263,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
           execute: ({ id, entries, model }, { commands }) => commands.log(id, entries as Omit<Entry, "at">[], model),
         }),
         add_files: tool({
-          description: `For a runner: adds files of a running run's repository at its end. A file has its text, or skipped (binary, or past ${LIMITS.fileText} characters). Send them in batches under 1 MB.`,
+          description: `For a runner: adds or replaces files of a running run's repository, and removes the paths in removed: while the agent works, its working tree so far; at its end, the repository at its last commit. A file has its text, or skipped (binary, or past ${LIMITS.fileText} characters). Send them in batches under 1 MB.`,
           parameters: {
             type: "object",
             properties: {
@@ -267,10 +276,11 @@ const BakeoffHost = resource((file: BakeoffFile) => {
                   required: ["path", "size", "lines"],
                 },
               },
+              removed: { type: "array", items: { type: "string" }, description: "Paths gone since the last send." },
             },
             required: ["id", "files"],
           },
-          execute: ({ id, files }, { commands }) => commands.addFiles(id, files as File[]),
+          execute: ({ id, files, removed }, { commands }) => commands.addFiles(id, files as File[], removed as string[] | undefined),
         }),
         finish: tool({
           description: "For a runner: ends a running run, done or failed, with the repository's commits (the agent's, then the runner's of what was left uncommitted).",

@@ -12,10 +12,11 @@
 //      exactly the prompt, on the run's model and effort, to its end, as `node` with no capabilities, with no
 //      credential but the agent's token;
 //   2. sends the agent's output (its stream-json, cut to text, tool calls, their results and notes) as it comes, with
-//      `log`;
-//   3. reads what it built in a second container, with no network and no token (collect.mjs): whatever the agent left
-//      uncommitted is committed, and every file at HEAD, which from an empty start is the whole diff, goes to the file
-//      with `add_files`; then `finish`, done or failed. The folder is deleted.
+//      `log`, and the working tree so far, after each tool result and every SNAPSHOT_MS, with `add_files`: read in a
+//      container of its own, with no network and no token (collect.mjs), and only what changed since the last send;
+//   3. once the agent ends, reads what it built the same way: whatever the agent left uncommitted is committed, and
+//      every file at HEAD, which from an empty start is the whole diff, replaces the files so far (again only what
+//      changed); then `finish`, done or failed. The folder is deleted.
 //
 // Nothing of the run's is ever read on this machine itself: a repository can hold links and git settings that would
 // reach outside it. The token never leaves this process but into the agent's container; any copy of it in the output
@@ -27,7 +28,7 @@
 // `nomos secret run CLAUDE_TOKEN_ACCOUNT3:CLAUDE_CODE_OAUTH_TOKEN -- node ~/.bakeoff/bakeoff-runner.mjs <link>` and
 // logs to ~/.bakeoff/runner.log; `launchctl bootout gui/$(id -u)/com.yonom.bakeoff-runner` stops it. A run it was
 // running when it stopped fails at its next claim.
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, rmSync } from "node:fs";
 import { homedir, hostname } from "node:os";
@@ -48,6 +49,12 @@ const TIMEOUT_MS = 45 * 60_000;
 const RESULT_MAX = 2_000;
 /** How often the output goes to the file while the agent runs. */
 const FLUSH_MS = 2_000;
+/**
+ * How often the working tree goes to the file while the agent works, besides after each tool result; and the least time
+ * between two reads of it, so a burst of tool calls costs one.
+ */
+const SNAPSHOT_MS = 25_000;
+const SNAPSHOT_GAP_MS = 5_000;
 /** A batch of files under the cloud's 1 MB request cap. */
 const BATCH_BYTES = 700 * 1024;
 const IMAGE = `bakeoff-agent:${createHash("sha256").update(dockerfile).digest("hex").slice(0, 12)}`;
@@ -154,6 +161,52 @@ function docker(args: string[], input?: string): string {
   return execFileSync("docker", args, { encoding: "utf8", input, maxBuffer: 1 << 30, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"] });
 }
 
+/** docker, without holding up the process while it runs: its stdout. */
+function dockerAsync(args: string[], input: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = execFile("docker", args, { encoding: "utf8", maxBuffer: 1 << 30 }, (error, stdout, stderr) =>
+      error ? reject(new Error(`${error.message.split("\n")[0]} ${stderr.trim().split("\n").slice(-3).join(" ")}`.trim())) : resolve(stdout),
+    );
+    child.stdin?.end(input);
+  });
+}
+
+/** The files a run's folder holds (collect.mjs): what changed since `tree`, and the new tree. */
+export interface Built {
+  files: File[];
+  removed: string[];
+  tree: Record<string, [string, number]>;
+  commits: Commit[];
+  more: number;
+}
+/** Reads a run's repository in a container with no network and no token: the working tree so far, or at the end its last commit. */
+const readBuilt = (dir: string, tree: Built["tree"], final: boolean) =>
+  dockerAsync(
+    ["run", "--rm", "-i", "--network", "none", "--user", "node", "-v", `${dir}:/work`, "-w", "/work", IMAGE, "node", "--input-type=module", "-e", collect, JSON.stringify({ files: LIMITS.files, fileText: LIMITS.fileText, runText: LIMITS.runText, final })],
+    JSON.stringify(tree),
+  ).then((out) => JSON.parse(out) as Built);
+
+/** Sends files that changed and paths that went in batches under the request cap (`redact` applied to each text). */
+export async function sendFiles(file: Pick<Bakeoff, "call">, id: number, files: File[], removed: string[], redact: (text: string) => string): Promise<void> {
+  let batch: File[] = [];
+  let gone = removed;
+  let bytes = JSON.stringify(gone).length;
+  const send = async () => {
+    if (batch.length || gone.length) await file.call("add_files", { id, files: batch, ...(gone.length && { removed: gone }) });
+    batch = [];
+    gone = [];
+    bytes = 0;
+  };
+  for (const f of files) {
+    const clean = f.text === undefined ? f : { ...f, text: redact(f.text) };
+    const size = JSON.stringify(clean).length;
+    if (bytes + size > BATCH_BYTES) await send();
+    batch.push(clean);
+    bytes += size;
+  }
+  await send();
+}
+
 /** The sandbox image, built from Dockerfile the first time this version of it is needed. */
 function ensureImage() {
   try {
@@ -204,6 +257,35 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
         await file.call("log", { id: run.id, entries: [{ kind: "note", text: cut(redact(`${lost} ${lost === 1 ? "entry" : "entries"} of the agent's output didn't reach this run: the file refused ${lost === 1 ? "it" : "them"} (${why}).`), LIMITS.entry) }] }).catch(() => {});
       }
     }).catch((e: unknown) => void say(`Run ${run.id}: couldn't send output: ${e instanceof Error ? e.message : String(e)}`)));
+  /** The tree the run's file holds: what each send leaves there. */
+  let tree: Built["tree"] = {};
+  const sendBuilt = async (built: Built) => {
+    await sendFiles(file, run.id, built.files, built.removed, redact);
+    tree = built.tree;
+  };
+  /** The working tree so far, read and sent one at a time, at most every SNAPSHOT_GAP_MS; none once the agent has ended. */
+  let snapping: Promise<void> | undefined;
+  let again = false;
+  let ended = false;
+  let lastSnap = 0;
+  const snapshot = () => {
+    if (ended) return;
+    if (snapping) return void (again = true);
+    snapping = (async () => {
+      await sleep(Math.max(0, lastSnap + SNAPSHOT_GAP_MS - Date.now()));
+      if (ended) return;
+      lastSnap = Date.now();
+      await sendBuilt(await readBuilt(dir, tree, false));
+    })()
+      .catch((e: unknown) => void say(`Run ${run.id}: couldn't send the files so far: ${e instanceof Error ? e.message : String(e)}`))
+      .finally(() => {
+        snapping = undefined;
+        if (again) {
+          again = false;
+          snapshot();
+        }
+      });
+  };
   try {
     ensureImage();
     say(`Run ${run.id}: started.`);
@@ -224,7 +306,10 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
     agent.stderr.on("data", (chunk: Buffer) => void (stderr = (stderr + chunk.toString()).slice(-4000)));
     const lines = createInterface({ input: agent.stdout });
     lines.on("line", (line) => {
-      for (const e of entriesOf(line)) pending.push(e);
+      for (const e of entriesOf(line)) {
+        pending.push(e);
+        if (e.kind === "result") snapshot();
+      }
       try {
         const event = JSON.parse(line);
         if (event.type === "system" && event.subtype === "init" && typeof event.model === "string") model = event.model;
@@ -238,41 +323,30 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
       spawn("docker", ["kill", name], { stdio: "ignore" });
     }, TIMEOUT_MS);
     const ticker = setInterval(() => void flush(), FLUSH_MS);
+    const snapper = setInterval(snapshot, SNAPSHOT_MS);
     const code = await new Promise<number>((resolve) => agent.on("close", (c) => resolve(c ?? 1)));
     clearTimeout(timer);
     clearInterval(ticker);
+    clearInterval(snapper);
+    ended = true;
+    await snapping;
     if (code !== 0) {
       failed ??= `The agent exited with ${code}.`;
       for (const line of stderr.trim().split("\n").filter(Boolean).slice(-20)) pending.push({ kind: "note", text: line });
     }
     await flush();
 
-    const built = JSON.parse(
-      docker(["run", "--rm", "--network", "none", "--user", "node", "-v", `${dir}:/work`, "-w", "/work", IMAGE, "node", "--input-type=module", "-e", collect, JSON.stringify({ files: LIMITS.files, fileText: LIMITS.fileText, runText: LIMITS.runText })]),
-    ) as { files: File[]; commits: Commit[]; more: number };
+    const built = await readBuilt(dir, tree, true);
     if (built.more) {
       pending.push({ kind: "note", text: `The repository has ${built.more} more files than Bakeoff keeps (${LIMITS.files}).` });
       await flush();
     }
-    let batch: File[] = [];
-    let bytes = 0;
-    const send = async () => {
-      if (batch.length) await file.call("add_files", { id: run.id, files: batch });
-      batch = [];
-      bytes = 0;
-    };
-    for (const f of built.files) {
-      const clean = f.text === undefined ? f : { ...f, text: redact(f.text) };
-      const size = JSON.stringify(clean).length;
-      if (bytes + size > BATCH_BYTES) await send();
-      batch.push(clean);
-      bytes += size;
-    }
-    await send();
+    await sendBuilt(built);
     const commits = built.commits.map((c) => ({ ...c, subject: cut(redact(c.subject), LIMITS.subject) }));
     await file.call("finish", { id: run.id, status: failed ? "failed" : "done", commits, ...(failed && { error: cut(redact(failed), LIMITS.error) }) });
-    say(`Run ${run.id}: ${failed ?? "done"} (${built.files.length} files, ${commits.length} commits).`);
+    say(`Run ${run.id}: ${failed ?? "done"} (${Object.keys(built.tree).length} files, ${commits.length} commits).`);
   } catch (error) {
+    ended = true;
     const why = `The runner failed: ${error instanceof Error ? error.message : String(error)}`;
     say(`Run ${run.id}: ${why}`);
     await flush();

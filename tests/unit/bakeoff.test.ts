@@ -2,7 +2,8 @@
 // output and the repository's files, and finishes it; the page has the row at once and, once it opens the run, its
 // output and files as a keyed document that follows the runner's reports. Through the LiveWorker's fetch() as appOS
 // reaches it (cloud/runtime.ts hands /mcp to onMcp with who calls).
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -14,7 +15,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { backendModules } from "../../cloud/runtime";
 import type { Commands, State } from "../../apps/bakeoff/backend/src/host";
 import type { Detail } from "../../apps/bakeoff/backend/src/store";
-import { Refused, entriesOf, sendLog } from "../../apps/bakeoff/runner/runner";
+import { Refused, entriesOf, sendFiles, sendLog, type Built } from "../../apps/bakeoff/runner/runner";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -130,6 +131,28 @@ describe("Bakeoff", () => {
     expect((await call(runner, "log", { id, entries: [{ kind: "note", text: "late" }] })).isError).toBe(true);
   });
 
+  it("takes the files so far while a run goes, replacing and removing them as the runner says, within the limits", async () => {
+    const file = bakeoff();
+    const p = page(file);
+    await p.until((s) => Array.isArray(s.runs));
+    const runner = await agent(file, agentOf("simon", "owner"));
+    const { id } = await ok(runner, "start", { prompt: "Snake" });
+    await ok(runner, "claim", { runner: "mini", agents: ["claude-code"] });
+    await p.commands.open(id);
+    await ok(runner, "add_files", { id, files: [{ path: "a.js", size: 2, lines: 1, text: "1\n" }, { path: "draft.js", size: 2, lines: 1, text: "x\n" }] });
+    expect((await detail(p, id, (d) => d.files.length === 2)).files.map((f) => f.path)).toEqual(["a.js", "draft.js"]);
+    await ok(runner, "add_files", { id, files: [{ path: "a.js", size: 4, lines: 2, text: "1\n2\n" }], removed: ["draft.js"] });
+    expect((await detail(p, id, (d) => d.files.length === 1)).files).toEqual([{ path: "a.js", size: 4, lines: 2, text: "1\n2\n" }]);
+    expect((await call(runner, "add_files", { id, files: [], removed: ["../x"] })).isError).toBe(true);
+    // A replaced file counts once against the run's limit.
+    const many = Array.from({ length: 1999 }, (_, i) => ({ path: `f${i}`, size: 0, lines: 0, text: "" }));
+    await ok(runner, "add_files", { id, files: many });
+    await ok(runner, "add_files", { id, files: [{ path: "a.js", size: 1, lines: 1, text: "3" }] });
+    expect((await call(runner, "add_files", { id, files: [{ path: "one-more", size: 0, lines: 0, text: "" }] })).content[0]!.text).toContain("at most 2000 files");
+    const done = await ok(runner, "finish", { id, status: "done", commits: [] });
+    expect(done.files).toBe(2000);
+  });
+
   it("keeps runs in the file, and fails the runs a runner left running when it claims again", async () => {
     const db = new DatabaseSync(":memory:");
     const runner = await agent(bakeoff(db), agentOf("simon", "owner"));
@@ -184,6 +207,46 @@ describe("Bakeoff's runner", () => {
       { kind: "result", text: `${"x".repeat(1999)}…`, call: "toolu_2", error: true },
     ]);
     expect(entriesOf(line({ type: "result", num_turns: 2, duration_ms: 15_400 }))).toEqual([{ kind: "note", text: "Finished, 2 turns, 15s" }]);
+  });
+
+  it("reads the working tree so far and then the last commit, sending only what changed, without touching the agent's index", async () => {
+    const repoDir = mkdtempSync(join(tmpdir(), "bakeoff-tree-"));
+    cleanups.push(() => rmSync(repoDir, { recursive: true, force: true }));
+    const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repoDir, encoding: "utf8" });
+    git("init", "-q");
+    git("commit", "-q", "--allow-empty", "-m", "Empty start");
+    // As the runner runs it in its container: the script as -e, the limits as its one argument, the tree on stdin.
+    const collect = readFileSync(join(repo, "apps/bakeoff/runner/collect.mjs"), "utf8");
+    const limits = { files: 2000, fileText: 512 * 1024, runText: 6 * 1024 * 1024 };
+    const read = (tree: Built["tree"], final: boolean) =>
+      JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", collect, JSON.stringify({ ...limits, final })], { cwd: repoDir, input: JSON.stringify(tree), encoding: "utf8" })) as Built;
+
+    writeFileSync(join(repoDir, "a.txt"), "one\n");
+    mkdirSync(join(repoDir, "src"));
+    writeFileSync(join(repoDir, "src/draft.js"), "x\n");
+    const first = read({}, false);
+    expect(first.files.map((f) => [f.path, f.text])).toEqual([["a.txt", "one\n"], ["src/draft.js", "x\n"]]);
+    expect(first.removed).toEqual([]);
+    // The agent's own index is untouched: nothing it hasn't staged is staged.
+    expect(git("diff", "--cached", "--name-only")).toBe("");
+
+    writeFileSync(join(repoDir, "b.txt"), "two\n");
+    unlinkSync(join(repoDir, "src/draft.js"));
+    const second = read(first.tree, false);
+    expect([second.files.map((f) => f.path), second.removed]).toEqual([["b.txt"], ["src/draft.js"]]);
+
+    writeFileSync(join(repoDir, "a.txt"), "one\nmore\n");
+    const last = read(second.tree, true);
+    expect([last.files.map((f) => [f.path, f.lines]), last.removed]).toEqual([[["a.txt", 2]], []]);
+    expect(last.commits.map((c) => [c.subject, c.by])).toEqual([["What the agent left uncommitted", "runner"]]);
+    expect(Object.keys(last.tree)).toEqual(["a.txt", "b.txt"]);
+
+    // Sent in batches under the cap, with the removed paths, each text redacted.
+    const sent: Record<string, unknown>[] = [];
+    const big = Array.from({ length: 3 }, (_, i) => ({ path: `big${i}`, size: 400_000, lines: 1, text: `secret${"x".repeat(400_000)}` }));
+    await sendFiles({ call: async (_name, args) => void sent.push(args) as never }, 7, big, ["gone"], (t) => t.replaceAll("secret", "[T]"));
+    expect(sent.map((a) => [(a.files as { path: string }[]).map((f) => f.path), a.removed])).toEqual([[["big0"], ["gone"]], [["big1"], undefined], [["big2"], undefined]]);
+    expect((sent[0]!.files as { text: string }[])[0]!.text.startsWith("[T]")).toBe(true);
   });
 
   it("sends the output a file refuses part of without losing the rest, and says what it refused", async () => {

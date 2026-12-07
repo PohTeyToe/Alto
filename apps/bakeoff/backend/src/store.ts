@@ -1,7 +1,8 @@
 // Bakeoff's runs, in the file's SQLite. A run is a prompt for one agent: queued, then running on a runner, then done
-// or failed. While it runs, the runner appends the agent's output (the log); when it ends, the runner sends every file
-// of the run's repository and the agent's commits. A run starts from an empty repository, so its files are its whole
-// diff: every file is added.
+// or failed. While it runs, the runner appends the agent's output (the log) and keeps its files up to date with the
+// working tree so far (provisional: what changed since its last send); when it ends, the runner sends what changed
+// since then, so the files are the repository's at its last commit, and the agent's commits. A run starts from an
+// empty repository, so its files are its whole diff: every file is added.
 
 export const AGENTS = { "claude-code": "Claude Code" } as const;
 export type Agent = keyof typeof AGENTS;
@@ -60,7 +61,10 @@ export interface Entry {
 }
 export const KINDS: readonly Entry["kind"][] = ["text", "tool", "result", "note"];
 
-/** A file of the run's repository at its end. `text` is absent for a binary file or one too large to keep. */
+/**
+ * A file of the run's repository: at its end, or while it runs, in the working tree so far. `text` is absent for a
+ * binary file or one too large to keep.
+ */
 export interface File {
   path: string;
   size: number;
@@ -211,13 +215,19 @@ export class Store {
     });
   }
 
-  /** The run's files so far: how many, and their texts' characters together. */
-  fileTotals(id: number): { files: number; chars: number } {
-    const [r] = this.#sql(`SELECT count(*) AS n, coalesce(sum(length(text)), 0) AS chars FROM files WHERE run = ?`, id);
+  /** The run's files but `except` (paths): how many, and their texts' characters together. */
+  fileTotals(id: number, except: readonly string[] = []): { files: number; chars: number } {
+    const [r] = this.#sql(
+      `SELECT count(*) AS n, coalesce(sum(length(text)), 0) AS chars FROM files WHERE run = ? AND path NOT IN (SELECT value FROM json_each(?))`,
+      id,
+      JSON.stringify(except),
+    );
     return { files: Number(r!.n), chars: Number(r!.chars) };
   }
 
-  addFiles(id: number, files: readonly File[]): void {
+  /** Adds or replaces files of the run, and removes the paths in `removed`. */
+  putFiles(id: number, files: readonly File[], removed: readonly string[] = []): void {
+    if (removed.length) this.#sql(`DELETE FROM files WHERE run = ? AND path IN (SELECT value FROM json_each(?))`, id, JSON.stringify(removed));
     for (const f of files) {
       this.#sql(`INSERT OR REPLACE INTO files (run, path, size, lines, text, skipped) VALUES (?, ?, ?, ?, ?, ?)`, id, f.path, f.size, f.lines, f.text ?? null, f.skipped ?? null);
     }
