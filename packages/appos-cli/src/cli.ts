@@ -133,8 +133,9 @@ Read (and the board's own commands below: its tasks, a task, its log, presence, 
                                    notes as they are now. --edit-section: one section's lines (a new heading goes at the
                                    end; empty: out). Their owner's Update arrives as session.doc.asked on board stream.
   board session attach|detach <KEY>… [--session <id>]
-                                   Tasks into the session or out of it. board add attaches what it files while one
-                                   session is open, or to the one --session names (--no-session: none).
+                                   Tasks into the session or out of it. board add puts what it files in the one
+                                   --session names, else in your owner's current session: the one he wrote in last,
+                                   if within the hour (none: no session). --no-session: none. A task can be in several.
   board session wrap [--session <id>]
                                    Start the close: the rounds follow in its thread (a digest, then each loose end).
   board session reopen [--session <id>]
@@ -793,27 +794,24 @@ function sessionClient(): WorkspaceClient {
 }
 
 /**
- * A task just filed, into its session (session.ts): what an agent files while its owner is in one belongs to it: the one
- * `named` (board add --session), else the one open. Several open and none named (AUI-417): none, and it says how. No
- * workspace here, no session open, or the workspace can't be reached: the task is filed all the same.
+ * A task just filed, into its session (session.ts): the one `named` (board add --session), else its owner's current
+ * session, the one he wrote in last within the hour (the workspace's session.join, AUI-722). None lately: it joins none.
+ * No workspace here, or one that can't be reached: the task is filed all the same.
  */
 async function attachToSession(io: Out, key: string, named?: string): Promise<void> {
   const entry = personalInbox();
   if (!entry) return;
   try {
     const client = new WorkspaceClient(entry, identityOf());
-    const view = await client.session(named);
-    const session = view.session;
-    if (!named && view.open && view.open.length > 1) {
-      io.err(`${key} is in no session: ${view.open.length} are open (${view.open.map((s) => s.id).join(", ")}). board session attach ${key} --session <id> puts it in one.`);
+    if (!named) {
+      const r = await client.sessionCommand("session.join", { keys: [key] });
+      if (r.session) io.err(`${key} is in your owner's current session ${sessionName(r.session)} (board session detach ${key} --session ${r.session.id} takes it out).`);
       return;
     }
-    if (!session || session.state === "ended") {
-      if (named) io.err(`${key} is in no session: ${named} has ended.`);
-      return;
-    }
-    await client.sessionCommand("session.attach", { keys: [key], ...(named && { session: named }) });
-    io.err(`${key} is attached to the session ${sessionName(session)} (board session detach ${key}${named ? ` --session ${named}` : ""} takes it out).`);
+    const session = (await client.session(named)).session;
+    if (!session || session.state === "ended") return void io.err(`${key} is in no session: ${named} has ended.`);
+    await client.sessionCommand("session.attach", { keys: [key], session: named });
+    io.err(`${key} is attached to the session ${sessionName(session)} (board session detach ${key} --session ${named} takes it out).`);
   } catch {
     // An older workspace (no sessions) or none reachable: nothing to attach to.
   }

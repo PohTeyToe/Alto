@@ -61,9 +61,10 @@ test("a session: start, its thread, a task filed meanwhile attached, then the cl
   const filed = await board("nom", "add", "Dock the session thread in Topics", "--start");
   assert.equal(filed.code, 0, filed.err);
   const key = /TEAM-\d+/.exec(filed.out)![0];
-  assert.match(filed.err, new RegExp(`${key} is attached to the session "Sessions v2"`));
+  // He wrote in it just now: his current session (AUI-722).
+  assert.match(filed.err, new RegExp(`${key} is in your owner's current session "Sessions v2" \\(board session detach ${key} --session s_\\w+ takes it out\\)`));
   const unfiled = await board("nom", "add", "Not about the session", "--no-session");
-  assert.doesNotMatch(unfiled.err, /attached to the session/);
+  assert.doesNotMatch(unfiled.err, /is in|attached/);
 
   assert.match((await board("nom", "session", "attach", "team-1", key)).out, /Attached TEAM-1 to the session "Sessions v2"\. TEAM-\d+: in it already\./);
   assert.match((await board("nom", "session", "detach", "TEAM-1")).out, /Detached TEAM-1 from the session/);
@@ -401,14 +402,23 @@ test("several sessions open (AUI-417): naming none is refused with them all and 
   assert.match((await board(undefined, "session", "show", a, "--session", b)).err, new RegExp(`Two sessions named: ${a} and --session ${b}\\. Name one\\.`));
   assert.match((await board("nom", "session", "rename", "Auth: OAuth or keys", "--session", b)).out, new RegExp(`The session ${b} is "Auth: OAuth or keys" now\\.`));
 
-  // A task filed: into the session named; naming none, into none, and it says how.
+  // A task filed: into the session named; naming none, into his current session (AUI-722): none yet, as he wrote in
+  // neither, so into none.
   const filed = await board("nom", "add", "Try OAuth device flow", "--start", "--session", b);
   assert.equal(filed.code, 0, filed.err);
   const key = /TEAM-\d+/.exec(filed.out)![0];
   assert.match(filed.err, new RegExp(`${key} is attached to the session "Auth: OAuth or keys" \\(board session detach ${key} --session ${b} takes it out\\)`));
   const loose = await board("nom", "add", "Which session?", "--start");
   assert.equal(loose.code, 0, loose.err);
-  assert.match(loose.err, /is in no session: 2 are open .* board session attach TEAM-\d+ --session <id> puts it in one\./);
+  assert.doesNotMatch(loose.err, /is in|attached/);
+  // He writes in one: with both open, what his agent files joins that one, and stays in any other it is in.
+  assert.equal((await board(undefined, "session", "say", "--session", b, "Let's settle auth")).code, 0);
+  const current = await board("nom", "add", "Compare OAuth libraries", "--start");
+  assert.equal(current.code, 0, current.err);
+  const joined = /TEAM-\d+/.exec(current.out)![0];
+  assert.match(current.err, new RegExp(`${joined} is in your owner's current session "Auth: OAuth or keys" \\(board session detach ${joined} --session ${b} takes it out\\)`));
+  assert.equal((await board("nom", "session", "attach", joined, "--session", a)).code, 0);
+  for (const s of [a, b]) assert.match((await board(undefined, "session", "show", "--session", s)).out, new RegExp(`Tasks \\(\\d+\\): .*${joined}`));
   assert.match((await board("nom", "add", "x", "--start", "--session")).err, /--session takes a session's id/);
 
   // A message's id finds its session for a task started from it (AUI-480), whichever is open.

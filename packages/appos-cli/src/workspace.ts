@@ -34,7 +34,7 @@ export class WorkspaceClient extends BoardClient {
     return this.request<SessionView>("GET", q ? `session?${q}` : "session");
   };
   sessions = () => this.request<{ sessions: Session[] }>("GET", "sessions");
-  sessionCommand = (command: `session.${"start" | "say" | "attach" | "detach" | "wrap" | "reopen" | "end" | "started" | "take" | "rename" | "redact" | "doc"}`, args: Record<string, unknown>) => this.request<SessionCommandResult>("POST", "commands", { command, args });
+  sessionCommand = (command: `session.${"start" | "say" | "attach" | "join" | "detach" | "wrap" | "reopen" | "end" | "started" | "take" | "rename" | "redact" | "doc"}`, args: Record<string, unknown>) => this.request<SessionCommandResult>("POST", "commands", { command, args });
 }
 
 /**
