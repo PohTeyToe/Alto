@@ -23,15 +23,26 @@
 //
 // The run started from its first commit, so for a run from an empty repository these files are its whole diff.
 // Nothing here trusts the repository: git runs with the repository's own hooks and fsmonitor turned off.
+//
+// What a .gitignore would leave out is never read, staged or committed: the run's own .gitignore files, and under them
+// IGNORED, the dependencies, build output and caches an agent makes without always ignoring them. IGNORED is git's
+// excludes file, the lowest of its ignore rules, so a run's .gitignore can take a path back (`!dist`). A path the agent
+// committed itself that these rules ignore is left out too. Nothing says so: it isn't part of what the agent built.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync } from "node:fs";
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const IGNORED = ["node_modules/", ".pnpm-store/", "dist/", "build/", ".next/", ".turbo/", ".cache/", ".venv/", "__pycache__/", "target/", "*.log", ".DS_Store"];
+const excludes = join(mkdtempSync(join(tmpdir(), "bakeoff-")), "ignore");
+writeFileSync(excludes, `${IGNORED.join("\n")}\n`);
 
 const { final, traceDir = "/trace", ...limits } = JSON.parse(process.argv[1]);
 const input = JSON.parse(readFileSync(0, "utf8") || "{}");
 const known = new Map(Object.entries(input.tree ?? {}));
 const git = (args, options = {}) =>
-  execFileSync("git", ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", ...args], {
+  execFileSync("git", ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", `core.excludesFile=${excludes}`, ...args], {
     maxBuffer: 1 << 30,
     ...options,
   });
@@ -60,10 +71,21 @@ const files = [];
 const now = new Map();
 let more = 0;
 let chars = 0;
-for (const entry of git(["ls-tree", "-r", "-z", "--long", tree], { encoding: "utf8" }).split("\0").filter(Boolean)) {
-  const [meta, path] = [entry.slice(0, entry.indexOf("\t")), entry.slice(entry.indexOf("\t") + 1)];
+const listed = git(["ls-tree", "-r", "-z", "--long", tree], { encoding: "utf8" })
+  .split("\0")
+  .filter(Boolean)
+  .map((entry) => [entry.slice(0, entry.indexOf("\t")), entry.slice(entry.indexOf("\t") + 1)]);
+// What the agent committed that the ignore rules leave out (check-ignore answers 1 when that's nothing).
+let ignored = "";
+try {
+  ignored = git(["check-ignore", "--no-index", "-z", "--stdin"], { input: listed.map(([, path]) => `${path}\0`).join(""), encoding: "utf8" });
+} catch (error) {
+  if (error.status !== 1) throw error;
+}
+const left = new Set(ignored.split("\0").filter(Boolean));
+for (const [meta, path] of listed) {
   const [, type, oid, sizeText] = meta.split(/\s+/);
-  if (type !== "blob") continue; // a submodule
+  if (type !== "blob" || left.has(path)) continue; // a submodule, or ignored
   if (now.size >= limits.files) {
     more++;
     continue;

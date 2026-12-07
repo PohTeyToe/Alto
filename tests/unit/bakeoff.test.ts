@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
@@ -502,6 +502,39 @@ describe("Bakeoff's runner", () => {
     await sendFiles({ call: async (_name, args) => void sent.push(args) as never }, 7, big, ["gone"], (t) => t.replaceAll("secret", "[T]"));
     expect(sent.map((a) => [(a.files as { path: string }[]).map((f) => f.path), a.removed])).toEqual([[["big0"], ["gone"]], [["big1"], undefined], [["big2"], undefined]]);
     expect((sent[0]!.files as { text: string }[])[0]!.text.startsWith("[T]")).toBe(true);
+  });
+
+  it("leaves out what a .gitignore would, its own or Bakeoff's for dependencies and build output, even when the agent commits it", () => {
+    const repoDir = mkdtempSync(join(tmpdir(), "bakeoff-ignore-"));
+    cleanups.push(() => rmSync(repoDir, { recursive: true, force: true }));
+    const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repoDir, encoding: "utf8" });
+    git("init", "-q");
+    git("commit", "-q", "--allow-empty", "-m", "Empty start");
+    const collect = readFileSync(join(repo, "apps/bakeoff/runner/collect.mjs"), "utf8");
+    const read = (final: boolean) =>
+      JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", collect, JSON.stringify({ files: 2000, fileText: 512 * 1024, runText: 6 << 20, final })], { cwd: repoDir, input: "{}", encoding: "utf8" })) as Built;
+    const write = (path: string, text = "x\n") => {
+      mkdirSync(join(repoDir, dirname(path)), { recursive: true });
+      writeFileSync(join(repoDir, path), text);
+    };
+
+    // An npm install with no .gitignore: only the agent's own files.
+    for (const path of ["package.json", "src/app.ts", "node_modules/react/index.js", "web/node_modules/x/y.js", "dist/app.js", "npm-debug.log", "py/__pycache__/m.pyc", ".DS_Store"]) write(path);
+    expect(read(false).files.map((f) => f.path)).toEqual(["package.json", "src/app.ts"]);
+    expect(read(false).more).toBe(0);
+
+    // The run's own .gitignore adds to it, and can take a path back.
+    write(".gitignore", "secret.txt\n!dist/\n");
+    write("secret.txt");
+    expect(read(false).files.map((f) => f.path)).toEqual([".gitignore", "dist/app.js", "package.json", "src/app.ts"]);
+
+    // What the agent commits past the rules stays out, and the runner commits none of it.
+    git("add", "-f", "node_modules", "secret.txt");
+    git("commit", "-q", "-m", "Commit deps");
+    const last = read(true);
+    expect(Object.keys(last.tree)).toEqual([".gitignore", "dist/app.js", "package.json", "src/app.ts"]);
+    expect(git("show", "--name-only", "--format=", "HEAD")).not.toContain("node_modules/react");
+    expect(git("ls-files")).not.toContain("web/node_modules");
   });
 
   it("reads the trace as it grows: whole lines of a log while the agent works, any other file whole when it changes, no links or databases", async () => {
