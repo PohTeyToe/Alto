@@ -1362,7 +1362,7 @@ export const appos = {
   share,
   /** appOS's Share sheet for a LiveWorker: openShare(id). */
   openShare,
-  /** Hears when the person's access to a LiveWorker changed: onAccess(({ LiveWorker, role }) => …). */
+  /** Hears when the person's access to a LiveWorker changed: onAccess(({ actor, role }) => …). */
   onAccess,
   /** { version, previousVersion }: previousVersion only on the first launch after an update. */
   ready,
@@ -1406,9 +1406,10 @@ export const appos = {
   },
   /**
    * The data a file link opened this app with (/a/<did>/<name>#d=<data>),
-   * the first time it is asked: base64url text in the app's own format. The
-   * file is local and the link reopens it, so fill the file only when it is
-   * new. It came from a link: treat it as untrusted input.
+   * the first time it is asked: the link's <data> as it is, base64url, for
+   * the app to decode into its own format. The file is local and the link
+   * reopens it, so fill the file only when it is new. It came from a link:
+   * treat it as untrusted input.
    */
   launchData() {
     const d = launchedData;
