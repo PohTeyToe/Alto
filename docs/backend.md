@@ -325,10 +325,20 @@ Rules:
   a `Cookie` header is refused (403 `browser`): a page can't turn the
   person's session into a CLI token. AppEntry refuses a `via: "cli"` token
   on any request with an `Origin` or `Sec-Fetch-Site`.
-- A CLI has no bundle, so it sends no build headers. The build the LiveWorker
-  runs serves it. It can't make a LiveWorker (`bundle-unknown`) or start one
-  that never ran (409 `not-started`: open the file in appOS once), and it
-  never upgrades one.
+- A CLI makes a LiveWorker with `POST
+  <dashboard>/api/cloud/cli/app/<DID>/actors/<Class>` (add `?home` for the
+  person's home file) and `x-appos-client-hash` set to a build the cloud
+  holds (else 409 `bundle-unknown`). The new file runs that build at once,
+  as a page's does.
+- Its other calls carry no build headers. The build the LiveWorker runs
+  serves them, and they never upgrade it. A LiveWorker that never ran
+  answers them 409 `not-started`; a request with `x-appos-client-version`
+  and `x-appos-client-hash` of a build the cloud holds starts it.
+- A CLI can't upload a build. `POST /api/cloud/bundles/<DID>` takes only
+  the signed-in page's own requests. An App Store app's signed build goes
+  up with `POST /api/cloud/store/<DID>`. Any other app's build reaches the
+  cloud only from appOS, the first time the open app asks for its cloud
+  ("Deploying").
 - The CLI is its user: same roles, same limits. In the cloud nothing marks a
   request as "an agent" for the platform beyond `via`; an app may read its own
   headers for that. On a personal host the CLI's sign-in is an agent's, for one
@@ -921,7 +931,7 @@ update. Keep local data versioned: an IndexedDB `version` with
 
 **Backend: each instance runs one version and decides on upgrades itself.**
 
-- The first client's build starts the instance.
+- The build the instance was made with starts it.
 - Every request carries the client's version, build and hash
   (`x-appos-client-version`, percent-encoded; `x-appos-client-build`;
   `x-appos-client-hash`). Clients of any build connect; an older or equal

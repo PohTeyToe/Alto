@@ -59,13 +59,14 @@ test.describe("CLI sign-in", () => {
     const cli = await Cli.as(sub, app.did, { name: "Alice CLI" });
     expect((await cli.json("/whoami")).body).toEqual({ user: sub, app: app.did });
 
-    // A CLI has no bundle: it can't start a LiveWorker or make one.
-    const early = await cli.json(`${liveWorker}/x`);
-    expect(early.status).toBe(409);
-    expect(early.body.error).toBe("not-started");
+    // A file starts on the build that made it: the running build serves the CLI as that person, before the page calls it.
+    expect((await cli.json(`${liveWorker}/x`)).body).toEqual({ path: "/x", note: null, user: sub });
+    // A CLI makes one with the hash of a build the cloud holds, and calls it at once.
     expect((await cli.json("/actors/Probe", { method: "POST" })).body.error).toBe("bundle-unknown");
+    const made = await cli.json("/actors/Probe", { method: "POST", headers: { "x-appos-client-hash": app.hash } });
+    expect(made.status).toBe(201);
+    expect((await cli.json(`/actor/${made.body.id}/x`)).body).toEqual({ path: "/x", note: null, user: sub });
 
-    // Once it runs (the person opened it in appOS), the running build serves the CLI as that person.
     expect((await frame.fetch(`${liveWorker}/`, { method: "POST", body: "from the app" })).status).toBe(200);
     expect((await cli.json(`${liveWorker}/x`)).body).toEqual({ path: "/x", note: "from the app", user: sub });
     expect((await cli.fetch(`${liveWorker}/`, { method: "POST", body: "from the cli" })).status).toBe(200);

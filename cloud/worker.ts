@@ -1535,10 +1535,16 @@ export class AppRunner extends DurableObject<Env> {
     if (!meta) {
       // Only appos.liveWorkers.create() makes a LiveWorker; any other path to one that doesn't exist finds nothing.
       if (target.call !== "_create") return fail("no-actor", "This live file does not exist.", 404);
-      const ok = await this.#store(call.app).claimLiveWorker(target.className, target.name, user);
+      // It starts on the build that made it, as on a personal host, so a CLI that made it can call it at once.
+      const store = this.#store(call.app);
+      const record: Deployed | null = call.client.hash ? await store.get(call.client.hash) : null;
+      if (!record) return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash: call.client.hash ?? "" });
+      const ok = await store.claimLiveWorker(target.className, target.name, user);
       if (!ok) return fail("quota", `You can own at most ${LIMITS.liveWorkersPerUser} live files in this app.`, 429);
       meta = { app: call.app, className: target.className, name: target.name, owner: user, created: Date.now() };
       this.#kv.put("meta", meta);
+      this.#kv.put("running", record);
+      log("instance-started", { app: call.app, version: record.version });
     }
     if (meta.app !== call.app || meta.className !== target.className) return fail("bad-call", "LiveWorker mismatch.", 400);
     const isOwner = meta.owner === user;
@@ -1825,7 +1831,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * Decides which backend version serves this client (docs/backend.md,
-   * "Versions"): the first client's bundle starts the instance; a newer
+   * "Versions"): the build that made the instance runs it (one that never ran starts on the first client's); a newer
    * client upgrades it only if the running version's own feed lists that
    * version, or the owner approves (a user's own instance: implicitly).
    */

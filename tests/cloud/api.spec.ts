@@ -207,7 +207,6 @@ test.describe("versions and upgrades", () => {
   async function owned(v1: Awaited<ReturnType<typeof makeApp>>, version = "1.0.0", build?: number) {
     const alice = await Frame.open(await Shell.as("alice"), v1, version, build);
     const a = await alice.liveWorker();
-    await alice.json(`${a}/`); // The owner's build starts it.
     return { alice, a, key: (await alice.json(`${a}/_invite`)).body.key as string };
   }
 
@@ -763,7 +762,7 @@ test.describe("store-only feeds", () => {
     const aliceShell = await Shell.as(`board-owner-${uniq()}`);
     const alice = await Frame.open(aliceShell, old, previous!.version, previous!.build);
     const a = await alice.liveWorker("Board");
-    expect((await alice.json(`${a}/`)).body?.error).not.toBe("upgrade-pending"); // The owner's build starts it.
+    expect((await alice.json(`${a}/`)).body?.error).not.toBe("upgrade-pending"); // Her own previous build serves her.
     const key = (await alice.json(`${a}/_invite`)).body.key as string;
     // Bob's client runs the newest build, which he never uploads: the cloud reads the feed and the bundle itself.
     const bobShell = await Shell.as(`board-member-${uniq()}`);

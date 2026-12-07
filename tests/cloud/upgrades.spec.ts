@@ -22,7 +22,7 @@ async function published(signer: Signer, did: string, build: number, appos?: Rec
   return { ...app, build, src, entry: { version: `0.0.${build}`, build, src } };
 }
 
-/** An app with a DID document naming `feed`, an owner's LiveWorker started on build `start`, and the owner's CLI. */
+/** An app with a DID document naming `feed`, an owner's LiveWorker made on build `start`, and the owner's CLI. */
 async function setup(start = 1, keys?: Signer[], appos?: Record<string, unknown>) {
   const signer = keys?.[0] ?? (await newSigner());
   const did = WEB();
@@ -32,8 +32,7 @@ async function setup(start = 1, keys?: Signer[], appos?: Record<string, unknown>
   const sub = `owner-${uniq()}`;
   const shell = await Shell.as(sub);
   const owner = await Frame.open(shell, first, `0.0.${start}`, start);
-  const a = await owner.liveWorker();
-  await owner.json(`${a}/`); // The owner's build starts it.
+  const a = await owner.liveWorker(); // It runs build `start` from here.
   const cli = await Cli.as(sub, did);
   const running = async () => (await owner.json(`${a}/_info`)).body.running as { version: string; build: number; hash: string };
   const cliVersion = async () => (await cli.json(`${a}/_rpc`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ method: "version" }) })).body;
@@ -254,7 +253,7 @@ test.describe("cloud LiveWorkers follow their feed", () => {
     const old = { did: BOARD, swbn: new Uint8Array(readFileSync(new URL(previous!.src, dir))), hash: previous!.hash };
     const owner = await Frame.open(await Shell.as(sub), old, previous!.version, previous!.build);
     const a = await owner.liveWorker("Board");
-    await owner.json(`${a}/`);
+    // `_info` reads never check the feed, so the CLI's request is the first that does.
     expect((await owner.json(`${a}/_info`)).body.running.build).toBe(previous!.build);
     const cli = await Cli.as(sub, BOARD);
     const info = await cli.json(`${a}/api/board/info`);

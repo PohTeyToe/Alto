@@ -191,7 +191,8 @@ nothing.
     `Authorization: Bearer <app token>`;
   - never from a browser: a request with `Origin`, `Sec-Fetch-Site` or (on the token route) `Cookie` is
     refused with 403 `browser`.
-  - A CLI can't make a LiveWorker or start one that never ran (409 `not-started`).
+  - A CLI makes a LiveWorker with `x-appos-client-hash` of a build the host holds (else 409 `bundle-unknown`).
+    It runs that build from the start, so the CLI can call it at once.
 - **Errors** are `{ error, message }` with these codes on every host: `signed-out`, `bad-token`,
   `wrong-origin`, `browser`, `not-member`, `no-actor`, `not-started`, `bundle-unknown`, `storage-full`,
   `too-big`, `rate-limited`, `no-mcp`; and on a personal host `wrong-app`.

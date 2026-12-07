@@ -137,7 +137,6 @@ const getAs = (url: string, access?: string) => fetch(url, { headers: access ? {
 test("GET …/agent says where a file's MCP server is; an app that doesn't declare appos.mcp has none", async () => {
   test.setTimeout(60_000);
   const declared = await ownedFile({ mcp: true }, backend);
-  // Its first call starts it (an agent never starts a file).
   expect((await declared.owner.rpc(declared.liveWorker, "setNote", "declared")).status).toBe(200);
   const signedOut = await getAs(`${declared.address}/agent`);
   expect(signedOut.status).toBe(401);
