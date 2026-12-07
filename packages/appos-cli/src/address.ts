@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/address.ts at a872824c13a92e3083041f76f5e49be9ef044084: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/address.ts at f1106e8023b15f13605b1bee10ba3d4ddd0d4ffd: change it there, then pnpm sync:board.
 /**
  * A board by its file's address (AUI-432). appOS gives every file one: its owner's handle, its folders and its name on
  * the host's origin, `https://appos.assistant-ui.workers.dev/simon/Work/Team.board` (the extension is optional; appOS

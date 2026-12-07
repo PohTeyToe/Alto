@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/hooks.ts at a872824c13a92e3083041f76f5e49be9ef044084: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/hooks.ts at f1106e8023b15f13605b1bee10ba3d4ddd0d4ffd: change it there, then pnpm sync:board.
 /**
  * `board hook <Event>`: what the Claude Code, Codex and Antigravity plugins' hooks call, with the hook's JSON on stdin. One call per
  * hook. A hook never fails its harness: every error is swallowed and the exit code is 0, with two deliberate exceptions:
@@ -64,7 +64,7 @@ import { antigravityHearing, antigravityOutput, boardHookOf, type AgyHookInput }
 import { agentMeta, agentTranscript, waitingOn } from "./background.ts";
 import { configDir, dropSessionState, position, saveCwdSession, saveSessionState, sessionState, type SessionState } from "./config.ts";
 import { connectStart, joinListening, joinReminder } from "./connect.ts";
-import { dropPlugin, joinSkill, joinedOf, markJoined, namedByEnv, namedFor, pluginMonitor, pluginOf, pruneMarks, saveNamed, savePlugin } from "./join.ts";
+import { autoJoin, dropPlugin, joinSkill, joinedOf, markJoined, namedByEnv, namedFor, pluginMonitor, pluginOf, pruneMarks, saveNamed, savePlugin } from "./join.ts";
 import { appos } from "./edition.ts";
 import { envHarness, envSession } from "./identity.ts";
 import { INBOX_LANE, inboxClient } from "./inbox.ts";
@@ -612,8 +612,9 @@ export async function register(session: string, state: HookState | undefined, bo
   saveSessionState(session, { ...was, agent: first.id, name: first.name, kind: first.kind, harness, ...(first.bosun && { bosun: true as const }), ...(look && { icon: look.icon, color: look.color }), ...(launch && { launch }), lastBeatAt: late ? 0 : Date.now(), waiting: false, wake, boards: tried, ...(hooks && { prompts: hooks }) } as HookState);
   // Its MCP server may start without the session in its environment (Codex): it finds the session by its cwd.
   saveCwdSession(cwd, session);
-  // A session on a board has joined (join.ts, AUI-489): its hooks act for it from now on, and at its resumes too.
-  markJoined(session);
+  // A session on a board has joined (join.ts, AUI-489): its hooks act for it from now on, at its resumes too, by
+  // itself while its reason holds, or for good when it joined by choice (`board connect`, `board codex`; AUI-767).
+  markJoined(session, autoJoin(options.env ?? process.env, cwd) ?? "choice");
   // Its start: the guide once and the session on each board, as the boards serve it, or the CLI's own copy of the guide.
   return (options.start ?? startOf)(registered.map((r) => r.served));
 }

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at a872824c13a92e3083041f76f5e49be9ef044084: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at f1106e8023b15f13605b1bee10ba3d4ddd0d4ffd: change it there, then pnpm sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -1929,7 +1929,7 @@ async function connecting(io: Out, args: Args, human: boolean, fromSkill: boolea
   // BOARD_STREAM_FOR: a shorter window than the Monitor's, for a trial that wants to see the stream re-armed.
   const forText = process.env.BOARD_STREAM_FOR && durationMs(process.env.BOARD_STREAM_FOR) ? process.env.BOARD_STREAM_FOR : undefined;
   // It joins (AUI-489): the plugin's hooks act for it from now on, and its monitor follows the board once it runs.
-  markJoined(session);
+  markJoined(session, "choice");
   // The skill after `board connect` (it said to invoke it): on the board already, so one line instead of its start again.
   const again = fromSkill && !!state && !state.leftAt && boardsHere.every((b) => (state as { boards?: string[] }).boards?.includes(b.prefix));
   const start = await register(session, state, boardsHere, process.cwd(), harness, { wake, env: process.env, start: (served) => connectStart(served, antigravity ? antigravityHearing(streamAlive([agent, session]), "## Hearing the board (from board connect, the board CLI on this machine)") : listening(harness, already, forText, skill)) });
@@ -1970,7 +1970,7 @@ async function agentCommand(io: Out, args: Args): Promise<void> {
       // Registered again after `board leave`: here again (leftAt goes).
       if (session) saveSessionState(session, { ...previous, leftAt: undefined, agent: agent.id, name: agent.name, kind: agent.kind, harness: agent.harness, ...(agent.bosun && { bosun: true }) });
       // Registered by hand: it has joined (join.ts), so the plugin's hooks act for it.
-      if (session) markJoined(session);
+      if (session) markJoined(session, "choice");
       io.out(has(args, "json") ? JSON.stringify({ ok: true, board: board.prefix, agent }) : `Registered on ${board.prefix} as ${agent.name} (${agent.kind} agent ${agent.id}${agent.bosun ? ", gets Bosun events" : ""}).`);
     }
     if (named) saveNamed(process.cwd(), { id: named, name: flag(args, "name") ?? named, ...(has(args, "bosun") && { bosun: true as const }) });

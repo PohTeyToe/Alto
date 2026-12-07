@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/join.ts at a872824c13a92e3083041f76f5e49be9ef044084: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/join.ts at f1106e8023b15f13605b1bee10ba3d4ddd0d4ffd: change it there, then pnpm sync:board.
 /**
  * A session with the board plugin is dormant until it joins (AUI-489; Simon: "install the plugin but have sessions be
  * dormant unless some sort of activation command runs"). With the plugin on for every session (scripts/install.sh turns
@@ -6,14 +6,20 @@
  * run and beat for no agent (hooks.ts pluginHook), and its monitor brings no events (the installed plugin's starts only
  * with the `board:connect` skill; an older copy's waits quietly, cli.ts `board stream`).
  *
- * A session joins, and stays joined across its resumes until `board leave`, when:
- * - it runs `board connect`, or its owner types /board:connect (the plugin's skill, which runs `board connect
- *   --monitor` and starts the plugin's monitor): `joined/<session>.json` in the CLI's own config directory, keyed by
- *   the harness's session id;
- * - it registers on a board at all (hooks.ts register: `board codex`, `board agent register`), which marks it the same;
- * - or it joins by itself (autoJoin): started by `board agent` (BOARD_LAUNCH), told so by its environment
- *   (BOARD_JOIN=on, as nom), or started in a folder a standing agent registered (`named.json`);
- * - and a session registered here already (its state, from before this rule) stays as it was.
+ * A session joins:
+ * - by choice: it runs `board connect`, its owner types /board:connect (the plugin's skill, which runs `board connect
+ *   --monitor` and starts the plugin's monitor), or it registers by a command of its own (`board agent register`,
+ *   `board codex`, `board antigravity listen`: hooks.ts register). It stays joined across its resumes until
+ *   `board leave`;
+ * - or by itself (autoJoin): started by `board agent` (BOARD_LAUNCH), told so by its environment (BOARD_JOIN=on, as
+ *   nom), or started in a folder a standing agent registered (`named.json`). Each hook asks again, and once no reason
+ *   holds the session is dormant (AUI-767): a join is never kept past the reason it had.
+ * `joined/<session>.json` in the CLI's own config directory, keyed by the harness's session id, marks a session that
+ * joined, and `by` says why: "choice", or autoJoin's reason.
+ *
+ * Joined before marks said why (AUI-767): a mark without `by`, or a registration from before marks (its state, AUI-489).
+ * BOARD_AGENT alone joined a session by itself then, so in a session that has it such a join is taken for that one and
+ * is gone; anywhere else it was a choice, and stays.
  *
  * BOARD_AGENT says only whose identity the session's commands act as, never that it joins (AUI-767): a session agent
  * harness-launcher runs answers in its one session under its own name, and must not join every attached board.
@@ -75,22 +81,30 @@ export function autoJoin(env: NodeJS.ProcessEnv, cwd: string): "appos" | "launch
   return undefined;
 }
 
-/** This session joined: `board connect`, the skill, or a registration. Kept across its resumes, until `board leave`. */
-export const markJoined = (session: string) => writeJson(joinedFile(session), { at: Date.now() });
+/** Why a session joined: by choice (`board connect`, the skill, a register command of its own), or autoJoin's reason. */
+export type JoinedBy = "choice" | NonNullable<ReturnType<typeof autoJoin>>;
+type Mark = { at: number; by?: JoinedBy };
+
+/** This session joined, and why. A choice stays until `board leave`: joining by itself later never replaces it. */
+export function markJoined(session: string, by: JoinedBy): void {
+  if (by !== "choice" && readJson<Mark | undefined>(joinedFile(session), undefined)?.by === "choice") return;
+  writeJson(joinedFile(session), { at: Date.now(), by } satisfies Mark);
+}
 export const dropJoined = (session: string) => rmSync(joinedFile(session), { force: true });
 
 /**
- * Whether the session is on the board (undefined: dormant), and why: it joined (`board connect`, the skill, a
- * registration), it joins by itself (autoJoin), or it registered here already and hasn't said goodbye.
+ * Whether the session is on the board (undefined: dormant), and why: it joined by choice, it joins by itself (autoJoin,
+ * asked at each hook), or it joined before marks said why and BOARD_AGENT couldn't have been the reason.
  */
 export function joinedOf(session: string, env: NodeJS.ProcessEnv, cwd: string): "joined" | "appos" | "launch" | "env" | "folder" | "registered" | undefined {
   if (appos() && boardCliSession(env, cwd)) return undefined;
-  try {
-    statSync(joinedFile(session));
-    return "joined";
-  } catch {}
+  const mark = readJson<Mark | undefined>(joinedFile(session), undefined);
+  if (mark?.by === "choice") return "joined";
   const auto = autoJoin(env, cwd);
   if (auto) return auto;
+  // It joined by itself and that reason is gone, or it joined before marks said why, where BOARD_AGENT joined it.
+  if (mark?.by || env.BOARD_AGENT) return undefined;
+  if (mark) return "joined";
   const state = sessionState(session);
   return state && !state.leftAt ? "registered" : undefined;
 }

@@ -81,7 +81,7 @@ test("every session follows the attached files, but one the Board CLI runs: a na
   assert.equal(joinedOf("s-launched", { BOARD_LAUNCH: "l1", APPOS_LAUNCH: "1" }, cwd), "appos", "appos agent's own launch");
   for (const env of [{ BOARD_AGENT: "nom" }, { BOARD_LAUNCH: "l1" }]) {
     assert.equal(boardCliSession(env, cwd), true);
-    markJoined("s-named");
+    markJoined("s-named", "choice");
     assert.equal(joinedOf("s-named", env, cwd), undefined, "not even a session marked joined");
   }
 });
