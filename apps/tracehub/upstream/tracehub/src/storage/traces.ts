@@ -1,4 +1,4 @@
-// A copy of assistant-ui/tracehub tracehub/src/storage/traces.ts at f672f8409e705d7f0d9f88c6a874ce525a8e83b0: change it there, then pnpm tracehub:sync.
+// A copy of assistant-ui/tracehub tracehub/src/storage/traces.ts at 4be5677064a68aa5585bcb4e0f47f839a73616ab: change it there, then pnpm tracehub:sync.
 import { readJson, listKeys } from "./bucket.js";
 import type { Agent } from "../../../src/protocol/sessionRef.js";
 import {

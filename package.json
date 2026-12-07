@@ -49,6 +49,7 @@
     "tracehub:dev": "vite -c apps/tracehub/vite.config.ts",
     "tracehub:publish": "node scripts/app-publish.mjs tracehub",
     "tracehub:sync": "node scripts/tracehub-sync.mjs",
+    "tracehub:cli": "vite build -c apps/tracehub/cli/vite.config.ts",
     "baseline:dev": "vite -c apps/baseline/vite.config.ts",
     "tracelake:dev": "vite -c apps/tracelake/vite.config.ts",
     "tracelake:publish": "node scripts/app-publish.mjs tracelake",

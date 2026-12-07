@@ -84,10 +84,12 @@ test("the CLI's uploads to a TraceHub file show as on tracehub.aui.dev, for peop
   await prompt.getByRole("button", { name: "Allow", exact: true }).click();
   const app = appFrame(page);
   await expect(app.getByText("No traces here yet.")).toBeVisible();
-  // The person's home file, at its address: the host URL `tracehub setup` asks for.
-  const shown = app.getByLabel("Host address");
-  await expect(shown).toHaveText(new RegExp(`^${DASHBOARD}/${sub}/TraceHub`));
-  const address = (await shown.textContent())!;
+  // The line that sets the CLI up with this file as its host, by its address (a self-signed build publishes no CLI,
+  // so the line is the command alone).
+  const shown = app.locator("[data-slot=command-line] code");
+  await expect(shown).toHaveText(new RegExp(`^tracehub setup --host ${DASHBOARD}/${sub}/TraceHub`));
+  const address = (await shown.textContent())!.slice("tracehub setup --host ".length);
+  if (process.env.APPOS_SHOTS) await page.screenshot({ path: `${process.env.APPOS_SHOTS}/tracehub-empty.png` });
 
   // The CLI: appOS's sign-in for this file, then the hosted API's routes at its address.
   const { access } = await connect(shell, address, await clientDoc({ application_type: "native", appos_via: "cli" }, "tracehub CLI"));

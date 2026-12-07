@@ -1,9 +1,10 @@
 // TraceHub's page: one host's repositories, each repository's traces, and a trace read as tracehub.aui.dev shows it
 // (frame.ts). The host is the file's LiveWorker (backend/index.ts); the tracehub CLI uploads to the file's address.
+// The app serves that CLI (manifest appos.cli, cli/vite.config.ts), and the page shows the line that installs it.
 // Drawn with appos-ui, as nomOS and the Board are. Addresses: #/<owner>/<repo> and #/<owner>/<repo>/<trace id>.
 import "./styles.css";
 import { appos, CloudError, type LiveWorker } from "appos-client";
-import { Button, PANEL } from "appos-ui";
+import { Button, CommandLine, PANEL } from "appos-ui";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import type { TraceDocument } from "../upstream/src/protocol/pages";
@@ -46,30 +47,29 @@ async function hostOf(worker: LiveWorker): Promise<HostSummary> {
 const when = (at: string) => new Intl.DateTimeFormat([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(at));
 const nameOf = (people: Person[], id: string) => people.find((p) => p.id === id)?.name ?? "Someone";
 
-function Connect({ address }: { address?: string }) {
+function Connect({ line }: { line?: string | null }) {
+  if (line === undefined) return null;
   return (
     <div className={`${PANEL} my-4 text-meta`}>
       <p className="mb-2 font-medium text-body">Upload traces here from the tracehub CLI</p>
-      <ol className="list-decimal space-y-1 pl-5">
-        <li>
-          Run <code className="font-mono">npx --yes tracehub@latest setup</code>.
-        </li>
-        <li>
-          When it asks for the TraceHub host, give it this file's address{address ? ":" : " (Copy link in Files)."}
-          {address && (
-            <code aria-label="Host address" className="mt-1 block font-mono break-all select-all">
-              {address}
-            </code>
-          )}
-        </li>
-        <li>Allow the CLI in the browser. Your next push uploads the traces of its commits here.</li>
-      </ol>
+      {line ? (
+        <>
+          <p className="mb-2">In a terminal (Node 22 or newer), run</p>
+          <CommandLine line={line} />
+          <p className="mt-2">
+            It installs tracehub in ~/.local/bin and sets it up for this file: sign in to GitHub, allow the CLI in the browser, and keep its Git hooks. Your next push uploads the traces of its commits here.{" "}
+            <code className="font-mono">tracehub upgrade</code> updates it from this app.
+          </p>
+        </>
+      ) : (
+        <p className={MUTED}>This file has no address yet, so the command can't name it.</p>
+      )}
       <p className={`mt-2 ${MUTED}`}>Of the people this file is shared with, those with write access to a repository on GitHub read and upload its traces.</p>
     </div>
   );
 }
 
-function Repos({ host, address }: { host: HostSummary; address?: string }) {
+function Repos({ host, line }: { host: HostSummary; line?: string | null }) {
   return (
     <>
       {host.repos.map((r) => (
@@ -83,7 +83,7 @@ function Repos({ host, address }: { host: HostSummary; address?: string }) {
         </button>
       ))}
       {!host.repos.length && <p className={`pt-6 ${MUTED}`}>No traces here yet.</p>}
-      <Connect {...(address ? { address } : {})} />
+      <Connect line={line} />
     </>
   );
 }
@@ -141,29 +141,26 @@ function Trace({ worker, host, owner, repo, trace }: { worker: LiveWorker; host:
   return html ? <iframe title={`Trace ${trace}`} className="block h-full w-full border-0" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcDoc={html} /> : null;
 }
 
-/** A file's address, not the stand-in (appos:file:…) of a file that has none yet. */
-const real = (address: string | undefined) => (address && /^https?:\/\//.test(address) ? address : undefined);
-
-/** The file's address, the host URL the CLI asks for: its own entry when it is the person's only host, else the one opened last. */
-async function addressOf(): Promise<string | undefined> {
-  try {
-    const mine = await appos.files.list();
-    if (mine.length === 1) return real(mine[0]!.address);
-    return real((await appos.files.recent({ limit: 1 }))[0]?.address);
-  } catch {
-    return undefined;
-  }
+/**
+ * The line that installs the tracehub CLI this app serves and sets it up with this file as its host (the file's
+ * address); a build signed with its own did:key (dev, tests) publishes no CLI, so the command alone. Null while the
+ * file has no address.
+ */
+async function setupLine(worker: LiveWorker): Promise<string | null> {
+  const address = (await worker.info().catch(() => undefined))?.address;
+  if (!address) return null;
+  return (await appos.cliLine("tracehub", ["setup", "--host", address])) ?? `tracehub setup --host ${address}`;
 }
 
 function Host({ worker }: { worker: LiveWorker }) {
   usePlace();
   const { owner, repo, trace } = place();
   const [host, setHost] = useState<HostSummary>();
-  const [address, setAddress] = useState<string>();
+  const [line, setLine] = useState<string | null>();
   const [problem, setProblem] = useState<string>();
   useEffect(() => {
     hostOf(worker).then(setHost, (e) => setProblem(errorText(e)));
-    void addressOf().then(setAddress);
+    void setupLine(worker).then(setLine);
   }, [worker, owner, repo]);
   return (
     <div className="flex h-dvh flex-col text-body">
@@ -197,7 +194,7 @@ function Host({ worker }: { worker: LiveWorker }) {
         </main>
       ) : (
         <main className="mx-auto w-full max-w-3xl flex-1 overflow-auto px-gutter">
-          {owner && repo ? <Traces worker={worker} host={host} owner={owner} repo={repo} /> : <Repos host={host} {...(address ? { address } : {})} />}
+          {owner && repo ? <Traces worker={worker} host={host} owner={owner} repo={repo} /> : <Repos host={host} line={line} />}
         </main>
       )}
     </div>

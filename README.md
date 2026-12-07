@@ -501,13 +501,19 @@ reads at the file's address with the hosted API's own routes (`backend/index.ts`
   GitHub (`backend/access.ts`), asked as each caller through appOS's GitHub (`appos.github` in the manifest), among
   the people the file is shared with; only who uploaded a session replaces or retracts it. The page has appOS connect
   GitHub and ask for it once. Without a GitHub App there are no pull request pages, checks or attached context.
+- **The CLI:** the app serves the tracehub CLI (`appos.cli`, docs/appos-cli.md "An app's own CLI") at
+  `https://appos.assistant-ui.workers.dev/apps/tracehub/tracehub.mjs`, and the page shows the line that installs it
+  and runs `tracehub setup --host <the file's address>`. `cli/vite.config.ts` builds it into one file from
+  assistant-ui/tracehub's src/ at the commit `upstream/` is copied from (it needs that checkout, `TRACEHUB_REPO`,
+  default `~/code/tracehub`), with `TRACEHUB_BUNDLE` naming its version and that URL: its Git hooks run the file, and
+  `tracehub upgrade` downloads it again from the app, never from npm. It keeps the sign-in above (the browser, once).
 - **TraceHub's own code:** the trace format, redaction, storage and pages are copies from assistant-ui/tracehub in
   `apps/tracehub/upstream/` (`pnpm tracehub:sync [<commit>]`; change them there). Storage runs on the file's SQLite
   (gzipped, in 1 MB parts) and redacts on write and read as the hosted Worker does. A trace shows in TraceHub's own
   page, rendered here and shown in a sandboxed frame without the app's origin.
 - Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/tracehub/tracehub.swbn`, or Get in the App Store.
   Release: `pnpm tracehub:publish` signs the next build into `public/apps/tracehub/` with
-  `~/.config/appos/keys/appos-tracehub.pem`; commit and push.
+  `~/.config/appos/keys/appos-tracehub.pem`, and builds and publishes the CLI beside it; commit and push.
 - Test: `tests/unit/tracehub-access.test.ts`, `tests/cloud/tracehub-ui.spec.ts` (`APPOS_SHOTS=<dir>` for screenshots).
 
 ## Shared frames
