@@ -85,7 +85,28 @@ export class Bakeoff {
     this.#client = undefined;
   }
 }
-class Refused extends Error {}
+/** The file answered a call with an error: what was sent is at fault, not the connection. */
+export class Refused extends Error {}
+
+type Sent = Omit<Entry, "at">;
+/**
+ * Sends entries to a running run's log (with the model the agent said it runs on, if any). A batch the file refuses is
+ * split in halves until each refused entry is alone, so one entry it won't take doesn't lose the rest. Answers how
+ * many it refused and the file's reason; any other failure throws, with the entries not yet sent.
+ */
+export async function sendLog(file: Pick<Bakeoff, "call">, id: number, entries: Sent[], model?: string): Promise<{ refused: number; why?: string }> {
+  try {
+    await file.call("log", { id, entries, ...(model && { model }) });
+    return { refused: 0 };
+  } catch (error) {
+    if (!(error instanceof Refused)) throw error;
+    if (entries.length <= 1) return { refused: entries.length, why: error.message };
+    const half = Math.ceil(entries.length / 2);
+    const first = await sendLog(file, id, entries.slice(0, half), model);
+    const second = await sendLog(file, id, entries.slice(half), first.refused === half ? model : undefined);
+    return { refused: first.refused + second.refused, ...((first.why ?? second.why) !== undefined && { why: first.why ?? second.why }) };
+  }
+}
 
 /** `text` with every copy of the secret replaced. */
 const redactor = (secret: string) => (text: string) => (secret ? text.replaceAll(secret, "[CLAUDE_CODE_OAUTH_TOKEN]") : text);
@@ -152,14 +173,32 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
   let sent = 0;
   let sending = Promise.resolve();
   /** Sends the output so far, after what is being sent: one send at a time, in order. */
+  /**
+   * Sends the output so far, after what is being sent: one send at a time, in order. What the file refuses is told on
+   * the run in a note; what couldn't be sent for another reason (the connection) goes back to be sent at the next one.
+   */
   const flush = () =>
     (sending = sending.then(async () => {
       const batch = pending.splice(0).slice(0, Math.max(0, LIMITS.entries - sent)).map((e) => ({ ...e, text: cut(redact(e.text), LIMITS.entry) }));
+      let lost = 0;
+      let why: string | undefined;
       for (let i = 0; i < batch.length; i += 100) {
-        const said = model;
-        model = undefined;
-        await file.call("log", { id: run.id, entries: batch.slice(i, i + 100), ...(said && { model: cut(said, 100) }) });
-        sent += Math.min(100, batch.length - i);
+        const chunk = batch.slice(i, i + 100);
+        try {
+          const result = await sendLog(file, run.id, chunk, model && cut(model, 100));
+          if (result.refused < chunk.length) model = undefined;
+          sent += chunk.length - result.refused;
+          lost += result.refused;
+          why ??= result.why;
+        } catch (e) {
+          pending.unshift(...batch.slice(i));
+          say(`Run ${run.id}: couldn't send output, again at the next send: ${e instanceof Error ? e.message : String(e)}`);
+          break;
+        }
+      }
+      if (lost) {
+        say(`Run ${run.id}: the file refused ${lost} entries of output: ${why}`);
+        await file.call("log", { id: run.id, entries: [{ kind: "note", text: cut(redact(`${lost} ${lost === 1 ? "entry" : "entries"} of the agent's output didn't reach this run: the file refused ${lost === 1 ? "it" : "them"} (${why}).`), LIMITS.entry) }] }).catch(() => {});
       }
     }).catch((e: unknown) => void say(`Run ${run.id}: couldn't send output: ${e instanceof Error ? e.message : String(e)}`)));
   try {

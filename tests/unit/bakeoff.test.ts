@@ -14,7 +14,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { backendModules } from "../../cloud/runtime";
 import type { Commands, State } from "../../apps/bakeoff/backend/src/host";
 import type { Detail } from "../../apps/bakeoff/backend/src/store";
-import { entriesOf } from "../../apps/bakeoff/runner/runner";
+import { Refused, entriesOf, sendLog } from "../../apps/bakeoff/runner/runner";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -181,5 +181,25 @@ describe("Bakeoff's runner", () => {
       { kind: "result", text: `${"x".repeat(1999)}…`, call: "toolu_2", error: true },
     ]);
     expect(entriesOf(line({ type: "result", num_turns: 2, duration_ms: 15_400 }))).toEqual([{ kind: "note", text: "Finished, 2 turns, 15s" }]);
+  });
+
+  it("sends the output a file refuses part of without losing the rest, and says what it refused", async () => {
+    const logged: string[] = [];
+    let calls = 0;
+    const file = {
+      async call(_name: string, args: Record<string, unknown>) {
+        calls++;
+        const entries = args.entries as { text: string }[];
+        if (entries.some((e) => e.text === "bad")) throw new Refused("An entry's kind is text, tool, result, note.");
+        logged.push(...entries.map((e) => e.text));
+        return {} as never;
+      },
+    };
+    const entries = Array.from({ length: 100 }, (_, i) => ({ kind: "text" as const, text: i === 37 ? "bad" : `e${i}` }));
+    expect(await sendLog(file, 1, entries)).toEqual({ refused: 1, why: "An entry's kind is text, tool, result, note." });
+    expect(logged).toEqual(entries.filter((e) => e.text !== "bad").map((e) => e.text));
+    expect(calls).toBeLessThan(20);
+    // A failure that isn't the file's answer (the connection) throws, for the runner to send them again.
+    await expect(sendLog({ call: () => Promise.reject(new Error("offline")) }, 1, entries)).rejects.toThrow("offline");
   });
 });
