@@ -25,16 +25,20 @@ jobs:
   test:
     runs-on: ubuntu-latest
     # On Dec 7 unit tests took 3-6 minutes, the e2e suite 5-9 and the cloud suite 6-9. Installing the browsers' OS
-    # packages (176 MB from Ubuntu's apt mirror) took about a minute on fifteen of twenty runs and 4 to 25 on five,
-    # which cut two off at this limit after every suite had passed. The image below carries those packages, so the job
-    # takes nothing from apt.
+    # packages from Ubuntu's apt mirror took 4 to 25 minutes on five of twenty runs, and two of those hit this limit
+    # partway through the cloud suite. The image below carries those packages, so the job takes nothing from apt.
     timeout-minutes: 40
     # Playwright's own image: Ubuntu 26.04 like ubuntu-latest, with Chromium and WebKit and their OS packages. Its tag
-    # follows @playwright/test in package.json. --user 1001 runs the steps as the runner's user, as before; --ipc=host
-    # gives Chromium the shared memory Playwright's Docker docs ask for.
+    # matches @playwright/test in package.json: after a bump that brings new browsers, the browser suites fail with
+    # "Please update docker image as well", naming the image to move to. --user 1001 runs the steps as the runner's
+    # user; --ipc=host gives Chromium the shared memory Playwright's Docker docs ask for.
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-resolute@sha256:f76885029244e5a384243a930ff283cef67d90653978ee27a77dd4cff8882fb4
       options: --user 1001 --ipc=host
+    # Steps run in bash, as on the runner; a container's default is sh.
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,8 +53,7 @@ jobs:
       - id: install
         run: pnpm install --frozen-lockfile
       # Each check below runs once the install worked, whatever failed before it, so one failure doesn't hide the
-      # others' results. The browsers install the same way: a failed unit test used to skip it, and every browser
-      # suite then failed with "Executable doesn't exist" (Harvest h__qw1ZtqZSWa2).
+      # others' results.
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm typecheck
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -61,22 +64,15 @@ jobs:
         run: pnpm -C packages/appos-cli typecheck
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm -C packages/appos-cli test
-      # WebKit for the iPhone layout tests. The image has both browsers, so this finds them and returns. If
-      # @playwright/test moves ahead of the image's tag, it downloads the new builds (about 12 seconds), and the
-      # limit keeps a slow download from eating the job's time.
-      - id: browsers
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        timeout-minutes: 3
-        run: pnpm exec playwright install chromium webkit
       # Starts the dev dashboard (:10031), the sandbox preview (:10032) and a
       # production build of the dashboard (:10091, PWA tests) itself; see
       # playwright.config.ts. Retries absorb timing noise on shared runners.
-      - if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test:e2e --retries=2 --reporter=line
       # The cloud: dashboard, sandbox and cloud workers under wrangler dev
       # (Worker Loader and facets run locally) against a mock accounts
       # issuer; see playwright.cloud.config.ts.
-      - if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test:cloud --retries=2 --reporter=line
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
