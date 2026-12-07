@@ -158,8 +158,8 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
   // is on (appos:location), cleaned; undefined before it says, or when its path doesn't pass.
   const routed = active && !side;
   const at = useRef<string | undefined>(undefined);
-  const here = useRef({ routed, navigate });
-  here.current = { routed, navigate };
+  const navigateNow = useRef(navigate);
+  navigateNow.current = navigate;
   // The mic is delegated into the frame only once the app has the grant
   // (src/lib/permissions.ts). A change applies from its next navigation, so
   // a running app is never reloaded for it; appos.voice needs no delegation.
@@ -238,7 +238,7 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
         onAccess: setAccess,
         onLocation: (path) => {
           at.current = cleanAppPath(path);
-          if (here.current.routed) showInUrl(id, at.current, here.current.navigate);
+          showInUrl(id, at.current, navigateNow.current);
         },
       },
       { takeover: run, startPath, liveFile: liveFile, pinchToCanvas: !!windowed },
@@ -353,9 +353,14 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
   );
 }
 
-/** Puts the app's page `path` in the URL in place of what's there (no history entry: the app's own move made one). */
+/**
+ * Puts the app's page `path` in the URL in place of what's there (no history entry: the app's own move made one), while
+ * the URL names file `id`. Read from the address bar itself, not a render: a page that reports as the person leaves
+ * (its first load, as they go Home) must not take the URL back.
+ */
 function showInUrl(id: string, path: string | undefined, navigate: ReturnType<typeof useNavigate>) {
   const { pathname, search, hash } = window.location;
+  if (activeAppId(pathname) !== id) return;
   const url = appUrl(id, path ?? "/", new URLSearchParams(search).get("side") ?? undefined);
   if (url !== pathname + search + hash) void navigate(url, { replace: true });
 }
