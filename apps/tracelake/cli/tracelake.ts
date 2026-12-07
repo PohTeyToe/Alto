@@ -191,6 +191,15 @@ export interface Report {
   frames: number;
   skipped: number;
   full?: string;
+  /** When the file was full: about how many raw bytes this machine still had to send (from sizes, before compressing). */
+  left?: number;
+}
+
+/** The raw bytes past what the file holds, over every session since `since`: what a full file still lacks room for. */
+function pendingRaw(files: LocalFile[], held: Map<string, { size: number }>, since?: number): number {
+  let n = 0;
+  for (const session of sessionsOf(files, since)) for (const f of session) n += Math.max(0, f.size - (held.get(`${f.agent}\n${f.path}`)?.size ?? 0));
+  return n;
 }
 
 /**
@@ -224,6 +233,7 @@ export async function importAll(remote: Remote, files: LocalFile[], options: { m
         } catch (error) {
           if (error instanceof Full) {
             report.full = error.message;
+            report.left = pendingRaw(files, held, options.since);
             return report;
           }
           throw error;
@@ -370,7 +380,10 @@ async function run(flags: Record<string, string>) {
     `${report.sessions} sessions, ${report.files} files on ${machine}: ${report.changed} had new bytes, ${mb(report.raw)} raw sent as ${mb(report.sent)} in ${report.frames} frames, ${Math.round((Date.now() - started) / 1000)} s.` +
       `${report.skipped ? ` ${report.skipped} files of active Antigravity conversations wait for the next run.` : ""} The Tracelake file holds ${mb(stored)} in ${blobs} files.`,
   );
-  if (report.full) die(`Stopped: ${report.full} Sessions not yet sent stay on this machine; the file's owner can give it more room on its page in appOS (Make room), and the next run goes on.`);
+  if (report.full) {
+    const left = report.left ? ` About ${mb(report.left)} raw (roughly ${mb(report.left / 5)} stored) is still to send.` : "";
+    die(`Stopped: ${report.full}${left} It stays on this machine; the file's owner can give the file more room on its page in appOS (Make room), and the next run goes on from here.`);
+  }
 }
 
 async function main(argv: string[]) {

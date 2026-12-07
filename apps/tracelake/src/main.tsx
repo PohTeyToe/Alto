@@ -46,23 +46,38 @@ function useRoom(worker: LiveWorker): [Room & { owner: boolean }, (room: Room) =
   return [room, (r) => setRoom((was) => ({ ...r, owner: was.owner }))];
 }
 
-/** The owner's ask for more room: double it (5 GB at least), up to the most the host gives. */
-function MakeRoom({ room, onRoom }: { room: Room; onRoom: (room: Room) => void }) {
+/**
+ * The owner's ask for more room (appos.requestStorage, docs/backend.md "More room for files"): double it (5 GB at
+ * least), up to the most the host gives. Asked once by itself when the page opens on a file 90% full; after that, on
+ * the button. A host that gives no more (the personal host: 1 GB) says so, and imports go on until the file is full.
+ */
+function MakeRoom({ room, used, onRoom }: { room: Room; used: number; onRoom: (room: Room) => void }) {
   const [problem, setProblem] = useState<string>();
+  const [asked, setAsked] = useState(false);
   const want = Math.min(room.most, Math.max(5 * GB, room.bytes * 2));
-  if (want <= room.bytes) return null;
+  const ask = () => {
+    setAsked(true);
+    appos.requestStorage(want).then(
+      (r) => {
+        setProblem(r.allowed ? undefined : "Not now: imports stop when the file is full.");
+        if (r.allowed) onRoom({ ...room, bytes: r.bytes, blobs: Math.max(room.blobs, Math.round((r.bytes / GB) * 10_000)) });
+      },
+      (e) => {
+        if (e instanceof CloudError && e.code === "host-limit") {
+          const most = typeof e.details.most === "number" ? e.details.most : room.bytes;
+          onRoom({ ...room, most });
+        } else setProblem(errorText(e));
+      },
+    );
+  };
+  useEffect(() => {
+    if (!asked && want > room.bytes && used >= 0.9 * room.bytes) ask();
+    // Once per page: the owner answers one prompt, not one per change.
+  }, [room.bytes, room.most]);
+  if (want <= room.bytes) return <span>{`This file's host gives it no more than ${size(room.bytes)}; imports stop when it's full.`}</span>;
   return (
     <>
-      <button
-        type="button"
-        className="rounded-control border px-2 py-0.5 text-meta hover:bg-foreground/[0.05]"
-        onClick={() =>
-          void appos.requestStorage(want).then(
-            (r) => (setProblem(undefined), r.allowed && onRoom({ ...room, bytes: r.bytes, blobs: Math.max(room.blobs, Math.round((r.bytes / GB) * 10_000)) })),
-            (e) => setProblem(errorText(e)),
-          )
-        }
-      >
+      <button type="button" className="rounded-control border px-2 py-0.5 text-meta hover:bg-foreground/[0.05]" onClick={ask}>
         {`Make room: ${size(want)}`}
       </button>
       {problem && <span className="text-destructive">{problem}</span>}
@@ -112,7 +127,7 @@ function Sessions({ state, worker }: { state: State; worker: LiveWorker }) {
         <span aria-hidden className="h-1.5 w-24 overflow-hidden rounded-full bg-foreground/[0.08]">
           <span className={cn("block h-full rounded-full", full > 0.9 ? "bg-destructive" : "bg-foreground/40")} style={{ width: `${Math.min(100, full * 100)}%` }} />
         </span>
-        {room.owner && full > 0.8 && <MakeRoom room={room} onRoom={setRoom} />}
+        {room.owner && full > 0.8 && <MakeRoom room={room} used={state.stored} onRoom={setRoom} />}
       </p>
       <table className="w-full table-fixed border-t text-left">
         <thead className="text-meta text-muted-foreground">

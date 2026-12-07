@@ -417,6 +417,8 @@ describe("tracelake import", () => {
     const t = tracelake(needed - 50);
     const run = await importAll(t.remote, filesOf(store.root), { machine: MACHINE });
     expect(run.full).toMatch(/full/);
+    // What didn't fit: the older session, and what of the newest one didn't go.
+    expect(run.left).toBeGreaterThan(0);
     for (const [path, text] of claudeSession()) expect(await held(t, S, path)).toBe(text);
     expect((await t.remote.held(MACHINE)).files.some((f) => f.path.includes(OLD))).toBe(false);
   });
