@@ -68,6 +68,8 @@
         "APPOS_TEST_FEED_POLL_MS": "2000",
         // A workspace's link on a file may be swept from its Share sheet after 1 s (production: LINK_SETTLE_MS, a minute).
         "APPOS_TEST_LINK_SETTLE_MS": "1000",
+        // Every LiveWorker has room for 32 MB of blobs before its owner gives more (production: 1 GB), so the suite can fill it.
+        "APPOS_TEST_BLOB_BYTES": "33554432",
         // The test dashboard serves the same public/apps/ files.
         "APPOS_STORE_ORIGIN": "https://appos.assistant-ui.workers.dev https://app-os.assistant-ui.workers.dev"
       },

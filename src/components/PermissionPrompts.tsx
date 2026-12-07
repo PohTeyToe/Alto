@@ -12,21 +12,22 @@ import {
   type SetupNotice,
 } from "../lib/permissions";
 import { OPEN_SETTINGS } from "../lib/sandbox";
-import { answerOpenWebPrompt, currentOpenWebPrompt, onOpenWebPrompts, type OpenWebPrompt } from "../lib/open-web";
+import { answerOwnerPrompt, currentOwnerPrompt, onOwnerPrompts, type OwnerPrompt } from "../lib/owner-prompts";
 import { answerInstallPrompt, currentInstallPrompt, onInstallPrompts, type InstallPrompt } from "../lib/app-install";
+import { gb } from "../../cloud/blobs";
 import { DEFAULT_LIMIT, type SpendLimit } from "../lib/ai-spend";
 import { LimitNoticeBar, LimitPicker } from "./SpendLimit";
 
 /**
  * The shell's own permission prompt: "Riff wants to use your microphone". One
  * at a time. Then, if an app's AI call found no provider, "Set up AI". Then a
- * file's owner opening it to the open web (src/lib/open-web.ts). Then an app
+ * file's owner's own questions about it (src/lib/owner-prompts.ts). Then an app
  * handing appOS an app to install (src/lib/app-install.ts).
  */
 export function PermissionPrompts() {
   const [prompt, setPrompt] = useState<Prompt | undefined>(currentPrompt);
   const [setup, setSetup] = useState<SetupNotice | undefined>(currentSetupNotice);
-  const [web, setWeb] = useState<OpenWebPrompt | undefined>(currentOpenWebPrompt);
+  const [owner, setOwner] = useState<OwnerPrompt | undefined>(currentOwnerPrompt);
   useEffect(
     () =>
       onPrompts(() => {
@@ -35,12 +36,12 @@ export function PermissionPrompts() {
       }),
     [],
   );
-  useEffect(() => onOpenWebPrompts(() => setWeb(currentOpenWebPrompt())), []);
+  useEffect(() => onOwnerPrompts(() => setOwner(currentOwnerPrompt())), []);
   const [install, setInstall] = useState<InstallPrompt | undefined>(currentInstallPrompt);
   useEffect(() => onInstallPrompts(() => setInstall(currentInstallPrompt())), []);
   return (
     <>
-      {prompt ? <PromptDialog key={prompt.id} prompt={prompt} /> : setup ? <SetupDialog notice={setup} /> : web ? <OpenWebDialog key={web.id} prompt={web} /> : install ? <InstallDialog key={install.id} prompt={install} /> : null}
+      {prompt ? <PromptDialog key={prompt.id} prompt={prompt} /> : setup ? <SetupDialog notice={setup} /> : owner ? <OwnerDialog key={owner.id} prompt={owner} /> : install ? <InstallDialog key={install.id} prompt={install} /> : null}
       <LimitNoticeBar />
     </>
   );
@@ -136,11 +137,13 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
 }
 
 /**
- * "Allow connections from the open web to <file>?": appOS asks, never the app. Anyone may then send requests to the
- * file, at its address, its webhook URL or a URL it signed; the app decides who gets in. Escape or Don't allow: closed,
- * and the app may ask again.
+ * appOS's question to a file's owner about that file; the app only asked. Escape or Don't allow: no, and the app may ask
+ * again.
+ * - "Allow connections from the open web to <file>?": anyone may then send requests to the file, at its address, its
+ *   webhook URL or a URL it signed; the app decides who gets in.
+ * - "Let <app> keep up to <amount> of files in <file>?": more room for its blobs, within what its host gives.
  */
-function OpenWebDialog({ prompt }: { prompt: OpenWebPrompt }) {
+function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
   const ref = useRef<HTMLDialogElement>(null);
   const answered = useRef(false);
   useEffect(() => {
@@ -149,19 +152,37 @@ function OpenWebDialog({ prompt }: { prompt: OpenWebPrompt }) {
   const answer = (allow: boolean) => {
     if (answered.current) return;
     answered.current = true;
-    answerOpenWebPrompt(prompt.id, allow);
+    answerOwnerPrompt(prompt.id, allow);
   };
+  const room = prompt.storage;
   return (
-    <dialog ref={ref} className="app-info permission-prompt" aria-labelledby="open-web-title" data-testid="open-web-prompt" onClose={() => answer(false)}>
+    <dialog
+      ref={ref}
+      className="app-info permission-prompt"
+      aria-labelledby="owner-prompt-title"
+      data-testid={room ? "storage-prompt" : "open-web-prompt"}
+      onClose={() => answer(false)}
+    >
       <div className="app-info-head">
         <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />
-        <h2 id="open-web-title">Allow connections from the open web to {prompt.fileName}?</h2>
+        <h2 id="owner-prompt-title">
+          {room ? `Let ${prompt.appName} keep up to ${gb(room.bytes)} of files in ${prompt.fileName}?` : `Allow connections from the open web to ${prompt.fileName}?`}
+        </h2>
       </div>
-      <p className="notice">
-        Anyone on the internet can then send requests to this file, at its address or at links {prompt.appName} makes for it.{" "}
-        {prompt.appName} decides who gets in, for example with access tokens it gives out. appOS doesn't check them.
-      </p>
-      <p className="notice">You can close it again in App info or Files.</p>
+      {room ? (
+        <>
+          <p className="notice">It has room for {gb(room.has)} now.</p>
+          <p className="notice">You can take it back in App info. Nothing is deleted then: {prompt.appName} can't add more until it is back under the limit.</p>
+        </>
+      ) : (
+        <>
+          <p className="notice">
+            Anyone on the internet can then send requests to this file, at its address or at links {prompt.appName} makes for it.{" "}
+            {prompt.appName} decides who gets in, for example with access tokens it gives out. appOS doesn't check them.
+          </p>
+          <p className="notice">You can close it again in App info or Files.</p>
+        </>
+      )}
       <div className="app-info-actions permission-actions">
         <button type="button" className="ghost" onClick={() => answer(false)}>
           Don't allow

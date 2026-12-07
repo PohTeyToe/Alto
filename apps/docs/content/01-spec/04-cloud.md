@@ -98,6 +98,24 @@ const { open, url } = await appos.requestOpenWeb(); // for the file this frame r
 - The owner sees it in App info and the Files app, and closes it there. Closing ends the webhook URL for good and every URL the file signed. `_info` (`liveWorker.info()`) answers `openWeb: { url, since }` while it is open.
 - Closed, or deleted, or a build without `appos.openWeb`: the same 401 as an address that names nothing. Files on other hosts have no address and can't be opened to the web yet.
 
+## More room for files
+
+A file's LiveWorker keeps up to 1 GB of blobs (`env.appos.blobs`), and 10,000 of them. An app that needs more for a file asks its owner, as it asks to open a file to the web.
+
+```json
+{ "appos": { "actors": { "Lake": { "main": "backend.js" } }, "storage": true } }
+```
+
+```js
+const { allowed, bytes } = await appos.requestStorage(8 * 1024 ** 3); // room for 8 GB in all, for the file this frame runs
+```
+
+- `appos.storage` says the app may ask. Declaring it gives nothing.
+- `appos.requestStorage(bytes)` asks for room for `bytes` in all. With that much already, it answers `{ allowed: true, bytes }` at once, the room the file has. Otherwise appOS asks the file's owner: "Let <app> keep up to 8 GB of files in <file>?" Allow answers the new room; Don't allow answers `{ allowed: false, bytes }` with the room it still has. Ask for what the file will need for a while, not one put at a time.
+- Each host gives up to its own most: the appOS cloud 20 GB, a personal host what its disk allows (nomOS gives none yet). More than that, or any more on a host that gives none, is refused with CloudError `host-limit` before anyone is asked; its `details.most` says the host's most when it gives any. Someone other than the owner gets `forbidden` when it would need the prompt.
+- The blob count grows with the room: 10,000 a GB. One blob is still at most 1 GB, and the LiveWorker's SQLite keeps its own limit.
+- The owner sees it in App info and takes it back there. Nothing is deleted: everything stays readable, and `blobs.put` fails with `full` until the app deletes enough. A put past the room always fails that way, so handle `full` by asking for more or telling the person.
+
 ## Share
 
 - The owner grants roles by appOS ID (in the account menu), or shares a link ([LiveWorkers](08-live-workers.md#share)).

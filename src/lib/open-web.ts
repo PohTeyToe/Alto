@@ -10,6 +10,7 @@ import { backendApp, shareCall } from "./backend";
 import { CloudError, myHandle } from "./cloud";
 import { innerBundle } from "./swbn/integrity";
 import { readManifest } from "./swbn/manifest";
+import { askOwner } from "./owner-prompts";
 
 /** Since when a file is open, and its address plus .git (none while it has no address). */
 export interface OpenWebState {
@@ -17,35 +18,7 @@ export interface OpenWebState {
   since: number;
 }
 
-export interface OpenWebPrompt {
-  id: number;
-  appName: string;
-  icon?: string;
-  appKey: string;
-  fileName: string;
-  answer: (allow: boolean) => void;
-}
-
-let queue: OpenWebPrompt[] = [];
-let seq = 0;
-const listeners = new Set<() => void>();
 const pending = new Map<string, Promise<{ open: boolean; url?: string }>>();
-
-export const currentOpenWebPrompt = (): OpenWebPrompt | undefined => queue[0];
-
-export function onOpenWebPrompts(fn: () => void): () => void {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
-
-/** The prompt's answer; called by PermissionPrompts. Dismissed is a no. */
-export function answerOpenWebPrompt(id: number, allow: boolean) {
-  const p = queue.find((q) => q.id === id);
-  if (!p) return;
-  queue = queue.filter((q) => q.id !== id);
-  p.answer(allow);
-  listeners.forEach((fn) => fn());
-}
 
 /** Whether the app's manifest declares appos.openWeb (it may ask; declaring opens nothing). */
 export function declaresOpenWeb(app: Pick<InstalledApp, "bundle">): boolean {
@@ -76,10 +49,7 @@ export function requestOpenWeb(app: InstalledApp, liveWorker: string, fileName: 
     const info = await shareCall<{ isOwner: boolean; openWeb?: OpenWebState | null }>(backendApp(app), liveWorker, "_info");
     if (info.openWeb) return { open: true, ...(info.openWeb.url ? { url: info.openWeb.url } : {}) };
     if (!info.isOwner) throw new CloudError("forbidden", "Only the file's owner can open it to the web.");
-    const allow = await new Promise<boolean>((resolve) => {
-      queue.push({ id: ++seq, appName: app.name, icon: app.icon, appKey: app.key, fileName, answer: resolve });
-      listeners.forEach((fn) => fn());
-    });
+    const allow = await askOwner({ appName: app.name, icon: app.icon, appKey: app.key, fileName });
     if (!allow) return { open: false };
     const state = await setOpenWeb(app, liveWorker, true);
     return state ? { open: true, ...(state.url ? { url: state.url } : {}) } : { open: false };

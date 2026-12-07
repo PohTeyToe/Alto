@@ -211,6 +211,7 @@ const UNSERVED_REQUESTS = new Set([
   "appos:new-grain",
   "appos:open-grain",
   "appos:open-web",
+  "appos:storage",
   "appos:files-open",
   "appos:files-list",
   "appos:files-recent",

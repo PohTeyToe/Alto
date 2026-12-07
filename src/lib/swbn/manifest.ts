@@ -104,7 +104,12 @@ export interface ManifestInfo {
    * LiveWorker's onMcp(request) (docs/backend.md, "MCP"). The manifest is the registration.
    */
   mcp?: true;
-  /** Why appos.actors, appos.server, appos.network, appos.openWeb or appos.mcp was refused. */
+  /**
+   * appos.storage: true when the app may ask its files' owners for more room for a file's blobs than the 1 GB every
+   * file has (docs/backend.md, "More room for files"). Declaring it gives nothing.
+   */
+  storage?: true;
+  /** Why appos.actors, appos.server, appos.network, appos.openWeb, appos.mcp or appos.storage was refused. */
   backendError?: string;
   /**
    * appos.network: the hosts the LiveWorkers may fetch (https only), "public" for any public host (an app that
@@ -237,9 +242,9 @@ export function parseOpenWeb(v: unknown): OpenWebInfo | { error: string } {
   return { maxBody: Math.min(max as number, OPEN_WEB_MAX_BODY) };
 }
 
-type BackendFields = "backend" | "backendError" | "network" | "actors" | "server" | "openWeb" | "mcp";
+type BackendFields = "backend" | "backendError" | "network" | "actors" | "server" | "openWeb" | "mcp" | "storage";
 
-/** Validates appos.actors, appos.server, appos.network, appos.openWeb and appos.mcp; never throws. */
+/** Validates appos.actors, appos.server, appos.network, appos.openWeb, appos.mcp and appos.storage; never throws. */
 export function parseBackend(appos: Record<string, unknown>): Pick<ManifestInfo, BackendFields> {
   const out: Pick<ManifestInfo, BackendFields> = {};
   const net = appos.network;
@@ -282,6 +287,11 @@ export function parseBackend(appos: Record<string, unknown>): Pick<ManifestInfo,
   if ("mcp" in appos && !out.backendError) {
     if (appos.mcp === true) out.mcp = true;
     else out.backendError = "appos.mcp must be true: each file serves MCP at its address + /mcp (onMcp).";
+  }
+  // Only LiveWorkers keep blobs: room is asked for one file at a time.
+  if ("storage" in appos && !out.backendError) {
+    if (appos.storage === true) out.storage = true;
+    else out.backendError = "appos.storage must be true: the app may ask a file's owner for more room (appos.requestStorage).";
   }
   return out;
 }

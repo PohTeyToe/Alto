@@ -20,6 +20,7 @@ import { allFiles, closeOpenWebOf, filesChange, liveFileToOpen, mayListFiles } f
 import { requestOpenWeb } from "./open-web";
 import { requestInstall } from "./app-install";
 import { openApp } from "./files";
+import { requestStorage } from "./storage";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
 import { compareReleases, type Release } from "./swbn/release";
@@ -164,6 +165,14 @@ async function cloudRequest(app: InstalledApp, liveFile: LiveFile | undefined, m
       const installed = await requestInstall(current, msg.bundle);
       window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: await openApp(installed.id) }));
       return { app: { name: installed.name, did: installed.bundleId } };
+    }
+    case "appos:storage": {
+      // appos.requestStorage(bytes): more room for this frame's file's blobs, within what its host gives, once its owner
+      // allows it in appOS's own prompt (docs/backend.md, "More room for files").
+      const actor = liveFile?.actor;
+      if (!actor) throw new CloudError("no-file", "This page runs no file to give room to.");
+      const title = (await getLiveFile(liveFile.id))?.title || current.name;
+      return { ...(await requestStorage(current, actor, title, msg.bytes)) };
     }
     case "appos:files-close-open-web": {
       // The Files app only: closes a file it listed (appos.files.all(), openWeb) to the web.
@@ -800,6 +809,7 @@ export function launch(
       case "appos:files-open-in":
       case "appos:open-web":
       case "appos:install":
+      case "appos:storage":
       case "appos:files-close-open-web":
       case "appos:files-do":
       case "appos:set-title":

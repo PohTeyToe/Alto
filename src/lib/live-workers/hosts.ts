@@ -22,6 +22,8 @@ export interface LiveWorkerEntry {
   size?: number;
   /** Its owner opened it to the web (docs/backend.md, "Open to the web"). */
   openWeb?: true;
+  /** The room for its blobs its owner gave it past the 1 GB every file has (docs/backend.md, "More room for files"). */
+  storage?: number;
   /** Someone besides its owner holds a role in it (or it is someone else's, shared with the user). */
   shared?: true;
   /** Its name on its host (the owner's Drive in the cloud; docs/backend.md, "Files and folders"). */

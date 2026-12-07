@@ -32,7 +32,7 @@ describe("backend paths", () => {
 
 describe("the shell's own calls", () => {
   it("never come from an app frame: Delete, Restore, Delete now, Trash, opening a file to the web, and its agents", () => {
-    for (const p of ["/trash", "/actor/cloud-Repo-k/_delete", "/actor/cloud-Repo-k/_restore", "/actor/cloud-Repo-k/_purge", "/actor/cloud-Repo-k/_openweb", "/actor/cloud-Repo-k/_openweb?x", "/actor/cloud-Repo-k/_agents"]) {
+    for (const p of ["/trash", "/actor/cloud-Repo-k/_delete", "/actor/cloud-Repo-k/_restore", "/actor/cloud-Repo-k/_purge", "/actor/cloud-Repo-k/_openweb", "/actor/cloud-Repo-k/_openweb?x", "/actor/cloud-Repo-k/_agents", "/actor/cloud-Repo-k/_storage"]) {
       expect(shellOnly(p), p).toBe(true);
     }
     for (const p of ["/actor/cloud-Repo-k/_info", "/actor/cloud-Repo-k/openweb", "/actor/cloud-Repo-k/_rpc", "/actors"]) expect(shellOnly(p), p).toBe(false);

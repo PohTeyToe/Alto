@@ -103,8 +103,27 @@ it its own SQLite for the LiveWorker (the index) and an object store for the byt
 - **Keys** are the LiveWorker's own names: 1 to 128 of letters, digits, `.`, `_`, `-`, a letter or digit first. A
   blob belongs to one LiveWorker; no other LiveWorker, of this app or another, can name it.
 - **Sizes.** A put is at most 1 MB, the size of a request body an app can receive, so a larger file arrives
-  in parts and the app appends them in order. A blob is at most 1 GB; a LiveWorker's blobs at most 1 GB and 10,000.
-  Over a cap the put throws with a message that starts with its code (`too-big`, `full`, `bad-key`, `no-blob`).
+  in parts and the app appends them in order. A blob is at most 1 GB; a LiveWorker's blobs at most 1 GB and 10,000
+  until its owner gives it more room (below). Over a cap the put throws with a message that starts with its code
+  (`too-big`, `full`, `bad-key`, `no-blob`).
+- **Room.** Each host says how much room it can give one LiveWorker's blobs when its owner allows it: `most`, passed
+  to `Blobs` (`new Blobs({ exec, objects, most })`, kit version 16). The cloud gives up to 20 GB (R2). A host that keeps
+  plain files gives what its disk policy allows, and may pass a smaller `most` later as its disk fills: a grant past
+  it counts as `most` until it gives more again. A host that passes none gives nothing past 1 GB. Every host:
+  - answers `_info` with `storage: { bytes, blobs, most }` (`Blobs.room()`): the room now, the blobs it allows (10,000
+    a GB) and its most; `null` where it keeps no blobs. A shell finds no `storage` on an older host and treats it as
+    one that gives nothing;
+  - takes the shell's `POST _storage { bytes }` (`Blobs.setRoom`), its owner's answer to appOS's prompt or App info's
+    "Take back": owner only (403 `forbidden`), never from a CLI's or an agent's token (403 `forbidden`), never from an
+    app's frame (the shell's relay refuses it). More room only for a build that declares `appos.storage` (409
+    `not-declared`); past `most`, 409 `host-limit` with `most`; up to 1 GB is the 1 GB every LiveWorker has. It
+    answers `{ storage }`;
+  - keeps the grant where the index is (`Blobs` keeps it in the same SQLite), and drops it with the blobs when the
+    LiveWorker is deleted for good (`clear()`).
+  Lowering it never deletes anything: blobs over the room stay readable, and a put past it fails `full` until the app
+  deletes enough. An app asks with `appos.requestStorage(bytes)` on its page (docs/backend.md, "More room for
+  files"), and the same request on a host that gives nothing, or not that much, is refused `host-limit` before anyone
+  is asked.
 - **Types.** `type` is what the app says it is (a media type); anything else is kept as
   `application/octet-stream`. The host does not sniff or serve blobs itself.
 - **Reading** goes through the LiveWorker: it answers a request with `body` as a streamed response, after deciding
@@ -195,7 +214,8 @@ nothing.
     It runs that build from the start, so the CLI can call it at once.
 - **Errors** are `{ error, message }` with these codes on every host: `signed-out`, `bad-token`,
   `wrong-origin`, `browser`, `not-member`, `no-actor`, `not-started`, `bundle-unknown`, `storage-full`,
-  `too-big`, `rate-limited`, `no-mcp`; and on a personal host `wrong-app`.
+  `too-big`, `rate-limited`, `no-mcp`, `host-limit` (more room than the host gives, "Blobs"); and on a personal host
+  `wrong-app`.
 
 ## 4. Webhooks
 
@@ -294,7 +314,9 @@ Still to do there, each against this page and none of it in an app:
   streamed response must not be cut by it;
 - blobs: mount `Blobs` over the LiveWorker's index and `fileBlobObjects(<the host's data dir>/blobs/<actor>)`,
   pass parts over the process boundary as bytes (a part is at most 1 MB, so no stream is needed), delete the
-  folder with the LiveWorker, and add it to the host's backup;
+  folder with the LiveWorker, and add it to the host's backup. Room (kit version 16): pass `most` from the host's disk
+  policy, answer `_info`'s `storage` and the shell's `_storage` ("Blobs"); until then an app's ask there is refused
+  `host-limit` and its files keep 1 GB;
 - webhooks: mount `relayClient` (register per LiveWorker, keep `{ id, url, pull }`, run the pull loop, hand
   deliveries to `onWebhook`) and answer `webhookUrl()` with the relay's `url`, only for a file its owner opened to the
   web (the open web's grant and prompt come first);

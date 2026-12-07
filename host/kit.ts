@@ -61,11 +61,11 @@ export {
 } from "../cloud/token";
 export { OriginError, bearerOf, checkShell, cliUrlApp } from "../cloud/routing";
 export { RELAY_LIMITS, relayClient, type RelayDelivery } from "../cloud/relay-client";
-export { BLOB_KEY, BLOB_LIMITS, BlobError, Blobs, memoryBlobObjects, type BlobExec, type BlobInfo, type BlobObjects } from "../cloud/blobs";
+export { BLOB_KEY, BLOB_LIMITS, BlobError, Blobs, memoryBlobObjects, type BlobExec, type BlobInfo, type BlobObjects, type BlobRoom } from "../cloud/blobs";
 export { fileBlobObjects } from "./file-blobs";
 
 /** Bumped when the kit's API or wire changes; a host may check it. */
-export const KIT_VERSION = 15;
+export const KIT_VERSION = 16;
 
 /**
  * The cloud's deploy checks, plus one of a host's own: it refuses an app whose backend may reach any public host

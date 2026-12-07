@@ -42,6 +42,8 @@ export interface HomeFile {
   size?: number;
   /** Open to the web: requests from anywhere reach it (docs/backend.md, "Open to the web"). */
   openWeb?: true;
+  /** The room for its blobs its owner gave it past the 1 GB every file has, in bytes (docs/backend.md, "More room for files"). */
+  storage?: number;
   /** Someone besides its owner holds a role in it. */
   shared?: true;
   /** The folder it is in on its host, by id (at the top when absent; docs/backend.md, "Files and folders"). */
@@ -120,6 +122,7 @@ export function homeFiles(
         ...(e.home ? { home: true as const } : {}),
         ...(typeof e.size === "number" ? { size: e.size } : {}),
         ...(e.openWeb ? { openWeb: true as const } : {}),
+        ...(typeof e.storage === "number" ? { storage: e.storage } : {}),
         ...(e.shared ? { shared: true as const } : {}),
         ...(typeof e.updated === "number" ? { updated: e.updated } : {}),
         ...placed(n ?? {}),

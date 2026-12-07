@@ -151,6 +151,17 @@ describe("manifest backends", () => {
     expect(parseBackend({ actors }).mcp).toBeUndefined();
   });
 
+  it("appos.storage: an app with LiveWorkers may ask its files' owners for more room; true or absent", () => {
+    const actors = { Tracelake: { main: "backend.js" } };
+    expect(parseBackend({ actors, storage: true }).storage).toBe(true);
+    for (const bad of [false, "20GB", { max: 1 }, 1]) {
+      expect(parseBackend({ actors, storage: bad }).backendError, JSON.stringify(bad)).toMatch(/appos\.storage/);
+    }
+    // Only LiveWorkers keep blobs: without appos.actors it means nothing; absent, nothing is declared.
+    expect(parseBackend({ storage: true }).storage).toBeUndefined();
+    expect(parseBackend({ actors }).storage).toBeUndefined();
+  });
+
   it("reads AppOSUpdates feeds from a DID document, https only", () => {
     const did = "did:web:example.com";
     expect(

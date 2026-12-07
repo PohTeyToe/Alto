@@ -1557,6 +1557,18 @@ export const appos = {
     return ask("appos:open-web", {}, 24 * 3600_000);
   },
   /**
+   * Asks for room for `bytes` of blobs in all (env.appos.blobs) in the file this frame runs, past the 1 GB every file
+   * has, for an app whose manifest declares appos.storage. Room enough already: { allowed: true, bytes } at once, the
+   * room it has. Otherwise appOS asks the file's owner in its own prompt: { allowed: true, bytes } with the new room, or
+   * { allowed: false, bytes } with the room it still has. Rejects with CloudError "host-limit" (its `most`: the most
+   * the file's host gives one, when it gives any) for more than the host gives, "forbidden" for someone other than
+   * the owner when it would need a prompt, "not-declared" without appos.storage. The owner can take it back in App
+   * info; nothing is deleted then, and puts past the room fail with "full".
+   */
+  requestStorage(bytes: number): Promise<{ allowed: boolean; bytes: number }> {
+    return ask("appos:storage", { bytes }, 24 * 3600_000);
+  },
+  /**
    * Local live files the user deleted since the app last ran: delete their data
    * (it shares this origin). Called once per launch with the ids.
    */

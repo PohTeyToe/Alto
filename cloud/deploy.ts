@@ -41,6 +41,8 @@ export interface Deployed {
   openWeb?: OpenWebInfo;
   /** appos.mcp: each file serves MCP at its address + /mcp, the LiveWorker's onMcp (docs/backend.md, "MCP"). */
   mcp?: true;
+  /** appos.storage: its files' owners may give a file more room for blobs (docs/backend.md, "More room for files"). */
+  storage?: true;
   /** appos.embeddable: the pages of the app other apps may show inside theirs (appos.embed), by path (src/lib/embeds.ts). */
   embeddable?: string[];
   /** appos.github: the user's GitHub through env.appos.github, with these scopes (cloud/github.ts, 01-spec/09-github.md). */
@@ -143,6 +145,7 @@ export async function verifyDeploy(
       ...(manifest.update ? { update: manifest.update } : {}),
       ...(manifest.openWeb ? { openWeb: manifest.openWeb } : {}),
       ...(manifest.mcp ? { mcp: true as const } : {}),
+      ...(manifest.storage ? { storage: true as const } : {}),
       ...(manifest.embeddable ? { embeddable: manifest.embeddable } : {}),
       ...(manifest.github ? { github: manifest.github } : {}),
       network: manifest.network ?? "none",

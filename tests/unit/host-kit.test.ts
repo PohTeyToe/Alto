@@ -79,10 +79,10 @@ describe("host kit", () => {
       server: { routes: ["/api/x"], code: "export default { fetch() { return new Response(); } }" },
       update: "https://example.com/updates.json",
       network: ["example.com"],
-      appos: { mcp: true, openWeb: { maxBody: 2048 }, embeddable: ["/composer", "/__appos/boot.html", "//other"] },
+      appos: { mcp: true, storage: true, openWeb: { maxBody: 2048 }, embeddable: ["/composer", "/__appos/boot.html", "//other"] },
     });
     const { record, ...result } = await kit.verifyDeploy(swbn, undefined);
-    expect(record).toMatchObject({ mcp: true, openWeb: { maxBody: 2048 }, embeddable: ["/composer"], server: { main: "server.js" }, backend: { classes: ["Board"] } });
+    expect(record).toMatchObject({ mcp: true, storage: true, openWeb: { maxBody: 2048 }, embeddable: ["/composer"], server: { main: "server.js" }, backend: { classes: ["Board"] } });
     const fields = declaredFields(readFileSync(resolve(root, "host/appos-host-kit.d.ts"), "utf8"), "Deployed");
     expect(fields).toEqual(expect.arrayContaining(Object.keys(record)));
     expect(Object.keys(result).sort()).toEqual(["code", "serverCode", "swbn"]);

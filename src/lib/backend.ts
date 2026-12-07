@@ -146,11 +146,11 @@ export async function listLiveWorkers(app: BackendApp): Promise<LiveWorkerEntry[
 }
 
 /**
- * Home's own calls on a LiveWorker (Delete, Restore, Delete now), its Trash, and opening it to the web (appOS's
- * prompt, App info, Files; src/lib/open-web.ts): never an app frame's.
+ * Home's own calls on a LiveWorker (Delete, Restore, Delete now), its Trash, opening it to the web (appOS's
+ * prompt, App info, Files; src/lib/open-web.ts) and giving it room (src/lib/storage.ts): never an app frame's.
  */
 export type ShellCall = "_delete" | "_restore" | "_purge";
-export const shellOnly = (path: string) => /^\/trash(?:[/?]|$)|^\/actor\/[^/?]+\/_(?:delete|restore|purge|openweb|agents)(?:[/?]|$)/.test(path);
+export const shellOnly = (path: string) => /^\/trash(?:[/?]|$)|^\/actor\/[^/?]+\/_(?:delete|restore|purge|openweb|agents|storage)(?:[/?]|$)/.test(path);
 
 /** A shell call on one LiveWorker, on the host its id names. Throws the host's refusal, as a CloudError. */
 export async function liveWorkerCall(app: BackendApp, id: string, call: ShellCall, body?: unknown): Promise<void> {
@@ -169,7 +169,7 @@ export async function liveWorkerCall(app: BackendApp, id: string, call: ShellCal
 }
 
 /** The shell's Share sheet: a file's people, links and info, as its host answers them. Throws the host's refusal. */
-export async function shareCall<T>(app: BackendApp, id: string, call: "_info" | "_members" | "_links" | "_people" | "_openweb" | "_agents", method = "GET", body?: unknown): Promise<T> {
+export async function shareCall<T>(app: BackendApp, id: string, call: "_info" | "_members" | "_links" | "_people" | "_openweb" | "_agents" | "_storage", method = "GET", body?: unknown): Promise<T> {
   const path = `/actor/${id}/${call}`;
   const req = {
     method,

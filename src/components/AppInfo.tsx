@@ -4,6 +4,8 @@ import { appFileName, downloadApp, publisherLabel, sourceLabel, type AppSummary 
 import { fileLocation, type HomeFile } from "../lib/files";
 import { getApp } from "../lib/apps";
 import { setOpenWeb } from "../lib/open-web";
+import { setStorage } from "../lib/storage";
+import { gb } from "../../cloud/blobs";
 import { sandboxOrigin } from "../lib/sandbox";
 import { releaseLabel } from "../lib/swbn/release";
 import { GrantList, useGrants } from "../pages/Settings";
@@ -63,6 +65,34 @@ function OpenWebRow({ app, file }: { app: AppSummary; file: HomeFile }) {
       <span>{state === "open" || state === "closing" ? "Open to the web" : `Couldn't close it: ${state}`}</span>
       <button type="button" className="ghost" disabled={state === "closing"} onClick={() => void close()} aria-label={`Close ${file.title} to the web`}>
         Close
+      </button>
+    </div>
+  );
+}
+
+/**
+ * A file its owner gave more room for its files: says how much, and its owner takes it back here (docs/backend.md,
+ * "More room for files"). Nothing is deleted; the app can't add more until it is under 1 GB again.
+ */
+function StorageRow({ app, file, bytes }: { app: AppSummary; file: HomeFile; bytes: number }) {
+  const [state, setState] = useState<"given" | "taking" | "taken" | string>("given");
+  if (state === "taken") return null;
+  const takeBack = async () => {
+    setState("taking");
+    try {
+      const full = await getApp(app.id);
+      if (!full || !file.liveWorker) throw new Error("This app isn't on this device.");
+      await setStorage(full, file.liveWorker, 0);
+      setState("taken");
+    } catch (e) {
+      setState(e instanceof Error ? e.message : String(e));
+    }
+  };
+  return (
+    <div className="file-open-web">
+      <span>{state === "given" || state === "taking" ? `Room for ${gb(bytes)} of files` : `Couldn't take it back: ${state}`}</span>
+      <button type="button" className="ghost" disabled={state === "taking"} onClick={() => void takeBack()} aria-label={`Take back ${file.title}'s extra room`}>
+        Take back
       </button>
     </div>
   );
@@ -179,6 +209,7 @@ function AppFiles({ app, files, onOpen, onNew }: { app: AppSummary } & AppFilesP
                 <span className="file-meta">{fileMeta(f)}</span>
               </button>
               {f.openWeb && f.role === "owner" && <OpenWebRow app={app} file={f} />}
+              {f.storage !== undefined && f.role === "owner" && <StorageRow app={app} file={f} bytes={f.storage} />}
             </li>
           ))}
         </ul>

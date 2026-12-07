@@ -233,7 +233,7 @@ test.describe("where a file token works", () => {
     expect((await fetch(`${Cli.liveWorkerUrl(app.did, liveWorker)}/caller`, { headers: bearer(got.access) })).status).toBe(401);
     // Under the file, the platform's names are never reached, whatever the method: no opening it to the web, no
     // deleting it, no sharing, no roles, no links.
-    for (const call of ["_openweb", "_delete", "_members", "_links", "_invite", "_agents", "_rpc"]) {
+    for (const call of ["_openweb", "_storage", "_delete", "_members", "_links", "_invite", "_agents", "_rpc"]) {
       const r = await fetch(`${address}/${call}`, { method: "POST", headers: { ...bearer(got.access), "content-type": "application/json" }, body: JSON.stringify({ open: true }) });
       expect(r.status, call).toBe(401);
     }

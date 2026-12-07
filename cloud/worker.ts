@@ -94,7 +94,7 @@ import { FACET_BUDGET, FacetBudget } from "./facet-budget";
 import { invocationLine, type TracedInvocation } from "./invocation-log";
 import { RUNNER_RESET, isCodeReset, resetAnswer, toRunner } from "./runner-reset";
 import { cappedStream, drainRequest, readRequestCapped } from "./bodies";
-import { BlobError, Blobs, type BlobObjects } from "./blobs";
+import { BLOB_LIMITS, BlobError, Blobs, type BlobObjects, type BlobRoom } from "./blobs";
 import { APPOS_GATEWAY_KEY, gatewayError, gatewayResponse, isApposGatewayCall, modelCall, type CallBudget, type Refusal } from "./ai";
 import { AiAccount, parsePolicy, type AppPolicy } from "./ai-account";
 import { isAiKey } from "./ai-keys";
@@ -167,6 +167,8 @@ export interface Env {
   APPOS_TEST_FEED_POLL_MS?: string;
   /** Tests only: LINK_SETTLE_MS (ms). Refused in production. */
   APPOS_TEST_LINK_SETTLE_MS?: string;
+  /** Tests only: the room for blobs every LiveWorker has before its owner gives more, in bytes (1 GB otherwise). */
+  APPOS_TEST_BLOB_BYTES?: string;
   /**
    * The hosted dashboard's origins, space separated (the old address and app-os serve the same files). Their
    * store-only app folders (dashboard/store.ts) answer 401 to the public, so feeds and bundles there are read
@@ -234,6 +236,11 @@ export const LIMITS = {
   webhooksPerMinute: 120,
   /** Requests from the open web to one LiveWorker its owner opened (docs/backend.md, "Open to the web"). */
   openWebPerMinute: 600,
+  /**
+   * The most room for blobs the cloud gives one LiveWorker when its owner allows it (docs/backend.md, "More room for
+   * files"); every one has BLOB_LIMITS.totalBytes (1 GB) without asking.
+   */
+  blobRoomBytes: 20 * 1024 ** 3,
   /** Members whose profile a LiveWorker has never seen are looked up at most this often. */
   profileLookupMs: 10 * 60_000,
   // AI has no call caps here: every call runs on the user's own key, under
@@ -498,7 +505,8 @@ export class AppStore extends DurableObject<Env> {
     // size: its storage in bytes, as its runner last measured it (the Files app shows it).
     // open_web: 1 while its owner has it open to the web (its runner holds the grant; this is for listing it).
     // updated: when it last changed, to the minute, as its runner saw it (made, then written to; appos.files.list()).
-    for (const col of ["deleted INTEGER", "title TEXT", "size INTEGER", "open_web INTEGER", "updated INTEGER"]) {
+    // storage: the room for blobs its owner gave it past the 1 GB every file has (its runner holds it; for App info).
+    for (const col of ["deleted INTEGER", "title TEXT", "size INTEGER", "open_web INTEGER", "updated INTEGER", "storage INTEGER"]) {
       try {
         sql.exec(`ALTER TABLE rooms ADD COLUMN ${col}`);
       } catch {
@@ -672,6 +680,11 @@ export class AppStore extends DurableObject<Env> {
     this.ctx.storage.sql.exec(`UPDATE rooms SET open_web = ? WHERE class = ? AND name = ?`, open ? 1 : null, className, name);
   }
 
+  /** The room for blobs a LiveWorker's owner gave it, as its runner says (null: the 1 GB every one has). App info lists it. */
+  setStorage(className: string, name: string, bytes: number | null) {
+    this.ctx.storage.sql.exec(`UPDATE rooms SET storage = ? WHERE class = ? AND name = ?`, bytes, className, name);
+  }
+
   /** A LiveWorker's storage in bytes, as its runner measured it. */
   setSize(className: string, name: string, size: number) {
     this.ctx.storage.sql.exec(`UPDATE rooms SET size = ? WHERE class = ? AND name = ?`, size, className, name);
@@ -687,17 +700,18 @@ export class AppStore extends DurableObject<Env> {
    * last changed (`updated`, once known). `shared`: an owned one has someone else in it. `owner`: whose a granted one
    * is (their Drive names it).
    */
-  liveWorkersOf(user: string): { id: string; name: string; role: Role; home?: true; size?: number; openWeb?: true; shared?: true; owner?: string; updated?: number }[] {
+  liveWorkersOf(user: string): { id: string; name: string; role: Role; home?: true; size?: number; openWeb?: true; storage?: number; shared?: true; owner?: string; updated?: number }[] {
     const sql = this.ctx.storage.sql;
     const out: ReturnType<AppStore["liveWorkersOf"]> = [];
     const home = this.homeOf(user);
     const size = (r: Record<string, unknown>) => ({
       ...(typeof r.size === "number" ? { size: r.size } : {}),
       ...(r.open_web === 1 ? { openWeb: true as const } : {}),
+      ...(typeof r.storage === "number" ? { storage: r.storage } : {}),
       ...(typeof r.updated === "number" ? { updated: r.updated } : {}),
     });
     const owned = sql.exec(
-      `SELECT r.class, r.name, r.size, r.open_web, r.updated, EXISTS (SELECT 1 FROM grants g WHERE g.class = r.class AND g.name = r.name) AS shared FROM rooms r WHERE r.owner = ? AND r.deleted IS NULL ORDER BY r.rowid DESC`,
+      `SELECT r.class, r.name, r.size, r.open_web, r.storage, r.updated, EXISTS (SELECT 1 FROM grants g WHERE g.class = r.class AND g.name = r.name) AS shared FROM rooms r WHERE r.owner = ? AND r.deleted IS NULL ORDER BY r.rowid DESC`,
       user,
     );
     for (const r of owned.toArray()) {
@@ -712,7 +726,7 @@ export class AppStore extends DurableObject<Env> {
       });
     }
     const granted = sql.exec(
-      `SELECT g.class, g.name, g.role, r.owner, r.size, r.open_web, r.updated FROM grants g JOIN rooms r ON r.class = g.class AND r.name = g.name WHERE g.user = ? AND r.deleted IS NULL ORDER BY g.rowid DESC`,
+      `SELECT g.class, g.name, g.role, r.owner, r.size, r.open_web, r.storage, r.updated FROM grants g JOIN rooms r ON r.class = g.class AND r.name = g.name WHERE g.user = ? AND r.deleted IS NULL ORDER BY g.rowid DESC`,
       user,
     );
     for (const r of granted.toArray()) {
@@ -1608,6 +1622,8 @@ export class AppRunner extends DurableObject<Env> {
         return json(await this.#info(meta, user));
       case "_openweb":
         return this.#openWebCall(request, meta, call, isOwner);
+      case "_storage":
+        return this.#storageCall(request, meta, call, isOwner);
       case "_agents":
         return this.#agentsCall(request, call, user, isOwner);
       case "_upgrade":
@@ -1814,6 +1830,8 @@ export class AppRunner extends DurableObject<Env> {
       grants: isOwner ? g.grants : undefined,
       // Open to the web: its address, for the app to show its members.
       openWeb: await this.#openWebState(meta),
+      // Room for its blobs, and the most this host gives (appOS's prompt asks for more within it).
+      storage: await this.#storageState(),
       running: running && { version: running.version, build: running.build, hash: running.bundleHash },
       pending: pending && {
         version: pending.version,
@@ -2643,8 +2661,52 @@ export class AppRunner extends DurableObject<Env> {
     this.#blobStore = new Blobs({
       exec: (query, ...params) => this.ctx.storage.sql.exec(query, ...params).toArray() as Record<string, unknown>[],
       objects: r2Objects(bucket, prefix),
+      most: LIMITS.blobRoomBytes,
+      base: this.#blobBase(),
     });
     return this.#blobStore;
+  }
+
+  /** The room every LiveWorker's blobs have before its owner gives more: 1 GB (tests: APPOS_TEST_BLOB_BYTES). */
+  #blobBase(): number {
+    const test = this.env.APPOS_TEST_BLOB_BYTES;
+    if (test && this.env.APPOS_ENV === "production") throw new Error("APPOS_TEST_BLOB_BYTES is set in production");
+    return test ? Number(test) : BLOB_LIMITS.totalBytes;
+  }
+
+  // --- More room for files (docs/backend.md, "More room for files")
+
+  /** The room this LiveWorker's blobs have, and the most the cloud gives one: `_info`'s `storage`. None without R2. */
+  async #storageState(): Promise<BlobRoom | null> {
+    return this.env.BLOBS ? (await this.#blobs()).room() : null;
+  }
+
+  /**
+   * The shell's _storage { bytes }: appOS's prompt gave this file room for that many bytes of blobs, or App info took
+   * it back (any amount up to 1 GB is the 1 GB every file has). Only its owner, never with a CLI's token, and never from
+   * a frame (the shell's relay refuses it, src/lib/backend.ts shellOnly). More room needs a build that declares
+   * appos.storage; less never does. Taking it back deletes nothing: puts over the room fail `full`.
+   */
+  async #storageCall(request: Request, meta: Meta, call: Call, isOwner: boolean): Promise<Response> {
+    if (request.method !== "POST") return fail("method", "POST.", 405);
+    if (!isOwner) return fail("forbidden", "Only the file's owner gives it room.", 403);
+    if (call.via || call.agent) return fail("forbidden", "Only appOS's own prompt gives a file room.", 403);
+    const body = (await request.json().catch(() => null)) as { bytes?: unknown } | null;
+    const bytes = body?.bytes;
+    if (typeof bytes !== "number" || !Number.isSafeInteger(bytes) || bytes < 0) return fail("bad-request", "Send { bytes: <a whole number> }.", 400);
+    if (!this.env.BLOBS) return fail("host-limit", "This host keeps no files for a LiveWorker.", 409);
+    const blobs = await this.#blobs();
+    if (bytes > blobs.room().bytes && !this.#running()?.storage) return fail("not-declared", "This app's build doesn't declare appos.storage.", 409);
+    let room: BlobRoom;
+    try {
+      room = blobs.setRoom(bytes);
+    } catch (e) {
+      if (e instanceof BlobError) return json({ error: e.code, message: e.message, most: blobs.room().most }, 409);
+      throw e;
+    }
+    await this.#store(meta.app).setStorage(meta.className, meta.name, room.bytes > this.#blobBase() ? room.bytes : null).catch(() => {});
+    log("storage", { app: meta.app, class: meta.className, bytes: room.bytes });
+    return json({ storage: room });
   }
   async #blobCall<T>(fn: (b: Blobs) => T | Promise<T>): Promise<T> {
     this.#budget.charge();

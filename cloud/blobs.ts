@@ -8,6 +8,10 @@
 // A blob is written in parts of at most 1 MB (the size of a request body an app can receive), appended in order,
 // up to 1 GB; it is read back part by part, so no host has to pass a stream between processes. A blob belongs to
 // one LiveWorker: its key is the LiveWorker's own name for it, and no other LiveWorker can name it.
+//
+// Room: every LiveWorker has 1 GB and 10,000 blobs. Its owner can give it more, up to what its host offers (`most`),
+// through appOS's own prompt (docs/backend.md, "More room for files"); the grant is kept here, beside the index.
+// Taking it back deletes nothing: puts past the room fail `full` until the app deletes enough.
 
 /** Runs one statement and returns its rows (empty for a write). */
 export type BlobExec = (sql: string, ...params: (string | number | null)[]) => Record<string, unknown>[];
@@ -24,11 +28,21 @@ export const BLOB_LIMITS = {
   partBytes: 1024 * 1024,
   /** One blob, all its parts: 1 GB, the most one file on a message may be (the board protocol's MAX_ATTACHMENT_BYTES). */
   blobBytes: 1024 * 1024 * 1024,
-  /** Every blob of one LiveWorker. */
+  /** Every blob of one LiveWorker, before its owner gives it more room. */
   totalBytes: 1024 * 1024 * 1024,
-  /** Blobs per LiveWorker. */
+  /** Blobs per LiveWorker for that much room; more room allows as many more per GB. */
   count: 10_000,
 } as const;
+
+/** A LiveWorker's room for blobs: what it may hold now, and the most its host would give it. */
+export interface BlobRoom {
+  /** Bytes it may hold in all. */
+  bytes: number;
+  /** Blobs it may hold. */
+  blobs: number;
+  /** The most bytes its host gives one LiveWorker; equal to `bytes` before any grant on a host that gives none. */
+  most: number;
+}
 
 export const BLOB_KEY = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const TYPE = /^[\w.+-]+\/[\w.+-]+(?:;\s*charset=[\w-]+)?$/;
@@ -43,7 +57,7 @@ export interface BlobInfo {
 }
 
 export class BlobError extends Error {
-  readonly code: "bad-key" | "too-big" | "full" | "no-blob" | "bad-part";
+  readonly code: "bad-key" | "too-big" | "full" | "no-blob" | "bad-part" | "host-limit";
   constructor(code: BlobError["code"], message: string) {
     super(message);
     this.code = code;
@@ -54,12 +68,41 @@ export class Blobs {
   readonly #exec: BlobExec;
   readonly #objects: BlobObjects;
   readonly #now: () => number;
+  readonly #base: number;
+  readonly #most: number;
 
-  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number }) {
+  /**
+   * `most`: the most room, in bytes, this host gives one LiveWorker when its owner allows it (the cloud: 20 GB; a host
+   * that keeps files on its own disk: what its disk allows). Absent, the host gives none past the 1 GB every
+   * LiveWorker has. `base` is that 1 GB (tests make it smaller).
+   */
+  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number; base?: number }) {
     this.#exec = runtime.exec;
     this.#objects = runtime.objects;
     this.#now = runtime.now ?? Date.now;
+    this.#base = runtime.base ?? BLOB_LIMITS.totalBytes;
+    this.#most = Math.max(this.#base, runtime.most ?? 0);
     runtime.exec(`CREATE TABLE IF NOT EXISTS blobs (key TEXT PRIMARY KEY, size INTEGER NOT NULL, type TEXT NOT NULL, parts INTEGER NOT NULL, at INTEGER NOT NULL)`);
+    runtime.exec(`CREATE TABLE IF NOT EXISTS blob_room (id INTEGER PRIMARY KEY CHECK (id = 1), bytes INTEGER NOT NULL)`);
+  }
+
+  /** The room this LiveWorker has now: its owner's grant, within what the host gives today, or the base. */
+  room(): BlobRoom {
+    const granted = this.#exec(`SELECT bytes FROM blob_room WHERE id = 1`)[0]?.bytes as number | undefined;
+    const bytes = Math.max(this.#base, Math.min(granted ?? 0, this.#most));
+    return { bytes, blobs: Math.floor((BLOB_LIMITS.count * bytes) / this.#base), most: this.#most };
+  }
+
+  /**
+   * Its owner's answer (the host's own call, never the app's): room for `bytes` in all. More than the host gives
+   * throws `host-limit`; the base or less goes back to the base. Lowering it deletes nothing: what is over the new
+   * room stays readable, and puts fail `full` until the app deletes enough.
+   */
+  setRoom(bytes: number): BlobRoom {
+    if (bytes > this.#most) throw new BlobError("host-limit", `This host gives a file at most ${gb(this.#most)} for its files.`);
+    if (bytes <= this.#base) this.#exec(`DELETE FROM blob_room`);
+    else this.#exec(`INSERT INTO blob_room (id, bytes) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET bytes = excluded.bytes`, bytes);
+    return this.room();
   }
 
   #row(key: string): BlobInfo | null {
@@ -82,8 +125,9 @@ export class Blobs {
     const size = (base?.size ?? 0) + bytes.byteLength;
     if (size > BLOB_LIMITS.blobBytes) throw new BlobError("too-big", `A blob is at most ${BLOB_LIMITS.blobBytes >> 30} GB.`);
     const used = this.#exec(`SELECT coalesce(sum(size), 0) AS n, count(*) AS c FROM blobs WHERE key != ?`, key)[0]!;
-    if ((used.n as number) + size > BLOB_LIMITS.totalBytes) throw new BlobError("full", `This file's attachments are over ${BLOB_LIMITS.totalBytes >> 30} GB.`);
-    if (!existing && (used.c as number) >= BLOB_LIMITS.count) throw new BlobError("full", `At most ${BLOB_LIMITS.count} blobs.`);
+    const room = this.room();
+    if ((used.n as number) + size > room.bytes) throw new BlobError("full", `This file's attachments would be over its room of ${gb(room.bytes)}.`);
+    if (!existing && (used.c as number) >= room.blobs) throw new BlobError("full", `At most ${room.blobs} blobs.`);
     const type = typeof options.type === "string" && TYPE.test(options.type) && options.type.length <= 100 ? options.type : (base?.type ?? "application/octet-stream");
     const part = base ? base.parts : 0;
     // The bytes first, the index after: a part the index doesn't count is never read.
@@ -119,12 +163,19 @@ export class Blobs {
     return this.#exec(`SELECT key, size, type, parts, at FROM blobs ORDER BY at`).map((r) => ({ key: r.key as string, size: r.size as number, type: r.type as string, parts: r.parts as number, at: r.at as number }));
   }
 
-  /** Deletes every blob (the LiveWorker was deleted for good). */
+  /** Deletes every blob and its room (the LiveWorker was deleted for good). */
   async clear(): Promise<void> {
     const all = this.list();
     this.#exec(`DELETE FROM blobs`);
+    this.#exec(`DELETE FROM blob_room`);
     for (const b of all) await this.#objects.delete(Array.from({ length: b.parts }, (_, i) => `${b.key}/${i}`));
   }
+}
+
+/** "20 GB", "1.5 GB", "512 MB": an amount of room for a message or a prompt. */
+export function gb(bytes: number): string {
+  if (bytes < 1024 ** 3) return `${Math.round(bytes / 1024 ** 2)} MB`;
+  return `${Math.round((bytes / 1024 ** 3) * 10) / 10} GB`;
 }
 
 /** An object store in memory, for tests. */

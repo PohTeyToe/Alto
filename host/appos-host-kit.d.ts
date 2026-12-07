@@ -48,6 +48,8 @@ export interface Deployed {
   openWeb?: OpenWebInfo;
   /** appos.mcp: each file serves MCP at its address + /mcp, the LiveWorker's onMcp. */
   mcp?: true;
+  /** appos.storage: its files' owners may give a file more room for blobs (the host's own prompt; Blobs.setRoom). */
+  storage?: true;
   /** appos.embeddable: the pages of the app other apps may show inside theirs (appos.embed), by path. */
   embeddable?: string[];
   /** appos.github: the user's GitHub through env.appos.github, with these scopes. A host without the service ignores it. */
@@ -364,11 +366,24 @@ export interface BlobInfo {
 export declare const BLOB_LIMITS: { readonly partBytes: number; readonly blobBytes: number; readonly totalBytes: number; readonly count: number };
 export declare const BLOB_KEY: RegExp;
 export declare class BlobError extends Error {
-  readonly code: "bad-key" | "too-big" | "full" | "no-blob" | "bad-part";
+  readonly code: "bad-key" | "too-big" | "full" | "no-blob" | "bad-part" | "host-limit";
+}
+/** An actor's room for blobs: what it may hold now, and the most its host would give it. */
+export interface BlobRoom {
+  bytes: number;
+  blobs: number;
+  most: number;
 }
 export declare class Blobs {
-  /** `exec`: the host's own SQLite for the actor (its index); `objects`: where the bytes go. */
-  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number });
+  /**
+   * `exec`: the host's own SQLite for the actor (its index and its room); `objects`: where the bytes go; `most`: the
+   * most room in bytes this host gives one actor when its owner allows it (absent: none past the 1 GB each has).
+   */
+  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number; base?: number });
+  /** The room the actor has now: its owner's grant within `most`, or 1 GB. `_info` answers it as `storage`. */
+  room(): BlobRoom;
+  /** The owner's answer, from the host's `_storage` route: throws BlobError "host-limit" past `most`; nothing is deleted. */
+  setRoom(bytes: number): BlobRoom;
   put(key: unknown, bytes: Uint8Array, options?: { type?: unknown; append?: unknown }): Promise<BlobInfo>;
   head(key: unknown): BlobInfo | null;
   part(key: unknown, n: unknown): Promise<Uint8Array | null>;

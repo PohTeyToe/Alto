@@ -163,7 +163,7 @@ export class Notes extends DurableObject {
 | `people()` | `profiles()` plus everyone who held a role here once, with `role: null`: names for past authors. A host that keeps no such list answers `profiles()`. |
 | `webhookUrl()` | A public URL that delivers a POST to `onWebhook(request)` ("Webhooks" below). |
 | `signUrl(path, { ttlSeconds }?)` | A URL of `path` under the file's address that GET and HEAD reach with no sign-in until it expires (15 minutes unless asked, an hour at most), as nobody: `caller()` `{ roles: [], signed: true }` ("Signed URLs" below). Undefined while the file has no address. |
-| `blobs` | The LiveWorker's files: `put(key, bytes, { type?, append? })`, `get(key)` (a stream), `head`, `delete`, `list`. 1 MB a put, 1 GB a blob, 1 GB a LiveWorker. In the cloud they live in R2 (`appos-blobs`), each LiveWorker under a prefix of its own. docs/host-contract.md, "Blobs". |
+| `blobs` | The LiveWorker's files: `put(key, bytes, { type?, append? })`, `get(key)` (a stream), `head`, `delete`, `list`. 1 MB a put, 1 GB a blob, 1 GB a LiveWorker unless its owner gives it more ("More room for files"). In the cloud they live in R2 (`appos-blobs`), each LiveWorker under a prefix of its own. docs/host-contract.md, "Blobs". |
 | `host` | `call(name, payload)`: a service of the host this LiveWorker runs on, by name, JSON in and out. Undefined where the host offers none (the cloud offers none): check for it, and keep working without it. |
 
 - Requests reach `fetch()` with the platform's `x-appos-user`,
@@ -597,6 +597,38 @@ load at an address opens the file in appOS. Like every public URL, only while it
   (an event stream ends at its expiry), tests/unit/runtime-web.test.ts (nobody, never the owner),
   tests/cloud/signed-url.spec.ts (the edge: GET and HEAD as nobody, one spelling, every refusal the same as nothing,
   the answer's headers, expiry, an event stream ended, any address of the file, Trash, only while open to the web).
+
+### More room for files
+
+A LiveWorker's blobs have room for 1 GB and 10,000 blobs. An app that needs more for a file (Tracelake keeps a
+person's agent traces, several GB) asks its owner for it, the way it asks to open a file to the web (2026-12-06,
+Simon: "appOS apps should be able to prompt for more storage access on hosts that support it").
+
+- **Manifest:** `"appos": { "storage": true }`: the app may ask. Declaring it gives nothing. Only apps with
+  `appos.actors` declare it (`parseBackend`, src/lib/swbn/manifest.ts).
+- **The ask:** `appos.requestStorage(bytes)` in a frame running a LiveWorker, `bytes` being the room the app wants in
+  all. Room enough already: `{ allowed: true, bytes }` at once (`bytes` the room it has), for anyone in the file.
+  Otherwise the shell (src/lib/storage.ts) shows its own prompt to the file's owner, "Let <app> keep up to <amount>
+  of files in <file>?" (PermissionPrompts): Allow answers `{ allowed: true, bytes }` with the new room, Don't allow
+  `{ allowed: false, bytes }` with the room it still has. Refusals (CloudError codes): `host-limit` for more than the
+  file's host gives one (`most` in the error, when the host gives any), before anyone is asked; `forbidden` for
+  someone other than the owner when it would need the prompt; `not-declared` without `appos.storage`.
+- **The grant lives on the LiveWorker**, on its host, beside its blob index (`Blobs.setRoom`, cloud/blobs.ts): the
+  shell's `_storage { bytes }` call, owner only, refused for a CLI's token, never reachable from a frame (the shell's
+  relay refuses it, like `_openweb`). More room needs a running build that declares `appos.storage`; less never
+  does. Any amount up to 1 GB is the 1 GB every file has. `_info` answers `storage: { bytes, blobs, most }`: the room
+  now, the blobs it allows, and the most the host gives one (null where the host keeps no blobs). The AppStore's
+  listing carries `storage` (the bytes given past 1 GB) so App info shows it.
+- **The cloud gives up to 20 GB a LiveWorker** (`LIMITS.blobRoomBytes`, R2 at about $0.015 a GB-month, so $0.30 a
+  month for a file at the most); `_storage` past it is 409 `host-limit` with `most`. The blob count grows with the
+  room: 10,000 for every GB. One blob is still at most 1 GB.
+- **Taking it back** (App info's "Take back", `_storage { bytes: 0 }`) deletes nothing. Everything stays readable;
+  a put that would go past the room fails `full`, as at any cap, until the app deletes enough. Deleting the file for
+  good drops its room with its blobs. A host that later gives less (its disk policy) caps the grant there, and gives
+  it back when it gives more again.
+- **Only blobs.** The LiveWorker's SQLite keeps its own 256 MB ("Quotas and limits").
+- Tests: tests/unit/blobs.test.ts ("room"), tests/unit/cloud.test.ts (`appos.storage`), tests/cloud/storage.spec.ts
+  (the grant and its limits, owner only and no CLI, the blobs using it, taking it back, the prompt and App info).
 
 ## No fetch path to a backend
 
@@ -1077,7 +1109,7 @@ const { state, commands } = useStatewire({ transport: cloudTransport(notes) }); 
 | Bundles kept per app | 50; a new build past it prunes the lowest builds no LiveWorker runs or waits to approve, down to 40 (the newest 10 always stay) |
 | Backend module | 4 MB; bundle 32 MB |
 | Schedules | 100 pending per instance |
-| Blobs | 1 MB a put, 1 GB a blob, 1 GB and 10,000 blobs a LiveWorker |
+| Blobs | 1 MB a put, 1 GB a blob, 1 GB and 10,000 blobs a LiveWorker; up to 20 GB (and 10,000 blobs a GB) once its owner allows it ("More room for files") |
 | Notifications | 30 per instance per hour; 100 kept per user |
 | Shared by link | 512 KB each; 30 new per IP an hour, 200 a day; deleted after 90 days unopened ("Shared by link") |
 | AI gateway (app servers) | The user's own key and each app's daily spend limit; no call caps; 4,096 output tokens a call (docs/nextjs.md, "AI") |
