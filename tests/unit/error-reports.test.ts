@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FIRST_MS, MAX_REPORTS, REPEAT_MS, cleanReport, errorFiler, errorMessage, isReportApp, readErrorReports, urlAppReportId, type ErrorDest, type ErrorReport } from "../../src/lib/error-reports";
 import { APP_HEADER, LiveWorkerHostClient, newDpopKey } from "../../src/lib/live-workers/host-client";
 import { agentScript } from "../../sandbox/src/inject";
-import { fileAppErrorReport } from "../../src/lib/error-filing";
+import { fileAppErrorReport, watchShellErrors } from "../../src/lib/error-filing";
 import { labelForUrl } from "../../src/lib/swbn/identity";
 import { registerLiveWorkerHost, type LiveWorkerHost } from "../../src/lib/live-workers/hosts";
 import { getLogs, logFromMessage, pushLog } from "../../src/lib/logs";
@@ -69,8 +69,9 @@ describe("errorFiler", () => {
 
   const setup = () => {
     const sent: [ErrorDest, ErrorReport[]][] = [];
-    const file = errorFiler(async (dest, reports) => void sent.push([dest, reports]));
-    return { sent, file };
+    const closing: boolean[] = [];
+    const { file, flushNow } = errorFiler(async (dest, reports, c) => void (sent.push([dest, reports]), closing.push(c)));
+    return { sent, file, flushNow, closing };
   };
   const board = { host: "home.example.com", app: "did:web:board" };
   const shell = { host: "cloud", app: "appos-shell" };
@@ -116,8 +117,27 @@ describe("errorFiler", () => {
     expect(sent.map(([, r]) => r.length)).toEqual([20, 5]);
   });
 
+  it("sends all it holds at once for a page that hides, repeats too, and never the same twice", () => {
+    const { sent, file, flushNow, closing } = setup();
+    file(board, { code: "uncaught", message: "a" });
+    vi.advanceTimersByTime(FIRST_MS);
+    file(board, { code: "uncaught", message: "a" });
+    file(board, { code: "rejection", message: "b" });
+    file(shell, { code: "uncaught", message: "c" });
+    flushNow();
+    expect(sent.slice(1)).toEqual([
+      [board, [{ code: "uncaught", message: "a", count: 1 }, { code: "rejection", message: "b", count: 1 }]],
+      [shell, [{ code: "uncaught", message: "c", count: 1 }]],
+    ]);
+    expect(closing).toEqual([false, true, true]);
+    // The page hides, then closes: nothing is held, so nothing goes again, then or when the timers would have run.
+    flushNow();
+    vi.advanceTimersByTime(REPEAT_MS * 2);
+    expect(sent).toHaveLength(3);
+  });
+
   it("drops a batch that fails, and files nothing it can't read", async () => {
-    const file = errorFiler(() => Promise.reject(new Error("offline")));
+    const { file } = errorFiler(() => Promise.reject(new Error("offline")));
     file(board, { code: "uncaught", message: "a" });
     file(board, "not a report");
     vi.advanceTimersByTime(FIRST_MS);
@@ -127,17 +147,20 @@ describe("errorFiler", () => {
 
 describe("the host client's error reports", () => {
   it("POST /error-reports with the app and the host's credentials; a refusal throws", async () => {
-    const seen: { url: string; method?: string; app: string | null; auth: boolean; body: unknown }[] = [];
+    const seen: { url: string; method?: string; app: string | null; auth: boolean; keepalive?: boolean; body: unknown }[] = [];
     let status = 202;
     const fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
       const h = new Headers(init.headers);
-      seen.push({ url: String(input), method: init.method, app: h.get(APP_HEADER), auth: !!h.get("authorization") && !!h.get("dpop"), body: JSON.parse(new TextDecoder().decode(init.body as ArrayBuffer)) });
+      seen.push({ url: String(input), method: init.method, app: h.get(APP_HEADER), auth: !!h.get("authorization") && !!h.get("dpop"), keepalive: init.keepalive, body: JSON.parse(new TextDecoder().decode(init.body as ArrayBuffer)) });
       return status === 202 ? Response.json({ kept: 1 }, { status }) : Response.json({ error: "not-found" }, { status });
     }) as typeof globalThis.fetch;
     const client = new LiveWorkerHostClient({ url: "https://home.example.com", token: "t".repeat(43), key: await newDpopKey() }, { fetch });
     const reports = [{ code: "uncaught", message: "TypeError: x", count: 1 }];
     await client.errorReports({ did: "did:web:board" }, reports);
-    expect(seen).toEqual([{ url: "https://home.example.com/appos-host/v1/error-reports", method: "POST", app: "did:web:board", auth: true, body: { reports } }]);
+    expect(seen).toEqual([{ url: "https://home.example.com/appos-host/v1/error-reports", method: "POST", app: "did:web:board", auth: true, keepalive: undefined, body: { reports } }]);
+    // From a page that's closing: a request that outlives it.
+    await client.errorReports({ did: "did:web:board" }, reports, { keepalive: true });
+    expect(seen[1].keepalive).toBe(true);
     status = 404;
     await expect(client.errorReports({ did: "did:web:board" }, reports)).rejects.toThrow();
   });
@@ -174,7 +197,7 @@ describe("an app page's report in the shell", () => {
     fileAppErrorReport(app, "home.example.com-Bakeoff-k1", { code: "uncaught", message: "y" });
     await vi.advanceTimersByTimeAsync(FIRST_MS);
     off();
-    expect(errorReports).toHaveBeenCalledWith({ did: "did:web:bakeoff.example" }, [{ code: "uncaught", message: "y", count: 1 }]);
+    expect(errorReports).toHaveBeenCalledWith({ did: "did:web:bakeoff.example" }, [{ code: "uncaught", message: "y", count: 1 }], { keepalive: false });
   });
 
   it("goes to the cloud for an app from a URL, named by its origin and its URL's hash", async () => {
@@ -208,6 +231,39 @@ describe("what a report names its app by", () => {
     for (const bad of [undefined, 1, "not a did", "https://app.example/", "https://app.example/tools/#" + key, `https://app.example#${key}x`, `https://app.example#${key.toUpperCase()}`]) {
       expect(isReportApp(bad)).toBe(false);
     }
+  });
+});
+
+describe("the shell's page hiding or closing", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("sends the reports it still holds at once, as keepalive requests, and not again when the wait ends", async () => {
+    vi.useFakeTimers();
+    const win = new EventTarget();
+    const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
+    vi.stubGlobal("window", win);
+    vi.stubGlobal("document", doc);
+    vi.stubGlobal("location", { pathname: "/" });
+    watchShellErrors();
+    const errorReports = vi.fn(async () => {});
+    const off = registerLiveWorkerHost({ id: "home.example.com", errorReports } as unknown as LiveWorkerHost);
+    const app = { bundleId: "did:web:board", key: "k" };
+    fileAppErrorReport(app, "home.example.com-Board-k1", { code: "uncaught", message: "hidden" });
+    doc.visibilityState = "hidden";
+    doc.dispatchEvent(new Event("visibilitychange"));
+    expect(errorReports).toHaveBeenCalledTimes(1);
+    expect(errorReports).toHaveBeenLastCalledWith({ did: "did:web:board" }, [{ code: "uncaught", message: "hidden", count: 1 }], { keepalive: true });
+    // Closed within the wait, with nothing hidden first: pagehide sends it.
+    fileAppErrorReport(app, "home.example.com-Board-k1", { code: "uncaught", message: "closed" });
+    win.dispatchEvent(new Event("pagehide"));
+    expect(errorReports).toHaveBeenCalledTimes(2);
+    expect(errorReports).toHaveBeenLastCalledWith({ did: "did:web:board" }, [{ code: "uncaught", message: "closed", count: 1 }], { keepalive: true });
+    await vi.advanceTimersByTimeAsync(REPEAT_MS * 2);
+    off();
+    expect(errorReports).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -495,10 +495,13 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
     if (!res.ok && res.status !== 404) throw await errorOf(res);
   }
 
-  /** Files errors in the app's pages (src/lib/error-reports.ts). Throws for any answer but 2xx. */
-  async errorReports(app: HostedApp, reports: ErrorReport[]): Promise<void> {
+  /**
+   * Files errors in the app's pages (src/lib/error-reports.ts). Throws for any answer but 2xx. `keepalive`: the request
+   * outlives the page (one that's closing).
+   */
+  async errorReports(app: HostedApp, reports: ErrorReport[], { keepalive = false }: { keepalive?: boolean } = {}): Promise<void> {
     const body = enc.encode(JSON.stringify({ reports })).buffer as ArrayBuffer;
-    const res = await this.#send(app, "POST", "/error-reports", { headers: new Headers({ "content-type": "application/json" }), body });
+    const res = await this.#send(app, "POST", "/error-reports", { headers: new Headers({ "content-type": "application/json" }), body }, undefined, keepalive);
     if (!res.ok) throw await errorOf(res);
   }
 
@@ -544,7 +547,7 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
     return pending;
   }
 
-  async #send(app: HostedApp | undefined, method: string, path: string, req?: Partial<LiveWorkerHostRequest>, hash?: string): Promise<Response> {
+  async #send(app: HostedApp | undefined, method: string, path: string, req?: Partial<LiveWorkerHostRequest>, hash?: string, keepalive = false): Promise<Response> {
     const doFetch = this.#deps.fetch ?? fetch;
     const headers = new Headers(req?.headers);
     // Set last: nothing the app sent overrides who the shell says it is.
@@ -557,7 +560,7 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
     const body = method === "GET" || method === "HEAD" ? undefined : req?.body;
     const dial = dialLimit(req?.signal, path);
     try {
-      return await doFetch(url, { method, headers, body, credentials: "omit", cache: "no-store", redirect: "error", signal: dial.signal });
+      return await doFetch(url, { method, headers, body, credentials: "omit", cache: "no-store", redirect: "error", signal: dial.signal, ...(keepalive && { keepalive }) });
     } finally {
       dial.answered();
     }

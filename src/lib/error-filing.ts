@@ -8,9 +8,10 @@ import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { liveWorkerHosts } from "./live-workers/hosts";
 import { SHELL_APP, errorFiler, errorMessage, urlAppReportId, type ErrorDest, type ErrorReport } from "./error-reports";
 
-async function send(dest: ErrorDest, reports: ErrorReport[]): Promise<void> {
+/** `closing`: the page is hiding and may be gone before an answer, so the request is a keepalive one that outlives it. */
+async function send(dest: ErrorDest, reports: ErrorReport[], closing: boolean): Promise<void> {
   if (dest.host !== CLOUD) {
-    await liveWorkerHosts().find((h) => h.id === dest.host)?.errorReports?.({ did: dest.app }, reports);
+    await liveWorkerHosts().find((h) => h.id === dest.host)?.errorReports?.({ did: dest.app }, reports, { keepalive: closing });
     return;
   }
   if ((await loadAccount()).status !== "signed-in") return;
@@ -19,11 +20,14 @@ async function send(dest: ErrorDest, reports: ErrorReport[]): Promise<void> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ app: dest.app, reports }),
     cache: "no-store",
+    keepalive: closing,
   });
 }
 
+const filer = errorFiler(send);
+
 /** Files one report: `raw` as an app page's appos:error-report carries it. */
-export const fileErrorReport = errorFiler(send);
+export const fileErrorReport = filer.file;
 
 /**
  * An app page's appos:error-report, filed with the host of `actor`, the file it has open (the cloud with none), under
@@ -34,9 +38,16 @@ export function fileAppErrorReport(app: Pick<InstalledApp, "bundleId" | "key" | 
   fileErrorReport({ host: parseLiveWorkerId(actor)?.host ?? CLOUD, app: app.remote ? urlAppReportId(app.bundleId, app.key) : app.bundleId }, report);
 }
 
-/** The shell's own uncaught errors and rejections, filed as app "appos-shell". */
+/**
+ * The shell's own uncaught errors and rejections, filed as app "appos-shell"; and every report still held, sent when
+ * the page hides (another tab, the app in the background) or goes away, so closing it within the wait loses none.
+ */
 export function watchShellErrors(): void {
   const file = (code: string, message: string) => fileErrorReport({ host: CLOUD, app: SHELL_APP }, { code, message, route: location.pathname });
   window.addEventListener("error", (e) => file("uncaught", errorMessage(e.error ?? e.message)));
   window.addEventListener("unhandledrejection", (e) => file("rejection", errorMessage(e.reason)));
+  window.addEventListener("pagehide", filer.flushNow);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") filer.flushNow();
+  });
 }

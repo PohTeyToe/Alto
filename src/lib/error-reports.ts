@@ -107,9 +107,11 @@ export const MAX_KEPT = 500;
 
 /**
  * Files reports, each app's code and message once: the first within FIRST_MS, batched by where it goes; repeats
- * only bump a count, sent at most once every REPEAT_MS. `send` failing drops the batch.
+ * only bump a count, sent at most once every REPEAT_MS. `send` failing drops the batch. `flushNow` sends everything
+ * held, repeats too, at once, with `send`'s `closing` set: for a page that hides and may never come back, whose timers
+ * won't run again. What it sent is held no more, so a later flush never sends it twice.
  */
-export function errorFiler(send: (dest: ErrorDest, reports: ErrorReport[]) => Promise<unknown>) {
+export function errorFiler(send: (dest: ErrorDest, reports: ErrorReport[], closing: boolean) => Promise<unknown>) {
   const seen = new Map<string, { dest: ErrorDest; report: Omit<ErrorReport, "count">; pending: number; sent?: number }>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let due = Infinity;
@@ -117,9 +119,10 @@ export function errorFiler(send: (dest: ErrorDest, reports: ErrorReport[]) => Pr
     if (at >= due) return;
     clearTimeout(timer);
     due = at;
-    timer = setTimeout(flush, Math.max(0, at - Date.now()));
+    timer = setTimeout(() => flush(), Math.max(0, at - Date.now()));
   };
-  const flush = () => {
+  const flush = (closing = false) => {
+    clearTimeout(timer);
     due = Infinity;
     timer = undefined;
     const now = Date.now();
@@ -127,7 +130,7 @@ export function errorFiler(send: (dest: ErrorDest, reports: ErrorReport[]) => Pr
     let next = Infinity;
     for (const e of seen.values()) {
       if (!e.pending) continue;
-      if (e.sent !== undefined && now - e.sent < REPEAT_MS) {
+      if (!closing && e.sent !== undefined && now - e.sent < REPEAT_MS) {
         next = Math.min(next, e.sent + REPEAT_MS);
         continue;
       }
@@ -140,12 +143,12 @@ export function errorFiler(send: (dest: ErrorDest, reports: ErrorReport[]) => Pr
     }
     for (const { dest, reports } of batches.values()) {
       for (let i = 0; i < reports.length; i += MAX_REPORTS) {
-        send(dest, reports.slice(i, i + MAX_REPORTS)).catch(() => {});
+        send(dest, reports.slice(i, i + MAX_REPORTS), closing).catch(() => {});
       }
     }
     if (next < Infinity) schedule(next);
   };
-  return (dest: ErrorDest, raw: unknown) => {
+  const file = (dest: ErrorDest, raw: unknown) => {
     const report = cleanReport(raw);
     if (!report) return;
     const key = JSON.stringify([dest.host, dest.app, report.code, report.message]);
@@ -160,4 +163,5 @@ export function errorFiler(send: (dest: ErrorDest, reports: ErrorReport[]) => Pr
     seen.set(key, { dest, report, pending: 1 });
     schedule(now + FIRST_MS);
   };
+  return { file, flushNow: () => flush(true) };
 }

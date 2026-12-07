@@ -95,8 +95,8 @@ export interface LiveWorkerHost {
   /** The user's LiveWorkers there of every app, each with its app (GET /files). */
   files(): Promise<HostFile[]>;
   fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response>;
-  /** Files errors in the app's pages (POST /error-reports, src/lib/error-reports.ts). */
-  errorReports?(app: HostedApp, reports: ErrorReport[]): Promise<void>;
+  /** Files errors in the app's pages (POST /error-reports, src/lib/error-reports.ts); `keepalive` for a page that's closing. */
+  errorReports?(app: HostedApp, reports: ErrorReport[], opts?: { keepalive?: boolean }): Promise<void>;
 }
 
 const hosts = new Map<string, LiveWorkerHost>();
