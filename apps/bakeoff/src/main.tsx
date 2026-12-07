@@ -10,7 +10,7 @@ import { appos, CloudError, type LiveWorker } from "appos-client";
 import { cloudTransport } from "appos-statewire/client";
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, PANEL, SEGMENT, SEGMENT_ON, SEGMENTS, cn } from "appos-ui";
 import { highlight } from "appos-ui/highlight";
-import { ArrowUp, Bot, ChevronDown, ChevronLeft, ChevronRight, Clock, Cpu, FileCode, Folder, Gauge, GitCommitHorizontal, LoaderCircle, MessageSquare, RotateCcw, Server } from "lucide-react";
+import { ArrowUp, Bot, ChevronDown, ChevronLeft, ChevronRight, Clock, Cpu, FileCode, Folder, Gamepad2, Gauge, GitCommitHorizontal, LoaderCircle, MessageSquare, Play as PlayIcon, RotateCcw, Server } from "lucide-react";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
@@ -283,7 +283,7 @@ function Runs({ client, runs }: { client: Client; runs: Run[] }) {
         {runs.map((run) => (
           <li key={run.id} className="border-b">
             <a href={`/runs/${run.id}`} className="-mx-2 flex flex-col gap-1.5 rounded-control px-2 py-3 outline-none hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.05]">
-              <span className="line-clamp-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{run.prompt}</span>
+              <span className="line-clamp-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{run.from === undefined ? run.prompt : `Make run ${run.from}'s output an appOS app${run.app ? `: ${run.app.name}` : ""}`}</span>
               <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground">
                 <Status run={run} />
                 <span>{AGENTS[run.agent]}</span>
@@ -315,7 +315,91 @@ function useDetail(client: Client, id: number): Detail | undefined {
   );
 }
 
-function RunPage({ client, run, output, again }: { client: Client; run: Run; output: boolean; again: boolean }) {
+// --- Play: a finished run's output as an appOS app. A convert run (from: the run) has an agent make it one, and the
+// runner packs and signs it with a key made for that run alone; Play hands its bundle to appOS, which asks, installs
+// and opens it (appos.install).
+
+/** The convert run that makes `run` playable: the newest that hasn't failed. */
+const conversionOf = (run: Run, runs: Run[]) => runs.find((r) => r.from === run.id && r.status !== "failed");
+
+/** Fetches a convert run's app from the file and hands it to appOS to install and open. */
+async function install(worker: LiveWorker, run: Run): Promise<void> {
+  const res = await worker.fetch(`/runs/${run.id}/app.swbn`);
+  if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { message?: string } | null)?.message ?? `The app didn't load (${res.status}).`);
+  await appos.install(await res.arrayBuffer());
+}
+
+/**
+ * The run's Play button. A finished run: Play starts its convert run, or follows it while it goes, or installs the app
+ * it made. A convert run: plays its app once it has one.
+ */
+function Play({ client, worker, run, runs }: { client: Client; worker: LiveWorker; run: Run; runs: Run[] }) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const made = run.from === undefined ? conversionOf(run, runs) : run;
+  if (run.status !== "done") return null;
+  const act = (work: () => Promise<unknown>) => {
+    setBusy(true);
+    setProblem(undefined);
+    work()
+      .catch((e: unknown) => {
+        if (!(e instanceof CloudError && e.code === "declined")) setProblem(errorText(e));
+      })
+      .finally(() => setBusy(false));
+  };
+  if (made && made !== run && made.status !== "done") {
+    return (
+      <Button asChild variant="outline" size="sm">
+        <a href={`/runs/${made.id}/output`}>
+          <LoaderCircle className="animate-spin" />
+          Making it playable
+        </a>
+      </Button>
+    );
+  }
+  if (run.from !== undefined && !run.app) return null;
+  return (
+    <span className="flex items-center gap-2">
+      {problem && <span className="hidden max-w-64 truncate text-meta text-destructive sm:inline" title={problem}>{problem}</span>}
+      <Button
+        size="sm"
+        disabled={busy}
+        title={made?.app ? `Install ${made.app.name} in appOS and open it` : "Have an agent make this an appOS app you can play"}
+        onClick={() => act(async () => (made?.app ? install(worker, made) : go({ run: (await client.commands.play(run.id)).id, output: true })))}
+      >
+        {busy ? <LoaderCircle className="animate-spin" /> : <PlayIcon aria-hidden />}
+        Play
+      </Button>
+    </span>
+  );
+}
+
+/** Where a run and its convert run point at each other. */
+function Related({ run, runs }: { run: Run; runs: Run[] }) {
+  const made = run.from === undefined ? conversionOf(run, runs) : undefined;
+  if (run.from === undefined && !made) return null;
+  const link = "font-medium text-foreground underline decoration-foreground/20 underline-offset-2 hover:decoration-foreground/60";
+  return (
+    <p className="flex flex-wrap items-center gap-x-1.5 text-meta text-muted-foreground">
+      <Gamepad2 aria-hidden className="size-3.5" />
+      {run.from !== undefined ? (
+        <>
+          Makes
+          <a href={`/runs/${run.from}`} className={link}>{`run ${run.from}`}</a>
+          an appOS app{run.app ? `: ${run.app.name}, ${size(run.app.size)}, signed as ${run.app.did.slice(0, 16)}…` : "."}
+        </>
+      ) : (
+        <>
+          Made playable in
+          <a href={`/runs/${made!.id}`} className={link}>{`run ${made!.id}`}</a>
+          {made!.app ? `: ${made!.app.name}` : ""}
+        </>
+      )}
+    </p>
+  );
+}
+
+function RunPage({ client, run, runs, output, again }: { client: Client; run: Run; runs: Run[]; output: boolean; again: boolean }) {
   const detail = useDetail(client, run.id);
   const tabs = [
     { label: "Files", icon: FileCode, on: false, count: detail?.files.length },
@@ -324,8 +408,19 @@ function RunPage({ client, run, output, again }: { client: Client; run: Run; out
   return (
     <>
       <section aria-label="Prompt" className={cn(PANEL, "mt-4 flex flex-col gap-3")}>
-        <p className="text-message whitespace-pre-wrap [overflow-wrap:anywhere]">{run.prompt}</p>
+        {run.from === undefined ? (
+          <p className="text-message whitespace-pre-wrap [overflow-wrap:anywhere]">{run.prompt}</p>
+        ) : (
+          <details className="group">
+            <summary className="cursor-pointer list-none text-message marker:hidden [&::-webkit-details-marker]:hidden">
+              {`Make run ${run.from}'s output an appOS app`}
+              <span className="ml-2 text-meta text-muted-foreground group-open:hidden">What the agent was told</span>
+            </summary>
+            <p className="mt-2 text-meta whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">{run.prompt}</p>
+          </details>
+        )}
         <Facts run={run} />
+        <Related run={run} runs={runs} />
         {run.error && <p className="text-meta text-destructive">{run.error}</p>}
       </section>
       {again && <NewRun client={client} from={run} />}
@@ -553,10 +648,11 @@ function Bakeoff({ worker }: { worker: LiveWorker }) {
             </a>
           </Button>
           <h1 className="min-w-0 flex-1 truncate text-title">{`Run ${place.run}`}</h1>
-          {run && (
-            <Button variant="outline" size="sm" aria-expanded={again} onClick={() => setAgain((a) => !a)}>
+          {run && runs && <Play client={client} worker={worker} run={run} runs={runs} />}
+          {run && run.from === undefined && (
+            <Button variant="outline" size="sm" aria-expanded={again} aria-label="Run again" title="Run again" onClick={() => setAgain((a) => !a)}>
               <RotateCcw />
-              Run again
+              <span className="max-sm:hidden">Run again</span>
             </Button>
           )}
         </Bar>
@@ -565,7 +661,7 @@ function Bakeoff({ worker }: { worker: LiveWorker }) {
         {!runs ? null : place.run === undefined ? (
           <Runs client={client} runs={runs} />
         ) : run ? (
-          <RunPage client={client} run={run} output={!!place.output} again={again} />
+          <RunPage client={client} run={run} runs={runs} output={!!place.output} again={again} />
         ) : (
           <p className="py-10 text-center text-muted-foreground">No such run.</p>
         )}

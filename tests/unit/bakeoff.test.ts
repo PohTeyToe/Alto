@@ -35,11 +35,29 @@ const { Bakeoff } = (await import(/* @vite-ignore */ pathToFileURL(join(dir, "ap
 type File = InstanceType<Bare>;
 
 const SHELL = "https://appos.example";
-function bakeoff(db = new DatabaseSync(":memory:")): File {
+/** A host's blob storage, in memory: each blob its parts. */
+function memoryBlobs() {
+  const blobs = new Map<string, Uint8Array[]>();
+  const info = (key: string) => {
+    const parts = blobs.get(key);
+    return parts && { key, size: parts.reduce((n, p) => n + p.length, 0), type: "application/octet-stream", parts: parts.length, at: 0 };
+  };
+  return {
+    blobs,
+    async blobPut(key: string, bytes: ArrayBuffer, options: { append?: boolean }) {
+      blobs.set(key, [...(options.append ? (blobs.get(key) ?? []) : []), new Uint8Array(bytes)]);
+      return info(key);
+    },
+    blobHead: async (key: string) => info(key) ?? null,
+    blobPart: async (key: string, n: number) => blobs.get(key)?.[n]?.slice().buffer ?? null,
+  };
+}
+
+function bakeoff(db = new DatabaseSync(":memory:"), platform: object = {}): File {
   const sql = { exec: (query: string, ...bindings: unknown[]) => ({ toArray: () => db.prepare(query).all(...(bindings as never[])) as Record<string, unknown>[] }) };
   const file = new Bakeoff({ storage: { sql } } as never, {} as never);
   const info = { app: "did:web:appos.example:apps:bakeoff", owner: "simon", version: "1", instance: { className: "Bakeoff", name: "b1", owner: "simon" }, origins: [SHELL] };
-  (file as unknown as { __apposAttach(platform: object, info: object): boolean }).__apposAttach({}, info);
+  (file as unknown as { __apposAttach(platform: object, info: object): boolean }).__apposAttach(platform, info);
   return file;
 }
 
@@ -151,6 +169,48 @@ describe("Bakeoff", () => {
     expect((await call(runner, "add_files", { id, files: [{ path: "one-more", size: 0, lines: 0, text: "" }] })).content[0]!.text).toContain("at most 2000 files");
     const done = await ok(runner, "finish", { id, status: "done", commits: [] });
     expect(done.files).toBe(2000);
+  });
+
+  it("plays a finished run: a convert run from it, which only a runner that says so takes, and whose app anyone on the file can fetch", async () => {
+    const store = memoryBlobs();
+    const file = bakeoff(new DatabaseSync(":memory:"), store);
+    const p = page(file);
+    await p.until((s) => Array.isArray(s.runs));
+    const runner = await agent(file, agentOf("simon", "owner"));
+    const { id } = await ok(runner, "start", { prompt: "Tic-tac-toe" });
+    expect((await call(runner, "play", { id })).content[0]!.text).toContain("only a finished run");
+    await ok(runner, "claim", { runner: "mini", agents: ["claude-code"] });
+    await ok(runner, "finish", { id, status: "done", commits: [] });
+
+    const { id: convert } = await p.commands.play(id);
+    // Pressing Play again while it goes is the same run.
+    expect((await ok(runner, "play", { id })).id).toBe(convert);
+    const queued = (await p.until((s) => s.runs.some((r) => r.id === convert))).runs.find((r) => r.id === convert)!;
+    expect(queued).toMatchObject({ from: id, status: "queued" });
+    expect(queued.prompt).toContain("> Tic-tac-toe");
+    expect(queued.prompt).toContain('"network": "none"');
+    expect((await call(runner, "play", { id: convert })).isError).toBe(true);
+    // A runner that runs only builds (an older one) leaves it queued.
+    expect((await ok(runner, "claim", { runner: "old", agents: ["claude-code"] })).run).toBeNull();
+    expect((await ok(runner, "claim", { runner: "mini", agents: ["claude-code"], kinds: ["build", "convert"] })).run).toMatchObject({ id: convert, from: id });
+
+    // The bundle, in parts; a build run takes none.
+    const bundle = Uint8Array.from({ length: 1500 }, (_, i) => i % 251);
+    const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
+    expect((await call(runner, "add_app", { id, part: 0, data: b64(bundle) })).isError).toBe(true);
+    expect((await call(runner, "add_app", { id: convert, part: 0, data: "not base64!" })).isError).toBe(true);
+    expect((await call(runner, "add_app", { id: convert, part: 0, data: b64(bundle), app: { name: "Tic-tac-toe", did: "did:web:evil.example" } })).isError).toBe(true);
+    await ok(runner, "add_app", { id: convert, part: 0, data: b64(bundle.slice(0, 999)) });
+    await ok(runner, "add_app", { id: convert, part: 1, data: b64(bundle.slice(999)), app: { name: "Tic-tac-toe", did: "did:key:z6MktfJVjN5zNWygy5ns8djv4CrD9w8he7xNnoXdZKo9uzHz" } });
+    await ok(runner, "finish", { id: convert, status: "done", commits: [] });
+    expect((await p.until((s) => s.runs.find((r) => r.id === convert)?.status === "done")).runs.find((r) => r.id === convert)!.app).toEqual({ name: "Tic-tac-toe", did: "did:key:z6MktfJVjN5zNWygy5ns8djv4CrD9w8he7xNnoXdZKo9uzHz", size: 1500 });
+
+    const fetchApp = (run: number, headers: Record<string, string>) => file.fetch(new Request(`https://actor.local/runs/${run}/app.swbn`, { headers }));
+    const res = await fetchApp(convert, agentOf("ada", "viewer"));
+    expect([res.status, res.headers.get("content-length")]).toEqual([200, "1500"]);
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(bundle);
+    expect((await fetchApp(convert, {})).status).toBe(403);
+    expect((await fetchApp(id, PAGE)).status).toBe(404);
   });
 
   it("keeps runs in the file, and fails the runs a runner left running when it claims again", async () => {
