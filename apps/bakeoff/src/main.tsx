@@ -668,7 +668,9 @@ function Bakeoff({ worker }: { worker: LiveWorker }) {
         </Bar>
       )}
       <main className="mx-auto max-w-6xl px-gutter pb-10">
-        {!runs ? null : place.run === undefined ? (
+        {!runs ? (
+          <Waiting client={client} worker={worker} />
+        ) : place.run === undefined ? (
           <Runs client={client} runs={runs} />
         ) : run ? (
           <RunPage client={client} run={run} runs={runs} output={!!place.output} again={again} />
@@ -677,6 +679,47 @@ function Bakeoff({ worker }: { worker: LiveWorker }) {
         )}
       </main>
     </>
+  );
+}
+
+/**
+ * Before the file's state comes: that it's on its way, or why it can't come, and Try again. A stream that stopped says
+ * only its HTTP status, so the file's own answer (_info) says why: deleted, not shared with you, its host away.
+ */
+function Waiting({ client, worker }: { client: Client; worker: LiveWorker }) {
+  const connection = client.connection;
+  const stopped = connection.status === "stopped";
+  const [why, setWhy] = useState<string>();
+  useEffect(() => {
+    setWhy(undefined);
+    if (!stopped) return;
+    let live = true;
+    worker.info().then(
+      () => {},
+      (e: unknown) => live && setWhy(errorText(e)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [stopped, worker]);
+  if (!connection.degraded) {
+    return (
+      <p className="flex items-center justify-center gap-2 py-10 text-muted-foreground">
+        <LoaderCircle aria-hidden className="size-4 animate-spin" />
+        Loading the runs…
+      </p>
+    );
+  }
+  const said = connection.status === "stopped" ? (why ?? connection.message) : (connection.message ?? connection.lastError);
+  return (
+    <div className="flex flex-col items-center gap-2 py-10 text-center">
+      <p>{stopped ? "The runs didn't load." : "Can't reach this file. Trying again…"}</p>
+      {said && <p className="text-meta text-muted-foreground">{said}</p>}
+      <Button className="mt-1" variant="outline" size="sm" onClick={() => connection.reconnect()}>
+        <RotateCcw />
+        Try again
+      </Button>
+    </div>
   );
 }
 
