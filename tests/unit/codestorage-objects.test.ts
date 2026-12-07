@@ -755,14 +755,17 @@ describe("what the refs reach, kept in the repository as they move (from the rev
     CHECKPOINT.rows = was.checkpoint;
     Object.assign(HEAVY, was.heavy);
   });
-  /** A question about `oid`: the root folder at it. Its status, and how long it took. */
+  /** A question about `oid`: the root folder at it. Its status, how many objects it read, and how long it took. */
   const ask = async (w: Worker, oid: string) => {
+    const reads = vi.spyOn(PackObjects.prototype, "object");
+    const before = reads.mock.calls.length;
     const t = performance.now();
     const res = await w.call(`/api/tree?commit=${oid}`);
     await res.text();
-    return { status: res.status, ms: performance.now() - t };
+    return { status: res.status, read: reads.mock.calls.length - before, ms: performance.now() - t };
   };
-  const FAST = 50;
+  /** What a question that's a row looked up reads: the commit and its root folder, never a walk of the history. */
+  const ROW = 2;
   const most = (rs: { ms: number }[]) => Math.max(...rs.map((r) => r.ms)).toFixed(1);
   /** What the set has left: rows to walk, and to take out. */
   const left = (w: Worker) => {
@@ -806,10 +809,9 @@ describe("what the refs reach, kept in the repository as they move (from the rev
     const byGit = performance.now() - t;
     // Not one object read for any of them: no walk.
     expect(reads).not.toHaveBeenCalled();
-    for (const r of [...randoms, ...atOnce, ...again, { ms: byGit }]) expect(r.ms).toBeLessThan(FAST);
     const deepest = await ask(w, revs[0]);
     expect(deepest.status).toBe(200);
-    expect(deepest.ms).toBeLessThan(FAST);
+    expect(deepest.read).toBeLessThanOrEqual(ROW);
     console.log(
       `${N} commits: an id that's no commit ${most(randoms)} ms at most; a commit no ref reaches, 8 at once ${most(atOnce)} ms at most, then ${most(again)} ms (git: ${byGit.toFixed(1)} ms); the deepest commit ${deepest.ms.toFixed(1)} ms; the push deleting a ref, what it took out included: ${deletion.toFixed(0)} ms`,
     );
@@ -826,16 +828,16 @@ describe("what the refs reach, kept in the repository as they move (from the rev
     const { w, revs } = await tiny(N);
     const first = await ask(w, revs[0]);
     expect(first).toMatchObject({ status: 200 });
-    const after: { push: number; ms: number }[] = [];
+    const after: { push: number; ms: number; read: number }[] = [];
     for (let k = 0; k < 3; k++) {
       const t = performance.now();
       expect(await refPush(w, `t${k}`, revs[1000 + k])).toContain(`ok refs/tags/t${k}`);
       const pushed = performance.now() - t;
       const r = await ask(w, revs[0]);
       expect(r.status).toBe(200);
-      after.push({ push: pushed, ms: r.ms });
+      after.push({ push: pushed, ms: r.ms, read: r.read });
     }
-    for (const r of [first, ...after]) expect(r.ms).toBeLessThan(FAST);
+    for (const r of [first, ...after]) expect(r.read).toBeLessThanOrEqual(ROW);
     console.log(`${N} commits: the oldest commit ${first.ms.toFixed(1)} ms; after each ref-only push (${after.map((r) => r.push.toFixed(0)).join(", ")} ms): ${after.map((r) => r.ms.toFixed(1)).join(", ")} ms`);
   });
 
@@ -845,7 +847,7 @@ describe("what the refs reach, kept in the repository as they move (from the rev
     const N = Number(process.env.COMMITS2 ?? 60_000);
     const a = await tiny(N);
     const b = await tiny(N + 1);
-    const asked: { ms: number }[] = [];
+    const asked: { ms: number; read: number }[] = [];
     for (let k = 0; k < 3; k++) {
       for (const r of [await ask(a.w, a.revs[0]), await ask(b.w, b.revs[0])]) {
         expect(r.status).toBe(200);
@@ -855,7 +857,7 @@ describe("what the refs reach, kept in the repository as they move (from the rev
     // A LiveWorker started again, on the same SQLite: the set is there.
     const restarted = await ask(liveWorker(a.w.db), a.revs[0]);
     expect(restarted.status).toBe(200);
-    for (const r of [...asked, restarted]) expect(r.ms).toBeLessThan(FAST);
+    for (const r of [...asked, restarted]) expect(r.read).toBeLessThanOrEqual(ROW);
     console.log(`two histories of ${N} commits: their oldest commits, asked in turn, ${most(asked)} ms at most; after a restart ${restarted.ms.toFixed(1)} ms`);
   });
 
@@ -904,7 +906,7 @@ describe("what the refs reach, kept in the repository as they move (from the rev
       expect(left(w), what).toEqual({ todo: 0, gone: 0 });
       const oldest = await ask(w, revs[0]);
       expect(oldest.status, what).toBe(200);
-      expect(oldest.ms, what).toBeLessThan(FAST);
+      expect(oldest.read, what).toBeLessThanOrEqual(ROW);
       pushes[what] = r.ms;
     };
     const old = revs[1000];

@@ -193,6 +193,23 @@ async function inflates<T>(fn: () => Promise<T>): Promise<[T, number]> {
   }
 }
 
+/** `fn`'s result, and how many bytes it inflated in all: the work it did, counted, not timed. */
+async function inflatedBytes<T>(fn: () => Promise<T>): Promise<[T, number]> {
+  const inflate = zlib.inflate;
+  let n = 0;
+  zlib.inflate = (strm, flush) => {
+    const before = strm.total_out;
+    const status = inflate(strm, flush);
+    n += strm.total_out - before;
+    return status;
+  };
+  try {
+    return [await fn(), n];
+  } finally {
+    zlib.inflate = inflate;
+  }
+}
+
 /**
  * The most memory alive (the JS heap and array buffers, after a full GC) while `fn` runs: looked at every `every`
  * objects it hashes, and when it hashes the index.
@@ -491,11 +508,10 @@ describe("a blob too big to hold whole (assistant-ui's 17.4 MB demo.gif, AUI-483
   });
 
   it("whose header lies is refused as it inflates past what the header gives, or short of it", async () => {
-    // Says 20 MB, inflates to 256 MB: stopped a window past the 20 MB, at once.
+    // Says 20 MB, inflates to 256 MB: stopped at the first byte past the 20 MB.
     const bomb = await packOf([[header(BLOB, 20 * MB), zeros256()]]);
-    const t = performance.now();
-    await expect(indexPack(bomb, { max: OBJECT_MAX, blobMax: BLOB_MAX })).rejects.toThrow("bad pack: an object inflates past the size its header gives");
-    expect(performance.now() - t).toBeLessThan(1000);
+    const [, made] = await inflatedBytes(() => expect(indexPack(bomb, { max: OBJECT_MAX, blobMax: BLOB_MAX })).rejects.toThrow("bad pack: an object inflates past the size its header gives"));
+    expect(made).toBe(20 * MB + 1);
     const short = await packOf([[header(BLOB, 20 * MB), zeros(18 * MB)]]);
     await expect(indexPack(short, { max: OBJECT_MAX, blobMax: BLOB_MAX })).rejects.toThrow("inflates to less than its header gives");
     // Past BLOB_MAX by its header: refused before any of it is inflated.
@@ -568,10 +584,9 @@ describe("a pack it refuses, having stored nothing", () => {
     // Says 100 bytes, inflates to 256 MB.
     const bomb = await packOf([[header(BLOB, 100), zeros256()]]);
     expect(bomb.byteLength).toBeLessThan(300 * 1024);
-    const t = performance.now();
-    await expect(indexPack(bomb, { max: OBJECT_MAX })).rejects.toThrow("bad pack: an object inflates past the size its header gives");
-    // Stopped a kilobyte past the 100 bytes, at once (inflating all 256 MB takes a second or more).
-    expect(performance.now() - t).toBeLessThan(500);
+    const [, made] = await inflatedBytes(() => expect(indexPack(bomb, { max: OBJECT_MAX })).rejects.toThrow("bad pack: an object inflates past the size its header gives"));
+    // Stopped at the first byte past the 100, not after all 256 MB.
+    expect(made).toBe(100 + 1);
     // And a header that says more than the data holds.
     const short = await packOf([[header(BLOB, 1000), zlibSync(new Uint8Array(10))]]);
     await expect(indexPack(short, { max: OBJECT_MAX })).rejects.toThrow("inflates to less than its header gives");
@@ -748,12 +763,10 @@ describe("a pack it refuses, having stored nothing", () => {
       const b = ofsEntry(bDelta, 12, paddedZlib(bDelta, pad, kind));
       for (let i = 0; i < 24; i++) ofsEntry(new Uint8Array([4, 4, 4, 0xff, 0, 0, i]), ofsEntry(new Uint8Array([...varint(64 * 1024), 4, 4, 0, 0, 0, i]), b));
       const pack = await packOf(entries);
-      const t = performance.now();
       const [refused, inflated] = await inflates(() => indexPack(pack, { max: OBJECT_MAX }).catch((e: unknown) => e));
       // B is the walk's second entry: refused there, having read 72 bytes of its zlib data.
       expect(refused, kind).toEqual(new PackError("bad pack: an object's zlib data is longer than its size could need"));
       expect(inflated).toBeLessThan(4);
-      expect(performance.now() - t).toBeLessThan(200);
     }
   });
 
@@ -884,9 +897,7 @@ describe("a pack it refuses, having stored nothing", () => {
       return start;
     };
     for (let i = 0; i < 40; i++) add(new Uint8Array([4, 4, 0x90, 4]), add(new Uint8Array([...varint(size), 4, 0x90, 3, 1, i]), 12));
-    const t = performance.now();
     await expect(indexPack(await packOf(entries), { max: OBJECT_MAX, keep: 0 })).rejects.toThrow("more work to take in than one push may be");
-    expect(performance.now() - t).toBeLessThan(3000);
   });
 
   it("an object whose first symbol is a match into the object before it: refused, not made from what the stream held", async () => {

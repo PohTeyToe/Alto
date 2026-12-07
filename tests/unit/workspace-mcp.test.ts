@@ -258,9 +258,8 @@ describe("what the workspace reads from files (the re-review's findings 2 and 3)
     };
     const ws = workspace({ plan: { fetch } }, [FILES[0]!]);
     const c = await client(ws.fetch);
-    const started = Date.now();
     const r = (await c.callTool({ name: "plan.read", arguments: {} })) as CallToolResult;
-    expect(Date.now() - started).toBeLessThan(10_000);
+    // The cap's words, not the timeout's: it ended at the cap.
     expect(r.isError).toBe(true);
     expect(text(r)).toBe("plan answered more than 2 MB, which the workspace doesn't relay. Ask it for less.");
     await c.close();
