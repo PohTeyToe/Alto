@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/coding-agents.ts at b2cd3a13c92a62be74a4f4c382c6dcc64e868265: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/coding-agents.ts at 9adb8b6230eb2e61b6980a812b97d57b8c67f354: change it there, then pnpm sync:board.
 /**
  * The coding agents `board agent` starts (AUI-488): Claude Code (the board plugin for that run, agent.ts), Codex (as
  * `board codex` runs it, codex-wake.ts) or Antigravity's CLI (as `board antigravity` runs it, antigravity-wake.ts). In

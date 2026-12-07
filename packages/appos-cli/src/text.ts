@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/text.ts at b2cd3a13c92a62be74a4f4c382c6dcc64e868265: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/text.ts at 9adb8b6230eb2e61b6980a812b97d57b8c67f354: change it there, then pnpm sync:board.
 /** How the CLI prints a board: one line per task, a task with its steps, an event as one short sentence. */
 // ".ts", as in every file here but the tests (node-loads.test.ts): the board app loads this file as it is under Node
 // too (apps/board/src/actor/cli.ts, `board dev-server`); tsc writes ".js" (tsconfig rewriteRelativeImportExtensions).
@@ -538,7 +538,7 @@ function bosunNext(kind: string, data: Record<string, any>, key: string | undefi
       if (data.case === "silent") return `board run beat ${key} (still at it), or board run end ${key} --result '<where it stands>'`;
       if (data.case === "session") return `launch a sub-agent with "Card: ${key}" in its brief for step ${n}, and end your own run (board run end ${key} --run ${word(data.run, "<run>")} --result '<handed to a sub-agent>')`;
       if (data.case === "moot") return `board step done ${key} ${n} --kind no_longer_actionable --result '<why>', or board step edit ${key} ${n} '<the ask as it stands now>'`;
-      if (data.case === "reviewer") return `board step edit ${key} ${n} --reviewer <member|owner>`;
+      if (data.case === "reviewer") return `board step edit ${key} ${n} --reviewer <member|GitHub login>`;
       return `board show ${key}`;
     case "bosun.unreplied":
       if (!key || key === INBOX) return `board place ${word(data.message, "<message id>")} <KEY> (or --new '<title>'), then board reply <KEY> '<your reply>'`;
