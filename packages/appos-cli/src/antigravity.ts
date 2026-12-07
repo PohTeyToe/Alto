@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/antigravity.ts at f1106e8023b15f13605b1bee10ba3d4ddd0d4ffd: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/antigravity.ts at 6ed74df1446fd74e58cdbafc47ed2226bdbaebe3: change it there, then pnpm sync:board.
 /**
  * Antigravity (Google's agent IDE and its CLI, `agy`) on the board (AUI-668). Checked against Antigravity CLI 1.5.24
  * with a stand-in model (docs/antigravity-integration.md). Three pieces, as for Codex:

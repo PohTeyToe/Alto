@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at f1106e8023b15f13605b1bee10ba3d4ddd0d4ffd: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 6ed74df1446fd74e58cdbafc47ed2226bdbaebe3: change it there, then pnpm sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -2514,8 +2514,9 @@ async function run(command: string, args: Args, io: Out, argv: string[] = [comma
           ...(inbox && { inbox }),
           // It starts with what already waits on its agent, once a session (AUI-451).
           ...(own && { identity: identityOf(), attached: () => ({ boards: attached(), inbox: inboxClient(identityOf()) }), open: true }),
-          // The board plugin's monitor: marked as the plugin's, so board connect knows it runs (listening.ts pluginKey).
-          ...(session && { plugin: true }),
+          // The board plugin's monitor: marked as the plugin's, so board connect knows it runs (listening.ts pluginKey),
+          // and it follows the board while the session is on it (AUI-767: a join by itself lasts as long as its reason).
+          ...(session && { plugin: true, joined: () => !!joinedOf(session, process.env, process.cwd()) }),
           // The appOS CLI's keeps its lines for a restart in the session (replay.ts): APPOS_REPLAY=0 turns that off.
           ...(session && appos() && process.env.APPOS_REPLAY !== "0" && { replay: session }),
           // A record of the lane, not the agent hearing it (BOARD_HEARS=off: nomOS's feed while nom has the board's channel).

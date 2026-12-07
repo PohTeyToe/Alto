@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/stream.ts at f1106e8023b15f13605b1bee10ba3d4ddd0d4ffd: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/stream.ts at 6ed74df1446fd74e58cdbafc47ed2226bdbaebe3: change it there, then pnpm sync:board.
 /**
  * `board stream`: the events lane of every attached board as lines an agent follows. The board plugin's monitor runs it
  * for the whole of a Claude Code session (`board codex` for a Codex one); an agent starts one itself only as `board connect` says (its Monitor on `board stream --for 29m`, connect.ts).
@@ -14,7 +14,8 @@
  * one detached is let go, and with nothing attached yet it waits (AUI-436: a session started before `board attach`
  * heard nothing, and the stream its agent then ran in a background shell read its owner's next message for no one).
  * Its connection is its agent's presence (AUI-447, presence.ts): open, the agent is connected; closed 20 s with none
- * open again, the board and the workspace count it gone. After `board leave` it lets every lane go.
+ * open again, the board and the workspace count it gone. After `board leave` it lets every lane go, and so it does while
+ * its session is off the board (`joined`: a join by itself whose reason is gone, AUI-767).
  *
  * `open`: the agent's own stream starts with what already waits on it (AUI-451; Simon: "that shouldn't be a thing that
  * the agents have to do manually"). Each lane's first read asks the board for it, and the board says it as the rows the
@@ -243,6 +244,12 @@ export async function stream(
     identity?: Identity;
     /** The agent's own stream: each lane's first read brings what already waits on it, once a session. */
     open?: boolean;
+    /**
+     * Whether the session whose stream this is is on the board still (join.ts joinedOf), asked every WATCH_MS: a session
+     * that joined by itself is on it only while its reason holds (AUI-767). Once off, the stream lets every lane go: the
+     * agent's own (`attached`) waits quietly until the session joins again, one of given lanes ends.
+     */
+    joined?: () => boolean;
     /** The board plugin's monitor runs it: marked under the session's plugin key too (listening.ts pluginKey). */
     plugin?: boolean;
     /**
@@ -516,7 +523,7 @@ export async function stream(
       // A session that said goodbye (`board leave`, AUI-447) lets every lane go: it hears and beats no more, until it
       // registers again.
       const left = !!mine && !!sessionState(mine)?.leftAt;
-      now = options.attached ? (left ? [] : lanesOf(options.attached())) : given;
+      now = options.joined && !options.joined() ? [] : options.attached ? (left ? [] : lanesOf(options.attached())) : given;
     } catch {
       return; // A file being written: read again at the next look.
     }
@@ -544,13 +551,12 @@ export async function stream(
     started = true;
   };
   sync();
-  const watch = options.attached ? setInterval(sync, options.watchMs ?? WATCH_MS) : undefined;
+  const watch = options.attached || options.joined ? setInterval(sync, options.watchMs ?? WATCH_MS) : undefined;
   const beats = options.json ? undefined : setInterval(beat, options.beatMs ?? BEAT_MS);
   if (!options.json) beat();
   try {
     // Given lanes: until each has ended. What is attached: until the stream is stopped (none attached yet: it waits).
     if (options.attached) await new Promise<void>((resolve) => (stop.signal.aborted ? resolve() : stop.signal.addEventListener("abort", () => resolve(), { once: true })));
-    clearInterval(watch);
     await Promise.all(ended);
     if (failed) throw failed.error;
   } finally {

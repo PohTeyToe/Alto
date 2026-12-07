@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/antigravity-wake.ts at f1106e8023b15f13605b1bee10ba3d4ddd0d4ffd: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/antigravity-wake.ts at 6ed74df1446fd74e58cdbafc47ed2226bdbaebe3: change it there, then pnpm sync:board.
 /**
  * The board's events in an Antigravity conversation (AUI-668), and Antigravity started on the board.
  *
@@ -32,6 +32,7 @@ import { connectStart } from "./connect.ts";
 import { AntigravityError, LAUNCH_PROMPT, LISTEN_COMMAND, antigravityHearing, findAgy } from "./antigravity.ts";
 import { hook } from "./hooks.ts";
 import { inboxClient } from "./inbox.ts";
+import { joinedOf } from "./join.ts";
 import { streamAlive } from "./listening.ts";
 import { goodbyeLaunch } from "./presence.ts";
 import { stream } from "./stream.ts";
@@ -133,6 +134,12 @@ export async function runListen(options: ListenOptions): Promise<number> {
     if (!state) throw new Usage("This conversation didn't register on any attached board (is it signed in? board whoami). Its events won't reach it.");
     if (start.stdout) send(start.stdout, "the board's guide");
   }
+  // On the board by itself once, and its reason is gone (join.ts, AUI-767): as its hooks, it follows nothing.
+  const joined = () => !!joinedOf(session, env, cwd);
+  if (!joined()) {
+    options.out(`${LISTEN_COMMAND}: this conversation isn't on the board: it joined by itself, and that reason is gone. board connect joins it.`);
+    return 0;
+  }
 
   const stop = new AbortController();
   const ended = new Promise<"stopped" | "gone">((done) => {
@@ -152,7 +159,7 @@ export async function runListen(options: ListenOptions): Promise<number> {
   const identity = { agent: state.agent, session };
   const inbox = inboxClient(identity);
   // What waits on the agent was in its start (wake "mcp" lists it), so the stream brings only what comes next.
-  const running = stream(attached(identity), { signal: stop.signal, identity, ...(inbox && { inbox }), write: (line) => send(`${EVENTS_LEAD}\n${line}`, line.length > 120 ? `${line.slice(0, 117)}...` : line) }).catch((error: unknown) => {
+  const running = stream(attached(identity), { signal: stop.signal, identity, joined, ...(inbox && { inbox }), write: (line) => send(`${EVENTS_LEAD}\n${line}`, line.length > 120 ? `${line.slice(0, 117)}...` : line) }).catch((error: unknown) => {
     say(`the board's events stopped: ${error instanceof Error ? error.message : String(error)}`);
   });
   options.out(`${LISTEN_COMMAND}: ${state.name} (${state.agent}) hears ${attached(identity).map((b) => b.prefix).join(", ")}; its events go into conversation ${session}.`);
