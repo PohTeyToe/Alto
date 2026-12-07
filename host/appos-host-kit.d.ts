@@ -130,7 +130,22 @@ export interface LiveWorkerHost {
   create(app: HostedApp, name: string, opts?: { home?: boolean }): Promise<{ id: string }>;
   list(app: HostedApp): Promise<LiveWorkerEntry[]>;
   files(): Promise<HostFile[]>;
+  /** The person's agents signed in to the host by device login, with what each may do and did. Kit 17. */
+  logins(): Promise<HostLogin[]>;
+  /** Ends one of them at once. Kit 17. */
+  endLogin(id: string): Promise<void>;
   fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response>;
+}
+/** One of the person's agents signed in to a host (src/lib/live-workers/host-client.ts). */
+export interface HostLogin {
+  id: string;
+  agent: string;
+  app?: string;
+  scopes?: string[];
+  device?: string;
+  at: number;
+  used?: number;
+  actions: { at: number; action: string; app?: string; file?: string }[];
 }
 export interface AppRef {
   did: string;
@@ -202,7 +217,22 @@ export declare class LiveWorkerHostClient implements LiveWorkerHost {
   create(app: HostedApp, name: string, opts?: { home?: boolean }): Promise<{ id: string }>;
   list(app: HostedApp): Promise<LiveWorkerEntry[]>;
   files(): Promise<HostFile[]>;
+  /** The person's agents signed in to the host by device login, with what each may do and did. Kit 17. */
+  logins(): Promise<HostLogin[]>;
+  /** Ends one of them at once. Kit 17. */
+  endLogin(id: string): Promise<void>;
   fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response>;
+}
+/** One of the person's agents signed in to a host (src/lib/live-workers/host-client.ts). */
+export interface HostLogin {
+  id: string;
+  agent: string;
+  app?: string;
+  scopes?: string[];
+  device?: string;
+  at: number;
+  used?: number;
+  actions: { at: number; action: string; app?: string; file?: string }[];
 }
 
 // --- Test helpers: signed bundles
