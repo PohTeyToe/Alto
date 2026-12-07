@@ -1,6 +1,4 @@
-// What a file's bytes are to a person: text or not, how big, and how two
-// versions differ, line by line.
-import { structuredPatch } from "diff";
+// What a file's bytes are to a person: text or not, and how big. How two versions differ is appos-ui/diff's.
 
 /** Text git would show: valid UTF-8 with no NUL in its first 8 KB. */
 export function asText(bytes: Uint8Array): string | undefined {
@@ -22,27 +20,3 @@ const IMAGES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jp
 
 /** An image type to preview the file as, by its extension. */
 export const imageType = (path: string) => IMAGES[path.slice(path.lastIndexOf(".") + 1).toLowerCase()];
-
-export interface DiffLine {
-  kind: "hunk" | "add" | "del" | "same";
-  text: string;
-  old?: number;
-  new?: number;
-}
-
-/** A unified diff of two texts, three lines of context. */
-export function lineDiff(before: string, after: string): DiffLine[] {
-  const out: DiffLine[] = [];
-  for (const h of structuredPatch("a", "b", before, after, "", "", { context: 3 }).hunks) {
-    out.push({ kind: "hunk", text: `@@ -${h.oldStart},${h.oldLines} +${h.newStart},${h.newLines} @@` });
-    let o = h.oldStart;
-    let n = h.newStart;
-    for (const line of h.lines) {
-      const text = line.slice(1);
-      if (line[0] === "+") out.push({ kind: "add", text, new: n++ });
-      else if (line[0] === "-") out.push({ kind: "del", text, old: o++ });
-      else if (line[0] === " ") out.push({ kind: "same", text, old: o++, new: n++ });
-    }
-  }
-  return out;
-}

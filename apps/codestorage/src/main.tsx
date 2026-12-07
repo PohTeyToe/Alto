@@ -68,7 +68,8 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { asText, formatSize, imageType, lineDiff, type DiffLine } from "./content";
+import { asText, formatSize, imageType } from "./content";
+import { DiffRows, lineDiff, tally } from "appos-ui/diff";
 import type { RepoFs } from "./fs";
 import { cleanPath, DEFAULT_BRANCH, Repo, type Activity, type Author, type Commit, type Entry, type FileChange, type LanguageBytes } from "./git";
 import { highlight } from "appos-ui/highlight";
@@ -1464,35 +1465,6 @@ async function codeView(): Promise<ReactNode> {
 
 // --- Commits
 
-const DIFF_LINE = {
-  add: "bg-emerald-500/10",
-  del: "bg-red-500/10",
-  same: "",
-};
-
-function DiffRows({ lines }: { lines: DiffLine[] }) {
-  return (
-    <div className="overflow-x-auto font-mono text-meta leading-5">
-      <div className="min-w-max">
-        {lines.map((l, i) =>
-          l.kind === "hunk" ? (
-            <div key={i} className="bg-brand/[0.06] px-4 py-1 text-muted-foreground">
-              {l.text}
-            </div>
-          ) : (
-            <div key={i} data-line={l.kind} className={cn("grid grid-cols-[3rem_3rem_1.25rem_1fr]", DIFF_LINE[l.kind as keyof typeof DIFF_LINE])}>
-              <span className="pr-2 text-right text-muted-foreground/70 select-none">{l.old ?? ""}</span>
-              <span className="pr-2 text-right text-muted-foreground/70 select-none">{l.new ?? ""}</span>
-              <span aria-hidden className="text-center text-muted-foreground select-none">{l.kind === "add" ? "+" : l.kind === "del" ? "−" : ""}</span>
-              <span className="pr-4 whitespace-pre">{l.text || " "}</span>
-            </div>
-          ),
-        )}
-      </div>
-    </div>
-  );
-}
-
 /** Five squares, green for added lines and red for deleted, as a quick read of how big a change is. */
 function DiffBlocks({ add, del }: { add: number; del: number }) {
   const total = add + del;
@@ -1531,8 +1503,7 @@ async function fileDiff(f: FileChange, commitOid: string): Promise<{ node: React
   else if (a.length + b.length > DIFF_MAX) body = hint("Too large to show here.");
   else {
     const lines = lineDiff(ta, tb);
-    add = lines.filter((l) => l.kind === "add").length;
-    del = lines.filter((l) => l.kind === "del").length;
+    ({ add, del } = tally(lines));
     body = lines.length ? <DiffRows lines={lines} /> : hint("Only the file mode changed.");
   }
   const node = (

@@ -1,0 +1,57 @@
+// How two versions of a text differ, line by line, and those lines drawn as a code diff: both line numbers, added lines
+// green and removed red. For apps that show code changing (CodeStorage's commits, Bakeoff's runs against a base). The
+// `diff` package does the diffing.
+import { structuredPatch } from "diff";
+import { cn } from "./cn";
+
+export interface DiffLine {
+  kind: "hunk" | "add" | "del" | "same";
+  text: string;
+  old?: number;
+  new?: number;
+}
+
+/** A unified diff of two texts, three lines of context. */
+export function lineDiff(before: string, after: string): DiffLine[] {
+  const out: DiffLine[] = [];
+  for (const h of structuredPatch("a", "b", before, after, "", "", { context: 3 }).hunks) {
+    out.push({ kind: "hunk", text: `@@ -${h.oldStart},${h.oldLines} +${h.newStart},${h.newLines} @@` });
+    let o = h.oldStart;
+    let n = h.newStart;
+    for (const line of h.lines) {
+      const text = line.slice(1);
+      if (line[0] === "+") out.push({ kind: "add", text, new: n++ });
+      else if (line[0] === "-") out.push({ kind: "del", text, old: o++ });
+      else if (line[0] === " ") out.push({ kind: "same", text, old: o++, new: n++ });
+    }
+  }
+  return out;
+}
+
+/** Lines added and removed in a diff. */
+export const tally = (lines: readonly DiffLine[]) => ({ add: lines.filter((l) => l.kind === "add").length, del: lines.filter((l) => l.kind === "del").length });
+
+const TINT = { add: "bg-emerald-500/10", del: "bg-red-500/10", same: "" };
+
+export function DiffRows({ lines }: { lines: readonly DiffLine[] }) {
+  return (
+    <div className="overflow-x-auto font-mono text-meta leading-5">
+      <div className="min-w-max">
+        {lines.map((l, i) =>
+          l.kind === "hunk" ? (
+            <div key={i} className="bg-brand/[0.06] px-4 py-1 text-muted-foreground">
+              {l.text}
+            </div>
+          ) : (
+            <div key={i} data-line={l.kind} className={cn("grid grid-cols-[3rem_3rem_1.25rem_1fr]", TINT[l.kind])}>
+              <span className="pr-2 text-right text-muted-foreground/70 select-none">{l.old ?? ""}</span>
+              <span className="pr-2 text-right text-muted-foreground/70 select-none">{l.new ?? ""}</span>
+              <span aria-hidden className="text-center text-muted-foreground select-none">{l.kind === "add" ? "+" : l.kind === "del" ? "−" : ""}</span>
+              <span className="pr-4 whitespace-pre">{l.text || " "}</span>
+            </div>
+          ),
+        )}
+      </div>
+    </div>
+  );
+}

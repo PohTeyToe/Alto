@@ -14,8 +14,9 @@ import { StatewireHttp } from "statewire/http";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { backendModules } from "../../cloud/runtime";
 import type { Commands, State } from "../../apps/bakeoff/backend/src/host";
-import type { Detail } from "../../apps/bakeoff/backend/src/store";
+import type { Detail, File as RunFile, Run } from "../../apps/bakeoff/backend/src/store";
 import { Bakeoff as RunnerFile, Refused, antigravityParser, antigravitySecrets, copyRuns, entriesOf, redactor, sendFiles, sendLog, sendTrace, type Built, type Traced } from "../../apps/bakeoff/runner/runner";
+import { baseOfQuery, compare, defaultBase, totals } from "../../apps/bakeoff/src/compare";
 import { traceDocument } from "../../apps/bakeoff/src/trace";
 import { atifActionKey, atifLineage } from "../../packages/atif-ui/src/atif-ui/atif";
 
@@ -653,5 +654,52 @@ describe("Bakeoff's runner", () => {
     expect(calls).toBeLessThan(20);
     // A failure that isn't the file's answer (the connection) throws, for the runner to send them again.
     await expect(sendLog({ call: () => Promise.reject(new Error("offline")) }, 1, entries)).rejects.toThrow("offline");
+  });
+});
+
+describe("A Bakeoff run against its base", () => {
+  const run = (id: number, prompt: string, more: Partial<Run> = {}): Run => ({ id, prompt, agent: "claude-code", status: "done", created: id, files: 0, lines: 0, ...more });
+  const file = (path: string, text?: string, more: Partial<RunFile> = {}): RunFile => ({ path, size: text?.length ?? 10, lines: text?.split("\n").length ?? 1, ...(text !== undefined ? { text } : { skipped: "binary" }), ...more });
+
+  it("is the run it started from, the last finished run of its prompt, or the empty repository", () => {
+    const runs = [run(6, "tic"), run(7, "other"), run(8, "tic", { status: "failed" }), run(9, "tic"), run(10, "tic"), run(11, "convert 9", { from: 9 }), run(12, "tic", { from: 10 })].reverse();
+    // A build run: the newest earlier run of the same prompt that finished, never a failed one or a convert run.
+    expect(defaultBase(runs.find((r) => r.id === 10)!, runs)).toBe(9);
+    expect(defaultBase(runs.find((r) => r.id === 9)!, runs)).toBe(6);
+    // The first of its prompt, and one alone: the empty repository it started from.
+    expect(defaultBase(runs.find((r) => r.id === 6)!, runs)).toBe("empty");
+    expect(defaultBase(runs.find((r) => r.id === 7)!, runs)).toBe("empty");
+    // A convert run: the run whose files it started from, whatever its prompt.
+    expect(defaultBase(runs.find((r) => r.id === 11)!, runs)).toBe(9);
+    expect(defaultBase(runs.find((r) => r.id === 12)!, runs)).toBe(10);
+  });
+
+  it("reads a picked base from the page's query", () => {
+    expect(baseOfQuery("?base=15")).toBe(15);
+    expect(baseOfQuery("?base=empty")).toBe("empty");
+    expect(baseOfQuery("")).toBeUndefined();
+    expect(baseOfQuery("?base=nope")).toBeUndefined();
+    expect(baseOfQuery("?side=1&base=3")).toBe(3);
+  });
+
+  it("compares the files by path: added, changed with their line diff, removed and unchanged", () => {
+    const base = [file("a.ts", "one\ntwo\nthree\n"), file("gone.ts", "x\ny\n"), file("same.md", "hi\n"), file("logo.png", undefined, { size: 10 })];
+    const files = [file("a.ts", "one\nTWO\nthree\nfour\n"), file("new.ts", "n\n"), file("same.md", "hi\n"), file("logo.png", undefined, { size: 12 })];
+    const compared = compare(files, base);
+    expect(compared.map((c) => [c.path, c.change, c.add, c.del])).toEqual([
+      ["a.ts", "changed", 2, 1],
+      ["gone.ts", "removed", 0, 3],
+      ["logo.png", "changed", 1, 1],
+      ["new.ts", "added", 2, 0],
+      ["same.md", "same", 0, 0],
+    ]);
+    const a = compared[0]!;
+    expect(a.diff?.map((l) => `${l.kind}:${l.text}`)).toEqual(["hunk:@@ -1,3 +1,4 @@", "same:one", "del:two", "add:TWO", "same:three", "add:four"]);
+    expect(compared[1]!.diff?.filter((l) => l.kind === "del").map((l) => l.text)).toEqual(["x", "y"]);
+    // A binary file has no diff, only that it changed.
+    expect(compared[2]!.diff).toBeUndefined();
+    expect(totals(compared)).toEqual({ added: 1, changed: 2, removed: 1, same: 1, add: 5, del: 5 });
+    // Against the empty repository, every file is added whole.
+    expect(compare(files, []).every((c) => c.change === "added" && c.add === c.file.lines && !c.diff)).toBe(true);
   });
 });
