@@ -24,8 +24,10 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # The run takes about 20 minutes, most of it the cloud suite; at 20 a slow runner cut it off mid-suite.
-    timeout-minutes: 30
+    # Ten passing runs on Dec 7 took 16 to 25 minutes: unit tests 3-6, the e2e suite 5-9, the cloud suite 6-9 and the
+    # browser install about one. On an eleventh the apt mirror served the browsers' OS packages at 0.5 MB/s, the
+    # install took 6, and at 30 the job was cut off 3 seconds after its last suite passed.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,7 +54,8 @@ jobs:
         run: pnpm -C packages/appos-cli typecheck
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm -C packages/appos-cli test
-      # WebKit for the iPhone layout tests.
+      # WebKit for the iPhone layout tests. The browsers download in about 12 seconds; the rest of this step is apt
+      # installing their OS packages, so caching the browsers would save seconds, not minutes.
       - id: browsers
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm exec playwright install --with-deps chromium webkit
