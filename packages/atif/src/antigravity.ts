@@ -22,7 +22,8 @@
 // "<step>.<i>". Harbor's Antigravity converter (harbor-framework/harbor, Apache-2.0,
 // src/harbor/agents/installed/antigravity_cli.py at 88861296) reads agy 1.1.x transcripts, whose records differ; only
 // its mapping of run_command to a shell action carries over.
-import { NAMESPACE, documentMeta, finish, link, sessionOf, type Action, type AtifTrajectoriesDocument, type ConvertOptions, type Converter, type FileRole, type FileSummary, type Step, type TrajectoryWithSteps } from "./atif.ts";
+import type { Action, AtifTrajectoriesDocument, Step, TrajectoryWithSteps } from "atif-ui/atif";
+import { NAMESPACE, documentMeta, finish, link, sessionOf, type ConvertOptions, type Converter, type FileRole, type FileSummary } from "./atif.ts";
 
 export const CONVERTER = "antigravity-cli@1";
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

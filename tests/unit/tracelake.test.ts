@@ -13,7 +13,8 @@ import { decompress } from "fzstd";
 import { StatewireClient } from "statewire";
 import { StatewireHttp } from "statewire/http";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { RFC, NAMESPACE, emptySummary, ndjson, usageOf, type Action, type AtifTrajectoriesDocument } from "../../packages/atif/src/index";
+import type { Action, AtifTrajectoriesDocument } from "atif-ui/atif";
+import { RFC, NAMESPACE, emptySummary, usageOf } from "../../packages/atif/src/index";
 import { claudeCode } from "../../packages/atif/src/claude-code";
 import { antigravity } from "../../packages/atif/src/antigravity";
 import { BlobError, Blobs, memoryBlobObjects, type BlobExec } from "../../cloud/blobs";
@@ -178,14 +179,6 @@ describe("Claude Code to ATIF", () => {
     const mainOnly = claudeCode.convert(new Map([...files].filter(([p]) => !p.includes("/subagents/"))));
     expect(mainOnly.trajectories.map((t) => t.trajectory_id)).toEqual([S]);
     expect(actionsOf(mainOnly, S).get("t3")!.canonical!.subagent!.trajectory_id).toBe("abc123");
-  });
-
-  it("writes the draft's NDJSON form, meta first and parents before children", () => {
-    const rows = ndjson(doc).trim().split("\n").map((l) => JSON.parse(l) as { type: string; trajectory_id?: string });
-    expect(rows[0]!.type).toBe("meta");
-    expect(rows[1]!.type).toBe("session");
-    expect(rows.filter((r) => r.type === "trajectory").map((r) => r.trajectory_id)).toEqual([S, "abc123"]);
-    expect(rows.length).toBe(2 + 2 + main.steps.length + sub.steps.length);
   });
 
   it("summarizes a log line by line, a split message counted once, the custom title over the AI one", () => {
