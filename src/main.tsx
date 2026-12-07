@@ -18,8 +18,10 @@ import { pinViewport } from "./lib/viewport";
 import { startHosts } from "./lib/live-workers/saved-hosts";
 import { loadAccount } from "./lib/cloud";
 import { syncAi } from "./lib/ai-account";
+import { watchShellErrors } from "./lib/error-filing";
 import "./styles.css";
 
+watchShellErrors();
 startUpdateChecks();
 startPwa();
 pinViewport();

@@ -1,0 +1,147 @@
+// Error reports (src/lib/error-reports.ts): a page's report as the shell files it, the wire as the cloud reads it, the
+// shell's dedupe and batching, the host client's POST, and the sandbox script sending them.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FIRST_MS, MAX_REPORTS, REPEAT_MS, cleanReport, errorFiler, errorMessage, readErrorReports, type ErrorDest, type ErrorReport } from "../../src/lib/error-reports";
+import { APP_HEADER, LiveWorkerHostClient, newDpopKey } from "../../src/lib/live-workers/host-client";
+import { agentScript } from "../../sandbox/src/inject";
+
+describe("cleanReport", () => {
+  it("keeps the code, the message's first line and the route's path, clipped", () => {
+    expect(cleanReport({ code: "Connect Failed/403", message: "TypeError: x\n  at y", route: "/runs/1?token=s#k", extra: "dropped" })).toEqual({
+      code: "connect-failed/403",
+      message: "TypeError: x",
+      route: "/runs/1",
+    });
+    expect(cleanReport({ code: "x".repeat(99), message: "m".repeat(999) })).toEqual({ code: "x".repeat(60), message: "m".repeat(300) });
+    expect(cleanReport({ code: "shown", route: "https://evil.example/x" })).toEqual({ code: "shown", message: "" });
+  });
+
+  it("refuses anything but a plain object with a string code", () => {
+    for (const r of [undefined, "x", [{ code: "x" }], { kind: "x" }, { code: "" }]) expect(cleanReport(r)).toBeUndefined();
+  });
+});
+
+describe("errorMessage", () => {
+  it("is the error's name and message, first line only", () => {
+    expect(errorMessage(new RangeError("bad\nmore"))).toBe("RangeError: bad");
+    expect(errorMessage("plain")).toBe("plain");
+  });
+});
+
+describe("readErrorReports", () => {
+  const ok = { code: "uncaught", message: "TypeError: x", route: "/a", count: 2 };
+  it("keeps the well-formed reports", () => {
+    expect(readErrorReports({ reports: [ok, { code: "rejection", message: "", count: 1 }] })).toEqual([ok, { code: "rejection", message: "", count: 1 }]);
+  });
+
+  it("drops a report with a bad field", () => {
+    const bad = [
+      { ...ok, code: "Upper" },
+      { ...ok, code: "x".repeat(61) },
+      { ...ok, message: "m".repeat(301) },
+      { ...ok, message: 1 },
+      { ...ok, route: "/a?q=1" },
+      { ...ok, route: "a" },
+      { ...ok, route: `/${"r".repeat(200)}` },
+      { ...ok, count: 0 },
+      { ...ok, count: 1.5 },
+      null,
+      "x",
+    ];
+    expect(readErrorReports({ reports: [...bad, ok] })).toEqual([ok]);
+  });
+
+  it("refuses a body without a reports array, or with more than 20", () => {
+    expect(readErrorReports(null)).toBeUndefined();
+    expect(readErrorReports({ reports: ok })).toBeUndefined();
+    expect(readErrorReports({ reports: Array(MAX_REPORTS + 1).fill(ok) })).toBeUndefined();
+    expect(readErrorReports({ reports: Array(MAX_REPORTS).fill(ok) })).toHaveLength(MAX_REPORTS);
+  });
+});
+
+describe("errorFiler", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const setup = () => {
+    const sent: [ErrorDest, ErrorReport[]][] = [];
+    const file = errorFiler(async (dest, reports) => void sent.push([dest, reports]));
+    return { sent, file };
+  };
+  const board = { host: "home.example.com", app: "did:web:board" };
+  const shell = { host: "cloud", app: "appos-shell" };
+
+  it("sends the first of each within 5 s, batched by where it goes", () => {
+    const { sent, file } = setup();
+    file(board, { code: "uncaught", message: "a", route: "/x" });
+    file(board, { code: "uncaught", message: "a" });
+    file(board, { code: "rejection", message: "b" });
+    file(shell, { code: "uncaught", message: "a" });
+    vi.advanceTimersByTime(FIRST_MS - 1);
+    expect(sent).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(sent).toEqual([
+      [board, [{ code: "uncaught", message: "a", route: "/x", count: 2 }, { code: "rejection", message: "b", count: 1 }]],
+      [shell, [{ code: "uncaught", message: "a", count: 1 }]],
+    ]);
+  });
+
+  it("sends repeats only as a count, at most once a minute", () => {
+    const { sent, file } = setup();
+    file(board, { code: "uncaught", message: "a" });
+    vi.advanceTimersByTime(FIRST_MS);
+    expect(sent).toHaveLength(1);
+    for (let i = 0; i < 3; i++) file(board, { code: "uncaught", message: "a" });
+    vi.advanceTimersByTime(REPEAT_MS - 1);
+    expect(sent).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(sent[1]).toEqual([board, [{ code: "uncaught", message: "a", count: 3 }]]);
+    // Nothing new: nothing sent.
+    vi.advanceTimersByTime(REPEAT_MS * 3);
+    expect(sent).toHaveLength(2);
+    // A repeat after a quiet minute goes after the usual wait.
+    file(board, { code: "uncaught", message: "a" });
+    vi.advanceTimersByTime(FIRST_MS);
+    expect(sent[2]).toEqual([board, [{ code: "uncaught", message: "a", count: 1 }]]);
+  });
+
+  it("sends at most 20 a request", () => {
+    const { sent, file } = setup();
+    for (let i = 0; i < 25; i++) file(board, { code: "uncaught", message: `m${i}` });
+    vi.advanceTimersByTime(FIRST_MS);
+    expect(sent.map(([, r]) => r.length)).toEqual([20, 5]);
+  });
+
+  it("drops a batch that fails, and files nothing it can't read", async () => {
+    const file = errorFiler(() => Promise.reject(new Error("offline")));
+    file(board, { code: "uncaught", message: "a" });
+    file(board, "not a report");
+    vi.advanceTimersByTime(FIRST_MS);
+    await vi.runAllTimersAsync();
+  });
+});
+
+describe("the host client's error reports", () => {
+  it("POST /error-reports with the app and the host's credentials; a refusal throws", async () => {
+    const seen: { url: string; method?: string; app: string | null; auth: boolean; body: unknown }[] = [];
+    let status = 202;
+    const fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const h = new Headers(init.headers);
+      seen.push({ url: String(input), method: init.method, app: h.get(APP_HEADER), auth: !!h.get("authorization") && !!h.get("dpop"), body: JSON.parse(new TextDecoder().decode(init.body as ArrayBuffer)) });
+      return status === 202 ? Response.json({ kept: 1 }, { status }) : Response.json({ error: "not-found" }, { status });
+    }) as typeof globalThis.fetch;
+    const client = new LiveWorkerHostClient({ url: "https://home.example.com", token: "t".repeat(43), key: await newDpopKey() }, { fetch });
+    const reports = [{ code: "uncaught", message: "TypeError: x", count: 1 }];
+    await client.errorReports({ did: "did:web:board" }, reports);
+    expect(seen).toEqual([{ url: "https://home.example.com/appos-host/v1/error-reports", method: "POST", app: "did:web:board", auth: true, body: { reports } }]);
+    status = 404;
+    await expect(client.errorReports({ did: "did:web:board" }, reports)).rejects.toThrow();
+  });
+});
+
+describe("the sandbox script", () => {
+  it("sends appos:error-report for uncaught errors, rejections and resources", () => {
+    const s = agentScript(["http://localhost:10031"]);
+    for (const part of ["appos:error-report", '"uncaught"', '"rejection"', '"resource"']) expect(s).toContain(part);
+  });
+});

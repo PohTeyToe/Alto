@@ -11,7 +11,8 @@ import {
   shareLink,
   signIn,
 } from "./cloud";
-import { parseLiveWorkerId } from "./live-workers/model";
+import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
+import { fileErrorReport } from "./error-filing";
 import { getLiveFile, liveFilesOf, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
 import { liveFileForLiveWorker, newFile, openHomeFile } from "./files";
 import { listOwn, loadOwnFiles, ownAt, recentOwn } from "./app-files";
@@ -735,13 +736,15 @@ export function launch(
         break;
       }
       case "appos:error-report": {
-        // An error the app's page reports (docs/host-contract.md, "The shell and an app's page"). appOS has no
-        // error store: the report goes to the console and to the app's log, as the page sent it.
+        // An error the app's page reports (docs/host-contract.md, "The shell and an app's page"): to the console
+        // and the app's log as the page sent it, and filed with the host of the file it has open, or the cloud's
+        // log (src/lib/error-filing.ts). An app from a URL has no DID to file it under.
         const report = (data as { report?: unknown }).report;
         const entry = errorReportLog(report);
         if (entry) {
           console.warn(`[appos] ${app.id} error report`, report);
           pushLog(app.id, entry);
+          if (!bundleless(app)) fileErrorReport({ host: parseLiveWorkerId(liveFile?.actor)?.host ?? CLOUD, app: app.bundleId }, report);
         }
         break;
       }

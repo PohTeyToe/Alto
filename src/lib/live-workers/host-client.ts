@@ -63,6 +63,9 @@
 //
 // Ids on this wire have no host part ("Board-<key>"); this client adds the
 // host's name for the app ("home.example.com-Board-<key>") and takes it off.
+//   POST /error-reports           errors in the app's pages while a file of it
+//                                 here was open: { reports } → 202 { kept }
+//                                 (src/lib/error-reports.ts has the wire)
 //   GET  /logins                  (no x-appos-app) the user's agents signed in to
 //                                 this host by device login, each with what it
 //                                 may do and what it did → { logins }
@@ -86,6 +89,7 @@ import { CLOUD, HOST_RE, liveWorkerId, hostLiveWorkerId, parseHostLiveWorkerId, 
 import type { LiveWorkerEntry, LiveWorkerHost, LiveWorkerHostRequest, HostFile, HostedApp } from "./hosts";
 import { innerBundle, sha512 } from "../swbn/integrity";
 import { dialLimit } from "../dial";
+import type { ErrorReport } from "../error-reports";
 
 export const HOST_API = "/appos-host/v1";
 /** Where a host says how to sign in to it (RFC 8414). */
@@ -486,6 +490,13 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
   async endLogin(id: string): Promise<void> {
     const res = await this.#send(undefined, "DELETE", `/logins/${encodeURIComponent(id)}`);
     if (!res.ok && res.status !== 404) throw await errorOf(res);
+  }
+
+  /** Files errors in the app's pages (src/lib/error-reports.ts). Throws for any answer but 2xx. */
+  async errorReports(app: HostedApp, reports: ErrorReport[]): Promise<void> {
+    const body = enc.encode(JSON.stringify({ reports })).buffer as ArrayBuffer;
+    const res = await this.#send(app, "POST", "/error-reports", { headers: new Headers({ "content-type": "application/json" }), body });
+    if (!res.ok) throw await errorOf(res);
   }
 
   async fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response> {

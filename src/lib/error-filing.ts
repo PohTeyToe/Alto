@@ -1,0 +1,32 @@
+// The shell's side of error reports (src/lib/error-reports.ts): an app page's go to the host of the file the app has
+// open (POST /appos-host/v1/error-reports through host-client.ts), or to the appOS cloud's log when that's the cloud
+// or there is no file; the shell's own go to the cloud as app "appos-shell". Nothing is sent signed out of the cloud
+// or to a host the shell isn't signed in to; a host without the path (404) or no connection drops the batch.
+import { loadAccount, signedInFetch } from "./cloud";
+import { CLOUD } from "./live-workers/model";
+import { liveWorkerHosts } from "./live-workers/hosts";
+import { SHELL_APP, errorFiler, errorMessage, type ErrorDest, type ErrorReport } from "./error-reports";
+
+async function send(dest: ErrorDest, reports: ErrorReport[]): Promise<void> {
+  if (dest.host !== CLOUD) {
+    await liveWorkerHosts().find((h) => h.id === dest.host)?.errorReports?.({ did: dest.app }, reports);
+    return;
+  }
+  if ((await loadAccount()).status !== "signed-in") return;
+  await signedInFetch("/api/cloud/error-reports", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ app: dest.app, reports }),
+    cache: "no-store",
+  });
+}
+
+/** Files one report: `raw` as an app page's appos:error-report carries it. */
+export const fileErrorReport = errorFiler(send);
+
+/** The shell's own uncaught errors and rejections, filed as app "appos-shell". */
+export function watchShellErrors(): void {
+  const file = (code: string, message: string) => fileErrorReport({ host: CLOUD, app: SHELL_APP }, { code, message, route: location.pathname });
+  window.addEventListener("error", (e) => file("uncaught", errorMessage(e.error ?? e.message)));
+  window.addEventListener("unhandledrejection", (e) => file("rejection", errorMessage(e.reason)));
+}

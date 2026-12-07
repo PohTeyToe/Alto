@@ -9,6 +9,7 @@
 // through CloudSide). The others are backends the shell is signed in to
 // (host-client.ts); they plug in with registerLiveWorkerHost.
 import { CLOUD, parseLiveWorkerId, type LiveWorkerRef, type Role } from "./model";
+import type { ErrorReport } from "../error-reports";
 
 export interface LiveWorkerEntry {
   id: string;
@@ -89,6 +90,8 @@ export interface LiveWorkerHost {
   /** The user's LiveWorkers there of every app, each with its app (GET /files). */
   files(): Promise<HostFile[]>;
   fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response>;
+  /** Files errors in the app's pages (POST /error-reports, src/lib/error-reports.ts). */
+  errorReports?(app: HostedApp, reports: ErrorReport[]): Promise<void>;
 }
 
 const hosts = new Map<string, LiveWorkerHost>();

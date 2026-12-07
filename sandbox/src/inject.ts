@@ -4,7 +4,8 @@ import { appPath } from "./app-path";
 
 // A small script the service worker puts at the top of every HTML document
 // it serves. It forwards the app's console output and errors to the appOS
-// parent (for the log panel and get_app_logs), reports the current path,
+// parent (for the log panel and get_app_logs) and the errors as reports for
+// the shell to file (appos:error-report), reports the current path,
 // so a dev reload can come back to the same page, moves the page to a
 // route the shell names (appos:navigate), tells the shell of ⌘/Ctrl keys the
 // app didn't take (appos:key), and applies the shell's light or dark scheme
@@ -109,24 +110,48 @@ function apposAgent(parents: string[], suffixes: string[], policy: typeof frameP
       return original.apply(this, args);
     };
   }
+  // Each uncaught error, rejection and resource that failed to load is also an appos:error-report for the shell to
+  // file (src/lib/error-reports.ts): a code, the error's first line clipped, the page's path. Once per code and
+  // message per page, and 20 at most.
+  const reported = new Set<string>();
+  const report = (code: string, message: string) => {
+    message = message.split("\n", 1)[0].slice(0, 300);
+    const key = `${code} ${message}`;
+    if (reported.has(key) || reported.size >= 20) return;
+    reported.add(key);
+    post({ type: "appos:error-report", report: { code, message, route: location.pathname } });
+  };
+  const errorText = (e: unknown) => {
+    try {
+      return e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+    } catch {
+      return typeof e;
+    }
+  };
   window.addEventListener(
     "error",
     (e) => {
       const el = e.target as (Element & { src?: string; href?: string }) | null;
       if (el && el !== (window as unknown) && "tagName" in el) {
-        send("error", [`Failed to load ${el.src || el.href || el.tagName}`]);
+        // An SVG element's href is an object, not a string.
+        const url = [el.src, el.href].find((u) => typeof u === "string" && u) ?? "";
+        send("error", [`Failed to load ${url || el.tagName}`]);
+        // A data: URL is its content: only its scheme.
+        report("resource", `${el.tagName.toLowerCase()} ${url.startsWith("data:") ? "data:" : url.split(/[?#]/, 1)[0]}`.trim());
         return;
       }
       const ev = e as ErrorEvent;
       send("error", [
         ev.error ?? `${ev.message} (${ev.filename}:${ev.lineno}:${ev.colno})`,
       ]);
+      report("uncaught", errorText(ev.error ?? ev.message));
     },
     true,
   );
-  window.addEventListener("unhandledrejection", (e) =>
-    send("error", ["Unhandled rejection:", e.reason]),
-  );
+  window.addEventListener("unhandledrejection", (e) => {
+    send("error", ["Unhandled rejection:", e.reason]);
+    report("rejection", errorText(e.reason));
+  });
   const where = () =>
     post({
       type: "appos:location",

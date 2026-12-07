@@ -30,6 +30,24 @@ test.describe("sign-in and tokens", () => {
   });
 });
 
+test.describe("error reports", () => {
+  const send = (shell: Shell, body: unknown) =>
+    shell.fetch("/api/cloud/error-reports", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const report = { code: "uncaught", message: "TypeError: x", route: "/apps/a", count: 1 };
+
+  test("the signed-in shell files its apps' and its own; the cloud keeps the well-formed ones", async () => {
+    const shell = await Shell.as(`e-${uniq()}`);
+    const did = "did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK";
+    const res = await send(shell, { app: did, reports: [report, { ...report, code: "Bad Code" }] });
+    expect(res.status).toBe(202);
+    expect(await res.json()).toEqual({ kept: 1 });
+    expect((await send(shell, { app: "appos-shell", reports: [report] })).status).toBe(202);
+    expect((await send(shell, { app: "not a did", reports: [report] })).status).toBe(400);
+    expect((await send(shell, { app: did, reports: Array(21).fill(report) })).status).toBe(400);
+    expect((await send(Shell.anonymous(), { app: did, reports: [report] })).status).toBe(401);
+  });
+});
+
 test.describe("LiveWorkers", () => {
   test("each LiveWorker has its own storage; others can't reach it", async () => {
     const app = await makeApp({ signer: await newSigner(), version: "1.0.0" });
