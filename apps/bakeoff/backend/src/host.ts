@@ -1,0 +1,266 @@
+// Bakeoff's Statewire host: the file's state for the page, its commands, and its MCP server for runners and agents,
+// all one instance, served by appos-statewire's statewireFile (bakeoffHost). The runs live in the file's SQLite (Store).
+//
+//   State      { runs: Run[] }                       newest first: each run's row (store.ts)
+//   Documents  ["<run id>"] (keyed, protocol "default")   a run's Detail: its output, files and commits. The page asks
+//              for one with open(id); it follows that run's changes from then on, for as long as it stays attached.
+//   Tools      list {}                               anyone on the file: the runs
+//              get { id }                            anyone: one run with its output, files and commits
+//              start { prompt, agent? }              owner, editor: queues a run; answers its id
+//              claim { runner, agents }              owner, editor (a runner): the oldest queued run for its agents,
+//                                                    now running there, or none; the runs it left running fail first
+//              log { id, entries }                   the runner: the agent's output, as it comes
+//              add_files { id, files }               the runner: the run's files at its end, in batches under 1 MB
+//              finish { id, status, commits, error? }   the runner: the run ends
+//              wait_for_events { names?, cursor? }   statewire's: waits for `queued`, a new run
+//
+// A runner (runner/runner.ts) is an agent on the file like any other, signed in as its owner: it waits for `queued`,
+// claims a run, runs the agent in a container, and sends what came of it.
+import { resource } from "@assistant-ui/tap";
+import { statewireFile, type AppOSClaims, type FileEvents } from "appos-statewire/server";
+import { StatewireReject, getStateHost, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
+import { useEffect, useState } from "react";
+import { useMcpEvent, useMcpServer, waitForEvents } from "statewire/mcp";
+import { tool } from "toolport";
+import { AGENTS, LIMITS, isAgent, type Agent, type Commit, type Detail, type Entry, type File, type Run, type Store } from "./store";
+
+export type State = { runs: Run[] };
+export type Commands = {
+  start(prompt: string, agent?: Agent): { id: number };
+  open(id: number): Record<string, never>;
+  claim(runner: string, agents: Agent[]): { run: Run | null };
+  log(id: number, entries: Omit<Entry, "at">[]): { entries: number };
+  addFiles(id: number, files: File[]): { files: number };
+  finish(id: number, status: "done" | "failed", commits: Commit[], error?: string): Run;
+};
+
+/** The protocol a run's Detail document is keyed under: Statewire's default, the one the page attaches with. */
+export const DETAIL_PROTOCOL = "default";
+
+/** The file as the host reads and writes it. Bakeoff (index.ts) gives it. */
+export interface BakeoffFile {
+  runs: Store;
+  events: FileEvents;
+}
+
+const canWrite = (ctx: StatewireHost.Ctx) => {
+  const { roles } = ctx.caller.claims as AppOSClaims;
+  return roles.includes("owner") || roles.includes("editor");
+};
+
+const reject = (message: string, code: string): never => {
+  throw new StatewireReject(message, { code });
+};
+const writer = (ctx: StatewireHost.Ctx, what: string) => canWrite(ctx) || reject(`Only the file's owner and editors ${what}.`, "forbidden");
+const text = (value: unknown, max: number, what: string) =>
+  typeof value === "string" && [...value].length <= max ? value : reject(`${what} is text of at most ${max} characters.`, "bad-text");
+
+const RUN = {
+  type: "object",
+  properties: {
+    id: { type: "integer" },
+    prompt: { type: "string" },
+    agent: { type: "string", enum: Object.keys(AGENTS) },
+    status: { type: "string", enum: ["queued", "running", "done", "failed"] },
+    created: { type: "integer" },
+    started: { type: "integer" },
+    finished: { type: "integer" },
+    runner: { type: "string" },
+    error: { type: "string" },
+    files: { type: "integer" },
+    lines: { type: "integer" },
+  },
+  required: ["id", "prompt", "agent", "status", "created", "files", "lines"],
+} as const;
+
+const BakeoffHost = resource((file: BakeoffFile) => {
+  const [state] = useStatewireState<State>(() => ({ runs: file.runs.all() }));
+  /** The runs whose Detail is mounted (someone opened them), kept in step with the file as the runner reports. */
+  const [mounted] = useState(() => new Map<number, Detail>());
+  const queued = useMcpEvent({ description: "A new run, queued for a runner.", payload: RUN });
+  const { emit } = queued;
+  useEffect(() => file.events.attach({ queued: emit }), [file, emit]);
+
+  const runOf = (id: unknown) => (Number.isSafeInteger(id) && file.runs.get(id as number)) || reject("No such run.", "not-found");
+  const running = (id: unknown) => {
+    const run = runOf(id);
+    return run.status === "running" ? run : reject(`Run ${run.id} is ${run.status}, not running.`, "not-running");
+  };
+  const show = (run: Run) => {
+    const i = state.runs.findIndex((r) => r.id === run.id);
+    if (i >= 0) state.runs.splice(i, 1, run);
+    else state.runs.unshift(run);
+  };
+  const remount = (id: number, detail: Detail) => {
+    mounted.set(id, detail);
+    getStateHost(state)!.mount(DETAIL_PROTOCOL, detail, { key: [String(id)] });
+  };
+
+  const commands = useStatewireCommands({
+    start(prompt: string, agent: Agent = "claude-code") {
+      writer(this, "start runs");
+      text(prompt, LIMITS.prompt, "A prompt");
+      if (!prompt.trim()) reject("Write a prompt.", "empty");
+      if (!isAgent(agent)) reject(`No agent ${String(agent)}. Bakeoff runs ${Object.keys(AGENTS).join(", ")}.`, "bad-agent");
+      const run = file.runs.add(prompt, agent);
+      show(run);
+      file.events.emit("queued", { ...run }, this.caller);
+      return { id: run.id };
+    },
+    open(id: number) {
+      const run = runOf(id);
+      if (!mounted.has(run.id)) remount(run.id, file.runs.detail(run.id));
+      this.attach.include(DETAIL_PROTOCOL, [String(run.id)]);
+      return {};
+    },
+    claim(runner: string, agents: Agent[]) {
+      writer(this, "run runs");
+      text(runner, 100, "A runner's name");
+      if (!runner.trim()) reject("Name the runner.", "empty");
+      if (!Array.isArray(agents) || !agents.every(isAgent)) reject(`agents is a list of ${Object.keys(AGENTS).join(", ")}.`, "bad-agent");
+      const { run, abandoned } = file.runs.claim(runner, agents);
+      for (const r of abandoned) show(r);
+      if (run) show(run);
+      return { run: run ?? null };
+    },
+    log(id: number, entries: Omit<Entry, "at">[]) {
+      writer(this, "report on runs");
+      const run = running(id);
+      if (!Array.isArray(entries)) reject("entries is a list.", "bad-entries");
+      const clean = entries.map((e) => ({
+        kind: e && ["text", "tool", "note"].includes(e.kind) ? e.kind : reject("An entry's kind is text, tool or note.", "bad-entries"),
+        text: text(e.text, LIMITS.entry, "An entry"),
+      }));
+      if (file.runs.entries(run.id) + clean.length > LIMITS.entries) reject(`A run keeps at most ${LIMITS.entries} entries of output.`, "full");
+      const added = file.runs.log(run.id, clean);
+      const detail = mounted.get(run.id);
+      if (detail) remount(run.id, { ...detail, log: [...detail.log, ...added] });
+      return { entries: detail ? detail.log.length + added.length : file.runs.entries(run.id) };
+    },
+    addFiles(id: number, files: File[]) {
+      writer(this, "report on runs");
+      const run = running(id);
+      if (!Array.isArray(files)) reject("files is a list.", "bad-files");
+      const clean = files.map((f): File => {
+        if (!f || typeof f !== "object") return reject("A file is { path, size, lines, text? | skipped? }.", "bad-files");
+        text(f.path, LIMITS.path, "A path");
+        if (!f.path || f.path.startsWith("/") || f.path.split("/").includes("..")) reject(`${JSON.stringify(f.path)} isn't a path in the repository.`, "bad-files");
+        if (!Number.isSafeInteger(f.size) || f.size < 0 || !Number.isSafeInteger(f.lines) || f.lines < 0) reject("A file's size and lines are whole numbers.", "bad-files");
+        if (f.text !== undefined) return { path: f.path, size: f.size, lines: f.lines, text: text(f.text, LIMITS.fileText, "A file's text") };
+        if (f.skipped !== "binary" && f.skipped !== "too-large") reject("A file without text says why: skipped is binary or too-large.", "bad-files");
+        return { path: f.path, size: f.size, lines: f.lines, skipped: f.skipped };
+      });
+      const totals = file.runs.fileTotals(run.id);
+      if (totals.files + clean.length > LIMITS.files) reject(`A run keeps at most ${LIMITS.files} files.`, "full");
+      if (totals.chars + clean.reduce((n, f) => n + (f.text?.length ?? 0), 0) > LIMITS.runText) reject(`A run keeps at most ${LIMITS.runText} characters of files.`, "full");
+      file.runs.addFiles(run.id, clean);
+      if (mounted.has(run.id)) remount(run.id, file.runs.detail(run.id));
+      return { files: totals.files + clean.length };
+    },
+    finish(id: number, status: "done" | "failed", commits: Commit[], error?: string) {
+      writer(this, "report on runs");
+      const run = running(id);
+      if (status !== "done" && status !== "failed") reject("A run finishes done or failed.", "bad-status");
+      if (!Array.isArray(commits) || commits.length > LIMITS.commits) reject(`commits is a list of at most ${LIMITS.commits}.`, "bad-commits");
+      const clean = commits.map((c) => ({
+        sha: typeof c?.sha === "string" && /^[0-9a-f]{7,64}$/.test(c.sha) ? c.sha : reject("A commit's sha is hex.", "bad-commits"),
+        subject: text(c.subject, LIMITS.subject, "A commit's subject"),
+        by: c.by === "runner" ? ("runner" as const) : ("agent" as const),
+      }));
+      if (error !== undefined) text(error, LIMITS.error, "An error");
+      const done = file.runs.finish(run.id, status, clean, error);
+      show(done);
+      if (mounted.has(run.id)) remount(run.id, file.runs.detail(run.id));
+      return done;
+    },
+  });
+
+  const mcp = useMcpServer(
+    { state, commands },
+    {
+      name: "bakeoff",
+      instructions:
+        "Bakeoff runs coding agents on prompts, each in a fresh empty repository, and keeps what each built. start queues a run; list and get read them. A runner waits for queued (wait_for_events), takes a run with claim, reports the agent's output with log, sends the repository's files with add_files and ends the run with finish.",
+      tools: {
+        list: tool({
+          description: "Every run, newest first, without output or files.",
+          parameters: { type: "object", properties: {} },
+          annotations: { readOnlyHint: true },
+          execute: () => ({ runs: state.runs }),
+        }),
+        get: tool({
+          description: "One run, with the agent's output, the repository's files at its end and its commits.",
+          parameters: { type: "object", properties: { id: { type: "integer" } }, required: ["id"] },
+          annotations: { readOnlyHint: true },
+          execute: ({ id }) => ({ run: runOf(id), ...file.runs.detail(id) }),
+        }),
+        start: tool({
+          description: `Queues a run: the agent gets exactly this prompt (up to ${LIMITS.prompt} characters) in an empty repository. Answers its id.`,
+          parameters: { type: "object", properties: { prompt: { type: "string" }, agent: { type: "string", enum: Object.keys(AGENTS) } }, required: ["prompt"] },
+          execute: ({ prompt, agent }, { commands }) => commands.start(prompt, agent as Agent | undefined),
+        }),
+        claim: tool({
+          description: "For a runner: takes the oldest queued run for one of its agents, now running there, or answers run: null. The runs this runner left running fail first.",
+          parameters: {
+            type: "object",
+            properties: { runner: { type: "string", description: "This runner's name, the same at every start." }, agents: { type: "array", items: { type: "string", enum: Object.keys(AGENTS) } } },
+            required: ["runner", "agents"],
+          },
+          execute: ({ runner, agents }, { commands }) => commands.claim(runner, agents as Agent[]),
+        }),
+        log: tool({
+          description: `For a runner: appends the agent's output to a running run (each entry up to ${LIMITS.entry} characters).`,
+          parameters: {
+            type: "object",
+            properties: {
+              id: { type: "integer" },
+              entries: { type: "array", items: { type: "object", properties: { kind: { type: "string", enum: ["text", "tool", "note"] }, text: { type: "string" } }, required: ["kind", "text"] } },
+            },
+            required: ["id", "entries"],
+          },
+          execute: ({ id, entries }, { commands }) => commands.log(id, entries as Omit<Entry, "at">[]),
+        }),
+        add_files: tool({
+          description: `For a runner: adds files of a running run's repository at its end. A file has its text, or skipped (binary, or past ${LIMITS.fileText} characters). Send them in batches under 1 MB.`,
+          parameters: {
+            type: "object",
+            properties: {
+              id: { type: "integer" },
+              files: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: { path: { type: "string" }, size: { type: "integer" }, lines: { type: "integer" }, text: { type: "string" }, skipped: { type: "string", enum: ["binary", "too-large"] } },
+                  required: ["path", "size", "lines"],
+                },
+              },
+            },
+            required: ["id", "files"],
+          },
+          execute: ({ id, files }, { commands }) => commands.addFiles(id, files as File[]),
+        }),
+        finish: tool({
+          description: "For a runner: ends a running run, done or failed, with the repository's commits (the agent's, then the runner's of what was left uncommitted).",
+          parameters: {
+            type: "object",
+            properties: {
+              id: { type: "integer" },
+              status: { type: "string", enum: ["done", "failed"] },
+              commits: { type: "array", items: { type: "object", properties: { sha: { type: "string" }, subject: { type: "string" }, by: { type: "string", enum: ["agent", "runner"] } }, required: ["sha", "subject", "by"] } },
+              error: { type: "string" },
+            },
+            required: ["id", "status", "commits"],
+          },
+          execute: ({ id, status, commits, error }, { commands }) => commands.finish(id, status as "done" | "failed", commits as Commit[], error),
+        }),
+        wait_for_events: waitForEvents(),
+      },
+      events: { queued },
+      eventStore: file.events.store,
+    },
+  );
+  return { state, commands, mcp };
+});
+
+/** The file's Statewire host as one fetch handler: its state for the page at /sw, and its MCP server at /mcp. */
+export const bakeoffHost = (file: BakeoffFile, env: unknown): ((request: Request) => Promise<Response>) => statewireFile(() => BakeoffHost(file), env);
