@@ -796,6 +796,26 @@ https://appos.assistant-ui.workers.dev/simon/Work/Q4%20plan.board
 - **Git at an address:** a file open to the web takes git's smart HTTP at its address plus `.git`
   (`…/simon/Work/Q4%20plan.git`), for its owner's and members' tokens ("Open to the web").
 
+## Your page's URL
+
+An open file's URL in appOS is `/apps/<file id>`, then the path your page is on, so the address bar shows it:
+Bakeoff's run 3 is `/apps/<file id>/runs/3`. Copying it, reloading, or opening it in a new tab lands on the same page
+of the same file, and back and forward move your page with the URL. Your app's root (`/`) is the file's own URL.
+
+- **Use real paths and plain history.** `history.pushState`, `replaceState`, back and forward, a hash change: the
+  sandbox's script on every page reports where it is (`appos:location`), so any router works with no code of yours.
+  A page reached only in memory (state, no path) can't be linked to.
+- **Every path serves your page.** The sandbox answers a navigation to a path your bundle doesn't hold with your
+  primary document, so a link or a reload on `/runs/3` gets your page, which reads `location` as it starts.
+- **appOS moves you with `appos:navigate`** (docs/host-contract.md §8): a `pushState` and a `popstate`, as back gives,
+  so your router follows.
+- **What appOS takes:** a path on your own origin, at most 2,048 characters once normalized and percent-encoded,
+  never `/__appos/`. Anything else, and appOS's own launch fragments (`#appos-…`), stays out of the URL, which then
+  names the file alone. The query is yours, except `side`, appOS's side window. Your frame can't navigate appOS
+  itself (no `allow-top-navigation`), so this is the only way your page reaches its address bar.
+- `<file id>` is this browser's record of the file (a live file), so the URL opens here. A file's address
+  (`/<handle>/<folders>/<name>`, "File paths" above) names the file on any device, and opens on the app's start page.
+
 ## Handles
 
 Each person has a handle in the cloud (`cloud/handles.ts`, one `Directory`): unique, URL-safe (2 to 32 lowercase

@@ -825,7 +825,6 @@ export function launch(
 
   const known = app.sandbox;
   if (
-    !startPath &&
     !takeover &&
     known &&
     known.origin === origin &&
@@ -834,7 +833,8 @@ export function launch(
   ) {
     path = "direct";
     expectAppLoad = true;
-    iframe.src = `${origin}${known.primaryPath}`;
+    // The service worker answers a page the bundle doesn't hold with its primary document, as the boot page's landing.
+    iframe.src = `${origin}${startPath ?? known.primaryPath}`;
   } else {
     boot();
   }
