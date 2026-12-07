@@ -37,8 +37,8 @@ export default defineConfig({
     // iPhone Safari: the shell never scrolls; apps open sign-in pages (WebKit, iPhone screen and touch).
     { name: "iphone", testMatch: /(layout|open-external)\.spec\.ts$/, use: { ...devices["iPhone 15"] } },
     // WebKit maps an iframe's color-scheme onto the app's media query; Chromium doesn't. WebKit drops a fetch that
-    // starts after an await in pagehide (error reports sent as the page closes).
-    { name: "webkit", testMatch: /(embed-color-scheme|error-report-close)\.spec\.ts$/, use: { ...devices["Desktop Safari"] } },
+    // starts after an await in pagehide (error reports sent as the page closes, the shell's and an embed's).
+    { name: "webkit", testMatch: /(embed-color-scheme|embed-errors|error-report-close)\.spec\.ts$/, use: { ...devices["Desktop Safari"] } },
     // Every open dashboard connects to the dev relay, and pushes and MCP
     // calls go to the newest one. These tests run alone, after the rest.
     { name: "relay", testMatch: /dev\.spec\.ts$/, dependencies: ["main"], workers: 1 },
