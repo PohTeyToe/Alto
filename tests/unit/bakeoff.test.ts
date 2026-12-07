@@ -659,7 +659,8 @@ describe("Bakeoff's runner", () => {
 
 describe("A Bakeoff run against its base", () => {
   const run = (id: number, prompt: string, more: Partial<Run> = {}): Run => ({ id, prompt, agent: "claude-code", status: "done", created: id, files: 0, lines: 0, ...more });
-  const file = (path: string, text?: string, more: Partial<RunFile> = {}): RunFile => ({ path, size: text?.length ?? 10, lines: text?.split("\n").length ?? 1, ...(text !== undefined ? { text } : { skipped: "binary" }), ...more });
+  // A file without its text is binary unless it says otherwise, of no lines, as the runner keeps one (collect.mjs).
+  const file = (path: string, text?: string, more: Partial<RunFile> = {}): RunFile => ({ path, size: text?.length ?? 10, lines: text?.split("\n").length ?? 0, ...(text !== undefined ? { text } : { skipped: "binary" }), ...more });
 
   it("is the run it started from, the last finished run of its prompt, or the empty repository", () => {
     const runs = [run(6, "tic"), run(7, "other"), run(8, "tic", { status: "failed" }), run(9, "tic"), run(10, "tic"), run(11, "convert 9", { from: 9 }), run(12, "tic", { from: 10 })].reverse();
@@ -683,17 +684,19 @@ describe("A Bakeoff run against its base", () => {
   });
 
   it("compares the files by path: added, changed, removed and unchanged, counting lines without diffing them", () => {
-    const base = [file("a.ts", "one\ntwo\nthree\n"), file("gone.ts", "x\ny\n"), file("same.md", "hi\n"), file("logo.png", undefined, { size: 10 })];
-    const files = [file("a.ts", "one\nTWO\nthree\nfour\n"), file("new.ts", "n\n"), file("same.md", "hi\n"), file("logo.png", undefined, { size: 12 })];
+    const base = [file("a.ts", "one\ntwo\nthree\n"), file("gone.ts", "x\ny\n"), file("same.md", "hi\n"), file("logo.png", undefined, { size: 10 }), file("was.bin", undefined)];
+    const files = [file("a.ts", "one\nTWO\nthree\nfour\n"), file("new.ts", "n\n"), file("same.md", "hi\n"), file("logo.png", undefined, { size: 12 }), file("was.bin", "now\ntext\n")];
     const compared = compare(files, base);
+    // A binary file, on either side, has no lines, as git counts it: a count of 0 and 0, never uncounted.
     expect(compared.map((c) => [c.path, c.change, c.add, c.del])).toEqual([
       ["a.ts", "changed", 2, 1],
       ["gone.ts", "removed", 0, 3],
-      ["logo.png", "changed", 1, 1],
+      ["logo.png", "changed", 0, 0],
       ["new.ts", "added", 2, 0],
       ["same.md", "same", 0, 0],
+      ["was.bin", "changed", 0, 0],
     ]);
-    expect(totals(compared)).toEqual({ added: 1, changed: 2, removed: 1, same: 1, add: 5, del: 5, uncounted: 0 });
+    expect(totals(compared)).toEqual({ added: 1, changed: 3, removed: 1, same: 1, add: 4, del: 4, uncounted: 0 });
     // Against the empty repository, every file is added whole.
     expect(compare(files, []).every((c) => c.change === "added" && c.add === c.file.lines)).toBe(true);
   });

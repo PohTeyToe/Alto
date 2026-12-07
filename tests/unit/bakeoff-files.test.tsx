@@ -91,6 +91,20 @@ describe("A Bakeoff run's files against its base", () => {
     expect(box("a.ts").textContent).toContain("+1");
   });
 
+  it("says a binary file is binary, not +0 −0, and opens its box like any counted file", async () => {
+    const bin = (size: number): File => ({ path: "logo.png", size, lines: 0, skipped: "binary" });
+    await show(run("done"), [file("a.ts", "a\nb\n"), bin(12)], [file("a.ts", "a\n"), bin(10)]);
+    await tasks();
+    const head = box("logo.png").querySelector("button")!;
+    expect(head.getAttribute("aria-expanded")).toBe("true");
+    expect(head.textContent).toContain("binary");
+    expect(head.textContent).not.toMatch(/[+−]0|uncounted/);
+    expect(box("logo.png").textContent).toContain("A binary file: 10 B before, 12 B now.");
+    // In the tree too, and the totals count it as no lines.
+    expect(host.querySelector('nav[aria-label="Files"] button[title="logo.png: changed"]')!.textContent).toBe("logo.pngbinary");
+    expect(host.textContent).not.toContain("not every file's lines could be counted");
+  });
+
   it("diffs a file only when its box is open, once, and not one too large to diff", async () => {
     const lock = (n: number) => `${Array.from({ length: 500 }, (_, i) => `"dep-${i}": "${n}.0.0",`).join("\n")}\n`;
     const huge = "x".repeat(DIFF_MAX);

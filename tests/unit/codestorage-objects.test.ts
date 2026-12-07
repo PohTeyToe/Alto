@@ -650,11 +650,10 @@ describe("a commit's lines counted on the server (AUI-766)", () => {
         applied.mockClear();
         read.mockClear();
         const changes = await repo.changesIn(c);
-        expect(changes.filter((f) => f.path.startsWith("a")).every((f) => f.add! > 100_000 && f.del === 0 && !f.uncounted)).toBe(true);
-        expect(changes.find((f) => f.path === "b.txt")).toMatchObject({ uncounted: true });
+        expect(changes.filter((f) => f.path.startsWith("a")).every((f) => f.add! > 100_000 && f.del === 0)).toBe(true);
         expect(changes.find((f) => f.path === "b.txt")!.add).toBeUndefined();
         // Nothing read after it: the small file past it is left uncounted too.
-        expect(changes.find((f) => f.path === "c.txt")).toMatchObject({ uncounted: true });
+        expect(changes.find((f) => f.path === "c.txt")!.add).toBeUndefined();
         // What was made stayed within COUNT_MAX: the crossing blob was never inflated or applied.
         const results = await Promise.all(read.mock.results.map((r) => r.value as Promise<Uint8Array | undefined>));
         expect(results.reduce((n, b) => n + (b ? b.byteLength + OBJECT_COST : 0), 0)).toBeLessThanOrEqual(COUNT_MAX);
