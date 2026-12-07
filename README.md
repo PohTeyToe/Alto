@@ -376,6 +376,11 @@ agent that signs in at the file's address plus `/mcp` (appOS's OAuth, docs/oauth
 - **Connections** (`upstream.ts`): every kind answers `tools()` and `call()`. v1 has remote MCP servers, reached from
   the cloud through the Gateway (`appos.network: "public"`, cloud/egress.ts). A runner, for tools the cloud can't
   reach, is the next kind behind the same two calls.
+- **Signing in** is appOS's standard MCP OAuth at the file's address, so any MCP client, or a CLI layer wrapping one,
+  finds it unaided: 401 with `resource_metadata`, then RFC 9728 and RFC 8414 metadata, PKCE, and client metadata
+  documents or dynamic registration. A box with no browser has two ways in: `claude mcp login <name> --no-browser`,
+  where you paste back the address the browser on another machine ends on; or `appos attach '<address>'`, which signs
+  in by device code, then `appos switchboard <connection>.<tool> --<arg> <value>`. Switchboard has no CLI of its own.
 
 In the App Store. Release: `pnpm switchboard:publish` (key `~/.config/appos/keys/appos-switchboard.pem`); commit and
 push. Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/switchboard/switchboard.swbn`. Tests:
