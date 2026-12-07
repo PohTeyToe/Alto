@@ -50,6 +50,9 @@ A class the app's signed bundle exports, one instance per LiveWorker, with:
   `authorization` and `cookie`. Request bodies up to 1 MB. **Response bodies may stream** (a `ReadableStream`,
   e.g. `text/event-stream`) for as long as the client holds the request; the host passes chunks through as
   they are written and tells the LiveWorker when the client went away (`request.signal`, or the stream's cancel).
+  The cloud's answer to a person's request also says their role now, `x-appos-role` (none when they hold
+  none), in place of any the app set; the shell tells the app's page when it changed (`appos.onAccess`). A host
+  may do the same; without it, the page hears only a lost role (a 403 `not-member`).
 - **RPC.** `POST …/_rpc { method, args }` calls a method of the class; reserved names can't be called
   (`RESERVED_METHODS`).
 - **`env.appos`**, from the first request on:

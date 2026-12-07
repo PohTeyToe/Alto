@@ -181,9 +181,11 @@ export class Notes extends DurableObject {
   rev, at }`, type `granted`, `role`, `revoked` or `left`. It runs with no
   caller, before any later request reaches the LiveWorker; if it throws, the
   event stays queued and is tried again before the next request. `rev` only
-  grows, so a repeat can be told apart. When someone loses access or goes
-  from editor to viewer, the platform first ends their open event streams
-  (SSE answers) and closes their hibernatable WebSockets (code 4403).
+  grows, so a repeat can be told apart. When someone loses access or their
+  role changes, the platform first ends their open event streams (SSE
+  answers) and closes their hibernatable WebSockets (code 4403): each was
+  let in under the old role. A page that reconnects comes in under the new
+  one, and the shell tells it (`appos.onAccess`).
 - Agents: in the cloud an agent's CLI runs on its person's token, so the
   platform knows the person and `via: "cli"`, not which agent. An app that
   tells agents apart takes the agent's own word for it there (a header of the

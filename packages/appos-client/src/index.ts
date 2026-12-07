@@ -975,15 +975,20 @@ async function openShare(id: string): Promise<void> {
   await ask("appos:share-sheet", { actor: id });
 }
 
-/** What appOS tells the page when the person's role in a LiveWorker changed: role null once they lost access. */
+/**
+ * What appOS tells the page when the person's role in a LiveWorker changed: their new role (granted, or changed by
+ * its owner), or null once they lost access (revoked, or they left on another device).
+ */
 export interface AccessChange {
   actor: string;
   role: LiveWorkerRole | null;
 }
 
 /**
- * Calls `fn` when appOS finds the signed-in person's access to a LiveWorker
- * changed (revoked, or they left on another device). Returns an unsubscribe.
+ * Calls `fn` when appOS finds the signed-in person's role in a LiveWorker
+ * changed: an answer from it, to this page's calls, says a role other than
+ * the last one did. A role change ends their connections to it, so a page
+ * that holds one hears at once, when it reconnects. Returns an unsubscribe.
  */
 function onAccess(fn: (change: AccessChange) => void): () => void {
   const origin = parentOrigin();
@@ -1362,7 +1367,7 @@ export const appos = {
   share,
   /** appOS's Share sheet for a LiveWorker: openShare(id). */
   openShare,
-  /** Hears when the person's access to a LiveWorker changed: onAccess(({ actor, role }) => …). */
+  /** Hears when the person's role in a LiveWorker changed, null once they lost access: onAccess(({ actor, role }) => …). */
   onAccess,
   /** { version, previousVersion }: previousVersion only on the first launch after an update. */
   ready,
