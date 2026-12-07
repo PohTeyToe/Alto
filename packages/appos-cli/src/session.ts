@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/session.ts at 9098d178bc76ecf8b091a0afbbbadbb6f5378cf3: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/session.ts at 1cb15581358ab4aabd6c4ab7ef5a2cb759c10d85: change it there, then pnpm sync:board.
 /**
  * A person's sessions, in their workspace (apps/board/src/actor/sessions.ts; AUI-142): a stretch of focused thinking
  * with one thread, and the tasks it holds from any board. Each open, then wrapping up, then ended. Several can be open
@@ -32,7 +32,11 @@ import { DICTATED, UNVERIFIED_ASK, UNVERIFIED_LINE, fileLine, modeAsk, word, typ
 export type SessionState = "open" | "wrapping" | "ended";
 /** `agent`: the agent of the owner's that answers in it (AUI-439: he picks one beside Send when several are connected). */
 /** `closedAt`: when the owner closed its tab (AUI-485): open still; no tab of his until he opens it again, or a message there opens it (AUI-536). */
-export type Session = { id: string; title: string | null; state: SessionState; startedAt: number; endsAt?: number; endedAt?: number; digest?: string; by?: string; agent?: string; closedAt?: number };
+/**
+ * `launch`: a session agent's session (AUI-719): its owner asked for a coding agent of that kind (claude, antigravity),
+ * which answers there as `agent`; `heardAt`: when it first showed up.
+ */
+export type Session = { id: string; title: string | null; state: SessionState; startedAt: number; endsAt?: number; endedAt?: number; digest?: string; by?: string; agent?: string; closedAt?: number; launch?: string; heardAt?: number };
 export type SessionFile = { id: string; name: string; type: string; size: number };
 /** `decided`: the owner's answer to the start on its line in the page (AUI-151), made on the task's board too. */
 export type SessionMove = { board: string; task: string; copy: string; at: number; by?: string; decided?: { choice: "acknowledged" | "backlog" | "dropped"; at: number } };
@@ -80,6 +84,14 @@ export const SESSION_MESSAGE_RULE = (id: string, sid: string) =>
   `It stays in the session. Answer here: board session say --session ${sid} '<reply>' (--reply-to ${id} puts it under that message). If it asks for work, start a task from it: board add '<title>' --message ${id} --session ${sid}; the session shows it started. Never move it (board session move and board place refuse it).`;
 
 /** The command that answers in a session, under one of its messages when `id` names it: a session event's `next`. */
+/**
+ * The one command that launches a session agent (AUI-719): harness-launcher (harness-sdk, packages/harnessd/
+ * harness-launcher) starts a coding agent of that kind bound to the session, under the name the session gave it.
+ */
+export const LAUNCH_SESSION_AGENT = (kind: string, sid: string, name: string) => `harness-launcher start ${kind} --session ${sid} --name ${name}`;
+
+export const SESSION_AGENT_KINDS: Record<string, string> = { claude: "Claude Code", antigravity: "Antigravity" };
+
 export const SESSION_SAY = (sid: string, id?: string) => `board session say --session ${sid}${id ? ` --reply-to ${id}` : ""} '<reply>'`;
 
 /** The refusal of a move of one of the owner's session messages (board session move, board place): nothing moved. */
@@ -258,6 +270,20 @@ export function sessionBrief(event: SessionLaneEvent, me?: string, check?: Check
         ? `Your owner dictated a note (${NOTE_VIA[m.note.via]}) into their session: ${noteTrust(m.note)} ${DICTATED} ${modeAsk(m.mode) ? `${modeAsk(m.mode)} ` : ""}${m.text}${files}${m.note.recording ? `\n(its recording stays private on ${m.note.recording.board}: message ${m.note.recording.message}, file ${m.note.recording.file})` : ""}`
         : `Your owner${came ? ` ${came}` : ""}: ${modeAsk(m.mode) ? `${modeAsk(m.mode)} ` : ""}${m.text}${files}`),
       next: SESSION_SAY(sid, word(m.id, "")),
+    };
+  }
+  // A session agent's session (AUI-719): the owner asked for one; the agent that hears its start launches it, and no
+  // more (it answers there, not this one).
+  if (event.type === "session.started" && event.session.launch) {
+    const kind = event.session.launch;
+    const name = word(event.session.agent, "");
+    if (!SESSION_AGENT_KINDS[kind] || !name) return undefined;
+    return {
+      ...base,
+      type: "session.started",
+      session: event.session.id,
+      text: `Your owner opened a session for a session agent, ${SESSION_AGENT_KINDS[kind]} named ${name}: launch it with the command below. It answers in that session under its own name, and its messages go only to it, so leave the session to it. It ends when the session ends; never launch it again after a restart.`,
+      next: LAUNCH_SESSION_AGENT(kind, sid, name),
     };
   }
   if (event.type === "session.started" && !event.session.by) {

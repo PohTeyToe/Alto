@@ -1,10 +1,10 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 9098d178bc76ecf8b091a0afbbbadbb6f5378cf3: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 1cb15581358ab4aabd6c4ab7ef5a2cb759c10d85: change it there, then pnpm sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { BOOLEANS, Usage, flag, has, parseArgs, refuseUnknownFlags, usageIn, type Args } from "./args.ts";
 import { textFromStdin } from "./stdin-text.ts";
-import { SignedOut, auth, forgetToken, hostOf, isLoopback, signIn, signInAt, userName } from "./auth.ts";
+import { SignedOut, auth, bearer, forgetToken, hostOf, isLoopback, signIn, signInAt, userName } from "./auth.ts";
 import { attached, boardFor, boardLine, fullKey, severalAttached, type Attached } from "./boards.ts";
 import { BoardClient, Refused } from "./client.ts";
 import { boards, dropSessionState, position, saveBoards, saveSessionState, sessionState, type BoardEntry } from "./config.ts";
@@ -277,6 +277,12 @@ Events
                                    nobody else; prints its seq. Its reader (board stream --json) sees it come back; an
                                    agent's stream, board events and the hooks leave it out.
   board mcp                        A stdio MCP server with the tools "events" and "tasks".
+  board mcp-headers [--board <PREFIX>]
+                                   The headers that sign in to your workspace's MCP server (<its URL>/api/workspace/mcp),
+                                   or with --board to that board's (<its URL>/api/board/mcp): your sign-in's bearer,
+                                   renewed near its end, as one JSON object. For a program that keeps its own MCP
+                                   connection, such as a harnessd server's headersCommand (a session agent's). It
+                                   prints a credential: hand it to a program, never to a log or a message.
   board channel                    A trial (AUI-455): a Claude Code channel server that pushes this agent's events
                                    into its session, with a reply tool. board agent --channels runs it.
 
@@ -455,6 +461,7 @@ const FLAGS: Record<string, readonly string[]> = {
   events: ["wait", "since", "board", "save"],
   ping: ["board"],
   mcp: [],
+  "mcp-headers": ["board"],
   channel: [],
   "install codex": ["codex-home"],
   codex: ["headless", "codex-home"],
@@ -2548,6 +2555,13 @@ async function run(command: string, args: Args, io: Out, argv: string[] = [comma
     case "mcp":
       await serveMcp(VERSION);
       return 0;
+    case "mcp-headers": {
+      const named = flag(args, "board");
+      const entry = named ? boardFor({ board: named }).entry : personalInbox();
+      if (!entry) throw new Usage("No workspace of yours is attached here: board workspace attach attaches it, or --board names a board.");
+      io.out(JSON.stringify({ authorization: `Bearer ${await bearer(entry)}` }));
+      return 0;
+    }
     case "channel":
       await serveChannel(VERSION);
       return 0;
