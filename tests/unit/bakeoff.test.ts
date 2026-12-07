@@ -3,7 +3,7 @@
 // output and files as a keyed document that follows the runner's reports. Through the LiveWorker's fetch() as appOS
 // reaches it (cloud/runtime.ts hands /mcp to onMcp with who calls).
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -15,7 +15,9 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { backendModules } from "../../cloud/runtime";
 import type { Commands, State } from "../../apps/bakeoff/backend/src/host";
 import type { Detail } from "../../apps/bakeoff/backend/src/store";
-import { Bakeoff as RunnerFile, Refused, antigravityParser, antigravitySecrets, copyRuns, entriesOf, redactor, sendFiles, sendLog, type Built } from "../../apps/bakeoff/runner/runner";
+import { Bakeoff as RunnerFile, Refused, antigravityParser, antigravitySecrets, copyRuns, entriesOf, redactor, sendFiles, sendLog, sendTrace, type Built, type Traced } from "../../apps/bakeoff/runner/runner";
+import { traceDocument } from "../../apps/bakeoff/src/trace";
+import { atifActionKey, atifLineage } from "../../packages/atif-ui/src/atif-ui/atif";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -213,7 +215,7 @@ describe("Bakeoff", () => {
     expect((await fetchApp(id, PAGE)).status).toBe(404);
   });
 
-  it("copies a file's ended runs into another as they were: ids, times, output, files, commits and apps", async () => {
+  it("copies a file's ended runs into another as they were: ids, times, output, files, commits, traces and apps", async () => {
     vi.useFakeTimers({ now: Date.UTC(2026, 11, 6, 20), toFake: ["Date"] });
     const fromBlobs = memoryBlobs();
     const from = bakeoff(new DatabaseSync(":memory:"), fromBlobs);
@@ -225,6 +227,7 @@ describe("Bakeoff", () => {
     await ok(source, "log", { id, entries: [{ kind: "result", text: "ok", call: "t1", error: true }] });
     const big = "x".repeat(400 * 1024);
     await ok(source, "add_files", { id, files: [{ path: "index.html", size: 5, lines: 1, text: "<h1>\n" }, { path: "a.txt", size: big.length, lines: 1, text: big }, { path: "b.txt", size: big.length, lines: 1, text: big }, { path: "logo.png", size: 9, lines: 0, skipped: "binary" }] });
+    await ok(source, "add_trace", { id, parts: [{ path: "-work/s.jsonl", at: 0, text: big }, { path: "-work/s.jsonl", at: big.length, text: big }, { path: "-work/s/subagents/agent-a.jsonl", at: 0, text: "{}\n" }] });
     await ok(source, "finish", { id, status: "done", commits: [{ sha: "abc1234", subject: "Tic-tac-toe", by: "agent" }] });
     const { id: convert } = await ok(source, "play", { id });
     await ok(source, "claim", { runner: "mini", agents: ["claude-code"], kinds: ["convert"] });
@@ -265,6 +268,41 @@ describe("Bakeoff", () => {
     expect((await call(editor, "copy", { id: 10, run: { ...was, id: 10 } })).content[0]!.text).toContain("Only the file's owner");
     // A new run after the copies takes the next id.
     expect((await ok(target, "start", { prompt: "Next" })).id).toBe(convert + 1);
+  });
+
+  it("keeps a run's trace as the runner sends it: appended where each file ends, a resend skipped, a file started over", async () => {
+    const file = bakeoff();
+    const p = page(file);
+    await p.until((s) => Array.isArray(s.runs));
+    const runner = await agent(file, agentOf("simon", "owner"));
+    const { id } = await ok(runner, "start", { prompt: "Snake" });
+    expect((await call(runner, "add_trace", { id, parts: [{ path: "-work/s.jsonl", at: 0, text: "a\n" }] })).content[0]!.text).toContain("queued, not running");
+    await ok(runner, "claim", { runner: "mini", agents: ["claude-code"] });
+    await p.commands.open(id);
+    const log = "-work/s.jsonl";
+    const meta = "-work/s/subagents/agent-x.meta.json";
+    expect(await ok(runner, "add_trace", { id, parts: [{ path: log, at: 0, text: "one\n" }, { path: meta, at: 0, text: "{}" }, { path: log, at: 4, text: "two\n" }] })).toEqual({ chars: 10 });
+    expect((await detail(p, id, (d) => d.trace.length === 3)).trace).toEqual([{ path: log, text: "one\n" }, { path: meta, text: "{}" }, { path: log, text: "two\n" }]);
+    // A resend (its answer was lost) is skipped; a part anywhere but where the file ends is refused, and nothing of its batch kept.
+    expect(await ok(runner, "add_trace", { id, parts: [{ path: log, at: 4, text: "two\n" }] })).toEqual({ chars: 10 });
+    expect((await call(runner, "add_trace", { id, parts: [{ path: log, at: 8, text: "three\n" }, { path: log, at: 99, text: "x" }] })).content[0]!.text).toContain("holds 14 characters, so a part goes at 14, not 99");
+    expect((await ok(runner, "get", { id })).trace.filter((c: { path: string }) => c.path === log).map((c: { text: string }) => c.text).join("")).toBe("one\ntwo\n");
+    // A file that changed starts over at 0, in place of what it held.
+    await ok(runner, "add_trace", { id, parts: [{ path: meta, at: 0, text: '{"agentType":"Explore"}' }] });
+    expect((await detail(p, id, (d) => d.trace.some((c) => c.text.includes("Explore")))).trace).toEqual([{ path: log, text: "one\n" }, { path: log, text: "two\n" }, { path: meta, text: '{"agentType":"Explore"}' }]);
+    // Offsets count as a string's length does: an emoji is two.
+    await ok(runner, "add_trace", { id, parts: [{ path: "-work/e.jsonl", at: 0, text: "🙂\n" }, { path: "-work/e.jsonl", at: 3, text: "ok\n" }] });
+    expect((await ok(runner, "add_trace", { id, parts: [{ path: "-work/e.jsonl", at: 6, text: "🙂\n" }] })).chars).toBe(40);
+    // Paths stay inside the agent's store, and a part fits a request.
+    expect((await call(runner, "add_trace", { id, parts: [{ path: "../etc/passwd", at: 0, text: "x" }] })).isError).toBe(true);
+    expect((await call(runner, "add_trace", { id, parts: [{ path: "/abs", at: 0, text: "x" }] })).isError).toBe(true);
+    expect((await call(runner, "add_trace", { id, parts: [{ path: log, at: 8, text: "x".repeat(700 * 1024 + 1) }] })).content[0]!.text).toContain("at most");
+    // Only a writer reports; anyone on the file reads it with get.
+    const viewer = await agent(file, agentOf("ada", "viewer"));
+    expect((await call(viewer, "add_trace", { id, parts: [{ path: log, at: 8, text: "x" }] })).content[0]!.text).toContain("owner and editors");
+    await ok(runner, "finish", { id, status: "done", commits: [] });
+    expect((await ok(viewer, "get", { id })).trace.map((c: { text: string }) => c.text).join("")).toBe('one\ntwo\n{"agentType":"Explore"}🙂\nok\n🙂\n');
+    expect((await call(runner, "add_trace", { id, parts: [{ path: log, at: 8, text: "late\n" }] })).isError).toBe(true);
   });
 
   it("offers the agents its runners say they run, each at its claim, for a day after", async () => {
@@ -436,7 +474,7 @@ describe("Bakeoff's runner", () => {
     const collect = readFileSync(join(repo, "apps/bakeoff/runner/collect.mjs"), "utf8");
     const limits = { files: 2000, fileText: 512 * 1024, runText: 6 * 1024 * 1024 };
     const read = (tree: Built["tree"], final: boolean) =>
-      JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", collect, JSON.stringify({ ...limits, final })], { cwd: repoDir, input: JSON.stringify(tree), encoding: "utf8" })) as Built;
+      JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", collect, JSON.stringify({ ...limits, final })], { cwd: repoDir, input: JSON.stringify({ tree }), encoding: "utf8" })) as Built;
 
     writeFileSync(join(repoDir, "a.txt"), "one\n");
     mkdirSync(join(repoDir, "src"));
@@ -464,6 +502,104 @@ describe("Bakeoff's runner", () => {
     await sendFiles({ call: async (_name, args) => void sent.push(args) as never }, 7, big, ["gone"], (t) => t.replaceAll("secret", "[T]"));
     expect(sent.map((a) => [(a.files as { path: string }[]).map((f) => f.path), a.removed])).toEqual([[["big0"], ["gone"]], [["big1"], undefined], [["big2"], undefined]]);
     expect((sent[0]!.files as { text: string }[])[0]!.text.startsWith("[T]")).toBe(true);
+  });
+
+  it("reads the trace as it grows: whole lines of a log while the agent works, any other file whole when it changes, no links or databases", async () => {
+    const repoDir = mkdtempSync(join(tmpdir(), "bakeoff-trace-repo-"));
+    const traceDir = mkdtempSync(join(tmpdir(), "bakeoff-trace-"));
+    cleanups.push(() => rmSync(repoDir, { recursive: true, force: true }), () => rmSync(traceDir, { recursive: true, force: true }));
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "init", "-q"], { cwd: repoDir });
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "Empty start"], { cwd: repoDir });
+    const collect = readFileSync(join(repo, "apps/bakeoff/runner/collect.mjs"), "utf8");
+    const read = (trace: Record<string, [number, string]>, final: boolean, traceText = 1 << 20) =>
+      (JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", collect, JSON.stringify({ files: 2000, fileText: 512 * 1024, runText: 6 << 20, traceText, final, traceDir })], { cwd: repoDir, input: JSON.stringify({ tree: {}, trace }), encoding: "utf8" })) as Built).trace;
+    const known = (reads: Built["trace"], was: Record<string, [number, string]> = {}) => ({ ...was, ...Object.fromEntries(reads.map((r) => [r.path, [r.to, r.hash] as [number, string]])) });
+    mkdirSync(join(traceDir, "-work/s/subagents"), { recursive: true });
+    writeFileSync(join(traceDir, "-work/s.jsonl"), '{"n":1}\n{"n":2}\n{"n":');
+    writeFileSync(join(traceDir, "-work/s/subagents/agent-x.meta.json"), "{}");
+    writeFileSync(join(traceDir, "-work/s/blob.bin"), Buffer.from([0xff, 0xfe, 0x00]));
+    mkdirSync(join(traceDir, "conversations"));
+    writeFileSync(join(traceDir, "conversations/c.db"), "SQLite format 3");
+    writeFileSync(join(repoDir, "secret.txt"), "not the trace's");
+    symlinkSync(join(repoDir, "secret.txt"), join(traceDir, "-work/link.jsonl"));
+    const first = read({}, false);
+    expect(first.map(({ path, from, to, text }) => [path, from, to, text])).toEqual([
+      ["-work/s.jsonl", 0, 16, '{"n":1}\n{"n":2}\n'],
+      ["-work/s/blob.bin", 0, 3, undefined],
+      ["-work/s/subagents/agent-x.meta.json", 0, 2, "{}"],
+    ]);
+    // Nothing changed: nothing to send. Then the log's line ends and the metadata is rewritten.
+    expect(read(known(first), false)).toEqual([]);
+    appendFileSync(join(traceDir, "-work/s.jsonl"), '3}\n{"n":4');
+    writeFileSync(join(traceDir, "-work/s/subagents/agent-x.meta.json"), '{"agentType":"Explore"}');
+    const second = read(known(first), false);
+    expect(second.map(({ path, from, text }) => [path, from, text])).toEqual([
+      ["-work/s.jsonl", 16, '{"n":3}\n'],
+      ["-work/s/subagents/agent-x.meta.json", 0, '{"agentType":"Explore"}'],
+    ]);
+    // At the end, a log's last line goes even unended.
+    expect(read(known(second, known(first)), true).map(({ path, text }) => [path, text])).toEqual([["-work/s.jsonl", '{"n":4']]);
+    // A trace past its room waits.
+    expect(read({}, false, 10).map((r) => r.path)).toEqual([]);
+  });
+
+  it("sends the trace redacted, cut into parts under the cap, and counts a file sent only once all of it is", async () => {
+    const file = bakeoff();
+    const runner = await agent(file, agentOf("simon", "owner"));
+    const { id } = await ok(runner, "start", { prompt: "Snake" });
+    await ok(runner, "claim", { runner: "mini", agents: ["claude-code"] });
+    const calls: Record<string, unknown>[] = [];
+    let fail = 0;
+    const via = {
+      call: async (name: string, args: Record<string, unknown>) => {
+        calls.push(args);
+        if (fail && calls.length === fail) throw new Error("offline");
+        return ok(runner, name, args);
+      },
+    };
+    const redact = redactor({ TOKEN: "sk-secret-token" });
+    const traced: Traced = {};
+    const big = `${"y".repeat(800 * 1024)} sk-secret-token\n`;
+    await sendTrace(via, id, [{ path: "-work/s.jsonl", from: 0, to: 30, hash: "", text: 'one sk-secret-token\n' }, { path: "-work/s/blob.bin", from: 0, to: 3, hash: "binary" }], traced, redact);
+    expect(traced).toEqual({ "-work/s.jsonl": [30, "", 12], "-work/s/blob.bin": [3, "binary", 0] });
+    // A big append: two parts, in two requests under the cap. The second request fails, so the file's new bytes don't count as sent…
+    fail = calls.length + 2;
+    await expect(sendTrace(via, id, [{ path: "-work/s.jsonl", from: 30, to: 30 + big.length, hash: "", text: big }], traced, redact)).rejects.toThrow("offline");
+    expect(traced["-work/s.jsonl"]).toEqual([30, "", 12]);
+    // …and the next try sends them again: the part the file has is skipped, the rest goes.
+    fail = 0;
+    await sendTrace(via, id, [{ path: "-work/s.jsonl", from: 30, to: 30 + big.length, hash: "", text: big }], traced, redact);
+    expect(Math.max(...calls.map((a) => JSON.stringify(a).length))).toBeLessThan(1024 * 1024);
+    const text = (await ok(runner, "get", { id })).trace.map((c: { text: string }) => c.text).join("");
+    expect(text).toBe(`one [TOKEN]\n${"y".repeat(800 * 1024)} [TOKEN]\n`);
+    expect(traced["-work/s.jsonl"]).toEqual([30 + big.length, "", text.length]);
+  });
+
+  it("reads a trace's pieces as atif-ui does: a Claude Code session and its sub-agent nested under the call that started it", () => {
+    const S = "11111111-2222-3333-4444-555555555555";
+    const T = (s: number) => new Date(Date.UTC(2026, 11, 7, 10, 0, s)).toISOString();
+    const line = (o: object) => `${JSON.stringify(o)}\n`;
+    const at = (uuid: string, parentUuid: string | null, s: number) => ({ uuid, parentUuid, timestamp: T(s), sessionId: S, cwd: "/work", version: "2.1.337" });
+    const usage = { input_tokens: 10, output_tokens: 5 };
+    const main = [
+      line({ type: "user", ...at("u1", null, 0), message: { role: "user", content: "Build tic-tac-toe" } }),
+      line({ type: "assistant", ...at("a1", "u1", 2), message: { id: "m1", role: "assistant", model: "claude-opus-5-5", content: [{ type: "tool_use", id: "t1", name: "Agent", input: { subagent_type: "Explore", description: "Look around", prompt: "Look around" } }], usage, stop_reason: "tool_use" } }),
+      line({ type: "user", ...at("r1", "a1", 9), message: { role: "user", content: [{ type: "tool_result", tool_use_id: "t1", content: "Empty repo." }] }, toolUseResult: { agentId: "abc" } }),
+      line({ type: "assistant", ...at("a2", "r1", 10), message: { id: "m2", role: "assistant", model: "claude-opus-5-5", content: [{ type: "text", text: "Done." }], usage, stop_reason: "end_turn" } }),
+    ].join("");
+    const sub = line({ type: "assistant", ...at("s1", null, 5), isSidechain: true, agentId: "abc", message: { id: "sm", role: "assistant", model: "claude-haiku-5-5", content: [{ type: "text", text: "Empty repo." }], usage, stop_reason: "end_turn" } });
+    // The log in pieces as they came, cut anywhere.
+    const { document, problem } = traceDocument("claude-code", [
+      { path: `-work/${S}.jsonl`, text: main.slice(0, 100) },
+      { path: `-work/${S}/subagents/agent-abc.jsonl`, text: sub },
+      { path: `-work/${S}.jsonl`, text: main.slice(100) },
+      { path: `-work/${S}/subagents/agent-abc.meta.json`, text: JSON.stringify({ agentType: "Explore", description: "Look around", toolUseId: "t1" }) },
+    ]);
+    expect(problem).toBeUndefined();
+    const lineage = atifLineage(document!);
+    expect(lineage.roots.map((t) => t.trajectory_id)).toEqual([S]);
+    expect(lineage.byAction.get(atifActionKey(S, "t1"))?.map((t) => t.trajectory_id)).toEqual(["abc"]);
+    expect(traceDocument("antigravity", []).document?.trajectories).toEqual([]);
   });
 
   it("sends the output a file refuses part of without losing the rest, and says what it refused", async () => {

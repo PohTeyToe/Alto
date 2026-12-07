@@ -1,8 +1,9 @@
 // Bakeoff's page: a prompt and an agent to run it, the runs, and each run's page, where you read what the agent built.
 // The state and commands are the file's Statewire host's (backend/src/host.ts), over cloudTransport: the runs are its
-// state, and a run's output, files and commits are its keyed document, which open(id) asks for. A runner on a machine
+// state, and a run's output, files, commits and trace are its keyed document, which open(id) asks for. A runner on a machine
 // of the owner's (runner/runner.ts) takes each queued run. Drawn with appos-ui; code in color with appos-ui/highlight;
-// a run's output is a conversation drawn with assistant-ui (output.tsx).
+// a run's output is its agent's trace drawn with atif-ui (trace.tsx), or for a run without one (before build 10), its
+// log as a conversation drawn with assistant-ui (output.tsx).
 //
 // The app's name is manifest.json's (NAME below): the page says nothing else. Its id, bakeoff, stays.
 import "./styles.css";
@@ -20,6 +21,8 @@ import { AGENTS, EFFORTS, MODELS, defaultModel, type Agent, type Detail, type Fi
 
 /** The output's code (assistant-ui and Markdown), loaded when a run's output is first shown. */
 const Output = lazy(() => import("./output").then((m) => ({ default: m.Output })));
+/** A run's trace (its agent's session files, as ATIF) and atif-ui, loaded when a run with one is first shown. */
+const Trace = lazy(() => import("./trace").then((m) => ({ default: m.Trace })));
 
 const NAME = manifest.name;
 document.title = NAME;
@@ -442,7 +445,7 @@ function RunPage({ client, run, runs, output, again }: { client: Client; run: Ru
       </nav>
       {!detail ? null : output ? (
         <Suspense>
-          <Output log={detail.log} status={run.status} />
+          {detail.trace.length ? <Trace run={run} trace={detail.trace} /> : <Output log={detail.log} status={run.status} />}
         </Suspense>
       ) : (
         <Files run={run} detail={detail} />

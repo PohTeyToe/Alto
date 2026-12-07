@@ -3,6 +3,10 @@
 // working tree so far (provisional: what changed since its last send); when it ends, the runner sends what changed
 // since then, so the files are the repository's at its last commit, and the agent's commits. A run starts from an
 // empty repository, so its files are its whole diff: every file is added.
+//
+// A run also keeps its trace: the agent's own session files as the agent wrote them (Claude Code's
+// ~/.claude/projects, Antigravity's brain/), sent as they grow. The page reads them as ATIF with packages/atif, as
+// Tracelake does, and draws them with atif-ui. Runs before build 10 have none.
 
 export const AGENTS = { "claude-code": "Claude Code", antigravity: "Antigravity" } as const;
 export type Agent = keyof typeof AGENTS;
@@ -107,11 +111,28 @@ export interface Commit {
   by: "agent" | "runner";
 }
 
-/** What a run's page shows beside its row: the output, the files and the commits. */
+/**
+ * A piece of one of the trace's files, by its path in the agent's own store (relative to ~/.claude/projects for Claude
+ * Code, to ~/.gemini/antigravity-cli for Antigravity: where packages/atif's converters read it from). A file's text is
+ * its pieces in order.
+ */
+export interface TraceChunk {
+  path: string;
+  text: string;
+}
+
+/** A piece of a trace file as the runner sends it (add_trace): `text` at character `at` of the file (0: it starts over). */
+export type TracePart = TraceChunk & { at: number };
+
+/** The converter (packages/atif's converters) that reads each agent's trace. */
+export const TRACE_CONVERTER: Record<Agent, string> = { "claude-code": "claude-code", antigravity: "antigravity-cli" };
+
+/** What a run's page shows beside its row: the output, the files, the commits and the trace. */
 export interface Detail {
   log: Entry[];
   files: File[];
   commits: Commit[];
+  trace: TraceChunk[];
 }
 
 /** What a run may hold. A runner cuts to these before it sends, and the file refuses past them. */
@@ -135,6 +156,9 @@ export const LIMITS = {
   app: 32 * 1024 * 1024,
   /** A part of it, base64, under the 1 MB request cap. */
   appPart: 700 * 1024,
+  /** All of a run's trace together, in characters, and one piece of it: under the 1 MB request cap. */
+  trace: 32 * 1024 * 1024,
+  traceChunk: 700 * 1024,
 } as const;
 
 /** What a convert run's agent is told. The runner gives it the run's files as its repository and appOS's kit at /appos. */
@@ -198,6 +222,10 @@ export class Store {
     sql(`CREATE TABLE IF NOT EXISTS files (run INTEGER NOT NULL, path TEXT NOT NULL, size INTEGER NOT NULL, lines INTEGER NOT NULL, text TEXT, skipped TEXT, PRIMARY KEY (run, path))`);
     // Build 9: the runners, each with the agents it said it runs at its last claim.
     sql(`CREATE TABLE IF NOT EXISTS runners (name TEXT PRIMARY KEY, agents TEXT NOT NULL, seen INTEGER NOT NULL)`);
+    // Build 10: a run's trace, a piece per row in the order they came (a row stays well under SQLite's value cap), with
+    // its length as JavaScript counts it (UTF-16 units, which add_trace's offsets are in; SQLite's length() counts code
+    // points, one fewer for each emoji).
+    sql(`CREATE TABLE IF NOT EXISTS trace (run INTEGER NOT NULL, seq INTEGER NOT NULL, path TEXT NOT NULL, text TEXT NOT NULL, size INTEGER NOT NULL, PRIMARY KEY (run, seq))`);
   }
 
   /** The agents the runners heard from in the last RUNNER_TTL_MS run, in AGENTS' order. */
@@ -277,7 +305,26 @@ export class Store {
         ...(f.skipped != null && { skipped: String(f.skipped) as File["skipped"] }),
       })),
       commits: r ? (JSON.parse(String(r.commits)) as Commit[]) : [],
+      trace: this.trace(id),
     };
+  }
+
+  /** The run's trace, its pieces in order. */
+  trace(id: number): TraceChunk[] {
+    return this.#sql(`SELECT path, text FROM trace WHERE run = ? ORDER BY seq`, id).map((c) => ({ path: String(c.path), text: String(c.text) }));
+  }
+
+  /** The characters the run's trace holds (UTF-16 units, as a string's length): of one file, or all of it. */
+  traceChars(id: number, path?: string): number {
+    const [r] = path === undefined ? this.#sql(`SELECT coalesce(sum(size), 0) AS n FROM trace WHERE run = ?`, id) : this.#sql(`SELECT coalesce(sum(size), 0) AS n FROM trace WHERE run = ? AND path = ?`, id, path);
+    return Number(r!.n);
+  }
+
+  /** Appends pieces to the run's trace; `replace` paths lose what they held first. */
+  addTrace(id: number, chunks: readonly TraceChunk[], replace: readonly string[] = []): void {
+    if (replace.length) this.#sql(`DELETE FROM trace WHERE run = ? AND path IN (SELECT value FROM json_each(?))`, id, JSON.stringify(replace));
+    let seq = Number(this.#sql(`SELECT coalesce(max(seq) + 1, 0) AS n FROM trace WHERE run = ?`, id)[0]!.n);
+    for (const c of chunks) this.#sql(`INSERT INTO trace (run, seq, path, text, size) VALUES (?, ?, ?, ?, ?)`, id, seq++, c.path, c.text, c.text.length);
   }
 
   entries(id: number): number {

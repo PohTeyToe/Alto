@@ -16,10 +16,13 @@
 //      this Mac's keychain) as a file mounted read-only, written for that run alone and deleted when it ends;
 //   2. sends the agent's output (its stream-json, cut to text, tool calls, their results and notes) as it comes, with
 //      `log`, and the working tree so far, after each tool result and every SNAPSHOT_MS, with `add_files`: read in a
-//      container of its own, with no network and no token (collect.mjs), and only what changed since the last send;
+//      container of its own, with no network and no token (collect.mjs), and only what changed since the last send.
+//      With it goes the run's trace, the agent's own session files, with `add_trace`: the agent keeps its store
+//      (Claude Code's ~/.claude/projects, Antigravity's brain/) in a folder of the run's beside its repository, mounted
+//      at /trace (sandbox.sh), which the same container reads;
 //   3. once the agent ends, reads what it built the same way: whatever the agent left uncommitted is committed, and
 //      every file at HEAD, which from an empty start is the whole diff, replaces the files so far (again only what
-//      changed); then `finish`, done or failed. The folder is deleted.
+//      changed), and the rest of the trace goes; then `finish`, done or failed. The folders are deleted.
 //
 // A convert run (a run's Play: run.from is the run it converts) is the same, but for three things: its repository
 // starts as the files of the run it converts (seed.mjs), its agent also gets appOS's kit read-only at /appos (kit.ts),
@@ -47,7 +50,7 @@ import { createInterface } from "node:readline";
 import type { Client } from "@modelcontextprotocol/client";
 import { SignedOut, bearer } from "../../../packages/appos-cli/src/auth.ts";
 import { connect } from "../../../packages/appos-cli/src/mcp-app.ts";
-import { LIMITS, type Commit, type Detail, type Entry, type File, type Run } from "../backend/src/store.ts";
+import { LIMITS, type Commit, type Detail, type Entry, type File, type Run, type TracePart } from "../backend/src/store.ts";
 import dockerfile from "./Dockerfile?raw";
 import sandbox from "./sandbox.sh?raw";
 import collect from "./collect.mjs?raw";
@@ -362,20 +365,62 @@ function dockerAsync(args: string[], input: string): Promise<string> {
   });
 }
 
-/** The files a run's folder holds (collect.mjs): what changed since `tree`, and the new tree. */
+/** What is new of a trace file (collect.mjs): the text of its bytes from..to, or hash "binary" for a file left out. */
+export interface TraceRead {
+  path: string;
+  from: number;
+  to: number;
+  hash: string;
+  text?: string;
+}
+/** Of each trace file, what the run's file holds: the bytes read, their hash ("" for a log), and its characters there. */
+export type Traced = Record<string, [number, string, number]>;
+
+/** The files a run's folder holds (collect.mjs): what changed since `tree`, and the new tree; and what is new of the trace. */
 export interface Built {
   files: File[];
   removed: string[];
   tree: Record<string, [string, number]>;
   commits: Commit[];
   more: number;
+  trace: TraceRead[];
 }
-/** Reads a run's repository in a container with no network and no token: the working tree so far, or at the end its last commit. */
-const readBuilt = (dir: string, tree: Built["tree"], final: boolean) =>
+/**
+ * Reads a run's repository and trace in a container with no network and no token: the working tree so far, or at the
+ * end its last commit, and what is new of the trace.
+ */
+const readBuilt = (dir: string, traceDir: string, tree: Built["tree"], traced: Traced, final: boolean) =>
   dockerAsync(
-    ["run", "--rm", "-i", "--network", "none", "--user", "node", "-v", `${dir}:/work`, "-w", "/work", IMAGE, "node", "--input-type=module", "-e", collect, JSON.stringify({ files: LIMITS.files, fileText: LIMITS.fileText, runText: LIMITS.runText, final })],
-    JSON.stringify(tree),
+    ["run", "--rm", "-i", "--network", "none", "--user", "node", "-v", `${dir}:/work`, "-v", `${traceDir}:/trace:ro`, "-w", "/work", IMAGE, "node", "--input-type=module", "-e", collect, JSON.stringify({ files: LIMITS.files, fileText: LIMITS.fileText, runText: LIMITS.runText, traceText: LIMITS.trace, final })],
+    JSON.stringify({ tree, trace: Object.fromEntries(Object.entries(traced).map(([path, [bytes, hash]]) => [path, [bytes, hash]])) }),
   ).then((out) => JSON.parse(out) as Built);
+
+/**
+ * Sends what is new of the trace with add_trace (`redact` applied to each text, before it is cut into parts), in
+ * batches under the request cap, and keeps `traced` in step with what the file holds: a file's bytes count as sent
+ * only once all of its parts are. A part the file already has (a resend) it skips.
+ */
+export async function sendTrace(file: Pick<Bakeoff, "call">, id: number, reads: TraceRead[], traced: Traced, redact: (text: string) => string): Promise<void> {
+  const parts: TracePart[] = [];
+  /** After which part each read is all sent: then its file's bytes count. */
+  const ends = new Map<number, () => void>();
+  for (const r of reads) {
+    if (r.text === undefined) {
+      traced[r.path] = [r.to, r.hash, traced[r.path]?.[2] ?? 0];
+      continue;
+    }
+    const text = redact(r.text);
+    const at = r.from === 0 ? 0 : (traced[r.path]?.[2] ?? 0);
+    for (let i = 0; i < text.length || i === 0; i += LIMITS.traceChunk) parts.push({ path: r.path, at: at + i, text: text.slice(i, i + LIMITS.traceChunk) });
+    ends.set(parts.length - 1, () => void (traced[r.path] = [r.to, r.hash, at + text.length]));
+  }
+  let sent = 0;
+  await inBatches(parts, async (batch) => {
+    await file.call("add_trace", { id, parts: batch });
+    for (let i = sent; i < sent + batch.length; i++) ends.get(i)?.();
+    sent += batch.length;
+  });
+}
 
 /** Sends files that changed and paths that went in batches under the request cap (`redact` applied to each text). */
 export async function sendFiles(file: Pick<Bakeoff, "call">, id: number, files: File[], removed: string[], redact: (text: string) => string): Promise<void> {
@@ -432,10 +477,11 @@ export async function copyRuns(from: Pick<Bakeoff, "call">, to: Pick<Bakeoff, "c
       left.push(listed.id);
       continue;
     }
-    const { run, log, files, commits } = await from.call<{ run: Run } & Detail>("get", { id: listed.id });
+    const { run, log, files, commits, trace = [] } = await from.call<{ run: Run } & Partial<Detail> & Omit<Detail, "trace">>("get", { id: listed.id });
     await to.call("copy", { id: run.id, run, commits });
     await inBatches(log, (batch) => to.call("copy", { id: run.id, log: batch }));
     await inBatches(files, (batch) => to.call("copy", { id: run.id, files: batch }));
+    await inBatches(trace, (batch) => to.call("copy", { id: run.id, trace: batch }));
     if (run.app) {
       const data = Buffer.from(await appOf(run.id)).toString("base64");
       for (let part = 0; part * LIMITS.appPart < data.length; part++) {
@@ -479,8 +525,11 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
   }
   const redact = redactor(antigravity ? antigravitySecrets(agyToken) : { CLAUDE_CODE_OAUTH_TOKEN: token });
   const dir = join(RUNS, `run-${run.id}-${run.started ?? Date.now()}`);
+  /** The agent's own store (its session files): the trace, beside the repository and never inside it. */
+  const traceDir = `${dir}-trace`;
   const name = `bakeoff-${run.id}-${process.pid}`;
   mkdirSync(dir, { recursive: true });
+  mkdirSync(traceDir, { recursive: true });
   const pending: Omit<Entry, "at">[] = [];
   /** The model the agent said it runs on, until it is sent. */
   let model: string | undefined;
@@ -517,9 +566,22 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
     }).catch((e: unknown) => void say(`Run ${run.id}: couldn't send output: ${e instanceof Error ? e.message : String(e)}`)));
   /** The tree the run's file holds: what each send leaves there. */
   let tree: Built["tree"] = {};
+  /** The trace the run's file holds; once the file refuses some of it, no more is sent (its reason goes in a note). */
+  const traced: Traced = {};
+  let untraced = false;
   const sendBuilt = async (built: Built) => {
     await sendFiles(file, run.id, built.files, built.removed, redact);
     tree = built.tree;
+    if (untraced) return;
+    try {
+      await sendTrace(file, run.id, built.trace, traced, redact);
+    } catch (e) {
+      if (!(e instanceof Refused)) throw e;
+      // The file won't keep it (full, or a file of a Bakeoff before traces): the run goes on without the rest.
+      untraced = true;
+      say(`Run ${run.id}: the file refused the trace: ${e.message}`);
+      pending.push({ kind: "note", text: cut(`The rest of the agent's trace isn't kept: the file refused it (${e.message}).`, LIMITS.entry) });
+    }
   };
   /** The working tree so far, read and sent one at a time, at most every SNAPSHOT_GAP_MS; none once the agent has ended. */
   let snapping: Promise<void> | undefined;
@@ -533,7 +595,7 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
       await sleep(Math.max(0, lastSnap + SNAPSHOT_GAP_MS - Date.now()));
       if (ended) return;
       lastSnap = Date.now();
-      await sendBuilt(await readBuilt(dir, tree, false));
+      await sendBuilt(await readBuilt(dir, traceDir, tree, traced, false));
     })()
       .catch((e: unknown) => void say(`Run ${run.id}: couldn't send the files so far: ${e instanceof Error ? e.message : String(e)}`))
       .finally(() => {
@@ -572,7 +634,7 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
         "run", "--rm", "--init", "--name", name,
         "--cap-add", "NET_ADMIN", "--sysctl", "net.ipv6.conf.all.disable_ipv6=1",
         "--memory", "8g", "--cpus", "4", "--pids-limit", "4096",
-        "-v", `${dir}:/work`, ...(kit ? ["-v", `${kit}:/appos:ro`] : []), "-w", "/work",
+        "-v", `${dir}:/work`, "-v", `${traceDir}:/trace`, ...(kit ? ["-v", `${kit}:/appos:ro`] : []), "-w", "/work",
         ...(antigravity
           ? ["-v", `${join(secrets, "token")}:/run/agy/token:ro`]
           : ["-e", "CLAUDE_CODE_OAUTH_TOKEN", "-e", "ENABLE_CLAUDEAI_MCP_SERVERS=false", "-e", "DISABLE_AUTOUPDATER=1"]),
@@ -611,12 +673,13 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
     }
     await flush();
 
-    const built = await readBuilt(dir, tree, true);
+    const built = await readBuilt(dir, traceDir, tree, traced, true);
     if (built.more) {
       pending.push({ kind: "note", text: `The repository has ${built.more} more files than Bakeoff keeps (${LIMITS.files}).` });
       await flush();
     }
     await sendBuilt(built);
+    if (pending.length) await flush();
     if (kit && !failed) {
       // The app: packed and signed in a container of its own, with a key made there for this run and gone with it.
       try {
@@ -647,6 +710,7 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
     rmSync(secrets, { recursive: true, force: true });
     spawn("docker", ["rm", "-f", name], { stdio: "ignore" });
     rmSync(dir, { recursive: true, force: true });
+    rmSync(traceDir, { recursive: true, force: true });
   }
 }
 

@@ -3,7 +3,7 @@
 //
 //   State      { runs: Run[], agents: Agent[] }      newest first: each run's row (store.ts); the agents the runners
 //                                                    heard from lately run (each says its own at every claim)
-//   Documents  ["<run id>"] (keyed, protocol "default")   a run's Detail: its output, files and commits. The page asks
+//   Documents  ["<run id>"] (keyed, protocol "default")   a run's Detail: its output, files, commits and trace. The page asks
 //              for one with open(id); it follows that run's changes from then on, for as long as it stays attached.
 //   Tools      list {}                               anyone on the file: the runs
 //              get { id }                            anyone: one run with its output, files and commits
@@ -19,13 +19,16 @@
 //              add_files { id, files, removed? }     the runner: the run's files that are new or changed, and the
 //                                                    paths gone, since its last send, in batches under 1 MB: while
 //                                                    it runs, the working tree so far; at its end, its last commit
+//              add_trace { id, parts }               the runner: the agent's own session files as they grow, each
+//                                                    part { path, at, text } the text at character `at` of that
+//                                                    file (0 starts it over), in batches under 1 MB
 //              add_app { id, part, data, app? }      the runner: a convert run's signed bundle, base64, part by part
 //                                                    (the first replaces, each next appends); with the last, app
 //                                                    { name, did }: the run's app, which its page can play
 //              finish { id, status, commits, error? }   the runner: the run ends
-//              copy { id, run?, commits?, log?, files?, app?, end? }   the owner: a run of another file of
-//                                                    theirs, as it was there, in pieces under 1 MB: first the run
-//                                                    (its id, times and commits), then its output, files and app's
+//              copy { id, run?, commits?, log?, files?, trace?, app?, end? }   the owner: a run of another file
+//                                                    of theirs, as it was there, in pieces under 1 MB: first the run
+//                                                    (its id, times and commits), then its output, files, trace and app's
 //                                                    bundle, then end; how a file's runs move to a file on another host
 //              wait_for_events { names?, cursor? }   statewire's: waits for `queued`, a new run
 //              (and the event queued, which a runner follows on events/stream)
@@ -38,7 +41,7 @@ import { StatewireReject, getStateHost, useStatewireCommands, useStatewireState,
 import { useEffect, useState } from "react";
 import { useMcpEvent, useMcpServer, waitForEvents } from "statewire/mcp";
 import { tool } from "toolport";
-import { AGENTS, EFFORTS, KINDS, LIMITS, MODELS, appKey, convertPrompt, defaultModel, isAgent, isEffort, isModel, type Agent, type Commit, type Detail, type Entry, type File, type Kind, type Run, type Store } from "./store";
+import { AGENTS, EFFORTS, KINDS, LIMITS, MODELS, appKey, convertPrompt, defaultModel, isAgent, isEffort, isModel, type Agent, type Commit, type Detail, type Entry, type File, type Kind, type Run, type Store, type TraceChunk, type TracePart } from "./store";
 
 /** runs: newest first. agents: what the runners heard from lately run (the page offers only those). */
 export type State = { runs: Run[]; agents: Agent[] };
@@ -50,6 +53,7 @@ export type Commands = {
   addApp(id: number, part: number, data: string, app?: { name: string; did: string }): { size: number };
   log(id: number, entries: Omit<Entry, "at">[], model?: string): { entries: number };
   addFiles(id: number, files: File[], removed?: string[]): { files: number };
+  addTrace(id: number, parts: TracePart[]): { chars: number };
   finish(id: number, status: "done" | "failed", commits: Commit[], error?: string): Run;
   copy(id: number, piece: Piece): { run: Run };
 };
@@ -59,7 +63,7 @@ export type Commands = {
  * commits), then any of its output (each entry with its time), its files and its app's bundle (base64, part by part),
  * then end.
  */
-export type Piece = { run?: Run; commits?: Commit[]; log?: Entry[]; files?: File[]; app?: { part: number; data: string }; end?: boolean };
+export type Piece = { run?: Run; commits?: Commit[]; log?: Entry[]; files?: File[]; trace?: TraceChunk[]; app?: { part: number; data: string }; end?: boolean };
 
 /** The protocol a run's Detail document is keyed under: Statewire's default, the one the page attaches with. */
 export const DETAIL_PROTOCOL = "default";
@@ -91,6 +95,12 @@ const whole = (value: unknown, what: string) => (Number.isSafeInteger(value) && 
 const DID_KEY = /^did:key:z[1-9A-HJ-NP-Za-km-z]{1,100}$/;
 const text = (value: unknown, max: number, what: string) =>
   typeof value === "string" && [...value].length <= max ? value : reject(`${what} is text of at most ${max} characters.`, "bad-text");
+/** A relative path with no way out of where it is. */
+const relativePath = (p: unknown, where: string, code: string) => {
+  text(p, LIMITS.path, "A path");
+  if (!p || (p as string).startsWith("/") || (p as string).split("/").includes("..")) reject(`${JSON.stringify(p)} isn't a path in ${where}.`, code);
+  return p as string;
+};
 
 const RUN = {
   type: "object",
@@ -155,11 +165,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
   const putFiles = (id: number, files: unknown, removed: unknown = []): number => {
     if (!Array.isArray(files)) reject("files is a list.", "bad-files");
     if (!Array.isArray(removed) || removed.length > LIMITS.files) reject(`removed is a list of at most ${LIMITS.files} paths.`, "bad-files");
-    const path = (p: unknown) => {
-      text(p, LIMITS.path, "A path");
-      if (!p || (p as string).startsWith("/") || (p as string).split("/").includes("..")) reject(`${JSON.stringify(p)} isn't a path in the repository.`, "bad-files");
-      return p as string;
-    };
+    const path = (p: unknown) => relativePath(p, "the repository", "bad-files");
     for (const p of removed as unknown[]) path(p);
     const clean = (files as File[]).map((f): File => {
       if (!f || typeof f !== "object") return reject("A file is { path, size, lines, text? | skipped? }.", "bad-files");
@@ -175,6 +181,45 @@ const BakeoffHost = resource((file: BakeoffFile) => {
     if (totals.chars + clean.reduce((n, f) => n + (f.text?.length ?? 0), 0) > LIMITS.runText) reject(`A run keeps at most ${LIMITS.runText} characters of files.`, "full");
     file.runs.putFiles(id, clean, removed as string[]);
     return totals.files + clean.length;
+  };
+
+  /** A trace's pieces, checked: each a path in the agent's store and text within a piece's size. */
+  const cleanChunks = (chunks: unknown): TraceChunk[] => {
+    if (!Array.isArray(chunks)) reject("A trace is a list of parts.", "bad-trace");
+    return (chunks as TraceChunk[]).map((c) => {
+      if (!c || typeof c !== "object") return reject("A trace part is { path, at, text }.", "bad-trace");
+      return { path: relativePath(c.path, "the agent's store", "bad-trace"), text: text(c.text, LIMITS.traceChunk, "A trace part") };
+    });
+  };
+  /** Room for `more` characters of trace in run `id`, past `held` of it (what stays). */
+  const traceRoom = (held: number, more: number) => held + more <= LIMITS.trace || reject(`A run keeps at most ${LIMITS.trace} characters of trace.`, "full");
+
+  /**
+   * Parts of run `id`'s trace files: each at the character its file holds (appended), at 0 (the file starts over), or
+   * one this file has already (a resend after a lost answer: skipped). Answers the pieces added and the paths started over.
+   */
+  const putTrace = (id: number, parts: unknown): { added: TraceChunk[]; replaced: string[] } => {
+    const chunks = cleanChunks(parts);
+    const held = new Map<string, number>();
+    const added: TraceChunk[] = [];
+    const replaced: string[] = [];
+    let total = file.runs.traceChars(id);
+    for (const [i, c] of chunks.entries()) {
+      const at = whole((parts as TracePart[])[i]!.at, "A trace part's at");
+      const has = held.get(c.path) ?? file.runs.traceChars(id, c.path);
+      if (at === 0) {
+        if (has) replaced.push(c.path);
+        total -= has;
+        added.splice(0, added.length, ...added.filter((a) => a.path !== c.path));
+      } else if (at + c.text.length <= has) continue;
+      else if (at !== has) reject(`${c.path} holds ${has} characters, so a part goes at ${has}, not ${at}.`, "bad-offset");
+      traceRoom(total, c.text.length);
+      total += c.text.length;
+      held.set(c.path, (at === 0 ? 0 : has) + c.text.length);
+      added.push(c);
+    }
+    file.runs.addTrace(id, added, replaced);
+    return { added, replaced };
   };
 
   /** A part of run `id`'s app bundle, base64: the first replaces, each next appends. Answers its size so far. */
@@ -286,6 +331,14 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       if (mounted.has(run.id)) remount(run.id, file.runs.detail(run.id));
       return { files: count };
     },
+    addTrace(id: number, parts: TracePart[]) {
+      writer(this, "report on runs");
+      const run = running(id);
+      const { added, replaced } = putTrace(run.id, parts);
+      const detail = mounted.get(run.id);
+      if (detail) remount(run.id, replaced.length ? file.runs.detail(run.id) : { ...detail, trace: [...detail.trace, ...added] });
+      return { chars: file.runs.traceChars(run.id) };
+    },
     async addApp(id: number, part: number, data: string, app?: { name: string; did: string }) {
       writer(this, "report on runs");
       const run = running(id);
@@ -312,7 +365,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
     async copy(id: number, piece: Piece) {
       owner(this, "copies runs in");
       if (!Number.isSafeInteger(id) || id < 1) reject("id is a run's id.", "bad-run");
-      if (!piece || typeof piece !== "object") reject("A piece is { run?, commits?, log?, files?, app?, end? }.", "bad-run");
+      if (!piece || typeof piece !== "object") reject("A piece is { run?, commits?, log?, files?, trace?, app?, end? }.", "bad-run");
       let run: Run;
       if (piece.run !== undefined) {
         run = file.runs.copyIn(copiedRun(id, piece.run), cleanCommits(piece.commits ?? []));
@@ -329,6 +382,11 @@ const BakeoffHost = resource((file: BakeoffFile) => {
         );
       }
       if (piece.files !== undefined) putFiles(run.id, piece.files);
+      if (piece.trace !== undefined) {
+        const chunks = cleanChunks(piece.trace);
+        traceRoom(file.runs.traceChars(run.id), chunks.reduce((n, c) => n + c.text.length, 0));
+        file.runs.addTrace(run.id, chunks);
+      }
       if (piece.app !== undefined) {
         if (!run.app) reject(`Run ${run.id} has no app.`, "no-app");
         await putApp(run.id, piece.app?.part, piece.app?.data);
@@ -344,7 +402,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
     {
       name: "bakeoff",
       instructions:
-        "Bakeoff runs coding agents on prompts, each in a fresh empty repository, and keeps what each built. start queues a run; list and get read them; play makes a finished run's output an appOS app (a convert run). A runner waits for queued (wait_for_events), takes a run with claim, reports the agent's output with log, sends the repository's files with add_files, a convert run's signed app with add_app, and ends the run with finish.",
+        "Bakeoff runs coding agents on prompts, each in a fresh empty repository, and keeps what each built. start queues a run; list and get read them; play makes a finished run's output an appOS app (a convert run). A runner waits for queued (wait_for_events), takes a run with claim, reports the agent's output with log, sends the repository's files with add_files, the agent's own session files with add_trace, a convert run's signed app with add_app, and ends the run with finish.",
       tools: {
         list: tool({
           description: "Every run, newest first, without output or files; and agents, the agents the file's runners run.",
@@ -353,7 +411,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
           execute: () => ({ runs: state.runs, agents: state.agents }),
         }),
         get: tool({
-          description: "One run, with the agent's output, the repository's files at its end and its commits.",
+          description: "One run, with the agent's output, the repository's files at its end, its commits and its trace (the agent's own session files, in pieces: a file's text is its pieces in order).",
           parameters: { type: "object", properties: { id: { type: "integer" } }, required: ["id"] },
           annotations: { readOnlyHint: true },
           execute: ({ id }) => ({ run: runOf(id), ...file.runs.detail(id) }),
@@ -450,6 +508,18 @@ const BakeoffHost = resource((file: BakeoffFile) => {
           },
           execute: ({ id, files, removed }, { commands }) => commands.addFiles(id, files as File[], removed as string[] | undefined),
         }),
+        add_trace: tool({
+          description: `For a runner: the agent's own session files as they grow (Claude Code's, by their path under ~/.claude/projects; Antigravity's, under ~/.gemini/antigravity-cli). Each part is text at character at of its file: at is what the file holds so far, to append, or 0 to start the file over; a part the file has already is skipped. Each part up to ${LIMITS.traceChunk} characters, ${LIMITS.trace} for the whole trace; send them in batches under 1 MB.`,
+          parameters: {
+            type: "object",
+            properties: {
+              id: { type: "integer" },
+              parts: { type: "array", items: { type: "object", properties: { path: { type: "string" }, at: { type: "integer" }, text: { type: "string" } }, required: ["path", "at", "text"] } },
+            },
+            required: ["id", "parts"],
+          },
+          execute: ({ id, parts }, { commands }) => commands.addTrace(id, parts as TracePart[]),
+        }),
         finish: tool({
           description: "For a runner: ends a running run, done or failed, with the repository's commits (the agent's, then the runner's of what was left uncommitted).",
           parameters: {
@@ -465,7 +535,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
           execute: ({ id, status, commits, error }, { commands }) => commands.finish(id, status as "done" | "failed", commits as Commit[], error),
         }),
         copy: tool({
-          description: `For the file's owner, moving runs from another file of theirs (on another host, say): copies one ended run in as it was there, in pieces under 1 MB each. First { id, run, commits }, the run and its commits as get answers them there (its id, times, runner and app kept); then any number of { id, log } (entries with their at), { id, files } and { id, app: { part, data } } (the app's bundle, base64 in parts of at most ${LIMITS.appPart} characters from part 0); then { id, end: true }. A run of that id here already is refused.`,
+          description: `For the file's owner, moving runs from another file of theirs (on another host, say): copies one ended run in as it was there, in pieces under 1 MB each. First { id, run, commits }, the run and its commits as get answers them there (its id, times, runner and app kept); then any number of { id, log } (entries with their at), { id, files }, { id, trace } (its pieces in order) and { id, app: { part, data } } (the app's bundle, base64 in parts of at most ${LIMITS.appPart} characters from part 0); then { id, end: true }. A run of that id here already is refused.`,
           parameters: {
             type: "object",
             properties: {
@@ -474,6 +544,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
               commits: { type: "array", items: { type: "object", properties: { sha: { type: "string" }, subject: { type: "string" }, by: { type: "string", enum: ["agent", "runner"] } }, required: ["sha", "subject", "by"] } },
               log: { type: "array", items: { type: "object", properties: { kind: { type: "string", enum: [...KINDS] }, text: { type: "string" }, at: { type: "integer" }, call: { type: "string" }, error: { type: "boolean" }, title: { type: "string" } }, required: ["kind", "text", "at"] } },
               files: { type: "array", items: { type: "object", properties: { path: { type: "string" }, size: { type: "integer" }, lines: { type: "integer" }, text: { type: "string" }, skipped: { type: "string", enum: ["binary", "too-large"] } }, required: ["path", "size", "lines"] } },
+              trace: { type: "array", items: { type: "object", properties: { path: { type: "string" }, text: { type: "string" } }, required: ["path", "text"] } },
               app: { type: "object", properties: { part: { type: "integer" }, data: { type: "string" } }, required: ["part", "data"] },
               end: { type: "boolean" },
             },

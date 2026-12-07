@@ -1,11 +1,19 @@
-// What a run has built, read inside a container of its own (runner.ts starts it as `node`, with no network and no
-// token, in the run's folder). argv[1] is JSON: { files, fileText, runText } (the limits) and `final`. stdin is JSON:
-// the tree the run's file holds now, { <path>: [<blob id>, <characters kept>] }. It prints one JSON line:
+// What a run has built, and its trace, read inside a container of its own (runner.ts starts it as `node`, with no
+// network and no token, in the run's folder, with the trace's folder read-only at /trace). argv[1] is JSON: { files,
+// fileText, runText, traceText } (the limits), `final`, and `traceDir` (a test's; /trace unless given). stdin is
+// JSON: { tree, trace }, what the run's file holds now: the tree, { <path>: [<blob id>, <characters kept>] }, and of
+// each trace file, { <path>: [<bytes read>, <its sha1, or "" for a log>] }. It prints one JSON line:
 //
-//   { files, removed, tree, commits, more }
+//   { files, removed, tree, commits, more, trace }
 //
 // `files` are the files that are new or changed since that tree (their text when it is text and fits), `removed` the
-// paths gone from it, `tree` the new one, and `more` how many files were past the limit.
+// paths gone from it, `tree` the new one, and `more` how many files were past the limit. `trace` is what is new of the
+// trace files, each { path, from, to, hash, text }: the text of bytes from..to (from 0: the file starts over).
+//
+// The trace is the agent's own session files (sandbox.sh points the agent's store at /trace). A log (.jsonl) only
+// grows: what was appended goes, up to its last whole line while the agent works, so a part never splits a line. Any
+// other file goes whole whenever it changes. Only regular files are read (no link is followed); databases and files
+// that aren't UTF-8 text are left out.
 //
 //   While the agent works (final false): the working tree as it is now, staged into an index of the runner's own
 //     (.git/bakeoff-index), so the agent's own index and commits are never touched. The run's file shows these as the
@@ -16,10 +24,12 @@
 // The run started from its first commit, so for a run from an empty repository these files are its whole diff.
 // Nothing here trusts the repository: git runs with the repository's own hooks and fsmonitor turned off.
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync } from "node:fs";
 
-const { final, ...limits } = JSON.parse(process.argv[1]);
-const known = new Map(Object.entries(JSON.parse(readFileSync(0, "utf8") || "{}")));
+const { final, traceDir = "/trace", ...limits } = JSON.parse(process.argv[1]);
+const input = JSON.parse(readFileSync(0, "utf8") || "{}");
+const known = new Map(Object.entries(input.tree ?? {}));
 const git = (args, options = {}) =>
   execFileSync("git", ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", ...args], {
     maxBuffer: 1 << 30,
@@ -85,4 +95,46 @@ for (const entry of git(["ls-tree", "-r", "-z", "--long", tree], { encoding: "ut
   now.set(path, [oid, kept]);
 }
 const removed = [...known.keys()].filter((path) => !now.has(path));
-process.stdout.write(`${JSON.stringify({ files, removed, tree: Object.fromEntries(now), commits, more })}\n`);
+
+const TRACE = traceDir;
+const traced = new Map(Object.entries(input.trace ?? {}));
+const trace = [];
+let traceBytes = [...traced.values()].reduce((n, [bytes]) => n + bytes, 0);
+const walk = (dir, at) =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(`${dir}/${d.name}`, `${at}${d.name}/`) : d.isFile() ? [`${at}${d.name}`] : []));
+for (const path of existsSync(TRACE) ? walk(TRACE, "").sort() : []) {
+  if (/\.db(-wal|-shm|-journal)?$/.test(path)) continue;
+  const [had = 0, hadHash] = traced.get(path) ?? [];
+  if (hadHash === "binary") continue;
+  const size = statSync(`${TRACE}/${path}`).size;
+  const log = path.endsWith(".jsonl");
+  let from = log && size >= had ? had : 0;
+  let bytes;
+  let hash = "";
+  if (log) {
+    if (size === had) continue;
+    const fd = openSync(`${TRACE}/${path}`, "r");
+    bytes = Buffer.alloc(size - from);
+    readSync(fd, bytes, 0, bytes.length, from);
+    closeSync(fd);
+    if (!final) bytes = bytes.subarray(0, bytes.lastIndexOf(10) + 1);
+  } else {
+    bytes = readFileSync(`${TRACE}/${path}`);
+    hash = createHash("sha1").update(bytes).digest("hex");
+    if (hash === hadHash) continue;
+  }
+  if (!bytes.length) continue;
+  // The trace's room: a file that would pass it waits, and the rest of the trace with it.
+  const grows = bytes.length - (from === 0 ? had : 0);
+  if (traceBytes + grows > limits.traceText) break;
+  let text;
+  try {
+    text = decoder.decode(bytes);
+  } catch {
+    trace.push({ path, from: 0, to: size, hash: "binary" });
+    continue;
+  }
+  traceBytes += grows;
+  trace.push({ path, from, to: from + bytes.length, hash, text });
+}
+process.stdout.write(`${JSON.stringify({ files, removed, tree: Object.fromEntries(now), commits, more, trace })}\n`);
