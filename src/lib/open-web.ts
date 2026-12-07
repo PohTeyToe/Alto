@@ -8,8 +8,7 @@
 import type { InstalledApp } from "./apps";
 import { backendApp, shareCall } from "./backend";
 import { CloudError, myHandle } from "./cloud";
-import { innerBundle } from "./swbn/integrity";
-import { readManifest } from "./swbn/manifest";
+import { appManifest } from "./hosted";
 import { askOwner } from "./owner-prompts";
 
 /** Since when a file is open, and its address plus .git (none while it has no address). */
@@ -21,9 +20,9 @@ export interface OpenWebState {
 const pending = new Map<string, Promise<{ open: boolean; url?: string }>>();
 
 /** Whether the app's manifest declares appos.openWeb (it may ask; declaring opens nothing). */
-export function declaresOpenWeb(app: Pick<InstalledApp, "bundle">): boolean {
+export function declaresOpenWeb(app: Pick<InstalledApp, "bundle" | "manifest">): boolean {
   try {
-    return readManifest(innerBundle(new Uint8Array(app.bundle))).openWeb !== undefined;
+    return appManifest(app).openWeb !== undefined;
   } catch {
     return false;
   }

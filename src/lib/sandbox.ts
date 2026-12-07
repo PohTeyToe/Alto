@@ -1,8 +1,8 @@
-import { bundleless, getApp, listApps, onAppsChanged, sha256Hex, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
-import { serveBackend } from "./backend";
+import { getApp, listApps, onAppsChanged, sha256Hex, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
+import { backendApp, serveBackend } from "./backend";
+import { appHash, isHosted, moveToCloudBuild, takeSeed } from "./hosted";
 import {
   CloudError,
-  bundleHash,
   createLiveText,
   driveChange,
   fetchCloudBundle,
@@ -65,6 +65,10 @@ const isNewer = (latest: Release, current: InstalledApp) =>
 
 /** Installs the cloud's build `hash` of this app (verified like any update). */
 async function updateFromCloud(appId: string, did: string, name: string, hash: string): Promise<Record<string, unknown>> {
+  const app = await getApp(appId);
+  // An app its host serves moves to the cloud's copy, read by range there: nothing is downloaded.
+  const hosted = app && isHosted(app) ? await moveToCloudBuild(app, hash) : undefined;
+  if (hosted) return hosted;
   const result = await installVerifiedUpdate(appId, await fetchCloudBundle(did, hash));
   if (result.status !== "updated") {
     throw new CloudError("update-failed", result.status === "failed" ? result.error : `${name} did not update.`);
@@ -78,8 +82,8 @@ async function cloudRequest(app: InstalledApp, liveFile: LiveFile | undefined, m
   const current = (await getApp(app.id)) ?? app;
   const did = current.bundleId;
   const here = liveFile?.id ?? app.id;
-  // Apps from a URL have no bundle, so no build and no cloud backend.
-  if (bundleless(current) && msg.type !== "appos:hello" && msg.type !== "appos:new-grain" && msg.type !== "appos:open-grain" && msg.type !== "appos:set-title") {
+  // Apps from a URL's server have no bundle, so no build and no cloud backend. An app its host serves has both.
+  if (current.remote && msg.type !== "appos:hello" && msg.type !== "appos:new-grain" && msg.type !== "appos:open-grain" && msg.type !== "appos:set-title") {
     throw new CloudError("unavailable", "Apps from a URL have no appOS cloud backend.");
   }
   switch (msg.type) {
@@ -88,7 +92,7 @@ async function cloudRequest(app: InstalledApp, liveFile: LiveFile | undefined, m
         did,
         version: current.version ?? "0",
         ...(current.build !== undefined ? { build: current.build } : {}),
-        hash: bundleless(current) ? "" : await bundleHash(current.bundle),
+        hash: current.remote ? "" : await appHash(current),
         // The file this frame runs, and local live files deleted since the app last ran.
         ...(liveFile
           ? {
@@ -110,7 +114,7 @@ async function cloudRequest(app: InstalledApp, liveFile: LiveFile | undefined, m
       // appos.newLiveFile(): the shell's New dialog (host, folder, name) when the app has LiveWorkers and a host to
       // make one on; else a file on this device, as Home's New makes it. Opens in its own tab.
       let made: LiveFile;
-      if (!bundleless(current) && classesOf(current).length && (await canMakeOnHosts())) {
+      if (!current.remote && classesOf(current).length && (await canMakeOnHosts())) {
         const id = await createFile(current);
         if (!id) throw new CloudError("cancelled", "No file was made.");
         made = (await getLiveFile(await liveFileForLiveWorker(current, id, "new")))!;
@@ -216,7 +220,7 @@ async function cloudRequest(app: InstalledApp, liveFile: LiveFile | undefined, m
       if (!parseLiveWorkerId(liveWorker) || !/^[A-Za-z0-9_-]{16,64}$/.test(key)) {
         throw new CloudError("bad-request", "share-link needs a LiveWorker id and its key.");
       }
-      return { url: shareLink(did, liveWorker, await bundleHash(current.bundle), key) };
+      return { url: shareLink(did, liveWorker, await appHash(current), key) };
     }
     case "appos:share-sheet": {
       // appos.openShare(id): the shell's one Share sheet for the file, the same for every app.
@@ -236,7 +240,7 @@ async function cloudRequest(app: InstalledApp, liveFile: LiveFile | undefined, m
       const data = typeof msg.data === "string" ? msg.data : undefined;
       if (data === undefined) throw new CloudError("bad-request", "share-file needs the file's data as text.");
       if (byteLength(data) > MAX_FILE_BYTES) throw new CloudError("too-big", `Shared files are capped at ${MAX_FILE_BYTES / 1024} KB.`);
-      const live = await createLiveText(did, data, await bundleHash(current.bundle));
+      const live = await createLiveText(did, data, await appHash(current));
       await updateLiveFile(now.id, { live });
       return { url: liveFileUrl(location.origin, live.id, live.key), created: true };
     }
@@ -524,9 +528,16 @@ export function launch(
           // An app from a URL: the boot page checks the origin is its URL's.
           post({ type: "appos:remote", url: app.remote.url, start: app.remote.start, path: startPath, ack: true });
         } else if (app.bundleUrl) {
-          // A signed bundle read from its URL (src/lib/swbn/range.ts): the boot page reads its head, checks it like an install, and the service worker serves the rest.
+          // An app its host serves (src/lib/hosted.ts): the boot page reads its head by range, checks it like an install,
+          // and the service worker serves the rest. Pinned to its build (`hash`) unless it follows its URL.
           path = "boot-range";
-          post({ type: "appos:load-range", url: app.bundleUrl, path: startPath, ...(takeover ? { takeover: true } : {}), ack: true });
+          const pin = !app.followsUrl && app.bundleHash ? { hash: app.bundleHash } : {};
+          // What the shell read as it added the app: the sandbox starts from it rather than reading it again.
+          const seed = takeSeed(app.bundleHash);
+          post(
+            { type: "appos:load-range", url: app.bundleUrl, ...pin, ...(seed && { seed }), path: startPath, ...(takeover ? { takeover: true } : {}), ack: true },
+            seed?.map((p) => p.bytes) ?? [],
+          );
         } else if (takeover) {
           path = "boot-transfer";
           const bundle = app.bundle.slice(0);
@@ -551,8 +562,8 @@ export function launch(
           void updateApp(app.id, {
             hash: data.hash,
             problem: undefined,
-            // A bundle read from its URL may have moved to a newer version there.
-            ...(app.bundleUrl && typeof data.version === "string"
+            // A bundle that follows its URL may have moved to a newer version there.
+            ...(app.followsUrl && typeof data.version === "string"
               ? { version: data.version, build: typeof data.build === "number" ? data.build : undefined }
               : {}),
             sandbox: {
@@ -604,13 +615,13 @@ export function launch(
         // token only from here on (src/lib/backend.ts).
         const port = event.ports[0];
         const id = (event.data as { id?: unknown }).id;
-        if (!port || bundleless(app)) break;
+        if (!port || app.remote) break;
         backendPorts.push(
           serveBackend(
             port,
             async () => {
               const a = await currentApp();
-              return { did: a.bundleId, version: a.version, build: a.build, bundle: a.bundle };
+              return backendApp(a);
             },
             // The app's server made a model call the cloud refused: ask, or offer Settings or a higher limit.
             async (refused) => {
@@ -642,7 +653,7 @@ export function launch(
         const id = (event.data as { id?: unknown }).id;
         const reply = (body: Record<string, unknown>) =>
           post({ type: "appos:live-file:reply", id: typeof id === "string" ? id : "", ...body });
-        const g = liveFile && !bundleless(app) ? await getLiveFile(liveFile.id) : undefined;
+        const g = liveFile && !app.remote ? await getLiveFile(liveFile.id) : undefined;
         if (!port || !g?.live) {
           port?.close();
           reply({ error: "not-live", message: "This file is not a live file." });
@@ -677,7 +688,7 @@ export function launch(
         const msg = event.data as { id?: unknown; request?: unknown };
         const reply = (body: Record<string, unknown>) => post({ type: "appos:github:reply", id: typeof msg.id === "string" ? msg.id : "", ...body });
         const a = await currentApp();
-        if (bundleless(app) || !a.github) {
+        if (a.remote || !a.github) {
           reply({ error: "not-declared", message: "This app doesn't declare appos.github in its manifest, so appOS makes no GitHub calls for it." });
           break;
         }
@@ -718,7 +729,7 @@ export function launch(
         }
         const a = await currentApp();
         // GitHub only for an app whose signed manifest declares appos.github, signed in to appOS.
-        const noGithub = msg.cap === "github" && (!a.github || bundleless(app) || (await loadAccount()).status !== "signed-in");
+        const noGithub = msg.cap === "github" && (!a.github || a.remote || (await loadAccount()).status !== "signed-in");
         const state = noGithub
           ? "denied"
           : msg.request
@@ -744,7 +755,7 @@ export function launch(
       case "appos:embed-end":
       case "appos:selection":
         // Another app's page shown in this one, and what is selected here (src/lib/embeds.ts). One level only.
-        if (embed || bundleless(app)) break;
+        if (embed || app.remote) break;
         (embeds ??= serveEmbeds(iframe, { did: app.bundleId, name: app.name }, post, embedShell(app))).handle(data as Record<string, unknown>);
         break;
       case "appos:embed-size": {
@@ -851,8 +862,8 @@ export function launch(
   const known = app.sandbox;
   if (
     !takeover &&
-    // A bundle read from its URL boots every time: its head is read fresh, so a newer version at the URL is picked up.
-    !app.bundleUrl &&
+    // A bundle that follows its URL boots every time: its head is read fresh, so a newer version at the URL is picked up.
+    !app.followsUrl &&
     known &&
     known.origin === origin &&
     known.hash === app.hash &&

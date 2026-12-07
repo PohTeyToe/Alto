@@ -215,9 +215,15 @@ const uploaded = new Set<string>();
 // A redial while the bundle is still going up waits on that upload instead of sending it again.
 const uploading = new Map<string, Promise<void>>();
 
-/** Makes sure the cloud holds this bundle (it verifies it); uploads only if unknown. */
-export async function ensureUploaded(did: string, swbn: ArrayBuffer): Promise<string> {
-  const hash = await bundleHash(swbn);
+/** A bundle the shell doesn't keep (an app its host serves): its hash, and its bytes when a host must be sent them. */
+export interface LazyBundle {
+  hash: string;
+  load: () => Promise<ArrayBuffer>;
+}
+
+/** Makes sure the cloud holds this bundle (it verifies it); uploads only if unknown. A lazy bundle is fetched only then. */
+export async function ensureUploaded(did: string, swbn: ArrayBuffer | LazyBundle): Promise<string> {
+  const hash = swbn instanceof ArrayBuffer ? await bundleHash(swbn) : swbn.hash;
   if (uploaded.has(hash)) return hash;
   const key = `${did} ${hash}`;
   let pending = uploading.get(key);
@@ -228,7 +234,8 @@ export async function ensureUploaded(did: string, swbn: ArrayBuffer): Promise<st
         await cloudJson(`${base}/${hash}/info`);
       } catch (e) {
         if (!(e instanceof CloudError) || e.code !== "not-found") throw e;
-        await cloudJson(base, { method: "POST", body: swbn, headers: { "content-type": "application/octet-stream" } });
+        const body = swbn instanceof ArrayBuffer ? swbn : await swbn.load();
+        await cloudJson(base, { method: "POST", body, headers: { "content-type": "application/octet-stream" } });
       }
       uploaded.add(hash);
     })().finally(() => uploading.delete(key));

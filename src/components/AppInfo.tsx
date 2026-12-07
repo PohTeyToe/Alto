@@ -156,6 +156,12 @@ export function AppInfo({ app, onClose, files }: { app: AppSummary; onClose: () 
             <dd>{formatSize(app.size)}</dd>
           </>
         )}
+        {app.bundleUrl && (
+          <>
+            <dt>Served by</dt>
+            <dd title={app.bundleUrl}>{new URL(app.bundleUrl).host}, read as it runs; what ran is kept for offline</dd>
+          </>
+        )}
         <dt>Added</dt>
         <dd>{new Date(app.addedAt).toLocaleString()}</dd>
         {(app.version || app.build !== undefined) && (
@@ -175,7 +181,7 @@ export function AppInfo({ app, onClose, files }: { app: AppSummary; onClose: () 
       {takesUpdates(app) && <AppUpdates app={app} />}
       <AppPermissions did={app.bundleId} name={app.name} declared={app.permissions} network={app.network} />
       <form method="dialog" className="app-info-actions">
-        {bundleless(app) ? (
+        {app.remote ? (
           <span />
         ) : (
           <button type="button" className="ghost" title={appFileName(app)} onClick={() => void downloadApp(app.id)}>

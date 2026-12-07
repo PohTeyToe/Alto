@@ -11,6 +11,7 @@ import { Bundle } from "wbn";
 import { checkIdentity, labelForId } from "../../src/lib/swbn/identity";
 import { parseSignedBundle, verifySignatures } from "../../src/lib/swbn/integrity";
 import { manifestDid, readManifest } from "../../src/lib/swbn/manifest";
+import { decodeFileList } from "../../src/lib/swbn/range";
 
 const run = promisify(execFile);
 const CLI = resolve(import.meta.dirname, "../../scripts/appos.mjs");
@@ -79,6 +80,26 @@ describe("appos keygen / sign / origin", () => {
     const key = crypto.createPrivateKey(readFileSync(join(dir, "k5.key")));
     const theirs = await SignedWebBundle.fromWebBundle(signed.bundle, [new NodeCryptoSigningStrategy(key)], { webBundleId: signed.webBundleId });
     expect(Buffer.from(theirs.getSignedWebBundleBytes()).equals(ours)).toBe(true);
+  });
+
+  it("resign adds the file list with the key that signed it, and nothing else changes", async () => {
+    await cli("keygen", "k6.key");
+    await cli("keygen", "k7.key");
+    await run(process.execPath, [CLI, "sign", "app", "--key", "k6.key", "--did", "did:web:example.com:apps:old", "--out", "old.swbn", "--no-build"], {
+      cwd: dir,
+      env: { ...env, APPOS_NO_FILE_LIST: "1" },
+    });
+    const before = parseSignedBundle(new Uint8Array(readFileSync(join(dir, "old.swbn"))));
+    expect(decodeFileList(before.blockAttributes)).toBeUndefined();
+    await expect(cli("resign", "old.swbn", "--key", "k7.key")).rejects.toThrow(/wasn't signed with this key/);
+    await cli("resign", "old.swbn", "--key", "k6.key");
+    const after = parseSignedBundle(new Uint8Array(readFileSync(join(dir, "old.swbn"))));
+    expect(after.webBundleId).toBe("did:web:example.com:apps:old");
+    expect(Buffer.from(after.bundle).equals(Buffer.from(before.bundle))).toBe(true);
+    expect(decodeFileList(after.blockAttributes)?.files.has("/main.js")).toBe(true);
+    expect(await verifySignatures(after)).toEqual(await verifySignatures(before));
+    const { stdout } = await cli("resign", "old.swbn", "--key", "k6.key");
+    expect(stdout).toMatch(/has its file list already/);
   });
 
   it("origin prints the origin for a DID", async () => {

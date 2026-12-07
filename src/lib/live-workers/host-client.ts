@@ -473,7 +473,10 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
     for (const e of ((await res.json()) as { files: HostFile[] }).files) {
       const id = this.#whole(e.id);
       const src = webUrl(e.app?.src, this.#origin);
-      if (id && src && typeof e.app.did === "string") out.push({ ...e, id, app: { did: e.app.did, src, ...(typeof e.app.name === "string" && { name: e.app.name }) } });
+      const bundle = webUrl(e.app?.bundle, this.#origin);
+      if (id && src && typeof e.app.did === "string") {
+        out.push({ ...e, id, app: { did: e.app.did, src, ...(bundle && { bundle }), ...(typeof e.app.name === "string" && { name: e.app.name }) } });
+      }
     }
     return out;
   }
@@ -515,10 +518,10 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
 
   /** A request that runs the app's code: sends the bundle once if the host asks for it. */
   async #withBundle(app: HostedApp, method: string, path: string, req?: LiveWorkerHostRequest): Promise<Response> {
-    const hash = app.bundle ? await hashOf(app.bundle) : undefined;
+    const hash = app.hosted ? app.hosted.hash : app.bundle ? await hashOf(app.bundle) : undefined;
     const go = () => this.#send(app, method, path, req, hash);
     let res = await go();
-    if (res.status === 409 && app.bundle && hash) {
+    if (res.status === 409 && (app.bundle || app.hosted) && hash) {
       const body = (await res.clone().json().catch(() => null)) as { error?: string } | null;
       if (body?.error === "bundle-unknown") {
         await this.#upload(app, hash);
@@ -533,7 +536,7 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
     let pending = this.#uploading.get(key);
     if (!pending) {
       pending = (async () => {
-        const res = await this.#send(app, "PUT", `/bundles/${hash}`, { headers: new Headers({ "content-type": "application/octet-stream" }), body: app.bundle });
+        const res = await this.#send(app, "PUT", `/bundles/${hash}`, { headers: new Headers({ "content-type": "application/octet-stream" }), body: app.hosted ? await app.hosted.load() : app.bundle });
         if (!res.ok) throw await errorOf(res);
       })().finally(() => this.#uploading.delete(key));
       this.#uploading.set(key, pending);

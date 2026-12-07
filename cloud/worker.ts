@@ -39,6 +39,7 @@ import {
 } from "../src/lib/swbn/identity";
 import { isStorePath } from "../dashboard/store";
 import { COMMITTED_BUILD, type Upload } from "../dashboard/store-uploads";
+import { parseRange, rangeAnswer, rangeHeaders } from "../dashboard/byte-range";
 import { BUNDLE_MAX_BYTES, MANIFEST_MAX_BYTES, checkUpdateUrl, parseUpdateManifest, type UpdateEntry } from "../src/lib/swbn/updates";
 import {
   DeployError,
@@ -786,6 +787,31 @@ export class AppStore extends DurableObject<Env> {
     return out;
   }
 
+  /** A stored blob's size, from its row count and last row: no other row is read. */
+  #size(hash: string, kind: string): number | undefined {
+    const sql = this.ctx.storage.sql;
+    const last = sql.exec(`SELECT idx, length(data) AS n FROM chunks WHERE hash = ? AND kind = ? ORDER BY idx DESC LIMIT 1`, hash, kind).toArray()[0];
+    return last ? (last.idx as number) * CHUNK + (last.n as number) : undefined;
+  }
+
+  /** Bytes [start, end) of a stored blob: only the rows that cover them are read. */
+  #readRange(hash: string, kind: string, start: number, end: number): Uint8Array {
+    const first = Math.floor(start / CHUNK);
+    const rows = this.ctx.storage.sql
+      .exec(`SELECT data FROM chunks WHERE hash = ? AND kind = ? AND idx BETWEEN ? AND ? ORDER BY idx`, hash, kind, first, Math.floor((end - 1) / CHUNK))
+      .toArray();
+    const out = new Uint8Array(end - start);
+    let at = first * CHUNK;
+    for (const r of rows) {
+      const part = new Uint8Array(r.data as ArrayBuffer);
+      const from = Math.max(start, at);
+      const to = Math.min(end, at + part.length);
+      if (to > from) out.set(part.subarray(from - at, to - at), from - start);
+      at += part.length;
+    }
+    return out;
+  }
+
   /** The record of a stored bundle (no code), or null. */
   get(hash: string): Deployed | null {
     const row = this.ctx.storage.sql.exec(`SELECT record FROM bundles WHERE hash = ?`, hash).toArray()[0];
@@ -951,18 +977,24 @@ export class AppStore extends DurableObject<Env> {
     }
     if (request.method === "GET" && url.pathname === "/swbn") {
       const hash = url.searchParams.get("hash") ?? "";
-      const bytes = this.get(hash) && this.#read(hash, "swbn");
-      if (!bytes) return fail("not-found", "This cloud has no bundle with that hash.", 404);
-      return new Response(bytes as BodyInit, {
-        headers: {
+      const size = this.get(hash) ? this.#size(hash, "swbn") : undefined;
+      if (size === undefined) return fail("not-found", "This cloud has no bundle with that hash.", 404);
+      // Public and by ranges, to any origin: the shell's sandbox opens an app by reading its bundle a range at a
+      // time (src/lib/swbn/range.ts), and checks every byte against the bundle's signature.
+      const headers = rangeHeaders(
+        new Headers({
           "Content-Type": "application/octet-stream",
           "Content-Disposition": "attachment",
           "Content-Security-Policy": "default-src 'none'; sandbox",
           // Content-addressed: the same hash is always the same bytes.
           "Cache-Control": "public, max-age=31536000, immutable",
           "X-Content-Type-Options": "nosniff",
-        },
-      });
+        }),
+      );
+      const range = parseRange(request.headers.get("range"), size);
+      if (range) return rangeAnswer(range, size, headers, () => (range === "unsatisfiable" ? null : (this.#readRange(hash, "swbn", range.start, range.end) as BodyInit)));
+      headers.set("Content-Length", String(size));
+      return new Response(this.#read(hash, "swbn") as BodyInit, { headers });
     }
     return fail("not-found", "Not found", 404);
   }
@@ -4241,7 +4273,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
           : fail("not-found", "Unknown bundle.", 404);
       }
       if (request.method === "GET" && m[2]) {
-        return store.fetch(new Request(`https://store/swbn?hash=${m[2]}`));
+        const range = request.headers.get("range");
+        return store.fetch(new Request(`https://store/swbn?hash=${m[2]}`, range ? { headers: { range } } : {}));
       }
       if (request.method === "POST" && !m[2]) {
         if (!(await this.#user(request))) return fail("signed-out", "Sign in to upload app backends.", 401);

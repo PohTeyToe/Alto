@@ -3,10 +3,11 @@ import { META, req, store } from "./db";
 import { hasKey, signWithKey, signWithNewKey } from "./signing";
 import { labelForId, parseDid } from "./swbn/identity";
 import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "./swbn/integrity";
-import { manifestDid, readManifest, type FramePermission, type GithubInfo } from "./swbn/manifest";
+import { manifestDid, readManifest, type FramePermission, type GithubInfo, type ManifestInfo } from "./swbn/manifest";
 import type { UpdateMode } from "./swbn/updates";
 import { createLiveFile, liveFilesOf } from "./live-files";
 import { hostedBy } from "./remote";
+import { appBytes, installHosted, servedFrom } from "./hosted";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
 export interface InstalledApp {
@@ -74,17 +75,24 @@ export interface InstalledApp {
    */
   remote?: { url: string; start: string };
   /**
-   * A signed bundle loaded from its URL by range reads (src/lib/swbn/range.ts):
-   * the .swbn stays on its host, `bundle` is empty, and the sandbox reads
-   * each file from the URL and checks it against the bundle's signed file
-   * list. Its identity is the DID that signed it, as for any bundle. A new
-   * version is whatever the URL serves next, if it is newer. No cloud backend
-   * (that needs the whole bundle).
+   * An app its host serves (src/lib/hosted.ts): a signed bundle read from this URL by range requests and checked
+   * against its signed file list (src/lib/swbn/range.ts). `bundle` is empty: the code stays on its host, and the
+   * sandbox caches each file it checks, so the app opens offline once it has run. Its identity is the DID that signed
+   * it, as for any bundle, and its backend, LiveWorkers and updates work as for an installed app.
    */
   bundleUrl?: string;
+  /** An app its host serves: SHA-512 of its inner .wbn (its signed file list's), what hosts and share links call its hash. */
+  bundleHash?: string;
+  /**
+   * An app its host serves, from an "Open by URL" of a .swbn: a new version is whatever the URL serves next, so each
+   * launch reads its head again. Otherwise the URL is pinned to `bundleHash` and updates come from the app's feed.
+   */
+  followsUrl?: true;
+  /** An app its host serves: its signed manifest as read when it was opened (there are no bytes here to read it from). */
+  manifest?: ManifestInfo;
 }
 
-/** True if the app's code isn't kept here: an app from a URL, or a bundle read from its URL. */
+/** True if the app's code isn't kept here: an app from a URL, or an app its host serves. */
 export function bundleless(app: Pick<InstalledApp, "remote" | "bundleUrl">): boolean {
   return !!app.remote || !!app.bundleUrl;
 }
@@ -205,7 +213,9 @@ export function appFileName(app: Pick<AppSummary, "name" | "version">): string {
 export async function downloadApp(id: string): Promise<void> {
   const app = await getApp(id);
   if (!app) throw new Error(`No installed app with id ${id}`);
-  const url = URL.createObjectURL(new Blob([app.bundle], { type: "application/octet-stream" }));
+  // An app its host serves: its bundle from there, checked.
+  const bytes = await appBytes(app);
+  const url = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
   const a = document.createElement("a");
   a.href = url;
   a.download = appFileName(app);
@@ -411,6 +421,11 @@ export async function replaceBundle(
       pending: undefined,
     },
     pendingBundle: undefined,
+    // The bundle is here now: no longer read from its host.
+    bundleUrl: undefined,
+    bundleHash: undefined,
+    followsUrl: undefined,
+    manifest: undefined,
   };
   await req((await store("readwrite")).put(app));
   notifyAppsChanged();
@@ -440,10 +455,15 @@ export async function installOrUpdate(
   return { app: await installBundle(bundle, source), updated: false };
 }
 
-/** Installs a bundle from a URL. The App Store will call this. */
+/**
+ * Adds the app whose bundle is at a URL (the App Store, install links, an agent's install). Its host serves it: read by
+ * range, nothing downloaded (src/lib/hosted.ts). Downloaded and installed as before: a bundle signed without a file
+ * list, one its sandbox can't read from there (servedFrom), and an app installed here from its bundle.
+ */
 export async function installFromUrl(url: string): Promise<AppSummary> {
   const href = new URL(url, location.href).href;
-  return installBundle(await fetchBundle(href), { kind: "url", value: href });
+  const hosted = servedFrom(href) ? await installHosted(href).catch(() => null) : null;
+  return hosted ?? installBundle(await fetchBundle(href), { kind: "url", value: href });
 }
 
 /** Installs a dropped or picked .swbn or .wbn file. */

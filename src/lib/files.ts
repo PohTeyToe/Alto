@@ -7,12 +7,12 @@
 // first open; others open their last-used file (or workspace), or a new one.
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry, type AppRef, type HostFile } from "./live-workers/hosts";
-import { bundleless, fetchBundle, getApp, installBundle, listApps, type AppSummary, type InstalledApp } from "./apps";
+import { fetchBundle, getApp, installBundle, listApps, type AppSummary, type InstalledApp } from "./apps";
 import { liveWorkerCall, backendApp, listLiveWorkers, listTrash, newLiveWorker, type TrashEntry } from "./backend";
 import { CloudError, cloudTree, loadAccount, type CloudFolder } from "./cloud";
 import { createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, newLiveFile, type Eraser, type LiveFile } from "./live-files";
-import { innerBundle, isSigned, parseSignedBundle } from "./swbn/integrity";
-import { readManifest } from "./swbn/manifest";
+import { isSigned, parseSignedBundle } from "./swbn/integrity";
+import { appManifest, installHosted, servedFrom } from "./hosted";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
 
 /** Where a file lives, for Home: "device", "cloud" or a host's name. */
@@ -166,7 +166,7 @@ export async function listAllLiveWorkers(): Promise<{
   const others = listed.then((l) => l.flatMap((x) => x.files).filter((f) => !installed.has(f.app.did)));
   const lists = await Promise.all(
     apps
-      .filter((a) => !bundleless(a))
+      .filter((a) => !a.remote)
       .map(async (a) => {
         const full = await getApp(a.id);
         const b = full && backendApp(full);
@@ -180,9 +180,23 @@ export async function listAllLiveWorkers(): Promise<{
   return { actors: new Map(lists.map(([id, l]) => [id, l])), trash: new Map(lists.map(([id, , t]) => [id, t])), others: await others, named, folders };
 }
 
-/** Gets the app a host named for one of its files: its bundle, or the newest build its update feed lists. */
+/** A URL that names a signed bundle, not a feed: a .swbn, or a host's bundle by hash. */
+const bundlePath = (url: string) => /(\.swbn|\/bundles\/[^/]+\/[0-9a-f]{128})$/i.test(new URL(url).pathname);
+
+/**
+ * Gets the app a host named for one of its files: the build the host keeps, its bundle, or the newest build its update
+ * feed lists. Read by range where it is served (src/lib/hosted.ts), so nothing is downloaded; else installed whole.
+ */
 export async function installRef(ref: AppRef): Promise<AppSummary> {
+  const source = (value: string) => ({ kind: "url" as const, value });
+  const hosted = (url: string) => (servedFrom(url) ? installHosted(url, source(url), ref.did).catch(() => null) : Promise.resolve(null));
+  const kept = ref.bundle && (await hosted(ref.bundle));
+  if (kept) return kept;
   let src = ref.src;
+  if (bundlePath(src)) {
+    const got = await hosted(src);
+    if (got) return got;
+  }
   const res = await fetch(src, { credentials: "omit" });
   if (!res.ok) throw new Error(`Couldn't get ${ref.name ?? "the app"} from ${src} (${res.status}).`);
   let bytes: ArrayBuffer;
@@ -190,6 +204,8 @@ export async function installRef(ref: AppRef): Promise<AppSummary> {
     const newest = pickUpdate(parseUpdateManifest(await res.json(), src), undefined);
     if (!newest) throw new Error(`${src} lists no build of ${ref.name ?? "the app"}.`);
     src = newest.src;
+    const got = await hosted(src);
+    if (got) return got;
     bytes = await fetchBundle(src);
   } else bytes = await res.arrayBuffer();
   // Only the app the host named: its file runs under that DID.
@@ -308,7 +324,7 @@ export async function homeFile(deps: HomeDeps): Promise<string> {
 /** The class an app's new LiveWorkers are: the first its manifest declares. */
 function firstClass(app: InstalledApp): string | undefined {
   try {
-    return Object.keys(readManifest(innerBundle(new Uint8Array(app.bundle))).actors ?? {})[0];
+    return Object.keys(appManifest(app).actors ?? {})[0];
   } catch {
     return undefined;
   }
@@ -324,7 +340,7 @@ export async function openApp(appId: string): Promise<string> {
   const app = await getApp(appId);
   if (!app) throw new Error("That app is gone.");
   const b = backendApp(app);
-  const liveWorkers = bundleless(app) ? [] : await listLiveWorkers(b);
+  const liveWorkers = app.remote ? [] : await listLiveWorkers(b);
   if (app.home) {
     const cls = firstClass(app);
     const liveWorker = await homeFile({
@@ -342,7 +358,7 @@ export async function openApp(appId: string): Promise<string> {
 
 /** New: a LiveWorker on the default host when the app has LiveWorkers, else a file on this device. Returns the live file id. */
 export async function newFile(app: InstalledApp): Promise<string> {
-  const cls = bundleless(app) ? undefined : firstClass(app);
+  const cls = app.remote ? undefined : firstClass(app);
   if (!cls) return (await newLiveFile(app)).id;
   try {
     return await liveFileForLiveWorker(app, (await newLiveWorker(backendApp(app), cls)).id, "new");

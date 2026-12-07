@@ -199,7 +199,25 @@ against the list; content types and headers come from the list; a host
 without Range support is read whole once, still checked. Each open reads the
 head again, so a newer version at the URL is picked up, and an older one is
 refused. The host only needs CORS (`Access-Control-Allow-Origin`) on GETs.
-Such apps keep no local bundle, so they have no cloud backend.
+
+Every appOS host serves the bundles it keeps this way, so the shell opens apps
+from their host instead of downloading them (`src/lib/hosted.ts`): the App
+Store (`/apps/<app>/*.swbn`; its Open is the primary action), the appOS cloud
+(`/api/cloud/bundles/<did>/<hash>`) and personal hosts
+(`/appos-host/v1/bundles/<did>/<hash>`, docs/host-contract.md). Install links
+and a host's files whose app isn't here open the same way. The app's record
+keeps the bundle's URL, hash and signed manifest, no bytes; it is pinned to
+that build, and its update feed moves it to the next one. Its backend,
+LiveWorkers, share links and GitHub work as for any app: a host that must be
+sent the build and lacks it gets it fetched once and checked. "Installed" is
+being in your apps: the first open caches every small file the sandbox
+checked, so the app opens offline from then on (big media is cached as it
+plays). The shell hands the sandbox what it read while adding the app, so a
+first open reads nothing twice. Apps installed from their bundle stay as they
+are; a bundle signed before file lists, or one the sandbox can't read (the
+store's members-only folders), installs whole as before. `pnpm store:resign`
+(`appos resign`) signs published builds again with their own key to add the
+list without changing the build.
 
 ## Accounts
 

@@ -520,6 +520,84 @@ test.describe("the App Store", () => {
   });
 });
 
+test.describe("bundles by hash, by ranges (docs/host-contract.md)", () => {
+  const SANDBOX = "https://abc.apps.auiusercontent.com";
+  const read = (path: string, range?: string) => fetch(`${DASHBOARD}${path}`, { headers: { origin: SANDBOX, ...(range ? { range } : {}) } });
+  const bytes = async (res: Response) => new Uint8Array(await res.arrayBuffer());
+  const cors = (res: Response) => {
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+    expect(res.headers.get("accept-ranges")).toBe("bytes");
+    expect(res.headers.get("access-control-expose-headers")).toContain("Content-Range");
+  };
+
+  test("the cloud's answer a range at a time, to any origin, signed out", async () => {
+    // Past one 1 MiB row of the cloud's store, so a range can span two.
+    const big = new Uint8Array(1536 * 1024).map((_, i) => (i * 31 + (i >> 9)) & 0xff);
+    const app = await makeApp({ signer: await newSigner(), version: "1.0.0", files: [{ path: "/big.bin", body: big }] });
+    const up = await (await Shell.as(`range-${uniq()}`)).upload(app.did, app.swbn);
+    expect(up.status).toBe(200);
+    const path = `/api/cloud/bundles/${encodeURIComponent(app.did)}/${app.hash}`;
+    const size = app.swbn.length;
+    expect(size).toBeGreaterThan(1024 * 1024 + 4096);
+
+    const whole = await read(path);
+    expect(whole.status).toBe(200);
+    cors(whole);
+    expect(Buffer.from(await bytes(whole)).equals(Buffer.from(app.swbn))).toBe(true);
+
+    const cases: [string, number, number][] = [
+      ["bytes=0-1023", 0, 1024],
+      // Across the first row's end.
+      [`bytes=${1024 * 1024 - 100}-${1024 * 1024 + 99}`, 1024 * 1024 - 100, 1024 * 1024 + 100],
+      [`bytes=${size - 10}-`, size - 10, size],
+      ["bytes=-77", size - 77, size],
+      // Past the end is cut to it.
+      [`bytes=${size - 5}-${size + 1000}`, size - 5, size],
+    ];
+    for (const [range, start, end] of cases) {
+      const res = await read(path, range);
+      expect(res.status, range).toBe(206);
+      cors(res);
+      expect(res.headers.get("content-range"), range).toBe(`bytes ${start}-${end - 1}/${size}`);
+      expect(res.headers.get("content-length"), range).toBe(String(end - start));
+      expect(Buffer.from(await bytes(res)).equals(Buffer.from(app.swbn.subarray(start, end))), range).toBe(true);
+    }
+
+    const past = await read(path, `bytes=${size}-`);
+    expect(past.status).toBe(416);
+    expect(past.headers.get("content-range")).toBe(`bytes */${size}`);
+    // Several ranges, or a malformed one: the whole bundle.
+    for (const range of ["bytes=0-1,5-9", "bytes=x-y", "items=0-5"]) {
+      const res = await read(path, range);
+      expect(res.status, range).toBe(200);
+      expect((await bytes(res)).length, range).toBe(size);
+    }
+    // An unknown hash is still a 404.
+    expect((await read(`/api/cloud/bundles/${encodeURIComponent(app.did)}/${"0".repeat(128)}`, "bytes=0-9")).status).toBe(404);
+  });
+
+  test("the App Store's public bundles answer ranges to any origin; store-only ones stay private", async () => {
+    const whole = await read("/apps/docs/docs.swbn");
+    expect(whole.status).toBe(200);
+    cors(whole);
+    const all = await bytes(whole);
+    const res = await read("/apps/docs/docs.swbn", "bytes=100-199");
+    expect(res.status).toBe(206);
+    cors(res);
+    expect(res.headers.get("content-range")).toBe(`bytes 100-199/${all.length}`);
+    expect(Buffer.from(await bytes(res)).equals(Buffer.from(all.subarray(100, 200)))).toBe(true);
+    expect((await read("/apps/docs/docs.swbn", `bytes=${all.length}-`)).status).toBe(416);
+
+    const alice = await Shell.as("alice");
+    const riff = await alice.fetch("/apps/riff/riff.swbn", { headers: { range: "bytes=0-9" } });
+    expect(riff.status).toBe(206);
+    expect((await bytes(riff)).length).toBe(10);
+    expect(riff.headers.get("access-control-allow-origin")).toBeNull();
+    expect(riff.headers.get("cache-control")).toContain("private");
+    expect((await read("/apps/riff/riff.swbn", "bytes=0-9")).status).toBe(401);
+  });
+});
+
 test.describe("an app server (appos.server, docs/nextjs.md)", () => {
   /** A route handler module as the Next.js adapter builds one: the AI SDK's stock gateway provider, env from the cloud. */
   async function serverModule() {
@@ -886,5 +964,11 @@ test.describe("App Store uploads", () => {
     const bundle = await fetch(`${DASHBOARD}/apps/lightbox/lightbox.swbn`);
     expect(bundle.headers.get("content-type")).toBe("application/webbundle");
     expect((await bytes(bundle)).equals(app.swbn)).toBe(true);
+    // By ranges too, to any origin: the shell's sandbox opens it from here without downloading it.
+    const part = await fetch(`${DASHBOARD}/apps/lightbox/lightbox.swbn`, { headers: { range: "bytes=10-19", origin: "https://abc.apps.auiusercontent.com" } });
+    expect(part.status).toBe(206);
+    expect(part.headers.get("content-range")).toBe(`bytes 10-19/${app.swbn.length}`);
+    expect(part.headers.get("access-control-allow-origin")).toBe("*");
+    expect((await bytes(part)).equals(app.swbn.subarray(10, 20))).toBe(true);
   });
 });

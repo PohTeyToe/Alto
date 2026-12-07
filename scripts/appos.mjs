@@ -54,6 +54,8 @@ function usage(code = 1) {
       "  appos dev <dir> [--name <slot>] [--url <appos-url>] [--token <token>] [--no-build] [--no-open]\n" +
       "             push, open it in appOS, then rebuild and push again on every change\n" +
       "  appos sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.swbn>] [--no-build]\n" +
+      "  appos resign <file.swbn> --key <keyfile> [--out <file.swbn>]\n" +
+      "             sign a published bundle again with the key that signed it, adding its signed file list\n" +
       "  appos pack <dir> [--out <file.wbn>] [--no-build]\n" +
       "             an unsigned .wbn, for a site that embeds it (appos-host)\n" +
       "  appos publish <dir> --key <keyfile> [--did <did>] --out <dir> [--channel <name>] [--feed <file>]\n" +
@@ -610,6 +612,40 @@ async function sign(target, opts) {
   if (!did.startsWith("did:key:")) {
     console.log(`The DID document must list ${multikey(rawPublicKey(key))} (Ed25519 Multikey).`);
   }
+}
+
+/**
+ * Signs a published .swbn again with the key that signed it, adding the signed file list (range.ts), so its host can
+ * serve it by range. Only the integrity block changes: the .wbn inside, its hash (what feeds and the cloud name a build
+ * by), version and build stay. Written in place unless --out. A bundle that has the list already is left alone.
+ */
+async function resign(target, opts) {
+  if (!opts.key) die("appos resign needs --key <keyfile>: the key that signed it.");
+  const path = resolve(target);
+  const bytes = readFileSync(path);
+  if (!isSigned(bytes)) die(`${target} is not a signed bundle (.swbn).`);
+  const block = readCborItem(bytes);
+  const [, , attributes, signatures] = block.value;
+  const id = attributes instanceof Map ? attributes.get("webBundleId") : undefined;
+  if (typeof id !== "string" || !supportedDid(id)) die(`${target} names no supported DID.`);
+  const out = resolve(opts.out ?? path);
+  if (attributes.has("apposFiles")) {
+    if (out !== path) writeFileSync(out, bytes);
+    console.log(`${relative(process.cwd(), path) || path} has its file list already.`);
+    return;
+  }
+  const key = readKey(resolve(opts.key));
+  const raw = rawPublicKey(key);
+  const signers = (Array.isArray(signatures) ? signatures : []).map(([a]) => (a instanceof Map ? a.get("ed25519PublicKey") : undefined));
+  if (!signers.some((k) => k instanceof Uint8Array && Buffer.from(k).equals(raw))) {
+    die(`${target} wasn't signed with this key; resign uses the key that signed it, so ${id}'s keys stay the same.`);
+  }
+  const wbn = bytes.subarray(block.end);
+  const signed = await signBundle(wbn, key, id);
+  if (innerHash(signed) !== innerHash(bytes)) die("The signed .wbn changed; nothing written.");
+  writeFileSync(`${out}.part`, signed);
+  renameSync(`${out}.part`, out);
+  console.log(`Signed ${relative(process.cwd(), out) || out} again as ${id}, with its file list (hash ${innerHash(signed).slice(0, 16)}…, unchanged).`);
 }
 
 /** Builds and packs a folder into an unsigned .wbn. */
@@ -1814,6 +1850,7 @@ const opts = parseArgs(rest);
 if (cmd === "push" && opts._.length === 1) await push(opts._[0], opts);
 else if (cmd === "dev" && opts._.length === 1) await dev(opts._[0], opts);
 else if (cmd === "sign" && opts._.length === 1) await sign(opts._[0], opts);
+else if (cmd === "resign" && opts._.length === 1) await resign(opts._[0], opts);
 else if (cmd === "pack" && opts._.length === 1) await packCmd(opts._[0], opts);
 else if (cmd === "publish" && opts._.length === 1) await publish(opts._[0], opts);
 else if (cmd === "promote" && opts._.length === 1) promote(opts._[0], opts);

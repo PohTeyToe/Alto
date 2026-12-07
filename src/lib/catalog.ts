@@ -1,7 +1,8 @@
 // The App Store's catalog: apps published for appOS, as a static file the
-// dashboard serves (public/apps/catalog.json). Adding one puts its launcher
-// on Home through the normal install path (installFromUrl), so it arrives
-// signed, verified against its DID, and follows its manifest's update feed.
+// dashboard serves (public/apps/catalog.json). Opening one adds it to your
+// apps, served by the store's host (storeApp, src/lib/hosted.ts): nothing is
+// downloaded, and it is signed, verified against its DID, and follows its
+// manifest's update feed like any app.
 //
 // Only accounts staff or a verified email, @assistant-ui.com or one the
 // worker's STORE_EXTRA_MEMBERS lists (organization membership doesn't count),
@@ -10,8 +11,12 @@
 // store only while the catalog loads (useStoreAccess).
 
 import { useEffect, useState } from "react";
+import { fetchBundle, installBundle, type AppSummary } from "./apps";
 import { useAccount } from "./cloud";
+import { installHosted, servedFrom } from "./hosted";
+import { DEV_REMOTE_ORIGINS } from "./remote-apps";
 import { parseDid } from "./swbn/identity";
+import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
 
 export const CATALOG_URL = "/apps/catalog.json";
 
@@ -85,6 +90,30 @@ export async function loadCatalog(href = CATALOG_URL): Promise<CatalogApp[]> {
   if (res.status === 403) throw new Error("The App Store is for verified @assistant-ui.com emails and a few listed others.");
   if (!res.ok) throw new Error(`Could not load the App Store (${res.status}).`);
   return parseCatalog(await res.json(), abs);
+}
+
+/** The newest build the app's feed lists: a file that never changes (a build's own .swbn, or the cloud's by hash). */
+async function newestBuild(c: CatalogApp): Promise<string | undefined> {
+  if (!c.feed) return undefined;
+  try {
+    const res = await fetch(c.feed, { cache: "no-cache", credentials: "same-origin" });
+    return res.ok ? pickUpdate(parseUpdateManifest(await res.json(), c.feed, DEV_REMOTE_ORIGINS), undefined)?.src : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The App Store's Open: the app, served by the store's host (src/lib/hosted.ts), so nothing is downloaded. It is the
+ * newest build the app's feed lists, which then updates it like any app; with no feed, the catalog's bundle, followed
+ * as it changes. Downloaded and installed as before where its sandbox can't read it (the store's members-only apps)
+ * or it has no signed file list. An app here already opens as it is.
+ */
+export async function storeApp(c: CatalogApp): Promise<AppSummary> {
+  const build = await newestBuild(c);
+  const src = build ?? c.bundle;
+  const hosted = servedFrom(src) ? await installHosted(src, { kind: "url", value: src }, c.id, { followsUrl: !build }).catch(() => null) : null;
+  return hosted ?? installBundle(await fetchBundle(src), { kind: "url", value: src });
 }
 
 let access: { key: string; open: Promise<boolean> } | undefined;

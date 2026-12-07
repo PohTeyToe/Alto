@@ -150,12 +150,26 @@ async function openByUrl(page: Page, url: string): Promise<number> {
   return firstRender(page, t0);
 }
 
-/** Today's path: an install link, which downloads the whole bundle, installs it and opens it. */
+/** An install link: the app its host serves, pinned to the build there (src/lib/hosted.ts). */
 async function installByLink(page: Page, url: string): Promise<number> {
   const t0 = await page.evaluate((u) => {
     history.pushState({}, "", `/?install=${encodeURIComponent(u)}`);
     dispatchEvent(new PopStateEvent("popstate"));
     return performance.timeOrigin + performance.now();
+  }, url);
+  return firstRender(page, t0);
+}
+
+/** The path before hosts served apps: the whole bundle downloaded, installed here, then opened. */
+async function downloadAndOpen(page: Page, url: string): Promise<number> {
+  const t0 = await page.evaluate(async (u) => {
+    const t = performance.timeOrigin + performance.now();
+    const { fetchBundle, installBundle } = (await import("/src/lib/apps.ts" as string)) as typeof import("../../src/lib/apps");
+    const { openApp } = (await import("/src/lib/files.ts" as string)) as typeof import("../../src/lib/files");
+    const app = await installBundle(await fetchBundle(u), { kind: "url", value: u });
+    history.pushState({}, "", `/apps/${await openApp(app.id)}`);
+    dispatchEvent(new PopStateEvent("popstate"));
+    return t;
   }, url);
   return firstRender(page, t0);
 }
@@ -229,7 +243,7 @@ test("a host without Range support still works: the bundle is read whole once, a
  * Cold opens (a new browser profile each: no service worker, no caches) of
  * each path, then a warm reopen from Apps in the same profile; medians of `n`.
  */
-async function coldStarts(browser: Browser, baseURL: string, path: string, how: "range" | "install", n: number) {
+async function coldStarts(browser: Browser, baseURL: string, path: string, how: "range" | "link" | "download", n: number) {
   const cold: number[] = [];
   const warm: number[] = [];
   for (let i = 0; i < n; i++) {
@@ -238,7 +252,8 @@ async function coldStarts(browser: Browser, baseURL: string, path: string, how: 
     await installTimingProbes(page);
     await page.goto("/");
     await page.locator(".shell > .main").waitFor();
-    cold.push(how === "range" ? await openByUrl(page, `${HOST}${path}`) : await installByLink(page, `${HOST}${path}`));
+    const open = { range: openByUrl, link: installByLink, download: downloadAndOpen }[how];
+    cold.push(await open(page, `${HOST}${path}`));
     const name = (await activeTab(page).textContent())!.includes("Small") ? "Range Small" : "Range Demo";
     await closeActiveTab(page);
     warm.push(await timeOpen(page, name));
@@ -247,7 +262,7 @@ async function coldStarts(browser: Browser, baseURL: string, path: string, how: 
   return `${median(cold)} ms cold ${JSON.stringify(cold)}, ${median(warm)} ms warm ${JSON.stringify(warm)}`;
 }
 
-test("cold start: range reads from a static host vs today's install path", async ({ browser, baseURL }) => {
+test("cold start: range reads from a static host vs downloading the bundle", async ({ browser, baseURL }) => {
   test.setTimeout(240_000);
   const n = Number(process.env.APPOS_RANGE_RUNS ?? 5);
   const rows: string[] = [];
@@ -262,8 +277,9 @@ test("cold start: range reads from a static host vs today's install path", async
       ["small app", "/apps/small.swbn"],
     ]) {
       const range = await coldStarts(browser, baseURL!, path, "range", n);
-      const install = await coldStarts(browser, baseURL!, path, "install", n);
-      rows.push(`${label} | ${what} (${served.get(path)!.bytes.length} B) | range ${range} | install ${install}`);
+      const link = await coldStarts(browser, baseURL!, path, "link", n);
+      const download = await coldStarts(browser, baseURL!, path, "download", n);
+      rows.push(`${label} | ${what} (${served.get(path)!.bytes.length} B) | open by URL ${range} | install link (pinned) ${link} | download ${download}`);
     }
   }
   console.log(`[range] cold start to first render, median of ${n}:\n${rows.join("\n")}`);

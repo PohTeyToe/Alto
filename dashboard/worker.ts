@@ -21,6 +21,7 @@ import { isStoreMember, isStorePath } from "./store";
 import { isProgramFile, refusal } from "./members-only";
 import { COMMITTED_BUILD, catalogFile, feedPath, topBuild, uploadSrc, withUploads, type Feed, type Upload } from "./store-uploads";
 import { renewOnce, type RenewalStore } from "./renewal";
+import { sliceAnswer } from "./byte-range";
 import { parseGitAddress } from "../src/lib/address";
 import { parseResourcePath } from "../cloud/oauth";
 import { OAUTH_FRONT, ipKey } from "../cloud/oauth-routes";
@@ -190,17 +191,37 @@ async function committedFeed(env: Env, did: string, origin: string): Promise<Fee
  */
 async function appFile(request: Request, env: Env): Promise<Response> {
   const file = request.method === "GET" ? catalogFile(new URL(request.url).pathname) : undefined;
-  if (!file || !env.CLOUD?.storeFeed) return env.ASSETS.fetch(request);
+  if (!file || !env.CLOUD?.storeFeed) return staticFile(request, env);
   const uploads = await env.CLOUD.storeFeed(file.did).catch((e: unknown) => {
     console.error("store feed", file.did, e instanceof Error ? e.message : String(e));
     return [];
   });
-  if (uploads.length === 0) return env.ASSETS.fetch(request);
+  if (uploads.length === 0) return staticFile(request, env);
   const committed = await committedFeed(env, file.did, request.url);
   if (file.kind === "feed") return Response.json(withUploads(committed, uploads, file.did));
-  if (uploads[0]!.build <= topBuild(committed)) return env.ASSETS.fetch(request);
-  const res = await env.CLOUD.fetch(new Request(new URL(uploadSrc(file.did, uploads[0]!.hash), request.url)));
-  return res.ok ? new Response(res.body, { headers: { "Content-Type": "application/webbundle" } }) : env.ASSETS.fetch(request);
+  if (uploads[0]!.build <= topBuild(committed)) return staticFile(request, env);
+  const range = request.headers.get("range");
+  const res = await env.CLOUD.fetch(new Request(new URL(uploadSrc(file.did, uploads[0]!.hash), request.url), range ? { headers: { range } } : {}));
+  if (!res.ok) return staticFile(request, env);
+  const h = new Headers({ "Content-Type": "application/webbundle" });
+  for (const name of ["content-length", "content-range", "accept-ranges", "access-control-allow-origin", "access-control-expose-headers"]) {
+    const v = res.headers.get(name);
+    if (v) h.set(name, v);
+  }
+  return new Response(res.body, { status: res.status, headers: h });
+}
+
+/**
+ * A file from public/: a bundle (.swbn under /apps/) answers a Range request with the range, sliced here when the
+ * assets don't, and any origin may read it (dashboard/byte-range.ts).
+ */
+async function staticFile(request: Request, env: Env): Promise<Response> {
+  const res = await env.ASSETS.fetch(request);
+  const { pathname } = new URL(request.url);
+  if (request.method !== "GET" || !pathname.startsWith("/apps/") || !pathname.toLowerCase().endsWith(".swbn")) return res;
+  // A missing file falls back to the SPA's index.html: not a bundle, so no range of it either.
+  if ((res.headers.get("Content-Type") ?? "").startsWith("text/html")) return res;
+  return sliceAnswer(res, request.headers.get("range"));
 }
 
 /** The old address's answer where the page was (APPOS_PROGRAMS_ONLY): nothing, and no word on where it went. */
@@ -296,7 +317,8 @@ async function cloud(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   const no = env.APPOS_MEMBERS_ONLY && !url.pathname.startsWith("/api/cloud/bundles/") ? refusal(request, session, env.STORE_EXTRA_MEMBERS, false) : null;
   if (no) return withCookies(no, setCookies);
   const headers = new Headers();
-  for (const name of ["content-type", "content-length"]) {
+  // A bundle by hash is read by ranges too (dashboard/byte-range.ts).
+  for (const name of ["content-type", "content-length", ...(url.pathname.startsWith("/api/cloud/bundles/") ? ["range"] : [])]) {
     const v = request.headers.get(name);
     if (v) headers.set(name, v);
   }
@@ -676,6 +698,8 @@ export default {
       // Per person: never shared by a cache, never readable by other sites.
       h.set("Cache-Control", "private, no-cache");
       h.set("Vary", "Cookie");
+      // Members' files: no other site reads them (staticFile opens bundles to every origin).
+      for (const name of ["Access-Control-Allow-Origin", "Access-Control-Expose-Headers"]) h.delete(name);
       if (pathname.endsWith(".swbn") && res.ok) h.set("Content-Type", "application/webbundle");
     } else if (pathname.startsWith("/apps/")) {
       // Published app feeds (public/apps/: the Docs app). Signed files, so

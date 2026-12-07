@@ -23,7 +23,7 @@ import {
 } from "./store";
 import { asRelease, type Release } from "../../src/lib/swbn/release";
 import { identitySummary, verifyBundle, verifyRangeHead, verifyStored, verifyStoredHead, VerifyError } from "../../src/lib/swbn/verify";
-import { bundleKey, hex, RangeBundle, rangeManifest, readHead, sha256, BundleRangeError } from "../../src/lib/swbn/range";
+import { bundleKey, hex, KeptSource, RangeBundle, rangeManifest, readHead, sha256, BundleRangeError, type KeptPart } from "../../src/lib/swbn/range";
 import { bundleUrl, cacheStorageBytes, WorkerSource } from "./range";
 
 // Protocol with the appOS parent:
@@ -59,14 +59,19 @@ import { bundleUrl, cacheStorageBytes, WorkerSource } from "./range";
 //                     own origin, https (or http on localhost), and this
 //                     origin's label labelForUrl(url). Whoever controls that
 //                     URL controls the app. appos:open finds it again by hash.
-//   parent -> boot    appos:load-range { url, path?, takeover?, ack? }  a signed
-//                     .swbn at `url`, on any host that answers Range requests
-//                     (src/lib/swbn/range.ts): its head is read fresh and
+//   parent -> boot    appos:load-range { url, hash?, path?, takeover?, ack? }
+//                     a signed .swbn at `url`, on any host that answers Range
+//                     requests (src/lib/swbn/range.ts): its head is read fresh and
 //                     checked like appos:load (signatures over its signed file
 //                     list, appos.did, label, no older release than ran here,
 //                     the DID's keys), then the service worker serves each file
 //                     by a range read checked against that list. An unchanged
 //                     head, or a host that can't be reached, opens the stored one.
+//                     `hash` pins the build (SHA-512 of its .wbn): another is
+//                     refused, and the one stored from the same URL opens with
+//                     no read at all. `seed` ([{ start, bytes }]) is what the
+//                     shell read of it as it added the app: reads it holds are
+//                     answered from it, and checked all the same.
 //   parent -> boot    appos:erase                 the user deleted the app's last
 //                     local file: erases the origin's data and stored bundle
 //   boot   -> parent  appos:erased
@@ -234,11 +239,30 @@ const parent = parentFrame();
  * Loads the signed bundle at `raw` by range reads (appos:load-range). Returns
  * what appos:loaded says.
  */
-async function loadRange(raw: unknown, takeover: boolean): Promise<Loaded> {
+/** The shell's seed (appos:load-range): at most this much, as parts { start, bytes }. */
+const MAX_SEED = 16 * 1024 * 1024;
+
+function seedParts(raw: unknown): KeptPart[] {
+  if (!Array.isArray(raw)) return [];
+  const parts: KeptPart[] = [];
+  let total = 0;
+  for (const p of raw.slice(0, 256) as { start?: unknown; bytes?: unknown }[]) {
+    if (!Number.isSafeInteger(p?.start) || (p.start as number) < 0 || !(p.bytes instanceof ArrayBuffer)) continue;
+    total += p.bytes.byteLength;
+    if (total > MAX_SEED) break;
+    parts.push({ start: p.start as number, bytes: new Uint8Array(p.bytes) });
+  }
+  return parts;
+}
+
+async function loadRange(raw: unknown, takeover: boolean, pinned?: string, seed?: unknown): Promise<Loaded> {
   const url = bundleUrl(raw, DEV_REMOTE_ORIGINS);
+  // `pinned`: the build the shell's record names (a host's bundle by hash, a feed's build). Another is refused.
+  const pin = typeof pinned === "string" && /^[0-9a-f]{128}$/.test(pinned) ? pinned : undefined;
   const worker = (await registration).active;
   if (!worker) throw new Error("The sandbox's service worker isn't running.");
-  const source = new WorkerSource(url, worker);
+  // Bytes the shell read already, when it just added the app: checked like any read, never trusted for being handed over.
+  const source = new KeptSource(new WorkerSource(url, worker), seedParts(seed));
   const db = await openStore();
   try {
     const [stored, meta, highest] = await Promise.all([readRange(db), readMeta(db), readHighest(db)]);
@@ -249,6 +273,8 @@ async function loadRange(raw: unknown, takeover: boolean): Promise<Loaded> {
       const release = { version: stored.version, ...(stored.build !== undefined ? { build: stored.build } : {}) };
       return { hash: stored.hash, primaryPath: stored.primaryPath, cached: true, identity: identitySummary(identity), ...release };
     };
+    // The build this origin checked already, at the same URL: opened from what it keeps, with no read.
+    if (pin && stored?.url === url && stored.bundleHash === pin) return await reopen();
     say("Checking signature…");
     let head;
     try {
@@ -258,6 +284,7 @@ async function loadRange(raw: unknown, takeover: boolean): Promise<Loaded> {
       if (error instanceof VerifyError || error instanceof BundleRangeError) throw error;
       return await reopen(error);
     }
+    if (pin && hex(head.list.wbn) !== pin) throw new BundleRangeError(`${new URL(url).host} served another build than the one this app runs.`, "mismatch");
     const hash = `range:${hex(await sha256(head.block))}`;
     if (stored?.url === url && stored.hash === hash) return await reopen();
     const bundle = new RangeBundle(source, head, cacheStorageBytes(bundleKey(head)));
@@ -377,7 +404,7 @@ window.addEventListener("message", async (event) => {
   if (data?.type === "appos:load-range") {
     busy = true;
     try {
-      const loaded = await loadRange((data as { url?: unknown }).url, data.takeover === true && parent.trusted);
+      const loaded = await loadRange((data as { url?: unknown }).url, data.takeover === true && parent.trusted, (data as { hash?: unknown }).hash as string | undefined, (data as { seed?: unknown }).seed);
       await navigate(event.origin, loaded, path, ack);
     } catch (error) {
       fail(event.origin, error);

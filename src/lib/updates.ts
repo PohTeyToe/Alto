@@ -39,6 +39,8 @@ import {
   type VerifiedSummary,
 } from "./apps";
 import { signedInFetch } from "./cloud";
+import { isHosted, readHosted, saveHosted } from "./hosted";
+import { BundleRangeError } from "./swbn/range";
 import { SANDBOX_FLAGS, sandboxOrigin } from "./sandbox";
 import { isSigned, parseSignedBundle, verifySignatures } from "./swbn/integrity";
 import { DEFAULT_CHANNEL, readManifest } from "./swbn/manifest";
@@ -323,10 +325,49 @@ function checkNewer(got: Release, app: InstalledApp) {
  * no one keeps running an old build until they close the app.
  */
 async function apply(app: InstalledApp, entry: UpdateEntry): Promise<CheckResult> {
+  if (isHosted(app)) {
+    const moved = await moveHosted(app, entry);
+    if (moved) return moved;
+  }
   const bundle = await download(app, entry);
   const staged = await stage(app, bundle, true);
   await swapIn(app, bundle, staged);
   return { status: "updated", version: staged.version, build: staged.build };
+}
+
+/**
+ * An app its host serves takes an update by moving to the new build's URL: its head and manifest are read by range
+ * and checked here, and its sandbox checks it all again at launch. Nothing is downloaded. Undefined when the new build
+ * has no signed file list: it installs whole, as before.
+ */
+async function moveHosted(app: InstalledApp, entry: UpdateEntry): Promise<CheckResult | undefined> {
+  let read;
+  try {
+    read = await readHosted(entry.src);
+  } catch (error) {
+    if (error instanceof BundleRangeError && error.code === "no-list") return undefined;
+    throw new UpdateError(message(error));
+  }
+  if (read.did !== app.bundleId) throw new UpdateError(`The update is signed as ${read.did}, not ${app.bundleId}.`);
+  const got = releaseOf(read.manifest);
+  if (got.version !== entry.version || got.build !== entry.build) {
+    throw new UpdateError(`The update manifest says ${releaseLabel(entry)}, but the bundle is ${releaseLabel(got)}.`);
+  }
+  checkNewer(got, app);
+  await saveHosted(read, app.source ?? { kind: "url", value: entry.src });
+  await updateApp(
+    app.id,
+    {
+      updates: {
+        updated: { from: app.version, fromBuild: app.build, version: got.version, build: got.build, at: Date.now() },
+        lastError: undefined,
+        available: undefined,
+        pending: undefined,
+      },
+    },
+    { notify: true },
+  );
+  return { status: "updated", version: got.version, build: got.build };
 }
 
 /** Replaces the stored bundle with a staged update the origin now holds. */

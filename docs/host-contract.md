@@ -254,6 +254,14 @@ nothing.
   cloud takes the same body with `"app"` in it at `POST /api/cloud/error-reports` (the signed-in shell's, for apps
   with a file there or none, and the shell's own errors as app `appos-shell`) and writes each as a `client-error` line
   in its log. `src/lib/error-reports.ts` has the wire.
+- **Bundles by hash**: a host serves each build it keeps at a public, content-addressed URL (the cloud's is
+  `GET /api/cloud/bundles/<did>/<hash>`, a personal host's `GET <host>/appos-host/v1/bundles/<did>/<hash>`, `hash` the inner bundle's SHA-512), with no sign-in. It answers a single
+  `Range: bytes=…` with 206 and `Content-Range` (416 past the end; the whole bundle for no or another kind of Range),
+  and sends `Accept-Ranges: bytes`, `Access-Control-Allow-Origin: *` and
+  `Access-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges`. So the shell opens an app by range
+  reads from its host (`src/lib/swbn/range.ts`) without downloading it, and trusts the bundle's signature, never the
+  host. Such a Range is CORS-safelisted: the reads need no preflight. The dashboard's public App Store files
+  (`/apps/**/*.swbn`) answer the same way; the store-only apps' stay members-only (`dashboard/store.ts`).
 - **Errors** are `{ error, message }` with these codes on every host: `signed-out`, `bad-token`,
   `wrong-origin`, `browser`, `not-member`, `no-actor`, `not-started`, `bundle-unknown`, `storage-full`,
   `too-big`, `rate-limited`, `no-mcp`, `host-limit` (more room than the host gives, "Blobs"); and on a personal host

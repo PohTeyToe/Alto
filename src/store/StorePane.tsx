@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { AppIcon } from "../components/AppIcon";
-import { installFromUrl, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
-import { loadCatalog, type CatalogApp } from "../lib/catalog";
+import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
+import { loadCatalog, storeApp, type CatalogApp } from "../lib/catalog";
 import { openApp } from "../lib/files";
 import { markOpenStart } from "../lib/sandbox";
 import { setTabInfo } from "../lib/tabs";
@@ -18,9 +18,11 @@ function omit<T>(o: Record<string, T>, key: string): Record<string, T> {
 
 
 /**
- * The built-in App Store: the apps in public/apps/catalog.json. "Get"
- * installs the signed bundle like any app (verified, with its update feed);
- * apps already here show Open, which opens them as Apps does.
+ * The built-in App Store: the apps in public/apps/catalog.json. Open opens one
+ * at once, served by the store's host: nothing is downloaded, and it joins
+ * your apps, signed, verified and following its update feed like any app
+ * (catalog.ts storeApp). Its sandbox keeps what it checked, so it opens
+ * offline from then on. An app already here opens as Apps opens it.
  */
 export function StorePane({ id, active, windowed, side }: { id: string; active: boolean; windowed?: boolean; side?: boolean }) {
   const [catalog, setCatalog] = useState<CatalogApp[] | null>(null);
@@ -60,21 +62,11 @@ export function StorePane({ id, active, windowed, side }: { id: string; active: 
     };
   }, []);
 
-  async function add(c: CatalogApp) {
+  async function open(c: CatalogApp, here: AppSummary | undefined) {
     setBusy((b) => ({ ...b, [c.id]: true }));
     setFailed((f) => omit(f, c.id));
     try {
-      await installFromUrl(c.bundle);
-    } catch (e) {
-      setFailed((f) => ({ ...f, [c.id]: e instanceof Error ? e.message : String(e) }));
-    } finally {
-      setBusy((b) => omit(b, c.id));
-    }
-  }
-
-  async function open(c: CatalogApp, app: AppSummary) {
-    setFailed((f) => omit(f, c.id));
-    try {
+      const app = here ?? (await storeApp(c));
       const id = await openApp(app.id);
       markOpenStart();
       // On the canvas, the window opens where it is drawn.
@@ -83,6 +75,8 @@ export function StorePane({ id, active, windowed, side }: { id: string; active: 
       navigate(id ? `/apps/${id}` : "/");
     } catch (e) {
       setFailed((f) => ({ ...f, [c.id]: e instanceof Error ? e.message : String(e) }));
+    } finally {
+      setBusy((b) => omit(b, c.id));
     }
   }
 
@@ -110,8 +104,8 @@ export function StorePane({ id, active, windowed, side }: { id: string; active: 
         ) : (
           <ul className="store-list" aria-label="Apps">
             {catalog.map((c) => {
-              const installed = apps.find((a) => a.bundleId === c.id);
-              const adding = !!busy[c.id];
+              const here = apps.find((a) => a.bundleId === c.id);
+              const opening = !!busy[c.id];
               return (
                 <li key={c.id} className="store-row" data-app={c.id}>
                   <AppIcon name={c.name} icon={c.icon} appKey={c.id} />
@@ -120,6 +114,7 @@ export function StorePane({ id, active, windowed, side }: { id: string; active: 
                     <span className="store-desc">{c.description}</span>
                     <span className="store-meta" title={c.id}>
                       {c.publisher}
+                      {here && " · In your apps"}
                     </span>
                     {failed[c.id] && (
                       <span className="store-fail" role="alert">
@@ -127,15 +122,9 @@ export function StorePane({ id, active, windowed, side }: { id: string; active: 
                       </span>
                     )}
                   </div>
-                  {installed ? (
-                    <button className="store-get" aria-label={`Open ${c.name}`} onClick={() => void open(c, installed)}>
-                      Open
-                    </button>
-                  ) : (
-                    <button className="store-get primary" aria-label={`Get ${c.name}`} disabled={adding} onClick={() => void add(c)}>
-                      {adding ? "Getting…" : "Get"}
-                    </button>
-                  )}
+                  <button className="store-get primary" aria-label={`Open ${c.name}`} disabled={opening} onClick={() => void open(c, here)}>
+                    {opening ? "Opening…" : "Open"}
+                  </button>
                 </li>
               );
             })}

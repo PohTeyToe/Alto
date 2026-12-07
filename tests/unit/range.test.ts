@@ -15,6 +15,7 @@ import {
   CHUNK_SIZE,
   CHUNKS_PREFIX,
   HttpRangeSource,
+  KeptSource,
   parseHead,
   parseRangeHeader,
   RangeBundle,
@@ -378,4 +379,28 @@ it("navigations fall back to the primary document, as for stored bundles", async
   expect(bundle.find("/some/client/route", true)?.path).toBe("/");
   expect(bundle.find("/some/client/route", false)).toBeUndefined();
   expect(bundle.find("/", false)?.path).toBe("/");
+});
+
+describe("seeding a sandbox with what the shell read", () => {
+  it("the same head and prefetch read from kept bytes cost nothing, and bad kept bytes are caught", async () => {
+    const swbn = await signed();
+    // The shell: head and prefetch, kept.
+    const shell = new KeptSource(memory(swbn));
+    const shellHead = await readHead(shell);
+    await new RangeBundle(shell, shellHead).prefetch();
+    // The sandbox: the same reads, from the seed only.
+    const inner = memory(swbn);
+    const seeded = new KeptSource(inner, shell.parts);
+    const head = await readHead(seeded);
+    const bundle = new RangeBundle(seeded, head);
+    await bundle.prefetch();
+    expect(inner.reads).toBe(0);
+    expect(new TextDecoder().decode(await bundle.file(head.list.files.get("/app.js")!))).toContain("console.log");
+    // A seed that lies: its bytes fail the file's hash, as a host's would.
+    const block = head.block.length;
+    const bad = shell.parts.map((p) => ({ start: p.start, bytes: p.bytes.map((b, i) => (p.start + i >= block ? b ^ 1 : b)) }));
+    const tampered = new RangeBundle(new KeptSource(undefined, bad), head);
+    await tampered.prefetch();
+    await expect(tampered.file(head.list.files.get("/app.js")!)).rejects.toThrow();
+  });
 });

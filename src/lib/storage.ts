@@ -6,8 +6,7 @@ import type { InstalledApp } from "./apps";
 import { backendApp, shareCall } from "./backend";
 import { CloudError } from "./cloud";
 import { gb } from "../../cloud/blobs";
-import { innerBundle } from "./swbn/integrity";
-import { readManifest } from "./swbn/manifest";
+import { appManifest } from "./hosted";
 import { askOwner } from "./owner-prompts";
 
 /** A file's room for blobs, as its host answers it in `_info`: what it may keep now, and the most the host gives one. */
@@ -19,9 +18,9 @@ export interface StorageRoom {
 const pending = new Map<string, Promise<{ allowed: boolean; bytes: number }>>();
 
 /** Whether the app's manifest declares appos.storage (it may ask; declaring gives nothing). */
-export function declaresStorage(app: Pick<InstalledApp, "bundle">): boolean {
+export function declaresStorage(app: Pick<InstalledApp, "bundle" | "manifest">): boolean {
   try {
-    return readManifest(innerBundle(new Uint8Array(app.bundle))).storage === true;
+    return appManifest(app).storage === true;
   } catch {
     return false;
   }

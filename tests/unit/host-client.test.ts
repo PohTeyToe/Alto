@@ -337,7 +337,7 @@ describe("LiveWorkerHostClient", () => {
       return Response.json({
         files: [
           { id: "Board-main", name: "Board", role: "owner", home: true, app: { did: "did:key:zBoard", name: "Life Board", src: "/board-app/board.swbn" } },
-          { id: "Notes-n1", name: "Notes", role: "owner", app: { did: "did:key:zNotes", src: "https://feeds.example/notes/updates.json" } },
+          { id: "Notes-n1", name: "Notes", role: "owner", app: { did: "did:key:zNotes", src: "https://feeds.example/notes/updates.json", bundle: "/appos-host/v1/bundles/did%3Akey%3AzNotes/abc" } },
           // Unusable: no src, a script URL, a bad id.
           { id: "Notes-n2", name: "Notes", role: "owner", app: { did: "did:key:zNotes" } },
           { id: "Notes-n3", name: "Notes", role: "owner", app: { did: "did:key:zNotes", src: "javascript:alert(1)" } },
@@ -348,7 +348,8 @@ describe("LiveWorkerHostClient", () => {
     const client = new LiveWorkerHostClient({ url: URL_, token: TOKEN, key: await newDpopKey() }, { fetch });
     expect(await client.files()).toEqual([
       { id: "home.example.com-Board-main", name: "Board", role: "owner", home: true, app: { did: "did:key:zBoard", name: "Life Board", src: `${URL_}/board-app/board.swbn` } },
-      { id: "home.example.com-Notes-n1", name: "Notes", role: "owner", app: { did: "did:key:zNotes", src: "https://feeds.example/notes/updates.json" } },
+      // The build the host keeps, which it serves by range (src/lib/hosted.ts).
+      { id: "home.example.com-Notes-n1", name: "Notes", role: "owner", app: { did: "did:key:zNotes", src: "https://feeds.example/notes/updates.json", bundle: `${URL_}/appos-host/v1/bundles/did%3Akey%3AzNotes/abc` } },
     ]);
     expect(seen).toEqual(["GET /appos-host/v1/files", null]);
   });

@@ -10,7 +10,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { getApp } from "../lib/apps";
 import { backendApp, shareCall, type BackendApp } from "../lib/backend";
-import { bundleHash, personByHandle, shareLink } from "../lib/cloud";
+import { personByHandle, shareLink } from "../lib/cloud";
+import { appHash } from "../lib/hosted";
 import { liveFilesOf, liveFileTitle } from "../lib/live-files";
 import { parseLiveWorkerId } from "../lib/live-workers/model";
 import { accessChange, initials, linkAccess, linkToCopy, type LinkAccess, type LinkRole, type ShareLinkRow } from "../lib/share-access";
@@ -89,7 +90,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
     // Agents sign in to files in the cloud (docs/oauth.md); other hosts have none to list yet.
     const cloud = parseLiveWorkerId(liveWorker)?.host === "cloud";
     const [hash, info, members, people, agents] = await Promise.all([
-      bundleHash(app.bundle),
+      appHash(app),
       shareCall<{ isOwner: boolean; me?: string; roles: string[] }>(b, liveWorker, "_info"),
       shareCall<{ owner: string; roles: Record<string, LinkRole> }>(b, liveWorker, "_members"),
       shareCall<{ people: Person[] }>(b, liveWorker, "_people"),

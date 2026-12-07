@@ -8,6 +8,7 @@
 // The appOS cloud is one host (Durable Objects, cloud/worker.ts, reached
 // through CloudSide). The others are backends the shell is signed in to
 // (host-client.ts); they plug in with registerLiveWorkerHost.
+import type { LazyBundle } from "../cloud";
 import { CLOUD, parseLiveWorkerId, type LiveWorkerRef, type Role } from "./model";
 import type { ErrorReport } from "../error-reports";
 
@@ -47,6 +48,8 @@ export interface AppRef {
   name?: string;
   /** Where to get it: its signed bundle (.swbn) or its update feed (JSON). Relative to the host. */
   src: string;
+  /** The build the file runs, as the host keeps it: a signed bundle by hash that it serves by range (src/lib/hosted.ts). */
+  bundle?: string;
 }
 
 /** One of the user's LiveWorkers on a host, of any app (GET /files). */
@@ -71,6 +74,8 @@ export interface HostedApp {
   name?: string;
   /** Its signed bundle (.swbn), for hosts that run its LiveWorker code from it. */
   bundle?: ArrayBuffer;
+  /** An app its host serves (src/lib/hosted.ts): no bundle here, its hash, and its bytes once a host asks for them. */
+  hosted?: LazyBundle;
 }
 
 /**

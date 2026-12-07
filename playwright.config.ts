@@ -23,7 +23,8 @@ const custom = port !== defaults.dashboard || sandboxPort !== defaults.sandbox;
 const previewPort = Number(process.env.APPOS_PREVIEW_PORT ?? defaults.preview);
 const remotePort = Number(process.env.APPOS_REMOTE_PORT ?? defaults.remote);
 const rangePort = Number(process.env.APPOS_RANGE_PORT ?? defaults.range);
-const remoteEnv = { VITE_APPOS_DEV_REMOTE_ORIGINS: `http://127.0.0.1:${remotePort},http://127.0.0.1:${rangePort}` };
+// The dashboard's own origin too: the App Store's bundles are read by range from it (src/lib/hosted.ts).
+const remoteEnv = { VITE_APPOS_DEV_REMOTE_ORIGINS: `http://127.0.0.1:${remotePort},http://127.0.0.1:${rangePort},http://localhost:${port}` };
 
 export default defineConfig({
   testDir: "tests/e2e",

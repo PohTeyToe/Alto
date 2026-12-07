@@ -9,7 +9,9 @@
 // LiveWorker paths (/actors, /actor/<id>/…) go through the LiveWorker router first
 // (src/lib/live-workers/hosts.ts): it picks a new LiveWorker's host and sends requests
 // for LiveWorkers on other hosts there.
-import { CloudError, liveWorkerLink, appToken, bundleHash, ensureUploaded, loadAccount } from "./cloud";
+import type { InstalledApp } from "./apps";
+import { CloudError, liveWorkerLink, appToken, bundleHash, ensureUploaded, loadAccount, type LazyBundle } from "./cloud";
+import { appBytes, isHosted } from "./hosted";
 import { parseLiveWorkerId } from "./live-workers/model";
 import { createLiveWorker, routeLiveWorker, type LiveWorkerEntry, type CloudSide } from "./live-workers/hosts";
 import { dialLimit } from "./dial";
@@ -23,8 +25,16 @@ export interface BackendApp {
   name?: string;
   version?: string;
   build?: number;
+  /** The signed bundle; empty for an app its host serves (`hosted` then names it). */
   bundle: ArrayBuffer;
+  /** An app its host serves (src/lib/hosted.ts): its build's hash, and its bytes only when a host must be sent them. */
+  hosted?: LazyBundle & { declares: boolean };
 }
+
+/** The app's build as hosts name it. */
+const hashOf = (app: BackendApp) => (app.hosted ? Promise.resolve(app.hosted.hash) : bundleHash(app.bundle));
+/** What the cloud is sent to hold this build: the bundle, or how to get it. */
+const uploadOf = (app: BackendApp) => app.hosted ?? app.bundle;
 
 const BASE = "/api/cloud/app/v1";
 const MAX_BODY = 1024 * 1024;
@@ -70,7 +80,7 @@ const jsonError = (status: number, error: string, message: string) =>
 async function clientHeaders(app: BackendApp, h: Headers) {
   h.set("x-appos-client-version", encodeURIComponent(app.version ?? "0"));
   if (app.build !== undefined) h.set("x-appos-client-build", String(app.build));
-  h.set("x-appos-client-hash", await bundleHash(app.bundle));
+  h.set("x-appos-client-hash", await hashOf(app));
 }
 
 /** Sends one handle request to the cloud with the app's token and build. */
@@ -91,7 +101,7 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
     await token(app.did);
     // Listing and the shell's own calls run no code: no upload for them (Home lists every app's LiveWorkers).
     if (!(method === "GET" && /^\/(actors|trash)$/.test(url.pathname.slice(BASE.length))) && !shellOnly(url.pathname.slice(BASE.length))) {
-      await ensureUploaded(app.did, app.bundle);
+      await ensureUploaded(app.did, uploadOf(app));
     }
     const res = await go(false);
     // An expired or rotated token: once more with a new one.
@@ -103,6 +113,9 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
 }
 
 const declaredCache = new WeakMap<ArrayBuffer, boolean>();
+/** Whether the app's manifest declares appos.actors. */
+const declares = (app: BackendApp) => app.hosted?.declares ?? declaresLiveWorkers(app.bundle);
+
 /** Whether a bundle's manifest declares appos.actors (read once per bundle). */
 function declaresLiveWorkers(bundle: ArrayBuffer): boolean {
   let v = declaredCache.get(bundle);
@@ -124,18 +137,28 @@ function cloudSide(app: BackendApp): CloudSide {
     fetch: (path, init) =>
       sendToCloud(app, backendUrl(path)!, init.method, init.headers ?? new Headers(), init.body, init.signal ?? new AbortController().signal),
     signedIn: async () => (await loadAccount()).status === "signed-in",
-    declared: async () => declaresLiveWorkers(app.bundle),
-    link: async (id) => liveWorkerLink(app.did, id, await bundleHash(app.bundle)),
+    declared: async () => declares(app),
+    link: async (id) => liveWorkerLink(app.did, id, await hashOf(app)),
   };
 }
 
 /** The app as the backend handle sees it. */
-export const backendApp = (app: { bundleId: string; name?: string; version?: string; build?: number; bundle: ArrayBuffer }): BackendApp => ({
+export const backendApp = (
+  app: Pick<InstalledApp, "bundleId" | "name" | "version" | "build" | "bundle" | "bundleUrl" | "bundleHash" | "manifest">,
+): BackendApp => ({
   did: app.bundleId,
   ...(app.name ? { name: app.name } : {}),
   version: app.version,
   build: app.build,
   bundle: app.bundle,
+  ...(isHosted(app) &&
+    app.bundleHash && {
+      hosted: {
+        hash: app.bundleHash,
+        load: () => appBytes(app),
+        declares: app.manifest?.backend !== undefined || app.manifest?.backendError !== undefined,
+      },
+    }),
 });
 
 /** The user's LiveWorkers of this app on every host, as the app's appos.liveWorkers.list() sees them; [] when none answers. */
@@ -212,7 +235,7 @@ export async function fileTitle(app: BackendApp, id: string): Promise<string | u
 
 /** This app's LiveWorkers in the user's cloud Trash ([] signed out, or when the app has none there). */
 export async function listTrash(app: BackendApp): Promise<TrashEntry[]> {
-  if (!declaresLiveWorkers(app.bundle) || (await loadAccount()).status !== "signed-in") return [];
+  if (!declares(app) || (await loadAccount()).status !== "signed-in") return [];
   const res = await cloudSide(app).fetch("/trash", { method: "GET" }).catch(() => undefined);
   if (!res?.ok) return [];
   return ((await res.json()) as { actors: TrashEntry[] }).actors;
@@ -352,11 +375,11 @@ export function serveBackend(
         throw new CloudError("unsupported", "Live connections reach only live files in the cloud for now.");
       }
       const app = await current();
-      await ensureUploaded(app.did, app.bundle);
+      await ensureUploaded(app.did, uploadOf(app));
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
       url.searchParams.set("appos_v", encodeURIComponent(app.version ?? "0"));
       if (app.build !== undefined) url.searchParams.set("appos_b", String(app.build));
-      url.searchParams.set("appos_h", await bundleHash(app.bundle));
+      url.searchParams.set("appos_h", await hashOf(app));
       const own = (Array.isArray(m.protocols) ? m.protocols : []).filter(
         (p) => typeof p === "string" && /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/.test(p) && !p.startsWith("appos"),
       );

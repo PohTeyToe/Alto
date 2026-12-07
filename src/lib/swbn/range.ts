@@ -252,6 +252,42 @@ export interface RangeSource {
   read(start: number, end: number): Promise<Uint8Array>;
 }
 
+/** Bytes of a bundle, by where they start in it. */
+export interface KeptPart {
+  start: number;
+  bytes: Uint8Array;
+}
+
+/**
+ * A source that keeps what it reads, and answers a read it holds whole from that: so the shell, which reads an app's
+ * head and small files to add it, hands them to the app's sandbox (appos:load-range `seed`), whose same reads then cost
+ * nothing. Only a read inside one kept part is answered from it; any other goes to `inner`. Kept bytes are trusted no
+ * more than read ones: everything read is checked against the signed file list.
+ */
+export class KeptSource implements RangeSource {
+  readonly parts: KeptPart[];
+  constructor(
+    private readonly inner?: RangeSource,
+    parts: KeptPart[] = [],
+  ) {
+    this.parts = [...parts];
+  }
+
+  async read(start: number, end: number): Promise<Uint8Array> {
+    const p = this.parts.find((x) => x.start <= start && end <= x.start + x.bytes.length);
+    if (p) return p.bytes.slice(start - p.start, end - p.start);
+    if (!this.inner) throw new BundleRangeError("Those bytes weren't handed over.", "fetch");
+    const bytes = await this.inner.read(start, end);
+    this.parts.push({ start, bytes });
+    return bytes;
+  }
+
+  /** How many bytes it keeps. */
+  get size(): number {
+    return this.parts.reduce((n, p) => n + p.bytes.length, 0);
+  }
+}
+
 /**
  * A bundle at a URL, read with Range requests. A host that answers 200 (no
  * Range support) is read whole once, and every later read is a slice of
