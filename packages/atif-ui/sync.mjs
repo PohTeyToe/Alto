@@ -3,12 +3,15 @@
 // Copies atif-ui (assistant-ui's ATIF blocks: atif-ui-trace, atif-ui-trace-header, atif-ui-waterfall, and every
 // assistant-ui registry item they depend on) into src/, the way `shadcn add` does: each file as the registry ships it in
 // its radix style, at its path under components/assistant-ui/, with only `@/lib/utils` pointed at src/lib/utils.ts
-// (appos-ui's cn). The items' CSS goes to styles.css, and where it came from to source.json.
+// (appos-ui's cn). The items' CSS goes to styles.css, where it came from to source.json, and their npm dependencies to
+// package.json: each at the range the item names, else the one package.json has, beside appos-ui (what src/lib/utils.ts
+// re-exports); one no item needs any more goes.
 //
 // <registry> is where the items' JSON is: https://r.assistant-ui.com, or a folder of a registry build
 // (apps/registry/dist in an assistant-ui checkout, after `pnpm --filter @assistant-ui/shadcn-registry build`). --commit
 // names the assistant-ui commit that build is of. The script never edits a copied file by hand, so running it again
-// with a newer registry is the whole update; check the diff and the items' npm dependencies (it prints them) after.
+// with a newer registry is the whole update; check the diff and run `pnpm install` after. A new dependency no item gives
+// a range for stops it before it writes anything: add it with `pnpm add --filter atif-ui <name>`, and run it again.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
@@ -49,6 +52,22 @@ while (todo.length) {
   }
 }
 
+const dependencies = [...new Set([...items.values()].flatMap((it) => it.dependencies ?? []))].sort();
+// package.json's dependencies: appos-ui and the items', each at the range the item names, else package.json's own.
+const pkgPath = join(root, "package.json");
+const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
+const had = pkg.dependencies ?? {};
+const ranged = dependencies.map((spec) => {
+  const at = spec.lastIndexOf("@");
+  return at > 0 ? [spec.slice(0, at), spec.slice(at + 1)] : [spec, had[spec]];
+});
+const unranged = ranged.filter(([, range]) => range === undefined).map(([name]) => name);
+if (unranged.length) {
+  process.stderr.write(`package.json has no version of ${unranged.join(", ")}, which no item gives a range for: add each with pnpm add --filter atif-ui <name>, and run this again.\n`);
+  process.exit(1);
+}
+pkg.dependencies = Object.fromEntries([["appos-ui", had["appos-ui"] ?? "workspace:*"], ...ranged].sort(([a], [b]) => a.localeCompare(b)));
+
 rmSync(src, { recursive: true, force: true });
 const files = new Set();
 for (const it of items.values()) {
@@ -80,9 +99,9 @@ writeFileSync(
   `/* atif-ui's CSS, from its registry items (sync.mjs writes this file). An app imports it after appos-ui/styles.css. */\n${css(imports)}\n@source "./src";\n${css(rest)}\n`,
 );
 
-const dependencies = [...new Set([...items.values()].flatMap((it) => it.dependencies ?? []))].sort();
 writeFileSync(
   join(root, "source.json"),
   `${JSON.stringify({ registry: /^https?:\/\//.test(registry) ? registry : "a local registry build", ...(commit && { commit }), synced: new Date().toISOString().slice(0, 10), items: [...items.keys()].sort(), dependencies, files: [...files].sort() }, null, 2)}\n`,
 );
-process.stdout.write(`Copied ${files.size} files of ${items.size} items. Their npm dependencies (package.json must have each): ${dependencies.join(", ")}\n`);
+writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
+process.stdout.write(`Copied ${files.size} files of ${items.size} items. Their npm dependencies, in package.json: ${dependencies.join(", ")}. Run pnpm install.\n`);
