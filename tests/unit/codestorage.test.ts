@@ -329,7 +329,7 @@ describe("imports", () => {
     expect(asText(enc("héllo"))).toBe("héllo");
     expect(asText(new Uint8Array([0x89, 0x50, 0x00, 0x01]))).toBeUndefined();
     expect(asText(new Uint8Array([0xff, 0xfe, 0x41]))).toBeUndefined();
-    expect(lineDiff("a\nb\nc\n", "a\nB\nc\nd\n").map((l) => `${l.kind}:${l.text}`)).toEqual(["hunk:@@ -1,3 +1,4 @@", "same:a", "del:b", "add:B", "same:c", "add:d"]);
+    expect(lineDiff("a\nb\nc\n", "a\nB\nc\nd\n")!.map((l) => `${l.kind}:${l.text}`)).toEqual(["hunk:@@ -1,3 +1,4 @@", "same:a", "del:b", "add:B", "same:c", "add:d"]);
   });
 });
 

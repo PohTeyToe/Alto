@@ -6,7 +6,6 @@
 //     diff is exactly what its agent changed;
 //   - a build run starts from an empty repository, so against that every file is added. Run on a prompt that ran before
 //     (Run again), its base is the last run of the same prompt that finished: what this attempt did differently.
-import { lineDiff, tally, type DiffLine } from "appos-ui/diff";
 import type { File, Run } from "../backend/src/store";
 
 /** The snapshot a run is compared with: another run's files, or the empty repository every build run starts from. */
@@ -27,7 +26,10 @@ export function baseOfQuery(search: string): Base | undefined {
 
 export type Change = "added" | "changed" | "removed" | "same";
 
-/** A file of the run or of its base, and how it changed: its lines' diff when both have its text. */
+/**
+ * A file of the run or of its base, and how it changed. Its line diff isn't here: a page makes that only for a file it
+ * shows (lineDiff), so a run of many files, or a big one, costs nothing until it's opened.
+ */
 export interface Compared {
   path: string;
   change: Change;
@@ -35,11 +37,27 @@ export interface Compared {
   file: File;
   /** The file in the base, when it had one. */
   before?: File;
-  /** Lines added and removed. */
+  /** Lines only the run's version has, and only the base's: a count, not a diff, so lines that moved count as kept. */
   add: number;
   del: number;
-  /** A changed or removed file's diff, when its texts are kept. */
-  diff?: DiffLine[];
+}
+
+/** A text's lines, as a diff counts them: a last newline ends the last line, it doesn't start another. */
+const linesOf = (text: string) => (text ? text.replace(/\n$/, "").split("\n") : []);
+
+/** The lines only `after` has and only `before` has, by count: one pass over each, never a diff. */
+export function lineCounts(before: string, after: string): { add: number; del: number } {
+  const left = new Map<string, number>();
+  for (const l of linesOf(before)) left.set(l, (left.get(l) ?? 0) + 1);
+  let add = 0;
+  for (const l of linesOf(after)) {
+    const n = left.get(l) ?? 0;
+    if (n) left.set(l, n - 1);
+    else add++;
+  }
+  let del = 0;
+  for (const n of left.values()) del += n;
+  return { add, del };
 }
 
 /** The run's files against its base's, every path of either, by path. */
@@ -51,16 +69,13 @@ export function compare(files: readonly File[], base: readonly File[]): Compared
     if (!was) return { path: file.path, change: "added", file, add: file.lines, del: 0 };
     if (file.text !== undefined && was.text !== undefined) {
       if (file.text === was.text) return { path: file.path, change: "same", file, before: was, add: 0, del: 0 };
-      const diff = lineDiff(was.text, file.text);
-      return { path: file.path, change: "changed", file, before: was, ...tally(diff), diff };
+      return { path: file.path, change: "changed", file, before: was, ...lineCounts(was.text, file.text) };
     }
     // A file kept without its text (binary, too large) on either side: changed if anything known of it did.
     const same = file.size === was.size && file.lines === was.lines && file.text === was.text;
     return { path: file.path, change: same ? "same" : "changed", file, before: was, add: same ? 0 : file.lines, del: same ? 0 : was.lines };
   });
-  for (const was of before.values()) {
-    out.push({ path: was.path, change: "removed", file: was, before: was, add: 0, del: was.lines, ...(was.text !== undefined && { diff: lineDiff(was.text, "") }) });
-  }
+  for (const was of before.values()) out.push({ path: was.path, change: "removed", file: was, before: was, add: 0, del: was.lines });
   return out.sort((a, b) => a.path.localeCompare(b.path));
 }
 

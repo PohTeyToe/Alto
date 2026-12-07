@@ -96,7 +96,6 @@ const typedName = (title?: string) => {
 const AUTHOR_KEY = "codestorage:author";
 const SHOW_MAX = 2 * 1024 * 1024;
 const HIGHLIGHT_MAX = 512 * 1024;
-const DIFF_MAX = 1024 * 1024;
 const MARK: Record<Status, string> = { added: "A", modified: "M", deleted: "D" };
 const README = /^readme(\.(md|markdown|mdown|txt|rst))?$/i;
 const isMarkdown = (path: string) => /\.(md|markdown|mdown)$/i.test(path);
@@ -1500,11 +1499,13 @@ async function fileDiff(f: FileChange, commitOid: string): Promise<{ node: React
   if (tooBig) body = hint("Too large to show here.");
   else if ((!f.before && f.status !== "added") || (!f.after && f.status !== "deleted")) body = hint("A submodule.");
   else if (ta === undefined || tb === undefined) body = hint("A binary file.");
-  else if (a.length + b.length > DIFF_MAX) body = hint("Too large to show here.");
   else {
     const lines = lineDiff(ta, tb);
-    ({ add, del } = tally(lines));
-    body = lines.length ? <DiffRows lines={lines} /> : hint("Only the file mode changed.");
+    if (!lines) body = hint("Too large to show here.");
+    else {
+      ({ add, del } = tally(lines));
+      body = lines.length ? <DiffRows lines={lines} /> : hint("Only the file mode changed.");
+    }
   }
   const node = (
     <details key={f.path} open className={cn(BOX, "group")}>

@@ -11,8 +11,12 @@ export interface DiffLine {
   new?: number;
 }
 
-/** A unified diff of two texts, three lines of context. */
-export function lineDiff(before: string, after: string): DiffLine[] {
+/** Past this many characters of the two texts together, a diff takes too long to make on the page: lineDiff makes none. */
+export const DIFF_MAX = 1024 * 1024;
+
+/** A unified diff of two texts, three lines of context; undefined past DIFF_MAX, too large to diff. */
+export function lineDiff(before: string, after: string): DiffLine[] | undefined {
+  if (before.length + after.length > DIFF_MAX) return undefined;
   const out: DiffLine[] = [];
   for (const h of structuredPatch("a", "b", before, after, "", "", { context: 3 }).hunks) {
     out.push({ kind: "hunk", text: `@@ -${h.oldStart},${h.oldLines} +${h.newStart},${h.newLines} @@` });

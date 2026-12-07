@@ -16,7 +16,7 @@ import { backendModules } from "../../cloud/runtime";
 import type { Commands, State } from "../../apps/bakeoff/backend/src/host";
 import type { Detail, File as RunFile, Run } from "../../apps/bakeoff/backend/src/store";
 import { Bakeoff as RunnerFile, Refused, antigravityParser, antigravitySecrets, copyRuns, entriesOf, redactor, sendFiles, sendLog, sendTrace, type Built, type Traced } from "../../apps/bakeoff/runner/runner";
-import { baseOfQuery, compare, defaultBase, totals } from "../../apps/bakeoff/src/compare";
+import { baseOfQuery, compare, defaultBase, lineCounts, totals } from "../../apps/bakeoff/src/compare";
 import { traceDocument } from "../../apps/bakeoff/src/trace";
 import { atifActionKey, atifLineage } from "../../packages/atif-ui/src/atif-ui/atif";
 
@@ -682,7 +682,7 @@ describe("A Bakeoff run against its base", () => {
     expect(baseOfQuery("?side=1&base=3")).toBe(3);
   });
 
-  it("compares the files by path: added, changed with their line diff, removed and unchanged", () => {
+  it("compares the files by path: added, changed, removed and unchanged, counting lines without diffing them", () => {
     const base = [file("a.ts", "one\ntwo\nthree\n"), file("gone.ts", "x\ny\n"), file("same.md", "hi\n"), file("logo.png", undefined, { size: 10 })];
     const files = [file("a.ts", "one\nTWO\nthree\nfour\n"), file("new.ts", "n\n"), file("same.md", "hi\n"), file("logo.png", undefined, { size: 12 })];
     const compared = compare(files, base);
@@ -693,13 +693,13 @@ describe("A Bakeoff run against its base", () => {
       ["new.ts", "added", 2, 0],
       ["same.md", "same", 0, 0],
     ]);
-    const a = compared[0]!;
-    expect(a.diff?.map((l) => `${l.kind}:${l.text}`)).toEqual(["hunk:@@ -1,3 +1,4 @@", "same:one", "del:two", "add:TWO", "same:three", "add:four"]);
-    expect(compared[1]!.diff?.filter((l) => l.kind === "del").map((l) => l.text)).toEqual(["x", "y"]);
-    // A binary file has no diff, only that it changed.
-    expect(compared[2]!.diff).toBeUndefined();
     expect(totals(compared)).toEqual({ added: 1, changed: 2, removed: 1, same: 1, add: 5, del: 5 });
     // Against the empty repository, every file is added whole.
-    expect(compare(files, []).every((c) => c.change === "added" && c.add === c.file.lines && !c.diff)).toBe(true);
+    expect(compare(files, []).every((c) => c.change === "added" && c.add === c.file.lines)).toBe(true);
+    // The counts are lines only one side has: a repeated line counts each time, a moved one not at all, and a last
+    // newline is no line of its own.
+    expect(lineCounts("a\nb\nb\n", "b\na\nc\n")).toEqual({ add: 1, del: 1 });
+    expect(lineCounts("", "a\nb")).toEqual({ add: 2, del: 0 });
+    expect(lineCounts("a\n", "a")).toEqual({ add: 0, del: 0 });
   });
 });
