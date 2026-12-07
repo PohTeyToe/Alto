@@ -1,4 +1,4 @@
-<!-- A copy of assistant-ui/board packages/cli/docs/contract.md at 713311438a71fc819987b6bd3eb97d3fc8b7d28f: change it there, then pnpm sync:board. -->
+<!-- A copy of assistant-ui/board packages/cli/docs/contract.md at 1ccec1e0da21464058e79e266d803248c37693cd: change it there, then pnpm sync:board. -->
 # What the `board` CLI needs from a board actor
 
 It is the one contract for both CLIs that run this code: the Board CLI, and the appOS CLI's Board module (`appos board …`), a copy of `src/` that assistant-ui/appOS takes with its `pnpm sync:board` (`src/edition.ts` says where the two differ). The board app (`apps/board`, its routes listed in `src/actor/handler.ts`) serves this; `board dev-server` runs that same engine on this machine, and the CLI's tests run against it. The shapes are the `board` protocol's (`packages/board-engine/src/nomos/packages/domain/src/protocol/board.ts`, the one copy; the Docs app's build writes its page, `apps/docs/scripts/protocol-page.mjs`): `DocumentResponse`, `BoardDocument`, `Task`, `LogEntry`, `Command`, `CommandResult`, `Refusal`, `Event`, `Presence`, `Conversation`.
@@ -21,7 +21,7 @@ Base: the actor's CLI URL (what "Connect an agent" shows and `board attach <url>
 
 | Route | Answers |
 | --- | --- |
-| `GET document` | `DocumentResponse`: the main `BoardDocument` plus `viewer`, the caller (`board` null before setup), and `turns`: each open task's turn as the board has it (`TaskTurn`), which the CLI prints as it is |
+| `GET document` | `DocumentResponse`: the main `BoardDocument` plus `viewer`, the caller (`board` null before setup), and `turns`: each open task's turn as the board has it (`TaskTurn`), which the CLI prints as it is. A PR step has no turn of its own (no `pr` root since AUI-730): its root is `agent` (a check failing, conflicts, changes requested, approved for the agent to merge, or no reviewer named), `external` on `CI` (checks running or not read yet) or on a reviewer outside the board, or `user` (its reviewer a member, `on` their member id; none: the claimant, approved or handed back to them) |
 | `GET tasks/:key` | `{ task: Task, log: LogEntry[] }`, open or closed; a bare number is this board's key |
 | `GET tasks` | `{ tasks }`: every task, open and completed, a row each by number (`board tasks --all`): `{ key, title, phase, ending?: { kind, reason?, of? }, project?: <its path>, createdAt, updatedAt: <its log's newest entry>, completedAt? }` |
 | `POST commands` with `{ command, args }` (a `Command`) | 200 `CommandResult`; a refusal answers its `status` with the `Refusal` as the body |

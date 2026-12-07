@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/remote.ts at 713311438a71fc819987b6bd3eb97d3fc8b7d28f: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/remote.ts at 1ccec1e0da21464058e79e266d803248c37693cd: change it there, then pnpm sync:board.
 /**
  * A command this CLI doesn't have, run by the board it is for (AUI-437): the board's own commands
  * (apps/board/src/actor/cli.ts) through `POST <board url>/cli { command, args, cwd }`, with this CLI's sign-in for that

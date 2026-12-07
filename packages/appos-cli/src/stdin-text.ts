@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/stdin-text.ts at 713311438a71fc819987b6bd3eb97d3fc8b7d28f: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/stdin-text.ts at 1ccec1e0da21464058e79e266d803248c37693cd: change it there, then pnpm sync:board.
 /**
  * `-` in place of a text is that text read from stdin: `board note KEY - < note.txt`, `board step done KEY 2 --result -`,
  * `board reply KEY -`, `board session say -`. So a long text, or one with quotes, never has to pass through a shell's

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/config.ts at 713311438a71fc819987b6bd3eb97d3fc8b7d28f: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/config.ts at 1ccec1e0da21464058e79e266d803248c37693cd: change it there, then pnpm sync:board.
 /**
  * What the client keeps on this machine, under `~/.config/board` (`BOARD_CONFIG_DIR` moves it); the appOS CLI's under
  * `~/.config/appos` (`APPOS_CONFIG_DIR`, edition.ts), which its first command copies from `~/.config/board`:

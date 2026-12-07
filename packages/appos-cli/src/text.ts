@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/text.ts at 713311438a71fc819987b6bd3eb97d3fc8b7d28f: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/text.ts at 1ccec1e0da21464058e79e266d803248c37693cd: change it there, then pnpm sync:board.
 /** How the CLI prints a board: one line per task, a task with its steps, an event as one short sentence. */
 // ".ts", as in every file here but the tests (node-loads.test.ts): the board app loads this file as it is under Node
 // too (apps/board/src/actor/cli.ts, `board dev-server`); tsc writes ".js" (tsconfig rewriteRelativeImportExtensions).
@@ -162,8 +162,9 @@ function workTurn(task: Task, doc: DocumentResponse, now: number): string {
   if (root?.far) return `waiting on ${root.at.slice(0, root.at.lastIndexOf(":"))}`;
   const step = root ? task.steps[Number(root.at.slice(root.at.lastIndexOf(":") + 1)) - 1] : undefined;
   if (step?.state === "outcome") return "outcome in: the agent handles it";
-  // A person's step says whom (`who`); else the claimant's (a PR handed back, a snooze to confirm).
-  if (root?.kind === "user") return `needs ${memberName(doc, (step?.type.startsWith("user.") ? step.data.who : undefined) ?? task.claimedBy)}`;
+  // A person's step says whom (`who`; a PR's root names the member whose review it is); else the claimant's (a PR approved
+  // or handed back, a snooze to confirm).
+  if (root?.kind === "user") return `needs ${memberName(doc, (step?.type.startsWith("user.") ? step.data.who : step?.type === "pr" ? root.on : undefined) ?? task.claimedBy)}`;
   if (!task.agent) return `needs ${memberName(doc, task.claimedBy)}: no agent`;
   const agent = agentOf(doc, task.agent);
   if (isGone(agent, now)) return `needs ${memberName(doc, task.claimedBy)}: its agent is gone`;
@@ -171,8 +172,6 @@ function workTurn(task: Task, doc: DocumentResponse, now: number): string {
   if (!root || root.kind === "agent") return t.working ? "agent working" : "agent's turn";
   const said = step ? stepText(step) : root.until ? `until ${root.until}` : "";
   switch (root.kind) {
-    case "pr":
-      return `waiting on the PR${root.on === "ci" ? " (its checks)" : root.on ? ` (${root.on === "reviewer" ? "a review" : `${root.on}'s review`})` : ` (${memberName(doc, task.claimedBy)} to merge)`}`;
     case "external":
     case "unreleased":
       return `waiting on ${root.on ?? (root.kind === "external" ? "someone" : "the release")}`;
@@ -277,8 +276,8 @@ export function taskDetail(task: Task, log: LogEntry[], doc: DocumentResponse, n
   if (task.description) lines.push("", task.description);
   if (task.steps.length) lines.push("", "steps:");
   task.steps.forEach((step, index) => {
-    // A PR up to someone's review (--reviewer): whose.
-    const review = step.type === "pr" && step.data.move === "reviewer" ? ` (on ${step.data.who ? memberName(doc, step.data.who) : (step.data.reviewer ?? "a reviewer")}'s review)` : "";
+    // The reviewer a PR names (--reviewer): whose review it is once its checks are green.
+    const review = step.type === "pr" && (step.data.who || step.data.reviewer) ? ` (on ${step.data.who ? memberName(doc, step.data.who) : step.data.reviewer}'s review)` : "";
     const who = step.type.startsWith("user.") ? ` (on ${memberName(doc, step.data.who ?? task.claimedBy)})` : review;
     lines.push(`  ${index + 1}. ${MARK[step.state] ?? step.state} ${step.type}${who}: ${stepText(step)}`);
     const data = step.data as Record<string, unknown>;
@@ -539,6 +538,7 @@ function bosunNext(kind: string, data: Record<string, any>, key: string | undefi
       if (data.case === "silent") return `board run beat ${key} (still at it), or board run end ${key} --result '<where it stands>'`;
       if (data.case === "session") return `launch a sub-agent with "Card: ${key}" in its brief for step ${n}, and end your own run (board run end ${key} --run ${word(data.run, "<run>")} --result '<handed to a sub-agent>')`;
       if (data.case === "moot") return `board step done ${key} ${n} --kind no_longer_actionable --result '<why>', or board step edit ${key} ${n} '<the ask as it stands now>'`;
+      if (data.case === "reviewer") return `board step edit ${key} ${n} --reviewer <member|owner>`;
       return `board show ${key}`;
     case "bosun.unreplied":
       if (!key || key === INBOX) return `board place ${word(data.message, "<message id>")} <KEY> (or --new '<title>'), then board reply <KEY> '<your reply>'`;
