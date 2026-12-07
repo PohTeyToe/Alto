@@ -20,7 +20,9 @@ and a host other than the cloud takes them from the host kit (`pnpm host:kit`, `
 
 - the platform module that wraps an app's class and gives it `env.appos` (`cloud/runtime.ts`);
 - bundle verification (`cloud/deploy.ts`), whose record carries what a host reads of the manifest (`appos.mcp`,
-  `appos.embeddable`);
+  `appos.embeddable`, `appos.network`). The kit's `verifyDeploy` refuses an app whose `appos.network` is `"public"`
+  (`DeployError` `network-public`): only the cloud runs one, behind its Gateway (`cloud/egress.ts`), since a host
+  beside a LAN can't keep it off private addresses. A host enforces a listed `appos.network` itself;
 - schedules (`cloud/schedules.ts`);
 - blob storage (`cloud/blobs.ts`; `fileBlobObjects` for a host that keeps files on its own disk);
 - the auth adapter interface and the single-account provider (`cloud/auth.ts`);

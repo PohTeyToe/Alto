@@ -13,7 +13,8 @@
 // DPoP, and the LiveWorker router) and test helpers (signing bundles), so a host
 // can test against the real client.
 export { didKeyFor, labelForId, parseDid } from "../src/lib/swbn/identity";
-export { DeployError, MAX_BUNDLE_BYTES, releaseLess, releaseOf, verifyDeploy, type Deployed } from "../cloud/deploy";
+import { DeployError, verifyDeploy as verifyCloudDeploy } from "../cloud/deploy";
+export { DeployError, MAX_BUNDLE_BYTES, releaseLess, releaseOf, type Deployed } from "../cloud/deploy";
 export { RESERVED_METHODS, RUNTIME_VERSION, backendModules } from "../cloud/runtime";
 export { CLOUD, ROLES, liveWorkerId, hostLiveWorkerId, isRole, parseLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef, type Claims, type Role } from "../src/lib/live-workers/model";
 export { createLiveWorker, registerLiveWorkerHost, routeLiveWorker, setDefaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type CloudSide } from "../src/lib/live-workers/hosts";
@@ -65,3 +66,20 @@ export { fileBlobObjects } from "./file-blobs";
 
 /** Bumped when the kit's API or wire changes; a host may check it. */
 export const KIT_VERSION = 15;
+
+/**
+ * The cloud's deploy checks, plus one of a host's own: it refuses an app whose backend may reach any public host
+ * (appos.network "public"). Only the cloud runs one: its Gateway (cloud/egress.ts) and Cloudflare's network keep it off
+ * private addresses, and a host beside a LAN can't promise that, since Node resolves a name again after any check.
+ */
+export const verifyDeploy: typeof verifyCloudDeploy = async (...args) => {
+  const result = await verifyCloudDeploy(...args);
+  if (result.record.network === "public") {
+    throw new DeployError(
+      'This app asks to reach any public host (appos.network "public"), which only appOS\'s cloud runs: a host can\'t keep it off the networks around it. Open it in the appOS cloud.',
+      "network-public",
+      422,
+    );
+  }
+  return result;
+};

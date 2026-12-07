@@ -63,7 +63,9 @@ export declare class DeployError extends Error {
 }
 /**
  * The cloud's deploy checks: signatures, appos.did, label, the DID's keys
- * (pinned over `previous`), no downgrade, and the actor module's text.
+ * (pinned over `previous`), no downgrade, and the actor module's text. A host
+ * also refuses an app whose network is "public" (DeployError "network-public"):
+ * only the cloud runs those.
  */
 export declare function verifyDeploy(
   bytes: Uint8Array,
