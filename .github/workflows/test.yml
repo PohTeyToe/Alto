@@ -24,10 +24,17 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # Ten passing runs on Dec 7 took 16 to 25 minutes: unit tests 3-6, the e2e suite 5-9, the cloud suite 6-9 and the
-    # browser install about one. On an eleventh the apt mirror served the browsers' OS packages at 0.5 MB/s, the
-    # install took 6, and at 30 the job was cut off 3 seconds after its last suite passed.
+    # On Dec 7 unit tests took 3-6 minutes, the e2e suite 5-9 and the cloud suite 6-9. Installing the browsers' OS
+    # packages (176 MB from Ubuntu's apt mirror) took about a minute on fifteen of twenty runs and 4 to 25 on five,
+    # which cut two off at this limit after every suite had passed. The image below carries those packages, so the job
+    # takes nothing from apt.
     timeout-minutes: 40
+    # Playwright's own image: Ubuntu 26.04 like ubuntu-latest, with Chromium and WebKit and their OS packages. Its tag
+    # follows @playwright/test in package.json. --user 1001 runs the steps as the runner's user, as before; --ipc=host
+    # gives Chromium the shared memory Playwright's Docker docs ask for.
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-resolute@sha256:f76885029244e5a384243a930ff283cef67d90653978ee27a77dd4cff8882fb4
+      options: --user 1001 --ipc=host
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,11 +61,13 @@ jobs:
         run: pnpm -C packages/appos-cli typecheck
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm -C packages/appos-cli test
-      # WebKit for the iPhone layout tests. The browsers download in about 12 seconds; the rest of this step is apt
-      # installing their OS packages, so caching the browsers would save seconds, not minutes.
+      # WebKit for the iPhone layout tests. The image has both browsers, so this finds them and returns. If
+      # @playwright/test moves ahead of the image's tag, it downloads the new builds (about 12 seconds), and the
+      # limit keeps a slow download from eating the job's time.
       - id: browsers
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: pnpm exec playwright install --with-deps chromium webkit
+        timeout-minutes: 3
+        run: pnpm exec playwright install chromium webkit
       # Starts the dev dashboard (:10031), the sandbox preview (:10032) and a
       # production build of the dashboard (:10091, PWA tests) itself; see
       # playwright.config.ts. Retries absorb timing noise on shared runners.
