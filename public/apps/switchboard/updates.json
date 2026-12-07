@@ -1,0 +1,10 @@
+{
+  "versions": [
+    {
+      "version": "0.0.1",
+      "build": 1,
+      "src": "switchboard-0.0.1-1.swbn",
+      "hash": "7a7853314d58f38c8a8fc59b699c0a8749094bdbcec28ffa8111c049afd1c81e353dcab63a21ead6e470d06e36684de219369f7c40fedfe04283de8605394e02"
+    }
+  ]
+}

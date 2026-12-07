@@ -359,6 +359,25 @@ each file whole, in color (from an empty start, that is the whole diff), its com
 In the App Store. Release: `pnpm bakeoff:publish` (key `~/.config/appos/keys/appos-bakeoff.pem`); commit and push.
 Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/bakeoff/bakeoff.swbn`. Tests: `tests/unit/bakeoff.test.ts`.
 
+## Switchboard
+
+`apps/switchboard` (did:web:appos.assistant-ui.workers.dev:apps:switchboard) is one MCP endpoint for every tool your
+agents use (AUI-721). A file holds your connections: remote MCP servers by URL, each with a key if it needs one. Any
+agent that signs in at the file's address plus `/mcp` (appOS's OAuth, docs/oauth.md) sees every connection's tools as
+`<connection>.<tool>`, and every call lands in the file's log and raises `called`.
+
+- **The file** (`backend/`): connections, their keys, each one's tool list and the log live in its SQLite
+  (`store.ts`). A key never reaches the page's state, a tool list or the log; it goes only as `Authorization: Bearer`
+  to its own connection, with redirects refused. The owner adds, changes and removes connections; owner and editors
+  call tools; viewers read.
+- **Connections** (`upstream.ts`): every kind answers `tools()` and `call()`. v1 has remote MCP servers, reached from
+  the cloud through the Gateway (`appos.network: "public"`, cloud/egress.ts). A runner, for tools the cloud can't
+  reach, is the next kind behind the same two calls.
+
+In the App Store. Release: `pnpm switchboard:publish` (key `~/.config/appos/keys/appos-switchboard.pem`); commit and
+push. Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/switchboard/switchboard.swbn`. Tests:
+`tests/unit/switchboard.test.ts`.
+
 ## CodeStorage
 
 `apps/codestorage` (did:web:appos.assistant-ui.workers.dev:apps:codestorage,

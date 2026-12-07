@@ -47,6 +47,8 @@
     "prsummary:dev": "vite -c apps/prsummary/vite.config.ts",
     "prsummary:publish": "node scripts/app-publish.mjs prsummary",
     "baseline:dev": "vite -c apps/baseline/vite.config.ts",
+    "switchboard:dev": "vite -c apps/switchboard/vite.config.ts",
+    "switchboard:publish": "node scripts/app-publish.mjs switchboard",
     "bakeoff:dev": "vite -c apps/bakeoff/vite.config.ts",
     "bakeoff:publish": "node scripts/app-publish.mjs bakeoff",
     "bakeoff:runner": "vite build -c apps/bakeoff/runner/vite.config.ts",
