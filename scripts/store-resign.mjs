@@ -7,8 +7,10 @@
 //
 //   pnpm store:resign [<app> …]
 //
-// Each app is signed with the key its publish script uses (~/.config/appos/keys/; appos resign refuses any other).
-// An app whose key isn't on this machine is skipped. Commit and push; CI deploys it.
+// Each app is signed with the key its publish script uses (appos resign refuses any other): a file in
+// ~/.config/appos/keys/, or for Board the nomOS secret APPOS_BOARD_KEY, read as board's apps/board/scripts/publish.mjs
+// reads it (from the environment under `nomos secret run`, else `nomos secret get`), kept in memory and handed to the
+// signer on its stdin. An app whose key isn't on this machine is skipped, with why. Commit and push; CI deploys it.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -18,6 +20,27 @@ const repo = resolve(import.meta.dirname, "..");
 const KEYS = join(homedir(), ".config/appos/keys");
 /** Apps whose publish script names another key than appos-<app>.pem (docs-publish.mjs, riff-publish.mjs; Draw's). */
 const KEY_OF = { docs: "simonfarshid-docs.pem", draw: "simonfarshid-draw.pem", riff: "riff.pem" };
+/** Apps whose key is a nomOS secret, not a file (board's apps/board/scripts/publish.mjs: its did:web key). */
+const SECRET_OF = { board: "APPOS_BOARD_KEY" };
+
+/** A nomOS secret's PEM, in memory only and never printed; undefined, with why, when it can't be read here. */
+function secretKey(name) {
+  const fromEnv = process.env[name];
+  delete process.env[name];
+  let pem = fromEnv;
+  if (pem === undefined) {
+    try {
+      pem = execFileSync("nomos", ["secret", "get", name, "--reveal", "--reason", "Sign an App Store build again with its file list (appOS scripts/store-resign.mjs)"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "inherit"],
+      });
+    } catch (e) {
+      return { why: e.code === "ENOENT" ? "there is no nomos CLI here" : `nomos secret get exited ${e.status}` };
+    }
+  }
+  if (!/-----BEGIN PRIVATE KEY-----/.test(pem)) return { why: "it isn't a PEM private key" };
+  return { pem: pem.endsWith("\n") ? pem : `${pem}\n` };
+}
 
 const only = process.argv.slice(2);
 const catalog = JSON.parse(readFileSync(join(repo, "public/apps/catalog.json"), "utf8")).apps;
@@ -25,8 +48,9 @@ let failed = false;
 for (const app of catalog) {
   const name = app.bundle.split("/")[0];
   if (only.length && !only.includes(name)) continue;
-  const key = join(KEYS, KEY_OF[name] ?? `appos-${name}.pem`);
-  if (!existsSync(key)) {
+  const secret = SECRET_OF[name];
+  const key = secret ? "/dev/stdin" : join(KEYS, KEY_OF[name] ?? `appos-${name}.pem`);
+  if (!secret && !existsSync(key)) {
     console.log(`${name}: no key here (${key}); skipped.`);
     continue;
   }
@@ -40,9 +64,22 @@ for (const app of catalog) {
   const build = join(dirname(feedFile), newest.src);
   const alias = join(repo, "public/apps", app.bundle);
   const same = existsSync(alias) && alias !== build && readFileSync(alias).equals(readFileSync(build));
+  let pem;
+  if (secret) {
+    const got = secretKey(secret);
+    if (!got.pem) {
+      console.log(`${name}: skipped. Its key is the nomOS secret ${secret}, and ${got.why}.`);
+      continue;
+    }
+    pem = got.pem;
+  }
   try {
     for (const file of same ? [build, alias] : [build]) {
-      execFileSync(process.execPath, [join(repo, "scripts/appos.mjs"), "resign", file, "--key", key], { cwd: repo, stdio: "inherit" });
+      execFileSync(process.execPath, [join(repo, "scripts/appos.mjs"), "resign", file, "--key", key], {
+        cwd: repo,
+        input: pem,
+        stdio: [pem === undefined ? "inherit" : "pipe", "inherit", "inherit"],
+      });
     }
   } catch {
     failed = true;
