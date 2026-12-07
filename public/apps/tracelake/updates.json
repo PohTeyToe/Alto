@@ -1,6 +1,12 @@
 {
   "versions": [
     {
+      "version": "0.0.5",
+      "build": 5,
+      "src": "tracelake-0.0.5-5.swbn",
+      "hash": "91bd18a7185e2d501d08df3c5d67d44620b8b9720bc4ce21a2eaba7428c18a56ef7ad2a32d61bc6e46420ca0ee4529657d8bc709d7ccea4426c16526485ae51a"
+    },
+    {
       "version": "0.0.4",
       "build": 4,
       "src": "tracelake-0.0.4-4.swbn",
