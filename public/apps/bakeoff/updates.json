@@ -1,0 +1,10 @@
+{
+  "versions": [
+    {
+      "version": "0.0.1",
+      "build": 1,
+      "src": "bakeoff-0.0.1-1.swbn",
+      "hash": "0f1951f73e840f72802bcba52a491cde09918d6da3b9ba1cf766530f424d4bd10898ae694fc322f7b308ae0a82a7295a42d74472cecf5f05fddc4dcc33b80992"
+    }
+  ]
+}
