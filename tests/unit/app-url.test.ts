@@ -1,7 +1,7 @@
 // An open file's URL carries the page its app is on (src/lib/app-url.ts): the page's path goes into the shell's URL,
 // and a URL gives the same path back for the launch (a reload, a copied link). Both ways the path is untrusted.
 import { describe, expect, it } from "vitest";
-import { appPathIn, appUrl, cleanAppPath, MAX_APP_PATH, withParam } from "../../src/lib/app-url";
+import { appPathIn, appUrl, cleanAppPath, withParam } from "../../src/lib/app-url";
 
 /** The app's page as the shell's URL gives it back: what a reload or a copied link launches on. */
 const restored = (url: string) => {
@@ -43,40 +43,23 @@ describe("an app's page in the shell's URL", () => {
 });
 
 describe("the path an app reports, or a URL names", () => {
+  // The check itself is the sandbox's (sandbox/src/app-path.ts, tests/unit/app-path.test.ts); here, that the shell's
+  // URL goes through it both ways.
   it("is a path on the app's own origin, or nothing", () => {
-    for (const bad of ["//evil.example/x", "/\\evil.example/x", "/\\/evil.example", "https://evil.example/", "javascript:alert(1)", "runs/3", "", "?a", "#a"]) {
+    for (const bad of ["//evil.example/x", "/\\evil.example/x", "https://evil.example/", "javascript:alert(1)", "/__appos/boot.html", `/${"a".repeat(2048)}`]) {
       expect(cleanAppPath(bad), bad).toBeUndefined();
     }
-    for (const bad of [undefined, null, 3, {}, ["/a"]]) expect(cleanAppPath(bad)).toBeUndefined();
+    expect(cleanAppPath("/a/../b c")).toBe("/b%20c");
     expect(restored("/apps/g1//evil.example/x")).toBeUndefined();
-    expect(restored("/apps/g1/%2F%2Fevil.example")).toBe("/%2F%2Fevil.example");
-  });
-
-  it("is normalized and encoded as a browser would", () => {
-    expect(cleanAppPath("/a/../../b")).toBe("/b");
-    expect(cleanAppPath("/a/%2e%2e/b")).toBe("/b");
-    expect(cleanAppPath("/a b/<c>\"")).toBe("/a%20b/%3Cc%3E%22");
-    expect(cleanAppPath("/a?x=<y>")).toBe("/a?x=%3Cy%3E");
-    expect(restored("/apps/g1/../../settings")).toBe(undefined);
-  });
-
-  it("never the sandbox's own paths", () => {
-    expect(cleanAppPath("/__appos/boot.html")).toBeUndefined();
-    expect(cleanAppPath("/x/../__appos/sw.js")).toBeUndefined();
     expect(restored("/apps/g1/__appos/boot.html")).toBeUndefined();
+    expect(restored("/apps/g1/%2F%2Fevil.example")).toBe("/%2F%2Fevil.example");
+    expect(restored("/apps/g1/../../settings")).toBeUndefined();
   });
 
   it("drops appOS's launch fragments, which can hold a link's key", () => {
     expect(cleanAppPath("/#appos-actor=lw_1&k=secretsecretsecret")).toBe("/");
     expect(cleanAppPath("/runs?a=1#appos-data=abc")).toBe("/runs?a=1");
     expect(cleanAppPath("/runs#apposx")).toBe("/runs#apposx");
-  });
-
-  it("has a size limit", () => {
-    const long = `/${"a".repeat(MAX_APP_PATH - 1)}`;
-    expect(cleanAppPath(long)).toBe(long);
-    expect(cleanAppPath(`${long}a`)).toBeUndefined();
-    // Encoding that grows it past the limit counts too.
-    expect(cleanAppPath(`/${"<".repeat(MAX_APP_PATH - 1)}`)).toBeUndefined();
+    expect(restored("/apps/g1/runs#appos-actor=lw_1&k=secretsecretsecret")).toBe("/runs");
   });
 });

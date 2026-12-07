@@ -3,32 +3,22 @@
 // "Your page's URL"). The app's root is the file's own URL, /apps/<id>, which also means "the file, on whatever page it
 // shows". The query is the app's, except `side`, the shell's own (src/lib/windows.ts). Pure.
 //
-// The path comes from the app's page (appos:location) or from a URL anyone can write, so both ways it is checked here:
-// a path on the app's own origin, parsed and percent-encoded, and short enough.
-
-/** The longest app path the shell's URL carries; a longer one leaves the URL naming the file alone. */
-export const MAX_APP_PATH = 2048;
+// The path comes from the app's page (appos:location) or from a URL anyone can write, so both ways it goes through the
+// sandbox's one check (sandbox/src/app-path.ts), and appOS's own launch fragments stay out of the address bar.
+import { appPath } from "../../sandbox/src/app-path";
 
 const BASE = "https://app.invalid";
-/** The sandbox's own paths (sandbox/src/config.ts, RESERVED_PREFIX): never an app's page. */
-const RESERVED = "/__appos/";
 
 /**
- * A path on the app's own origin ("/a?b#c"), normalized as a browser would ("/a/../b" is "/b", spaces encoded), or
- * undefined: not a string, not a path ("//host", "/\host", a URL, javascript:), the sandbox's own, or too long.
- * appOS's own launch fragments (#appos-data, #appos-actor with a link's key) are dropped, never shown.
+ * A path on the app's own origin ("/a?b#c") as appPath takes it (parsed, normalized, percent-encoded, at most 2,048
+ * characters, never /__appos/), without appOS's own launch fragments (#appos-data, #appos-actor with a link's key);
+ * undefined for anything appPath refuses.
  */
 export function cleanAppPath(raw: unknown): string | undefined {
-  if (typeof raw !== "string" || !raw.startsWith("/") || raw.length > MAX_APP_PATH) return undefined;
-  let url: URL;
-  try {
-    url = new URL(raw, BASE);
-  } catch {
-    return undefined;
-  }
-  if (url.origin !== BASE || url.pathname.startsWith(RESERVED)) return undefined;
-  const path = url.pathname + url.search + (url.hash.startsWith("#appos-") ? "" : url.hash);
-  return path.length <= MAX_APP_PATH ? path : undefined;
+  const path = appPath(raw);
+  if (path === undefined) return undefined;
+  const at = path.indexOf("#");
+  return at >= 0 && path.startsWith("#appos-", at) ? path.slice(0, at) : path;
 }
 
 /** `search` with the shell's param `name` set to `value` (undefined: dropped), every other param kept as it was. */
