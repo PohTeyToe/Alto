@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/codex.ts at 1cb15581358ab4aabd6c4ab7ef5a2cb759c10d85: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/codex.ts at a872824c13a92e3083041f76f5e49be9ef044084: change it there, then pnpm sync:board.
 /**
  * `board install codex`: the board plugin in Codex, on and with its hooks trusted, in one command that needs no screen.
  * Codex runs a plugin's hooks only once a person trusts them, and the only place to do that is `/hooks` in its TUI, so a

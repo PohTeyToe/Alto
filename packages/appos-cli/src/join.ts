@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/join.ts at 1cb15581358ab4aabd6c4ab7ef5a2cb759c10d85: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/join.ts at a872824c13a92e3083041f76f5e49be9ef044084: change it there, then pnpm sync:board.
 /**
  * A session with the board plugin is dormant until it joins (AUI-489; Simon: "install the plugin but have sessions be
  * dormant unless some sort of activation command runs"). With the plugin on for every session (scripts/install.sh turns
@@ -11,9 +11,12 @@
  *   --monitor` and starts the plugin's monitor): `joined/<session>.json` in the CLI's own config directory, keyed by
  *   the harness's session id;
  * - it registers on a board at all (hooks.ts register: `board codex`, `board agent register`), which marks it the same;
- * - or it joins by itself (autoJoin): started by `board agent` (BOARD_LAUNCH), a named agent by its environment
- *   (BOARD_AGENT, as nom), or started in a folder a standing agent registered (`named.json`);
+ * - or it joins by itself (autoJoin): started by `board agent` (BOARD_LAUNCH), told so by its environment
+ *   (BOARD_JOIN=on, as nom), or started in a folder a standing agent registered (`named.json`);
  * - and a session registered here already (its state, from before this rule) stays as it was.
+ *
+ * BOARD_AGENT says only whose identity the session's commands act as, never that it joins (AUI-767): a session agent
+ * harness-launcher runs answers in its one session under its own name, and must not join every attached board.
  *
  * `plugins/<session>.json`: that the board plugin's hooks run in the session (its SessionStart says so, joined or not),
  * the harness, and when the plugin's monitor starts (its monitors.json `when`), as the session loaded it at its start.
@@ -53,20 +56,21 @@ const pluginFile = (session: string) => join(configDir(), "plugins", `${safe(ses
 
 /**
  * A session the Board CLI runs, which the appOS CLI leaves alone so no session registers twice or runs two streams: a
- * named agent's (BOARD_AGENT, or a folder a standing agent registered in), which stays on the Board CLI until named
+ * named agent's (BOARD_AGENT or BOARD_JOIN=on, or a folder a standing agent registered in), which stays on the Board CLI until named
  * agents come to appos (appOS docs/appos-cli.md, section 4), and one the Board CLI's `board agent` started (BOARD_LAUNCH
  * without APPOS_LAUNCH, which `appos agent` sets beside it, agent.ts).
  */
-export const boardCliSession = (env: NodeJS.ProcessEnv, cwd: string) => !!env.BOARD_AGENT || (!!env.BOARD_LAUNCH && env.APPOS_LAUNCH !== "1") || !!namedFor(cwd);
+export const boardCliSession = (env: NodeJS.ProcessEnv, cwd: string) => !!env.BOARD_AGENT || env.BOARD_JOIN === "on" || (!!env.BOARD_LAUNCH && env.APPOS_LAUNCH !== "1") || !!namedFor(cwd);
 
 /**
- * Why a session joins by itself, with no `board connect`: `board agent` started it, BOARD_AGENT names it, or its
- * folder's standing agent. The appOS CLI's: every session ("appos"), but a Board CLI session's.
+ * Why a session joins by itself, with no `board connect`: `board agent` started it, its environment says to (BOARD_JOIN=on,
+ * as nom's always-on session; BOARD_AGENT alone names whose it is and doesn't), or its folder's standing agent. The appOS
+ * CLI's: every session ("appos"), but a Board CLI session's.
  */
-export function autoJoin(env: NodeJS.ProcessEnv, cwd: string): "appos" | "launch" | "agent" | "folder" | undefined {
+export function autoJoin(env: NodeJS.ProcessEnv, cwd: string): "appos" | "launch" | "env" | "folder" | undefined {
   if (appos()) return boardCliSession(env, cwd) ? undefined : "appos";
   if (env.BOARD_LAUNCH) return "launch";
-  if (env.BOARD_AGENT) return "agent";
+  if (env.BOARD_JOIN === "on") return "env";
   if (namedFor(cwd)) return "folder";
   return undefined;
 }
@@ -79,7 +83,7 @@ export const dropJoined = (session: string) => rmSync(joinedFile(session), { for
  * Whether the session is on the board (undefined: dormant), and why: it joined (`board connect`, the skill, a
  * registration), it joins by itself (autoJoin), or it registered here already and hasn't said goodbye.
  */
-export function joinedOf(session: string, env: NodeJS.ProcessEnv, cwd: string): "joined" | "appos" | "launch" | "agent" | "folder" | "registered" | undefined {
+export function joinedOf(session: string, env: NodeJS.ProcessEnv, cwd: string): "joined" | "appos" | "launch" | "env" | "folder" | "registered" | undefined {
   if (appos() && boardCliSession(env, cwd)) return undefined;
   try {
     statSync(joinedFile(session));
