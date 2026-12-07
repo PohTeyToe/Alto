@@ -828,7 +828,8 @@ function Bakeoff({ worker }: { worker: LiveWorker }) {
 
 /**
  * Before the file's state comes: that it's on its way, or why it can't come, and Try again. A stream that stopped says
- * only its HTTP status, so the file's own answer (_info) says why: deleted, not shared with you, its host away.
+ * only its HTTP status, so the file's own answer (_info) says why: deleted, not shared with you, its host away. A stop
+ * is reported to appOS (appos.reportError) with the words shown.
  */
 function Waiting({ client, worker }: { client: Client; worker: LiveWorker }) {
   const connection = client.connection;
@@ -838,9 +839,13 @@ function Waiting({ client, worker }: { client: Client; worker: LiveWorker }) {
     setWhy(undefined);
     if (!stopped) return;
     let live = true;
+    const stream = connection.message;
     worker.info().then(
-      () => {},
-      (e: unknown) => live && setWhy(errorText(e)),
+      () => appos.reportError("runs-didnt-load", stream),
+      (e: unknown) => {
+        appos.reportError("runs-didnt-load", e);
+        if (live) setWhy(errorText(e));
+      },
     );
     return () => {
       live = false;
@@ -900,6 +905,7 @@ async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
   try {
     return { worker: await appos.liveWorkers.open(id) };
   } catch (e) {
+    appos.reportError("file-didnt-open", e);
     return { problem: errorText(e) };
   }
 }

@@ -1,5 +1,5 @@
-// appos-client's optional shell additions: appos.setBadge(count) (appos:badge, no reply)
-// and appos.markSpace() (the hello's markSpace, 0 when absent).
+// appos-client's optional shell additions: appos.setBadge(count) (appos:badge, no reply),
+// appos.reportError(code, error) (appos:error-report, no reply) and appos.markSpace() (the hello's markSpace, 0 when absent).
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const SHELL = "http://localhost:10031";
@@ -43,6 +43,28 @@ async function load(frame: ReturnType<typeof fakeFrame>) {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.resetModules();
+});
+
+describe("appos.reportError", () => {
+  it("sends the shell an appos:error-report as the sandbox's are: code, the error's words, the page's path", async () => {
+    const frame = fakeFrame(undefined);
+    const appos = await load(frame);
+    expect(appos.reportError("runs-didnt-load", new TypeError("HTTP 403"))).toBeUndefined();
+    appos.reportError("file-didnt-open", "Not shared with you.");
+    appos.reportError("no-words");
+    expect(frame.posted).toEqual([
+      { data: { type: "appos:error-report", report: { code: "runs-didnt-load", message: "TypeError: HTTP 403", route: "/" } }, origin: SHELL },
+      { data: { type: "appos:error-report", report: { code: "file-didnt-open", message: "Not shared with you.", route: "/" } }, origin: SHELL },
+      { data: { type: "appos:error-report", report: { code: "no-words", message: "", route: "/" } }, origin: SHELL },
+    ]);
+  });
+
+  it("does nothing outside a shell", async () => {
+    const frame = fakeFrame(undefined, { top: true });
+    const appos = await load(frame);
+    appos.reportError("x", "y");
+    expect(frame.posted).toEqual([]);
+  });
 });
 
 describe("appos.setBadge", () => {
