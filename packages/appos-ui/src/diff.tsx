@@ -11,14 +11,22 @@ export interface DiffLine {
   new?: number;
 }
 
-/** Past this many characters of the two texts together, a diff takes too long to make on the page: lineDiff makes none. */
+/** Past this many characters of the two texts together, lineDiff doesn't try: the cheap check before DIFF_MS. */
 export const DIFF_MAX = 1024 * 1024;
 
-/** A unified diff of two texts, three lines of context; undefined past DIFF_MAX, too large to diff. */
+/**
+ * How long lineDiff may work before it gives up, in milliseconds. Size alone doesn't bound it: diffing takes time in
+ * lines times differences, so two 334 KB lockfiles that differ on every line took 21 s, and froze the page.
+ */
+const DIFF_MS = 200;
+
+/** A unified diff of two texts, three lines of context; undefined past DIFF_MAX or DIFF_MS, too large to diff. */
 export function lineDiff(before: string, after: string): DiffLine[] | undefined {
   if (before.length + after.length > DIFF_MAX) return undefined;
+  const patch = structuredPatch("a", "b", before, after, "", "", { context: 3, timeout: DIFF_MS });
+  if (!patch) return undefined;
   const out: DiffLine[] = [];
-  for (const h of structuredPatch("a", "b", before, after, "", "", { context: 3 }).hunks) {
+  for (const h of patch.hunks) {
     out.push({ kind: "hunk", text: `@@ -${h.oldStart},${h.oldLines} +${h.newStart},${h.newLines} @@` });
     let o = h.oldStart;
     let n = h.newStart;

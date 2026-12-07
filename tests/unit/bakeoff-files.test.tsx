@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // A Bakeoff run's Files tab against its base (apps/bakeoff/src/files.tsx, AUI-764): a run with no files yet says why,
 // never a base's files as removed; and a file's line diff is made only when its box is open, once, and not past
-// appos-ui/diff's DIFF_MAX.
+// appos-ui/diff's DIFF_MAX or its time limit.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -86,5 +86,22 @@ describe("A Bakeoff run's files against its base", () => {
     expect(diffs).toHaveLength(3);
     expect(diffs[2]![0]).toBe(before[1]!.text);
     expect(lineDiff(huge, "y")).toBeUndefined();
+  });
+
+  it("gives up quickly on a file under DIFF_MAX that differs on every line, and says it's too large", async () => {
+    // Two 300 KB lockfiles of different runs: diffing them in full took 23 s, though they pass the size check.
+    const lock = (v: string) => Array.from({ length: 15_000 }, (_, i) => `  dep-${i}@${v}.${i}.0:`).join("\n");
+    const before = lock("1");
+    const after = lock("2");
+    expect(before.length).toBeGreaterThan(290_000);
+    expect(before.length + after.length).toBeLessThan(DIFF_MAX);
+    await show(run("done"), [file("pnpm-lock.yaml", after)], [file("pnpm-lock.yaml", before)]);
+    const t = performance.now();
+    await act(async () => (box("pnpm-lock.yaml").querySelector("button") as HTMLButtonElement).click());
+    expect(performance.now() - t).toBeLessThan(1000);
+    expect(diffs).toHaveLength(1);
+    expect(box("pnpm-lock.yaml").textContent).toContain("Too large to diff here.");
+    await act(async () => (box("pnpm-lock.yaml").querySelector("p button") as HTMLButtonElement).click());
+    expect(box("pnpm-lock.yaml").textContent).toContain("dep-14999@2.14999.0:");
   });
 });
