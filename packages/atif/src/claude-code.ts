@@ -14,7 +14,8 @@
 //   assistant   one Anthropic API message, written as several lines, one per content block, each repeating the same
 //               message.id and the usage so far: they fold into one agent step (the draft's R7), whose metrics are the
 //               last line's (snapshot-replaced, never summed). thinking keeps its signature; tool_use opens an action.
-//   user        a prompt (a user step; isMeta lines, which Claude Code writes itself, a system step), or tool_result
+//   user        a prompt (a user step; isMeta lines and promptSource "system" ones, which Claude Code writes itself, such
+//               as a background task's <task-notification>, a system step), or tool_result
 //               blocks: each one's output, error and end time go onto the action it answers (R2), with a persisted
 //               output's whole text from tool-results/ when the bundle has it. A sub-agent's result names its agent,
 //               which becomes the action's canonical.subagent.trajectory_id.
@@ -432,7 +433,7 @@ function trajectoryOf(path: string, text: string, files: ReadonlyMap<string, str
         } else push({ step_id: 0, source: "system", ...(at && { start_time: at, end_time: at }), compaction: { boundary: "replace", summary: text } }, r.n);
         continue;
       }
-      push({ step_id: 0, source: o.isMeta === true ? "system" : "user", ...(at && { start_time: at, end_time: at }), content: rest as ContentPart[] }, r.n);
+      push({ step_id: 0, source: o.isMeta === true || o.promptSource === "system" ? "system" : "user", ...(at && { start_time: at, end_time: at }), content: rest as ContentPart[] }, r.n);
       continue;
     }
 

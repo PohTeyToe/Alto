@@ -146,6 +146,17 @@ describe("Claude Code to ATIF", () => {
     expect(main.steps[1]!.extensions?.[NAMESPACE]).toEqual({ lines: [3, 8] });
   });
 
+  it("makes what Claude Code writes in the person's place a system step: a background task's notification, a channel's message", () => {
+    const log = jsonl([
+      user("u1", null, 0, "Fix the bug", { promptSource: "typed", origin: { kind: "human" } }),
+      user("n1", "u1", 1, "<task-notification>\n<task-id>abc</task-id>\n</task-notification>", { promptSource: "system", origin: { kind: "task-notification" } }),
+      user("c1", "n1", 2, "<channel>a board event</channel>", { promptSource: "system", origin: { kind: "channel" }, isMeta: true }),
+      user("q1", "c1", 3, "And the docs", { promptSource: "queued", origin: { kind: "human" } }),
+    ]);
+    const steps = claudeCode.convert(new Map([[`${P}/${S}.jsonl`, log]])).trajectories[0]!.steps;
+    expect(steps.map((s) => s.source)).toEqual(["user", "system", "system", "user"]);
+  });
+
   it("converts what it is given: a sub-agent alone, or a session without its sub-agent's log", () => {
     const files = claudeSession();
     const alone = claudeCode.convert(new Map([...files].filter(([p]) => p.includes("/subagents/"))));
