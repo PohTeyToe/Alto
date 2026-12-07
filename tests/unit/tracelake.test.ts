@@ -140,6 +140,20 @@ describe("Claude Code to ATIF", () => {
     expect(doc.sessions![0]!.session).toMatchObject({ title: "Bug fix", final_metrics: { total_output_tokens: 129, total_cost_usd: 0.42 } });
   });
 
+  it("counts the lines a file write adds and deletes: a Write's whole text, an edit's less what it keeps at either end", () => {
+    const edits = jsonl([
+      user("u1", null, 0, "Edit"),
+      assistant("a1", "u1", 1, "m1", [
+        { type: "tool_use", id: "w", name: "Write", input: { file_path: "/p/a.ts", content: "one\ntwo\nthree\n" } },
+        { type: "tool_use", id: "e", name: "Edit", input: { file_path: "/p/a.ts", old_string: "one\ntwo\nthree", new_string: "one\n2\n2b\nthree" } },
+        { type: "tool_use", id: "m", name: "MultiEdit", input: { file_path: "/p/a.ts", edits: [{ old_string: "a", new_string: "b" }, { old_string: "x\ny", new_string: "" }] } },
+      ], 5, { stop: "tool_use" }),
+    ]);
+    const a = actionsOf(claudeCode.convert(new Map([[`${P}/${S}.jsonl`, edits]])), S);
+    const counts = (id: string) => [a.get(id)!.canonical!.file_write!.lines_added, a.get(id)!.canonical!.file_write!.lines_deleted];
+    expect([counts("w"), counts("e"), counts("m")]).toEqual([[3, 0], [2, 1], [1, 3]]);
+  });
+
   it("titles the session, names its model once, and says where each step came from in the raw file", () => {
     expect(main.trajectory).toMatchObject({ title: "Bug fix", agent: { name: "claude-code", version: "2.0.0", model: { name: "claude-test-1", provider: "anthropic" } }, environments: [{ cwd: "/Users/test/proj", vcs: { system: "git", branch: "main" } }] });
     expect(main.steps.every((s) => !s.model)).toBe(true);

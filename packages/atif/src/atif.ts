@@ -136,7 +136,7 @@ export interface CanonicalAction {
   subagent?: { trajectory_id?: string; agent_name?: string; prompt?: string };
   shell_command?: { command: string; cwd?: string; exit_code?: number; timeout_sec?: number; task_id?: string };
   file_read?: { path: string; line_start?: number; line_end?: number };
-  file_write?: { path: string; operation?: "create" | "edit" | "append" };
+  file_write?: { path: string; operation?: "create" | "edit" | "append"; lines_added?: number; lines_deleted?: number };
   file_search?: { query: string; directory?: string };
   file_list?: { directory: string; glob_pattern?: string };
   search?: { query: string; source?: string };

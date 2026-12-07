@@ -146,6 +146,18 @@ function partsOf(content: unknown): OutputContentPart[] {
 
 const STOP: Record<string, string> = { end_turn: "completed", tool_use: "tools", max_tokens: "max_tokens", stop_sequence: "completed", refusal: "refused", pause_turn: "tools", model_context_window_exceeded: "context_limit" };
 
+/** The lines an edit adds and deletes: its old and new text, less the lines they share at either end. */
+function changed(before = "", after = ""): [added: number, deleted: number] {
+  const lines = (text: string) => (text ? text.replace(/\n$/, "").split("\n") : []);
+  const a = lines(before);
+  const b = lines(after);
+  let head = 0;
+  while (head < a.length && head < b.length && a[head] === b[head]) head++;
+  let tail = 0;
+  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
+  return [b.length - head - tail, a.length - head - tail];
+}
+
 /** A tool call's canonical overlay (the draft's Supplemental 0004-A), for the tools Claude Code ships. */
 function canonicalOf(name: string, input: Json, cwd: string | undefined): { canonical?: CanonicalAction; executor: Action["executor"] } {
   const s = (k: string) => str(input[k]);
@@ -171,7 +183,10 @@ function canonicalOf(name: string, input: Json, cwd: string | undefined): { cano
     case "NotebookEdit": {
       const path = s("file_path") ?? s("notebook_path");
       if (!path) break;
-      return { canonical: { type: "file_write", file_write: { path, operation: name === "Write" ? "create" : "edit" } }, executor: "environment" };
+      const edits = name === "Write" ? [{ old_string: "", new_string: s("content") }] : name === "MultiEdit" ? (Array.isArray(input.edits) ? input.edits : []) : [input];
+      const [added, deleted] = edits.map((e) => changed(str((e as Json)?.old_string), str((e as Json)?.new_string))).reduce((n, [a, d]) => [n[0] + a, n[1] + d], [0, 0]);
+      const counted = name !== "NotebookEdit" && edits.every((e) => str((e as Json)?.new_string) !== undefined);
+      return { canonical: { type: "file_write", file_write: { path, operation: name === "Write" ? "create" : "edit", ...(counted && { lines_added: added, lines_deleted: deleted }) } }, executor: "environment" };
     }
     case "Grep": {
       const query = s("pattern");
