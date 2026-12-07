@@ -200,6 +200,17 @@ export class Notes extends DurableObject {
 - A CLI signs its user in with the device grant on the appOS origin, trades the access token for an app token (`POST /api/cloud/cli/token`), and calls a LiveWorker at `…/api/cloud/cli/app/<DID>/actor/<id>/…`.
 - It is that user: same roles. It can't create or start a LiveWorker, and a browser can't use its token ([Cloud backends](04-cloud.md)).
 
+An app can give people its own command-line tool, with nothing to install but Node:
+
+```js
+const line = await appos.cliLine("tracelake", ["login", address]);
+// mkdir -p ~/.local/bin && curl -fsSL https://…/apps/tracelake/tracelake.mjs -o ~/.local/bin/tracelake && … login '…'
+```
+
+- `appos.cliLine(command, args?)` answers the one line a person pastes into a terminal: it downloads `<command>.mjs` from beside the app's DID document (`did:web:example.com:apps:notes` → `https://example.com/apps/notes/<command>.mjs`) to `~/.local/bin/<command>`, makes it runnable, and runs it with `args`, each quoted for the shell. Running the line again updates the tool.
+- The app publishes that file itself, one module that runs on Node. appOS's own apps list theirs in the manifest's `appos.cli` (`["tracelake"]`), and `pnpm <app>:publish` puts it there.
+- Undefined when the app's DID isn't `did:web`, or `command` isn't a lowercase name (a letter, then letters, digits and `-`, up to 32).
+
 ## Share
 
 ```js
@@ -208,11 +219,16 @@ await appos.liveWorkers.grant(id, appOSId, "editor");
 await appos.liveWorkers.revoke(id, appOSId);
 
 const board = await appos.liveWorkers.launched(); // opened from a link: joined, with its role
+
+await appos.openShare(id); // or appOS's own Share sheet
+const stop = appos.onAccess(({ actor, role }) => role === null && closeFile(actor));
 ```
 
 - `share(id, role)` makes a link that gives `role` (`editor` by default). Each role has its own key.
 - Only the owner grants and revokes. Viewers can share only viewer links.
-- There is no OS prompt. The app draws the sheet.
+- There is no OS prompt. The app draws the sheet, or uses appOS's.
+- `appos.openShare(id)` opens appOS's Share sheet for the LiveWorker, the one Home and the Files app open: who is on it and their roles, and for the owner, inviting people, changing roles and the file's links. It resolves once the sheet shows. Only files in the appOS cloud; any other id is CloudError `bad-request`.
+- `appos.onAccess(fn)` calls `fn({ actor, role })` when appOS finds the person's access to a LiveWorker changed. Today that is one case: a request from this frame found them no longer on it (their role was taken away, or they left on another device), and `role` is `null`. It returns the unsubscribe.
 - No ownership transfer, no link rotation yet.
 
 ## Limits

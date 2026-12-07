@@ -58,6 +58,8 @@ await notes.call("add", "milk");
 const link = await appos.share(id); // others join with it
 ```
 
+- When a call needs the person to do something, the SDK shows its own sheet in the app's frame: sign in to the appOS cloud, "Update to join" a LiveWorker that runs a newer build, or a newer build waiting for the owner's Approve or Deny. `appos.setName(name)` is the app's name in those sheets. Until it is called they use the page's title as it was when the SDK loaded, or "this app".
+
 ## The backend has no URL
 
 `fetch()` never reaches a LiveWorker, whatever URL it gets. A link, a message or another site can't be turned into a call to your app's private backend. LiveWorkers are reached through a handle:
@@ -69,7 +71,9 @@ const res = await backend.fetch(`/actor/${id}/list`); // the class's fetch()
 const ws = await backend.connect(`/actor/${id}/live`);
 ```
 
-`appos.actors` and `cloudTransport()` use the handle for you.
+- `backend` is also `appos.backend`. `appos.liveWorkers` and `cloudTransport()` use it for you.
+- `backend.fetch(path, init?)` takes a path, or a `Request` made from one on the page's own origin, and answers the backend's `Response` as it streams. Another site's URL throws a `TypeError`. `/actors` lists the person's LiveWorkers (`POST /actors/<Class>` makes one), and `/actor/<id>/<path>` reaches one. Request bodies are 1 MB at most (CloudError `too-big`). `init.signal` cancels it.
+- `backend.connect(path, protocols?)` answers a `BackendSocket`, which works like a `WebSocket`: `send`, `close`, and `open`, `message`, `close` and `error` events. Binary messages arrive as `ArrayBuffer`s.
 
 The handle is a channel to appOS, not a network request. appOS adds the app's token and its build, and sends the request on. The app never sees the token.
 

@@ -23,6 +23,7 @@ There is no install step. An app is code; its data is in files. Home shows your 
 - **App info** (an app's menu) lists the app's files: name, where each is stored (this device, the appOS cloud or a host, shared with you or by link), its size when the host reports it (the appOS cloud does), and when you last opened it. Open one, or New.
 - **Open** a share link, or a `.swbn` opened with appOS, and it just runs, in a tab. Its file is on Home from then on.
 - **Drag** a `.swbn` onto appOS to get the app. An unsigned `.wbn` works too: it is signed on this device and becomes an app of your own. From a URL: `/?install=<url-of-bundle>` (the URL must allow cross-origin requests).
+- **From another app**: `await appos.install(bundle)` hands appOS a signed bundle's bytes, an `ArrayBuffer` of up to 32 MB that the call takes over. appOS asks in its own prompt, "Install <name> from <app>?", saying whether the new app can reach the network. Install and open installs it and opens it in a tab, and the call answers `{ name, did }`; Cancel rejects with CloudError `declined`. Unsigned bundles are refused (`unsigned`). The new app is like any other: its own sandbox, its own data. Bakeoff's Play installs an app an agent built this way.
 - **Delete** a file: right-click it, long-press it on a phone, or press Delete on it. One confirm, Cancel first.
   - A file you own on a host is deleted there, for everyone who has access. In the appOS cloud it goes to **Trash** for 30 days (Home → Trash, or Files → the host → Trash: Restore, Delete forever, Empty Trash), then for good. On other hosts it goes now.
   - A file shared with you can't be deleted: **Remove from Home** hides it on this device. Opening it again brings it back.
@@ -155,6 +156,31 @@ await appos.openLiveFile(otherId);          // another of its files, in its tab
 - A cloud file is a LiveWorker someone shared: open it with `appos.liveWorkers.open(file.actor)`. See [LiveWorkers](08-live-workers.md).
 - Deleting an app's last local file erases its origin's storage. Deleting one of several tells the app at its next launch (`onLiveFileRemoved`), since only it knows where that file's data is.
 - An app that lists its own files uses `appos.files.list()` and opens one with `appos.files.open(address)` ([List and Recent](#list-and-recent)). `appos.openLiveFile(id)` opens one by the id `liveFile()` gave it, as App info does. An id that isn't one of the app's files gets `no-file`.
+
+## Files shared by link
+
+An app whose file is one text value in its own format (Markdown, JSON) can share it by link, with no LiveWorker. Markdown's Copy link does.
+
+```js
+const { url, created } = await appos.shareFile(text); // this file, moved to the appOS cloud: its link
+const file = await appos.liveText();                  // undefined while the file isn't shared by link
+const first = await file.loaded();
+file.onChange((text) => show(text));                  // someone else's write
+file.save(next);                                      // replaces the text for everyone
+file.onStatus((s) => showStatus(s.state));            // "connecting", "live" (with peers), "offline", "error"
+```
+
+- `appos.shareFile(data)` moves the file this frame runs, a file on this device, to the appOS cloud as a live file holding `data` (text, at most 512 KB), and answers its link: `https://…/f/<id>#k=<key>`. Already shared, it answers the same link with `created: false`. A LiveWorker's file is refused (`bad-request`): share it with `appos.share`.
+- Anyone with the link opens the file and edits it, with no sign-in. There is no owner, no roles and no read-only link. The key stays in the link's `#` part, so no server sees it. To stop sharing, delete the file.
+- `appos.liveText()` connects to it and answers a `LiveText`: `loaded()`, `data`, `save(text)`, `saving`, `onChange(fn)`, `onStatus(fn)`, `url` and `close()`. appOS holds the connection and the key. Undefined when the file isn't shared by link.
+- A save replaces the text for everyone, and the last one wins: nothing is merged. A save the cloud hasn't confirmed is sent again after a reconnect.
+- 50 people can have one file open. A file nobody opened for 90 days is deleted.
+
+A **file link** carries a small file in the link itself: `/a/<app DID>/<name>#d=<data>`, the data base64url, up to 256 KB of it. Lightbox takes a scene source's URL from one.
+
+- Opening one makes this device's file for `<name>`, or reopens it. `appos.launchData()` hands the app `<data>`, as text in the app's own format, the first time it is called. After that, or when no file link opened the app, it is undefined.
+- Reopening the link reopens the same file, so fill the file only when it is new.
+- The data came from a link: treat it as untrusted input.
 
 ## One app's page in another
 

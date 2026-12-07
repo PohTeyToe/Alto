@@ -24,7 +24,7 @@ pnpm sandbox:deploy
 - It sets CSS `color-scheme` on the iframe element. WebKit maps that onto the app's `prefers-color-scheme`; Chromium doesn't.
 - It sends `{ type: "appos:color-scheme", scheme }` after `appos:ready`, after each `appos:location`, and on every change. The boot page keeps it in sessionStorage for the app's first paint.
 - The sandbox's script at the top of each app page applies it before the app's scripts run: the `dark` class and `color-scheme` on `<html>`, plus `data-appos-color-scheme`. `<html data-appos-theme="manual">` keeps the class and `color-scheme` off.
-- `appos-client`'s `theme`: `get()`, `onChange(fn)`, `autoApply(false)`.
+- `appos.theme` (appos-client also exports it as `theme`): `get()` answers `light` or `dark`, `onChange(fn)` hears each change and returns the unsubscribe, and `autoApply(false)` leaves `<html>` to the app, as `data-appos-theme="manual"` does. Outside a shell it follows the system.
 - The dashboard's own theme is the system's. Embeds pass `colorScheme` (`light`, `dark`, or `system`, the default).
 
 ## Routes, badges, errors and the header

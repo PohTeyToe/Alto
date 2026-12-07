@@ -123,6 +123,21 @@ The update is installed right away, whether the app is open or not. An open app 
 
 An app can also ask for its newest build itself with `appos.checkForUpdate()` (say, when its server says it is too old). appOS checks the app's feed and applies what it lists at once.
 
+## Which build runs
+
+```js
+const { version, build, previousVersion } = await appos.ready();
+appos.version;         // "2.3.1", once ready() resolved
+appos.previousVersion; // "2.3.0 (41)" on the first launch after an update, else undefined
+appos.onUpgrade((from, to) => migrate(from, to));
+```
+
+- `appos.ready()` asks appOS which build this frame runs and answers `{ version, build?, previousVersion? }`. Outside appOS it rejects with CloudError `no-shell`.
+- `appos.version` and `appos.build` are the same, undefined until `ready()` resolved.
+- `appos.previousVersion` is what this origin ran before, only on the first launch after an update: the version, or `version (build)` for an app with builds, so a new build with the same version counts. Undefined on every other launch.
+- The SDK keeps the last one in the app origin's `localStorage` (`appos:version`). Where that is blocked or was cleared, the launch sees no previous version, and `onUpgrade` doesn't run.
+- `appos.onUpgrade(fn)` runs once with `from` and `to`, on that first launch: migrate local data there ([Cloud backends](04-cloud.md#versions)).
+
 ## Settings
 
 Each app has a setting in App info:
