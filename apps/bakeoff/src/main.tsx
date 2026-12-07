@@ -8,10 +8,10 @@
 import "./styles.css";
 import { appos, CloudError, type LiveWorker } from "appos-client";
 import { cloudTransport } from "appos-statewire/client";
-import { Button, PANEL, SEGMENT, SEGMENT_ON, SEGMENTS, Textarea, cn } from "appos-ui";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, PANEL, SEGMENT, SEGMENT_ON, SEGMENTS, cn } from "appos-ui";
 import { highlight } from "appos-ui/highlight";
-import { Bot, ChevronLeft, ChevronRight, Clock, Cpu, FileCode, Folder, Gauge, GitCommitHorizontal, LoaderCircle, MessageSquare, RotateCcw, Server } from "lucide-react";
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { ArrowUp, Bot, ChevronDown, ChevronLeft, ChevronRight, Clock, Cpu, FileCode, Folder, Gauge, GitCommitHorizontal, LoaderCircle, MessageSquare, RotateCcw, Server } from "lucide-react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
 import manifest from "../manifest.json";
@@ -150,72 +150,127 @@ function Facts({ run }: { run: Run }) {
 /** The model name a run asked for, from the one it ran on ("claude-opus-…" asked for opus). */
 const askedOf = (run: Run) => Object.keys(MODELS[run.agent]).find((m) => run.model?.includes(m)) ?? defaultModel(run.agent);
 
+/** Prompts to start from, shown while the composer is empty. */
+const EXAMPLES = [
+  "Build me a tic-tac-toe game where I can play against AI",
+  "A pomodoro timer with a task list",
+  "Snake, playable with arrow keys and swipes",
+  "A markdown notes app that keeps notes in the browser",
+];
+
+/** One of the composer's pickers: a pill with its icon and the picked value, opening a menu of the choices. */
+function Picker({ label, icon: Icon, value, options, onPick }: { label: string; icon: typeof Bot; value: string; options: Record<string, string>; onPick: (value: string) => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`${label}: ${options[value] ?? value}`}
+        className="inline-flex h-7 min-w-0 items-center gap-1.5 rounded-full px-2.5 text-meta font-medium text-muted-foreground outline-none transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 data-[state=open]:bg-foreground/[0.06] data-[state=open]:text-foreground"
+      >
+        <Icon aria-hidden className="size-3.5 shrink-0" />
+        <span className="truncate">{options[value] ?? value}</span>
+        <ChevronDown aria-hidden className="size-3 shrink-0 opacity-60" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-40">
+        <DropdownMenuLabel className="text-caption text-muted-foreground">{label}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={value} onValueChange={onPick}>
+          {Object.entries(options).map(([id, name]) => (
+            <DropdownMenuRadioItem key={id} value={id}>
+              {name}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** The composer: the prompt, growing with it, and under it the agent, model and effort pickers and the send button. */
 function NewRun({ client, from }: { client: Client; from?: Run }) {
   const [prompt, setPrompt] = useState(from?.prompt ?? "");
   const [agent, setAgent] = useState<Agent>(from?.agent ?? "claude-code");
   const [model, setModel] = useState(from ? askedOf(from) : defaultModel("claude-code"));
   const [effort, setEffort] = useState(from?.effort ?? EFFORTS[from?.agent ?? "claude-code"].default);
   const [problem, setProblem] = useState<string>();
-  const select = "h-control rounded-control border bg-background px-2 text-sm text-foreground";
+  const box = useRef<HTMLTextAreaElement>(null);
+  // As tall as its text, up to a cap where it scrolls.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [prompt]);
+  const ready = !!prompt.trim();
   function start(e: FormEvent) {
     e.preventDefault();
-    if (!prompt.trim()) return;
+    if (!ready) return;
     client.commands.start(prompt, agent, model, effort).then(
       ({ id }) => go({ run: id }),
       (err: unknown) => setProblem(errorText(err)),
     );
   }
   return (
-    <form aria-label="New run" className="flex flex-col gap-2 py-4" onSubmit={start}>
-      <Textarea
-        aria-label="Prompt"
-        placeholder="Build me a tic-tac-toe game where I can play against AI"
-        value={prompt}
-        rows={3}
-        className="min-h-20 resize-y"
-        onChange={(e) => setPrompt(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) start(e);
-        }}
-      />
-      <div className="flex flex-wrap items-center gap-2">
-        <select
-          aria-label="Agent"
-          value={agent}
-          onChange={(e) => {
-            const next = e.target.value as Agent;
-            setAgent(next);
-            setModel(defaultModel(next));
-            setEffort(EFFORTS[next].default);
+    <form aria-label="New run" className="flex flex-col gap-3 py-4" onSubmit={start}>
+      <div className="flex cursor-text flex-col rounded-bubble border border-foreground/[0.12] bg-background shadow-xs transition-[border-color,box-shadow] focus-within:border-foreground/25 focus-within:shadow-sm dark:bg-foreground/[0.04]" onClick={(e) => e.target === e.currentTarget && box.current?.focus()}>
+        <textarea
+          ref={box}
+          aria-label="Prompt"
+          placeholder="What should the agent build?"
+          value={prompt}
+          rows={2}
+          className="max-h-[40vh] min-h-16 w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-message outline-none placeholder:text-muted-foreground"
+          onChange={(e) => setPrompt(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) start(e);
           }}
-          className={select}
-        >
-          {Object.entries(AGENTS).map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Model" value={model} onChange={(e) => setModel(e.target.value)} className={select}>
-          {Object.entries(MODELS[agent]).map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Effort" value={effort} onChange={(e) => setEffort(e.target.value)} className={select}>
-          {EFFORTS[agent].levels.map((level) => (
-            <option key={level} value={level}>
-              {`${level} effort`}
-            </option>
-          ))}
-        </select>
-        <span className="flex-1" />
-        {problem && <span className="text-meta text-destructive">{problem}</span>}
-        <Button type="submit" disabled={!prompt.trim()}>
-          Run
-        </Button>
+        />
+        <div className="flex items-end gap-0.5 px-2 pb-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-0.5">
+            <Picker
+              label="Agent"
+              icon={Bot}
+              value={agent}
+              options={AGENTS}
+              onPick={(id) => {
+                const next = id as Agent;
+                setAgent(next);
+                setModel(defaultModel(next));
+                setEffort(EFFORTS[next].default);
+              }}
+            />
+            <Picker label="Model" icon={Cpu} value={model} options={MODELS[agent]} onPick={setModel} />
+            <Picker label="Effort" icon={Gauge} value={effort} options={Object.fromEntries(EFFORTS[agent].levels.map((l) => [l, `${l[0]!.toUpperCase()}${l.slice(1)} effort`]))} onPick={setEffort} />
+          </div>
+          <span className="flex-1" />
+          <button
+            type="submit"
+            aria-label="Run"
+            title="Run (⌘↵)"
+            disabled={!ready}
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background outline-none transition-[background-color,color,transform] hover:bg-foreground/85 focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-95 disabled:bg-foreground/[0.08] disabled:text-muted-foreground/60"
+          >
+            <ArrowUp aria-hidden className="size-4" strokeWidth={2.25} />
+          </button>
+        </div>
       </div>
+      {problem && <p className="px-1 text-meta text-destructive">{problem}</p>}
+      {!prompt && (
+        <ul aria-label="Examples" className="flex flex-wrap gap-2">
+          {EXAMPLES.map((text) => (
+            <li key={text}>
+              <button
+                type="button"
+                className="rounded-full border border-foreground/[0.1] px-3 py-1.5 text-left text-meta text-muted-foreground outline-none transition-colors hover:border-foreground/20 hover:bg-foreground/[0.03] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+                onClick={() => {
+                  setPrompt(text);
+                  box.current?.focus();
+                }}
+              >
+                {text}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </form>
   );
 }
