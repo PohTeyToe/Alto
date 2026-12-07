@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/dev/server.ts at 9adb8b6230eb2e61b6980a812b97d57b8c67f354: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/dev/server.ts at 9098d178bc76ecf8b091a0afbbbadbb6f5378cf3: change it there, then pnpm sync:board.
 /**
  * `board dev-server`: a board on this machine. It is the board app's own engine and HTTP handler (apps/board, loaded
  * as `board-app/node`), served on loopback, in memory or in a SQLite file. Only the caller differs from the cloud:

@@ -1,10 +1,10 @@
-// A copy of assistant-ui/board packages/cli/src/text.ts at 9adb8b6230eb2e61b6980a812b97d57b8c67f354: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/text.ts at 9098d178bc76ecf8b091a0afbbbadbb6f5378cf3: change it there, then pnpm sync:board.
 /** How the CLI prints a board: one line per task, a task with its steps, an event as one short sentence. */
 // ".ts", as in every file here but the tests (node-loads.test.ts): the board app loads this file as it is under Node
 // too (apps/board/src/actor/cli.ts, `board dev-server`); tsc writes ".js" (tsconfig rewriteRelativeImportExtensions).
 import { Usage } from "./args.ts";
 import { when } from "./when.ts";
-import { DANGLING_MS, isOffline, type Agent, type BosunCondition, type BosunState, type DocumentResponse, type BoardEvent, type By, type LogEntry, type Message, type MessageMode, type Step, type Task, type TaskRow } from "./protocol.ts";
+import { DANGLING_MS, isOffline, type Agent, type BosunCondition, type BosunState, type DocumentResponse, type BoardEvent, type By, type LogEntry, type Message, type MessageMode, type Run, type Step, type Task, type TaskRow } from "./protocol.ts";
 
 /** The board's Inbox: the conversation that is no task's. */
 export const INBOX = "INBOX";
@@ -291,11 +291,38 @@ export function taskDetail(task: Task, log: LogEntry[], doc: DocumentResponse, n
     const carried = answered?.message ?? answered?.messageId;
     if (carried) lines.push(`       answered in the conversation: ${carried} (board thread ${task.key})`);
     if (step.ending?.reason) lines.push(`       ${endingName(step.ending.kind)}: ${step.ending.reason}`);
-    for (const run of step.data.runs ?? []) lines.push(`       run ${clip(run.agent, 20)}${run.endedAt ? ` ended${run.endedBy === "board" ? " (agent gone)" : ""}${run.result ? `: ${clip(run.result, 160)}` : ""}` : " running"}: ${clip(run.summary, 100)}`);
+    for (const { run, depth, under } of stepRuns(task, step)) {
+      const where = under ? ` under ${clip(under.agent, 20)}${under.n !== index + 1 ? ` (step ${under.n})` : ""}` : "";
+      lines.push(`       ${"  ".repeat(depth)}run ${clip(run.agent, 20)}${where}${run.endedAt ? ` ended${run.endedBy === "board" ? " (agent gone)" : ""}${run.result ? `: ${clip(run.result, 160)}` : ""}` : " running"}: ${clip(run.summary, 100)}`);
+    }
   });
   const recent = log.slice(-12);
   if (recent.length) lines.push("", `activity (last ${recent.length} of ${log.length}; board log ${task.key} has all):`, ...recent.map((entry) => `  ${logLine(entry, doc, tz)}`));
   return lines.join("\n");
+}
+
+/**
+ * A step's runs, each run another started (its `parent`, Run.parent, names the agent of a run on the task: its latest
+ * started by then) right after that one and deeper when on this step, with the run it is under and that run's step.
+ */
+function stepRuns(task: Task, step: Step): { run: Run; depth: number; under?: Run & { n: number } }[] {
+  const all = task.steps.flatMap((s, i) => (s.data.runs ?? []).map((r) => ({ ...r, n: i + 1, own: r })));
+  const underOf = (r: Run) => {
+    const of = r.parent && r.parent !== r.agent ? all.filter((o) => o.agent === r.parent) : [];
+    return of.filter((o) => o.startedAt <= r.startedAt).at(-1) ?? of[0];
+  };
+  const runs = step.data.runs ?? [];
+  const out: { run: Run; depth: number; under?: Run & { n: number } }[] = [];
+  const walk = (r: Run, depth: number) => {
+    if (out.some((o) => o.run === r)) return;
+    const under = underOf(r);
+    out.push({ run: r, depth, ...(under && { under }) });
+    for (const c of runs) if (underOf(c)?.own === r) walk(c, depth + 1);
+  };
+  // At the top: a run under none on this step (and, after them, any left in a loop of parents).
+  for (const r of runs) if (!runs.includes(underOf(r)?.own as Run)) walk(r, 0);
+  for (const r of runs) walk(r, 0);
+  return out;
 }
 
 /** An ending or outcome in a log line: its kind and its words, without who and when (the line has those). */
