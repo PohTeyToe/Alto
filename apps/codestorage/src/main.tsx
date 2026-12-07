@@ -70,8 +70,9 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { asText, formatSize, imageType } from "./content";
-import { DiffRows, lineDiff } from "appos-ui/diff";
+import { DiffRows } from "appos-ui/diff";
 import { openAtFirst } from "appos-ui/diff-counts";
+import { fileDiff } from "./file-diff";
 import type { RepoFs } from "./fs";
 import { cleanPath, DEFAULT_BRANCH, Repo, type Activity, type Author, type Commit, type Entry, type FileChange, type LanguageBytes } from "./git";
 import { highlight } from "appos-ui/highlight";
@@ -1480,30 +1481,6 @@ function DiffBlocks({ add, del }: { add: number; del: number }) {
   );
 }
 
-/** A file's change in a commit: its texts read and diffed (lineDiff). Only for a box that is open: a commit may change hundreds of files. */
-async function fileDiff(f: FileChange, commitOid: string): Promise<ReactNode> {
-  // A file past what the server makes whole (a push may bring one) is too large to show, not a page that fails.
-  let tooBig = false;
-  const read = (oid?: string) =>
-    oid
-      ? repo.readBlob(oid, commitOid).catch((e: unknown) => {
-          if (!(e instanceof CloudError && e.code === "too-big")) throw e;
-          tooBig = true;
-          return new Uint8Array();
-        })
-      : Promise.resolve(new Uint8Array());
-  const [a, b] = await Promise.all([read(f.before), read(f.after)]);
-  const ta = asText(a);
-  const tb = asText(b);
-  if (tooBig) return hint("Too large to show here.");
-  if ((!f.before && f.status !== "added") || (!f.after && f.status !== "deleted")) return hint("A submodule.");
-  if (ta === undefined || tb === undefined) return hint("A binary file.");
-  const lines = lineDiff(ta, tb);
-  if (!lines) return hint("Too large to show here.");
-  if (!lines.length) return hint("Only the file mode changed.");
-  return <DiffRows lines={lines} />;
-}
-
 const hint = (t: string) => <p className={cn(BOX_BODY, "text-muted-foreground")}>{t}</p>;
 
 /** A changed file's box: its lines added and removed (changesIn counts them), and its diff, made once it's open. */
@@ -1535,8 +1512,8 @@ function FileDiff({ f, oid }: { f: FileChange; oid: string }) {
   useEffect(() => {
     let live = true;
     // Drawn as soon as it's made (flushSync), not with every other box's diff made before React's next render.
-    fileDiff(f, oid).then(
-      (d) => live && flushSync(() => setBody(d)),
+    fileDiff(f, (blob) => repo.readBlob(blob, oid)).then(
+      (d) => live && flushSync(() => setBody(typeof d === "string" ? hint(d) : <DiffRows lines={d} />)),
       (e: unknown) => live && setBody(hint(`This file couldn't be read: ${e instanceof Error ? e.message : String(e)}`)),
     );
     return () => {
