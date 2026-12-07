@@ -6,11 +6,12 @@
 //              for one with open(id); it follows that run's changes from then on, for as long as it stays attached.
 //   Tools      list {}                               anyone on the file: the runs
 //              get { id }                            anyone: one run with its output, files and commits
-//              start { prompt, agent? }              owner, editor: queues a run; answers its id
+//              start { prompt, agent?, model? }      owner, editor: queues a run; answers its id
 //              claim { runner, agents }              owner, editor (a runner): the oldest queued run for its agents,
 //                                                    now running there, or none; the runs it left running fail first
-//              log { id, entries }                   the runner: the agent's output, as it comes: what it said, its
-//                                                    tool calls and their results, and notes
+//              log { id, entries, model? }           the runner: the agent's output, as it comes: what it said, its
+//                                                    tool calls and their results, and notes; and the model the
+//                                                    agent says it runs on
 //              add_files { id, files }               the runner: the run's files at its end, in batches under 1 MB
 //              finish { id, status, commits, error? }   the runner: the run ends
 //              wait_for_events { names?, cursor? }   statewire's: waits for `queued`, a new run
@@ -23,14 +24,14 @@ import { StatewireReject, getStateHost, useStatewireCommands, useStatewireState,
 import { useEffect, useState } from "react";
 import { useMcpEvent, useMcpServer, waitForEvents } from "statewire/mcp";
 import { tool } from "toolport";
-import { AGENTS, KINDS, LIMITS, isAgent, type Agent, type Commit, type Detail, type Entry, type File, type Run, type Store } from "./store";
+import { AGENTS, KINDS, LIMITS, MODELS, defaultModel, isAgent, isModel, type Agent, type Commit, type Detail, type Entry, type File, type Run, type Store } from "./store";
 
 export type State = { runs: Run[] };
 export type Commands = {
-  start(prompt: string, agent?: Agent): { id: number };
+  start(prompt: string, agent?: Agent, model?: string): { id: number };
   open(id: number): Record<string, never>;
   claim(runner: string, agents: Agent[]): { run: Run | null };
-  log(id: number, entries: Omit<Entry, "at">[]): { entries: number };
+  log(id: number, entries: Omit<Entry, "at">[], model?: string): { entries: number };
   addFiles(id: number, files: File[]): { files: number };
   finish(id: number, status: "done" | "failed", commits: Commit[], error?: string): Run;
 };
@@ -62,6 +63,7 @@ const RUN = {
     id: { type: "integer" },
     prompt: { type: "string" },
     agent: { type: "string", enum: Object.keys(AGENTS) },
+    model: { type: "string" },
     status: { type: "string", enum: ["queued", "running", "done", "failed"] },
     created: { type: "integer" },
     started: { type: "integer" },
@@ -98,12 +100,13 @@ const BakeoffHost = resource((file: BakeoffFile) => {
   };
 
   const commands = useStatewireCommands({
-    start(prompt: string, agent: Agent = "claude-code") {
+    start(prompt: string, agent: Agent = "claude-code", model?: string) {
       writer(this, "start runs");
       text(prompt, LIMITS.prompt, "A prompt");
       if (!prompt.trim()) reject("Write a prompt.", "empty");
       if (!isAgent(agent)) reject(`No agent ${String(agent)}. Bakeoff runs ${Object.keys(AGENTS).join(", ")}.`, "bad-agent");
-      const run = file.runs.add(prompt, agent);
+      if (model !== undefined && !isModel(agent, model)) reject(`No model ${String(model)} for ${AGENTS[agent]}: ${Object.keys(MODELS[agent]).join(", ")}.`, "bad-model");
+      const run = file.runs.add(prompt, agent, model ?? defaultModel(agent));
       show(run);
       file.events.emit("queued", { ...run }, this.caller);
       return { id: run.id };
@@ -124,9 +127,9 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       if (run) show(run);
       return { run: run ?? null };
     },
-    log(id: number, entries: Omit<Entry, "at">[]) {
+    log(id: number, entries: Omit<Entry, "at">[], model?: string) {
       writer(this, "report on runs");
-      const run = running(id);
+      let run = running(id);
       if (!Array.isArray(entries)) reject("entries is a list.", "bad-entries");
       const clean = entries.map((e): Omit<Entry, "at"> => ({
         kind: e && KINDS.includes(e.kind) ? e.kind : reject(`An entry's kind is ${KINDS.join(", ")}.`, "bad-entries"),
@@ -135,6 +138,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
         ...(e.error === true && { error: true as const }),
       }));
       if (file.runs.entries(run.id) + clean.length > LIMITS.entries) reject(`A run keeps at most ${LIMITS.entries} entries of output.`, "full");
+      if (model !== undefined && text(model, 100, "A model").trim() && model !== run.model) show((run = file.runs.setModel(run.id, model)));
       const added = file.runs.log(run.id, clean);
       const detail = mounted.get(run.id);
       if (detail) remount(run.id, { ...detail, log: [...detail.log, ...added] });
@@ -198,9 +202,13 @@ const BakeoffHost = resource((file: BakeoffFile) => {
           execute: ({ id }) => ({ run: runOf(id), ...file.runs.detail(id) }),
         }),
         start: tool({
-          description: `Queues a run: the agent gets exactly this prompt (up to ${LIMITS.prompt} characters) in an empty repository. Answers its id.`,
-          parameters: { type: "object", properties: { prompt: { type: "string" }, agent: { type: "string", enum: Object.keys(AGENTS) } }, required: ["prompt"] },
-          execute: ({ prompt, agent }, { commands }) => commands.start(prompt, agent as Agent | undefined),
+          description: `Queues a run: the agent gets exactly this prompt (up to ${LIMITS.prompt} characters) in an empty repository, on the model asked for (Claude Code: ${Object.keys(MODELS["claude-code"]).join(", ")}; ${defaultModel("claude-code")} if none). Answers its id.`,
+          parameters: {
+            type: "object",
+            properties: { prompt: { type: "string" }, agent: { type: "string", enum: Object.keys(AGENTS) }, model: { type: "string", enum: [...new Set(Object.values(MODELS).flatMap(Object.keys))] } },
+            required: ["prompt"],
+          },
+          execute: ({ prompt, agent, model }, { commands }) => commands.start(prompt, agent as Agent | undefined, model),
         }),
         claim: tool({
           description: "For a runner: takes the oldest queued run for one of its agents, now running there, or answers run: null. The runs this runner left running fail first.",
@@ -212,7 +220,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
           execute: ({ runner, agents }, { commands }) => commands.claim(runner, agents as Agent[]),
         }),
         log: tool({
-          description: `For a runner: appends the agent's output to a running run (each entry up to ${LIMITS.entry} characters).`,
+          description: `For a runner: appends the agent's output to a running run (each entry up to ${LIMITS.entry} characters), and with model, the model the agent says it runs on.`,
           parameters: {
             type: "object",
             properties: {
@@ -230,10 +238,11 @@ const BakeoffHost = resource((file: BakeoffFile) => {
                   required: ["kind", "text"],
                 },
               },
+              model: { type: "string" },
             },
             required: ["id", "entries"],
           },
-          execute: ({ id, entries }, { commands }) => commands.log(id, entries as Omit<Entry, "at">[]),
+          execute: ({ id, entries, model }, { commands }) => commands.log(id, entries as Omit<Entry, "at">[], model),
         }),
         add_files: tool({
           description: `For a runner: adds files of a running run's repository at its end. A file has its text, or skipped (binary, or past ${LIMITS.fileText} characters). Send them in batches under 1 MB.`,

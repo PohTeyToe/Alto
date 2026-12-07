@@ -9,7 +9,8 @@
 //
 //   1. makes an empty folder for it, and runs the sandbox (Dockerfile, sandbox.sh) on it: a container that sees only
 //      that folder and the internet, where the agent starts in an empty repository with one empty commit and runs on
-//      exactly the prompt to its end, as `node` with no capabilities, with no credential but the agent's token;
+//      exactly the prompt, on the run's model, to its end, as `node` with no capabilities, with no credential but the
+//      agent's token;
 //   2. sends the agent's output (its stream-json, cut to text, tool calls, their results and notes) as it comes, with
 //      `log`;
 //   3. reads what it built in a second container, with no network and no token (collect.mjs): whatever the agent left
@@ -146,6 +147,8 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
   const name = `bakeoff-${run.id}-${process.pid}`;
   mkdirSync(dir, { recursive: true });
   const pending: Omit<Entry, "at">[] = [];
+  /** The model the agent said it runs on, until it is sent. */
+  let model: string | undefined;
   let sent = 0;
   let sending = Promise.resolve();
   /** Sends the output so far, after what is being sent: one send at a time, in order. */
@@ -153,7 +156,9 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
     (sending = sending.then(async () => {
       const batch = pending.splice(0).slice(0, Math.max(0, LIMITS.entries - sent)).map((e) => ({ ...e, text: cut(redact(e.text), LIMITS.entry) }));
       for (let i = 0; i < batch.length; i += 100) {
-        await file.call("log", { id: run.id, entries: batch.slice(i, i + 100) });
+        const said = model;
+        model = undefined;
+        await file.call("log", { id: run.id, entries: batch.slice(i, i + 100), ...(said && { model: cut(said, 100) }) });
         sent += Math.min(100, batch.length - i);
       }
     }).catch((e: unknown) => void say(`Run ${run.id}: couldn't send output: ${e instanceof Error ? e.message : String(e)}`)));
@@ -168,7 +173,7 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
         "--memory", "8g", "--cpus", "4", "--pids-limit", "4096",
         "-v", `${dir}:/work`, "-w", "/work",
         "-e", "CLAUDE_CODE_OAUTH_TOKEN", "-e", "ENABLE_CLAUDEAI_MCP_SERVERS=false", "-e", "DISABLE_AUTOUPDATER=1",
-        IMAGE, "bash", "-c", sandbox, "sandbox", run.prompt,
+        IMAGE, "bash", "-c", sandbox, "sandbox", run.prompt, run.model ?? "",
       ],
       { env: { PATH: process.env.PATH, HOME: process.env.HOME, CLAUDE_CODE_OAUTH_TOKEN: token }, stdio: ["ignore", "pipe", "pipe"] },
     );
@@ -180,6 +185,7 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
       for (const e of entriesOf(line)) pending.push(e);
       try {
         const event = JSON.parse(line);
+        if (event.type === "system" && event.subtype === "init" && typeof event.model === "string") model = event.model;
         if (event.type === "result" && event.is_error) failed = `The agent ended with an error (${event.subtype}).`;
       } catch {
         // Not JSON: a note already.

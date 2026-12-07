@@ -7,6 +7,11 @@ export const AGENTS = { "claude-code": "Claude Code" } as const;
 export type Agent = keyof typeof AGENTS;
 export const isAgent = (agent: unknown): agent is Agent => typeof agent === "string" && Object.hasOwn(AGENTS, agent);
 
+/** The models a run can ask each agent for, by the name the agent takes (its --model), the first its default. */
+export const MODELS: Record<Agent, Record<string, string>> = { "claude-code": { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku" } };
+export const defaultModel = (agent: Agent) => Object.keys(MODELS[agent])[0]!;
+export const isModel = (agent: Agent, model: unknown): model is string => typeof model === "string" && Object.hasOwn(MODELS[agent], model);
+
 export type Status = "queued" | "running" | "done" | "failed";
 
 /** A run as the list shows it. */
@@ -14,6 +19,8 @@ export interface Run {
   id: number;
   prompt: string;
   agent: Agent;
+  /** The model asked for (MODELS), then the one the agent says it runs, once it starts. Runs before build 3 have none. */
+  model?: string;
   status: Status;
   /** When it was queued, started and ended (ms). */
   created: number;
@@ -88,6 +95,7 @@ const runOf = (r: Record<string, unknown>): Run => ({
   id: Number(r.id),
   prompt: String(r.prompt),
   agent: String(r.agent) as Agent,
+  ...(r.model != null && { model: String(r.model) }),
   status: String(r.status) as Status,
   created: Number(r.created),
   ...(r.started != null && { started: Number(r.started) }),
@@ -108,10 +116,11 @@ export class Store {
       created INTEGER NOT NULL, started INTEGER, finished INTEGER, runner TEXT, error TEXT,
       files INTEGER NOT NULL DEFAULT 0, lines INTEGER NOT NULL DEFAULT 0, commits TEXT NOT NULL DEFAULT '[]')`);
     sql(`CREATE TABLE IF NOT EXISTS log (run INTEGER NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (run, seq))`);
-    // Columns build 3 added: a tool call's id, on the call and its result, and whether the result is an error.
-    for (const column of ["call TEXT", "error INTEGER"]) {
+    // Columns build 3 added: a run's model; a tool call's id, on the call and its result, and whether the result is
+    // an error.
+    for (const [table, column] of [["runs", "model TEXT"], ["log", "call TEXT"], ["log", "error INTEGER"]]) {
       try {
-        sql(`ALTER TABLE log ADD COLUMN ${column}`);
+        sql(`ALTER TABLE ${table} ADD COLUMN ${column}`);
       } catch {
         // Added already.
       }
@@ -129,8 +138,14 @@ export class Store {
     return r && runOf(r);
   }
 
-  add(prompt: string, agent: Agent, now = Date.now()): Run {
-    const [r] = this.#sql(`INSERT INTO runs (prompt, agent, status, created) VALUES (?, ?, 'queued', ?) RETURNING *`, prompt, agent, now);
+  add(prompt: string, agent: Agent, model: string, now = Date.now()): Run {
+    const [r] = this.#sql(`INSERT INTO runs (prompt, agent, model, status, created) VALUES (?, ?, ?, 'queued', ?) RETURNING *`, prompt, agent, model, now);
+    return runOf(r!);
+  }
+
+  /** The model the agent says the run runs on. */
+  setModel(id: number, model: string): Run {
+    const [r] = this.#sql(`UPDATE runs SET model = ? WHERE id = ? RETURNING *`, model, id);
     return runOf(r!);
   }
 

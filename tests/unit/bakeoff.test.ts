@@ -92,7 +92,7 @@ describe("Bakeoff", () => {
 
     const { id } = await p.commands.start("Build me a tic-tac-toe game");
     expect((await waiting).events.map((e: { name: string; data: { id: number } }) => [e.name, e.data.id])).toEqual([["queued", id]]);
-    expect((await p.until((s) => s.runs.length === 1)).runs[0]).toMatchObject({ id, status: "queued", agent: "claude-code", prompt: "Build me a tic-tac-toe game" });
+    expect((await p.until((s) => s.runs.length === 1)).runs[0]).toMatchObject({ id, status: "queued", agent: "claude-code", model: "opus", prompt: "Build me a tic-tac-toe game" });
 
     const { run } = await ok(runner, "claim", { runner: "mini", agents: ["claude-code"] });
     expect(run).toMatchObject({ id, status: "running", runner: "mini" });
@@ -100,10 +100,13 @@ describe("Bakeoff", () => {
     await p.until((s) => s.runs[0]!.status === "running");
 
     await p.commands.open(id);
+    // The agent says which model it runs on.
+    await ok(runner, "log", { id, entries: [{ kind: "note", text: "Claude Code 2.1.0, claude-opus-5" }], model: "claude-opus-5" });
+    expect((await p.until((s) => s.runs[0]!.model === "claude-opus-5")).runs[0]!.model).toBe("claude-opus-5");
     await ok(runner, "log", { id, entries: [{ kind: "text", text: "I'll build it." }, { kind: "tool", text: "Write index.html", call: "t1" }] });
-    expect((await detail(p, id, (d) => d.log.length === 2)).log.map((e) => e.text)).toEqual(["I'll build it.", "Write index.html"]);
+    expect((await detail(p, id, (d) => d.log.length === 3)).log.map((e) => e.text).slice(1)).toEqual(["I'll build it.", "Write index.html"]);
     await ok(runner, "log", { id, entries: [{ kind: "result", text: "Permission denied", call: "t1", error: true }] });
-    expect((await detail(p, id, (d) => d.log.length === 3)).log.slice(1).map(({ kind, call, error }) => ({ kind, call, error }))).toEqual([
+    expect((await detail(p, id, (d) => d.log.length === 4)).log.slice(2).map(({ kind, call, error }) => ({ kind, call, error }))).toEqual([
       { kind: "tool", call: "t1", error: undefined },
       { kind: "result", call: "t1", error: true },
     ]);
@@ -121,7 +124,7 @@ describe("Bakeoff", () => {
 
     // An agent reads the same.
     const got = await ok(runner, "get", { id });
-    expect([got.run.status, got.log.length, got.files.length, got.commits[0].sha]).toEqual(["done", 3, 2, "a1b2c3d"]);
+    expect([got.run.status, got.log.length, got.files.length, got.commits[0].sha]).toEqual(["done", 4, 2, "a1b2c3d"]);
     // A finished run takes no more reports.
     expect((await call(runner, "log", { id, entries: [{ kind: "note", text: "late" }] })).isError).toBe(true);
   });
@@ -147,6 +150,9 @@ describe("Bakeoff", () => {
     const owner = await agent(file, agentOf("simon", "owner"));
     expect((await call(owner, "start", { prompt: "  " })).isError).toBe(true);
     expect((await call(owner, "start", { prompt: "Hi", agent: "nope" })).isError).toBe(true);
+    expect((await call(owner, "start", { prompt: "Hi", model: "gpt" })).isError).toBe(true);
+    const other = await agent(bakeoff(), agentOf("simon", "owner"));
+    expect((await ok(other, "get", { id: (await ok(other, "start", { prompt: "Fast", model: "haiku" })).id })).run.model).toBe("haiku");
     const { id } = await ok(owner, "start", { prompt: "Hi" });
     expect((await call(owner, "log", { id, entries: [{ kind: "text", text: "x" }] })).content[0]!.text).toContain("queued, not running");
     await ok(owner, "claim", { runner: "mini", agents: ["claude-code"] });
