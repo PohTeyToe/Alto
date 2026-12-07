@@ -66,7 +66,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { asText, formatSize, imageType } from "./content";
 import { DiffRows, lineDiff, tally } from "appos-ui/diff";
@@ -1478,7 +1478,11 @@ function DiffBlocks({ add, del }: { add: number; del: number }) {
   );
 }
 
-async function fileDiff(f: FileChange, commitOid: string): Promise<{ node: ReactNode; add: number; del: number }> {
+/**
+ * A file's change in a commit: its texts read and diffed (lineDiff), with its lines added and removed. Only for a box
+ * that is open: a commit may change hundreds of files.
+ */
+async function fileDiff(f: FileChange, commitOid: string): Promise<{ body: ReactNode; add: number; del: number }> {
   // A file past what the server makes whole (a push may bring one) is too large to show, not a page that fails.
   let tooBig = false;
   const read = (oid?: string) =>
@@ -1492,48 +1496,104 @@ async function fileDiff(f: FileChange, commitOid: string): Promise<{ node: React
   const [a, b] = await Promise.all([read(f.before), read(f.after)]);
   const ta = asText(a);
   const tb = asText(b);
-  const hint = (t: string) => <p className={cn(BOX_BODY, "text-muted-foreground")}>{t}</p>;
-  let body: ReactNode;
-  let add = 0;
-  let del = 0;
-  if (tooBig) body = hint("Too large to show here.");
-  else if ((!f.before && f.status !== "added") || (!f.after && f.status !== "deleted")) body = hint("A submodule.");
-  else if (ta === undefined || tb === undefined) body = hint("A binary file.");
-  else {
-    const lines = lineDiff(ta, tb);
-    if (!lines) body = hint("Too large to show here.");
-    else {
-      ({ add, del } = tally(lines));
-      body = lines.length ? <DiffRows lines={lines} /> : hint("Only the file mode changed.");
-    }
-  }
-  const node = (
-    <details key={f.path} open className={cn(BOX, "group")}>
+  const none = (t: string) => ({ body: hint(t), add: 0, del: 0 });
+  if (tooBig) return none("Too large to show here.");
+  if ((!f.before && f.status !== "added") || (!f.after && f.status !== "deleted")) return none("A submodule.");
+  if (ta === undefined || tb === undefined) return none("A binary file.");
+  const lines = lineDiff(ta, tb);
+  if (!lines) return none("Too large to show here.");
+  if (!lines.length) return none("Only the file mode changed.");
+  return { body: <DiffRows lines={lines} />, ...tally(lines) };
+}
+
+const hint = (t: string) => <p className={cn(BOX_BODY, "text-muted-foreground")}>{t}</p>;
+
+/**
+ * Boxes open at first: a commit's first files, the rest a click away. Each open box reads and diffs its file (up to
+ * lineDiff's 200 ms) and draws up to DIFF_ROWS rows, so this bounds the work before a commit of any size is shown.
+ */
+const OPEN_FILES = 5;
+
+type Counts = { add: number; del: number };
+
+/** A commit's files, each a box diffed when it opens; the totals once every file's are known. */
+function CommitFiles({ files, oid }: { files: FileChange[]; oid: string }) {
+  const [counts, setCounts] = useState<ReadonlyMap<string, Counts>>(new Map());
+  const count = useCallback((path: string, c: Counts) => setCounts((m) => new Map(m).set(path, c)), []);
+  const known = [...counts.values()];
+  return (
+    <>
+      <p className="text-muted-foreground">
+        {"Showing "}
+        <strong className="text-foreground">{plural(files.length, "changed file")}</strong>
+        {known.length === files.length ? (
+          <>
+            {" with "}
+            <strong className="text-foreground">{plural(known.reduce((n, c) => n + c.add, 0), "addition")}</strong>
+            {" and "}
+            <strong className="text-foreground">{plural(known.reduce((n, c) => n + c.del, 0), "deletion")}</strong>.
+          </>
+        ) : (
+          "."
+        )}
+      </p>
+      {files.map((f, i) => (
+        <FileBox key={f.path} f={f} oid={oid} startOpen={i < OPEN_FILES} counts={counts.get(f.path)} count={count} />
+      ))}
+    </>
+  );
+}
+
+function FileBox({ f, oid, startOpen, counts, count }: { f: FileChange; oid: string; startOpen: boolean; counts?: Counts; count: (path: string, c: Counts) => void }) {
+  const [open, setOpen] = useState(startOpen);
+  return (
+    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className={cn(BOX, "group")}>
       <summary className={cn(BOX_HEAD, "cursor-pointer list-none [&::-webkit-details-marker]:hidden group-not-open:border-b-0")}>
         <ChevronRight className="size-3.5 text-muted-foreground transition-transform group-open:rotate-90" />
-        <span className="font-mono text-meta">
-          <span className="text-emerald-600 dark:text-emerald-400">{`+${add}`}</span> <span className="text-red-600 dark:text-red-400">{`−${del}`}</span>
-        </span>
-        <DiffBlocks add={add} del={del} />
+        {counts && (
+          <>
+            <span className="font-mono text-meta">
+              <span className="text-emerald-600 dark:text-emerald-400">{`+${counts.add}`}</span> <span className="text-red-600 dark:text-red-400">{`−${counts.del}`}</span>
+            </span>
+            <DiffBlocks add={counts.add} del={counts.del} />
+          </>
+        )}
         <span className="min-w-0 flex-1 truncate font-mono text-meta font-medium">{f.path}</span>
         <Mark st={f.status} />
       </summary>
-      {body}
+      {open && <FileDiff f={f} oid={oid} count={count} />}
     </details>
   );
-  return { node, add, del };
+}
+
+/** An open box's diff: read and made once it opens, again if it's closed and opened. */
+function FileDiff({ f, oid, count }: { f: FileChange; oid: string; count: (path: string, c: Counts) => void }) {
+  const [body, setBody] = useState<ReactNode>();
+  useEffect(() => {
+    let live = true;
+    fileDiff(f, oid).then(
+      (d) => {
+        if (!live) return;
+        setBody(d.body);
+        count(f.path, { add: d.add, del: d.del });
+      },
+      (e: unknown) => live && setBody(hint(`This file couldn't be read: ${e instanceof Error ? e.message : String(e)}`)),
+    );
+    return () => {
+      live = false;
+    };
+    // The change's own fields: a page made again (render()) brings the same change as a new object.
+  }, [f.path, f.before, f.after, f.status, oid, count]);
+  return body ?? hint("Loading…");
 }
 
 async function commitView(oid: string): Promise<ReactNode> {
   const c = await repo.readCommit(oid);
   const files = await repo.changesIn(oid);
-  const diffs = await Promise.all(files.map((f) => fileDiff(f, oid)));
   const [subject, ...rest] = c.commit.message.trim().split("\n");
   const body = rest.join("\n").trim();
   const a = c.commit.author;
   const parents = c.commit.parent;
-  const adds = diffs.reduce((n, d) => n + d.add, 0);
-  const dels = diffs.reduce((n, d) => n + d.del, 0);
   return (
     <section aria-label="Commit" className={PAGE}>
       <div className={TOOLBAR}>
@@ -1570,15 +1630,7 @@ async function commitView(oid: string): Promise<ReactNode> {
           </span>
         </div>
       </Box>
-      <p className="text-muted-foreground">
-        {"Showing "}
-        <strong className="text-foreground">{plural(files.length, "changed file")}</strong>
-        {" with "}
-        <strong className="text-foreground">{plural(adds, "addition")}</strong>
-        {" and "}
-        <strong className="text-foreground">{plural(dels, "deletion")}</strong>.
-      </p>
-      {diffs.map((d) => d.node)}
+      <CommitFiles key={oid} files={files} oid={oid} />
     </section>
   );
 }

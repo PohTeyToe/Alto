@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // appos-ui's diff rows (packages/appos-ui/src/diff.tsx, AUI-766): a diff past DIFF_ROWS draws only that many rows, and
-// DIFF_ROWS more each time "Show 2,000 more" is pressed, so a big file, or a CodeStorage commit of several, and each
-// press stay quick to draw.
+// DIFF_ROWS more each time "Show 2,000 more rows" is pressed, so a big file, or a CodeStorage commit of several, and
+// each press stay quick to draw. The button counts rows, hunks' headers too, in both of its numbers.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
@@ -32,15 +32,27 @@ describe("appos-ui's diff rows", () => {
   it("draws a diff past DIFF_ROWS that far, and DIFF_ROWS more on each press", () => {
     draw("", text(5000)); // a hunk's header and 5,000 lines: 5,001 rows
     expect(rows()).toBe(DIFF_ROWS);
-    expect(more()!.textContent).toBe("Show 2,000 more, of 3,001 lines left");
+    expect(more()!.textContent).toBe("Show 2,000 more rows, of 3,001 left");
     act(() => more()!.click());
     expect(rows()).toBe(2 * DIFF_ROWS);
-    expect(more()!.textContent).toBe("Show 1,001 more, of 1,001 lines left");
+    expect(more()!.textContent).toBe("Show 1,001 more rows, of 1,001 left");
     expect(host.textContent).not.toContain("line 4999");
     act(() => more()!.click());
     expect(rows()).toBe(5001);
     expect(more()).toBeUndefined();
     expect(host.textContent).toContain("line 4999");
+  });
+
+  it("counts rows in both of the button's numbers, on a diff of many hunks", () => {
+    // 4,000 lines, every 12th changed: 334 hunks, each a header row and up to eight lines: 3,003 rows.
+    const after = Array.from({ length: 4000 }, (_, i) => (i % 12 ? `line ${i}\n` : `changed ${i}\n`)).join("");
+    expect(lineDiff(text(4000), after)!.filter((l) => l.kind === "hunk").length).toBe(334);
+    draw(text(4000), after);
+    expect(rows()).toBe(DIFF_ROWS);
+    expect(more()!.textContent).toBe("Show 1,003 more rows, of 1,003 left");
+    act(() => more()!.click());
+    expect(rows()).toBe(DIFF_ROWS + 1003);
+    expect(more()).toBeUndefined();
   });
 
   it("draws a diff within DIFF_ROWS whole, with nothing more to show", () => {

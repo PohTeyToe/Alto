@@ -100,6 +100,27 @@ test("a repository: README, upload, commits with diffs, and a bundle git clones"
   git(dir, "clone", "--quiet", file, "clone");
   expect(readFileSync(join(dir, "clone/app.ts"), "utf8")).toBe("export const answer: number = 42;\n");
   expect(git(join(dir, "clone"), "log", "--format=%s <%ae>").trim().split("\n")).toEqual(["Add the answer <ada@example.com>", "Add README <ada@example.com>"]);
+
+  // A commit of many files opens only its first five: another is diffed when it's opened, and the totals come once
+  // every file's are known (AUI-766: diffing and drawing them all at once froze the page).
+  await app.getByRole("button", { name: "Add file" }).click();
+  const six = page.waitForEvent("filechooser");
+  await app.getByRole("menuitem", { name: "Upload files" }).click();
+  await (await six).setFiles(Array.from({ length: 6 }, (_, i) => ({ name: `n${i}.txt`, mimeType: "text/plain", buffer: Buffer.from(`number ${i}\n`) })));
+  await app.getByRole("textbox", { name: "Commit message" }).fill("Add six files");
+  await app.getByRole("button", { name: "Commit to main" }).click();
+  await expect(app.getByRole("region", { name: "Changes" })).toBeHidden();
+  await app.getByRole("navigation", { name: "Views" }).getByRole("button", { name: "Commits" }).click();
+  await commits.filter({ hasText: "Add six files" }).click();
+  const shown = app.getByRole("region", { name: "Commit", exact: true });
+  const boxes = shown.locator("details");
+  await expect(boxes).toHaveCount(6);
+  await expect(shown.locator("details[open]")).toHaveCount(5);
+  await expect(shown.locator('[data-line="add"] > :last-child')).toHaveText(["number 0", "number 1", "number 2", "number 3", "number 4"]);
+  await expect(shown).toContainText("Showing 6 changed files.");
+  await boxes.nth(5).locator("summary").click();
+  await expect(boxes.nth(5).locator('[data-line="add"] > :last-child')).toHaveText("number 5");
+  await expect(shown).toContainText("Showing 6 changed files with 6 additions and 0 deletions.");
 });
 
 test("New makes another repository; Repositories opens it again", async ({ page }) => {

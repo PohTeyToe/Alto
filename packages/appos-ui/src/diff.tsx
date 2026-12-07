@@ -48,15 +48,15 @@ const TINT = { add: "bg-emerald-500/10", del: "bg-red-500/10", same: "" };
 
 /**
  * How many rows DiffRows draws at first, and more each time it's asked: drawing is the cost past the diff itself (in
- * Chromium, all 30,000 rows of a diff took 0.9 s and 131,000 took 16 s), and a page may draw several diffs at once.
+ * Chromium, all 30,000 rows of a diff took 0.9 s and 131,000 took 16 s), and a page may draw several diffs at once. A
+ * row is a line or a hunk's header, and the button counts rows both times.
  */
 export const DIFF_ROWS = 2000;
 
 export function DiffRows({ lines }: { lines: readonly DiffLine[] }) {
   const [chunks, setChunks] = useState(1);
   const shown = Math.min(lines.length, chunks * DIFF_ROWS);
-  let left = 0;
-  for (let i = shown; i < lines.length; i++) if (lines[i]!.kind !== "hunk") left++;
+  const left = lines.length - shown;
   return (
     <div className="overflow-x-auto font-mono text-meta leading-5">
       <div className="min-w-max">
@@ -66,7 +66,7 @@ export function DiffRows({ lines }: { lines: readonly DiffLine[] }) {
       </div>
       {shown < lines.length && (
         <button type="button" className="sticky left-0 w-full px-4 py-2 text-left font-sans text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground" onClick={() => setChunks((n) => n + 1)}>
-          {`Show ${Math.min(DIFF_ROWS, lines.length - shown).toLocaleString("en")} more, of ${left.toLocaleString("en")} lines left`}
+          {`Show ${Math.min(DIFF_ROWS, left).toLocaleString("en")} more rows, of ${left.toLocaleString("en")} left`}
         </button>
       )}
     </div>
