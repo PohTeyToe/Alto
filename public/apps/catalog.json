@@ -125,6 +125,15 @@
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "tracehub/updates.json",
       "bundle": "tracehub/tracehub.swbn"
+    },
+    {
+      "id": "did:web:appos.assistant-ui.workers.dev:apps:tracelake",
+      "name": "Tracelake",
+      "description": "Your coding agents' sessions (Claude Code, Antigravity), kept raw and read as ATIF trajectories.",
+      "icon": "tracelake/icon.svg",
+      "publisher": "appos.assistant-ui.workers.dev",
+      "feed": "tracelake/updates.json",
+      "bundle": "tracelake/tracelake.swbn"
     }
   ]
 }
