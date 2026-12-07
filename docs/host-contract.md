@@ -250,10 +250,12 @@ nothing.
   query), `route` the page's path with no query or fragment, at most 200, and `count` how many times since the last
   report of the same app, code and message (a whole number ≥ 1). Nothing people wrote, no file data, no tokens. The
   shell sends a report's first occurrence within about 5 s and its repeats at most once a minute, and drops a batch
-  the host refuses (a host without the path answers 404). A host keeps or drops a report as it likes. The appOS
-  cloud takes the same body with `"app"` in it at `POST /api/cloud/error-reports` (the signed-in shell's, for apps
-  with a file there or none, and the shell's own errors as app `appos-shell`) and writes each as a `client-error` line
-  in its log. `src/lib/error-reports.ts` has the wire.
+  the host refuses (a host without the path answers 404). A host keeps or drops a report as it likes. The appOS cloud takes the same body with
+  `"app"` in it at `POST /api/cloud/error-reports` (the signed-in shell's, for apps with a file there or none, and
+  the shell's own errors as app `appos-shell`) and writes each as a `client-error` line in its log. An app is named by
+  its DID, also one its host serves; an app from a URL, which has none, as `<origin>#<label>`: its URL's origin and
+  its origin label, the hash of its whole URL (it has no host files, so its reports go to the cloud).
+  `src/lib/error-reports.ts` has the wire.
 - **Bundles by hash**: a host serves each build it keeps at a public, content-addressed URL (the cloud's is
   `GET /api/cloud/bundles/<did>/<hash>`, a personal host's `GET <host>/appos-host/v1/bundles/<did>/<hash>`, `hash` the inner bundle's SHA-512), with no sign-in. It answers a single
   `Range: bytes=…` with 206 and `Content-Range` (416 past the end; the whole bundle for no or another kind of Range),

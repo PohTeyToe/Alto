@@ -1,10 +1,11 @@
 // Error reports (src/lib/error-reports.ts): a page's report as the shell files it, the wire as the cloud reads it, the
 // shell's dedupe and batching, the host client's POST, and the sandbox script sending them.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FIRST_MS, MAX_REPORTS, REPEAT_MS, cleanReport, errorFiler, errorMessage, readErrorReports, type ErrorDest, type ErrorReport } from "../../src/lib/error-reports";
+import { FIRST_MS, MAX_REPORTS, REPEAT_MS, cleanReport, errorFiler, errorMessage, isReportApp, readErrorReports, urlAppReportId, type ErrorDest, type ErrorReport } from "../../src/lib/error-reports";
 import { APP_HEADER, LiveWorkerHostClient, newDpopKey } from "../../src/lib/live-workers/host-client";
 import { agentScript } from "../../sandbox/src/inject";
 import { fileAppErrorReport } from "../../src/lib/error-filing";
+import { labelForUrl } from "../../src/lib/swbn/identity";
 import { registerLiveWorkerHost, type LiveWorkerHost } from "../../src/lib/live-workers/hosts";
 import { getLogs, logFromMessage, pushLog } from "../../src/lib/logs";
 
@@ -154,7 +155,7 @@ describe("an app page's report in the shell", () => {
     const filed: unknown[] = [];
     const host = { id: "home.example.com", errorReports: async (app: unknown, reports: unknown) => void filed.push([app, reports]) } as unknown as LiveWorkerHost;
     const off = registerLiveWorkerHost(host);
-    const app = { id: "board-1", bundleId: "did:web:board" };
+    const app = { id: "board-1", bundleId: "did:web:board", key: "k" };
     // What the sandbox script sends for one uncaught error: its appos:log line, then its report.
     pushLog(app.id, logFromMessage({ level: "error", text: "TypeError: x\n  at y" })!);
     fileAppErrorReport(app, "home.example.com-Board-k1", { code: "uncaught", message: "TypeError: x", route: "/" });
@@ -165,14 +166,48 @@ describe("an app page's report in the shell", () => {
     expect(filed).toEqual([[{ did: "did:web:board" }, [{ code: "uncaught", message: "TypeError: x", route: "/", count: 1 }]]]);
   });
 
-  it("isn't filed for an app from a URL", async () => {
+  it("goes to the file's host under its DID for an app its host serves (read by range)", async () => {
     vi.useFakeTimers();
     const errorReports = vi.fn(async () => {});
     const off = registerLiveWorkerHost({ id: "home.example.com", errorReports } as unknown as LiveWorkerHost);
-    fileAppErrorReport({ bundleId: "https://app.example", remote: { url: "https://app.example" } } as never, "home.example.com-Board-k1", { code: "uncaught", message: "y" });
+    const app = { bundleId: "did:web:bakeoff.example", key: "k", bundleUrl: "https://store.example/bakeoff.swbn" };
+    fileAppErrorReport(app, "home.example.com-Bakeoff-k1", { code: "uncaught", message: "y" });
     await vi.advanceTimersByTimeAsync(FIRST_MS);
     off();
-    expect(errorReports).not.toHaveBeenCalled();
+    expect(errorReports).toHaveBeenCalledWith({ did: "did:web:bakeoff.example" }, [{ code: "uncaught", message: "y", count: 1 }]);
+  });
+
+  it("goes to the cloud for an app from a URL, named by its origin and its URL's hash", async () => {
+    vi.useFakeTimers();
+    const posted: unknown[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
+      if (url === "/api/auth/session") return Response.json({ user: { id: "u", email: null, name: null, image: null } });
+      posted.push([url, JSON.parse(String(init.body))]);
+      return Response.json({ kept: 1 }, { status: 202 });
+    });
+    const base = "https://app.example/tools/notes/";
+    const key = await labelForUrl(base);
+    fileAppErrorReport({ bundleId: base, key, remote: { url: base, start: "/" } }, undefined, { code: "uncaught", message: "y" });
+    await vi.advanceTimersByTimeAsync(FIRST_MS);
+    vi.unstubAllGlobals();
+    expect(posted).toEqual([["/api/cloud/error-reports", { app: `https://app.example#${key}`, reports: [{ code: "uncaught", message: "y", count: 1 }] }]]);
+    expect(isReportApp(`https://app.example#${key}`)).toBe(true);
+  });
+});
+
+describe("what a report names its app by", () => {
+  it("an app from a URL: its origin and its origin label, never the URL's path", async () => {
+    const key = await labelForUrl("https://app.example/tools/notes/");
+    expect(urlAppReportId("https://app.example/tools/notes/", key)).toBe(`https://app.example#${key}`);
+    expect(urlAppReportId("http://localhost:4173/", key)).toBe(`http://localhost:4173#${key}`);
+  });
+
+  it("the cloud takes a DID, an app from a URL's id, or the shell, and nothing else", async () => {
+    const key = await labelForUrl("https://app.example/");
+    for (const ok of ["did:web:board.example", "appos-shell", `https://app.example#${key}`, `http://localhost:4173#${key}`]) expect(isReportApp(ok)).toBe(true);
+    for (const bad of [undefined, 1, "not a did", "https://app.example/", "https://app.example/tools/#" + key, `https://app.example#${key}x`, `https://app.example#${key.toUpperCase()}`]) {
+      expect(isReportApp(bad)).toBe(false);
+    }
   });
 });
 

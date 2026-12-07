@@ -10,6 +10,7 @@
 //   { reports: [{ code, message, route?, count }] }   at most MAX_REPORTS → 202 { kept }
 //
 // Pure: the cloud worker reads the wire with readErrorReports; the shell's sending is error-filing.ts.
+import { parseDid } from "./swbn/identity";
 
 /** One report on the wire: `count` times since the last one sent for the same app, code and message. */
 export interface ErrorReport {
@@ -20,13 +21,24 @@ export interface ErrorReport {
   count: number;
 }
 
-/** Where a report goes: "cloud" or a host's id, and the app (its DID, or SHELL_APP). */
+/** Where a report goes: "cloud" or a host's id, and the app (its DID, an app from a URL's urlAppReportId, or SHELL_APP). */
 export interface ErrorDest {
   host: string;
   app: string;
 }
 
 export const SHELL_APP = "appos-shell";
+
+/**
+ * What a report names an app from a URL by (src/lib/remote.ts), which has no DID: its URL's origin and its origin
+ * label, the hash of its whole URL (swbn/identity.ts labelForUrl), as in "https://app.example#<label>". Who serves
+ * it, and which of that server's apps, without the URL's path.
+ */
+export const urlAppReportId = (base: string, label: string): string => `${new URL(base).origin}#${label}`;
+const URL_APP_RE = /^https?:\/\/[a-z0-9.-]+(?::\d{1,5})?#[a-z2-7]{52}$/;
+/** True for an app as a report may name it: a DID, an app from a URL's urlAppReportId, or SHELL_APP. */
+export const isReportApp = (app: unknown): app is string =>
+  typeof app === "string" && (app === SHELL_APP || URL_APP_RE.test(app) || !!parseDid(app));
 export const MAX_REPORTS = 20;
 export const MAX_CODE = 60;
 export const MAX_MESSAGE = 300;

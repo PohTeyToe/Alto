@@ -107,7 +107,7 @@ import { SecretsError, verifySecrets } from "./secrets";
 import { DriveError, ROOT, Tree, baseName, type Assignment, type DriveFile, type Folder, type Unnamed } from "./drive";
 import { Directory as HandleDirectory, HandleError, cleanHandle } from "./handles";
 import { addressPath, parseGitAddress } from "../src/lib/address";
-import { MAX_REPORTS, MAX_REPORTS_BYTES, SHELL_APP, readErrorReports } from "../src/lib/error-reports";
+import { MAX_REPORTS, MAX_REPORTS_BYTES, SHELL_APP, isReportApp, readErrorReports } from "../src/lib/error-reports";
 import { Unreachable, WorkspaceFiles, parseWorkspaceResource, workspaceCovers, workspacePath, type Attachment } from "./workspace";
 // The MCP SDK comes in with the workspace's first request (#asWorkspace), not with every isolate's start.
 import type { ReadBudget, WorkspaceFile } from "./workspace-mcp";
@@ -4092,7 +4092,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
 
   /**
    * Errors in the signed-in person's shell and its apps' pages (src/lib/error-reports.ts): { app, reports }, `app` a
-   * DID or "appos-shell", each report one client-error line in Workers Logs. Who sent it isn't logged.
+   * DID, an app from a URL's urlAppReportId or "appos-shell", each report one client-error line in Workers Logs. Who
+   * sent it isn't logged.
    */
   async #errorReports(request: Request): Promise<Response> {
     const raw = await readRequestCapped(request, MAX_REPORTS_BYTES);
@@ -4104,7 +4105,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       return fail("bad-request", "Send JSON.", 400);
     }
     const app = body?.app;
-    if (typeof app !== "string" || (app !== SHELL_APP && !parseDid(app))) return fail("bad-app", `Name the app: its DID, or "${SHELL_APP}".`, 400);
+    if (!isReportApp(app)) return fail("bad-app", `Name the app: its DID, an app from a URL's "<origin>#<label>", or "${SHELL_APP}".`, 400);
     const reports = readErrorReports(body);
     if (!reports) return fail("bad-request", `Send { app, reports }, at most ${MAX_REPORTS} reports.`, 400);
     for (const r of reports) log("client-error", { app, code: r.code, message: r.message, route: r.route, count: r.count });

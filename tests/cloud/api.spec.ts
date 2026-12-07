@@ -42,6 +42,9 @@ test.describe("error reports", () => {
     expect(res.status).toBe(202);
     expect(await res.json()).toEqual({ kept: 1 });
     expect((await send(shell, { app: "appos-shell", reports: [report] })).status).toBe(202);
+    // An app from a URL, by its origin and its URL's hash (src/lib/error-reports.ts urlAppReportId), never its URL.
+    expect((await send(shell, { app: `https://app.example#${"a".repeat(52)}`, reports: [report] })).status).toBe(202);
+    expect((await send(shell, { app: "https://app.example/tools/", reports: [report] })).status).toBe(400);
     expect((await send(shell, { app: "not a did", reports: [report] })).status).toBe(400);
     expect((await send(shell, { app: did, reports: Array(21).fill(report) })).status).toBe(400);
     expect((await send(Shell.anonymous(), { app: did, reports: [report] })).status).toBe(401);

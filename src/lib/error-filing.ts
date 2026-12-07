@@ -3,10 +3,10 @@
 // or there is no file; the shell's own go to the cloud as app "appos-shell". Nothing is sent signed out of the cloud
 // or to a host the shell isn't signed in to; a host without the path (404) or no connection drops the batch.
 import { loadAccount, signedInFetch } from "./cloud";
-import { bundleless, type InstalledApp } from "./apps";
+import type { InstalledApp } from "./apps";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { liveWorkerHosts } from "./live-workers/hosts";
-import { SHELL_APP, errorFiler, errorMessage, type ErrorDest, type ErrorReport } from "./error-reports";
+import { SHELL_APP, errorFiler, errorMessage, urlAppReportId, type ErrorDest, type ErrorReport } from "./error-reports";
 
 async function send(dest: ErrorDest, reports: ErrorReport[]): Promise<void> {
   if (dest.host !== CLOUD) {
@@ -26,12 +26,12 @@ async function send(dest: ErrorDest, reports: ErrorReport[]): Promise<void> {
 export const fileErrorReport = errorFiler(send);
 
 /**
- * An app page's appos:error-report, filed under the app's DID with the host of `actor`, the file it has open (the
- * cloud with none). Not logged here: the page's own appos:log has the error in the app's log already. An app from a
- * URL has no DID to file it under.
+ * An app page's appos:error-report, filed with the host of `actor`, the file it has open (the cloud with none), under
+ * the app's DID: the one that signed it, also for an app its host serves (read by range). An app from a URL has none:
+ * its reports go under its urlAppReportId. Not logged here: the page's own appos:log has the error in the app's log.
  */
-export function fileAppErrorReport(app: Pick<InstalledApp, "bundleId" | "remote" | "bundleUrl">, actor: string | undefined, report: unknown): void {
-  if (!bundleless(app)) fileErrorReport({ host: parseLiveWorkerId(actor)?.host ?? CLOUD, app: app.bundleId }, report);
+export function fileAppErrorReport(app: Pick<InstalledApp, "bundleId" | "key" | "remote">, actor: string | undefined, report: unknown): void {
+  fileErrorReport({ host: parseLiveWorkerId(actor)?.host ?? CLOUD, app: app.remote ? urlAppReportId(app.bundleId, app.key) : app.bundleId }, report);
 }
 
 /** The shell's own uncaught errors and rejections, filed as app "appos-shell". */
