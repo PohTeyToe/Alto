@@ -69,9 +69,8 @@ describe("errorFiler", () => {
 
   const setup = () => {
     const sent: [ErrorDest, ErrorReport[]][] = [];
-    const closing: boolean[] = [];
-    const { file, flushNow } = errorFiler(async (dest, reports, c) => void (sent.push([dest, reports]), closing.push(c)));
-    return { sent, file, flushNow, closing };
+    const { file, flushNow } = errorFiler(async (dest, reports) => void sent.push([dest, reports]));
+    return { sent, file, flushNow };
   };
   const board = { host: "home.example.com", app: "did:web:board" };
   const shell = { host: "cloud", app: "appos-shell" };
@@ -118,7 +117,7 @@ describe("errorFiler", () => {
   });
 
   it("sends all it holds at once for a page that hides, repeats too, and never the same twice", () => {
-    const { sent, file, flushNow, closing } = setup();
+    const { sent, file, flushNow } = setup();
     file(board, { code: "uncaught", message: "a" });
     vi.advanceTimersByTime(FIRST_MS);
     file(board, { code: "uncaught", message: "a" });
@@ -129,7 +128,6 @@ describe("errorFiler", () => {
       [board, [{ code: "uncaught", message: "a", count: 1 }, { code: "rejection", message: "b", count: 1 }]],
       [shell, [{ code: "uncaught", message: "c", count: 1 }]],
     ]);
-    expect(closing).toEqual([false, true, true]);
     // The page hides, then closes: nothing is held, so nothing goes again, then or when the timers would have run.
     flushNow();
     vi.advanceTimersByTime(REPEAT_MS * 2);
@@ -146,23 +144,48 @@ describe("errorFiler", () => {
 });
 
 describe("the host client's error reports", () => {
-  it("POST /error-reports with the app and the host's credentials; a refusal throws", async () => {
+  it("POST /error-reports with the app and the host's credentials, as a keepalive request; a refusal throws", async () => {
     const seen: { url: string; method?: string; app: string | null; auth: boolean; keepalive?: boolean; body: unknown }[] = [];
     let status = 202;
     const fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
       const h = new Headers(init.headers);
-      seen.push({ url: String(input), method: init.method, app: h.get(APP_HEADER), auth: !!h.get("authorization") && !!h.get("dpop"), keepalive: init.keepalive, body: JSON.parse(new TextDecoder().decode(init.body as ArrayBuffer)) });
+      seen.push({ url: String(input), method: init.method, app: h.get(APP_HEADER), auth: !!h.get("authorization") && !!h.get("dpop"), keepalive: init.keepalive, body: JSON.parse(String(init.body)) });
       return status === 202 ? Response.json({ kept: 1 }, { status }) : Response.json({ error: "not-found" }, { status });
     }) as typeof globalThis.fetch;
     const client = new LiveWorkerHostClient({ url: "https://home.example.com", token: "t".repeat(43), key: await newDpopKey() }, { fetch });
     const reports = [{ code: "uncaught", message: "TypeError: x", count: 1 }];
     await client.errorReports({ did: "did:web:board" }, reports);
-    expect(seen).toEqual([{ url: "https://home.example.com/appos-host/v1/error-reports", method: "POST", app: "did:web:board", auth: true, keepalive: undefined, body: { reports } }]);
-    // From a page that's closing: a request that outlives it.
-    await client.errorReports({ did: "did:web:board" }, reports, { keepalive: true });
-    expect(seen[1].keepalive).toBe(true);
+    expect(seen).toEqual([{ url: "https://home.example.com/appos-host/v1/error-reports", method: "POST", app: "did:web:board", auth: true, keepalive: true, body: { reports } }]);
     status = 404;
     await expect(client.errorReports({ did: "did:web:board" }, reports)).rejects.toThrow();
+  });
+
+  it("with its proof signed ahead, calls fetch before anything is awaited, and uses each proof once", async () => {
+    const proofs: string[] = [];
+    const fetch = (async (_: RequestInfo | URL, init: RequestInit = {}) => {
+      proofs.push(new Headers(init.headers).get("dpop")!);
+      return Response.json({ kept: 1 }, { status: 202 });
+    }) as typeof globalThis.fetch;
+    const client = new LiveWorkerHostClient({ url: "https://home.example.com", token: "t".repeat(43), key: await newDpopKey() }, { fetch });
+    const reports = [{ code: "uncaught", message: "x", count: 1 }];
+    /** Sends once; how many fetches there were before its first await. */
+    const sendNow = async () => {
+      const sending = client.errorReports({ did: "did:web:board" }, reports);
+      const now = proofs.length;
+      await sending;
+      return now;
+    };
+    const signed = () => new Promise((r) => setTimeout(r, 100));
+    // With none signed ahead, fetch waits for the proof.
+    expect(await sendNow()).toBe(0);
+    // Signed ahead: fetch is called in this very tick, as a page's pagehide needs (WebKit drops one after an await).
+    client.prepareErrorReports();
+    await signed();
+    expect(await sendNow()).toBe(2);
+    // Each proof goes once (hosts refuse a jti seen before): the next is signed as the last one goes.
+    await signed();
+    expect(await sendNow()).toBe(3);
+    expect(new Set(proofs).size).toBe(proofs.length);
   });
 });
 
@@ -197,7 +220,7 @@ describe("an app page's report in the shell", () => {
     fileAppErrorReport(app, "home.example.com-Bakeoff-k1", { code: "uncaught", message: "y" });
     await vi.advanceTimersByTimeAsync(FIRST_MS);
     off();
-    expect(errorReports).toHaveBeenCalledWith({ did: "did:web:bakeoff.example" }, [{ code: "uncaught", message: "y", count: 1 }], { keepalive: false });
+    expect(errorReports).toHaveBeenCalledWith({ did: "did:web:bakeoff.example" }, [{ code: "uncaught", message: "y", count: 1 }]);
   });
 
   it("goes to the cloud for an app from a URL, named by its origin and its URL's hash", async () => {
@@ -205,7 +228,7 @@ describe("an app page's report in the shell", () => {
     const posted: unknown[] = [];
     vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
       if (url === "/api/auth/session") return Response.json({ user: { id: "u", email: null, name: null, image: null } });
-      posted.push([url, JSON.parse(String(init.body))]);
+      posted.push([url, JSON.parse(String(init.body)), init.keepalive]);
       return Response.json({ kept: 1 }, { status: 202 });
     });
     const base = "https://app.example/tools/notes/";
@@ -213,7 +236,7 @@ describe("an app page's report in the shell", () => {
     fileAppErrorReport({ bundleId: base, key, remote: { url: base, start: "/" } }, undefined, { code: "uncaught", message: "y" });
     await vi.advanceTimersByTimeAsync(FIRST_MS);
     vi.unstubAllGlobals();
-    expect(posted).toEqual([["/api/cloud/error-reports", { app: `https://app.example#${key}`, reports: [{ code: "uncaught", message: "y", count: 1 }] }]]);
+    expect(posted).toEqual([["/api/cloud/error-reports", { app: `https://app.example#${key}`, reports: [{ code: "uncaught", message: "y", count: 1 }] }, true]]);
     expect(isReportApp(`https://app.example#${key}`)).toBe(true);
   });
 });
@@ -240,7 +263,7 @@ describe("the shell's page hiding or closing", () => {
     vi.unstubAllGlobals();
   });
 
-  it("sends the reports it still holds at once, as keepalive requests, and not again when the wait ends", async () => {
+  it("sends the reports it still holds at once, and not again when the wait ends", async () => {
     vi.useFakeTimers();
     const win = new EventTarget();
     const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
@@ -255,12 +278,12 @@ describe("the shell's page hiding or closing", () => {
     doc.visibilityState = "hidden";
     doc.dispatchEvent(new Event("visibilitychange"));
     expect(errorReports).toHaveBeenCalledTimes(1);
-    expect(errorReports).toHaveBeenLastCalledWith({ did: "did:web:board" }, [{ code: "uncaught", message: "hidden", count: 1 }], { keepalive: true });
+    expect(errorReports).toHaveBeenLastCalledWith({ did: "did:web:board" }, [{ code: "uncaught", message: "hidden", count: 1 }]);
     // Closed within the wait, with nothing hidden first: pagehide sends it.
     fileAppErrorReport(app, "home.example.com-Board-k1", { code: "uncaught", message: "closed" });
     win.dispatchEvent(new Event("pagehide"));
     expect(errorReports).toHaveBeenCalledTimes(2);
-    expect(errorReports).toHaveBeenLastCalledWith({ did: "did:web:board" }, [{ code: "uncaught", message: "closed", count: 1 }], { keepalive: true });
+    expect(errorReports).toHaveBeenLastCalledWith({ did: "did:web:board" }, [{ code: "uncaught", message: "closed", count: 1 }]);
     await vi.advanceTimersByTimeAsync(REPEAT_MS * 2);
     off();
     expect(errorReports).toHaveBeenCalledTimes(2);

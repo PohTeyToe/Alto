@@ -108,10 +108,10 @@ export const MAX_KEPT = 500;
 /**
  * Files reports, each app's code and message once: the first within FIRST_MS, batched by where it goes; repeats
  * only bump a count, sent at most once every REPEAT_MS. `send` failing drops the batch. `flushNow` sends everything
- * held, repeats too, at once, with `send`'s `closing` set: for a page that hides and may never come back, whose timers
- * won't run again. What it sent is held no more, so a later flush never sends it twice.
+ * held, repeats too, at once: for a page that hides and may never come back, whose timers won't run again. What it
+ * sent is held no more, so a later flush never sends it twice.
  */
-export function errorFiler(send: (dest: ErrorDest, reports: ErrorReport[], closing: boolean) => Promise<unknown>) {
+export function errorFiler(send: (dest: ErrorDest, reports: ErrorReport[]) => Promise<unknown>) {
   const seen = new Map<string, { dest: ErrorDest; report: Omit<ErrorReport, "count">; pending: number; sent?: number }>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let due = Infinity;
@@ -143,7 +143,7 @@ export function errorFiler(send: (dest: ErrorDest, reports: ErrorReport[], closi
     }
     for (const { dest, reports } of batches.values()) {
       for (let i = 0; i < reports.length; i += MAX_REPORTS) {
-        send(dest, reports.slice(i, i + MAX_REPORTS), closing).catch(() => {});
+        send(dest, reports.slice(i, i + MAX_REPORTS)).catch(() => {});
       }
     }
     if (next < Infinity) schedule(next);

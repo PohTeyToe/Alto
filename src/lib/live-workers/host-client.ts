@@ -92,6 +92,13 @@ import { dialLimit } from "../dial";
 import type { ErrorReport } from "../error-reports";
 
 export const HOST_API = "/appos-host/v1";
+/**
+ * A proof signed ahead for error reports is signed again once it's this old, when a report is held: a report waits at
+ * most a minute (error-reports.ts REPEAT_MS), so the proof it goes with is at most two minutes old.
+ */
+const REPORT_PROOF_FRESH_MS = 60_000;
+/** One older than this isn't sent (hosts refuse a proof a few minutes old: nomOS's oauth.ts takes 5): a new one is signed. */
+const REPORT_PROOF_USE_MS = 180_000;
 /** Where a host says how to sign in to it (RFC 8414). */
 export const DISCOVERY_PATH = "/.well-known/oauth-authorization-server";
 export const APP_HEADER = "x-appos-app";
@@ -425,6 +432,8 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
   readonly #deps: HostDeps;
   /** A redial while the bundle is still going up waits on that upload instead of sending it again. */
   readonly #uploading = new Map<string, Promise<void>>();
+  /** The next POST /error-reports's DPoP proof, signed ahead (prepareErrorReports); each is used once. */
+  readonly #reportProof: { ready?: { proof: string; at: number }; signing?: Promise<void> } = {};
 
   constructor(config: HostConfig, deps: HostDeps = {}) {
     const origin = hostOrigin(config.url);
@@ -496,12 +505,40 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
   }
 
   /**
-   * Files errors in the app's pages (src/lib/error-reports.ts). Throws for any answer but 2xx. `keepalive`: the request
-   * outlives the page (one that's closing).
+   * Signs the proof of the next POST /error-reports now, unless one is ready and fresh: the shell asks when it holds a
+   * report for this host, so errorReports can call fetch with no await before it. A page that's closing has no time
+   * for one: WebKit drops a fetch that starts after an await in pagehide.
    */
-  async errorReports(app: HostedApp, reports: ErrorReport[], { keepalive = false }: { keepalive?: boolean } = {}): Promise<void> {
-    const body = enc.encode(JSON.stringify({ reports })).buffer as ArrayBuffer;
-    const res = await this.#send(app, "POST", "/error-reports", { headers: new Headers({ "content-type": "application/json" }), body }, undefined, keepalive);
+  prepareErrorReports(): void {
+    if (this.#reportProof.signing || (this.#reportProof.ready && Date.now() - this.#reportProof.ready.at < REPORT_PROOF_FRESH_MS)) return;
+    const url = `${this.#origin}${HOST_API}/error-reports`;
+    this.#reportProof.signing = dpopProof(this.#key, "POST", url, this.#token)
+      .then((proof) => void (this.#reportProof.ready = { proof, at: Date.now() }))
+      .catch(() => {})
+      .finally(() => (this.#reportProof.signing = undefined));
+  }
+
+  /**
+   * Files errors in the app's pages (src/lib/error-reports.ts), as a keepalive request that outlives the page. With a
+   * proof prepareErrorReports signed, fetch is called before anything is awaited. Throws for any answer but 2xx.
+   */
+  async errorReports(app: HostedApp, reports: ErrorReport[]): Promise<void> {
+    const url = `${this.#origin}${HOST_API}/error-reports`;
+    const ready = this.#reportProof.ready;
+    this.#reportProof.ready = undefined;
+    const post = (proof: string) =>
+      (this.#deps.fetch ?? fetch)(url, {
+        method: "POST",
+        headers: this.#headers(app, proof, { "content-type": "application/json" }),
+        body: JSON.stringify({ reports }),
+        credentials: "omit",
+        cache: "no-store",
+        redirect: "error",
+        keepalive: true,
+      });
+    const sent = ready && Date.now() - ready.at < REPORT_PROOF_USE_MS ? post(ready.proof) : dpopProof(this.#key, "POST", url, this.#token).then(post);
+    this.prepareErrorReports();
+    const res = await sent;
     if (!res.ok) throw await errorOf(res);
   }
 
@@ -547,20 +584,25 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
     return pending;
   }
 
-  async #send(app: HostedApp | undefined, method: string, path: string, req?: Partial<LiveWorkerHostRequest>, hash?: string, keepalive = false): Promise<Response> {
-    const doFetch = this.#deps.fetch ?? fetch;
-    const headers = new Headers(req?.headers);
-    // Set last: nothing the app sent overrides who the shell says it is.
+  /** A request's headers to this host: `from`'s, then the shell's own (its token, `proof`, the app), which nothing the app sent overrides. */
+  #headers(app: HostedApp | undefined, proof: string, from?: HeadersInit): Headers {
+    const headers = new Headers(from);
     for (const k of [...headers.keys()]) if (k === "authorization" || k === "dpop" || k.startsWith("x-appos-")) headers.delete(k);
-    const url = `${this.#origin}${HOST_API}${path}`;
     headers.set("authorization", `DPoP ${this.#token}`);
-    headers.set("dpop", await dpopProof(this.#key, method, url, this.#token));
+    headers.set("dpop", proof);
     if (app) headers.set(APP_HEADER, app.did);
+    return headers;
+  }
+
+  async #send(app: HostedApp | undefined, method: string, path: string, req?: Partial<LiveWorkerHostRequest>, hash?: string): Promise<Response> {
+    const doFetch = this.#deps.fetch ?? fetch;
+    const url = `${this.#origin}${HOST_API}${path}`;
+    const headers = this.#headers(app, await dpopProof(this.#key, method, url, this.#token), req?.headers);
     if (hash) headers.set("x-appos-client-hash", hash);
     const body = method === "GET" || method === "HEAD" ? undefined : req?.body;
     const dial = dialLimit(req?.signal, path);
     try {
-      return await doFetch(url, { method, headers, body, credentials: "omit", cache: "no-store", redirect: "error", signal: dial.signal, ...(keepalive && { keepalive }) });
+      return await doFetch(url, { method, headers, body, credentials: "omit", cache: "no-store", redirect: "error", signal: dial.signal });
     } finally {
       dial.answered();
     }

@@ -8,10 +8,15 @@ import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { liveWorkerHosts } from "./live-workers/hosts";
 import { SHELL_APP, errorFiler, errorMessage, urlAppReportId, type ErrorDest, type ErrorReport } from "./error-reports";
 
-/** `closing`: the page is hiding and may be gone before an answer, so the request is a keepalive one that outlives it. */
-async function send(dest: ErrorDest, reports: ErrorReport[], closing: boolean): Promise<void> {
+const hostOf = (id: string) => liveWorkerHosts().find((h) => h.id === id);
+
+/**
+ * Sends a batch as a keepalive request, which outlives the page: one that's closing gets it out. To a host, fetch is
+ * called with no await before it (prepareErrorReports signed its proof when the report was held).
+ */
+async function send(dest: ErrorDest, reports: ErrorReport[]): Promise<void> {
   if (dest.host !== CLOUD) {
-    await liveWorkerHosts().find((h) => h.id === dest.host)?.errorReports?.({ did: dest.app }, reports, { keepalive: closing });
+    await hostOf(dest.host)?.errorReports?.({ did: dest.app }, reports);
     return;
   }
   if ((await loadAccount()).status !== "signed-in") return;
@@ -20,14 +25,17 @@ async function send(dest: ErrorDest, reports: ErrorReport[], closing: boolean): 
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ app: dest.app, reports }),
     cache: "no-store",
-    keepalive: closing,
+    keepalive: true,
   });
 }
 
 const filer = errorFiler(send);
 
-/** Files one report: `raw` as an app page's appos:error-report carries it. */
-export const fileErrorReport = filer.file;
+/** Files one report: `raw` as an app page's appos:error-report carries it. Its host readies its send now. */
+export function fileErrorReport(dest: ErrorDest, raw: unknown): void {
+  if (dest.host !== CLOUD) hostOf(dest.host)?.prepareErrorReports?.();
+  filer.file(dest, raw);
+}
 
 /**
  * An app page's appos:error-report, filed with the host of `actor`, the file it has open (the cloud with none), under
