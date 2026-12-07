@@ -8,6 +8,8 @@
 //   - <url>/__appos/actor/stub/<path> reaches it. A request comes in as the owner, as from the page, unless it carries
 //     x-appos-* headers of its own (an agent through its host: x-appos-user simon, x-appos-roles owner,host). Answers
 //     stream, so Statewire's /sw/stream works. <url>/__appos/h is its webhook URL (env.appos.webhookUrl()).
+//   - Its blobs (env.appos.blobs) are cloud/blobs.ts's rules over memory, with the cloud's limits, and fail as the
+//     cloud's do ("<code>: <message>"); they are gone when the stub stops.
 //   - Its schedules never come due, and signUrl() has no address to sign at.
 //
 // It listens on the app's dev port, or the next free one, and prints the page's URL. A check script can import
@@ -87,6 +89,7 @@ export async function startStub(app) {
   });
   const { backendModules } = await server.ssrLoadModule(join(repo, "cloud/runtime.ts"));
   const { durableSql } = await server.ssrLoadModule(join(repo, "tests/unit/durable-sql.ts"));
+  const { Blobs, BlobError, memoryBlobObjects } = await server.ssrLoadModule(join(repo, "cloud/blobs.ts"));
   modules = backendModules(`export * from ${JSON.stringify(entry)};`, [className]);
   const LiveWorker = (await server.ssrLoadModule("virtual:app-stub"))[className];
   worker = new LiveWorker({ storage: { sql: durableSql(new DatabaseSync(":memory:")) } }, {});
@@ -94,10 +97,27 @@ export async function startStub(app) {
   await server.listen();
   url = `http://127.0.0.1:${server.httpServer.address().port}`;
   let schedules = 0;
+  const blobDb = new DatabaseSync(":memory:");
+  const blobs = new Blobs({
+    exec: (sql, ...params) => (/^\s*SELECT/i.test(sql) ? blobDb.prepare(sql).all(...params) : (blobDb.prepare(sql).run(...params), [])),
+    objects: memoryBlobObjects(),
+  });
+  const asCloud = (f) => async (...args) => {
+    try {
+      return await f(...args);
+    } catch (e) {
+      throw e instanceof BlobError ? new Error(`${e.code}: ${e.message}`) : e;
+    }
+  };
   const platform = {
     profiles: async () => [{ id: OWNER, role: "owner", name: "Simon" }],
     webhookUrl: async () => `${url}/__appos/h`,
     schedule: async () => `stub-${++schedules}`,
+    blobPut: asCloud((key, bytes, options) => blobs.put(key, new Uint8Array(bytes), options)),
+    blobHead: async (key) => blobs.head(key),
+    blobPart: async (key, n) => (await blobs.part(key, n))?.slice().buffer ?? null,
+    blobDelete: asCloud((key) => blobs.delete(key)),
+    blobList: async (options) => blobs.list(options ?? {}),
   };
   worker.__apposAttach(platform, { app: manifest.appos.did, owner: OWNER, version: "0", instance: { className, name: "stub", owner: OWNER }, origins: [url] });
   return { url, close: () => server.close() };
