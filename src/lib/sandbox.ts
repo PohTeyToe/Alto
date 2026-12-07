@@ -11,8 +11,8 @@ import {
   shareLink,
   signIn,
 } from "./cloud";
-import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
-import { fileErrorReport } from "./error-filing";
+import { parseLiveWorkerId } from "./live-workers/model";
+import { fileAppErrorReport } from "./error-filing";
 import { getLiveFile, liveFilesOf, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
 import { liveFileForLiveWorker, newFile, openHomeFile } from "./files";
 import { listOwn, loadOwnFiles, ownAt, recentOwn } from "./app-files";
@@ -25,7 +25,7 @@ import { requestStorage } from "./storage";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
 import { compareReleases, type Release } from "./swbn/release";
-import { errorReportLog, logFromMessage, markRunning, pushLog } from "./logs";
+import { logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, installVerifiedUpdate, updateNow } from "./updates";
 import { forwardPinch, pinchInPage, readInnerPinch } from "../canvas/pinch";
 import { askToConnectGithub, askToRaiseLimit, askToSetUpAi, grantsOf, isCapability, requestPermission } from "./permissions";
@@ -735,19 +735,11 @@ export function launch(
         else post({ type: "appos:open-external:reply", id, error: "bad-request", message: "Only https links can be opened." });
         break;
       }
-      case "appos:error-report": {
-        // An error the app's page reports (docs/host-contract.md, "The shell and an app's page"): to the console
-        // and the app's log as the page sent it, and filed with the host of the file it has open, or the cloud's
-        // log (src/lib/error-filing.ts). An app from a URL has no DID to file it under.
-        const report = (data as { report?: unknown }).report;
-        const entry = errorReportLog(report);
-        if (entry) {
-          console.warn(`[appos] ${app.id} error report`, report);
-          pushLog(app.id, entry);
-          if (!bundleless(app)) fileErrorReport({ host: parseLiveWorkerId(liveFile?.actor)?.host ?? CLOUD, app: app.bundleId }, report);
-        }
+      case "appos:error-report":
+        // An error the app's page reports (docs/host-contract.md, "The shell and an app's page"), filed with the host
+        // of the file it has open, or the cloud's log (src/lib/error-filing.ts).
+        fileAppErrorReport(app, liveFile?.actor, (data as { report?: unknown }).report);
         break;
-      }
       case "appos:embed":
       case "appos:embed-end":
       case "appos:selection":

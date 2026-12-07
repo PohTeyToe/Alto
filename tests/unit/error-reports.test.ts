@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FIRST_MS, MAX_REPORTS, REPEAT_MS, cleanReport, errorFiler, errorMessage, readErrorReports, type ErrorDest, type ErrorReport } from "../../src/lib/error-reports";
 import { APP_HEADER, LiveWorkerHostClient, newDpopKey } from "../../src/lib/live-workers/host-client";
 import { agentScript } from "../../sandbox/src/inject";
+import { fileAppErrorReport } from "../../src/lib/error-filing";
+import { registerLiveWorkerHost, type LiveWorkerHost } from "../../src/lib/live-workers/hosts";
+import { getLogs, logFromMessage, pushLog } from "../../src/lib/logs";
 
 describe("cleanReport", () => {
   it("keeps the code, the message's first line and the route's path, clipped", () => {
@@ -136,6 +139,40 @@ describe("the host client's error reports", () => {
     expect(seen).toEqual([{ url: "https://home.example.com/appos-host/v1/error-reports", method: "POST", app: "did:web:board", auth: true, body: { reports } }]);
     status = 404;
     await expect(client.errorReports({ did: "did:web:board" }, reports)).rejects.toThrow();
+  });
+});
+
+describe("an app page's report in the shell", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("goes to the file's host once, and the error shows once in the app's log with no console.warn", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn");
+    const filed: unknown[] = [];
+    const host = { id: "home.example.com", errorReports: async (app: unknown, reports: unknown) => void filed.push([app, reports]) } as unknown as LiveWorkerHost;
+    const off = registerLiveWorkerHost(host);
+    const app = { id: "board-1", bundleId: "did:web:board" };
+    // What the sandbox script sends for one uncaught error: its appos:log line, then its report.
+    pushLog(app.id, logFromMessage({ level: "error", text: "TypeError: x\n  at y" })!);
+    fileAppErrorReport(app, "home.example.com-Board-k1", { code: "uncaught", message: "TypeError: x", route: "/" });
+    await vi.advanceTimersByTimeAsync(FIRST_MS);
+    off();
+    expect(getLogs(app.id).map((e) => e.text)).toEqual(["TypeError: x\n  at y"]);
+    expect(warn).not.toHaveBeenCalled();
+    expect(filed).toEqual([[{ did: "did:web:board" }, [{ code: "uncaught", message: "TypeError: x", route: "/", count: 1 }]]]);
+  });
+
+  it("isn't filed for an app from a URL", async () => {
+    vi.useFakeTimers();
+    const errorReports = vi.fn(async () => {});
+    const off = registerLiveWorkerHost({ id: "home.example.com", errorReports } as unknown as LiveWorkerHost);
+    fileAppErrorReport({ bundleId: "https://app.example", remote: { url: "https://app.example" } } as never, "home.example.com-Board-k1", { code: "uncaught", message: "y" });
+    await vi.advanceTimersByTimeAsync(FIRST_MS);
+    off();
+    expect(errorReports).not.toHaveBeenCalled();
   });
 });
 
