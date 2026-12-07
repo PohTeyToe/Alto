@@ -369,7 +369,8 @@ agent that signs in at the file's address plus `/mcp` (appOS's OAuth, docs/oauth
 - **The file** (`backend/`): connections, their keys, each one's tool list and the log live in its SQLite
   (`store.ts`). A key never reaches the page's state, a tool list or the log; it goes only as `Authorization: Bearer`
   to its own connection, with redirects refused. The owner adds, changes and removes connections; owner and editors
-  call tools; viewers read.
+  call tools; viewers read. `switchboard.connect { name, url }` lets the owner's agent add a connection without a key;
+  keys are typed only on the page.
 - **Connections** (`upstream.ts`): every kind answers `tools()` and `call()`. v1 has remote MCP servers, reached from
   the cloud through the Gateway (`appos.network: "public"`, cloud/egress.ts). A runner, for tools the cloud can't
   reach, is the next kind behind the same two calls.

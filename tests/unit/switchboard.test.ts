@@ -129,7 +129,7 @@ describe("switchboard", () => {
     expect(await p.commands.add({ name: "Beta CRM", url: "https://beta.test/mcp", key: KEY })).toEqual({ slug: "beta-crm", tools: 1 });
 
     const a = await agent(file, agentOf("simon", "owner"));
-    expect(await names(a)).toEqual(["alpha.echo", "alpha.fail", "alpha.read", "beta-crm.whoami", "wait_for_events"]);
+    expect(await names(a)).toEqual(["alpha.echo", "alpha.fail", "alpha.read", "beta-crm.whoami", "switchboard.connect", "wait_for_events"]);
     const listed = (await a.listTools()).tools.find((t) => t.name === "alpha.read")!;
     expect([listed.description, listed.annotations?.readOnlyHint]).toEqual(["[alpha] alpha's read", true]);
 
@@ -174,10 +174,10 @@ describe("switchboard", () => {
     const first = await p.commands.add({ name: "Beta", url: "https://beta.test/mcp" });
     expect(first).toMatchObject({ slug: "beta", tools: 0, error: expect.stringContaining("needs a key") });
     const a = await agent(file, agentOf("simon", "owner"));
-    expect(await names(a)).toEqual(["wait_for_events"]);
+    expect(await names(a)).toEqual(["switchboard.connect", "wait_for_events"]);
 
     expect(await p.commands.change({ slug: "beta", key: KEY })).toEqual({ slug: "beta", tools: 1 });
-    expect(await names(a)).toEqual(["beta.whoami", "wait_for_events"]);
+    expect(await names(a)).toEqual(["beta.whoami", "switchboard.connect", "wait_for_events"]);
 
     expect(await p.commands.change({ slug: "beta", url: "https://beta.test/v2/mcp" })).toMatchObject({ tools: 0, error: expect.stringContaining("needs a key") });
     expect((await p.until((s) => s.connections[0]?.hasKey === false)).connections[0]!.status).toBe("error");
@@ -227,7 +227,7 @@ describe("switchboard", () => {
     const p2 = page(again);
     expect((await p2.until((s) => s.log?.length === 2)).log.map((e) => e.name)).toEqual(["whoami", "whoami"]);
     await p2.commands.remove({ slug: "beta" });
-    expect(await names(a)).toEqual(["wait_for_events"]);
+    expect(await names(a)).toEqual(["switchboard.connect", "wait_for_events"]);
   });
 
   it("raises called for each call, which agents wait for", async () => {
@@ -241,6 +241,24 @@ describe("switchboard", () => {
     await call(await agent(file, agentOf("ada", "editor")), "alpha.echo", { text: "x" });
     const { events } = (await waiting).structuredContent as { events: { name: string; data: { connection: string; name: string; by: string } }[] };
     expect(events.map((e) => [e.name, e.data.connection, e.data.name, e.data.by])).toEqual([["called", "alpha", "echo", "ada"]]);
+  });
+});
+
+describe("switchboard.connect", () => {
+  it("lets the owner's agent add a connection without a key, and says where a key goes", async () => {
+    const file = switchboard();
+    const owner = await agent(file, agentOf("simon", "owner"));
+    const added = await call(owner, "switchboard.connect", { name: "Alpha", url: "https://alpha.test/mcp" });
+    expect(added.structuredContent).toEqual({ slug: "alpha", tools: 3 });
+    expect(await names(owner)).toContain("alpha.echo");
+    const keyed = await call(owner, "switchboard.connect", { name: "Beta", url: "https://beta.test/mcp" });
+    expect(keyed.structuredContent).toMatchObject({ slug: "beta", tools: 0, next: expect.stringContaining("page") });
+    // A connection named switchboard gets another slug: the name is Switchboard's own.
+    expect((await call(owner, "switchboard.connect", { name: "Switchboard", url: "https://alpha.test/mcp" })).structuredContent).toMatchObject({ slug: "switchboard-2" });
+
+    const editor = await agent(file, agentOf("ada", "editor"));
+    const refused = await call(editor, "switchboard.connect", { name: "Mine", url: "https://alpha.test/mcp" });
+    expect([refused.isError, refused.content[0]!.text]).toEqual([true, expect.stringContaining("owner")]);
   });
 });
 

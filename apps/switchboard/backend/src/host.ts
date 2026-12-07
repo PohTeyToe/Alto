@@ -10,6 +10,7 @@
 //             call { connection, tool, arguments }   owner, editor: what `<connection>.<tool>` runs
 //   Tools     <connection>.<tool>            every tool of every connection that answered, as it describes itself;
 //                                            owner and editors call them (with the owner's keys), viewers don't
+//             switchboard.connect { name, url }   owner: adds a connection without a key (keys go only through the page)
 //             wait_for_events                statewire's: waits for `called`
 //   Events    called                         one call through the file, as the log has it
 //
@@ -37,6 +38,8 @@ export type Commands = {
   call(input: { connection: string; tool: string; arguments?: Record<string, unknown> }): Promise<CallToolResult>;
 };
 
+/** Switchboard's own tools go under this name, which no connection takes. */
+export const RESERVED = "switchboard";
 /** The longest name and key Switchboard takes. */
 export const MAX_NAME_CHARS = 60;
 export const MAX_KEY_CHARS = 4096;
@@ -161,7 +164,7 @@ const SwitchboardHost = resource((file: SwitchboardFile) => {
       const key = keyOf(input?.key);
       const all = store.connections();
       if (all.length >= MAX_CONNECTIONS) throw new StatewireReject(`A Switchboard holds at most ${MAX_CONNECTIONS} connections.`, { code: "full" });
-      const slug = slugFor(name, new Set(all.map((c) => c.slug)));
+      const slug = slugFor(name, new Set([...all.map((c) => c.slug), RESERVED]));
       store.add({ slug, name, url, ...(key && { key }) });
       changed();
       return read(slug, url);
@@ -216,7 +219,7 @@ const SwitchboardHost = resource((file: SwitchboardFile) => {
   // request: rebuilt in place whenever the catalog changes, so a tools/list right after a command already has it.
   const [tools] = useState(() => ({}) as Record<string, ReturnType<typeof tool>>);
   rebuild = () => {
-    for (const name of Object.keys(tools)) if (name !== "wait_for_events") delete tools[name];
+    for (const name of Object.keys(tools)) if (name !== "wait_for_events" && name !== `${RESERVED}.connect`) delete tools[name];
     for (const c of store.connections()) {
       if (c.status !== "ok") continue;
       for (const t of c.tools) {
@@ -234,6 +237,21 @@ const SwitchboardHost = resource((file: SwitchboardFile) => {
         });
       }
     }
+    tools[`${RESERVED}.connect`] ??= tool({
+      description:
+        "Adds a connection to this Switchboard: a remote MCP server by its https URL (the file's owner only). Its tools then list as <connection>.<tool>; your MCP client may need to reconnect to see them. A server that needs a key can't take it here: the owner sets keys on Switchboard's page in appOS, so they never pass through an agent.",
+      parameters: {
+        type: "object",
+        properties: { name: { type: "string", description: "What to call it, such as Twenty." }, url: { type: "string", description: "The MCP server's https URL." } },
+        required: ["name", "url"],
+      },
+      execute: async ({ name, url }: { name: string; url: string }, ctx) => {
+        const added = await (ctx as unknown as { commands: Commands }).commands.add({ name, url });
+        return added.error?.includes("key")
+          ? { ...added, next: "It needs a key. The file's owner sets it on Switchboard's page in appOS; keys never go through agents." }
+          : added;
+      },
+    });
     tools.wait_for_events ??= waitForEvents();
   };
   if (Object.keys(tools).length === 0) rebuild();
