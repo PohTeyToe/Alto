@@ -7,14 +7,20 @@
 //   Tools      list {}                               anyone on the file: the runs
 //              get { id }                            anyone: one run with its output, files and commits
 //              start { prompt, agent?, model?, effort? }   owner, editor: queues a run; answers its id
-//              claim { runner, agents }              owner, editor (a runner): the oldest queued run for its agents,
-//                                                    now running there, or none; the runs it left running fail first
+//              play { id }                           owner, editor: a finished run's convert run, queued now if it
+//                                                    has none that hasn't failed; answers its id
+//              claim { runner, agents, kinds? }      owner, editor (a runner): the oldest queued run for its agents
+//                                                    and kinds (build unless it says convert too), now running
+//                                                    there, or none; the runs it left running fail first
 //              log { id, entries, model? }           the runner: the agent's output, as it comes: what it said, its
 //                                                    tool calls and their results, and notes; and the model the
 //                                                    agent says it runs on
 //              add_files { id, files, removed? }     the runner: the run's files that are new or changed, and the
 //                                                    paths gone, since its last send, in batches under 1 MB: while
 //                                                    it runs, the working tree so far; at its end, its last commit
+//              add_app { id, part, data, app? }      the runner: a convert run's signed bundle, base64, part by part
+//                                                    (the first replaces, each next appends); with the last, app
+//                                                    { name, did }: the run's app, which its page can play
 //              finish { id, status, commits, error? }   the runner: the run ends
 //              wait_for_events { names?, cursor? }   statewire's: waits for `queued`, a new run
 //
@@ -26,13 +32,15 @@ import { StatewireReject, getStateHost, useStatewireCommands, useStatewireState,
 import { useEffect, useState } from "react";
 import { useMcpEvent, useMcpServer, waitForEvents } from "statewire/mcp";
 import { tool } from "toolport";
-import { AGENTS, EFFORTS, KINDS, LIMITS, MODELS, defaultModel, isAgent, isEffort, isModel, type Agent, type Commit, type Detail, type Entry, type File, type Run, type Store } from "./store";
+import { AGENTS, EFFORTS, KINDS, LIMITS, MODELS, appKey, convertPrompt, defaultModel, isAgent, isEffort, isModel, type Agent, type Commit, type Detail, type Entry, type File, type Kind, type Run, type Store } from "./store";
 
 export type State = { runs: Run[] };
 export type Commands = {
   start(prompt: string, agent?: Agent, model?: string, effort?: string): { id: number };
   open(id: number): Record<string, never>;
-  claim(runner: string, agents: Agent[]): { run: Run | null };
+  play(id: number): { id: number };
+  claim(runner: string, agents: Agent[], kinds?: Kind[]): { run: Run | null };
+  addApp(id: number, part: number, data: string, app?: { name: string; did: string }): { size: number };
   log(id: number, entries: Omit<Entry, "at">[], model?: string): { entries: number };
   addFiles(id: number, files: File[], removed?: string[]): { files: number };
   finish(id: number, status: "done" | "failed", commits: Commit[], error?: string): Run;
@@ -41,10 +49,17 @@ export type Commands = {
 /** The protocol a run's Detail document is keyed under: Statewire's default, the one the page attaches with. */
 export const DETAIL_PROTOCOL = "default";
 
+/** The LiveWorker's blob storage (env.appos.blobs), as far as the host uses it. */
+export interface Blobs {
+  put(key: string, bytes: Uint8Array, options?: { type?: string; append?: boolean }): Promise<{ size: number }>;
+}
+
 /** The file as the host reads and writes it. Bakeoff (index.ts) gives it. */
 export interface BakeoffFile {
   runs: Store;
   events: FileEvents;
+  /** Where convert runs' bundles go; undefined on a host without blob storage. */
+  blobs(): Blobs | undefined;
 }
 
 const canWrite = (ctx: StatewireHost.Ctx) => {
@@ -75,6 +90,8 @@ const RUN = {
     error: { type: "string" },
     files: { type: "integer" },
     lines: { type: "integer" },
+    from: { type: "integer" },
+    app: { type: "object", properties: { name: { type: "string" }, did: { type: "string" }, size: { type: "integer" } } },
   },
   required: ["id", "prompt", "agent", "status", "created", "files", "lines"],
 } as const;
@@ -121,12 +138,25 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       this.attach.include(DETAIL_PROTOCOL, [String(run.id)]);
       return {};
     },
-    claim(runner: string, agents: Agent[]) {
+    play(id: number) {
+      writer(this, "play runs");
+      const run = runOf(id);
+      if (run.from !== undefined) reject(`Run ${run.id} makes an app already; play it from its page.`, "convert");
+      if (run.status !== "done") reject(`Run ${run.id} is ${run.status}; only a finished run can be played.`, "not-done");
+      const made = file.runs.conversion(run.id);
+      if (made) return { id: made.id };
+      const queued = file.runs.add(convertPrompt(run), run.agent, defaultModel(run.agent), EFFORTS[run.agent].default, run.id);
+      show(queued);
+      file.events.emit("queued", { ...queued }, this.caller);
+      return { id: queued.id };
+    },
+    claim(runner: string, agents: Agent[], kinds: Kind[] = ["build"]) {
       writer(this, "run runs");
       text(runner, 100, "A runner's name");
       if (!runner.trim()) reject("Name the runner.", "empty");
       if (!Array.isArray(agents) || !agents.every(isAgent)) reject(`agents is a list of ${Object.keys(AGENTS).join(", ")}.`, "bad-agent");
-      const { run, abandoned } = file.runs.claim(runner, agents);
+      if (!Array.isArray(kinds) || !kinds.every((k) => k === "build" || k === "convert")) reject("kinds is a list of build, convert.", "bad-kind");
+      const { run, abandoned } = file.runs.claim(runner, agents, kinds);
       for (const r of abandoned) show(r);
       if (run) show(run);
       return { run: run ?? null };
@@ -176,6 +206,23 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       if (mounted.has(run.id)) remount(run.id, file.runs.detail(run.id));
       return { files: totals.files + clean.length };
     },
+    async addApp(id: number, part: number, data: string, app?: { name: string; did: string }) {
+      writer(this, "report on runs");
+      const run = running(id);
+      if (run.from === undefined) reject(`Run ${run.id} builds; only a convert run makes an app.`, "not-convert");
+      if (!Number.isSafeInteger(part) || part < 0 || part > LIMITS.app / ((LIMITS.appPart * 3) / 4)) reject("part counts from 0.", "bad-part");
+      if (typeof data !== "string" || data.length > LIMITS.appPart || !/^[A-Za-z0-9+/]*={0,2}$/.test(data)) reject(`data is base64 of at most ${LIMITS.appPart} characters.`, "bad-part");
+      if (app !== undefined) {
+        text(app?.name, 100, "An app's name");
+        if (typeof app.did !== "string" || !/^did:key:z[1-9A-HJ-NP-Za-km-z]{1,100}$/.test(app.did)) reject("An app's did is a did:key.", "bad-app");
+      }
+      const blobs = file.blobs() ?? reject("This host keeps no files for apps.", "no-blobs");
+      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      const { size } = await blobs.put(appKey(run.id), bytes, { type: "application/octet-stream", append: part > 0 });
+      if (size > LIMITS.app) reject(`An app is at most ${LIMITS.app} bytes.`, "too-big");
+      if (app) show(file.runs.setApp(run.id, { name: app.name.trim() || "App", did: app.did, size }));
+      return { size };
+    },
     finish(id: number, status: "done" | "failed", commits: Commit[], error?: string) {
       writer(this, "report on runs");
       const run = running(id);
@@ -199,7 +246,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
     {
       name: "bakeoff",
       instructions:
-        "Bakeoff runs coding agents on prompts, each in a fresh empty repository, and keeps what each built. start queues a run; list and get read them. A runner waits for queued (wait_for_events), takes a run with claim, reports the agent's output with log, sends the repository's files with add_files and ends the run with finish.",
+        "Bakeoff runs coding agents on prompts, each in a fresh empty repository, and keeps what each built. start queues a run; list and get read them; play makes a finished run's output an appOS app (a convert run). A runner waits for queued (wait_for_events), takes a run with claim, reports the agent's output with log, sends the repository's files with add_files, a convert run's signed app with add_app, and ends the run with finish.",
       tools: {
         list: tool({
           description: "Every run, newest first, without output or files.",
@@ -227,14 +274,37 @@ const BakeoffHost = resource((file: BakeoffFile) => {
           },
           execute: ({ prompt, agent, model, effort }, { commands }) => commands.start(prompt, agent as Agent | undefined, model, effort),
         }),
+        play: tool({
+          description: "Makes a finished run's output an app you can play: queues a convert run, in which an agent turns the output into an appOS app and the runner packs and signs it. Answers the convert run's id; a run that has one already (not failed) answers that one.",
+          parameters: { type: "object", properties: { id: { type: "integer" } }, required: ["id"] },
+          execute: ({ id }, { commands }) => commands.play(id),
+        }),
         claim: tool({
-          description: "For a runner: takes the oldest queued run for one of its agents, now running there, or answers run: null. The runs this runner left running fail first.",
+          description: "For a runner: takes the oldest queued run for one of its agents and kinds, now running there, or answers run: null. The runs this runner left running fail first.",
           parameters: {
             type: "object",
-            properties: { runner: { type: "string", description: "This runner's name, the same at every start." }, agents: { type: "array", items: { type: "string", enum: Object.keys(AGENTS) } } },
+            properties: {
+              runner: { type: "string", description: "This runner's name, the same at every start." },
+              agents: { type: "array", items: { type: "string", enum: Object.keys(AGENTS) } },
+              kinds: { type: "array", items: { type: "string", enum: ["build", "convert"] }, description: "The kinds of run it runs: build (the default), and convert (a run with from: make that run's output an appOS app)." },
+            },
             required: ["runner", "agents"],
           },
-          execute: ({ runner, agents }, { commands }) => commands.claim(runner, agents as Agent[]),
+          execute: ({ runner, agents, kinds }, { commands }) => commands.claim(runner, agents as Agent[], kinds as Kind[] | undefined),
+        }),
+        add_app: tool({
+          description: `For a runner: a running convert run's signed app bundle (.swbn), base64, in parts of at most ${LIMITS.appPart} characters, in order from part 0 (which replaces any before it). With the last part, app { name, did }.`,
+          parameters: {
+            type: "object",
+            properties: {
+              id: { type: "integer" },
+              part: { type: "integer" },
+              data: { type: "string" },
+              app: { type: "object", properties: { name: { type: "string" }, did: { type: "string" } }, required: ["name", "did"] },
+            },
+            required: ["id", "part", "data"],
+          },
+          execute: ({ id, part, data, app }, { commands }) => commands.addApp(id, part, data, app as { name: string; did: string } | undefined),
         }),
         log: tool({
           description: `For a runner: appends the agent's output to a running run (each entry up to ${LIMITS.entry} characters), and with model, the model the agent says it runs on.`,

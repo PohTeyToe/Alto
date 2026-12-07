@@ -18,6 +18,8 @@ import { listOwn, loadOwnFiles, ownAt, recentOwn } from "./app-files";
 import { canMakeOnHosts, classesOf, createFile, pickFiles } from "./picker";
 import { allFiles, closeOpenWebOf, filesChange, liveFileToOpen, mayListFiles } from "./files-app";
 import { requestOpenWeb } from "./open-web";
+import { requestInstall } from "./app-install";
+import { openApp } from "./files";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
 import { compareReleases, type Release } from "./swbn/release";
@@ -156,6 +158,12 @@ async function cloudRequest(app: InstalledApp, liveFile: LiveFile | undefined, m
       if (!actor || parseLiveWorkerId(actor)?.host !== "cloud") throw new CloudError("bad-request", "Only files in the appOS cloud open to the web.");
       const title = (await getLiveFile(liveFile.id))?.title || current.name;
       return { ...(await requestOpenWeb(current, actor, title)) };
+    }
+    case "appos:install": {
+      // appos.install(bundle): appOS's own prompt, then the app installs and opens in a tab (src/lib/app-install.ts).
+      const installed = await requestInstall(current, msg.bundle);
+      window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: await openApp(installed.id) }));
+      return { app: { name: installed.name, did: installed.bundleId } };
     }
     case "appos:files-close-open-web": {
       // The Files app only: closes a file it listed (appos.files.all(), openWeb) to the web.
@@ -791,6 +799,7 @@ export function launch(
       case "appos:files-all":
       case "appos:files-open-in":
       case "appos:open-web":
+      case "appos:install":
       case "appos:files-close-open-web":
       case "appos:files-do":
       case "appos:set-title":

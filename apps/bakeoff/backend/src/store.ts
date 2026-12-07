@@ -22,6 +22,20 @@ export const isEffort = (agent: Agent, effort: unknown): effort is string => typ
 
 export type Status = "queued" | "running" | "done" | "failed";
 
+/**
+ * What a run does: build, an agent on a prompt in an empty repository; or convert, an agent that makes another run's
+ * output an appOS app (the run's Play), which the runner then packs and signs with a key made for it alone.
+ */
+export type Kind = "build" | "convert";
+
+/** The app a convert run made: its name, its DID (a did:key of its own) and its bundle's size. Its bundle is the blob appKey(run). */
+export interface App {
+  name: string;
+  did: string;
+  size: number;
+}
+export const appKey = (id: number) => `run-${id}.swbn`;
+
 /** A run as the list shows it. */
 export interface Run {
   id: number;
@@ -43,6 +57,10 @@ export interface Run {
   /** Its files and their lines, once it ended. */
   files: number;
   lines: number;
+  /** A convert run: the run whose output it makes an app (absent: a build run). */
+  from?: number;
+  /** A convert run's app, once the runner has packed and signed it. */
+  app?: App;
 }
 
 /**
@@ -104,7 +122,27 @@ export const LIMITS = {
   commits: 200,
   subject: 300,
   error: 2_000,
+  /** A convert run's bundle, in bytes: the appOS cloud's own cap on a bundle. */
+  app: 32 * 1024 * 1024,
+  /** A part of it, base64, under the 1 MB request cap. */
+  appPart: 700 * 1024,
 } as const;
+
+/** What a convert run's agent is told. The runner gives it the run's files as its repository and appOS's kit at /appos. */
+export const convertPrompt = (from: Run) => `This repository holds what a coding agent built in Bakeoff run ${from.id}, from this prompt:
+
+${from.prompt.split("\n").map((l) => `> ${l}`).join("\n")}
+
+Make it an appOS app that someone can install and use, with nothing else to set up.
+
+appOS's docs and SDK are in /appos, read-only: start with /appos/README.md. An appOS app is one signed bundle of a static page and, when it needs one, a backend that runs in appOS's cloud as a LiveWorker (docs/backend.md). Its page runs in a sandboxed frame that reaches only its own origin and its LiveWorker: no server of its own, and no fetch or WebSocket to anywhere else.
+
+1. Build the frontend as a static site.
+2. Port any server logic onto appOS's own state and backend model: what can live in the page stays there; what has to be kept or shared on a server (a Node or Statewire server, an API, a database) becomes the app's LiveWorker, reached through appos-client. A Statewire host moves onto appos-statewire's statewireFile, as /appos/examples/baseline does.
+3. Write its web app manifest with "appos": { "network": "none" } and no appos.did or appos.update: Bakeoff signs the app with a key of its own.
+4. Leave the built app in /work/dist: index.html, the manifest it links, and the LiveWorker's module if it has one. Check that it packs with \`node /appos/scripts/appos.mjs pack dist --no-build\`.
+
+Don't sign or publish it: when you end, Bakeoff packs /work/dist, signs it with a key made for this run alone and keeps it with the run, where it can be played. The npm registry is reachable; appOS isn't. Commit your work.`;
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
 
@@ -122,6 +160,8 @@ const runOf = (r: Record<string, unknown>): Run => ({
   ...(r.error != null && { error: String(r.error) }),
   files: Number(r.files),
   lines: Number(r.lines),
+  ...(r.source != null && { from: Number(r.source) }),
+  ...(r.app != null && { app: JSON.parse(String(r.app)) as App }),
 });
 
 export class Store {
@@ -137,7 +177,8 @@ export class Store {
     // Columns build 3 added: a run's model; a tool call's id, on the call and its result, and whether the result is
     // an error.
     // Build 5: a run's effort, and a tool call's title.
-    for (const [table, column] of [["runs", "model TEXT"], ["log", "call TEXT"], ["log", "error INTEGER"], ["runs", "effort TEXT"], ["log", "title TEXT"]]) {
+    // Build 7: a convert run's source (the run it converts) and its app.
+    for (const [table, column] of [["runs", "model TEXT"], ["log", "call TEXT"], ["log", "error INTEGER"], ["runs", "effort TEXT"], ["log", "title TEXT"], ["runs", "source INTEGER"], ["runs", "app TEXT"]]) {
       try {
         sql(`ALTER TABLE ${table} ADD COLUMN ${column}`);
       } catch {
@@ -157,8 +198,21 @@ export class Store {
     return r && runOf(r);
   }
 
-  add(prompt: string, agent: Agent, model: string, effort: string, now = Date.now()): Run {
-    const [r] = this.#sql(`INSERT INTO runs (prompt, agent, model, effort, status, created) VALUES (?, ?, ?, ?, 'queued', ?) RETURNING *`, prompt, agent, model, effort, now);
+  /** A queued run; with `from`, a convert run of that run. */
+  add(prompt: string, agent: Agent, model: string, effort: string, from?: number, now = Date.now()): Run {
+    const [r] = this.#sql(`INSERT INTO runs (prompt, agent, model, effort, status, created, source) VALUES (?, ?, ?, ?, 'queued', ?, ?) RETURNING *`, prompt, agent, model, effort, now, from ?? null);
+    return runOf(r!);
+  }
+
+  /** The newest convert run of run `from` that hasn't failed. */
+  conversion(from: number): Run | undefined {
+    const [r] = this.#sql(`SELECT * FROM runs WHERE source = ? AND status != 'failed' ORDER BY id DESC LIMIT 1`, from);
+    return r && runOf(r);
+  }
+
+  /** A convert run's app, now that its bundle is in. */
+  setApp(id: number, app: App): Run {
+    const [r] = this.#sql(`UPDATE runs SET app = ? WHERE id = ? RETURNING *`, JSON.stringify(app), id);
     return runOf(r!);
   }
 
@@ -168,15 +222,19 @@ export class Store {
     return runOf(r!);
   }
 
-  /** The oldest queued run for one of `agents`, now running on `runner`; first, the runs `runner` left running fail. */
-  claim(runner: string, agents: readonly Agent[], now = Date.now()): { run?: Run; abandoned: Run[] } {
+  /**
+   * The oldest queued run for one of `agents`, of one of `kinds`, now running on `runner`; first, the runs `runner`
+   * left running fail.
+   */
+  claim(runner: string, agents: readonly Agent[], kinds: readonly Kind[] = ["build"], now = Date.now()): { run?: Run; abandoned: Run[] } {
     const abandoned = this.#sql(`UPDATE runs SET status = 'failed', finished = ?, error = 'The runner stopped during this run.' WHERE status = 'running' AND runner = ? RETURNING *`, now, runner).map(runOf);
     if (!agents.length) return { abandoned };
     const [r] = this.#sql(
-      `UPDATE runs SET status = 'running', started = ?, runner = ? WHERE id = (SELECT id FROM runs WHERE status = 'queued' AND agent IN (${agents.map(() => "?").join(", ")}) ORDER BY id LIMIT 1) RETURNING *`,
+      `UPDATE runs SET status = 'running', started = ?, runner = ? WHERE id = (SELECT id FROM runs WHERE status = 'queued' AND agent IN (SELECT value FROM json_each(?)) AND (CASE WHEN source IS NULL THEN 'build' ELSE 'convert' END) IN (SELECT value FROM json_each(?)) ORDER BY id LIMIT 1) RETURNING *`,
       now,
       runner,
-      ...agents,
+      JSON.stringify(agents),
+      JSON.stringify(kinds),
     );
     return { run: r && runOf(r), abandoned };
   }

@@ -13,13 +13,15 @@ import {
 } from "../lib/permissions";
 import { OPEN_SETTINGS } from "../lib/sandbox";
 import { answerOpenWebPrompt, currentOpenWebPrompt, onOpenWebPrompts, type OpenWebPrompt } from "../lib/open-web";
+import { answerInstallPrompt, currentInstallPrompt, onInstallPrompts, type InstallPrompt } from "../lib/app-install";
 import { DEFAULT_LIMIT, type SpendLimit } from "../lib/ai-spend";
 import { LimitNoticeBar, LimitPicker } from "./SpendLimit";
 
 /**
  * The shell's own permission prompt: "Riff wants to use your microphone". One
  * at a time. Then, if an app's AI call found no provider, "Set up AI". Then a
- * file's owner opening it to the open web (src/lib/open-web.ts).
+ * file's owner opening it to the open web (src/lib/open-web.ts). Then an app
+ * handing appOS an app to install (src/lib/app-install.ts).
  */
 export function PermissionPrompts() {
   const [prompt, setPrompt] = useState<Prompt | undefined>(currentPrompt);
@@ -34,9 +36,11 @@ export function PermissionPrompts() {
     [],
   );
   useEffect(() => onOpenWebPrompts(() => setWeb(currentOpenWebPrompt())), []);
+  const [install, setInstall] = useState<InstallPrompt | undefined>(currentInstallPrompt);
+  useEffect(() => onInstallPrompts(() => setInstall(currentInstallPrompt())), []);
   return (
     <>
-      {prompt ? <PromptDialog key={prompt.id} prompt={prompt} /> : setup ? <SetupDialog notice={setup} /> : web ? <OpenWebDialog key={web.id} prompt={web} /> : null}
+      {prompt ? <PromptDialog key={prompt.id} prompt={prompt} /> : setup ? <SetupDialog notice={setup} /> : web ? <OpenWebDialog key={web.id} prompt={web} /> : install ? <InstallDialog key={install.id} prompt={install} /> : null}
       <LimitNoticeBar />
     </>
   );
@@ -164,6 +168,45 @@ function OpenWebDialog({ prompt }: { prompt: OpenWebPrompt }) {
         </button>
         <button type="button" onClick={() => answer(true)}>
           Allow
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+/**
+ * "Install <name>?": an app hands appOS a bundle (appos.install); appOS asks, never the app. Escape or Cancel: nothing
+ * is installed.
+ */
+function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const answered = useRef(false);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const answer = (install: boolean) => {
+    if (answered.current) return;
+    answered.current = true;
+    answerInstallPrompt(prompt.id, install);
+  };
+  return (
+    <dialog ref={ref} className="app-info permission-prompt" aria-labelledby="install-title" data-testid="install-prompt" onClose={() => answer(false)}>
+      <div className="app-info-head">
+        <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />
+        <h2 id="install-title">
+          Install {prompt.name} from {prompt.appName}?
+        </h2>
+      </div>
+      <p className="notice">
+        {prompt.appName} made or holds this app; appOS hasn't checked what it does. It runs in its own sandbox, apart from your other apps and their data
+        {prompt.network === "none" ? ", and it can't reach the network." : ". It can reach the network."}
+      </p>
+      <div className="app-info-actions permission-actions">
+        <button type="button" className="ghost" onClick={() => answer(false)}>
+          Cancel
+        </button>
+        <button type="button" autoFocus onClick={() => answer(true)}>
+          Install and open
         </button>
       </div>
     </dialog>

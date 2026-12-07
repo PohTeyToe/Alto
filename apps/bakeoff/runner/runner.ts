@@ -18,6 +18,11 @@
 //      every file at HEAD, which from an empty start is the whole diff, replaces the files so far (again only what
 //      changed); then `finish`, done or failed. The folder is deleted.
 //
+// A convert run (a run's Play: run.from is the run it converts) is the same, but for three things: its repository
+// starts as the files of the run it converts (seed.mjs), its agent also gets appOS's kit read-only at /appos (kit.ts),
+// and before `finish` the app the agent left in dist/ is packed and signed, in a container with no network and no
+// token, as the did:key of a key made there for that run alone (sign.mjs), and goes to the file with `add_app`.
+//
 // Nothing of the run's is ever read on this machine itself: a repository can hold links and git settings that would
 // reach outside it. The token never leaves this process but into the agent's container; any copy of it in the output
 // or the files is replaced before they are sent. Docker (OrbStack on the Mac) runs the containers.
@@ -41,6 +46,9 @@ import { LIMITS, type Commit, type Entry, type File, type Run } from "../backend
 import dockerfile from "./Dockerfile?raw";
 import sandbox from "./sandbox.sh?raw";
 import collect from "./collect.mjs?raw";
+import seed from "./seed.mjs?raw";
+import sign from "./sign.mjs?raw";
+import { ensureKit } from "./kit.ts";
 import pkg from "./package.json" with { type: "json" };
 
 /** How long a run may take before its container is stopped. */
@@ -58,7 +66,9 @@ const SNAPSHOT_GAP_MS = 5_000;
 /** A batch of files under the cloud's 1 MB request cap. */
 const BATCH_BYTES = 700 * 1024;
 const IMAGE = `bakeoff-agent:${createHash("sha256").update(dockerfile).digest("hex").slice(0, 12)}`;
-const RUNS = join(process.env.BAKEOFF_HOME || join(homedir(), ".bakeoff"), "runs");
+const HOME = process.env.BAKEOFF_HOME || join(homedir(), ".bakeoff");
+const RUNS = join(HOME, "runs");
+
 
 type Result = { content?: { type: string; text?: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
 
@@ -117,6 +127,7 @@ export async function sendLog(file: Pick<Bakeoff, "call">, id: number, entries: 
 
 /** `text` with every copy of the secret replaced. */
 const redactor = (secret: string) => (text: string) => (secret ? text.replaceAll(secret, "[CLAUDE_CODE_OAUTH_TOKEN]") : text);
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const cut = (text: string, max: number) => ([...text].length <= max ? text : `${[...text].slice(0, max - 1).join("")}…`);
 
 /** One stream-json line of Claude Code as the output's entries. */
@@ -286,16 +297,27 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
         }
       });
   };
+  /** A convert run: appOS's kit, at /appos in its containers. */
+  const kit = run.from === undefined ? undefined : ensureKit();
+  const inContainer = (args: string[], input = "", mounts: string[] = ["-v", `${dir}:/work`]) =>
+    dockerAsync(["run", "--rm", "-i", "--network", "none", "--user", "node", ...mounts, "-w", "/work", IMAGE, "node", "--input-type=module", "-e", ...args], input);
   try {
     ensureImage();
     say(`Run ${run.id}: started.`);
+    if (run.from !== undefined) {
+      // It starts from the run it converts: that run's files, as the file keeps them, in the repository's first commit.
+      const source = await file.call<{ files: File[] }>("get", { id: run.from });
+      const { missing } = JSON.parse(await inContainer([seed], JSON.stringify({ from: run.from, files: source.files }))) as { missing: string[] };
+      pending.push({ kind: "note", text: cut(`Started from run ${run.from}'s ${plural(source.files.length - missing.length, "file")}, with appOS's docs and SDK at /appos.${missing.length ? ` Not in it, kept without their text: ${missing.join(", ")}.` : ""}`, LIMITS.entry) });
+      snapshot();
+    }
     const agent = spawn(
       "docker",
       [
         "run", "--rm", "--init", "--name", name,
         "--cap-add", "NET_ADMIN", "--sysctl", "net.ipv6.conf.all.disable_ipv6=1",
         "--memory", "8g", "--cpus", "4", "--pids-limit", "4096",
-        "-v", `${dir}:/work`, "-w", "/work",
+        "-v", `${dir}:/work`, ...(kit ? ["-v", `${kit}:/appos:ro`] : []), "-w", "/work",
         "-e", "CLAUDE_CODE_OAUTH_TOKEN", "-e", "ENABLE_CLAUDEAI_MCP_SERVERS=false", "-e", "DISABLE_AUTOUPDATER=1",
         IMAGE, "bash", "-c", sandbox, "sandbox", run.prompt, run.model ?? "", run.effort ?? "",
       ],
@@ -342,6 +364,23 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
       await flush();
     }
     await sendBuilt(built);
+    if (kit && !failed) {
+      // The app: packed and signed in a container of its own, with a key made there for this run and gone with it.
+      try {
+        const app = JSON.parse(await inContainer([sign], "", ["-v", `${dir}:/work:ro`, "-v", `${kit}:/appos:ro`])) as { name: string; did: string; bundle: string };
+        const bytes = (app.bundle.length * 3) / 4;
+        if (bytes > LIMITS.app) throw new Error(`The app is ${Math.round(bytes / 1e6)} MB; Bakeoff keeps apps up to ${LIMITS.app / 1024 / 1024} MB.`);
+        for (let part = 0; part * LIMITS.appPart < app.bundle.length; part++) {
+          const last = (part + 1) * LIMITS.appPart >= app.bundle.length;
+          await file.call("add_app", { id: run.id, part, data: app.bundle.slice(part * LIMITS.appPart, (part + 1) * LIMITS.appPart), ...(last && { app: { name: cut(app.name, 100), did: app.did } }) });
+        }
+        pending.push({ kind: "note", text: `Packed and signed ${app.name} as ${app.did}, with a key made for this run and thrown away after.` });
+      } catch (e) {
+        failed = cut(`Bakeoff couldn't pack the app: ${e instanceof Error ? e.message : String(e)}`, LIMITS.error);
+        pending.push({ kind: "note", text: failed });
+      }
+      await flush();
+    }
     const commits = built.commits.map((c) => ({ ...c, subject: cut(redact(c.subject), LIMITS.subject) }));
     await file.call("finish", { id: run.id, status: failed ? "failed" : "done", commits, ...(failed && { error: cut(redact(failed), LIMITS.error) }) });
     say(`Run ${run.id}: ${failed ?? "done"} (${Object.keys(built.tree).length} files, ${commits.length} commits).`);
@@ -362,7 +401,7 @@ export async function serve(file: Bakeoff, runner: string, token: string): Promi
   let cursor: string | undefined;
   for (;;) {
     try {
-      const { run } = await file.call<{ run: Run | null }>("claim", { runner, agents: ["claude-code"] });
+      const { run } = await file.call<{ run: Run | null }>("claim", { runner, agents: ["claude-code"], kinds: ["build", "convert"] });
       if (run) {
         await runOne(file, run, token);
         continue;

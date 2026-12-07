@@ -3,8 +3,9 @@
 # effort as $3, each empty for the agent's default):
 #   1. A firewall: the container reaches the internet and its DNS server, and nothing on this machine, its LAN, its
 #      tailnet or the container network (OrbStack forwards host.docker.internal to the Mac's loopback services).
-#   2. Then, as `node` with every capability dropped for good: an empty repository with one empty commit, and the
-#      agent on exactly the prompt, to its end, its output as stream-json lines on stdout.
+#   2. Then, as `node` with every capability dropped for good: an empty repository with one empty commit (unless the
+#      runner made the repository already: a convert run's, seed.mjs), and the agent on exactly the prompt, to its end,
+#      its output as stream-json lines on stdout.
 set -euo pipefail
 
 iptables -A OUTPUT -o lo -j ACCEPT
@@ -21,7 +22,9 @@ ip6tables -A OUTPUT -o lo -j ACCEPT
 exec setpriv --reuid=node --regid=node --init-groups --inh-caps=-all --bounding-set=-all --no-new-privs -- \
   env HOME=/home/node bash -c '
     set -euo pipefail
-    git init -q
-    git commit -q --allow-empty -m "Empty start"
+    if [ ! -d .git ]; then
+      git init -q
+      git commit -q --allow-empty -m "Empty start"
+    fi
     exec claude -p "$1" ${2:+--model "$2"} ${3:+--effort "$3"} --output-format stream-json --verbose --dangerously-skip-permissions
   ' run "$1" "$2" "$3"
