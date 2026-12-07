@@ -92,7 +92,7 @@ describe("Bakeoff", () => {
 
     const { id } = await p.commands.start("Build me a tic-tac-toe game");
     expect((await waiting).events.map((e: { name: string; data: { id: number } }) => [e.name, e.data.id])).toEqual([["queued", id]]);
-    expect((await p.until((s) => s.runs.length === 1)).runs[0]).toMatchObject({ id, status: "queued", agent: "claude-code", model: "opus", prompt: "Build me a tic-tac-toe game" });
+    expect((await p.until((s) => s.runs.length === 1)).runs[0]).toMatchObject({ id, status: "queued", agent: "claude-code", model: "opus", effort: "medium", prompt: "Build me a tic-tac-toe game" });
 
     const { run } = await ok(runner, "claim", { runner: "mini", agents: ["claude-code"] });
     expect(run).toMatchObject({ id, status: "running", runner: "mini" });
@@ -103,8 +103,9 @@ describe("Bakeoff", () => {
     // The agent says which model it runs on.
     await ok(runner, "log", { id, entries: [{ kind: "note", text: "Claude Code 2.1.0, claude-opus-5" }], model: "claude-opus-5" });
     expect((await p.until((s) => s.runs[0]!.model === "claude-opus-5")).runs[0]!.model).toBe("claude-opus-5");
-    await ok(runner, "log", { id, entries: [{ kind: "text", text: "I'll build it." }, { kind: "tool", text: "Write index.html", call: "t1" }] });
+    await ok(runner, "log", { id, entries: [{ kind: "text", text: "I'll build it." }, { kind: "tool", text: "Write index.html", call: "t1", title: "Writes the page" }] });
     expect((await detail(p, id, (d) => d.log.length === 3)).log.map((e) => e.text).slice(1)).toEqual(["I'll build it.", "Write index.html"]);
+    expect((await detail(p, id, (d) => d.log.length === 3)).log[2]!.title).toBe("Writes the page");
     await ok(runner, "log", { id, entries: [{ kind: "result", text: "Permission denied", call: "t1", error: true }] });
     expect((await detail(p, id, (d) => d.log.length === 4)).log.slice(2).map(({ kind, call, error }) => ({ kind, call, error }))).toEqual([
       { kind: "tool", call: "t1", error: undefined },
@@ -152,7 +153,9 @@ describe("Bakeoff", () => {
     expect((await call(owner, "start", { prompt: "Hi", agent: "nope" })).isError).toBe(true);
     expect((await call(owner, "start", { prompt: "Hi", model: "gpt" })).isError).toBe(true);
     const other = await agent(bakeoff(), agentOf("simon", "owner"));
-    expect((await ok(other, "get", { id: (await ok(other, "start", { prompt: "Fast", model: "haiku" })).id })).run.model).toBe("haiku");
+    const fast = (await ok(other, "get", { id: (await ok(other, "start", { prompt: "Fast", model: "haiku", effort: "high" })).id })).run;
+    expect([fast.model, fast.effort]).toEqual(["haiku", "high"]);
+    expect((await call(other, "start", { prompt: "Hi", effort: "ultra" })).isError).toBe(true);
     const { id } = await ok(owner, "start", { prompt: "Hi" });
     expect((await call(owner, "log", { id, entries: [{ kind: "text", text: "x" }] })).content[0]!.text).toContain("queued, not running");
     await ok(owner, "claim", { runner: "mini", agents: ["claude-code"] });
@@ -169,10 +172,10 @@ describe("Bakeoff's runner", () => {
     const line = (event: object) => JSON.stringify(event);
     expect(entriesOf(line({ type: "system", subtype: "init", claude_code_version: "2.1.0", model: "claude-x" }))).toEqual([{ kind: "note", text: "Claude Code 2.1.0, claude-x" }]);
     expect(
-      entriesOf(line({ type: "assistant", message: { content: [{ type: "text", text: "On it." }, { type: "tool_use", id: "toolu_1", name: "Bash", input: { command: "ls" } }] } })),
+      entriesOf(line({ type: "assistant", message: { content: [{ type: "text", text: "On it." }, { type: "tool_use", id: "toolu_1", name: "Bash", input: { command: "ls", description: "List the files" } }] } })),
     ).toEqual([
       { kind: "text", text: "On it." },
-      { kind: "tool", text: "Bash ls", call: "toolu_1" },
+      { kind: "tool", text: "Bash ls", call: "toolu_1", title: "List the files" },
     ]);
     expect(entriesOf(line({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "toolu_1", content: [{ type: "text", text: "a.txt" }] }] } }))).toEqual([
       { kind: "result", text: "a.txt", call: "toolu_1" },

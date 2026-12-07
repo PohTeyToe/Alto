@@ -12,6 +12,13 @@ export const MODELS: Record<Agent, Record<string, string>> = { "claude-code": { 
 export const defaultModel = (agent: Agent) => Object.keys(MODELS[agent])[0]!;
 export const isModel = (agent: Agent, model: unknown): model is string => typeof model === "string" && Object.hasOwn(MODELS[agent], model);
 
+/** The effort levels each agent takes (its --effort), and the one it uses when none is asked for. */
+export const EFFORTS: Record<Agent, { levels: readonly string[]; default: string }> = {
+  // Claude Code 2.1's --effort; Opus, Sonnet and Haiku 5.5 default to medium (code.claude.com/docs/en/model-config).
+  "claude-code": { levels: ["low", "medium", "high", "xhigh", "max"], default: "medium" },
+};
+export const isEffort = (agent: Agent, effort: unknown): effort is string => typeof effort === "string" && EFFORTS[agent].levels.includes(effort);
+
 export type Status = "queued" | "running" | "done" | "failed";
 
 /** A run as the list shows it. */
@@ -21,6 +28,8 @@ export interface Run {
   agent: Agent;
   /** The model asked for (MODELS), then the one the agent says it runs, once it starts. Runs before build 3 have none. */
   model?: string;
+  /** The effort level asked for (EFFORTS). Runs before build 5 have none. */
+  effort?: string;
   status: Status;
   /** When it was queued, started and ended (ms). */
   created: number;
@@ -46,6 +55,8 @@ export interface Entry {
   at: number;
   call?: string;
   error?: true;
+  /** A tool call's own summary of itself, when it gives one (Claude Code's Bash and Task take a description). */
+  title?: string;
 }
 export const KINDS: readonly Entry["kind"][] = ["text", "tool", "result", "note"];
 
@@ -78,6 +89,8 @@ export const LIMITS = {
   entry: 8_000,
   /** A tool call's id. */
   call: 100,
+  /** A tool call's title. */
+  title: 300,
   entries: 5_000,
   files: 2_000,
   path: 1_000,
@@ -96,6 +109,7 @@ const runOf = (r: Record<string, unknown>): Run => ({
   prompt: String(r.prompt),
   agent: String(r.agent) as Agent,
   ...(r.model != null && { model: String(r.model) }),
+  ...(r.effort != null && { effort: String(r.effort) }),
   status: String(r.status) as Status,
   created: Number(r.created),
   ...(r.started != null && { started: Number(r.started) }),
@@ -118,7 +132,8 @@ export class Store {
     sql(`CREATE TABLE IF NOT EXISTS log (run INTEGER NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (run, seq))`);
     // Columns build 3 added: a run's model; a tool call's id, on the call and its result, and whether the result is
     // an error.
-    for (const [table, column] of [["runs", "model TEXT"], ["log", "call TEXT"], ["log", "error INTEGER"]]) {
+    // Build 5: a run's effort, and a tool call's title.
+    for (const [table, column] of [["runs", "model TEXT"], ["log", "call TEXT"], ["log", "error INTEGER"], ["runs", "effort TEXT"], ["log", "title TEXT"]]) {
       try {
         sql(`ALTER TABLE ${table} ADD COLUMN ${column}`);
       } catch {
@@ -138,8 +153,8 @@ export class Store {
     return r && runOf(r);
   }
 
-  add(prompt: string, agent: Agent, model: string, now = Date.now()): Run {
-    const [r] = this.#sql(`INSERT INTO runs (prompt, agent, model, status, created) VALUES (?, ?, ?, 'queued', ?) RETURNING *`, prompt, agent, model, now);
+  add(prompt: string, agent: Agent, model: string, effort: string, now = Date.now()): Run {
+    const [r] = this.#sql(`INSERT INTO runs (prompt, agent, model, effort, status, created) VALUES (?, ?, ?, ?, 'queued', ?) RETURNING *`, prompt, agent, model, effort, now);
     return runOf(r!);
   }
 
@@ -165,12 +180,13 @@ export class Store {
   detail(id: number): Detail {
     const [r] = this.#sql(`SELECT commits FROM runs WHERE id = ?`, id);
     return {
-      log: this.#sql(`SELECT kind, text, at, call, error FROM log WHERE run = ? ORDER BY seq`, id).map((e) => ({
+      log: this.#sql(`SELECT kind, text, at, call, error, title FROM log WHERE run = ? ORDER BY seq`, id).map((e) => ({
         kind: String(e.kind) as Entry["kind"],
         text: String(e.text),
         at: Number(e.at),
         ...(e.call != null && { call: String(e.call) }),
         ...(e.error ? { error: true as const } : {}),
+        ...(e.title != null && { title: String(e.title) }),
       })),
       files: this.#sql(`SELECT path, size, lines, text, skipped FROM files WHERE run = ? ORDER BY path`, id).map((f) => ({
         path: String(f.path),
@@ -190,7 +206,7 @@ export class Store {
   log(id: number, entries: readonly Omit<Entry, "at">[], now = Date.now()): Entry[] {
     let seq = this.entries(id);
     return entries.map((e) => {
-      this.#sql(`INSERT INTO log (run, seq, kind, text, at, call, error) VALUES (?, ?, ?, ?, ?, ?, ?)`, id, seq++, e.kind, e.text, now, e.call ?? null, e.error ? 1 : null);
+      this.#sql(`INSERT INTO log (run, seq, kind, text, at, call, error, title) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, id, seq++, e.kind, e.text, now, e.call ?? null, e.error ? 1 : null, e.title ?? null);
       return { ...e, at: now };
     });
   }

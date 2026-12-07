@@ -1,6 +1,6 @@
 #!/bin/bash
-# A run, inside its container (runner.ts starts it as root with NET_ADMIN, its prompt as $1 and its model as $2, empty
-# for the agent's default):
+# A run, inside its container (runner.ts starts it as root with NET_ADMIN, its prompt as $1, its model as $2 and its
+# effort as $3, each empty for the agent's default):
 #   1. A firewall: the container reaches the internet and its DNS server, and nothing on this machine, its LAN, its
 #      tailnet or the container network (OrbStack forwards host.docker.internal to the Mac's loopback services).
 #   2. Then, as `node` with every capability dropped for good: an empty repository with one empty commit, and the
@@ -23,5 +23,5 @@ exec setpriv --reuid=node --regid=node --init-groups --inh-caps=-all --bounding-
     set -euo pipefail
     git init -q
     git commit -q --allow-empty -m "Empty start"
-    exec claude -p "$1" ${2:+--model "$2"} --output-format stream-json --verbose --dangerously-skip-permissions
-  ' run "$1" "$2"
+    exec claude -p "$1" ${2:+--model "$2"} ${3:+--effort "$3"} --output-format stream-json --verbose --dangerously-skip-permissions
+  ' run "$1" "$2" "$3"

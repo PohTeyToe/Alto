@@ -9,9 +9,10 @@ import { Bot, ChevronRight, CircleCheck, CircleX, FilePenLine, FilePlus2, FileTe
 import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import remarkGfm from "remark-gfm";
 import type { Entry, Run } from "../backend/src/store";
+import { shellLayout } from "./shell";
 
 type Part = Exclude<ThreadMessageLike["content"], string>[number];
-type Call = { type: "tool-call"; toolCallId: string; toolName: string; argsText: string; args: Record<string, never>; result?: string; isError?: boolean };
+type Call = { type: "tool-call"; toolCallId: string; toolName: string; argsText: string; args: { title?: string }; result?: string; isError?: boolean };
 
 /** The log as the reply: its leading notes, its parts, and its trailing notes. */
 function replyOf(log: Entry[]): { head: Entry[]; parts: Part[]; tail: Entry[] } {
@@ -33,7 +34,7 @@ function replyOf(log: Entry[]): { head: Entry[]; parts: Part[]; tail: Entry[] } 
       if (previous) Object.assign(previous, { result: e.text.slice(4), isError: true });
     } else {
       const space = e.text.indexOf(" ");
-      const call: Call = { type: "tool-call", toolCallId: e.call ?? `entry-${first + i}`, toolName: space < 0 ? e.text : e.text.slice(0, space), argsText: space < 0 ? "" : e.text.slice(space + 1), args: {} };
+      const call: Call = { type: "tool-call", toolCallId: e.call ?? `entry-${first + i}`, toolName: space < 0 ? e.text : e.text.slice(0, space), argsText: space < 0 ? "" : e.text.slice(space + 1), args: e.title ? { title: e.title } : {} };
       calls.set(call.toolCallId, call);
       previous = call;
       parts.push(call);
@@ -85,16 +86,22 @@ export function Output({ log, status }: { log: Entry[]; status: Run["status"] })
 
 const Link = ({ node: _, ...props }: ComponentProps<"a"> & { node?: unknown }) => <a {...props} target="_blank" rel="noreferrer" />;
 
-/** A fenced code block in color, when appos-ui/highlight knows its language. */
-function Code({ components: { Pre, Code }, language, code }: SyntaxHighlighterProps) {
-  const [html, setHtml] = useState<string>();
+/** `code` in color as HTML, once appos-ui/highlight has it; undefined until then, or for a language it doesn't know. */
+function useHighlighted(code: string, language: string): string | undefined {
+  const [html, setHtml] = useState<{ code: string; html?: string }>();
   useEffect(() => {
     let live = true;
-    void highlightFence(code, language).then((h) => live && setHtml(h), () => {});
+    void highlightFence(code, language).then((h) => live && setHtml({ code, html: h }), () => {});
     return () => {
       live = false;
     };
   }, [code, language]);
+  return html?.code === code ? html.html : undefined;
+}
+
+/** A fenced code block in color, when appos-ui/highlight knows its language. */
+function Code({ components: { Pre, Code }, language, code }: SyntaxHighlighterProps) {
+  const html = useHighlighted(code, language);
   return <Pre>{html === undefined ? <Code>{code}</Code> : <Code dangerouslySetInnerHTML={{ __html: html }} />}</Pre>;
 }
 
@@ -123,40 +130,67 @@ const ICONS: Record<string, LucideIcon> = {
 /** The agent's repository is /work in its container: a path in it shows from there. */
 const local = (arg: string) => (arg.startsWith("/work/") ? arg.slice("/work/".length) : arg);
 
-/** A tool call: its icon, name and main argument, and folded inside, the argument whole and what the tool answered. */
-function ToolCard({ toolName, argsText, result, isError, status }: ToolCallMessagePartProps) {
+/**
+ * A tool call: its icon, its name and its own title when it gives one (with the main argument under it), else the main
+ * argument; folded inside, the argument whole (a shell command laid out one command per line) and what the tool
+ * answered.
+ */
+function ToolCard({ toolName, args, argsText, result, isError, status }: ToolCallMessagePartProps) {
   const [open, setOpen] = useState(false);
   const Icon = ICONS[toolName] ?? Wrench;
+  const title = typeof args.title === "string" ? args.title : undefined;
   const arg = local(argsText);
   const line = arg.split("\n", 1)[0]!;
   const answer = typeof result === "string" ? result : undefined;
-  const more = answer !== undefined || line !== arg || line.length > 40;
+  const more = answer !== undefined || (!!arg && (!!title || line !== arg || line.length > 40));
   const running = status.type === "running";
   const head = (
     <>
-      <Icon aria-hidden className={cn("size-3.5 shrink-0", isError ? "text-destructive" : "text-muted-foreground")} />
-      <span className="shrink-0 font-medium">{toolName}</span>
-      <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground">{line}</span>
-      {running && <LoaderCircle aria-label="Running" className="size-3.5 shrink-0 animate-spin text-muted-foreground" />}
+      <Icon aria-hidden className={cn("mt-0.5 size-3.5 shrink-0", isError ? "text-destructive" : "text-muted-foreground")} />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span className="shrink-0 font-medium">{toolName}</span>
+          {title ? <span className="min-w-0 truncate">{title}</span> : <span className="min-w-0 truncate font-mono text-muted-foreground">{line}</span>}
+        </span>
+        {title && line && <span className="min-w-0 truncate font-mono text-caption text-muted-foreground">{line}</span>}
+      </span>
+      {running && <LoaderCircle aria-label="Running" className="mt-0.5 size-3.5 shrink-0 animate-spin text-muted-foreground" />}
       {isError && <span className="shrink-0 text-destructive">Failed</span>}
     </>
   );
   return (
     <div data-tool className="overflow-hidden rounded-lg border bg-foreground/[0.02] text-meta">
       {more ? (
-        <button type="button" aria-expanded={open} className="flex w-full items-center gap-2 px-3 py-2 text-left outline-none hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.05]" onClick={() => setOpen((o) => !o)}>
+        <button type="button" aria-expanded={open} className="flex w-full items-start gap-2 px-3 py-2 text-left outline-none hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.05]" onClick={() => setOpen((o) => !o)}>
           {head}
-          <ChevronRight aria-hidden className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
+          <ChevronRight aria-hidden className={cn("mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
         </button>
       ) : (
-        <div className="flex items-center gap-2 px-3 py-2">{head}</div>
+        <div className="flex items-start gap-2 px-3 py-2">{head}</div>
       )}
       {open && (
         <div className="flex flex-col gap-2 border-t px-3 py-2.5">
-          {arg && <Pre>{arg}</Pre>}
+          {arg && (toolName === "Bash" ? <Command command={arg} /> : <Pre>{arg}</Pre>)}
           {answer !== undefined ? <Pre error={isError}>{answer || "(no output)"}</Pre> : !running && <p className="text-muted-foreground">Its result wasn't kept.</p>}
         </div>
       )}
+    </div>
+  );
+}
+
+/** A shell command laid out one command per line (shell.ts) and in color, with the command as written a click away. */
+function Command({ command }: { command: string }) {
+  const [raw, setRaw] = useState(false);
+  const shown = raw ? command : shellLayout(command);
+  const html = useHighlighted(shown, "bash");
+  return (
+    <div className="relative">
+      <pre className={cn("max-h-96 overflow-auto rounded-md bg-foreground/[0.04] py-2 pr-16 pl-2.5 font-mono text-caption leading-relaxed", raw ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre")}>
+        {html === undefined ? <code>{shown}</code> : <code dangerouslySetInnerHTML={{ __html: html }} />}
+      </pre>
+      <button type="button" aria-pressed={raw} className="absolute top-1.5 right-1.5 rounded-control px-1.5 py-0.5 text-caption text-muted-foreground outline-none hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50" onClick={() => setRaw((r) => !r)}>
+        {raw ? "Laid out" : "As written"}
+      </button>
     </div>
   );
 }

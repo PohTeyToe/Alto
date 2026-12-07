@@ -10,13 +10,13 @@ import { appos, CloudError, type LiveWorker } from "appos-client";
 import { cloudTransport } from "appos-statewire/client";
 import { Button, PANEL, SEGMENT, SEGMENT_ON, SEGMENTS, Textarea, cn } from "appos-ui";
 import { highlight } from "appos-ui/highlight";
-import { Bot, ChevronLeft, ChevronRight, Clock, Cpu, FileCode, Folder, GitCommitHorizontal, MessageSquare, RotateCcw, Server } from "lucide-react";
+import { Bot, ChevronLeft, ChevronRight, Clock, Cpu, FileCode, Folder, Gauge, GitCommitHorizontal, MessageSquare, RotateCcw, Server } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
 import manifest from "../manifest.json";
 import { DETAIL_PROTOCOL, type Commands, type State } from "../backend/src/host";
-import { AGENTS, MODELS, defaultModel, type Agent, type Detail, type File, type Run } from "../backend/src/store";
+import { AGENTS, EFFORTS, MODELS, defaultModel, type Agent, type Detail, type File, type Run } from "../backend/src/store";
 
 /** The output's code (assistant-ui and Markdown), loaded when a run's output is first shown. */
 const Output = lazy(() => import("./output").then((m) => ({ default: m.Output })));
@@ -106,6 +106,12 @@ function Facts({ run }: { run: Run }) {
           {run.model}
         </span>
       )}
+      {run.effort && (
+        <span className={fact}>
+          <Gauge aria-hidden />
+          {`${run.effort} effort`}
+        </span>
+      )}
       {run.runner && (
         <span className={fact}>
           <Server aria-hidden />
@@ -132,12 +138,13 @@ function NewRun({ client, from }: { client: Client; from?: Run }) {
   const [prompt, setPrompt] = useState(from?.prompt ?? "");
   const [agent, setAgent] = useState<Agent>(from?.agent ?? "claude-code");
   const [model, setModel] = useState(from ? askedOf(from) : defaultModel("claude-code"));
+  const [effort, setEffort] = useState(from?.effort ?? EFFORTS[from?.agent ?? "claude-code"].default);
   const [problem, setProblem] = useState<string>();
   const select = "h-control rounded-control border bg-background px-2 text-sm text-foreground";
   function start(e: FormEvent) {
     e.preventDefault();
     if (!prompt.trim()) return;
-    client.commands.start(prompt, agent, model).then(
+    client.commands.start(prompt, agent, model, effort).then(
       ({ id }) => go({ run: id }),
       (err: unknown) => setProblem(errorText(err)),
     );
@@ -163,6 +170,7 @@ function NewRun({ client, from }: { client: Client; from?: Run }) {
             const next = e.target.value as Agent;
             setAgent(next);
             setModel(defaultModel(next));
+            setEffort(EFFORTS[next].default);
           }}
           className={select}
         >
@@ -176,6 +184,13 @@ function NewRun({ client, from }: { client: Client; from?: Run }) {
           {Object.entries(MODELS[agent]).map(([id, name]) => (
             <option key={id} value={id}>
               {name}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Effort" value={effort} onChange={(e) => setEffort(e.target.value)} className={select}>
+          {EFFORTS[agent].levels.map((level) => (
+            <option key={level} value={level}>
+              {`${level} effort`}
             </option>
           ))}
         </select>

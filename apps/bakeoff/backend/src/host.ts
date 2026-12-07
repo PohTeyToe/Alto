@@ -6,7 +6,7 @@
 //              for one with open(id); it follows that run's changes from then on, for as long as it stays attached.
 //   Tools      list {}                               anyone on the file: the runs
 //              get { id }                            anyone: one run with its output, files and commits
-//              start { prompt, agent?, model? }      owner, editor: queues a run; answers its id
+//              start { prompt, agent?, model?, effort? }   owner, editor: queues a run; answers its id
 //              claim { runner, agents }              owner, editor (a runner): the oldest queued run for its agents,
 //                                                    now running there, or none; the runs it left running fail first
 //              log { id, entries, model? }           the runner: the agent's output, as it comes: what it said, its
@@ -24,11 +24,11 @@ import { StatewireReject, getStateHost, useStatewireCommands, useStatewireState,
 import { useEffect, useState } from "react";
 import { useMcpEvent, useMcpServer, waitForEvents } from "statewire/mcp";
 import { tool } from "toolport";
-import { AGENTS, KINDS, LIMITS, MODELS, defaultModel, isAgent, isModel, type Agent, type Commit, type Detail, type Entry, type File, type Run, type Store } from "./store";
+import { AGENTS, EFFORTS, KINDS, LIMITS, MODELS, defaultModel, isAgent, isEffort, isModel, type Agent, type Commit, type Detail, type Entry, type File, type Run, type Store } from "./store";
 
 export type State = { runs: Run[] };
 export type Commands = {
-  start(prompt: string, agent?: Agent, model?: string): { id: number };
+  start(prompt: string, agent?: Agent, model?: string, effort?: string): { id: number };
   open(id: number): Record<string, never>;
   claim(runner: string, agents: Agent[]): { run: Run | null };
   log(id: number, entries: Omit<Entry, "at">[], model?: string): { entries: number };
@@ -64,6 +64,7 @@ const RUN = {
     prompt: { type: "string" },
     agent: { type: "string", enum: Object.keys(AGENTS) },
     model: { type: "string" },
+    effort: { type: "string" },
     status: { type: "string", enum: ["queued", "running", "done", "failed"] },
     created: { type: "integer" },
     started: { type: "integer" },
@@ -100,13 +101,14 @@ const BakeoffHost = resource((file: BakeoffFile) => {
   };
 
   const commands = useStatewireCommands({
-    start(prompt: string, agent: Agent = "claude-code", model?: string) {
+    start(prompt: string, agent: Agent = "claude-code", model?: string, effort?: string) {
       writer(this, "start runs");
       text(prompt, LIMITS.prompt, "A prompt");
       if (!prompt.trim()) reject("Write a prompt.", "empty");
       if (!isAgent(agent)) reject(`No agent ${String(agent)}. Bakeoff runs ${Object.keys(AGENTS).join(", ")}.`, "bad-agent");
       if (model !== undefined && !isModel(agent, model)) reject(`No model ${String(model)} for ${AGENTS[agent]}: ${Object.keys(MODELS[agent]).join(", ")}.`, "bad-model");
-      const run = file.runs.add(prompt, agent, model ?? defaultModel(agent));
+      if (effort !== undefined && !isEffort(agent, effort)) reject(`No effort ${String(effort)} for ${AGENTS[agent]}: ${EFFORTS[agent].levels.join(", ")}.`, "bad-effort");
+      const run = file.runs.add(prompt, agent, model ?? defaultModel(agent), effort ?? EFFORTS[agent].default);
       show(run);
       file.events.emit("queued", { ...run }, this.caller);
       return { id: run.id };
@@ -136,6 +138,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
         text: text(e.text, LIMITS.entry, "An entry"),
         ...(e.call !== undefined && { call: text(e.call, LIMITS.call, "A call's id") }),
         ...(e.error === true && { error: true as const }),
+        ...(e.title !== undefined && { title: text(e.title, LIMITS.title, "A tool call's title") }),
       }));
       if (file.runs.entries(run.id) + clean.length > LIMITS.entries) reject(`A run keeps at most ${LIMITS.entries} entries of output.`, "full");
       if (model !== undefined && text(model, 100, "A model").trim() && model !== run.model) show((run = file.runs.setModel(run.id, model)));
@@ -202,13 +205,18 @@ const BakeoffHost = resource((file: BakeoffFile) => {
           execute: ({ id }) => ({ run: runOf(id), ...file.runs.detail(id) }),
         }),
         start: tool({
-          description: `Queues a run: the agent gets exactly this prompt (up to ${LIMITS.prompt} characters) in an empty repository, on the model asked for (Claude Code: ${Object.keys(MODELS["claude-code"]).join(", ")}; ${defaultModel("claude-code")} if none). Answers its id.`,
+          description: `Queues a run: the agent gets exactly this prompt (up to ${LIMITS.prompt} characters) in an empty repository, on the model and effort asked for (Claude Code: ${Object.keys(MODELS["claude-code"]).join(", ")}, ${defaultModel("claude-code")} if none; effort ${EFFORTS["claude-code"].levels.join(", ")}, ${EFFORTS["claude-code"].default} if none). Answers its id.`,
           parameters: {
             type: "object",
-            properties: { prompt: { type: "string" }, agent: { type: "string", enum: Object.keys(AGENTS) }, model: { type: "string", enum: [...new Set(Object.values(MODELS).flatMap(Object.keys))] } },
+            properties: {
+              prompt: { type: "string" },
+              agent: { type: "string", enum: Object.keys(AGENTS) },
+              model: { type: "string", enum: [...new Set(Object.values(MODELS).flatMap(Object.keys))] },
+              effort: { type: "string", enum: [...new Set(Object.values(EFFORTS).flatMap((e) => e.levels))] },
+            },
             required: ["prompt"],
           },
-          execute: ({ prompt, agent, model }, { commands }) => commands.start(prompt, agent as Agent | undefined, model),
+          execute: ({ prompt, agent, model, effort }, { commands }) => commands.start(prompt, agent as Agent | undefined, model, effort),
         }),
         claim: tool({
           description: "For a runner: takes the oldest queued run for one of its agents, now running there, or answers run: null. The runs this runner left running fail first.",
@@ -234,6 +242,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
                     text: { type: "string", description: "What the agent said; a tool's name, a space and its main argument; what a tool answered; or a note." },
                     call: { type: "string", description: "The agent's id for a tool call, on the call and on its result." },
                     error: { type: "boolean", description: "On a result: the tool failed." },
+                    title: { type: "string", description: "On a tool call: its own summary of itself, such as Bash's description." },
                   },
                   required: ["kind", "text"],
                 },

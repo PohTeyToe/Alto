@@ -9,8 +9,8 @@
 //
 //   1. makes an empty folder for it, and runs the sandbox (Dockerfile, sandbox.sh) on it: a container that sees only
 //      that folder and the internet, where the agent starts in an empty repository with one empty commit and runs on
-//      exactly the prompt, on the run's model, to its end, as `node` with no capabilities, with no credential but the
-//      agent's token;
+//      exactly the prompt, on the run's model and effort, to its end, as `node` with no capabilities, with no
+//      credential but the agent's token;
 //   2. sends the agent's output (its stream-json, cut to text, tool calls, their results and notes) as it comes, with
 //      `log`;
 //   3. reads what it built in a second container, with no network and no token (collect.mjs): whatever the agent left
@@ -124,7 +124,10 @@ export function entriesOf(line: string): Omit<Entry, "at">[] {
   if (event.type === "assistant") {
     return (event.message?.content ?? []).flatMap((part: any): Omit<Entry, "at">[] => {
       if (part.type === "text" && part.text?.trim()) return [{ kind: "text", text: part.text }];
-      if (part.type === "tool_use") return [{ kind: "tool", text: toolText(part.name, part.input ?? {}), ...(typeof part.id === "string" && { call: part.id }) }];
+      if (part.type === "tool_use") {
+        const title = part.input?.description;
+        return [{ kind: "tool", text: toolText(part.name, part.input ?? {}), ...(typeof part.id === "string" && { call: part.id }), ...(typeof title === "string" && title.trim() && { title: cut(title, LIMITS.title) }) }];
+      }
       return [];
     });
   }
@@ -212,7 +215,7 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
         "--memory", "8g", "--cpus", "4", "--pids-limit", "4096",
         "-v", `${dir}:/work`, "-w", "/work",
         "-e", "CLAUDE_CODE_OAUTH_TOKEN", "-e", "ENABLE_CLAUDEAI_MCP_SERVERS=false", "-e", "DISABLE_AUTOUPDATER=1",
-        IMAGE, "bash", "-c", sandbox, "sandbox", run.prompt, run.model ?? "",
+        IMAGE, "bash", "-c", sandbox, "sandbox", run.prompt, run.model ?? "", run.effort ?? "",
       ],
       { env: { PATH: process.env.PATH, HOME: process.env.HOME, CLAUDE_CODE_OAUTH_TOKEN: token }, stdio: ["ignore", "pipe", "pipe"] },
     );
