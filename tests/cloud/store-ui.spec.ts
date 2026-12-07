@@ -4,12 +4,14 @@
 // has another email; carol is in the assistant-ui organization with another
 // email, which isn't enough (mock-accounts.ts).
 import { expect, test, type Page } from "@playwright/test";
-import { clickApp, goHome, signInToCloud } from "../e2e/helpers";
+import { appFrame, clickApp, goHome, signInToCloud } from "../e2e/helpers";
 
 /** The App Store on Home (goes Home first). */
 const storeIcon = async (page: Page) => (await goHome(page), page.locator(".home").getByRole("button", { name: "App Store", exact: true }));
 
 const signIn = signInToCloud;
+
+const RIFF = "did:key:z6MkvtRyWNF8kyho8pikh4n4vaAnPxyFMHjymGKNYgdYjXFx";
 
 test("signed out, Home has no App Store", { tag: "@e2e" }, async ({ page }) => {
   await page.goto("/");
@@ -41,10 +43,19 @@ test("an assistant-ui.com account sees the App Store, with Indexical, and opens 
   await expect(riff).toBeVisible();
   await expect(riff).toContainText("Settings → AI & voice");
   await expect(store.locator(".store-row", { hasText: "Indexical" })).toBeVisible();
-  // Its feed lists its builds by hash, public (api.spec.ts "store-only"), but this dashboard is plain http on
-  // localhost, which a built shell reads no app from by range (only public https hosts): Open installs it whole here.
+  // Store-only, but its feed lists its builds by hash, public: Open reads the newest by range from there, with no
+  // sign-in, and never downloads it or touches its members-only folder.
+  const reads: { path: string; range: string | null }[] = [];
+  page.context().on("request", (r) => {
+    const u = new URL(r.url());
+    if (u.pathname.endsWith(".swbn") || u.pathname.startsWith("/api/cloud/bundles/")) reads.push({ path: u.pathname, range: r.headers()["range"] ?? null });
+  });
   await store.getByRole("button", { name: "Open Riff" }).click();
   await expect(page).toHaveURL(/\/apps\/(?!store$)[\w-]+$/, { timeout: 30_000 });
+  await expect(appFrame(page).locator("body *").first()).toBeVisible({ timeout: 30_000 });
+  const newest = `/api/cloud/bundles/${encodeURIComponent(RIFF)}/`;
+  expect(reads.length).toBeGreaterThan(0);
+  expect(reads.every((r) => r.path.startsWith(newest) && /^bytes=\d+-\d+$/.test(r.range ?? "")), JSON.stringify(reads)).toBe(true);
   await (await storeIcon(page)).click();
   await expect(riff.locator(".store-meta")).toContainText("In your apps");
 });

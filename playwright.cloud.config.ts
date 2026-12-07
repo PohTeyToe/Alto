@@ -130,7 +130,7 @@ export default defineConfig({
     },
     // The dashboard first, so the cloud's readiness check can go through it (and the cloud's STORE_FILES binding finds it).
     {
-      command: `VITE_APPOS_SANDBOX_PORT=${ports.sandbox} pnpm exec vite build --bypass-lock --outDir ${dashboardBuild} --emptyOutDir --logLevel warn && pnpm exec wrangler dev -c ${testConfig("wrangler.dashboard.jsonc", "dashboard.json", dashboardBuild)} ${wranglerDev(ports.dashboard, ports.dashboardInspector)}`,
+      command: `VITE_APPOS_SANDBOX_PORT=${ports.sandbox} VITE_APPOS_DEV_REMOTE_ORIGINS=${dashboard} pnpm exec vite build --mode e2e --bypass-lock --outDir ${dashboardBuild} --emptyOutDir --logLevel warn && pnpm exec wrangler dev -c ${testConfig("wrangler.dashboard.jsonc", "dashboard.json", dashboardBuild)} ${wranglerDev(ports.dashboard, ports.dashboardInspector)}`,
       url: `${dashboard}/`,
       env,
       reuseExistingServer: true,
@@ -141,7 +141,9 @@ export default defineConfig({
       command: `pnpm exec vite build --bypass-lock -c sandbox/vite.config.ts --outDir ${sandboxBuild} --emptyOutDir && pnpm exec vite build --bypass-lock -c sandbox/vite.sw.config.ts --outDir ${sandboxBuild} && pnpm exec wrangler dev -c ${testConfig("sandbox/wrangler.jsonc", "sandbox.json", sandboxBuild)} -c ${testConfig("cloud/wrangler.jsonc", "cloud.json")} ${wranglerDev(ports.sandbox, ports.sandboxInspector)} --define 'import.meta.env.VITE_APPOS_TEST_PARENTS:${JSON.stringify(parents)}'`,
       // Ready when the dashboard reaches it: the cloud's own 401 for a signed-out token request (503 until then).
       url: `${dashboard}/api/cloud/token`,
-      env: { ...env, VITE_APPOS_TEST_PARENTS: parents },
+      // The test dashboard serves its store's builds by hash over http: the sandbox may read them (its .localhost
+      // origins only; src/lib/remote-apps.ts DEV_REMOTE_ORIGINS for the shell's half).
+      env: { ...env, VITE_APPOS_TEST_PARENTS: parents, VITE_APPOS_DEV_REMOTE_ORIGINS: dashboard },
       reuseExistingServer: true,
       timeout: 180_000,
     },

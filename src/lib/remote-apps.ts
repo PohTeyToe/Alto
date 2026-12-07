@@ -40,10 +40,13 @@ export async function openBundleUrl(raw: string): Promise<LiveFile> {
   return (await liveFilesOf(app.id))[0] ?? (await createLiveFile(app, { from: "link" }));
 }
 
-/** Local test servers apps from a URL may come from (dev builds only). */
-export const DEV_REMOTE_ORIGINS: readonly string[] = import.meta.env?.DEV
-  ? devUpdateOrigins((import.meta.env.VITE_APPOS_DEV_REMOTE_ORIGINS as string | undefined) ?? "")
-  : [];
+/**
+ * Local test servers apps from a URL may come from, besides public https hosts: the dev server's, and the e2e build's
+ * (`vite build --mode e2e`: the cloud suites' dashboard, which serves its store's builds by hash over http on
+ * localhost; playwright.cloud.config.ts). Both are given VITE_APPOS_DEV_REMOTE_ORIGINS. A production build has none.
+ */
+export const DEV_REMOTE_ORIGINS: readonly string[] =
+  import.meta.env?.DEV || import.meta.env?.MODE === "e2e" ? devUpdateOrigins((import.meta.env.VITE_APPOS_DEV_REMOTE_ORIGINS as string | undefined) ?? "") : [];
 
 /**
  * Opens the app at `raw`: its record (made or refreshed from its manifest)
