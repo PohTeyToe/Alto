@@ -31,7 +31,6 @@
     }
   },
   "dependencies": {
-    "@assistant-ui/x-generative-compiler": "0.0.22",
     "esbuild": "0.28.2",
     "wbn": "0.0.10"
   },

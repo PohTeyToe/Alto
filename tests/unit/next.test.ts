@@ -1,6 +1,7 @@
 // appos-host/next: route matching and the server module for Next.js route
 // handlers (docs/nextjs.md). The full build runs in tests/e2e/next.spec.ts.
-import { mkdtempSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -60,28 +61,31 @@ describe("serve", () => {
 });
 
 describe("writeApp", () => {
-  it("compiles a \"use generative\" toolkit for the server, so a route importing it loads, and warns of loaders it skips", async () => {
-    // tests/fixtures/next-generative: a route handler imports a toolkit whose
-    // humanTool() runs at module scope and throws uncompiled, as
-    // @assistant-ui/react's does on a server.
-    const projectDir = join(import.meta.dirname, "../fixtures/next-generative");
+  // tests/fixtures/next-generative: a route handler imports a toolkit whose
+  // humanTool() runs at module scope and throws uncompiled, as
+  // @assistant-ui/react's does on a server. The fixture has its own
+  // @assistant-ui/next, as an app with withAui does.
+  const fixture = join(import.meta.dirname, "../fixtures/next-generative");
+  const none: never[] = [];
+  const outputs = {
+    pages: none,
+    pagesApi: none,
+    appPages: none,
+    prerenders: none,
+    staticFiles: none,
+    appRoutes: [{ id: "/api/tools", pathname: "/api/tools", sourcePage: "/api/tools/route" }],
+  };
+
+  it("compiles a \"use generative\" toolkit for the server with the app's compiler, so a route importing it loads, and warns of loaders it skips", async () => {
     const distDir = mkdtempSync(join(tmpdir(), "appos-next-generative-"));
     try {
-      const none: never[] = [];
       // A Turbopack build, with a rule the server bundle doesn't run.
       vi.stubEnv("TURBOPACK", "1");
       const { out, routes, warnings } = await writeApp({
-        projectDir,
+        projectDir: fixture,
         distDir,
         config: { turbopack: { rules: { "*.svg": { loaders: ["@svgr/webpack"], as: "*.js" } } } },
-        outputs: {
-          pages: none,
-          pagesApi: none,
-          appPages: none,
-          prerenders: none,
-          staticFiles: none,
-          appRoutes: [{ id: "/api/tools", pathname: "/api/tools", sourcePage: "/api/tools/route" }],
-        },
+        outputs,
       });
       expect(routes).toEqual(["/api/tools"]);
       expect(warnings).toContainEqual(expect.stringMatching(/^next\.config's turbopack\.rules "\*\.svg" \(@svgr\/webpack\) doesn't run on route handlers/));
@@ -94,6 +98,24 @@ describe("writeApp", () => {
     } finally {
       vi.unstubAllEnvs();
       rmSync(distDir, { recursive: true, force: true });
+    }
+  });
+
+  it("fails the build, naming the file, when the app has no @assistant-ui/next to compile a \"use generative\" module with", () => {
+    // The fixture's source, outside this repo's node_modules. The adapter runs
+    // in its own node without pnpm's NODE_PATH, which reaches every package in
+    // this repo's store.
+    const projectDir = mkdtempSync(join(tmpdir(), "appos-next-no-aui-"));
+    try {
+      for (const dir of ["app", "lib"]) cpSync(join(fixture, dir), join(projectDir, dir), { recursive: true });
+      const adapter = pathToFileURL(join(import.meta.dirname, "../../packages/appos-host/src/next/adapter.ts")).href;
+      const script = `import { writeApp } from ${JSON.stringify(adapter)};
+        await writeApp({ projectDir: process.argv[1], distDir: process.argv[1] + "/.next", config: {}, outputs: ${JSON.stringify(outputs)} })
+          .then(() => console.log("built"), (e) => console.log(e.message));`;
+      const { stdout } = spawnSync(process.execPath, ["--input-type=module", "-e", script, projectDir], { encoding: "utf8", env: { ...process.env, NODE_PATH: "" } });
+      expect(stdout).toContain('app/toolkit.tsx says "use generative", and the app has no @assistant-ui/next to compile it with. Add @assistant-ui/next and wrap next.config in withAui.');
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
     }
   });
 });

@@ -16,17 +16,17 @@
 //   the sandbox's service worker sends the page's requests for those routes
 //   there, or to the page (page.ts), which runs it when there is no cloud.
 //   Model strings use the AI SDK's gateway provider, answered by appOS.
-//   `"use generative"` modules are compiled for the server, as withAui's
-//   loader does in `next build`.
+//   `"use generative"` modules are compiled for the server with the app's own
+//   compiler, the one withAui's loader runs in `next build`.
 // - Server env (not NEXT_PUBLIC_*) never enters the bundle: the build lists
 //   what .env files hold, for `appos secrets`.
 // - Dynamic pages, server actions, middleware and image optimization have no
 //   server here: the build warns, and `next/image` is built unoptimized.
-import { compileGenerative, isGenerativeSource } from "@assistant-ui/x-generative-compiler";
 import { build, type Loader, type Plugin } from "esbuild";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, extname, join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 // The adapter runs from dist/next.js (its runtime files are dist/next-*.js),
 // or from src/next/adapter.ts in the appOS repo (Node strips the types).
@@ -98,27 +98,56 @@ const nextShims: Plugin = {
   },
 };
 
+/** What the adapter uses of @assistant-ui/x-generative-compiler. */
+interface GenerativeCompiler {
+  isGenerativeSource(filename: string, source: string): boolean;
+  compileGenerative(source: string, options: { target: "server"; filename: string; injectServerOnly: boolean }): { code: string };
+}
+
 /**
- * Compiles `"use generative"` modules (assistant-ui toolkits) for the server,
- * as @assistant-ui/next's loader does for Next's own server build. Uncompiled,
- * a toolkit keeps its client half (`humanTool()`, `render`), which throws on
- * import in a server module. `server-only` is shimmed above, so the compiler's
- * guard is left out.
+ * The app's own "use generative" compiler: the one its @assistant-ui/next
+ * depends on, which withAui's loader runs in `next build`. Undefined when the
+ * app has no @assistant-ui/next.
  */
-const generative: Plugin = {
+async function appCompiler(projectDir: string): Promise<GenerativeCompiler | undefined> {
+  let next: string;
+  try {
+    next = createRequire(join(projectDir, "package.json")).resolve("@assistant-ui/next");
+  } catch {
+    return undefined;
+  }
+  return import(/* @vite-ignore */ pathToFileURL(createRequire(next).resolve("@assistant-ui/x-generative-compiler")).href);
+}
+
+/**
+ * Compiles `"use generative"` modules (assistant-ui toolkits) for the server
+ * with the app's compiler, as @assistant-ui/next's loader does for Next's own
+ * server build. Uncompiled, a toolkit keeps its client half (`humanTool()`,
+ * `render`), which throws on import in a server module. `server-only` is
+ * shimmed above, so the compiler's guard is left out. An app file that says
+ * "use generative" in an app with no @assistant-ui/next fails the build;
+ * dependencies (@assistant-ui/core's own comments say it) don't.
+ */
+const generative = (projectDir: string): Plugin => ({
   name: "appos-use-generative",
   setup(b) {
-    b.onLoad({ filter: /\.[cm]?[jt]sx?$/ }, ({ path }) => {
+    b.onLoad({ filter: /\.[cm]?[jt]sx?$/ }, async ({ path }) => {
       const source = readFileSync(path, "utf8");
-      if (!source.includes("use generative") || !isGenerativeSource(path, source)) return undefined;
-      const { code } = compileGenerative(source, { target: "server", filename: path, injectServerOnly: false });
+      if (!source.includes("use generative")) return undefined;
+      const compiler = await appCompiler(projectDir);
+      if (!compiler) {
+        if (path.split(/[\\/]/).includes("node_modules")) return undefined;
+        throw new Error(`${relative(realpathSync(projectDir), path)} says "use generative", and the app has no @assistant-ui/next to compile it with. Add @assistant-ui/next and wrap next.config in withAui.`);
+      }
+      if (!compiler.isGenerativeSource(path, source)) return undefined;
+      const { code } = compiler.compileGenerative(source, { target: "server", filename: path, injectServerOnly: false });
       // The compiler keeps TypeScript and JSX; esbuild strips them as usual.
       const ext = extname(path);
       const loader: Loader = ext === ".tsx" ? "tsx" : ext.endsWith("ts") ? "ts" : "jsx";
       return { contents: code, loader };
     });
   },
-};
+});
 
 /** Loaders the server bundle mirrors with its own esbuild plugin. */
 const MIRRORED_LOADERS = new Set(["@assistant-ui/next/loader"]);
@@ -286,7 +315,7 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
       tsconfig: existsSync(tsconfig) ? tsconfig : undefined,
       banner: { js: `globalThis.process??={env:{NODE_ENV:"production"}};` },
       define: { "process.env.NODE_ENV": '"production"' },
-      plugins: [nextShims, generative],
+      plugins: [nextShims, generative(projectDir)],
       logLevel: "warning",
     });
   }

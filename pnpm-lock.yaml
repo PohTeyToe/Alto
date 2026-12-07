@@ -474,9 +474,6 @@ importers:
 
   packages/appos-host:
     dependencies:
-      '@assistant-ui/x-generative-compiler':
-        specifier: 0.0.22
-        version: 0.0.22(supports-color@10.2.2)
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
@@ -566,6 +563,12 @@ importers:
         specifier: ^0.4.14
         version: 0.4.14(tailwindcss@4.3.5)
 
+  tests/fixtures/next-generative:
+    devDependencies:
+      '@assistant-ui/next':
+        specifier: 0.0.26
+        version: 0.0.26(supports-color@10.2.2)
+
 packages:
 
   '@ai-sdk/anthropic@4.0.110':
@@ -602,6 +605,9 @@ packages:
         optional: true
       react:
         optional: true
+
+  '@assistant-ui/next@0.0.26':
+    resolution: {integrity: sha512-QosivmNo6a4gAtrvY4tYLyBB5lPDa66a197y+I8RZijNVkNtvthAaobtuZkTwwR93mMT7qUtclAvdlUTQx+QEQ==}
 
   '@assistant-ui/passport@0.1.6':
     resolution: {integrity: sha512-a6gZKjkx37HezGyaqTcNBrRpwHOqClSdRyXuelAUbN+WWEp0PKtkVr+ASvY3Vw/FLliVBPRYD4+Zq2IJrwyD1Q==}
@@ -4335,6 +4341,12 @@ snapshots:
       - ai
       - ioredis
       - redis
+
+  '@assistant-ui/next@0.0.26(supports-color@10.2.2)':
+    dependencies:
+      '@assistant-ui/x-generative-compiler': 0.0.22(supports-color@10.2.2)
+    transitivePeerDependencies:
+      - supports-color
 
   '@assistant-ui/passport@0.1.6':
     dependencies:

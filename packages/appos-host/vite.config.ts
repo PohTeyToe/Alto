@@ -31,7 +31,7 @@ export default defineConfig({
       formats: ["es"],
     },
     rolldownOptions: {
-      external: [/^node:/, /^react(\/|$)/, "wbn", "esbuild", "@assistant-ui/x-generative-compiler"],
+      external: [/^node:/, /^react(\/|$)/, "wbn", "esbuild"],
       output: { chunkFileNames: "chunks/[name].js" },
     },
   },
