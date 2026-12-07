@@ -41,7 +41,8 @@ test("an assistant-ui.com account sees the App Store, with Indexical, and opens 
   await expect(riff).toBeVisible();
   await expect(riff).toContainText("Settings → AI & voice");
   await expect(store.locator(".store-row", { hasText: "Indexical" })).toBeVisible();
-  // Store-only, so its sandbox can't read it from the store: Open installs it whole, as Get did, and opens it.
+  // Its feed lists its builds by hash, public (api.spec.ts "store-only"), but this dashboard is plain http on
+  // localhost, which a built shell reads no app from by range (only public https hosts): Open installs it whole here.
   await store.getByRole("button", { name: "Open Riff" }).click();
   await expect(page).toHaveURL(/\/apps\/(?!store$)[\w-]+$/, { timeout: 30_000 });
   await (await storeIcon(page)).click();

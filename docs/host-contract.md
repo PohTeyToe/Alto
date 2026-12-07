@@ -261,7 +261,10 @@ nothing.
   `Access-Control-Expose-Headers: Content-Range, Content-Length, Accept-Ranges`. So the shell opens an app by range
   reads from its host (`src/lib/swbn/range.ts`) without downloading it, and trusts the bundle's signature, never the
   host. Such a Range is CORS-safelisted: the reads need no preflight. The dashboard's public App Store files
-  (`/apps/**/*.swbn`) answer the same way; the store-only apps' stay members-only (`dashboard/store.ts`).
+  (`/apps/**/*.swbn`) answer the same way. The store-only apps' folders stay members-only (`dashboard/store.ts`), but
+  their builds are public by hash all the same: the dashboard answers `/api/cloud/bundles/<did>/<hash>` for every build
+  committed to the store, and their feeds list them there. Seeing the app (the catalog, its feed) and any sign-in it
+  needs as it runs stay members-only; the bytes are for whoever has the hash.
 - **Errors** are `{ error, message }` with these codes on every host: `signed-out`, `bad-token`,
   `wrong-origin`, `browser`, `not-member`, `no-actor`, `not-started`, `bundle-unknown`, `storage-full`,
   `too-big`, `rate-limited`, `no-mcp`, `host-limit` (more room than the host gives, "Blobs"); and on a personal host

@@ -20,8 +20,9 @@ import { compareReleases, releaseLabel } from "./swbn/release";
 import { BundleRangeError, hex, HttpRangeSource, KeptSource, sha256, type KeptPart, partialBundle, primaryHtml, RangeBundle, readHead, verifyHead, type RangeHead } from "./swbn/range";
 
 /**
- * Whether an app's sandbox can read a bundle at `url` itself: https on a public host (or a dev server's), and not one
- * of the App Store's members-only folders, which answer only the signed-in shell.
+ * Whether an app's sandbox can read a bundle at `url` itself: https on a public host (or a dev server's), and not in
+ * one of the App Store's members-only folders, which answer only the signed-in shell (their feeds list each build at
+ * its public address by hash instead).
  */
 export function servedFrom(url: string): boolean {
   const u = checkUpdateUrl(url, DEV_REMOTE_ORIGINS);

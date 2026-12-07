@@ -596,6 +596,37 @@ test.describe("bundles by hash, by ranges (docs/host-contract.md)", () => {
     expect(riff.headers.get("cache-control")).toContain("private");
     expect((await read("/apps/riff/riff.swbn", "bytes=0-9")).status).toBe(401);
   });
+
+  test("a store-only app's builds are public by hash; its folder and feed stay members-only", async () => {
+    const alice = await Shell.as("alice");
+    const feed = (await (await alice.fetch("/apps/riff/updates.json")).json()) as { versions: { build: number; src: string; hash: string }[] };
+    const newest = feed.versions[0]!;
+    const RIFF = "did:key:z6MkvtRyWNF8kyho8pikh4n4vaAnPxyFMHjymGKNYgdYjXFx";
+    const path = `/api/cloud/bundles/${encodeURIComponent(RIFF)}/${newest.hash}`;
+    // The feed lists every build by hash, where the app's sandbox reads it.
+    expect(newest.src).toBe(path);
+    expect(feed.versions.every((v) => v.src === `/api/cloud/bundles/${encodeURIComponent(RIFF)}/${v.hash}`)).toBe(true);
+    const all = await bytes(await alice.fetch("/apps/riff/riff.swbn"));
+
+    // Signed out, from another origin: the same bytes, by ranges.
+    const whole = await read(path);
+    expect(whole.status).toBe(200);
+    cors(whole);
+    expect(whole.headers.get("content-type")).toBe("application/webbundle");
+    expect(Buffer.from(await bytes(whole)).equals(Buffer.from(all))).toBe(true);
+    const res = await read(path, "bytes=100-199");
+    expect(res.status).toBe(206);
+    cors(res);
+    expect(res.headers.get("content-range")).toBe(`bytes 100-199/${all.length}`);
+    expect(Buffer.from(await bytes(res)).equals(Buffer.from(all.subarray(100, 200)))).toBe(true);
+    expect((await read(path, `bytes=${all.length}-`)).status).toBe(416);
+
+    // Knowing the app isn't enough: no hash, no bytes. The feed, the folder and the catalog stay members-only.
+    expect((await read(`/api/cloud/bundles/${encodeURIComponent(RIFF)}/${"0".repeat(128)}`)).status).toBe(404);
+    expect((await read("/apps/riff/updates.json")).status).toBe(401);
+    expect((await read("/apps/riff/riff-0.0.6-6.swbn", "bytes=0-9")).status).toBe(401);
+    expect((await read("/apps/catalog.json")).status).toBe(401);
+  });
 });
 
 test.describe("an app server (appos.server, docs/nextjs.md)", () => {
@@ -869,8 +900,10 @@ test.describe("store-only feeds", () => {
     const info = (await alice.json(`${a}/_info`)).body;
     expect(info.running).toMatchObject({ version: newest!.version, build: newest!.build, hash: newest!.hash });
     expect(info.pending ?? null).toBeNull();
-    // Nothing went out as a public request for the store-only folder.
-    expect((await mockHits())[`https://appos.assistant-ui.workers.dev${FEED_PATH}`]).toBeUndefined();
+    // Nothing went out as a public request for the store-only folder, or for the build its feed lists by hash.
+    const hits = await mockHits();
+    expect(hits[`https://appos.assistant-ui.workers.dev${FEED_PATH}`]).toBeUndefined();
+    expect(Object.keys(hits).filter((u) => u.includes("/api/cloud/bundles/"))).toEqual([]);
   });
 
   test("a feed-listed build signed by a key the LiveWorker doesn't trust still waits for the owner", async () => {
