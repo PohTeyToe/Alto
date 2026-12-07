@@ -112,7 +112,7 @@ const { allowed, bytes } = await appos.requestStorage(8 * 1024 ** 3); // room fo
 
 - `appos.storage` says the app may ask. Declaring it gives nothing.
 - `appos.requestStorage(bytes)` asks for room for `bytes` in all. With that much already, it answers `{ allowed: true, bytes }` at once, the room the file has. Otherwise appOS asks the file's owner: "Let <app> keep up to 8 GB of files in <file>?" Allow answers the new room; Don't allow answers `{ allowed: false, bytes }` with the room it still has. Ask for what the file will need for a while, not one put at a time.
-- Each host gives up to its own most: the appOS cloud 20 GB, a personal host what its disk allows (nomOS gives none yet). More than that, or any more on a host that gives none, is refused with CloudError `host-limit` before anyone is asked; its `details.most` says the host's most when it gives any. Someone other than the owner gets `forbidden` when it would need the prompt.
+- Each host gives up to its own most: the appOS cloud 20 GB, a personal host what its disk allows (nomOS 100 GB). More than that, or any more on a host that gives none, is refused with CloudError `host-limit` before anyone is asked; its `details.most` says the host's most when it gives any. Someone other than the owner gets `forbidden` when it would need the prompt.
 - The blob count grows with the room: 10,000 a GB. One blob is still at most 1 GB, and the LiveWorker's SQLite keeps its own limit.
 - The owner sees it in App info and takes it back there. Nothing is deleted: everything stays readable, and `blobs.put` fails with `full` until the app deletes enough. A put past the room always fails that way, so handle `full` by asking for more or telling the person.
 

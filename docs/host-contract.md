@@ -108,7 +108,7 @@ it its own SQLite for the LiveWorker (the index) and an object store for the byt
   (`too-big`, `full`, `bad-key`, `no-blob`).
 - **Room.** Each host says how much room it can give one LiveWorker's blobs when its owner allows it: `most`, passed
   to `Blobs` (`new Blobs({ exec, objects, most })`, kit version 16). The cloud gives up to 20 GB (R2). A host that keeps
-  plain files gives what its disk policy allows, and may pass a smaller `most` later as its disk fills: a grant past
+  plain files gives what its disk policy allows (nomOS: 100 GB), and may pass a smaller `most` later as its disk fills: a grant past
   it counts as `most` until it gives more again. A host that passes none gives nothing past 1 GB. Every host:
   - answers `_info` with `storage: { bytes, blobs, most }` (`Blobs.room()`): the room now, the blobs it allows (10,000
     a GB) and its most; `null` where it keeps no blobs. A shell finds no `storage` on an older host and treats it as
@@ -344,9 +344,7 @@ Still to do there, each against this page and none of it in an app:
   streamed response must not be cut by it;
 - blobs: mount `Blobs` over the LiveWorker's index and `fileBlobObjects(<the host's data dir>/blobs/<actor>)`,
   pass parts over the process boundary as bytes (a part is at most 1 MB, so no stream is needed), delete the
-  folder with the LiveWorker, and add it to the host's backup. Room (kit version 16): pass `most` from the host's disk
-  policy, answer `_info`'s `storage` and the shell's `_storage` ("Blobs"); until then an app's ask there is refused
-  `host-limit` and its files keep 1 GB;
+  folder with the LiveWorker, and add it to the host's backup;
 - webhooks: mount `relayClient` (register per LiveWorker, keep `{ id, url, pull }`, run the pull loop, hand
   deliveries to `onWebhook`) and answer `webhookUrl()` with the relay's `url`, only for a file its owner opened to the
   web (the open web's grant and prompt come first);
