@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/hooks.ts at 1ccec1e0da21464058e79e266d803248c37693cd: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/hooks.ts at b2cd3a13c92a62be74a4f4c382c6dcc64e868265: change it there, then pnpm sync:board.
 /**
  * `board hook <Event>`: what the Claude Code, Codex and Antigravity plugins' hooks call, with the hook's JSON on stdin. One call per
  * hook. A hook never fails its harness: every error is swallowed and the exit code is 0, with two deliberate exceptions:
@@ -35,6 +35,9 @@
  *   order or type. Claude Code fires SubagentStart again each time it resumes a sub-agent, and that one gets back the
  *   runs its last stop ended (on a task still In progress). A launch for a finished task (in Final review or
  *   Completed) never reopens it: it leaves a note there in place of a step and a run (bindRun, AUI-714).
+ *   A sub-agent launched by an agent that has a run on the same task (a builder's Explore) is that run's work, not a
+ *   run of its own (AUI-719): it opens none, its tool calls beat its launcher's run, and a launch of its own that names
+ *   no task takes that run's. So one agent's work on a task is one run, and `board run beat KEY` needs no --run for it.
  *   A SubagentStop while the sub-agent's own background work still runs (it ended its turn to wait on it) keeps the run
  *   going; the run ends at a stop with none left (./background.ts).
  * - UserPromptSubmit with a "Card: KEY" line (or "Board card: KEY"): the session's own run on that task, until the
@@ -107,6 +110,8 @@ type HookState = SessionState & {
   ended?: Record<string, RunRef[]>;
   runBeats?: Record<string, number>;
   seen?: string[];
+  /** The sub-agents that work within another agent's run on their task, by id: the agent whose run it is (AUI-719). */
+  within?: Record<string, string>;
   /** Runs bound by hand (`board run start --run <id>`) to the sub-agents this session started, by agent, as last looked. */
   handRuns?: { at: number; runs: Record<string, RunRef[]> };
   /** How its events reach it, as its SessionStart said. */
@@ -172,9 +177,12 @@ export function launchTask(input: HookInput, state: HookState | undefined, sessi
   const launcher = input.agent_id && input.agent_id !== session ? input.agent_id : session;
   const key = taskOfLaunch(input.tool_input?.prompt, input.tool_input?.description, prefixes);
   if (key) return { key, launcher };
-  const run = state?.runs?.[launcher]?.[0] ?? state?.handRuns?.runs[launcher]?.[0];
+  const run = state && runsOf(state, state.within?.[launcher] ?? launcher)[0];
   return run ? { key: run.key, launcher, inherited: true } : { launcher };
 }
+
+/** Agent `id`'s runs as the session knows them: the ones bound here, and any bound to it by hand, as last looked. */
+const runsOf = (state: HookState, id: string): RunRef[] => [...(state.runs?.[id] ?? []), ...(state.handRuns?.runs[id] ?? [])];
 
 /**
  * Why a named agent's launch may not start (undefined: it may): it names no task and its launcher has none, or the task
@@ -365,7 +373,7 @@ export async function hook(event: string, input: HookInput, options: HookOptions
         const status = (input.tool_response as { status?: string } | undefined)?.status;
         const launch = launchTask(input, state, session, boards.map((b) => b.prefix));
         const key = launch.key;
-        if (id && key && !state.runs?.[id] && status !== "completed") {
+        if (id && key && !state.runs?.[id] && !state.within?.[id] && status !== "completed") {
           const parent = launch.launcher === session ? undefined : launch.launcher;
           await startRun(session, boards, { board: key.split("-")[0]!, key, summary: clip(input.tool_input?.description ?? "Sub-agent", 200), ...(input.tool_use_id && { toolUseId: input.tool_use_id }), ...(parent && { parent }), ...stepsOf(input.tool_input?.prompt) }, id, agent);
           state = sessionState(session) as HookState;
@@ -655,8 +663,10 @@ async function endRun(boards: Attached[], run: RunRef, id: string, result: strin
  * A sub-agent's runs are the ones bound here and any bound to it by hand under its own id (another card it was put on,
  * a resumed one): Bosun flags a run nothing beats as silent (AUI-125).
  */
-async function beatRuns(session: string, id: string, boards: Attached[]): Promise<void> {
+async function beatRuns(session: string, agent: string, boards: Attached[]): Promise<void> {
   const state = sessionState(session) as HookState | undefined;
+  // A sub-agent within another agent's run beats that run.
+  const id = state?.within?.[agent] ?? agent;
   if (!state || Date.now() - (state.runBeats?.[id] ?? 0) < RUN_BEAT_EVERY_MS) return;
   const own = (state.runs?.[id] ?? []).filter((r) => !r.noted);
   const hand = id === session ? [] : ((await handRuns(session, state, boards))[id] ?? []).filter((h) => !own.some((r) => r.board === h.board && r.key === h.key));
@@ -697,7 +707,7 @@ async function handRuns(session: string, state: HookState, boards: Attached[]): 
  * first that reads it; once it is bound, or no launch waits, none reads it. Returns the session's state as it is after.
  */
 async function bindOwn(session: string, state: HookState, boards: Attached[], input: HookInput, id: string, agent: string): Promise<HookState> {
-  if (!state.pending?.length || state.runs?.[id]?.length) return state;
+  if (!state.pending?.length || state.runs?.[id]?.length || state.within?.[id]) return state;
   const call = agentMeta(agentTranscript(input, id))?.toolUseId;
   const launch = call ? state.pending.find((p) => p.toolUseId === call) : undefined;
   if (!launch) return state;
@@ -757,6 +767,17 @@ export async function bindRun(client: BoardClient, key: string, { steps, ...run 
 }
 
 async function startRun(session: string, boards: Attached[], launch: Launch, id: string, agent: string): Promise<void> {
+  // Its launcher (the sub-agent that launched it, else the session), or the agent whose run that one works within, has a
+  // run on this task: it works within that run and opens none (AUI-719).
+  const was = sessionState(session) as HookState | undefined;
+  const launcher = launch.parent ?? session;
+  const owner = was?.within?.[launcher] ?? launcher;
+  if (was && id !== owner && runsOf(was, owner).some((r) => r.board === launch.board && r.key === launch.key)) {
+    const within = Object.entries({ ...was.within, [id]: owner }).slice(-SEEN_MAX);
+    const pending = launch.toolUseId ? (was.pending ?? []).filter((p) => p.toolUseId !== launch.toolUseId) : was.pending;
+    saveSessionState(session, { ...seenNow(was, id), pending, within: Object.fromEntries(within) } as HookState);
+    return;
+  }
   const board = boards.find((b) => b.prefix === launch.board);
   const parent = launch.parent ?? (id !== agent ? agent : undefined);
   let bound = false;

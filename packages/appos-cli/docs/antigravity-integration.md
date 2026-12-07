@@ -1,4 +1,4 @@
-<!-- A copy of assistant-ui/board packages/cli/docs/antigravity-integration.md at 1ccec1e0da21464058e79e266d803248c37693cd: change it there, then pnpm sync:board. -->
+<!-- A copy of assistant-ui/board packages/cli/docs/antigravity-integration.md at b2cd3a13c92a62be74a4f4c382c6dcc64e868265: change it there, then pnpm sync:board. -->
 # Antigravity on the board
 
 Dec 3, 2026, against the Antigravity CLI (`agy`) 1.5.24, run with a stand-in model on a board on this machine.
