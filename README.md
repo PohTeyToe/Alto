@@ -361,6 +361,28 @@ agent said in Markdown, and each tool call with its result.
 In the App Store. Release: `pnpm bakeoff:publish` (key `~/.config/appos/keys/appos-bakeoff.pem`); commit and push.
 Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/bakeoff/bakeoff.swbn`. Tests: `tests/unit/bakeoff.test.ts`.
 
+## Tracelake
+
+`apps/tracelake` (did:web:appos.assistant-ui.workers.dev:apps:tracelake) keeps your coding agents' sessions (Claude
+Code, Antigravity CLI) as the agents wrote them, byte for byte, and reads each one as an ATIF v2.0 trajectory (Harbor's
+Agent Trajectory Interchange Format, the RFC 0004 draft). The raw files are the record; ATIF is made from them each time
+a session is read, so a better converter needs no re-import.
+
+- **The CLI** (`cli/tracelake.ts`, `pnpm tracelake:cli` builds it into one file): `tracelake login <the file's link>`
+  once, then `tracelake import [--since 14d]`, safe on a schedule. It finds the agents' session files (with Claude
+  Code's sub-agent logs and saved tool outputs), newest sessions first, and sends each file's new bytes as zstd frames
+  at the offset the file holds, so a rerun sends nothing new and a stopped run resumes. Signed in as the appOS CLI is.
+- **The file** (`backend/`): one blob per raw file (`env.appos.blobs`, appended frame by frame) and a row per file and
+  session in its SQLite, summarized as lines arrive (title, folder, model, tokens). The page's Statewire state is the
+  session list; MCP has `sessions`. A file starts with 1 GB of room for blobs (two weeks of one busy machine's Claude
+  Code sessions is about that, compressed); as it fills, its owner gets Make room on the page (`appos.requestStorage`,
+  up to 20 GB in the cloud). The CLI stops cleanly when the file is full, and the next run goes on.
+- **The converters** (`packages/atif`): Claude Code and Antigravity CLI to ATIF, with Harbor's converters' mappings
+  (Apache-2.0). The page (`src/viewer.tsx`) fetches a session's raw files and converts them in the browser.
+
+Release: `pnpm tracelake:publish` (key `~/.config/appos/keys/appos-tracelake.pem`); commit and push.
+Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/tracelake/tracelake.swbn`. Tests: `tests/unit/tracelake.test.ts`.
+
 ## Switchboard
 
 `apps/switchboard` (did:web:appos.assistant-ui.workers.dev:apps:switchboard) is one MCP endpoint for every tool your

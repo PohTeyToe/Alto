@@ -1,0 +1,223 @@
+// Tracelake's page: the file's sessions, live as the tracelake CLI imports them, and each session as its ATIF
+// trajectory. The list is the file's Statewire state (backend/src/host.ts). Opening a session fetches its raw files
+// (zstd frames, as the file keeps them), decompresses them here and converts them with packages/atif, so what you
+// read is always made by the newest converter from the bytes the agent wrote. Sub-agents' logs load when opened.
+// Drawn with appos-ui. The trajectory view (viewer.tsx) is thin on purpose: atif-ui replaces it.
+//
+// Where the page is: / the sessions, /s/<machine>/<agent>/<session> one session. Real paths, so appOS's address bar
+// shows them and a reload or a copied link lands on the same session.
+import "./styles.css";
+import { appos, CloudError, type LiveWorker } from "appos-client";
+import { cloudTransport } from "appos-statewire/client";
+import { cn } from "appos-ui";
+import { ChevronLeft } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import { useStatewire } from "statewire";
+import manifest from "../manifest.json";
+import type { Commands, State } from "../backend/src/host";
+import type { Session } from "../backend/src/store";
+import { SessionPage } from "./viewer";
+import { agentName, ago, projectOf, size, tokens } from "./words";
+
+const NAME = manifest.name;
+document.title = NAME;
+const GB = 1024 ** 3;
+/** What a file's blobs may hold (docs/backend.md, "More room for files"): 1 GB and 10,000 blobs until its owner gives more. */
+type Room = { bytes: number; blobs: number; most: number };
+const BASE_ROOM: Room = { bytes: GB, blobs: 10_000, most: GB };
+
+/** The file's room for blobs now, and whether this person may give it more (its owner). */
+function useRoom(worker: LiveWorker): [Room & { owner: boolean }, (room: Room) => void] {
+  const [room, setRoom] = useState<Room & { owner: boolean }>({ ...BASE_ROOM, owner: false });
+  useEffect(() => {
+    let live = true;
+    worker
+      .info()
+      .then((info) => {
+        const storage = (info as { storage?: Room | null }).storage;
+        if (live) setRoom({ ...(storage ?? BASE_ROOM), owner: info.isOwner });
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [worker]);
+  return [room, (r) => setRoom((was) => ({ ...r, owner: was.owner }))];
+}
+
+/** The owner's ask for more room: double it (5 GB at least), up to the most the host gives. */
+function MakeRoom({ room, onRoom }: { room: Room; onRoom: (room: Room) => void }) {
+  const [problem, setProblem] = useState<string>();
+  const want = Math.min(room.most, Math.max(5 * GB, room.bytes * 2));
+  if (want <= room.bytes) return null;
+  return (
+    <>
+      <button
+        type="button"
+        className="rounded-control border px-2 py-0.5 text-meta hover:bg-foreground/[0.05]"
+        onClick={() =>
+          void appos.requestStorage(want).then(
+            (r) => (setProblem(undefined), r.allowed && onRoom({ ...room, bytes: r.bytes, blobs: Math.max(room.blobs, Math.round((r.bytes / GB) * 10_000)) })),
+            (e) => setProblem(errorText(e)),
+          )
+        }
+      >
+        {`Make room: ${size(want)}`}
+      </button>
+      {problem && <span className="text-destructive">{problem}</span>}
+    </>
+  );
+}
+
+const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
+
+type Place = { machine: string; agent: string; session: string } | undefined;
+const placeOf = (path: string): Place => {
+  const m = /^\/s\/([^/]+)\/([^/]+)\/([^/]+)$/.exec(path);
+  return m ? { machine: decodeURIComponent(m[1]!), agent: decodeURIComponent(m[2]!), session: decodeURIComponent(m[3]!) } : undefined;
+};
+const pathOf = (s: Pick<Session, "machine" | "agent" | "session">) => `/s/${encodeURIComponent(s.machine)}/${encodeURIComponent(s.agent)}/${encodeURIComponent(s.session)}`;
+const goTo = (path: string) => {
+  if (path === location.pathname) return;
+  history.pushState(null, "", path);
+  dispatchEvent(new PopStateEvent("popstate"));
+};
+// A click on one of the page's own links moves it in place; a new tab or window (a modifier, a middle click) as usual.
+window.addEventListener("click", (e) => {
+  const a = e.target instanceof Element ? e.target.closest("a") : null;
+  if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.origin !== location.origin) return;
+  e.preventDefault();
+  goTo(a.pathname);
+});
+function usePlace(): Place {
+  const path = useSyncExternalStore(
+    (listen) => (addEventListener("popstate", listen), () => removeEventListener("popstate", listen)),
+    () => location.pathname,
+  );
+  return placeOf(path);
+}
+
+
+function Sessions({ state, worker }: { state: State; worker: LiveWorker }) {
+  const [shown, setShown] = useState(200);
+  const [room, setRoom] = useRoom(worker);
+  const { sessions } = state;
+  const full = Math.max(state.stored / room.bytes, state.blobs / room.blobs);
+  return (
+    <div className="mx-auto max-w-5xl">
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 py-4 text-meta text-muted-foreground">
+        <span>{`${sessions.length.toLocaleString("en")} sessions`}</span>
+        <span>{`${size(state.stored)} of ${size(room.bytes)} stored, ${state.blobs.toLocaleString("en")} of ${room.blobs.toLocaleString("en")} files`}</span>
+        <span aria-hidden className="h-1.5 w-24 overflow-hidden rounded-full bg-foreground/[0.08]">
+          <span className={cn("block h-full rounded-full", full > 0.9 ? "bg-destructive" : "bg-foreground/40")} style={{ width: `${Math.min(100, full * 100)}%` }} />
+        </span>
+        {room.owner && full > 0.8 && <MakeRoom room={room} onRoom={setRoom} />}
+      </p>
+      <table className="w-full table-fixed border-t text-left">
+        <thead className="text-meta text-muted-foreground">
+          <tr className="border-b">
+            <th className="py-2 pr-3 font-normal">Session</th>
+            <th className="hidden w-40 py-2 pr-3 font-normal md:table-cell">Model</th>
+            <th className="w-24 py-2 pr-3 text-right font-normal">Tokens</th>
+            <th className="hidden w-20 py-2 pr-3 text-right font-normal sm:table-cell">Size</th>
+            <th className="w-24 py-2 text-right font-normal">Active</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sessions.slice(0, shown).map((s) => (
+            <tr key={`${s.machine}/${s.agent}/${s.session}`} className="border-b hover:bg-foreground/[0.03]">
+              <td className="py-2.5 pr-3">
+                <a href={pathOf(s)} className="flex min-w-0 flex-col gap-0.5 outline-none focus-visible:underline">
+                  <span className="truncate">{s.title ?? s.session.slice(0, 8)}</span>
+                  <span className="truncate text-meta text-muted-foreground">{[projectOf(s), agentName(s.agent), s.machine].filter(Boolean).join(" · ")}</span>
+                </a>
+              </td>
+              <td className="hidden truncate py-2.5 pr-3 text-meta text-muted-foreground md:table-cell">{s.model ?? "—"}</td>
+              <td className="py-2.5 pr-3 text-right text-meta tabular-nums" title={`${s.input.toLocaleString("en")} in (${s.cacheRead.toLocaleString("en")} cache read, ${s.cacheWrite.toLocaleString("en")} cache write), ${s.output.toLocaleString("en")} out`}>
+                {tokens(s.input + s.output)}
+              </td>
+              <td className="hidden py-2.5 pr-3 text-right text-meta tabular-nums text-muted-foreground sm:table-cell" title={`${size(s.stored)} stored, ${s.files} files`}>
+                {size(s.bytes)}
+              </td>
+              <td className="py-2.5 text-right text-meta text-muted-foreground">{s.last ? ago(Date.parse(s.last)) : "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {sessions.length > shown && (
+        <button type="button" className="mt-3 rounded-control px-2 py-1 text-meta text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground" onClick={() => setShown(shown + 200)}>
+          {`Show ${Math.min(200, sessions.length - shown)} more`}
+        </button>
+      )}
+      {!sessions.length && (
+        <p className="py-10 text-center text-muted-foreground">
+          No sessions yet. On your machine: <code className="font-mono text-meta">tracelake login &lt;this file's link&gt;</code>, then <code className="font-mono text-meta">tracelake import</code>.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Tracelake({ worker }: { worker: LiveWorker }) {
+  const [transport] = useState(() => cloudTransport<State, Commands>(worker));
+  const { state } = useStatewire<State | undefined, Commands>({ transport });
+  const place = usePlace();
+  const session = place && state?.sessions.find((s) => s.machine === place.machine && s.agent === place.agent && s.session === place.session);
+  return (
+    <>
+      <Bar>
+        {place ? (
+          <a href="/" className="-ml-2 inline-flex h-8 items-center gap-1 rounded-control px-2 text-muted-foreground outline-none hover:bg-foreground/[0.05] hover:text-foreground">
+            <ChevronLeft aria-hidden className="size-4" />
+            {NAME}
+          </a>
+        ) : (
+          <h1 className="text-title">{NAME}</h1>
+        )}
+      </Bar>
+      <main className="px-gutter pb-10">
+        {!state ? null : !place ? <Sessions state={state} worker={worker} /> : session ? <SessionPage key={pathOf(session)} worker={worker} session={session} /> : <p className="py-10 text-center text-muted-foreground">No such session.</p>}
+      </main>
+    </>
+  );
+}
+
+function Bar({ children }: { children: ReactNode }) {
+  return <header className="sticky top-0 z-10 flex h-bar items-center gap-2 border-b bg-background px-gutter">{children}</header>;
+}
+
+function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
+  return (
+    <div className="text-body">
+      {worker ? (
+        <Tracelake worker={worker} />
+      ) : (
+        <>
+          <Bar>
+            <h1 className="text-title">{NAME}</h1>
+          </Bar>
+          <p className="py-10 text-center text-muted-foreground">{problem}</p>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The file appOS opened the app on, or the person's home file. */
+async function start(): Promise<{ worker?: LiveWorker; problem?: string }> {
+  let id: string | undefined;
+  try {
+    id = (await appos.liveFile())?.actor ?? (await appos.files.open({ kind: "Tracelake" }))?.ids[0];
+  } catch (e) {
+    return { problem: `Open ${NAME} from appOS. (${errorText(e)})` };
+  }
+  if (!id) return { problem: `Open a ${NAME} file from appOS's Home.` };
+  try {
+    return { worker: await appos.liveWorkers.open(id) };
+  } catch (e) {
+    return { problem: errorText(e) };
+  }
+}
+
+void start().then((shown) => createRoot(document.getElementById("root")!).render(<Page {...shown} />));

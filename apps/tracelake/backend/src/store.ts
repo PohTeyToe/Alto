@@ -1,0 +1,306 @@
+// Tracelake's store: agents' session files kept byte for byte, each as one blob (env.appos.blobs), and the index the
+// page lists sessions by, in the file's SQLite.
+//
+// A file arrives as zstd frames, in order, each one request (at most 1 MB, a blob part): the CLI reads only the bytes
+// past what the file already holds, compresses them, and appends. The blob is the frames one after another, which
+// decompress to the file's exact bytes (zstd reads concatenated frames as one stream). Nothing is converted on the
+// way in: the raw file is the truth, and the ATIF view is made from it whenever someone reads it (packages/atif).
+//
+//   files     one row per file: where it came from (machine, agent, path in the agent's store), the session the
+//             agent's converter says it belongs to, the raw bytes held (size), the blob's bytes and frames, the last
+//             4 KB of raw bytes (so the CLI can tell an append from a rewrite), and for a log, its summary (the
+//             converter's FileSummary), with the unfinished line at its end so the next frame can complete it.
+//   sessions  one row per session: the sums and picks of its files' summaries.
+//
+// An append at offset 0 replaces the file (a new file, or one rewritten in place, such as a SQLite store). An append
+// at any other offset must be exactly at the end of what is held, or it is refused with what is held, so a rerun
+// after a failure picks up where the file is, and two runs at once can't interleave. The blob part goes first and the
+// row after: if the LiveWorker stops between them, the blob has a frame the row doesn't count; the next append finds
+// the blob's parts and the row's frames apart, and starts that file over from 0.
+import { converters, emptySummary, modelsOf, usageOf, type FileSummary } from "atif";
+import { decompress } from "fzstd";
+
+/** The most raw bytes one frame may hold: the CLI's frames are at most 8 MB, so a frame's summary fits in one call. */
+export const MAX_FRAME_RAW = 16 * 1024 * 1024;
+/** A path in an agent's store: what a converter knows a session's files by. */
+export const MAX_PATH = 512;
+/** The raw bytes the row keeps of a file's end. */
+const TAIL = 4096;
+/** The longest unfinished line kept between frames; a longer one (an image) is left out of the summary. */
+const MAX_CARRY = 1024 * 1024;
+const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
+
+/** What a blob store does for the store: env.appos.blobs's calls it uses. */
+export interface Blobs {
+  put(key: string, bytes: Uint8Array, options?: { type?: string; append?: boolean }): Promise<{ size: number; parts: number }>;
+  head(key: string): { size: number; parts: number } | null | Promise<{ size: number; parts: number } | null>;
+  get(key: string): Promise<{ body: ReadableStream<Uint8Array> } | null>;
+  delete(key: string): Promise<boolean>;
+}
+
+/** A session as the page lists it. */
+export interface Session {
+  machine: string;
+  agent: string;
+  session: string;
+  /** The folder it ran in (its last part names the project). */
+  cwd?: string;
+  title?: string;
+  /** The model that wrote the most of it. */
+  model?: string;
+  first?: string;
+  last?: string;
+  /** Tokens: input (with cache reads and writes), output, and the cache's share of input. */
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+  files: number;
+  /** Raw bytes of all its files, and what they take stored. */
+  bytes: number;
+  stored: number;
+}
+
+/** A file as the CLI asks after it: how much is held, and a hash of its last raw bytes. */
+export interface Held {
+  agent: string;
+  path: string;
+  size: number;
+  tail: string;
+}
+
+/** A session's file as the page fetches it. */
+export interface Part {
+  key: string;
+  path: string;
+  size: number;
+  stored: number;
+}
+
+export class Refusal extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly status: number,
+    readonly extra: Record<string, unknown> = {},
+  ) {
+    super(message);
+  }
+}
+
+const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const sha256 = async (bytes: Uint8Array) => hex(await crypto.subtle.digest("SHA-256", bytes as BufferSource));
+const asBytes = (v: unknown): Uint8Array => (v instanceof Uint8Array ? v : v instanceof ArrayBuffer ? new Uint8Array(v) : new Uint8Array());
+const concat = (a: Uint8Array, b: Uint8Array) => {
+  const out = new Uint8Array(a.length + b.length);
+  out.set(a);
+  out.set(b, a.length);
+  return out;
+};
+
+/** The content size a zstd frame's header declares, or undefined (not a frame, or one that doesn't say). */
+export function frameSize(frame: Uint8Array): number | undefined {
+  if (frame.length < 6 || frame[0] !== 0x28 || frame[1] !== 0xb5 || frame[2] !== 0x2f || frame[3] !== 0xfd) return undefined;
+  const fhd = frame[4]!;
+  const fcsFlag = fhd >> 6;
+  const single = (fhd >> 5) & 1;
+  const dictFlag = fhd & 3;
+  let at = 5 + (single ? 0 : 1) + [0, 1, 2, 4][dictFlag]!;
+  const bytes = fcsFlag === 0 ? (single ? 1 : 0) : [0, 2, 4, 8][fcsFlag]!;
+  if (!bytes || frame.length < at + bytes) return undefined;
+  let n = 0;
+  for (let i = bytes - 1; i >= 0; i--) n = n * 256 + frame[at + i]!;
+  return bytes === 2 ? n + 256 : n;
+}
+
+export class Store {
+  readonly #sql: Sql;
+  #listeners = new Set<(s: Session) => void>();
+
+  constructor(sql: Sql) {
+    this.#sql = sql;
+    sql(`CREATE TABLE IF NOT EXISTS files (
+      key TEXT PRIMARY KEY, machine TEXT NOT NULL, agent TEXT NOT NULL, path TEXT NOT NULL, session TEXT NOT NULL, role TEXT NOT NULL,
+      size INTEGER NOT NULL, stored INTEGER NOT NULL, frames INTEGER NOT NULL, tail BLOB NOT NULL, tail_hash TEXT NOT NULL,
+      summary TEXT, carry BLOB, skip INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL,
+      UNIQUE (machine, agent, path))`);
+    sql(`CREATE INDEX IF NOT EXISTS files_session ON files (machine, agent, session)`);
+    sql(`CREATE TABLE IF NOT EXISTS sessions (
+      machine TEXT NOT NULL, agent TEXT NOT NULL, session TEXT NOT NULL, cwd TEXT, title TEXT, model TEXT, first TEXT, last TEXT,
+      input INTEGER NOT NULL, output INTEGER NOT NULL, cache_read INTEGER NOT NULL, cache_write INTEGER NOT NULL,
+      files INTEGER NOT NULL, bytes INTEGER NOT NULL, stored INTEGER NOT NULL,
+      PRIMARY KEY (machine, agent, session))`);
+  }
+
+  /** Runs `fn` with each session whose row changed. */
+  listen(fn: (s: Session) => void): () => void {
+    this.#listeners.add(fn);
+    return () => this.#listeners.delete(fn);
+  }
+
+  sessions(): Session[] {
+    return this.#sql(`SELECT * FROM sessions ORDER BY last DESC`).map(toSession);
+  }
+
+  /** What the file holds from one machine: each file's size and the hash of its last raw bytes. */
+  held(machine: string): Held[] {
+    return this.#sql(`SELECT agent, path, size, tail_hash FROM files WHERE machine = ? ORDER BY agent, path`, machine).map((r) => ({ agent: String(r.agent), path: String(r.path), size: Number(r.size), tail: String(r.tail_hash) }));
+  }
+
+  /** The bytes every blob takes, and how many there are. */
+  usage(): { stored: number; blobs: number } {
+    const [r] = this.#sql(`SELECT coalesce(sum(stored), 0) AS stored, count(*) AS blobs FROM files`);
+    return { stored: Number(r!.stored), blobs: Number(r!.blobs) };
+  }
+
+  parts(machine: string, agent: string, session: string): Part[] {
+    return this.#sql(`SELECT key, path, size, stored FROM files WHERE machine = ? AND agent = ? AND session = ? ORDER BY path`, machine, agent, session).map((r) => ({ key: String(r.key), path: String(r.path), size: Number(r.size), stored: Number(r.stored) }));
+  }
+
+  hasKey(key: string): boolean {
+    return this.#sql(`SELECT 1 FROM files WHERE key = ?`, key).length > 0;
+  }
+
+  /**
+   * Appends one zstd frame of a file's bytes at `offset`: 0 replaces the file, anything else must be what is held.
+   * Answers the raw size held after it. Refuses (Refusal) a frame at the wrong offset with what is held, a path no
+   * converter knows, and a frame that isn't one or holds too much.
+   */
+  async append(blobs: Blobs, input: { machine: unknown; agent: unknown; path: unknown; offset: unknown }, frame: Uint8Array, now = Date.now()): Promise<{ size: number }> {
+    const { machine, agent, path } = input;
+    const offset = Number(input.offset);
+    if (typeof machine !== "string" || !MACHINE.test(machine)) throw new Refusal("bad-machine", "A machine is 1 to 64 letters, digits, dots, dashes or underscores.", 400);
+    const converter = typeof agent === "string" ? converters[agent] : undefined;
+    if (!converter) throw new Refusal("bad-agent", `Tracelake reads ${Object.keys(converters).join(" and ")}.`, 400);
+    const role = typeof path === "string" && path.length <= MAX_PATH ? converter.roleOf(path) : undefined;
+    if (!role) throw new Refusal("bad-path", `${String(path).slice(0, 100)} isn't one of ${agent}'s session files.`, 400);
+    if (!Number.isSafeInteger(offset) || offset < 0) throw new Refusal("bad-offset", "offset is the raw bytes held before this frame.", 400);
+    const declared = frameSize(frame);
+    if (declared === undefined || declared > MAX_FRAME_RAW) throw new Refusal("bad-frame", `Send one zstd frame that says its size, of at most ${MAX_FRAME_RAW} bytes.`, 400);
+    let raw: Uint8Array;
+    try {
+      raw = decompress(frame, new Uint8Array(declared));
+    } catch {
+      throw new Refusal("bad-frame", "That frame doesn't decompress.", 400);
+    }
+    const p = path as string;
+    const key = `f${(await sha256(new TextEncoder().encode(`${machine}\n${agent}\n${p}`))).slice(0, 40)}`;
+    let row: Record<string, unknown> | undefined = this.#sql(`SELECT * FROM files WHERE key = ?`, key)[0];
+    if (row && offset !== 0) {
+      const blob = await blobs.head(key);
+      if (!blob || blob.parts !== Number(row.frames) || blob.size !== Number(row.stored)) {
+        // The blob and the row disagree (the LiveWorker stopped between them): the file starts over.
+        await blobs.delete(key);
+        this.#sql(`DELETE FROM files WHERE key = ?`, key);
+        row = undefined;
+      }
+    }
+    const held = row ? Number(row.size) : 0;
+    if (offset !== 0 && offset !== held) throw new Refusal("offset", `This file holds ${held} bytes of it.`, 409, { size: held });
+
+    const fresh = offset === 0;
+    const size = (fresh ? 0 : held) + raw.length;
+    const tail = concat(fresh ? new Uint8Array() : asBytes(row!.tail), raw).slice(-TAIL);
+    let summary: FileSummary | undefined;
+    let carry: Uint8Array | undefined;
+    let skip = false;
+    if (role.log) {
+      summary = fresh || !row!.summary ? emptySummary() : (JSON.parse(String(row!.summary)) as FileSummary);
+      let bytes = fresh ? raw : concat(asBytes(row!.carry), raw);
+      skip = !fresh && Number(row!.skip) === 1;
+      if (skip) {
+        const nl = bytes.indexOf(10);
+        bytes = nl === -1 ? new Uint8Array() : bytes.subarray(nl + 1);
+        skip = nl === -1;
+      }
+      const end = bytes.lastIndexOf(10);
+      const lines = new TextDecoder().decode(bytes.subarray(0, end + 1)).split("\n");
+      for (const line of lines) converter.summarize(summary, line);
+      const rest = bytes.subarray(end + 1);
+      if (rest.length > MAX_CARRY) skip = true;
+      else carry = rest.slice();
+    }
+
+    let put: { size: number; parts: number };
+    try {
+      put = await blobs.put(key, frame, { type: "application/zstd", ...(fresh ? {} : { append: true }) });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const code = (error as { code?: unknown }).code;
+      if (code === "full" || code === "too-big" || /^(full|too-big)\b/.test(message)) throw new Refusal("full", `Tracelake's file is full: ${message}`, 507);
+      throw error;
+    }
+    this.#sql(
+      `INSERT INTO files (key, machine, agent, path, session, role, size, stored, frames, tail, tail_hash, summary, carry, skip, updated)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (key) DO UPDATE SET size = excluded.size, stored = excluded.stored, frames = excluded.frames, tail = excluded.tail,
+         tail_hash = excluded.tail_hash, summary = excluded.summary, carry = excluded.carry, skip = excluded.skip, updated = excluded.updated`,
+      key, machine, agent, p, role.session, role.role, size, put.size, put.parts, tail, await sha256(tail), summary ? JSON.stringify(summary) : null, carry ?? null, skip ? 1 : 0, now,
+    );
+    this.#refresh(machine, agent as string, role.session);
+    return { size };
+  }
+
+  /** The session's row, from its files. */
+  #refresh(machine: string, agent: string, session: string) {
+    const rows = this.#sql(`SELECT path, role, size, stored, summary FROM files WHERE machine = ? AND agent = ? AND session = ?`, machine, agent, session);
+    const s: Session = { machine, agent, session, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, files: rows.length, bytes: 0, stored: 0 };
+    const models: Record<string, number> = {};
+    let mainModels: Record<string, number> | undefined;
+    for (const r of rows) {
+      s.bytes += Number(r.size);
+      s.stored += Number(r.stored);
+      if (!r.summary) continue;
+      const f = JSON.parse(String(r.summary)) as FileSummary;
+      const u = usageOf(f);
+      s.input += u.input;
+      s.output += u.output;
+      s.cacheRead += u.cacheRead;
+      s.cacheWrite += u.cacheWrite;
+      if (f.first && (!s.first || f.first < s.first)) s.first = f.first;
+      if (f.last && (!s.last || f.last > s.last)) s.last = f.last;
+      const m = modelsOf(f);
+      for (const [k, v] of Object.entries(m)) models[k] = (models[k] ?? 0) + v;
+      if (r.role === "main") {
+        mainModels = m;
+        if (f.title) s.title = f.title;
+        if (f.cwd) s.cwd = f.cwd;
+      } else if (!s.cwd && f.cwd) s.cwd = f.cwd;
+    }
+    const pick = (m: Record<string, number> | undefined) => Object.entries(m ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0];
+    const model = pick(mainModels) ?? pick(models);
+    if (model) s.model = model;
+    this.#sql(
+      `INSERT INTO sessions (machine, agent, session, cwd, title, model, first, last, input, output, cache_read, cache_write, files, bytes, stored)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (machine, agent, session) DO UPDATE SET cwd = excluded.cwd, title = excluded.title, model = excluded.model, first = excluded.first,
+         last = excluded.last, input = excluded.input, output = excluded.output, cache_read = excluded.cache_read, cache_write = excluded.cache_write,
+         files = excluded.files, bytes = excluded.bytes, stored = excluded.stored`,
+      machine, agent, session, s.cwd ?? null, s.title ?? null, s.model ?? null, s.first ?? null, s.last ?? null, s.input, s.output, s.cacheRead, s.cacheWrite, s.files, s.bytes, s.stored,
+    );
+    for (const fn of this.#listeners) fn(s);
+  }
+}
+
+function toSession(r: Record<string, unknown>): Session {
+  const opt = (k: string) => (r[k] === null || r[k] === undefined ? undefined : String(r[k]));
+  const s: Session = {
+    machine: String(r.machine),
+    agent: String(r.agent),
+    session: String(r.session),
+    input: Number(r.input),
+    output: Number(r.output),
+    cacheRead: Number(r.cache_read),
+    cacheWrite: Number(r.cache_write),
+    files: Number(r.files),
+    bytes: Number(r.bytes),
+    stored: Number(r.stored),
+  };
+  for (const [k, col] of [["cwd", "cwd"], ["title", "title"], ["model", "model"], ["first", "first"], ["last", "last"]] as const) {
+    const v = opt(col);
+    if (v !== undefined) s[k] = v;
+  }
+  return s;
+}

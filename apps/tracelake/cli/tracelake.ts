@@ -1,0 +1,395 @@
+#!/usr/bin/env node
+// tracelake: imports this machine's coding-agent sessions into a Tracelake file (apps/tracelake), raw, byte for byte.
+//
+//   tracelake login <link>                the Tracelake file to import into (its link from Share in appOS), signed in
+//   tracelake import [--since <14d|date>] [--agent claude-code|antigravity-cli] [--machine <name>]
+//                                         every session's new bytes; prints what it sent
+//
+// It finds the agents' stores (Claude Code: $CLAUDE_CONFIG_DIR/projects or ~/.claude/projects; Antigravity CLI:
+// ~/.gemini/antigravity-cli), groups their files into sessions as packages/atif's converters do, newest activity first
+// (--since: only sessions active since then), and for each file asks what the Tracelake file holds of it. A file that
+// grew from what is held (the same last 4 KB at the held length) sends only the bytes past it; one that changed
+// otherwise (a SQLite store rewritten in place) is sent again whole. The bytes go as zstd frames of up to 8 MB, each one
+// request under appOS's 1 MB cap, cut at line ends where the file is a log, and only up to its last complete line,
+// so a line the agent is still writing waits for the next run. The file refuses a frame at any offset but the end of
+// what it holds, so a run that stopped partway resumes where it stopped, and running it again sends nothing new: it
+// is safe to run on a schedule. It parses nothing: converting is the app's (packages/atif), so a converter fix needs
+// no reimport. Antigravity's files are skipped while the conversation is active (changed in the last 2 minutes).
+//
+// The sign-in is the appOS CLI's (packages/appos-cli/src/auth.ts, the harvest CLI's and Bakeoff's runner's too): a
+// device login with the file's host, kept in ~/.config/aui/credentials, and an app token for the file, cached in
+// ~/.config/appos/tokens.json. Only `tracelake login` starts a device login, and only at a terminal. The file is in
+// ~/.config/tracelake/config.json ({ file }, its CLI URL); its routes are the LiveWorker's (backend/src/index.ts).
+//
+// Built into one file with `pnpm tracelake:cli` (vite.config.ts): dist/tracelake.mjs, which runs from anywhere.
+import { createHash } from "node:crypto";
+import { closeSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { homedir, hostname } from "node:os";
+import { dirname, join, relative, sep } from "node:path";
+import { constants, zstdCompressSync } from "node:zlib";
+import { converters, type Converter } from "../../../packages/atif/src/index.ts";
+import { SignedOut, auth, bearer, forgetToken, hostOf, signIn, signInAt, userName } from "../../../packages/appos-cli/src/auth.ts";
+import { lookupFile } from "../../../packages/appos-cli/src/surface.ts";
+
+const USAGE = `usage:
+  tracelake login <link>        the Tracelake file to import into (Share in appOS, Copy link)
+  tracelake import [--since <14d|2026-11-20>] [--agent claude-code|antigravity-cli] [--machine <name>]
+                                this machine's sessions' new bytes, newest first`;
+
+/** The most raw bytes in one frame, and the most a frame may take compressed (appOS takes 1 MB a request). */
+export const FRAME_RAW = 8 * 1024 * 1024;
+export const FRAME_MAX = 1000 * 1024;
+const TAIL = 4096;
+const LEVEL = 9;
+/** An Antigravity conversation changed this recently is still running: its store waits for the next run. */
+const SETTLE_MS = 2 * 60_000;
+
+/** One file of an agent's store, as the importer sees it. */
+export interface LocalFile {
+  agent: string;
+  /** Its path in the agent's store, "/"-separated: what the file and the converters know it by. */
+  path: string;
+  abs: string;
+  size: number;
+  mtime: number;
+  session: string;
+  /** A log: sent only up to its last complete line, and cut into frames at line ends. */
+  log: boolean;
+  main: boolean;
+}
+
+export interface Store {
+  agent: string;
+  root: string;
+}
+
+/** The agents' stores on this machine. */
+export function stores(env = process.env, home = homedir()): Store[] {
+  return [
+    { agent: "claude-code", root: join(env.CLAUDE_CONFIG_DIR || join(home, ".claude"), "projects") },
+    { agent: "antigravity-cli", root: join(home, ".gemini", "antigravity-cli") },
+  ];
+}
+
+function walk(dir: string, out: string[], depth = 0): string[] {
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const e of entries) {
+    const p = join(dir, e.name);
+    if (e.isDirectory() && depth < 12) walk(p, out, depth + 1);
+    else if (e.isFile()) out.push(p);
+  }
+  return out;
+}
+
+/** The session files in a store, by its converter. Antigravity keeps more than sessions; only its sessions' folders are walked. */
+export function find(store: Store): LocalFile[] {
+  const converter: Converter = converters[store.agent]!;
+  const top = store.agent === "antigravity-cli" ? ["conversations", "brain"].map((d) => join(store.root, d)) : [store.root];
+  const out: LocalFile[] = [];
+  for (const abs of top.flatMap((d) => walk(d, []))) {
+    const path = relative(store.root, abs).split(sep).join("/");
+    const role = converter.roleOf(path);
+    if (!role) continue;
+    let st;
+    try {
+      st = statSync(abs);
+    } catch {
+      continue;
+    }
+    out.push({ agent: store.agent, path, abs, size: st.size, mtime: st.mtimeMs, session: role.session, log: path.endsWith(".jsonl"), main: role.role === "main" });
+  }
+  return out;
+}
+
+/** Sessions newest first (by their files' latest change), each its main file first; only those active since `since`. */
+export function sessionsOf(files: LocalFile[], since = 0): LocalFile[][] {
+  const by = new Map<string, LocalFile[]>();
+  for (const f of files) {
+    const k = `${f.agent}\n${f.session}`;
+    by.set(k, [...(by.get(k) ?? []), f]);
+  }
+  const latest = (fs: LocalFile[]) => Math.max(...fs.map((f) => f.mtime));
+  return [...by.values()]
+    .filter((fs) => latest(fs) >= since)
+    .sort((a, b) => latest(b) - latest(a))
+    .map((fs) => fs.sort((a, b) => Number(b.main) - Number(a.main) || a.path.localeCompare(b.path)));
+}
+
+function read(abs: string, start: number, length: number): Buffer {
+  const buf = Buffer.alloc(length);
+  const fd = openSync(abs, "r");
+  try {
+    let n = 0;
+    while (n < length) {
+      const got = readSync(fd, buf, n, length - n, start + n);
+      if (!got) break;
+      n += got;
+    }
+    return n === length ? buf : buf.subarray(0, n);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** Where a log's last complete line ends: the bytes the importer may send of it now. */
+export function completeLength(abs: string, size: number): number {
+  for (let end = size; end > 0; ) {
+    const start = Math.max(0, end - 65536);
+    const chunk = read(abs, start, end - start);
+    const nl = chunk.lastIndexOf(10);
+    if (nl !== -1) return start + nl + 1;
+    end = start;
+  }
+  return 0;
+}
+
+export const tailHash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+/** Where to start sending a file from, given what the Tracelake file holds of it: past what is held, or 0 to send it whole. */
+export function startOf(file: LocalFile, limit: number, held: { size: number; tail: string } | undefined): number {
+  if (!held || held.size === 0 || held.size > limit) return 0;
+  const from = Math.max(0, held.size - TAIL);
+  return tailHash(read(file.abs, from, held.size - from)) === held.tail ? held.size : 0;
+}
+
+/** The next frame of [start, limit): raw bytes cut at a line end where the file is a log, compressed under FRAME_MAX. */
+export function nextFrame(file: LocalFile, start: number, limit: number): { raw: number; frame: Buffer } {
+  let want = Math.min(FRAME_RAW, limit - start);
+  for (;;) {
+    const raw = read(file.abs, start, want);
+    let cut = raw.length;
+    if (file.log && start + raw.length < limit) {
+      const nl = raw.lastIndexOf(10);
+      if (nl !== -1) cut = nl + 1;
+    }
+    const frame = zstdCompressSync(raw.subarray(0, cut), { params: { [constants.ZSTD_c_compressionLevel]: LEVEL, [constants.ZSTD_c_contentSizeFlag]: 1 } });
+    if (frame.length <= FRAME_MAX || cut <= 4096) return { raw: cut, frame };
+    want = Math.max(4096, Math.floor(cut / 2));
+  }
+}
+
+/** What the importer asks of the Tracelake file: its routes (backend/src/index.ts). */
+export interface Remote {
+  held(machine: string): Promise<{ files: { agent: string; path: string; size: number; tail: string }[]; stored: number; blobs: number }>;
+  /** Answers the size held after the frame, or { offset: size held } when the file refused the offset. */
+  append(machine: string, file: LocalFile, offset: number, frame: Buffer): Promise<{ size: number } | { offset: number }>;
+}
+
+export class Full extends Error {}
+
+export interface Report {
+  sessions: number;
+  files: number;
+  changed: number;
+  raw: number;
+  sent: number;
+  frames: number;
+  skipped: number;
+  full?: string;
+}
+
+/**
+ * Sends every file's new bytes, sessions newest first. Stops at the first refusal that says the Tracelake file is full
+ * (Report.full); any other failure throws, and a rerun resumes.
+ */
+export async function importAll(remote: Remote, files: LocalFile[], options: { machine: string; since?: number; now?: number; say?: (line: string) => void }): Promise<Report> {
+  const say = options.say ?? (() => {});
+  const now = options.now ?? Date.now();
+  const { files: heldList } = await remote.held(options.machine);
+  const held = new Map(heldList.map((h) => [`${h.agent}\n${h.path}`, h]));
+  const report: Report = { sessions: 0, files: 0, changed: 0, raw: 0, sent: 0, frames: 0, skipped: 0 };
+  for (const session of sessionsOf(files, options.since)) {
+    report.sessions++;
+    let sessionRaw = 0;
+    for (const file of session) {
+      report.files++;
+      if (file.agent === "antigravity-cli" && now - Math.max(...session.map((f) => f.mtime)) < SETTLE_MS) {
+        report.skipped++;
+        continue;
+      }
+      const limit = file.log ? completeLength(file.abs, file.size) : file.size;
+      let start = startOf(file, limit, held.get(`${file.agent}\n${file.path}`));
+      if (start >= limit) continue;
+      report.changed++;
+      for (let guard = 0; start < limit && guard < 100_000; guard++) {
+        const { raw, frame } = nextFrame(file, start, limit);
+        let answer;
+        try {
+          answer = await remote.append(options.machine, file, start, frame);
+        } catch (error) {
+          if (error instanceof Full) {
+            report.full = error.message;
+            return report;
+          }
+          throw error;
+        }
+        if ("offset" in answer) {
+          // The file holds another length than asked after (another run, or a frame it lost): go from what it holds.
+          start = startOf(file, limit, answer.offset ? { size: answer.offset, tail: await heldTail(remote, options.machine, file) } : undefined);
+          continue;
+        }
+        start += raw;
+        report.frames++;
+        report.raw += raw;
+        report.sent += frame.length;
+        sessionRaw += raw;
+      }
+    }
+    if (sessionRaw) say(`${session[0]!.agent} ${session[0]!.session.slice(0, 8)} ${projectOf(session[0]!)}: +${mb(sessionRaw)}`);
+  }
+  return report;
+}
+
+/** The tail hash the file holds for one file, asked again after it refused an offset. */
+async function heldTail(remote: Remote, machine: string, file: LocalFile): Promise<string> {
+  const { files } = await remote.held(machine);
+  return files.find((h) => h.agent === file.agent && h.path === file.path)?.tail ?? "";
+}
+
+const projectOf = (f: LocalFile) => (f.agent === "claude-code" ? f.path.split("/")[0]!.replace(/^-+/, "").split("-").slice(-2).join("-") : "antigravity");
+const mb = (n: number) => `${(n / 1e6).toFixed(n < 1e7 ? 2 : 0)} MB`;
+
+/** The Tracelake file at its CLI URL, signed in as the appOS CLI is: its routes over HTTP. */
+export function remoteAt(url: string, fetcher: typeof fetch = fetch): Remote {
+  const entry = { url, name: "tracelake" };
+  return remoteOver(async (path, init = {}) => {
+    for (let attempt = 0; ; attempt++) {
+      const token = await bearer(entry, fetcher);
+      const res = await fetcher(`${url}${path}`, { ...init, headers: { ...(init.headers as Record<string, string>), authorization: `Bearer ${token}` } });
+      if (res.status === 401 && attempt === 0) {
+        forgetToken(entry);
+        continue;
+      }
+      return res;
+    }
+  });
+}
+
+/** The file's routes over any way of calling them (`call` sends a request to one of its paths): what each answer means. */
+export function remoteOver(call: (path: string, init?: RequestInit) => Promise<Response>): Remote {
+  const fail = async (res: Response) => {
+    const body = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+    return new Error(`Tracelake answered ${res.status}${body.message ? `: ${body.message}` : ""}`);
+  };
+  return {
+    async held(machine) {
+      const res = await call(`/api/files?machine=${encodeURIComponent(machine)}`);
+      if (!res.ok) throw await fail(res);
+      return (await res.json()) as Awaited<ReturnType<Remote["held"]>>;
+    },
+    async append(machine, file, offset, frame) {
+      const q = new URLSearchParams({ machine, agent: file.agent, path: file.path, offset: String(offset) });
+      const res = await call(`/api/append?${q}`, { method: "POST", headers: { "content-type": "application/zstd" }, body: new Uint8Array(frame) });
+      if (res.status === 409) return { offset: Number(((await res.json()) as { size?: number }).size ?? 0) };
+      if (res.status === 507) throw new Full(((await res.json().catch(() => ({}))) as { message?: string }).message ?? "The Tracelake file is full.");
+      if (!res.ok) throw await fail(res);
+      return (await res.json()) as { size: number };
+    },
+  };
+}
+
+const configFile = () => join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "tracelake", "config.json");
+
+function die(message: string, code = 1): never {
+  process.stderr.write(`${message}\n`);
+  process.exit(code);
+}
+
+const signInFirst = (url: string) => `Not signed in to Tracelake at ${hostOf(url)}. Ask your owner to run this at their own terminal: tracelake login ${url}`;
+
+/** `--since 14d` (days or hours ago) or a date: the time in ms. */
+export function sinceOf(text: string, now = Date.now()): number {
+  const m = /^(\d+)([dh])$/.exec(text);
+  if (m) return now - Number(m[1]) * (m[2] === "d" ? 86_400_000 : 3_600_000);
+  const t = Date.parse(text);
+  if (!Number.isFinite(t)) die(`--since is like 14d, 12h or 2026-11-20, not ${JSON.stringify(text)}.`, 2);
+  return t;
+}
+
+/** `tracelake login <link>`: the file at the link, signed in to as the appOS CLI signs in, saved as the one to import into. */
+async function login(raw: string) {
+  if (!URL.canParse(raw)) die("That isn't a link: tracelake login <the file's link> (Share in appOS, Copy link).", 2);
+  const say = (line: string) => process.stdout.write(`${line}\n`);
+  const human = !!(process.stdin.isTTY && process.stdout.isTTY);
+  const signingIn = async <T>(at: string, work: () => Promise<T>): Promise<T> => {
+    try {
+      return await work();
+    } catch (error) {
+      if (!(error instanceof SignedOut)) throw error;
+      if (!human) die(signInFirst(raw));
+      await signIn(at, say);
+      return work();
+    }
+  };
+  let found: { url: string };
+  try {
+    found = await signingIn(hostOf(raw), () => lookupFile(raw));
+  } catch (error) {
+    die(error instanceof Error ? error.message : String(error), error instanceof SignedOut ? 1 : 2);
+  }
+  const remote = remoteAt(found.url);
+  await signingIn(signInAt(found.url), () => remote.held(machineName())).catch((error: unknown) => die(`That file didn't answer as a Tracelake: ${error instanceof Error ? error.message : String(error)}`));
+  const config = configFile();
+  mkdirSync(dirname(config), { recursive: true });
+  writeFileSync(config, `${JSON.stringify({ file: found.url }, null, 2)}\n`, { mode: 0o600 });
+  const user = await (await auth(found.url)).whoami();
+  say(`Signed in${user ? ` as ${userName(user)}` : ""}: tracelake imports into ${found.url}.`);
+}
+
+const machineName = () => hostname().split(".")[0]!.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 64) || "machine";
+
+async function run(flags: Record<string, string>) {
+  let file: unknown;
+  try {
+    file = (JSON.parse(readFileSync(configFile(), "utf8")) as { file?: unknown }).file;
+  } catch {
+    file = undefined;
+  }
+  if (typeof file !== "string" || !file) die("tracelake needs the file to import into first: tracelake login <its link> (Share in appOS, Copy link).");
+  const machine = flags.machine ?? machineName();
+  const agents = flags.agent ? [flags.agent] : Object.keys(converters);
+  for (const a of agents) if (!converters[a]) die(`--agent is one of ${Object.keys(converters).join(", ")}.`, 2);
+  const local = stores().filter((s) => agents.includes(s.agent)).flatMap(find);
+  const started = Date.now();
+  const say = (line: string) => process.stdout.write(`${line}\n`);
+  const remote = remoteAt(file);
+  let report: Report;
+  try {
+    report = await importAll(remote, local, { machine, ...(flags.since && { since: sinceOf(flags.since) }), say });
+  } catch (error) {
+    if (error instanceof SignedOut) die(signInFirst(file));
+    die(`Import stopped (run it again to resume): ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const { stored, blobs } = await remote.held(machine);
+  say(
+    `${report.sessions} sessions, ${report.files} files on ${machine}: ${report.changed} had new bytes, ${mb(report.raw)} raw sent as ${mb(report.sent)} in ${report.frames} frames, ${Math.round((Date.now() - started) / 1000)} s.` +
+      `${report.skipped ? ` ${report.skipped} files of active Antigravity conversations wait for the next run.` : ""} The Tracelake file holds ${mb(stored)} in ${blobs} files.`,
+  );
+  if (report.full) die(`Stopped: ${report.full} Sessions not yet sent stay on this machine; the file's owner can give it more room on its page in appOS (Make room), and the next run goes on.`);
+}
+
+async function main(argv: string[]) {
+  const words: string[] = [];
+  const flags: Record<string, string> = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]!;
+    if (a === "-h" || a === "--help" || a === "help") return void process.stdout.write(`${USAGE}\n`);
+    const [flag, inline] = a.startsWith("--") ? a.slice(2).split(/=(.*)/s) : [];
+    if (flag && ["since", "agent", "machine"].includes(flag)) flags[flag] = inline ?? argv[++i] ?? die(USAGE, 2);
+    else if (a.startsWith("--")) die(`tracelake doesn't take ${a}.\n${USAGE}`, 2);
+    else words.push(a);
+  }
+  if (words[0] === "login" && words.length === 2 && !Object.keys(flags).length) return login(words[1]!);
+  if (words[0] === "import" && words.length === 1) return run(flags);
+  die(USAGE, 2);
+}
+
+if (import.meta.main) {
+  process.stdout.on("error", (e: NodeJS.ErrnoException) => process.exit(e.code === "EPIPE" || e.code === "ENOTCONN" ? 0 : 1));
+  await main(process.argv.slice(2));
+}
