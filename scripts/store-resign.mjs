@@ -23,11 +23,17 @@ const KEY_OF = { docs: "simonfarshid-docs.pem", draw: "simonfarshid-draw.pem", r
 /** Apps whose key is a nomOS secret, not a file (board's apps/board/scripts/publish.mjs: its did:web key). */
 const SECRET_OF = { board: "APPOS_BOARD_KEY" };
 
+// Every secret key leaves the environment before any child process starts (nomos, each app's signer), so only the
+// signer of its own app gets it, on its stdin (board's apps/board/scripts/publish.mjs does the same).
+const fromEnv = {};
+for (const secret of Object.values(SECRET_OF)) {
+  fromEnv[secret] = process.env[secret];
+  delete process.env[secret];
+}
+
 /** A nomOS secret's PEM, in memory only and never printed; undefined, with why, when it can't be read here. */
 function secretKey(name) {
-  const fromEnv = process.env[name];
-  delete process.env[name];
-  let pem = fromEnv;
+  let pem = fromEnv[name];
   if (pem === undefined) {
     try {
       pem = execFileSync("nomos", ["secret", "get", name, "--reveal", "--reason", "Sign an App Store build again with its file list (appOS scripts/store-resign.mjs)"], {
@@ -44,6 +50,11 @@ function secretKey(name) {
 
 const only = process.argv.slice(2);
 const catalog = JSON.parse(readFileSync(join(repo, "public/apps/catalog.json"), "utf8")).apps;
+/** Each app's secret key, read once, before the first app is signed: { pem } or { why } it can't be read here. */
+const secretKeys = {};
+for (const [name, secret] of Object.entries(SECRET_OF)) {
+  if (catalog.some((a) => a.bundle.split("/")[0] === name) && (!only.length || only.includes(name))) secretKeys[name] = secretKey(secret);
+}
 let failed = false;
 for (const app of catalog) {
   const name = app.bundle.split("/")[0];
@@ -66,7 +77,7 @@ for (const app of catalog) {
   const same = existsSync(alias) && alias !== build && readFileSync(alias).equals(readFileSync(build));
   let pem;
   if (secret) {
-    const got = secretKey(secret);
+    const got = secretKeys[name];
     if (!got.pem) {
       console.log(`${name}: skipped. Its key is the nomOS secret ${secret}, and ${got.why}.`);
       continue;
