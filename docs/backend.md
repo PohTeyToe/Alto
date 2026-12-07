@@ -90,8 +90,14 @@ WebSockets from a facet. `wrangler dev` runs all of it locally (wrangler
   `node:*`; bundle everything else in (`examples/draw/vite.config.ts` shows how).
 - 1 to 16 LiveWorker names, each a `DurableObject` class `main` exports. A LiveWorker
   is one instance of a class (`appos.liveWorkers.create("Board")`).
-- `network`: `"none"` (the default) or up to 32 host names. A backend
-  reaches https on those hosts only.
+- `network`: `"none"` (the default), up to 32 host names, or `"public"`. A
+  backend reaches https on those hosts only, or on any public host for
+  `"public"` (an app that fetches URLs its user picks, such as Switchboard;
+  App info says so). Either way the gateway (`cloud/egress.ts`) refuses IP
+  literals, private names and appOS's own hosts, and a host whose A or AAAA
+  answer (DNS over HTTPS, asked for every request) holds a loopback,
+  private, link-local, CGNAT/Tailscale, multicast or reserved address. It
+  never follows a redirect: the app's next fetch is checked again.
 - It is signed with the rest of the bundle, so only the publisher sets it.
 - `server: { main, routes }`: one `export default { fetch }` module, the
   app's stateless server Worker, reached at `backend.fetch("/server/<path>")`.
@@ -606,7 +612,8 @@ be turned into calls to it.
 - **Backends** reach appOS only through `env.appos` (bindings with
   props, so app code can't name another instance). The gateway refuses
   appOS's own hosts (`*.auiusercontent.com`, `*.assistant-ui.workers.dev`)
-  and private or special-use names even when `appos.network` lists them.
+  and private or special-use names even when `appos.network` lists them,
+  and any host that resolves to a private address (`cloud/egress.ts`).
   The cloud's own fetches (DID documents, feeds, bundles) are GETs to public
   https hosts on 443, without redirects or credentials, except the store-only
   app folders, which it reads through the dashboard's `StoreFiles`

@@ -35,7 +35,8 @@ export interface Deployed {
   server?: ServerInfo & { codeHash: string };
   /** appos.update of this version: the feed the host reads for upgrades. */
   update?: string;
-  network: "none" | string[];
+  /** appos.network: "none", the hosts listed, or "public" (any public host): cloud/egress.ts. */
+  network: "none" | "public" | string[];
   /** appos.openWeb: its files' owners may open one to the open web, with this largest body (docs/backend.md, "Open to the web"). */
   openWeb?: OpenWebInfo;
   /** appos.mcp: each file serves MCP at its address + /mcp, the LiveWorker's onMcp (docs/backend.md, "MCP"). */

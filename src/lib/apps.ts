@@ -47,6 +47,8 @@ export interface InstalledApp {
   home?: true;
   /** The signed manifest's appos.permissions: what its frame is delegated (swbn/manifest.ts). */
   permissions?: FramePermission[];
+  /** The signed manifest's appos.network: what its backend may fetch, shown in App info (cloud/egress.ts). */
+  network?: "none" | "public" | string[];
   /** The signed manifest's appos.embeddable: its pages other apps may show inside theirs (src/lib/embeds.ts). */
   embeddable?: string[];
   /** The signed manifest's appos.github: the app uses the user's GitHub through appOS, with these scopes (01-spec/09-github.md). */
@@ -315,6 +317,7 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource): Prom
     extension: ready.manifest.extension,
     placement: ready.manifest.placement,
     permissions: ready.manifest.permissions,
+    network: ready.manifest.network,
     embeddable: ready.manifest.embeddable,
     github: ready.manifest.github,
   };
@@ -383,6 +386,7 @@ export async function replaceBundle(
     extension: ready.manifest.extension,
     placement: ready.manifest.placement,
     permissions: ready.manifest.permissions,
+    network: ready.manifest.network,
     embeddable: ready.manifest.embeddable,
     github: ready.manifest.github,
     // A re-push or a newer install supersedes what updates had found.

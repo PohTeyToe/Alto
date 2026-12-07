@@ -109,6 +109,8 @@ describe("manifest backends", () => {
       backend: { main: "dist/b.mjs", classes: ["A", "B"] },
       actors: { A: { main: "dist/b.mjs" }, B: { main: "dist/b.mjs" } },
     });
+    // "public": any public host, for an app that fetches URLs its user picks (cloud/egress.ts has the rules).
+    expect(parseBackend({ actors: { A: { main: "b.js" } }, network: "public" }).network).toBe("public");
   });
 
   it("refuses paths out of the bundle, odd class names, bad networks", () => {

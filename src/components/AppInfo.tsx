@@ -143,7 +143,7 @@ export function AppInfo({ app, onClose, files }: { app: AppSummary; onClose: () 
       </dl>
       {files && <AppFiles app={app} {...files} />}
       {takesUpdates(app) && <AppUpdates app={app} />}
-      <AppPermissions did={app.bundleId} name={app.name} declared={app.permissions} />
+      <AppPermissions did={app.bundleId} name={app.name} declared={app.permissions} network={app.network} />
       <form method="dialog" className="app-info-actions">
         {app.remote ? (
           <span />
@@ -188,9 +188,9 @@ function AppFiles({ app, files, onOpen, onNew }: { app: AppSummary } & AppFilesP
 }
 
 /** What the app may use beyond its sandbox (src/lib/permissions.ts), when it ever asked. */
-function AppPermissions({ did, name, declared }: { did: string; name: string; declared?: FramePermission[] }) {
+function AppPermissions({ did, name, declared, network }: { did: string; name: string; declared?: FramePermission[]; network?: AppSummary["network"] }) {
   const grants = useGrants()[did];
-  if (!grants && !declared?.length) return null;
+  if (!grants && !declared?.length && (!network || network === "none")) return null;
   return (
     <section className="app-updates" aria-label="Permissions">
       <h3>Permissions</h3>
@@ -205,8 +205,23 @@ function AppPermissions({ did, name, declared }: { did: string; name: string; de
           ))}
         </ul>
       ) : null}
+      {network && network !== "none" ? (
+        <ul className="grant-list" aria-label="Internet">
+          <li data-testid="app-network">
+            <span>{network === "public" ? "Any public website" : "Websites"}</span>
+            <span className="settings-hint">{networkDetail(network)}</span>
+          </li>
+        </ul>
+      ) : null}
     </section>
   );
+}
+
+/** appos.network as App info says it: what the app's backend may reach in the cloud (cloud/egress.ts). */
+export function networkDetail(network: "public" | string[]): string {
+  return network === "public"
+    ? "Declared by the app. Its backend can reach any public website over https, never a private network or appOS itself."
+    : `Declared by the app. Its backend can reach ${network.join(", ")} over https.`;
 }
 
 /** appos.permissions as App info shows them: the app declares them, and the browser asks before the first use. */

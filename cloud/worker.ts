@@ -63,6 +63,7 @@ import {
   parseTarget,
   type InstanceTarget,
 } from "./routing";
+import { checkEgress, dohResolver, type Network } from "./egress";
 import {
   GrantError,
   liveWorkerId,
@@ -1263,13 +1264,13 @@ function aiBudget(exports: any, user: string, app: string): CallBudget {
 // --- What app code may reach
 
 /**
- * globalOutbound for apps that declare hosts: https to those hosts only.
+ * globalOutbound for apps that declare a network: https to the hosts it lists, or to any public host ("public").
  * An app server's (props.ai) also reaches appOS's AI gateway: requests to
  * the Vercel AI Gateway host with appOS's key (cloud/ai.ts).
  */
 export class Gateway extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
-    const { allow, app, ai, user } = this.ctx.props as { allow: string[]; app: string; ai?: boolean; user?: string };
+    const { allow, app, ai, user } = this.ctx.props as { allow: Network; app: string; ai?: boolean; user?: string };
     const url = new URL(request.url);
     if (ai && isApposGatewayCall(request)) {
       if (!user) return gatewayError(424, "failed_dependency", "appOS's AI gateway serves signed-in users' calls only.");
@@ -1282,17 +1283,14 @@ export class Gateway extends WorkerEntrypoint<Env> {
       log("ai", { app, status: res.status, model: request.headers.get("ai-language-model-id") });
       return res;
     }
-    if (url.protocol !== "https:" || url.port !== "" || !allow.includes(url.hostname)) {
-      log("egress-blocked", { app, host: url.hostname });
-      return new Response(`appOS: ${url.host} is not in this app's appos.network.`, { status: 403 });
+    // The rules (cloud/egress.ts): a listed host, or any for "public"; never the platform, a private name, or a
+    // name that resolves to a private address. Backends reach appOS services only through env.appos (bindings).
+    const verdict = await checkEgress(url, allow, { resolve: dohResolver((input, init) => fetch(input, init)), isPublicHost, isPlatformHost });
+    if (!verdict.ok) {
+      log("egress-blocked", { app, host: url.hostname, why: verdict.reason });
+      return new Response(verdict.message, { status: verdict.status });
     }
-    // A listed host is still never the platform or a private network:
-    // backends reach appOS services only through env.appos (bindings).
-    if (!isPublicHost(url.hostname) || isPlatformHost(url.hostname)) {
-      log("egress-blocked", { app, host: url.hostname, why: "platform" });
-      return new Response(`appOS: ${url.host} is an appOS or private host; backends can't fetch it.`, { status: 403 });
-    }
-    // Redirects come back to the app, whose next fetch passes here again.
+    // Redirects come back to the app, whose next fetch passes here again, so each hop is checked.
     return fetch(new Request(request, { redirect: "manual" }));
   }
 }
@@ -3841,7 +3839,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       modules: { "server.js": { js: code } },
       env: { AI_GATEWAY_API_KEY: APPOS_GATEWAY_KEY, ...secrets.values },
       globalOutbound: this.ctx.exports.Gateway({
-        props: { allow: record.network === "none" ? [] : record.network, app: record.did, ai: true, user: claims.sub },
+        props: { allow: record.network, app: record.did, ai: true, user: claims.sub },
       }),
       limits: { cpuMs: LIMITS.cpuMs, subRequests: LIMITS.subRequests },
       tails: [this.ctx.exports.Tail({ props: { app: record.did } })],
