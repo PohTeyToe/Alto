@@ -354,7 +354,7 @@ describe("Bakeoff's runner", () => {
       { kind: "tool", text: "write_file /work/b.md", call: "step-4" },
       { kind: "result", text: "", call: "step-4", error: true },
       { kind: "text", text: "Made a.txt." },
-      { kind: "note", text: "Finished, 1 turns, 8s" },
+      { kind: "note", text: "Finished, 1 turn, 8s" },
       { kind: "note", text: "not json" },
     ]);
     expect(parsed.some((p) => p.failed)).toBe(false);

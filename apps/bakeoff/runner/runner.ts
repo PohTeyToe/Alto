@@ -215,7 +215,7 @@ export function entriesOf(line: string): Omit<Entry, "at">[] {
     });
   }
   if (event.type === "result") {
-    const parts = [event.is_error ? `Ended with an error: ${event.subtype}` : "Finished", event.num_turns && `${event.num_turns} turns`, event.duration_ms && `${Math.round(event.duration_ms / 1000)}s`];
+    const parts = [event.is_error ? `Ended with an error: ${event.subtype}` : "Finished", event.num_turns && plural(event.num_turns, "turn"), event.duration_ms && `${Math.round(event.duration_ms / 1000)}s`];
     return [{ kind: "note", text: parts.filter(Boolean).join(", ") }];
   }
   return [];
@@ -301,7 +301,7 @@ export function antigravityParser(): (line: string) => Parsed {
     if (event.event === "result") {
       const result = event.result ?? {};
       const ok = result.status === "SUCCESS";
-      const parts = [ok ? "Finished" : `Ended with an error: ${result.error || result.status}`, result.num_turns && `${result.num_turns} turns`, result.duration_seconds && `${Math.round(result.duration_seconds)}s`];
+      const parts = [ok ? "Finished" : `Ended with an error: ${result.error || result.status}`, result.num_turns && plural(result.num_turns, "turn"), result.duration_seconds && `${Math.round(result.duration_seconds)}s`];
       return { entries: [{ kind: "note", text: parts.filter(Boolean).join(", ") }], ...(!ok && { failed: `The agent ended with an error (${result.error || result.status}).` }) };
     }
     return { entries: [] };
