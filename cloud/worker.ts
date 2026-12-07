@@ -1128,12 +1128,33 @@ export type WorkspaceAgent = ReturnType<AgentGrants["list"]>[number] & { files: 
  * own, every one theirs) and the files they attached to each. Each attachment names the grant linked on that file
  * (AppRunner platformAgentLink), which the file checks on every forward; ending an agent here ends those too.
  */
+/** The files with an agent of theirs a person's Workspace keeps pointers to, for Settings, Accounts. */
+const FILE_AGENTS = 200;
+
 export class Workspace extends DurableObject<Env> {
   #grants() {
     return new AgentGrants(this.ctx.storage.kv);
   }
   #files() {
     return new WorkspaceFiles(this.ctx.storage.kv);
+  }
+
+  /**
+   * The files this person let an agent into (the consent page's or the device page's Allow, ShellEntry decide): which
+   * file and which grant, so Settings, Accounts can list their agents there and end them. Only a pointer: each file
+   * keeps its grant and answers for it (AppRunner platformAgentOf). At most FILE_AGENTS, the oldest go.
+   */
+  noteFileAgent(n: { app: string; lw: string; grant: string }) {
+    const kv = this.ctx.storage.kv;
+    kv.put(`fileagent:${n.app}\n${n.lw}\n${n.grant}`, { ...n, at: Date.now() });
+    const all = [...kv.list<{ at: number }>({ prefix: "fileagent:" })].sort((a, b) => a[1].at - b[1].at);
+    for (const [k] of all.slice(0, Math.max(0, all.length - FILE_AGENTS))) kv.delete(k);
+  }
+  fileAgents(): { app: string; lw: string; grant: string }[] {
+    return [...this.ctx.storage.kv.list<{ app: string; lw: string; grant: string }>({ prefix: "fileagent:" })].map(([, n]) => ({ app: n.app, lw: n.lw, grant: n.grant }));
+  }
+  forgetFileAgent(n: { app: string; lw: string; grant: string }) {
+    this.ctx.storage.kv.delete(`fileagent:${n.app}\n${n.lw}\n${n.grant}`);
   }
 
   /** The consent page's Allow, for this Workspace's person. Grants that made room end with their files. */
@@ -1830,6 +1851,8 @@ export class AppRunner extends DurableObject<Env> {
       grants: isOwner ? g.grants : undefined,
       // Open to the web: its address, for the app to show its members.
       openWeb: await this.#openWebState(meta),
+      // Its address, for whoever may open it: what an agent or a CLI names it by (docs/oauth.md). None while it has none.
+      ...(await this.#addressOf(meta).then((address) => (address ? { address } : {}))),
       // Room for its blobs, and the most this host gives (appOS's prompt asks for more within it).
       storage: await this.#storageState(),
       running: running && { version: running.version, build: running.build, hash: running.bundleHash },
@@ -3096,9 +3119,8 @@ export class AppRunner extends DurableObject<Env> {
     kind: ClientKind;
     via: OAuthVia;
     resource: string;
-    redirect: string;
-    challenge: string;
-  }): Promise<{ grant: string; secret: string; role: Role } | AgentRefusal> {
+    device?: string;
+  } & ({ redirect: string; challenge: string } | { deviceCode: { hash: string; expiresAt: number } })): Promise<{ grant: string; secret: string; role: Role } | AgentRefusal> {
     if (!this.#agentFile(input.app, input.className)) return { error: "access_denied", description: "You don't have access to this file." };
     const role = this.#roleNow(input.user);
     if (!role) return { error: "access_denied", description: "You don't have access to this file." };
@@ -3115,7 +3137,7 @@ export class AppRunner extends DurableObject<Env> {
    * The token endpoint's authorization_code grant, against this file's grant. A file that is gone answers as a code
    * that isn't valid: nobody learns from it whether a file is there.
    */
-  async platformAgentRedeem(input: { app: string; className: string; grant: string; secret: string; client: string; redirect: unknown; verifier: unknown; resource?: string }): Promise<{ user: string; role: Role; via: OAuthVia; resource: string; refresh: string } | AgentRefusal> {
+  async platformAgentRedeem(input: { app: string; className: string; grant: string; secret: string; client: string; redirect?: unknown; verifier?: unknown; device?: true; resource?: string }): Promise<{ user: string; role: Role; via: OAuthVia; resource: string; refresh: string } | AgentRefusal> {
     if (!this.#agentFile(input.app, input.className)) return { error: "invalid_grant", description: "This authorization code is not valid." };
     const r = await this.#agents().redeem({ ...input, roleOf: (u) => this.#roleNow(u) });
     if (isRefusal(r)) {
@@ -3226,6 +3248,32 @@ export class AppRunner extends DurableObject<Env> {
     if (!meta || meta.app !== input.app || meta.className !== input.className) return false;
     const g = this.#agents().get(input.grant);
     if (!g || g.workspace !== input.workspace) return false;
+    this.#agents().revoke(g.id);
+    await this.#agentGone(g);
+    return true;
+  }
+
+  /**
+   * One of a person's own agents here, for their Settings, Accounts (ShellEntry /oauth/agents): the grant as the Share
+   * sheet shows it, and the file's name. Null when it no longer lets its agent in (revoked, expired, the file gone or
+   * in Trash), or isn't theirs.
+   */
+  async platformAgentOf(input: { app: string; className: string; user: string; grant: string }): Promise<(AgentView & { file: string }) | null> {
+    const meta = this.#agentFile(input.app, input.className);
+    const g = meta && this.#agents().list().find((v) => v.id === input.grant && v.user === input.user);
+    if (!meta || !g) return null;
+    const [named] = await this.#drive(meta)
+      .names([{ app: meta.app, id: this.#id(meta) }])
+      .catch(() => [null]);
+    return { ...g, file: (named as DriveFile | null)?.name ?? meta.className };
+  }
+
+  /** The person ends one of their own agents here from Settings, Accounts: as the Share sheet's Revoke. True when one went. */
+  async platformAgentEnd(input: { app: string; className: string; user: string; grant: string }): Promise<boolean> {
+    const meta = this.#meta();
+    if (!meta || meta.app !== input.app || meta.className !== input.className) return false;
+    const g = this.#agents().get(input.grant);
+    if (!g || g.user !== input.user) return false;
     this.#agents().revoke(g.id);
     await this.#agentGone(g);
     return true;

@@ -198,7 +198,7 @@ export function signInAt(url: string): string {
  * yet saved here would come back later, after the grace, and end every login the person has with the host. The signal
  * is delivered once the new tokens are on disk.
  */
-async function unstoppable<T>(work: () => Promise<T>): Promise<T> {
+export async function unstoppable<T>(work: () => Promise<T>): Promise<T> {
   const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
   const caught: NodeJS.Signals[] = [];
   const hold = (signal: NodeJS.Signals) => void caught.push(signal);

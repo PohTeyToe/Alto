@@ -33,7 +33,18 @@ export const OAUTH = {
   spentRefresh: 1000,
   /** The longest resource a grant is for. */
   resourceChars: 512,
+  /**
+   * A device authorization (RFC 8628): how long its code waits for the person, and how often its client may ask. Long
+   * enough for an agent's owner to approve from their phone when they next look; the client starts again after.
+   */
+  deviceS: 30 * 60,
+  deviceIntervalS: 5,
+  /** Device authorizations started per client IP per hour. */
+  devicesPerHour: 30,
 } as const;
+
+/** The device grant's type at the token endpoint (RFC 8628 §3.4). */
+export const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 
 /** How an agent reaches a file, as the app sees it in x-appos-via. */
 export const VIAS = ["mcp", "cli", "git"] as const;
@@ -48,9 +59,10 @@ export function serverMetadata(origin: string) {
     token_endpoint: `${origin}/oauth/token`,
     registration_endpoint: `${origin}/oauth/register`,
     revocation_endpoint: `${origin}/oauth/revoke`,
+    device_authorization_endpoint: `${origin}/oauth/device_authorization`,
     response_types_supported: ["code"],
     response_modes_supported: ["query"],
-    grant_types_supported: ["authorization_code", "refresh_token"],
+    grant_types_supported: ["authorization_code", "refresh_token", DEVICE_GRANT],
     code_challenge_methods_supported: ["S256"],
     token_endpoint_auth_methods_supported: ["none"],
     revocation_endpoint_auth_methods_supported: ["none"],
@@ -187,7 +199,44 @@ export const APPOS_CLIENTS: Readonly<Record<string, ClientInfo>> = {
     native: true,
     appos_via: "git",
   },
+  /**
+   * An app's own command-line tool (packages/appos-cli fileSignIn, docs/oauth.md "Device sign-in"): it signs in to one
+   * file with the device grant, so the person approves on appOS's page from any device, and an agent with no browser
+   * or terminal can ask. It names the program and the machine as `device_name`, which the page shows as the CLI's own
+   * words.
+   */
+  "appos-cli": {
+    client_id: "appos-cli",
+    client_name: "A command-line tool",
+    redirect_uris: [],
+    grant_types: [DEVICE_GRANT, "refresh_token"],
+    kind: "appos",
+    native: true,
+    appos_via: "cli",
+  },
 };
+
+/** Whether a client may use the device grant (RFC 8628): it says so in its grant types. Only appOS's own CLI does now. */
+export const takesDeviceGrant = (client: ClientInfo) => client.grant_types.includes(DEVICE_GRANT);
+
+// --- Device authorization (RFC 8628)
+
+/** User codes are 8 letters from a set with no vowels (no words) and none that look alike (RFC 8628 §6.1), shown XXXX-XXXX. */
+const USER_CODE_CHARS = "BCDFGHJKLMNPQRSTVWXZ";
+export function newUserCode(): string {
+  const out: string[] = [];
+  // 256 % 20 = 16: bytes from 240 up are skipped, so every letter is equally likely.
+  while (out.length < 8) for (const b of crypto.getRandomValues(new Uint8Array(16))) if (b < 240 && out.length < 8) out.push(USER_CODE_CHARS[b % 20]!);
+  return `${out.slice(0, 4).join("")}-${out.slice(4).join("")}`;
+}
+/** A user code as a person may type it (any case, with or without the dash or spaces): its one spelling, or undefined. */
+export function cleanUserCode(raw: unknown): string | undefined {
+  if (typeof raw !== "string" || raw.length > 32) return undefined;
+  const t = raw.toUpperCase().replace(/[\s-]/g, "");
+  return t.length === 8 && [...t].every((c) => USER_CODE_CHARS.includes(c)) ? `${t.slice(0, 4)}-${t.slice(4)}` : undefined;
+}
+/** What a CLI says it is and where it runs (`device_name`): shown, never trusted. Plain text, 80 characters at most. */
+export const cleanDeviceName = (v: unknown) => cleanText(v, 80);
 
 export class OAuthError extends Error {
   constructor(

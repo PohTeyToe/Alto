@@ -27,11 +27,16 @@ export interface AgentGrant {
   role: Role;
   /** The resource consented to: the file's address or a URL under it. Every token of the grant names it as aud. */
   resource: string;
+  /** What a CLI said it is and where it runs, when it asked with the device grant (`device_name`): shown, never trusted. */
+  device?: string;
   /** When they consented, and when a token of it was last issued or used. */
   at: number;
   used?: number;
-  /** The authorization code, until redeemed. */
-  code?: { hash: string; challenge: string; redirect: string; expiresAt: number };
+  /**
+   * The authorization code, until redeemed. A device grant's (RFC 8628) is the device code itself: `hash` is its hash,
+   * `device` is set, and it has no PKCE challenge or redirect URI; only the token endpoint's device grant redeems it.
+   */
+  code?: { hash: string; challenge: string; redirect: string; expiresAt: number; device?: true };
   /** The redeemed code's hash: presented again, it revokes the grant (RFC 6749 §4.1.2). */
   codeUsed?: string;
   refresh?: { hash: string; expiresAt: number };
@@ -48,7 +53,7 @@ export interface AgentGrant {
 }
 
 /** What a client may see of a grant, and the Share sheet shows: no secrets. */
-export type AgentView = Pick<AgentGrant, "id" | "user" | "client" | "name" | "kind" | "via" | "role" | "resource" | "at" | "used"> & {
+export type AgentView = Pick<AgentGrant, "id" | "user" | "client" | "name" | "kind" | "via" | "role" | "resource" | "device" | "at" | "used"> & {
   /** It reaches the file through its person's workspace. */
   workspace?: true;
 };
@@ -109,18 +114,26 @@ export class AgentGrants {
    * person keeps at most OAUTH.grantsPerUser here (their least recently used goes first). Answers the grants that
    * went (`evicted`), for the caller to end what they have open, as for a revoke.
    */
-  async consent(input: Omit<AgentGrant, "id" | "at" | "used" | "code" | "codeUsed" | "refresh" | "spent"> & { challenge: string; redirect: string }): Promise<{ grant: string; secret: string; evicted: AgentGrant[] }> {
+  async consent(
+    input: Omit<AgentGrant, "id" | "at" | "used" | "code" | "codeUsed" | "refresh" | "spent"> & ({ challenge: string; redirect: string } | { deviceCode: { hash: string; expiresAt: number } }),
+  ): Promise<{ grant: string; secret: string; evicted: AgentGrant[] }> {
     const id = newGrantId();
-    const secret = newSecret();
-    const hash = await sha256B64(secret);
+    // A device grant's code is the device code the client already holds; any other gets a new secret.
+    const secret = "deviceCode" in input ? "" : newSecret();
+    const hash = "deviceCode" in input ? input.deviceCode.hash : await sha256B64(secret);
     // From here on, no await: read, decide, write.
     const all = this.#all();
     const evicted = all.filter((g) => !this.#live(g));
     const mine = all.filter((g) => g.user === input.user && this.#live(g)).sort((a, b) => (a.used ?? a.at) - (b.used ?? b.at));
     evicted.push(...mine.slice(0, Math.max(0, mine.length - OAUTH.grantsPerUser + 1)));
     for (const g of evicted) this.kv.delete(PREFIX + g.id);
-    const { challenge, redirect, ...rest } = input;
-    this.#put({ ...rest, id, at: this.now(), code: { hash, challenge, redirect, expiresAt: this.now() + OAUTH.codeS * 1000 } });
+    if ("deviceCode" in input) {
+      const { deviceCode, ...rest } = input;
+      this.#put({ ...rest, id, at: this.now(), code: { hash, challenge: "", redirect: "", expiresAt: deviceCode.expiresAt, device: true } });
+    } else {
+      const { challenge, redirect, ...rest } = input;
+      this.#put({ ...rest, id, at: this.now(), code: { hash, challenge, redirect, expiresAt: this.now() + OAUTH.codeS * 1000 } });
+    }
     return { grant: id, secret, evicted };
   }
 
@@ -152,7 +165,7 @@ export class AgentGrants {
    * grant, the role its token carries, and a new refresh token; or a refusal, which for a code presented twice, or a
    * person with no role left, also revokes the grant.
    */
-  async redeem(input: { grant: string; secret: string; client: string; redirect: unknown; verifier: unknown; resource?: string; roleOf: (user: string) => Role | null }): Promise<{ grant: AgentGrant; role: Role; refresh: string } | Refusal> {
+  async redeem(input: { grant: string; secret: string; client: string; redirect?: unknown; verifier?: unknown; device?: true; resource?: string; roleOf: (user: string) => Role | null }): Promise<{ grant: AgentGrant; role: Role; refresh: string } | Refusal> {
     const hash = await sha256B64(input.secret);
     const verifierHash = typeof input.verifier === "string" && /^[A-Za-z0-9._~-]{43,128}$/.test(input.verifier) ? await sha256B64(input.verifier) : undefined;
     const refresh = newSecret();
@@ -167,8 +180,12 @@ export class AgentGrants {
     }
     if (!timingSafeEqual(g.code.hash, hash) || g.code.expiresAt <= this.now()) return BAD_CODE;
     if (g.client !== input.client) return { error: "invalid_grant", description: "This code was issued to another client." };
-    if (input.redirect !== g.code.redirect) return { error: "invalid_grant", description: "redirect_uri is not the one this code was sent to." };
-    if (!verifierHash || !timingSafeEqual(verifierHash, g.code.challenge)) return { error: "invalid_grant", description: "code_verifier does not match the code_challenge." };
+    // A device code only through the device grant, and an authorization code never through it.
+    if (g.code.device !== input.device) return BAD_CODE;
+    if (!g.code.device) {
+      if (input.redirect !== g.code.redirect) return { error: "invalid_grant", description: "redirect_uri is not the one this code was sent to." };
+      if (!verifierHash || !timingSafeEqual(verifierHash, g.code.challenge)) return { error: "invalid_grant", description: "code_verifier does not match the code_challenge." };
+    }
     if (input.resource !== undefined && input.resource !== g.resource) return { error: "invalid_target", description: "resource is not the one consented to." };
     const role = input.roleOf(g.user);
     if (role === null) return { error: "invalid_grant", description: "You no longer have access to this file.", revoked: this.#revoke(g.id) };
@@ -266,6 +283,7 @@ export function view(g: AgentGrant): AgentView {
     via: g.via,
     role: g.role,
     resource: g.resource,
+    ...(g.device !== undefined ? { device: g.device } : {}),
     at: g.at,
     ...(g.used !== undefined ? { used: g.used } : {}),
     ...(g.workspace !== undefined ? { workspace: true as const } : {}),

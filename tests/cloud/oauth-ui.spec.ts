@@ -131,3 +131,50 @@ test("an unknown client is refused on the page and never sent anywhere", { tag: 
   await expect(card.getByRole("alert")).toContainText("metadata document");
   await expect(card.getByRole("button", { name: /^Back/ })).toHaveCount(0);
 });
+
+test("device sign-in: the code's page says what the program asked in its own words; Allow, then Accounts lists it and signs it out", { tag: ["@e2e", "@phone"] }, async ({ page }, info) => {
+  test.setTimeout(90_000);
+  const { address, name } = await setUp(page);
+  const started = (await (
+    await fetch(`${DASHBOARD}/oauth/device_authorization`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", "x-test-client-ip": `10.8.${Math.floor(Math.random() * 250)}.1` },
+      body: new URLSearchParams({ client_id: "appos-cli", resource: `${address}/echo`, device_name: "tracelake on mini" }).toString(),
+    })
+  ).json()) as { device_code: string; user_code: string };
+  // Typed by hand on /oauth/device, in lower case.
+  await page.goto("/oauth/device");
+  const card = page.locator(".consent-card");
+  await card.getByRole("textbox", { name: "Code" }).fill(started.user_code.toLowerCase());
+  await card.getByRole("button", { name: "Continue" }).click();
+  await expect(card.getByRole("heading", { name: "Allow this program?" })).toBeVisible();
+  await expect(card).toContainText(`A program wants to act as you in ${name}: read and change it from the command line.`);
+  await expect(card).toContainText("tracelake on mini");
+  await expect(card).toContainText("appOS can't check them");
+  await expect(card).toContainText("/echo in the file, nothing else of it");
+  await expect(card.getByRole("note")).toContainText("Allow it only if you started it yourself");
+  if (shots) {
+    mkdirSync(shots, { recursive: true });
+    const tag = info.project.name === "phone" ? "phone" : "desktop";
+    await page.screenshot({ path: join(shots, `device-${tag}-light.png`), fullPage: true });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.screenshot({ path: join(shots, `device-${tag}-dark.png`), fullPage: true });
+    await page.emulateMedia({ colorScheme: "light" });
+  }
+  await card.getByRole("button", { name: "Allow" }).click();
+  await expect(card.getByRole("heading", { name: "Allowed" })).toBeVisible();
+  const got = await fetch(`${DASHBOARD}/oauth/token`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:device_code", device_code: started.device_code, client_id: "appos-cli" }).toString(),
+  });
+  expect(got.status).toBe(200);
+  // Settings, Accounts: under the appOS cloud account, the agent in the file, and Sign out.
+  await page.goto("/accounts");
+  const agents = page.getByTestId("file-agents");
+  await expect(agents).toContainText("tracelake on mini");
+  await expect(agents).toContainText(`In ${name} as editor, by command line`);
+  if (shots) await page.screenshot({ path: join(shots, `accounts-agents-${info.project.name === "phone" ? "phone" : "desktop"}-light.png`), fullPage: true });
+  await agents.getByRole("button", { name: "Sign out" }).click();
+  await expect(agents).toHaveCount(0);
+});

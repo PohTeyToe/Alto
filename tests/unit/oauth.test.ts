@@ -4,8 +4,14 @@ import { describe, expect, it } from "vitest";
 import { AgentGrants, isRefusal } from "../../cloud/agents";
 import { ipKey } from "../../cloud/oauth-routes";
 import {
+  APPOS_CLIENTS,
+  DEVICE_GRANT,
   OAUTH,
   capRole,
+  cleanDeviceName,
+  cleanUserCode,
+  newUserCode,
+  takesDeviceGrant,
   clientDocTtl,
   clientDocUrl,
   clientFrom,
@@ -391,6 +397,73 @@ describe("a file's grants", () => {
     // Ada's newest consent made room and was never redeemed, so it ran out too: one fewer than the cap is left.
     expect(after.evicted.map((g) => g.id)).toContain(next.grant);
     expect(grants.revokeUser("ada").length).toBe(OAUTH.grantsPerUser - 1);
+  });
+});
+
+describe("device sign-in (RFC 8628)", () => {
+  const store = () => {
+    const m = new Map<string, unknown>();
+    return {
+      get: <T>(k: string) => structuredClone(m.get(k)) as T | undefined,
+      put: (k: string, v: unknown) => void m.set(k, structuredClone(v)),
+      delete: (k: string) => m.delete(k),
+      list: <T>({ prefix }: { prefix: string }) => [...m].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k, structuredClone(v)] as [string, T]),
+    };
+  };
+  const ask = { user: "ada", client: "appos-cli", name: "A command-line tool", kind: "appos" as const, via: "cli" as const, role: "owner" as const, resource: `${ORIGIN}/ada/Traces/api`, device: "tracelake on mini" };
+  const deviceCode = `dc.${"d".repeat(43)}`;
+  const owner = () => "owner" as const;
+
+  it("the metadata names the device endpoint and grant; only appOS's own CLI client takes it", () => {
+    const m = serverMetadata(ORIGIN);
+    expect(m.device_authorization_endpoint).toBe(`${ORIGIN}/oauth/device_authorization`);
+    expect(m.grant_types_supported).toContain(DEVICE_GRANT);
+    expect(takesDeviceGrant(APPOS_CLIENTS["appos-cli"]!)).toBe(true);
+    expect(takesDeviceGrant(APPOS_CLIENTS["appos-git"]!)).toBe(false);
+    expect(takesDeviceGrant(clientFrom({ client_id: "https://a.example/c.json", redirect_uris: ["https://a.example/cb"], grant_types: ["authorization_code", DEVICE_GRANT] }, "cimd", "https://a.example/c.json"))).toBe(false);
+  });
+
+  it("user codes: 8 letters with no vowels, typed in any case and spacing; anything else is no code", () => {
+    for (let i = 0; i < 200; i++) expect(newUserCode()).toMatch(/^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$/);
+    expect(cleanUserCode("bcdf ghjk")).toBe("BCDF-GHJK");
+    expect(cleanUserCode("BCDFGHJK")).toBe("BCDF-GHJK");
+    for (const bad of ["BCDF-GHJ", "ABCD-EFGH", "BCDF-GHJK-L", 7, undefined]) expect(cleanUserCode(bad)).toBeUndefined();
+    expect(cleanDeviceName("tracelake\u202e on\nmini")).toBe("tracelake on mini");
+  });
+
+  it("the person's Allow makes a grant whose code is the device code: redeemed only by the device grant, with no PKCE", async () => {
+    const grants = new AgentGrants(store(), () => 1_000_000);
+    const made = await grants.consent({ ...ask, deviceCode: { hash: await sha256B64(deviceCode), expiresAt: 1_000_000 + OAUTH.deviceS * 1000 } });
+    // Not as an authorization code (no verifier, no redirect) …
+    const asCode = await grants.redeem({ grant: made.grant, secret: deviceCode, client: "appos-cli", redirect: undefined, verifier: undefined, roleOf: owner });
+    expect(isRefusal(asCode) && asCode.error).toBe("invalid_grant");
+    // … nor with another code or client …
+    expect(isRefusal(await grants.redeem({ grant: made.grant, secret: `dc.${"e".repeat(43)}`, client: "appos-cli", device: true, roleOf: owner }))).toBe(true);
+    expect(isRefusal(await grants.redeem({ grant: made.grant, secret: deviceCode, client: "appos-git", device: true, roleOf: owner }))).toBe(true);
+    // … only the device grant, once.
+    const r = await grants.redeem({ grant: made.grant, secret: deviceCode, client: "appos-cli", device: true, roleOf: owner });
+    expect(isRefusal(r)).toBe(false);
+    expect(grants.list()).toMatchObject([{ id: made.grant, via: "cli", device: "tracelake on mini", resource: ask.resource }]);
+    expect(JSON.stringify(grants.list())).not.toContain("hash");
+    expect(isRefusal(await grants.redeem({ grant: made.grant, secret: deviceCode, client: "appos-cli", device: true, roleOf: owner }))).toBe(true);
+    // Presented again, it revoked the grant, as a code replayed does.
+    expect(grants.list()).toEqual([]);
+  });
+
+  it("an authorization code never redeems through the device grant", async () => {
+    const grants = new AgentGrants(store(), () => 1_000_000);
+    const verifier = "v".repeat(50);
+    const made = await grants.consent({ ...ask, client: "https://a.example/c.json", challenge: await sha256B64(verifier), redirect: "http://127.0.0.1/cb" });
+    const r = await grants.redeem({ grant: made.grant, secret: made.secret, client: "https://a.example/c.json", device: true, roleOf: owner });
+    expect(isRefusal(r) && r.error).toBe("invalid_grant");
+  });
+
+  it("the device's code lives as long as the device code, then the grant can't be redeemed", async () => {
+    const now = { t: 1_000_000 };
+    const grants = new AgentGrants(store(), () => now.t);
+    const made = await grants.consent({ ...ask, deviceCode: { hash: await sha256B64(deviceCode), expiresAt: now.t + 120_000 } });
+    now.t += 121_000;
+    expect(isRefusal(await grants.redeem({ grant: made.grant, secret: deviceCode, client: "appos-cli", device: true, roleOf: owner }))).toBe(true);
   });
 });
 

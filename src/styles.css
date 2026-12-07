@@ -2792,6 +2792,15 @@ input.picker-folder-name:focus-visible {
   overflow-wrap: anywhere;
 }
 
+/* An agent's lines wrap on a narrow screen instead of being cut, unlike the account's own. */
+.account-row-who .account-agent p {
+  white-space: normal;
+}
+
+.account-agent button {
+  flex: none;
+}
+
 .account-agent-name {
   font-weight: 600;
 }
@@ -2994,6 +3003,21 @@ button.host-choice small {
 .consent-path {
   font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
   font-size: 12px;
+}
+
+/* The device page's code (Authorize, /oauth/device): typed as the program showed it. */
+.consent-code {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: 600 20px/1.2 ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
 }
 
 .consent-warning {

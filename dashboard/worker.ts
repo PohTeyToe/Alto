@@ -52,6 +52,11 @@ interface Env {
   APPOS_ORIGIN?: string;
   /** Set: this address has no page and no signed-in cloud routes, for anyone; only what programs fetch (the old address). */
   APPOS_PROGRAMS_ONLY?: string;
+  /**
+   * Where appOS's page is, for an address with none (APPOS_PROGRAMS_ONLY): the OAuth issuer's consent pages
+   * (/oauth/authorize, /oauth/device) are sent there, where the person is signed in.
+   */
+  APPOS_PAGE_ORIGIN?: string;
   /** Dynamic client registrations (POST /oauth/register) per client IP (an IPv6 /64) per minute, before the cloud. */
   REGISTER_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
 }
@@ -202,6 +207,17 @@ async function appFile(request: Request, env: Env): Promise<Response> {
 const NO_PAGE = () => new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 
 /**
+ * The OAuth issuer's two consent pages at an address with no page (the old one, which is still the issuer): sent on to
+ * appOS's page (APPOS_PAGE_ORIGIN) with their query, since an agent's client was sent here by the issuer's metadata.
+ * Everything else that was the page stays NO_PAGE.
+ */
+function consentPage(request: Request, env: Env): Response | undefined {
+  const url = new URL(request.url);
+  if (!env.APPOS_PAGE_ORIGIN || request.method !== "GET" || (url.pathname !== "/oauth/authorize" && url.pathname !== "/oauth/device")) return undefined;
+  return new Response(null, { status: 302, headers: { Location: `${env.APPOS_PAGE_ORIGIN}${url.pathname}${url.search}`, "Cache-Control": "no-store" } });
+}
+
+/**
  * The shell's page and files. With APPOS_MEMBERS_ONLY they are for members (dashboard/members-only.ts): a file
  * programs fetch is served to anyone, unless the path named no file and fell back to the shell's page.
  */
@@ -211,7 +227,7 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
     const res = await appFile(request, env);
     if (!(res.headers.get("Content-Type") ?? "").startsWith("text/html")) return res;
   }
-  if (env.APPOS_PROGRAMS_ONLY) return NO_PAGE();
+  if (env.APPOS_PROGRAMS_ONLY) return consentPage(request, env) ?? NO_PAGE();
   // Before the Worker has its key (a new Worker's first deploy), nobody is signed in.
   const { session, setCookies } = signInReady(env) ? await sessionOf(request, env, ctx) : { session: null, setCookies: [] };
   const no = refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request));
@@ -498,6 +514,7 @@ const OAUTH_PUBLIC: Record<string, string> = {
   "/oauth/token": "/api/cloud/oauth/token",
   "/oauth/register": "/api/cloud/oauth/register",
   "/oauth/revoke": "/api/cloud/oauth/revoke",
+  "/oauth/device_authorization": "/api/cloud/oauth/device_authorization",
 };
 const RESOURCE_METADATA = "/.well-known/oauth-protected-resource/";
 
@@ -525,8 +542,9 @@ async function oauth(request: Request, env: Env): Promise<Response> {
   // The cloud serves registration, tokens and revocation only with this (cloud/oauth-routes.ts OAUTH_FRONT).
   headers.set(OAUTH_FRONT, "1");
   // Registration takes no sign-in: counted here, per address (an IPv6 /64), before it reaches the cloud's one store.
-  if (url.pathname === "/oauth/register" && env.REGISTER_LIMIT && !(await env.REGISTER_LIMIT.limit({ key: ipKey(ip) })).success) {
-    return Response.json({ error: "too_many_requests", error_description: "Too many registrations from here; try again in a minute." }, { status: 429, headers: { ...cors, "Retry-After": "60", "Cache-Control": "no-store" } });
+  // So does a device authorization (RFC 8628), which keeps a code for its person to approve.
+  if ((url.pathname === "/oauth/register" || url.pathname === "/oauth/device_authorization") && env.REGISTER_LIMIT && !(await env.REGISTER_LIMIT.limit({ key: ipKey(ip) })).success) {
+    return Response.json({ error: "too_many_requests", error_description: "Too many requests from here; try again in a minute." }, { status: 429, headers: { ...cors, "Retry-After": "60", "Cache-Control": "no-store" } });
   }
   const write = !["GET", "HEAD"].includes(request.method);
   const res = await env.CLOUD.fetch(new Request(new URL(target, url.origin), { method: request.method, headers, body: write ? request.body : undefined }));

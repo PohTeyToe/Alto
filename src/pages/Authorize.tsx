@@ -8,12 +8,18 @@ import { listApps } from "../lib/apps";
 // The page never sees a code before the person allows, and never sends anyone to an address the client didn't
 // register. A request for the person's own workspace (<handle>/mcp, docs/oauth.md "Workspace") names no file: the
 // agent reaches what they attach to it, each file with their role there.
+//
+// /oauth/device (docs/oauth.md, "Device sign-in") is the same page for a CLI that asked with the device grant: the
+// link carries its code (or the person types it), the cloud says what it asked for (POST /api/cloud/oauth/device),
+// and Allow hands the waiting CLI its grant. Nobody is sent anywhere.
 
 interface Checked {
   request: string;
-  client: { id: string; name: string; kind: "cimd" | "dcr" | "appos"; host?: string; url?: string; uri?: string; redirectHost: string; localhost: boolean };
-  /** The file asked for; absent for a workspace. */
-  file?: { name: string; app: string; owner: string; path: string };
+  client: { id: string; name: string; kind: "cimd" | "dcr" | "appos"; host?: string; url?: string; uri?: string; redirectHost?: string; localhost?: boolean };
+  /** A device sign-in: what the CLI says it is and where it runs. */
+  device?: string;
+  /** The file asked for; absent for a workspace. `under`: the path inside it the agent is limited to. */
+  file?: { name: string; app: string; owner: string; path: string; under?: string };
   /** The person's own workspace, asked for instead of a file. */
   workspace?: { owner: string; path: string };
   role: "owner" | "editor" | "viewer";
@@ -22,6 +28,8 @@ interface Checked {
 }
 
 type State =
+  | { step: "code" }
+  | { step: "allowed" }
   | { step: "checking" }
   | { step: "ask"; req: Checked; appName?: string }
   | { step: "sending" }
@@ -48,9 +56,11 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return out;
 }
 
-export function Authorize() {
+/** `device`: the device page (/oauth/device), for a code a CLI showed. */
+export function Authorize({ device = false }: { device?: boolean }) {
   const account = useAccount();
-  const [state, setState] = useState<State>({ step: "checking" });
+  const [code, setCode] = useState(() => (device ? (new URLSearchParams(location.search).get("user_code") ?? "") : ""));
+  const [state, setState] = useState<State>(device && !code ? { step: "code" } : { step: "checking" });
   // useAccount hears of a sign-in read that ends after it subscribed; one that ended between the first render and
   // then (main.tsx starts it before React renders) told nobody, and this page, outside the shell, has nothing else
   // that renders it again. So render once more when it is known.
@@ -64,9 +74,9 @@ export function Authorize() {
   }, []);
 
   useEffect(() => {
-    if (account.status !== "signed-in") return;
+    if (account.status !== "signed-in" || (device && !code)) return;
     let dead = false;
-    post<Checked>("request", { query: location.search }).then(
+    (device ? post<Checked>("device", { user_code: code }) : post<Checked>("request", { query: location.search })).then(
       async (req) => {
         // The app's name, from this device when it has the app.
         const appName = req.file && (await listApps().catch(() => [])).find((a) => a.bundleId === req.file!.app)?.name;
@@ -81,12 +91,13 @@ export function Authorize() {
     return () => {
       dead = true;
     };
-  }, [account.status]);
+  }, [account.status, code]);
 
   async function answer(req: Checked, allow: boolean) {
     setState({ step: "sending" });
     try {
-      const { redirect } = await post<{ redirect?: string }>("decide", { request: req.request, allow });
+      const { redirect, allowed } = await post<{ redirect?: string; allowed?: boolean }>("decide", { request: req.request, allow });
+      if (allowed) return setState({ step: "allowed" });
       // A client that registered itself isn't sent anywhere on Deny: its redirect URI is unverified.
       if (redirect) location.assign(redirect);
       else setState({ step: "denied" });
@@ -101,7 +112,7 @@ export function Authorize() {
     body = (
       <>
         <h1>Sign in to continue</h1>
-        <p className="consent-note">An app wants to act as you in one of your appOS files. Sign in to see what it asks.</p>
+        <p className="consent-note">{device ? "A program wants to act as you in one of your appOS files. Sign in to see what it asks." : "An app wants to act as you in one of your appOS files. Sign in to see what it asks."}</p>
         <div className="consent-actions">
           <button type="button" onClick={() => signIn()}>
             Sign in
@@ -116,8 +127,34 @@ export function Authorize() {
         <p className="consent-note">The appOS cloud is not available here.</p>
       </>
     );
+  } else if (state.step === "code") {
+    body = (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const typed = String(new FormData(e.currentTarget).get("code") ?? "").trim();
+          if (!typed) return;
+          setState({ step: "checking" });
+          setCode(typed);
+        }}
+      >
+        <h1>Enter the code</h1>
+        <p className="consent-note">The code the program showed you, like BCDF-GHJK.</p>
+        <input className="consent-code" name="code" aria-label="Code" autoFocus autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={16} />
+        <div className="consent-actions">
+          <button type="submit">Continue</button>
+        </div>
+      </form>
+    );
+  } else if (state.step === "allowed") {
+    body = (
+      <>
+        <h1>Allowed</h1>
+        <p className="consent-note">The program goes on by itself. You can close this page. Settings, Accounts lists it, where you can sign it out.</p>
+      </>
+    );
   } else if (state.step === "checking" || state.step === "sending") {
-    body = <p className="consent-note">{state.step === "checking" ? "Checking the request…" : "Sending you back…"}</p>;
+    body = <p className="consent-note">{state.step === "checking" ? "Checking the request…" : device ? "Sending…" : "Sending you back…"}</p>;
   } else if (state.step === "denied") {
     body = (
       <>
@@ -146,14 +183,14 @@ export function Authorize() {
     const me = req.user.handle ? `@${req.user.handle}` : (req.user.name ?? "you");
     body = (
       <>
-        <h1>Allow {req.client.name}?</h1>
+        <h1>Allow {req.device ? "this program" : req.client.name}?</h1>
         {req.workspace ? (
           <p className="consent-lede">
             {req.client.name} wants to connect to <strong>your workspace</strong>: one address for the files you attach to it, with their tools.
           </p>
         ) : (
           <p className="consent-lede">
-            {req.client.name} wants to act as you in <strong>{req.file?.name}</strong>
+            {req.device ? "A program" : req.client.name} wants to act as you in <strong>{req.file?.name}</strong>
             {appName ? ` (${appName})` : ""}: {WHAT[req.via]}.
           </p>
         )}
@@ -184,17 +221,39 @@ export function Authorize() {
               )}
             </span>
           </li>
-          <li>
-            <span>Returns to</span>
-            <span>
-              <strong>{req.client.redirectHost}</strong>
-            </span>
-          </li>
+          {req.device !== undefined || !req.client.redirectHost ? (
+            <li>
+              <span>It says</span>
+              <span>
+                <strong>{req.device ?? "Nothing about itself"}</strong> (its own words: appOS can't check them)
+              </span>
+            </li>
+          ) : (
+            <li>
+              <span>Returns to</span>
+              <span>
+                <strong>{req.client.redirectHost}</strong>
+              </span>
+            </li>
+          )}
           <li>
             <span>{req.workspace ? "Address" : "File"}</span>
             <span className="consent-path">{req.workspace ? req.workspace.path : req.file?.path}</span>
           </li>
+          {req.file?.under && (
+            <li>
+              <span>Only</span>
+              <span>
+                <span className="consent-path">/{req.file.under}</span> in the file, nothing else of it
+              </span>
+            </li>
+          )}
         </ul>
+        {req.client.redirectHost === undefined && (
+          <p className="consent-warning" role="note">
+            Allow it only if you started it yourself, or asked your own agent to. Anyone who sends you a code is asking to act as you.
+          </p>
+        )}
         {req.client.localhost && (
           <p className="consent-warning" role="note">
             This client runs on your computer ({req.client.redirectHost}). Allow it only if you just started it yourself.
@@ -208,7 +267,9 @@ export function Authorize() {
             Allow
           </button>
         </div>
-        <p className="consent-note">{req.workspace ? "Each file you attach to it lists it in that file's Share sheet, where you can revoke it." : "You can see and revoke it any time in the file's Share sheet."}</p>
+        <p className="consent-note">
+          {req.workspace ? "Each file you attach to it lists it in that file's Share sheet, where you can revoke it." : "You can see and end it any time in the file's Share sheet, or in Settings, Accounts."}
+        </p>
       </>
     );
   }

@@ -37,6 +37,7 @@ createRoot(document.getElementById("root")!).render(
         <Route path="share/:id" element={<ShareViewer />} />
         {/* appOS's consent page for agents (docs/oauth.md): no shell around it either. */}
         <Route path="oauth/authorize" element={<Authorize />} />
+        <Route path="oauth/device" element={<Authorize device />} />
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
           {/* An open file, then the page its app is on (src/lib/app-url.ts). */}

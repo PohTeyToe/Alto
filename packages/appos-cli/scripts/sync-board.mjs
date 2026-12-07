@@ -17,10 +17,10 @@ const cli = resolve(import.meta.dirname, "..");
 const MANIFEST = join(cli, "board.json");
 
 /**
- * What the appOS CLI keeps of its own: which CLI this is (edition.ts), its sign-in (the Board copies it from here) and
- * how it updates itself.
+ * What the appOS CLI keeps of its own: which CLI this is (edition.ts), its sign-in (the Board copies it from here), an
+ * app CLI's sign-in to one file (file-grant.ts) and how it updates itself.
  */
-const OWN = new Set(["src/edition.ts", "src/auth.ts", "src/self-update.ts", "src/release.ts"]);
+const OWN = new Set(["src/edition.ts", "src/auth.ts", "src/file-grant.ts", "src/self-update.ts", "src/release.ts"]);
 
 /** Each copied file of the Board's packages/cli, by its path there: where it goes here. */
 function placeOf(path) {

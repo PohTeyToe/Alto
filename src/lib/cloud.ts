@@ -335,6 +335,33 @@ export function personByHandle(handle: string): Promise<{ id: string; handle: st
   return cloudJson(`/people/${encodeURIComponent(handle.trim().replace(/^@/, ""))}`);
 }
 
+/** One of the person's agents in a file (docs/oauth.md, "Device sign-in"): what it is, where, and the file it reaches. */
+export interface FileAgent {
+  id: string;
+  app: string;
+  lw: string;
+  /** The file's name. */
+  file: string;
+  name: string;
+  /** What a CLI said it is and where it runs, when it signed in with a code. */
+  device?: string;
+  via: "mcp" | "cli" | "git";
+  role: "owner" | "editor" | "viewer";
+  resource: string;
+  at: number;
+  used?: number;
+}
+
+/** Settings, Accounts: the person's agents in files on the appOS cloud, newest first. */
+export async function fileAgents(): Promise<FileAgent[]> {
+  return (await cloudJson<{ agents: FileAgent[] }>("/oauth/agents")).agents;
+}
+
+/** Ends one of them: its tokens are refused from the next request on, and what it has open closes. */
+export async function endFileAgent(a: Pick<FileAgent, "app" | "lw" | "id">): Promise<void> {
+  await cloudJson("/oauth/agents", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ app: a.app, lw: a.lw, id: a.id }) });
+}
+
 export async function notifications(): Promise<{ app: string; title: string; body?: string; at: number }[]> {
   return (await cloudJson<{ notifications: { app: string; title: string; body?: string; at: number }[] }>("/notifications"))
     .notifications;

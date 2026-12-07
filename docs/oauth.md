@@ -25,10 +25,16 @@ The issuer is the dashboard's origin (the first of `APPOS_SHELL_ORIGINS`): `http
 | `POST /oauth/token` | Form. `grant_type=authorization_code` (`code`, `client_id`, `redirect_uri`, `code_verifier`, `resource`?) or `refresh_token` (`refresh_token`, `client_id`, `resource`?). Answers `{ access_token, token_type: "Bearer", expires_in: 3600, refresh_token }`. |
 | `POST /oauth/register` | RFC 7591, JSON. Public clients only. 20 an hour per client IP. A registration no consent page used is dropped after a day. |
 | `POST /oauth/revoke` | RFC 7009, form: `token` (a refresh token or an access token) and `client_id`. Ends the grant. Always 200. |
+| `POST /oauth/device_authorization` | RFC 8628, form: `client_id` (`appos-cli`), `resource`, `device_name`. Answers `{ device_code, user_code, verification_uri, verification_uri_complete, expires_in: 1800, interval: 5 }`. "Device sign-in" below. |
 
-The token, registration and revocation endpoints and both metadata documents take no cookie and no session, and
-answer CORS for any origin. The consent page's own calls are `POST /api/cloud/oauth/request { query }` and
-`POST /api/cloud/oauth/decide { request, allow }`, same-origin with the person's session.
+The token, registration, revocation and device authorization endpoints and both metadata documents take no cookie and
+no session, and answer CORS for any origin. The consent page's own calls are `POST /api/cloud/oauth/request { query }`,
+`POST /api/cloud/oauth/device { user_code }` and `POST /api/cloud/oauth/decide { request, allow }`, same-origin with
+the person's session.
+
+The issuer's address has no page since appOS's page moved to app-os (AUI-602), so it sends `GET /oauth/authorize` and
+`GET /oauth/device` on, with their query, to the page's origin (`APPOS_PAGE_ORIGIN`, dashboard/worker.ts
+`consentPage`), where the person is signed in. Everything else stays on the issuer.
 
 ## Clients
 
@@ -39,6 +45,8 @@ answer CORS for any origin. The consent page's own calls are `POST /api/cloud/oa
   query, fragment, credentials or dot segments) is fetched once per cache lifetime: at most 16 KB, 5 s, no
   redirects, through the cloud's public fetch (no private or special-use hosts). Its `client_id` must be its own
   URL. Kept as its `Cache-Control: max-age` says, between 5 minutes and a day.
+- **`appos-cli`** is appOS's own client for an app's command-line tool: it takes only the device grant (and refresh),
+  has no redirect URI, and reaches files as `cli`. "Device sign-in" below.
 - **Dynamic registration** is the fallback (`client_id` `dcr_…`). The consent page says such a client registered
   itself and appOS can't check its name. Deny ends on the page: its redirect URI is unverified (RFC 9700 §4.11.2).
 - **Public clients only:** `token_endpoint_auth_method` `none` (absent means none). PKCE is the proof.
@@ -133,6 +141,50 @@ are refused (403 `browser`): pages never use tokens here.
   It ends the grant's event streams and closes its WebSockets with 4403: the runtime tags each socket with its grant
   (`appos.grant:<id>`) and closes those (`__apposCloseGrant`). The person's other connections stay. A person who
   loses their role loses their agents with them.
+
+## Device sign-in
+
+A CLI with no browser on its machine, or an agent with no terminal at all, signs in to one file with the device grant
+(RFC 8628) (AUI-731). It needs nothing of the person but their approval, from any device they are signed in on, so an
+agent can ask for its owner while they are away. Code: `cloud/oauth-routes.ts` (`deviceAuthorization`,
+`deviceRequest`, `decideDevice`, the token endpoint's device grant), `cloud/oauth-clients.ts` (the `device` instance),
+`src/pages/Authorize.tsx` (`/oauth/device`), `packages/appos-cli/src/file-grant.ts` (the CLI side). Tests:
+`tests/unit/oauth.test.ts`, `tests/cloud/device-sign-in.spec.ts`, `packages/appos-cli/src/file-grant.test.ts`.
+
+1. The CLI asks: `POST /oauth/device_authorization` with `client_id=appos-cli`, `resource` (the file's address, or a
+   URL under it: Tracelake asks for `…/<name>/api`), and `device_name`, what it is and where it runs ("tracelake on
+   mini"). Only a client whose grant types include the device grant may (appOS's own `appos-cli`); a resource that
+   isn't an address on this origin is `invalid_target`, and a workspace can't be asked for this way. The answer's
+   `user_code` is 8 letters with no vowels (`BCDF-GHJK`); the code waits 30 minutes. At most 30 are started per client
+   IP an hour, and 20 a minute at the edge.
+2. The CLI prints `verification_uri_complete` (`<issuer>/oauth/device?user_code=…`, sent on to the page's origin) and
+   the code, and polls the token endpoint every `interval` seconds with
+   `grant_type=urn:ietf:params:oauth:grant-type:device_code`, `device_code`, `client_id`: `authorization_pending`
+   while it waits, `slow_down` when asked again sooner, `access_denied` after Deny, `expired_token` once the code is
+   spent or gone.
+3. The person opens the link signed in (or types the code on `/oauth/device`). The page shows what the CLI said of
+   itself, marked as its own words, the file, the part of it the resource is limited to (`Only: /api`), their role,
+   and a warning to allow only what they started or asked their agent to. A code nobody issued, one already answered
+   and an expired one are refused alike (`invalid_code`); a file not shared with them is `invalid_target`, as on the
+   consent page.
+4. Allow makes the file's grant, as the consent page's Allow does, except that its code is the device code itself
+   (kept as its hash, redeemable only through the device grant, with no PKCE and no redirect URI, until the device
+   code would expire) and it keeps `device`, the CLI's words. The next poll gets the file token and a refresh token, as
+   for an authorization code. From then on it is an ordinary grant: its token reaches the file only at its resource and
+   under it, its role is capped, its refresh tokens rotate, and a rename, a revoke or the person losing their role ends
+   it.
+5. The person sees it in the file's Share sheet and in Settings, Accounts, "Agents in your files" (below), and ends it
+   in either.
+
+The CLI keeps its tokens in `~/.config/appos/files/` (0600, one file per resource) and renews them under a lock, since
+a refresh token used twice ends the grant. A host that offers device sign-in names `device_authorization_endpoint` in
+its RFC 8414 metadata; a CLI uses its own host's CLI sign-in where it doesn't (a personal host today).
+
+**Settings, Accounts** lists the person's agents in files on the appOS cloud, from either kind of consent:
+`GET /api/cloud/oauth/agents` → `{ agents: [{ id, app, lw, file, name, device?, via, role, resource, at, used? }] }`, and
+`DELETE /api/cloud/oauth/agents { app, lw, id }` ends one of their own as the Share sheet's Revoke does. The person's
+`Workspace` keeps only which file and grant (at most 200, noted on Allow); each file answers for its own grant
+(AppRunner `platformAgentOf`, `platformAgentEnd`), and one a file no longer holds is dropped from the list.
 
 ## The Share sheet
 

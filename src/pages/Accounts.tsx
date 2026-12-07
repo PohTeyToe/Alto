@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Avatar } from "../components/Avatar";
 import { CLOUD_NAME, useAccounts, type ShellAccount } from "../lib/accounts";
-import { myHandle, setMyHandle, signIn, signOut } from "../lib/cloud";
+import { endFileAgent, fileAgents, myHandle, setMyHandle, signIn, signOut, type FileAgent } from "../lib/cloud";
 import { CLOUD } from "../lib/live-workers/model";
 import { addHost, endHostLogin, finishAddHost, hostLogins, removeHost, setDefaultHost, type SavedHost } from "../lib/live-workers/saved-hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
@@ -75,6 +75,7 @@ function AccountRow({ account: a, isDefault }: { account: ShellAccount; isDefaul
         </p>
         {isDefault && <p className="account-default">New files go here</p>}
         {a.host === CLOUD && a.id && <HandleRow />}
+        {a.host === CLOUD && a.id && <CloudAgents />}
         {a.host !== CLOUD && <AgentSignIns host={a.host} />}
         {a.id && (
           <p className="account-id">
@@ -141,6 +142,46 @@ function AgentSignIns({ host }: { host: string }) {
             </li>
           );
         })}
+      </ul>
+    </div>
+  );
+}
+
+const VIA: Record<FileAgent["via"], string> = { mcp: "MCP", cli: "command line", git: "git" };
+
+/**
+ * The person's agents in their files on the appOS cloud (docs/oauth.md): each one a program or agent they let into one
+ * file (a code they approved, or the consent page), what it says it is, the file, and Sign out, which ends it as the
+ * file's Share sheet does.
+ */
+function CloudAgents() {
+  const [agents, setAgents] = useState<FileAgent[]>([]);
+  const [error, setError] = useState<string>();
+  const load = () => fileAgents().then(setAgents, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  useEffect(() => void load(), []);
+  if (!agents.length && !error) return null;
+  return (
+    <div className="account-agents" data-testid="file-agents">
+      <p className="account-label">Agents in your files</p>
+      {error && <p className="accounts-error">{error}</p>}
+      <ul aria-label="Agents in your files">
+        {agents.map((g) => (
+          <li key={`${g.lw} ${g.id}`} className="account-agent">
+            <div>
+              <p className="account-agent-name">{g.device ?? g.name}</p>
+              <p className="settings-hint">
+                In <strong>{g.file}</strong> as {g.role}, by {VIA[g.via]}
+              </p>
+              <p className="settings-hint">
+                Since {new Date(g.at).toLocaleString()}
+                {g.used && <> · last used {new Date(g.used).toLocaleString()}</>}
+              </p>
+            </div>
+            <button type="button" className="ghost" onClick={() => void endFileAgent(g).then(load, (e: unknown) => setError(e instanceof Error ? e.message : String(e)))}>
+              Sign out
+            </button>
+          </li>
+        ))}
       </ul>
     </div>
   );
