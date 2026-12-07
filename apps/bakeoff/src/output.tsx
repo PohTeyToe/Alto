@@ -7,9 +7,9 @@ import { cn } from "appos-ui";
 import { highlightFence } from "appos-ui/highlight";
 import { Bot, ChevronRight, CircleCheck, CircleX, FilePenLine, FilePlus2, FileText, FolderSearch, Globe, ListChecks, LoaderCircle, Search, SquareTerminal, Wrench, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type ComponentProps } from "react";
+import { fold } from "cmdfold";
 import remarkGfm from "remark-gfm";
 import type { Entry, Run } from "../backend/src/store";
-import { shellLayout } from "./shell";
 
 type Part = Exclude<ThreadMessageLike["content"], string>[number];
 type Call = { type: "tool-call"; toolCallId: string; toolName: string; argsText: string; args: { title?: string }; result?: string; isError?: boolean };
@@ -178,10 +178,10 @@ function ToolCard({ toolName, args, argsText, result, isError, status }: ToolCal
   );
 }
 
-/** A shell command laid out one command per line (shell.ts) and in color, with the command as written a click away. */
+/** A shell command laid out one command per line (cmdfold) and in color, with the command as written a click away. */
 function Command({ command }: { command: string }) {
   const [raw, setRaw] = useState(false);
-  const shown = raw ? command : shellLayout(command);
+  const shown = raw ? command : fold(command);
   const html = useHighlighted(shown, "bash");
   return (
     <div className="relative">
