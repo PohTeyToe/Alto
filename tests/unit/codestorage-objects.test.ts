@@ -22,7 +22,8 @@ import { Sha1 } from "../../apps/codestorage/backend/sha1";
 import { concat, DELIM, FLUSH, pkt, readLines } from "../../apps/codestorage/backend/smart-http";
 import { SqlFs, type Sql } from "../../apps/codestorage/backend/sqlfs";
 import { durableSql, durableStorage } from "./durable-sql";
-import { GITDIR, Repo as GitRepo, ZERO_OID } from "../../apps/codestorage/src/git";
+import { COUNT_MAX, GITDIR, Repo as GitRepo, ZERO_OID } from "../../apps/codestorage/src/git";
+import { EntryReader, OBJECT_COST } from "../../apps/codestorage/src/pack";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -595,6 +596,78 @@ describe("reading", () => {
     }
     expect(Number(w.rows(`SELECT MAX(depth) AS d FROM git_objects`)[0].d)).toBeLessThanOrEqual(10);
     expect(await (await w.call(`/api/file?commit=${from}&path=f.txt`)).text()).toBe(lines.join("\n"));
+  });
+});
+
+/**
+ * A pack of whole blobs `wholes`, then `base` whole and a delta on it making `base` `times` over (a blob whose size
+ * only its delta's header says); each blob's id, the delta's last.
+ */
+function countPack(wholes: Uint8Array[], base: Uint8Array, times: number): { pack: Uint8Array; ids: string[] } {
+  const entries: Uint8Array[] = [];
+  let at = 12;
+  const put = (h: number[], data: Uint8Array) => {
+    const e = concat([new Uint8Array(h), zlibSync(data)]);
+    at += e.byteLength;
+    entries.push(e);
+  };
+  for (const w of wholes) put(header(3, w.byteLength), w);
+  const baseAt = at;
+  put(header(3, base.byteLength), base);
+  const delta = new Uint8Array([...varint(base.byteLength), ...varint(base.byteLength * times), ...Array.from({ length: times }, () => copy(0, base.byteLength)).flat()]);
+  put([...header(6, delta.byteLength), ...ofs(at - baseAt)], delta);
+  const head = new Uint8Array([0x50, 0x41, 0x43, 0x4b, 0, 0, 0, 2, 0, 0, 0, 0]);
+  new DataView(head.buffer).setUint32(8, wholes.length + 2);
+  const body = concat([head, ...entries]);
+  const made = new Uint8Array(base.byteLength * times);
+  for (let k = 0; k < times; k++) made.set(base, k * base.byteLength);
+  return { pack: concat([body, createHash("sha1").update(body).digest()]), ids: [...wholes.map(blobId), blobId(base), blobId(made)] };
+}
+
+describe("a commit's lines counted on the server (AUI-766)", () => {
+  it("stops at the file that would pass COUNT_MAX, refused on its size (its header, or its delta's) before it's made", async () => {
+    const enc = (t: string) => new TextEncoder().encode(t);
+    const lines = (word: string, bytes: number) => enc(`${word}\n`.repeat(Math.ceil(bytes / (word.length + 1))).slice(0, bytes));
+    // 15 text files of 2 MB fill COUNT_MAX to under 2 MB from its end; then a 2 MB file, whole or a delta, crosses it.
+    const wholes = Array.from({ length: 16 }, (_, k) => lines(`line of file ${k}`, 2 * MB));
+    const base = lines("base line", 1024);
+    const { pack, ids } = countPack(wholes, base, 2048);
+    const db = new DatabaseSync(":memory:");
+    const sql = sqlOf(db);
+    const fs = new SqlFs(sql);
+    await storedBefore(fs, pack);
+    const store = new PackObjects(sql, fs);
+    const repo = await GitRepo.open(fs, undefined, store);
+    const ada = { name: "Ada", email: "ada@example.com" };
+    const files = (crossing: string) => new Map([...ids.slice(0, 15).map((oid, k) => [`a${String(k).padStart(2, "0")}.txt`, { oid }] as const), ["b.txt", { oid: crossing }], ["c.txt", { oid: ids[16] }]]);
+    const made = vi.spyOn(EntryReader.prototype, "inflate");
+    const applied = vi.spyOn(EntryReader.prototype, "apply");
+    const read = vi.spyOn(store, "readUpTo");
+    try {
+      for (const [crossing, how] of [[ids[15], "whole"], [ids[17], "a delta"]] as const) {
+        const c = await repo.commit({ branch: how === "whole" ? "w" : "d", message: how, author: ada, changes: files(crossing) });
+        made.mockClear();
+        applied.mockClear();
+        read.mockClear();
+        const changes = await repo.changesIn(c);
+        expect(changes.filter((f) => f.path.startsWith("a")).every((f) => f.add! > 100_000 && f.del === 0 && !f.uncounted)).toBe(true);
+        expect(changes.find((f) => f.path === "b.txt")).toMatchObject({ uncounted: true });
+        expect(changes.find((f) => f.path === "b.txt")!.add).toBeUndefined();
+        // Nothing read after it: the small file past it is left uncounted too.
+        expect(changes.find((f) => f.path === "c.txt")).toMatchObject({ uncounted: true });
+        // What was made stayed within COUNT_MAX: the crossing blob was never inflated or applied.
+        const results = await Promise.all(read.mock.results.map((r) => r.value as Promise<Uint8Array | undefined>));
+        expect(results.reduce((n, b) => n + (b ? b.byteLength + OBJECT_COST : 0), 0)).toBeLessThanOrEqual(COUNT_MAX);
+        expect(made.mock.calls.filter(([, , size]) => size === 2 * MB)).toHaveLength(15);
+        expect(applied).not.toHaveBeenCalled();
+      }
+      // The delta was refused on its size alone: it's made whole when asked for without a limit.
+      expect(blobId((await store.readUpTo(ids[17]!, Infinity))!)).toBe(ids[17]);
+    } finally {
+      made.mockRestore();
+      applied.mockRestore();
+      read.mockRestore();
+    }
   });
 });
 

@@ -20,7 +20,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { unzlibSync } from "fflate";
 import { GITDIR, OBJECT_MAX, type ObjectType, type PackedObjects } from "../src/git";
-import { BLOCK_COST, EntryReader, entryAt, INFLATE_COST, OBJECT_COST, OFS_DELTA, READ_COST, REF_DELTA, TYPES, type PackEntries } from "../src/pack";
+import { BLOCK_COST, deltaSizes, EntryReader, entryAt, INFLATE_COST, OBJECT_COST, OFS_DELTA, READ_COST, REF_DELTA, TYPES, type PackEntries } from "../src/pack";
 import { PART, type Sql, type SqlFs } from "./sqlfs";
 
 const MB = 1024 * 1024;
@@ -58,6 +58,9 @@ export class TooBigToRead extends Error {
     super(`this file is ${(Math.ceil((size / MB) * 10) / 10).toFixed(1)} MB, more than CodeStorage shows (${OBJECT_MAX / MB} MB): clone the repository to get it`);
   }
 }
+
+/** An object past what a read asked for at most (readUpTo), seen on its header, or its delta's, before it was made. */
+class PastMax extends Error {}
 
 /** What one request may read, and what it has. */
 export class Budget {
@@ -261,11 +264,21 @@ export class PackObjects implements PackedObjects {
     return this.object(oid);
   }
 
+  async readUpTo(oid: string, max: number): Promise<Uint8Array | undefined> {
+    try {
+      return this.object(oid, false, max).bytes;
+    } catch (e) {
+      if (e instanceof PastMax) return undefined;
+      throw e;
+    }
+  }
+
   /**
    * `oid` made: from the nearest object of its chain already made (or whole), down. Throws if no pack holds it. Kept
    * for the next read, with the bases it was made from, unless `once` (a commit a fetch's walk reads, and no other).
+   * PastMax if it, or an object it's made from, would be past `max` bytes: seen on each one's header, or its delta's.
    */
-  object(oid: string, once = false): Made {
+  object(oid: string, once = false, max = Infinity): Made {
     const key = `${this.#id}:${oid}`;
     const hit = made.get(key);
     if (hit) return hit;
@@ -291,6 +304,7 @@ export class PackObjects implements PackedObjects {
       // A blob too big to make is refused on its header, before its entry is read.
       if (!row.base) {
         const size = entryAt(this.#range(this.#path(row.pack), row.at, row.at + Math.min(row.len, 32)), 0).size;
+        if (size > max) throw new PastMax();
         if (size > OBJECT_MAX) throw new TooBigToRead(size);
       }
       const entry = this.entry(row);
@@ -302,6 +316,7 @@ export class PackObjects implements PackedObjects {
       if (head.kind < OFS_DELTA) next = { type: TYPES[head.kind]!, bytes: data };
       else {
         if (!base) throw new Error(`a delta's base is missing: ${row.base}`);
+        if (deltaSizes(data)[1] > max) throw new PastMax();
         const bytes = this.#reader.apply(data, base.bytes);
         this.spend(bytes.byteLength);
         next = { type: base.type, bytes };

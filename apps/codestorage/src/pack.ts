@@ -383,7 +383,7 @@ function inflateInto(
 }
 
 /** What a delta starts with: the size of the base it needs, the size it makes, and where its instructions start. */
-function deltaSizes(delta: Uint8Array): [number, number, number] {
+export function deltaSizes(delta: Uint8Array): [number, number, number] {
   let i = 0;
   const varint = () => {
     let n = 0;

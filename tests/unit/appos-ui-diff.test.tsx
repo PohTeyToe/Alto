@@ -76,16 +76,17 @@ describe("what a page of many changed files knows before it diffs one", () => {
     expect(lineCounts(text(3000), after)).toEqual({ add: diff.filter((l) => l.kind === "add").length, del: diff.filter((l) => l.kind === "del").length });
   });
 
-  it("opens the first OPEN_FILES files in the page's order that aren't lockfiles, generated, uncounted or long", () => {
+  it("opens the first OPEN_FILES files in the page's order that aren't lockfiles, generated, uncounted, too large or long", () => {
     const small = (path: string) => ({ path, add: 2, del: 1 });
     const files = [
       { path: "pnpm-lock.yaml", add: 3, del: 3 },
       { path: "src/api.gen.ts", add: 1, del: 0, generated: true },
       { path: "logo.png" },
+      { path: "dist/app.min.js", add: 1, del: 1, tooLarge: true },
       { path: "src/big.ts", add: LONG_LINES, del: 1 },
       ...Array.from({ length: OPEN_FILES + 3 }, (_, i) => small(`src/f${i}.ts`)),
     ];
-    expect(files.slice(0, 4).map(collapsedBecause)).toEqual(["lockfile", "generated", "uncounted", "large"]);
+    expect(files.slice(0, 5).map(collapsedBecause)).toEqual(["lockfile", "generated", "uncounted", "too large", "large"]);
     expect(collapsedBecause({ path: "src/edge.ts", add: LONG_LINES, del: 0 })).toBeUndefined();
     expect([...openAtFirst(files)]).toEqual(Array.from({ length: OPEN_FILES }, (_, i) => `src/f${i}.ts`));
     expect(openAtFirst([])).toEqual(new Set());

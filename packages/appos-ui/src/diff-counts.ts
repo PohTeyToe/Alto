@@ -3,10 +3,7 @@
 // Bakeoff's runs. No React and no diffing here, so a LiveWorker counts a commit's lines with it (CodeStorage's
 // changesIn) without carrying either.
 
-/**
- * Past this many characters of the two texts together, lineDiff doesn't try (its cheap check before its time limit),
- * and CodeStorage doesn't count a file's lines.
- */
+/** Past this many characters of the two texts together, lineDiff doesn't try: its cheap check before its time limit. */
 export const DIFF_MAX = 1024 * 1024;
 
 /** A text's lines, as a diff counts them: a last newline ends the last line, it doesn't start another. */
@@ -47,23 +44,26 @@ export const LONG_LINES = 400;
  */
 export const OPEN_FILES = 5;
 
-/** A changed file as the open rule sees it: lines added and removed (none when not counted: binary, past DIFF_MAX). */
+/** A changed file as the open rule sees it: lines added and removed (none when not counted: binary, unread). */
 export interface Counted {
   path: string;
   add?: number;
   del?: number;
   /** A tool wrote it (isGenerated). */
   generated?: boolean;
+  /** Its two texts are past DIFF_MAX together: its box can only say it's too large to diff. */
+  tooLarge?: boolean;
 }
 
 /**
  * Why a changed file's box starts closed; undefined when it may start open. A file not counted starts closed too: what
  * it costs to read and draw isn't known.
  */
-export function collapsedBecause(f: Counted): "lockfile" | "generated" | "uncounted" | "large" | undefined {
+export function collapsedBecause(f: Counted): "lockfile" | "generated" | "uncounted" | "too large" | "large" | undefined {
   if (LOCKFILES.has(f.path.slice(f.path.lastIndexOf("/") + 1))) return "lockfile";
   if (f.generated) return "generated";
   if (f.add === undefined || f.del === undefined) return "uncounted";
+  if (f.tooLarge) return "too large";
   if (f.add + f.del > LONG_LINES) return "large";
   return undefined;
 }

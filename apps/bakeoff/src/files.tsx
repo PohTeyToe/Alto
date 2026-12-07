@@ -3,7 +3,7 @@
 // CodeStorage; a file's line diff is made when its box opens, in a task of its own, never for a closed one.
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, cn } from "appos-ui";
 import { DiffRows, lineDiff, type DiffLine } from "appos-ui/diff";
-import { collapsedBecause, isGenerated, LONG_LINES, openAtFirst, type Counted } from "appos-ui/diff-counts";
+import { collapsedBecause, DIFF_MAX, isGenerated, LONG_LINES, openAtFirst, type Counted } from "appos-ui/diff-counts";
 import { highlight } from "appos-ui/highlight";
 import { ChevronDown, ChevronRight, FileCode, Folder, GitCommitHorizontal, GitCompare, LoaderCircle } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -21,7 +21,9 @@ const LONG_DIFF = 20_000;
 /** A file's change as appos-ui/diff-counts' open rule sees it. */
 const counted = (c: Compared): Counted => {
   const text = c.file.text ?? c.before?.text;
-  return { path: c.path, add: c.add, del: c.del, generated: text !== undefined && isGenerated(text) };
+  // An added file shows as it is (FileBody), never as a diff; a changed or removed one, past DIFF_MAX, can't be diffed.
+  const diffed = c.change === "added" ? 0 : (c.before?.text?.length ?? 0) + (c.change === "removed" ? 0 : (c.file.text?.length ?? 0));
+  return { path: c.path, add: c.add, del: c.del, generated: text !== undefined && isGenerated(text), tooLarge: diffed > DIFF_MAX };
 };
 
 /** Why a file starts closed, shown on its box: it is unchanged, or appos-ui/diff-counts' reason. A box closed only by the cap has none. */

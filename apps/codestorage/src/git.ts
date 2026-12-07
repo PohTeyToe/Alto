@@ -61,12 +61,14 @@ export interface FileChange {
   /** Blob ids before and after; submodules have none. */
   before?: string;
   after?: string;
-  /** Lines added and removed (lineCounts), so a page says them before it diffs; none for a binary file, a submodule or one past DIFF_MAX. */
+  /** Lines added and removed (lineCounts), so a page says them before it diffs; none for a binary file or a submodule. */
   add?: number;
   del?: number;
   /** It says that a tool wrote it (isGenerated). */
   generated?: true;
-  /** Its lines weren't counted: changesIn had read COUNT_MAX of the commit already. */
+  /** Past DIFF_MAX: too large to diff here. */
+  tooLarge?: true;
+  /** A file not known to be binary whose lines weren't counted: past COUNT_MAX, or it couldn't be read. */
   uncounted?: true;
 }
 
@@ -117,12 +119,14 @@ const PATH_WALK_MAX = 2000;
 /** How many files the language bar reads at most. */
 const LANGUAGE_FILES_MAX = 5000;
 /**
- * How much changesIn reads to count a commit's lines: each blob's bytes and OBJECT_COST more. Past it, the commit's
- * other files are left uncounted, so a commit of any size shows quickly and its request stays within a Worker's CPU.
+ * How much changesIn reads to count a commit's lines: each blob's bytes and OBJECT_COST more. It stops at the file that
+ * would pass it: the server's store refuses that file on its size before making it (readUpTo), so it's left uncounted;
+ * a repository on this device can only read it whole, so it's counted. The files after it are left uncounted, so a
+ * commit of any size shows quickly and its request stays within a Worker's CPU.
  * In the app's stub, counting 1,000 files of 3,000 lines took 2.2 s, and 5,000 small files 0.5 s; held to this, their
- * pages showed 0.26 s and 0.19 s later than with no counting. 100 files of 3,000 lines (27 MB) are counted whole.
+ * pages showed 0.3 s and 0.1 s later than with no counting. 100 files of 3,000 lines (27 MB) are counted whole.
  */
-const COUNT_MAX = 32 * 1024 * 1024;
+export const COUNT_MAX = 32 * 1024 * 1024;
 /** How many commits back an answer about a commit builds on an earlier commit's answer, instead of walking the history. */
 const SINCE_MAX = 200;
 /**
@@ -162,6 +166,11 @@ export interface PackedObjects {
   typeOf(oid: string): ObjectType | undefined;
   /** Its type and bytes; throws if no pack holds it. */
   read(oid: string): Promise<{ type: ObjectType; bytes: Uint8Array }>;
+  /**
+   * Its bytes, or undefined if it or an object it's made from would be past `max` bytes: seen on each one's header, or
+   * its delta's, before it's made. Throws if no pack holds it.
+   */
+  readUpTo(oid: string, max: number): Promise<Uint8Array | undefined>;
   /** A pack just stored, named `name` (pack-<name>.pack), with what indexPack worked out of it. */
   added(name: string, entries: PackEntries): void;
   /** A request is done. */
@@ -648,11 +657,8 @@ export class Repo<F extends GitFs = GitFs> {
   /** What a commit changed against its first parent: each file, with its lines added and removed when it's text. */
   async changesIn(oid: string): Promise<FileChange[]> {
     const files = await this.filesChangedIn(oid);
-    let read = 0;
-    for (const f of files) {
-      if (read > COUNT_MAX) f.uncounted = true;
-      else read += await this.count(f);
-    }
+    let left = COUNT_MAX;
+    for (const f of files) left = await this.count(f, left);
     return files;
   }
 
@@ -668,33 +674,38 @@ export class Repo<F extends GitFs = GitFs> {
   }
 
   /**
-   * Sets a changed file's lines added and removed, and whether a tool wrote it; what it read, as COUNT_MAX counts it.
-   * Nothing for a submodule, a binary file, one past DIFF_MAX (never read when its size says so) or one that can't be
-   * read whole: a delta that comes out past OBJECT_MAX, an object the repository lacks, or the request's read budget
-   * spent. That box says why when opened.
+   * Sets a changed file's lines added and removed, whether a tool wrote it and whether it's past DIFF_MAX; what's left
+   * of `left` (COUNT_MAX) after its reads. Nothing for a submodule or a binary file. Uncounted, and nothing left, when
+   * a side would pass what's left; uncounted when a side can't be read: an object the repository lacks, a delta made
+   * from one past OBJECT_MAX, or the request's read budget spent.
    */
-  private async count(f: FileChange): Promise<number> {
-    if ((!f.before && f.status !== "added") || (!f.after && f.status !== "deleted")) return 0;
-    const size = (oid?: string) => (oid && this.packed?.sizeOf?.(oid)) || 0;
-    if (size(f.before) + size(f.after) > DIFF_MAX) return 0;
-    let read = 0;
-    const text = async (oid?: string) => {
-      if (!oid) return "";
-      const bytes = await this.readBlob(oid);
-      read += bytes.byteLength + OBJECT_COST;
-      return asText(bytes);
-    };
-    let a: string | undefined;
-    let b: string | undefined;
-    try {
-      a = await text(f.before);
-      b = await text(f.after);
-    } catch {
-      return read;
+  private async count(f: FileChange, left: number): Promise<number> {
+    if ((!f.before && f.status !== "added") || (!f.after && f.status !== "deleted")) return left;
+    const texts: string[] = [];
+    for (const oid of [f.before, f.after]) {
+      if (!oid) {
+        texts.push("");
+        continue;
+      }
+      let bytes: Uint8Array | undefined;
+      try {
+        bytes = left < OBJECT_COST ? undefined : this.packed?.has(oid) ? await this.packed.readUpTo(oid, left - OBJECT_COST) : await this.readBlob(oid);
+      } catch {
+        f.uncounted = true;
+        return left - OBJECT_COST;
+      }
+      if (!bytes) {
+        f.uncounted = true;
+        return 0;
+      }
+      left -= bytes.byteLength + OBJECT_COST;
+      const text = asText(bytes);
+      if (text === undefined) return left;
+      texts.push(text);
     }
-    if (a === undefined || b === undefined || a.length + b.length > DIFF_MAX) return read;
-    Object.assign(f, lineCounts(a, b), isGenerated(b || a) && { generated: true });
-    return read;
+    const [a, b] = texts as [string, string];
+    Object.assign(f, lineCounts(a, b), isGenerated(b || a) && { generated: true }, a.length + b.length > DIFF_MAX && { tooLarge: true });
+    return left;
   }
 
   private async diffTrees(a: string | undefined, b: string | undefined, prefix: string): Promise<FileChange[]> {

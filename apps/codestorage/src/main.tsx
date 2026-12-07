@@ -1594,8 +1594,9 @@ async function commitView(oid: string): Promise<ReactNode> {
       <p className="text-muted-foreground">
         {"Showing "}
         <strong className="text-foreground">{plural(files.length, "changed file")}</strong>
+        {/* Totals that leave a file out would be wrong, so a commit with one says so instead. */}
         {files.some((f) => f.uncounted) ? (
-          ", too many to count every line."
+          ". Not every file's lines could be counted."
         ) : (
           <>
             {" with "}

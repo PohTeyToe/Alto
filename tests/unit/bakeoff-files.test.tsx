@@ -78,11 +78,16 @@ describe("A Bakeoff run's files against its base", () => {
     const after = [file("src/app.ts", "one\nTWO\n"), file("package-lock.json", lock(2)), file("same.ts", "s\n"), file("big.txt", `${huge}y\n`)];
     await show(run("done"), after, before);
     await tasks();
-    // Open: src/app.ts and big.txt; closed: the lockfile and the unchanged file.
+    // Open: src/app.ts; closed: the lockfile, the unchanged file, and big.txt, past DIFF_MAX (AUI-766).
     expect(box("package-lock.json").querySelector("button")!.getAttribute("aria-expanded")).toBe("false");
-    expect(diffs.map(([b]) => b.length)).toEqual(expect.arrayContaining([before[0]!.text!.length, before[3]!.text!.length]));
-    expect(diffs).toHaveLength(2);
+    expect(box("big.txt").querySelector("button")!.getAttribute("aria-expanded")).toBe("false");
+    expect(box("big.txt").textContent).toContain("too large");
+    expect(diffs.map(([b]) => b.length)).toEqual([before[0]!.text!.length]);
     expect(box("src/app.ts").textContent).toContain("TWO");
+    // Opened, big.txt says it's too large to diff.
+    await act(async () => (box("big.txt").querySelector("button") as HTMLButtonElement).click());
+    await tasks();
+    expect(diffs).toHaveLength(2);
     expect(box("big.txt").textContent).toContain("Too large to diff here.");
 
     // Opening or closing another box makes no diff again for the open ones.
