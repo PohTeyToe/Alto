@@ -2,6 +2,8 @@
 // bakeoff-runner: runs a Bakeoff file's queued runs on this machine, one at a time, each in a container of its own.
 //
 //   bakeoff-runner <the Bakeoff file's link>        CLAUDE_CODE_OAUTH_TOKEN in its environment: the agent's account
+//   bakeoff-runner copy <from link> <to link>        copies one file's ended runs into another (copyRuns), to move
+//                                                    a file to another host
 //
 // It is an agent on the file like any other: signed in as the appOS CLI is on this machine (packages/appos-cli's
 // sign-in, the owner's), it calls the file's MCP tools (backend/src/host.ts). It waits for `queued` on the file's event
@@ -40,9 +42,9 @@ import { homedir, hostname } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import type { Client } from "@modelcontextprotocol/client";
-import { SignedOut } from "../../../packages/appos-cli/src/auth.ts";
+import { SignedOut, bearer } from "../../../packages/appos-cli/src/auth.ts";
 import { connect } from "../../../packages/appos-cli/src/mcp-app.ts";
-import { LIMITS, type Commit, type Entry, type File, type Run } from "../backend/src/store.ts";
+import { LIMITS, type Commit, type Detail, type Entry, type File, type Run } from "../backend/src/store.ts";
 import dockerfile from "./Dockerfile?raw";
 import sandbox from "./sandbox.sh?raw";
 import collect from "./collect.mjs?raw";
@@ -264,6 +266,57 @@ export async function sendFiles(file: Pick<Bakeoff, "call">, id: number, files: 
   await send();
 }
 
+/** Sends `items` in batches of whole items under BATCH_BYTES. */
+async function inBatches<T>(items: readonly T[], send: (batch: T[]) => Promise<unknown>): Promise<void> {
+  let batch: T[] = [];
+  let bytes = 0;
+  for (const item of items) {
+    const size = JSON.stringify(item).length;
+    if (batch.length && bytes + size > BATCH_BYTES) {
+      await send(batch);
+      batch = [];
+      bytes = 0;
+    }
+    batch.push(item);
+    bytes += size;
+  }
+  if (batch.length) await send(batch);
+}
+
+/**
+ * Copies the ended runs of file `from` that file `to` lacks into it, each as it was there (the file's copy tool): the
+ * run and its commits, its output, its files and its app's bundle (`appOf`), then end. Oldest first, so a convert
+ * run's source is there before it. Queued and running runs stay behind. How a file's runs move to a file on another
+ * host (`bakeoff-runner copy`).
+ */
+export async function copyRuns(from: Pick<Bakeoff, "call">, to: Pick<Bakeoff, "call">, appOf: (id: number) => Promise<Uint8Array>, tell: (line: string) => void = () => {}): Promise<{ copied: number[]; left: number[] }> {
+  const { runs } = await from.call<{ runs: Run[] }>("list", {});
+  const have = new Set((await to.call<{ runs: Run[] }>("list", {})).runs.map((r) => r.id));
+  const copied: number[] = [];
+  const left: number[] = [];
+  for (const listed of [...runs].reverse()) {
+    if (have.has(listed.id)) continue;
+    if (listed.status !== "done" && listed.status !== "failed") {
+      left.push(listed.id);
+      continue;
+    }
+    const { run, log, files, commits } = await from.call<{ run: Run } & Detail>("get", { id: listed.id });
+    await to.call("copy", { id: run.id, run, commits });
+    await inBatches(log, (batch) => to.call("copy", { id: run.id, log: batch }));
+    await inBatches(files, (batch) => to.call("copy", { id: run.id, files: batch }));
+    if (run.app) {
+      const data = Buffer.from(await appOf(run.id)).toString("base64");
+      for (let part = 0; part * LIMITS.appPart < data.length; part++) {
+        await to.call("copy", { id: run.id, app: { part, data: data.slice(part * LIMITS.appPart, (part + 1) * LIMITS.appPart) } });
+      }
+    }
+    await to.call("copy", { id: run.id, end: true });
+    copied.push(run.id);
+    tell(`Run ${run.id}: copied (${plural(log.length, "entry")}, ${plural(files.length, "file")}${run.app ? `, its app` : ""}).`);
+  }
+  return { copied, left };
+}
+
 /** The sandbox image, built from Dockerfile the first time this version of it is needed. */
 function ensureImage() {
   try {
@@ -462,7 +515,25 @@ export async function serve(file: Bakeoff, runner: string, token: string): Promi
   }
 }
 
-if (import.meta.main) {
+/** A Bakeoff file by its CLI URL, signed in as the appOS CLI is on this machine. */
+const fileAt = (link: string) => new Bakeoff(() => connect({ url: link, command: "bakeoff", endpoint: `${link}/mcp` }, { name: "bakeoff-runner", version: pkg.version }));
+
+if (import.meta.main && process.argv[2] === "copy") {
+  // bakeoff-runner copy <from file's CLI URL> <to file's CLI URL>: the runs of one file into another, for good.
+  const [, from, to] = process.argv.slice(2);
+  if (!from || !to || !URL.canParse(from) || !URL.canParse(to)) {
+    process.stderr.write("usage: bakeoff-runner copy <the Bakeoff file's CLI URL> <the file's CLI URL to copy its runs into>\n");
+    process.exit(2);
+  }
+  const appOf = async (id: number) => {
+    const res = await fetch(`${from}/runs/${id}/app.swbn`, { headers: { authorization: `Bearer ${await bearer({ url: from, name: "bakeoff" })}` } });
+    if (!res.ok) throw new Error(`Run ${id}'s app didn't come (${res.status}).`);
+    return new Uint8Array(await res.arrayBuffer());
+  };
+  const { copied, left } = await copyRuns(fileAt(from), fileAt(to), appOf, say);
+  say(`Copied ${plural(copied.length, "run")}${left.length ? `; left ${left.join(", ")}, not ended` : ""}.`);
+  process.exit(0);
+} else if (import.meta.main) {
   const [link] = process.argv.slice(2);
   const token = process.env.CLAUDE_CODE_OAUTH_TOKEN ?? "";
   if (!link || !URL.canParse(link)) {
@@ -474,7 +545,7 @@ if (import.meta.main) {
     process.exit(2);
   }
   const runner = (process.env.BAKEOFF_RUNNER || hostname().split(".")[0]!).slice(0, 100);
-  const file = new Bakeoff(() => connect({ url: link, command: "bakeoff", endpoint: `${link}/mcp` }, { name: "bakeoff-runner", version: pkg.version }));
+  const file = fileAt(link);
   say(`${runner} runs ${link}'s queued runs (${IMAGE}).`);
   ensureImage();
   await serve(file, runner, token).catch((error: unknown) => {

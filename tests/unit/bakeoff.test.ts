@@ -15,7 +15,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { backendModules } from "../../cloud/runtime";
 import type { Commands, State } from "../../apps/bakeoff/backend/src/host";
 import type { Detail } from "../../apps/bakeoff/backend/src/store";
-import { Bakeoff as RunnerFile, Refused, entriesOf, sendFiles, sendLog, type Built } from "../../apps/bakeoff/runner/runner";
+import { Bakeoff as RunnerFile, Refused, copyRuns, entriesOf, sendFiles, sendLog, type Built } from "../../apps/bakeoff/runner/runner";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -211,6 +211,60 @@ describe("Bakeoff", () => {
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(bundle);
     expect((await fetchApp(convert, {})).status).toBe(403);
     expect((await fetchApp(id, PAGE)).status).toBe(404);
+  });
+
+  it("copies a file's ended runs into another as they were: ids, times, output, files, commits and apps", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 6, 20), toFake: ["Date"] });
+    const fromBlobs = memoryBlobs();
+    const from = bakeoff(new DatabaseSync(":memory:"), fromBlobs);
+    const source = await agent(from, agentOf("simon", "owner"));
+    const { id } = await ok(source, "start", { prompt: "Tic-tac-toe", model: "haiku" });
+    await ok(source, "claim", { runner: "mini", agents: ["claude-code"] });
+    await ok(source, "log", { id, entries: [{ kind: "text", text: "Building" }, { kind: "tool", text: "Write index.html", call: "t1", title: "Writes it" }], model: "claude-haiku-5" });
+    vi.setSystemTime(Date.UTC(2026, 11, 6, 20, 5));
+    await ok(source, "log", { id, entries: [{ kind: "result", text: "ok", call: "t1", error: true }] });
+    const big = "x".repeat(400 * 1024);
+    await ok(source, "add_files", { id, files: [{ path: "index.html", size: 5, lines: 1, text: "<h1>\n" }, { path: "a.txt", size: big.length, lines: 1, text: big }, { path: "b.txt", size: big.length, lines: 1, text: big }, { path: "logo.png", size: 9, lines: 0, skipped: "binary" }] });
+    await ok(source, "finish", { id, status: "done", commits: [{ sha: "abc1234", subject: "Tic-tac-toe", by: "agent" }] });
+    const { id: convert } = await ok(source, "play", { id });
+    await ok(source, "claim", { runner: "mini", agents: ["claude-code"], kinds: ["convert"] });
+    const bundle = Uint8Array.from({ length: 800 * 1024 }, (_, i) => i % 253);
+    const data = Buffer.from(bundle).toString("base64");
+    for (let part = 0; part * 700 * 1024 < data.length; part++) await ok(source, "add_app", { id: convert, part, data: data.slice(part * 700 * 1024, (part + 1) * 700 * 1024), ...((part + 1) * 700 * 1024 >= data.length && { app: { name: "Tic-tac-toe", did: "did:key:z6MktfJVjN5zNWygy5ns8djv4CrD9w8he7xNnoXdZKo9uzHz" } }) });
+    await ok(source, "finish", { id: convert, status: "failed", commits: [], error: "It broke." });
+    const { id: waiting } = await ok(source, "start", { prompt: "Still queued" });
+    vi.useRealTimers();
+
+    const toBlobs = memoryBlobs();
+    const to = bakeoff(new DatabaseSync(":memory:"), toBlobs);
+    const p = page(to);
+    await p.until((s) => Array.isArray(s.runs));
+    const target = await agent(to, agentOf("simon", "owner"));
+    const fetchApp = async (run: number) => new Uint8Array(await (await from.fetch(new Request(`https://actor.local/runs/${run}/app.swbn`, { headers: PAGE }))).arrayBuffer());
+    const sent: Record<string, unknown>[] = [];
+    const counting = { call: async (name: string, args: Record<string, unknown>) => (sent.push(args), ok(target, name, args)) } as never;
+    expect(await copyRuns({ call: (name: string, args: Record<string, unknown>) => ok(source, name, args) } as never, counting, fetchApp)).toEqual({ copied: [id, convert], left: [waiting] });
+    // Each piece under 1 MB.
+    expect(Math.max(...sent.map((a) => JSON.stringify(a).length))).toBeLessThan(1024 * 1024);
+
+    for (const run of [id, convert]) {
+      const [was, is] = [await ok(source, "get", { id: run }), await ok(target, "get", { id: run })];
+      expect(is).toEqual(was);
+    }
+    expect(toBlobs.blobs.get(`run-${convert}.swbn`)!.reduce((n, b) => n + b.length, 0)).toBe(bundle.length);
+    expect(Buffer.concat(toBlobs.blobs.get(`run-${convert}.swbn`)!)).toEqual(Buffer.from(bundle));
+    expect((await p.until((s) => s.runs.length === 2)).runs.map((r) => [r.id, r.status, r.from])).toEqual([[convert, "failed", id], [id, "done", undefined]]);
+    // Again: nothing more to copy; a run that's there already, or one ended, is refused.
+    expect(await copyRuns({ call: (name: string, args: Record<string, unknown>) => ok(source, name, args) } as never, { call: (name: string, args: Record<string, unknown>) => ok(target, name, args) } as never, fetchApp)).toEqual({ copied: [], left: [waiting] });
+    const was = (await ok(source, "get", { id })).run;
+    expect((await call(target, "copy", { id, run: was })).content[0]!.text).toContain("has a run 1 already");
+    expect((await call(target, "copy", { id, log: [{ kind: "text", text: "late", at: 1 }] })).content[0]!.text).toContain("isn't being copied in");
+    expect((await call(target, "copy", { id: 9, run: { ...was, id: 9, status: "running" } })).isError).toBe(true);
+    // Only the owner.
+    const editor = await agent(to, agentOf("ada", "editor"));
+    expect((await call(editor, "copy", { id: 10, run: { ...was, id: 10 } })).content[0]!.text).toContain("Only the file's owner");
+    // A new run after the copies takes the next id.
+    expect((await ok(target, "start", { prompt: "Next" })).id).toBe(convert + 1);
   });
 
   it("keeps runs in the file, and fails the runs a runner left running when it claims again", async () => {

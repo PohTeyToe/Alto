@@ -22,7 +22,12 @@
 //                                                    (the first replaces, each next appends); with the last, app
 //                                                    { name, did }: the run's app, which its page can play
 //              finish { id, status, commits, error? }   the runner: the run ends
+//              copy { id, run?, commits?, log?, files?, app?, end? }   the owner: a run of another file of
+//                                                    theirs, as it was there, in pieces under 1 MB: first the run
+//                                                    (its id, times and commits), then its output, files and app's
+//                                                    bundle, then end; how a file's runs move to a file on another host
 //              wait_for_events { names?, cursor? }   statewire's: waits for `queued`, a new run
+//              (and the event queued, which a runner follows on events/stream)
 //
 // A runner (runner/runner.ts) is an agent on the file like any other, signed in as its owner: it waits for `queued`,
 // claims a run, runs the agent in a container, and sends what came of it.
@@ -44,7 +49,15 @@ export type Commands = {
   log(id: number, entries: Omit<Entry, "at">[], model?: string): { entries: number };
   addFiles(id: number, files: File[], removed?: string[]): { files: number };
   finish(id: number, status: "done" | "failed", commits: Commit[], error?: string): Run;
+  copy(id: number, piece: Piece): { run: Run };
 };
+
+/**
+ * A piece of a run copied from another file (copy): the run itself first (as `get` answers it there, with its
+ * commits), then any of its output (each entry with its time), its files and its app's bundle (base64, part by part),
+ * then end.
+ */
+export type Piece = { run?: Run; commits?: Commit[]; log?: Entry[]; files?: File[]; app?: { part: number; data: string }; end?: boolean };
 
 /** The protocol a run's Detail document is keyed under: Statewire's default, the one the page attaches with. */
 export const DETAIL_PROTOCOL = "default";
@@ -71,6 +84,9 @@ const reject = (message: string, code: string): never => {
   throw new StatewireReject(message, { code });
 };
 const writer = (ctx: StatewireHost.Ctx, what: string) => canWrite(ctx) || reject(`Only the file's owner and editors ${what}.`, "forbidden");
+const owner = (ctx: StatewireHost.Ctx, what: string) => (ctx.caller.claims as AppOSClaims).roles.includes("owner") || reject(`Only the file's owner ${what}.`, "forbidden");
+const whole = (value: unknown, what: string) => (Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : reject(`${what} is a whole number.`, "bad-run"));
+const DID_KEY = /^did:key:z[1-9A-HJ-NP-Za-km-z]{1,100}$/;
 const text = (value: unknown, max: number, what: string) =>
   typeof value === "string" && [...value].length <= max ? value : reject(`${what} is text of at most ${max} characters.`, "bad-text");
 
@@ -119,6 +135,94 @@ const BakeoffHost = resource((file: BakeoffFile) => {
     getStateHost(state)!.mount(DETAIL_PROTOCOL, detail, { key: [String(id)] });
   };
 
+  /** Output for run `id`, checked, within what a run keeps. */
+  const cleanEntries = (id: number, entries: unknown): Omit<Entry, "at">[] => {
+    if (!Array.isArray(entries)) reject("entries is a list.", "bad-entries");
+    const clean = (entries as Entry[]).map((e): Omit<Entry, "at"> => ({
+      kind: e && KINDS.includes(e.kind) ? e.kind : reject(`An entry's kind is ${KINDS.join(", ")}.`, "bad-entries"),
+      text: text(e.text, LIMITS.entry, "An entry"),
+      ...(e.call !== undefined && { call: text(e.call, LIMITS.call, "A call's id") }),
+      ...(e.error === true && { error: true as const }),
+      ...(e.title !== undefined && { title: text(e.title, LIMITS.title, "A tool call's title") }),
+    }));
+    if (file.runs.entries(id) + clean.length > LIMITS.entries) reject(`A run keeps at most ${LIMITS.entries} entries of output.`, "full");
+    return clean;
+  };
+
+  /** Files for run `id` and the paths it loses, checked, within what a run keeps; answers how many it then has. */
+  const putFiles = (id: number, files: unknown, removed: unknown = []): number => {
+    if (!Array.isArray(files)) reject("files is a list.", "bad-files");
+    if (!Array.isArray(removed) || removed.length > LIMITS.files) reject(`removed is a list of at most ${LIMITS.files} paths.`, "bad-files");
+    const path = (p: unknown) => {
+      text(p, LIMITS.path, "A path");
+      if (!p || (p as string).startsWith("/") || (p as string).split("/").includes("..")) reject(`${JSON.stringify(p)} isn't a path in the repository.`, "bad-files");
+      return p as string;
+    };
+    for (const p of removed as unknown[]) path(p);
+    const clean = (files as File[]).map((f): File => {
+      if (!f || typeof f !== "object") return reject("A file is { path, size, lines, text? | skipped? }.", "bad-files");
+      path(f.path);
+      if (!Number.isSafeInteger(f.size) || f.size < 0 || !Number.isSafeInteger(f.lines) || f.lines < 0) reject("A file's size and lines are whole numbers.", "bad-files");
+      if (f.text !== undefined) return { path: f.path, size: f.size, lines: f.lines, text: text(f.text, LIMITS.fileText, "A file's text") };
+      if (f.skipped !== "binary" && f.skipped !== "too-large") reject("A file without text says why: skipped is binary or too-large.", "bad-files");
+      return { path: f.path, size: f.size, lines: f.lines, skipped: f.skipped };
+    });
+    // What stays: the run's other files, those not replaced or removed.
+    const totals = file.runs.fileTotals(id, [...clean.map((f) => f.path), ...(removed as string[])]);
+    if (totals.files + clean.length > LIMITS.files) reject(`A run keeps at most ${LIMITS.files} files.`, "full");
+    if (totals.chars + clean.reduce((n, f) => n + (f.text?.length ?? 0), 0) > LIMITS.runText) reject(`A run keeps at most ${LIMITS.runText} characters of files.`, "full");
+    file.runs.putFiles(id, clean, removed as string[]);
+    return totals.files + clean.length;
+  };
+
+  /** A part of run `id`'s app bundle, base64: the first replaces, each next appends. Answers its size so far. */
+  const putApp = async (id: number, part: unknown, data: unknown): Promise<number> => {
+    if (!Number.isSafeInteger(part) || (part as number) < 0 || (part as number) > LIMITS.app / ((LIMITS.appPart * 3) / 4)) reject("part counts from 0.", "bad-part");
+    if (typeof data !== "string" || data.length > LIMITS.appPart || !/^[A-Za-z0-9+/]*={0,2}$/.test(data)) reject(`data is base64 of at most ${LIMITS.appPart} characters.`, "bad-part");
+    const blobs = file.blobs() ?? reject("This host keeps no files for apps.", "no-blobs");
+    const bytes = Uint8Array.from(atob(data as string), (c) => c.charCodeAt(0));
+    const { size } = await blobs.put(appKey(id), bytes, { type: "application/octet-stream", append: (part as number) > 0 });
+    if (size > LIMITS.app) reject(`An app is at most ${LIMITS.app} bytes.`, "too-big");
+    return size;
+  };
+
+  const cleanCommits = (commits: unknown): Commit[] => {
+    if (!Array.isArray(commits) || commits.length > LIMITS.commits) reject(`commits is a list of at most ${LIMITS.commits}.`, "bad-commits");
+    return (commits as Commit[]).map((c) => ({
+      sha: typeof c?.sha === "string" && /^[0-9a-f]{7,64}$/.test(c.sha) ? c.sha : reject("A commit's sha is hex.", "bad-commits"),
+      subject: text(c.subject, LIMITS.subject, "A commit's subject"),
+      by: c.by === "runner" ? ("runner" as const) : ("agent" as const),
+    }));
+  };
+
+  /** A run as another file had it, checked: ended, with what a run may hold. */
+  const copiedRun = (id: number, run: Run): Run => {
+    if (!run || typeof run !== "object" || run.id !== id) reject("run is the run being copied, with its id.", "bad-run");
+    if (file.runs.get(id)) reject(`This file has a run ${id} already.`, "exists");
+    if (run.status !== "done" && run.status !== "failed") reject(`Run ${id} is ${String(run.status)}; only ended runs are copied.`, "not-ended");
+    text(run.prompt, LIMITS.prompt, "A prompt");
+    if (!isAgent(run.agent)) reject(`No agent ${String(run.agent)}. Bakeoff runs ${Object.keys(AGENTS).join(", ")}.`, "bad-agent");
+    const app = run.app;
+    if (app !== undefined && (typeof app !== "object" || !DID_KEY.test(String(app.did)))) reject("An app is { name, did (a did:key), size }.", "bad-app");
+    return {
+      id,
+      prompt: run.prompt,
+      agent: run.agent,
+      ...(run.model !== undefined && { model: text(run.model, 100, "A model") }),
+      ...(run.effort !== undefined && { effort: text(run.effort, 100, "An effort") }),
+      status: run.status,
+      created: whole(run.created, "created"),
+      ...(run.started !== undefined && { started: whole(run.started, "started") }),
+      ...(run.finished !== undefined && { finished: whole(run.finished, "finished") }),
+      ...(run.runner !== undefined && { runner: text(run.runner, 100, "A runner's name") }),
+      ...(run.error !== undefined && { error: text(run.error, LIMITS.error, "An error") }),
+      files: whole(run.files, "files"),
+      lines: whole(run.lines, "lines"),
+      ...(run.from !== undefined && { from: whole(run.from, "from") }),
+      ...(app !== undefined && { app: { name: text(app.name, 100, "An app's name"), did: app.did, size: whole(app.size, "An app's size") } }),
+    };
+  };
+
   const commands = useStatewireCommands({
     start(prompt: string, agent: Agent = "claude-code", model?: string, effort?: string) {
       writer(this, "start runs");
@@ -164,15 +268,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
     log(id: number, entries: Omit<Entry, "at">[], model?: string) {
       writer(this, "report on runs");
       let run = running(id);
-      if (!Array.isArray(entries)) reject("entries is a list.", "bad-entries");
-      const clean = entries.map((e): Omit<Entry, "at"> => ({
-        kind: e && KINDS.includes(e.kind) ? e.kind : reject(`An entry's kind is ${KINDS.join(", ")}.`, "bad-entries"),
-        text: text(e.text, LIMITS.entry, "An entry"),
-        ...(e.call !== undefined && { call: text(e.call, LIMITS.call, "A call's id") }),
-        ...(e.error === true && { error: true as const }),
-        ...(e.title !== undefined && { title: text(e.title, LIMITS.title, "A tool call's title") }),
-      }));
-      if (file.runs.entries(run.id) + clean.length > LIMITS.entries) reject(`A run keeps at most ${LIMITS.entries} entries of output.`, "full");
+      const clean = cleanEntries(run.id, entries);
       if (model !== undefined && text(model, 100, "A model").trim() && model !== run.model) show((run = file.runs.setModel(run.id, model)));
       const added = file.runs.log(run.id, clean);
       const detail = mounted.get(run.id);
@@ -182,44 +278,19 @@ const BakeoffHost = resource((file: BakeoffFile) => {
     addFiles(id: number, files: File[], removed: string[] = []) {
       writer(this, "report on runs");
       const run = running(id);
-      if (!Array.isArray(files)) reject("files is a list.", "bad-files");
-      if (!Array.isArray(removed) || removed.length > LIMITS.files) reject(`removed is a list of at most ${LIMITS.files} paths.`, "bad-files");
-      const path = (p: unknown) => {
-        text(p, LIMITS.path, "A path");
-        if (!p || (p as string).startsWith("/") || (p as string).split("/").includes("..")) reject(`${JSON.stringify(p)} isn't a path in the repository.`, "bad-files");
-        return p as string;
-      };
-      for (const p of removed) path(p);
-      const clean = files.map((f): File => {
-        if (!f || typeof f !== "object") return reject("A file is { path, size, lines, text? | skipped? }.", "bad-files");
-        path(f.path);
-        if (!Number.isSafeInteger(f.size) || f.size < 0 || !Number.isSafeInteger(f.lines) || f.lines < 0) reject("A file's size and lines are whole numbers.", "bad-files");
-        if (f.text !== undefined) return { path: f.path, size: f.size, lines: f.lines, text: text(f.text, LIMITS.fileText, "A file's text") };
-        if (f.skipped !== "binary" && f.skipped !== "too-large") reject("A file without text says why: skipped is binary or too-large.", "bad-files");
-        return { path: f.path, size: f.size, lines: f.lines, skipped: f.skipped };
-      });
-      // What stays: the run's other files, those not replaced or removed.
-      const totals = file.runs.fileTotals(run.id, [...clean.map((f) => f.path), ...removed]);
-      if (totals.files + clean.length > LIMITS.files) reject(`A run keeps at most ${LIMITS.files} files.`, "full");
-      if (totals.chars + clean.reduce((n, f) => n + (f.text?.length ?? 0), 0) > LIMITS.runText) reject(`A run keeps at most ${LIMITS.runText} characters of files.`, "full");
-      file.runs.putFiles(run.id, clean, removed);
+      const count = putFiles(run.id, files, removed);
       if (mounted.has(run.id)) remount(run.id, file.runs.detail(run.id));
-      return { files: totals.files + clean.length };
+      return { files: count };
     },
     async addApp(id: number, part: number, data: string, app?: { name: string; did: string }) {
       writer(this, "report on runs");
       const run = running(id);
       if (run.from === undefined) reject(`Run ${run.id} builds; only a convert run makes an app.`, "not-convert");
-      if (!Number.isSafeInteger(part) || part < 0 || part > LIMITS.app / ((LIMITS.appPart * 3) / 4)) reject("part counts from 0.", "bad-part");
-      if (typeof data !== "string" || data.length > LIMITS.appPart || !/^[A-Za-z0-9+/]*={0,2}$/.test(data)) reject(`data is base64 of at most ${LIMITS.appPart} characters.`, "bad-part");
       if (app !== undefined) {
         text(app?.name, 100, "An app's name");
-        if (typeof app.did !== "string" || !/^did:key:z[1-9A-HJ-NP-Za-km-z]{1,100}$/.test(app.did)) reject("An app's did is a did:key.", "bad-app");
+        if (typeof app.did !== "string" || !DID_KEY.test(app.did)) reject("An app's did is a did:key.", "bad-app");
       }
-      const blobs = file.blobs() ?? reject("This host keeps no files for apps.", "no-blobs");
-      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-      const { size } = await blobs.put(appKey(run.id), bytes, { type: "application/octet-stream", append: part > 0 });
-      if (size > LIMITS.app) reject(`An app is at most ${LIMITS.app} bytes.`, "too-big");
+      const size = await putApp(run.id, part, data);
       if (app) show(file.runs.setApp(run.id, { name: app.name.trim() || "App", did: app.did, size }));
       return { size };
     },
@@ -227,17 +298,40 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       writer(this, "report on runs");
       const run = running(id);
       if (status !== "done" && status !== "failed") reject("A run finishes done or failed.", "bad-status");
-      if (!Array.isArray(commits) || commits.length > LIMITS.commits) reject(`commits is a list of at most ${LIMITS.commits}.`, "bad-commits");
-      const clean = commits.map((c) => ({
-        sha: typeof c?.sha === "string" && /^[0-9a-f]{7,64}$/.test(c.sha) ? c.sha : reject("A commit's sha is hex.", "bad-commits"),
-        subject: text(c.subject, LIMITS.subject, "A commit's subject"),
-        by: c.by === "runner" ? ("runner" as const) : ("agent" as const),
-      }));
+      const clean = cleanCommits(commits);
       if (error !== undefined) text(error, LIMITS.error, "An error");
       const done = file.runs.finish(run.id, status, clean, error);
       show(done);
       if (mounted.has(run.id)) remount(run.id, file.runs.detail(run.id));
       return done;
+    },
+    async copy(id: number, piece: Piece) {
+      owner(this, "copies runs in");
+      if (!Number.isSafeInteger(id) || id < 1) reject("id is a run's id.", "bad-run");
+      if (!piece || typeof piece !== "object") reject("A piece is { run?, commits?, log?, files?, app?, end? }.", "bad-run");
+      let run: Run;
+      if (piece.run !== undefined) {
+        run = file.runs.copyIn(copiedRun(id, piece.run), cleanCommits(piece.commits ?? []));
+        show(run);
+      } else {
+        run = runOf(id);
+        if (!file.runs.copying(run.id)) reject(`Run ${run.id} isn't being copied in.`, "not-copying");
+      }
+      if (piece.log !== undefined) {
+        const entries = cleanEntries(run.id, piece.log);
+        file.runs.append(
+          run.id,
+          entries.map((e, i) => ({ ...e, at: whole(piece.log![i]!.at, "An entry's at") })),
+        );
+      }
+      if (piece.files !== undefined) putFiles(run.id, piece.files);
+      if (piece.app !== undefined) {
+        if (!run.app) reject(`Run ${run.id} has no app.`, "no-app");
+        await putApp(run.id, piece.app?.part, piece.app?.data);
+      }
+      if (piece.end === true) show((run = file.runs.endCopy(run.id)));
+      if (mounted.has(run.id)) remount(run.id, file.runs.detail(run.id));
+      return { run };
     },
   });
 
@@ -365,6 +459,23 @@ const BakeoffHost = resource((file: BakeoffFile) => {
             required: ["id", "status", "commits"],
           },
           execute: ({ id, status, commits, error }, { commands }) => commands.finish(id, status as "done" | "failed", commits as Commit[], error),
+        }),
+        copy: tool({
+          description: `For the file's owner, moving runs from another file of theirs (on another host, say): copies one ended run in as it was there, in pieces under 1 MB each. First { id, run, commits }, the run and its commits as get answers them there (its id, times, runner and app kept); then any number of { id, log } (entries with their at), { id, files } and { id, app: { part, data } } (the app's bundle, base64 in parts of at most ${LIMITS.appPart} characters from part 0); then { id, end: true }. A run of that id here already is refused.`,
+          parameters: {
+            type: "object",
+            properties: {
+              id: { type: "integer" },
+              run: RUN,
+              commits: { type: "array", items: { type: "object", properties: { sha: { type: "string" }, subject: { type: "string" }, by: { type: "string", enum: ["agent", "runner"] } }, required: ["sha", "subject", "by"] } },
+              log: { type: "array", items: { type: "object", properties: { kind: { type: "string", enum: [...KINDS] }, text: { type: "string" }, at: { type: "integer" }, call: { type: "string" }, error: { type: "boolean" }, title: { type: "string" } }, required: ["kind", "text", "at"] } },
+              files: { type: "array", items: { type: "object", properties: { path: { type: "string" }, size: { type: "integer" }, lines: { type: "integer" }, text: { type: "string" }, skipped: { type: "string", enum: ["binary", "too-large"] } }, required: ["path", "size", "lines"] } },
+              app: { type: "object", properties: { part: { type: "integer" }, data: { type: "string" } }, required: ["part", "data"] },
+              end: { type: "boolean" },
+            },
+            required: ["id"],
+          },
+          execute: ({ id, ...piece }, { commands }) => commands.copy(id, piece as Piece),
         }),
         wait_for_events: waitForEvents(),
       },

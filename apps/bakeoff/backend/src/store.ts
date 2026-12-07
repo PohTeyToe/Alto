@@ -178,7 +178,8 @@ export class Store {
     // an error.
     // Build 5: a run's effort, and a tool call's title.
     // Build 7: a convert run's source (the run it converts) and its app.
-    for (const [table, column] of [["runs", "model TEXT"], ["log", "call TEXT"], ["log", "error INTEGER"], ["runs", "effort TEXT"], ["log", "title TEXT"], ["runs", "source INTEGER"], ["runs", "app TEXT"]]) {
+    // Build 8: whether a run copied in from another file (copy) is still arriving.
+    for (const [table, column] of [["runs", "model TEXT"], ["log", "call TEXT"], ["log", "error INTEGER"], ["runs", "effort TEXT"], ["log", "title TEXT"], ["runs", "source INTEGER"], ["runs", "app TEXT"], ["runs", "copying INTEGER"]]) {
       try {
         sql(`ALTER TABLE ${table} ADD COLUMN ${column}`);
       } catch {
@@ -266,11 +267,63 @@ export class Store {
   }
 
   log(id: number, entries: readonly Omit<Entry, "at">[], now = Date.now()): Entry[] {
+    return this.append(
+      id,
+      entries.map((e) => ({ ...e, at: now })),
+    );
+  }
+
+  /** Appends entries as they are, each with its own time. */
+  append(id: number, entries: readonly Entry[]): Entry[] {
     let seq = this.entries(id);
-    return entries.map((e) => {
-      this.#sql(`INSERT INTO log (run, seq, kind, text, at, call, error, title) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, id, seq++, e.kind, e.text, now, e.call ?? null, e.error ? 1 : null, e.title ?? null);
-      return { ...e, at: now };
-    });
+    for (const e of entries) {
+      this.#sql(`INSERT INTO log (run, seq, kind, text, at, call, error, title) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, id, seq++, e.kind, e.text, e.at, e.call ?? null, e.error ? 1 : null, e.title ?? null);
+    }
+    return [...entries];
+  }
+
+  /**
+   * A run copied in from another file, as it was there (its id, times, runner, commits and app), ended already: it
+   * stays copying, taking its output, files and app's bundle as they arrive, until endCopy.
+   */
+  copyIn(run: Run, commits: readonly Commit[]): Run {
+    const [r] = this.#sql(
+      `INSERT INTO runs (id, prompt, agent, model, effort, status, created, started, finished, runner, error, commits, source, app, files, lines, copying)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1) RETURNING *`,
+      run.id,
+      run.prompt,
+      run.agent,
+      run.model ?? null,
+      run.effort ?? null,
+      run.status,
+      run.created,
+      run.started ?? null,
+      run.finished ?? null,
+      run.runner ?? null,
+      run.error ?? null,
+      JSON.stringify(commits),
+      run.from ?? null,
+      run.app ? JSON.stringify(run.app) : null,
+      run.files,
+      run.lines,
+    );
+    return runOf(r!);
+  }
+
+  /** Whether run `id` is a copy still arriving. */
+  copying(id: number): boolean {
+    return this.#sql(`SELECT 1 FROM runs WHERE id = ? AND copying = 1`, id).length > 0;
+  }
+
+  /** A copied run has all of it: its files and lines counted from what arrived. */
+  endCopy(id: number): Run {
+    const [r] = this.#sql(
+      `UPDATE runs SET copying = NULL, files = (SELECT count(*) FROM files WHERE run = ?), lines = (SELECT coalesce(sum(lines), 0) FROM files WHERE run = ?) WHERE id = ? RETURNING *`,
+      id,
+      id,
+      id,
+    );
+    return runOf(r!);
   }
 
   /** The run's files but `except` (paths): how many, and their texts' characters together. */
