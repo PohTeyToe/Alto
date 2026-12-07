@@ -7,8 +7,8 @@
 // names them. The Files app's New uses the same dialog, with the app to pick too.
 // One request at a time; FilePicker (src/components) answers it.
 import { getApp, listApps, type InstalledApp } from "./apps";
-import { CLOUD } from "./live-workers/model";
-import { liveWorkerHosts, defaultLiveWorkerHost } from "./live-workers/hosts";
+import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
+import { liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "./live-workers/hosts";
 import { backendApp, fileTitle, listLiveWorkers, newLiveWorker } from "./backend";
 import { createLiveFile, findLiveWorkerLiveFile, liveFilesOf, type LiveFile } from "./live-files";
 import { innerBundle } from "./swbn/integrity";
@@ -114,11 +114,23 @@ export async function pickTitles(app: InstalledApp, ids: string[], got: (id: str
   }));
 }
 
+/**
+ * Whether a file New makes of `cls` on `host` is the app's home file there (01-spec/01-app-files.md, "Home files"):
+ * for an app with appos.home, a file of its home class (its first) on a host where it has no home file yet, among the
+ * app's files on every host (`files`). So a home app's home file can be on the host the user picks in New, and Home
+ * and Apps find it there once the default host has none.
+ */
+export function marksHome(app: Pick<InstalledApp, "home">, classes: readonly string[], cls: string, host: string, files: readonly LiveWorkerEntry[]): boolean {
+  return !!app.home && cls === classes[0] && !files.some((f) => f.home && parseLiveWorkerId(f.id)?.host === host);
+}
+
 /** A new file of the app on `host`: of `kind`, else its first declared LiveWorker class, named and placed when the host keeps names (the cloud). */
 export async function newOnHost(app: InstalledApp, host: string, kind?: string, { name, folder }: { name?: string; folder?: string } = {}): Promise<string> {
-  const cls = kind ?? classesOf(app)[0];
+  const classes = classesOf(app);
+  const cls = kind ?? classes[0];
   if (!cls) throw new CloudError("no-class", `${app.name} has no files on hosts.`);
-  return (await newLiveWorker(backendApp(app), cls, { host, ...(name ? { title: name } : {}), ...(folder ? { folder } : {}) })).id;
+  const home = app.home ? marksHome(app, classes, cls, host, await listLiveWorkers(backendApp(app))) : false;
+  return (await newLiveWorker(backendApp(app), cls, { host, ...(home && { home }), ...(name ? { title: name } : {}), ...(folder ? { folder } : {}) })).id;
 }
 
 /** What the dialog browses: the cloud's folders and each file's name and folder there; signed out, none (and `signedIn` false). */

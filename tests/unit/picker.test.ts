@@ -11,7 +11,7 @@ vi.stubGlobal("localStorage", {
   removeItem: (k: string) => void saved.delete(k),
 });
 
-const { lastPlace, rememberPlace, titled } = await import("../../src/lib/picker");
+const { lastPlace, marksHome, rememberPlace, titled } = await import("../../src/lib/picker");
 const { isServerHost, registerLiveWorkerHost, setDefaultLiveWorkerHost } = await import("../../src/lib/live-workers/hosts");
 
 const host = (id: string, alwaysOn?: boolean) => ({ id, alwaysOn, create: async () => ({ id: "" }), list: async () => [], files: async () => [], fetch: async () => new Response() }) as unknown as LiveWorkerHost;
@@ -75,4 +75,19 @@ it("names a file made through New after what was typed there, not the app's own 
   expect(titled(app, "Gearbox")).toEqual({ title: "Gearbox" });
   expect(titled(app, "CodeStorage")).toEqual({});
   expect(titled(app, undefined)).toEqual({});
+});
+
+it("New makes a home app's home file on a host that has none of it, and a plain file where it has one", () => {
+  const home = { home: true as const };
+  const classes = ["Bakeoff", "Extra"];
+  const cloudHome = { id: "cloud-Bakeoff-abc", name: "Bakeoff", role: "owner" as const, home: true as const };
+  const miniPlain = { id: "home.example.com-Bakeoff-def", name: "Bakeoff", role: "owner" as const };
+  // The cloud has its home file: one New makes on the home host is that host's, the first there.
+  expect(marksHome(home, classes, "Bakeoff", "home.example.com", [cloudHome])).toBe(true);
+  expect(marksHome(home, classes, "Bakeoff", "home.example.com", [cloudHome, miniPlain])).toBe(true);
+  expect(marksHome(home, classes, "Bakeoff", "cloud", [cloudHome])).toBe(false);
+  expect(marksHome(home, classes, "Bakeoff", "home.example.com", [cloudHome, { ...miniPlain, home: true }])).toBe(false);
+  // Another class, or an app without appos.home: never.
+  expect(marksHome(home, classes, "Extra", "home.example.com", [])).toBe(false);
+  expect(marksHome({}, classes, "Bakeoff", "home.example.com", [])).toBe(false);
 });

@@ -33,6 +33,7 @@ There is no install step. An app is code; its data is in files. Home shows your 
 
 - `appos.home: true`: the app has one home file per user, named after the app.
 - Opened from Apps or an install link, the app opens on its home file: the default host's, else the one another host has. If no host has one yet, the shell makes it on the default host (`appos.liveWorkers.create` of the first LiveWorker class, marked as home).
+- **New** makes the app's home file on the host picked there when that host has none of it yet (a file of its first LiveWorker class); on a host that has one, New makes an ordinary file. So a home file can live on any host the user picks: opened from Apps, the default host's comes first, else the one another host has.
 - A home file is an ordinary file. It is on Home like any other, and the app can still make more files.
 - Without the flag, an app opens its last-used file, or a new one, as above.
 - Later: an app that opts in shows its home file from every host in one view.
