@@ -90,14 +90,18 @@ import type { LiveWorkerEntry, LiveWorkerHost, LiveWorkerHostRequest, HostFile, 
 import { innerBundle, sha512 } from "../swbn/integrity";
 import { dialLimit } from "../dial";
 import type { ErrorReport } from "../error-reports";
+import { withKeepalive } from "../keepalive";
 
 export const HOST_API = "/appos-host/v1";
 /**
- * A proof signed ahead for error reports is signed again once it's this old, when a report is held: a report waits at
- * most a minute (error-reports.ts REPEAT_MS), so the proof it goes with is at most two minutes old.
+ * Proofs signed ahead for error reports are signed again once they're this old, when a report is held: a report waits
+ * at most a minute (error-reports.ts REPEAT_MS), so the proof it goes with is at most two minutes old.
  */
 const REPORT_PROOF_FRESH_MS = 60_000;
-/** One older than this isn't sent (hosts refuse a proof a few minutes old: nomOS's oauth.ts takes 5): a new one is signed. */
+/**
+ * One older than this isn't sent: a new one is signed. Hosts accept a proof up to 5 minutes old (01-spec/08-live-workers.md,
+ * "Requests"); the 2 minutes left are for a shell whose clock runs behind the host's.
+ */
 const REPORT_PROOF_USE_MS = 180_000;
 /** Where a host says how to sign in to it (RFC 8414). */
 export const DISCOVERY_PATH = "/.well-known/oauth-authorization-server";
@@ -432,8 +436,9 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
   readonly #deps: HostDeps;
   /** A redial while the bundle is still going up waits on that upload instead of sending it again. */
   readonly #uploading = new Map<string, Promise<void>>();
-  /** The next POST /error-reports's DPoP proof, signed ahead (prepareErrorReports); each is used once. */
-  readonly #reportProof: { ready?: { proof: string; at: number }; signing?: Promise<void> } = {};
+  /** POST /error-reports's DPoP proofs signed ahead (prepareErrorReports), the newest last, each used once; and how many are being signed. */
+  #reportProofs: { proof: string; at: number }[] = [];
+  #reportSigning = 0;
 
   constructor(config: HostConfig, deps: HostDeps = {}) {
     const origin = hostOrigin(config.url);
@@ -505,37 +510,45 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
   }
 
   /**
-   * Signs the proof of the next POST /error-reports now, unless one is ready and fresh: the shell asks when it holds a
-   * report for this host, so errorReports can call fetch with no await before it. A page that's closing has no time
-   * for one: WebKit drops a fetch that starts after an await in pagehide.
+   * Signs proofs for the next `batches` POST /error-reports now, so that many are ready and fresh: the shell asks with
+   * each batch it holds for this host, so errorReports can call fetch with no await before it, for every batch. A page
+   * that's closing has no time for one: WebKit drops a fetch that starts after an await in pagehide.
    */
-  prepareErrorReports(): void {
-    if (this.#reportProof.signing || (this.#reportProof.ready && Date.now() - this.#reportProof.ready.at < REPORT_PROOF_FRESH_MS)) return;
+  prepareErrorReports(batches = 1): void {
+    const now = Date.now();
+    this.#reportProofs = this.#reportProofs.filter((p) => now - p.at < REPORT_PROOF_USE_MS);
+    const fresh = this.#reportProofs.filter((p) => now - p.at < REPORT_PROOF_FRESH_MS).length;
     const url = `${this.#origin}${HOST_API}/error-reports`;
-    this.#reportProof.signing = dpopProof(this.#key, "POST", url, this.#token)
-      .then((proof) => void (this.#reportProof.ready = { proof, at: Date.now() }))
-      .catch(() => {})
-      .finally(() => (this.#reportProof.signing = undefined));
+    for (let n = fresh + this.#reportSigning; n < batches; n++) {
+      this.#reportSigning++;
+      dpopProof(this.#key, "POST", url, this.#token)
+        .then((proof) => void this.#reportProofs.push({ proof, at: Date.now() }))
+        .catch(() => {})
+        .finally(() => this.#reportSigning--);
+    }
   }
 
   /**
-   * Files errors in the app's pages (src/lib/error-reports.ts), as a keepalive request that outlives the page. With a
-   * proof prepareErrorReports signed, fetch is called before anything is awaited. Throws for any answer but 2xx.
+   * Files errors in the app's pages (src/lib/error-reports.ts), as a keepalive request that outlives the page while
+   * the page's keepalive budget has room (keepalive.ts). With a proof prepareErrorReports signed, fetch is called
+   * before anything is awaited; each proof goes once (hosts refuse a jti seen before). Throws for any answer but 2xx.
    */
   async errorReports(app: HostedApp, reports: ErrorReport[]): Promise<void> {
     const url = `${this.#origin}${HOST_API}/error-reports`;
-    const ready = this.#reportProof.ready;
-    this.#reportProof.ready = undefined;
+    const ready = this.#reportProofs.pop();
+    const body = JSON.stringify({ reports });
     const post = (proof: string) =>
-      (this.#deps.fetch ?? fetch)(url, {
-        method: "POST",
-        headers: this.#headers(app, proof, { "content-type": "application/json" }),
-        body: JSON.stringify({ reports }),
-        credentials: "omit",
-        cache: "no-store",
-        redirect: "error",
-        keepalive: true,
-      });
+      withKeepalive(body, (keepalive) =>
+        (this.#deps.fetch ?? fetch)(url, {
+          method: "POST",
+          headers: this.#headers(app, proof, { "content-type": "application/json" }),
+          body,
+          credentials: "omit",
+          cache: "no-store",
+          redirect: "error",
+          keepalive,
+        }),
+      );
     const sent = ready && Date.now() - ready.at < REPORT_PROOF_USE_MS ? post(ready.proof) : dpopProof(this.#key, "POST", url, this.#token).then(post);
     this.prepareErrorReports();
     const res = await sent;

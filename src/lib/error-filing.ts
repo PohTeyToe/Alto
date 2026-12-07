@@ -7,12 +7,14 @@ import type { InstalledApp } from "./apps";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { liveWorkerHosts } from "./live-workers/hosts";
 import { SHELL_APP, errorFiler, errorMessage, urlAppReportId, type ErrorDest, type ErrorReport } from "./error-reports";
+import { withKeepalive } from "./keepalive";
 
 const hostOf = (id: string) => liveWorkerHosts().find((h) => h.id === id);
 
 /**
- * Sends a batch as a keepalive request, which outlives the page: one that's closing gets it out. To a host, fetch is
- * called with no await before it (prepareErrorReports signed its proof when the report was held).
+ * Sends a batch as a keepalive request, which outlives the page, while the page's keepalive budget has room
+ * (keepalive.ts): one that's closing gets it out. To a host, fetch is called with no await before it
+ * (prepareErrorReports signed a proof for each batch held).
  */
 async function send(dest: ErrorDest, reports: ErrorReport[]): Promise<void> {
   if (dest.host !== CLOUD) {
@@ -20,21 +22,18 @@ async function send(dest: ErrorDest, reports: ErrorReport[]): Promise<void> {
     return;
   }
   if ((await loadAccount()).status !== "signed-in") return;
-  await signedInFetch("/api/cloud/error-reports", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ app: dest.app, reports }),
-    cache: "no-store",
-    keepalive: true,
-  });
+  const body = JSON.stringify({ app: dest.app, reports });
+  await withKeepalive(body, (keepalive) =>
+    signedInFetch("/api/cloud/error-reports", { method: "POST", headers: { "content-type": "application/json" }, body, cache: "no-store", keepalive }),
+  );
 }
 
 const filer = errorFiler(send);
 
-/** Files one report: `raw` as an app page's appos:error-report carries it. Its host readies its send now. */
+/** Files one report: `raw` as an app page's appos:error-report carries it. Its host readies a send for each batch held. */
 export function fileErrorReport(dest: ErrorDest, raw: unknown): void {
-  if (dest.host !== CLOUD) hostOf(dest.host)?.prepareErrorReports?.();
   filer.file(dest, raw);
+  if (dest.host !== CLOUD) hostOf(dest.host)?.prepareErrorReports?.(filer.batches(dest.host));
 }
 
 /**

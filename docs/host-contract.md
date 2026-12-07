@@ -245,7 +245,7 @@ nothing.
 - **Error reports**, for the shell (its host token and `x-appos-app: <DID>`, as for the app's other requests):
   `POST <host>/appos-host/v1/error-reports` with errors in the app's pages while a file of it on this host was open
   → 202 `{ kept }`, how many it took. The body is `{ "reports": [{ "code", "message", "route"?, "count" }] }`, at most
-  20: `code` 1–60 characters of `[a-z0-9/_-]` (`uncaught`, `rejection`, `resource`, or the app's own), `message` at
+  20 reports and 32 KB: `code` 1–60 characters of `[a-z0-9/_-]` (`uncaught`, `rejection`, `resource`, or the app's own), `message` at
   most 300 characters (the error's first line, `Name: message`; for `resource` the element and its URL without a
   query), `route` the page's path with no query or fragment, at most 200, and `count` how many times since the last
   report of the same app, code and message (a whole number ≥ 1). Nothing people wrote, no file data, no tokens. The

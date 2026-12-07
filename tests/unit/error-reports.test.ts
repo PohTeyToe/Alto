@@ -1,13 +1,14 @@
 // Error reports (src/lib/error-reports.ts): a page's report as the shell files it, the wire as the cloud reads it, the
 // shell's dedupe and batching, the host client's POST, and the sandbox script sending them.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FIRST_MS, MAX_REPORTS, REPEAT_MS, cleanReport, errorFiler, errorMessage, isReportApp, readErrorReports, urlAppReportId, type ErrorDest, type ErrorReport } from "../../src/lib/error-reports";
+import { FIRST_MS, MAX_REPORTS, MAX_REPORTS_BYTES, REPEAT_MS, cleanReport, errorFiler, errorMessage, isReportApp, readErrorReports, urlAppReportId, type ErrorDest, type ErrorReport } from "../../src/lib/error-reports";
 import { APP_HEADER, LiveWorkerHostClient, newDpopKey } from "../../src/lib/live-workers/host-client";
 import { agentScript } from "../../sandbox/src/inject";
 import { fileAppErrorReport, watchShellErrors } from "../../src/lib/error-filing";
 import { labelForUrl } from "../../src/lib/swbn/identity";
 import { registerLiveWorkerHost, type LiveWorkerHost } from "../../src/lib/live-workers/hosts";
 import { getLogs, logFromMessage, pushLog } from "../../src/lib/logs";
+import { KEEPALIVE_BYTES, withKeepalive } from "../../src/lib/keepalive";
 
 describe("cleanReport", () => {
   it("keeps the code, the message's first line and the route's path, clipped", () => {
@@ -69,8 +70,8 @@ describe("errorFiler", () => {
 
   const setup = () => {
     const sent: [ErrorDest, ErrorReport[]][] = [];
-    const { file, flushNow } = errorFiler(async (dest, reports) => void sent.push([dest, reports]));
-    return { sent, file, flushNow };
+    const { file, flushNow, batches } = errorFiler(async (dest, reports) => void sent.push([dest, reports]));
+    return { sent, file, flushNow, batches };
   };
   const board = { host: "home.example.com", app: "did:web:board" };
   const shell = { host: "cloud", app: "appos-shell" };
@@ -134,6 +135,41 @@ describe("errorFiler", () => {
     expect(sent).toHaveLength(3);
   });
 
+  it("splits a batch whose body would pass 32 KB, its bytes counted as sent: control characters and non-ASCII too", () => {
+    const { sent, file, batches } = setup();
+    const bodyBytes = ([dest, reports]: [ErrorDest, ErrorReport[]]) => new TextEncoder().encode(JSON.stringify({ app: dest.app, reports })).length;
+    // A control character goes as \u0001, 6 bytes; "€" is 3 bytes, "😀" 4. Each report is about 1.8 KB, 20 about 36 KB.
+    for (let i = 0; i < 20; i++) file(board, { code: "uncaught", message: `${i}-`.padEnd(300, "\u0001"), route: `/${"€".repeat(199)}` });
+    for (let i = 0; i < 20; i++) file(shell, { code: "uncaught", message: `${i}-${"😀".repeat(149)}`, route: `/${"\u0002".repeat(199)}` });
+    expect(batches(board.host)).toBe(2);
+    vi.advanceTimersByTime(FIRST_MS);
+    expect(sent.map(([d]) => d)).toEqual([board, board, shell, shell]);
+    for (const req of sent) {
+      expect(bodyBytes(req)).toBeLessThanOrEqual(MAX_REPORTS_BYTES);
+      expect(readErrorReports({ reports: req[1] })).toEqual(req[1]);
+    }
+    expect(sent.flatMap(([, r]) => r)).toHaveLength(40);
+  });
+
+  it("counts the requests flushNow would send to a host now: one per app, and one per 20 reports", () => {
+    const { file, flushNow, batches } = setup();
+    const blueprints = { host: board.host, app: "did:web:blueprints" };
+    expect(batches(board.host)).toBe(0);
+    file(board, { code: "uncaught", message: "a" });
+    file(shell, { code: "uncaught", message: "a" });
+    expect(batches(board.host)).toBe(1);
+    file(blueprints, { code: "uncaught", message: "a" });
+    expect(batches(board.host)).toBe(2);
+    for (let i = 0; i < 20; i++) file(board, { code: "uncaught", message: `m${i}` });
+    expect(batches(board.host)).toBe(3);
+    expect(batches("cloud")).toBe(1);
+    flushNow();
+    expect(batches(board.host)).toBe(0);
+    // A repeat in its wait still goes in a closing page's flush.
+    file(board, { code: "uncaught", message: "a" });
+    expect(batches(board.host)).toBe(1);
+  });
+
   it("drops a batch that fails, and files nothing it can't read", async () => {
     const { file } = errorFiler(() => Promise.reject(new Error("offline")));
     file(board, { code: "uncaught", message: "a" });
@@ -187,6 +223,59 @@ describe("the host client's error reports", () => {
     expect(await sendNow()).toBe(3);
     expect(new Set(proofs).size).toBe(proofs.length);
   });
+
+  it("with a proof signed ahead for each batch, calls fetch for every one before anything is awaited", async () => {
+    const proofs: string[] = [];
+    const fetch = (async (_: RequestInfo | URL, init: RequestInit = {}) => {
+      proofs.push(new Headers(init.headers).get("dpop")!);
+      return Response.json({ kept: 1 }, { status: 202 });
+    }) as typeof globalThis.fetch;
+    const client = new LiveWorkerHostClient({ url: "https://home.example.com", token: "t".repeat(43), key: await newDpopKey() }, { fetch });
+    const reports = [{ code: "uncaught", message: "x", count: 1 }];
+    client.prepareErrorReports(3);
+    // Asked again before they're signed: none more.
+    client.prepareErrorReports(3);
+    await new Promise((r) => setTimeout(r, 100));
+    const sending = [client.errorReports({ did: "did:web:board" }, reports), client.errorReports({ did: "did:web:blueprints" }, reports), client.errorReports({ did: "did:web:board" }, reports)];
+    expect(proofs).toHaveLength(3);
+    await Promise.all(sending);
+    expect(new Set(proofs).size).toBe(3);
+    // The last one used, the next is signed: a fourth goes at once too.
+    await new Promise((r) => setTimeout(r, 100));
+    const fourth = client.errorReports({ did: "did:web:board" }, reports);
+    expect(proofs).toHaveLength(4);
+    await fourth;
+  });
+});
+
+describe("keepalive's budget", () => {
+  it("sends keepalive while the page's keepalive bodies in flight stay within 64 KiB, plain past it, and keepalive again once one is done", async () => {
+    const body = "x".repeat(12 * 1024);
+    const answers: (() => void)[] = [];
+    const sends: boolean[] = [];
+    const send = (keepalive: boolean) => {
+      sends.push(keepalive);
+      return new Promise<void>((resolve) => answers.push(resolve));
+    };
+    const sent = Array.from({ length: 6 }, () => withKeepalive(body, send));
+    expect(Math.floor(KEEPALIVE_BYTES / body.length)).toBe(5);
+    expect(sends).toEqual([true, true, true, true, true, false]);
+    answers[0]();
+    await sent[0];
+    sent.push(withKeepalive(body, send));
+    expect(sends[6]).toBe(true);
+    for (const a of answers) a();
+    await Promise.all(sent);
+    // A send that fails gives its bytes back too.
+    await expect(withKeepalive("x".repeat(KEEPALIVE_BYTES), () => Promise.reject(new Error("offline")))).rejects.toThrow("offline");
+    expect(await withKeepalive("x".repeat(KEEPALIVE_BYTES - 12 * 1024), async (k) => k)).toBe(true);
+  });
+
+  it("counts a body's bytes, not its characters", async () => {
+    const send = async (keepalive: boolean) => keepalive;
+    expect(await withKeepalive("é".repeat(KEEPALIVE_BYTES / 2), send)).toBe(true);
+    expect(await withKeepalive("é".repeat(KEEPALIVE_BYTES / 2 + 1), send)).toBe(false);
+  });
 });
 
 describe("an app page's report in the shell", () => {
@@ -210,6 +299,18 @@ describe("an app page's report in the shell", () => {
     expect(getLogs(app.id).map((e) => e.text)).toEqual(["TypeError: x\n  at y"]);
     expect(warn).not.toHaveBeenCalled();
     expect(filed).toEqual([[{ did: "did:web:board" }, [{ code: "uncaught", message: "TypeError: x", route: "/", count: 1 }]]]);
+  });
+
+  it("asks the file's host to ready one send for each batch held for it", async () => {
+    vi.useFakeTimers();
+    const prepareErrorReports = vi.fn();
+    const off = registerLiveWorkerHost({ id: "home.example.com", errorReports: async () => {}, prepareErrorReports } as unknown as LiveWorkerHost);
+    fileAppErrorReport({ bundleId: "did:web:board", key: "k" }, "home.example.com-Board-k1", { code: "uncaught", message: "a" });
+    fileAppErrorReport({ bundleId: "did:web:board", key: "k" }, "home.example.com-Board-k1", { code: "uncaught", message: "b" });
+    fileAppErrorReport({ bundleId: "did:web:blueprints", key: "k" }, "home.example.com-Blueprints-k1", { code: "uncaught", message: "a" });
+    expect(prepareErrorReports.mock.calls).toEqual([[1], [1], [2]]);
+    await vi.advanceTimersByTimeAsync(FIRST_MS);
+    off();
   });
 
   it("goes to the file's host under its DID for an app its host serves (read by range)", async () => {

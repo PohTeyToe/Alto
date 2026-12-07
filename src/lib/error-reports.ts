@@ -43,9 +43,15 @@ export const MAX_REPORTS = 20;
 export const MAX_CODE = 60;
 export const MAX_MESSAGE = 300;
 export const MAX_ROUTE = 200;
-/** A request's body, for the cloud: 20 reports of every field at its longest fit well under it. */
+/**
+ * A request's body at most, in bytes as sent (the cloud refuses a bigger one): the shell splits a batch to fit, since
+ * fields are clipped by characters and a control character is sent as 6 bytes, a non-ASCII one as 2 to 4.
+ */
 export const MAX_REPORTS_BYTES = 32 * 1024;
 const CODE_RE = /^[a-z0-9/_-]{1,60}$/;
+const enc = new TextEncoder();
+/** A value's bytes as JSON on the wire. */
+const bytesOf = (v: unknown) => enc.encode(JSON.stringify(v)).length;
 
 /** A path with no query or fragment, clipped; undefined for anything that isn't a path. */
 const routeOf = (v: unknown): string | undefined => {
@@ -109,10 +115,12 @@ export const MAX_KEPT = 500;
  * Files reports, each app's code and message once: the first within FIRST_MS, batched by where it goes; repeats
  * only bump a count, sent at most once every REPEAT_MS. `send` failing drops the batch. `flushNow` sends everything
  * held, repeats too, at once: for a page that hides and may never come back, whose timers won't run again. What it
- * sent is held no more, so a later flush never sends it twice.
+ * sent is held no more, so a later flush never sends it twice. `batches(host)` is how many requests flushNow would
+ * send to `host` now, so each can be readied ahead.
  */
 export function errorFiler(send: (dest: ErrorDest, reports: ErrorReport[]) => Promise<unknown>) {
-  const seen = new Map<string, { dest: ErrorDest; report: Omit<ErrorReport, "count">; pending: number; sent?: number }>();
+  type Entry = { dest: ErrorDest; report: Omit<ErrorReport, "count">; pending: number; sent?: number };
+  const seen = new Map<string, Entry>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let due = Infinity;
   const schedule = (at: number) => {
@@ -121,31 +129,56 @@ export function errorFiler(send: (dest: ErrorDest, reports: ErrorReport[]) => Pr
     due = at;
     timer = setTimeout(() => flush(), Math.max(0, at - Date.now()));
   };
+  /** A repeat sent less than REPEAT_MS ago waits, unless the page is closing. */
+  const waits = (e: Entry, closing: boolean, now: number) => !closing && e.sent !== undefined && now - e.sent < REPEAT_MS;
+  /**
+   * What a flush sends now, request by request: each host and app's reports, at most MAX_REPORTS a request and at
+   * most MAX_REPORTS_BYTES of body, measured as the cloud's (the host's has no "app", so it's smaller).
+   */
+  const requests = (closing: boolean, now: number): { dest: ErrorDest; entries: Entry[] }[] => {
+    const byDest = new Map<string, { dest: ErrorDest; entries: Entry[] }>();
+    for (const e of seen.values()) {
+      if (!e.pending || waits(e, closing, now)) continue;
+      const key = `${e.dest.host}\n${e.dest.app}`;
+      const batch = byDest.get(key) ?? { dest: e.dest, entries: [] };
+      batch.entries.push(e);
+      byDest.set(key, batch);
+    }
+    const out: { dest: ErrorDest; entries: Entry[] }[] = [];
+    for (const { dest, entries } of byDest.values()) {
+      const empty = bytesOf({ app: dest.app, reports: [] });
+      let req: Entry[] = [];
+      /** The bytes of req's reports, each with a comma: the body is empty + size - 1. */
+      let size = 0;
+      for (const e of entries) {
+        const add = bytesOf({ ...e.report, count: e.pending }) + 1;
+        if (req.length === MAX_REPORTS || (req.length && empty + size + add - 1 > MAX_REPORTS_BYTES)) {
+          out.push({ dest, entries: req });
+          req = [];
+          size = 0;
+        }
+        req.push(e);
+        size += add;
+      }
+      if (req.length) out.push({ dest, entries: req });
+    }
+    return out;
+  };
   const flush = (closing = false) => {
     clearTimeout(timer);
     due = Infinity;
     timer = undefined;
     const now = Date.now();
-    const batches = new Map<string, { dest: ErrorDest; reports: ErrorReport[] }>();
+    for (const { dest, entries } of requests(closing, now)) {
+      const reports = entries.map((e) => ({ ...e.report, count: e.pending }));
+      for (const e of entries) {
+        e.pending = 0;
+        e.sent = now;
+      }
+      send(dest, reports).catch(() => {});
+    }
     let next = Infinity;
-    for (const e of seen.values()) {
-      if (!e.pending) continue;
-      if (!closing && e.sent !== undefined && now - e.sent < REPEAT_MS) {
-        next = Math.min(next, e.sent + REPEAT_MS);
-        continue;
-      }
-      const key = `${e.dest.host}\n${e.dest.app}`;
-      const batch = batches.get(key) ?? { dest: e.dest, reports: [] };
-      batch.reports.push({ ...e.report, count: e.pending });
-      batches.set(key, batch);
-      e.pending = 0;
-      e.sent = now;
-    }
-    for (const { dest, reports } of batches.values()) {
-      for (let i = 0; i < reports.length; i += MAX_REPORTS) {
-        send(dest, reports.slice(i, i + MAX_REPORTS)).catch(() => {});
-      }
-    }
+    for (const e of seen.values()) if (e.pending && e.sent !== undefined && waits(e, closing, now)) next = Math.min(next, e.sent + REPEAT_MS);
     if (next < Infinity) schedule(next);
   };
   const file = (dest: ErrorDest, raw: unknown) => {
@@ -163,5 +196,6 @@ export function errorFiler(send: (dest: ErrorDest, reports: ErrorReport[]) => Pr
     seen.set(key, { dest, report, pending: 1 });
     schedule(now + FIRST_MS);
   };
-  return { file, flushNow: () => flush(true) };
+  const batches = (host: string) => requests(true, Date.now()).filter((r) => r.dest.host === host).length;
+  return { file, flushNow: () => flush(true), batches };
 }
