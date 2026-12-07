@@ -258,28 +258,74 @@ export interface KeptPart {
   bytes: Uint8Array;
 }
 
+/** A part a KeptSource holds or is reading: [start, end), the end where its answer ends once it has it. */
+interface Held {
+  start: number;
+  end: number;
+  bytes: Promise<Uint8Array>;
+  got?: Uint8Array;
+}
+
 /**
- * A source that keeps what it reads, and answers a read it holds whole from that: so the shell, which reads an app's
- * head and small files to add it, hands them to the app's sandbox (appos:load-range `seed`), whose same reads then cost
- * nothing. Only a read inside one kept part is answered from it; any other goes to `inner`. Kept bytes are trusted no
- * more than read ones: everything read is checked against the signed file list.
+ * A source that keeps what it reads, and answers from it: so the shell, which reads an app's head and small files to
+ * add it, hands them to the app's sandbox (appos:load-range `seed`), whose same reads then cost nothing. A read takes
+ * what it holds, or is already reading for another read, from there, and asks `inner` only for the gaps: no byte is
+ * read twice, though the head read and the prefetches after it (and beside each other) overlap. Kept bytes are
+ * trusted no more than read ones: everything read is checked against the signed file list.
  */
 export class KeptSource implements RangeSource {
-  readonly parts: KeptPart[];
+  #parts: Held[] = [];
+
   constructor(
     private readonly inner?: RangeSource,
     parts: KeptPart[] = [],
   ) {
-    this.parts = [...parts];
+    for (const p of parts) this.#parts.push({ start: p.start, end: p.start + p.bytes.length, bytes: Promise.resolve(p.bytes), got: p.bytes });
+  }
+
+  /** The bytes it holds. */
+  get parts(): KeptPart[] {
+    return this.#parts.flatMap((p) => (p.got ? [{ start: p.start, bytes: p.got }] : []));
   }
 
   async read(start: number, end: number): Promise<Uint8Array> {
-    const p = this.parts.find((x) => x.start <= start && end <= x.start + x.bytes.length);
-    if (p) return p.bytes.slice(start - p.start, end - p.start);
-    if (!this.inner) throw new BundleRangeError("Those bytes weren't handed over.", "fetch");
-    const bytes = await this.inner.read(start, end);
-    this.parts.push({ start, bytes });
-    return bytes;
+    const pieces: { want: number; bytes: Promise<Uint8Array> }[] = [];
+    for (let at = start; at < end; ) {
+      const held = this.#parts.find((p) => p.start <= at && at < p.end);
+      if (held) {
+        const from = at - held.start;
+        const to = Math.min(end, held.end) - held.start;
+        pieces.push({ want: to - from, bytes: held.bytes.then((b) => b.subarray(from, to)) });
+        at = held.start + to;
+        continue;
+      }
+      if (!this.inner) throw new BundleRangeError("Those bytes weren't handed over.", "fetch");
+      const next = Math.min(end, ...this.#parts.filter((p) => p.start > at).map((p) => p.start));
+      pieces.push({ want: next - at, bytes: this.#read(at, next) });
+      at = next;
+    }
+    const got = await Promise.all(pieces.map((p) => p.bytes));
+    // Fewer bytes than asked: the end of the file. Nothing after it.
+    const short = got.findIndex((b, i) => b.length < pieces[i]!.want);
+    const parts = short < 0 ? got : got.slice(0, short + 1);
+    const out = new Uint8Array(parts.reduce((n, b) => n + b.length, 0));
+    let o = 0;
+    for (const b of parts) out.set(b, (o += b.length) - b.length);
+    return out;
+  }
+
+  /** Reads [start, end) from `inner`, kept, and counted as held while in flight; dropped again if it fails. */
+  #read(start: number, end: number): Promise<Uint8Array> {
+    const part: Held = { start, end, bytes: this.inner!.read(start, end) };
+    this.#parts.push(part);
+    part.bytes.then(
+      (b) => {
+        part.got = b;
+        part.end = start + b.length;
+      },
+      () => this.#parts.splice(this.#parts.indexOf(part), 1),
+    );
+    return part.bytes;
   }
 
   /** How many bytes it keeps. */
