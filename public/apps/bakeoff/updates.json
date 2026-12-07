@@ -1,6 +1,12 @@
 {
   "versions": [
     {
+      "version": "0.0.5",
+      "build": 5,
+      "src": "bakeoff-0.0.5-5.swbn",
+      "hash": "1a5edfe84b2d4e717730102fdf8d3eeacf3b89ca746cb5a37b7489362febaffbf0aff3359097527bbaff273befd753ed87b91762e6e61c48cb1bffb73806e83a"
+    },
+    {
       "version": "0.0.4",
       "build": 4,
       "src": "bakeoff-0.0.4-4.swbn",
