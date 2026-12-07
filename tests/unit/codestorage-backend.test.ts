@@ -9,7 +9,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { durableSql } from "./durable-sql";
+import { durableSql, durableStorage } from "./durable-sql";
 import v8 from "node:v8";
 import vm from "node:vm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -55,23 +55,7 @@ const sh = (cwd: string, args: string[], input?: string) => execFileSync("git", 
 
 /** A repository's LiveWorker on an in-memory SQLite (or `db`, as after a restart), its owner calling; what's in its tables. */
 function liveWorker(db = new DatabaseSync(":memory:"), user = "ada") {
-  const sql = durableSql(db);
-  const kv = new Map<string, unknown>();
-  const storage = {
-    sql,
-    kv: { get: (k: string) => kv.get(k), put: (k: string, v: unknown) => void kv.set(k, v) },
-    transactionSync<T>(fn: () => T): T {
-      db.exec("BEGIN");
-      try {
-        const out = fn();
-        db.exec("COMMIT");
-        return out;
-      } catch (e) {
-        db.exec("ROLLBACK");
-        throw e;
-      }
-    },
-  };
+  const storage = durableStorage(db);
   const env = { appos: { caller: () => ({ user, roles: ["owner"] }), members: async () => ({ owner: user, members: [], roles: {} }) } };
   const worker = new Repo({ storage } as never, env as never);
   const call = (path: string, init?: RequestInit) => worker.fetch(new Request(`https://repo.local${path}`, { ...init, ...(init?.body instanceof ReadableStream ? { duplex: "half" } : {}) } as RequestInit));

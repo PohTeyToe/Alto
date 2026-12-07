@@ -21,7 +21,7 @@ import { CHECKPOINT } from "../../apps/codestorage/backend/reach";
 import { Sha1 } from "../../apps/codestorage/backend/sha1";
 import { concat, DELIM, FLUSH, pkt, readLines } from "../../apps/codestorage/backend/smart-http";
 import { SqlFs, type Sql } from "../../apps/codestorage/backend/sqlfs";
-import { durableSql } from "./durable-sql";
+import { durableSql, durableStorage } from "./durable-sql";
 import { GITDIR, Repo as GitRepo, ZERO_OID } from "../../apps/codestorage/src/git";
 
 vi.mock("cloudflare:workers", () => ({
@@ -54,23 +54,7 @@ const sqlOf = (db: DatabaseSync): Sql => durableSql(db);
 
 /** A repository's LiveWorker on node:sqlite (`db`, as after a restart), its owner calling. */
 function liveWorker(db = new DatabaseSync(":memory:")) {
-  const sql = sqlOf(db);
-  const kv = new Map<string, unknown>();
-  const storage = {
-    sql,
-    kv: { get: (k: string) => kv.get(k), put: (k: string, v: unknown) => void kv.set(k, v) },
-    transactionSync<T>(fn: () => T): T {
-      db.exec("BEGIN");
-      try {
-        const out = fn();
-        db.exec("COMMIT");
-        return out;
-      } catch (e) {
-        db.exec("ROLLBACK");
-        throw e;
-      }
-    },
-  };
+  const storage = durableStorage(db);
   const env = { appos: { caller: () => ({ user: "ada", roles: ["owner"] }), members: async () => ({ owner: "ada", members: [], roles: {} }) } };
   const worker = new Repo({ storage } as never, env as never);
   const call = (path: string, init?: RequestInit) => worker.fetch(new Request(`https://repo.local${path}`, init));

@@ -4,7 +4,7 @@
 // tests/cloud/github.spec.ts; the app end to end: tests/cloud/tracehub-ui.spec.ts.
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it, vi } from "vitest";
-import { durableSql } from "./durable-sql";
+import { durableStorage } from "./durable-sql";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -37,20 +37,7 @@ const SESSION = {
 
 /** A host whose caller's GitHub answers `permission` for every repository, on one SQLite `db`. */
 function host(permission: (owner: string, repo: string) => Promise<string | null>, db = new DatabaseSync(":memory:")) {
-  const storage = {
-    sql: durableSql(db),
-    transactionSync<T>(fn: () => T): T {
-      db.exec("BEGIN");
-      try {
-        const out = fn();
-        db.exec("COMMIT");
-        return out;
-      } catch (e) {
-        db.exec("ROLLBACK");
-        throw e;
-      }
-    },
-  };
+  const storage = durableStorage(db);
   const asked: string[] = [];
   const github = {
     permission: (owner: string, repo: string) => {
@@ -119,7 +106,7 @@ describe("TraceHub's access rule", () => {
 
   it("a host without GitHub, or a GitHub that fails, refuses", async () => {
     const db = new DatabaseSync(":memory:");
-    const storage = { sql: durableSql(db), transactionSync: <T>(fn: () => T) => fn() };
+    const storage = durableStorage(db);
     const bare = new Host({ storage } as never, { appos: { caller: () => ({ user: "ada" }), profiles: async () => [] } } as never);
     const res = await bare.fetch(new Request(`https://host.local/t/assistant-ui/tracehub/${TRACE}.json`));
     expect(res.status).toBe(403);

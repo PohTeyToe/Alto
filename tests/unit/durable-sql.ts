@@ -2,7 +2,7 @@
 // workerd. Where a Durable Object differs, so must this: it refuses a statement of more than 100 bound parameters
 // ("too many SQL variables"; a query of 200 passed every unit test on plain node:sqlite and was a 500 on clone in
 // workerd, AUI-449), it hands back BLOBs as ArrayBuffer where node:sqlite hands back Uint8Array, and its cursor says
-// how many rows a statement read and wrote.
+// how many rows a statement read and wrote. durableStorage is a whole ctx.storage: that sql, a kv and transactionSync.
 import type { DatabaseSync, StatementSync } from "node:sqlite";
 
 /** The most bound parameters a Durable Object's SQLite takes in one statement. */
@@ -31,6 +31,26 @@ export function durableSql(db: DatabaseSync, opts: { cache?: boolean } = {}): Du
       else rowsWritten = Number(st.run(...(bindings as never[])).changes);
       for (const row of rows) for (const k in row) if (row[k] instanceof Uint8Array) row[k] = (row[k] as Uint8Array).slice().buffer;
       return { toArray: () => rows, rowsRead: rows.length, rowsWritten };
+    },
+  };
+}
+
+/** `db` as a Durable Object's `ctx.storage`: its sql, its synchronous kv (here in memory), and transactionSync. */
+export function durableStorage(db: DatabaseSync) {
+  const kv = new Map<string, unknown>();
+  return {
+    sql: durableSql(db),
+    kv: { get: <T>(k: string) => kv.get(k) as T | undefined, put: (k: string, v: unknown) => void kv.set(k, v), delete: (k: string) => kv.delete(k) },
+    transactionSync<T>(fn: () => T): T {
+      db.exec("BEGIN");
+      try {
+        const out = fn();
+        db.exec("COMMIT");
+        return out;
+      } catch (e) {
+        db.exec("ROLLBACK");
+        throw e;
+      }
     },
   };
 }
