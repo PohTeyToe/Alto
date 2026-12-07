@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 // appos-ui's diff rows (packages/appos-ui/src/diff.tsx, AUI-766): a diff past DIFF_ROWS draws only that many rows, and
 // DIFF_ROWS more each time "Show 2,000 more rows" is pressed, so a big file, or a CodeStorage commit of several, and
-// each press stay quick to draw. The button counts rows, hunks' headers too, in both of its numbers.
+// each press stay quick to draw. The button counts rows, hunks' headers too, in both of its numbers. And what a page of
+// many files knows before it diffs one (diff-counts.ts): each file's lines, and the one rule for which boxes open.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { DIFF_ROWS, DiffRows, lineDiff } from "appos-ui/diff";
+import { collapsedBecause, lineCounts, LONG_LINES, OPEN_FILES, openAtFirst } from "appos-ui/diff-counts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -59,5 +61,33 @@ describe("appos-ui's diff rows", () => {
     draw("", text(DIFF_ROWS - 1));
     expect(rows()).toBe(DIFF_ROWS);
     expect(more()).toBeUndefined();
+  });
+});
+
+describe("what a page of many changed files knows before it diffs one", () => {
+  it("counts the lines only one side has, without diffing", () => {
+    // A repeated line counts each time, a moved one not at all, and a last newline is no line of its own.
+    expect(lineCounts("a\nb\nb\n", "b\na\nc\n")).toEqual({ add: 1, del: 1 });
+    expect(lineCounts("", "a\nb")).toEqual({ add: 2, del: 0 });
+    expect(lineCounts("a\n", "a")).toEqual({ add: 0, del: 0 });
+    // It matches the diff's own count when nothing moved.
+    const after = Array.from({ length: 3000 }, (_, i) => (i % 20 ? `line ${i}\n` : `changed ${i}\n`)).join("");
+    const diff = lineDiff(text(3000), after)!;
+    expect(lineCounts(text(3000), after)).toEqual({ add: diff.filter((l) => l.kind === "add").length, del: diff.filter((l) => l.kind === "del").length });
+  });
+
+  it("opens the first OPEN_FILES files in the page's order that aren't lockfiles, generated, uncounted or long", () => {
+    const small = (path: string) => ({ path, add: 2, del: 1 });
+    const files = [
+      { path: "pnpm-lock.yaml", add: 3, del: 3 },
+      { path: "src/api.gen.ts", add: 1, del: 0, generated: true },
+      { path: "logo.png" },
+      { path: "src/big.ts", add: LONG_LINES, del: 1 },
+      ...Array.from({ length: OPEN_FILES + 3 }, (_, i) => small(`src/f${i}.ts`)),
+    ];
+    expect(files.slice(0, 4).map(collapsedBecause)).toEqual(["lockfile", "generated", "uncounted", "large"]);
+    expect(collapsedBecause({ path: "src/edge.ts", add: LONG_LINES, del: 0 })).toBeUndefined();
+    expect([...openAtFirst(files)]).toEqual(Array.from({ length: OPEN_FILES }, (_, i) => `src/f${i}.ts`));
+    expect(openAtFirst([])).toEqual(new Set());
   });
 });

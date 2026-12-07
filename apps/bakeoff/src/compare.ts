@@ -6,6 +6,7 @@
 //     diff is exactly what its agent changed;
 //   - a build run starts from an empty repository, so against that every file is added. Run on a prompt that ran before
 //     (Run again), its base is the last run of the same prompt that finished: what this attempt did differently.
+import { lineCounts } from "appos-ui/diff-counts";
 import type { File, Run } from "../backend/src/store";
 
 /** The snapshot a run is compared with: another run's files, or the empty repository every build run starts from. */
@@ -40,24 +41,6 @@ export interface Compared {
   /** Lines only the run's version has, and only the base's: a count, not a diff, so lines that moved count as kept. */
   add: number;
   del: number;
-}
-
-/** A text's lines, as a diff counts them: a last newline ends the last line, it doesn't start another. */
-const linesOf = (text: string) => (text ? text.replace(/\n$/, "").split("\n") : []);
-
-/** The lines only `after` has and only `before` has, by count: one pass over each, never a diff. */
-export function lineCounts(before: string, after: string): { add: number; del: number } {
-  const left = new Map<string, number>();
-  for (const l of linesOf(before)) left.set(l, (left.get(l) ?? 0) + 1);
-  let add = 0;
-  for (const l of linesOf(after)) {
-    const n = left.get(l) ?? 0;
-    if (n) left.set(l, n - 1);
-    else add++;
-  }
-  let del = 0;
-  for (const n of left.values()) del += n;
-  return { add, del };
 }
 
 /** The run's files against its base's, every path of either, by path. */

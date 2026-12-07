@@ -1,9 +1,10 @@
 // How two versions of a text differ, line by line, and those lines drawn as a code diff: both line numbers, added lines
 // green and removed red. For apps that show code changing (CodeStorage's commits, Bakeoff's runs against a base). The
-// `diff` package does the diffing.
+// `diff` package does the diffing. What a page knows of a change before it diffs it is appos-ui/diff-counts'.
 import { structuredPatch } from "diff";
 import { memo, useState } from "react";
 import { cn } from "./cn";
+import { DIFF_MAX } from "./diff-counts";
 
 export interface DiffLine {
   kind: "hunk" | "add" | "del" | "same";
@@ -12,8 +13,6 @@ export interface DiffLine {
   new?: number;
 }
 
-/** Past this many characters of the two texts together, lineDiff doesn't try: the cheap check before DIFF_MS. */
-export const DIFF_MAX = 1024 * 1024;
 
 /**
  * How long lineDiff may work before it gives up, in milliseconds. Size alone doesn't bound it: diffing takes time in
@@ -40,9 +39,6 @@ export function lineDiff(before: string, after: string): DiffLine[] | undefined 
   }
   return out;
 }
-
-/** Lines added and removed in a diff. */
-export const tally = (lines: readonly DiffLine[]) => ({ add: lines.filter((l) => l.kind === "add").length, del: lines.filter((l) => l.kind === "del").length });
 
 const TINT = { add: "bg-emerald-500/10", del: "bg-red-500/10", same: "" };
 

@@ -16,7 +16,7 @@ import { backendModules } from "../../cloud/runtime";
 import type { Commands, State } from "../../apps/bakeoff/backend/src/host";
 import type { Detail, File as RunFile, Run } from "../../apps/bakeoff/backend/src/store";
 import { Bakeoff as RunnerFile, Refused, antigravityParser, antigravitySecrets, copyRuns, entriesOf, redactor, sendFiles, sendLog, sendTrace, type Built, type Traced } from "../../apps/bakeoff/runner/runner";
-import { baseOfQuery, compare, defaultBase, lineCounts, totals } from "../../apps/bakeoff/src/compare";
+import { baseOfQuery, compare, defaultBase, totals } from "../../apps/bakeoff/src/compare";
 import { traceDocument } from "../../apps/bakeoff/src/trace";
 import { atifActionKey, atifLineage } from "../../packages/atif-ui/src/atif-ui/atif";
 
@@ -696,10 +696,5 @@ describe("A Bakeoff run against its base", () => {
     expect(totals(compared)).toEqual({ added: 1, changed: 2, removed: 1, same: 1, add: 5, del: 5 });
     // Against the empty repository, every file is added whole.
     expect(compare(files, []).every((c) => c.change === "added" && c.add === c.file.lines)).toBe(true);
-    // The counts are lines only one side has: a repeated line counts each time, a moved one not at all, and a last
-    // newline is no line of its own.
-    expect(lineCounts("a\nb\nb\n", "b\na\nc\n")).toEqual({ add: 1, del: 1 });
-    expect(lineCounts("", "a\nb")).toEqual({ add: 2, del: 0 });
-    expect(lineCounts("a\n", "a")).toEqual({ add: 0, del: 0 });
   });
 });

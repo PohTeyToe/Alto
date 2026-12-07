@@ -436,8 +436,7 @@ export class Repo extends DurableObject<Env> {
     // A blob of a commit's changes (the diff a commit's page shows), for a commit a ref reaches.
     if (method === "GET" && parts[0] === "blob" && OID.test(parts[1] ?? "")) {
       if (!OID.test(q("commit"))) return error(400, "bad-request", "Ask for a blob with the commit whose changes it's of (?commit=).");
-      const changes = await repo.changesIn(q("commit"));
-      if (!changes.some((c) => c.before === parts[1] || c.after === parts[1])) return error(404, "not-found", "No such blob in that commit's changes.");
+      if (!(await repo.changedBlobIn(q("commit"), parts[1]))) return error(404, "not-found", "No such blob in that commit's changes.");
       return bytes(await repo.readBlob(parts[1]));
     }
     if (method === "GET" && path === "/bundle") {

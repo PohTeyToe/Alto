@@ -5,11 +5,13 @@
 // reads trees and blobs from commits, and a commit is written straight from
 // the changes the person made (path → new bytes, a blob already stored, or
 // null to delete), so stock git clones it.
+import { DIFF_MAX, isGenerated, lineCounts } from "appos-ui/diff-counts";
 import git, { type CommitObject, type ReadCommitResult, type TagObject, type TreeEntry, type TreeObject } from "isomorphic-git";
 import { buildBundle, parseBundle } from "./bundle";
+import { asText } from "./content";
 import type { RepoFs } from "./fs";
 import { isVendored, languageFor } from "./languages";
-import { indexPack, type ObjectType, type PackEntries } from "./pack";
+import { indexPack, OBJECT_COST, type ObjectType, type PackEntries } from "./pack";
 
 export type { ObjectType };
 
@@ -59,6 +61,13 @@ export interface FileChange {
   /** Blob ids before and after; submodules have none. */
   before?: string;
   after?: string;
+  /** Lines added and removed (lineCounts), so a page says them before it diffs; none for a binary file, a submodule or one past DIFF_MAX. */
+  add?: number;
+  del?: number;
+  /** It says that a tool wrote it (isGenerated). */
+  generated?: true;
+  /** Its lines weren't counted: changesIn had read COUNT_MAX of the commit already. */
+  uncounted?: true;
 }
 
 export type Commit = ReadCommitResult;
@@ -107,6 +116,13 @@ export const ACTIVITY_MAX = 10_000;
 const PATH_WALK_MAX = 2000;
 /** How many files the language bar reads at most. */
 const LANGUAGE_FILES_MAX = 5000;
+/**
+ * How much changesIn reads to count a commit's lines: each blob's bytes and OBJECT_COST more. Past it, the commit's
+ * other files are left uncounted, so a commit of any size shows quickly and its request stays within a Worker's CPU.
+ * In the app's stub, counting 1,000 files of 3,000 lines took 2.2 s, and 5,000 small files 0.5 s; held to this, their
+ * pages showed 0.26 s and 0.19 s later than with no counting. 100 files of 3,000 lines (27 MB) are counted whole.
+ */
+const COUNT_MAX = 32 * 1024 * 1024;
 /** How many commits back an answer about a commit builds on an earlier commit's answer, instead of walking the history. */
 const SINCE_MAX = 200;
 /**
@@ -629,11 +645,56 @@ export class Repo<F extends GitFs = GitFs> {
     return git.writeTree({ fs: this.fs, gitdir: GITDIR, tree: [...entries.values()] });
   }
 
-  /** What a commit changed against its first parent. */
+  /** What a commit changed against its first parent: each file, with its lines added and removed when it's text. */
   async changesIn(oid: string): Promise<FileChange[]> {
+    const files = await this.filesChangedIn(oid);
+    let read = 0;
+    for (const f of files) {
+      if (read > COUNT_MAX) f.uncounted = true;
+      else read += await this.count(f);
+    }
+    return files;
+  }
+
+  /** Whether blob `blob` is a side of a file commit `oid` changed: a check, so no file is read. */
+  async changedBlobIn(oid: string, blob: string): Promise<boolean> {
+    return (await this.filesChangedIn(oid)).some((f) => f.before === blob || f.after === blob);
+  }
+
+  private async filesChangedIn(oid: string): Promise<FileChange[]> {
     const { commit } = await this.readCommit(oid);
     const before = commit.parent[0] ? (await this.readCommit(commit.parent[0])).commit.tree : undefined;
     return this.diffTrees(before, commit.tree, "");
+  }
+
+  /**
+   * Sets a changed file's lines added and removed, and whether a tool wrote it; what it read, as COUNT_MAX counts it.
+   * Nothing for a submodule, a binary file, one past DIFF_MAX (never read when its size says so) or one that can't be
+   * read whole: a delta that comes out past OBJECT_MAX, an object the repository lacks, or the request's read budget
+   * spent. That box says why when opened.
+   */
+  private async count(f: FileChange): Promise<number> {
+    if ((!f.before && f.status !== "added") || (!f.after && f.status !== "deleted")) return 0;
+    const size = (oid?: string) => (oid && this.packed?.sizeOf?.(oid)) || 0;
+    if (size(f.before) + size(f.after) > DIFF_MAX) return 0;
+    let read = 0;
+    const text = async (oid?: string) => {
+      if (!oid) return "";
+      const bytes = await this.readBlob(oid);
+      read += bytes.byteLength + OBJECT_COST;
+      return asText(bytes);
+    };
+    let a: string | undefined;
+    let b: string | undefined;
+    try {
+      a = await text(f.before);
+      b = await text(f.after);
+    } catch {
+      return read;
+    }
+    if (a === undefined || b === undefined || a.length + b.length > DIFF_MAX) return read;
+    Object.assign(f, lineCounts(a, b), isGenerated(b || a) && { generated: true });
+    return read;
   }
 
   private async diffTrees(a: string | undefined, b: string | undefined, prefix: string): Promise<FileChange[]> {
