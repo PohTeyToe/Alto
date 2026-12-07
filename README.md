@@ -356,8 +356,8 @@ each file whole, in color (from an empty start, that is the whole diff), its com
   Its only credential is the agent's token. What it built is read in a second container with no network
   (`runner/collect.mjs`); nothing of a run's is read on the machine itself.
 
-Release: `pnpm bakeoff:publish` (key `~/.config/appos/keys/appos-bakeoff.pem`); commit and push. Install:
-`https://app-os.assistant-ui.workers.dev/?install=/apps/bakeoff/bakeoff.swbn`. Tests: `tests/unit/bakeoff.test.ts`.
+In the App Store. Release: `pnpm bakeoff:publish` (key `~/.config/appos/keys/appos-bakeoff.pem`); commit and push.
+Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/bakeoff/bakeoff.swbn`. Tests: `tests/unit/bakeoff.test.ts`.
 
 ## CodeStorage
 

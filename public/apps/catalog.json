@@ -98,6 +98,15 @@
       "publisher": "assistant-ui",
       "feed": "prsummary/updates.json",
       "bundle": "prsummary/prsummary.swbn"
+    },
+    {
+      "id": "did:web:appos.assistant-ui.workers.dev:apps:bakeoff",
+      "name": "Bakeoff",
+      "description": "Runs a coding agent on a prompt in an empty repository, and shows what it built.",
+      "icon": "bakeoff/icon.svg",
+      "publisher": "appos.assistant-ui.workers.dev",
+      "feed": "bakeoff/updates.json",
+      "bundle": "bakeoff/bakeoff.swbn"
     }
   ]
 }
