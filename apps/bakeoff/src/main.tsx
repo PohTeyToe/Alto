@@ -1,20 +1,25 @@
 // Bakeoff's page: a prompt and an agent to run it, the runs, and each run's page, where you read what the agent built.
 // The state and commands are the file's Statewire host's (backend/src/host.ts), over cloudTransport: the runs are its
 // state, and a run's output, files and commits are its keyed document, which open(id) asks for. A runner on a machine
-// of the owner's (runner/runner.ts) takes each queued run. Drawn with appos-ui; code in color with appos-ui/highlight.
+// of the owner's (runner/runner.ts) takes each queued run. Drawn with appos-ui; code in color with appos-ui/highlight;
+// a run's output is a conversation drawn with assistant-ui (output.tsx).
 //
 // The app's name is manifest.json's (NAME below): the page says nothing else. Its id, bakeoff, stays.
 import "./styles.css";
 import { appos, CloudError, type LiveWorker } from "appos-client";
 import { cloudTransport } from "appos-statewire/client";
-import { Button, SEGMENT, SEGMENT_ON, SEGMENTS, Textarea, cn } from "appos-ui";
+import { Button, PANEL, SEGMENT, SEGMENT_ON, SEGMENTS, Textarea, cn } from "appos-ui";
 import { highlight } from "appos-ui/highlight";
-import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { Bot, ChevronLeft, ChevronRight, Clock, Cpu, FileCode, Folder, GitCommitHorizontal, MessageSquare, RotateCcw, Server } from "lucide-react";
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
 import manifest from "../manifest.json";
 import { DETAIL_PROTOCOL, type Commands, type State } from "../backend/src/host";
-import { AGENTS, type Agent, type Detail, type Entry, type File, type Run } from "../backend/src/store";
+import { AGENTS, MODELS, defaultModel, type Agent, type Detail, type File, type Run } from "../backend/src/store";
+
+/** The output's code (assistant-ui and Markdown), loaded when a run's output is first shown. */
+const Output = lazy(() => import("./output").then((m) => ({ default: m.Output })));
 
 const NAME = manifest.name;
 document.title = NAME;
@@ -56,32 +61,71 @@ function took(from: number, to: number): string {
 }
 const size = (bytes: number) => (bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
-const STATUS: Record<Run["status"], { label: string; dot: string }> = {
-  queued: { label: "Queued", dot: "bg-muted-foreground/50" },
-  running: { label: "Running", dot: "bg-brand" },
-  done: { label: "Done", dot: "bg-emerald-500" },
-  failed: { label: "Failed", dot: "bg-destructive" },
+const STATUS: Record<Run["status"], { label: string; pill: string; dot: string }> = {
+  queued: { label: "Queued", pill: "bg-foreground/[0.06] text-muted-foreground", dot: "bg-muted-foreground/60" },
+  running: { label: "Running", pill: "bg-brand/10 text-brand", dot: "bg-brand animate-pulse" },
+  done: { label: "Done", pill: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400", dot: "bg-emerald-500" },
+  failed: { label: "Failed", pill: "bg-destructive/10 text-destructive", dot: "bg-destructive" },
 };
 function Status({ run }: { run: Run }) {
   const s = STATUS[run.status];
   return (
-    <span className="inline-flex items-center gap-1.5 text-meta text-muted-foreground">
-      <span aria-hidden className={cn("size-2 rounded-full", s.dot)} />
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-meta font-medium", s.pill)}>
+      <span aria-hidden className={cn("size-1.5 rounded-full", s.dot)} />
       {s.label}
+    </span>
+  );
+}
+
+/** A run's facts in a row: its status, agent, runner, time taken and age. */
+function Facts({ run }: { run: Run }) {
+  const end = run.finished ?? (run.status === "running" ? Date.now() : undefined);
+  const fact = "inline-flex items-center gap-1 [&_svg]:size-3.5 [&_svg]:shrink-0";
+  return (
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-meta text-muted-foreground">
+      <Status run={run} />
+      <span className={fact}>
+        <Bot aria-hidden />
+        {AGENTS[run.agent]}
+      </span>
+      {run.model && (
+        <span className={fact}>
+          <Cpu aria-hidden />
+          {run.model}
+        </span>
+      )}
+      {run.runner && (
+        <span className={fact}>
+          <Server aria-hidden />
+          {run.runner}
+        </span>
+      )}
+      {run.started && end && (
+        <span className={fact}>
+          <Clock aria-hidden />
+          {took(run.started, end)}
+        </span>
+      )}
+      <span>{ago(run.created)}</span>
     </span>
   );
 }
 
 // --- The runs.
 
-function NewRun({ client, initial = "" }: { client: Client; initial?: string }) {
-  const [prompt, setPrompt] = useState(initial);
-  const [agent, setAgent] = useState<Agent>("claude-code");
+/** The model name a run asked for, from the one it ran on ("claude-opus-…" asked for opus). */
+const askedOf = (run: Run) => Object.keys(MODELS[run.agent]).find((m) => run.model?.includes(m)) ?? defaultModel(run.agent);
+
+function NewRun({ client, from }: { client: Client; from?: Run }) {
+  const [prompt, setPrompt] = useState(from?.prompt ?? "");
+  const [agent, setAgent] = useState<Agent>(from?.agent ?? "claude-code");
+  const [model, setModel] = useState(from ? askedOf(from) : defaultModel("claude-code"));
   const [problem, setProblem] = useState<string>();
+  const select = "h-control rounded-control border bg-background px-2 text-sm text-foreground";
   function start(e: FormEvent) {
     e.preventDefault();
     if (!prompt.trim()) return;
-    client.commands.start(prompt, agent).then(
+    client.commands.start(prompt, agent, model).then(
       ({ id }) => go({ run: id }),
       (err: unknown) => setProblem(errorText(err)),
     );
@@ -99,17 +143,30 @@ function NewRun({ client, initial = "" }: { client: Client; initial?: string }) 
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) start(e);
         }}
       />
-      <div className="flex items-center gap-2">
-        <label className="flex items-center gap-2 text-meta text-muted-foreground">
-          Agent
-          <select aria-label="Agent" value={agent} onChange={(e) => setAgent(e.target.value as Agent)} className="h-control rounded-control border bg-background px-2 text-sm text-foreground">
-            {Object.entries(AGENTS).map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          aria-label="Agent"
+          value={agent}
+          onChange={(e) => {
+            const next = e.target.value as Agent;
+            setAgent(next);
+            setModel(defaultModel(next));
+          }}
+          className={select}
+        >
+          {Object.entries(AGENTS).map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Model" value={model} onChange={(e) => setModel(e.target.value)} className={select}>
+          {Object.entries(MODELS[agent]).map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
         <span className="flex-1" />
         {problem && <span className="text-meta text-destructive">{problem}</span>}
         <Button type="submit" disabled={!prompt.trim()}>
@@ -122,16 +179,17 @@ function NewRun({ client, initial = "" }: { client: Client; initial?: string }) 
 
 function Runs({ client, runs }: { client: Client; runs: Run[] }) {
   return (
-    <>
+    <div className="mx-auto max-w-3xl">
       <NewRun client={client} />
       <ul aria-label="Runs" className="border-t">
         {runs.map((run) => (
           <li key={run.id} className="border-b">
-            <a href={`#/runs/${run.id}`} className="flex flex-col gap-1 py-3 outline-none hover:bg-foreground/[0.02] focus-visible:bg-foreground/[0.04]">
+            <a href={`#/runs/${run.id}`} className="-mx-2 flex flex-col gap-1.5 rounded-control px-2 py-3 outline-none hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.05]">
               <span className="line-clamp-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{run.prompt}</span>
               <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground">
                 <Status run={run} />
                 <span>{AGENTS[run.agent]}</span>
+                {run.model && <span>{run.model}</span>}
                 {run.status === "done" || run.status === "failed" ? <span>{`${plural(run.files, "file")}, ${plural(run.lines, "line")}`}</span> : null}
                 <span>{ago(run.created)}</span>
               </span>
@@ -140,7 +198,7 @@ function Runs({ client, runs }: { client: Client; runs: Run[] }) {
         ))}
       </ul>
       {!runs.length && <p className="py-6 text-center text-muted-foreground">No runs yet. Write a prompt and an agent builds it in an empty repository.</p>}
-    </>
+    </div>
   );
 }
 
@@ -159,96 +217,100 @@ function useDetail(client: Client, id: number): Detail | undefined {
   );
 }
 
-function RunPage({ client, run, output }: { client: Client; run: Run; output: boolean }) {
+function RunPage({ client, run, output, again }: { client: Client; run: Run; output: boolean; again: boolean }) {
   const detail = useDetail(client, run.id);
-  const [again, setAgain] = useState(false);
-  const end = run.finished ?? (run.status === "running" ? Date.now() : undefined);
+  const tabs = [
+    { label: "Files", icon: FileCode, on: false, count: detail?.files.length },
+    { label: "Output", icon: MessageSquare, on: true, count: undefined },
+  ];
   return (
     <>
-      <div className="flex flex-col gap-2 py-4">
-        <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{run.prompt}</p>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground">
-          <Status run={run} />
-          <span>{AGENTS[run.agent]}</span>
-          {run.runner && <span>{`on ${run.runner}`}</span>}
-          {run.started && end && <span>{took(run.started, end)}</span>}
-          <span>{ago(run.created)}</span>
-          <span className="flex-1" />
-          <Button variant="ghost" size="sm" onClick={() => setAgain((a) => !a)}>
-            Run again
-          </Button>
-        </div>
+      <section aria-label="Prompt" className={cn(PANEL, "mt-4 flex flex-col gap-3")}>
+        <p className="text-message whitespace-pre-wrap [overflow-wrap:anywhere]">{run.prompt}</p>
+        <Facts run={run} />
         {run.error && <p className="text-meta text-destructive">{run.error}</p>}
-        {again && <NewRun client={client} initial={run.prompt} />}
-      </div>
-      <div className="flex items-center gap-2 border-b pb-2">
-        <span role="group" aria-label="Show" className={SEGMENTS}>
-          {(
-            [
-              ["Files", false],
-              ["Output", true],
-            ] as const
-          ).map(([label, on]) => (
-            <button key={label} type="button" aria-pressed={output === on} className={cn(SEGMENT, output === on && SEGMENT_ON)} onClick={() => go({ run: run.id, output: on })}>
-              {label}
-              {!on && detail ? ` ${detail.files.length}` : ""}
-            </button>
-          ))}
-        </span>
-      </div>
-      {!detail ? null : output ? <Output log={detail.log} running={run.status === "running"} /> : <Files run={run} detail={detail} />}
+      </section>
+      {again && <NewRun client={client} from={run} />}
+      <nav aria-label="Show" className={cn(SEGMENTS, "mt-5 w-fit")}>
+        {tabs.map(({ label, icon: Icon, on, count }) => (
+          <button key={label} type="button" aria-pressed={output === on} className={cn(SEGMENT, "inline-flex items-center gap-1.5", output === on && SEGMENT_ON)} onClick={() => go({ run: run.id, output: on })}>
+            <Icon aria-hidden className="size-3.5" />
+            {label}
+            {count !== undefined && <span className="text-muted-foreground tabular-nums">{count}</span>}
+          </button>
+        ))}
+      </nav>
+      {!detail ? null : output ? (
+        <Suspense>
+          <Output log={detail.log} status={run.status} />
+        </Suspense>
+      ) : (
+        <Files run={run} detail={detail} />
+      )}
     </>
   );
 }
 
-function Output({ log, running }: { log: Entry[]; running: boolean }) {
-  if (!log.length) return <p className="py-6 text-center text-muted-foreground">{running ? "The agent is starting." : "No output."}</p>;
-  return (
-    <ol aria-label="Output" className="flex flex-col gap-2 py-4">
-      {log.map((e, i) => (
-        <li
-          key={i}
-          className={cn(
-            "whitespace-pre-wrap [overflow-wrap:anywhere]",
-            e.kind === "tool" && "font-mono text-meta text-muted-foreground",
-            e.kind === "note" && "text-meta text-muted-foreground italic",
-          )}
-        >
-          {e.text}
-        </li>
-      ))}
-    </ol>
-  );
+// --- A run's files.
+
+/** Lockfiles by name: a package manager writes them, and nobody reads them through. */
+const LOCKFILES = new Set(["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "Cargo.lock", "poetry.lock", "uv.lock", "Gemfile.lock", "go.sum", "composer.lock"]);
+/** A file that says in its first lines that a tool wrote it. */
+const GENERATED = /@generated|\bauto-?generated\b|\bgenerated by\b|\bdo not edit\b/i;
+/** Past this many lines a file starts collapsed: about a screen and a half of scrolling, past which it buries the rest. */
+const LONG_LINES = 400;
+
+/** Why a file starts collapsed, or undefined when it starts open. The one rule for it. */
+function collapsedBecause(file: File): "lockfile" | "generated" | "large" | undefined {
+  if (file.text === undefined) return undefined;
+  if (LOCKFILES.has(file.path.slice(file.path.lastIndexOf("/") + 1))) return "lockfile";
+  if (GENERATED.test(file.text.split("\n", 5).join("\n"))) return "generated";
+  if (file.lines > LONG_LINES) return "large";
+  return undefined;
 }
 
 /** The repository's files, as a tree beside every file shown whole, PR style. From an empty start, they are the diff. */
 function Files({ run, detail }: { run: Run; detail: Detail }) {
+  /** The files opened or closed by hand; the rest are as collapsedBecause says. */
+  const [toggled, setToggled] = useState<Map<string, boolean>>(() => new Map());
   if (!detail.files.length) {
-    return <p className="py-6 text-center text-muted-foreground">{run.status === "queued" || run.status === "running" ? "The files come when the run ends." : "The agent left no files."}</p>;
+    return <p className="py-10 text-center text-muted-foreground">{run.status === "queued" || run.status === "running" ? "The files come when the run ends." : "The agent left no files."}</p>;
   }
+  const isOpen = (f: File) => toggled.get(f.path) ?? !collapsedBecause(f);
+  const set = (path: string, open: boolean) => setToggled((m) => new Map(m).set(path, open));
+  const show = (f: File) => {
+    set(f.path, true);
+    requestAnimationFrame(() => document.getElementById(anchor(f.path))?.scrollIntoView({ block: "start" }));
+  };
   const lines = detail.files.reduce((n, f) => n + f.lines, 0);
   return (
-    <div className="grid gap-4 py-4 md:grid-cols-[14rem_1fr]">
-      <nav aria-label="Files" className="md:sticky md:top-[calc(var(--bar-h)+1rem)] md:max-h-[calc(100vh-var(--bar-h)-2rem)] md:self-start md:overflow-y-auto">
-        <p className="pb-2 text-meta text-muted-foreground">{`${plural(detail.files.length, "file")} added, +${lines.toLocaleString("en")}`}</p>
-        <Tree files={detail.files} />
+    <div className="grid gap-6 py-4 md:grid-cols-[15rem_minmax(0,1fr)]">
+      <nav aria-label="Files" className="flex flex-col gap-4 md:sticky md:top-[calc(var(--bar-h)+1rem)] md:max-h-[calc(100vh-var(--bar-h)-2rem)] md:self-start md:overflow-y-auto">
+        <div>
+          <p className="px-2 pb-1.5 text-meta text-muted-foreground">
+            {`${plural(detail.files.length, "file")} added, `}
+            <span className="text-emerald-600 tabular-nums dark:text-emerald-400">{`+${lines.toLocaleString("en")}`}</span>
+          </p>
+          <Tree files={detail.files} onPick={show} />
+        </div>
         {detail.commits.length > 0 && (
-          <>
-            <p className="pt-4 pb-1 text-meta text-muted-foreground">Commits</p>
-            <ol className="flex flex-col gap-1 text-meta">
+          <div>
+            <p className="px-2 pb-1.5 text-meta text-muted-foreground">Commits</p>
+            <ol className="flex flex-col gap-1.5 px-2 text-meta">
               {detail.commits.map((c) => (
-                <li key={c.sha} className="flex gap-2">
-                  <span className="font-mono text-muted-foreground">{c.sha.slice(0, 7)}</span>
+                <li key={c.sha} className="flex items-start gap-2">
+                  <GitCommitHorizontal aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
                   <span className={cn("min-w-0 flex-1 [overflow-wrap:anywhere]", c.by === "runner" && "text-muted-foreground")}>{c.subject}</span>
+                  <span className="shrink-0 font-mono text-caption text-muted-foreground">{c.sha.slice(0, 7)}</span>
                 </li>
               ))}
             </ol>
-          </>
+          </div>
         )}
       </nav>
       <div className="flex min-w-0 flex-col gap-4">
-        {detail.files.map((f) => (
-          <FileBox key={f.path} file={f} />
+        {inOrder(treeOf(detail.files)).map((f) => (
+          <FileBox key={f.path} file={f} open={isOpen(f)} onToggle={() => set(f.path, !isOpen(f))} />
         ))}
       </div>
     </div>
@@ -270,16 +332,25 @@ function treeOf(files: File[]): Folder {
   }
   return root;
 }
+/** A folder's files in the tree's order: its folders' first, by name, then its own. */
+const inOrder = (folder: Folder): File[] => [
+  ...[...folder.folders.values()].sort((a, b) => a.name.localeCompare(b.name)).flatMap(inOrder),
+  ...folder.files.sort((a, b) => a.path.localeCompare(b.path)),
+];
 const anchor = (path: string) => `file-${encodeURIComponent(path)}`;
 
-function Tree({ files }: { files: File[] }) {
+function Tree({ files, onPick }: { files: File[]; onPick: (file: File) => void }) {
+  const indent = (depth: number) => ({ paddingLeft: `calc(${depth} * 0.875rem + 0.5rem)` });
   const show = (folder: Folder, depth: number): ReactNode => (
     <>
       {[...folder.folders.values()]
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((sub) => (
           <li key={`d:${sub.name}`}>
-            <span className="block truncate py-0.5 text-muted-foreground" style={{ paddingLeft: `${depth * 0.75}rem` }}>{`${sub.name}/`}</span>
+            <span className="flex h-7 items-center gap-1.5 truncate text-muted-foreground" style={indent(depth)}>
+              <Folder aria-hidden className="size-3.5 shrink-0" />
+              {sub.name}
+            </span>
             <ul>{show(sub, depth + 1)}</ul>
           </li>
         ))}
@@ -287,26 +358,38 @@ function Tree({ files }: { files: File[] }) {
         .sort((a, b) => a.path.localeCompare(b.path))
         .map((f) => (
           <li key={f.path}>
-            <button
-              type="button"
-              className="flex w-full items-baseline gap-2 rounded-sm py-0.5 text-left hover:bg-foreground/[0.04]"
-              style={{ paddingLeft: `${depth * 0.75}rem` }}
-              onClick={() => document.getElementById(anchor(f.path))?.scrollIntoView({ block: "start" })}
-            >
+            <button type="button" className="flex h-7 w-full items-center gap-1.5 rounded-control pr-2 text-left outline-none hover:bg-foreground/[0.05] focus-visible:bg-foreground/[0.07]" style={indent(depth)} onClick={() => onPick(f)}>
+              <FileCode aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate">{f.path.slice(f.path.lastIndexOf("/") + 1)}</span>
-              <span className="shrink-0 pr-1 text-emerald-600 dark:text-emerald-400">{`+${f.lines}`}</span>
+              <span className="shrink-0 text-caption text-emerald-600 tabular-nums dark:text-emerald-400">{`+${f.lines.toLocaleString("en")}`}</span>
             </button>
           </li>
         ))}
     </>
   );
-  return <ul className="font-mono text-meta">{show(treeOf(files), 0)}</ul>;
+  return <ul className="text-meta">{show(treeOf(files), 0)}</ul>;
 }
 
 /** Past this, a file shows plain: highlighting it would hold up the page. */
 const HIGHLIGHT_MAX = 200_000;
 
-function FileBox({ file }: { file: File }) {
+function FileBox({ file, open, onToggle }: { file: File; open: boolean; onToggle: () => void }) {
+  const why = collapsedBecause(file);
+  return (
+    <section id={anchor(file.path)} aria-label={file.path} className="scroll-mt-[calc(var(--bar-h)+0.75rem)] overflow-hidden rounded-surface border">
+      <button type="button" aria-expanded={open} className={cn("flex w-full items-center gap-2 bg-foreground/[0.025] px-3 py-2 text-left outline-none hover:bg-foreground/[0.045] focus-visible:bg-foreground/[0.06]", open && "border-b")} onClick={onToggle}>
+        <ChevronRight aria-hidden className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
+        <span className="min-w-0 flex-1 truncate font-mono text-meta font-medium">{file.path}</span>
+        {why && <span className="shrink-0 rounded-full bg-foreground/[0.06] px-1.5 py-px text-caption text-muted-foreground">{why === "large" ? `${LONG_LINES}+ lines` : why}</span>}
+        <span className="shrink-0 font-mono text-meta text-emerald-600 tabular-nums dark:text-emerald-400">{`+${file.lines.toLocaleString("en")}`}</span>
+        <span className="hidden shrink-0 text-meta text-muted-foreground sm:inline">{size(file.size)}</span>
+      </button>
+      {open && <FileBody file={file} />}
+    </section>
+  );
+}
+
+function FileBody({ file }: { file: File }) {
   const [html, setHtml] = useState<string>();
   useEffect(() => {
     let live = true;
@@ -316,33 +399,22 @@ function FileBox({ file }: { file: File }) {
       live = false;
     };
   }, [file.text, file.path]);
-  const numbers = file.text === undefined ? "" : Array.from({ length: file.text.endsWith("\n") ? file.lines : file.lines + 1 }, (_, i) => i + 1).join("\n");
+  if (file.text === undefined) return <p className="px-4 py-3 text-meta text-muted-foreground">{file.skipped === "binary" ? "A binary file." : "Too large to show here."}</p>;
+  if (!file.text) return <p className="px-4 py-3 text-meta text-muted-foreground">This file is empty.</p>;
+  const numbers = Array.from({ length: file.text.endsWith("\n") ? file.lines : file.lines + 1 }, (_, i) => i + 1).join("\n");
   return (
-    <section id={anchor(file.path)} aria-label={file.path} className="scroll-mt-[calc(var(--bar-h)+0.5rem)] overflow-hidden rounded-surface border">
-      <header className="flex items-center gap-2 border-b bg-foreground/[0.02] px-3 py-2">
-        <span className="min-w-0 flex-1 truncate font-mono text-meta font-medium">{file.path}</span>
-        <span className="shrink-0 font-mono text-meta text-emerald-600 dark:text-emerald-400">{`+${file.lines}`}</span>
-        <span className="shrink-0 text-meta text-muted-foreground">{size(file.size)}</span>
-      </header>
-      {file.text === undefined ? (
-        <p className="px-4 py-3 text-meta text-muted-foreground">{file.skipped === "binary" ? "A binary file." : "Too large to show here."}</p>
-      ) : !file.text ? (
-        <p className="px-4 py-3 text-meta text-muted-foreground">This file is empty.</p>
+    <div className="flex overflow-x-auto font-mono text-meta leading-5">
+      <pre aria-hidden className="sticky left-0 shrink-0 bg-background py-3 pr-3 pl-4 text-right text-muted-foreground/60 select-none">
+        {numbers}
+      </pre>
+      {html !== undefined ? (
+        <pre className="flex-1 py-3 pr-4" dangerouslySetInnerHTML={{ __html: `<code>${html}</code>` }} />
       ) : (
-        <div className="flex overflow-x-auto font-mono text-meta leading-5">
-          <pre aria-hidden className="sticky left-0 shrink-0 bg-background py-3 pr-3 pl-4 text-right text-muted-foreground/70 select-none">
-            {numbers}
-          </pre>
-          {html !== undefined ? (
-            <pre className="flex-1 py-3 pr-4" dangerouslySetInnerHTML={{ __html: `<code>${html}</code>` }} />
-          ) : (
-            <pre className="flex-1 py-3 pr-4">
-              <code>{file.text}</code>
-            </pre>
-          )}
-        </div>
+        <pre className="flex-1 py-3 pr-4">
+          <code>{file.text}</code>
+        </pre>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -352,21 +424,40 @@ function Bakeoff({ worker }: { worker: LiveWorker }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const client = useStatewire<State | undefined, Commands>({ transport });
   const place = usePlace();
+  const [again, setAgain] = useState(false);
+  useEffect(() => setAgain(false), [place.run]);
   const runs = client.state?.runs;
   const run = place.run === undefined ? undefined : runs?.find((r) => r.id === place.run);
   return (
     <>
-      <Bar>
-        {place.run !== undefined && (
-          <a href="#/" className="text-muted-foreground hover:text-foreground">
-            {NAME}
-          </a>
+      {place.run === undefined ? (
+        <Bar>
+          <h1 className="text-title">{NAME}</h1>
+        </Bar>
+      ) : (
+        <Bar>
+          <Button asChild variant="ghost" size="icon" className="-ml-2 text-muted-foreground">
+            <a href="#/" aria-label={NAME} title={NAME}>
+              <ChevronLeft />
+            </a>
+          </Button>
+          <h1 className="min-w-0 flex-1 truncate text-title">{`Run ${place.run}`}</h1>
+          {run && (
+            <Button variant="outline" size="sm" aria-expanded={again} onClick={() => setAgain((a) => !a)}>
+              <RotateCcw />
+              Run again
+            </Button>
+          )}
+        </Bar>
+      )}
+      <main className="mx-auto max-w-6xl px-gutter pb-10">
+        {!runs ? null : place.run === undefined ? (
+          <Runs client={client} runs={runs} />
+        ) : run ? (
+          <RunPage client={client} run={run} output={!!place.output} again={again} />
+        ) : (
+          <p className="py-10 text-center text-muted-foreground">No such run.</p>
         )}
-        {place.run !== undefined && <span className="text-muted-foreground">/</span>}
-        <h1 className="text-title">{place.run === undefined ? NAME : `Run ${place.run}`}</h1>
-      </Bar>
-      <main className="mx-auto max-w-6xl px-gutter">
-        {!runs ? null : place.run === undefined ? <Runs client={client} runs={runs} /> : run ? <RunPage client={client} run={run} output={!!place.output} /> : <p className="py-6 text-center text-muted-foreground">No such run.</p>}
       </main>
     </>
   );
@@ -386,7 +477,7 @@ function Page({ worker, problem }: { worker?: LiveWorker; problem?: string }) {
           <Bar>
             <h1 className="text-title">{NAME}</h1>
           </Bar>
-          <p className="py-6 text-center text-muted-foreground">{problem}</p>
+          <p className="py-10 text-center text-muted-foreground">{problem}</p>
         </>
       )}
     </div>

@@ -340,10 +340,12 @@ Markdown no longer makes them.
 ## Bakeoff
 
 `apps/bakeoff` (did:web:appos.assistant-ui.workers.dev:apps:bakeoff) runs a coding agent on a prompt and shows what it
-built, for reading where our docs and APIs trip agents up. You write a prompt and pick an agent (Claude Code for now);
-a runner takes the run, and the agent starts in a fresh empty repository with one empty commit and runs on exactly that
-prompt to its end. Whatever it left uncommitted is then committed, and the run's page shows its files as a tree beside
-each file whole, in color (from an empty start, that is the whole diff), its commits, and its output.
+built, for reading where our docs and APIs trip agents up. You write a prompt and pick an agent (Claude Code for now)
+and its model; a runner takes the run, and the agent starts in a fresh empty repository with one empty commit and runs
+on exactly that prompt to its end. Whatever it left uncommitted is then committed, and the run's page shows its files as
+a tree beside each file whole, in color (from an empty start, that is the whole diff; lockfiles, generated files and
+files past 400 lines start collapsed), its commits, and its output as a conversation drawn with assistant-ui: what the
+agent said in Markdown, and each tool call with its result.
 
 - **The file** (`backend/`): the runs live in its SQLite; the page's state is every run's row, and a run's output,
   files and commits are a keyed Statewire document the page asks for when it opens the run (`open(id)`). Runners and
