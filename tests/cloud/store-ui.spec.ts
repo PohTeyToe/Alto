@@ -1,6 +1,6 @@
 // The App Store on the hosted dashboard (wrangler dev, mock accounts): hidden
 // signed out and for anyone without an @assistant-ui.com account, there for
-// those, and Riff adds from it. alice signs in as alice@assistant-ui.com; bob
+// those, and Riff opens from it. alice signs in as alice@assistant-ui.com; bob
 // has another email; carol is in the assistant-ui organization with another
 // email, which isn't enough (mock-accounts.ts).
 import { expect, test, type Page } from "@playwright/test";
@@ -32,7 +32,7 @@ for (const who of ["bob", "carol"]) {
   });
 }
 
-test("an assistant-ui.com account sees the App Store, with Indexical, and adds Riff", { tag: "@e2e" }, async ({ page }) => {
+test("an assistant-ui.com account sees the App Store, with Indexical, and opens Riff", { tag: "@e2e" }, async ({ page }) => {
   await signIn(page, "alice");
   await expect(await storeIcon(page)).toBeVisible();
   await (await storeIcon(page)).click();
@@ -41,8 +41,11 @@ test("an assistant-ui.com account sees the App Store, with Indexical, and adds R
   await expect(riff).toBeVisible();
   await expect(riff).toContainText("Settings → AI & voice");
   await expect(store.locator(".store-row", { hasText: "Indexical" })).toBeVisible();
-  await store.getByRole("button", { name: "Get Riff" }).click();
-  await expect(store.getByRole("button", { name: "Open Riff" })).toBeVisible({ timeout: 30_000 });
+  // Store-only, so its sandbox can't read it from the store: Open installs it whole, as Get did, and opens it.
+  await store.getByRole("button", { name: "Open Riff" }).click();
+  await expect(page).toHaveURL(/\/apps\/(?!store$)[\w-]+$/, { timeout: 30_000 });
+  await (await storeIcon(page)).click();
+  await expect(riff.locator(".store-meta")).toContainText("In your apps");
 });
 
 // Riff's builds name their feed on appOS's old address, whose store folders answer only a member's sign-in, and
@@ -55,8 +58,8 @@ test("Riff from the store checks for updates against this dashboard, signed in, 
   await signIn(page, "alice");
   await (await storeIcon(page)).click();
   const store = page.locator(".app-pane.active.store-pane");
-  await store.getByRole("button", { name: "Get Riff" }).click();
-  await expect(store.getByRole("button", { name: "Open Riff" })).toBeVisible({ timeout: 30_000 });
+  await store.getByRole("button", { name: "Open Riff" }).click();
+  await expect(page).toHaveURL(/\/apps\/(?!store$)[\w-]+$/, { timeout: 30_000 });
   await clickApp(page, "Riff", { button: "right" });
   await page.getByRole("menuitem", { name: "App info" }).click();
   const info = page.getByRole("dialog", { name: "Riff" });
