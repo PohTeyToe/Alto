@@ -30,9 +30,12 @@ import { dirname, join } from "node:path";
 import type { Client } from "@modelcontextprotocol/client";
 import { SignedOut, auth, hostOf, signIn, signInAt, userName } from "../../../packages/appos-cli/src/auth.ts";
 import { connect, type McpFile } from "../../../packages/appos-cli/src/mcp-app.ts";
+import pkg from "./package.json" with { type: "json" };
 import { lookupFile } from "../../../packages/appos-cli/src/surface.ts";
 
 const MAX_BYTES = 1024 * 1024;
+/** Who calls Harvest's MCP server: this CLI, its version put in at its build (vite inlines package.json). */
+const CALLER = { name: "harvest", version: pkg.version };
 const STATUSES = "new in-progress snoozed park kill fixed invalid needs-owner";
 const COMMANDS = ["list", "show", "mark", "login"];
 const ID = /^[A-Za-z0-9_-]{6,64}$/;
@@ -82,7 +85,7 @@ const signInFirst = (url: string) => `Not signed in to Harvest at ${hostOf(url)}
 /** A connected client of the file's MCP server; signed out: what to run. */
 async function open(file: McpFile): Promise<Client> {
   try {
-    return await connect(file);
+    return await connect(file, CALLER);
   } catch (error) {
     if (error instanceof SignedOut) die(signInFirst(file.url));
     die(`Couldn't reach Harvest: ${error instanceof Error ? error.message : String(error)}`);
@@ -193,7 +196,7 @@ async function login(raw: string) {
     die(error instanceof Error ? error.message : String(error), error instanceof SignedOut ? 1 : 2);
   }
   const file = asFile(found.url);
-  const client = await signingIn(signInAt(found.url), () => connect(file)).catch((error: unknown) => die(`Couldn't reach Harvest: ${error instanceof Error ? error.message : String(error)}`));
+  const client = await signingIn(signInAt(found.url), () => connect(file, CALLER)).catch((error: unknown) => die(`Couldn't reach Harvest: ${error instanceof Error ? error.message : String(error)}`));
   try {
     const { tools } = await client.listTools();
     const missing = ["post", "list", "mark"].filter((name) => !tools.some((t) => t.name === name));

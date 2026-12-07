@@ -151,7 +151,7 @@ export async function appos(given: string[], io: Out = std): Promise<number> {
     }
     const file = files()[command];
     if (file) {
-      if (file.surface === "mcp") return await runMcp(file, rest, io);
+      if (file.surface === "mcp") return await runMcp(file, rest, io, { name: "appos-cli", version: CLI_VERSION });
       io.err(`appos: ${command} serves its commands at ${file.endpoint}, which this CLI doesn't run yet (only the Board's).`);
       return 1;
     }
