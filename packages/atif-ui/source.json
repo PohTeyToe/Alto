@@ -1,0 +1,39 @@
+{
+  "registry": "a local registry build",
+  "commit": "4748eea888d74959cda2d1aa42c9a75e71a893bd",
+  "synced": "2026-12-07",
+  "items": [
+    "atif-ui-core",
+    "atif-ui-trace",
+    "atif-ui-trace-header",
+    "atif-ui-waterfall",
+    "elements-collapsible-root",
+    "elements-duration",
+    "elements-range",
+    "elements-reasoning",
+    "elements-surfaces",
+    "elements-tokens",
+    "elements-trace-waterfall"
+  ],
+  "dependencies": [
+    "class-variance-authority",
+    "lucide-react",
+    "radix-ui",
+    "tw-shimmer@^0.4.14"
+  ],
+  "files": [
+    "atif-ui/atif.ts",
+    "atif-ui/trace-header.tsx",
+    "atif-ui/trace.tsx",
+    "atif-ui/waterfall.tsx",
+    "elements/collapsible-root.tsx",
+    "elements/reasoning.tsx",
+    "elements/surfaces.tsx",
+    "elements/trace-waterfall.tsx",
+    "utils/duration.ts",
+    "utils/range.shared.ts",
+    "utils/range.ts",
+    "utils/tokens.ts",
+    "utils/useIsomorphicLayoutEffect.ts"
+  ]
+}
