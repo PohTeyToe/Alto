@@ -57,6 +57,8 @@ export interface ManifestInfo {
   did?: string;
   /** "version", if present (validated by verifyBundle, see release.ts). */
   version?: string;
+  /** "description": what the app is, in a line (its start page shows it), at most DESCRIPTION_MAX characters. */
+  description?: string;
   /** appos.build, if present and a positive integer. */
   build?: number;
   /** Why appos.build was refused, when it is present but malformed. */
@@ -165,6 +167,9 @@ export function parseEmbeddable(v: unknown): string[] | undefined {
  * What every app's frame gets: copying (share links and the like) and keeping the screen on while it's in front (a
  * dictation, a recipe). Without screen-wake-lock Chrome refuses navigator.wakeLock in the frame by permissions policy.
  */
+/** The longest app description kept from a manifest; the rest is cut. */
+export const DESCRIPTION_MAX = 300;
+
 /** appos.extension: 1 to 16 lowercase letters or digits, no dot. */
 export const EXTENSION_RE = /^[a-z0-9]{1,16}$/;
 
@@ -346,7 +351,7 @@ export function readManifest(wbn: Uint8Array): ManifestInfo {
   for (const path of manifestPaths(html, primary)) {
     const json = text(path);
     if (json === undefined) continue;
-    let m: { appos?: { did?: unknown; update?: unknown } & Record<string, unknown>; version?: unknown };
+    let m: { appos?: { did?: unknown; update?: unknown } & Record<string, unknown>; version?: unknown; description?: unknown };
     try {
       m = JSON.parse(json);
     } catch {
@@ -373,6 +378,8 @@ export function readManifest(wbn: Uint8Array): ManifestInfo {
       if (github) out.github = github;
     }
     if (m.version !== undefined) out.version = typeof m.version === "string" ? m.version : JSON.stringify(m.version);
+    const description = typeof m.description === "string" ? m.description.replace(/\s+/g, " ").trim().slice(0, DESCRIPTION_MAX) : "";
+    if (description) out.description = description;
     if (m.appos && typeof m.appos === "object" && "build" in m.appos) {
       const build = parseBuild(m.appos.build);
       if (build === undefined) out.buildError = "appos.build must be a whole number from 1 to 2147483647.";

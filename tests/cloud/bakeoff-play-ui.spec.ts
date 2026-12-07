@@ -12,7 +12,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { SIDE_FRAME, appFrame, clickApp, dropFile, signInToCloud } from "../e2e/helpers";
+import { SIDE_FRAME, appFrame, clickApp, dropFile, newFromStart, signInToCloud } from "../e2e/helpers";
 import { Cli, Shell } from "./client";
 
 const repoRoot = resolve(import.meta.dirname, "../..");
@@ -65,6 +65,7 @@ test("Play makes a finished run an app through a convert run, and appOS asks, th
   await dropFile(page, "bakeoff.swbn", bakeoff);
   await expect(page.getByText("Added Bakeoff")).toBeVisible();
   await clickApp(page, "Bakeoff");
+  await newFromStart(page, "Bakeoff");
   const app = appFrame(page);
   await app.getByRole("textbox", { name: "Prompt" }).fill("Build me a tic-tac-toe game where I can play against AI");
   await app.getByRole("button", { name: "Run" }).click();

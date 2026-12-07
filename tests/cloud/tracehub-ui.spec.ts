@@ -12,7 +12,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
-import { appFrame, clickApp, dropFile, signInToCloud } from "../e2e/helpers";
+import { appFrame, clickApp, dropFile, newFromStart, signInToCloud } from "../e2e/helpers";
 import { clientDoc, connect, uniq } from "./agent";
 import { Shell } from "./client";
 import { connect as connectGithub, setRepos } from "./github";
@@ -78,6 +78,7 @@ test("the CLI's uploads to a TraceHub file show as on tracehub.aui.dev, for peop
   await dropFile(page, "tracehub.swbn", bundle);
   await expect(page.getByText("Added TraceHub")).toBeVisible();
   await clickApp(page, "TraceHub");
+  await newFromStart(page, "TraceHub");
   // The host asks GitHub as this person once they let TraceHub use it: the page has appOS ask.
   const prompt = page.getByTestId("permission-prompt");
   await expect(prompt).toContainText("TraceHub wants to use your GitHub");

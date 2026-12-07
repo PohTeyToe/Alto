@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { appFrame, clickApp, dropFile, signInToCloud } from "../e2e/helpers";
+import { appFrame, clickApp, dropFile, newFromStart, signInToCloud } from "../e2e/helpers";
 import { Cli, Shell } from "./client";
 
 const repoRoot = resolve(import.meta.dirname, "../..");
@@ -40,6 +40,7 @@ test("a note from the page reaches an agent, and an agent's note shows on the pa
   await dropFile(page, "baseline.swbn", bundle);
   await expect(page.getByText("Added Baseline")).toBeVisible();
   await clickApp(page, "Baseline");
+  await newFromStart(page, "Baseline");
   const app = appFrame(page);
   await expect(app.getByText("No notes yet.")).toBeVisible();
   await expect(app.getByText(/^Agents reach this file with the appOS CLI: appos attach/)).toBeVisible();

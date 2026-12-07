@@ -9,8 +9,10 @@ and identity before storing a bundle, and a service worker at
 are in `src/lib/swbn/identity.ts` and the Docs app's "Signing and identity"
 page (`apps/docs/content/01-spec/02-signing.md`).
 
-There is no install step. Home shows apps (app-centric, Nov 20): opening
-one goes straight into its home file (`appos.home`), its last-used file, or
+There is no install step. Home shows apps (app-centric, Nov 20): opening a
+file-based app (`appos.extension`) shows its start page (`src/start`): New
+file, Open…, its recent files and all of them, its home file first. Any other
+app goes straight into its home file (`appos.home`), its last-used file, or
 a new one. Recent files on Home lists every LiveWorker on every host the shell is
 signed in to and the files on this device (`src/lib/files.ts`,
 `docs/backend.md` "Files"); App info lists an app's files and where each is

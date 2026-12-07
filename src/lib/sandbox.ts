@@ -14,9 +14,9 @@ import {
 import { parseLiveWorkerId } from "./live-workers/model";
 import { fileAppErrorReport } from "./error-filing";
 import { getLiveFile, liveFilesOf, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
-import { liveFileForLiveWorker, newFile, openHomeFile } from "./files";
+import { newFromDialog, openHomeFile } from "./files";
 import { listOwn, loadOwnFiles, ownAt, recentOwn } from "./app-files";
-import { canMakeOnHosts, classesOf, createFile, pickFiles } from "./picker";
+import { createFile, pickFiles } from "./picker";
 import { allFiles, closeOpenWebOf, filesChange, liveFileToOpen, mayListFiles } from "./files-app";
 import { requestOpenWeb } from "./open-web";
 import { requestInstall } from "./app-install";
@@ -113,12 +113,9 @@ async function cloudRequest(app: InstalledApp, liveFile: LiveFile | undefined, m
     case "appos:new-grain": {
       // appos.newLiveFile(): the shell's New dialog (host, folder, name) when the app has LiveWorkers and a host to
       // make one on; else a file on this device, as Home's New makes it. Opens in its own tab.
-      let made: LiveFile;
-      if (!current.remote && classesOf(current).length && (await canMakeOnHosts())) {
-        const id = await createFile(current);
-        if (!id) throw new CloudError("cancelled", "No file was made.");
-        made = (await getLiveFile(await liveFileForLiveWorker(current, id, "new")))!;
-      } else made = (await getLiveFile(await newFile(current)))!;
+      const id = await newFromDialog(current);
+      if (!id) throw new CloudError("cancelled", "No file was made.");
+      const made = (await getLiveFile(id))!;
       window.dispatchEvent(new CustomEvent(OPEN_LIVE_FILE, { detail: made.id }));
       // Not `id`: that names the request its reply answers.
       return { file: made.id, kind: made.kind };

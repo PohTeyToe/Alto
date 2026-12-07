@@ -199,6 +199,8 @@ export interface AppSpec {
   server?: { code: string; routes: string[] };
   /** More files in the bundle, as they are. */
   files?: { path: string; body: Uint8Array }[];
+  /** The manifest's description. */
+  description?: string;
 }
 
 /** A signed app bundle (.swbn) with a backend. */
@@ -206,6 +208,7 @@ export async function makeApp(spec: AppSpec): Promise<{ swbn: Uint8Array; did: s
   const did = spec.did ?? didKeyOf(spec.signer);
   const manifest = {
     name: spec.name ?? "Probe",
+    ...(spec.description ? { description: spec.description } : {}),
     version: spec.version,
     start_url: "/",
     appos: {

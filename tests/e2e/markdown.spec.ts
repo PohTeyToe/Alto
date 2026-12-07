@@ -5,7 +5,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { deflateRawSync } from "node:zlib";
-import { activeTab, appFrame, dropFile, goHome, homeIcon, clickApp, openApps, openRecentFiles, sideFrame } from "./helpers";
+import { activeTab, appFrame, dropFile, goHome, homeIcon, clickApp, newFromStart, openApps, openRecentFiles, sideFrame } from "./helpers";
 
 // The Markdown app (apps/markdown) and file links: /a/<DID>/<name>#d=<data>
 // opens a local file filled from the link, and reopens the same one.
@@ -87,6 +87,7 @@ test("New makes an empty document that opens in Edit", async ({ page }) => {
   await page.goto("/");
   await dropFile(page, "markdown.swbn", bundle);
   await clickApp(page, "Markdown");
+  await newFromStart(page, "Markdown");
   const frame = appFrame(page);
   await expect(frame.getByRole("textbox", { name: "Markdown" })).toBeVisible();
   await frame.getByRole("textbox", { name: "Markdown" }).fill("# First\n");

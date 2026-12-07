@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { activeTab, appFrame, dropFile, homeIcon, openApps } from "./helpers";
+import { activeTab, appFrame, dropFile, homeIcon, newFromStart, openApps } from "./helpers";
 
 // The Lightbox app (apps/lightbox): a scene source's screens as live frames,
 // and a pin that goes to the source with what the page's reporter said was
@@ -92,6 +92,7 @@ test("opens a source's scenes as live frames, and a pin goes to the source with 
   await dropFile(page, "lightbox.swbn", bundle);
   await openApps(page);
   await homeIcon(page, "Lightbox").click();
+  await newFromStart(page, "Lightbox");
   await expect(activeTab(page)).toContainText("Lightbox");
   const app = appFrame(page);
 
@@ -147,6 +148,7 @@ test("a trackpad pinch zooms at the pointer, two-finger scroll pans, and two fin
   await dropFile(page, "lightbox.swbn", bundle);
   await openApps(page);
   await homeIcon(page, "Lightbox").click();
+  await newFromStart(page, "Lightbox");
   const app = appFrame(page);
   await app.getByLabel("Source URL").fill(`${source}lightbox.json`);
   await app.getByRole("button", { name: "Open" }).click();

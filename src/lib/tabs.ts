@@ -78,6 +78,18 @@ export function reorderTabs(ids: string[]) {
   set({ ...state, ids: [...ids] });
 }
 
+/**
+ * Tab `from` becomes tab `to` in its place (an app's start page, the file picked there). When `to` is open already,
+ * `from` closes instead.
+ */
+export function replaceTab(from: string, to: string) {
+  if (!state.ids.includes(from)) return void openTab(to);
+  if (state.ids.includes(to)) return closeTab(from);
+  const used = { ...state.used, [to]: Date.now() };
+  delete used[from];
+  set({ ids: state.ids.map((t) => (t === from ? to : t)), used });
+}
+
 export function closeTab(id: string) {
   if (!state.ids.includes(id)) return;
   const used = { ...state.used };

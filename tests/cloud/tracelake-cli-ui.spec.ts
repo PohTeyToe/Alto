@@ -8,7 +8,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { appFrame, clickApp, dropFile, signInToCloud } from "../e2e/helpers";
+import { appFrame, clickApp, dropFile, newFromStart, signInToCloud } from "../e2e/helpers";
 import { post, uniq } from "./agent";
 import { Shell } from "./client";
 
@@ -63,6 +63,7 @@ test("the page's Import line signs the CLI in to that file alone after the owner
   await dropFile(page, "tracelake.swbn", bundle);
   await expect(page.getByText("Added Tracelake")).toBeVisible();
   await clickApp(page, "Tracelake");
+  await newFromStart(page, "Tracelake");
   const app = appFrame(page);
   // The empty file says how sessions get here: the line names the file by its address (a self-signed build has no
   // published CLI, so the line is the command alone).

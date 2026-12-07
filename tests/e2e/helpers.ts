@@ -178,6 +178,25 @@ export async function installByDrop(page: Page, path = TODO_WBN, appName = "Todo
   await expect(homeIcon(page, appName)).toBeVisible();
 }
 
+/** A file-based app's start page (src/start): what opening the app from Apps shows while none of its files is open. */
+export const startPage = (page: Page, appName: string) => page.getByRole("region", { name: appName, exact: true });
+/**
+ * New file on a file-based app's start page: with a host to make it on, the shell's New dialog, then Create (at the
+ * top of the default host); else a file on this device. The new file opens in the start page's tab.
+ */
+export async function newFromStart(page: Page, appName: string) {
+  await startPage(page, appName).getByRole("button", { name: "New file" }).click();
+  const dialog = page.getByRole("dialog", { name: `New ${appName} file` });
+  await expect(dialog.or(page.locator(ACTIVE_FRAME))).toBeVisible();
+  if (await dialog.isVisible()) await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page).toHaveURL(/\/apps\/(?!start-)[\w-]+$/);
+}
+/** Opens the first of All files on a file-based app's start page, in the start page's tab. */
+export async function openFromStart(page: Page, appName: string) {
+  await startPage(page, appName).getByRole("list", { name: "All files" }).getByRole("button").first().click();
+  await expect(page).toHaveURL(/\/apps\/(?!start-)[\w-]+$/);
+}
+
 /** Opens an installed app from Apps on Home. */
 export async function openApp(page: Page, appName = "Todo") {
   await (await openApps(page)).getByRole("button", { name: appName, exact: true }).click();

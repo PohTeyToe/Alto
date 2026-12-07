@@ -94,6 +94,15 @@ export function raiseWindow(id: string) {
   set({ ...state, windows: { ...state.windows, [id]: { ...w, order: top + 1 } } });
 }
 
+/** Window `from` is window `to` now, where it was (a start page became a file); `to` keeps its own when it has one. */
+export function moveWindow(from: string, to: string) {
+  const w = state.windows[from];
+  if (!w || state.windows[to]) return;
+  const windows = { ...state.windows, [to]: w };
+  delete windows[from];
+  set({ ...state, windows });
+}
+
 /** Forgets windows whose tabs closed (Home stays). */
 export function pruneWindows(open: string[]) {
   const keep = new Set([HOME_ID, ...open]);

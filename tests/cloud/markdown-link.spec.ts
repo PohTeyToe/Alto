@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { appFrame, dropFile, homeIcon, openApps } from "../e2e/helpers";
+import { appFrame, dropFile, homeIcon, newFromStart, openApps } from "../e2e/helpers";
 import { DASHBOARD } from "./apps";
 
 const repo = resolve(import.meta.dirname, "../..");
@@ -42,6 +42,7 @@ test("Copy link shares the document live; a second browser opens it and edits sy
   const owner = await ownerCtx.newPage();
   await withMarkdown(owner);
   await homeIcon(owner, "Markdown").click();
+  await newFromStart(owner, "Markdown");
   const a = appFrame(owner);
   const editorA = a.getByRole("textbox", { name: "Markdown" });
   await editorA.fill("# Proposal\n\nFirst draft.");

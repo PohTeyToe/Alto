@@ -9,7 +9,7 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { appsSheet, dropFile, hostAccountRow, hostMetadata, openApps, openRecentFiles, signInToCloud, startHostSignIn } from "../e2e/helpers";
+import { appsSheet, dropFile, hostAccountRow, hostMetadata, newFromStart, openApps, openFromStart, openRecentFiles, signInToCloud, startHostSignIn } from "../e2e/helpers";
 import { DASHBOARD, makeApp, newSigner, probePage } from "./apps";
 
 const TOKEN = "h".repeat(43);
@@ -326,11 +326,12 @@ test("the shell's picker: this app's files on every host; the app gets only the 
 
   // Several (appos.multiple): a workspace, on Home instead of its files.
   reply = askPicker(page, true);
-  // Each file by its name on Home ("Notes 2" once opened here); picks on one host stay while another shows.
+  // Each file by its name (one picked before is named as the dialog showed it, never numbered); picks on one host stay
+  // while another shows.
   await toHost(picker, "home.test");
   await picker.getByRole("checkbox", { name: "Notes on home.test", exact: true }).check();
   await toHost(picker, "work.test");
-  await picker.getByRole("checkbox", { name: /^Notes \d+ on work\.test$/ }).check();
+  await picker.getByRole("checkbox", { name: "Notes on work.test", exact: true }).check();
   await picker.getByRole("button", { name: /^Open/ }).click();
   const ws = (await reply) as { ids: string[]; workspace: string };
   expect(ws.ids).toEqual(["home.test-Probe-h1", "work.test-Probe-w1"]);
@@ -399,6 +400,8 @@ test("the shell's New: a folder or a new one, by keyboard too; the next dialog s
   ).folder;
   await install(page, notes.name, {}, notes);
   await (await openApps(page)).getByRole("button", { name: "Notes", exact: true }).click();
+  // A file-based app: its start page lists the file on mini.test.
+  await openFromStart(page, "Notes");
   await expect(page.locator(".app-pane.active iframe.app-frame")).toBeVisible();
   await expect.poll(() => page.frames().some((f) => /\.localhost:\d+/.test(f.url()))).toBe(true);
 
@@ -483,6 +486,8 @@ test("the shell's New warns before an app that wants a server makes a file on a 
   await addHost(page, "https://box.test");
   await install(page, repos.name, {}, repos);
   await (await openApps(page)).getByRole("button", { name: "Repos", exact: true }).click();
+  // A file-based app with no files yet: New file on its start page.
+  await newFromStart(page, "Repos");
   await expect(page.locator(".app-pane.active iframe.app-frame")).toBeVisible();
   await expect.poll(() => page.frames().some((f) => /\.localhost:\d+/.test(f.url()))).toBe(true);
 
@@ -555,10 +560,11 @@ interface Listed {
   address: string;
 }
 
-/** Opens an app from Apps and waits for its frame. */
-async function openApp(page: Page, name: string) {
+/** Opens an app from Apps (a file-based one on the first of its files, from its start page) and waits for its frame. */
+async function openApp(page: Page, name: string, fileBased = false) {
   await page.goto("/");
   await (await openApps(page)).getByRole("button", { name, exact: true }).click();
+  if (fileBased) await openFromStart(page, name);
   await expect(page.locator(".app-pane.active:not(.side) iframe.app-frame")).toBeVisible();
   await expect.poll(() => page.frames().some((f) => /\.localhost:\d+/.test(f.url()))).toBe(true);
 }
@@ -592,7 +598,7 @@ test("appos.files.list(), recent() and open(address): only the app's own files t
   expect(theirs).toEqual([{ name: "Other", folder: "", host: "This device", openedAt: expect.any(Number), shared: false, address: expect.stringMatching(/^appos:file:/) }]);
 
   // Notes: its two files on home.test (no addresses there: stand-ins), never Other's; no ids, no data.
-  await openApp(page, "Notes");
+  await openApp(page, "Notes", true);
   const listed = await askShell(page, "appos:files-list");
   const mine = listed.files as Listed[];
   expect(mine.map((f) => [f.name, f.host, f.folder])).toEqual([

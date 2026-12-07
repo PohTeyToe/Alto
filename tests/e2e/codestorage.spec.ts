@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { activeTab, appFrame, clickApp, dropFile, homeIcon, openApps, sideFrame, sideBar } from "./helpers";
+import { activeTab, appFrame, clickApp, dropFile, homeIcon, newFromStart, openApps, sideFrame, sideBar } from "./helpers";
 
 // CodeStorage (apps/codestorage): each file is a git repository. A repository
 // starts empty, takes files and commits, shows its files with the README
@@ -38,6 +38,8 @@ test("a repository: README, upload, commits with diffs, and a bundle git clones"
   await openApps(page);
   await expect(homeIcon(page, "CodeStorage")).toBeVisible();
   await clickApp(page, "CodeStorage");
+  // A file-based app: its start page, then New file.
+  await newFromStart(page, "CodeStorage");
   const app = appFrame(page);
   await expect(app.getByRole("heading", { name: "New repository is empty" })).toBeVisible();
 
@@ -104,6 +106,8 @@ test("New makes another repository; Repositories opens it again", async ({ page 
   await page.goto("/");
   await dropFile(page, "codestorage.swbn", bundle);
   await clickApp(page, "CodeStorage");
+  // A file-based app: its start page, then New file.
+  await newFromStart(page, "CodeStorage");
   const app = appFrame(page);
   await expect(app.getByRole("heading", { name: "New repository is empty" })).toBeVisible();
   await app.getByRole("button", { name: "Repositories" }).click();

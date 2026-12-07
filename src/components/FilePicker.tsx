@@ -221,17 +221,18 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
     else ref.current?.focus();
   }, [mode]);
 
-  const answer = (ids: string[] | null, named?: string) => {
+  const answer = (ids: string[] | null, named?: string, made = false) => {
     if (answered.current) return;
     answered.current = true;
-    answerPick(pick.id, ids, app, named);
+    answerPick(pick.id, ids, app, named, made);
   };
   const remember = (at = place) => {
     if (app && at) rememberPlace(app.bundleId, { host: at.host, folder: keepsFolders(at.host) ? at.folder : "" });
   };
   const open = (ids: string[]) => {
     remember();
-    answer(ids);
+    // One file: its name as shown here, for its tab.
+    answer(ids, ids.length === 1 ? titleOf(ids[0]) : undefined);
   };
   const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
 
@@ -245,7 +246,7 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
       const named = name.trim() || app.name;
       const id = await newOnHost(app, at.host, kind, { name: named, ...(folder ? { folder } : {}) });
       remember(at);
-      answer([id], keepsNames ? named : undefined);
+      answer([id], keepsNames ? named : undefined, true);
     } catch (e) {
       setError(why(e));
       setBusy(false);

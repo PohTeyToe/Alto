@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { activeTab, appFrame, clickApp, dropFile, sideBar, sideFrame, signInToCloud } from "../e2e/helpers";
+import { activeTab, appFrame, clickApp, dropFile, newFromStart, sideBar, sideFrame, signInToCloud } from "../e2e/helpers";
 import { DASHBOARD } from "./apps";
 
 const repoRoot = resolve(import.meta.dirname, "../..");
@@ -63,6 +63,7 @@ test("on the server: commit in the browser, make it clonable, a token; stock git
   await dropFile(page, "codestorage.swbn", bundle);
   await expect(page.getByText("Added CodeStorage")).toBeVisible();
   await clickApp(page, "CodeStorage");
+  await newFromStart(page, "CodeStorage");
   const app = appFrame(page);
   await expect(app.getByRole("heading", { name: "New repository is empty" })).toBeVisible();
   // On the server: no "only on this device" notice.
@@ -127,6 +128,7 @@ test("a repository from before, on this device, moves to the server with its his
   await page.goto("/");
   await dropFile(page, "codestorage.swbn", bundle);
   await clickApp(page, "CodeStorage");
+  await newFromStart(page, "CodeStorage");
   let app = appFrame(page);
   await expect(app.getByRole("heading", { name: "New repository is empty" })).toBeVisible();
   await rename(app, page, "Notebook");
@@ -178,6 +180,7 @@ test("Repositories: yours, and the ones opened lately, from appOS (appos.files.l
   await dropFile(page, "codestorage.swbn", bundle);
   await expect(page.getByText("Added CodeStorage")).toBeVisible();
   await clickApp(page, "CodeStorage");
+  await newFromStart(page, "CodeStorage");
   const app = appFrame(page);
   await expect(app.getByRole("heading", { name: "New repository is empty" })).toBeVisible();
   await rename(app, page, "Engine");
@@ -229,6 +232,7 @@ test("a repository made through New keeps the name typed there", { tag: "@e2e" }
   await dropFile(page, "codestorage.swbn", bundle);
   await expect(page.getByText("Added CodeStorage")).toBeVisible();
   await clickApp(page, "CodeStorage");
+  await newFromStart(page, "CodeStorage");
   const app = appFrame(page);
   await expect(app.getByRole("heading", { name: "New repository is empty" })).toBeVisible();
   await rename(app, page, "Engine");

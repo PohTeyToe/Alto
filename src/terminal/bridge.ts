@@ -158,8 +158,19 @@ export const STORE_ID = "store";
 
 export const isStoreId = (id: string) => id === STORE_ID;
 
-/** Built-in apps' tabs (terminals, browsers, the App Store): shell UI, not live files. */
-export const isBuiltinId = (id: string) => isTerminalId(id) || isBrowserId(id) || isStoreId(id);
+/** A file-based app's start page (src/start): the shell's tab for an app opened without a file, until a file is picked. */
+export const START_PREFIX = "start-";
+
+export const isStartId = (id: string) => id.startsWith(START_PREFIX);
+
+/** The start page tab of the app with id `appId`. */
+export const startId = (appId: string) => `${START_PREFIX}${appId}`;
+
+/** The app a start page tab is of. */
+export const startAppId = (id: string) => id.slice(START_PREFIX.length);
+
+/** Built-in tabs (terminals, browsers, the App Store, start pages): shell UI, not live files. */
+export const isBuiltinId = (id: string) => isTerminalId(id) || isBrowserId(id) || isStoreId(id) || isStartId(id);
 
 const randomHex = () => [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, "0")).join("");
 

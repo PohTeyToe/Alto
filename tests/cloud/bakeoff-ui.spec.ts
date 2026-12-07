@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { appFrame, clickApp, dropFile, signInToCloud } from "../e2e/helpers";
+import { appFrame, clickApp, dropFile, newFromStart, signInToCloud } from "../e2e/helpers";
 
 const repoRoot = resolve(import.meta.dirname, "../..");
 const uniq = () => Math.random().toString(36).slice(2, 10);
@@ -34,6 +34,7 @@ test("a run's page is in appOS's URL: a reload lands on it, and back and forward
   await dropFile(page, "bakeoff.swbn", bundle);
   await expect(page.getByText("Added Bakeoff")).toBeVisible();
   await clickApp(page, "Bakeoff");
+  await newFromStart(page, "Bakeoff");
   const app = appFrame(page);
 
   // The app's root is the file's own URL.

@@ -106,6 +106,22 @@ export function recentOwn(own: readonly Own[], limit: unknown = RECENT_LIMIT.def
     .map((o) => o.entry);
 }
 
+/** How many files an app's start page lists under Recent. */
+export const START_RECENT = 8;
+
+/**
+ * An app's start page (src/start): Recent, the files opened on this device, newest first, at most START_RECENT; and
+ * All files, by name. In each, a home file (appos.home) comes first.
+ */
+export function startLists(own: readonly Own[]): { recent: Own[]; all: Own[] } {
+  const at = new Map(own.map((o) => [o.entry.address, o]));
+  const homeFirst = (entries: AppFile[]) => {
+    const list = entries.map((e) => at.get(e.address)!);
+    return [...list.filter((o) => o.file.home), ...list.filter((o) => !o.file.home)];
+  };
+  return { recent: homeFirst(recentOwn(own, START_RECENT)), all: homeFirst(listOwn(own)) };
+}
+
 /** appos.files.open(address): the app's own file there, or undefined (another app's, one they can't reach, nothing). */
 export function ownAt(own: readonly Own[], address: unknown): HomeFile | undefined {
   return typeof address === "string" ? own.find((o) => o.entry.address === address)?.file : undefined;

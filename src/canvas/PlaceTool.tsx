@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { AppIcon } from "../components/AppIcon";
 import { getApp } from "../lib/apps";
 import { getLiveFile, liveFileTitle } from "../lib/live-files";
-import { isBrowserId, isStoreId, isTerminalId } from "../terminal/bridge";
+import { isBrowserId, isStartId, isStoreId, isTerminalId, startAppId } from "../terminal/bridge";
 import type { Camera, Rect } from "./geometry";
 
 // Placing a new window: the app picked in the launcher (or the App Store)
@@ -39,7 +39,8 @@ function useLabel(id: string): Label {
     let live = true;
     void (async () => {
       const g = await getLiveFile(id);
-      const app = await getApp(g?.app ?? id);
+      // A start page is its app's (src/start).
+      const app = await getApp(g?.app ?? (isStartId(id) ? startAppId(id) : id));
       if (!live || !app) return;
       setLabel({ name: g ? liveFileTitle(g, app) : app.name, icon: app.icon, appKey: app.key });
     })().catch(() => {});

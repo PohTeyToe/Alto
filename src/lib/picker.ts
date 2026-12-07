@@ -25,8 +25,11 @@ export interface PickRequest {
   multiple: boolean;
   /** One of the app's LiveWorker classes: the sheet lists and makes only files of it. */
   kind?: string;
-  /** The ids picked or made, the app they are of (the one the Files app's New picked), and the name New gave it. */
-  resolve: (ids: string[] | null, app?: InstalledApp, name?: string) => void;
+  /**
+   * The ids picked or made, the app they are of (the one the Files app's New picked), the name New gave it or the one
+   * picked file's name as the dialog showed it, and whether New made it.
+   */
+  resolve: (ids: string[] | null, app?: InstalledApp, name?: string, made?: boolean) => void;
 }
 
 let current: PickRequest | undefined;
@@ -41,20 +44,14 @@ export function onPicks(fn: () => void): () => void {
   return () => listeners.delete(fn);
 }
 
-/** Shows the dialog; the LiveWorker ids the user picked or made, or null when they cancelled. */
-export async function requestPick(
-  app: InstalledApp | undefined,
-  opts: { multiple?: boolean; kind?: string; mode?: "open" | "new"; at?: { host: string; folder: string } } = {},
-): Promise<string[] | null> {
-  return (await ask(app, opts))?.ids ?? null;
-}
-
+/** Shows the dialog: the LiveWorker ids the user picked or made, the app they are of and the name, or null when they cancelled. */
 function ask(
   app: InstalledApp | undefined,
   { multiple = false, kind, mode = "open", at }: { multiple?: boolean; kind?: string; mode?: "open" | "new"; at?: { host: string; folder: string } },
-): Promise<{ ids: string[]; app?: InstalledApp; name?: string } | null> {
+): Promise<{ ids: string[]; app?: InstalledApp; name?: string; made?: true } | null> {
   return new Promise((resolve) => {
-    const done = (ids: string[] | null, of?: InstalledApp, name?: string) => resolve(ids ? { ids, ...(of ? { app: of } : {}), ...(name ? { name } : {}) } : null);
+    const done = (ids: string[] | null, of?: InstalledApp, name?: string, made?: boolean) =>
+      resolve(ids ? { ids, ...(of ? { app: of } : {}), ...(name ? { name } : {}), ...(made ? { made: true as const } : {}) } : null);
     queue.push({ id: ++seq, mode, ...(app ? { app } : {}), ...(at ? { at } : {}), multiple: multiple && app?.multiple === true, ...(kind ? { kind } : {}), resolve: done });
     if (!current) next();
   });
@@ -65,10 +62,10 @@ function next() {
   changed();
 }
 
-/** The picker's answer (FilePicker calls it once), with the app the files are of. */
-export function answerPick(id: number, ids: string[] | null, app?: InstalledApp, name?: string) {
+/** The picker's answer (FilePicker calls it once), with the app the files are of; `made`: New made the file. */
+export function answerPick(id: number, ids: string[] | null, app?: InstalledApp, name?: string, made?: boolean) {
   if (current?.id !== id) return;
-  current.resolve(ids && ids.length ? ids : null, app, name);
+  current.resolve(ids && ids.length ? ids : null, app, name, made);
   next();
 }
 
@@ -224,10 +221,12 @@ export async function createFile(app: InstalledApp, { kind }: { kind?: string } 
  */
 export async function pickFiles(app: InstalledApp, { multiple = false, kind }: { multiple?: boolean; kind?: string } = {}): Promise<{ ids: string[]; workspace?: string } | null> {
   checkKind(app, kind);
-  const ids = await requestPick(app, { multiple, kind });
-  if (!ids) return null;
+  const picked = await ask(app, { multiple, kind });
+  if (!picked) return null;
+  const { ids } = picked;
   if (ids.length === 1) {
-    if (!(await findLiveWorkerLiveFile(app.id, ids[0]))) await createLiveFile(app, { kind: "cloud", actor: ids[0], from: "new" });
+    // Named as the dialog showed it or New named it; only a file New made is numbered when it has no name of its own.
+    if (!(await findLiveWorkerLiveFile(app.id, ids[0]))) await createLiveFile(app, { kind: "cloud", actor: ids[0], from: picked.made ? "new" : "home", ...titled(app, picked.name) });
     return { ids };
   }
   return { ids, workspace: (await saveWorkspace(app, ids)).id };

@@ -16,8 +16,9 @@ import { can } from "../lib/wm";
 import { updateApp } from "../lib/apps";
 import { appForOpen } from "../lib/updates";
 import { getLiveFile, liveFileTitle, listLiveFiles, onLiveFilesChanged, updateLiveFile, type LiveFile } from "../lib/live-files";
-import { isBrowserId, isBuiltinId, isStoreId, isTerminalId } from "../terminal/bridge";
+import { isBrowserId, isBuiltinId, isStartId, isStoreId, isTerminalId } from "../terminal/bridge";
 import { StorePane } from "../store/StorePane";
+import { StartPane } from "../start/StartPane";
 import { grantsOf, onPermissionsChanged } from "../lib/permissions";
 import { BASE_FRAME_ALLOW, frameAllow } from "../lib/swbn/manifest";
 import { TerminalPane } from "../terminal/TerminalPane";
@@ -121,7 +122,7 @@ function SideWindow({ id }: { id: string }) {
   );
 }
 
-/** One open tab's content: an app's frame, or a built-in terminal, browser or the App Store.
+/** One open tab's content: an app's frame, or a built-in terminal, browser, the App Store or an app's start page.
  * `windowed`: shown as a canvas window (src/canvas), always visible. `side`: shown
  * in the side window (src/lib/windows.ts), beside the active tab. */
 export function TabPane({ id, active, windowed, side }: { id: string; active: boolean; windowed?: boolean; side?: boolean }) {
@@ -131,6 +132,8 @@ export function TabPane({ id, active, windowed, side }: { id: string; active: bo
     <BrowserPane id={id} active={active} windowed={windowed} side={side} />
   ) : isStoreId(id) ? (
     <StorePane id={id} active={active} windowed={windowed} side={side} />
+  ) : isStartId(id) ? (
+    <StartPane id={id} active={active} windowed={windowed} side={side} />
   ) : (
     <AppPane id={id} active={active} windowed={windowed} side={side} />
   );

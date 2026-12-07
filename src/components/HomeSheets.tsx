@@ -101,7 +101,7 @@ export interface AppsItem {
 
 /**
  * Home's apps (decision 26): every app here, the built-ins and the App
- * Store. Opening one goes straight into it (src/lib/files.ts, openApp).
+ * Store. Opening one goes into it, or to its start page for a file-based app (src/lib/files.ts, openApp).
  */
 export function AppGrid({ items, label = "Apps", className = "" }: { items: AppsItem[]; label?: string; className?: string }) {
   // A long press on a phone opens an app's menu, like a right-click; the click that ends it opens nothing.

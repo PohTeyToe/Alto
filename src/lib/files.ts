@@ -2,9 +2,11 @@
 // every host the shell is signed in to, and the files on this device
 // (live files). Home shows apps (app-centric, decision 26); the files are in each
 // app's App info, in Recent files on Home, and in the Files app. A file opens
-// its app bound to it. An app opened without a file follows the home rule:
-// an app with appos.home opens its home file on the default host, made on
-// first open; others open their last-used file (or workspace), or a new one.
+// its app bound to it. A file-based app (appos.extension) opened without a file
+// opens on its start page (src/start), where the person picks or makes one.
+// Any other app follows the home rule: an app with appos.home opens its home
+// file on the default host, made on first open; others open their last-used
+// file (or workspace), or a new one.
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry, type AppRef, type HostFile } from "./live-workers/hosts";
 import { fetchBundle, getApp, installBundle, listApps, type AppSummary, type InstalledApp } from "./apps";
@@ -14,6 +16,9 @@ import { createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWork
 import { isSigned, parseSignedBundle } from "./swbn/integrity";
 import { appManifest, installHosted, servedFrom } from "./hosted";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
+import { canMakeOnHosts, classesOf, createFile } from "./picker";
+import { getTabs } from "./tabs";
+import { startId } from "../terminal/bridge";
 
 /** Where a file lives, for Home: "device", "cloud" or a host's name. */
 export type FileHost = string;
@@ -331,14 +336,26 @@ function firstClass(app: InstalledApp): string | undefined {
 }
 
 /**
- * What opening an app (from Home, or an install link) does: its home file
- * (appos.home), else its last-used file or workspace, else a new one. No
- * sheet in between: an app that handles several files shows its own view or
- * asks with appos.files.open().
+ * Where opening a file-based app goes (01-spec/01-app-files.md, "Apps and files"): its tab when one is open, its start
+ * page's or else its file's used last; else its start page, a new tab. `tabs`: the open tabs' ids.
+ */
+export function fileAppTab(appId: string, liveFiles: readonly LiveFile[], tabs: readonly string[]): string {
+  const start = startId(appId);
+  if (tabs.includes(start)) return start;
+  const open = liveFiles.filter((g) => g.app === appId && tabs.includes(g.id));
+  const last = open.sort((a, b) => (b.openedAt ?? b.createdAt) - (a.openedAt ?? a.createdAt))[0];
+  return last?.id ?? start;
+}
+
+/**
+ * What opening an app (from Home, Apps, the canvas launcher, the App Store or an install link) does: the tab id to go
+ * to. A file-based app (appos.extension) goes to its open tab, else its start page (src/start), where the person picks
+ * or makes a file. Any other app opens its home file (appos.home), else its last-used file or workspace, else a new one.
  */
 export async function openApp(appId: string): Promise<string> {
   const app = await getApp(appId);
   if (!app) throw new Error("That app is gone.");
+  if (app.extension) return fileAppTab(app.id, await liveFilesOf(app.id), getTabs());
   const b = backendApp(app);
   const liveWorkers = app.remote ? [] : await listLiveWorkers(b);
   if (app.home) {
@@ -367,6 +384,17 @@ export async function newFile(app: InstalledApp): Promise<string> {
     if (e instanceof CloudError && (e.code === "signed-out" || e.code === "unavailable")) return (await newLiveFile(app)).id;
     throw e;
   }
+}
+
+/**
+ * New as the shell offers it (appos.newLiveFile(), an app's start page): the New dialog (host, folder, name) when the
+ * app has LiveWorkers and a host to make one on, else a file on this device. The live file id, or null when the
+ * person cancelled.
+ */
+export async function newFromDialog(app: InstalledApp): Promise<string | null> {
+  if (app.remote || !classesOf(app).length || !(await canMakeOnHosts())) return newFile(app);
+  const id = await createFile(app);
+  return id ? liveFileForLiveWorker(app, id, "new") : null;
 }
 
 // --- The Files app (01-spec/01-app-files.md, "The Files app")

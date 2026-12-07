@@ -199,7 +199,7 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
     navigate(`/apps/${liveFileId}`);
   };
 
-  /** An app opened without a file: the home rule, else its last-used file, or a new one. */
+  /** An app opened without a file: a file-based app's open tab or start page; any other's home file, else its last-used file, or a new one. */
   const launch = (appId: string) => openApp(appId).then(go, fail);
 
   // appOS's menu: Open by URL.
@@ -264,7 +264,8 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
     const kind = deleteKind(f);
     if (kind === "remove") return void runDelete(f)();
     if (!(await signedInTo(f.host))) return setRowError({ key: f.key, message: `Sign in to ${hostLabel(f.host)} to delete.` });
-    const home = f.home ? ` ${f.app.name} makes a new one the next time it opens.` : "";
+    // A file-based app's next New on that host makes it again; any other app makes it as it opens.
+    const home = f.home ? (f.app.extension ? ` The next ${f.app.name} file you make there is its home file.` : ` ${f.app.name} makes a new one the next time it opens.`) : "";
     const text = f.workspace
       ? `Only the workspace goes. Its ${f.workspace.length} files stay on their hosts.`
       : kind === "trash"

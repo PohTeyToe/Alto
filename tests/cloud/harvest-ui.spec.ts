@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { appFrame, clickApp, dropFile, signInToCloud } from "../e2e/helpers";
+import { appFrame, clickApp, dropFile, newFromStart, signInToCloud } from "../e2e/helpers";
 import { Cli, Shell } from "./client";
 
 const repoRoot = resolve(import.meta.dirname, "../..");
@@ -36,6 +36,7 @@ test("Park and Kill ask for a reason first and show it under the item", { tag: "
   await dropFile(page, "harvest.swbn", bundle);
   await expect(page.getByText("Added Harvest")).toBeVisible();
   await clickApp(page, "Harvest");
+  await newFromStart(page, "Harvest");
   const app = appFrame(page);
   await expect(app.getByText("Nothing new.")).toBeVisible();
 

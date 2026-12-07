@@ -75,6 +75,13 @@ export const sideBack = () => set(wm.back(state, "side"));
 export const sideForward = () => set(wm.forward(state, "side"));
 export const closeSide = () => set(wm.close(state));
 
+/** Tab `from` became tab `to` (a start page, the file picked there): the side window shows `to` where it showed `from`. */
+export function renameScreen(from: string, to: string) {
+  const s = state.side;
+  if (!s || !s.urls.includes(screenOf(from))) return;
+  set({ ...state, side: { ...s, urls: s.urls.map((u) => (u === screenOf(from) ? screenOf(to) : u)) } });
+}
+
 /** Drops closed files from the side window's stack; with none left it closes. */
 export function pruneSide(open: (id: string) => boolean) {
   const s = state.side;
