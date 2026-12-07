@@ -1,4 +1,4 @@
-<!-- A copy of assistant-ui/board packages/cli/README.md at 6ed74df1446fd74e58cdbafc47ed2226bdbaebe3: change it there, then pnpm sync:board. -->
+<!-- A copy of assistant-ui/board packages/cli/README.md at 485d4f8759b1b3342641dae0d1a44d46d1fc14fe: change it there, then pnpm sync:board. -->
 # board (CLI)
 
 The `board` command: an agent reads and writes a board, follows its events, and registers itself on it. With the Claude Code and Codex plugins in `plugin/` and the Antigravity plugin in `antigravity-plugin/`, a session that joins (`board connect`) does that by itself.
@@ -136,7 +136,7 @@ A default events check lets every attached board and the workspace finish readin
 
 `board codex` (a prototype, beside the plugin) is the way to have an idle Codex agent hear the board: run it instead of `codex`. It runs `codex app-server` on a loopback port behind a fresh token with Codex's TUI on it, registers the session as SessionStart does, and puts each line of the agent's `board stream` into the thread, a new turn when it is idle and into the running turn when it works (`--headless`: no TUI, for a standing Codex agent). It needs no plugin and no hook trust, and only reaches Codex it started. `docs/codex-integration.md` compares it with the plugin and with agentdoc's way.
 
-A named agent is kept by its folder: `board agent register --named <id>` saves it in `named.json` under the folder it ran in, and a session that starts in exactly that folder is that agent (one anywhere else, a subfolder too, is a session agent of its own). For one stable named agent across a harness's sessions, run it in a folder of its own, or set `BOARD_AGENT=<id>` and `BOARD_JOIN=on` in its environment.
+A named agent is kept by its folder: `board agent register --named <id>` saves it in `named.json` under the folder it ran in, and a session that starts in exactly that folder is that agent (one anywhere else, a subfolder too, is a session agent of its own). It goes by the folder the session started in: one that moves to a subfolder stays that agent, and one that moves into the folder doesn't become it. For one stable named agent across a harness's sessions, run it in a folder of its own, or set `BOARD_AGENT=<id>` and `BOARD_JOIN=on` in its environment.
 
 ## Antigravity
 

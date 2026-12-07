@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/antigravity-wake.ts at 6ed74df1446fd74e58cdbafc47ed2226bdbaebe3: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/antigravity-wake.ts at 485d4f8759b1b3342641dae0d1a44d46d1fc14fe: change it there, then pnpm sync:board.
 /**
  * The board's events in an Antigravity conversation (AUI-668), and Antigravity started on the board.
  *
@@ -137,7 +137,7 @@ export async function runListen(options: ListenOptions): Promise<number> {
   // On the board by itself once, and its reason is gone (join.ts, AUI-767): as its hooks, it follows nothing.
   const joined = () => !!joinedOf(session, env, cwd);
   if (!joined()) {
-    options.out(`${LISTEN_COMMAND}: this conversation isn't on the board: it joined by itself, and that reason is gone. board connect joins it.`);
+    options.out(`${LISTEN_COMMAND}: this conversation is off the board: its join has ended, so there is nothing to follow. Only its owner puts it back on (they can run board connect).`);
     return 0;
   }
 

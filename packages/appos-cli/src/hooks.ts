@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/hooks.ts at 6ed74df1446fd74e58cdbafc47ed2226bdbaebe3: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/hooks.ts at 485d4f8759b1b3342641dae0d1a44d46d1fc14fe: change it there, then pnpm sync:board.
 /**
  * `board hook <Event>`: what the Claude Code, Codex and Antigravity plugins' hooks call, with the hook's JSON on stdin. One call per
  * hook. A hook never fails its harness: every error is swallowed and the exit code is 0, with two deliberate exceptions:
@@ -64,7 +64,7 @@ import { antigravityHearing, antigravityOutput, boardHookOf, type AgyHookInput }
 import { agentMeta, agentTranscript, waitingOn } from "./background.ts";
 import { configDir, dropSessionState, position, saveCwdSession, saveSessionState, sessionState, type SessionState } from "./config.ts";
 import { connectStart, joinListening, joinReminder } from "./connect.ts";
-import { autoJoin, dropPlugin, joinSkill, joinedOf, markJoined, namedByEnv, namedFor, pluginMonitor, pluginOf, pruneMarks, saveNamed, savePlugin } from "./join.ts";
+import { autoJoin, dropPlugin, joinSkill, joinedOf, markJoined, namedByEnv, namedFor, pluginMonitor, pluginOf, pruneMarks, saveNamed, savePlugin, startedIn } from "./join.ts";
 import { appos } from "./edition.ts";
 import { envHarness, envSession } from "./identity.ts";
 import { INBOX_LANE, inboxClient } from "./inbox.ts";
@@ -575,7 +575,9 @@ export async function registerOn(client: BoardClient, args: { harness: Harness; 
  * `start`: how that is said from what the boards served (startOf, unless `board connect` says it its own way).
  */
 export async function register(session: string, state: HookState | undefined, boards: Attached[], cwd: string, harness: Harness, options: { wake?: Wake; env?: NodeJS.ProcessEnv; start?: (served: (Served | undefined)[]) => string }, late = false): Promise<string | undefined> {
-  const named = state?.kind === "named" ? { id: state.agent, name: state.name, bosun: state.bosun } : namedByEnv(options.env) ?? namedFor(cwd);
+  // A standing agent's folder is the one the session started in (join.ts startedIn), wherever it is now.
+  const started = startedIn(session, cwd);
+  const named = state?.kind === "named" ? { id: state.agent, name: state.name, bosun: state.bosun } : namedByEnv(options.env) ?? namedFor(started);
   const id = named?.id ?? session;
   // A new session agent's name and look (AUI-447): picked once, apart from its owner's other agents, and kept in its
   // state so every board has the same. A named agent keeps its name, and each board gives it the look its id gives.
@@ -614,7 +616,7 @@ export async function register(session: string, state: HookState | undefined, bo
   saveCwdSession(cwd, session);
   // A session on a board has joined (join.ts, AUI-489): its hooks act for it from now on, at its resumes too, by
   // itself while its reason holds, or for good when it joined by choice (`board connect`, `board codex`; AUI-767).
-  markJoined(session, autoJoin(options.env ?? process.env, cwd) ?? "choice");
+  markJoined(session, autoJoin(options.env ?? process.env, started) ?? "choice");
   // Its start: the guide once and the session on each board, as the boards serve it, or the CLI's own copy of the guide.
   return (options.start ?? startOf)(registered.map((r) => r.served));
 }
@@ -849,9 +851,10 @@ export async function pluginHook(event: string, input: HookInput, options: HookO
   // A compaction keeps what the session's start noted (the session still runs what it loaded then), or notes nothing.
   if (event === "SessionStart" && input.source !== "compact") {
     const monitor = root ? pluginMonitor(root) : undefined;
-    loaded = { at: Date.now(), harness, ...(monitor && { monitor }) };
+    const cwd = input.cwd ?? process.cwd();
+    loaded = { at: Date.now(), harness, ...(monitor && { monitor }), cwd };
     try {
-      savePlugin(session, { harness, ...(monitor && { monitor }) });
+      savePlugin(session, { harness, ...(monitor && { monitor }), cwd });
     } catch {}
   }
   const joined = joinedOf(session, env, input.cwd ?? process.cwd());

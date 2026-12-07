@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/join.ts at 6ed74df1446fd74e58cdbafc47ed2226bdbaebe3: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/join.ts at 485d4f8759b1b3342641dae0d1a44d46d1fc14fe: change it there, then pnpm sync:board.
 /**
  * A session with the board plugin is dormant until it joins (AUI-489; Simon: "install the plugin but have sessions be
  * dormant unless some sort of activation command runs"). With the plugin on for every session (scripts/install.sh turns
@@ -94,9 +94,16 @@ export const dropJoined = (session: string) => rmSync(joinedFile(session), { for
 
 /**
  * Whether the session is on the board (undefined: dormant), and why: it joined by choice, it joins by itself (autoJoin,
- * asked at each hook), or it joined before marks said why and BOARD_AGENT couldn't have been the reason.
+ * asked at each hook), or it joined before marks said why and BOARD_AGENT couldn't have been the reason. `here`: where
+ * the session is now; its folder is the one it started in (startedIn).
+ *
+ * What it reads, each time it is asked: the environment (BOARD_LAUNCH, BOARD_JOIN, BOARD_AGENT, APPOS_LAUNCH: the
+ * harness's, fixed for the session), `joined/<session>.json` (`board connect`, a registration, `board leave`),
+ * `plugins/<session>.json` (the folder it started in, noted at each start), `named.json` (a standing agent's folder,
+ * added or removed at any time) and, for a session from before marks, `sessions/<session>.json`.
  */
-export function joinedOf(session: string, env: NodeJS.ProcessEnv, cwd: string): "joined" | "appos" | "launch" | "env" | "folder" | "registered" | undefined {
+export function joinedOf(session: string, env: NodeJS.ProcessEnv, here: string): "joined" | "appos" | "launch" | "env" | "folder" | "registered" | undefined {
+  const cwd = startedIn(session, here);
   if (appos() && boardCliSession(env, cwd)) return undefined;
   const mark = readJson<Mark | undefined>(joinedFile(session), undefined);
   if (mark?.by === "choice") return "joined";
@@ -109,11 +116,22 @@ export function joinedOf(session: string, env: NodeJS.ProcessEnv, cwd: string): 
   return state && !state.leftAt ? "registered" : undefined;
 }
 
-/** The board plugin in a session, as its SessionStart hook found it. `monitor`: when its monitor starts ("always", "on-skill-invoke:<skill>"). */
-export type PluginHere = { at: number; harness: string; monitor?: string };
+/**
+ * The board plugin in a session, as its SessionStart hook found it. `monitor`: when its monitor starts ("always",
+ * "on-skill-invoke:<skill>"). `cwd`: the folder the session started in.
+ */
+export type PluginHere = { at: number; harness: string; monitor?: string; cwd?: string };
 export const savePlugin = (session: string, here: Omit<PluginHere, "at">) => writeJson(pluginFile(session), { at: Date.now(), ...here });
 export const pluginOf = (session: string): PluginHere | undefined => readJson<PluginHere | undefined>(pluginFile(session), undefined);
 export const dropPlugin = (session: string) => rmSync(pluginFile(session), { force: true });
+
+/**
+ * The folder a session is asked about for a standing agent's (autoJoin's "folder"): the one it started in, as its
+ * SessionStart noted it, else where it is now (a session the plugin's hooks never started: `board codex`, `board
+ * antigravity listen`). A cd moves no join (AUI-767): a standing agent's session in a subfolder is still that agent, and
+ * one that moves into a standing agent's folder doesn't become it.
+ */
+export const startedIn = (session: string, here: string): string => pluginOf(session)?.cwd ?? here;
 
 /** The monitor that brings a session the board's events: `board-events` in the plugin's monitors.json (the appos plugin's: `appos-events`). */
 export const monitorName = () => (appos() ? "appos-events" : "board-events");
