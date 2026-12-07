@@ -1,5 +1,6 @@
+// A copy of assistant-ui/board packages/cli/src/hooks.ts at 713311438a71fc819987b6bd3eb97d3fc8b7d28f: change it there, then pnpm sync:board.
 /**
- * `board hook <Event>`: what the Claude Code and Codex plugins' hooks call, with the hook's JSON on stdin. One call per
+ * `board hook <Event>`: what the Claude Code, Codex and Antigravity plugins' hooks call, with the hook's JSON on stdin. One call per
  * hook. A hook never fails its harness: every error is swallowed and the exit code is 0, with two deliberate exceptions:
  * `Stop` answers a block decision while outcomes on the agent's tasks are unhandled, and `Wake` exits 2 with the
  * board's events on stderr (that is how an `asyncRewake` hook wakes an idle Claude Code session).
@@ -27,9 +28,13 @@
  *   puts it on its launcher's task (the sub-agent or session that launched it has a run there). A named agent (a
  *   standing one, like a coordinator) launches nothing that is no task's: a launch that names no task and has none to
  *   take from its launcher, or names one its board doesn't have or closed, is refused before it starts, with how to name
- *   one (accountedOf). A launch is matched to its sub-agent by the launching call's id (the sub-agent's `.meta.json`
- *   `toolUseId`), and only a sub-agent the session hasn't seen yet takes a launch: Claude Code fires SubagentStart again
- *   each time it resumes a sub-agent, and that one gets back the runs its last stop ended (on a task still In progress).
+ *   one (accountedOf). A sub-agent binds only to its own launch, by the launching call's id, however many start at
+ *   once (AUI-543): the call's answer names the agent it started (PostToolUse, at once for a background launch), and the
+ *   sub-agent's `.meta.json` names its call (`toolUseId`). Claude Code writes that file only after SubagentStart, so the
+ *   first of the sub-agent's own hooks that can read it binds it (bindOwn: its first tool call). Nothing is matched by
+ *   order or type. Claude Code fires SubagentStart again each time it resumes a sub-agent, and that one gets back the
+ *   runs its last stop ended (on a task still In progress). A launch for a finished task (in Final review or
+ *   Completed) never reopens it: it leaves a note there in place of a step and a run (bindRun, AUI-714).
  *   A SubagentStop while the sub-agent's own background work still runs (it ended its turn to wait on it) keeps the run
  *   going; the run ends at a stop with none left (./background.ts).
  * - UserPromptSubmit with a "Card: KEY" line (or "Board card: KEY"): the session's own run on that task, until the
@@ -48,13 +53,16 @@
  */
 import { readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { HOLDS, holdText, inboxOf, stoppedWith } from "./agent-inbox.ts";
 import { flag, type Args } from "./args.ts";
 import { attached, type Attached } from "./boards.ts";
 import { BoardClient, Refused, retryWritesUntil } from "./client.ts";
+import { antigravityHearing, antigravityOutput, boardHookOf, type AgyHookInput } from "./antigravity.ts";
 import { agentMeta, agentTranscript, waitingOn } from "./background.ts";
 import { configDir, dropSessionState, position, saveCwdSession, saveSessionState, sessionState, type SessionState } from "./config.ts";
 import { connectStart, joinListening, joinReminder } from "./connect.ts";
 import { dropPlugin, joinSkill, joinedOf, markJoined, namedByEnv, namedFor, pluginMonitor, pluginOf, pruneMarks, saveNamed, savePlugin } from "./join.ts";
+import { appos } from "./edition.ts";
 import { envHarness, envSession } from "./identity.ts";
 import { INBOX_LANE, inboxClient } from "./inbox.ts";
 import { TASK_KEYS_IN_TEXT, type Agent, type DocumentResponse, type Harness, type Task } from "./protocol.ts";
@@ -62,7 +70,6 @@ import { HOOKS, NO_BOARD, OUTCOME, OWNER_WORDS_LINE, fill, hookTexts, startOf, u
 import { pluginKey, streamAlive } from "./listening.ts";
 import { pickLook, type Look } from "./names.ts";
 import { goodbye } from "./presence.ts";
-import { HOLDS, holdText, inboxOf, stoppedWith } from "./agent-inbox.ts";
 import { lines, newEvents } from "./stream.ts";
 import { UNVERIFIED_ANSWER, clip, stepText, word } from "./text.ts";
 import { approvalReason, checkAnswer, checking, inPerson, isYes, unverified } from "./trust.ts";
@@ -81,15 +88,18 @@ export type HookInput = {
   agent_id?: string;
   agent_type?: string;
   agent_transcript_path?: string;
-  background_tasks?: unknown;
   last_assistant_message?: string;
   prompt?: string;
   stop_hook_active?: boolean;
   notification_type?: string;
 };
 
-type Pending = { board: string; key: string; summary: string; type?: string; toolUseId?: string; parent?: string; at: number };
-type RunRef = { board: string; key: string; summary?: string; parent?: string };
+/** A run to start: its task, its line, the agent that launched it, and the launching call (none for a session's own run). */
+type Launch = { board: string; key: string; summary: string; parent?: string; toolUseId?: string; steps?: number[] };
+/** A launch (its PreToolUse) whose sub-agent isn't bound yet, by its call: it waits until bound, answered or PENDING_MS old. */
+type Pending = Launch & { toolUseId: string; at: number };
+/** `noted`: the task was finished when it started (bindRun): a note on it, no run to beat or end. */
+type RunRef = { board: string; key: string; summary?: string; parent?: string; noted?: true };
 type HookState = SessionState & {
   pending?: Pending[];
   runs?: Record<string, RunRef[]>;
@@ -105,7 +115,7 @@ type HookState = SessionState & {
   boards?: string[];
   /** What the hooks say, as its boards served it (at its start, or when a hook first needed it): kept for the session. */
   prompts?: HookTexts;
-  /** The Stop hook's holds in a row with nothing handled (agent-inbox.ts), and the items they held for. */
+  /** The Stop hook's holds in a row with nothing handled (the appOS CLI's, agent-inbox.ts), and the items they held for. */
   holds?: { n: number; ids: string[] };
 };
 
@@ -116,6 +126,8 @@ const seenNow = (state: HookState, id: string): HookState => ({ ...state, seen: 
 const ENDED_MAX = 200;
 
 const BEAT_EVERY_MS = 60_000;
+/** How long a launch waits for its sub-agent to be bound. */
+const PENDING_MS = 10 * 60_000;
 /** How often a live run beats at most (the board flags a run silent for 30 minutes). */
 export const RUN_BEAT_EVERY_MS = 2 * 60_000;
 /** How often a session looks on its boards for runs bound by hand to the sub-agents it started. */
@@ -212,10 +224,35 @@ export function agentIdOf(response: unknown): string | undefined {
   return /agentId\\?"?:\s*\\?"?([0-9a-z-]{8,})/i.exec(text)?.[1];
 }
 
-/** The step a run goes on: the one already under way, else the first open `agent.run`; none: a step is added for it. */
-export function stepForRun(task: Task): number | undefined {
-  const runs = task.steps.map((s, i) => ({ s, i })).filter(({ s }) => s.type === "agent.run" && s.state !== "closed" && s.state !== "outcome");
-  return (runs.find(({ s }) => s.state === "doing") ?? runs[0])?.i;
+/**
+ * The step numbers a brief names, in its order. A line that starts "Step: 12" (or "Steps: 12, 13"; a heading, a bullet
+ * or bold around it is fine, as for "Card: KEY") says them exactly, and nothing else in the brief is read. Without one,
+ * the ones its text names ("step 12", "steps 12 and 13"), but those it says to leave alone ("Do NOT touch step 11": a
+ * sentence's steps after its not, never, except, without, leave, skip or avoid).
+ */
+export function stepsNamed(brief: string | undefined): number[] {
+  const label = /^[\s>#*_-]*steps?[*_]*\s*:[*_]*\s*(#?\d+(?:\s*(?:,|and|&)\s*#?\d+)*)/im.exec(brief ?? "")?.[1];
+  if (label) return (label.match(/\d+/g) ?? []).map(Number);
+  const named: number[] = [];
+  for (const sentence of (brief ?? "").split(/[.!?;\n]+/))
+    for (const m of sentence.matchAll(/\bsteps?\s+#?\d+(?:\s*(?:,|and|&|or|to|-|–)\s*#?\d+)*/gi))
+      if (!/\b(?:not|never|except|without|leave|skip|avoid)\b|n't\b/i.test(sentence.slice(0, m.index))) named.push(...(m[0].match(/\d+/g) ?? []).map(Number));
+  return named;
+}
+
+/**
+ * The open `agent.run` step agent `agent`'s run goes on, never a guess (AUI-710): the one its run is on already (or was
+ * last, for a run that starts again); else the first one its brief names (`named`, stepsNamed); else the only one open.
+ * None of those (no open step, or several with none named): undefined, and a step is added for it.
+ */
+export function stepForRun(task: Task, agent: string, named: number[] = []): number | undefined {
+  const open = task.steps.map((s, i) => ({ s, i })).filter(({ s }) => s.type === "agent.run" && s.state !== "closed" && s.state !== "outcome");
+  const runsOf = (s: Task["steps"][number]) => ((s.data as { runs?: { agent: string; endedAt?: string }[] }).runs ?? []).filter((r) => r.agent === agent);
+  const own = open.find(({ s }) => runsOf(s).some((r) => !r.endedAt)) ?? open.findLast(({ s }) => runsOf(s).length);
+  if (own) return own.i;
+  const said = named.find((n) => open.some(({ i }) => i === n - 1));
+  if (said !== undefined) return said - 1;
+  return open.length === 1 ? open[0]!.i : undefined;
 }
 
 export type { Wake };
@@ -280,23 +317,29 @@ export async function hook(event: string, input: HookInput, options: HookOptions
     }
     case "PreToolUse": {
       if (!isAgentTool(input.tool_name) || !state) return { code: 0 };
+      // Launched from inside a sub-agent: that one is bound first, so a launch that names no task takes its task.
+      if (input.agent_id && input.agent_id !== session) state = await bindOwn(session, state, boards, input, input.agent_id, agent);
       const launch = launchTask(input, state, session, boards.map((b) => b.prefix));
       if (state.kind === "named" && harness === "claude-code") {
         const why = await accountedOf(launch, boards, state.name, () => textsOf(session, boards));
         if (why) return { code: 0, stdout: refuse(why) };
       }
       const key = launch.key;
-      if (!key) return { code: 0 };
+      // Only its call's id tells which sub-agent is this launch's: without one, its answer alone binds it (a background one).
+      if (!key || !input.tool_use_id) return { code: 0 };
       const parent = launch.launcher === session ? undefined : launch.launcher;
-      const pending = [...(state.pending ?? []).filter((p) => Date.now() - p.at < 10 * 60_000), { board: key.split("-")[0]!, key, summary: clip(input.tool_input?.description ?? input.tool_input?.prompt ?? "Sub-agent", 200), type: input.tool_input?.subagent_type, ...(input.tool_use_id && { toolUseId: input.tool_use_id }), ...(parent && { parent }), at: Date.now() }];
-      saveSessionState(session, { ...state, pending } as HookState);
+      const waiting: Pending = { board: key.split("-")[0]!, key, summary: clip(input.tool_input?.description ?? input.tool_input?.prompt ?? "Sub-agent", 200), toolUseId: input.tool_use_id, ...(parent && { parent }), ...stepsOf(input.tool_input?.prompt), at: Date.now() };
+      // Onto the state as it is now: the hooks of launches made beside this one wrote it while this one asked its board.
+      const fresh = (sessionState(session) as HookState | undefined) ?? state;
+      const pending = [...(fresh.pending ?? []).filter((p) => Date.now() - p.at < PENDING_MS && p.toolUseId !== waiting.toolUseId), waiting];
+      saveSessionState(session, { ...fresh, pending } as HookState);
       return { code: 0 };
     }
     case "SubagentStart": {
       const id = input.agent_id;
       if (!state || !id) return { code: 0 };
-      // A sub-agent Claude Code resumes starts again under its id: it keeps the run it has and never takes another's launch;
-      // one whose last stop ended its runs gets them back.
+      // A sub-agent Claude Code resumes starts again under its id: it keeps the run it has; one whose last stop ended its
+      // runs gets them back.
       if (state.runs?.[id]?.length) return { code: 0 };
       if (state.seen?.includes(id)) {
         if (state.ended?.[id]?.length) await resumeRuns(session, state, boards, id, agent);
@@ -304,8 +347,8 @@ export async function hook(event: string, input: HookInput, options: HookOptions
       }
       state = seenNow(state, id);
       saveSessionState(session, state);
-      const launch = launchOf(state.pending ?? [], input, id);
-      if (launch) await startRun(session, state, boards, launch, id, agent);
+      // Its run starts once it is known which launch it is: here only if its harness named its call already.
+      await bindOwn(session, state, boards, input, id, agent);
       return { code: 0 };
     }
     case "PostToolUse": {
@@ -314,18 +357,20 @@ export async function hook(event: string, input: HookInput, options: HookOptions
         await register(session, state, unregistered(state, boards), cwd, harness, options, true);
         reread();
       }
+      // A tool a sub-agent ran: the sub-agent is bound to its own launch, if that waits still.
+      if (state && input.agent_id && input.agent_id !== session) state = await bindOwn(session, state, boards, input, input.agent_id, agent);
       if (state && isAgentTool(input.tool_name)) {
-        // A launch SubagentStart didn't see (an older harness, or a background launch): bind it now, unless it already ended.
+        // The launch's answer names the agent it started: bound now (a background launch), unless it already ended.
         const id = agentIdOf(input.tool_response);
         const status = (input.tool_response as { status?: string } | undefined)?.status;
         const launch = launchTask(input, state, session, boards.map((b) => b.prefix));
         const key = launch.key;
         if (id && key && !state.runs?.[id] && status !== "completed") {
           const parent = launch.launcher === session ? undefined : launch.launcher;
-          await startRun(session, state, boards, { board: key.split("-")[0]!, key, summary: clip(input.tool_input?.description ?? "Sub-agent", 200), ...(input.tool_use_id && { toolUseId: input.tool_use_id }), ...(parent && { parent }), at: Date.now() }, id, agent);
+          await startRun(session, boards, { board: key.split("-")[0]!, key, summary: clip(input.tool_input?.description ?? "Sub-agent", 200), ...(input.tool_use_id && { toolUseId: input.tool_use_id }), ...(parent && { parent }), ...stepsOf(input.tool_input?.prompt) }, id, agent);
           state = sessionState(session) as HookState;
         }
-        // This launch is answered: whether bound here or at SubagentStart, it is no longer waiting for a sub-agent.
+        // This launch is answered: whether its sub-agent is bound or not, it is no longer waiting for one.
         if (input.tool_use_id && state.pending?.some((p) => p.toolUseId === input.tool_use_id)) {
           state = { ...state, pending: state.pending.filter((p) => p.toolUseId !== input.tool_use_id) };
           saveSessionState(session, state);
@@ -348,7 +393,7 @@ export async function hook(event: string, input: HookInput, options: HookOptions
           state = { ...state, runs: rest };
           saveSessionState(session, state);
         }
-        await startRun(session, state, boards, { board: key.split("-")[0]!, key, summary: clip(firstLine(input.prompt ?? "", key), 200), at: Date.now() }, session, agent);
+        await startRun(session, boards, { board: key.split("-")[0]!, key, summary: clip(firstLine(input.prompt ?? "", key), 200), ...stepsOf(input.prompt) }, session, agent);
       } else await beatRuns(session, session, boards);
       await beat(session, sessionState(session) as HookState | undefined, boards, agent, false);
       return late ? { code: 0, stdout: JSON.stringify({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: late } }) } : { code: 0 };
@@ -376,11 +421,11 @@ export async function hook(event: string, input: HookInput, options: HookOptions
     case "Stop": {
       if (!state) return { code: 0 };
       await Promise.allSettled(boards.map((b) => b.client.command("agent.idle", { agent })));
-      // The agent inbox (agent-inbox.ts): the stop waits while items do, up to HOLDS times in a row with nothing
-      // handled (a stop after a hold is one in a row; one with something handled since starts again at 1). Past that it
-      // lets go, and each board hears the agent stopped with what waits. Items it stopped with before don't hold it.
-      // Claude Code's sessions (docs/appos-cli.md: Claude Code only for now); a Codex one's Stop hands it news, as before.
-      const inbox = state.harness === "claude-code" ? await inboxOf(boards).catch(() => undefined) : undefined;
+      // The appOS CLI's agent inbox (agent-inbox.ts): the stop waits while items do, up to HOLDS times in a row with
+      // nothing handled (a stop after a hold is one in a row; one with something handled since starts again at 1). Past
+      // that it lets go, and each board hears the agent stopped with what waits. Items it stopped with before don't hold
+      // it. Claude Code's sessions (appOS docs/appos-cli.md: Claude Code only for now); a Codex one's Stop hands it news.
+      const inbox = appos() && state.harness === "claude-code" ? await inboxOf(boards).catch(() => undefined) : undefined;
       const holding = (inbox?.found ?? []).filter((f) => !f.item.stopped);
       const ids = holding.map((f) => f.item.id);
       const before = input.stop_hook_active ? state.holds : undefined;
@@ -393,7 +438,7 @@ export async function hook(event: string, input: HookInput, options: HookOptions
       // A session that hears the board only as its turns end (the Codex plugin) is handed its news here, read as this
       // session's own agent; its positions move once the news is on its way (moves).
       const moves: (() => void)[] = [];
-      const news = state.wake === "mcp" && !streamAlive([agent, session]) ? await newEvents(boards, { waitMs: 0, inbox: inboxClient({ agent, session }), later: moves }).catch(() => []) : [];
+      const news = state.wake === "mcp" && !streamAlive([agent, session]) ? await newEvents(boards, { waitMs: 0, inbox: inboxClient({ agent, session }), later: moves }).then((news) => news.events, () => []) : [];
       // Each outcome's line is this CLI's own (AUI-465): a board serves only the lead over them, never a line's words, so
       // no board can leave the mark out or say "do it".
       const open: string[] = [];
@@ -461,7 +506,8 @@ export async function hook(event: string, input: HookInput, options: HookOptions
       const limit = Number(options.env?.BOARD_WAKE_MAX_S ?? process.env.BOARD_WAKE_MAX_S ?? 6 * 3600) * 1000;
       // One waiter per session: a newer one takes the lock and this one leaves quietly.
       while (current() && Date.now() - started < limit) {
-        const events = await newEvents(boards, { waitMs: 25_000 });
+        // A lane that can't be read now (a blip, a restart) is tried again on the next pass.
+        const { events } = await newEvents(boards, { waitMs: 25_000 });
         if (!current()) return { code: 0 };
         if (events.length) {
           rmSync(lock, { force: true });
@@ -495,6 +541,28 @@ function unregistered(state: HookState | undefined, boards: Attached[]): Attache
  * listened comes to it now.
  */
 /**
+ * `agent.register` as the board takes it. An older board refuses what it doesn't know (400), so the registration is
+ * tried again as it would: a harness it may not name (`antigravity`, AUI-668) as `other`, then without the look
+ * (a board from before agents had looks, AUI-447). A board that names the harness never refuses it, and one that
+ * doesn't name a harness keeps it as `other`: the order Board and CLI ship in breaks no one.
+ */
+export async function registerOn(client: BoardClient, args: { harness: Harness; icon?: string; color?: string } & Record<string, unknown>): Promise<unknown> {
+  const tries = [args];
+  if (args.harness !== "claude-code" && args.harness !== "codex" && args.harness !== "other") tries.push({ ...args, harness: "other" });
+  if (args.icon || args.color) {
+    const { icon: _icon, color: _color, ...older } = tries.at(-1)!;
+    tries.push(older as typeof args);
+  }
+  for (const [i, next] of tries.entries()) {
+    try {
+      return await client.command("agent.register", next);
+    } catch (error) {
+      if (!(error instanceof Refused && error.status === 400) || i === tries.length - 1) throw error;
+    }
+  }
+}
+
+/**
  * Registers the session on `boards` (its SessionStart, a late registration, `board connect`) and answers its start.
  * `start`: how that is said from what the boards served (startOf, unless `board connect` says it its own way).
  */
@@ -510,12 +578,7 @@ export async function register(session: string, state: HookState | undefined, bo
     try {
       const client = new BoardClient(board.entry, { agent: id, session });
       const args = { id, name: named?.name ?? look?.name ?? (basename(cwd) || "agent"), harness, kind: named ? ("named" as const) : ("session" as const), cwd, session, ...(named?.bosun && { bosun: true as const }), ...(look && { icon: look.icon, color: look.color }) };
-      // A board from before agents had looks takes them without the look.
-      await client.command("agent.register", args).catch((error: unknown) => {
-        if (!(look && error instanceof Refused && error.status === 400)) throw error;
-        const { icon: _icon, color: _color, ...older } = args as typeof args & { icon?: string; color?: string };
-        return client.command("agent.register", older);
-      });
+      await registerOn(client, args);
       const mineNow = { ...board, client };
       // A first registration reads the lane from here on; a resume keeps its place.
       if (position(board.prefix, id) === undefined) await newEvents([mineNow], { waitMs: 0 });
@@ -578,9 +641,9 @@ async function beat(session: string, state: HookState | undefined, boards: Attac
 const firstLine = (prompt: string, key: string) => prompt.split("\n").map((l) => l.trim()).find((l) => l && !l.toUpperCase().includes(key)) ?? `Working on ${key}`;
 
 /** Ends agent `id`'s run on the task: whether it ended here (false: no board, or the run had ended already). */
-async function endRun(boards: Attached[], run: { board: string; key: string }, id: string, result: string | undefined): Promise<boolean> {
+async function endRun(boards: Attached[], run: RunRef, id: string, result: string | undefined): Promise<boolean> {
   const board = boards.find((b) => b.prefix === run.board);
-  if (!board) return false;
+  if (!board || run.noted) return false;
   return board.client.op(run.key, [{ op: "run.end", agent: id, ...(result && { result: clip(result, 1500) }) }]).then(
     () => true,
     () => false,
@@ -595,7 +658,7 @@ async function endRun(boards: Attached[], run: { board: string; key: string }, i
 async function beatRuns(session: string, id: string, boards: Attached[]): Promise<void> {
   const state = sessionState(session) as HookState | undefined;
   if (!state || Date.now() - (state.runBeats?.[id] ?? 0) < RUN_BEAT_EVERY_MS) return;
-  const own = state.runs?.[id] ?? [];
+  const own = (state.runs?.[id] ?? []).filter((r) => !r.noted);
   const hand = id === session ? [] : ((await handRuns(session, state, boards))[id] ?? []).filter((h) => !own.some((r) => r.board === h.board && r.key === h.key));
   const runs = [...own, ...hand];
   if (!runs.length) return;
@@ -629,60 +692,89 @@ async function handRuns(session: string, state: HookState, boards: Attached[]): 
 }
 
 /**
- * The waiting launch a new sub-agent is: the one its launching call made (its `.meta.json` `toolUseId`); none when that
- * call's launch isn't waiting (bound already, or for no card). Without the call's id on either side (an older harness):
- * the oldest of its type.
+ * Binds sub-agent `id` to its own launch while that waits: the one its launching call made, as its `.meta.json` names
+ * the call (`toolUseId`). Claude Code writes that file after SubagentStart, so any of the sub-agent's hooks may be the
+ * first that reads it; once it is bound, or no launch waits, none reads it. Returns the session's state as it is after.
  */
-function launchOf(pending: Pending[], input: HookInput, id: string): Pending | undefined {
-  if (!pending.length) return undefined;
+async function bindOwn(session: string, state: HookState, boards: Attached[], input: HookInput, id: string, agent: string): Promise<HookState> {
+  if (!state.pending?.length || state.runs?.[id]?.length) return state;
   const call = agentMeta(agentTranscript(input, id))?.toolUseId;
-  if (call && pending.some((p) => p.toolUseId)) return pending.find((p) => p.toolUseId === call);
-  return pending[Math.max(0, pending.findIndex((p) => !p.type || !input.agent_type || p.type === input.agent_type))];
+  const launch = call ? state.pending.find((p) => p.toolUseId === call) : undefined;
+  if (!launch) return state;
+  await startRun(session, boards, launch, id, agent);
+  return (sessionState(session) as HookState | undefined) ?? state;
 }
 
 /** The step an agent's run gets when the task has none for it: one id per agent, so a second add of it is refused. */
 export const runStepId = (agent: string) => `s_run_${agent.replace(/[^A-Za-z0-9_-]/g, "_")}`;
 
+/** The steps a brief names, as a launch keeps them (none named: nothing kept). */
+const stepsOf = (brief: string | undefined): { steps?: number[] } => {
+  const steps = stepsNamed(brief);
+  return steps.length ? { steps } : {};
+};
+
 /**
  * Starts the agent's run on the task, exactly once however many hooks bind it at the same time (SubagentStart and
- * PostToolUse of one launch run side by side, and a host may bind the same launch too). On the step already under way
- * or the first open one; with none, a step of its own added with the run in one write, under the agent's step id
- * (runStepId), so a second writer's add is refused and that writer finds the run there instead of adding another.
+ * PostToolUse of one launch run side by side, and a host may bind the same launch too). On the step stepForRun gives
+ * (`steps`: the ones its brief names); with none, a step of its own added with the run in one write, under the agent's
+ * step id (runStepId; one closed since: the next under it), so a second writer's add is refused and that writer finds
+ * the run there instead of adding another.
+ *
+ * A finished task (its ending suggested, in Final review, or made, Completed) is never reopened by it (AUI-714): a
+ * step added or a run started there would put the task back In progress, and a run that starts after the finish is
+ * mostly about the work, not more of it (a review of what landed). It leaves one note on the task instead, saying what
+ * ran, and answers "noted": no step, no run. More work on a finished task starts with moving it back.
  */
-export async function bindRun(client: BoardClient, key: string, run: { agent: string; summary: string; parent?: string }): Promise<void> {
+export async function bindRun(client: BoardClient, key: string, { steps, ...run }: { agent: string; summary: string; parent?: string; steps?: number[] }): Promise<"run" | "noted"> {
   // Its first beat with it: the run's activity clock starts at its start.
   const start = (step: string) => [{ op: "run.start", step, ...run }, { op: "run.beat", agent: run.agent, at: new Date().toISOString() }];
   const { task } = await client.task(key);
-  const index = stepForRun(task);
-  if (index !== undefined) return void (await client.op(key, start(task.steps[index]!.id)));
-  const step = runStepId(run.agent);
+  if (task.phase === "final_review" || task.phase === "completed") {
+    const where = task.phase === "final_review" ? "Final review" : "Completed";
+    // One note however many hooks bind the launch at the same time: the write's own key.
+    await client.op(key, [{ op: "note", body: `Started after this task was finished: “${clip(run.summary, 200)}” (${run.agent}). The task stays in ${where}; if this is more work on it, move it back: board move ${key} in_progress --why '…'` }], `run-noted:${key}:${run.agent}`);
+    return "noted";
+  }
+  const index = stepForRun(task, run.agent, steps);
+  if (index !== undefined) {
+    await client.op(key, start(task.steps[index]!.id));
+    return "run";
+  }
+  const had = task.steps.filter((s) => s.id.startsWith(runStepId(run.agent))).length;
+  const step = had ? `${runStepId(run.agent)}_${had + 1}` : runStepId(run.agent);
   try {
     await client.op(key, [{ op: "step.add", steps: [{ id: step, type: "agent.run", data: { brief: clip(run.summary, 290) } }], start: true }, ...start(step)]);
   } catch (error) {
     // Another writer got there first: the run is on its step, or goes on the one it added.
     const { task: now } = await client.task(key);
-    if (now.steps.some((s) => s.type === "agent.run" && (s.data as { runs?: { agent: string; endedAt?: string }[] }).runs?.some((r) => r.agent === run.agent && !r.endedAt))) return;
-    const again = stepForRun(now);
+    if (now.steps.some((s) => s.type === "agent.run" && (s.data as { runs?: { agent: string; endedAt?: string }[] }).runs?.some((r) => r.agent === run.agent && !r.endedAt))) return "run";
+    const again = stepForRun(now, run.agent, steps);
     if (again === undefined) throw error;
     await client.op(key, start(now.steps[again]!.id));
   }
+  return "run";
 }
 
-async function startRun(session: string, state: HookState, boards: Attached[], launch: Pending, id: string, agent: string): Promise<void> {
-  const pending = (state.pending ?? []).filter((p) => p !== launch && !(launch.toolUseId && p.toolUseId === launch.toolUseId));
+async function startRun(session: string, boards: Attached[], launch: Launch, id: string, agent: string): Promise<void> {
   const board = boards.find((b) => b.prefix === launch.board);
   const parent = launch.parent ?? (id !== agent ? agent : undefined);
   let bound = false;
+  let noted = false;
   if (board) {
     try {
-      await bindRun(board.client, launch.key, { agent: id, summary: launch.summary, ...(parent && { parent }) });
+      noted = (await bindRun(board.client, launch.key, { agent: id, summary: launch.summary, ...(parent && { parent }), ...(launch.steps && { steps: launch.steps }) })) === "noted";
       bound = true;
     } catch {}
   }
-  const fresh = (sessionState(session) as HookState | undefined) ?? state;
-  const run: RunRef = { board: launch.board, key: launch.key, summary: launch.summary, ...(parent && { parent }) };
-  // SubagentStart and PostToolUse of one launch bind side by side: the run is listed once.
+  // Written onto the state as it is now (other hooks wrote it meanwhile). The session ended meanwhile: nothing to keep.
+  const fresh = sessionState(session) as HookState | undefined;
+  if (!fresh) return;
+  const run: RunRef = { board: launch.board, key: launch.key, summary: launch.summary, ...(parent && { parent }), ...(noted && { noted: true as const }) };
+  // Hooks of one launch bind side by side: the run is listed once.
   const runs = [...(fresh.runs?.[id] ?? []).filter((r) => r.board !== run.board || r.key !== run.key), run];
+  // Bound, its launch waits no more; not bound (no board answered), its sub-agent's next hook tries again.
+  const pending = bound && launch.toolUseId ? (fresh.pending ?? []).filter((p) => p.toolUseId !== launch.toolUseId) : fresh.pending;
   // A sub-agent bound here is one the session has seen: its later SubagentStarts are resumes.
   saveSessionState(session, { ...seenNow(fresh, id), pending, runs: { ...fresh.runs, ...(bound && { [id]: runs }) }, ...(bound && { runBeats: { ...fresh.runBeats, [id]: Date.now() } }) } as HookState);
 }
@@ -785,6 +877,7 @@ export async function runHook(event: string, args: Args): Promise<number> {
   }
   try {
     const harness = flag(args, "harness");
+    if (harness === "antigravity") return await antigravityHook(event);
     // `board agent --channels` (AUI-455): its events come through the channel, whatever the plugin's hook says.
     const wake = process.env.BOARD_CHANNEL === "on" && harness === "claude-code" ? "channel" : flag(args, "wake");
     const result = await pluginHook(event, readStdin(), {
@@ -801,6 +894,26 @@ export async function runHook(event: string, args: Args): Promise<number> {
   }
 }
 
+/**
+ * The Antigravity plugin's hook (antigravity.ts): its input as the board hook it is, run as the plugin's hooks run (a
+ * conversation that hasn't joined is dormant), and the answer as Antigravity reads it, JSON always. A conversation's
+ * start ends with how it hears the board: the listener it starts (`board antigravity listen`), or the one that runs.
+ */
+async function antigravityHook(event: string): Promise<number> {
+  const mapped = boardHookOf(event, readStdin() as AgyHookInput);
+  let output = "{}";
+  if (mapped) {
+    const session = mapped.input.session_id;
+    const agent = session ? sessionState(session)?.agent : undefined;
+    const start = (served: (Served | undefined)[]) => connectStart(served, antigravityHearing(streamAlive([agent, session])));
+    const result = await pluginHook(mapped.event, mapped.input, { harness: "antigravity", wake: "mcp", start });
+    output = antigravityOutput(mapped.event, result);
+  }
+  said = true;
+  process.stdout.write(`${output}\n`);
+  return 0;
+}
+
 /** Whether the hook has said what it says: the budget's fallback never comes after it (or twice). */
 let said = false;
 
@@ -809,6 +922,11 @@ function outOfTime(args: Args) {
   if (said || dormant || !attached().length) process.exit(0);
   said = true;
   const named = flag(args, "harness");
+  if (named === "antigravity") {
+    process.stdout.write(`${antigravityOutput("SessionStart", { code: 0, stdout: connectStart([], antigravityHearing(false)) })}\n`, () => process.exit(0));
+    setTimeout(() => process.exit(0), 500).unref();
+    return;
+  }
   const harness = named === "claude-code" || named === "codex" || named === "other" ? named : envHarness();
   process.stdout.write(`${context(harness, startOf([]))}\n`, () => process.exit(0));
   setTimeout(() => process.exit(0), 500).unref();

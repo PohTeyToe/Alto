@@ -1,3 +1,4 @@
+<!-- A copy of assistant-ui/board packages/cli/docs/codex-integration.md at 713311438a71fc819987b6bd3eb97d3fc8b7d28f: change it there, then pnpm sync:board. -->
 # Codex on the board: the plugin, `board codex`, and agentdoc's way
 
 Nov 25, 2026, against codex-cli 0.142.5 (the one inside Codex.app).

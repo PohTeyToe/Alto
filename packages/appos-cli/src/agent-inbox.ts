@@ -1,5 +1,6 @@
+// A copy of assistant-ui/board packages/cli/src/agent-inbox.ts at 713311438a71fc819987b6bd3eb97d3fc8b7d28f: change it there, then pnpm sync:board.
 /**
- * The agent inbox (docs/appos-cli.md, "Handled"): what waits on this agent, as its boards keep it (`GET <board>/agent/
+ * The agent inbox (appOS docs/appos-cli.md, "Handled"; the appOS CLI only, edition.ts): what waits on this agent, as its boards keep it (`GET <board>/agent/
  * inbox`, apps/board/src/engine/agent-inbox.ts). An item closes only with a write tied to it: the board's own rule, a
  * command that names it (`--re <item>`: the `appos-re` header, client.ts), or `appos dismiss <item> '<why>'`.
  *   - `appos inbox`: what waits, any time.

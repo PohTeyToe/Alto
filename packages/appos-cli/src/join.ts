@@ -1,9 +1,6 @@
+// A copy of assistant-ui/board packages/cli/src/join.ts at 713311438a71fc819987b6bd3eb97d3fc8b7d28f: change it there, then pnpm sync:board.
 /**
- * appOS CLI (docs/appos-cli.md): every session follows the files attached here, so a session with the appos plugin is
- * never dormant: autoJoin says "appos" for each one, and the rest of this file is the Board CLI's rule, kept for the
- * marks it reads (a session that said goodbye is quiet until it registers again, as before).
- *
- * The Board CLI's rule: a session with the board plugin is dormant until it joins (AUI-489; Simon: "install the plugin but have sessions be
+ * A session with the board plugin is dormant until it joins (AUI-489; Simon: "install the plugin but have sessions be
  * dormant unless some sort of activation command runs"). With the plugin on for every session (scripts/install.sh turns
  * it on user-wide), a session does nothing board-related until then: its hooks register nothing, add no start, bind no
  * run and beat for no agent (hooks.ts pluginHook), and its monitor brings no events (the installed plugin's starts only
@@ -23,10 +20,15 @@
  * Claude Code reads a plugin's monitors and skills once, as the session starts, so a later hook reads this, never the
  * plugin's files again: they may be a newer copy by then (AUI-498). `board connect` reads it to say how the session
  * hears the board: the plugin's monitor, started by the skill, instead of a Monitor of its own.
+ *
+ * The appOS CLI (edition.ts; appOS docs/appos-cli.md) has no dormant sessions: with the appos plugin, every session
+ * follows the boards attached from its start (autoJoin says "appos"), but one the Board CLI runs (boardCliSession). The
+ * marks above still count there: a session that said goodbye is quiet until it registers again.
  */
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { configDir, readJson, sessionState, writeJson } from "./config.ts";
+import { appos } from "./edition.ts";
 
 /** Named agents by working directory: a new session started there attaches as that agent. */
 type NamedFile = Record<string, { id: string; name: string; bosun?: true }>;
@@ -50,20 +52,19 @@ const joinedFile = (session: string) => join(configDir(), "joined", `${safe(sess
 const pluginFile = (session: string) => join(configDir(), "plugins", `${safe(session)}.json`);
 
 /**
- * A session the Board CLI (@agentbase/board) runs, which appos leaves alone so no session registers twice or runs two
- * streams: a named agent's (BOARD_AGENT, or a folder a standing agent registered in), which stays on the Board CLI
- * until named agents come to appos (docs/appos-cli.md, section 4), and one the Board CLI's `board agent` started
- * (BOARD_LAUNCH without APPOS_LAUNCH, which `appos agent` sets beside it).
+ * A session the Board CLI runs, which the appOS CLI leaves alone so no session registers twice or runs two streams: a
+ * named agent's (BOARD_AGENT, or a folder a standing agent registered in), which stays on the Board CLI until named
+ * agents come to appos (appOS docs/appos-cli.md, section 4), and one the Board CLI's `board agent` started (BOARD_LAUNCH
+ * without APPOS_LAUNCH, which `appos agent` sets beside it, agent.ts).
  */
 export const boardCliSession = (env: NodeJS.ProcessEnv, cwd: string) => !!env.BOARD_AGENT || (!!env.BOARD_LAUNCH && env.APPOS_LAUNCH !== "1") || !!namedFor(cwd);
 
 /**
- * Why a session joins by itself, with no `board connect`: every session does under appos ("appos"), but a Board CLI
- * session's (boardCliSession). APPOS_DORMANT=1 keeps the Board CLI's own rule, for its tests: `board agent` started
- * it, BOARD_AGENT names it, or its folder's standing agent.
+ * Why a session joins by itself, with no `board connect`: `board agent` started it, BOARD_AGENT names it, or its
+ * folder's standing agent. The appOS CLI's: every session ("appos"), but a Board CLI session's.
  */
 export function autoJoin(env: NodeJS.ProcessEnv, cwd: string): "appos" | "launch" | "agent" | "folder" | undefined {
-  if (env.APPOS_DORMANT !== "1") return boardCliSession(env, cwd) ? undefined : "appos";
+  if (appos()) return boardCliSession(env, cwd) ? undefined : "appos";
   if (env.BOARD_LAUNCH) return "launch";
   if (env.BOARD_AGENT) return "agent";
   if (namedFor(cwd)) return "folder";
@@ -79,7 +80,7 @@ export const dropJoined = (session: string) => rmSync(joinedFile(session), { for
  * registration), it joins by itself (autoJoin), or it registered here already and hasn't said goodbye.
  */
 export function joinedOf(session: string, env: NodeJS.ProcessEnv, cwd: string): "joined" | "appos" | "launch" | "agent" | "folder" | "registered" | undefined {
-  if (env.APPOS_DORMANT !== "1" && boardCliSession(env, cwd)) return undefined;
+  if (appos() && boardCliSession(env, cwd)) return undefined;
   try {
     statSync(joinedFile(session));
     return "joined";
@@ -96,8 +97,8 @@ export const savePlugin = (session: string, here: Omit<PluginHere, "at">) => wri
 export const pluginOf = (session: string): PluginHere | undefined => readJson<PluginHere | undefined>(pluginFile(session), undefined);
 export const dropPlugin = (session: string) => rmSync(pluginFile(session), { force: true });
 
-/** The monitor that brings a session the board's events: `board-events` in the plugin's monitors.json. */
-export const MONITOR_NAME = "appos-events";
+/** The monitor that brings a session the board's events: `board-events` in the plugin's monitors.json (the appos plugin's: `appos-events`). */
+export const monitorName = () => (appos() ? "appos-events" : "board-events");
 
 /**
  * When the plugin at `root` starts its monitor: "always" (at the session's start, as an older copy of the plugin, or
@@ -108,7 +109,7 @@ export const MONITOR_NAME = "appos-events";
 export function pluginMonitor(root: string): string | undefined {
   try {
     const all = JSON.parse(readFileSync(join(root, "monitors", "monitors.json"), "utf8")) as { name?: string; when?: string }[];
-    const monitor = all.find((m) => m.name === MONITOR_NAME);
+    const monitor = all.find((m) => m.name === monitorName());
     if (!monitor) return undefined;
     const skill = joinSkill(monitor.when);
     if (skill && !existsSync(join(root, "skills", skill.slice(skill.indexOf(":") + 1), "SKILL.md"))) return undefined;

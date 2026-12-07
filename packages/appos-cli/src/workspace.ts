@@ -1,3 +1,4 @@
+// A copy of assistant-ui/board packages/cli/src/workspace.ts at 713311438a71fc819987b6bd3eb97d3fc8b7d28f: change it there, then pnpm sync:board.
 /**
  * A person's board workspace (apps/board/src/actor/workspace.ts): one actor that links the boards they work across and
  * holds their Inbox. Attaching it here attaches its Inbox (inbox.json, as `board inbox attach` does) and every board it
@@ -12,6 +13,7 @@
 import { bearer } from "./auth.ts";
 import { BoardClient } from "./client.ts";
 import type { BoardEntry } from "./config.ts";
+import type { NamedDate } from "./dates.ts";
 import type { Session, SessionCommandResult, SessionView } from "./session.ts";
 
 /** One board of the workspace (apps/board/src/actor/workspace.ts LinkedBoard). */
@@ -28,6 +30,11 @@ export class WorkspaceClient extends BoardClient {
   workspaceCommand = (command: "workspace.link" | "workspace.unlink", args: Record<string, unknown>) => this.request<{ board?: LinkedBoard; changed: boolean }>("POST", "commands", { command, args });
   /** Projects linked into one, or each on its own again: every link as it is now comes back. */
   projectLinks = (command: "workspace.link_projects" | "workspace.unlink_projects", projects: ProjectRef[]) => this.request<{ changed: boolean; projectLinks: ProjectRef[][] }>("POST", "commands", { command, args: { projects } });
+  /** The named dates (dates.ts, AUI-565). */
+  dates = () => this.request<{ dates: NamedDate[] }>("GET", "dates").then((r) => r.dates);
+  /** A named date set (new, or moved) or removed: what it is now, and the one it replaced. */
+  dateCommand = (command: "workspace.date_set" | "workspace.date_remove", args: { name: string; date?: string; why?: string }) =>
+    this.request<{ date?: NamedDate; was?: NamedDate; removed?: NamedDate; changed: boolean; dates: NamedDate[] }>("POST", "commands", { command, args });
   /** The open session (or the one named), with its thread and tasks (session.ts). */
   session = (id?: string, rev?: number) => {
     const q = [id && `id=${encodeURIComponent(id)}`, rev !== undefined && `rev=${rev}`].filter(Boolean).join("&");

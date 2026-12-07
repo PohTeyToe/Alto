@@ -1,3 +1,4 @@
+<!-- A copy of assistant-ui/board packages/cli/docs/channel-trial.md at 713311438a71fc819987b6bd3eb97d3fc8b7d28f: change it there, then pnpm sync:board. -->
 # The board's events through a Claude Code channel: a trial
 
 Nov 27, 2026, Claude Code 2.1.332, Haiku 5.5, a personal plan. AUI-455.

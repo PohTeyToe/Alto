@@ -4,17 +4,16 @@
  * commands as they were), which the `board` shim also runs (setup.ts); `appos <command> …` of a file attached here on
  * MCP calls its tools (surface.ts, mcp-app.ts).
  *
- * The first command on a machine that ran the Board CLI copies its config folder (config.ts migrateConfig).
+ * The first command on a machine that ran the Board CLI copies its config folder (setup.ts migrateConfig).
  */
 import { Usage } from "./args.ts";
 import { SignedOut } from "./auth.ts";
-import { migrateConfig } from "./config.ts";
 import { main as board } from "./cli.ts";
 import { runMcp } from "./mcp-app.ts";
 import { ITEM_ID, dismiss, inboxOf, inboxText } from "./agent-inbox.ts";
 import { attached } from "./boards.ts";
 import { commandOf, files, isBoard, lookupFile, saveFiles, surfaceOf, type FileEntry } from "./surface.ts";
-import { setup, setupDone } from "./setup.ts";
+import { migrateConfig, setup, setupDone } from "./setup.ts";
 import { CLI_VERSION } from "./update.ts";
 
 type Out = { out: (text: string) => void; err: (text: string) => void };

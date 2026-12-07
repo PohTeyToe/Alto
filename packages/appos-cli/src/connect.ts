@@ -1,3 +1,4 @@
+// A copy of assistant-ui/board packages/cli/src/connect.ts at 713311438a71fc819987b6bd3eb97d3fc8b7d28f: change it there, then pnpm sync:board.
 /**
  * `board connect` (AUI-487; Simon: "paste a prompt and convert their currently running thread into a board agent"): a
  * coding agent's session that is already running joins the board as it is, with no restart and no plugin. Its owner
@@ -24,6 +25,15 @@ import { GUIDE, OWNER_WORDS_RULE, joinParts, type Served, type Wake } from "./pr
 export const STREAM_FOR = "29m";
 /** The Monitor's own limit, the most it takes (Claude Code caps a watch at 30 minutes). */
 export const MONITOR_TIMEOUT_MS = 1_800_000;
+
+/**
+ * The Board CLI is now the appOS CLI's Board module (assistant-ui/appOS packages/appos-cli): `appos board <command>`,
+ * and `board <command>` through the board command it adds. The appOS site serves it, and this is its install line, which
+ * the Board's Connect dialog shows too. npm's @agentbase/board is only the notice that it moved (moved/). This CLI stays
+ * for named agents (BOARD_AGENT, a standing agent's folder) and checkouts, until named agents come to appos (appOS
+ * docs/appos-cli.md, section 4).
+ */
+export const APPOS_INSTALL = "npm i -g --allow-remote=all 'https://app-os.assistant-ui.workers.dev/appos-cli.tgz'";
 
 /** A shell word: the string in single quotes, each of its own quotes closed, escaped and reopened (as the Board's connect.ts). */
 const shellWord = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;

@@ -1,3 +1,4 @@
+// A copy of assistant-ui/board packages/cli/src/args.ts at 713311438a71fc819987b6bd3eb97d3fc8b7d28f: change it there, then pnpm sync:board.
 /**
  * `--flag value`, `--flag=value` and bare `--flag` (true); everything else is a positional. `--` ends the flags. A flag
  * given twice keeps its last value in `flags`; `all` has every value in order (`flags()`: `--review a --review b`).
@@ -39,7 +40,7 @@ export class Usage extends Error {}
  * The flags that take no value, for every command: the CLI's own and the board's (apps/board/src/actor/cli.ts) parse a
  * command line the same way, so `--start Fix the login` is a flag and a title wherever the command runs.
  */
-export const BOOLEANS = ["accept", "none", "alone", "json", "mine", "everyone", "urgent", "not-urgent", "start", "backlog", "top", "bosun", "help", "dev", "save", "quiet", "waiting", "force", "multi", "other", "end", "back", "no-session", "headless", "background", "monitor"];
+export const BOOLEANS = ["accept", "none", "alone", "all", "json", "mine", "everyone", "urgent", "not-urgent", "start", "backlog", "top", "bosun", "help", "dev", "save", "quiet", "waiting", "force", "multi", "other", "end", "back", "no-session", "headless", "background", "monitor"];
 
 /** The flags every command takes. */
 export const EVERY_COMMAND = ["json", "help"];

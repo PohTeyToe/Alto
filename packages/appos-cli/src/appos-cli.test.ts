@@ -1,4 +1,4 @@
-// The appOS CLI's front door (appos.ts), its first run's copy of the Board CLI's settings (config.ts migrateConfig),
+// The appOS CLI's front door (appos.ts), its first run's copy of the Board CLI's settings (setup.ts migrateConfig),
 // its setup (setup.ts: the appos plugin in Claude Code and the board shim), and the rule that every session follows
 // the attached files but a Board CLI session's (join.ts).
 import assert from "node:assert/strict";
@@ -9,9 +9,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { appos } from "./appos.js";
-import { migrateConfig } from "./config.js";
 import { boardCliSession, joinedOf, markJoined } from "./join.js";
-import { BOARD_PLUGIN_ID, PLUGIN_ID, SHIM, boardIsAppos, installPlugin, installShim, otherAppos, setup, setupDone, type Run } from "./setup.js";
+import { BOARD_PLUGIN_ID, PLUGIN_ID, migrateConfig, SHIM, boardIsAppos, installPlugin, installShim, otherAppos, setup, setupDone, type Run } from "./setup.js";
 import { CLI_DIR, CLI_VERSION } from "./update.js";
 
 const temp = (name: string) => mkdtempSync(join(tmpdir(), `appos-cli-${name}-`));
@@ -85,8 +84,6 @@ test("every session follows the attached files, but one the Board CLI runs: a na
     markJoined("s-named");
     assert.equal(joinedOf("s-named", env, cwd), undefined, "not even a session marked joined");
   }
-  // The Board CLI's own rule, for its tests: dormant until it joins.
-  assert.equal(joinedOf("s-dormant", { APPOS_DORMANT: "1" }, cwd), undefined);
 });
 
 test("the plugin: hooks run appos hook, and one monitor on appos stream for every session, as the spec has it", () => {

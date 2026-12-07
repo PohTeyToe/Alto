@@ -1,3 +1,4 @@
+// A copy of assistant-ui/board packages/cli/src/inbox.ts at 713311438a71fc819987b6bd3eb97d3fc8b7d28f: change it there, then pnpm sync:board.
 /**
  * A person's own Inbox (apps/board/src/actor/inbox.ts): one actor of class `Inbox` per person, in the Board app beside
  * their boards. What they write goes there first; their agent places each entry on a task of the attached board it
@@ -18,6 +19,7 @@ import { Usage } from "./args.ts";
 import { BoardClient, type Identity } from "./client.ts";
 import { configDir, readJson, writeJson, type BoardEntry } from "./config.ts";
 import type { MessageMode } from "./protocol.ts";
+import { when } from "./when.ts";
 import { UNVERIFIED_ASK, modeAsk, word, type Check } from "./text.ts";
 import { forAnother, isSessionEvent, sessionBrief, type SessionLaneEvent } from "./session.ts";
 
@@ -63,7 +65,6 @@ export function sourceOf(raw: string | undefined): string | undefined {
   return raw;
 }
 
-const when = (at: number) => new Date(at).toISOString().slice(0, 16).replace("T", " ");
 const firstLine = (text: string, max = 100) => {
   const line = text.split("\n").find((l) => l.trim()) ?? "";
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
@@ -126,10 +127,10 @@ export function inboxBrief(
     ...(ask && { mode: e.mode as MessageMode }),
     ...(e.replyTo && { followsUp: { message: e.replyTo, ...(went && { board: went.board, task: went.task }) } }),
     ...(doubt && { unverified: doubt }),
-    text: `${doubt ? `${doubt[0]!.toUpperCase()}${doubt.slice(1)}: ${UNVERIFIED_ASK}. ` : ""}Your owner wrote in their Inbox${where}, from ${e.source}: ${ask ? `${ask} ` : ""}${e.text}${e.files?.length ? `\n(files: ${e.files.map((f) => `${f.name}, ${f.type}, ${f.size} bytes`).join("; ")}; placing the entry copies them to the board)` : ""}`,
+    text: `${doubt ? `${doubt[0]!.toUpperCase()}${doubt.slice(1)}: ${UNVERIFIED_ASK}. ` : ""}Your owner, in the Inbox${where}, from ${e.source}: ${ask ? `${ask} ` : ""}${e.text}${e.files?.length ? `\n(files: ${e.files.map((f) => `${f.name}, ${f.type}, ${f.size} bytes`).join("; ")}; placing the entry copies them to the board)` : ""}`,
     // Ids written into a command as one plain word each (text.ts word), never the board's text as it came.
-    next: went
-      ? `place it where ${word(e.replyTo, "<message id>")} went: board place ${word(e.id, "<entry id>")} ${word(went.task, "<KEY>")}; --text '<words>' when part of it is private`
-      : `${e.replyTo ? `place it with ${word(e.replyTo, "<message id>")} (where that one goes): ` : "place it on its board's task by that board's routing rule: "}board place ${word(e.id, "<entry id>")} <KEY> (or --new '<title>' --board <PREFIX>); --text '<words>' when part of it is private`,
+    // Only the command (AUI-715): a follow-up goes where the one it follows went (the text says where); the guide says
+    // the rest once (prompts.ts GUIDE).
+    next: `board place ${word(e.id, "<entry id>")} ${went ? word(went.task, "<KEY>") : "<KEY>"}`,
   };
 }

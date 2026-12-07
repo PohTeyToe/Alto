@@ -144,7 +144,7 @@ test("appos update: the site's newer signed release, checked and installed where
   const site = siteServing({ cli: next, build: 12 });
   const result = await selfUpdate({ cliDir: dir, fetcher: site.fetcher, npm, keys: KEYS, site: SITE, background: true });
   assert.equal(result.done, "updated");
-  assert.equal(result.done === "updated" && result.site, SITE);
+  assert.equal(result.done === "updated" && result.source, SITE);
   assert.equal(runs.length, 1);
   assert.deepEqual(runs[0]!.slice(0, 5), ["install", "--global", "--prefix", prefix, "--allow-file=all"]);
   assert.ok(runs[0]!.includes("--ignore-scripts"));

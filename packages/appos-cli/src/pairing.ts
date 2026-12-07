@@ -1,3 +1,4 @@
+// A copy of assistant-ui/board packages/cli/src/pairing.ts at 713311438a71fc819987b6bd3eb97d3fc8b7d28f: change it there, then pnpm sync:board.
 /**
  * Pairing the owner's devices with this machine (AUI-465): `board pair <code>`, `board attach <url> --pair <code>`,
  * `board devices [remove <code>]`. A device's page registers its public key on the board (`device.register`) and shows
@@ -12,6 +13,7 @@ import type { Attached } from "./boards.ts";
 import { printable } from "./remote.ts";
 import { KEY_ALGORITHM, deviceId, fromB64url, normalCode, pairingCode } from "./signing.ts";
 import { addDevice, devices, removeDevice, type Device } from "./trust.ts";
+import { when } from "./when.ts";
 
 /**
  * Pairing is the owner's, at their own terminal (AUI-465 review: a hacked board could send an event whose `next` has the
@@ -75,8 +77,8 @@ export async function pair(typed: string, boards: readonly Attached[], options: 
       if (pairingCode(id) !== code) continue;
       const again = devices().some((x) => x.id === id);
       const device: Device = { id, key: d.key, name: cleanName(options.name ?? (typeof d.name === "string" ? d.name : "")), code, addedAt: new Date().toISOString(), via: options.via };
-      const registered = typeof d.at === "string" ? cleanName(d.at).slice(0, 16).replace("T", " ") : "at a time it doesn't say";
-      const yes = await confirmAtTerminal(`Pair ${device.name} (code ${code}, registered on the board ${registered} UTC)? Your agent will read what it signs as yours. Say yes only if you just read this code on that device.`);
+      const registered = typeof d.at === "string" ? when(cleanName(d.at)) : "at a time it doesn't say";
+      const yes = await confirmAtTerminal(`Pair ${device.name} (code ${code}, registered on the board ${registered})? Your agent will read what it signs as yours. Say yes only if you just read this code on that device.`);
       if (!yes) throw new Usage(`Not paired: ${device.name} (${code}).`);
       addDevice(device);
       // The page says it's paired: every board that lists it hears so (by the id this CLI worked out, not the board's).
@@ -100,7 +102,6 @@ export async function unpair(ref: string, boards: readonly Attached[]): Promise<
 /** `board devices`: each device paired here, its code and name, and when. */
 export function devicesText(list: readonly Device[]): string {
   if (!list.length) return "No device is paired here. Pair one with the code its Board page shows (the menu, This device): board pair <code>";
-  const when = (at: string) => at.slice(0, 16).replace("T", " ");
   return [
     `Paired here (${list.length}): your messages and answers signed on ${list.length === 1 ? "it" : "these"} reach your agent as yours; any other is marked unverified.`,
     ...list.map((d) => `  ${d.code}  ${d.name}  paired ${when(d.addedAt)}${d.via === "attach" ? " (at setup)" : ""}`),

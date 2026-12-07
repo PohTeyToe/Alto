@@ -1,3 +1,4 @@
+<!-- A copy of assistant-ui/board packages/cli/docs/wake-spike.md at 713311438a71fc819987b6bd3eb97d3fc8b7d28f: change it there, then pnpm sync:board. -->
 # Waking an idle Claude Code session: Monitor or asyncRewake
 
 Decided Nov 22, 2026, on Claude Code 2.1.330: a plugin-declared monitor on `board stream`. `asyncRewake` stays in the CLI as `board hook Wake`, not wired.

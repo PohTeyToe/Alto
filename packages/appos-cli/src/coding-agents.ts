@@ -1,27 +1,32 @@
+// A copy of assistant-ui/board packages/cli/src/coding-agents.ts at 713311438a71fc819987b6bd3eb97d3fc8b7d28f: change it there, then pnpm sync:board.
 /**
- * The coding agents `board agent` starts (AUI-488): Claude Code (the board plugin for that run, agent.ts) or Codex (as
- * `board codex` runs it, codex-wake.ts). In a terminal it asks which, each marked installed or not, and offers to
- * install a missing one instead of failing. Each is found as its launch finds it: claude is BOARD_CLAUDE, else `claude`
- * on the PATH; codex is BOARD_CODEX, else `codex` on the PATH, else the Codex app's (codex.ts findCodex). Its version is
- * what `--version` says. A missing one installs from its official npm package (INSTALL), only once the person says yes,
- * never with sudo. The last one picked on this machine is the default (`coding-agent.json` in the CLI's config).
+ * The coding agents `board agent` starts (AUI-488): Claude Code (the board plugin for that run, agent.ts), Codex (as
+ * `board codex` runs it, codex-wake.ts) or Antigravity's CLI (as `board antigravity` runs it, antigravity-wake.ts). In
+ * a terminal it asks which, each marked installed or not, and offers to install a missing one instead of failing. Each
+ * is found as its launch finds it: claude is BOARD_CLAUDE, else `claude` on the PATH; codex is BOARD_CODEX, else
+ * `codex` on the PATH, else the Codex app's (codex.ts findCodex); agy is BOARD_ANTIGRAVITY, else `agy` on the PATH,
+ * else ~/.local/bin/agy (antigravity.ts locateAgy). Its version is what `--version` says. A missing one installs from
+ * its official npm package (INSTALL), only once the person says yes, never with sudo; Antigravity has none (its
+ * installer is a script piped to a shell), so it is named for the person to run. The last one picked on this machine
+ * is the default (`coding-agent.json` in the CLI's config).
  */
 import { execFile, spawn } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
 import { delimiter, join } from "node:path";
+import { AGY_INSTALL, locateAgy } from "./antigravity.ts";
 import { findCodex } from "./codex.ts";
 import { pickedAgent, savePickedAgent } from "./config.ts";
 
-export type CodingAgent = "claude" | "codex";
-export const CODING_AGENTS: readonly CodingAgent[] = ["claude", "codex"];
-export const AGENT_NAME: Record<CodingAgent, string> = { claude: "Claude Code", codex: "Codex" };
+export type CodingAgent = "claude" | "codex" | "antigravity";
+export const CODING_AGENTS: readonly CodingAgent[] = ["claude", "codex", "antigravity"];
+export const AGENT_NAME: Record<CodingAgent, string> = { claude: "Claude Code", codex: "Codex", antigravity: "Antigravity" };
 
 /**
  * What installs each, as the person would type it: the official npm packages, Anthropic's and OpenAI's (no script piped
  * to a shell). It runs only after a yes, and never with sudo: a global npm folder the person can't write to fails with
  * npm's own message, and they run it themselves.
  */
-export const INSTALL: Record<CodingAgent, string[]> = {
+export const INSTALL: Record<Exclude<CodingAgent, "antigravity">, string[]> = {
   claude: ["npm", "install", "-g", "@anthropic-ai/claude-code"],
   codex: ["npm", "install", "-g", "@openai/codex"],
 };
@@ -53,6 +58,10 @@ export function locate(agent: CodingAgent, env: NodeJS.ProcessEnv, codexApp?: st
     const bin = env.BOARD_CLAUDE || onPath("claude", env);
     return bin ? { bin } : undefined;
   }
+  if (agent === "antigravity") {
+    const bin = locateAgy(env);
+    return bin ? { bin } : undefined;
+  }
   if (env.BOARD_CODEX) return { bin: env.BOARD_CODEX };
   const path = onPath("codex", env);
   if (path) return { bin: path };
@@ -80,7 +89,7 @@ export async function detect(env: NodeJS.ProcessEnv, codexApp?: string): Promise
       return where && { ...where, version: await versionOf(where.bin, env) };
     }),
   );
-  return { claude: found[0], codex: found[1] };
+  return { claude: found[0], codex: found[1], antigravity: found[2] };
 }
 
 /** How the picker shows an agent: its name, and whether it is installed (its version), or not. */
@@ -110,6 +119,12 @@ export const runInstall: Installer = ([bin, ...args]) =>
 
 /** What `board agent` says where it can't offer the install (outside a terminal): how to install it, then run it again. */
 export function notInstalled(agent: CodingAgent, install: string): string {
+  if (agent === "antigravity")
+    return [
+      "board agent --antigravity runs Antigravity's CLI, and there is no agy on your PATH. Install it with Google's installer, then run board agent again:",
+      `  ${AGY_INSTALL}`,
+      "Other ways: https://antigravity.google/docs/getting-started. An agy somewhere else: BOARD_ANTIGRAVITY=<path> board agent --antigravity",
+    ].join("\n");
   if (agent === "claude")
     return [
       "board agent runs Claude Code, and there is no claude on your PATH. Install it, then run board agent again:",

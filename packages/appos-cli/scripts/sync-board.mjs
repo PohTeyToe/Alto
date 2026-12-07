@@ -1,0 +1,94 @@
+// The Board module (`appos board …`) is the Board CLI's code: assistant-ui/board `packages/cli`, copied here at one
+// commit of the Board's main. This copies its src (but the tests, and the files each CLI has its own of: OWN), its docs
+// and its README (as docs/board-cli.md), each with the commit in its first line, and writes board.json: the commit and
+// each copy's SHA-256. Change them in the Board, then run this. Where the two CLIs differ, the code asks
+// src/edition.ts (in the Board). src/board-copy.test.ts fails while a copy here isn't what board.json says (an edit
+// here); the Board's CI fails while the copy isn't its main's packages/cli (--check).
+//
+//   pnpm sync:board [<Board commit>]           (BOARD_REPO: a Board checkout, default ~/code/board; origin/main by default)
+//   node scripts/sync-board.mjs --check <dir>  exits 1 when the copy here isn't the packages/cli of the Board checkout at <dir>
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, relative, resolve } from "node:path";
+
+const cli = resolve(import.meta.dirname, "..");
+const MANIFEST = join(cli, "board.json");
+
+/**
+ * What the appOS CLI keeps of its own: which CLI this is (edition.ts), its sign-in (the Board copies it from here) and
+ * how it updates itself.
+ */
+const OWN = new Set(["src/edition.ts", "src/auth.ts", "src/self-update.ts", "src/release.ts"]);
+
+/** Each copied file of the Board's packages/cli, by its path there: where it goes here. */
+function placeOf(path) {
+  if (path === "README.md") return "docs/board-cli.md";
+  if (path.startsWith("docs/") && path.endsWith(".md") && !path.slice(5).includes("/")) return path;
+  if (path.startsWith("src/") && path.endsWith(".ts") && !path.endsWith(".test.ts") && !OWN.has(path)) return path;
+  return undefined;
+}
+
+const header = (place, path, commit) =>
+  place.endsWith(".md")
+    ? `<!-- A copy of assistant-ui/board packages/cli/${path} at ${commit}: change it there, then pnpm sync:board. -->\n`
+    : `// A copy of assistant-ui/board packages/cli/${path} at ${commit}: change it there, then pnpm sync:board.\n`;
+const sha256 = (text) => createHash("sha256").update(text).digest("hex");
+const withoutHeader = (text) => text.slice(text.indexOf("\n") + 1);
+
+if (process.argv[2] === "--check") {
+  const board = resolve(process.argv[3] ?? "");
+  const from = join(board, "packages/cli");
+  const want = new Map();
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else {
+        const path = relative(from, full);
+        const place = placeOf(path);
+        if (place) want.set(place, { path, text: readFileSync(full, "utf8") });
+      }
+    }
+  };
+  walk(join(from, "src"));
+  walk(join(from, "docs"));
+  want.set("docs/board-cli.md", { path: "README.md", text: readFileSync(join(from, "README.md"), "utf8") });
+  const { files } = JSON.parse(readFileSync(MANIFEST, "utf8"));
+  const differ = [...want].filter(([place, { text }]) => !existsSync(join(cli, place)) || withoutHeader(readFileSync(join(cli, place), "utf8")) !== text).map(([, { path }]) => path);
+  const gone = Object.keys(files).filter((place) => !want.has(place));
+  if (differ.length || gone.length) {
+    console.error(
+      `The appOS CLI's copy of packages/cli isn't this Board's: ${[...differ.map((p) => `${p} differs`), ...gone.map((p) => `${p} is gone here`)].join(", ")}. Run pnpm sync:board in an appOS checkout once this lands, and push it (assistant-ui/appOS packages/appos-cli/scripts/sync-board.mjs).`,
+    );
+    process.exit(1);
+  }
+  console.log(`The appOS CLI's copy of packages/cli is this Board's (${want.size} files).`);
+  process.exit(0);
+}
+
+const repo = process.env.BOARD_REPO ?? join(homedir(), "code/board");
+const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "buffer", maxBuffer: 64 << 20 });
+git("fetch", "-q", "origin", "main");
+const commit = git("rev-parse", "--verify", `${process.argv[2] ?? "origin/main"}^{commit}`).toString().trim();
+const paths = git("ls-tree", "-r", "--name-only", commit, "--", "packages/cli/src", "packages/cli/docs", "packages/cli/README.md")
+  .toString()
+  .split("\n")
+  .filter(Boolean)
+  .map((p) => p.slice("packages/cli/".length));
+
+const before = existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, "utf8")).files : {};
+const files = {};
+for (const path of paths) {
+  const place = placeOf(path);
+  if (!place) continue;
+  const text = header(place, path, commit) + git("show", `${commit}:packages/cli/${path}`).toString();
+  mkdirSync(dirname(join(cli, place)), { recursive: true });
+  writeFileSync(join(cli, place), text);
+  files[place] = sha256(text);
+}
+// A file the Board no longer has goes here too (but one this CLI now keeps of its own).
+for (const place of Object.keys(before)) if (!(place in files) && !OWN.has(place)) rmSync(join(cli, place), { force: true });
+writeFileSync(MANIFEST, `${JSON.stringify({ board: "assistant-ui/board packages/cli", commit, files }, null, 2)}\n`);
+console.log(`The Board module copied from the Board ${commit.slice(0, 12)}: ${Object.keys(files).length} files.`);

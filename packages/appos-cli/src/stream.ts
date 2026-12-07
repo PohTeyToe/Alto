@@ -1,3 +1,4 @@
+// A copy of assistant-ui/board packages/cli/src/stream.ts at 713311438a71fc819987b6bd3eb97d3fc8b7d28f: change it there, then pnpm sync:board.
 /**
  * `board stream`: the events lane of every attached board as lines an agent follows. The board plugin's monitor runs it
  * for the whole of a Claude Code session (`board codex` for a Codex one); an agent starts one itself only as `board connect` says (its Monitor on `board stream --for 29m`, connect.ts).
@@ -245,9 +246,15 @@ export async function stream(
     /** The board plugin's monitor runs it: marked under the session's plugin key too (listening.ts pluginKey). */
     plugin?: boolean;
     /**
-     * The session whose own stream this is, for its restarts (replay.ts, docs/appos-cli.md section 7): it keeps the
-     * lines it prints; one that starts again after another ran in the session prints the old one's last lines first
-     * ([replay]), then what came while it was down (missed, or a recap past MISSED_MAX), then what waits, every start.
+     * A copy (`hears=0`, BOARD_HEARS=off): a program that keeps a record of the lane while something else hands it to the
+     * agent (nomOS's feed while nom hears the board through its own channel). The board never counts it as the agent hearing.
+     */
+    copy?: boolean;
+    /**
+     * The session whose own stream this is, for its restarts (the appOS CLI's, replay.ts, appOS docs/appos-cli.md
+     * section 7): it keeps the lines it prints; one that starts again after another ran in the session prints the old
+     * one's last lines first ([replay]), then what came while it was down (missed, or a recap past MISSED_MAX), then
+     * what waits, every start.
      */
     replay?: string;
   },
@@ -300,7 +307,7 @@ export async function stream(
     const inbox = board.client instanceof InboxClient;
     // What already waits on the agent, asked until a read starts: once a session (none named: each stream).
     const { agent, session } = board.client.identity;
-    // A session's own stream that keeps its restarts (replay) hands over what waits at every start (docs/appos-cli.md).
+    // A session's own stream that keeps its restarts (replay) hands over what waits at every start (appOS docs/appos-cli.md).
     let ask = !!options.open && !options.json && !!agent && (!!replaying || !(session && openedIn(board.prefix, key, session)));
     // A restart: what came after the position while the stream was down is read first, before anything else.
     let catchUp = !!restarted && typeof from === "number" && !inbox;
@@ -437,7 +444,7 @@ export async function stream(
             },
             attempt.signal,
             maxAgeMs,
-            { open: ask },
+            { open: ask, ...(options.copy && { copy: true }) },
           );
           following.catch(() => {}); // Given up on (it hung): what it does later is no one's concern.
           await Promise.race([following, given]);
@@ -454,7 +461,7 @@ export async function stream(
           }
           // Anything else, a refusal too (signed out, not allowed, the board's file full, its host restarting): try
           // again later, with the other boards' lanes still followed; after DOWN_MS without a connection, say so.
-          if (!signal.aborted) lastError = error instanceof Refused ? `${error.status}: ${error.message}` : error instanceof SignedOut ? error.message : error instanceof Error ? error.message : String(error);
+          if (!signal.aborted) lastError = failureText(error);
         } finally {
           if (connected) upAt = Date.now();
           connected = false;
@@ -565,10 +572,16 @@ export async function stream(
  * `inbox`: its owner's workspace lane too (their Inbox's entries, their session's messages), read from its own position
  * as `board stream` reads it (`since` is a seq of a board's lane, never of this one). `later`: the position moves are
  * put there instead, for a caller that hands the events on first (the Stop hook) and then moves them.
+ * `failed`: each lane that couldn't be read (refused, signed out, unreachable), with why; the others' events still come.
  */
-export async function newEvents(boards: Attached[], options: { since?: number; waitMs: number; keep?: boolean; inbox?: InboxClient; later?: (() => void)[] }): Promise<Brief[]> {
-  // The first board with something ends the wait on the others.
-  const found = new AbortController();
+export async function newEvents(boards: Attached[], options: { since?: number; waitMs: number; keep?: boolean; inbox?: InboxClient; later?: (() => void)[] }): Promise<{ events: Brief[]; failed: LaneFailure[] }> {
+  const failed: LaneFailure[] = [];
+  const fail = (board: string, error: unknown): Brief[] => {
+    failed.push({ board, error: failureText(error) });
+    return [];
+  };
+  // A long poll ends at the first news. A snapshot lets each lane return its pending events.
+  const found = options.waitMs > 0 ? new AbortController() : undefined;
   const move = (lane: Attached, got: { started: boolean; events: unknown[]; seq: number }, from: number | "now") => {
     if (options.keep || !got.started || (!got.events.length && from !== "now")) return;
     const save = () => savePosition(lane.prefix, positionKey(lane), got.seq);
@@ -576,52 +589,54 @@ export async function newEvents(boards: Attached[], options: { since?: number; w
     else save();
   };
   const results = await Promise.all([
-    ...(options.inbox ? [inboxNews(options.inbox, options.waitMs, found, move)] : []),
+    ...(options.inbox ? [inboxNews(options.inbox, options.waitMs, found, move).catch((error: unknown) => fail(INBOX_LANE, error))] : []),
     ...boards.map(async (board) => {
       const from = options.since ?? position(board.prefix, positionKey(board)) ?? "now";
       try {
-        const got = await board.client.events(from, options.waitMs, found.signal);
+        const got = await board.client.events(from, options.waitMs, found?.signal);
         const shown = got.events.filter((e) => e.type !== PING);
-        if (shown.length) found.abort();
+        if (shown.length) found?.abort();
         move(board, got, from);
         got.events = shown;
         const names = got.events.some((e) => e.type === "message") ? await peopleOf(board) : undefined;
         const replies = repliesOf(board);
         for (const event of got.events) replies.seen(event);
         return Promise.all(got.events.map(async (event) => brief(event, board.prefix, names, await replies.context(event, true))));
-      } catch {
-        return [];
+      } catch (error) {
+        return fail(board.prefix, error);
       }
     }),
   ]);
-  return results.flat();
+  return { events: results.flat(), failed };
 }
+
+/** A lane newEvents couldn't read: its board's prefix (or the workspace lane's), and why. */
+export type LaneFailure = { board: string; error: string };
+
+/** Why a lane couldn't be read, in one line: the board's refusal with its status, a sign-out, or the error. */
+const failureText = (error: unknown): string => (error instanceof Refused ? `${error.status}: ${error.message}` : error instanceof SignedOut ? error.message : error instanceof Error ? error.message : String(error));
 
 /** The workspace lane's news for newEvents: each new Inbox entry and session event, as `board stream` briefs it. */
 async function inboxNews(
   inbox: InboxClient,
   waitMs: number,
-  found: AbortController,
+  found: AbortController | undefined,
   move: (lane: Attached, got: { started: boolean; events: unknown[]; seq: number }, from: number | "now") => void,
 ): Promise<Brief[]> {
   const lane: Attached = { prefix: INBOX_LANE, entry: inbox.entry, client: inbox };
   const from = position(lane.prefix, positionKey(lane)) ?? "now";
-  try {
-    const got = await inbox.events(from, waitMs, found.signal);
-    move(lane, got, from);
-    const placements = inboxPlacements();
-    const out: Brief[] = [];
-    for (const raw of got.events) {
-      const event = raw as unknown as InboxLaneEvent;
-      placements.saw(event);
-      const said = await placements.briefOf(event, inbox, true);
-      if (said) out.push(said as Brief);
-    }
-    if (out.length) found.abort();
-    return out;
-  } catch {
-    return [];
+  const got = await inbox.events(from, waitMs, found?.signal);
+  move(lane, got, from);
+  const placements = inboxPlacements();
+  const out: Brief[] = [];
+  for (const raw of got.events) {
+    const event = raw as unknown as InboxLaneEvent;
+    placements.saw(event);
+    const said = await placements.briefOf(event, inbox, true);
+    if (said) out.push(said as Brief);
   }
+  if (out.length) found?.abort();
+  return out;
 }
 
 /**

@@ -12,12 +12,45 @@
  *     it is dormant in a session that hasn't joined it, and a session it runs is one appos leaves alone (join.ts
  *     boardCliSession), so no session runs two streams.
  * `setup.json` in the config folder says it ran, so attach runs it once.
+ *
+ * Before any of it, the first appos command on a machine that ran the Board CLI copies its config folder (migrateConfig).
  */
 import { execFile } from "node:child_process";
-import { accessSync, constants, existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { delimiter, dirname, join } from "node:path";
+import { accessSync, constants, cpSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, delimiter, dirname, join } from "node:path";
 import { configDir, readJson, writeJson } from "./config.ts";
 import { CLI_DIR } from "./update.ts";
+
+const configHome = (env: NodeJS.ProcessEnv) => env.XDG_CONFIG_HOME ?? join(homedir(), ".config");
+
+/**
+ * What isn't copied from the Board CLI's folder: what only the running CLI there means (its streams' marks and the
+ * update lock), and its own update state, which is about @agentbase/board, not this package.
+ */
+const NOT_COPIED = new Set(["streams", "update.lock", "update-check.json", "update-news.json", "update-nudge.json"]);
+
+/**
+ * The first appos command on a machine copies the Board CLI's config folder (`~/.config/board`) to its own (migration
+ * step 2, docs/appos-cli.md): the boards attached, the sign-in's app tokens, the devices paired, the sessions. The old
+ * folder stays as it was. Only for the default folder (APPOS_CONFIG_DIR unset), and only while appos has none of its
+ * own yet; never again after. Undefined when nothing was copied, else the folder copied from.
+ */
+export function migrateConfig(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  if (env.APPOS_CONFIG_DIR) return undefined;
+  const to = join(configHome(env), "appos");
+  const from = join(configHome(env), "board");
+  // keys/ is appOS's developer keys (scripts/appos.mjs), there before this CLI: its folder counts as new without boards.json.
+  if (existsSync(join(to, "boards.json")) || existsSync(join(to, "migrated.json")) || !existsSync(join(from, "boards.json"))) return undefined;
+  try {
+    mkdirSync(to, { recursive: true, mode: 0o700 });
+    cpSync(from, to, { recursive: true, force: false, errorOnExist: false, filter: (src) => src === from || !NOT_COPIED.has(basename(src)) || dirname(src) !== from });
+    writeJson(join(to, "migrated.json"), { from, at: Date.now() });
+    return from;
+  } catch {
+    return undefined;
+  }
+}
 
 export type Run = (bin: string, args: string[]) => Promise<{ code: number; out: string; err: string }>;
 const run: Run = (bin, args) =>

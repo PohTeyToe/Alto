@@ -1,3 +1,4 @@
+// A copy of assistant-ui/board packages/cli/src/protocol.ts at 713311438a71fc819987b6bd3eb97d3fc8b7d28f: change it there, then pnpm sync:board.
 /**
  * The parts of the `board` protocol this client reads and writes (the target schema: tasks, steps, agents, events,
  * commands, refusals). Only target-schema shapes: nothing here reads the older card shape.
@@ -22,7 +23,8 @@ export type AgentId = string;
 export type Time = string;
 export type By = "board" | { member: MemberId; agent?: AgentId; session?: string };
 export type Role = "owner" | "member" | "viewer";
-export type Harness = "claude-code" | "codex" | "other";
+/** The board names these; a board from before AUI-668 doesn't know `antigravity` (registerOn sends it `other`). */
+export type Harness = "claude-code" | "codex" | "antigravity" | "other";
 export type Phase = "backlog" | "in_progress" | "final_review" | "completed";
 export const PHASES: Phase[] = ["backlog", "in_progress", "final_review", "completed"];
 
@@ -90,8 +92,20 @@ export type BoardDocument = {
   settings: Settings;
   tasks: Task[];
 };
-/** What `GET document` answers: the main document with the caller as `viewer`, in one read. */
-export type DocumentResponse = BoardDocument & { viewer: { member: MemberId; role: Role } };
+/**
+ * Whose turn an open task is now, as the board has it (TaskTurn, AUI-515): its status, the step its waits end on (`at`:
+ * "TEAM-12:2"; `far`: through another task's step; none: every step settled), the steps that can move, and whether a run
+ * is at work on it. The CLI prints it and never works a turn out from the steps itself.
+ */
+export type TaskTurn = {
+  status: string;
+  root?: { kind: string; on?: string; why?: string; until?: string; at: string; far?: true };
+  up: string[];
+  /** A run going on one of its agent's steps under way (Agent working). */
+  working?: true;
+};
+/** What `GET document` answers: the main document with the caller as `viewer`, in one read; `turns`: each open task's turn (an older board sends none). */
+export type DocumentResponse = BoardDocument & { viewer: { member: MemberId; role: Role }; turns?: Record<string, TaskTurn> };
 export type LogEntry = { seq: number; at: Time; by: By; type: string; step?: string; via?: string; data: Record<string, unknown> };
 export type MessageForward = { by: MemberId; agent: AgentId; at: Time; text?: string };
 /** `sig`: its author's device signature (signing.ts), as the board handed it over: nothing until trust.ts checks it. */
@@ -106,6 +120,8 @@ export type BoardEvent = { seq: number; member: MemberId; agent?: AgentId; type:
 /** A task's Bosun state (GET bosun/states): each condition holding now, with its incident once alerted. */
 export type BosunCondition = { kind: string; case?: string; task: string; subject: string; reason: string; since: string; incident?: { id: string; kind: string; pings: number; openedAt: string; lastAlertAt?: string } };
 export type BosunState = { task: string; accounted: boolean; conditions: BosunCondition[] };
+/** A task as `GET tasks` lists every one (`board tasks --all`): `project` its path, `completedAt` its ending's time once Completed. */
+export type TaskRow = { key: string; title: string; phase: Phase; ending?: { kind: string; reason?: string; of?: string }; project?: string; createdAt: Time; updatedAt: Time; completedAt?: Time };
 export type Presence = { members: Record<MemberId, { here: boolean; agents: Record<AgentId, "connected" | "working" | "waiting">; hearing?: Record<AgentId, boolean> }> };
 export type Refusal = { code: string; status: number; message: string; data?: Record<string, unknown> };
 export type CommandResult<T = unknown> = { value: T; undoToken?: string };
