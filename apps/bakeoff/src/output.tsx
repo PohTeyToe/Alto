@@ -130,7 +130,7 @@ function ToolCard({ toolName, argsText, result, isError, status }: ToolCallMessa
   const arg = local(argsText);
   const line = arg.split("\n", 1)[0]!;
   const answer = typeof result === "string" ? result : undefined;
-  const more = answer !== undefined || line !== arg || line.length > 80;
+  const more = answer !== undefined || line !== arg || line.length > 40;
   const running = status.type === "running";
   const head = (
     <>
@@ -153,7 +153,7 @@ function ToolCard({ toolName, argsText, result, isError, status }: ToolCallMessa
       )}
       {open && (
         <div className="flex flex-col gap-2 border-t px-3 py-2.5">
-          {(line !== arg || line.length > 80) && <Pre>{arg}</Pre>}
+          {arg && <Pre>{arg}</Pre>}
           {answer !== undefined ? <Pre error={isError}>{answer || "(no output)"}</Pre> : !running && <p className="text-muted-foreground">Its result wasn't kept.</p>}
         </div>
       )}
