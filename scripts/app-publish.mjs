@@ -15,6 +15,10 @@
 //   pnpm lightbox:publish
 //   pnpm markdown:publish
 //
+// An app with a command-line tool names it in its manifest (`appos.cli`: ["<command>"], docs/appos-cli.md "An app's
+// own CLI"): its apps/<app>/cli/vite.config.ts builds it to cli/dist/<command>.mjs, one file that runs on Node, and it
+// is published beside the DID document, <feed>/<command>.mjs, where appos.cliLine's one line fetches it.
+//
 // Signed with ~/.config/appos/keys/appos-<app>.pem (also the nomOS secret
 // APPOS_<APP>_KEY), or --key <file>. Commit and push; CI deploys it. Refuses
 // when origin/main already has this build number or a higher one: rebase first.
@@ -41,7 +45,13 @@ if (!APPS.includes(name ?? "")) {
 const ENV = `APPOS_${name.toUpperCase()}`;
 
 const app = join(repo, "apps", name);
-const title = JSON.parse(readFileSync(join(app, "manifest.json"), "utf8")).name;
+const manifest = JSON.parse(readFileSync(join(app, "manifest.json"), "utf8"));
+const title = manifest.name;
+const clis = manifest.appos?.cli ?? [];
+if (!Array.isArray(clis) || clis.some((c) => typeof c !== "string" || !/^[a-z][a-z0-9-]{0,31}$/.test(c))) {
+  console.error(`${name}:publish: appos.cli lists commands by name (["${name}"]).`);
+  process.exit(1);
+}
 const FEED_DIR = join(repo, "public/apps", name);
 
 const flag = (flagName) => {
@@ -87,8 +97,21 @@ const env = { ...process.env, INIT_CWD: repo, [`${ENV}_VERSION`]: version, [`${E
 const node = (a) => execFileSync(process.execPath, a, { cwd: repo, env, stdio: ["ignore", "inherit", "inherit"] });
 node([join(repo, "node_modules/vite/bin/vite.js"), "build", "--config", join(app, "vite.config.ts"), "--logLevel", "warn"]);
 node([join(repo, "scripts/appos.mjs"), "publish", app, "--key", key, "--out", out, "--feed", "updates.json", "--no-build"]);
+// The app's CLI, beside its DID document: the build's own, published with it.
+if (clis.length) {
+  node([join(repo, "node_modules/vite/bin/vite.js"), "build", "--config", join(app, "cli/vite.config.ts"), "--logLevel", "warn"]);
+  for (const command of clis) {
+    const built = join(app, "cli/dist", `${command}.mjs`);
+    if (!existsSync(built)) {
+      console.error(`${name}:publish: ${built} isn't there: apps/${name}/cli/vite.config.ts builds appos.cli's ${command}.`);
+      process.exit(1);
+    }
+    copyFileSync(built, join(out, `${command}.mjs`));
+  }
+}
 // A stable name for install links. The signed file is named for the manifest's name ("PR Summaries" →
 // pr-summaries-…), which isn't always the folder's: the feed says which file it wrote.
 const written = JSON.parse(readFileSync(file, "utf8")).versions.find((v) => v.build === build).src;
 copyFileSync(join(out, written), join(out, `${name}.swbn`));
 console.log(`\n${title} ${version} → ${out}\nInstall: https://app-os.assistant-ui.workers.dev/?install=/apps/${name}/${name}.swbn`);
+for (const command of clis) console.log(`CLI: https://appos.assistant-ui.workers.dev/apps/${name}/${command}.mjs`);

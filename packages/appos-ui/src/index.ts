@@ -5,6 +5,7 @@ export * from "./alert-dialog";
 export * from "./button";
 export * from "./classes";
 export * from "./cn";
+export * from "./command-line";
 export * from "./dialog";
 export * from "./dropdown-menu";
 export * from "./hover-preview";
