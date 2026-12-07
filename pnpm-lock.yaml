@@ -474,6 +474,9 @@ importers:
 
   packages/appos-host:
     dependencies:
+      '@assistant-ui/x-generative-compiler':
+        specifier: 0.0.22
+        version: 0.0.22(supports-color@10.2.2)
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
@@ -652,6 +655,9 @@ packages:
   '@assistant-ui/x-buildutils@0.0.33':
     resolution: {integrity: sha512-0HZJBGZZEb4DauA6VLCrz9Iugg7iZh0XmHvtNsDfeq3Iz7l+8T9akCZJRtCFg3EhpOm6OHNX1+WYT9x4Tfbnvg==}
     hasBin: true
+
+  '@assistant-ui/x-generative-compiler@0.0.22':
+    resolution: {integrity: sha512-9QUNwmbofhDqRQnhNzzxTxtciP92aNvmeBBY1ZtsTI7TSRqGWr+/OXXBHKUH5vrovUYLlQOS4oHLLGqPpS0bnA==}
 
   '@babel/code-frame@7.29.7':
     resolution: {integrity: sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw==}
@@ -4416,6 +4422,16 @@ snapshots:
       - unplugin-unused
       - unrun
       - vue-tsc
+
+  '@assistant-ui/x-generative-compiler@0.0.22(supports-color@10.2.2)':
+    dependencies:
+      '@babel/generator': 7.29.15
+      '@babel/parser': 7.29.15
+      '@babel/traverse': 7.29.15(supports-color@10.2.2)
+      '@babel/types': 7.29.15
+      semver: 7.8.6
+    transitivePeerDependencies:
+      - supports-color
 
   '@babel/code-frame@7.29.7':
     dependencies:

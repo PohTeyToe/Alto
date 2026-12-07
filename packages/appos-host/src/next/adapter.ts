@@ -16,13 +16,16 @@
 //   the sandbox's service worker sends the page's requests for those routes
 //   there, or to the page (page.ts), which runs it when there is no cloud.
 //   Model strings use the AI SDK's gateway provider, answered by appOS.
+//   `"use generative"` modules are compiled for the server, as withAui's
+//   loader does in `next build`.
 // - Server env (not NEXT_PUBLIC_*) never enters the bundle: the build lists
 //   what .env files hold, for `appos secrets`.
 // - Dynamic pages, server actions, middleware and image optimization have no
 //   server here: the build warns, and `next/image` is built unoptimized.
-import { build, type Plugin } from "esbuild";
+import { compileGenerative, isGenerativeSource } from "@assistant-ui/x-generative-compiler";
+import { build, type Loader, type Plugin } from "esbuild";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, extname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // The adapter runs from dist/next.js (its runtime files are dist/next-*.js),
@@ -88,6 +91,28 @@ const nextShims: Plugin = {
     b.onResolve({ filter: /^next\/server(\.js)?$/ }, () => ({ path: sibling("server") }));
     b.onResolve({ filter: /^(server-only|client-only)$/ }, () => ({ path: "empty", namespace: "appos-empty" }));
     b.onLoad({ filter: /.*/, namespace: "appos-empty" }, () => ({ contents: "", loader: "js" }));
+  },
+};
+
+/**
+ * Compiles `"use generative"` modules (assistant-ui toolkits) for the server,
+ * as @assistant-ui/next's loader does for Next's own server build. Uncompiled,
+ * a toolkit keeps its client half (`humanTool()`, `render`), which throws on
+ * import in a server module. `server-only` is shimmed above, so the compiler's
+ * guard is left out.
+ */
+const generative: Plugin = {
+  name: "appos-use-generative",
+  setup(b) {
+    b.onLoad({ filter: /\.[cm]?[jt]sx?$/ }, ({ path }) => {
+      const source = readFileSync(path, "utf8");
+      if (!source.includes("use generative") || !isGenerativeSource(path, source)) return undefined;
+      const { code } = compileGenerative(source, { target: "server", filename: path, injectServerOnly: false });
+      // The compiler keeps TypeScript and JSX; esbuild strips them as usual.
+      const ext = extname(path);
+      const loader: Loader = ext === ".tsx" ? "tsx" : ext.endsWith("ts") ? "ts" : "jsx";
+      return { contents: code, loader };
+    });
   },
 };
 
@@ -188,7 +213,7 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
       tsconfig: existsSync(tsconfig) ? tsconfig : undefined,
       banner: { js: `globalThis.process??={env:{NODE_ENV:"production"}};` },
       define: { "process.env.NODE_ENV": '"production"' },
-      plugins: [nextShims],
+      plugins: [nextShims, generative],
       logLevel: "warning",
     });
   }

@@ -21,6 +21,7 @@ NEXT_ADAPTER_PATH=packages/appos-host/dist/next.js next build   # writes .next/a
 - `onBuildComplete` lists every output by type, with its file and pathname. Scraping `.next/` instead would depend on file layouts that change between versions.
 - `modifyConfig` only sets `images.unoptimized` for the appOS build.
 - Route handlers are bundled from their source with esbuild, not from Next's compiled output. Next compiles them for Node, with its server runtime bundled in. Their source already takes a web `Request` and returns a `Response`.
+- So the bundle skips Next's webpack and Turbopack loaders. The one that changes what a route means, assistant-ui's `"use generative"` compiler (`withAui`), runs as an esbuild plugin instead: toolkits are compiled for the server, as `next build` does.
 
 ## How each output maps
 

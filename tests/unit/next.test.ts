@@ -1,6 +1,11 @@
 // appos-host/next: route matching and the server module for Next.js route
 // handlers (docs/nextjs.md). The full build runs in tests/e2e/next.spec.ts.
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
+import { writeApp } from "../../packages/appos-host/src/next/adapter";
 import { compile } from "../../packages/appos-host/src/next/routes";
 import { serve } from "../../packages/appos-host/src/next/runtime";
 
@@ -51,5 +56,40 @@ describe("serve", () => {
     expect(await (await echo.fetch(new Request("https://app.test/env"))).json()).toEqual({ key: "appos", secret: null });
     expect(await (await echo.fetch(new Request("https://app.test/env"), { MY_SECRET: "s", AI_GATEWAY_API_KEY: "appos" })).json()).toEqual({ key: "appos", secret: "s" });
     expect((globalThis as { AI_SDK_DEFAULT_PROVIDER?: unknown }).AI_SDK_DEFAULT_PROVIDER).toBeUndefined();
+  });
+});
+
+describe("writeApp", () => {
+  it("compiles a \"use generative\" toolkit for the server, so a route importing it loads", async () => {
+    // tests/fixtures/next-generative: a route handler imports a toolkit whose
+    // humanTool() runs at module scope and throws uncompiled, as
+    // @assistant-ui/react's does on a server.
+    const projectDir = join(import.meta.dirname, "../fixtures/next-generative");
+    const distDir = mkdtempSync(join(tmpdir(), "appos-next-generative-"));
+    try {
+      const none: never[] = [];
+      const { out, routes } = await writeApp({
+        projectDir,
+        distDir,
+        config: {},
+        outputs: {
+          pages: none,
+          pagesApi: none,
+          appPages: none,
+          prerenders: none,
+          staticFiles: none,
+          appRoutes: [{ id: "/api/tools", pathname: "/api/tools", sourcePage: "/api/tools/route" }],
+        },
+      });
+      expect(routes).toEqual(["/api/tools"]);
+      const server = (await import(pathToFileURL(join(out, "_appos/server.js")).href)).default;
+      const res = await server.fetch(new Request("https://app.test/api/tools"));
+      // The server build keeps the schema and drops the client half.
+      expect(await res.json()).toEqual({
+        select_date: { description: "Ask the user to pick a date.", parameters: { type: "object", properties: {} }, type: "human" },
+      });
+    } finally {
+      rmSync(distDir, { recursive: true, force: true });
+    }
   });
 });
