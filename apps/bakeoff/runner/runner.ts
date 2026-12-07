@@ -4,8 +4,8 @@
 //   bakeoff-runner <the Bakeoff file's link>        CLAUDE_CODE_OAUTH_TOKEN in its environment: the agent's account
 //
 // It is an agent on the file like any other: signed in as the appOS CLI is on this machine (packages/appos-cli's
-// sign-in, the owner's), it calls the file's MCP tools (backend/src/host.ts). It waits for `queued`, claims the oldest
-// queued run, and for each run:
+// sign-in, the owner's), it calls the file's MCP tools (backend/src/host.ts). It waits for `queued` on the file's event
+// stream (statewire's events/stream), claims the oldest queued run, and for each run:
 //
 //   1. makes an empty folder for it, and runs the sandbox (Dockerfile, sandbox.sh) on it: a container that sees only
 //      that folder and the internet, where the agent starts in an empty repository with one empty commit and runs on
@@ -65,6 +65,8 @@ const SNAPSHOT_MS = 25_000;
 const SNAPSHOT_GAP_MS = 5_000;
 /** A batch of files under the cloud's 1 MB request cap. */
 const BATCH_BYTES = 700 * 1024;
+/** How long one wait for `queued` holds its stream before the runner claims again anyway. */
+const WAIT_MS = 10 * 60_000;
 const IMAGE = `bakeoff-agent:${createHash("sha256").update(dockerfile).digest("hex").slice(0, 12)}`;
 const HOME = process.env.BAKEOFF_HOME || join(homedir(), ".bakeoff");
 const RUNS = join(HOME, "runs");
@@ -97,11 +99,55 @@ export class Bakeoff {
     }
   }
 
+  /**
+   * Waits for `queued` after `cursor`, up to `ms`, and answers the cursor to pass next. Over the file's event stream
+   * (statewire's events/stream), not wait_for_events: a stream's answer starts at once, where wait_for_events answers
+   * only when an event comes or 50 s pass, and a host may stop a call that hasn't answered in 30 s (docs/host-contract.md,
+   * "Limits"; a personal host does, and stops the whole LiveWorker with it).
+   */
+  async queued(cursor: string | undefined, ms: number): Promise<string | undefined> {
+    const client = (this.#client ??= await this.open());
+    const stop = new AbortController();
+    let next = cursor;
+    const heard = new Promise<void>((resolve) => {
+      // The stream's notifications: active and heartbeat carry the cursor, event the occurrence (and its cursor).
+      client.fallbackNotificationHandler = async ({ method, params }) => {
+        const at = (params as { cursor?: unknown } | undefined)?.cursor;
+        if (typeof at === "string") next = at;
+        if (method === "notifications/events/event" || method === "notifications/events/error") resolve();
+      };
+    });
+    const timer = setTimeout(() => stop.abort(), ms);
+    const stream = client.request(
+      { method: "events/stream", params: { name: "queued", arguments: {}, ...(cursor && { cursor }) } } as never,
+      ANY as never,
+      { signal: stop.signal, timeout: ms + 60_000 },
+    );
+    try {
+      await Promise.race([
+        heard,
+        stream.then(
+          () => {},
+          (error: unknown) => {
+            if (!stop.signal.aborted) throw error;
+          },
+        ),
+      ]);
+    } finally {
+      clearTimeout(timer);
+      stop.abort();
+      client.fallbackNotificationHandler = undefined;
+    }
+    return next;
+  }
+
   async close() {
     await this.#client?.close().catch(() => {});
     this.#client = undefined;
   }
 }
+/** A Standard Schema that takes any answer: events/stream's own, which comes only as its stream ends. */
+const ANY = { "~standard": { version: 1, vendor: "bakeoff", validate: (value: unknown) => ({ value }) } };
 /** The file answered a call with an error: what was sent is at fault, not the connection. */
 export class Refused extends Error {}
 
@@ -406,8 +452,7 @@ export async function serve(file: Bakeoff, runner: string, token: string): Promi
         await runOne(file, run, token);
         continue;
       }
-      const waited = await file.call<{ cursor: string }>("wait_for_events", { names: ["queued"], ...(cursor && { cursor }) });
-      cursor = waited.cursor;
+      cursor = await file.queued(cursor, WAIT_MS);
     } catch (error) {
       if (error instanceof SignedOut) throw error;
       say(`${error instanceof Error ? error.message : String(error)}; again in 30s.`);

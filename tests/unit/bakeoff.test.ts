@@ -15,7 +15,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { backendModules } from "../../cloud/runtime";
 import type { Commands, State } from "../../apps/bakeoff/backend/src/host";
 import type { Detail } from "../../apps/bakeoff/backend/src/store";
-import { Refused, entriesOf, sendFiles, sendLog, type Built } from "../../apps/bakeoff/runner/runner";
+import { Bakeoff as RunnerFile, Refused, entriesOf, sendFiles, sendLog, type Built } from "../../apps/bakeoff/runner/runner";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -251,6 +251,41 @@ describe("Bakeoff", () => {
 });
 
 describe("Bakeoff's runner", () => {
+  it("waits for queued on the file's event stream, which answers at once, and misses none queued between waits", async () => {
+    const file = bakeoff();
+    const p = page(file);
+    await p.until((s) => Array.isArray(s.runs));
+    // The heads of the runner's event streams, as they come: before any event, so no host's clock on an unanswered
+    // call runs while nothing is queued.
+    const heads: string[] = [];
+    const runner = new RunnerFile(async () => {
+      const client = new Client({ name: "test", version: "1.0.0" }, { versionNegotiation: { mode: "auto" } });
+      const fetcher = async (url: string | URL, init?: RequestInit) => {
+        const res = await file.fetch(new Request(url, init));
+        if (String(init?.body ?? "").includes('"events/stream"')) heads.push(res.headers.get("content-type") ?? "");
+        return res;
+      };
+      await client.connect(new StreamableHTTPClientTransport(new URL("https://actor.local/mcp"), { fetch: fetcher, requestInit: { headers: agentOf("simon", "owner") } }));
+      return client;
+    });
+    cleanups.push(() => runner.close());
+    const waiting = runner.queued(undefined, 10_000);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(heads).toEqual([expect.stringMatching(/^text\/event-stream/)]);
+    const started = Date.now();
+    await p.commands.start("Build me a tic-tac-toe game");
+    const cursor = await waiting;
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(cursor).toEqual(expect.any(String));
+    // Queued while it wasn't waiting: the next wait from its cursor answers at once.
+    await p.commands.start("Another");
+    const again = Date.now();
+    const next = await runner.queued(cursor, 10_000);
+    expect(Date.now() - again).toBeLessThan(2_000);
+    expect(next).not.toBe(cursor);
+    // Nothing queued: the wait ends at its time with the same place.
+    expect(await runner.queued(next, 300)).toBe(next);
+  });
   it("cuts Claude Code's stream-json to entries: text, each tool call and its result by the call's id, and notes", () => {
     const line = (event: object) => JSON.stringify(event);
     expect(entriesOf(line({ type: "system", subtype: "init", claude_code_version: "2.1.0", model: "claude-x" }))).toEqual([{ kind: "note", text: "Claude Code 2.1.0, claude-x" }]);
