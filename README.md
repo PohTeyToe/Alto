@@ -182,6 +182,25 @@ The relay token is created in `.appos-token` (gitignored) and printed when
 `pnpm dev` starts. The Docs app's "Build with agents" page has setup for
 Codex and Claude Code.
 
+## Bundles on a static host
+
+A signed `.swbn` can run straight from any host that answers HTTP Range
+requests (R2, S3, a CDN, GitHub releases, a plain static server) with no
+appOS server and without being downloaded whole (`src/lib/swbn/range.ts`).
+Open by URL with the `.swbn`'s URL. The host is never trusted: every signer
+(`appos sign`/`publish`/`push`/`dev`, and appOS for its own apps) puts a
+signed list of each file's place, SHA-256, status and headers in the bundle's
+integrity block, beside `webBundleId`, so the existing signature covers it.
+Files of 4 MB or more also get a table of 1 MB chunk hashes (written by the
+packer under `/__appos/chunks/`), so they stream and seek. The sandbox reads
+the head (one small read), checks it like an install, prefetches the small
+files in one coalesced read, then serves each request by a range read checked
+against the list; content types and headers come from the list; a host
+without Range support is read whole once, still checked. Each open reads the
+head again, so a newer version at the URL is picked up, and an older one is
+refused. The host only needs CORS (`Access-Control-Allow-Origin`) on GETs.
+Such apps keep no local bundle, so they have no cloud backend.
+
 ## Accounts
 
 Manage accounts (first in appOS's menu, `/accounts`, `src/pages/Accounts.tsx`)

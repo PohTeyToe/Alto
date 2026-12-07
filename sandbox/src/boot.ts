@@ -10,6 +10,7 @@ import {
   parseBundle,
   readHighest,
   readMeta,
+  readRange,
   readSignedBundle,
   readUrlBundle,
   sha256Hex,
@@ -17,10 +18,13 @@ import {
   writeBundle,
   writeUrlBundle,
   writeIdentity,
+  writeRange,
   writeRemote,
 } from "./store";
 import { asRelease, type Release } from "../../src/lib/swbn/release";
-import { identitySummary, verifyBundle, verifyStored } from "../../src/lib/swbn/verify";
+import { identitySummary, verifyBundle, verifyRangeHead, verifyStored, verifyStoredHead, VerifyError } from "../../src/lib/swbn/verify";
+import { bundleKey, hex, RangeBundle, rangeManifest, readHead, sha256, BundleRangeError } from "../../src/lib/swbn/range";
+import { bundleUrl, cacheStorageBytes, WorkerSource } from "./range";
 
 // Protocol with the appOS parent:
 //   boot   -> parent  appos:ready
@@ -55,6 +59,14 @@ import { identitySummary, verifyBundle, verifyStored } from "../../src/lib/swbn/
 //                     own origin, https (or http on localhost), and this
 //                     origin's label labelForUrl(url). Whoever controls that
 //                     URL controls the app. appos:open finds it again by hash.
+//   parent -> boot    appos:load-range { url, path?, takeover?, ack? }  a signed
+//                     .swbn at `url`, on any host that answers Range requests
+//                     (src/lib/swbn/range.ts): its head is read fresh and
+//                     checked like appos:load (signatures over its signed file
+//                     list, appos.did, label, no older release than ran here,
+//                     the DID's keys), then the service worker serves each file
+//                     by a range read checked against that list. An unchanged
+//                     head, or a host that can't be reached, opens the stored one.
 //   parent -> boot    appos:erase                 the user deleted the app's last
 //                     local file: erases the origin's data and stored bundle
 //   boot   -> parent  appos:erased
@@ -114,6 +126,9 @@ interface Loaded {
   primaryPath: string;
   cached: boolean;
   identity?: unknown;
+  /** A range-loaded bundle's release: the parent's record follows its URL's newest. */
+  version?: string;
+  build?: number;
 }
 
 /**
@@ -215,6 +230,71 @@ async function eraseAppData() {
 
 /** Who may drive this page: an appOS shell, or an embedding site (frame-policy.ts). */
 const parent = parentFrame();
+/**
+ * Loads the signed bundle at `raw` by range reads (appos:load-range). Returns
+ * what appos:loaded says.
+ */
+async function loadRange(raw: unknown, takeover: boolean): Promise<Loaded> {
+  const url = bundleUrl(raw, DEV_REMOTE_ORIGINS);
+  const worker = (await registration).active;
+  if (!worker) throw new Error("The sandbox's service worker isn't running.");
+  const source = new WorkerSource(url, worker);
+  const db = await openStore();
+  try {
+    const [stored, meta, highest] = await Promise.all([readRange(db), readMeta(db), readHighest(db)]);
+    const reopen = async (why?: unknown) => {
+      if (!stored || stored.url !== url) throw why;
+      await verifyStoredHead(stored.block, label, stored.identity);
+      const identity = await recheck(db, stored.identity);
+      const release = { version: stored.version, ...(stored.build !== undefined ? { build: stored.build } : {}) };
+      return { hash: stored.hash, primaryPath: stored.primaryPath, cached: true, identity: identitySummary(identity), ...release };
+    };
+    say("Checking signature…");
+    let head;
+    try {
+      head = await readHead(source);
+    } catch (error) {
+      // Offline, or the host is down: the copy this origin checked last still opens. A bad bundle doesn't.
+      if (error instanceof VerifyError || error instanceof BundleRangeError) throw error;
+      return await reopen(error);
+    }
+    const hash = `range:${hex(await sha256(head.block))}`;
+    if (stored?.url === url && stored.hash === hash) return await reopen();
+    const bundle = new RangeBundle(source, head, cacheStorageBytes(bundleKey(head)));
+    // The app's small files in one go, checked and cached: the page then loads them from the cache, as from an install.
+    await bundle.prefetch();
+    const manifest = await rangeManifest(bundle);
+    const options = { previous: stored?.identity ?? meta?.identity, highest };
+    let verified;
+    try {
+      verified = await verifyRangeHead(head, manifest, label, options);
+    } catch (error) {
+      if (!(takeover && error instanceof KeysChangedError)) throw error;
+      verified = await verifyRangeHead(head, manifest, label, { ...options, takeover });
+      await eraseAppData();
+    }
+    const primaryPath = head.list.primary;
+    await writeRange(
+      db,
+      {
+        url,
+        block: head.block,
+        hash,
+        bundleHash: verified.bundleHash,
+        primaryPath,
+        version: verified.version,
+        ...(verified.build !== undefined ? { build: verified.build } : {}),
+        identity: verified.identity,
+      },
+      verified.highest,
+    );
+    const release = { version: verified.version, ...(verified.build !== undefined ? { build: verified.build } : {}) };
+    return { hash, primaryPath, cached: false, identity: identitySummary(verified.identity), ...release };
+  } finally {
+    db.close();
+  }
+}
+
 /** What an embedding site may ask: open or load a bundle. Takeover, updates, URL apps and erase are appOS's. */
 const EMBED_MESSAGES = new Set(["appos:open", "appos:load", "appos:load-url", "appos:loaded:reply", "appos:color-scheme"]);
 
@@ -288,6 +368,17 @@ window.addEventListener("message", async (event) => {
       await writeRemote(db, { base, start: startPath });
       db.close();
       await navigate(event.origin, { hash: `remote:${base}`, primaryPath: startPath, cached: false }, path, ack);
+    } catch (error) {
+      fail(event.origin, error);
+    }
+    return;
+  }
+
+  if (data?.type === "appos:load-range") {
+    busy = true;
+    try {
+      const loaded = await loadRange((data as { url?: unknown }).url, data.takeover === true && parent.trusted);
+      await navigate(event.origin, loaded, path, ack);
     } catch (error) {
       fail(event.origin, error);
     }

@@ -189,7 +189,7 @@ describe("integrity block", () => {
       key: { type: "ed25519", raw: new Uint8Array(Buffer.from(pub, "base64url")) },
       sign: async (data) => new Uint8Array(crypto.sign(null, data, key)),
     };
-    const ours = await signBundle(b64(vectors.wbn), "todo.example.com", [signer]);
+    const ours = await signBundle(b64(vectors.wbn), "todo.example.com", [signer], { files: false });
     expect(Buffer.from(ours).toString("base64")).toBe(vectors.ed25519Domain.swbn);
   });
 });

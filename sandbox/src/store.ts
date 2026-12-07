@@ -49,6 +49,47 @@ const REMOTE_KEY = "remote";
 
 /** An unsigned bundle from the parent's own URL (appos:load-url). Never alongside a signed one. */
 const URL_BUNDLE_KEY = "url-bundle";
+/** A signed bundle read by ranges from its URL (appos:load-range, swbn/range.ts). Never alongside another kind. */
+const RANGE_KEY = "range";
+
+export interface RangeMeta {
+  /** The .swbn's URL. Any host: every byte read from it is checked against the signed list. */
+  url: string;
+  /** The integrity block: signatures and the signed file list. */
+  block: Uint8Array;
+  /** "range:" + SHA-256 of the block, hex: the parent's cache key. */
+  hash: string;
+  /** SHA-512 of the .wbn, hex, from the signed list. */
+  bundleHash: string;
+  primaryPath: string;
+  version: string;
+  build?: number;
+  identity: VerifiedIdentity;
+}
+
+export async function readRange(db: IDBDatabase): Promise<RangeMeta | undefined> {
+  const m = (await req(db.transaction(META).objectStore(META).get(RANGE_KEY))) as RangeMeta | undefined;
+  return m && typeof m.url === "string" && m.block instanceof Uint8Array && m.identity ? m : undefined;
+}
+
+/** Makes this origin a range-loaded bundle: whatever it held goes; the highest release stays and rises. */
+export async function writeRange(db: IDBDatabase, meta: RangeMeta, highest: Highest): Promise<void> {
+  const tx = db.transaction([RESPONSES, META, BUNDLES], "readwrite");
+  tx.objectStore(RESPONSES).clear();
+  tx.objectStore(BUNDLES).clear();
+  tx.objectStore(META).delete(META_KEY);
+  tx.objectStore(META).delete(URL_BUNDLE_KEY);
+  tx.objectStore(META).delete(REMOTE_KEY);
+  tx.objectStore(META).put(meta, RANGE_KEY);
+  tx.objectStore(META).put(
+    {
+      ...(highest.version !== undefined ? { version: highest.version } : {}),
+      ...(highest.build !== undefined ? { build: highest.build } : {}),
+    } satisfies Highest,
+    HIGHEST_KEY,
+  );
+  return done(tx);
+}
 
 export interface UrlBundleMeta {
   /** The bundle's URL (bundleUrlId); this origin's label is its hash. */
@@ -75,6 +116,7 @@ export async function writeUrlBundle(db: IDBDatabase, parsed: ParsedBundle, meta
   tx.objectStore(BUNDLES).put(wbn, meta.bundleHash);
   tx.objectStore(META).delete(META_KEY);
   tx.objectStore(META).delete(REMOTE_KEY);
+  tx.objectStore(META).delete(RANGE_KEY);
   tx.objectStore(META).put(meta, URL_BUNDLE_KEY);
   return done(tx);
 }
@@ -98,6 +140,7 @@ export async function writeRemote(db: IDBDatabase, remote: RemoteMeta): Promise<
   tx.objectStore(BUNDLES).clear();
   tx.objectStore(META).delete(META_KEY);
   tx.objectStore(META).delete(URL_BUNDLE_KEY);
+  tx.objectStore(META).delete(RANGE_KEY);
   tx.objectStore(META).put(remote, REMOTE_KEY);
   return done(tx);
 }
@@ -194,12 +237,14 @@ export async function readMeta(
   return meta?.identity && meta.bundleHash ? meta : undefined;
 }
 
-/** Updates the stored identity (after a re-check), keeping the bundle. */
+/** Updates the stored identity (after a re-check), keeping the bundle (or range head). */
 export async function writeIdentity(db: IDBDatabase, identity: VerifiedIdentity): Promise<void> {
   const tx = db.transaction(META, "readwrite");
   const store = tx.objectStore(META);
   const meta = (await req(store.get(META_KEY))) as BundleMeta | undefined;
   if (meta) store.put({ ...meta, identity } satisfies BundleMeta, META_KEY);
+  const range = (await req(store.get(RANGE_KEY))) as RangeMeta | undefined;
+  if (range) store.put({ ...range, identity } satisfies RangeMeta, RANGE_KEY);
   return done(tx);
 }
 
@@ -213,6 +258,7 @@ export async function clearBundle(db: IDBDatabase): Promise<void> {
   tx.objectStore(META).delete(META_KEY);
   tx.objectStore(META).delete(REMOTE_KEY);
   tx.objectStore(META).delete(URL_BUNDLE_KEY);
+  tx.objectStore(META).delete(RANGE_KEY);
   tx.objectStore(BUNDLES).clear();
   return done(tx);
 }
@@ -241,6 +287,7 @@ export async function writeBundle(
     identity,
   };
   tx.objectStore(META).delete(URL_BUNDLE_KEY);
+  tx.objectStore(META).delete(RANGE_KEY);
   tx.objectStore(META).put(meta, META_KEY);
   const highest: Highest = {
     ...(signed.highest.version !== undefined ? { version: signed.highest.version } : {}),

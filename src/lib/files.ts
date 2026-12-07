@@ -7,7 +7,7 @@
 // first open; others open their last-used file (or workspace), or a new one.
 import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry, type AppRef, type HostFile } from "./live-workers/hosts";
-import { fetchBundle, getApp, installBundle, listApps, type AppSummary, type InstalledApp } from "./apps";
+import { bundleless, fetchBundle, getApp, installBundle, listApps, type AppSummary, type InstalledApp } from "./apps";
 import { liveWorkerCall, backendApp, listLiveWorkers, listTrash, newLiveWorker, type TrashEntry } from "./backend";
 import { CloudError, cloudTree, loadAccount, type CloudFolder } from "./cloud";
 import { createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, newLiveFile, type Eraser, type LiveFile } from "./live-files";
@@ -166,7 +166,7 @@ export async function listAllLiveWorkers(): Promise<{
   const others = listed.then((l) => l.flatMap((x) => x.files).filter((f) => !installed.has(f.app.did)));
   const lists = await Promise.all(
     apps
-      .filter((a) => !a.remote)
+      .filter((a) => !bundleless(a))
       .map(async (a) => {
         const full = await getApp(a.id);
         const b = full && backendApp(full);
@@ -324,7 +324,7 @@ export async function openApp(appId: string): Promise<string> {
   const app = await getApp(appId);
   if (!app) throw new Error("That app is gone.");
   const b = backendApp(app);
-  const liveWorkers = app.remote ? [] : await listLiveWorkers(b);
+  const liveWorkers = bundleless(app) ? [] : await listLiveWorkers(b);
   if (app.home) {
     const cls = firstClass(app);
     const liveWorker = await homeFile({
@@ -342,7 +342,7 @@ export async function openApp(appId: string): Promise<string> {
 
 /** New: a LiveWorker on the default host when the app has LiveWorkers, else a file on this device. Returns the live file id. */
 export async function newFile(app: InstalledApp): Promise<string> {
-  const cls = app.remote ? undefined : firstClass(app);
+  const cls = bundleless(app) ? undefined : firstClass(app);
   if (!cls) return (await newLiveFile(app)).id;
   try {
     return await liveFileForLiveWorker(app, (await newLiveWorker(backendApp(app), cls)).id, "new");

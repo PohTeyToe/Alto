@@ -1,4 +1,5 @@
 import { BundleBuilder } from "wbn";
+import { CHUNK_CUTOFF, CHUNKS_PREFIX, chunkTable } from "./swbn/chunks.ts";
 
 // Packs a set of files into a Web Bundle. Shared by the browser (dev apps,
 // promote), scripts/bundle.ts and the dev relay.
@@ -70,6 +71,10 @@ const DECLARATION = /\.d\.[cm]?ts(\.map)?$/;
 /**
  * Builds a .wbn. `/index.html` is also served at `/`, the primary URL, and
  * `/a/index.html` at `/a`. Declaration files (.d.ts, .d.ts.map) stay out.
+ * A file of CHUNK_CUTOFF bytes or more gets its chunk table beside it, under
+ * /__appos/chunks/ (swbn/range.ts), so it can stream from a static host.
+ * Files are stored as they are, uncompressed, so any of them can be read
+ * from the middle.
  */
 export function packFiles(files: PackFile[]): Uint8Array {
   const sorted = files
@@ -82,6 +87,10 @@ export function packFiles(files: PackFile[]): Uint8Array {
   for (const file of sorted) {
     const headers = { "content-type": mimeFor(file.path) };
     builder.addExchange(file.path, 200, headers, file.body);
+    const body = typeof file.body === "string" ? new TextEncoder().encode(file.body) : file.body;
+    if (body.length >= CHUNK_CUTOFF) {
+      builder.addExchange(CHUNKS_PREFIX + file.path, 200, { "content-type": "application/octet-stream" }, chunkTable(body));
+    }
     if (file.path.endsWith("/index.html")) {
       const dir = file.path.slice(0, -"index.html".length);
       const alias = dir === "/" ? "/" : dir.slice(0, -1);

@@ -6,7 +6,7 @@
 // Apps with appos.multiple may pick several: the shell saves them as a workspace, a file on this device that
 // names them. The Files app's New uses the same dialog, with the app to pick too.
 // One request at a time; FilePicker (src/components) answers it.
-import { getApp, listApps, type InstalledApp } from "./apps";
+import { bundleless, getApp, listApps, type InstalledApp } from "./apps";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "./live-workers/hosts";
 import { backendApp, fileTitle, listLiveWorkers, newLiveWorker } from "./backend";
@@ -186,7 +186,7 @@ export function rememberPlace(did: string, { host, folder }: Place) {
 
 /** The apps the Files app's New can make a file of: those with LiveWorkers, by name. */
 export async function newableApps(): Promise<InstalledApp[]> {
-  const all = await Promise.all((await listApps()).filter((a) => !a.remote).map((a) => getApp(a.id)));
+  const all = await Promise.all((await listApps()).filter((a) => !bundleless(a)).map((a) => getApp(a.id)));
   return all.filter((a): a is InstalledApp => !!a && classesOf(a).length > 0).sort((a, b) => a.name.localeCompare(b.name));
 }
 

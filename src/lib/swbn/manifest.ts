@@ -318,6 +318,18 @@ export function parseChannels(v: unknown): Record<string, string> | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
+/** Where an app's manifest may be, in order: its primary document's <link rel=manifest>, then the usual paths. */
+export function manifestPaths(html: string, primary: string): string[] {
+  const candidates: string[] = [];
+  for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
+    const rel = /\brel\s*=\s*["']?([^"'>]+)/i.exec(tag)?.[1] ?? "";
+    const href = /\bhref\s*=\s*["']?([^"'\s>]+)/i.exec(tag)?.[1];
+    if (href && rel.toLowerCase().split(/\s+/).includes("manifest")) candidates.push(pathOf(href, primary));
+  }
+  candidates.push("/manifest.webmanifest", "/manifest.json");
+  return candidates;
+}
+
 /** Reads the app's manifest from a .wbn: the <link rel=manifest>, else
  * /manifest.webmanifest or /manifest.json. */
 export function readManifest(wbn: Uint8Array): ManifestInfo {
@@ -331,14 +343,7 @@ export function readManifest(wbn: Uint8Array): ManifestInfo {
   };
   const primary = pathOf(bundle.primaryURL ?? "/");
   const html = text(primary) ?? text("/index.html") ?? "";
-  const candidates: string[] = [];
-  for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
-    const rel = /\brel\s*=\s*["']?([^"'>]+)/i.exec(tag)?.[1] ?? "";
-    const href = /\bhref\s*=\s*["']?([^"'\s>]+)/i.exec(tag)?.[1];
-    if (href && rel.toLowerCase().split(/\s+/).includes("manifest")) candidates.push(pathOf(href, primary));
-  }
-  candidates.push("/manifest.webmanifest", "/manifest.json");
-  for (const path of candidates) {
+  for (const path of manifestPaths(html, primary)) {
     const json = text(path);
     if (json === undefined) continue;
     let m: { appos?: { did?: unknown; update?: unknown } & Record<string, unknown>; version?: unknown };

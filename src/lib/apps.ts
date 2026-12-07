@@ -73,6 +73,20 @@ export interface InstalledApp {
    * updates (it is always what the server serves), no cloud backend.
    */
   remote?: { url: string; start: string };
+  /**
+   * A signed bundle loaded from its URL by range reads (src/lib/swbn/range.ts):
+   * the .swbn stays on its host, `bundle` is empty, and the sandbox reads
+   * each file from the URL and checks it against the bundle's signed file
+   * list. Its identity is the DID that signed it, as for any bundle. A new
+   * version is whatever the URL serves next, if it is newer. No cloud backend
+   * (that needs the whole bundle).
+   */
+  bundleUrl?: string;
+}
+
+/** True if the app's code isn't kept here: an app from a URL, or a bundle read from its URL. */
+export function bundleless(app: Pick<InstalledApp, "remote" | "bundleUrl">): boolean {
+  return !!app.remote || !!app.bundleUrl;
 }
 
 /** What appOS knows about an app's updates. */

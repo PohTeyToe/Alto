@@ -4,10 +4,13 @@
 // e2e suite (playwright.config.ts, its ports below) and the cloud suites (tests/cloud/ports.ts) both take theirs so.
 import { connect, createServer, type Server } from "node:net";
 
-/** The e2e suite's ports from its base (default 10031): the dashboard, the sandbox, the PWA preview, the remote apps' server. */
+/**
+ * The e2e suite's ports from its base (default 10031): the dashboard, the sandbox, the PWA preview, the remote apps'
+ * server, the range-loaded bundles' static host.
+ */
 export const E2E_PORT_BASE = 10031;
 export function e2ePortsFor(base: number) {
-  return { dashboard: base, sandbox: base + 1, lock: base + 4, preview: base + 60, remote: base + 162 };
+  return { dashboard: base, sandbox: base + 1, lock: base + 4, preview: base + 60, remote: base + 162, range: base + 163 };
 }
 
 const held: Server[] = [];

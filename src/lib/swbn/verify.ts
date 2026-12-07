@@ -14,8 +14,9 @@
 // (cloud/), which runs these same checks before it stores or runs an app's
 // backend. WebCrypto only, no IndexedDB.
 import { checkIdentity, labelForId, type VerifiedIdentity } from "./identity";
-import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "./integrity";
+import { isSigned, isWebBundle, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity";
 import { readManifest, type ManifestInfo } from "./manifest";
+import { hex, parseHead, verifyHead, type RangeHead } from "./range";
 import {
   asRelease,
   compareReleases,
@@ -68,6 +69,12 @@ async function checkBytes(bytes: Uint8Array, label: string | undefined) {
   const signed = parseSignedBundle(bytes);
   const signers = await verifySignatures(signed);
   const manifest = readManifest(signed.bundle);
+  await checkOrigin(signed, manifest, label);
+  return { signed, signers, manifest, bundleHash: await sha512Hex(signed.bundle) };
+}
+
+/** Checks 2 and 4: appos.did matches, and the bundle belongs on this origin. */
+async function checkOrigin(signed: SignedBundle, manifest: ManifestInfo, label: string | undefined) {
   if (manifest.did !== undefined && manifest.did !== signed.webBundleId) {
     throw new VerifyError(`The app's manifest says it is ${manifest.did}, but it is signed as ${signed.webBundleId}.`);
   }
@@ -79,29 +86,32 @@ async function checkBytes(bytes: Uint8Array, label: string | undefined) {
         : "This origin does not belong to any app.",
     );
   }
-  return { signed, signers, manifest, bundleHash: await sha512Hex(signed.bundle) };
 }
 
-export async function verifyBundle(
-  bytes: Uint8Array,
-  label: string | undefined,
-  {
-    previous,
-    highest,
-    takeover,
-    newerThan,
-    fetcher,
-  }: {
-    previous?: VerifiedIdentity;
-    /** The highest release this origin ran (a bare string: a version, as older stores kept it). */
-    highest?: Release | string;
-    takeover?: boolean;
-    /** An update: the release must be higher than this one. */
-    newerThan?: Release | string;
-    fetcher?: (url: string) => Promise<Response>;
-  } = {},
-): Promise<VerifiedBundle> {
+export interface VerifyOptions {
+  previous?: VerifiedIdentity;
+  /** The highest release this origin ran (a bare string: a version, as older stores kept it). */
+  highest?: Release | string;
+  takeover?: boolean;
+  /** An update: the release must be higher than this one. */
+  newerThan?: Release | string;
+  fetcher?: (url: string) => Promise<Response>;
+}
+
+export async function verifyBundle(bytes: Uint8Array, label: string | undefined, options: VerifyOptions = {}): Promise<VerifiedBundle> {
   const { signed, signers, manifest, bundleHash } = await checkBytes(bytes, label);
+  const checked = await checkRelease(signed, signers, manifest, label, options);
+  return { inner: signed.bundle, bundleHash, ...checked };
+}
+
+/** Checks 3 and 5: the release may run here, and the DID's keys include a signer. */
+async function checkRelease(
+  signed: SignedBundle,
+  signers: string[],
+  manifest: ManifestInfo,
+  label: string | undefined,
+  { previous, highest, takeover, newerThan, fetcher }: VerifyOptions,
+) {
   if (manifest.buildError) throw new VerifyError(manifest.buildError);
   const version = manifest.version ?? "0";
   const release: Release = { version, ...(manifest.build !== undefined ? { build: manifest.build } : {}) };
@@ -124,9 +134,7 @@ export async function verifyBundle(
   // Every update resolves the DID again, so removed keys stop working.
   const identity = await checkIdentity(signed.webBundleId, signers, label, { previous, takeover, fetcher });
   return {
-    inner: signed.bundle,
     identity,
-    bundleHash,
     version,
     ...(release.build !== undefined ? { build: release.build } : {}),
     highest: top ? maxRelease(top, release) : release,
@@ -151,6 +159,49 @@ export async function verifyStored(
   if (signed.webBundleId !== identity.id || !signers.some((s) => identity.pinnedKeys.includes(s))) {
     throw new VerifyError("The stored app no longer matches its verified identity.");
   }
+}
+
+/** A bundle loaded from its URL by range reads (range.ts), checked like an install. */
+export interface VerifiedRange extends Omit<VerifiedBundle, "inner"> {
+  head: RangeHead;
+}
+
+/**
+ * The install checks for a bundle read by ranges: every signature over the
+ * head (with the .wbn hash its signed list carries), appos.did, the origin's
+ * label, the release against the highest this origin ran, and the DID's keys.
+ * `manifest` is read from files already checked against the list; the list's
+ * own release must be the manifest's, so the version that orders updates is
+ * the one that was signed.
+ */
+export async function verifyRangeHead(head: RangeHead, manifest: ManifestInfo, label: string | undefined, options: VerifyOptions = {}): Promise<VerifiedRange> {
+  const signers = await verifyHead(head);
+  await checkOrigin(head.signed, manifest, label);
+  const { list } = head;
+  if ((manifest.version ?? "0") !== list.version || manifest.build !== list.build) {
+    throw new VerifyError("The bundle's signed file list names a different version than its manifest.");
+  }
+  const checked = await checkRelease(head.signed, signers, manifest, label, options);
+  return { head, bundleHash: hex(list.wbn), ...checked };
+}
+
+/**
+ * Re-checks a stored range head before the service worker serves from it:
+ * its signatures (no network), the label, and that it is still the
+ * identity that was verified. The DID's keys are re-checked on a timer, as
+ * for stored bundles.
+ */
+export async function verifyStoredHead(block: Uint8Array | undefined, label: string | undefined, identity: VerifiedIdentity): Promise<RangeHead> {
+  if (!block) throw new VerifyError("The stored app is missing its signed head.");
+  const head = parseHead(block);
+  const signers = await verifyHead(head);
+  if (!label || (await labelForId(head.signed.webBundleId).catch(() => "")) !== label) {
+    throw new VerifyError(`This bundle is signed as ${head.signed.webBundleId}, which does not run on this origin (${label}).`);
+  }
+  if (head.signed.webBundleId !== identity.id || !signers.some((s) => identity.pinnedKeys.includes(s))) {
+    throw new VerifyError("The stored app no longer matches its verified identity.");
+  }
+  return head;
 }
 
 /** What the parent is told about a verified app. */

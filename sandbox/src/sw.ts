@@ -1,8 +1,10 @@
 /// <reference lib="webworker" />
 import { ALLOWED_PARENTS, RESERVED_PREFIX, originLabel } from "./config";
 import { agentScript, injectIntoHtml } from "./inject";
-import { lookup, openStore, readMeta, readRemote, readSignedBundle, readUrlBundle, sha512Hex, toResponse, type RemoteMeta, type StoredResponse } from "./store";
-import { verifyStored } from "../../src/lib/swbn/verify";
+import { lookup, openStore, readMeta, readRange, readRemote, readSignedBundle, readUrlBundle, sha512Hex, toResponse, type RemoteMeta, type StoredResponse } from "./store";
+import { verifyStored, verifyStoredHead } from "../../src/lib/swbn/verify";
+import { bundleKey, HttpRangeSource, RangeBundle, type FileEntry } from "../../src/lib/swbn/range";
+import { bundleUrl, cacheStorageBytes, pruneRangeCaches } from "./range";
 import { labelForUrl } from "../../src/lib/swbn/identity";
 import { parseServer } from "../../src/lib/swbn/manifest";
 import { compile } from "../../packages/appos-host/src/next/routes";
@@ -85,6 +87,90 @@ async function remoteApp(database: IDBDatabase): Promise<RemoteMeta | undefined>
 }
 
 const NULL_BODY = new Set([101, 204, 205, 304]);
+
+// --- Range-loaded bundles (src/lib/swbn/range.ts): a signed .swbn at a URL,
+// read a file at a time. The host is never trusted: the head was verified
+// like an install (boot.ts), its signatures are checked again here, and every
+// byte is checked against the signed list before the page gets it.
+
+/** Local test servers a bundle may come from (set at build time; never in production). */
+const DEV_BUNDLE_ORIGINS = self.location.hostname.endsWith(".localhost")
+  ? ((import.meta.env?.VITE_APPOS_DEV_REMOTE_ORIGINS as string | undefined) ?? "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+  : [];
+
+/** One reader per bundle URL, so a host without Range support is read whole once. */
+const sources = new Map<string, HttpRangeSource>();
+function sourceFor(url: string, fresh = false): HttpRangeSource {
+  let source = sources.get(url);
+  if (!source || fresh) sources.set(url, (source = new HttpRangeSource(url)));
+  return source;
+}
+
+let ranged: { hash: string; bundle: RangeBundle } | null | undefined;
+/**
+ * The range-loaded bundle this origin holds, its stored head checked again
+ * (signatures, label, identity). Read again on every navigation, so a new
+ * version the boot page stored is picked up by the next page.
+ */
+async function rangeApp(database: IDBDatabase, navigate: boolean): Promise<RangeBundle | undefined> {
+  if (ranged !== undefined && !navigate) return ranged?.bundle;
+  const meta = await readRange(database);
+  if (!meta || !LABEL) {
+    ranged = null;
+    return undefined;
+  }
+  if (ranged?.hash === meta.hash) return ranged.bundle;
+  try {
+    const head = await verifyStoredHead(meta.block, LABEL, meta.identity);
+    const bundle = new RangeBundle(sourceFor(bundleUrl(meta.url, DEV_BUNDLE_ORIGINS)), head, cacheStorageBytes(bundleKey(head)));
+    ranged = { hash: meta.hash, bundle };
+    void pruneRangeCaches(bundle.key).catch(() => {});
+  } catch (error) {
+    console.error("[appos] stored range head failed verification", error);
+    ranged = null;
+  }
+  return ranged?.bundle;
+}
+
+/** Serves a file of a range-loaded bundle. HTML documents are checked whole, then get the log/location agent. */
+async function serveRange(bundle: RangeBundle, request: Request, url: URL): Promise<Response> {
+  const navigate = request.mode === "navigate";
+  const entry: FileEntry | undefined = bundle.find(url.pathname, navigate);
+  if (!entry) return text(404, "Not found in bundle");
+  const type = Object.entries(entry.headers).find(([k]) => k.toLowerCase() === "content-type")?.[1] ?? "";
+  try {
+    if (entry.status === 200 && type.toLowerCase().startsWith("text/html")) {
+      return serve({ path: entry.path, status: 200, headers: entry.headers, body: await bundle.file(entry) });
+    }
+    return bundle.respond(entry, request.headers.get("range"));
+  } catch (error) {
+    return text(502, `appOS: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+// The boot page reads a bundle's URL through here: its CSP keeps it to its own origin (sandbox/src/range.ts).
+// Only the boot page: an app's pages keep to their own CSP's connect-src.
+self.addEventListener("message", (event) => {
+  const data = event.data as { type?: string; url?: unknown; start?: unknown; end?: unknown; fresh?: unknown } | null;
+  const port = event.ports[0];
+  if (data?.type !== "appos:range-read" || !port) return;
+  const from = (event.source as Client | null)?.url;
+  if (!from || new URL(from).pathname !== BOOT_PAGE) {
+    port.postMessage({ error: "Only the sandbox's boot page reads bundles." });
+    return;
+  }
+  const read = async () => {
+    const { start, end } = data;
+    if (typeof start !== "number" || typeof end !== "number" || start < 0 || end < start) throw new Error("bad range");
+    const bytes = await sourceFor(bundleUrl(data.url, DEV_BUNDLE_ORIGINS), data.fresh === true).read(start, end);
+    const copy = bytes.slice();
+    port.postMessage({ bytes: copy.buffer }, [copy.buffer]);
+  };
+  event.waitUntil(read().catch((error) => port.postMessage({ error: error instanceof Error ? error.message : String(error) })));
+});
 
 /**
  * Serves a path of an app from a URL: the same path on its server, through
@@ -316,6 +402,8 @@ function serveApp(event: FetchEvent, url: URL): Promise<Response> {
       const database = await getDb();
       const app = await remoteApp(database);
       if (app) return await serveRemote(app, event.request, url);
+      const bundle = await rangeApp(database, event.request.mode === "navigate");
+      if (bundle) return await serveRange(bundle, event.request, url);
       const record = (await storeIsVerified(database)) || (await urlBundleIsValid(database))
         ? await lookup(database, url.pathname, { navigate: event.request.mode === "navigate" })
         : undefined;

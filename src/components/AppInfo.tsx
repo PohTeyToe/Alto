@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AppIcon } from "./AppIcon";
-import { appFileName, downloadApp, publisherLabel, sourceLabel, type AppSummary } from "../lib/apps";
+import { appFileName, bundleless, downloadApp, publisherLabel, sourceLabel, type AppSummary } from "../lib/apps";
 import { fileLocation, type HomeFile } from "../lib/files";
 import { getApp } from "../lib/apps";
 import { setOpenWeb } from "../lib/open-web";
@@ -150,7 +150,7 @@ export function AppInfo({ app, onClose, files }: { app: AppSummary; onClose: () 
         <dd>
           <code>{sourceLabel(app)}</code>
         </dd>
-        {!app.remote && (
+        {!bundleless(app) && (
           <>
             <dt>Size</dt>
             <dd>{formatSize(app.size)}</dd>
@@ -175,7 +175,7 @@ export function AppInfo({ app, onClose, files }: { app: AppSummary; onClose: () 
       {takesUpdates(app) && <AppUpdates app={app} />}
       <AppPermissions did={app.bundleId} name={app.name} declared={app.permissions} network={app.network} />
       <form method="dialog" className="app-info-actions">
-        {app.remote ? (
+        {bundleless(app) ? (
           <span />
         ) : (
           <button type="button" className="ghost" title={appFileName(app)} onClick={() => void downloadApp(app.id)}>

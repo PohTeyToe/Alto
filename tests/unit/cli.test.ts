@@ -1,4 +1,5 @@
 import { execFile, spawn } from "node:child_process";
+import crypto from "node:crypto";
 import { mkdtempSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -48,7 +49,7 @@ describe("appos keygen / sign / origin", () => {
     const bytes = new Uint8Array(readFileSync(join(dir, "app.swbn")));
     const signed = parseSignedBundle(bytes);
     expect(signed.webBundleId).toBe(did);
-    expect([...bytes.subarray(10, 16)]).toEqual([0x44, 0x32, 0x62, 0, 0, 0xa1]); // version 2b
+    expect([...bytes.subarray(10, 16)]).toEqual([0x44, 0x32, 0x62, 0, 0, 0xa2]); // version 2b; webBundleId and apposFiles
     const signers = await verifySignatures(signed);
     expect((await checkIdentity(did, signers, await labelForId(did))).method).toBe("key");
     expect(new Bundle(signed.bundle).urls.map((u) => new URL(u, "https://x/").pathname).sort()).toEqual(["/", "/index.html", "/main.js"]);
@@ -66,14 +67,18 @@ describe("appos keygen / sign / origin", () => {
     ).rejects.toThrow(/different key/);
   });
 
-  it("the built-in signer writes the same bytes as wbn-sign", async () => {
+  it("without the file list, the signer writes the same bytes as wbn-sign", async () => {
     await cli("keygen", "k5.key");
-    await cli("sign", "app", "--key", "k5.key", "--out", "a.swbn", "--no-build");
     await run(process.execPath, [CLI, "sign", "app", "--key", "k5.key", "--out", "b.swbn", "--no-build"], {
       cwd: dir,
-      env: { ...env, APPOS_BUILTIN_SIGNER: "1" },
+      env: { ...env, APPOS_NO_FILE_LIST: "1" },
     });
-    expect(readFileSync(join(dir, "b.swbn")).equals(readFileSync(join(dir, "a.swbn")))).toBe(true);
+    const ours = readFileSync(join(dir, "b.swbn"));
+    const signed = parseSignedBundle(new Uint8Array(ours));
+    const { SignedWebBundle, NodeCryptoSigningStrategy } = await import("wbn-sign");
+    const key = crypto.createPrivateKey(readFileSync(join(dir, "k5.key")));
+    const theirs = await SignedWebBundle.fromWebBundle(signed.bundle, [new NodeCryptoSigningStrategy(key)], { webBundleId: signed.webBundleId });
+    expect(Buffer.from(theirs.getSignedWebBundleBytes()).equals(ours)).toBe(true);
   });
 
   it("origin prints the origin for a DID", async () => {

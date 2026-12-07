@@ -1,19 +1,20 @@
 import { defineConfig, devices } from "@playwright/test";
 import { E2E_PORT_BASE, e2ePortsFor, reservePortBase } from "./tests/ports.ts";
 
-// The dashboard (dev), the sandbox, a production build for the PWA tests and the server apps from a URL come from
-// (tests/e2e/remote.spec.ts), on ports from one base (tests/ports.ts): by default :10031, :10032, :10091 and :10193.
+// The dashboard (dev), the sandbox, a production build for the PWA tests, the server apps from a URL come from
+// (tests/e2e/remote.spec.ts) and the static host range-loaded bundles come from (tests/e2e/range.spec.ts), on ports
+// from one base (tests/ports.ts): by default :10031, :10032, :10091, :10193 and :10194.
 // When those are busy (the dev servers of another checkout, another worktree's run), the run takes the next free base
 // and says so; it never tests someone else's servers. Pinned ports (APPOS_PORT, APPOS_SANDBOX_PORT,
-// APPOS_PREVIEW_PORT, APPOS_REMOTE_PORT) are used as they are, and servers already running on them are reused:
+// APPOS_PREVIEW_PORT, APPOS_REMOTE_PORT, APPOS_RANGE_PORT) are used as they are, and servers already running on them are reused:
 //   APPOS_PORT=10031 APPOS_SANDBOX_PORT=10032 pnpm test:e2e     against your own running `pnpm dev` and `pnpm sandbox`
-const PINS = ["APPOS_PORT", "APPOS_SANDBOX_PORT", "APPOS_PREVIEW_PORT", "APPOS_REMOTE_PORT"];
+const PINS = ["APPOS_PORT", "APPOS_SANDBOX_PORT", "APPOS_PREVIEW_PORT", "APPOS_REMOTE_PORT", "APPOS_RANGE_PORT"];
 // Test workers load this config too, with the ports the run set.
 if (!PINS.some((name) => process.env[name])) {
   const base = await reservePortBase(E2E_PORT_BASE, e2ePortsFor, `Set ${PINS.join(", ")} to free ports.`);
   if (base !== E2E_PORT_BASE) console.log(`e2e: ports from ${E2E_PORT_BASE} are busy, so this run uses ports from ${base}.`);
   const p = e2ePortsFor(base);
-  Object.assign(process.env, { APPOS_PORT: String(p.dashboard), APPOS_SANDBOX_PORT: String(p.sandbox), APPOS_PREVIEW_PORT: String(p.preview), APPOS_REMOTE_PORT: String(p.remote) });
+  Object.assign(process.env, { APPOS_PORT: String(p.dashboard), APPOS_SANDBOX_PORT: String(p.sandbox), APPOS_PREVIEW_PORT: String(p.preview), APPOS_REMOTE_PORT: String(p.remote), APPOS_RANGE_PORT: String(p.range) });
 }
 const defaults = e2ePortsFor(E2E_PORT_BASE);
 const port = Number(process.env.APPOS_PORT ?? defaults.dashboard);
@@ -21,7 +22,8 @@ const sandboxPort = Number(process.env.APPOS_SANDBOX_PORT ?? defaults.sandbox);
 const custom = port !== defaults.dashboard || sandboxPort !== defaults.sandbox;
 const previewPort = Number(process.env.APPOS_PREVIEW_PORT ?? defaults.preview);
 const remotePort = Number(process.env.APPOS_REMOTE_PORT ?? defaults.remote);
-const remoteEnv = { VITE_APPOS_DEV_REMOTE_ORIGINS: `http://127.0.0.1:${remotePort}` };
+const rangePort = Number(process.env.APPOS_RANGE_PORT ?? defaults.range);
+const remoteEnv = { VITE_APPOS_DEV_REMOTE_ORIGINS: `http://127.0.0.1:${remotePort},http://127.0.0.1:${rangePort}` };
 
 export default defineConfig({
   testDir: "tests/e2e",

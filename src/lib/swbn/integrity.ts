@@ -14,8 +14,9 @@
 // and that signature's attributes map.
 //
 // Verification uses only WebCrypto, so the sandbox runs it in the browser.
-import { CborError, encodeCbor, readCbor, type CborItem } from "./cbor";
+import { CborError, encodeCbor, readCbor, type CborItem, type CborValue } from "./cbor";
 import { formatKey, type KeyType, type PublicKey } from "./keys";
+import { buildFileList, FILES_ATTRIBUTE } from "./range";
 
 export const MAGIC = Uint8Array.from([0xf0, 0x9f, 0x96, 0x8b, 0xf0, 0x9f, 0x93, 0xa6]);
 /**
@@ -45,8 +46,12 @@ export interface SignedBundle {
   signatures: BundleSignature[];
   /** The integrity block with an empty signature list: part of what's signed. */
   stripped: Uint8Array;
-  /** The .wbn after the integrity block. */
+  /** The .wbn after the integrity block (with a partial read, as much of it as was read). */
   bundle: Uint8Array;
+  /** The integrity block's attributes: webBundleId, and apposFiles when signed with one (range.ts). */
+  blockAttributes: Map<CborValue, CborValue>;
+  /** The integrity block's length in bytes. */
+  blockLength: number;
 }
 
 function equal(a: Uint8Array, b: Uint8Array) {
@@ -127,6 +132,8 @@ export function parseSignedBundle(bytes: Uint8Array): SignedBundle {
     signatures: out,
     stripped,
     bundle: bytes.subarray(block.end),
+    blockAttributes: attributes.value,
+    blockLength: block.end,
   };
 }
 
@@ -270,9 +277,13 @@ async function verifyOne(key: PublicKey, signature: Uint8Array, data: Uint8Array
  * Checks every signature against the bundle. Throws unless all of them are
  * valid. Returns the signing keys as "ed25519:<base64url>" strings. Says
  * nothing about whether the keys may sign for the bundle's id.
+ *
+ * `wbnHash` stands in for the .wbn's SHA-512 when the .wbn was never read
+ * whole: a range-loaded bundle takes it from its signed file list (range.ts),
+ * and checks each file it reads against that list instead.
  */
-export async function verifySignatures(signed: SignedBundle): Promise<string[]> {
-  const hash = await sha512(signed.bundle);
+export async function verifySignatures(signed: SignedBundle, wbnHash?: Uint8Array): Promise<string[]> {
+  const hash = wbnHash ?? (await sha512(signed.bundle));
   const keys: string[] = [];
   for (const sig of signed.signatures) {
     const data = dataToBeSigned(hash, signed.stripped, sig.attributes);
@@ -299,16 +310,23 @@ export function webCryptoSigner(privateKey: CryptoKey, publicRaw: Uint8Array): S
   };
 }
 
-/** Signs a .wbn (or re-signs a .swbn's inner bundle) into a .swbn. */
+/**
+ * Signs a .wbn (or re-signs a .swbn's inner bundle) into a .swbn. The
+ * integrity block carries the signed file list (range.ts) so the bundle can
+ * also be loaded from a static host by range reads; `files: false` leaves
+ * it out (only webBundleId, byte for byte what wbn-sign writes).
+ */
 export async function signBundle(
   bytes: Uint8Array,
   webBundleId: string,
   signers: Signer[],
+  { files = true }: { files?: boolean } = {},
 ): Promise<Uint8Array> {
   if (signers.length === 0) throw new Error("No signing key");
   const bundle = innerBundle(bytes);
   if (!isWebBundle(bundle)) throw new Error("Not a Web Bundle");
-  const attributes = new Map([["webBundleId", webBundleId]]);
+  const attributes = new Map<string, CborValue>([["webBundleId", webBundleId]]);
+  if (files) attributes.set(FILES_ATTRIBUTE, await buildFileList(bundle));
   const stripped = encodeCbor([MAGIC, VERSION, attributes, []]);
   const hash = await sha512(bundle);
   const sigs = [];
