@@ -2,12 +2,13 @@
 // appos-ui's diff rows (packages/appos-ui/src/diff.tsx, AUI-766): a diff past DIFF_ROWS draws only that many rows, and
 // DIFF_ROWS more each time "Show 2,000 more rows" is pressed, so a big file, or a CodeStorage commit of several, and
 // each press stay quick to draw. The button counts rows, hunks' headers too, in both of its numbers. And what a page of
-// many files knows before it diffs one (diff-counts.ts): each file's lines, and the one rule for which boxes open.
+// many files knows before it diffs one (diff-counts.ts): each file's lines, whether it's too large to diff, and the one
+// rule for which boxes open.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { DIFF_ROWS, DiffRows, lineDiff } from "appos-ui/diff";
-import { collapsedBecause, lineCounts, LONG_LINES, OPEN_FILES, openAtFirst } from "appos-ui/diff-counts";
+import { collapsedBecause, DIFF_MAX, lineCounts, LONG_LINES, OPEN_FILES, openAtFirst, tooLargeToDiff } from "appos-ui/diff-counts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -74,6 +75,16 @@ describe("what a page of many changed files knows before it diffs one", () => {
     const after = Array.from({ length: 3000 }, (_, i) => (i % 20 ? `line ${i}\n` : `changed ${i}\n`)).join("");
     const diff = lineDiff(text(3000), after)!;
     expect(lineCounts(text(3000), after)).toEqual({ add: diff.filter((l) => l.kind === "add").length, del: diff.filter((l) => l.kind === "del").length });
+  });
+
+  it("knows two texts too large to diff as lineDiff does: past DIFF_MAX characters together", () => {
+    const half = "x".repeat(DIFF_MAX / 2);
+    expect(tooLargeToDiff(half, half)).toBe(false);
+    expect(lineDiff(half, half)).toEqual([]);
+    expect(tooLargeToDiff(half, `${half}y`)).toBe(true);
+    expect(lineDiff(half, `${half}y`)).toBeUndefined();
+    expect(tooLargeToDiff("", `${half}${half}y`)).toBe(true);
+    expect(lineDiff("", `${half}${half}y`)).toBeUndefined();
   });
 
   it("opens the first OPEN_FILES files in the page's order that aren't lockfiles, generated, uncounted, too large or long", () => {

@@ -3,7 +3,7 @@
 // CodeStorage; a file's line diff is made when its box opens, in a task of its own, never for a closed one.
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, cn } from "appos-ui";
 import { DiffRows, lineDiff, type DiffLine } from "appos-ui/diff";
-import { collapsedBecause, DIFF_MAX, isGenerated, LONG_LINES, openAtFirst, type Counted } from "appos-ui/diff-counts";
+import { collapsedBecause, isGenerated, LONG_LINES, openAtFirst, tooLargeToDiff, type Counted } from "appos-ui/diff-counts";
 import { highlight } from "appos-ui/highlight";
 import { ChevronDown, ChevronRight, FileCode, Folder, GitCommitHorizontal, GitCompare, LoaderCircle } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -18,12 +18,22 @@ export const EMPTY: File[] = [];
 /** Past this many rows a file's diff also offers the file as it is now: paging through it 2,000 rows at a time is long. */
 const LONG_DIFF = 20_000;
 
+/**
+ * The two texts a changed or removed file's box diffs (FileDiff), or undefined when it shows none: an added or unchanged
+ * file shows as it is (FileBody), and one without both texts says what's known of it (Unshown).
+ */
+function diffed(c: Compared): [before: string, after: string] | undefined {
+  if (c.change === "added" || c.change === "same") return undefined;
+  const before = c.before?.text;
+  const after = c.change === "removed" ? "" : c.file.text;
+  return before === undefined || after === undefined ? undefined : [before, after];
+}
+
 /** A file's change as appos-ui/diff-counts' open rule sees it. */
 const counted = (c: Compared): Counted => {
   const text = c.file.text ?? c.before?.text;
-  // An added file shows as it is (FileBody), never as a diff; a changed or removed one, past DIFF_MAX, can't be diffed.
-  const diffed = c.change === "added" ? 0 : (c.before?.text?.length ?? 0) + (c.change === "removed" ? 0 : (c.file.text?.length ?? 0));
-  return { path: c.path, add: c.add, del: c.del, generated: text !== undefined && isGenerated(text), tooLarge: diffed > DIFF_MAX };
+  const texts = diffed(c);
+  return { path: c.path, add: c.add, del: c.del, generated: text !== undefined && isGenerated(text), tooLarge: !!texts && tooLargeToDiff(...texts) };
 };
 
 /** Why a file starts closed, shown on its box: it is unchanged, or appos-ui/diff-counts' reason. A box closed only by the cap has none. */
@@ -276,8 +286,7 @@ function FileBox({ c, open, onToggle }: { c: Compared; open: boolean; onToggle: 
  * known of the change; past what lineDiff diffs, the file as it is now, on asking.
  */
 function FileDiff({ c }: { c: Compared }) {
-  const after = c.change === "removed" ? "" : c.file.text;
-  const before = c.before?.text;
+  const [before, after] = diffed(c) ?? [];
   const [made, setMade] = useState<{ diff?: DiffLine[] }>();
   useEffect(() => {
     if (before === undefined || after === undefined) return;
