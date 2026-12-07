@@ -1610,6 +1610,14 @@ export const appos = {
     }
     await ask("appos:open-external", { url });
   },
+  /**
+   * Hands appOS a signed app bundle (.swbn bytes) to install: appOS asks the person in its own prompt, then installs
+   * the app and opens it in a tab. Rejects with code "declined" when they say no. The app it installs is like any
+   * other: its own sandbox, its own data, and its manifest's appos.network.
+   */
+  async install(bundle: ArrayBuffer): Promise<{ name: string; did: string }> {
+    return (await ask<{ app: { name: string; did: string } }>("appos:install", { bundle }, 600_000, [bundle])).app;
+  },
   /** Opens appOS Settings (AI & voice, permissions), e.g. after a "not-configured" error. */
   async openSettings(): Promise<void> {
     await ask("appos:open-settings");

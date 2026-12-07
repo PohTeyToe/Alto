@@ -998,7 +998,14 @@ await appos.liveWorkers.grant(id, otherUserId, "editor"); // owner
 const url = await appos.share(id, "viewer");   // copy and send
 await appos.liveWorkers.launched();                 // the LiveWorker a share link opened the app on, joined
 appos.onUpgrade((from, to) => migrate(from, to));
+await appos.install(swbnBytes);                // another app: appOS asks, then installs and opens it
 ```
+
+`appos.install(bundle)` hands appOS a signed bundle the app made or keeps (Bakeoff's Play: an app an agent built,
+kept in its LiveWorker's blobs). appOS asks in its own prompt, "Install <name> from <app>?", saying whether its
+backend may reach the network, and only then installs it and opens it in a tab; "declined" otherwise. The bytes come
+from the frame because nothing in a file has a URL a browser can fetch ("No fetch path to a backend"), so an install
+link can't name it. The app it installs is any other app, with its own origin and data (src/lib/app-install.ts).
 
 The SDK asks the shell over postMessage (`appos:hello`,
 `appos:backend` with the handle's port, `appos:share-link`, `appos:sign-in`,
