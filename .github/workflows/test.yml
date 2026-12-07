@@ -9,10 +9,13 @@ on:
 permissions:
   contents: read
 
-# A newer run on the same ref cancels the older one.
+# One run per ref at a time, and it finishes: a newer one waits, and of those
+# waiting only the newest stays (GitHub keeps one pending run per group).
+# Cancelling the running one let each builder's dispatch cancel the last
+# before its cloud suite ran.
 concurrency:
   group: test-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   NODE_VERSION: "26"
