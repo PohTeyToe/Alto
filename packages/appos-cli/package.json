@@ -9,6 +9,7 @@
   },
   "files": [
     "bin",
+    "dev-tool",
     "dist",
     "!dist/**/*.test.js",
     "!dist/test-support",

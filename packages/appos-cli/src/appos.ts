@@ -16,6 +16,7 @@ import { commandOf, files, isBoard, lookupFile, saveFiles, surfaceOf, type FileE
 import { migrateConfig, setup, setupDone } from "./setup.ts";
 import { CLI_VERSION } from "./update.ts";
 import { HOST_HELP, HostRefused, hostCommand } from "./host.ts";
+import { DEV_COMMANDS, runDevTool } from "./dev-tool.ts";
 
 type Out = { out: (text: string) => void; err: (text: string) => void };
 const std: Out = { out: (text) => void process.stdout.write(`${text}\n`), err: (text) => void process.stderr.write(`${text}\n`) };
@@ -78,6 +79,9 @@ ${HOST_HELP}
                                   Claude Code with the appos plugin, for that run.
   appos update                    Install the appOS CLI the appOS site serves, when it is a newer signed release. The
                                   CLI does this itself at most once an hour; APPOS_AUTO_UPDATE=0 turns that off.
+  appos push | dev | sign | pack | publish | promote | prune | keygen | origin | secrets | git-setup …
+                                  The developer commands: appOS's scripts/appos.mjs (the checkout's when run in one,
+                                  else the copy this install ships), as node scripts/appos.mjs runs them.
   appos version | help
 
 Config: ~/.config/appos (APPOS_CONFIG_DIR). The first command copies a Board CLI's ~/.config/board here.`;
@@ -125,6 +129,7 @@ export async function appos(given: string[], io: Out = std): Promise<number> {
   }
   try {
     if (command === "host" || command === "hosts") return await hostCommand(command, rest, io);
+    if (DEV_COMMANDS.has(command)) return await runDevTool(argv, io);
     if (APPS.has(command)) return await board(rest, io);
     if (command === "files") return listFiles(rest, io);
     if (command === "inbox") {
@@ -183,7 +188,7 @@ async function afterAttach(code: number, io: Out, command = "attach"): Promise<n
 }
 
 /** Names the CLI keeps for itself: never a file's command (docs/appos-cli.md, "Names"). */
-const TAKEN = new Set([...OWN, ...APPS, "host", "hosts", "help", "version", "setup", "files", "update", "inbox", "dismiss", "pair", "push", "dev", "publish", "keygen", "sign", "origin", "promote", "git-setup"]);
+const TAKEN = new Set([...OWN, ...APPS, ...DEV_COMMANDS, "host", "hosts", "help", "version", "setup", "files", "update", "inbox", "dismiss", "pair"]);
 
 /**
  * `appos attach <url>` for a file that isn't a board: its surface (GET <file>/agent), kept in files.json by its

@@ -30,6 +30,8 @@ function pack() {
     const stamp = cliStamp();
     writeFileSync(join(dir, "dist/stamp.json"), `${JSON.stringify(stamp === undefined ? {} : { stamp })}\n`);
     for (const name of PACKAGE_FILES) cpSync(join(cli, name), join(dir, name), { recursive: true });
+    // The developer commands' script (src/dev-tool.ts), as appOS serves it at /__appos/cli.mjs.
+    cpSync(join(cli, "../../scripts/appos.mjs"), join(dir, "dev-tool/appos.mjs"));
     const { name, version, description, license, type, bin, files, dependencies, engines, repository } = JSON.parse(readFileSync(join(cli, "package.json"), "utf8"));
     writeFileSync(join(dir, "package.json"), `${JSON.stringify({ name, version, description, license, type, bin, files, dependencies, engines, repository }, null, 2)}\n`);
     const [packed] = JSON.parse(execFileSync("npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", work], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }));
