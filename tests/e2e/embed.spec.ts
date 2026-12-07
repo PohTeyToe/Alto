@@ -2,6 +2,7 @@
 // AI calls with its own service. The app is unchanged: it calls appos:ai as
 // it does inside appOS. The host page (tests/e2e/embed/) runs on the dev
 // dashboard's origin, an allowed sandbox parent.
+import { readFileSync } from "node:fs";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { labelForId, labelForUrl } from "../../src/lib/swbn/identity";
 import { aiProbeWbn, signedAiProbe } from "./ai-probe";
@@ -113,6 +114,50 @@ test("the sandbox itself refuses an unsigned bundle claimed for another origin",
     { origin, url, wbn },
   );
   expect(answer).toMatchObject({ type: "appos:error", message: expect.stringContaining("own origin") });
+});
+
+/** Every request appos-client can send (its ask("appos:…") calls). */
+const CLIENT_REQUESTS = [
+  ...new Set(
+    [...readFileSync(new URL("../../packages/appos-client/src/index.ts", import.meta.url), "utf8").matchAll(/\bask(?:<.*?>)?\(\s*"(appos:[\w-]+)"/g)].map((m) => m[1]!),
+  ),
+];
+
+test("the host answers every request an app sends at once, and says unavailable to each it doesn't serve, a new one too", async ({ page }) => {
+  // A sample, so a change to how appos-client asks can't empty the list.
+  expect(CLIENT_REQUESTS).toEqual(expect.arrayContaining(["appos:hello", "appos:install", "appos:github", "appos:files-do", "appos:share-sheet"]));
+  const { out } = await embed(page);
+  await expect(out).toHaveText("fake reply to ping");
+  const app = page.frames().find((f) => f.parentFrame() === page.mainFrame())!;
+  const requests = [...CLIENT_REQUESTS, "appos:not-yet-in-any-sdk"];
+  const answers = await app.evaluate(
+    (types) =>
+      Promise.all(
+        types.map(
+          (type, i) =>
+            new Promise<[string, string]>((resolve) => {
+              const id = `probe-${i}`;
+              const timer = setTimeout(() => {
+                removeEventListener("message", onMessage);
+                resolve([type, "no answer"]);
+              }, 3000);
+              const onMessage = (e: MessageEvent) => {
+                const d = e.data as { type?: string; id?: string; error?: string } | null;
+                if (e.source !== parent || d?.type !== `${type}:reply` || d.id !== id) return;
+                clearTimeout(timer);
+                removeEventListener("message", onMessage);
+                resolve([type, d.error ?? "served"]);
+              };
+              addEventListener("message", onMessage);
+              parent.postMessage({ type, id }, "*");
+            }),
+        ),
+      ),
+    requests,
+  );
+  // What the embed serves; everything else is unavailable.
+  const served: Record<string, string> = { "appos:permission": "served", "appos:open-settings": "served", "appos:open-external": "bad-request" };
+  expect(Object.fromEntries(answers)).toEqual(Object.fromEntries(requests.map((type) => [type, served[type] ?? "unavailable"])));
 });
 
 test("a pinch the browser hands the host page, on the frame element, goes to the app at the same point", async ({ page }) => {

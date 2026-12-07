@@ -205,27 +205,6 @@ function nameOf(wbn: Uint8Array): { name: string; icon?: string; permissions?: F
 /** How long the boot page has to say it is ready. */
 const READY_TIMEOUT_MS = 15_000;
 
-/** Requests from appos-client this host doesn't serve: answered so the app doesn't wait. */
-const UNSERVED_REQUESTS = new Set([
-  "appos:hello",
-  "appos:new-grain",
-  "appos:open-grain",
-  "appos:open-web",
-  "appos:storage",
-  "appos:files-open",
-  "appos:files-list",
-  "appos:files-recent",
-  "appos:files-open-address",
-  "appos:set-title",
-  "appos:share-link",
-  "appos:share-file",
-  "appos:sign-in",
-  "appos:update-from-cloud",
-  "appos:check-update",
-  "appos:backend",
-  "appos:live-file",
-]);
-
 /**
  * Runs the app at `src` in `iframe`. Returns at once; progress and errors
  * come through the callbacks.
@@ -368,15 +347,17 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
           return;
         }
       }
-      // Anything else that waits on an answer: a port gets an error, a
-      // request its reply, so the app sees "unavailable" instead of hanging.
+      // The cases above are what an embed serves. Anything else that waits
+      // on an answer (a port, or an id: appos-client's requests) gets
+      // "unavailable" at once, a request added to the SDK later too, so the
+      // app never waits out its timeout.
       const port = event.ports[0];
       const message = "This site doesn't offer that to embedded apps.";
       if (port) {
         port.postMessage({ error: { code: "unavailable", message } });
         port.close();
       }
-      if (UNSERVED_REQUESTS.has(type)) send({ type: `${type}:reply`, id, error: "unavailable", message });
+      if (type.startsWith("appos:") && id) send({ type: `${type}:reply`, id, error: "unavailable", message });
     };
     const onLoad = () => {
       if (!expectAppLoad) return;
