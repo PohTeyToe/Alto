@@ -55,7 +55,11 @@ interface BuildContext {
   };
   projectDir: string;
   distDir: string;
-  config: { pageExtensions?: string[] };
+  config: {
+    pageExtensions?: string[];
+    turbopack?: { rules?: Record<string, unknown> };
+    webpack?: ((config: unknown, context: unknown) => unknown) | null;
+  };
 }
 
 const SCRIPT = `<script src="/_appos/next.js"></script>`;
@@ -115,6 +119,72 @@ const generative: Plugin = {
     });
   },
 };
+
+/** Loaders the server bundle mirrors with its own esbuild plugin. */
+const MIRRORED_LOADERS = new Set(["@assistant-ui/next/loader"]);
+
+/** A loader entry's name: a string, or `{ loader, options }`. */
+function loaderName(use: unknown): string | undefined {
+  if (typeof use === "string") return use;
+  const loader = (use as { loader?: unknown } | null)?.loader;
+  return typeof loader === "string" ? loader : undefined;
+}
+
+/** The loaders one Turbopack rule runs: a loader list, a `{ loaders }` item, or a list of items. */
+function turbopackLoaders(rule: unknown): string[] {
+  if (Array.isArray(rule)) return rule.flatMap((r) => (r && typeof r === "object" && "loaders" in r ? turbopackLoaders(r) : (loaderName(r) ?? [])));
+  const loaders = (rule as { loaders?: unknown[] } | null)?.loaders;
+  return Array.isArray(loaders) ? loaders.flatMap((l) => loaderName(l) ?? []) : [];
+}
+
+interface WebpackRule {
+  test?: unknown;
+  loader?: unknown;
+  use?: unknown;
+  oneOf?: WebpackRule[];
+  rules?: WebpackRule[];
+}
+
+/** Each webpack rule's loaders, by its test (a nested rule's own, or its parent's). */
+function webpackLoaders(rules: WebpackRule[], parentTest = "for every module"): { test: string; loaders: string[] }[] {
+  return rules.flatMap((rule) => {
+    if (!rule || typeof rule !== "object") return [];
+    const test = rule.test === undefined ? parentTest : String(rule.test);
+    const use = [rule.loader, ...(Array.isArray(rule.use) ? rule.use : [rule.use])].flatMap((u) => loaderName(u) ?? []);
+    const nested = webpackLoaders([...(rule.oneOf ?? []), ...(rule.rules ?? [])], test);
+    return use.length ? [{ test, loaders: use }, ...nested] : nested;
+  });
+}
+
+/**
+ * The loaders next.config adds that the server bundle doesn't run, one line
+ * each: route handlers are bundled from source with esbuild, so a loader the
+ * app relies on would otherwise be dropped without a word. Turbopack's rules
+ * for a Turbopack build; for a webpack build, the rules its `webpack()` adds,
+ * read by calling it on an empty config.
+ */
+export function skippedLoaders(config: BuildContext["config"], projectDir: string, turbopack = !!process.env.TURBOPACK): string[] {
+  const skipped = (loaders: string[]) => loaders.filter((l) => !MIRRORED_LOADERS.has(l));
+  if (turbopack) {
+    return Object.entries(config.turbopack?.rules ?? {}).flatMap(([glob, rule]) => {
+      const loaders = skipped(turbopackLoaders(rule));
+      return loaders.length ? [`turbopack.rules "${glob}" (${loaders.join(", ")})`] : [];
+    });
+  }
+  if (typeof config.webpack !== "function") return [];
+  const empty = { module: { rules: [] as WebpackRule[] }, plugins: [], resolve: { alias: {}, fallback: {}, extensions: [] }, externals: [], optimization: {}, output: {}, experiments: {} };
+  let result: unknown;
+  try {
+    result = config.webpack(empty, { isServer: true, dev: false, nextRuntime: "nodejs", dir: projectDir, buildId: "appos", config, defaultLoaders: {} });
+  } catch (e) {
+    return [`webpack() (it couldn't be read here: ${e instanceof Error ? e.message : String(e)})`];
+  }
+  const rules = (result as typeof empty | undefined)?.module?.rules ?? empty.module.rules;
+  return webpackLoaders(rules).flatMap(({ test, loaders }) => {
+    const left = skipped(loaders);
+    return left.length ? [`webpack() rule ${test} (${left.join(", ")})`] : [];
+  });
+}
 
 const ENV_FILES = [".env.production.local", ".env.local", ".env.production", ".env"];
 
@@ -192,6 +262,9 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
     const secrets = serverEnvNames(projectDir);
     if (secrets.length) {
       warnings.push(`server env ${secrets.join(", ")} is not in the bundle. Set it for the app's cloud server with \`appos secrets <dir> --key <keyfile>\`; without the cloud, route handlers run in the page without it.`);
+    }
+    for (const rule of skippedLoaders(ctx.config, projectDir)) {
+      warnings.push(`next.config's ${rule} doesn't run on route handlers: appOS bundles them from source with esbuild. A route that imports a module this loader transforms may fail to build or load.`);
     }
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith("NEXT_PUBLIC_"))) as Record<string, string>;
     const entry = [
