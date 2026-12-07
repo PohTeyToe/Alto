@@ -9,7 +9,8 @@
 //              start { prompt, agent? }              owner, editor: queues a run; answers its id
 //              claim { runner, agents }              owner, editor (a runner): the oldest queued run for its agents,
 //                                                    now running there, or none; the runs it left running fail first
-//              log { id, entries }                   the runner: the agent's output, as it comes
+//              log { id, entries }                   the runner: the agent's output, as it comes: what it said, its
+//                                                    tool calls and their results, and notes
 //              add_files { id, files }               the runner: the run's files at its end, in batches under 1 MB
 //              finish { id, status, commits, error? }   the runner: the run ends
 //              wait_for_events { names?, cursor? }   statewire's: waits for `queued`, a new run
@@ -22,7 +23,7 @@ import { StatewireReject, getStateHost, useStatewireCommands, useStatewireState,
 import { useEffect, useState } from "react";
 import { useMcpEvent, useMcpServer, waitForEvents } from "statewire/mcp";
 import { tool } from "toolport";
-import { AGENTS, LIMITS, isAgent, type Agent, type Commit, type Detail, type Entry, type File, type Run, type Store } from "./store";
+import { AGENTS, KINDS, LIMITS, isAgent, type Agent, type Commit, type Detail, type Entry, type File, type Run, type Store } from "./store";
 
 export type State = { runs: Run[] };
 export type Commands = {
@@ -127,9 +128,11 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       writer(this, "report on runs");
       const run = running(id);
       if (!Array.isArray(entries)) reject("entries is a list.", "bad-entries");
-      const clean = entries.map((e) => ({
-        kind: e && ["text", "tool", "note"].includes(e.kind) ? e.kind : reject("An entry's kind is text, tool or note.", "bad-entries"),
+      const clean = entries.map((e): Omit<Entry, "at"> => ({
+        kind: e && KINDS.includes(e.kind) ? e.kind : reject(`An entry's kind is ${KINDS.join(", ")}.`, "bad-entries"),
         text: text(e.text, LIMITS.entry, "An entry"),
+        ...(e.call !== undefined && { call: text(e.call, LIMITS.call, "A call's id") }),
+        ...(e.error === true && { error: true as const }),
       }));
       if (file.runs.entries(run.id) + clean.length > LIMITS.entries) reject(`A run keeps at most ${LIMITS.entries} entries of output.`, "full");
       const added = file.runs.log(run.id, clean);
@@ -214,7 +217,19 @@ const BakeoffHost = resource((file: BakeoffFile) => {
             type: "object",
             properties: {
               id: { type: "integer" },
-              entries: { type: "array", items: { type: "object", properties: { kind: { type: "string", enum: ["text", "tool", "note"] }, text: { type: "string" } }, required: ["kind", "text"] } },
+              entries: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    kind: { type: "string", enum: [...KINDS] },
+                    text: { type: "string", description: "What the agent said; a tool's name, a space and its main argument; what a tool answered; or a note." },
+                    call: { type: "string", description: "The agent's id for a tool call, on the call and on its result." },
+                    error: { type: "boolean", description: "On a result: the tool failed." },
+                  },
+                  required: ["kind", "text"],
+                },
+              },
             },
             required: ["id", "entries"],
           },

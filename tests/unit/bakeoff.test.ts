@@ -14,6 +14,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { backendModules } from "../../cloud/runtime";
 import type { Commands, State } from "../../apps/bakeoff/backend/src/host";
 import type { Detail } from "../../apps/bakeoff/backend/src/store";
+import { entriesOf } from "../../apps/bakeoff/runner/runner";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -99,8 +100,13 @@ describe("Bakeoff", () => {
     await p.until((s) => s.runs[0]!.status === "running");
 
     await p.commands.open(id);
-    await ok(runner, "log", { id, entries: [{ kind: "text", text: "I'll build it." }, { kind: "tool", text: "Write index.html" }] });
+    await ok(runner, "log", { id, entries: [{ kind: "text", text: "I'll build it." }, { kind: "tool", text: "Write index.html", call: "t1" }] });
     expect((await detail(p, id, (d) => d.log.length === 2)).log.map((e) => e.text)).toEqual(["I'll build it.", "Write index.html"]);
+    await ok(runner, "log", { id, entries: [{ kind: "result", text: "Permission denied", call: "t1", error: true }] });
+    expect((await detail(p, id, (d) => d.log.length === 3)).log.slice(1).map(({ kind, call, error }) => ({ kind, call, error }))).toEqual([
+      { kind: "tool", call: "t1", error: undefined },
+      { kind: "result", call: "t1", error: true },
+    ]);
 
     await ok(runner, "add_files", { id, files: [{ path: "index.html", size: 12, lines: 1, text: "<h1>Hi</h1>\n" }] });
     await ok(runner, "add_files", { id, files: [{ path: "logo.png", size: 900, lines: 0, skipped: "binary" }] });
@@ -115,7 +121,7 @@ describe("Bakeoff", () => {
 
     // An agent reads the same.
     const got = await ok(runner, "get", { id });
-    expect([got.run.status, got.log.length, got.files.length, got.commits[0].sha]).toEqual(["done", 2, 2, "a1b2c3d"]);
+    expect([got.run.status, got.log.length, got.files.length, got.commits[0].sha]).toEqual(["done", 3, 2, "a1b2c3d"]);
     // A finished run takes no more reports.
     expect((await call(runner, "log", { id, entries: [{ kind: "note", text: "late" }] })).isError).toBe(true);
   });
@@ -146,6 +152,28 @@ describe("Bakeoff", () => {
     await ok(owner, "claim", { runner: "mini", agents: ["claude-code"] });
     expect((await call(owner, "add_files", { id, files: [{ path: "../etc/passwd", size: 1, lines: 1, text: "x" }] })).isError).toBe(true);
     expect((await call(owner, "add_files", { id, files: [{ path: "a.txt", size: 1, lines: 1 }] })).isError).toBe(true);
+    expect((await call(owner, "log", { id, entries: [{ kind: "shout", text: "x" }] })).isError).toBe(true);
+    expect((await call(owner, "log", { id, entries: [{ kind: "result", text: "x", call: "c".repeat(101) }] })).isError).toBe(true);
     expect((await ok(viewer, "list")).runs.map((r: { id: number }) => r.id)).toEqual([id]);
+  });
+});
+
+describe("Bakeoff's runner", () => {
+  it("cuts Claude Code's stream-json to entries: text, each tool call and its result by the call's id, and notes", () => {
+    const line = (event: object) => JSON.stringify(event);
+    expect(entriesOf(line({ type: "system", subtype: "init", claude_code_version: "2.1.0", model: "claude-x" }))).toEqual([{ kind: "note", text: "Claude Code 2.1.0, claude-x" }]);
+    expect(
+      entriesOf(line({ type: "assistant", message: { content: [{ type: "text", text: "On it." }, { type: "tool_use", id: "toolu_1", name: "Bash", input: { command: "ls" } }] } })),
+    ).toEqual([
+      { kind: "text", text: "On it." },
+      { kind: "tool", text: "Bash ls", call: "toolu_1" },
+    ]);
+    expect(entriesOf(line({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "toolu_1", content: [{ type: "text", text: "a.txt" }] }] } }))).toEqual([
+      { kind: "result", text: "a.txt", call: "toolu_1" },
+    ]);
+    expect(entriesOf(line({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "toolu_2", content: "x".repeat(5000), is_error: true }] } }))).toEqual([
+      { kind: "result", text: `${"x".repeat(1999)}…`, call: "toolu_2", error: true },
+    ]);
+    expect(entriesOf(line({ type: "result", num_turns: 2, duration_ms: 15_400 }))).toEqual([{ kind: "note", text: "Finished, 2 turns, 15s" }]);
   });
 });

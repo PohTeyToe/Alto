@@ -10,7 +10,8 @@
 //   1. makes an empty folder for it, and runs the sandbox (Dockerfile, sandbox.sh) on it: a container that sees only
 //      that folder and the internet, where the agent starts in an empty repository with one empty commit and runs on
 //      exactly the prompt to its end, as `node` with no capabilities, with no credential but the agent's token;
-//   2. sends the agent's output (its stream-json, cut to text, tool calls and notes) as it comes, with `log`;
+//   2. sends the agent's output (its stream-json, cut to text, tool calls, their results and notes) as it comes, with
+//      `log`;
 //   3. reads what it built in a second container, with no network and no token (collect.mjs): whatever the agent left
 //      uncommitted is committed, and every file at HEAD, which from an empty start is the whole diff, goes to the file
 //      with `add_files`; then `finish`, done or failed. The folder is deleted.
@@ -42,6 +43,8 @@ import pkg from "./package.json" with { type: "json" };
 
 /** How long a run may take before its container is stopped. */
 const TIMEOUT_MS = 45 * 60_000;
+/** How much of a tool's result the output keeps: enough to see what happened, not every file it read. */
+const RESULT_MAX = 2_000;
 /** How often the output goes to the file while the agent runs. */
 const FLUSH_MS = 2_000;
 /** A batch of files under the cloud's 1 MB request cap. */
@@ -99,15 +102,15 @@ export function entriesOf(line: string): Omit<Entry, "at">[] {
   if (event.type === "assistant") {
     return (event.message?.content ?? []).flatMap((part: any): Omit<Entry, "at">[] => {
       if (part.type === "text" && part.text?.trim()) return [{ kind: "text", text: part.text }];
-      if (part.type === "tool_use") return [{ kind: "tool", text: toolText(part.name, part.input ?? {}) }];
+      if (part.type === "tool_use") return [{ kind: "tool", text: toolText(part.name, part.input ?? {}), ...(typeof part.id === "string" && { call: part.id }) }];
       return [];
     });
   }
   if (event.type === "user") {
     return (event.message?.content ?? []).flatMap((part: any): Omit<Entry, "at">[] => {
-      if (part.type !== "tool_result" || !part.is_error) return [];
+      if (part.type !== "tool_result") return [];
       const text = typeof part.content === "string" ? part.content : (part.content ?? []).map((c: any) => c.text ?? "").join("\n");
-      return [{ kind: "tool", text: `  ✗ ${cut(text, 1000)}` }];
+      return [{ kind: "result", text: cut(text, RESULT_MAX), ...(typeof part.tool_use_id === "string" && { call: part.tool_use_id }), ...(part.is_error && { error: true as const }) }];
     });
   }
   if (event.type === "result") {
@@ -148,7 +151,7 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
   /** Sends the output so far, after what is being sent: one send at a time, in order. */
   const flush = () =>
     (sending = sending.then(async () => {
-      const batch = pending.splice(0).slice(0, Math.max(0, LIMITS.entries - sent)).map((e) => ({ kind: e.kind, text: cut(redact(e.text), LIMITS.entry) }));
+      const batch = pending.splice(0).slice(0, Math.max(0, LIMITS.entries - sent)).map((e) => ({ ...e, text: cut(redact(e.text), LIMITS.entry) }));
       for (let i = 0; i < batch.length; i += 100) {
         await file.call("log", { id: run.id, entries: batch.slice(i, i + 100) });
         sent += Math.min(100, batch.length - i);

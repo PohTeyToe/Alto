@@ -28,12 +28,19 @@ export interface Run {
   lines: number;
 }
 
-/** One piece of the agent's output: what it said, a tool it used, or the runner's own note. */
+/**
+ * One piece of the agent's output: what it said, a tool it called (its name, then its main argument), what the tool
+ * answered, or the runner's own note. A call and its result share `call`, the agent's id for the call; a result the
+ * tool failed with has `error`. Runs from before build 3 have calls without ids or results.
+ */
 export interface Entry {
-  kind: "text" | "tool" | "note";
+  kind: "text" | "tool" | "result" | "note";
   text: string;
   at: number;
+  call?: string;
+  error?: true;
 }
+export const KINDS: readonly Entry["kind"][] = ["text", "tool", "result", "note"];
 
 /** A file of the run's repository at its end. `text` is absent for a binary file or one too large to keep. */
 export interface File {
@@ -62,6 +69,8 @@ export interface Detail {
 export const LIMITS = {
   prompt: 20_000,
   entry: 8_000,
+  /** A tool call's id. */
+  call: 100,
   entries: 5_000,
   files: 2_000,
   path: 1_000,
@@ -99,6 +108,14 @@ export class Store {
       created INTEGER NOT NULL, started INTEGER, finished INTEGER, runner TEXT, error TEXT,
       files INTEGER NOT NULL DEFAULT 0, lines INTEGER NOT NULL DEFAULT 0, commits TEXT NOT NULL DEFAULT '[]')`);
     sql(`CREATE TABLE IF NOT EXISTS log (run INTEGER NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (run, seq))`);
+    // Columns build 3 added: a tool call's id, on the call and its result, and whether the result is an error.
+    for (const column of ["call TEXT", "error INTEGER"]) {
+      try {
+        sql(`ALTER TABLE log ADD COLUMN ${column}`);
+      } catch {
+        // Added already.
+      }
+    }
     sql(`CREATE TABLE IF NOT EXISTS files (run INTEGER NOT NULL, path TEXT NOT NULL, size INTEGER NOT NULL, lines INTEGER NOT NULL, text TEXT, skipped TEXT, PRIMARY KEY (run, path))`);
   }
 
@@ -133,7 +150,13 @@ export class Store {
   detail(id: number): Detail {
     const [r] = this.#sql(`SELECT commits FROM runs WHERE id = ?`, id);
     return {
-      log: this.#sql(`SELECT kind, text, at FROM log WHERE run = ? ORDER BY seq`, id).map((e) => ({ kind: String(e.kind) as Entry["kind"], text: String(e.text), at: Number(e.at) })),
+      log: this.#sql(`SELECT kind, text, at, call, error FROM log WHERE run = ? ORDER BY seq`, id).map((e) => ({
+        kind: String(e.kind) as Entry["kind"],
+        text: String(e.text),
+        at: Number(e.at),
+        ...(e.call != null && { call: String(e.call) }),
+        ...(e.error ? { error: true as const } : {}),
+      })),
       files: this.#sql(`SELECT path, size, lines, text, skipped FROM files WHERE run = ? ORDER BY path`, id).map((f) => ({
         path: String(f.path),
         size: Number(f.size),
@@ -152,7 +175,7 @@ export class Store {
   log(id: number, entries: readonly Omit<Entry, "at">[], now = Date.now()): Entry[] {
     let seq = this.entries(id);
     return entries.map((e) => {
-      this.#sql(`INSERT INTO log (run, seq, kind, text, at) VALUES (?, ?, ?, ?, ?)`, id, seq++, e.kind, e.text, now);
+      this.#sql(`INSERT INTO log (run, seq, kind, text, at, call, error) VALUES (?, ?, ?, ?, ?, ?, ?)`, id, seq++, e.kind, e.text, now, e.call ?? null, e.error ? 1 : null);
       return { ...e, at: now };
     });
   }
