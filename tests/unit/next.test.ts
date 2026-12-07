@@ -1,12 +1,13 @@
 // appos-host/next: route matching and the server module for Next.js route
 // handlers (docs/nextjs.md). The full build runs in tests/e2e/next.spec.ts.
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it, vi } from "vitest";
-import { skippedLoaders, writeApp } from "../../packages/appos-host/src/next/adapter";
+import { skippedTransforms, writeApp } from "../../packages/appos-host/src/next/adapter";
 import { compile } from "../../packages/appos-host/src/next/routes";
 import { serve } from "../../packages/appos-host/src/next/runtime";
 
@@ -88,7 +89,7 @@ describe("writeApp", () => {
         outputs,
       });
       expect(routes).toEqual(["/api/tools"]);
-      expect(warnings).toContainEqual(expect.stringMatching(/^next\.config's turbopack\.rules "\*\.svg" \(@svgr\/webpack\) doesn't run on route handlers/));
+      expect(warnings).toContainEqual(expect.stringMatching(/^next\.config's turbopack\.rules "\*\.svg" \(@svgr\/webpack\) doesn't apply to route handlers/));
       const server = (await import(pathToFileURL(join(out, "_appos/server.js")).href)).default;
       const res = await server.fetch(new Request("https://app.test/api/tools"));
       // The server build keeps the schema and drops the client half.
@@ -120,10 +121,10 @@ describe("writeApp", () => {
   });
 });
 
-describe("skippedLoaders", () => {
+describe("skippedTransforms", () => {
   const generative = { loader: "@assistant-ui/next/loader", options: {} };
 
-  it("names each Turbopack rule whose loaders the server bundle doesn't run, leaving out the ones it mirrors", () => {
+  it("names each Turbopack rule whose loaders the server bundle doesn't run, leaving out the ones it mirrors, and each resolveAlias", () => {
     const config = {
       turbopack: {
         rules: {
@@ -132,32 +133,88 @@ describe("skippedLoaders", () => {
           "*.tsx": [{ loaders: ["custom-loader"] }, { condition: {}, loaders: [generative] }],
           "*.ts": { condition: {}, loaders: [generative] },
         },
+        resolveAlias: { underscore: "lodash", fs: { browser: "./empty.ts" } },
       },
     };
-    expect(skippedLoaders(config, "/app", true)).toEqual([
+    expect(skippedTransforms(config, "/app", true)).toEqual([
       'turbopack.rules "*.svg" (@svgr/webpack)',
       'turbopack.rules "*.md" (raw-loader)',
       'turbopack.rules "*.tsx" (custom-loader)',
+      'turbopack.resolveAlias "underscore"',
+      'turbopack.resolveAlias "fs"',
     ]);
-    expect(skippedLoaders({}, "/app", true)).toEqual([]);
+    expect(skippedTransforms({}, "/app", true)).toEqual([]);
   });
 
-  it("reads a webpack build's rules from webpack(), and says so when webpack() can't run here", () => {
+  it("names env, experimental.swcPlugins and compiler transforms in either bundler", () => {
     const config = {
-      webpack(c: unknown) {
-        const rules = (c as { module: { rules: object[] } }).module.rules;
-        rules.push({ test: /\.[jt]sx?$/, use: [generative] });
-        rules.push({ test: /\.svg$/, oneOf: [{ use: ["@svgr/webpack"] }, { loader: "url-loader" }] });
+      env: { API_URL: "https://api.test" },
+      experimental: { swcPlugins: [["@swc/plugin-relay", {}]] as [string, unknown][] },
+      compiler: { removeConsole: true, styledComponents: { ssr: true }, define: {}, emotion: false, runAfterProductionCompile: async () => {} },
+    };
+    const expected = ['env "API_URL"', 'experimental.swcPlugins "@swc/plugin-relay"', "compiler.removeConsole", "compiler.styledComponents"];
+    expect(skippedTransforms(config, "/app", true)).toEqual(expected);
+    expect(skippedTransforms(config, "/app", false)).toEqual(expected);
+  });
+
+  it("reads a webpack build's rules, aliases and plugins from webpack(), context.webpack included", () => {
+    class SvgPlugin {}
+    const config = {
+      webpack(c: unknown, context: unknown) {
+        type Plugin = new (options: object) => object;
+        const { webpack } = context as { webpack: { DefinePlugin: Plugin; optimize: { LimitChunkCountPlugin: Plugin } } };
+        const wc = c as { module: { rules: object[] }; resolve: { alias: Record<string, string> }; plugins: object[] };
+        wc.module.rules.push({ test: /\.[jt]sx?$/, use: [generative] });
+        wc.module.rules.push({ test: /\.svg$/, oneOf: [{ use: ["@svgr/webpack"] }, { loader: "url-loader" }] });
+        wc.module.rules.push({ test: /\.mdx$/, use: () => ["mdx-loader"] });
+        wc.resolve.alias = { ...wc.resolve.alias, underscore: "lodash" };
+        wc.plugins.push(new webpack.DefinePlugin({ X: "1" }), new webpack.optimize.LimitChunkCountPlugin({ maxChunks: 1 }), new SvgPlugin());
         return c;
       },
     };
-    expect(skippedLoaders(config, "/app", false)).toEqual([
+    expect(skippedTransforms(config, "/app", false)).toEqual([
       "webpack() rule /\\.svg$/ (@svgr/webpack)",
       "webpack() rule /\\.svg$/ (url-loader)",
+      "webpack() rule /\\.mdx$/ (a use function)",
+      'webpack() resolve.alias "underscore"',
+      "webpack() plugin DefinePlugin",
+      "webpack() plugin LimitChunkCountPlugin",
+      "webpack() plugin SvgPlugin",
     ]);
-    const throws = { webpack: () => { throw new Error("needs context.webpack"); } };
-    expect(skippedLoaders(throws, "/app", false)).toEqual(["webpack() (it couldn't be read here: needs context.webpack)"]);
     // A Turbopack build doesn't run webpack(): nothing to warn about.
-    expect(skippedLoaders(config, "/app", true)).toEqual([]);
+    expect(skippedTransforms(config, "/app", true)).toEqual([]);
+  });
+
+  it("reports a webpack() that throws here as a whole", () => {
+    const throws = { webpack: () => { throw new Error("no oneOf rule"); } };
+    expect(skippedTransforms(throws, "/app", false)).toEqual(["webpack() (it couldn't be read here: no oneOf rule)"]);
+  });
+
+  it("says nothing for a plain app or a withAui-only app, in either bundler, on the config Next resolves", async () => {
+    // Next's own loadConfig, which gives the adapter its ctx.config, from examples/next-hello's next.
+    const next = createRequire(join(import.meta.dirname, "../../examples/next-hello/package.json"));
+    const { default: loadConfig } = next("next/dist/server/config") as { default: (phase: string, dir: string, opts: object) => Promise<object> };
+    const { PHASE_PRODUCTION_BUILD } = next("next/constants") as { PHASE_PRODUCTION_BUILD: string };
+    const withAui = pathToFileURL(createRequire(join(import.meta.dirname, "../fixtures/next-generative/package.json")).resolve("@assistant-ui/next")).href;
+    // Each app in its own folder: loadConfig keeps a folder's config once read.
+    const dirs: string[] = [];
+    const resolve = async (nextConfig?: string) => {
+      const dir = mkdtempSync(join(tmpdir(), "appos-next-config-"));
+      dirs.push(dir);
+      writeFileSync(join(dir, "package.json"), JSON.stringify({ type: "module" }));
+      if (nextConfig) writeFileSync(join(dir, "next.config.mjs"), nextConfig);
+      return { dir, config: await loadConfig(PHASE_PRODUCTION_BUILD, dir, { silent: true }) };
+    };
+    try {
+      const plain = await resolve();
+      const aui = await resolve(`import { withAui } from ${JSON.stringify(withAui)};\nexport default withAui({});\n`);
+      expect(Object.keys((aui.config as { turbopack: { rules: object } }).turbopack.rules)).toContain("*.tsx");
+      for (const { dir, config } of [plain, aui]) {
+        expect(skippedTransforms(config, dir, true)).toEqual([]);
+        expect(skippedTransforms(config, dir, false)).toEqual([]);
+      }
+    } finally {
+      for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

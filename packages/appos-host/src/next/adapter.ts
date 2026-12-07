@@ -57,8 +57,11 @@ interface BuildContext {
   distDir: string;
   config: {
     pageExtensions?: string[];
-    turbopack?: { rules?: Record<string, unknown> };
+    turbopack?: { rules?: Record<string, unknown>; resolveAlias?: Record<string, unknown> };
     webpack?: ((config: unknown, context: unknown) => unknown) | null;
+    env?: Record<string, unknown>;
+    experimental?: { swcPlugins?: [string, unknown][] };
+    compiler?: Record<string, unknown>;
   };
 }
 
@@ -174,45 +177,78 @@ interface WebpackRule {
   rules?: WebpackRule[];
 }
 
-/** Each webpack rule's loaders, by its test (a nested rule's own, or its parent's). */
+/** Each webpack rule's loaders, by its test (a nested rule's own, or its parent's). A `use` function is "a use function". */
 function webpackLoaders(rules: WebpackRule[], parentTest = "for every module"): { test: string; loaders: string[] }[] {
   return rules.flatMap((rule) => {
     if (!rule || typeof rule !== "object") return [];
     const test = rule.test === undefined ? parentTest : String(rule.test);
-    const use = [rule.loader, ...(Array.isArray(rule.use) ? rule.use : [rule.use])].flatMap((u) => loaderName(u) ?? []);
+    const use = [rule.loader, ...(Array.isArray(rule.use) ? rule.use : [rule.use])].flatMap((u) => (typeof u === "function" ? "a use function" : (loaderName(u) ?? [])));
     const nested = webpackLoaders([...(rule.oneOf ?? []), ...(rule.rules ?? [])], test);
     return use.length ? [{ test, loaders: use }, ...nested] : nested;
   });
 }
 
 /**
- * The loaders next.config adds that the server bundle doesn't run, one line
- * each: route handlers are bundled from source with esbuild, so a loader the
- * app relies on would otherwise be dropped without a word. Turbopack's rules
- * for a Turbopack build; for a webpack build, the rules its `webpack()` adds,
- * read by calling it on an empty config.
+ * Stands in for `context.webpack` (Next's webpack) when webpack() is read
+ * here: any class read from it (`new webpack.DefinePlugin(...)`) makes an
+ * object of that class's name, so the plugin is reported by name.
  */
-export function skippedLoaders(config: BuildContext["config"], projectDir: string, turbopack = !!process.env.TURBOPACK): string[] {
+function webpackStandIn(name = "webpack"): unknown {
+  return new Proxy(function () {}, {
+    get: (_, key) => (typeof key === "string" ? webpackStandIn(key) : undefined),
+    construct: () => new { [name]: class {} }[name](),
+  });
+}
+
+/** A webpack plugin's class or function name. */
+function pluginName(plugin: unknown): string {
+  const name = (typeof plugin === "function" ? plugin : (plugin as object | null)?.constructor)?.name;
+  return name && name !== "Object" ? name : "(unnamed)";
+}
+
+/**
+ * What next.config adds to a build that the server bundle doesn't apply, one
+ * line each: route handlers are bundled from source with esbuild, so a
+ * transform the app relies on would otherwise be dropped without a word.
+ * Either bundler: env, experimental.swcPlugins and compiler transforms. A Turbopack
+ * build: turbopack.rules and turbopack.resolveAlias. A webpack build: the
+ * rules, aliases and plugins its `webpack()` adds, read by calling it on an
+ * empty config, or one line for the whole webpack() when that throws.
+ */
+export function skippedTransforms(config: BuildContext["config"], projectDir: string, turbopack = !!process.env.TURBOPACK): string[] {
   const skipped = (loaders: string[]) => loaders.filter((l) => !MIRRORED_LOADERS.has(l));
+  const isSet = (v: unknown) => !!v && !(typeof v === "object" && Object.keys(v).length === 0);
+  const found = [
+    ...Object.keys(config.env ?? {}).map((key) => `env "${key}"`),
+    ...(config.experimental?.swcPlugins ?? []).map(([name]) => `experimental.swcPlugins "${name}"`),
+    // runAfterProductionCompile is a hook after the build, not a transform.
+    ...Object.entries(config.compiler ?? {}).flatMap(([key, value]) => (key !== "runAfterProductionCompile" && isSet(value) ? [`compiler.${key}`] : [])),
+  ];
   if (turbopack) {
-    return Object.entries(config.turbopack?.rules ?? {}).flatMap(([glob, rule]) => {
+    for (const [glob, rule] of Object.entries(config.turbopack?.rules ?? {})) {
       const loaders = skipped(turbopackLoaders(rule));
-      return loaders.length ? [`turbopack.rules "${glob}" (${loaders.join(", ")})`] : [];
-    });
+      if (loaders.length) found.push(`turbopack.rules "${glob}" (${loaders.join(", ")})`);
+    }
+    for (const key of Object.keys(config.turbopack?.resolveAlias ?? {})) found.push(`turbopack.resolveAlias "${key}"`);
+    return found;
   }
-  if (typeof config.webpack !== "function") return [];
-  const empty = { module: { rules: [] as WebpackRule[] }, plugins: [], resolve: { alias: {}, fallback: {}, extensions: [] }, externals: [], optimization: {}, output: {}, experiments: {} };
+  if (typeof config.webpack !== "function") return found;
+  const empty = { module: { rules: [] as WebpackRule[] }, plugins: [] as unknown[], resolve: { alias: {} as Record<string, unknown> | { name: string }[], fallback: {}, extensions: [] }, externals: [], optimization: {}, output: {}, experiments: {} };
   let result: unknown;
   try {
-    result = config.webpack(empty, { isServer: true, dev: false, nextRuntime: "nodejs", dir: projectDir, buildId: "appos", config, defaultLoaders: {} });
+    result = config.webpack(empty, { isServer: true, dev: false, nextRuntime: "nodejs", dir: projectDir, buildId: "appos", config, defaultLoaders: {}, webpack: webpackStandIn() });
   } catch (e) {
-    return [`webpack() (it couldn't be read here: ${e instanceof Error ? e.message : String(e)})`];
+    return [...found, `webpack() (it couldn't be read here: ${e instanceof Error ? e.message : String(e)})`];
   }
-  const rules = (result as typeof empty | undefined)?.module?.rules ?? empty.module.rules;
-  return webpackLoaders(rules).flatMap(({ test, loaders }) => {
+  const read = (result ?? empty) as Partial<typeof empty>;
+  for (const { test, loaders } of webpackLoaders(read.module?.rules ?? [])) {
     const left = skipped(loaders);
-    return left.length ? [`webpack() rule ${test} (${left.join(", ")})`] : [];
-  });
+    if (left.length) found.push(`webpack() rule ${test} (${left.join(", ")})`);
+  }
+  const alias = read.resolve?.alias ?? {};
+  for (const key of Array.isArray(alias) ? alias.map((a) => a.name) : Object.keys(alias)) found.push(`webpack() resolve.alias "${key}"`);
+  for (const plugin of read.plugins ?? []) found.push(`webpack() plugin ${pluginName(plugin)}`);
+  return found;
 }
 
 const ENV_FILES = [".env.production.local", ".env.local", ".env.production", ".env"];
@@ -292,8 +328,8 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
     if (secrets.length) {
       warnings.push(`server env ${secrets.join(", ")} is not in the bundle. Set it for the app's cloud server with \`appos secrets <dir> --key <keyfile>\`; without the cloud, route handlers run in the page without it.`);
     }
-    for (const rule of skippedLoaders(ctx.config, projectDir)) {
-      warnings.push(`next.config's ${rule} doesn't run on route handlers: appOS bundles them from source with esbuild. A route that imports a module this loader transforms may fail to build or load.`);
+    for (const what of skippedTransforms(ctx.config, projectDir)) {
+      warnings.push(`next.config's ${what} doesn't apply to route handlers: appOS bundles them from source with esbuild. A route that relies on it may fail or behave differently than in \`next build\`.`);
     }
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith("NEXT_PUBLIC_"))) as Record<string, string>;
     const entry = [
