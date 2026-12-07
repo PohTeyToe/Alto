@@ -26,6 +26,7 @@ import {
   redeemCode,
   revokeHostToken,
   type HostAccount,
+  type HostLogin,
 } from "./host-client";
 import { CLOUD } from "./model";
 
@@ -152,6 +153,18 @@ export async function setDefaultHost(id: string): Promise<void> {
   const saved = await loadHosts();
   if (id !== CLOUD && !saved.hosts.some((h) => h.id === id)) return;
   await save({ ...saved, default: id });
+}
+
+/** The agents signed in to a saved host by device login, with what each may do and did (Accounts). */
+export async function hostLogins(id: string): Promise<HostLogin[]> {
+  const host = (await loadHosts()).hosts.find((h) => h.id === id);
+  return host ? new LiveWorkerHostClient(host).logins() : [];
+}
+
+/** Ends one of them at once: its tokens stop working on that host. */
+export async function endHostLogin(id: string, login: string): Promise<void> {
+  const host = (await loadHosts()).hosts.find((h) => h.id === id);
+  if (host) await new LiveWorkerHostClient(host).endLogin(login);
 }
 
 export function onHostsChanged(fn: () => void): () => void {

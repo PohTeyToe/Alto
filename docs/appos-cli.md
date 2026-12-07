@@ -18,6 +18,11 @@ in a session. Named always-on agents are a later part (section 4). Section 11 li
   after a compaction). The monitor prints a replay if the stream is starting again (section 7), then what waits on
   the agent, then live events. Stop checks the agent inbox. SessionEnd says goodbye.
 
+- **Host actions:** on a personal host, `appos host login <host>` signs the machine's agent in for host actions only
+  (`apps:list`, `files:create`; appOS docs/host-contract.md, "Host logins"), which the person approves in person on the
+  host's page and ends in appOS Settings, Accounts. Then `appos host apps <host>` and `appos host new <host> <app>`
+  (an app the host keeps, or its signed bundle, which goes first) make a file there (src/host.ts).
+
 ## 2. What moves, what stays the app's
 
 - **appos-cli, the same for every app:** sign-in, attach, the stream, the agent inbox, the replay and the recap,

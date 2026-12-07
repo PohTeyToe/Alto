@@ -180,6 +180,13 @@ nothing.
   sees such a CLI as its person with `x-appos-via: cli` and `x-appos-agent: <name>` (`caller().agent`): an app
   that tells the person from their agents reads it, and nothing the agent sends passes for the person in person. Its
   role is the person's, as an agent's is in the cloud: an app that ignores `via` gives it what it gives them.
+- **Host logins** (kit version 17). A CLI may ask for host actions instead of an app: `scope` at `/device/code` names
+  them (`AGENT_SCOPES`, `agentScopes`; the OpenID ones, which have no colon, are not actions). Such a login is the
+  agent's for exactly those actions and no app: `pending(code)` gives its `scopes`, the approve page shows each with
+  its description, and the person approves them as asked (`approve(code, { agent, scopes })`; never more, never
+  fewer, never as an app login). An action the host doesn't know, or actions and an app at once, gets 400
+  `invalid_scope` and no code. Its `Login` has `scopes` and no `app`, so the token trade refuses it for every app
+  (`wrong-app`). The actions are in "Host actions" (section 3); a new one is a line in `AGENT_SCOPES` and its route.
 - **Ids.** The id a LiveWorker sees for a person (`x-appos-user`, `identity.user`, `instance.owner`, `members()`,
   `profiles()`) is the adapter's `Person.id`, the same string on every request and in every LiveWorker of that
   host. How a host keys its own records is its business. A host that used a fixed name for its one person
@@ -214,10 +221,31 @@ nothing.
     refused with 403 `browser`.
   - A CLI makes a LiveWorker with `x-appos-client-hash` of a build the host holds (else 409 `bundle-unknown`).
     It runs that build from the start, so the CLI can call it at once.
+- **Host actions**, for a host login (section 2), at `<host>/api/cloud/cli/host/…` with
+  `Authorization: Bearer <device access token>`, never from a browser (403 `browser`, as above). An app login, or a
+  host login without the action's scope, gets 403 `scope`. The host records each action it takes (when, the login,
+  its agent, the action, the app and the file) and shows the record with the login ("The person's sign-ins" below).
+  - `GET …/host/apps` (`apps:list`) → `{ apps: [{ did, version?, build?, classes, home? }] }`: the apps this host keeps
+    a build of, at their newest build.
+  - `POST …/host/bundles` (`files:create`) with the signed bundle (.swbn) as the body: a build a new file can start on,
+    checked exactly as the shell's upload is (`verifyDeploy`: signatures, the DID's keys, no downgrade; the app is the
+    DID the bundle is signed for) → `{ did, hash, version, build? }`, `hash` its inner bundle's SHA-512. This is how a
+    file is made of an app the host has never run: the CLI sends the app's published build.
+  - `POST …/host/files` (`files:create`) `{ app, className?, hash? }` → 201 `{ id, app, name, home? }`: a new, empty
+    file of `app` (its first class unless named) on the build `hash` (else the newest build kept), the person's as if
+    they had made it with New, and New's rule for a home app: a file of its home class on a host where the app has no
+    home file yet is its home file (`home: true`, from the build's `appos.home`). `id` is the shell's, with the host's
+    name (`<host>-<Class>-<key>`), so `<appOS>/apps/<id>` opens it. 409 `bundle-unknown` `{ hash }` when the host has
+    no such build: send it first.
+  Nothing else: no file's content, no delete, no share link, no app token.
+- **The person's sign-ins**, for the shell (its host token, `GET <host>/appos-host/v1/logins`, no `x-appos-app`) →
+  `{ logins: [{ id, agent, app?, scopes?, device?, at, used?, actions: [{ at, action, app?, file? }] }] }`, the newest
+  actions first (at most 20 each); `DELETE <host>/appos-host/v1/logins/<id>` ends one at once, as the host's own
+  page does (204; 404 for none). appOS lists them under the host in Settings, Accounts, with Sign out.
 - **Errors** are `{ error, message }` with these codes on every host: `signed-out`, `bad-token`,
   `wrong-origin`, `browser`, `not-member`, `no-actor`, `not-started`, `bundle-unknown`, `storage-full`,
   `too-big`, `rate-limited`, `no-mcp`, `host-limit` (more room than the host gives, "Blobs"); and on a personal host
-  `wrong-app`.
+  `wrong-app` and `scope`.
 
 ## 4. Webhooks
 

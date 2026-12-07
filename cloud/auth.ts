@@ -12,6 +12,7 @@ import { fromBase64, toBase64Url } from "../src/lib/swbn/keys";
 import { cleanImage, cleanName } from "./token";
 import { handleFrom } from "./handles";
 import { isMember } from "../dashboard/store";
+import { AGENT_SCOPES, agentScopes, type AgentScope } from "../src/lib/agent-scopes";
 
 /** A person as a host knows them: an opaque id, and what to show. Never an email. */
 export interface Person {
@@ -117,16 +118,21 @@ export interface SingleUserOptions {
 /** An agent's name, as the owner gives it on the approve page: lowercase letters, digits and dashes (`nom`). */
 export const AGENT_NAME = /^[a-z][a-z0-9-]{0,31}$/;
 
+export { AGENT_SCOPES, agentScopes, type AgentScope };
+
 /**
- * A device login on a host with one account: one of the account's agents, for one app, from the device that asked.
- * Never the person themselves: what its tokens reach is that agent's (docs/host-contract.md, "People").
+ * A device login on a host with one account: one of the account's agents, from the device that asked, for one app or for
+ * host actions (`scopes`), never both. Never the person themselves: what its tokens reach is that agent's
+ * (docs/host-contract.md, "People").
  */
 export interface Login {
   id: string;
   /** The agent's name (AGENT_NAME), as the owner approved it. */
   agent: string;
-  /** The app's DID: its tokens are good for this app only. */
-  app: string;
+  /** An app login: the app's DID, and its tokens are good for this app only. */
+  app?: string;
+  /** A host login: the host actions it may take (AGENT_SCOPES), and no app's files. */
+  scopes?: AgentScope[];
   /** The device the CLI said it runs on (`device_name`). */
   device?: string;
   /** When it was approved, and when its refresh token was last spent. */
@@ -143,13 +149,14 @@ export interface SingleUserAuth extends AuthAdapter {
    * The device login a code belongs to, for the host's approve page ("<device> wants to sign in to <app>"): the app is
    * the one the CLI asked for (the grant's `resource`, a DID), when it named one. Null: no such code.
    */
-  pending(userCode: string): Promise<{ deviceName?: string; app?: string; expiresAt: number } | null>;
+  pending(userCode: string): Promise<{ deviceName?: string; app?: string; scopes?: AgentScope[]; expiresAt: number } | null>;
   /**
    * The host calls this once it has checked the person is the account's owner, with what they approved: the agent's
-   * name and the one app. False: no such code, or expired, an agent name that isn't one (AGENT_NAME), or another app
-   * than the one the CLI asked for.
+   * name and the one app, or for a CLI that asked for host actions, exactly those (`scopes`). False: no such code, or
+   * expired, an agent name that isn't one (AGENT_NAME), another app than the one the CLI asked for, an app for a CLI that
+   * asked for host actions, or other actions than it asked for (the owner approves what was asked, never more or less).
    */
-  approve(userCode: string, grant: { agent: string; app: string }): Promise<boolean>;
+  approve(userCode: string, grant: { agent: string; app: string } | { agent: string; scopes: AgentScope[] }): Promise<boolean>;
   /** The logins that can still be used, oldest first. */
   logins(): Promise<Login[]>;
   /** Ends one login: its refresh token and every token minted from it. False: no such login. */
@@ -170,7 +177,8 @@ const sha = async (s: string) => toBase64Url(new Uint8Array(await crypto.subtle.
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const oauthError = (status: number, error: string) => json({ error, error_description: error }, status);
 
-type Device = { userCode: string; deviceName?: string; app?: string; expiresAt: number; approved?: { agent: string; app: string } };
+type Grant = { agent: string; app: string } | { agent: string; scopes: AgentScope[] };
+type Device = { userCode: string; deviceName?: string; app?: string; scopes?: AgentScope[]; expiresAt: number; approved?: Grant };
 /** A login as kept: its current refresh token's hash beside it. */
 type Kept = Login & { refresh: string };
 const view = ({ refresh: _, ...login }: Kept): Login => login;
@@ -183,7 +191,9 @@ const view = ({ refresh: _, ...login }: Kept): Login => login;
  *   GET  /api/auth/oauth2/userinfo who the access token is
  *   GET  /api/auth/jwks            the key its tokens are signed with
  * Every login is an agent's, for one app (Login): the owner names both when approving, the app being the one the CLI
- * asked for when it named one (`resource` at /device/code: the app's DID). Access tokens are EdDSA JWTs
+ * asked for when it named one (`resource` at /device/code: the app's DID). A CLI that asks for host actions instead
+ * (`scope` at /device/code, AGENT_SCOPES) gets a host login with exactly those, once the owner approves them as asked.
+ * Access tokens are EdDSA JWTs
  * (typ at+jwt) for `origin`, ten minutes long, naming their login (`sid`), and good only while it lives; refresh
  * tokens rotate and are kept as hashes. The same client code signs in against it as against accounts (aui-auth/cli
  * with issuer = app = the host's origin).
@@ -219,7 +229,7 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
   const devices = async () => live((await store.get<Record<string, Device>>("auth:devices")) ?? {});
   const kept = async () => live((await store.get<Record<string, Kept>>("auth:logins")) ?? {});
 
-  async function accessToken(login: string): Promise<string> {
+  async function accessToken(login: string, scopes: AgentScope[] = []): Promise<string> {
     const k = await key();
     const iat = Math.floor(now() / 1000);
     const u = options.user;
@@ -229,7 +239,7 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
       aud: origin,
       azp: origin,
       client_id: origin,
-      scope: "openid profile offline_access",
+      scope: ["openid", "profile", "offline_access", ...scopes].join(" "),
       sid: login,
       ...(cleanName(u.name) ? { name: cleanName(u.name) } : {}),
       ...(cleanImage(u.image) ? { picture: cleanImage(u.image) } : {}),
@@ -248,7 +258,7 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
     const all = await kept();
     all[login.id] = { ...login, refresh: await sha(refresh), expiresAt: now() + REFRESH_S * 1000 };
     await store.put("auth:logins", all);
-    return json({ access_token: await accessToken(login.id), refresh_token: refresh, token_type: "Bearer", expires_in: ACCESS_S });
+    return json({ access_token: await accessToken(login.id, login.scopes), refresh_token: refresh, token_type: "Bearer", expires_in: ACCESS_S });
   }
 
   /** The login a refresh token is the current one of, with its id. */
@@ -289,14 +299,24 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
     verify,
     async pending(code) {
       const d = Object.values(await devices()).find((x) => x.userCode === code.trim().toUpperCase());
-      return d ? { ...(d.deviceName ? { deviceName: d.deviceName } : {}), ...(d.app ? { app: d.app } : {}), expiresAt: d.expiresAt } : null;
+      return d ? { ...(d.deviceName ? { deviceName: d.deviceName } : {}), ...(d.app ? { app: d.app } : {}), ...(d.scopes ? { scopes: d.scopes } : {}), expiresAt: d.expiresAt } : null;
     },
     async approve(code, grant) {
-      if (!AGENT_NAME.test(grant.agent) || !grant.app || grant.app.length > 512) return false;
+      if (!AGENT_NAME.test(grant.agent)) return false;
       const all = await devices();
       const hit = Object.entries(all).find(([, d]) => d.userCode === code.trim().toUpperCase());
-      if (!hit || (hit[1].app && hit[1].app !== grant.app)) return false;
-      all[hit[0]] = { ...hit[1], approved: { agent: grant.agent, app: grant.app } };
+      if (!hit) return false;
+      const asked = hit[1];
+      let approved: Grant;
+      if (asked.scopes) {
+        // Exactly the actions the CLI asked for, the same ones in the same order: nothing added, nothing dropped.
+        if (!("scopes" in grant) || grant.scopes.join(" ") !== asked.scopes.join(" ")) return false;
+        approved = { agent: grant.agent, scopes: [...asked.scopes] };
+      } else {
+        if (!("app" in grant) || !grant.app || grant.app.length > 512 || (asked.app && asked.app !== grant.app)) return false;
+        approved = { agent: grant.agent, app: grant.app };
+      }
+      all[hit[0]] = { ...asked, approved };
       await store.put("auth:devices", all);
       return true;
     },
@@ -344,7 +364,10 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
         // The app the CLI signs in for, as RFC 8707 names a token's resource; a CLI from before names the host's origin.
         const resource = form.get("resource") ?? "";
         const app = resource.length <= 512 && parseDid(resource) ? resource : undefined;
-        all[await sha(deviceCode)] = { userCode: code, ...(deviceName ? { deviceName } : {}), ...(app ? { app } : {}), expiresAt: now() + DEVICE_S * 1000 };
+        // Host actions instead of an app (AGENT_SCOPES): one this host doesn't know, or both at once, is refused.
+        const scopes = agentScopes(form.get("scope"));
+        if (!scopes || (scopes.length && app)) return oauthError(400, "invalid_scope");
+        all[await sha(deviceCode)] = { userCode: code, ...(deviceName ? { deviceName } : {}), ...(app ? { app } : {}), ...(scopes.length ? { scopes } : {}), expiresAt: now() + DEVICE_S * 1000 };
         await store.put("auth:devices", all);
         const page = options.verificationUri ?? `${origin}/device`;
         return json({ device_code: deviceCode, user_code: code, verification_uri: page, verification_uri_complete: `${page}?user_code=${code}`, expires_in: DEVICE_S, interval: 2 });

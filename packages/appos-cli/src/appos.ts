@@ -15,6 +15,7 @@ import { attached } from "./boards.ts";
 import { commandOf, files, isBoard, lookupFile, saveFiles, surfaceOf, type FileEntry } from "./surface.ts";
 import { migrateConfig, setup, setupDone } from "./setup.ts";
 import { CLI_VERSION } from "./update.ts";
+import { HOST_HELP, HostRefused, hostCommand } from "./host.ts";
 
 type Out = { out: (text: string) => void; err: (text: string) => void };
 const std: Out = { out: (text) => void process.stdout.write(`${text}\n`), err: (text) => void process.stderr.write(`${text}\n`) };
@@ -69,6 +70,7 @@ export const HELP = `appos: the appOS CLI. One install attaches a coding agent (
                                   Install the appos plugin in Claude Code and the board command again.
   appos board <command> …         The Board's commands (board help lists them). Also: board <command> ….
   appos login [<url>] | logout | whoami
+${HOST_HELP}
   appos stream                    The attached files' events, as the plugin's monitor runs it.
   appos events | ping | hook <Event> | skill | connect | rename '<name>' | leave
   appos pair <code> | devices     The devices whose signed words this machine trusts (~/.config/appos/devices.json).
@@ -122,6 +124,7 @@ export async function appos(given: string[], io: Out = std): Promise<number> {
     }
   }
   try {
+    if (command === "host" || command === "hosts") return await hostCommand(command, rest, io);
     if (APPS.has(command)) return await board(rest, io);
     if (command === "files") return listFiles(rest, io);
     if (command === "inbox") {
@@ -155,7 +158,7 @@ export async function appos(given: string[], io: Out = std): Promise<number> {
       return 1;
     }
   } catch (error) {
-    if (error instanceof Usage || error instanceof SignedOut) {
+    if (error instanceof Usage || error instanceof SignedOut || error instanceof HostRefused) {
       io.err(error.message);
       return 2;
     }
@@ -180,7 +183,7 @@ async function afterAttach(code: number, io: Out, command = "attach"): Promise<n
 }
 
 /** Names the CLI keeps for itself: never a file's command (docs/appos-cli.md, "Names"). */
-const TAKEN = new Set([...OWN, ...APPS, "help", "version", "setup", "files", "update", "inbox", "dismiss", "pair", "push", "dev", "publish", "keygen", "sign", "origin", "promote", "git-setup"]);
+const TAKEN = new Set([...OWN, ...APPS, "host", "hosts", "help", "version", "setup", "files", "update", "inbox", "dismiss", "pair", "push", "dev", "publish", "keygen", "sign", "origin", "promote", "git-setup"]);
 
 /**
  * `appos attach <url>` for a file that isn't a board: its surface (GET <file>/agent), kept in files.json by its

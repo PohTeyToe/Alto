@@ -43,6 +43,8 @@ export interface Deployed {
   mcp?: true;
   /** appos.storage: its files' owners may give a file more room for blobs (docs/backend.md, "More room for files"). */
   storage?: true;
+  /** appos.home: the app has a home file (01-spec/01-app-files.md, "Home files"), its first class's. Kit 17; a build kept before reads as none. */
+  home?: true;
   /** appos.embeddable: the pages of the app other apps may show inside theirs (appos.embed), by path (src/lib/embeds.ts). */
   embeddable?: string[];
   /** appos.github: the user's GitHub through env.appos.github, with these scopes (cloud/github.ts, 01-spec/09-github.md). */
@@ -146,6 +148,7 @@ export async function verifyDeploy(
       ...(manifest.openWeb ? { openWeb: manifest.openWeb } : {}),
       ...(manifest.mcp ? { mcp: true as const } : {}),
       ...(manifest.storage ? { storage: true as const } : {}),
+      ...(manifest.home ? { home: true as const } : {}),
       ...(manifest.embeddable ? { embeddable: manifest.embeddable } : {}),
       ...(manifest.github ? { github: manifest.github } : {}),
       network: manifest.network ?? "none",

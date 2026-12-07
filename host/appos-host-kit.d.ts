@@ -50,6 +50,8 @@ export interface Deployed {
   mcp?: true;
   /** appos.storage: its files' owners may give a file more room for blobs (the host's own prompt; Blobs.setRoom). */
   storage?: true;
+  /** appos.home: the app has a home file, its first class's. Kit 17; a build kept before reads as none. */
+  home?: true;
   /** appos.embeddable: the pages of the app other apps may show inside theirs (appos.embed), by path. */
   embeddable?: string[];
   /** appos.github: the user's GitHub through env.appos.github, with these scopes. A host without the service ignores it. */
@@ -264,11 +266,20 @@ export interface SingleUserOptions {
 }
 /** An agent's name, as the owner gives it on the approve page (`nom`). */
 export declare const AGENT_NAME: RegExp;
-/** A device login on a host with one account: one of its agents, for one app (cloud/auth.ts). */
+/** What an agent may do on a host itself, outside any app's files: each scope, and how the approve page describes it (cloud/auth.ts). Kit 17. */
+export declare const AGENT_SCOPES: {
+  readonly "apps:list": string;
+  readonly "files:create": string;
+};
+export type AgentScope = keyof typeof AGENT_SCOPES;
+/** The host actions a device grant's `scope` asks for; null when it names one this host doesn't know. */
+export declare function agentScopes(scope: string | null | undefined): AgentScope[] | null;
+/** A device login on a host with one account: one of its agents, for one app or for host actions (`scopes`), never both (cloud/auth.ts). */
 export interface Login {
   id: string;
   agent: string;
-  app: string;
+  app?: string;
+  scopes?: AgentScope[];
   device?: string;
   at: number;
   used?: number;
@@ -277,8 +288,8 @@ export interface Login {
 export interface SingleUserAuth extends AuthAdapter {
   verify(accessToken: string): Promise<(Person & { login: Login }) | null>;
   handle(request: Request): Promise<Response | null>;
-  pending(userCode: string): Promise<{ deviceName?: string; app?: string; expiresAt: number } | null>;
-  approve(userCode: string, grant: { agent: string; app: string }): Promise<boolean>;
+  pending(userCode: string): Promise<{ deviceName?: string; app?: string; scopes?: AgentScope[]; expiresAt: number } | null>;
+  approve(userCode: string, grant: { agent: string; app: string } | { agent: string; scopes: AgentScope[] }): Promise<boolean>;
   logins(): Promise<Login[]>;
   revoke(id: string): Promise<boolean>;
   revokeAll(): Promise<void>;
@@ -395,5 +406,8 @@ export declare class Blobs {
 export declare function memoryBlobObjects(): BlobObjects & { names(): string[] };
 /** Blob objects as plain files under `dir` (one folder per actor). Node only. */
 export declare function fileBlobObjects(dir: string): BlobObjects;
+
+/** The DID a signed bundle says it is, not yet verified: what a host finds the app's newest kept build by before verifyDeploy. Kit 17. */
+export declare function signedBundleId(bytes: Uint8Array): string;
 
 export declare const KIT_VERSION: number;

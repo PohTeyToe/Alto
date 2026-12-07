@@ -37,6 +37,14 @@ export {
   revokeHostToken,
 } from "../src/lib/live-workers/host-client";
 export { innerBundle, signBundle, webCryptoSigner, type Signer } from "../src/lib/swbn/integrity";
+import { parseSignedBundle } from "../src/lib/swbn/integrity";
+
+/**
+ * The DID a signed bundle says it is (its webBundleId), not yet verified: what a host looks up the app's newest kept build
+ * by before verifyDeploy checks the bundle over it (a bundle an agent sends, docs/host-contract.md, "Host actions").
+ * Throws for bytes that aren't a signed bundle.
+ */
+export const signedBundleId = (bytes: Uint8Array): string => parseSignedBundle(bytes).webBundleId;
 export { sha512Hex } from "../src/lib/swbn/verify";
 export { packFiles } from "../src/lib/pack";
 
@@ -44,7 +52,7 @@ export { packFiles } from "../src/lib/pack";
 // least once over the runtime's one wake primitive, the auth adapter (accounts, or a host's single account),
 // app tokens (a CLI's token trade), and the routing checks a CLI's requests pass.
 export { SCHEDULE_LIMITS, Schedules, type Deliver, type ScheduleExec, type ScheduleOptions, type ScheduleRuntime } from "../cloud/schedules";
-export { AGENT_NAME, accountsAuth, singleUserAuth, type AuthAdapter, type AuthStore, type Login, type Person, type SingleUserAuth, type SingleUserOptions } from "../cloud/auth";
+export { AGENT_NAME, AGENT_SCOPES, agentScopes, accountsAuth, singleUserAuth, type AgentScope, type AuthAdapter, type AuthStore, type Login, type Person, type SingleUserAuth, type SingleUserOptions } from "../cloud/auth";
 export {
   TOKEN_LIFETIME_S,
   TokenError,
@@ -65,7 +73,7 @@ export { BLOB_KEY, BLOB_LIMITS, BlobError, Blobs, memoryBlobObjects, type BlobEx
 export { fileBlobObjects } from "./file-blobs";
 
 /** Bumped when the kit's API or wire changes; a host may check it. */
-export const KIT_VERSION = 16;
+export const KIT_VERSION = 17;
 
 /**
  * The cloud's deploy checks, plus one of a host's own: it refuses an app whose backend may reach any public host

@@ -353,6 +353,35 @@ describe("LiveWorkerHostClient", () => {
     expect(seen).toEqual(["GET /appos-host/v1/files", null]);
   });
 
+  it("logins: the person's agents signed in to the host, checked as they come in, and ending one; a host from before lists none", async () => {
+    const seen: string[] = [];
+    let older = false;
+    const fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      const h = new Headers(init.headers);
+      seen.push(`${init.method} ${new URL(String(input)).pathname} app=${h.get(APP_HEADER)} dpop=${!!h.get("dpop")}`);
+      if (older) return Response.json({ error: "not-found" }, { status: 404 });
+      if (init.method === "DELETE") return new Response(null, { status: 204 });
+      return Response.json({
+        logins: [
+          { id: "L1", agent: "nom", scopes: ["apps:list", "files:create"], device: "mini", at: 1000, used: 2000, actions: [{ at: 3000, action: "files:create", app: "did:web:x", file: "home.example.com-Bakeoff-k" }, { at: "soon", action: "x" }], refresh: "never shown" },
+          { id: "L2", agent: "nom", app: "did:web:apps.example:board", at: 500, actions: [] },
+          // Unusable: no agent, no time.
+          { id: "L3", at: 1 },
+          { id: "L4", agent: "nom" },
+        ],
+      });
+    }) as typeof globalThis.fetch;
+    const client = new LiveWorkerHostClient({ url: URL_, token: TOKEN, key: await newDpopKey() }, { fetch });
+    expect(await client.logins()).toEqual([
+      { id: "L1", agent: "nom", scopes: ["apps:list", "files:create"], device: "mini", at: 1000, used: 2000, actions: [{ at: 3000, action: "files:create", app: "did:web:x", file: "home.example.com-Bakeoff-k" }] },
+      { id: "L2", agent: "nom", app: "did:web:apps.example:board", at: 500, actions: [] },
+    ]);
+    await client.endLogin("L1");
+    older = true;
+    expect(await client.logins()).toEqual([]);
+    expect(seen).toEqual(["GET /appos-host/v1/logins app=null dpop=true", "DELETE /appos-host/v1/logins/L1 app=null dpop=true", "GET /appos-host/v1/logins app=null dpop=true"]);
+  });
+
   it("a host that doesn't answer is a 503", async () => {
     const down = (async () => {
       throw new TypeError("fetch failed");

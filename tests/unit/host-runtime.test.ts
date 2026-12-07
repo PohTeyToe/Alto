@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { cli } from "aui-auth/cli";
 import { describe, expect, it } from "vitest";
-import { singleUserAuth, type AuthStore } from "../../cloud/auth";
+import { agentScopes, singleUserAuth, type AuthStore } from "../../cloud/auth";
 import { SCHEDULE_LIMITS, Schedules, type ScheduleExec } from "../../cloud/schedules";
 import { generatePlatformKey, importSigningKey, importVerifyingKey, mintAppToken, verifyAppToken } from "../../cloud/token";
 
@@ -269,6 +269,41 @@ describe("a host with one account (singleUserAuth)", () => {
       const made = (await (await post({ resource })).json()) as { user_code: string };
       expect(await auth.pending(made.user_code)).not.toHaveProperty("app");
       expect(await auth.approve(made.user_code, { agent: "nom", app: "did:web:apps.example:harvest" })).toBe(true);
+    }
+  });
+
+  it("a CLI that asks for host actions (scope) gets a host login with exactly those, approved as asked, and no app", async () => {
+    const { auth, fetcher } = make();
+    expect(agentScopes("openid profile email offline_access")).toEqual([]);
+    expect(agentScopes("files:create openid apps:list")).toEqual(["apps:list", "files:create"]);
+    expect(agentScopes("files:create files:delete")).toBeNull();
+    const file = join(mkdtempSync(join(tmpdir(), "appos-auth-")), "credentials.json");
+    const scope = "openid profile offline_access apps:list files:create";
+    const client = cli({ issuer: ORIGIN, clientId: ORIGIN, audience: ORIGIN, app: ORIGIN, scope, fetch: fetcher, file, deviceName: "mini", sleep: async () => {} });
+    await client.login(async (authorization) => {
+      const code = (authorization as { userCode: string }).userCode;
+      expect(await auth.pending(code)).toMatchObject({ deviceName: "mini", scopes: ["apps:list", "files:create"] });
+      expect(await auth.pending(code)).not.toHaveProperty("app");
+      // Never as an app login, never with an action more or one less than asked.
+      expect(await auth.approve(code, NOM)).toBe(false);
+      expect(await auth.approve(code, { agent: "nom", scopes: ["files:create"] })).toBe(false);
+      expect(await auth.approve(code, { agent: "nom", scopes: ["apps:list", "files:create", "files:create"] })).toBe(false);
+      expect(await auth.approve(code, { agent: "Nom", scopes: ["apps:list", "files:create"] })).toBe(false);
+      expect(await auth.approve(code, { agent: "nom", scopes: ["apps:list", "files:create"] })).toBe(true);
+    });
+    const token = (await client.token())!;
+    const { login } = (await auth.verify(token))!;
+    expect(login).toMatchObject({ agent: "nom", scopes: ["apps:list", "files:create"], device: "mini" });
+    expect(login).not.toHaveProperty("app");
+    expect(JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString())).toMatchObject({ scope: "openid profile offline_access apps:list files:create" });
+    // An app login's code can't be approved for host actions.
+    const post = (body: Record<string, string>) => fetcher(`${ORIGIN}/api/auth/device/code`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body) });
+    const forApp = (await (await post({ resource: APP })).json()) as { user_code: string };
+    expect(await auth.approve(forApp.user_code, { agent: "nom", scopes: [] })).toBe(false);
+    // An action this host doesn't know, or host actions and an app at once, gets no code at all.
+    for (const body of [{ scope: "openid files:delete" }, { scope: "files:create", resource: APP }] as Record<string, string>[]) {
+      const res = await post(body);
+      expect([res.status, ((await res.json()) as { error: string }).error]).toEqual([400, "invalid_scope"]);
     }
   });
 

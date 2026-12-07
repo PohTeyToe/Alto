@@ -3,7 +3,9 @@ import { Avatar } from "../components/Avatar";
 import { CLOUD_NAME, useAccounts, type ShellAccount } from "../lib/accounts";
 import { myHandle, setMyHandle, signIn, signOut } from "../lib/cloud";
 import { CLOUD } from "../lib/live-workers/model";
-import { addHost, finishAddHost, removeHost, setDefaultHost, type SavedHost } from "../lib/live-workers/saved-hosts";
+import { addHost, endHostLogin, finishAddHost, hostLogins, removeHost, setDefaultHost, type SavedHost } from "../lib/live-workers/saved-hosts";
+import type { HostLogin } from "../lib/live-workers/host-client";
+import { AGENT_SCOPES } from "../lib/agent-scopes";
 
 /** A host's answer to Add account → Custom, read once at load (it's in the URL). */
 let answer: Promise<SavedHost | undefined> | undefined;
@@ -73,6 +75,7 @@ function AccountRow({ account: a, isDefault }: { account: ShellAccount; isDefaul
         </p>
         {isDefault && <p className="account-default">New files go here</p>}
         {a.host === CLOUD && a.id && <HandleRow />}
+        {a.host !== CLOUD && <AgentSignIns host={a.host} />}
         {a.id && (
           <p className="account-id">
             <span className="account-label">appOS ID</span>
@@ -94,6 +97,52 @@ function AccountRow({ account: a, isDefault }: { account: ShellAccount; isDefaul
         </button>
       </span>
     </li>
+  );
+}
+
+/** What a host login may do, in words: its actions (AGENT_SCOPES), or the one app an app login is for. */
+export function loginReach(l: Pick<HostLogin, "app" | "scopes">): string {
+  if (l.scopes?.length) return l.scopes.map((s) => (AGENT_SCOPES as Record<string, string>)[s] ?? s).join("; ");
+  return l.app ? `Its app ${l.app.split(":").pop()}` : "Nothing";
+}
+
+/** A host's agent sign-ins (device logins): who, what each may do, what it did last, and Sign out. */
+function AgentSignIns({ host }: { host: string }) {
+  const [logins, setLogins] = useState<HostLogin[]>([]);
+  const [error, setError] = useState<string>();
+  const load = () => hostLogins(host).then(setLogins, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  useEffect(() => void load(), [host]);
+  if (!logins.length && !error) return null;
+  return (
+    <div className="account-agents" data-testid="agent-sign-ins">
+      <p className="account-label">Agents signed in here</p>
+      {error && <p className="accounts-error">{error}</p>}
+      <ul aria-label={`Agents signed in to ${host}`}>
+        {logins.map((l) => {
+          const last = l.actions[0];
+          return (
+            <li key={l.id} className="account-agent">
+              <div>
+                <p className="account-agent-name">
+                  {l.agent}
+                  {l.device && <span className="settings-hint"> · on {l.device}</span>}
+                </p>
+                <p className="settings-hint">{loginReach(l)}</p>
+                {last && (
+                  <p className="settings-hint">
+                    Last: {last.action}
+                    {last.file && <> · <code>{last.file}</code></>} · {new Date(last.at).toLocaleString()}
+                  </p>
+                )}
+              </div>
+              <button type="button" className="ghost" onClick={() => void endHostLogin(host, l.id).then(load, (e: unknown) => setError(e instanceof Error ? e.message : String(e)))}>
+                Sign out
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

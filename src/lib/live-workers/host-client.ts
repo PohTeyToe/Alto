@@ -63,6 +63,10 @@
 //
 // Ids on this wire have no host part ("Board-<key>"); this client adds the
 // host's name for the app ("home.example.com-Board-<key>") and takes it off.
+//   GET  /logins                  (no x-appos-app) the user's agents signed in to
+//                                 this host by device login, each with what it
+//                                 may do and what it did → { logins }
+//   DELETE /logins/<id>           ends one at once (docs/host-contract.md)
 //   PUT  /bundles/<hash>          the signed bundle (.swbn); the host checks it
 //   POST /actor/<id>/_delete      the shell's Delete: gone with its data, or 403
 //                                 for a user who doesn't own it
@@ -358,6 +362,51 @@ async function hashOf(bundle: ArrayBuffer): Promise<string> {
   return h;
 }
 
+/** One of the person's agents signed in to a host by device login (docs/host-contract.md, "The person's sign-ins"). */
+export interface HostLogin {
+  id: string;
+  agent: string;
+  /** An app login's app (a DID). */
+  app?: string;
+  /** A host login's actions (AGENT_SCOPES). */
+  scopes?: string[];
+  device?: string;
+  at: number;
+  used?: number;
+  /** What it did there, newest first. */
+  actions: { at: number; action: string; app?: string; file?: string }[];
+}
+
+const shortText = (v: unknown, max = 200): string | undefined => (typeof v === "string" && v.length > 0 && v.length <= max ? v : undefined);
+const time = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : undefined);
+
+/** A host's answer to GET /logins, checked: only well-formed logins, at most 50, each with at most 20 actions. */
+export function cleanLogins(raw: unknown): HostLogin[] {
+  const list = (raw as { logins?: unknown } | null)?.logins;
+  if (!Array.isArray(list)) return [];
+  const out: HostLogin[] = [];
+  for (const l of list.slice(0, 50) as Record<string, unknown>[]) {
+    const id = shortText(l?.id, 64);
+    const agent = shortText(l?.agent, 32);
+    const at = time(l?.at);
+    if (!id || !agent || !at) continue;
+    const app = shortText(l.app, 512);
+    const scopes = Array.isArray(l.scopes) ? (l.scopes.filter((s) => shortText(s, 64)) as string[]).slice(0, 20) : undefined;
+    const device = shortText(l.device, 64);
+    const used = time(l.used);
+    const actions = (Array.isArray(l.actions) ? (l.actions.slice(0, 20) as Record<string, unknown>[]) : []).flatMap((a) => {
+      const when = time(a?.at);
+      const action = shortText(a?.action, 64);
+      if (!when || !action) return [];
+      const app = shortText(a.app, 512);
+      const file = shortText(a.file, 512);
+      return [{ at: when, action, ...(app && { app }), ...(file && { file }) }];
+    });
+    out.push({ id, agent, at, actions, ...(app && { app }), ...(scopes && { scopes }), ...(device && { device }), ...(used && { used }) });
+  }
+  return out;
+}
+
 const jsonError = (status: number, error: string, message: string, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify({ error, message }), { status, headers: { "content-type": "application/json", ...headers } });
 
@@ -423,6 +472,20 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
       if (id && src && typeof e.app.did === "string") out.push({ ...e, id, app: { did: e.app.did, src, ...(typeof e.app.name === "string" && { name: e.app.name }) } });
     }
     return out;
+  }
+
+  /** The person's agents signed in here (none on a host from before sign-ins were listed to the shell). */
+  async logins(): Promise<HostLogin[]> {
+    const res = await this.#send(undefined, "GET", "/logins");
+    if (res.status === 404) return [];
+    if (!res.ok) throw await errorOf(res);
+    return cleanLogins(await res.json());
+  }
+
+  /** Ends one of them at once. */
+  async endLogin(id: string): Promise<void> {
+    const res = await this.#send(undefined, "DELETE", `/logins/${encodeURIComponent(id)}`);
+    if (!res.ok && res.status !== 404) throw await errorOf(res);
   }
 
   async fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response> {
