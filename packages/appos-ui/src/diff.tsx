@@ -2,6 +2,7 @@
 // green and removed red. For apps that show code changing (CodeStorage's commits, Bakeoff's runs against a base). The
 // `diff` package does the diffing.
 import { structuredPatch } from "diff";
+import { useState } from "react";
 import { cn } from "./cn";
 
 export interface DiffLine {
@@ -45,11 +46,19 @@ export const tally = (lines: readonly DiffLine[]) => ({ add: lines.filter((l) =>
 
 const TINT = { add: "bg-emerald-500/10", del: "bg-red-500/10", same: "" };
 
+/**
+ * How many rows DiffRows draws until asked for all: drawing is the cost past the diff itself (in Chromium, 30,000 rows
+ * took 295 ms and 524,000 took 5 s), and a page may draw several diffs at once.
+ */
+export const DIFF_ROWS = 2000;
+
 export function DiffRows({ lines }: { lines: readonly DiffLine[] }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? lines : lines.slice(0, DIFF_ROWS);
   return (
     <div className="overflow-x-auto font-mono text-meta leading-5">
       <div className="min-w-max">
-        {lines.map((l, i) =>
+        {shown.map((l, i) =>
           l.kind === "hunk" ? (
             <div key={i} className="bg-brand/[0.06] px-4 py-1 text-muted-foreground">
               {l.text}
@@ -64,6 +73,11 @@ export function DiffRows({ lines }: { lines: readonly DiffLine[] }) {
           ),
         )}
       </div>
+      {shown.length < lines.length && (
+        <button type="button" className="sticky left-0 w-full px-4 py-2 text-left font-sans text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground" onClick={() => setAll(true)}>
+          {`Show all ${lines.filter((l) => l.kind !== "hunk").length.toLocaleString("en")} lines`}
+        </button>
+      )}
     </div>
   );
 }
