@@ -5,7 +5,7 @@
 // and each is diffed and drawn in a task of its own after the page shows (AUI-766).
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Detail, File, Run } from "../../apps/bakeoff/backend/src/store";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -43,10 +43,15 @@ async function show(r: Run, files: File[], baseFiles: File[]) {
   await act(async () => root!.render(<Files run={r} runs={[r, base]} detail={detail(files)} base={1} fallback={1} baseRun={base} baseFiles={baseFiles} onBase={() => {}} />));
 }
 const box = (path: string) => host.querySelector(`section[aria-label="${path}"]`)!;
-/** Lets the open boxes' diffs, each its own task, run. */
-const tasks = () => act(() => new Promise((r) => setTimeout(r, 0)));
+/**
+ * Runs the open boxes' diffs, each its own task. Timers are fake, so none runs before this: on a slow machine a real
+ * 0 ms timer can fire while act() still waits, and a test would see a diff made before it looked.
+ */
+const tasks = () => act(() => void vi.runOnlyPendingTimers());
+beforeEach(() => void vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] }));
 
 afterEach(() => {
+  vi.useRealTimers();
   act(() => root?.unmount());
   root = undefined;
   document.body.innerHTML = "";
