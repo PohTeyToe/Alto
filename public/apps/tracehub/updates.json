@@ -1,6 +1,12 @@
 {
   "versions": [
     {
+      "version": "0.0.2",
+      "build": 2,
+      "src": "tracehub-0.0.2-2.swbn",
+      "hash": "6491dee7df0528c6284b90674a6eb1152abb38eeba92b603f283339492eaaeddab50452bc7eea21c115e05c3d3bcf53af528771f0a8e9c2c9dd4901f2b86da0c"
+    },
+    {
       "version": "0.0.1",
       "build": 1,
       "src": "tracehub-0.0.1-1.swbn",
