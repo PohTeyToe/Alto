@@ -2,7 +2,7 @@
 // green and removed red. For apps that show code changing (CodeStorage's commits, Bakeoff's runs against a base). The
 // `diff` package does the diffing.
 import { structuredPatch } from "diff";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { cn } from "./cn";
 
 export interface DiffLine {
@@ -47,37 +47,46 @@ export const tally = (lines: readonly DiffLine[]) => ({ add: lines.filter((l) =>
 const TINT = { add: "bg-emerald-500/10", del: "bg-red-500/10", same: "" };
 
 /**
- * How many rows DiffRows draws until asked for all: drawing is the cost past the diff itself (in Chromium, 30,000 rows
- * took 295 ms and 524,000 took 5 s), and a page may draw several diffs at once.
+ * How many rows DiffRows draws at first, and more each time it's asked: drawing is the cost past the diff itself (in
+ * Chromium, all 30,000 rows of a diff took 0.9 s and 131,000 took 16 s), and a page may draw several diffs at once.
  */
 export const DIFF_ROWS = 2000;
 
 export function DiffRows({ lines }: { lines: readonly DiffLine[] }) {
-  const [all, setAll] = useState(false);
-  const shown = all ? lines : lines.slice(0, DIFF_ROWS);
+  const [chunks, setChunks] = useState(1);
+  const shown = Math.min(lines.length, chunks * DIFF_ROWS);
+  let left = 0;
+  for (let i = shown; i < lines.length; i++) if (lines[i]!.kind !== "hunk") left++;
   return (
     <div className="overflow-x-auto font-mono text-meta leading-5">
       <div className="min-w-max">
-        {shown.map((l, i) =>
-          l.kind === "hunk" ? (
-            <div key={i} className="bg-brand/[0.06] px-4 py-1 text-muted-foreground">
-              {l.text}
-            </div>
-          ) : (
-            <div key={i} data-line={l.kind} className={cn("grid grid-cols-[3rem_3rem_1.25rem_1fr]", TINT[l.kind])}>
-              <span className="pr-2 text-right text-muted-foreground/70 select-none">{l.old ?? ""}</span>
-              <span className="pr-2 text-right text-muted-foreground/70 select-none">{l.new ?? ""}</span>
-              <span aria-hidden className="text-center text-muted-foreground select-none">{l.kind === "add" ? "+" : l.kind === "del" ? "−" : ""}</span>
-              <span className="pr-4 whitespace-pre">{l.text || " "}</span>
-            </div>
-          ),
-        )}
+        {Array.from({ length: Math.ceil(shown / DIFF_ROWS) }, (_, c) => (
+          <Rows key={c} lines={lines} from={c * DIFF_ROWS} />
+        ))}
       </div>
-      {shown.length < lines.length && (
-        <button type="button" className="sticky left-0 w-full px-4 py-2 text-left font-sans text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground" onClick={() => setAll(true)}>
-          {`Show all ${lines.filter((l) => l.kind !== "hunk").length.toLocaleString("en")} lines`}
+      {shown < lines.length && (
+        <button type="button" className="sticky left-0 w-full px-4 py-2 text-left font-sans text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground" onClick={() => setChunks((n) => n + 1)}>
+          {`Show ${Math.min(DIFF_ROWS, lines.length - shown).toLocaleString("en")} more, of ${left.toLocaleString("en")} lines left`}
         </button>
       )}
     </div>
   );
 }
+
+/** One chunk of DIFF_ROWS rows from `from`, drawn once: showing the next chunk leaves the earlier ones alone. */
+const Rows = memo(function Rows({ lines, from }: { lines: readonly DiffLine[]; from: number }) {
+  return lines.slice(from, from + DIFF_ROWS).map((l, i) =>
+    l.kind === "hunk" ? (
+      <div key={i} className="bg-brand/[0.06] px-4 py-1 text-muted-foreground">
+        {l.text}
+      </div>
+    ) : (
+      <div key={i} data-line={l.kind} className={cn("grid grid-cols-[3rem_3rem_1.25rem_1fr]", TINT[l.kind])}>
+        <span className="pr-2 text-right text-muted-foreground/70 select-none">{l.old ?? ""}</span>
+        <span className="pr-2 text-right text-muted-foreground/70 select-none">{l.new ?? ""}</span>
+        <span aria-hidden className="text-center text-muted-foreground select-none">{l.kind === "add" ? "+" : l.kind === "del" ? "−" : ""}</span>
+        <span className="pr-4 whitespace-pre">{l.text || " "}</span>
+      </div>
+    ),
+  );
+});

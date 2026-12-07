@@ -104,4 +104,16 @@ describe("A Bakeoff run's files against its base", () => {
     await act(async () => (box("pnpm-lock.yaml").querySelector("p button") as HTMLButtonElement).click());
     expect(box("pnpm-lock.yaml").textContent).toContain("dep-14999@2.14999.0:");
   });
+
+  it("offers a diff past 20,000 rows as it is now too, beside its first rows", async () => {
+    // 25,000 lines added under one kept: a diff it makes quickly, of 25,002 rows.
+    const added = Array.from({ length: 25_000 }, (_, i) => `new ${i}\n`).join("");
+    await show(run("done"), [file("data.txt", `kept\n${added}`)], [file("data.txt", "kept\n")]);
+    await act(async () => (box("data.txt").querySelector("button") as HTMLButtonElement).click());
+    expect(box("data.txt").textContent).toContain("This diff is long. Show it as it is now");
+    expect(box("data.txt").textContent).toContain("Show 2,000 more");
+    await act(async () => (box("data.txt").querySelector("p button") as HTMLButtonElement).click());
+    expect(box("data.txt").textContent).not.toContain("Show 2,000 more");
+    expect(box("data.txt").textContent).toContain("new 24999");
+  });
 });
