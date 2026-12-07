@@ -27,22 +27,34 @@ document.title = NAME;
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 type Client = ReturnType<typeof useStatewire<State | undefined, Commands>>;
 
-// --- Where the page is: #/ the runs, #/runs/<id> one run (#/runs/<id>/output its output).
+// --- Where the page is: / the runs, /runs/<id> one run (/runs/<id>/output its output). Real paths, so appOS's address
+// bar shows them and a reload or a copied link lands on the same run (appOS docs/backend.md, "Your page's URL").
 
 type Place = { run?: number; output?: boolean };
-const placeOf = (hash: string): Place => {
-  const m = /^#\/runs\/(\d+)(\/output)?$/.exec(hash);
+const placeOf = (path: string): Place => {
+  const m = /^\/runs\/(\d+)(\/output)?$/.exec(path);
   return m ? { run: Number(m[1]), output: !!m[2] } : {};
 };
-const go = (place: Place) => {
-  location.hash = place.run === undefined ? "#/" : `#/runs/${place.run}${place.output ? "/output" : ""}`;
+/** A step in history to `path`, and the popstate the page reads its place from, as back and forward give. */
+const goTo = (path: string) => {
+  if (path === location.pathname) return;
+  history.pushState(null, "", path);
+  dispatchEvent(new PopStateEvent("popstate"));
 };
+const go = (place: Place) => goTo(place.run === undefined ? "/" : `/runs/${place.run}${place.output ? "/output" : ""}`);
+// A click on one of the page's own links moves it in place; a new tab or window (a modifier, a middle click) as usual.
+window.addEventListener("click", (e) => {
+  const a = e.target instanceof Element ? e.target.closest("a") : null;
+  if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.origin !== location.origin) return;
+  e.preventDefault();
+  goTo(a.pathname);
+});
 function usePlace(): Place {
-  const hash = useSyncExternalStore(
-    (listen) => (addEventListener("hashchange", listen), () => removeEventListener("hashchange", listen)),
-    () => location.hash,
+  const path = useSyncExternalStore(
+    (listen) => (addEventListener("popstate", listen), () => removeEventListener("popstate", listen)),
+    () => location.pathname,
   );
-  return placeOf(hash);
+  return placeOf(path);
 }
 
 // --- Words for times and sizes.
@@ -184,7 +196,7 @@ function Runs({ client, runs }: { client: Client; runs: Run[] }) {
       <ul aria-label="Runs" className="border-t">
         {runs.map((run) => (
           <li key={run.id} className="border-b">
-            <a href={`#/runs/${run.id}`} className="-mx-2 flex flex-col gap-1.5 rounded-control px-2 py-3 outline-none hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.05]">
+            <a href={`/runs/${run.id}`} className="-mx-2 flex flex-col gap-1.5 rounded-control px-2 py-3 outline-none hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.05]">
               <span className="line-clamp-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{run.prompt}</span>
               <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground">
                 <Status run={run} />
@@ -437,7 +449,7 @@ function Bakeoff({ worker }: { worker: LiveWorker }) {
       ) : (
         <Bar>
           <Button asChild variant="ghost" size="icon" className="-ml-2 text-muted-foreground">
-            <a href="#/" aria-label={NAME} title={NAME}>
+            <a href="/" aria-label={NAME} title={NAME}>
               <ChevronLeft />
             </a>
           </Button>
