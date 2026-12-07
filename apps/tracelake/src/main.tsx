@@ -9,8 +9,8 @@
 import "./styles.css";
 import { appos, CloudError, type LiveWorker } from "appos-client";
 import { cloudTransport } from "appos-statewire/client";
-import { cn } from "appos-ui";
-import { ChevronLeft } from "lucide-react";
+import { CommandLine, cn } from "appos-ui";
+import { ChevronLeft, Terminal } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
@@ -166,11 +166,47 @@ function Sessions({ state, worker }: { state: State; worker: LiveWorker }) {
         </button>
       )}
       {!sessions.length && (
-        <p className="py-10 text-center text-muted-foreground">
-          No sessions yet. On your machine: <code className="font-mono text-meta">tracelake login &lt;this file's link&gt;</code>, then <code className="font-mono text-meta">tracelake import</code>.
-        </p>
+        <div className="mx-auto max-w-2xl py-10">
+          <p className="pb-3 text-muted-foreground">No sessions yet.</p>
+          <Import worker={worker} />
+        </div>
       )}
     </div>
+  );
+}
+
+/**
+ * How sessions get here: the tracelake CLI, which the app publishes beside its DID document (manifest appos.cli), and
+ * the one line that installs it and signs it in to this file by its address. An agent can run that line too: it prints
+ * a link for the file's owner to approve, and waits.
+ */
+function Import({ worker }: { worker: LiveWorker }) {
+  const [line, setLine] = useState<string | null>();
+  useEffect(() => {
+    let live = true;
+    worker
+      .info()
+      .then(async (info) => {
+        const address = (info as { address?: string }).address;
+        // A build signed with its own did:key (dev, tests) publishes no CLI: the command alone, for a tracelake at hand.
+        const got = address && ((await appos.cliLine("tracelake", ["login", address])) ?? `tracelake login ${address}`);
+        if (live) setLine(got || null);
+      })
+      .catch(() => live && setLine(null));
+    return () => {
+      live = false;
+    };
+  }, [worker]);
+  if (line === undefined) return null;
+  return (
+    <section aria-label="Import from your machine" className="flex flex-col gap-2 text-meta">
+      <p>Import a machine's Claude Code and Antigravity sessions: in a terminal there (Node 22 or newer), run</p>
+      {line ? <CommandLine line={line} /> : <p className="text-muted-foreground">This file has no address on its host yet, so the command can't name it.</p>}
+      <p className="text-muted-foreground">
+        It installs <code className="font-mono">tracelake</code> in ~/.local/bin and signs it in to this file only: open the link it prints and approve. Then run{" "}
+        <code className="font-mono">tracelake import</code> whenever you like; it sends only what's new.
+      </p>
+    </section>
   );
 }
 
@@ -179,6 +215,7 @@ function Tracelake({ worker }: { worker: LiveWorker }) {
   const { state } = useStatewire<State | undefined, Commands>({ transport });
   const place = usePlace();
   const session = place && state?.sessions.find((s) => s.machine === place.machine && s.agent === place.agent && s.session === place.session);
+  const [importing, setImporting] = useState(false);
   return (
     <>
       <Bar>
@@ -190,7 +227,23 @@ function Tracelake({ worker }: { worker: LiveWorker }) {
         ) : (
           <h1 className="text-title">{NAME}</h1>
         )}
+        <button
+          type="button"
+          aria-expanded={importing}
+          className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-control px-2 text-meta text-muted-foreground hover:bg-foreground/[0.05] hover:text-foreground aria-expanded:bg-foreground/[0.05] aria-expanded:text-foreground"
+          onClick={() => setImporting(!importing)}
+        >
+          <Terminal aria-hidden className="size-4" />
+          Import
+        </button>
       </Bar>
+      {importing && (
+        <div className="border-b px-gutter py-4">
+          <div className="mx-auto max-w-5xl">
+            <Import worker={worker} />
+          </div>
+        </div>
+      )}
       <main className="px-gutter pb-10">
         {!state ? null : !place ? <Sessions state={state} worker={worker} /> : session ? <SessionPage key={pathOf(session)} worker={worker} session={session} /> : <p className="py-10 text-center text-muted-foreground">No such session.</p>}
       </main>

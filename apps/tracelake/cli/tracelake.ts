@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // tracelake: imports this machine's coding-agent sessions into a Tracelake file (apps/tracelake), raw, byte for byte.
 //
-//   tracelake login <link>                the Tracelake file to import into (its link from Share in appOS), signed in
+//   tracelake login <link>                the Tracelake file to import into (its address, as its page shows it), signed in
 //   tracelake import [--since <14d|date>] [--agent claude-code|antigravity-cli] [--machine <name>]
 //                                         every session's new bytes; prints what it sent
 //
@@ -16,12 +16,19 @@
 // is safe to run on a schedule. It parses nothing: converting is the app's (packages/atif), so a converter fix needs
 // no reimport. Antigravity's files are skipped while the conversation is active (changed in the last 2 minutes).
 //
-// The sign-in is the appOS CLI's (packages/appos-cli/src/auth.ts, the harvest CLI's and Bakeoff's runner's too): a
-// device login with the file's host, kept in ~/.config/aui/credentials, and an app token for the file, cached in
-// ~/.config/appos/tokens.json. Only `tracelake login` starts a device login, and only at a terminal. The file is in
-// ~/.config/tracelake/config.json ({ file }, its CLI URL); its routes are the LiveWorker's (backend/src/index.ts).
+// The sign-in is for this one file wherever its host offers that (the appOS cloud: packages/appos-cli/src/file-grant.ts,
+// appOS docs/oauth.md "Device sign-in"): `tracelake login <address>` asks for the file's /api, prints the link and the
+// code to approve, and waits; the person approves on appOS's page from any device. Nothing else of theirs is reached:
+// no other file, and in this one only its /api. So an agent can sign in for its owner with no terminal and no browser.
+// It is kept in ~/.config/appos/files/, and the file is in ~/.config/tracelake/config.json ({ file, grant: "file" }:
+// the resource, `<address>/api`). On another host (a personal one), it is the appOS CLI's sign-in
+// (packages/appos-cli/src/auth.ts): a device login with the host for this app, and an app token for the file at its
+// CLI URL ({ file }). Either way only `tracelake login` starts a sign-in; `tracelake import` never waits on a person.
+// The routes are the LiveWorker's (backend/src/index.ts).
 //
-// Built into one file with `pnpm tracelake:cli` (vite.config.ts): dist/tracelake.mjs, which runs from anywhere.
+// Built into one file with `pnpm tracelake:cli` (vite.config.ts): dist/tracelake.mjs, which runs from anywhere. The app
+// publishes it beside its DID document (manifest appos.cli, scripts/app-publish.mjs), and its page shows the one line
+// that installs it and signs in (appos.cliLine).
 import { createHash } from "node:crypto";
 import { closeSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
@@ -29,10 +36,11 @@ import { dirname, join, relative, sep } from "node:path";
 import { constants, zstdCompressSync } from "node:zlib";
 import { converters, type Converter } from "../../../packages/atif/src/index.ts";
 import { SignedOut, auth, bearer, forgetToken, hostOf, signIn, signInAt, userName } from "../../../packages/appos-cli/src/auth.ts";
+import { FileSignedOut, fileFetch, fileHost, signInToFile, signedInToFile } from "../../../packages/appos-cli/src/file-grant.ts";
 import { lookupFile } from "../../../packages/appos-cli/src/surface.ts";
 
 const USAGE = `usage:
-  tracelake login <link>        the Tracelake file to import into (Share in appOS, Copy link)
+  tracelake login <link>        the Tracelake file to import into (its address: Tracelake's page shows the command)
   tracelake import [--since <14d|2026-11-20>] [--agent claude-code|antigravity-cli] [--machine <name>]
                                 this machine's sessions' new bytes, newest first`;
 
@@ -310,7 +318,19 @@ function die(message: string, code = 1): never {
   process.exit(code);
 }
 
-const signInFirst = (url: string) => `Not signed in to Tracelake at ${hostOf(url)}. Ask your owner to run this at their own terminal: tracelake login ${url}`;
+const signInFirst = (url: string) => `Not signed in to this Tracelake file. Sign in again: tracelake login ${url}`;
+
+/** The Tracelake file at `resource` (`<address>/api`), signed in to that file alone (file-grant.ts). */
+const remoteOfFile = (resource: string, fetcher: typeof fetch = fetch): Remote => {
+  const call = fileFetch(resource, fetcher);
+  return remoteOver((path, init) => call(path.replace(/^\/api/, ""), init));
+};
+
+/** A file's address on its host: a path of a handle and a name at least, outside /api/ and the page's /a/ and /apps/. */
+const addressIn = (url: URL) => {
+  const parts = url.pathname.split("/").filter(Boolean);
+  return parts.length >= 2 && !["api", "a", "apps"].includes(parts[0]!) && !url.search && !url.hash ? `${url.origin}/${parts.join("/")}` : undefined;
+};
 
 /** `--since 14d` (days or hours ago) or a date: the time in ms. */
 export function sinceOf(text: string, now = Date.now()): number {
@@ -323,15 +343,19 @@ export function sinceOf(text: string, now = Date.now()): number {
 
 /** `tracelake login <link>`: the file at the link, signed in to as the appOS CLI signs in, saved as the one to import into. */
 async function login(raw: string) {
-  if (!URL.canParse(raw)) die("That isn't a link: tracelake login <the file's link> (Share in appOS, Copy link).", 2);
+  if (!URL.canParse(raw)) die("That isn't a link: tracelake login <the file's address> (Tracelake's page shows the whole command).", 2);
   const say = (line: string) => process.stdout.write(`${line}\n`);
-  const human = !!(process.stdin.isTTY && process.stdout.isTTY);
+  const url = new URL(raw);
+  // appOS's tab link (/apps/<id>) names the file only in that browser.
+  if (/^\/apps\/[^/]+\/?$/.test(url.pathname)) die("That is appOS's link to an open tab, which only your browser knows. Copy the command from Tracelake's page instead: it names the file by its address.", 2);
+  const address = addressIn(url);
+  if (address && (await fileHost(address))) return loginToFile(address, say);
   const signingIn = async <T>(at: string, work: () => Promise<T>): Promise<T> => {
     try {
       return await work();
     } catch (error) {
       if (!(error instanceof SignedOut)) throw error;
-      if (!human) die(signInFirst(raw));
+      // The host's own sign-in: its link and code, then it waits, at a terminal or not (an agent asks its owner).
       await signIn(at, say);
       return work();
     }
@@ -351,28 +375,54 @@ async function login(raw: string) {
   say(`Signed in${user ? ` as ${userName(user)}` : ""}: tracelake imports into ${found.url}.`);
 }
 
+/**
+ * `tracelake login <address>` on a host that signs a CLI in to one file (the appOS cloud): the device grant for the
+ * file's /api (file-grant.ts), unless this machine holds one that still works; then the file is checked as a Tracelake
+ * and kept as the one to import into.
+ */
+async function loginToFile(address: string, say: (line: string) => void) {
+  const resource = `${address}/api`;
+  const remote = remoteOfFile(resource);
+  const works = signedInToFile(resource) && (await remote.held(machineName()).then(() => true, () => false));
+  if (!works) {
+    try {
+      await signInToFile(resource, { name: "tracelake", say });
+    } catch (error) {
+      die(error instanceof Error ? error.message : String(error));
+    }
+  }
+  await remote.held(machineName()).catch((error: unknown) => die(`That file didn't answer as a Tracelake: ${error instanceof Error ? error.message : String(error)}`));
+  const config = configFile();
+  mkdirSync(dirname(config), { recursive: true });
+  writeFileSync(config, `${JSON.stringify({ file: resource, grant: "file" }, null, 2)}\n`, { mode: 0o600 });
+  say(`Signed in to this file only: tracelake imports into ${address}. Run: tracelake import`);
+}
+
 const machineName = () => hostname().split(".")[0]!.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 64) || "machine";
 
 async function run(flags: Record<string, string>) {
   let file: unknown;
+  let grant: unknown;
   try {
-    file = (JSON.parse(readFileSync(configFile(), "utf8")) as { file?: unknown }).file;
+    ({ file, grant } = JSON.parse(readFileSync(configFile(), "utf8")) as { file?: unknown; grant?: unknown });
   } catch {
     file = undefined;
   }
-  if (typeof file !== "string" || !file) die("tracelake needs the file to import into first: tracelake login <its link> (Share in appOS, Copy link).");
+  if (typeof file !== "string" || !file) die("tracelake needs the file to import into first: tracelake login <its address> (Tracelake's page shows the command).");
+  const own = grant === "file";
+  const again = own ? file.replace(/\/api$/, "") : file;
   const machine = flags.machine ?? machineName();
   const agents = flags.agent ? [flags.agent] : Object.keys(converters);
   for (const a of agents) if (!converters[a]) die(`--agent is one of ${Object.keys(converters).join(", ")}.`, 2);
   const local = stores().filter((s) => agents.includes(s.agent)).flatMap(find);
   const started = Date.now();
   const say = (line: string) => process.stdout.write(`${line}\n`);
-  const remote = remoteAt(file);
+  const remote = own ? remoteOfFile(file) : remoteAt(file);
   let report: Report;
   try {
     report = await importAll(remote, local, { machine, ...(flags.since && { since: sinceOf(flags.since) }), say });
   } catch (error) {
-    if (error instanceof SignedOut) die(signInFirst(file));
+    if (error instanceof SignedOut || error instanceof FileSignedOut) die(signInFirst(again));
     die(`Import stopped (run it again to resume): ${error instanceof Error ? error.message : String(error)}`);
   }
   const { stored, blobs } = await remote.held(machine);
