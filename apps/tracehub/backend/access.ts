@@ -1,32 +1,36 @@
-// Who may read and upload a repository's traces on this host: the one place the host decides it. Every route asks
-// here, per repository, before it reads or stores anything.
-//
-// Open question (AUI-695): the hosted TraceHub's rule is GitHub write access to the repository (PRIVACY.md, "Who sees
-// a trace"); appOS can't see GitHub access yet. Until that is settled this answers by the file's roles, the only
-// identity the platform vouches for here: someone with a role reads, owners and editors upload. Either answer replaces
-// the body of `access` and nothing else.
+// Who may read and upload a repository's traces on this host: the hosted TraceHub's rule (PRIVACY.md, "Who sees a
+// trace"), current GitHub write, maintain or admin access to the exact repository. appOS asks GitHub as the person
+// calling (env.appos.github, 01-spec/09-github.md); the app never sees their token. Every route asks here, per
+// repository, before it reads or stores anything, and an answer GitHub can't give is a no.
 import type { RepoScope } from "../upstream/tracehub/src/storage/keys";
 
-export type Role = "owner" | "editor" | "viewer";
-export interface Caller {
-  user?: string;
-  roles: Role[];
-  via?: string;
+export interface Github {
+  permission(owner: string, repo: string): Promise<string | null>;
 }
 
-export interface Access {
-  read: boolean;
-  upload: boolean;
-  /** Why not, in words the CLI prints. */
-  reason?: string;
+const MAINTAINERS = ["write", "maintain", "admin"];
+
+/** GitHub can't be asked as this person: why, in words the CLI and the page print. */
+export class NoGithub extends Error {}
+
+const WHY = "TraceHub shows a repository's traces to people with write access to it on GitHub.";
+const REASONS: Record<string, string> = {
+  "not-connected": `Connect GitHub in appOS Settings. ${WHY}`,
+  ask: `Open TraceHub in appOS and allow it to use your GitHub. ${WHY}`,
+  denied: `GitHub is turned off for TraceHub: turn it on in appOS Settings. ${WHY}`,
+  reconnect: `GitHub no longer accepts appOS's sign-in: connect GitHub again in appOS Settings. ${WHY}`,
+};
+
+/** Whether the caller has write access to the repository on GitHub. Throws NoGithub when GitHub can't be asked. */
+export async function mayAccess(github: Github | undefined, scope: RepoScope): Promise<boolean> {
+  if (!github) throw new NoGithub(`This appOS offers no GitHub. ${WHY}`);
+  try {
+    return MAINTAINERS.includes((await github.permission(scope.owner, scope.repo)) ?? "");
+  } catch (e) {
+    const code = (e as { code?: unknown }).code;
+    const message = e instanceof Error ? e.message : String(e);
+    throw new NoGithub((typeof code === "string" && REASONS[code]) || `${message} ${WHY}`);
+  }
 }
 
-export async function access(caller: Caller & { user: string }, _scope: RepoScope): Promise<Access> {
-  const read = caller.roles.length > 0;
-  const upload = caller.roles.some((r) => r === "owner" || r === "editor");
-  return {
-    read,
-    upload,
-    ...(!read ? { reason: "You have no role in this TraceHub host." } : !upload ? { reason: "Viewers read this TraceHub host; ask its owner to make you an editor to upload." } : {}),
-  };
-}
+export const refusal = (scope: RepoScope) => `Only people with write access to ${scope.owner}/${scope.repo} on GitHub read and upload its traces.`;

@@ -16,8 +16,7 @@ export interface Person {
 }
 
 export interface HostSummary {
-  role: "owner" | "editor" | "viewer";
-  me: string;
+  /** The repositories the caller has write access to on GitHub. */
   repos: RepoSummary[];
   people: Person[];
 }

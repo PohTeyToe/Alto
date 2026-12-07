@@ -1,7 +1,9 @@
 // The TraceHub app (apps/tracehub) against the local cloud, built as its publish builds it: a person's TraceHub file is
 // a TraceHub host. The tracehub CLI, signed in to that file through appOS's OAuth, uploads a session there the way it
 // uploads to an app host (gzipped, then the commit it is of), reads the .json pages back, and the page lists the
-// repository and shows the trace in TraceHub's own page. Someone the file isn't shared with gets nothing.
+// repository and shows the trace in TraceHub's own page. A repository's traces are for people with write access to it on
+// GitHub (the mock, tests/cloud/mock-github.ts): the page has appOS ask the person to let TraceHub use their GitHub, and
+// the host follows that answer for the CLI too. Someone the file isn't shared with gets nothing.
 // APPOS_SHOTS=<dir> saves a screenshot; TRACEHUB_SHOT_DOC=<a TraceDocument .json> uploads that trace's sessions in
 // place of the made-up one, for a screenshot of a real trace (never committed).
 import { expect, test } from "@playwright/test";
@@ -13,6 +15,7 @@ import { gzipSync } from "node:zlib";
 import { appFrame, clickApp, dropFile, signInToCloud } from "../e2e/helpers";
 import { clientDoc, connect, uniq } from "./agent";
 import { Shell } from "./client";
+import { connect as connectGithub, setRepos } from "./github";
 import { DASHBOARD } from "./ports";
 
 const repoRoot = resolve(import.meta.dirname, "../..");
@@ -63,14 +66,22 @@ const made = {
   ],
 };
 
-test("the CLI's uploads to a TraceHub file show as on tracehub.aui.dev, for the people it is shared with", { tag: "@e2e" }, async ({ page }) => {
+test("the CLI's uploads to a TraceHub file show as on tracehub.aui.dev, for people with write access on GitHub", { tag: "@e2e" }, async ({ page }) => {
   test.setTimeout(180_000);
   const doc = process.env.TRACEHUB_SHOT_DOC ? JSON.parse(readFileSync(process.env.TRACEHUB_SHOT_DOC, "utf8")) : made;
   const sub = `member-${uniq()}`;
+  const login = `gh-${uniq()}`;
+  await setRepos({ [`${doc.owner}/${doc.repo}`]: { [login]: "write" }, "acme/other": { [login]: "read" } });
   await signInToCloud(page, sub);
+  const shell = await Shell.as(sub);
+  expect((await connectGithub(shell, login)).status).toBe(200);
   await dropFile(page, "tracehub.swbn", bundle);
   await expect(page.getByText("Added TraceHub")).toBeVisible();
   await clickApp(page, "TraceHub");
+  // The host asks GitHub as this person once they let TraceHub use it: the page has appOS ask.
+  const prompt = page.getByTestId("permission-prompt");
+  await expect(prompt).toContainText("TraceHub wants to use your GitHub");
+  await prompt.getByRole("button", { name: "Allow", exact: true }).click();
   const app = appFrame(page);
   await expect(app.getByText("No traces here yet.")).toBeVisible();
   // The person's home file, at its address: the host URL `tracehub setup` asks for.
@@ -79,7 +90,6 @@ test("the CLI's uploads to a TraceHub file show as on tracehub.aui.dev, for the 
   const address = (await shown.textContent())!;
 
   // The CLI: appOS's sign-in for this file, then the hosted API's routes at its address.
-  const shell = await Shell.as(sub);
   const { access } = await connect(shell, address, await clientDoc({ application_type: "native", appos_via: "cli" }, "tracehub CLI"));
   const call = (method: string, path: string, body?: unknown, token = access) =>
     fetch(`${address}${path}`, {
@@ -102,6 +112,10 @@ test("the CLI's uploads to a TraceHub file show as on tracehub.aui.dev, for the 
   const commit = await (await call("GET", `/c/${doc.owner}/${doc.repo}/${sha}.json`)).json();
   expect(commit.traces.map((t: { traceId: string }) => t.traceId)).toEqual([doc.traceId]);
   expect((await call("GET", `/pr/${doc.owner}/${doc.repo}/1.json`)).status).toBe(404);
+  // Read access on GitHub isn't enough, as on tracehub.aui.dev.
+  const other = await call("GET", `/t/acme/other/${doc.traceId}.json`);
+  expect(other.status).toBe(403);
+  expect((await other.json()).error).toBe("Only people with write access to acme/other on GitHub read and upload its traces.");
   // A token is for its file only, and nobody else's upload replaces a session.
   expect((await fetch(`${DASHBOARD}/${sub}/Other${repo}/traces/${doc.traceId}`, { headers: { authorization: `Bearer ${access}` } })).status).toBe(401);
   expect((await fetch(`${address}/t/${doc.owner}/${doc.repo}/${doc.traceId}.json`)).status).toBe(401);

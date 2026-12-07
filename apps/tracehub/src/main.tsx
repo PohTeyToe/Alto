@@ -29,6 +29,20 @@ async function read<T>(worker: LiveWorker, path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
+let githubAsked: Promise<unknown> | undefined;
+/**
+ * The host, once this person's GitHub can be asked: it shows a repository's traces to people with write access to it
+ * there (backend/access.ts). One GitHub call from the page first has appOS offer Connect GitHub when none is connected,
+ * and ask whether TraceHub may use it, an answer the host and the CLI follow from then on.
+ */
+async function hostOf(worker: LiveWorker): Promise<HostSummary> {
+  await (githubAsked ??= appos.github.fetch("/user").catch((e: unknown) => {
+    githubAsked = undefined;
+    throw e;
+  }));
+  return read<HostSummary>(worker, "/host");
+}
+
 const when = (at: string) => new Intl.DateTimeFormat([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(at));
 const nameOf = (people: Person[], id: string) => people.find((p) => p.id === id)?.name ?? "Someone";
 
@@ -50,7 +64,7 @@ function Connect({ address }: { address?: string }) {
         </li>
         <li>Allow the CLI in the browser. Your next push uploads the traces of its commits here.</li>
       </ol>
-      <p className={`mt-2 ${MUTED}`}>Everyone this file is shared with reads its traces. Owners and editors upload.</p>
+      <p className={`mt-2 ${MUTED}`}>Of the people this file is shared with, those with write access to a repository on GitHub read and upload its traces.</p>
     </div>
   );
 }
@@ -69,7 +83,7 @@ function Repos({ host, address }: { host: HostSummary; address?: string }) {
         </button>
       ))}
       {!host.repos.length && <p className={`pt-6 ${MUTED}`}>No traces here yet.</p>}
-      {(host.role !== "viewer" || !host.repos.length) && <Connect {...(address ? { address } : {})} />}
+      <Connect {...(address ? { address } : {})} />
     </>
   );
 }
@@ -148,7 +162,7 @@ function Host({ worker }: { worker: LiveWorker }) {
   const [address, setAddress] = useState<string>();
   const [problem, setProblem] = useState<string>();
   useEffect(() => {
-    read<HostSummary>(worker, "/host").then(setHost, (e) => setProblem(errorText(e)));
+    hostOf(worker).then(setHost, (e) => setProblem(errorText(e)));
     void addressOf().then(setAddress);
   }, [worker, owner, repo]);
   return (

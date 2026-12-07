@@ -10,6 +10,7 @@
     "extension": "tracehub",
     "placement": "server",
     "home": true,
+    "github": { "scopes": ["read"] },
     "update": "https://appos.assistant-ui.workers.dev/apps/tracehub/updates.json",
     "actors": { "Host": { "main": "backend.js" } }
   }

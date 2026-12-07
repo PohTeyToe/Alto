@@ -4,26 +4,10 @@
 import { expect, test } from "@playwright/test";
 import { DASHBOARD, MOCK, didKeyOf, makeApp, newSigner } from "./apps";
 import { Frame, Shell } from "./client";
+import { connect, setRepos } from "./github";
 
 const uniq = () => Math.random().toString(36).slice(2, 10);
 const JSON_HEADERS = { "content-type": "application/json" };
-
-/** Settings' Connect GitHub, as the page does it: start, GitHub's sign-in as `login`, then finish with its code. */
-async function connect(shell: Shell, login: string) {
-  const start = await shell.fetch("/api/cloud/github/connect", { method: "POST", headers: JSON_HEADERS, body: "{}" });
-  expect(start.status).toBe(200);
-  const url = new URL(((await start.json()) as { url: string }).url);
-  url.searchParams.set("login", login);
-  const back = await fetch(url, { redirect: "manual" });
-  const to = new URL(back.headers.get("location")!);
-  // GitHub sends the browser back to Settings on the page's own origin.
-  expect(`${to.origin}${to.pathname}`).toBe(`${DASHBOARD}/settings/github`);
-  return shell.fetch("/api/cloud/github/connect", {
-    method: "POST",
-    headers: JSON_HEADERS,
-    body: JSON.stringify({ code: to.searchParams.get("code"), state: to.searchParams.get("state") }),
-  });
-}
 
 const allow = (shell: Shell, did: string, scopes: string[] = ["read"], allowed = true) =>
   shell.fetch("/api/cloud/github/apps", { method: "PUT", headers: JSON_HEADERS, body: JSON.stringify({ [did]: { allowed, scopes } }) });
@@ -33,8 +17,6 @@ const frameCall = async (shell: Shell, app: string, request: unknown, scopes = [
   return { status: res.status, body: (await res.json()) as any };
 };
 
-const setRepos = (repos: Record<string, Record<string, string>>) =>
-  fetch(`${MOCK}/__control/github`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ repos }) });
 const githubCalls = async () => (await (await fetch(`${MOCK}/__control/github-calls`)).json()) as { path: string; authorization: string | null; login: string | null }[];
 
 /**
