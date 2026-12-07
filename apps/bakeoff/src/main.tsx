@@ -184,12 +184,19 @@ function Picker({ label, icon: Icon, value, options, onPick }: { label: string; 
   );
 }
 
+/** The agents the file's runners run (state.agents), the ones the composer offers; Claude Code before any runner said. */
+const offeredAgents = (said: readonly Agent[] | undefined): Partial<Record<Agent, string>> =>
+  Object.fromEntries((said?.length ? said : (["claude-code"] as const)).filter((a) => a in AGENTS).map((a) => [a, AGENTS[a]]));
+
 /** The composer: the prompt, growing with it, and under it the agent, model and effort pickers and the send button. */
 function NewRun({ client, from }: { client: Client; from?: Run }) {
+  const offered = offeredAgents(client.state?.agents);
+  const first = (from && from.agent in offered ? from.agent : (Object.keys(offered)[0] as Agent)) ?? "claude-code";
+  const same = from?.agent === first;
   const [prompt, setPrompt] = useState(from?.prompt ?? "");
-  const [agent, setAgent] = useState<Agent>(from?.agent ?? "claude-code");
-  const [model, setModel] = useState(from ? askedOf(from) : defaultModel("claude-code"));
-  const [effort, setEffort] = useState(from?.effort ?? EFFORTS[from?.agent ?? "claude-code"].default);
+  const [agent, setAgent] = useState<Agent>(first);
+  const [model, setModel] = useState(same ? askedOf(from!) : defaultModel(first));
+  const [effort, setEffort] = useState(same && from?.effort ? from.effort : EFFORTS[first].default);
   const [problem, setProblem] = useState<string>();
   const box = useRef<HTMLTextAreaElement>(null);
   // As tall as its text, up to a cap where it scrolls.
@@ -229,7 +236,7 @@ function NewRun({ client, from }: { client: Client; from?: Run }) {
               label="Agent"
               icon={Bot}
               value={agent}
-              options={AGENTS}
+              options={offered}
               onPick={(id) => {
                 const next = id as Agent;
                 setAgent(next);

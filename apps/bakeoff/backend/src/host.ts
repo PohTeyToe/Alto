@@ -1,7 +1,8 @@
 // Bakeoff's Statewire host: the file's state for the page, its commands, and its MCP server for runners and agents,
 // all one instance, served by appos-statewire's statewireFile (bakeoffHost). The runs live in the file's SQLite (Store).
 //
-//   State      { runs: Run[] }                       newest first: each run's row (store.ts)
+//   State      { runs: Run[], agents: Agent[] }      newest first: each run's row (store.ts); the agents the runners
+//                                                    heard from lately run (each says its own at every claim)
 //   Documents  ["<run id>"] (keyed, protocol "default")   a run's Detail: its output, files and commits. The page asks
 //              for one with open(id); it follows that run's changes from then on, for as long as it stays attached.
 //   Tools      list {}                               anyone on the file: the runs
@@ -39,7 +40,8 @@ import { useMcpEvent, useMcpServer, waitForEvents } from "statewire/mcp";
 import { tool } from "toolport";
 import { AGENTS, EFFORTS, KINDS, LIMITS, MODELS, appKey, convertPrompt, defaultModel, isAgent, isEffort, isModel, type Agent, type Commit, type Detail, type Entry, type File, type Kind, type Run, type Store } from "./store";
 
-export type State = { runs: Run[] };
+/** runs: newest first. agents: what the runners heard from lately run (the page offers only those). */
+export type State = { runs: Run[]; agents: Agent[] };
 export type Commands = {
   start(prompt: string, agent?: Agent, model?: string, effort?: string): { id: number };
   open(id: number): Record<string, never>;
@@ -113,7 +115,7 @@ const RUN = {
 } as const;
 
 const BakeoffHost = resource((file: BakeoffFile) => {
-  const [state] = useStatewireState<State>(() => ({ runs: file.runs.all() }));
+  const [state] = useStatewireState<State>(() => ({ runs: file.runs.all(), agents: file.runs.agents() }));
   /** The runs whose Detail is mounted (someone opened them), kept in step with the file as the runner reports. */
   const [mounted] = useState(() => new Map<number, Detail>());
   const queued = useMcpEvent({ description: "A new run, queued for a runner.", payload: RUN });
@@ -261,6 +263,8 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       if (!Array.isArray(agents) || !agents.every(isAgent)) reject(`agents is a list of ${Object.keys(AGENTS).join(", ")}.`, "bad-agent");
       if (!Array.isArray(kinds) || !kinds.every((k) => k === "build" || k === "convert")) reject("kinds is a list of build, convert.", "bad-kind");
       const { run, abandoned } = file.runs.claim(runner, agents, kinds);
+      const now = file.runs.agents();
+      if (now.join() !== state.agents.join()) state.agents.splice(0, state.agents.length, ...now);
       for (const r of abandoned) show(r);
       if (run) show(run);
       return { run: run ?? null };
@@ -343,10 +347,10 @@ const BakeoffHost = resource((file: BakeoffFile) => {
         "Bakeoff runs coding agents on prompts, each in a fresh empty repository, and keeps what each built. start queues a run; list and get read them; play makes a finished run's output an appOS app (a convert run). A runner waits for queued (wait_for_events), takes a run with claim, reports the agent's output with log, sends the repository's files with add_files, a convert run's signed app with add_app, and ends the run with finish.",
       tools: {
         list: tool({
-          description: "Every run, newest first, without output or files.",
+          description: "Every run, newest first, without output or files; and agents, the agents the file's runners run.",
           parameters: { type: "object", properties: {} },
           annotations: { readOnlyHint: true },
-          execute: () => ({ runs: state.runs }),
+          execute: () => ({ runs: state.runs, agents: state.agents }),
         }),
         get: tool({
           description: "One run, with the agent's output, the repository's files at its end and its commits.",
@@ -355,7 +359,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
           execute: ({ id }) => ({ run: runOf(id), ...file.runs.detail(id) }),
         }),
         start: tool({
-          description: `Queues a run: the agent gets exactly this prompt (up to ${LIMITS.prompt} characters) in an empty repository, on the model and effort asked for (Claude Code: ${Object.keys(MODELS["claude-code"]).join(", ")}, ${defaultModel("claude-code")} if none; effort ${EFFORTS["claude-code"].levels.join(", ")}, ${EFFORTS["claude-code"].default} if none). Answers its id.`,
+          description: `Queues a run: the agent (claude-code if none) gets exactly this prompt (up to ${LIMITS.prompt} characters) in an empty repository, on the model and effort asked for (${(Object.keys(AGENTS) as Agent[]).map((a) => `${AGENTS[a]}: ${Object.keys(MODELS[a]).join(", ")}, ${defaultModel(a)} if none; effort ${EFFORTS[a].levels.join(", ")}, ${EFFORTS[a].default} if none`).join(". ")}). A runner takes it only if it runs that agent: list's agents says which do. Answers its id.`,
           parameters: {
             type: "object",
             properties: {

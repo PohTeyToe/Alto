@@ -4,12 +4,16 @@
 // since then, so the files are the repository's at its last commit, and the agent's commits. A run starts from an
 // empty repository, so its files are its whole diff: every file is added.
 
-export const AGENTS = { "claude-code": "Claude Code" } as const;
+export const AGENTS = { "claude-code": "Claude Code", antigravity: "Antigravity" } as const;
 export type Agent = keyof typeof AGENTS;
 export const isAgent = (agent: unknown): agent is Agent => typeof agent === "string" && Object.hasOwn(AGENTS, agent);
 
 /** The models a run can ask each agent for, by the name the agent takes (its --model), the first its default. */
-export const MODELS: Record<Agent, Record<string, string>> = { "claude-code": { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku" } };
+export const MODELS: Record<Agent, Record<string, string>> = {
+  "claude-code": { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku" },
+  // agy 1.5's models (agy models), by family: its --effort picks the level.
+  antigravity: { "gemini-4-neon": "Gemini 4 Neon", "gemini-4-carbon": "Gemini 4 Carbon", "gemini-4-hydrogen": "Gemini 4 Hydrogen", "claude-opus-5-5": "Claude Opus 5.5", "claude-sonnet-5-5": "Claude Sonnet 5.5" },
+};
 export const defaultModel = (agent: Agent) => Object.keys(MODELS[agent])[0]!;
 export const isModel = (agent: Agent, model: unknown): model is string => typeof model === "string" && Object.hasOwn(MODELS[agent], model);
 
@@ -17,7 +21,12 @@ export const isModel = (agent: Agent, model: unknown): model is string => typeof
 export const EFFORTS: Record<Agent, { levels: readonly string[]; default: string }> = {
   // Claude Code 2.1's --effort; Opus, Sonnet and Haiku 5.5 default to medium (code.claude.com/docs/en/model-config).
   "claude-code": { levels: ["low", "medium", "high", "xhigh", "max"], default: "medium" },
+  // agy's --effort: the levels every one of its model families has.
+  antigravity: { levels: ["low", "medium", "high"], default: "medium" },
 };
+
+/** How long a runner's word on the agents it runs holds: past it, a runner not heard from is taken as gone. */
+export const RUNNER_TTL_MS = 24 * 60 * 60_000;
 export const isEffort = (agent: Agent, effort: unknown): effort is string => typeof effort === "string" && EFFORTS[agent].levels.includes(effort);
 
 export type Status = "queued" | "running" | "done" | "failed";
@@ -187,6 +196,14 @@ export class Store {
       }
     }
     sql(`CREATE TABLE IF NOT EXISTS files (run INTEGER NOT NULL, path TEXT NOT NULL, size INTEGER NOT NULL, lines INTEGER NOT NULL, text TEXT, skipped TEXT, PRIMARY KEY (run, path))`);
+    // Build 9: the runners, each with the agents it said it runs at its last claim.
+    sql(`CREATE TABLE IF NOT EXISTS runners (name TEXT PRIMARY KEY, agents TEXT NOT NULL, seen INTEGER NOT NULL)`);
+  }
+
+  /** The agents the runners heard from in the last RUNNER_TTL_MS run, in AGENTS' order. */
+  agents(now = Date.now()): Agent[] {
+    const said = new Set(this.#sql(`SELECT agents FROM runners WHERE seen > ?`, now - RUNNER_TTL_MS).flatMap((r) => JSON.parse(String(r.agents)) as string[]));
+    return (Object.keys(AGENTS) as Agent[]).filter((a) => said.has(a));
   }
 
   /** Every run, newest first. */
@@ -225,9 +242,10 @@ export class Store {
 
   /**
    * The oldest queued run for one of `agents`, of one of `kinds`, now running on `runner`; first, the runs `runner`
-   * left running fail.
+   * left running fail. The runner's agents are kept as what it runs (agents()).
    */
   claim(runner: string, agents: readonly Agent[], kinds: readonly Kind[] = ["build"], now = Date.now()): { run?: Run; abandoned: Run[] } {
+    this.#sql(`INSERT OR REPLACE INTO runners (name, agents, seen) VALUES (?, ?, ?)`, runner, JSON.stringify(agents), now);
     const abandoned = this.#sql(`UPDATE runs SET status = 'failed', finished = ?, error = 'The runner stopped during this run.' WHERE status = 'running' AND runner = ? RETURNING *`, now, runner).map(runOf);
     if (!agents.length) return { abandoned };
     const [r] = this.#sql(

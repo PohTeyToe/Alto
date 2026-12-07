@@ -15,7 +15,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { backendModules } from "../../cloud/runtime";
 import type { Commands, State } from "../../apps/bakeoff/backend/src/host";
 import type { Detail } from "../../apps/bakeoff/backend/src/store";
-import { Bakeoff as RunnerFile, Refused, copyRuns, entriesOf, sendFiles, sendLog, type Built } from "../../apps/bakeoff/runner/runner";
+import { Bakeoff as RunnerFile, Refused, antigravityParser, antigravitySecrets, copyRuns, entriesOf, redactor, sendFiles, sendLog, type Built } from "../../apps/bakeoff/runner/runner";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -267,6 +267,26 @@ describe("Bakeoff", () => {
     expect((await ok(target, "start", { prompt: "Next" })).id).toBe(convert + 1);
   });
 
+  it("offers the agents its runners say they run, each at its claim, for a day after", async () => {
+    const file = bakeoff();
+    const p = page(file);
+    expect((await p.until((s) => Array.isArray(s.agents))).agents).toEqual([]);
+    const runner = await agent(file, agentOf("simon", "owner"));
+    await ok(runner, "claim", { runner: "cloud-box", agents: ["claude-code"] });
+    expect((await p.until((s) => s.agents.length === 1)).agents).toEqual(["claude-code"]);
+    await ok(runner, "claim", { runner: "mac-mini", agents: ["antigravity", "claude-code"], kinds: ["build", "convert"] });
+    expect((await p.until((s) => s.agents.length === 2)).agents).toEqual(["claude-code", "antigravity"]);
+    expect((await ok(runner, "list")).agents).toEqual(["claude-code", "antigravity"]);
+    // A run for Antigravity goes to a runner that runs it.
+    const { id } = await ok(runner, "start", { prompt: "Hi", agent: "antigravity", model: "gemini-4-carbon", effort: "low" });
+    expect((await ok(runner, "claim", { runner: "cloud-box", agents: ["claude-code"] })).run).toBeNull();
+    expect((await ok(runner, "claim", { runner: "mac-mini", agents: ["antigravity", "claude-code"] })).run).toMatchObject({ id, agent: "antigravity", model: "gemini-4-carbon", effort: "low" });
+    expect((await call(runner, "start", { prompt: "Hi", agent: "antigravity", model: "opus" })).isError).toBe(true);
+    // The mini says it runs Claude Code alone now (agy signed out).
+    await ok(runner, "claim", { runner: "mac-mini", agents: ["claude-code"] });
+    expect((await p.until((s) => s.agents.length === 1)).agents).toEqual(["claude-code"]);
+  });
+
   it("keeps runs in the file, and fails the runs a runner left running when it claims again", async () => {
     const db = new DatabaseSync(":memory:");
     const runner = await agent(bakeoff(db), agentOf("simon", "owner"));
@@ -305,6 +325,52 @@ describe("Bakeoff", () => {
 });
 
 describe("Bakeoff's runner", () => {
+  it("cuts Antigravity's stream-json to entries: what it says once its step ends, each tool call and its output, and notes", () => {
+    const parse = antigravityParser();
+    const step = (step_index: number, rest: object) => JSON.stringify({ event: "step_update", step_update: { conversation_id: "c", step_index, ...rest } });
+    const lines = [
+      JSON.stringify({ event: "init", conversation_id: "c", init: { model: "gemini-4-neon", cwd: "/work", tools: ["run_command"], permission_mode: "always-proceed" } }),
+      step(0, { state: "DONE", step_type: "user_input" }),
+      step(1, { state: "DONE", step_type: "agent_response", usage: { input_tokens: 9 } }),
+      step(2, { state: "ACTIVE", step_type: "tool", tool_name: "run_command", tool_info: { name: "run_command", parameters: { CommandLine: "echo hello > a.txt && ls" } } }),
+      step(2, { state: "DONE", step_type: "tool", tool_name: "run_command", tool_info: { name: "run_command", parameters: { CommandLine: "echo hello > a.txt && ls" }, output: "Command exited with code 0.\n\nCommand output:\na.txt\n" } }),
+      step(3, { state: "DONE", step_type: "tool", tool_name: "run_command", tool_info: { name: "run_command", parameters: { CommandLine: "false" }, output: "Command exited with code 1." } }),
+      step(4, { state: "ACTIVE", step_type: "tool", tool_name: "write_file", tool_info: { name: "write_file", parameters: { Path: "/work/b.md" } } }),
+      step(4, { state: "ERROR", step_type: "tool", tool_name: "write_file", tool_info: { name: "write_file", parameters: { Path: "/work/b.md" } } }),
+      step(5, { state: "ACTIVE", step_type: "agent_response", text_delta: "Made " }),
+      step(5, { state: "ACTIVE", step_type: "agent_response", text_delta: "a.txt." }),
+      step(5, { state: "DONE", step_type: "agent_response", text_delta: "\n" }),
+      JSON.stringify({ event: "result", result: { conversation_id: "c", status: "SUCCESS", response: "Made a.txt.\n", duration_seconds: 8.2, num_turns: 1 } }),
+      "not json",
+    ];
+    const parsed = lines.map(parse);
+    expect(parsed[0]!.model).toBe("gemini-4-neon");
+    expect(parsed.flatMap((p) => p.entries)).toEqual([
+      { kind: "note", text: "Antigravity, gemini-4-neon" },
+      { kind: "tool", text: "run_command echo hello > a.txt && ls", call: "step-2" },
+      { kind: "result", text: "Command exited with code 0.\n\nCommand output:\na.txt\n", call: "step-2" },
+      { kind: "tool", text: "run_command false", call: "step-3" },
+      { kind: "result", text: "Command exited with code 1.", call: "step-3", error: true },
+      { kind: "tool", text: "write_file /work/b.md", call: "step-4" },
+      { kind: "result", text: "", call: "step-4", error: true },
+      { kind: "text", text: "Made a.txt." },
+      { kind: "note", text: "Finished, 1 turns, 8s" },
+      { kind: "note", text: "not json" },
+    ]);
+    expect(parsed.some((p) => p.failed)).toBe(false);
+    const failed = antigravityParser()(JSON.stringify({ event: "result", result: { status: "ERROR", error: "authentication failed or timed out", num_turns: 0 } }));
+    expect(failed.failed).toBe("The agent ended with an error (authentication failed or timed out).");
+  });
+
+  it("redacts every copy of Antigravity's sign-in and of each token in it", () => {
+    const token = JSON.stringify({ auth_method: "consumer", id_token_email: "someone@example.com", token: { access_token: "ya29.a0AccessTokenValue1234", refresh_token: "1//0RefreshTokenValue5678", expiry: "2026-12-07T06:00:00Z" } });
+    const redact = redactor(antigravitySecrets(token));
+    expect(redact(`got ${token} and ya29.a0AccessTokenValue1234 then 1//0RefreshTokenValue5678`)).toBe("got [ANTIGRAVITY_SIGN_IN] and [ANTIGRAVITY_ACCESS_TOKEN] then [ANTIGRAVITY_REFRESH_TOKEN]");
+    // The account's address too; the expiry isn't a secret.
+    expect(redact("someone@example.com 2026-12-07T06:00:00Z")).toBe("[ANTIGRAVITY_ID_TOKEN_EMAIL] 2026-12-07T06:00:00Z");
+    expect(redactor({ CLAUDE_CODE_OAUTH_TOKEN: "sk-ant-oat01-secret" })("a sk-ant-oat01-secret b")).toBe("a [CLAUDE_CODE_OAUTH_TOKEN] b");
+  });
+
   it("waits for queued on the file's event stream, which answers at once, and misses none queued between waits", async () => {
     const file = bakeoff();
     const p = page(file);

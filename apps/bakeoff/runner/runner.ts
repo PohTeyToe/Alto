@@ -12,7 +12,8 @@
 //   1. makes an empty folder for it, and runs the sandbox (Dockerfile, sandbox.sh) on it: a container that sees only
 //      that folder and the internet, where the agent starts in an empty repository with one empty commit and runs on
 //      exactly the prompt, on the run's model and effort, to its end, as `node` with no capabilities, with no
-//      credential but the agent's token;
+//      credential but the agent's own: Claude Code's token in its environment, or Antigravity's sign-in (agy's, from
+//      this Mac's keychain) as a file mounted read-only, written for that run alone and deleted when it ends;
 //   2. sends the agent's output (its stream-json, cut to text, tool calls, their results and notes) as it comes, with
 //      `log`, and the working tree so far, after each tool result and every SNAPSHOT_MS, with `add_files`: read in a
 //      container of its own, with no network and no token (collect.mjs), and only what changed since the last send;
@@ -26,8 +27,10 @@
 // token, as the did:key of a key made there for that run alone (sign.mjs), and goes to the file with `add_app`.
 //
 // Nothing of the run's is ever read on this machine itself: a repository can hold links and git settings that would
-// reach outside it. The token never leaves this process but into the agent's container; any copy of it in the output
-// or the files is replaced before they are sent. Docker (OrbStack on the Mac) runs the containers.
+// reach outside it. An agent's credential never leaves this machine but into its run's container; any copy of it in
+// the output or the files is replaced before they are sent. Antigravity runs only where agy is signed in on this
+// Mac: the runner says which agents it runs at each claim, and the file's page offers those. Docker (OrbStack on the
+// Mac) runs the containers.
 //
 // Built into one file with `pnpm bakeoff:runner` (vite.config.ts): dist/bakeoff-runner.mjs, which runs from anywhere.
 // It runs for good, so run it under a supervisor that restarts it, with the token from a secret store. On Simon's Mac
@@ -37,7 +40,7 @@
 // running when it stopped fails at its next claim.
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, rmSync } from "node:fs";
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -173,8 +176,11 @@ export async function sendLog(file: Pick<Bakeoff, "call">, id: number, entries: 
   }
 }
 
-/** `text` with every copy of the secret replaced. */
-const redactor = (secret: string) => (text: string) => (secret ? text.replaceAll(secret, "[CLAUDE_CODE_OAUTH_TOKEN]") : text);
+/** `text` with every copy of each secret replaced by its name. */
+export const redactor =
+  (secrets: Record<string, string>) =>
+  (text: string): string =>
+    Object.entries(secrets).reduce((t, [name, secret]) => (secret.length >= 8 ? t.replaceAll(secret, `[${name}]`) : t), text);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const cut = (text: string, max: number) => ([...text].length <= max ? text : `${[...text].slice(0, max - 1).join("")}…`);
 
@@ -212,8 +218,130 @@ export function entriesOf(line: string): Omit<Entry, "at">[] {
 }
 
 function toolText(name: string, input: Record<string, unknown>): string {
-  const shown = input.command ?? input.file_path ?? input.path ?? input.pattern ?? input.url ?? input.description;
+  const shown = [
+    input.command, input.file_path, input.path, input.pattern, input.url, input.description,
+    // Antigravity's tools' parameters.
+    input.CommandLine, input.AbsolutePath, input.Path, input.TargetFile, input.Url, input.Query, input.Pattern, input.SearchPath,
+  ].find((v) => typeof v === "string");
   return `${name} ${typeof shown === "string" ? shown : JSON.stringify(input)}`;
+}
+
+/** What one line of an agent's stream-json says: the output's entries, the model it runs on, and why it failed. */
+export type Parsed = { entries: Omit<Entry, "at">[]; model?: string; failed?: string };
+
+/** Claude Code's stream-json, a line at a time. */
+export const claudeParser = () => (line: string): Parsed => {
+  const parsed: Parsed = { entries: entriesOf(line) };
+  try {
+    const event = JSON.parse(line);
+    if (event.type === "system" && event.subtype === "init" && typeof event.model === "string") parsed.model = event.model;
+    if (event.type === "result" && event.is_error) parsed.failed = `The agent ended with an error (${event.subtype}).`;
+  } catch {
+    // Not JSON: a note already.
+  }
+  return parsed;
+};
+
+/** A step of Antigravity's that has ended (agy's step states). */
+const ENDED = new Set(["DONE", "ERROR", "FAILED", "CANCELED", "CANCELLED"]);
+
+/**
+ * Antigravity's stream-json (agy -p --output-format stream-json), a line at a time: init (its model), step_update for
+ * each step (agent_response: what it says, a text_delta at a time; tool: a call, then its output once it ends), and
+ * result. What it says is one text entry once its step ends; a tool call is a tool entry, then a result with the same
+ * call (`step-<index>`).
+ */
+export function antigravityParser(): (line: string) => Parsed {
+  const said = new Map<number, string>();
+  const called = new Set<number>();
+  return (line) => {
+    let event: any;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      return { entries: line.trim() ? [{ kind: "note", text: line }] : [] };
+    }
+    if (event.event === "init") {
+      const model = event.init?.model;
+      return { entries: [{ kind: "note", text: `Antigravity, ${typeof model === "string" ? model : "its default model"}` }], ...(typeof model === "string" && { model }) };
+    }
+    if (event.event === "step_update") {
+      const step = event.step_update ?? {};
+      const index = Number(step.step_index);
+      const ended = ENDED.has(step.state);
+      if (step.step_type === "agent_response") {
+        if (typeof step.text_delta === "string") said.set(index, (said.get(index) ?? "") + step.text_delta);
+        if (!ended) return { entries: [] };
+        const text = (said.get(index) ?? "").trim();
+        said.delete(index);
+        return { entries: text ? [{ kind: "text", text }] : [] };
+      }
+      if (step.step_type === "tool") {
+        const info = step.tool_info ?? {};
+        const call = `step-${index}`;
+        const entries: Omit<Entry, "at">[] = [];
+        if (!called.has(index)) {
+          called.add(index);
+          entries.push({ kind: "tool", text: toolText(String(step.tool_name ?? info.name ?? "tool"), info.parameters ?? {}), call });
+        }
+        if (ended) {
+          const output = typeof info.output === "string" ? info.output : typeof step.error === "string" ? step.error : "";
+          const exit = /^Command exited with code (\d+)/.exec(output);
+          const error = step.state !== "DONE" || (exit !== null && exit[1] !== "0");
+          entries.push({ kind: "result", text: cut(output, RESULT_MAX), call, ...(error && { error: true as const }) });
+        }
+        return { entries };
+      }
+      return { entries: [] };
+    }
+    if (event.event === "result") {
+      const result = event.result ?? {};
+      const ok = result.status === "SUCCESS";
+      const parts = [ok ? "Finished" : `Ended with an error: ${result.error || result.status}`, result.num_turns && `${result.num_turns} turns`, result.duration_seconds && `${Math.round(result.duration_seconds)}s`];
+      return { entries: [{ kind: "note", text: parts.filter(Boolean).join(", ") }], ...(!ok && { failed: `The agent ended with an error (${result.error || result.status}).` }) };
+    }
+    return { entries: [] };
+  };
+}
+
+/** The keychain item that holds Antigravity's sign-in on this Mac: agy's own (its keyring service and account). */
+const AGY_ITEM = ["-s", "gemini", "-a", "antigravity"];
+
+/** Whether this machine has Antigravity's sign-in for a run to use (read nothing of it). */
+export const hasAntigravity = (): boolean => {
+  if (process.platform !== "darwin") return false;
+  try {
+    execFileSync("security", ["find-generic-password", ...AGY_ITEM], { stdio: "ignore", timeout: 10_000 });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Antigravity's sign-in, as agy keeps it in its token file where it finds no keyring (a container): the keychain
+ * item's value, which go-keyring stores base64 behind its prefix. Read for one run and never written but to that run's
+ * own file.
+ */
+function antigravityToken(): string {
+  const raw = execFileSync("security", ["find-generic-password", ...AGY_ITEM, "-w"], { encoding: "utf8", timeout: 10_000, stdio: ["ignore", "pipe", "ignore"] }).trim();
+  const prefix = "go-keyring-base64:";
+  return raw.startsWith(prefix) ? Buffer.from(raw.slice(prefix.length), "base64").toString("utf8") : raw;
+}
+
+/** The secrets inside agy's token (its tokens' strings), each to redact on its own, and the whole. */
+export function antigravitySecrets(token: string): Record<string, string> {
+  const secrets: Record<string, string> = { ANTIGRAVITY_SIGN_IN: token };
+  const walk = (value: unknown, at: string) => {
+    if (typeof value === "string" && value.length >= 16 && /token|secret/i.test(at)) secrets[`ANTIGRAVITY_${at.toUpperCase()}`] = value;
+    else if (value && typeof value === "object") for (const [k, v] of Object.entries(value)) walk(v, k);
+  };
+  try {
+    walk(JSON.parse(token), "token");
+  } catch {
+    // Not JSON: the whole is redacted.
+  }
+  return secrets;
 }
 
 function docker(args: string[], input?: string): string {
@@ -329,7 +457,23 @@ function ensureImage() {
 
 /** Runs one claimed run to its end, reporting as it goes. */
 export async function runOne(file: Bakeoff, run: Run, token: string): Promise<void> {
-  const redact = redactor(token);
+  const antigravity = run.agent === "antigravity";
+  /**
+   * Antigravity's sign-in, for this run only: read from the keychain into a file in a folder of its own (only this
+   * user can enter it), mounted read-only into the agent's container and deleted when the run ends. Never in the run's
+   * folder, the image, the output or the files.
+   */
+  const secrets = join(HOME, "secrets", `run-${run.id}-${process.pid}`);
+  let agyToken = "";
+  let unread: string | undefined;
+  if (antigravity) {
+    try {
+      agyToken = antigravityToken();
+    } catch {
+      unread = "This runner couldn't read Antigravity's sign-in from the keychain: sign agy in on this Mac.";
+    }
+  }
+  const redact = redactor(antigravity ? antigravitySecrets(agyToken) : { CLAUDE_CODE_OAUTH_TOKEN: token });
   const dir = join(RUNS, `run-${run.id}-${run.started ?? Date.now()}`);
   const name = `bakeoff-${run.id}-${process.pid}`;
   mkdirSync(dir, { recursive: true });
@@ -410,6 +554,14 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
       pending.push({ kind: "note", text: cut(`Started from run ${run.from}'s ${plural(source.files.length - missing.length, "file")}, with appOS's docs and SDK at /appos.${missing.length ? ` Not in it, kept without their text: ${missing.join(", ")}.` : ""}`, LIMITS.entry) });
       snapshot();
     }
+    if (unread) throw new Error(unread);
+    if (antigravity) {
+      mkdirSync(secrets, { recursive: true, mode: 0o700 });
+      chmodSync(secrets, 0o700);
+      // Readable by the container's `node`, whose uid isn't this one's; the folder keeps everyone else here out.
+      writeFileSync(join(secrets, "token"), agyToken, { mode: 0o644 });
+    }
+    const parse = antigravity ? antigravityParser() : claudeParser();
     const agent = spawn(
       "docker",
       [
@@ -417,27 +569,25 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
         "--cap-add", "NET_ADMIN", "--sysctl", "net.ipv6.conf.all.disable_ipv6=1",
         "--memory", "8g", "--cpus", "4", "--pids-limit", "4096",
         "-v", `${dir}:/work`, ...(kit ? ["-v", `${kit}:/appos:ro`] : []), "-w", "/work",
-        "-e", "CLAUDE_CODE_OAUTH_TOKEN", "-e", "ENABLE_CLAUDEAI_MCP_SERVERS=false", "-e", "DISABLE_AUTOUPDATER=1",
-        IMAGE, "bash", "-c", sandbox, "sandbox", run.prompt, run.model ?? "", run.effort ?? "",
+        ...(antigravity
+          ? ["-v", `${join(secrets, "token")}:/run/agy/token:ro`]
+          : ["-e", "CLAUDE_CODE_OAUTH_TOKEN", "-e", "ENABLE_CLAUDEAI_MCP_SERVERS=false", "-e", "DISABLE_AUTOUPDATER=1"]),
+        IMAGE, "bash", "-c", sandbox, "sandbox", run.prompt, run.model ?? "", run.effort ?? "", run.agent,
       ],
-      { env: { PATH: process.env.PATH, HOME: process.env.HOME, CLAUDE_CODE_OAUTH_TOKEN: token }, stdio: ["ignore", "pipe", "pipe"] },
+      { env: { PATH: process.env.PATH, HOME: process.env.HOME, ...(!antigravity && { CLAUDE_CODE_OAUTH_TOKEN: token }) }, stdio: ["ignore", "pipe", "pipe"] },
     );
     let stderr = "";
     let failed: string | undefined;
     agent.stderr.on("data", (chunk: Buffer) => void (stderr = (stderr + chunk.toString()).slice(-4000)));
     const lines = createInterface({ input: agent.stdout });
     lines.on("line", (line) => {
-      for (const e of entriesOf(line)) {
+      const parsed = parse(line);
+      for (const e of parsed.entries) {
         pending.push(e);
         if (e.kind === "result") snapshot();
       }
-      try {
-        const event = JSON.parse(line);
-        if (event.type === "system" && event.subtype === "init" && typeof event.model === "string") model = event.model;
-        if (event.type === "result" && event.is_error) failed = `The agent ended with an error (${event.subtype}).`;
-      } catch {
-        // Not JSON: a note already.
-      }
+      if (parsed.model) model = parsed.model;
+      if (parsed.failed) failed = parsed.failed;
     });
     const timer = setTimeout(() => {
       failed = `Stopped after ${TIMEOUT_MS / 60_000} minutes.`;
@@ -490,17 +640,18 @@ export async function runOne(file: Bakeoff, run: Run, token: string): Promise<vo
     await flush();
     await file.call("finish", { id: run.id, status: "failed", commits: [], error: cut(redact(why), LIMITS.error) }).catch(() => {});
   } finally {
+    rmSync(secrets, { recursive: true, force: true });
     spawn("docker", ["rm", "-f", name], { stdio: "ignore" });
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
 /** Takes queued runs for good: claims one, runs it, and when none waits, waits for `queued`. */
-export async function serve(file: Bakeoff, runner: string, token: string): Promise<never> {
+export async function serve(file: Bakeoff, runner: string, token: string, agents: readonly string[] = ["claude-code"]): Promise<never> {
   let cursor: string | undefined;
   for (;;) {
     try {
-      const { run } = await file.call<{ run: Run | null }>("claim", { runner, agents: ["claude-code"], kinds: ["build", "convert"] });
+      const { run } = await file.call<{ run: Run | null }>("claim", { runner, agents, kinds: ["build", "convert"] });
       if (run) {
         await runOne(file, run, token);
         continue;
@@ -548,7 +699,11 @@ if (import.meta.main && process.argv[2] === "copy") {
   const file = fileAt(link);
   say(`${runner} runs ${link}'s queued runs (${IMAGE}).`);
   ensureImage();
-  await serve(file, runner, token).catch((error: unknown) => {
+  // The agents it runs, which it says at every claim and the page offers: Claude Code, and Antigravity on a Mac where
+  // agy is signed in.
+  const agents = ["claude-code", ...(hasAntigravity() ? ["antigravity"] : [])];
+  say(`It runs ${agents.join(", ")}.`);
+  await serve(file, runner, token, agents).catch((error: unknown) => {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
     process.exit(1);
   });
