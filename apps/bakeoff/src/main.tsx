@@ -383,17 +383,17 @@ function Related({ run, runs }: { run: Run; runs: Run[] }) {
     <p className="flex flex-wrap items-center gap-x-1.5 text-meta text-muted-foreground">
       <Gamepad2 aria-hidden className="size-3.5" />
       {run.from !== undefined ? (
-        <>
-          Makes
+        <span>
+          {"Makes "}
           <a href={`/runs/${run.from}`} className={link}>{`run ${run.from}`}</a>
-          an appOS app{run.app ? `: ${run.app.name}, ${size(run.app.size)}, signed as ${run.app.did.slice(0, 16)}…` : "."}
-        </>
+          {` an appOS app${run.app ? `: ${run.app.name}, ${size(run.app.size)}, signed as ${run.app.did.slice(0, 16)}…` : "."}`}
+        </span>
       ) : (
-        <>
-          Made playable in
+        <span>
+          {"Made playable in "}
           <a href={`/runs/${made!.id}`} className={link}>{`run ${made!.id}`}</a>
           {made!.app ? `: ${made!.app.name}` : ""}
-        </>
+        </span>
       )}
     </p>
   );
