@@ -70,8 +70,12 @@ const SNAPSHOT_MS = 25_000;
 const SNAPSHOT_GAP_MS = 5_000;
 /** A batch of files under the cloud's 1 MB request cap. */
 const BATCH_BYTES = 700 * 1024;
-/** How long one wait for `queued` holds its stream before the runner claims again anyway. */
-const WAIT_MS = 10 * 60_000;
+/**
+ * How long one wait for `queued` holds its stream before the runner claims again anyway: a stream can outlive the
+ * file's instance it was opened on (a host replacing it for a new build or a release keeps it running on the old one
+ * a while), and then hears nothing of what the new one queues.
+ */
+const WAIT_MS = 2 * 60_000;
 const IMAGE = `bakeoff-agent:${createHash("sha256").update(dockerfile).digest("hex").slice(0, 12)}`;
 const HOME = process.env.BAKEOFF_HOME || join(homedir(), ".bakeoff");
 const RUNS = join(HOME, "runs");
