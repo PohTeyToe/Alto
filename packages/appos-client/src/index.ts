@@ -21,10 +21,9 @@
 // The shown page reads it with appos.onSelection(fn).
 import { updateRequiredText, upgradeSheet } from "./update-text";
 import { theme } from "./theme";
-import { cliInstallLine, cliUrl } from "./cli-line";
+import { cliInstallLine } from "./cli-line";
 
 export { theme, type ColorScheme } from "./theme";
-export { cliInstallLine, cliUrl } from "./cli-line";
 
 const VERSION_KEY = "appos:version";
 /** Request bodies through the handle, like the cloud's own cap. */
@@ -1399,11 +1398,11 @@ export const appos = {
   },
   /**
    * This app's command-line tool (manifest `appos.cli`): the line a person pastes into a terminal to install it and run
-   * `command args…` (cliInstallLine), or undefined when the app's DID isn't did:web. Show it where people get the CLI.
+   * `command args…` (cliInstallLine), or undefined when the app's DID isn't did:web or `command` isn't a command name
+   * (a-z, 0-9 and -, up to 32). Show it where people get the CLI.
    */
   async cliLine(command: string, args: readonly string[] = []): Promise<string | undefined> {
-    const url = cliUrl((await getHello()).did, command);
-    return url && cliInstallLine(url, command, args);
+    return cliInstallLine((await getHello()).did, command, args);
   },
   /** Runs once, on the first launch after an update: migrate local data here. */
   onUpgrade(fn: (from: string, to: string) => void | Promise<void>) {

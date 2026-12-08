@@ -202,8 +202,8 @@ but Node. Tracelake's `tracelake` is the first; any app with a did:web DID does 
   DID document, `https://<did:web host>/<path>/<command>.mjs`
   (`https://appos.assistant-ui.workers.dev/apps/tracelake/tracelake.mjs`), so the CLI on the web is always the
   newest build's. No npm package.
-- **The page** shows the line: `appos.cliLine(command, args)` (appos-client; `cliUrl` and `cliInstallLine` are its
-  parts) answers `mkdir -p ~/.local/bin && curl -fsSL <url> -o ~/.local/bin/<command> && chmod +x … && ~/.local/bin/<command> <args>`,
+- **The page** shows the line: `appos.cliLine(command, args)` (appos-client; packages/appos-client/src/cli-line.ts
+  builds it) answers `mkdir -p ~/.local/bin && curl -fsSL <url> -o ~/.local/bin/<command> && chmod +x … && ~/.local/bin/<command> <args>`,
   each argument quoted for the shell, and appos-ui's `CommandLine` shows it with Copy. Running the line again updates
   the CLI. A file's address, for the CLI to name it by, is `info().address` on its LiveWorker.
 - **Signing in** to one file: `packages/appos-cli/src/file-grant.ts` (`fileHost`, `signInToFile`, `fileFetch`), the
