@@ -1,12 +1,13 @@
 // appos-host/next: route matching and the server module for Next.js route
-// handlers (docs/nextjs.md). The full build runs in tests/e2e/next.spec.ts.
+// handlers (docs/nextjs.md). "next build with appOS's adapter" runs a real
+// `next build`; the packed app runs in tests/e2e/next.spec.ts.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { skippedTransforms, writeApp } from "../../packages/appos-host/src/next/adapter";
 import { compile } from "../../packages/appos-host/src/next/routes";
 import { serve } from "../../packages/appos-host/src/next/runtime";
@@ -81,6 +82,9 @@ describe("serve", () => {
   });
 });
 
+/** examples/next-hello's installed packages, which a test app links as its own. */
+const nextHello = (name: string) => realpathSync(join(import.meta.dirname, "../../examples/next-hello/node_modules", name));
+
 describe("writeApp", () => {
   // tests/fixtures/next-generative: a route handler imports a toolkit whose
   // humanTool() runs at module scope and throws uncompiled, as
@@ -124,7 +128,8 @@ describe("writeApp", () => {
 
   /**
    * Writes an app's files to a folder outside this repo (`links`: symlinks,
-   * as a workspace links a package), builds its /api/route route handler
+   * as a workspace links a package; next is always linked, as the adapter
+   * reads .env files with it), builds its /api/route route handler
    * with no @assistant-ui/next and the given next.config (`env`: the build's
    * process env on top of this one's, as Next loads .env files into it), and
    * answers what the route returns with the build's warnings and the server
@@ -143,9 +148,9 @@ describe("writeApp", () => {
         mkdirSync(dirname(join(projectDir, file)), { recursive: true });
         writeFileSync(join(projectDir, file), contents);
       }
-      for (const [link, target] of Object.entries(links)) {
+      for (const [link, target] of Object.entries({ ...links, "node_modules/next": nextHello("next") })) {
         mkdirSync(dirname(join(projectDir, link)), { recursive: true });
-        symlinkSync(join(projectDir, target), join(projectDir, link), "dir");
+        symlinkSync(resolve(projectDir, target), join(projectDir, link), "dir");
       }
       const adapter = pathToFileURL(join(import.meta.dirname, "../../packages/appos-host/src/next/adapter.ts")).href;
       const routeOutputs = { ...outputs, appRoutes: [{ id: "/api", pathname: "/api", sourcePage: "/api/route" }] };
@@ -202,7 +207,10 @@ describe("writeApp", () => {
     };
     const config = { env: { API_URL: "https://api.test", UNREAD: "unread-config-value", NULLED: null } };
     const built = buildRoute(app, { config, env: { NEXT_PUBLIC_SITE: "https://site.test", NEXT_PUBLIC_UNREAD: "unread-public-value" } });
-    expect(built).toMatchObject({ body: { api: "https://api.test", site: "https://site.test", inGet: "https://api.test", missing: null }, warnings: [] });
+    expect(built).toMatchObject({
+      body: { api: "https://api.test", site: "https://site.test", inGet: "https://api.test", missing: null },
+      warnings: [expect.stringMatching(/^next\.config env API_URL is public: its value is in \/_appos\/server\.js/)],
+    });
     const { server } = built as { server: string };
     expect(server).not.toContain("unread-config-value");
     expect(server).not.toContain("unread-public-value");
@@ -222,12 +230,148 @@ describe("writeApp", () => {
   it("keeps a .env secret that next.config env copies out of the public server module, and names it in the server env warning", () => {
     // The usual pattern: next.config.js has `env: { OPENAI_API_KEY: process.env.OPENAI_API_KEY }`.
     const built = buildRoute(secretApp, { config: { env: { OPENAI_API_KEY: secret } }, env: { OPENAI_API_KEY: secret } });
-    expect(built).toMatchObject({ body: { key: null, depKey: null, inGet: null }, warnings: [expect.stringMatching(/^server env OPENAI_API_KEY is not in the bundle\. Set it .* with `appos secrets/)] });
+    expect(built).toMatchObject({ body: { key: null, depKey: null, inGet: null }, warnings: [expect.stringMatching(/^server env OPENAI_API_KEY: route handlers read it at request time\. Set it .* with `appos secrets/)] });
     expect((built as { server: string }).server).not.toContain(secret);
+  });
+
+  it("reads .env in a process that inherited a Next's __NEXT_PROCESSED_ENV, where a new @next/env would read nothing", () => {
+    const built = buildRoute(secretApp, { config: { env: { OPENAI_API_KEY: secret } }, env: { OPENAI_API_KEY: secret, __NEXT_PROCESSED_ENV: "true" } });
+    expect(built).toMatchObject({ warnings: [expect.stringMatching(/^server env OPENAI_API_KEY:/)] });
+    expect((built as { server: string }).server).not.toContain(secret);
+  });
+
+  it("keeps out a next.config env copy of the shell's value for a .env name, which Next reads in place of the file's", () => {
+    const shell = "sk-test-shell-over-env";
+    const app = { "app/api/route.ts": `export function GET() { return Response.json({ key: process.env.AI_KEY ?? null }); }`, ".env": `OPENAI_API_KEY=${secret}\n` };
+    const built = buildRoute(app, { config: { env: { AI_KEY: shell } }, env: { OPENAI_API_KEY: shell } });
+    expect(built).toMatchObject({ body: { key: null }, warnings: [expect.stringMatching(/^server env OPENAI_API_KEY:/), expect.stringMatching(/^next\.config env AI_KEY holds a value from \.env/)] });
+    expect((built as { server: string }).server).not.toContain(shell);
   });
 
   it("gives the cloud's secrets to reads at the top of a route and of its dependencies", () => {
     expect(buildRoute(secretApp, { secrets: { OPENAI_API_KEY: secret } })).toMatchObject({ body: { key: secret, depKey: secret, inGet: secret } });
+  });
+});
+
+describe("next build with appOS's adapter", () => {
+  // An app in a monorepo whose next.config loads the root's .env, built with
+  // made-up values. Its route reads every next.config env key but UNREAD.
+  const values = {
+    dbPassword: "sk-test-dbpass-111", // .env; next.config copies it as RENAMED_KEY
+    colon: "sk-test-colon-222", // .env, on a `KEY: value` line
+    shell: "sk-test-shell-333", // the build's shell or CI
+    root: "sk-test-root-444", // the monorepo root's .env, loaded by next.config
+    dbUser: "sk-test-user-555", // .env; next.config builds DATABASE_URL with it
+    token: "sk-test-token-666-decrypted", // .env's API_TOKEN as next.config changes it; next.config copies it as TOKEN_COPY
+  };
+  const configEnv: Record<string, string> = {
+    API_URL: "https://api.example.test",
+    UNREAD: "unread-config-value",
+    RENAMED_KEY: values.dbPassword,
+    COLON_KEY: values.colon,
+    SHELL_SECRET: values.shell,
+    ROOT_SECRET: values.root,
+    DATABASE_URL: `postgres://${values.dbUser}@db.example.test/app`,
+    TOKEN_COPY: values.token,
+  };
+  const files: Record<string, string> = {
+    ".env": `ROOT_SECRET=${values.root}\n`,
+    "web/package.json": JSON.stringify({ private: true, type: "module" }),
+    "web/.env": `DB_PASSWORD=${values.dbPassword}\nCOLON_KEY: ${values.colon}\nDB_USER=${values.dbUser}\nAPI_TOKEN=sk-test-token-666-encrypted\n`,
+    "web/next.config.mjs": `import { resolve } from "node:path";
+      process.loadEnvFile(resolve(import.meta.dirname, "../.env"));
+      process.env.API_TOKEN = process.env.API_TOKEN.replace("encrypted", "decrypted");
+      export default { env: {
+        API_URL: "https://api.example.test",
+        UNREAD: "unread-config-value",
+        RENAMED_KEY: process.env.DB_PASSWORD,
+        COLON_KEY: process.env.COLON_KEY,
+        SHELL_SECRET: process.env.SHELL_SECRET,
+        ROOT_SECRET: process.env.ROOT_SECRET,
+        DATABASE_URL: \`postgres://\${process.env.DB_USER}@db.example.test/app\`,
+        TOKEN_COPY: process.env.API_TOKEN,
+      } };`,
+    "web/app/layout.js": "export default function Layout({ children }) { return <html><body>{children}</body></html>; }",
+    "web/app/page.js": "export default function Page() { return <h1>Env</h1>; }",
+    "web/app/api/route.js": `export const dynamic = "force-dynamic";
+      export function GET() {
+        return Response.json({ api: process.env.API_URL, renamed: process.env.RENAMED_KEY ?? null, colon: process.env.COLON_KEY ?? null,
+          shell: process.env["SHELL_SECRET"], root: process.env.ROOT_SECRET, url: process.env.DATABASE_URL, token: process.env.TOKEN_COPY ?? null });
+      }`,
+  };
+  let root: string;
+  let server: string;
+  let warnings: string[];
+  /** What GET /api answers in a node with an empty env, given the cloud's `secrets`. */
+  const get = (secrets?: Record<string, string>) => {
+    const load = `const server = (await import(${JSON.stringify(pathToFileURL(join(root, "server.mjs")).href)})).default;
+      console.log(JSON.stringify(await (await server.fetch(new Request("https://app.test/api"), ${JSON.stringify(secrets)})).json()));`;
+    const loaded = spawnSync(process.execPath, ["--input-type=module", "-e", load], { encoding: "utf8", env: {} });
+    return JSON.parse(loaded.stdout);
+  };
+  const named = (pattern: RegExp) => warnings.find((w) => pattern.test(w))?.match(pattern)?.[1]?.split(", ") ?? [];
+
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), "appos-next-build-"));
+    for (const [file, contents] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, file)), { recursive: true });
+      writeFileSync(join(root, file), contents);
+    }
+    mkdirSync(join(root, "web/node_modules"));
+    for (const name of ["next", "react", "react-dom"]) symlinkSync(nextHello(name), join(root, "web/node_modules", name), "dir");
+    // webpack: Turbopack refuses packages linked from outside the app's folder.
+    const { TURBOPACK: _, ...env } = process.env;
+    const built = spawnSync(process.execPath, [join(root, "web/node_modules/next/dist/bin/next"), "build", "--webpack"], {
+      cwd: join(root, "web"),
+      encoding: "utf8",
+      env: {
+        ...env,
+        NODE_PATH: "",
+        NEXT_TELEMETRY_DISABLED: "1",
+        SHELL_SECRET: values.shell,
+        NEXT_ADAPTER_PATH: join(import.meta.dirname, "../../packages/appos-host/src/next/adapter.ts"),
+      },
+    });
+    expect(built.status, built.stdout + built.stderr).toBe(0);
+    warnings = (built.stdout + built.stderr).split("\n").flatMap((l) => (l.startsWith("appOS: ") ? [l.slice(7)] : []));
+    // .next/package.json says commonjs; the module is ESM.
+    copyFileSync(join(root, "web/.next/appos/_appos/server.js"), join(root, "server.mjs"));
+    server = readFileSync(join(root, "server.mjs"), "utf8");
+  }, 180_000);
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  it("keeps a .env value out of server.js when next.config env copies it under another name, and lists that name as server env", () => {
+    expect(server).not.toContain(values.dbPassword);
+    // A value next.config changed in process.env counts too.
+    expect(server).not.toContain(values.token);
+    expect(named(/^next\.config env (.+) holds a value from \.env/)).toEqual(["RENAMED_KEY", "TOKEN_COPY"]);
+    expect(get()).toMatchObject({ renamed: null, token: null });
+    expect(get({ RENAMED_KEY: "sk-test-from-cloud" })).toMatchObject({ renamed: "sk-test-from-cloud" });
+  });
+
+  it("reads a .env line written `KEY: value` as Next does: server env, out of server.js", () => {
+    expect(server).not.toContain(values.colon);
+    expect(named(/^server env (.+): route handlers read it at request time/)).toEqual(["DB_PASSWORD", "COLON_KEY", "DB_USER", "API_TOKEN"]);
+    expect(get()).toMatchObject({ colon: null });
+  });
+
+  it("names a next.config env value from the build's shell as public, and it is in server.js", () => {
+    expect(server).toContain(values.shell);
+    expect(named(/^next\.config env (.+) is public: its value is in \/_appos\/server\.js/)).toContain("SHELL_SECRET");
+    expect(get()).toMatchObject({ shell: values.shell });
+  });
+
+  it("names a next.config env value from a monorepo root's .env as public, and it is in server.js", () => {
+    expect(server).toContain(values.root);
+    expect(named(/^next\.config env (.+) is public: its value is in \/_appos\/server\.js/)).toContain("ROOT_SECRET");
+    expect(get()).toMatchObject({ root: values.root });
+  });
+
+  it("names exactly the next.config env keys whose value is in server.js, and never says a value is not in the bundle", () => {
+    const shipped = Object.keys(configEnv).filter((k) => server.includes(configEnv[k]));
+    expect(shipped).toEqual(["API_URL", "SHELL_SECRET", "ROOT_SECRET", "DATABASE_URL"]);
+    expect(named(/^next\.config env (.+) is public: its value is in \/_appos\/server\.js/)).toEqual(shipped);
+    expect(warnings.join("\n")).not.toMatch(/not in the bundle/);
   });
 });
 

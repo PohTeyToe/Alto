@@ -19,10 +19,12 @@
 //   `"use generative"` modules are compiled for the server with the app's own
 //   compiler, the one withAui's loader runs in `next build`.
 // - NEXT_PUBLIC_* and next.config's env are inlined where the code reads
-//   `process.env.NAME`, as Next inlines them: the server module is public.
-//   Server env (what .env files hold, but NEXT_PUBLIC_*) never enters the
-//   bundle, even when next.config's env copies it under the same name: the
-//   build lists it, for `appos secrets`.
+//   `process.env.NAME`, as Next inlines them: the server module is public, and
+//   the build names each next.config env key whose value it holds. Server env
+//   (what the app's .env files hold, but NEXT_PUBLIC_*, read with Next's own
+//   loader) is never inlined: not under its own name, and not as a next.config
+//   env value equal to one of its values, whatever that key's name. The build
+//   lists it, for `appos secrets`.
 // - Dynamic pages, server actions, middleware and image optimization have no
 //   server here: the build warns, and `next/image` is built unoptimized.
 import { build, type Loader, type Plugin } from "esbuild";
@@ -248,21 +250,55 @@ export function skippedTransforms(config: BuildContext["config"], projectDir: st
   return found;
 }
 
-const ENV_FILES = [".env.production.local", ".env.local", ".env.production", ".env"];
+/** What the adapter uses of @next/env, the loader `next build` reads .env files with. */
+interface NextEnv {
+  loadEnvConfig(dir: string, dev?: boolean): { loadedEnvFiles: { path: string; env: Record<string, string | undefined> }[] };
+}
+
+/**
+ * The app's server env, read with the app's own @next/env (the one its next
+ * depends on), so every line `next build` loads is read here: each name in its
+ * .env files but NEXT_PUBLIC_*, with every value it has in this build: each
+ * file's as the loader read it (the shell's or CI's where it sets the name),
+ * and process.env's now, should next.config have changed it. In `next build`
+ * this is Next's own load, answered from its cache.
+ */
+function serverEnv(projectDir: string): Map<string, Set<string>> {
+  const next = createRequire(join(projectDir, "package.json")).resolve("next/package.json");
+  const { loadEnvConfig } = createRequire(next)("@next/env") as NextEnv;
+  // @next/env parses nothing in a process whose env a Next already loaded (it inherits
+  // __NEXT_PROCESSED_ENV), unless it is the copy that did; parse either way.
+  const processed = process.env.__NEXT_PROCESSED_ENV;
+  delete process.env.__NEXT_PROCESSED_ENV;
+  let files: ReturnType<NextEnv["loadEnvConfig"]>["loadedEnvFiles"];
+  try {
+    files = loadEnvConfig(projectDir, false).loadedEnvFiles;
+  } finally {
+    if (processed === undefined) delete process.env.__NEXT_PROCESSED_ENV;
+    else process.env.__NEXT_PROCESSED_ENV = processed;
+  }
+  const env = new Map<string, Set<string>>();
+  for (const { env: parsed } of files) {
+    for (const [name, value] of Object.entries(parsed)) {
+      if (name.startsWith("NEXT_PUBLIC_")) continue;
+      if (!env.has(name)) env.set(name, new Set());
+      env.get(name)!.add(value ?? "");
+    }
+  }
+  for (const [name, values] of env) {
+    values.add(process.env[name] ?? "");
+    values.delete("");
+  }
+  return env;
+}
 
 /** Names in the project's .env files that aren't NEXT_PUBLIC_: server secrets. */
 export function serverEnvNames(projectDir: string): string[] {
-  const names = new Set<string>();
-  for (const f of ENV_FILES) {
-    const file = join(projectDir, f);
-    if (!existsSync(file)) continue;
-    for (const line of readFileSync(file, "utf8").split(/\r?\n/)) {
-      const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line);
-      if (m && !m[1].startsWith("NEXT_PUBLIC_")) names.add(m[1]);
-    }
-  }
-  return [...names];
+  return [...serverEnv(projectDir).keys()];
 }
+
+/** Whether esbuild prints `value` as a string literal holding it as is: printable ASCII with no quote or backslash. */
+const printsAsIs = (value: string) => /^[ -~]*$/.test(value) && !/["'`\\]/.test(value);
 
 /** Adds appos.server to the app's manifest, keeping what it declares. */
 function declareServer(out: string, routes: string[]): void {
@@ -321,18 +357,28 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   if (routes.length) {
     // /_appos/server.js is public: the page fetches it to run routes itself.
     // NEXT_PUBLIC_ variables and next.config's env are inlined where the code
-    // reads them, as Next inlines them, so only values it reads ship. A
-    // next.config env name that .env lists is server env: it stays out, and
-    // the cloud supplies it (`appos secrets`), read at request time.
-    const secrets = serverEnvNames(projectDir);
-    if (secrets.length) {
-      warnings.push(`server env ${secrets.join(", ")} is not in the bundle. Set it for the app's cloud server with \`appos secrets <dir> --key <keyfile>\`; without the cloud, route handlers run in the page without it.`);
+    // reads them, as Next inlines them, so only values it reads ship. Server
+    // env is not: a next.config env key that .env lists, or whose value is a
+    // .env value under any name, is read at request time; the cloud supplies
+    // it (`appos secrets`).
+    const server = serverEnv(projectDir);
+    const secretValues = new Set([...server.values()].flatMap((v) => [...v]));
+    const configEnv = Object.entries(ctx.config.env ?? {}).filter((e): e is [string, string] => e[1] != null);
+    const withheld = configEnv.filter(([k, v]) => server.has(k) || secretValues.has(v)).map(([k]) => k);
+    if (server.size) {
+      warnings.push(`server env ${[...server.keys()].join(", ")}: route handlers read it at request time. Set it for the app's cloud server with \`appos secrets <dir> --key <keyfile>\`; without the cloud, route handlers run in the page without it.`);
+    }
+    const copies = withheld.filter((k) => !server.has(k));
+    if (copies.length) {
+      warnings.push(`next.config env ${copies.join(", ")} holds a value from .env, so it is server env too: route handlers read it at request time. Add it to .env for \`appos secrets\` to set it.`);
     }
     for (const what of skippedTransforms(ctx.config, projectDir)) {
       warnings.push(`next.config's ${what} doesn't apply to route handlers: appOS bundles them from source with esbuild. A route that relies on it may fail or behave differently than in \`next build\`.`);
     }
-    const inlined = [...Object.entries(process.env).filter(([k]) => k.startsWith("NEXT_PUBLIC_")), ...Object.entries(ctx.config.env ?? {}).filter(([k]) => !secrets.includes(k))];
-    const define = Object.fromEntries(inlined.filter(([k, v]) => v != null && /^[A-Za-z_$][\w$]*$/.test(k)).map(([k, v]) => [`process.env.${k}`, JSON.stringify(v)]));
+    const isName = (k: string) => /^[A-Za-z_$][\w$]*$/.test(k);
+    const inlinedConfig = configEnv.filter(([k]) => isName(k) && !withheld.includes(k));
+    const inlined = [...Object.entries(process.env).filter((e): e is [string, string] => e[0].startsWith("NEXT_PUBLIC_") && isName(e[0]) && e[1] != null), ...inlinedConfig];
+    const define = Object.fromEntries(inlined.map(([k, v]) => [`process.env.${k}`, JSON.stringify(v)]));
     const entry = [
       `import { serve } from ${JSON.stringify(sibling("runtime"))};`,
       // Each route's module loads on its first request (serve()); esbuild keeps it in this one file.
@@ -355,6 +401,12 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
       plugins: [nextShims, generative(projectDir)],
       logLevel: "warning",
     });
+    // Each next.config env key whose value the module holds. A value esbuild may print escaped counts as held.
+    const code = readFileSync(join(out, "_appos/server.js"), "utf8");
+    const shipped = inlinedConfig.filter(([, v]) => !printsAsIs(v) || code.includes(v)).map(([k]) => k);
+    if (shipped.length) {
+      warnings.push(`next.config env ${shipped.join(", ")} is public: its value is in /_appos/server.js, which anyone who can open the app can download. Put a secret in the app's .env instead, as server env.`);
+    }
   }
 
   // The page shim goes first in every page, before Next's own scripts.

@@ -39,6 +39,7 @@ import { homedir } from "node:os";
 import { createInterface } from "node:readline";
 import { ReadStream, isatty } from "node:tty";
 import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
+import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -1196,31 +1197,40 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // --- Server secrets (docs/nextjs.md, "Server secrets"; cloud/secrets.ts)
 
-/** KEY=value lines of a .env file; quotes are stripped, # comments skipped. */
-function parseEnvFile(text) {
-  const out = {};
-  for (const line of text.split(/\r?\n/)) {
-    const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
-    if (!m) continue;
-    let v = m[2].trim();
-    const q = /^(['"])([\s\S]*)\1$/.exec(v);
-    if (q) v = q[1] === '"' ? q[2].replace(/\\n/g, "\n") : q[2];
-    else v = v.replace(/\s+#.*$/, "");
-    out[m[1]] = v;
+/**
+ * The server env of a Next.js app's .env files (all but NEXT_PUBLIC_*), read with the app's own @next/env, the loader
+ * `next build` reads them with: the same files, lines and values (the shell's value for a name they hold wins, as in
+ * Next). `file`: only that file.
+ */
+function serverEnv(dir, file) {
+  let nextEnv;
+  try {
+    const require = createRequire(join(dir, "package.json"));
+    nextEnv = createRequire(require.resolve("next/package.json"))("@next/env");
+  } catch {
+    die(`appos secrets reads .env files with the app's own Next.js loader (@next/env), and ${dir} has no next installed.`);
   }
-  return out;
+  // @next/env parses nothing in a process whose env a Next already loaded.
+  delete process.env.__NEXT_PROCESSED_ENV;
+  let files;
+  if (file) {
+    if (!existsSync(file)) die(`No such file: ${file}`);
+    files = [{ path: file, contents: readFileSync(file, "utf8"), env: {} }];
+    nextEnv.processEnv(files, dir, console, true);
+  } else files = nextEnv.loadEnvConfig(dir, false).loadedEnvFiles;
+  // Highest priority first, as Next applies them.
+  const values = {};
+  for (const { env } of files) {
+    for (const [k, v] of Object.entries(env)) if (!k.startsWith("NEXT_PUBLIC_") && !(k in values)) values[k] = v;
+  }
+  return values;
 }
-
-const ENV_FILES = [".env", ".env.production", ".env.local", ".env.production.local"];
 
 /** Uploads the app server's env, signed with the app's key; the cloud replaces what it had. */
 async function secrets(target, opts) {
   if (!opts.key) die("appos secrets needs --key <keyfile>: the key that signs the app.");
   const dir = resolve(process.env.INIT_CWD ?? process.cwd(), target);
-  const files = opts.env ? [resolve(dir, opts.env)] : ENV_FILES.map((f) => join(dir, f));
-  const env = {};
-  for (const f of files) if (existsSync(f)) Object.assign(env, parseEnvFile(readFileSync(f, "utf8")));
-  const values = Object.fromEntries(Object.entries(env).filter(([k]) => !k.startsWith("NEXT_PUBLIC_")));
+  const values = serverEnv(dir, opts.env && resolve(dir, opts.env));
   const key = readKey(resolve(opts.key));
   const built = [".next/appos", "dist", "build", "out"].map((d) => join(dir, d)).find((d) => existsSync(join(d, "index.html")));
   const did = resolveDid(opts.did ?? opts.id, key, built ? manifestDid(built) : undefined);

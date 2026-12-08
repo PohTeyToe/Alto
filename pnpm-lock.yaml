@@ -568,6 +568,9 @@ importers:
       '@assistant-ui/next':
         specifier: 0.0.26
         version: 0.0.26(supports-color@10.2.2)
+      next:
+        specifier: 16.4.6
+        version: 16.4.6(@babel/core@7.29.13(supports-color@10.2.2))(@playwright/test@1.64.1)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
 packages:
 

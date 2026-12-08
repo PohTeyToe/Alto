@@ -1,6 +1,6 @@
 import { execFile, spawn } from "node:child_process";
 import crypto from "node:crypto";
-import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -139,6 +139,51 @@ describe("appos push", () => {
     expect(keyFiles).toHaveLength(1);
     expect(keyFiles[0]).toMatch(/^app-[0-9a-f]{12}\.pem$/);
     expect(statSync(join(dir, "keys", keyFiles[0])).mode & 0o777).toBe(0o600);
+  });
+});
+
+describe("appos secrets", () => {
+  it("sends the server env of a Next.js app's .env files as Next's own loader reads them, KEY: value lines included", async () => {
+    const payloads: { secrets: Record<string, string> }[] = [];
+    const server = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (c) => chunks.push(c));
+      req.on("end", () => {
+        payloads.push(JSON.parse(Buffer.from(JSON.parse(Buffer.concat(chunks).toString()).payload, "base64url").toString()));
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ rev: payloads.length }));
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    mkdirSync(join(dir, "nx/node_modules"), { recursive: true });
+    symlinkSync(realpathSync(resolve(import.meta.dirname, "../../examples/next-hello/node_modules/next")), join(dir, "nx/node_modules/next"), "dir");
+    writeFileSync(join(dir, "nx/package.json"), JSON.stringify({ private: true, dependencies: { next: "16.4.6" } }));
+    writeFileSync(
+      join(dir, "nx/.env"),
+      'DB_PASSWORD=sk-test-dbpass-111\nCOLON_KEY: sk-test-colon-222\nexport EXPORTED=sk-test-export\nQUOTED="sk-test # kept"\nTOKEN=sk-test-file\nNEXT_PUBLIC_SITE=https://site.test\n',
+    );
+    writeFileSync(join(dir, "nx/.env.local"), "DB_PASSWORD=sk-test-local-wins\n");
+    writeFileSync(join(dir, "nx/other.env"), "ONLY: sk-test-only\n");
+    try {
+      await cli("keygen", "sec.key");
+      // No NODE_ENV, as in a shell: production's files, as `next build` loads them (vitest's NODE_ENV=test loads .env.test*).
+      // __NEXT_PROCESSED_ENV, as a shell a Next started has: @next/env would read nothing.
+      const { NODE_ENV: _, ...shell } = env;
+      const { stdout } = await run(process.execPath, [CLI, "secrets", "nx", "--key", "sec.key", "--cloud", url], {
+        cwd: dir,
+        env: { ...shell, TOKEN: "sk-test-shell", __NEXT_PROCESSED_ENV: "true" },
+      });
+      await cli("secrets", "nx", "--key", "sec.key", "--cloud", url, "--env", "other.env");
+      expect(stdout).toMatch(/: DB_PASSWORD, COLON_KEY, EXPORTED, QUOTED, TOKEN set \(revision 1\)/);
+    } finally {
+      server.close();
+    }
+    expect(payloads.map((p) => p.secrets)).toEqual([
+      // .env.local wins over .env, and the shell's value for a name the files hold wins over both, as in Next.
+      { DB_PASSWORD: "sk-test-local-wins", COLON_KEY: "sk-test-colon-222", EXPORTED: "sk-test-export", QUOTED: "sk-test # kept", TOKEN: "sk-test-shell" },
+      { ONLY: "sk-test-only" },
+    ]);
   });
 });
 
