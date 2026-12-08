@@ -24,9 +24,11 @@
 //   inlined in the server module: not under its own name, and not as a
 //   next.config env value equal to one of its values, whatever that key's
 //   name. The build lists it, for `appos secrets`. Every file of the app is
-//   public: the build names each next.config env key, and each NEXT_PUBLIC_*
-//   holding a .env value, whose value is in one, with the files, and each
-//   .env name whose value (8 characters or more) a prerendered page holds.
+//   public: the build names each next.config env key, each value
+//   compiler.define, compiler.defineServer or a webpack() DefinePlugin or
+//   EnvironmentPlugin writes into code, and each NEXT_PUBLIC_* holding a .env
+//   value, whose value is in one, with the files, and each .env name whose
+//   value (8 characters or more) a prerendered page holds.
 // - Dynamic pages, server actions, middleware and image optimization have no
 //   server here: the build warns, and `next/image` is built unoptimized.
 import { build, type Loader, type Plugin } from "esbuild";
@@ -190,16 +192,44 @@ function webpackLoaders(rules: WebpackRule[], parentTest = "for every module"): 
   });
 }
 
+/** The fields webpack's own DefinePlugin and EnvironmentPlugin keep their options in. */
+function pluginFields(name: string, args: unknown[]): object {
+  if (name === "DefinePlugin") return { definitions: args[0] };
+  if (name !== "EnvironmentPlugin") return {};
+  const [first] = args;
+  if (args.length === 1 && Array.isArray(first)) return { keys: first, defaultValues: {} };
+  if (args.length === 1 && first && typeof first === "object") return { keys: Object.keys(first), defaultValues: first };
+  return { keys: args, defaultValues: {} };
+}
+
 /**
  * Stands in for `context.webpack` (Next's webpack) when webpack() is read
  * here: any class read from it (`new webpack.DefinePlugin(...)`) makes an
- * object of that class's name, so the plugin is reported by name.
+ * object of that class's name, so the plugin is reported by name. A
+ * DefinePlugin or EnvironmentPlugin keeps its options as webpack's own does.
  */
 function webpackStandIn(name = "webpack"): unknown {
   return new Proxy(function () {}, {
     get: (_, key) => (typeof key === "string" ? webpackStandIn(key) : undefined),
-    construct: () => new { [name]: class {} }[name](),
+    construct: (_, args) => Object.assign(new { [name]: class {} }[name](), pluginFields(name, args)),
   });
+}
+
+const emptyWebpackConfig = () => ({
+  module: { rules: [] as WebpackRule[] },
+  plugins: [] as unknown[],
+  resolve: { alias: {} as Record<string, unknown> | { name: string }[], fallback: {}, extensions: [] },
+  externals: [],
+  optimization: {},
+  output: {},
+  experiments: {},
+});
+
+/** What next.config's webpack() makes of an empty config for the server or the client compiler. Throws what webpack() throws. */
+function readWebpack(config: BuildContext["config"], projectDir: string, isServer: boolean): Partial<ReturnType<typeof emptyWebpackConfig>> {
+  const empty = emptyWebpackConfig();
+  const context = { isServer, dev: false, nextRuntime: isServer ? "nodejs" : undefined, dir: projectDir, buildId: "appos", config, defaultLoaders: {}, webpack: webpackStandIn() };
+  return (config.webpack?.(empty, context) ?? empty) as Partial<typeof empty>;
 }
 
 /** A webpack plugin's class or function name. */
@@ -234,14 +264,12 @@ export function skippedTransforms(config: BuildContext["config"], projectDir: st
     return found;
   }
   if (typeof config.webpack !== "function") return found;
-  const empty = { module: { rules: [] as WebpackRule[] }, plugins: [] as unknown[], resolve: { alias: {} as Record<string, unknown> | { name: string }[], fallback: {}, extensions: [] }, externals: [], optimization: {}, output: {}, experiments: {} };
-  let result: unknown;
+  let read: ReturnType<typeof readWebpack>;
   try {
-    result = config.webpack(empty, { isServer: true, dev: false, nextRuntime: "nodejs", dir: projectDir, buildId: "appos", config, defaultLoaders: {}, webpack: webpackStandIn() });
+    read = readWebpack(config, projectDir, true);
   } catch (e) {
     return [...found, `webpack() (it couldn't be read here: ${e instanceof Error ? e.message : String(e)})`];
   }
-  const read = (result ?? empty) as Partial<typeof empty>;
   for (const { test, loaders } of webpackLoaders(read.module?.rules ?? [])) {
     const left = skipped(loaders);
     if (left.length) found.push(`webpack() rule ${test} (${left.join(", ")})`);
@@ -250,6 +278,65 @@ export function skippedTransforms(config: BuildContext["config"], projectDir: st
   for (const key of Array.isArray(alias) ? alias.map((a) => a.name) : Object.keys(alias)) found.push(`webpack() resolve.alias "${key}"`);
   for (const plugin of read.plugins ?? []) found.push(`webpack() plugin ${pluginName(plugin)}`);
   return found;
+}
+
+/** Each non-empty string in a JSON value, by its key path (`key.a.0`). */
+function jsonStrings(key: string, value: unknown): [string, string][] {
+  if (typeof value === "string") return value ? [[key, value]] : [];
+  return value && typeof value === "object" ? Object.entries(value).flatMap(([k, v]) => jsonStrings(`${key}.${k}`, v)) : [];
+}
+
+/** The strings DefinePlugin definitions write into code, by key: code that is JSON (`JSON.stringify(value)`) writes its strings; a nested object defines each of its keys. */
+function definedStrings(definitions: unknown, prefix = ""): [string, string][] {
+  return Object.entries(definitions && typeof definitions === "object" ? definitions : {}).flatMap(([k, code]) => {
+    if (code && typeof code === "object") return definedStrings(code, `${prefix}${k}.`);
+    try {
+      return typeof code === "string" ? jsonStrings(prefix + k, JSON.parse(code)) : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/**
+ * The strings next.config has Next write into compiled code, client code
+ * included, by the name a warning gives each: compiler.define's and
+ * compiler.defineServer's values, which Next JSON-encodes, and in a webpack
+ * build, what a DefinePlugin (code: JSON strings are read) or an
+ * EnvironmentPlugin that webpack() adds for either compiler defines.
+ * `unread` is why webpack() couldn't be read here, when it throws.
+ */
+export function definedValues(config: BuildContext["config"], projectDir: string, turbopack = !!process.env.TURBOPACK): { values: [string, string][]; unread?: string } {
+  const found = new Map<string, string>();
+  for (const option of ["define", "defineServer"]) {
+    for (const [key, value] of Object.entries((config.compiler?.[option] ?? {}) as Record<string, unknown>)) {
+      if (typeof value === "string" && value) found.set(`compiler.${option} "${key}"`, value);
+    }
+  }
+  if (turbopack || typeof config.webpack !== "function") return { values: [...found] };
+  let unread: string | undefined;
+  for (const isServer of [false, true]) {
+    let plugins: unknown[];
+    try {
+      plugins = readWebpack(config, projectDir, isServer).plugins ?? [];
+    } catch (e) {
+      unread ??= e instanceof Error ? e.message : String(e);
+      continue;
+    }
+    for (const plugin of plugins) {
+      const name = pluginName(plugin);
+      if (name === "DefinePlugin") {
+        for (const [key, value] of definedStrings((plugin as { definitions?: unknown }).definitions)) found.set(`webpack() DefinePlugin "${key}"`, value);
+      } else if (name === "EnvironmentPlugin") {
+        const { keys, defaultValues } = plugin as { keys?: unknown; defaultValues?: Record<string, unknown> };
+        for (const key of Array.isArray(keys) ? keys.filter((k): k is string => typeof k === "string") : []) {
+          const value = process.env[key] ?? defaultValues?.[key];
+          if (typeof value === "string" && value) found.set(`webpack() EnvironmentPlugin "${key}"`, value);
+        }
+      }
+    }
+  }
+  return { values: [...found], unread };
 }
 
 /** What the adapter uses of @next/env, the loader `next build` reads .env files with. */
@@ -522,16 +609,20 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
 
   // Every file here is public: anyone who can open the app can download it.
   // Next inlines next.config's env and NEXT_PUBLIC_* into client code and
-  // prerendered pages, server env copies included, and the server module
-  // holds what it inlines. Name each key whose value a file holds, however
-  // the file escapes it: next.config's env keys, and NEXT_PUBLIC_* names
-  // holding a .env value (as when next.config sets one from a secret, or .env
-  // builds one with it).
+  // prerendered pages, and writes in what compiler.define, compiler.defineServer
+  // and a webpack() DefinePlugin or EnvironmentPlugin define, server env
+  // copies included, and the server module holds what it inlines. Name each
+  // key whose value a file holds, however the file escapes it: next.config's
+  // env keys, each define, and NEXT_PUBLIC_* names holding a .env value (as
+  // when next.config sets one from a secret, or .env builds one with it).
   const isSecret = (v: string) => v.length >= 8;
   const secretValues = [...server.values()].flatMap((values) => [...values]);
   const publicEnv = Object.entries(process.env).filter((e): e is [string, string] => e[0].startsWith("NEXT_PUBLIC_") && !!e[1]);
   const exposed = new Map(publicEnv.filter(([, v]) => secretValues.some((s) => s === v || (isSecret(s) && v.includes(s)))));
   for (const [k, v] of configEnv) if (v) exposed.set(k, v);
+  const { values: defined, unread } = definedValues(ctx.config, projectDir);
+  for (const [k, v] of defined) exposed.set(k, v);
+  if (unread) warnings.push(`next.config's webpack() couldn't be read here (${unread}): a value a DefinePlugin or EnvironmentPlugin in it writes into client code isn't named if it is public.`);
   // Server env a page or route handler read at build time is in what Next
   // rendered then: prerendered pages, RSC payloads and route bodies, Pages
   // Router pages, metadata routes like sitemap.xml, 404.html; public/ ships
@@ -539,13 +630,14 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   // unless that file also holds a value named above that contains it. A
   // shorter one (PORT=3000, DEBUG=true) is in most files anyway. The scan
   // skips code, whose own text holds words like localhost and production:
-  // Next's compiled code in /_next/static/, where Next makes server env
-  // undefined, appOS's own /_appos/ files (the server module never inlines
-  // server env), and public/'s scripts, stylesheets, source maps and
-  // WebAssembly, which ship as written.
+  // Next's compiled code in /_next/static/, where the values named above put
+  // server env (one a loader or another plugin writes there isn't looked
+  // for), appOS's own /_appos/ files (the server module never inlines server
+  // env), and public/'s scripts, stylesheets, source maps and WebAssembly,
+  // which ship as written.
   const isCode = (path: string) =>
     path.startsWith("/_next/static/") || path.startsWith("/_appos/") || (fromPublic.has(path) && /\.(m?js|cjs|css|map|wasm)$/i.test(path));
-  const inlinedValues = [...publicEnv, ...configEnv].map(([, v]) => v);
+  const inlinedValues = [...publicEnv, ...configEnv, ...defined].map(([, v]) => v);
   const secrets = [...server].flatMap(([k, values]) => [...values].filter(isSecret).map((v) => [k, v] as const));
   const found = new Map([...exposed.keys()].map((k) => [k, [] as string[]]));
   const leaked = new Map<string, { page: string[]; route: string[]; public: string[] }>(secrets.map(([k]) => [k, { page: [], route: [], public: [] }]));
