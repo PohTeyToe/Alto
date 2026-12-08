@@ -1,8 +1,8 @@
 // A plain Next.js app (examples/next-hello), built with appOS's adapter and
 // packed, runs as an appOS app: its prerendered page hydrates, a client
-// component works, and its route handler runs in the app's origin, where
-// `streamText({ model: "openai/gpt-5" })` goes to the shell's AI service
-// (here the embedding page's fake one). docs/nextjs.md.
+// component works, a public/ file is served, and its route handler runs in
+// the app's origin, where `streamText({ model: "openai/gpt-5" })` goes to the
+// shell's AI service (here the embedding page's fake one). docs/nextjs.md.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -31,6 +31,9 @@ test("a Next.js app runs in appOS, its route handler's model call served by the 
   await page.goto(`/tests/e2e/embed/index.html?${params}`);
   const frame = page.frameLocator("iframe");
   await expect(frame.getByRole("heading", { name: "Next Hello" })).toBeVisible();
+  // public/ ships as is.
+  const app = page.frames().find((f) => f !== page.mainFrame())!;
+  expect(await app.evaluate(async () => (await fetch("/hello.txt")).text())).toBe("Hello from next-hello's public/ folder.\n");
   // Hydrated: the client component's state works.
   await frame.getByRole("button", { name: "Clicked 0 times" }).click();
   await expect(frame.getByRole("button", { name: "Clicked 1 times" })).toBeVisible();

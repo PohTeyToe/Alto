@@ -9,7 +9,7 @@
 // untouched. Design and limits: docs/nextjs.md.
 //
 // - Prerendered pages, their RSC payloads, static files and static metadata
-//   routes become bundle files.
+//   routes become bundle files, and so does public/, as is.
 // - Route handlers are bundled from source into /_appos/server.js, one
 //   `export default { fetch }` module (runtime.ts), declared as the
 //   manifest's appos.server. The appOS cloud runs it as the app's server Worker;
@@ -30,7 +30,7 @@
 // - Dynamic pages, server actions, middleware and image optimization have no
 //   server here: the build warns, and `next/image` is built unoptimized.
 import { build, type Loader, type Plugin } from "esbuild";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, extname, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -353,28 +353,52 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
     copyFileSync(from, target);
   };
 
+  const warnings: string[] = [];
+  // public/, as is: Next's outputs don't list it. At a URL Next also builds
+  // (public/sitemap.xml and app/sitemap.js), the public file wins, as in
+  // `next start`. A page's own file (/about/index.html, /404.html) wins
+  // over a public file at that path, and /_appos/ is appOS's.
+  const publicDir = join(projectDir, "public");
+  const publicFiles = existsSync(publicDir)
+    ? new Set(readdirSync(publicDir, { recursive: true, encoding: "utf8" }).filter((f) => statSync(join(publicDir, f)).isFile()).map((f) => "/" + f.split(sep).join("/")).sort())
+    : new Set<string>();
+
   // Static files and prerenders: what a CDN would serve.
   const served = new Set<string>();
+  /** Puts a file Next built, unless a public file has its URL. */
+  const putBuilt = (pathname: string, file: string) => {
+    const path = bundlePath(pathname, file);
+    if (path !== pathname || !publicFiles.has(path)) put(path, file);
+    served.add(pathname);
+    return path;
+  };
   for (const f of outputs.staticFiles) {
     if (!f.filePath || f.pathname === "/500") continue;
-    put(bundlePath(f.pathname, f.filePath), f.filePath);
-    served.add(f.pathname);
+    putBuilt(f.pathname, f.filePath);
   }
   /** The bundle paths of route handlers' prerendered bodies. */
   const routeBodies = new Set<string>();
   for (const p of outputs.prerenders) {
     const file = p.fallback?.filePath;
     if (!file || p.pathname.startsWith("/_global-error")) continue;
-    put(bundlePath(p.pathname, file), file);
-    if (outputs.appRoutes.some((r) => r.id === p.parentOutputId)) routeBodies.add(bundlePath(p.pathname, file));
-    served.add(p.pathname);
+    const path = putBuilt(p.pathname, file);
+    if (outputs.appRoutes.some((r) => r.id === p.parentOutputId)) routeBodies.add(path);
     if (p.parentOutputId) served.add(p.parentOutputId);
+  }
+  /** The bundle paths copied from public/. */
+  const fromPublic = new Set<string>();
+  for (const path of publicFiles) {
+    if (path.startsWith("/_appos/")) warnings.push(`public${path} is left out of the bundle: /_appos/ holds appOS's own files.`);
+    else if (existsSync(join(out, path))) warnings.push(`public${path} is left out of the bundle: a page Next built is served from that file.`);
+    else {
+      put(path, join(publicDir, path));
+      fromPublic.add(path);
+    }
   }
   const isServed = (o: Output) => served.has(o.pathname) || served.has(o.id);
 
   // Route handlers with no static answer run in the app's server module.
   const extensions = ctx.config.pageExtensions ?? ["tsx", "ts", "jsx", "js"];
-  const warnings: string[] = [];
   const routes: { pathname: string; file: string }[] = [];
   for (const r of outputs.appRoutes) {
     if (r.pathname.endsWith(".rsc") || isServed(r) || routes.some((x) => x.pathname === r.pathname)) continue;
@@ -500,7 +524,8 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   for (const [k, v] of configEnv) if (v) exposed.set(k, v);
   // Server env a page or route handler read at build time is in what Next
   // rendered then: prerendered pages, RSC payloads and route bodies, Pages
-  // Router pages, metadata routes like sitemap.xml, 404.html. Name each .env
+  // Router pages, metadata routes like sitemap.xml, 404.html; public/ ships
+  // as is. Name each .env
   // value of 8 characters or more such a file holds, unless that file also
   // holds a value named above that contains it. A shorter one (PORT=3000,
   // DEBUG=true) is in most files anyway. The scan skips Next's compiled code
@@ -509,7 +534,7 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   const inlinedValues = [...publicEnv, ...configEnv].map(([, v]) => v);
   const secrets = [...server].flatMap(([k, values]) => [...values].filter(isSecret).map((v) => [k, v] as const));
   const found = new Map([...exposed.keys()].map((k) => [k, [] as string[]]));
-  const leaked = new Map<string, { page: string[]; route: string[] }>(secrets.map(([k]) => [k, { page: [], route: [] }]));
+  const leaked = new Map<string, { page: string[]; route: string[]; public: string[] }>(secrets.map(([k]) => [k, { page: [], route: [], public: [] }]));
   const files = exposed.size || secrets.length ? readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()) : [];
   for (const file of files.map((e) => join(e.parentPath, e.name)).sort()) {
     const path = "/" + relative(out, file).split(sep).join("/");
@@ -522,7 +547,7 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
       if (holds(v)) found.get(k)!.push(path);
     }
     if (path.startsWith("/_next/static/") || path.startsWith("/_appos/")) continue;
-    const kind = routeBodies.has(path) ? "route" : "page";
+    const kind = fromPublic.has(path) ? "public" : routeBodies.has(path) ? "route" : "page";
     for (const [k, v] of secrets) {
       const paths = leaked.get(k)![kind];
       if (holds(v) && !inlinedValues.some((x) => x.includes(v) && holds(x)) && !paths.includes(path)) paths.push(path);
@@ -531,10 +556,11 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   for (const [k, paths] of found) if (!paths.length) found.delete(k);
   const more = (n: number) => `${n} more file${n === 1 ? "" : "s"}`;
   const where = (paths: string[]) => listed(paths.length > 3 ? [...paths.slice(0, 3), more(paths.length - 3)] : paths);
-  for (const [k, { page, route }] of leaked) {
+  for (const [k, { page, route, public: files }] of leaked) {
     const download = "which anyone who can open the app can download";
     if (page.length) warnings.push(`.env ${k}'s value is in ${where(page)}, ${download} (a page that reads it at build time was prerendered). Read it in a route handler instead.`);
     if (route.length) warnings.push(`.env ${k}'s value is in ${where(route)}, ${download} (a route handler that reads it at build time was prerendered). Remove its \`dynamic = "force-static"\` so the route runs at request time.`);
+    if (files.length) warnings.push(`.env ${k}'s value is in ${where(files)}, ${download} (the app's public/ folder ships as is). Take it out of public/ and read it in a route handler instead.`);
   }
   if (found.size) {
     const advice = "have a route handler read its .env name and build the value from it there, not in next.config.";
