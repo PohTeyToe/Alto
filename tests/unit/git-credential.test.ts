@@ -290,6 +290,7 @@ describe("the lock", () => {
     }
   });
 
+  // Its own timeout: three rounds of five gits at once take about 2.5 s on a quiet machine, over 5 s under load.
   it("a dead holder's lock: gits that all find it at once take it over once and spend the refresh token once", async () => {
     await signIn();
     for (let round = 0; round < 3; round++) {
@@ -306,7 +307,7 @@ describe("the lock", () => {
       expect(new Set(runs.map((r) => r.out.password)).size).toBe(1);
       expect(readdirSync(store()).filter((f) => f.endsWith(".lock") || f.endsWith(".stale"))).toEqual([]);
     }
-  });
+  }, 30_000);
 
   it("a refused refresh keeps the newer tokens another git got meanwhile, and asks nobody", async () => {
     await signIn();
