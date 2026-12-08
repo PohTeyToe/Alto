@@ -10,12 +10,15 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { SANDBOX_PORT } from "./helpers";
 
-const dir = mkdtempSync(join(tmpdir(), "appos-next-"));
-const wbn = join(dir, "next-hello.wbn");
+// Made in beforeAll, not when the file loads: Playwright loads it in the runner too, where no afterAll runs.
+let dir: string;
+let wbn: string;
 test.afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 test.beforeAll(() => {
   test.setTimeout(180_000);
+  dir = mkdtempSync(join(tmpdir(), "appos-next-"));
+  wbn = join(dir, "next-hello.wbn");
   execFileSync(process.execPath, ["scripts/appos.mjs", "pack", "examples/next-hello", "--out", wbn], {
     stdio: "pipe",
     env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" },

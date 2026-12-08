@@ -103,6 +103,8 @@ function specsMatchingFilters(testDir: string): RegExp[] | undefined {
     .map((file) => new RegExp(`^${file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`));
 }
 
+const WRANGLER_STOP = { signal: "SIGTERM", timeout: 10_000 } as const;
+
 export default defineConfig({
   testDir: "tests/cloud",
   testMatch: specsMatchingFilters("tests/cloud"),
@@ -122,6 +124,7 @@ export default defineConfig({
   // Playwright starts these one at a time, each once the one before answers.
   // Every build a test runs passes --bypass-lock: Vite 8.4 refuses to build a config while another build of it runs
   // in the project, and these builds (and the specs' app builds) each write their own folder, so they may.
+  // wrangler dev stops on SIGTERM, which lets it remove its miniflare-* folders from TMPDIR; the default SIGKILL left them.
   webServer: [
     {
       command: "node tests/cloud/mock-accounts.ts",
@@ -135,6 +138,7 @@ export default defineConfig({
       env,
       reuseExistingServer: true,
       timeout: 180_000,
+      gracefulShutdown: WRANGLER_STOP,
     },
     {
       // The sandbox's two builds (package.json sandbox:build), into this run's folder.
@@ -146,6 +150,7 @@ export default defineConfig({
       env: { ...env, VITE_APPOS_TEST_PARENTS: parents, VITE_APPOS_DEV_REMOTE_ORIGINS: dashboard },
       reuseExistingServer: true,
       timeout: 180_000,
+      gracefulShutdown: WRANGLER_STOP,
     },
   ],
 });

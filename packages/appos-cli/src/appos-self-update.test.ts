@@ -7,16 +7,18 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createPublicKey, generateKeyPairSync } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { RELEASE_DOMAIN, RELEASE_KEYS, fingerprint, releaseKeyOf, releaseMessage, sha256Of, signRelease, verifyRelease } from "./release.js";
 import { PACKAGE, autoUpdate, fromSite, installLine, newsLine, offerOf, onDisk, packageOf, selfUpdate, siteOf, type Cli } from "./self-update.js";
 import { CLI_DIR, installOf, updateCommand } from "./update.js";
 
-const temp = (name: string) => mkdtempSync(join(tmpdir(), `appos-self-update-${name}-`));
+const scratch = mkdtempSync(join(tmpdir(), "appos-self-update-"));
+after(() => rmSync(scratch, { recursive: true, force: true }));
+const temp = (name: string) => mkdtempSync(join(scratch, `${name}-`));
 const useConfig = (dir = temp("config")) => ((process.env.APPOS_CONFIG_DIR = dir), dir);
 const SITE = "https://appos.example";
 

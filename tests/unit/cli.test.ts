@@ -1,12 +1,12 @@
 import { execFile, spawn } from "node:child_process";
 import crypto from "node:crypto";
-import { mkdtempSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Bundle } from "wbn";
 import { checkIdentity, labelForId } from "../../src/lib/swbn/identity";
 import { parseSignedBundle, verifySignatures } from "../../src/lib/swbn/integrity";
@@ -30,6 +30,7 @@ beforeAll(() => {
   writeFileSync(join(dir, "app/index.html"), "<!doctype html><title>CLI</title>hi");
   writeFileSync(join(dir, "app/main.js"), "console.log(1)");
 });
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe("appos keygen / sign / origin", () => {
   it("keygen writes a 600 key and prints the did:key and a did.json", async () => {

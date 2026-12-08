@@ -3,11 +3,11 @@
 // reaching a page unchecked.
 import { execFile } from "node:child_process";
 import crypto from "node:crypto";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { didKeyFor, labelForId } from "../../src/lib/swbn/identity";
 import { parseSignedBundle, signBundle, type Signer } from "../../src/lib/swbn/integrity";
 import { packFiles } from "../../src/lib/pack";
@@ -28,6 +28,9 @@ import {
 } from "../../src/lib/swbn/range";
 import { sha256Sync } from "../../src/lib/swbn/sha256";
 import { verifyBundle, verifyRangeHead, VerifyError } from "../../src/lib/swbn/verify";
+
+const scratch = mkdtempSync(join(tmpdir(), "appos-range-"));
+afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 const BIG = 6 * CHUNK_SIZE + 12_345;
 const big = new Uint8Array(crypto.randomBytes(BIG));
@@ -106,7 +109,7 @@ describe("the signed file list", () => {
   });
 
   it("the CLI writes exactly the bytes signBundle writes", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "appos-range-"));
+    const dir = mkdtempSync(join(scratch, "t-"));
     writeFileSync(join(dir, "app.wbn"), packFiles(files()));
     writeFileSync(join(dir, "k.pem"), key.export({ format: "pem", type: "pkcs8" }));
     await promisify(execFile)(process.execPath, [resolve(import.meta.dirname, "../../scripts/appos.mjs"), "sign", "app.wbn", "--key", "k.pem"], {

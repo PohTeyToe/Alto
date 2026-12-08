@@ -4,12 +4,15 @@
 // the real server.
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+const scratch = mkdtempSync(join(tmpdir(), "appos-git-"));
+afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 const CLI = resolve(import.meta.dirname, "../../scripts/appos.mjs");
 const b64url = (b: Buffer) => b.toString("base64url");
@@ -91,7 +94,7 @@ beforeAll(async () => {
 });
 afterAll(() => server.close());
 beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), "appos-git-"));
+  home = mkdtempSync(join(scratch, "home-"));
 });
 
 const host = () => new URL(as.issuer).host;
@@ -505,7 +508,7 @@ describe("appos git-setup", () => {
 
   it("warns about a helper git runs after appOS's, such as a repository's own", async () => {
     const { setup, git } = machine();
-    const repo = mkdtempSync(join(tmpdir(), "appos-git-repo-"));
+    const repo = mkdtempSync(join(scratch, "repo-"));
     git(repo, "init", "-q");
     git(repo, "config", "credential.helper", "store");
     const got = setup(repo);

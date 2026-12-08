@@ -2,8 +2,10 @@
 // AI calls with its own service. The app is unchanged: it calls appos:ai as
 // it does inside appOS. The host page (tests/e2e/embed/) runs on the dev
 // dashboard's origin, an allowed sandbox parent.
-import { readFileSync } from "node:fs";
-import { expect, test, type Browser, type Page } from "@playwright/test";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { labelForId, labelForUrl } from "../../src/lib/swbn/identity";
 import { aiProbeWbn, signedAiProbe } from "./ai-probe";
 import { SANDBOX_PORT } from "./helpers";
@@ -193,16 +195,21 @@ test.describe("in real Chrome, when it's installed", () => {
   // of its own; and since a call on a browser the test didn't get from its
   // fixtures isn't named when the test times out, its page fails a call that
   // hangs by name.
-  let chrome: Browser | undefined;
+  // Its profile is a folder of the test's own, removed after Chrome closes: Playwright 1.64 leaves the one it makes in
+  // TMPDIR when Chrome isn't installed.
+  let profile: string;
+  let chrome: BrowserContext | undefined;
   let real: Page | undefined;
   test.beforeAll(async ({ playwright }) => {
     test.setTimeout(120_000);
-    chrome = await playwright.chromium.launch({ channel: "chrome", timeout: 90_000 }).catch(() => undefined);
-    real = await chrome?.newPage();
+    profile = mkdtempSync(join(tmpdir(), "appos-chrome-"));
+    chrome = await playwright.chromium.launchPersistentContext(profile, { channel: "chrome", timeout: 90_000 }).catch(() => undefined);
+    real = chrome?.pages()[0] ?? (await chrome?.newPage());
     real?.setDefaultTimeout(15_000);
   });
   test.afterAll(async () => {
     await chrome?.close();
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
   });
 
   test("Chrome's own trackpad pinch over the app zooms the app, not the host page", async ({ page: fallback, baseURL }) => {

@@ -30,12 +30,14 @@
 // committed itself that these rules ignore is left out too. Nothing says so: it isn't part of what the agent built.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const IGNORED = ["node_modules/", ".pnpm-store/", "dist/", "build/", ".next/", ".turbo/", ".cache/", ".venv/", "__pycache__/", "target/", "*.log", ".DS_Store"];
-const excludes = join(mkdtempSync(join(tmpdir(), "bakeoff-")), "ignore");
+const scratch = mkdtempSync(join(tmpdir(), "bakeoff-"));
+process.on("exit", () => rmSync(scratch, { recursive: true, force: true }));
+const excludes = join(scratch, "ignore");
 writeFileSync(excludes, `${IGNORED.join("\n")}\n`);
 
 const { final, traceDir = "/trace", ...limits } = JSON.parse(process.argv[1]);
