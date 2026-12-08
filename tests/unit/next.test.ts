@@ -364,7 +364,9 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
   // script, stylesheet and source map hold the words production and
   // localhost, as .env's APP_ENV and DB_HOST do, and robots.txt and
   // site.webmanifest, which name the site's URL and the app's name, as .env's
-  // SITE_URL and APP_NAME do.
+  // SITE_URL and APP_NAME do. /canonical renders SITE_URL, and /urls renders
+  // .env's URLs: an origin with a port, and URLs with a path, userinfo or a
+  // query.
   // next.config copies .env values into code through compiler.define (read
   // by the client component), compiler.defineServer (rendered by /defines),
   // and webpack()'s DefinePlugins, as JSON, as plain code and as a
@@ -402,6 +404,14 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     defineCode: "sq_MADEUP0003", // .env's SQ_SECRET; a DefinePlugin copies it as process.env.SQ_COPY, in plain code
     runtimeValue: "rt_MADEUP0004", // .env's RT_SECRET; a DefinePlugin runtimeValue copies it as process.env.RT_COPY
   };
+  /** .env's URLs, which /urls renders: a bare origin isn't looked for, and one with more is. */
+  const urls = {
+    SHOP_PORT_URL: "https://myshop.com:8080/",
+    SLACK_WEBHOOK_URL: "https://hooks.slack.com/services/T000MADEUP/B000MADEUP/madeup0005",
+    PG_URL: "postgres://u:p@h/db",
+    TOKEN_URL: "https://h/?token=x",
+    USER_URL: "https://user@h",
+  };
   const configEnv: Record<string, string> = {
     API_URL: "https://api.example.test",
     UNREAD: "unread-config-value",
@@ -418,7 +428,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
   const files: Record<string, string> = {
     ".env": `ROOT_SECRET=${values.root}\n`,
     "web/package.json": JSON.stringify({ private: true, type: "module" }),
-    "web/.env": `DB_PASSWORD=${values.dbPassword}\nCOLON_KEY: ${values.colon}\nDB_USER=${values.dbUser}\nAPI_TOKEN=sk-test-token-666-encrypted\nWEIRD_PASS=${values.weird}\nPUBLIC_SOURCE=${values.publicCopy}\nCONFIG_PUBLIC_SOURCE=${values.configPublic}\nPAGE_SECRET='${values.page}'\nPIN=${values.pin}\nEMBED_SECRET=${values.embed}\nNEXT_PUBLIC_MAPS_URL=https://maps.example.test/embed?key=$EMBED_SECRET\nSTATIC_SECRET=${values.static}\nAPP_ENV=production\nDB_HOST=localhost\nPAGES_SECRET=${values.pages}\nMETA_SECRET=${values.meta}\nNOT_FOUND_SECRET=${values.notFound}\nPUBLIC_FILE_SECRET=${values.publicFile}\nSITE_URL=https://example-shop.test\nAPP_NAME=Acme Storefront\nDEFINE_SECRET=${values.define}\nDEFINE_SERVER_SECRET=${values.defineServer}\nPLUGIN_SECRET=${values.definePlugin}\nENV_PLUGIN_SECRET=${values.environmentPlugin}\nSTRIPE_SECRET_KEY=${values.stripe}\nNEXT_PUBLIC_STRIPE_KEY=${values.stripe}\nENVJS_SECRET=${values.envJs}\nSQ_SECRET=${values.defineCode}\nRT_SECRET=${values.runtimeValue}\nNEXT_PUBLIC_FROM_SECRET=replaced-by-next-config\n`,
+    "web/.env": `DB_PASSWORD=${values.dbPassword}\nCOLON_KEY: ${values.colon}\nDB_USER=${values.dbUser}\nAPI_TOKEN=sk-test-token-666-encrypted\nWEIRD_PASS=${values.weird}\nPUBLIC_SOURCE=${values.publicCopy}\nCONFIG_PUBLIC_SOURCE=${values.configPublic}\nPAGE_SECRET='${values.page}'\nPIN=${values.pin}\nEMBED_SECRET=${values.embed}\nNEXT_PUBLIC_MAPS_URL=https://maps.example.test/embed?key=$EMBED_SECRET\nSTATIC_SECRET=${values.static}\nAPP_ENV=production\nDB_HOST=localhost\nPAGES_SECRET=${values.pages}\nMETA_SECRET=${values.meta}\nNOT_FOUND_SECRET=${values.notFound}\nPUBLIC_FILE_SECRET=${values.publicFile}\nSITE_URL=https://myshop.com\n${Object.entries(urls).map(([k, v]) => `${k}=${v}\n`).join("")}APP_NAME=Acme Storefront\nDEFINE_SECRET=${values.define}\nDEFINE_SERVER_SECRET=${values.defineServer}\nPLUGIN_SECRET=${values.definePlugin}\nENV_PLUGIN_SECRET=${values.environmentPlugin}\nSTRIPE_SECRET_KEY=${values.stripe}\nNEXT_PUBLIC_STRIPE_KEY=${values.stripe}\nENVJS_SECRET=${values.envJs}\nSQ_SECRET=${values.defineCode}\nRT_SECRET=${values.runtimeValue}\nNEXT_PUBLIC_FROM_SECRET=replaced-by-next-config\n`,
     "web/next.config.mjs": `import { resolve } from "node:path";
       process.loadEnvFile(resolve(import.meta.dirname, "../.env"));
       process.env.API_TOKEN = process.env.API_TOKEN.replace("encrypted", "decrypted");
@@ -458,7 +468,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     "web/app/sitemap.js": "export default function sitemap() { return [{ url: `https://example.test/${process.env.META_SECRET}` }]; }",
     "web/app/not-found.js": "export default function NotFound() { return <p>{process.env.NOT_FOUND_SECRET}</p>; }",
     "web/public/hello.txt": "Hello from public/\n",
-    "web/public/robots.txt": "User-agent: * (from public/)\nSitemap: https://example-shop.test/sitemap.xml\n",
+    "web/public/robots.txt": "User-agent: * (from public/)\nSitemap: https://myshop.com/sitemap.xml\n",
     "web/public/site.webmanifest": `{ "name": "Acme Storefront", "start_url": "/" }\n`,
     "web/public/vendor/lib.min.js": `/* made-up vendored library */ var mode = "production", host = "localhost";\n//# sourceMappingURL=lib.min.js.map\n`,
     "web/public/vendor/lib.min.js.map": `{ "version": 3, "sources": ["lib.js"], "sourcesContent": ["const mode = 'production'; const host = 'localhost';"], "mappings": "" }\n`,
@@ -474,6 +484,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     "web/public/_Appos/mine.js": "// public/_Appos\n",
     "web/public/config.json": `{ "key": "${values.publicFile}" }\n`,
     "web/public/env.js": `window.__ENV = { ENVJS_SECRET: "${values.envJs}" };\n`,
+    "web/app/urls/page.js": `export default function Urls() { return <ul>${Object.keys(urls).map((k) => `<li>{process.env.${k}}</li>`).join("")}</ul>; }`,
     "web/app/canonical/page.js": "export default function Canonical() { return <a href={`${process.env.SITE_URL}/canonical`}>Canonical</a>; }",
     "web/app/defines/page.js": "export default function Defines() { return <p>{process.env.DEFINE_SERVER_COPY}</p>; }",
     "web/app/dburl/page.js": "export default function DbUrl() { return <p>{process.env.DB_USER}</p>; }",
@@ -550,7 +561,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
 
   it("reads a .env line written `KEY: value` as Next does: server env, out of server.js", () => {
     expect(server).not.toContain(values.colon);
-    expect(named(/^server env (.+): route handlers read them at request time/)).toEqual(["DB_PASSWORD", "COLON_KEY", "DB_USER", "API_TOKEN", "WEIRD_PASS", "PUBLIC_SOURCE", "CONFIG_PUBLIC_SOURCE", "PAGE_SECRET", "PIN", "EMBED_SECRET", "STATIC_SECRET", "APP_ENV", "DB_HOST", "PAGES_SECRET", "META_SECRET", "NOT_FOUND_SECRET", "PUBLIC_FILE_SECRET", "SITE_URL", "APP_NAME", "DEFINE_SECRET", "DEFINE_SERVER_SECRET", "PLUGIN_SECRET", "ENV_PLUGIN_SECRET", "STRIPE_SECRET_KEY", "ENVJS_SECRET", "SQ_SECRET", "RT_SECRET"]);
+    expect(named(/^server env (.+): route handlers read them at request time/)).toEqual(["DB_PASSWORD", "COLON_KEY", "DB_USER", "API_TOKEN", "WEIRD_PASS", "PUBLIC_SOURCE", "CONFIG_PUBLIC_SOURCE", "PAGE_SECRET", "PIN", "EMBED_SECRET", "STATIC_SECRET", "APP_ENV", "DB_HOST", "PAGES_SECRET", "META_SECRET", "NOT_FOUND_SECRET", "PUBLIC_FILE_SECRET", "SITE_URL", ...Object.keys(urls), "APP_NAME", "DEFINE_SECRET", "DEFINE_SERVER_SECRET", "PLUGIN_SECRET", "ENV_PLUGIN_SECRET", "STRIPE_SECRET_KEY", "ENVJS_SECRET", "SQ_SECRET", "RT_SECRET"]);
     expect(get()).toMatchObject({ colon: null });
   });
 
@@ -712,12 +723,22 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     expect(prerenderedEnv()).toMatchObject({
       PUBLIC_FILE_SECRET: [publicFile("PUBLIC_FILE_SECRET", "/config.json")],
       ENVJS_SECRET: [publicFile("ENVJS_SECRET", "/env.js")],
-      // /canonical renders SITE_URL too: an ordinary value with a symbol, named with the same "if it is secret" advice.
-      SITE_URL: [expect.stringMatching(/^\.env SITE_URL's value is in \/canonical\.rsc, .+, which anyone who can open the app can download \(a page rendered it at build time\)\. If it is secret, take it out of the page\.$/), publicFile("SITE_URL", "/robots.txt")],
     });
     // site.webmanifest holds APP_NAME's value, letters and a space only: it isn't looked for.
     expect(readFileSync(join(root, "web/.next/appos/site.webmanifest"), "utf8")).toContain("Acme Storefront");
     expect(prerenderedEnv().APP_NAME).toBeUndefined();
+  });
+
+  it("names a URL with a path, userinfo or a query that a page renders, and not a bare origin, with or without a port", () => {
+    const bundled = (path: string) => readFileSync(join(root, "web/.next/appos", path), "utf8");
+    expect(bundled("canonical/index.html")).toContain("https://myshop.com/canonical");
+    expect(bundled("robots.txt")).toContain("https://myshop.com/");
+    for (const value of Object.values(urls)) expect(bundled("urls/index.html")).toContain(value);
+    for (const key of ["SITE_URL", "SHOP_PORT_URL"]) expect(prerenderedEnv()[key]).toBeUndefined();
+    for (const key of ["SLACK_WEBHOOK_URL", "PG_URL", "TOKEN_URL", "USER_URL"]) {
+      expect(prerenderedEnv()[key]).toEqual([expect.stringMatching(new RegExp(`^\\.env ${key}'s value is in \\/urls[./]`))]);
+      expect(prerenderedEnv()[key]?.[0]).toMatch(page);
+    }
   });
 
   it("names a force-static route handler's prerendered body as a route", () => {
@@ -744,7 +765,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
   it("names no common .env value that code holds, Next's, the server module's or a vendored script's in public/", () => {
     for (const file of ["lib.min.js", "lib.min.js.map", "lib.css"]) expect(readFileSync(join(root, "web/.next/appos/vendor", file), "utf8")).toMatch(/production.+localhost/);
     // /defines renders compiler.defineServer's copy of DEFINE_SERVER_SECRET, which is named as public too.
-    expect(Object.keys(prerenderedEnv()).sort()).toEqual(["DB_USER", "DEFINE_SERVER_SECRET", "ENVJS_SECRET", "META_SECRET", "NOT_FOUND_SECRET", "PAGES_SECRET", "PAGE_SECRET", "PUBLIC_FILE_SECRET", "SITE_URL", "STATIC_SECRET", "STRIPE_SECRET_KEY"]);
+    expect(Object.keys(prerenderedEnv()).sort()).toEqual(["DB_USER", "DEFINE_SERVER_SECRET", "ENVJS_SECRET", "META_SECRET", "NOT_FOUND_SECRET", "PAGES_SECRET", "PAGE_SECRET", "PG_URL", "PUBLIC_FILE_SECRET", "SLACK_WEBHOOK_URL", "STATIC_SECRET", "STRIPE_SECRET_KEY", "TOKEN_URL", "USER_URL"]);
     expect(warnings.join("\n")).not.toMatch(/\/vendor\//);
   });
 });

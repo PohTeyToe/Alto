@@ -30,7 +30,7 @@
 //   name holding a .env value, whose value is in one, with the files, and each
 //   .env name whose value a bundle file but code holds. A .env value is looked
 //   for when it could be a secret: 8 characters or more, with a digit or a
-//   symbol.
+//   symbol, and not a bare URL origin.
 // - Dynamic pages, server actions, middleware and image optimization have no
 //   server here: the build warns, and `next/image` is built unoptimized.
 import { build, type Loader, type Plugin } from "esbuild";
@@ -639,10 +639,13 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   // copies included, and the server module holds what it inlines.
   //
   // A .env value is looked for when it could be a secret: 8 characters or
-  // more, with a digit or a symbol. A shorter one (PORT=3000, DEBUG=true) and
-  // one of letters and spaces only (production, localhost, the app's name, a
-  // passphrase of words) aren't: plain words are in pages and scripts anyway.
-  const looksSecret = (v: string) => v.length >= 8 && /[^\p{L}\p{M}\s]/u.test(v);
+  // more, with a digit or a symbol. A shorter one (PORT=3000, DEBUG=true), one
+  // of letters and spaces only (production, localhost, the app's name, a
+  // passphrase of words) and a bare URL origin, scheme://host[:port] with at
+  // most a trailing / (a site's URL in its canonical link), aren't: they hold
+  // no credential. A URL with userinfo, a path, a query or a fragment is.
+  const isOrigin = (v: string) => /^[a-z][a-z\d+.-]*:\/\/[^/?#@:\s]+(:\d+)?\/?$/i.test(v);
+  const looksSecret = (v: string) => v.length >= 8 && /[^\p{L}\p{M}\s]/u.test(v) && !isOrigin(v);
   const secrets = [...server].flatMap(([k, values]) => [...values].filter(looksSecret).map((v) => [k, v] as const));
   /** The .env values `text` holds, however it escapes them. */
   const secretsIn = (text: string) => {
