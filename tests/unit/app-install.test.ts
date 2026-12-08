@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 // appos.install(bundle) (src/lib/app-install.ts): what appOS's prompt says about a bundle an app hands it, read before
 // anything installs; only signed bundles; nothing installs until the person says so. A bundle of an installed app is an
-// update, and only a newer release is one. The apps are installed for real, on fake-indexeddb.
+// update, and only a newer release is one; for one that isn't, the asking app hears what a no gives. The apps are installed for real, on fake-indexeddb.
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { installBundle, listApps, resetMigration } from "../../src/lib/apps";
 import { MAX_INSTALL_BYTES, answerInstallPrompt, currentInstallPrompt, describeBundle, requestInstall } from "../../src/lib/app-install";
+import { type CloudError } from "../../src/lib/cloud";
 import { resetDb } from "../../src/lib/db";
 import { packFiles } from "../../src/lib/pack";
 import { signBundle, webCryptoSigner } from "../../src/lib/swbn/integrity";
@@ -35,6 +36,20 @@ async function ask(bytes: ArrayBuffer, yes: boolean) {
   const prompt = currentInstallPrompt()!;
   answerInstallPrompt(prompt.id, yes);
   return { prompt, done };
+}
+
+/** requestInstall as far as appOS's prompt, left unanswered; settled() says whether the asking app has heard yet. */
+async function shown(bytes: ArrayBuffer) {
+  let settled = false;
+  const done = requestInstall(asker, bytes);
+  done.then(
+    () => (settled = true),
+    () => (settled = true),
+  );
+  await expect.poll(() => currentInstallPrompt()).toBeDefined();
+  // Let anything already queued run: nothing may answer before the person does.
+  await new Promise((r) => setTimeout(r, 20));
+  return { prompt: currentInstallPrompt()!, done, settled: () => settled };
 }
 
 beforeEach(() => {
@@ -68,21 +83,11 @@ describe("appos.install", () => {
     expect(currentInstallPrompt()).toBeUndefined();
   });
 
-  it("offers a newer release of an installed app as an update, and refuses the same release or an older one", async () => {
-    const first = await ask(await build(4), true);
-    const { id } = await first.done;
-
-    for (const n of [4, 3]) {
-      await expect(requestInstall(asker, await build(n))).rejects.toMatchObject({
-        code: "not-newer",
-        message: `This is Tic-tac-toe 1.${n} (${n}), not newer than 1.4 (4), which is installed.`,
-      });
-      expect(currentInstallPrompt()).toBeUndefined();
-    }
-
+  it("offers a newer release of an installed app as an update", async () => {
+    const { id } = await (await ask(await build(4), true)).done;
     const declined = await ask(await build(5), false);
-    expect(declined.prompt.installed).toEqual({ name: "Tic-tac-toe", from: "1.4 (4)", to: "1.5 (5)", same: false });
-    await expect(declined.done).rejects.toMatchObject({ code: "declined", message: "Tic-tac-toe wasn't updated." });
+    expect(declined.prompt.installed).toEqual({ name: "Tic-tac-toe", from: "1.4 (4)", to: "1.5 (5)", kind: "update" });
+    await expect(declined.done).rejects.toMatchObject({ code: "declined", message: "Tic-tac-toe wasn't installed." });
     expect((await listApps()).map((a) => a.build)).toEqual([4]);
 
     const updated = await ask(await build(5), true);
@@ -90,11 +95,33 @@ describe("appos.install", () => {
     expect((await listApps()).map((a) => [a.id, a.build])).toEqual([[id, 5]]);
   });
 
+  // The asking app may hold another app's signed builds: what it hears must not say whether that app is installed, or
+  // on which release.
+  it("tells the person when a release isn't newer, and the asking app hears only what a no gives, once they close it", async () => {
+    await (await ask(await build(4), true)).done;
+    const heard: unknown[] = [];
+    for (const [n, kind] of [[3, "current"], [4, "current"], [5, "update"]] as const) {
+      const pending = await shown(await build(n));
+      expect(pending.prompt.installed).toMatchObject({ kind, from: "1.4 (4)", to: `1.${n} (${n})` });
+      // Nothing comes back before the person answers, whatever the release.
+      expect(pending.settled()).toBe(false);
+      answerInstallPrompt(pending.prompt.id, false);
+      const error = (await pending.done.catch((e: unknown) => e)) as CloudError;
+      heard.push({ code: error.code, message: error.message, details: error.details });
+    }
+    expect(heard).toEqual(Array(3).fill({ code: "declined", message: "Tic-tac-toe wasn't installed.", details: {} }));
+    // Even a yes on the notice installs nothing.
+    const yes = await shown(await build(3));
+    answerInstallPrompt(yes.prompt.id, true);
+    await expect(yes.done).rejects.toMatchObject({ code: "declined", message: "Tic-tac-toe wasn't installed." });
+    expect((await listApps()).map((a) => a.build)).toEqual([4]);
+  });
+
   it("only opens an installed app when handed the very bundle it runs (Play pressed again)", async () => {
     const bytes = await build(4);
     const { id, hash } = await (await ask(bytes, true)).done;
     const again = await ask(bytes, true);
-    expect(again.prompt.installed).toEqual({ name: "Tic-tac-toe", from: "1.4 (4)", to: "1.4 (4)", same: true });
+    expect(again.prompt.installed).toEqual({ name: "Tic-tac-toe", from: "1.4 (4)", to: "1.4 (4)", kind: "open" });
     expect(await again.done).toMatchObject({ id, hash });
   });
 });

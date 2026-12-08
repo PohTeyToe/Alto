@@ -7,7 +7,9 @@
 // backend. Only signed bundles: the identity is the publisher's, never one this device makes for it. A bundle whose DID
 // is installed already updates that app, as a drop does, which only its publisher's key can sign; unlike a drop, where
 // the person chose the file, it must be newer than the installed release, and the prompt says it is an update. The very
-// bundle installed (Play pressed again) only opens the app.
+// bundle installed (Play pressed again) only opens the app. One that isn't newer installs nothing: appOS tells the
+// person, and the asking app hears "declined" once they close that, as after a no, so it can't learn from the answer
+// or its timing whether an app is installed or on which release.
 import { installBundle, listApps, sha256Hex, type AppSummary, type InstalledApp } from "./apps";
 import { readBundleMeta } from "./bundle-meta";
 import { CloudError } from "./cloud";
@@ -29,10 +31,11 @@ export interface InstallPrompt {
   did: string;
   network: "none" | "some";
   /**
-   * When the DID is installed already: the installed app's name, its release and this bundle's, newer; or `same`, the
-   * very bundle installed, which only opens it.
+   * When the DID is installed already: the installed app's name, its release and this bundle's. "update": this one is
+   * newer; "open": the very bundle installed, which only opens it; "current": not newer, so there is nothing to install,
+   * and closing the notice is a no.
    */
-  installed?: { name: string; from: string; to: string; same: boolean };
+  installed?: { name: string; from: string; to: string; kind: "update" | "open" | "current" };
   answer: (install: boolean) => void;
 }
 
@@ -57,9 +60,8 @@ export function answerInstallPrompt(id: number, install: boolean) {
 }
 
 /**
- * What a bundle says it is, read before anything is installed. Throws CloudError for anything that isn't a signed
- * bundle, and with "not-newer" for a release of an installed app that isn't newer than the one installed (unless it is
- * the very bundle installed).
+ * What a bundle says it is, and what it would do to the app installed with its DID, read before anything is installed.
+ * Throws CloudError for anything that isn't a signed bundle.
  */
 export async function describeBundle(bytes: unknown): Promise<Omit<InstallPrompt, "id" | "appName" | "icon" | "appKey" | "answer">> {
   if (!(bytes instanceof ArrayBuffer)) throw new CloudError("bad-request", "install(bundle) takes the bundle's bytes (an ArrayBuffer).");
@@ -78,16 +80,14 @@ export async function describeBundle(bytes: unknown): Promise<Omit<InstallPrompt
   const network = manifest.network === undefined || manifest.network === "none" ? "none" : "some";
   const installed = (await listApps()).find((a) => a.bundleId === did);
   if (!installed) return { name, did, network };
-  const same = installed.hash === (await sha256Hex(bytes));
-  if (!same && compareReleases(manifest, installed) <= 0) {
-    throw new CloudError("not-newer", `This is ${installed.name} ${releaseLabel(manifest)}, not newer than ${releaseLabel(installed)}, which is installed.`);
-  }
-  return { name, did, network, installed: { name: installed.name, from: releaseLabel(installed), to: releaseLabel(manifest), same } };
+  const kind = installed.hash === (await sha256Hex(bytes)) ? "open" : compareReleases(manifest, installed) > 0 ? "update" : "current";
+  return { name, did, network, installed: { name: installed.name, from: releaseLabel(installed), to: releaseLabel(manifest), kind } };
 }
 
 /**
  * appos.install(bundle) from `asker`'s frame: appOS's prompt, then the install (or the update of the app installed with
- * that DID). Resolves with the app installed, or rejects with "declined" or describeBundle's errors.
+ * that DID). Resolves with the app installed, or rejects with describeBundle's errors, or with "declined" once the
+ * person says no or closes the notice that there is nothing newer to install: the same answer either way.
  */
 export async function requestInstall(asker: Pick<InstalledApp, "name" | "icon" | "key">, bytes: unknown): Promise<AppSummary> {
   const what = await describeBundle(bytes);
@@ -95,7 +95,7 @@ export async function requestInstall(asker: Pick<InstalledApp, "name" | "icon" |
     queue.push({ id: ++seq, appName: asker.name, icon: asker.icon, appKey: asker.key, ...what, answer: resolve });
     listeners.forEach((fn) => fn());
   });
-  if (!install) throw new CloudError("declined", `${what.installed?.name ?? what.name} wasn't ${what.installed?.same ? "opened" : what.installed ? "updated" : "installed"}.`);
-  const same = what.installed?.same && (await listApps()).find((a) => a.bundleId === what.did);
+  if (!install || what.installed?.kind === "current") throw new CloudError("declined", `${what.name} wasn't installed.`);
+  const same = what.installed?.kind === "open" && (await listApps()).find((a) => a.bundleId === what.did);
   return same || installBundle(bytes as ArrayBuffer, { kind: "file", value: `${what.name}.swbn` });
 }

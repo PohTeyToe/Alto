@@ -1659,7 +1659,8 @@ export const appos = {
    * Hands appOS a signed app bundle (.swbn bytes) to install: appOS asks the person in its own prompt, then installs
    * the app and opens it in a tab. Rejects with code "declined" when they say no. The app it installs is like any
    * other: its own sandbox, its own data, and its manifest's appos.network. A bundle of an installed app updates it, and
-   * only with a newer release: it rejects with code "not-newer" otherwise (the very bundle installed only opens it).
+   * only with a newer release; the very bundle installed only opens it. For one that isn't newer, appOS tells the
+   * person, and it rejects with "declined" once they close that, as after a no.
    */
   async install(bundle: ArrayBuffer): Promise<{ name: string; did: string }> {
     return (await ask<{ app: { name: string; did: string } }>("appos:install", { bundle }, 600_000, [bundle])).app;

@@ -196,9 +196,10 @@ function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
 }
 
 /**
- * "Install <name> from <app>?", or when that app is installed "Update <name> to <release>, from <app>?" (or "Open <name>
- * from <app>?" for the very bundle installed): an app hands appOS a bundle (appos.install); appOS asks, never the app.
- * Escape or Cancel: nothing is installed.
+ * "Install <name> from <app>?", or when that app is installed "Update <name> to <release>, from <app>?", "Open <name>
+ * from <app>?" for the very bundle installed, or "<name> is already on <release> or newer" for one that isn't newer: an
+ * app hands appOS a bundle (appos.install); appOS asks, never the app. Escape, Cancel or OK on that notice: nothing is
+ * installed.
  */
 function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
   const { installed } = prompt;
@@ -217,15 +218,19 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
       <div className="app-info-head">
         <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />
         <h2 id="install-title">
-          {installed?.same
-            ? `Open ${installed.name} from ${prompt.appName}?`
-            : installed
-              ? `Update ${installed.name} to ${installed.to}, from ${prompt.appName}?`
-              : `Install ${prompt.name} from ${prompt.appName}?`}
+          {installed?.kind === "current"
+            ? `${installed.name} is already on ${installed.to} or newer`
+            : installed?.kind === "open"
+              ? `Open ${installed.name} from ${prompt.appName}?`
+              : installed
+                ? `Update ${installed.name} to ${installed.to}, from ${prompt.appName}?`
+                : `Install ${prompt.name} from ${prompt.appName}?`}
         </h2>
       </div>
       <p className="notice">
-        {installed?.same ? (
+        {installed?.kind === "current" ? (
+          `${prompt.appName} offered ${installed.name} ${installed.to}; ${installed.from} is installed, so nothing changes.`
+        ) : installed?.kind === "open" ? (
           `${installed.name} ${installed.from} is installed already, from this same bundle; nothing changes.`
         ) : (
           <>
@@ -237,12 +242,20 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
         )}
       </p>
       <div className="app-info-actions permission-actions">
-        <button type="button" className="ghost" onClick={() => answer(false)}>
-          Cancel
-        </button>
-        <button type="button" autoFocus onClick={() => answer(true)}>
-          {installed?.same ? "Open" : installed ? "Update and open" : "Install and open"}
-        </button>
+        {installed?.kind === "current" ? (
+          <button type="button" autoFocus onClick={() => answer(false)}>
+            OK
+          </button>
+        ) : (
+          <>
+            <button type="button" className="ghost" onClick={() => answer(false)}>
+              Cancel
+            </button>
+            <button type="button" autoFocus onClick={() => answer(true)}>
+              {installed?.kind === "open" ? "Open" : installed ? "Update and open" : "Install and open"}
+            </button>
+          </>
+        )}
       </div>
     </dialog>
   );
