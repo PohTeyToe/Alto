@@ -3,7 +3,7 @@
 // anything installs; only signed bundles; nothing installs until the person says so. A bundle of an installed app is an
 // update, and only a newer release is one; for one that isn't, the asking app hears what a no gives. The apps are installed for real, on fake-indexeddb.
 import "fake-indexeddb/auto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { installBundle, listApps, resetMigration } from "../../src/lib/apps";
 import { MAX_INSTALL_BYTES, answerInstallPrompt, currentInstallPrompt, describeBundle, requestInstall } from "../../src/lib/app-install";
 import { type CloudError } from "../../src/lib/cloud";
@@ -115,6 +115,24 @@ describe("appos.install", () => {
     answerInstallPrompt(yes.prompt.id, true);
     await expect(yes.done).rejects.toMatchObject({ code: "declined", message: "Tic-tac-toe wasn't installed." });
     expect((await listApps()).map((a) => a.build)).toEqual([4]);
+  });
+
+  // The asking frame sees the prompt open, so the work before it is the same whether the app is installed or not.
+  it("hashes the bundle before reading the installed apps, whether or not its app is installed", async () => {
+    for (const installed of [false, true]) {
+      if (installed) await (await ask(await build(4), true)).done;
+      const bytes = await build(5);
+      // The hash (sha256Hex's digest) and the read of the installed apps (listApps' IndexedDB transaction).
+      const digest = vi.spyOn(crypto.subtle, "digest");
+      const read = vi.spyOn(IDBDatabase.prototype, "transaction");
+      const what = await describeBundle(bytes);
+      expect(what.installed?.kind).toBe(installed ? "update" : undefined);
+      expect(digest.mock.calls).toEqual([["SHA-256", bytes]]);
+      expect(read).toHaveBeenCalled();
+      expect(digest.mock.invocationCallOrder[0]).toBeLessThan(read.mock.invocationCallOrder[0]);
+      digest.mockRestore();
+      read.mockRestore();
+    }
   });
 
   it("only opens an installed app when handed the very bundle it runs (Play pressed again)", async () => {

@@ -78,9 +78,12 @@ export async function describeBundle(bytes: unknown): Promise<Omit<InstallPrompt
     throw new CloudError("bad-bundle", `Not an app bundle: ${e instanceof Error ? e.message : String(e)}`);
   }
   const network = manifest.network === undefined || manifest.network === "none" ? "none" : "some";
+  // Every bundle is hashed, before the installed apps are read: the asking frame sees the prompt open (its window
+  // blurs), and a hash run only for an installed app (up to 32 MB, which it picks) would time as one.
+  const hash = await sha256Hex(bytes);
   const installed = (await listApps()).find((a) => a.bundleId === did);
   if (!installed) return { name, did, network };
-  const kind = installed.hash === (await sha256Hex(bytes)) ? "open" : compareReleases(manifest, installed) > 0 ? "update" : "current";
+  const kind = installed.hash === hash ? "open" : compareReleases(manifest, installed) > 0 ? "update" : "current";
   return { name, did, network, installed: { name: installed.name, from: releaseLabel(installed), to: releaseLabel(manifest), kind } };
 }
 
