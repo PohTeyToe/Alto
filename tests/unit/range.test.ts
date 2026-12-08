@@ -11,6 +11,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { didKeyFor, labelForId } from "../../src/lib/swbn/identity";
 import { parseSignedBundle, signBundle, type Signer } from "../../src/lib/swbn/integrity";
 import { packFiles } from "../../src/lib/pack";
+import { bundleCli } from "../../scripts/cli-bundle.ts";
 import {
   CHUNK_SIZE,
   CHUNKS_PREFIX,
@@ -108,15 +109,24 @@ describe("the signed file list", () => {
     expect(head.block.length).toBeLessThan(2048);
   });
 
-  it("the CLI writes exactly the bytes signBundle writes", async () => {
-    const dir = mkdtempSync(join(scratch, "t-"));
-    writeFileSync(join(dir, "app.wbn"), packFiles(files()));
-    writeFileSync(join(dir, "k.pem"), key.export({ format: "pem", type: "pkcs8" }));
-    await promisify(execFile)(process.execPath, [resolve(import.meta.dirname, "../../scripts/appos.mjs"), "sign", "app.wbn", "--key", "k.pem"], {
-      cwd: dir,
-      env: { ...process.env, INIT_CWD: dir },
-    });
-    expect(Buffer.from(readFileSync(join(dir, "app.swbn"))).equals(Buffer.from(await signed()))).toBe(true);
+  // The CLI signs with signBundle itself (scripts/appos.mjs imports it), from source in a checkout, and as the one file
+  // other machines get (scripts/cli-bundle.mjs), run here outside the repo with nothing to resolve from.
+  it("a bundle the CLI signs loads by range, from source and from the one-file CLI", async () => {
+    const bundled = join(mkdtempSync(join(scratch, "cli-")), "appos.mjs");
+    writeFileSync(bundled, await bundleCli());
+    for (const cli of [resolve(import.meta.dirname, "../../scripts/appos.mjs"), bundled]) {
+      const dir = mkdtempSync(join(scratch, "t-"));
+      writeFileSync(join(dir, "app.wbn"), packFiles(files()));
+      writeFileSync(join(dir, "k.pem"), key.export({ format: "pem", type: "pkcs8" }));
+      await promisify(execFile)(process.execPath, [cli, "sign", "app.wbn", "--key", "k.pem"], { cwd: dir, env: { ...process.env, INIT_CWD: dir, NODE_PATH: "" } });
+      const { head, bundle } = await open(new Uint8Array(readFileSync(join(dir, "app.swbn"))));
+      expect(await verifyHead(head)).toHaveLength(1);
+      expect(head.list.build).toBe(7);
+      expect(new TextDecoder().decode(await body(bundle.respond(bundle.find("/app.js", false)!, null)))).toBe("console.log('app')");
+      const video = bundle.find("/media/video.mp4", false)!;
+      expect(video.table).toBeDefined();
+      expect(Buffer.from(await body(bundle.respond(video, null))).equals(Buffer.from(big))).toBe(true);
+    }
   });
 
   it("refuses a stale chunk table at sign time", async () => {

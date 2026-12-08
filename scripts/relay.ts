@@ -24,6 +24,7 @@ import { join } from "node:path";
 import type { Plugin } from "vite";
 import { packFiles } from "../src/lib/pack.ts";
 import { DOCUMENT_TOOL_DEFS, TOOL_DEFS } from "../src/lib/tool-defs.ts";
+import { bundleCli } from "./cli-bundle.ts";
 import { createDocuments, DocError, type Documents } from "./documents.ts";
 
 const MAX_UPLOAD = 64 * 1024 * 1024;
@@ -96,11 +97,12 @@ function readBody(req: IncomingMessage): Promise<Buffer> {
 export function createRelay(
   token: string,
   {
-    cliPath,
+    cli,
     documents = createDocuments(),
     openDocuments = false,
   }: {
-    cliPath?: string;
+    /** The CLI it serves at /__appos/cli.mjs (bundleCli). */
+    cli?: () => Promise<string>;
     documents?: Documents;
     /** APPOS_DOCUMENTS_NO_AUTH=1: /__appos/api/documents without the token. */
     openDocuments?: boolean;
@@ -315,9 +317,10 @@ export function createRelay(
     if (!p.startsWith("/__appos/")) return next();
 
     try {
-      if (p === "/__appos/cli.mjs" && req.method === "GET" && cliPath) {
+      if (p === "/__appos/cli.mjs" && req.method === "GET" && cli) {
+        const text = await cli();
         res.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
-        res.end(readFileSync(cliPath));
+        res.end(text);
         return;
       }
 
@@ -422,7 +425,7 @@ export function apposRelay(): Plugin {
       const root = server.config.root;
       const token = loadToken(join(root, ".appos-token"));
       const relay = createRelay(token, {
-        cliPath: join(import.meta.dirname, "appos.mjs"),
+        cli: bundleCli,
         documents: createDocuments({
           ...(process.env.APPOS_DOCUMENTS_FILE ? { file: process.env.APPOS_DOCUMENTS_FILE } : {}),
           ...(process.env.APPOS_CLOUD_URL ? { cloud: process.env.APPOS_CLOUD_URL } : {}),

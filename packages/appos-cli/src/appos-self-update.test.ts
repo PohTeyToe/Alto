@@ -227,8 +227,9 @@ test("the site's files: scripts/site.mjs packs the CLI and writes its release, s
   delete env.APPOS_CLI_RELEASE_KEY;
   execFileSync(process.execPath, [script, bare], { env, stdio: ["ignore", "ignore", "inherit"] });
   assert.equal((JSON.parse(readFileSync(join(bare, "appos-cli.json"), "utf8")) as { signature?: string }).signature, undefined);
-  // The plugin goes in the package, as Claude Code installs it from there (setup.ts), and no Board-repo script does.
+  // The plugin goes in the package, as Claude Code installs it from there (setup.ts), and no Board-repo script does; the
+  // developer commands' script goes in as one file (src/dev-tool.ts).
   const files = execFileSync("tar", ["-tzf", join(out, "appos-cli.tgz")], { encoding: "utf8" }).split("\n");
-  for (const file of ["package/bin/appos.js", "package/dist/appos.js", "package/.claude-plugin/marketplace.json", "package/plugin/hooks/hooks.json", "package/plugin/monitors/monitors.json"]) assert.ok(files.includes(file), file);
+  for (const file of ["package/bin/appos.js", "package/dist/appos.js", "package/dev-tool/appos.mjs", "package/.claude-plugin/marketplace.json", "package/plugin/hooks/hooks.json", "package/plugin/monitors/monitors.json"]) assert.ok(files.includes(file), file);
   assert.ok(!files.some((f) => f.startsWith("package/scripts/") || f.endsWith(".test.js")), "no scripts or tests");
 });

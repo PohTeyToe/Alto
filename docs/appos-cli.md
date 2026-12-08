@@ -187,8 +187,8 @@ Each step ships on its own.
 9. `@agentbase/board` is deprecated. The Board keeps serving `/cli.tgz` for named agents only.
 10. Done (AUI-718): this repo's developer commands (`scripts/appos.mjs`: `push`, `dev`, `publish`, `git-setup` and the
     rest) run through appos-cli, so one `appos` does both (src/dev-tool.ts): inside an appOS checkout it runs that
-    checkout's script, elsewhere the copy the package ships (`dev-tool/appos.mjs`, packed from the same file). The
-    zero-dependency script stays at `/__appos/cli.mjs` for machines without the install. A machine that linked
+    checkout's script, elsewhere the copy the package ships (`dev-tool/appos.mjs`, the same script built into one file
+    with no dependencies, scripts/cli-bundle.ts). That file stays at `/__appos/cli.mjs` for machines without the install. A machine that linked
     `appos` to a checkout's script points it at the installed appos-cli instead.
 
 ## 11. An app's own CLI

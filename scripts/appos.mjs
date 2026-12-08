@@ -1,6 +1,8 @@
 #!/usr/bin/env node
-// appos: sign apps and send them to a running appOS. Zero dependencies
-// (Node 20+), so it also runs on machines without this repo:
+// appos: sign apps and send them to a running appOS. In a checkout it runs
+// from source, with the app's own signing code (src/lib/swbn). Machines
+// without this repo get it as one file with that code built in and no
+// dependencies (Node 20+; scripts/cli-bundle.ts):
 //   curl -fsSL "$APPOS_URL/__appos/cli.mjs" -o appos.mjs && node appos.mjs push .
 //
 //   appos push <dir|file.wbn|file.swbn> [--name <slot>] [--key <keyfile>] [--did <did>]
@@ -41,6 +43,7 @@ import { ReadStream, isatty } from "node:tty";
 import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { isSigned, isWebBundle, parseSignedBundle, signBundle as signSwbn } from "../src/lib/swbn/integrity.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** This CLI's version (appOS's own, as in package.json). */
@@ -221,196 +224,9 @@ function slotFor(dir, root) {
   return basename(dir);
 }
 
-// --- Signed Web Bundles (see src/lib/swbn/integrity.ts for the format)
+// --- Signed Web Bundles: src/lib/swbn/integrity.ts writes and reads them (imported above)
 
-const MAGIC = Buffer.from([0xf0, 0x9f, 0x96, 0x8b, 0xf0, 0x9f, 0x93, 0xa6]);
-const VERSION = Buffer.from([0x32, 0x62, 0x00, 0x00]); // "2b\0\0", as wbn-sign and Chrome
-const WBN_MAGIC = Buffer.from([0xf0, 0x9f, 0x8c, 0x90, 0xf0, 0x9f, 0x93, 0xa6]);
 const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
-
-function cborHead(major, n) {
-  const m = major << 5;
-  if (n < 24) return Buffer.from([m | n]);
-  if (n < 0x100) return Buffer.from([m | 24, n]);
-  if (n < 0x10000) return Buffer.from([m | 25, n >> 8, n & 0xff]);
-  if (n < 0x100000000) {
-    const b = Buffer.alloc(5);
-    b[0] = m | 26;
-    b.writeUInt32BE(n, 1);
-    return b;
-  }
-  const b = Buffer.alloc(9);
-  b[0] = m | 27;
-  b.writeBigUInt64BE(BigInt(n), 1);
-  return b;
-}
-
-/** Deterministic CBOR for unsigned integers, byte strings, text, arrays and string-keyed maps. */
-function cbor(v) {
-  if (typeof v === "number" && Number.isSafeInteger(v) && v >= 0) return cborHead(0, v);
-  if (v instanceof Uint8Array) return Buffer.concat([cborHead(2, v.length), v]);
-  if (typeof v === "string") {
-    const b = Buffer.from(v, "utf8");
-    return Buffer.concat([cborHead(3, b.length), b]);
-  }
-  if (Array.isArray(v)) return Buffer.concat([cborHead(4, v.length), ...v.map(cbor)]);
-  if (v instanceof Map) {
-    const entries = [...v].map(([k, val]) => [cbor(k), cbor(val)]).sort((a, b) => Buffer.compare(a[0], b[0]));
-    return Buffer.concat([cborHead(5, entries.length), ...entries.flat()]);
-  }
-  throw new Error("cbor: unsupported value");
-}
-
-/**
- * Reads one CBOR item at `at` (what Web Bundles use: unsigned integers, byte
- * strings, text, arrays, maps), with where it starts and ends. Byte strings
- * are views, not copies.
- */
-function readCborItem(bytes, at = 0) {
-  const first = bytes[at];
-  if (first === undefined) throw new Error("CBOR: unexpected end of data");
-  const major = first >> 5;
-  const info = first & 31;
-  let n;
-  let next = at + 1;
-  if (info < 24) n = info;
-  else if (info <= 27) {
-    const size = 1 << (info - 24);
-    n = 0;
-    for (let i = 0; i < size; i++) n = n * 256 + bytes[next + i];
-    next += size;
-  } else throw new Error("CBOR: unsupported item");
-  if (major === 0) return { value: n, start: at, end: next };
-  if (major === 2 || major === 3) {
-    const body = bytes.subarray(next, next + n);
-    return { value: major === 2 ? body : Buffer.from(body).toString("utf8"), start: at, end: next + n };
-  }
-  if (major === 4 || major === 5) {
-    const items = [];
-    let pos = next;
-    for (let i = 0; i < (major === 5 ? n * 2 : n); i++) {
-      const item = readCborItem(bytes, pos);
-      items.push(item);
-      pos = item.end;
-    }
-    const value = major === 4 ? items.map((i) => i.value) : new Map(Array.from({ length: n }, (_, i) => [items[i * 2].value, items[i * 2 + 1].value]));
-    return { value, start: at, end: pos, items };
-  }
-  throw new Error("CBOR: unsupported item");
-}
-
-// --- The signed file list (src/lib/swbn/range.ts has the format; tests/unit/range.test.ts checks these write the same bytes)
-
-const CHUNK_SIZE = 1024 * 1024;
-const CHUNK_CUTOFF = 4 * 1024 * 1024;
-const CHUNKS_PREFIX = "/__appos/chunks";
-
-const urlPath = (url, base = "/") => new URL(url, new URL(base, "https://bundle.invalid/")).pathname;
-
-/** Each response of a b2 .wbn: path, status, headers, and where its payload is. */
-function wbnResponses(wbn) {
-  const top = readCborItem(wbn);
-  if (top.items?.length !== 5) die("Only version b2 Web Bundles can be signed.");
-  const names = readCborItem(top.items[2].value).value;
-  const sections = top.items[3].items;
-  const section = (name) => {
-    const i = names.indexOf(name);
-    return i >= 0 && i % 2 === 0 ? sections[i / 2] : undefined;
-  };
-  const responses = section("responses");
-  const byOffset = new Map(responses.items.map((r) => [r.start - responses.start, r]));
-  const out = [];
-  for (const [url, [offset]] of section("index").value) {
-    const [head, body] = byOffset.get(offset).items;
-    const headers = {};
-    let status = 200;
-    for (const [k, v] of readCborItem(head.value).value) {
-      const name = Buffer.from(k).toString("utf8");
-      if (name === ":status") status = Number(Buffer.from(v).toString("utf8"));
-      else headers[name] = Buffer.from(v).toString("utf8");
-    }
-    out.push({ path: urlPath(url), status, headers, offset: body.end - body.value.length, length: body.value.length });
-  }
-  const primary = section("primary")?.value;
-  return { primary: typeof primary === "string" ? urlPath(primary) : undefined, responses: out };
-}
-
-/** The manifest's version and appos.build, found the way readManifest (src/lib/swbn/manifest.ts) finds it. */
-function wbnRelease(wbn, primary, byPath) {
-  const text = (path) => {
-    const r = byPath.get(path);
-    return r && r.status === 200 ? Buffer.from(wbn.subarray(r.offset, r.offset + r.length)).toString("utf8") : undefined;
-  };
-  const start = primary ?? "/";
-  const html = text(start) ?? text("/index.html") ?? "";
-  const candidates = [];
-  for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
-    const rel = /\brel\s*=\s*["']?([^"'>]+)/i.exec(tag)?.[1] ?? "";
-    const href = /\bhref\s*=\s*["']?([^"'\s>]+)/i.exec(tag)?.[1];
-    if (href && rel.toLowerCase().split(/\s+/).includes("manifest")) candidates.push(urlPath(href, start));
-  }
-  candidates.push("/manifest.webmanifest", "/manifest.json");
-  for (const path of candidates) {
-    const json = text(path);
-    if (json === undefined) continue;
-    let m;
-    try {
-      m = JSON.parse(json);
-    } catch {
-      continue;
-    }
-    if (!m || typeof m !== "object") continue;
-    const version = m.version === undefined ? "0" : typeof m.version === "string" ? m.version : JSON.stringify(m.version);
-    const build = m.appos && typeof m.appos === "object" && isBuild(m.appos.build) ? m.appos.build : undefined;
-    return { version, build };
-  }
-  return { version: "0" };
-}
-
-const sha256 = (b) => crypto.createHash("sha256").update(b).digest();
-
-/** The integrity block's apposFiles attribute: every file's hash, headers and place, so it can load by range reads. */
-function fileList(wbn) {
-  const { primary, responses } = wbnResponses(wbn);
-  const byPath = new Map(responses.map((r) => [r.path, r]));
-  const files = new Map();
-  for (const r of responses) {
-    if (r.path.startsWith("/__appos/")) continue;
-    const body = wbn.subarray(r.offset, r.offset + r.length);
-    const entry = [r.status, new Map(Object.entries(r.headers)), r.offset, r.length, sha256(body)];
-    const t = byPath.get(CHUNKS_PREFIX + r.path);
-    if (t && r.length >= CHUNK_CUTOFF) {
-      const table = wbn.subarray(t.offset, t.offset + t.length);
-      const want = Buffer.concat(Array.from({ length: Math.ceil(r.length / CHUNK_SIZE) }, (_, i) => sha256(body.subarray(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE))));
-      if (!want.equals(table)) die(`The chunk table for ${r.path} does not match the file.`);
-      entry.push([t.offset, t.length, sha256(table)]);
-    }
-    files.set(r.path, entry);
-  }
-  const { version, build } = wbnRelease(wbn, primary, byPath);
-  return new Map([
-    ["v", 1],
-    ["wbn", crypto.createHash("sha512").update(wbn).digest()],
-    ["version", version],
-    ...(build !== undefined ? [["build", build]] : []),
-    ["primary", primary ?? (byPath.has("/") ? "/" : "/index.html")],
-    ["files", files],
-  ]);
-}
-
-function u64(n) {
-  const b = Buffer.alloc(8);
-  b.writeBigUInt64BE(BigInt(n));
-  return b;
-}
-
-function isSigned(bytes) {
-  return bytes.length > 10 && bytes[0] === 0x84 && bytes[1] === 0x48 && MAGIC.equals(bytes.subarray(2, 10));
-}
-
-function isWebBundle(bytes) {
-  return bytes.length > 10 && bytes[1] === 0x48 && WBN_MAGIC.equals(bytes.subarray(2, 10));
-}
 
 function base32(bytes) {
   let bits = 0, value = 0, out = "";
@@ -498,24 +314,18 @@ function writeKey(file) {
 }
 
 /**
- * Signs a .wbn into a .swbn as `id`, with the signed file list in its
- * integrity block (range.ts), so it also loads from any static host that
- * answers Range requests. Writes the same bytes as signBundle in
- * src/lib/swbn/integrity.ts (tests/unit/range.test.ts checks); without the
- * list, the same bytes as wbn-sign (tests/unit/cli.test.ts).
+ * Signs a .wbn into a .swbn as `id` with the app's signBundle (src/lib/swbn/integrity.ts), so it carries the signed file
+ * list (range.ts) and also loads from any static host that answers Range requests. APPOS_NO_FILE_LIST leaves the list
+ * out: the same bytes as wbn-sign (tests/unit/cli.test.ts).
  */
 async function signBundle(wbn, privateKey, id) {
   if (!isWebBundle(wbn)) die("Not a Web Bundle (.wbn).");
-  const raw = rawPublicKey(privateKey);
-  const attributes = new Map([["webBundleId", id]]);
-  if (!process.env.APPOS_NO_FILE_LIST) attributes.set("apposFiles", fileList(wbn));
-  const stripped = cbor([MAGIC, VERSION, attributes, []]);
-  const sigAttrs = new Map([["ed25519PublicKey", raw]]);
-  const attrBytes = cbor(sigAttrs);
-  const hash = crypto.createHash("sha512").update(wbn).digest();
-  const data = Buffer.concat([u64(hash.length), hash, u64(stripped.length), stripped, u64(attrBytes.length), attrBytes]);
-  const signature = crypto.sign(null, data, privateKey);
-  return Buffer.concat([cbor([MAGIC, VERSION, attributes, [[sigAttrs, signature]]]), wbn]);
+  const signer = { key: { type: "ed25519", raw: rawPublicKey(privateKey) }, sign: async (data) => crypto.sign(null, data, privateKey) };
+  try {
+    return Buffer.from(await signSwbn(wbn, id, [signer], { files: !process.env.APPOS_NO_FILE_LIST }));
+  } catch (error) {
+    die(error instanceof Error ? error.message : String(error));
+  }
 }
 
 /** --did, else the manifest's appos.did, else the key's own did:key. */
@@ -625,23 +435,19 @@ async function resign(target, opts) {
   const path = resolve(target);
   const bytes = readFileSync(path);
   if (!isSigned(bytes)) die(`${target} is not a signed bundle (.swbn).`);
-  const block = readCborItem(bytes);
-  const [, , attributes, signatures] = block.value;
-  const id = attributes instanceof Map ? attributes.get("webBundleId") : undefined;
-  if (typeof id !== "string" || !supportedDid(id)) die(`${target} names no supported DID.`);
+  const { webBundleId: id, blockAttributes, signatures, bundle: wbn } = parseSignedBundle(bytes);
+  if (!supportedDid(id)) die(`${target} names no supported DID.`);
   const out = resolve(opts.out ?? path);
-  if (attributes.has("apposFiles")) {
+  if (blockAttributes.has("apposFiles")) {
     if (out !== path) writeFileSync(out, bytes);
     console.log(`${relative(process.cwd(), path) || path} has its file list already.`);
     return;
   }
   const key = readKey(resolve(opts.key));
   const raw = rawPublicKey(key);
-  const signers = (Array.isArray(signatures) ? signatures : []).map(([a]) => (a instanceof Map ? a.get("ed25519PublicKey") : undefined));
-  if (!signers.some((k) => k instanceof Uint8Array && Buffer.from(k).equals(raw))) {
+  if (!signatures.some((sig) => sig.key.type === "ed25519" && Buffer.from(sig.key.raw).equals(raw))) {
     die(`${target} wasn't signed with this key; resign uses the key that signed it, so ${id}'s keys stay the same.`);
   }
-  const wbn = bytes.subarray(block.end);
   const signed = await signBundle(wbn, key, id);
   if (innerHash(signed) !== innerHash(bytes)) die("The signed .wbn changed; nothing written.");
   writeFileSync(`${out}.part`, signed);
@@ -949,33 +755,7 @@ function writeFeed(file, list) {
 /** SHA-512 of the .wbn inside a .swbn (what feeds list as `hash`). */
 function innerHash(swbn) {
   if (!isSigned(swbn)) die("Not a signed bundle (.swbn).");
-  return crypto.createHash("sha512").update(swbn.subarray(cborLength(swbn, 0))).digest("hex");
-}
-
-/** The end offset of the CBOR item at `at` (enough for integrity blocks). */
-function cborLength(b, at) {
-  const major = b[at] >> 5;
-  const info = b[at] & 31;
-  let n;
-  let p = at + 1;
-  if (info < 24) n = info;
-  else if (info === 24) (n = b[p]), (p += 1);
-  else if (info === 25) (n = b.readUInt16BE(p)), (p += 2);
-  else if (info === 26) (n = b.readUInt32BE(p)), (p += 4);
-  else if (info === 27) (n = Number(b.readBigUInt64BE(p))), (p += 8);
-  else die("Unsupported CBOR in the integrity block.");
-  if (major === 0 || major === 1 || major === 7) return p;
-  if (major === 2 || major === 3) return p + n;
-  if (major === 4) {
-    for (let i = 0; i < n; i++) p = cborLength(b, p);
-    return p;
-  }
-  if (major === 5) {
-    for (let i = 0; i < 2 * n; i++) p = cborLength(b, p);
-    return p;
-  }
-  if (major === 6) return cborLength(b, p);
-  die("Unsupported CBOR in the integrity block.");
+  return crypto.createHash("sha512").update(parseSignedBundle(swbn).bundle).digest("hex");
 }
 
 function keygen(target, opts) {

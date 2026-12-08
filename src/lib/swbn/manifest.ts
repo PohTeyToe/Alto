@@ -21,9 +21,9 @@
 // Access); the browser still asks the user on the first such request.
 // No DOMParser: this runs in the sandbox's boot page, workers and Node.
 import { Bundle } from "wbn";
-import { parseBuild } from "./release";
+import { parseBuild } from "./release.ts";
 
-export { compareVersions, parseVersion } from "./release";
+export { compareVersions, parseVersion } from "./release.ts";
 
 function pathOf(url: string, base = "/"): string {
   return new URL(url, new URL(base, "https://bundle.invalid/")).pathname;
