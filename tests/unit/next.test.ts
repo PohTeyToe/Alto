@@ -28,14 +28,14 @@ describe("serve", () => {
   const server = () => serve([
     {
       pathname: "/items/[id]",
-      mod: {
+      load: async () => ({
         async GET(req: Request & { nextUrl: URL }, { params }: { params: Promise<{ id: string }> }) {
           return Response.json({ id: (await params).id, q: req.nextUrl.searchParams.get("q") });
         },
         POST() {
           throw new Error("boom");
         },
-      },
+      }),
     },
   ]);
 
@@ -54,10 +54,30 @@ describe("serve", () => {
 
   it("sends the AI SDK's gateway provider to appOS, and takes the cloud's secrets as env", async () => {
     const g = globalThis as { process?: { env?: Record<string, string> } };
-    const echo = serve([{ pathname: "/env", mod: { GET: () => Response.json({ key: g.process?.env?.AI_GATEWAY_API_KEY, secret: g.process?.env?.MY_SECRET ?? null }) } }]);
+    const echo = serve([{ pathname: "/env", load: async () => ({ GET: () => Response.json({ key: g.process?.env?.AI_GATEWAY_API_KEY, secret: g.process?.env?.MY_SECRET ?? null }) }) }]);
     expect(await (await echo.fetch(new Request("https://app.test/env"))).json()).toEqual({ key: "appos", secret: null });
     expect(await (await echo.fetch(new Request("https://app.test/env"), { MY_SECRET: "s", AI_GATEWAY_API_KEY: "appos" })).json()).toEqual({ key: "appos", secret: "s" });
     expect((globalThis as { AI_SDK_DEFAULT_PROVIDER?: unknown }).AI_SDK_DEFAULT_PROVIDER).toBeUndefined();
+  });
+
+  it("answers 500 on each request to a route whose module fails to load, and still serves the others", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "appos-next-load-"));
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const file = join(dir, "route.mjs");
+      writeFileSync(file, `throw new Error("no database at load");\nexport function GET() { return new Response("unreachable"); }\n`);
+      const app = serve([
+        { pathname: "/broken", load: () => import(pathToFileURL(file).href) },
+        { pathname: "/ok", load: async () => ({ GET: () => new Response("ok") }) },
+      ]);
+      for (let i = 0; i < 2; i++) expect((await app.fetch(new Request("https://app.test/broken"))).status).toBe(500);
+      expect(error).toHaveBeenCalledTimes(2);
+      expect(error).toHaveBeenLastCalledWith(expect.objectContaining({ message: "no database at load" }));
+      expect(await (await app.fetch(new Request("https://app.test/ok"))).text()).toBe("ok");
+    } finally {
+      error.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -111,9 +131,12 @@ describe("writeApp", () => {
    * module's source, or the build's error. The adapter runs in its own node
    * without pnpm's NODE_PATH, which reaches every package in this repo's
    * store. The server module loads in another node with an empty env, as in a
-   * Worker or the page.
+   * Worker or the page, and gets `secrets` as the cloud passes them.
    */
-  function buildRoute(files: Record<string, string>, config: object = {}, links: Record<string, string> = {}, env: Record<string, string> = {}): { body: unknown; warnings: string[]; server: string } | string {
+  function buildRoute(
+    files: Record<string, string>,
+    { config = {}, links = {}, env = {}, secrets }: { config?: object; links?: Record<string, string>; env?: Record<string, string>; secrets?: Record<string, string> } = {},
+  ): { body: unknown; warnings: string[]; server: string } | string {
     const projectDir = mkdtempSync(join(tmpdir(), "appos-next-app-"));
     try {
       for (const [file, contents] of Object.entries(files)) {
@@ -140,7 +163,7 @@ describe("writeApp", () => {
       }
       const serverFile = join(projectDir, ".next/appos/_appos/server.js");
       const load = `const server = (await import(${JSON.stringify(pathToFileURL(serverFile).href)})).default;
-        console.log(JSON.stringify(await (await server.fetch(new Request("https://app.test/api"))).json()));`;
+        console.log(JSON.stringify(await (await server.fetch(new Request("https://app.test/api"), ${JSON.stringify(secrets)})).json()));`;
       const loaded = spawnSync(process.execPath, ["--input-type=module", "-e", load], { encoding: "utf8", env: {} });
       try {
         return { body: JSON.parse(loaded.stdout), warnings, server: readFileSync(serverFile, "utf8") };
@@ -166,7 +189,7 @@ describe("writeApp", () => {
       "packages/tools/package.json": JSON.stringify({ name: "tools", type: "module", main: "index.js" }),
       "packages/tools/index.js": `// Compiled from a module that said "use generative".\nexport const tools = { ok: true };`,
     };
-    expect(buildRoute(app, {}, { "node_modules/tools": "packages/tools" })).toMatchObject({ body: { ok: true }, warnings: [] });
+    expect(buildRoute(app, { links: { "node_modules/tools": "packages/tools" } })).toMatchObject({ body: { ok: true }, warnings: [] });
   });
 
   it("inlines next.config env and NEXT_PUBLIC_ variables where a route or a dependency reads them, at top level too, and ships no value the code doesn't read", () => {
@@ -178,24 +201,33 @@ describe("writeApp", () => {
       "node_modules/dep/index.js": "export const site = process.env.NEXT_PUBLIC_SITE;",
     };
     const config = { env: { API_URL: "https://api.test", UNREAD: "unread-config-value", NULLED: null } };
-    const built = buildRoute(app, config, {}, { NEXT_PUBLIC_SITE: "https://site.test", NEXT_PUBLIC_UNREAD: "unread-public-value" });
+    const built = buildRoute(app, { config, env: { NEXT_PUBLIC_SITE: "https://site.test", NEXT_PUBLIC_UNREAD: "unread-public-value" } });
     expect(built).toMatchObject({ body: { api: "https://api.test", site: "https://site.test", inGet: "https://api.test", missing: null }, warnings: [] });
     const { server } = built as { server: string };
     expect(server).not.toContain("unread-config-value");
     expect(server).not.toContain("unread-public-value");
   });
 
+  // A route that reads a server secret at its top level, in a dependency and inside GET.
+  const secret = "sk-test-not-a-secret";
+  const secretApp = {
+    "app/api/route.ts": `import { depKey } from "dep";
+      const key = process.env.OPENAI_API_KEY;
+      export function GET() { return Response.json({ key: key ?? null, depKey: depKey ?? null, inGet: process.env.OPENAI_API_KEY ?? null }); }`,
+    "node_modules/dep/package.json": JSON.stringify({ name: "dep", type: "module", main: "index.js" }),
+    "node_modules/dep/index.js": "export const depKey = process.env.OPENAI_API_KEY;",
+    ".env": `OPENAI_API_KEY=${secret}\n`,
+  };
+
   it("keeps a .env secret that next.config env copies out of the public server module, and names it in the server env warning", () => {
     // The usual pattern: next.config.js has `env: { OPENAI_API_KEY: process.env.OPENAI_API_KEY }`.
-    const secret = "sk-test-not-a-secret";
-    const app = {
-      "app/api/route.ts": `const key = process.env.OPENAI_API_KEY;
-        export function GET() { return Response.json({ key: key ?? null, inGet: process.env.OPENAI_API_KEY ?? null }); }`,
-      ".env": `OPENAI_API_KEY=${secret}\n`,
-    };
-    const built = buildRoute(app, { env: { OPENAI_API_KEY: secret } }, {}, { OPENAI_API_KEY: secret });
-    expect(built).toMatchObject({ body: { key: null, inGet: null }, warnings: [expect.stringMatching(/^server env OPENAI_API_KEY is not in the bundle\. Set it .* with `appos secrets/)] });
+    const built = buildRoute(secretApp, { config: { env: { OPENAI_API_KEY: secret } }, env: { OPENAI_API_KEY: secret } });
+    expect(built).toMatchObject({ body: { key: null, depKey: null, inGet: null }, warnings: [expect.stringMatching(/^server env OPENAI_API_KEY is not in the bundle\. Set it .* with `appos secrets/)] });
     expect((built as { server: string }).server).not.toContain(secret);
+  });
+
+  it("gives the cloud's secrets to reads at the top of a route and of its dependencies", () => {
+    expect(buildRoute(secretApp, { secrets: { OPENAI_API_KEY: secret } })).toMatchObject({ body: { key: secret, depKey: secret, inGet: secret } });
   });
 });
 

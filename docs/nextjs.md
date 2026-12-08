@@ -54,6 +54,7 @@ fetch(request, env) ── outbound ──▶ Gateway (the app's appos.network, 
 - **The server Worker** is stateless: one per app build and secrets revision (loader id `appos-server:<runtime>:<bundle hash>:<rev>`). It runs the build the client runs, so a client and its server never disagree. It is reached only through the backend handle, like LiveWorkers (docs/backend.md, "No fetch path to a backend").
 - **Who:** signed-in assistant-ui users. The request carries `x-appos-user` (the verified user; the frame's own is dropped), no cookies and no `authorization`. Its URL is the app's origin with the route's path.
 - **Limits:** 5 s CPU and 50 subrequests a request, 1 MB request bodies, a 4 MB module.
+- **Loading:** each route's module loads on the route's first request. One that throws while loading answers 500 on each request to its route; the other routes still answer.
 - **The service worker** hands every request for a declared route (any method, not navigations) to the page that made it, over a MessagePort, and streams the answer back. The Next.js client's `fetch` needs no change, and nothing patches `fetch` for routes.
 - **Fallback: no cloud.** Signed out, outside appOS, or embedded by another site (appos-host), the page shim runs the same module in the page, in the app's origin. That is v1's mode. Server secrets aren't there.
 
@@ -88,7 +89,7 @@ const result = streamText({ model: "openai/gpt-5", messages });
 appos secrets examples/my-app --key app.pem   # .env, .env.production, .env.local, .env.production.local
 ```
 
-- Everything but `NEXT_PUBLIC_*` in those files (or `--env <file>`) goes to the cloud and becomes the server Worker's `env`, which the runtime copies into `process.env` on each request: read them inside a handler, not at a module's top level.
+- Everything but `NEXT_PUBLIC_*` in those files (or `--env <file>`) goes to the cloud and becomes the server Worker's `env`, which the runtime copies into `process.env` on each request. A route's module loads on its first request, after that copy: reads at its top level and in its dependencies see the secrets.
 - The build lists the names the .env files hold and keeps them out of the bundle, even when next.config's `env` copies one under the same name. A value next.config's `env` copies under another name ships in the public bundle.
 - An inlined read keeps its build value: a cloud secret of the same name doesn't replace it.
 - The upload is signed with the key that signs the app (`POST /api/cloud/secrets/<did>`, `cloud/secrets.ts`). The cloud checks the DID allows that key now, as for bundles. Each upload replaces all secrets; an older one is refused. No sign-in, no cookies.

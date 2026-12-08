@@ -335,8 +335,8 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
     const define = Object.fromEntries(inlined.filter(([k, v]) => v != null && /^[A-Za-z_$][\w$]*$/.test(k)).map(([k, v]) => [`process.env.${k}`, JSON.stringify(v)]));
     const entry = [
       `import { serve } from ${JSON.stringify(sibling("runtime"))};`,
-      ...routes.map((r, i) => `import * as r${i} from ${JSON.stringify(r.file)};`),
-      `export default serve([${routes.map((r, i) => `{ pathname: ${JSON.stringify(r.pathname)}, mod: r${i} }`).join(", ")}]);`,
+      // Each route's module loads on its first request (serve()); esbuild keeps it in this one file.
+      `export default serve([${routes.map((r) => `{ pathname: ${JSON.stringify(r.pathname)}, load: () => import(${JSON.stringify(r.file)}) }`).join(", ")}]);`,
     ].join("\n");
     const tsconfig = join(projectDir, "tsconfig.json");
     await build({
