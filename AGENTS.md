@@ -6,7 +6,7 @@ A PHILOSOPHY.md is Simon's approved intent for the code in its folder: what it's
 
 ## Published packages' exports
 
-Every name an entry of @assistant-ui/appos's `exports` gives is public API, and the names Simon approved are in packages/appos-host/public-exports.json. `node scripts/check-exports.mjs` fails on any other name, or a missing one, in test.yml and npm-publish.yml; scripts/pre-push.sh refuses a push to main that adds such a difference. A helper only tests need lives in a module no entry re-exports (src/next/config.ts). A change to that file goes to Simon.
+Every name an entry of @assistant-ui/appos's `exports` gives is public API. packages/appos-host/public-exports.json lists the names Simon approved, and under `pending` the ones waiting on his decision, each with where he decides it. `node scripts/check-exports.mjs` fails on any other name, or a missing one, in test.yml; npm-publish.yml's `--publish` also fails while a name is pending; scripts/pre-push.sh refuses a push to main that adds a difference. A helper only tests need lives in a module no entry re-exports (src/next/config.ts). A change to that file goes to Simon.
 
 ## Checking an app's page
 

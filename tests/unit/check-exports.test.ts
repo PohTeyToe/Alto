@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error plain JS module
-import { APPROVED, differences, moduleNames, publishedExports } from "../../scripts/check-exports.mjs";
+import { APPROVED, differences, moduleNames, pendingNames, publishedExports } from "../../scripts/check-exports.mjs";
 
 const ROOT = join(import.meta.dirname, "../..");
 const HOST = "packages/appos-host";
@@ -66,5 +66,14 @@ describe("publishedExports", () => {
     expect(changed(`${adapter}\nexport { skippedTransforms } from "./config.ts";\n`)).toEqual(["./next added: skippedTransforms"]);
     expect(changed(`${adapter}\nexport * from "./config.ts";\n`)).toEqual(["./next added: NextConfig", "./next added: definedValues", "./next added: skippedTransforms"]);
     expect(changed(adapter.replace("export async function writeApp(", "async function writeApp("))).toEqual(["./next removed: writeApp"]);
+  });
+
+  it("passes a pending name and lists it, and fails a pending name nothing exports", () => {
+    const entries = { ".": ["a", "b"] };
+    const names = { approved: { ".": ["a"] }, pending: { ".": { b: "AUI-1 step 2" } } };
+    expect(differences(entries, names)).toEqual([]);
+    expect(pendingNames(names)).toEqual([". b (AUI-1 step 2)"]);
+    expect(differences({ ".": ["a"] }, names)).toEqual([". pending, not exported: b"]);
+    expect(differences(entries, { approved: { ".": ["a"] } })).toEqual([". added: b"]);
   });
 });

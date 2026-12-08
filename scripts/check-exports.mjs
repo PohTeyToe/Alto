@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 // Each published package exports the names Simon approved, no more and no fewer. A published package is one under
-// packages/ that isn't private and has an `exports` map (today @assistant-ui/appos). Its approved names are in its
-// public-exports.json, one list per entry of `exports`: the names npm has (seeded from @assistant-ui/appos 0.0.2's
-// tarball) and the changes Simon approved since. A name added to or removed from an entry fails the check until the
-// export is undone or Simon approves the change to that file: changing the file is the approval.
+// packages/ that isn't private and has an `exports` map (today @assistant-ui/appos). Its public-exports.json holds,
+// per entry of `exports`, the `approved` names: the names npm has (seeded from @assistant-ui/appos 0.0.2's tarball)
+// and the changes Simon approved since. A name added to or removed from an entry fails the check until the export is
+// undone or Simon approves the change to that file: changing `approved` is the approval. A name waiting on a decision
+// of his is listed under `pending`, by entry, with where he decides it: the check passes on it and lists it, and
+// --publish (npm-publish.yml) refuses while any name is pending. A pending name nothing exports fails.
 //
 // Names are read from a commit's files (git), not the working tree, so a pre-push check reads what the push sends:
 // each entry's declaration file (its `types` condition) is traced back to the source tsc emits it from
 // (tsconfig.build.json's rootDir and outDir), and that source's export statements are read, `export *` followed.
 //
-//   node scripts/check-exports.mjs [<commit>]                 every difference fails (test.yml, npm-publish.yml)
+//   node scripts/check-exports.mjs [<commit>]                 every difference fails (test.yml)
+//   node scripts/check-exports.mjs [<commit>] --publish       a pending name fails too (npm-publish.yml)
 //   node scripts/check-exports.mjs <commit> --since <base>    only a difference <base> didn't have fails (pre-push)
 import { execFileSync } from "node:child_process";
 import { posix, resolve } from "node:path";
@@ -109,16 +112,26 @@ export function publishedExports(read, packageDirs) {
   return packages;
 }
 
-/** How `entries` differ from `approved`, one line each: "<entry> added: <name>" or "<entry> removed: <name>". */
-export function differences(entries, approved) {
+/**
+ * How `entries` differ from a public-exports.json's names (`{ approved, pending }`), one line each: "<entry> added:
+ * <name>", "<entry> removed: <name>", or "<entry> pending, not exported: <name>". A pending name isn't a difference.
+ */
+export function differences(entries, { approved, pending = {} }) {
   const out = [];
-  for (const key of [...new Set([...Object.keys(approved), ...Object.keys(entries)])].sort()) {
+  for (const key of [...new Set([...Object.keys(approved), ...Object.keys(pending), ...Object.keys(entries)])].sort()) {
     const now = new Set(entries[key] ?? []);
     const ok = new Set(approved[key] ?? []);
-    for (const n of [...now].filter((n) => !ok.has(n)).sort()) out.push(`${key} added: ${n}`);
+    const waiting = new Set(Object.keys(pending[key] ?? {}));
+    for (const n of [...now].filter((n) => !ok.has(n) && !waiting.has(n)).sort()) out.push(`${key} added: ${n}`);
     for (const n of [...ok].filter((n) => !now.has(n)).sort()) out.push(`${key} removed: ${n}`);
+    for (const n of [...waiting].filter((n) => !now.has(n)).sort()) out.push(`${key} pending, not exported: ${n}`);
   }
   return out;
+}
+
+/** A public-exports.json's pending names, one line each: "<entry> <name> (<where Simon decides it>)". */
+export function pendingNames({ pending = {} }) {
+  return Object.entries(pending).flatMap(([key, names]) => Object.entries(names).map(([n, why]) => `${key} ${n} (${why})`));
 }
 
 /** A reader of the files at `commit` in the repo at `cwd`. */
@@ -132,11 +145,11 @@ export function gitReader(cwd, commit) {
 }
 
 /**
- * The check: each published package's differences at `commit` from the approved names in its file there. With `since`,
- * only differences `since` didn't have (against the same file) fail, and the others are listed as already there.
- * Returns the lines to print and whether it failed.
+ * The check: each published package's differences at `commit` from the names in its file there. With `since`, only
+ * differences `since` didn't have (against the same file) fail, and the others are listed as already there. With
+ * `publish`, a pending name fails too. Returns the lines to print and whether it failed.
  */
-export function check(cwd, commit, since) {
+export function check(cwd, commit, { since, publish = false } = {}) {
   const at = gitReader(cwd, commit);
   const before = since && publishedExports(gitReader(cwd, since).read, at.packageDirs);
   const lines = [];
@@ -149,22 +162,28 @@ export function check(cwd, commit, since) {
       lines.push(`check-exports: ${name} has no ${file}, the list of its exported names Simon approved.`);
       continue;
     }
-    const approved = JSON.parse(text);
-    const diff = differences(entries, approved);
-    const old = new Set(before ? differences(before.find((p) => p.dir === dir)?.entries ?? {}, approved) : []);
+    const names = JSON.parse(text);
+    const diff = differences(entries, names);
+    const old = new Set(before ? differences(before.find((p) => p.dir === dir)?.entries ?? {}, names) : []);
     const fresh = diff.filter((d) => !old.has(d));
-    const pending = diff.filter((d) => old.has(d));
-    if (!diff.length) lines.push(`check-exports: ${name}'s exported names match ${file}.`);
+    const already = diff.filter((d) => old.has(d));
+    const pending = pendingNames(names);
+    if (!diff.length) lines.push(`check-exports: ${name}'s exported names match ${file}${pending.length ? "'s approved and pending names" : ""}.`);
     if (pending.length) {
-      lines.push(`check-exports: ${name} already differs from ${file} at ${since}; these wait on Simon's approval:`);
+      if (publish) failed = true;
+      lines.push(`check-exports: ${name} exports names that wait on Simon (pending in ${file})${publish ? ", so it can't be published yet" : ""}:`);
       lines.push(...pending.map((d) => `  ${d}`));
+    }
+    if (already.length) {
+      lines.push(`check-exports: ${name} already differs from ${file} at ${since}:`);
+      lines.push(...already.map((d) => `  ${d}`));
     }
     if (fresh.length) {
       failed = true;
       lines.push(`check-exports: ${name}'s exported names at ${commit} differ from ${file}, the names Simon approved:`);
       lines.push(...fresh.map((d) => `  ${d}`));
       lines.push(
-        `Undo the change, or put it to Simon: a name changes only with his approval, recorded by editing ${file}. ` +
+        `Undo the change, or put it to Simon: a name changes only with his approval, recorded in ${file}'s approved names. ` +
           `A helper only tests need goes in a module no exports entry re-exports.`,
       );
     }
@@ -177,7 +196,9 @@ if (main) {
   const args = process.argv.slice(2);
   const at = args.indexOf("--since");
   const since = at === -1 ? undefined : args.splice(at, 2)[1];
-  const { lines, failed } = check(process.cwd(), args[0] ?? "HEAD", since);
+  const publish = args.includes("--publish");
+  const commit = args.find((a) => a !== "--publish") ?? "HEAD";
+  const { lines, failed } = check(process.cwd(), commit, { since, publish });
   (failed ? console.error : console.log)(lines.join("\n"));
   process.exitCode = failed ? 1 : 0;
 }
