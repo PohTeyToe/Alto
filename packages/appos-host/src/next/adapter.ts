@@ -360,13 +360,13 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
     put(bundlePath(f.pathname, f.filePath), f.filePath);
     served.add(f.pathname);
   }
-  /** Each prerendered file's bundle path, and whether a page or a route handler made it. */
-  const prerendered = new Map<string, "page" | "route">();
+  /** The bundle paths of route handlers' prerendered bodies. */
+  const routeBodies = new Set<string>();
   for (const p of outputs.prerenders) {
     const file = p.fallback?.filePath;
     if (!file || p.pathname.startsWith("/_global-error")) continue;
     put(bundlePath(p.pathname, file), file);
-    prerendered.set(bundlePath(p.pathname, file), outputs.appRoutes.some((r) => r.id === p.parentOutputId) ? "route" : "page");
+    if (outputs.appRoutes.some((r) => r.id === p.parentOutputId)) routeBodies.add(bundlePath(p.pathname, file));
     served.add(p.pathname);
     if (p.parentOutputId) served.add(p.parentOutputId);
   }
@@ -498,12 +498,14 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   const publicEnv = Object.entries(process.env).filter((e): e is [string, string] => e[0].startsWith("NEXT_PUBLIC_") && !!e[1]);
   const exposed = new Map(publicEnv.filter(([, v]) => secretValues.some((s) => s === v || (isSecret(s) && v.includes(s)))));
   for (const [k, v] of configEnv) if (v) exposed.set(k, v);
-  // Server env a page or route handler read at build time is in its
-  // prerendered output: name each .env value of 8 characters or more one
-  // holds, unless that file also holds a value named above that contains it.
-  // A shorter one (PORT=3000, DEBUG=true) is in most files anyway. Server env
-  // is in no other file: the server module never inlines it, and Next makes
-  // it undefined in client code.
+  // Server env a page or route handler read at build time is in what Next
+  // rendered then: prerendered pages, RSC payloads and route bodies, Pages
+  // Router pages, metadata routes like sitemap.xml, 404.html. Name each .env
+  // value of 8 characters or more such a file holds, unless that file also
+  // holds a value named above that contains it. A shorter one (PORT=3000,
+  // DEBUG=true) is in most files anyway. The scan skips Next's compiled code
+  // in /_next/static/, where Next makes server env undefined, and appOS's own
+  // /_appos/ files: the server module never inlines server env.
   const inlinedValues = [...publicEnv, ...configEnv].map(([, v]) => v);
   const secrets = [...server].flatMap(([k, values]) => [...values].filter(isSecret).map((v) => [k, v] as const));
   const found = new Map([...exposed.keys()].map((k) => [k, [] as string[]]));
@@ -519,8 +521,8 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
       if (path === "/_appos/server.js" && !inServer.has(k)) continue;
       if (holds(v)) found.get(k)!.push(path);
     }
-    const kind = prerendered.get(path);
-    if (!kind) continue;
+    if (path.startsWith("/_next/static/") || path.startsWith("/_appos/")) continue;
+    const kind = routeBodies.has(path) ? "route" : "page";
     for (const [k, v] of secrets) {
       const paths = leaked.get(k)![kind];
       if (holds(v) && !inlinedValues.some((x) => x.includes(v) && holds(x)) && !paths.includes(path)) paths.push(path);

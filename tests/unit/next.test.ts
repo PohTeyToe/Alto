@@ -336,7 +336,10 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
   // RENAMED_KEY and NEXT_PUBLIC_MAPS_URL, and the page renders HTML_KEY.
   // Static pages: /secret renders .env's PAGE_SECRET and its 4-character
   // PIN, /dburl renders DB_USER, which next.config's DATABASE_URL holds.
-  // /api/static, a force-static route handler, answers STATIC_SECRET.
+  // /api/static, a force-static route handler, answers STATIC_SECRET. Next
+  // renders more at build time: pages/legacy (Pages Router) renders
+  // PAGES_SECRET, app/sitemap.js lists META_SECRET, and app/not-found.js
+  // renders NOT_FOUND_SECRET.
   const values = {
     dbPassword: "sk-test-dbpass-111", // .env; next.config copies it as RENAMED_KEY
     colon: "sk-test-colon-222", // .env, on a `KEY: value` line
@@ -352,6 +355,9 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     pin: "4321", // .env's PIN, which /secret renders
     embed: "sk-test-embed-1212", // .env's EMBED_SECRET, which .env's NEXT_PUBLIC_MAPS_URL holds
     static: "sk-test-static-1313", // .env's STATIC_SECRET, which /api/static answers
+    pages: "sk-test-pages-1414", // .env's PAGES_SECRET, which pages/legacy renders
+    meta: "sk-test-meta-1515", // .env's META_SECRET, which app/sitemap.js lists
+    notFound: "sk-test-not-found-1616", // .env's NOT_FOUND_SECRET, which app/not-found.js renders
   };
   const configEnv: Record<string, string> = {
     API_URL: "https://api.example.test",
@@ -369,7 +375,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
   const files: Record<string, string> = {
     ".env": `ROOT_SECRET=${values.root}\n`,
     "web/package.json": JSON.stringify({ private: true, type: "module" }),
-    "web/.env": `DB_PASSWORD=${values.dbPassword}\nCOLON_KEY: ${values.colon}\nDB_USER=${values.dbUser}\nAPI_TOKEN=sk-test-token-666-encrypted\nWEIRD_PASS=${values.weird}\nPUBLIC_SOURCE=${values.publicCopy}\nCONFIG_PUBLIC_SOURCE=${values.configPublic}\nPAGE_SECRET='${values.page}'\nPIN=${values.pin}\nEMBED_SECRET=${values.embed}\nNEXT_PUBLIC_MAPS_URL=https://maps.example.test/embed?key=$EMBED_SECRET\nSTATIC_SECRET=${values.static}\nAPP_ENV=production\nDB_HOST=localhost\n`,
+    "web/.env": `DB_PASSWORD=${values.dbPassword}\nCOLON_KEY: ${values.colon}\nDB_USER=${values.dbUser}\nAPI_TOKEN=sk-test-token-666-encrypted\nWEIRD_PASS=${values.weird}\nPUBLIC_SOURCE=${values.publicCopy}\nCONFIG_PUBLIC_SOURCE=${values.configPublic}\nPAGE_SECRET='${values.page}'\nPIN=${values.pin}\nEMBED_SECRET=${values.embed}\nNEXT_PUBLIC_MAPS_URL=https://maps.example.test/embed?key=$EMBED_SECRET\nSTATIC_SECRET=${values.static}\nAPP_ENV=production\nDB_HOST=localhost\nPAGES_SECRET=${values.pages}\nMETA_SECRET=${values.meta}\nNOT_FOUND_SECRET=${values.notFound}\n`,
     "web/next.config.mjs": `import { resolve } from "node:path";
       process.loadEnvFile(resolve(import.meta.dirname, "../.env"));
       process.env.API_TOKEN = process.env.API_TOKEN.replace("encrypted", "decrypted");
@@ -391,6 +397,9 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     "web/app/page.js": `import { Button } from "./button";
       export default function Page() { return <main><h1>Env</h1><p>{process.env.HTML_KEY}</p><Button /></main>; }`,
     "web/app/secret/page.js": "export default function Secret() { return <p>{process.env.PAGE_SECRET} {process.env.PIN}</p>; }",
+    "web/pages/legacy.js": "export default function Legacy() { return <p>{process.env.PAGES_SECRET}</p>; }",
+    "web/app/sitemap.js": "export default function sitemap() { return [{ url: `https://example.test/${process.env.META_SECRET}` }]; }",
+    "web/app/not-found.js": "export default function NotFound() { return <p>{process.env.NOT_FOUND_SECRET}</p>; }",
     "web/app/dburl/page.js": "export default function DbUrl() { return <p>{process.env.DB_USER}</p>; }",
     "web/app/api/static/route.js": `export const dynamic = "force-static";
       export function GET() { return Response.json({ secret: process.env.STATIC_SECRET }); }`,
@@ -464,7 +473,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
 
   it("reads a .env line written `KEY: value` as Next does: server env, out of server.js", () => {
     expect(server).not.toContain(values.colon);
-    expect(named(/^server env (.+): route handlers read them at request time/)).toEqual(["DB_PASSWORD", "COLON_KEY", "DB_USER", "API_TOKEN", "WEIRD_PASS", "PUBLIC_SOURCE", "CONFIG_PUBLIC_SOURCE", "PAGE_SECRET", "PIN", "EMBED_SECRET", "STATIC_SECRET", "APP_ENV", "DB_HOST"]);
+    expect(named(/^server env (.+): route handlers read them at request time/)).toEqual(["DB_PASSWORD", "COLON_KEY", "DB_USER", "API_TOKEN", "WEIRD_PASS", "PUBLIC_SOURCE", "CONFIG_PUBLIC_SOURCE", "PAGE_SECRET", "PIN", "EMBED_SECRET", "STATIC_SECRET", "APP_ENV", "DB_HOST", "PAGES_SECRET", "META_SECRET", "NOT_FOUND_SECRET"]);
     expect(get()).toMatchObject({ colon: null });
   });
 
@@ -536,6 +545,18 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     expect(prerenderedEnv().DB_USER?.[0]).toMatch(page);
   });
 
+  it("names a .env value in what else Next renders at build time: a Pages Router page, a metadata route and the 404 page", () => {
+    const files = (key: string) => {
+      const [warning, ...rest] = prerenderedEnv()[key] ?? [];
+      expect(rest).toEqual([]);
+      expect(warning).toMatch(page);
+      return warning?.slice(warning.indexOf(" is in ") + 7, warning.indexOf(", which anyone"));
+    };
+    expect(files("PAGES_SECRET")).toMatch(/(^|, )\/legacy\/index\.html(,| and|$)/);
+    expect(files("META_SECRET")).toBe("/sitemap.xml");
+    expect(files("NOT_FOUND_SECRET")).toMatch(/\/404\.html/);
+  });
+
   it("names a force-static route handler's prerendered body as a route", () => {
     expect(prerenderedEnv().STATIC_SECRET).toEqual([
       `.env STATIC_SECRET's value is in /api/static, which anyone who can open the app can download (a route handler that reads it at build time was prerendered). Remove its \`dynamic = "force-static"\` so the route runs at request time.`,
@@ -547,7 +568,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
   });
 
   it("names no common .env value Next's own code or the server module holds, and nothing in a JS file", () => {
-    expect(Object.keys(prerenderedEnv()).sort()).toEqual(["DB_USER", "PAGE_SECRET", "STATIC_SECRET"]);
+    expect(Object.keys(prerenderedEnv()).sort()).toEqual(["DB_USER", "META_SECRET", "NOT_FOUND_SECRET", "PAGES_SECRET", "PAGE_SECRET", "STATIC_SECRET"]);
     expect(warnings.filter((w) => w.startsWith(".env ")).join("\n")).not.toMatch(/\.js\b/);
   });
 
