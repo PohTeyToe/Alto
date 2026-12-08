@@ -34,6 +34,7 @@ import {
   replaceBundle,
   sha256Hex,
   updateApp,
+  verifySigned,
   type AppSummary,
   type InstalledApp,
   type VerifiedSummary,
@@ -42,7 +43,7 @@ import { signedInFetch } from "./cloud";
 import { isHosted, readHosted, saveHosted } from "./hosted";
 import { BundleRangeError } from "./swbn/range";
 import { SANDBOX_FLAGS, sandboxOrigin } from "./sandbox";
-import { isSigned, parseSignedBundle, verifySignatures } from "./swbn/integrity";
+import { isSigned, parseSignedBundle } from "./swbn/integrity";
 import { DEFAULT_CHANNEL, readManifest } from "./swbn/manifest";
 import { compareReleases, releaseLabel, type Release } from "./swbn/release";
 import {
@@ -302,8 +303,9 @@ async function download(app: InstalledApp, entry: UpdateEntry): Promise<ArrayBuf
   if (signed.webBundleId !== app.bundleId) {
     throw new UpdateError(`The update is signed as ${signed.webBundleId}, not ${app.bundleId}.`);
   }
-  await verifySignatures(signed);
-  const m = readManifest(signed.bundle);
+  // Who signed it, as the sandbox checks it, before the sandbox stores it: prepare checks again as it swaps it in, and
+  // a refusal there would leave the sandbox on a build the shell doesn't hold.
+  const { manifest: m } = await verifySigned(bytes);
   const got = releaseOf(m);
   if (got.version !== entry.version || got.build !== entry.build) {
     throw new UpdateError(`The update manifest says ${releaseLabel(entry)}, but the bundle is ${releaseLabel(got)}.`);
@@ -480,8 +482,8 @@ export async function installVerifiedUpdate(id: string, bundle: ArrayBuffer): Pr
       if (signed.webBundleId !== app.bundleId) {
         throw new UpdateError(`The update is signed as ${signed.webBundleId}, not ${app.bundleId}.`);
       }
-      await verifySignatures(signed);
-      checkNewer(releaseOf(readManifest(signed.bundle)), app);
+      // As download() does.
+      checkNewer(releaseOf((await verifySigned(bytes)).manifest), app);
       const staged = await stage(app, bundle, true);
       await swapIn(app, bundle, staged);
       return { status: "updated", version: staged.version, build: staged.build };
@@ -527,6 +529,8 @@ function applyPending(id: string): Promise<CheckResult> {
     if (!fresh?.pendingBundle) return { status: "none" };
     const bundle = fresh.pendingBundle;
     try {
+      // As download() does.
+      await verifySigned(new Uint8Array(bundle));
       const staged = await stage(fresh, bundle, true);
       await swapIn(fresh, bundle, staged);
       return { status: "updated", version: staged.version, build: staged.build };
