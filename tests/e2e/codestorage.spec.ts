@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { activeTab, appFrame, clickApp, dropFile, homeIcon, newFromStart, openApps, sideFrame, sideBar } from "./helpers";
+import { GIT_CONFIG_ENV } from "../git";
 
 // CodeStorage (apps/codestorage): each file is a git repository. A repository
 // starts empty, takes files and commits, shows its files with the README
@@ -30,7 +31,7 @@ test.beforeAll(() => {
 test.afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 const git = (cwd: string, ...args: string[]) =>
-  execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } });
+  execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, ...GIT_CONFIG_ENV } });
 
 test("a repository: README, upload, commits with diffs, and a bundle git clones", async ({ page }) => {
   await page.goto("/");

@@ -22,9 +22,10 @@
 //     HEAD's. `commits` are the commits after the start (the first commit, which the run started from), oldest first.
 //
 // The run started from its first commit, so for a run from an empty repository these files are its whole diff.
-// Nothing here trusts the repository: git runs with no hooks and no fsmonitor. Hooks are turned off both ways git
-// finds them: the hooks folder (core.hooksPath), and each hook config names (hook.<name>.command, git 2.54 and
-// later), in any of git's config files, by setting its hook.<name>.enabled to false.
+// The boundary is this container: no network, no token, user node, and only /work (and the trace, read-only), which
+// the agent already controls. git runs no hook from the hooks folder (core.hooksPath) and no fsmonitor, but the
+// repository's config can still run commands in here: a filter's clean command on `git add`, or a hook the config
+// names (git 2.54 and later). The runner's commit is never signed, so a signing setting can't stop the final collect.
 //
 // What a .gitignore would leave out is never read, staged or committed: the run's own .gitignore files, and under them
 // IGNORED, the dependencies, build output and caches an agent makes without always ignoring them. IGNORED is git's
@@ -45,27 +46,8 @@ writeFileSync(excludes, `${IGNORED.join("\n")}\n`);
 const { final, traceDir = "/trace", ...limits } = JSON.parse(process.argv[1]);
 const input = JSON.parse(readFileSync(0, "utf8") || "{}");
 const known = new Map(Object.entries(input.tree ?? {}));
-// Every hook git's config names (keys hook.<name>.<what>), turned off by name. GIT_CONFIG_KEY_<n> keeps a name
-// whole whatever it holds ("=" or a dot), which `-c` would split.
-const hookNames = new Set(
-  execFileSync("git", ["config", "--list", "--name-only", "-z"], { encoding: "utf8" })
-    .split("\0")
-    .filter((key) => key.startsWith("hook.") && key.lastIndexOf(".") > 4)
-    .map((key) => key.slice(5, key.lastIndexOf("."))),
-);
-const noHooks = Object.fromEntries([
-  ["GIT_CONFIG_COUNT", String(hookNames.size)],
-  ...[...hookNames].flatMap((name, i) => [
-    [`GIT_CONFIG_KEY_${i}`, `hook.${name}.enabled`],
-    [`GIT_CONFIG_VALUE_${i}`, "false"],
-  ]),
-]);
-const git = (args, { env = process.env, ...options } = {}) =>
-  execFileSync("git", ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", `core.excludesFile=${excludes}`, ...args], {
-    maxBuffer: 1 << 30,
-    env: { ...env, ...noHooks },
-    ...options,
-  });
+const git = (args, options = {}) =>
+  execFileSync("git", ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", `core.excludesFile=${excludes}`, ...args], { maxBuffer: 1 << 30, ...options });
 
 /** How many bytes of blobs one `git cat-file --batch` reads at most (one larger blob is read alone). */
 const BATCH = 32 << 20;
@@ -102,7 +84,7 @@ let commits = [];
 if (final) {
   git(["add", "-A"]);
   if (git(["status", "--porcelain"], { encoding: "utf8" }).trim()) {
-    git(["-c", "user.name=Bakeoff runner", "-c", "user.email=runner@bakeoff.invalid", "commit", "-q", "--no-verify", "-m", "What the agent left uncommitted"]);
+    git(["-c", "user.name=Bakeoff runner", "-c", "user.email=runner@bakeoff.invalid", "commit", "-q", "--no-verify", "--no-gpg-sign", "-m", "What the agent left uncommitted"]);
   }
   commits = git(["log", "--reverse", "--format=%H%x09%an%x09%P%x09%s", "HEAD"], { encoding: "utf8" })
     .split("\n")

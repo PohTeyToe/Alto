@@ -28,6 +28,7 @@ import { BLOB_MAX } from "../../apps/codestorage/src/git";
 import { DASHBOARD, makeApp, newSigner } from "./apps";
 import { Frame, Shell } from "./client";
 import { ports } from "./ports";
+import { GIT_CONFIG_ENV } from "../git";
 
 const MB = 1024 * 1024;
 const repoRoot = resolve(import.meta.dirname, "../..");
@@ -52,8 +53,7 @@ test.afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 const GIT_ENV = {
   ...process.env,
-  GIT_CONFIG_GLOBAL: "/dev/null",
-  GIT_CONFIG_NOSYSTEM: "1",
+  ...GIT_CONFIG_ENV,
   GIT_TERMINAL_PROMPT: "0",
   GIT_AUTHOR_NAME: "Ada",
   GIT_AUTHOR_EMAIL: "ada@example.com",

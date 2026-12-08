@@ -539,27 +539,24 @@ describe("Bakeoff's runner", () => {
     expect(git("ls-files")).not.toContain("web/node_modules");
   });
 
-  it("runs no hook, from the hooks folder or named in any of git's config files, and reads a file kept before that no longer fits for its lines", () => {
+  it("runs no hook from the hooks folder, commits unsigned when the repository asks for signing, and reads a file kept before that no longer fits for its lines", () => {
     const dir = mkdtempSync(join(tmpdir(), "bakeoff-hooks-"));
     cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
     const repoDir = join(dir, "repo");
     mkdirSync(repoDir);
     const ran = join(dir, "ran");
     mkdirSync(ran);
-    // The machine's own config names a hook too (as TraceHub's does), and the repository names one under an odd name.
-    const global = join(dir, "global.gitconfig");
-    writeFileSync(global, `[hook "machine"]\n\tevent = prepare-commit-msg\n\tcommand = touch ${ran}/machine\n`);
     const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repoDir, encoding: "utf8" });
     git("init", "-q");
     git("commit", "-q", "--allow-empty", "-m", "Empty start");
-    for (const [name, event] of [["planted", "prepare-commit-msg"], ["planted", "post-commit"], ["planted", "post-index-change"], ["a=b.c", "pre-commit"]]) {
-      git("config", "--add", `hook.${name}.event`, event);
-      git("config", `hook.${name}.command`, `touch ${ran}/${name}`);
-    }
     writeFileSync(join(repoDir, ".git/hooks/post-commit"), `#!/bin/sh\ntouch ${ran}/folder\n`, { mode: 0o755 });
+    // The agent's repository asks for signed commits, with a signing program that fails.
+    writeFileSync(join(dir, "gpg"), `#!/bin/sh\ntouch ${ran}/gpg\nexit 1\n`, { mode: 0o755 });
+    git("config", "commit.gpgSign", "true");
+    git("config", "gpg.program", join(dir, "gpg"));
     const collect = readFileSync(join(repo, "apps/bakeoff/runner/collect.mjs"), "utf8");
     const read = (tree: Built["tree"], final: boolean) =>
-      JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", collect, JSON.stringify({ files: 2000, fileText: 100, runText: 10, final })], { cwd: repoDir, env: { ...process.env, GIT_CONFIG_GLOBAL: global }, input: JSON.stringify({ tree }), encoding: "utf8" })) as Built;
+      JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", collect, JSON.stringify({ files: 2000, fileText: 100, runText: 10, final })], { cwd: repoDir, input: JSON.stringify({ tree }), encoding: "utf8" })) as Built;
 
     writeFileSync(join(repoDir, "a.txt"), "1\n2\n3\n");
     writeFileSync(join(repoDir, "b.txt"), "x\n");
