@@ -1037,7 +1037,9 @@ await appos.install(swbnBytes);                // another app: appOS asks, then 
 
 `appos.install(bundle)` hands appOS a signed bundle the app made or keeps (Bakeoff's Play: an app an agent built,
 kept in its LiveWorker's blobs). appOS asks in its own prompt, "Install <name> from <app>?", saying whether its
-backend may reach the network, and only then installs it and opens it in a tab; "declined" otherwise. A bundle of an
+backend may reach the network, and only then installs it and opens it in a tab; "declined" otherwise. A bundle not
+signed by a key its DID lists (the did:key itself, or one in its did:web or did:plc document) is refused with
+"bad-bundle" before anything is asked, the same whether that app is installed or not. A bundle of an
 app already installed updates it, asking "Update <name> to <release>, from <app>?", and only with a newer release; the very bundle installed only opens the app, asking "Open <name> from <app>?". For
 one that isn't newer appOS tells the person "<name> is already on <release> or newer", and the app gets "declined"
 once they close it, as after a no. The bytes come

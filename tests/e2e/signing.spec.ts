@@ -215,15 +215,22 @@ test("the shell refuses a tampered bundle at install", async ({ page }) => {
   await expect(page.getByRole("status")).toHaveText(/does not match its contents/);
 });
 
-test("a did:web app signed by a key its document doesn't list shows why it can't run", async ({ page }) => {
+// The shell checks who signed a bundle as its sandbox does (src/lib/apps.ts verifySigned), so it never installs one the
+// sandbox would refuse to run; the sandbox's own refusal is below ("the sandbox refuses what a malicious shell posts").
+test("the shell refuses a did:web app signed by a key its document doesn't list, at install", async ({ page }) => {
   const listed = await newSigner();
   const other = await newSigner();
   const did = "did:web:appos-test.example.com:apps:wrongkey";
   await mockDid(page, did, () => didDocument(did, listed));
   await page.goto("/");
   await dropFile(page, "x.swbn", await signBundle(iconlessBundle("Wrong key"), did, [other]));
+  await expect(page.getByRole("status")).toHaveText(/does not list the key that signed this bundle/);
+  await openApps(page);
+  await expect(homeIcon(page, "Wrong key")).toHaveCount(0);
+  // Signed by the key it lists, it installs and runs.
+  await dropFile(page, "x.swbn", await signBundle(iconlessBundle("Wrong key"), did, [listed]));
   await clickApp(page, "Wrong key");
-  await expect(appError(page)).toHaveText(/does not list the key that signed this bundle/);
+  await expect(appFrame(page).getByRole("button", { name: "Add" })).toBeVisible();
 });
 
 // A "malicious shell": an allowed parent page that skips every check in the

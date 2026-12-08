@@ -2,9 +2,11 @@ import { readBundleMeta } from "./bundle-meta";
 import { META, req, store } from "./db";
 import { hasKey, signWithKey, signWithNewKey } from "./signing";
 import { labelForId, parseDid } from "./swbn/identity";
-import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "./swbn/integrity";
-import { manifestDid, readManifest, type FramePermission, type GithubInfo, type ManifestInfo } from "./swbn/manifest";
+import { isSigned, isWebBundle, parseSignedBundle } from "./swbn/integrity";
+import { manifestDid, type FramePermission, type GithubInfo, type ManifestInfo } from "./swbn/manifest";
 import { compareReleases, releaseLabel } from "./swbn/release";
+import { verifyBundle, type VerifiedBundle } from "./swbn/verify";
+import { sandboxOrigin } from "./sandbox";
 import type { UpdateMode } from "./swbn/updates";
 import { createLiveFile, liveFilesOf } from "./live-files";
 import { hostedBy } from "./remote";
@@ -236,12 +238,30 @@ function readMetaOrThrow(bundle: Uint8Array) {
   }
 }
 
+/** The sandbox's DID resolver (/__appos/did, sandbox/api.ts), reached from the shell on the app's sandbox origin. */
+export function didFetcher(label: string): (url: string) => Promise<Response> {
+  return (u) => fetch(`${sandboxOrigin(label)}${u}`, { credentials: "omit" });
+}
+
+/**
+ * The sandbox's install checks (verifyBundle, swbn/verify.ts), run by the shell on a signed bundle before it is stored
+ * or offered in a prompt: every signature valid, appos.did its DID, a release a sandbox runs, and a signer among the
+ * keys its DID lists now (the did:key itself, or the did:web or did:plc document). The sandbox checks again, against
+ * the keys it pinned, before it runs anything.
+ */
+export async function verifySigned(bytes: Uint8Array): Promise<VerifiedBundle> {
+  const did = parseSignedBundle(bytes).webBundleId;
+  if (!parseDid(did)) throw new Error(`"${did}" is not a supported DID (did:key, did:web or did:plc).`);
+  const label = await labelForId(did);
+  return verifyBundle(bytes, label, { fetcher: didFetcher(label) });
+}
+
 /**
  * Turns dropped, fetched or pushed bytes into a signed bundle with a
  * supported DID. Unsigned .wbn files are signed here with a new key (or
- * `reuseKey`, the did:key of the app being updated). Signed bundles
- * are checked enough to give a clear error early; the app's sandbox origin
- * verifies them again, fully, before it runs anything.
+ * `reuseKey`, the did:key of the app being updated). Every bundle then
+ * passes the sandbox's install checks (verifySigned), so nothing reaches the
+ * store that its sandbox would refuse for who signed it.
  */
 async function prepare(bytes: Uint8Array, reuseKey?: string) {
   let bundle = bytes;
@@ -264,27 +284,18 @@ async function prepare(bytes: Uint8Array, reuseKey?: string) {
       signedHere = made.did;
     }
   }
-  const signed = parseSignedBundle(bundle);
-  await verifySignatures(signed);
-  const declared = manifestDid(signed.bundle);
-  if (declared !== undefined && declared !== signed.webBundleId) {
-    throw new Error(`The app's manifest says it is ${declared}, but it is signed as ${signed.webBundleId}.`);
-  }
-  const parsed = parseDid(signed.webBundleId);
-  if (!parsed) {
-    throw new Error(`"${signed.webBundleId}" is not a supported DID (did:key, did:web or did:plc).`);
-  }
+  const { inner, identity, manifest } = await verifySigned(bundle);
   // A did:key app whose key this device holds (a promoted dev app).
-  if (!signedHere && parsed.method === "key" && (await hasKey(parsed.id))) signedHere = parsed.id;
+  if (!signedHere && identity.method === "key" && (await hasKey(identity.id))) signedHere = identity.id;
   return {
     bundle: toBuffer(bundle),
-    bundleId: signed.webBundleId,
-    label: await labelForId(signed.webBundleId),
+    bundleId: identity.id,
+    label: await labelForId(identity.id),
     signedHere,
     /** The input was unsigned and this device signed it. */
     signedNow: !isSigned(bytes),
-    meta: readMetaOrThrow(signed.bundle),
-    manifest: readManifest(signed.bundle),
+    meta: readMetaOrThrow(inner),
+    manifest,
   };
 }
 
