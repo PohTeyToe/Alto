@@ -535,12 +535,16 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   // Server env a page or route handler read at build time is in what Next
   // rendered then: prerendered pages, RSC payloads and route bodies, Pages
   // Router pages, metadata routes like sitemap.xml, 404.html; public/ ships
-  // as is. Name each .env
-  // value of 8 characters or more such a file holds, unless that file also
-  // holds a value named above that contains it. A shorter one (PORT=3000,
-  // DEBUG=true) is in most files anyway. The scan skips Next's compiled code
-  // in /_next/static/, where Next makes server env undefined, and appOS's own
-  // /_appos/ files: the server module never inlines server env.
+  // as is. Name each .env value of 8 characters or more such a file holds,
+  // unless that file also holds a value named above that contains it. A
+  // shorter one (PORT=3000, DEBUG=true) is in most files anyway. The scan
+  // skips code, whose own text holds words like localhost and production:
+  // Next's compiled code in /_next/static/, where Next makes server env
+  // undefined, appOS's own /_appos/ files (the server module never inlines
+  // server env), and public/'s scripts, stylesheets, source maps and
+  // WebAssembly, which ship as written.
+  const isCode = (path: string) =>
+    path.startsWith("/_next/static/") || path.startsWith("/_appos/") || (fromPublic.has(path) && /\.(m?js|cjs|css|map|wasm)$/i.test(path));
   const inlinedValues = [...publicEnv, ...configEnv].map(([, v]) => v);
   const secrets = [...server].flatMap(([k, values]) => [...values].filter(isSecret).map((v) => [k, v] as const));
   const found = new Map([...exposed.keys()].map((k) => [k, [] as string[]]));
@@ -556,7 +560,7 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
       if (path === "/_appos/server.js" && !inServer.has(k)) continue;
       if (holds(v)) found.get(k)!.push(path);
     }
-    if (path.startsWith("/_next/static/") || path.startsWith("/_appos/")) continue;
+    if (isCode(path)) continue;
     const kind = fromPublic.has(path) ? "public" : routeBodies.has(path) ? "route" : "page";
     for (const [k, v] of secrets) {
       const paths = leaked.get(k)![kind];
@@ -570,7 +574,7 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
     const download = "which anyone who can open the app can download";
     if (page.length) warnings.push(`.env ${k}'s value is in ${where(page)}, ${download} (a page that reads it at build time was prerendered). Read it in a route handler instead.`);
     if (route.length) warnings.push(`.env ${k}'s value is in ${where(route)}, ${download} (a route handler that reads it at build time was prerendered). Remove its \`dynamic = "force-static"\` so the route runs at request time.`);
-    if (files.length) warnings.push(`.env ${k}'s value is in ${where(files)}, ${download} (the app's public/ folder ships as is). Take it out of public/ and read it in a route handler instead.`);
+    if (files.length) warnings.push(`.env ${k}'s value is in ${where(files)}, ${download} (the app's public/ folder ships as is). If it is secret, take it out of public/.`);
   }
   if (found.size) {
     const advice = "have a route handler read its .env name and build the value from it there, not in next.config.";

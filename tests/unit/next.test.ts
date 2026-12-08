@@ -342,8 +342,12 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
   // renders NOT_FOUND_SECRET. public/ holds hello.txt, robots.txt (which
   // app/robots.js also builds), status.json and feed.xml (a force-static and
   // a force-dynamic route handler's URLs), legacy/index.html (the page's own file),
-  // _Appos/mine.js (appOS's folder on a disk that ignores case), config.json with PUBLIC_FILE_SECRET's value, and
-  // old-logo.png, a link to a file that doesn't exist.
+  // _Appos/mine.js (appOS's folder on a disk that ignores case), config.json
+  // with PUBLIC_FILE_SECRET's value, old-logo.png (a link to a file that
+  // doesn't exist), a made-up vendored library in vendor/ whose script,
+  // stylesheet and source map hold the words production and localhost, as
+  // .env's APP_ENV and DB_HOST do, and robots.txt and site.webmanifest, which
+  // name the site's URL and the app's name, as .env's SITE_URL and APP_NAME do.
   const values = {
     dbPassword: "sk-test-dbpass-111", // .env; next.config copies it as RENAMED_KEY
     colon: "sk-test-colon-222", // .env, on a `KEY: value` line
@@ -380,7 +384,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
   const files: Record<string, string> = {
     ".env": `ROOT_SECRET=${values.root}\n`,
     "web/package.json": JSON.stringify({ private: true, type: "module" }),
-    "web/.env": `DB_PASSWORD=${values.dbPassword}\nCOLON_KEY: ${values.colon}\nDB_USER=${values.dbUser}\nAPI_TOKEN=sk-test-token-666-encrypted\nWEIRD_PASS=${values.weird}\nPUBLIC_SOURCE=${values.publicCopy}\nCONFIG_PUBLIC_SOURCE=${values.configPublic}\nPAGE_SECRET='${values.page}'\nPIN=${values.pin}\nEMBED_SECRET=${values.embed}\nNEXT_PUBLIC_MAPS_URL=https://maps.example.test/embed?key=$EMBED_SECRET\nSTATIC_SECRET=${values.static}\nAPP_ENV=production\nDB_HOST=localhost\nPAGES_SECRET=${values.pages}\nMETA_SECRET=${values.meta}\nNOT_FOUND_SECRET=${values.notFound}\nPUBLIC_FILE_SECRET=${values.publicFile}\n`,
+    "web/.env": `DB_PASSWORD=${values.dbPassword}\nCOLON_KEY: ${values.colon}\nDB_USER=${values.dbUser}\nAPI_TOKEN=sk-test-token-666-encrypted\nWEIRD_PASS=${values.weird}\nPUBLIC_SOURCE=${values.publicCopy}\nCONFIG_PUBLIC_SOURCE=${values.configPublic}\nPAGE_SECRET='${values.page}'\nPIN=${values.pin}\nEMBED_SECRET=${values.embed}\nNEXT_PUBLIC_MAPS_URL=https://maps.example.test/embed?key=$EMBED_SECRET\nSTATIC_SECRET=${values.static}\nAPP_ENV=production\nDB_HOST=localhost\nPAGES_SECRET=${values.pages}\nMETA_SECRET=${values.meta}\nNOT_FOUND_SECRET=${values.notFound}\nPUBLIC_FILE_SECRET=${values.publicFile}\nSITE_URL=https://example-shop.test\nAPP_NAME=Acme Storefront\n`,
     "web/next.config.mjs": `import { resolve } from "node:path";
       process.loadEnvFile(resolve(import.meta.dirname, "../.env"));
       process.env.API_TOKEN = process.env.API_TOKEN.replace("encrypted", "decrypted");
@@ -406,7 +410,11 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     "web/app/sitemap.js": "export default function sitemap() { return [{ url: `https://example.test/${process.env.META_SECRET}` }]; }",
     "web/app/not-found.js": "export default function NotFound() { return <p>{process.env.NOT_FOUND_SECRET}</p>; }",
     "web/public/hello.txt": "Hello from public/\n",
-    "web/public/robots.txt": "User-agent: * (from public/)\n",
+    "web/public/robots.txt": "User-agent: * (from public/)\nSitemap: https://example-shop.test/sitemap.xml\n",
+    "web/public/site.webmanifest": `{ "name": "Acme Storefront", "start_url": "/" }\n`,
+    "web/public/vendor/lib.min.js": `/* made-up vendored library */ var mode = "production", host = "localhost";\n//# sourceMappingURL=lib.min.js.map\n`,
+    "web/public/vendor/lib.min.js.map": `{ "version": 3, "sources": ["lib.js"], "sourcesContent": ["const mode = 'production'; const host = 'localhost';"], "mappings": "" }\n`,
+    "web/public/vendor/lib.css": `/* made-up vendored stylesheet */ .env::after { content: "production localhost"; }\n`,
     "web/app/robots.js": `export default function robots() { return { rules: { userAgent: "*", disallow: "/from-app" } }; }`,
     "web/public/legacy/index.html": "<p>public legacy</p>\n",
     "web/public/status.json": `{ "from": "public" }\n`,
@@ -491,7 +499,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
 
   it("reads a .env line written `KEY: value` as Next does: server env, out of server.js", () => {
     expect(server).not.toContain(values.colon);
-    expect(named(/^server env (.+): route handlers read them at request time/)).toEqual(["DB_PASSWORD", "COLON_KEY", "DB_USER", "API_TOKEN", "WEIRD_PASS", "PUBLIC_SOURCE", "CONFIG_PUBLIC_SOURCE", "PAGE_SECRET", "PIN", "EMBED_SECRET", "STATIC_SECRET", "APP_ENV", "DB_HOST", "PAGES_SECRET", "META_SECRET", "NOT_FOUND_SECRET", "PUBLIC_FILE_SECRET"]);
+    expect(named(/^server env (.+): route handlers read them at request time/)).toEqual(["DB_PASSWORD", "COLON_KEY", "DB_USER", "API_TOKEN", "WEIRD_PASS", "PUBLIC_SOURCE", "CONFIG_PUBLIC_SOURCE", "PAGE_SECRET", "PIN", "EMBED_SECRET", "STATIC_SECRET", "APP_ENV", "DB_HOST", "PAGES_SECRET", "META_SECRET", "NOT_FOUND_SECRET", "PUBLIC_FILE_SECRET", "SITE_URL", "APP_NAME"]);
     expect(get()).toMatchObject({ colon: null });
   });
 
@@ -578,7 +586,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
   it("ships public/ as is; a public file wins at a URL Next also builds, a page's own file wins at its path, /_appos/ stays appOS's, and a link to nothing is left out", () => {
     const bundled = (path: string) => readFileSync(join(root, "web/.next/appos", path), "utf8");
     expect(bundled("hello.txt")).toBe("Hello from public/\n");
-    expect(bundled("robots.txt")).toBe("User-agent: * (from public/)\n");
+    expect(bundled("robots.txt")).toBe(files["web/public/robots.txt"]);
     expect(bundled("legacy/index.html")).toContain(values.pages);
     // appOS's folder keeps its name and holds only appOS's files, on a disk that ignores case too.
     expect(readdirSync(join(root, "web/.next/appos")).filter((name) => name.toLowerCase() === "_appos")).toEqual(["_appos"]);
@@ -593,7 +601,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
   it("serves a public file at a URL Next also builds, a static, prerendered or dynamic one, as next start does on the same build, and names it", async () => {
     const urls = ["/robots.txt", "/status.json", "/feed.xml"];
     const bundled = (url: string) => readFileSync(join(root, "web/.next/appos", url), "utf8");
-    expect(urls.map(bundled)).toEqual(["User-agent: * (from public/)\n", `{ "from": "public" }\n`, "<feed>from public</feed>\n"]);
+    expect(urls.map(bundled)).toEqual(["web/public/robots.txt", "web/public/status.json", "web/public/feed.xml"].map((f) => files[f]));
     expect(JSON.parse(bundled("manifest.webmanifest")).appos.server.routes).toEqual(["/api"]);
     expect(server).not.toContain("from dynamic route");
     expect(warnings.filter((w) => w.startsWith("public/") && w.includes(" is served at "))).toEqual(
@@ -619,10 +627,13 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     }
   });
 
-  it("names a .env value a public/ file holds", () => {
-    expect(prerenderedEnv().PUBLIC_FILE_SECRET).toEqual([
-      ".env PUBLIC_FILE_SECRET's value is in /config.json, which anyone who can open the app can download (the app's public/ folder ships as is). Take it out of public/ and read it in a route handler instead.",
-    ]);
+  it("names a .env value a public/ file holds, and says to take it out of public/ if it is secret", () => {
+    const publicFile = (key: string, files: string) => `.env ${key}'s value is in ${files}, which anyone who can open the app can download (the app's public/ folder ships as is). If it is secret, take it out of public/.`;
+    expect(prerenderedEnv()).toMatchObject({
+      PUBLIC_FILE_SECRET: [publicFile("PUBLIC_FILE_SECRET", "/config.json")],
+      SITE_URL: [publicFile("SITE_URL", "/robots.txt")],
+      APP_NAME: [publicFile("APP_NAME", "/site.webmanifest")],
+    });
   });
 
   it("names a force-static route handler's prerendered body as a route", () => {
@@ -635,9 +646,10 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     expect(publicFiles().NEXT_PUBLIC_MAPS_URL).toEqual([expect.stringMatching(/^\/_next\/static\/chunks\/.+\.js$/)]);
   });
 
-  it("names no common .env value Next's own code or the server module holds, and nothing in a JS file", () => {
-    expect(Object.keys(prerenderedEnv()).sort()).toEqual(["DB_USER", "META_SECRET", "NOT_FOUND_SECRET", "PAGES_SECRET", "PAGE_SECRET", "PUBLIC_FILE_SECRET", "STATIC_SECRET"]);
-    expect(warnings.filter((w) => w.startsWith(".env ")).join("\n")).not.toMatch(/\.js\b/);
+  it("names no common .env value that code holds, Next's, the server module's or public/'s, and nothing in a script, stylesheet or source map", () => {
+    for (const file of ["lib.min.js", "lib.min.js.map", "lib.css"]) expect(readFileSync(join(root, "web/.next/appos/vendor", file), "utf8")).toMatch(/production.+localhost/);
+    expect(Object.keys(prerenderedEnv()).sort()).toEqual(["APP_NAME", "DB_USER", "META_SECRET", "NOT_FOUND_SECRET", "PAGES_SECRET", "PAGE_SECRET", "PUBLIC_FILE_SECRET", "SITE_URL", "STATIC_SECRET"]);
+    expect(warnings.filter((w) => w.startsWith(".env ")).join("\n")).not.toMatch(/\.(js|css|map)\b/);
   });
 
 });
