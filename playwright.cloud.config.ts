@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 import { DEFAULT_PORT_BASE, isFree, portsFor, reservePortBase } from "./tests/cloud/ports.ts";
+import "./tests/localhost-dns.ts";
 
 // The cloud suites (tests/cloud): the dashboard, sandbox and cloud workers
 // under `wrangler dev --env test`, against a mock accounts issuer

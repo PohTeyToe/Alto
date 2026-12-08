@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 import { E2E_PORT_BASE, e2ePortsFor, reservePortBase } from "./tests/ports.ts";
+import "./tests/localhost-dns.ts";
 
 // The dashboard (dev), the sandbox, a production build for the PWA tests, the server apps from a URL come from
 // (tests/e2e/remote.spec.ts) and the static host range-loaded bundles come from (tests/e2e/range.spec.ts), on ports
