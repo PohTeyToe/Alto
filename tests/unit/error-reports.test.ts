@@ -271,6 +271,26 @@ describe("keepalive's budget", () => {
     expect(await withKeepalive("x".repeat(KEEPALIVE_BYTES - 12 * 1024), async (k) => k)).toBe(true);
   });
 
+  it("sends a keepalive request the browser refused once more as a plain one, and one that went never again", async () => {
+    const sends: boolean[] = [];
+    // The site's own beacons took the budget: fetch refuses the keepalive request.
+    const refused = (keepalive: boolean) => {
+      sends.push(keepalive);
+      return keepalive ? Promise.reject(new TypeError("Failed to fetch")) : Promise.resolve("sent");
+    };
+    expect(await withKeepalive("{}", refused)).toBe("sent");
+    expect(sends).toEqual([true, false]);
+    sends.length = 0;
+    const went = (keepalive: boolean) => {
+      sends.push(keepalive);
+      return Promise.resolve("sent");
+    };
+    expect(await withKeepalive("{}", went)).toBe("sent");
+    expect(sends).toEqual([true]);
+    // Both gave their bytes back: the budget is whole again.
+    expect(await withKeepalive("x".repeat(KEEPALIVE_BYTES), async (k) => k)).toBe(true);
+  });
+
   it("counts a body's bytes, not its characters", async () => {
     const send = async (keepalive: boolean) => keepalive;
     expect(await withKeepalive("é".repeat(KEEPALIVE_BYTES / 2), send)).toBe(true);

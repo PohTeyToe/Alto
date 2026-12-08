@@ -2,8 +2,10 @@
 // URL the site gave, as appOS's shell sends its own (src/lib/error-reports.ts): after the wait, and when the page
 // closes or navigates away. A real page and a real server, in Chromium and in WebKit (the "webkit" project): WebKit
 // drops a fetch that starts after an await in pagehide, and a request is seen here only if it left the page. The
-// server serves the bundle too: with a page.route, Chromium drops a navigating page's keepalive requests.
-import { createServer, type IncomingMessage, type Server } from "node:http";
+// server serves the bundle too: with a page.route, Chromium drops a navigating page's keepalive requests. The site
+// shares the page's 64 KiB keepalive budget with the embed (src/lib/keepalive.ts): the server holds a site's beacon
+// unanswered, so it stays in flight.
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
 import { signedAiProbe } from "./ai-probe";
@@ -21,6 +23,8 @@ let server: Server;
 let base: string;
 let reportsUrl: string;
 const seen: Seen[] = [];
+/** Answers to /hold, kept unsent until the tests end. */
+const held: { res: ServerResponse; cors: Record<string, string> }[] = [];
 /** The bundle the server serves at /probe.swbn: each test's own probe. */
 let probe: Uint8Array = new Uint8Array();
 
@@ -37,6 +41,7 @@ test.beforeAll(async () => {
     let body = "";
     req.on("data", (c: Buffer) => (body += c));
     req.on("end", () => {
+      if (req.url === "/hold") return void held.push({ res, cors });
       if (req.url === "/api/app-errors") seen.push({ method: req.method, type: req.headers["content-type"], body });
       res.writeHead(202, cors).end();
     });
@@ -46,7 +51,10 @@ test.beforeAll(async () => {
   reportsUrl = `${base}/api/app-errors`;
 });
 
-test.afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
+test.afterAll(() => {
+  for (const { res, cors } of held.splice(0)) res.writeHead(200, cors).end();
+  return new Promise<void>((resolve) => server.close(() => resolve()));
+});
 
 const unique = (what: string) => `${what}-${Math.random().toString(36).slice(2, 10)}`;
 const reached = (message: string) => () => seen.filter((s) => s.body.includes(message));
@@ -77,6 +85,19 @@ test("an embedded app's error goes to forwardErrors after the wait, with the app
   const [got] = reached(message)();
   expect(got).toMatchObject({ method: "POST", type: "application/json" });
   expect(JSON.parse(got.body)).toEqual({ app: did, reports: [{ code: "uncaught", message: `Error: ${message}`, route: "/", count: 1 }] });
+});
+
+test("an embedded app's error reaches forwardErrors once while the site's own beacon holds the page's keepalive budget", async ({ page }) => {
+  await embedProbe(page, reportsUrl);
+  // The site's analytics, say: 64 KiB in one beacon, the whole budget, in flight until the server answers.
+  const holding = held.length;
+  expect(await page.evaluate((url) => navigator.sendBeacon(url, "x".repeat(64 * 1024)), `${base}/hold`)).toBe(true);
+  await expect.poll(() => held.length).toBe(holding + 1);
+  const message = unique("crowded");
+  await throwInApp(page, message);
+  await expect.poll(reached(message), { timeout: 10_000 }).toHaveLength(1);
+  await page.waitForTimeout(1000);
+  expect(reached(message)()).toHaveLength(1);
 });
 
 test("a report the host page holds reaches forwardErrors when the page closes", async ({ page }) => {

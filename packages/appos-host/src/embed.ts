@@ -114,8 +114,10 @@ export interface EmbedOptions {
   /**
    * A URL the app's error reports go to, as appOS's shell files them: this page POSTs
    * `{ app, reports: [{ code, message, route?, count }] }` (`app` the app's id), batched, each code and message once
-   * and its repeats as a count, as keepalive requests that outlive the page, at most 20 reports and 32 KB a request.
-   * What is still held goes when the page hides or closes, or the embed is destroyed. Missing: nothing is sent.
+   * and its repeats as a count, at most 20 reports and 32 KB a request. What is still held goes when the page hides or
+   * closes, or the embed is destroyed, as keepalive requests that outlive the page while the page's 64 KiB of them,
+   * shared with the page's own sendBeacon and keepalive fetches, has room; otherwise as plain requests, which a closing
+   * page may lose. Missing: nothing is sent.
    * `readErrorReports` (appos-host/server) checks a body.
    */
   forwardErrors?: string | URL;
