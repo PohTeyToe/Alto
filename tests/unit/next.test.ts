@@ -358,18 +358,22 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
   // app/robots.js also builds), status.json and feed.xml (a force-static and
   // a force-dynamic route handler's URLs), legacy/index.html (the page's own file),
   // _Appos/mine.js (appOS's folder on a disk that ignores case), config.json
-  // with PUBLIC_FILE_SECRET's value, old-logo.png (a link to a file that
-  // doesn't exist), a made-up vendored library in vendor/ whose script,
-  // stylesheet and source map hold the words production and localhost, as
-  // .env's APP_ENV and DB_HOST do, and robots.txt and site.webmanifest, which
-  // name the site's URL and the app's name, as .env's SITE_URL and APP_NAME do.
+  // with PUBLIC_FILE_SECRET's value, env.js with ENVJS_SECRET's (the
+  // runtime-config script next-runtime-env writes), old-logo.png (a link to
+  // a file that doesn't exist), a made-up vendored library in vendor/ whose
+  // script, stylesheet and source map hold the words production and
+  // localhost, as .env's APP_ENV and DB_HOST do, and robots.txt and
+  // site.webmanifest, which name the site's URL and the app's name, as .env's
+  // SITE_URL and APP_NAME do.
   // next.config copies .env values into code through compiler.define (read
   // by the client component), compiler.defineServer (rendered by /defines),
-  // and webpack()'s DefinePlugin and EnvironmentPlugin (read by the client
-  // component), which a Turbopack build doesn't run.
-  // .env sets NEXT_PUBLIC_SUPPORT_EMAIL to SUPPORT_EMAIL's value, written
-  // out, and the page renders it; it also sets NEXT_PUBLIC_FROM_SECRET, which
-  // next.config replaces with PUBLIC_SOURCE's value.
+  // and webpack()'s DefinePlugins, as JSON, as plain code and as a
+  // runtimeValue, and EnvironmentPlugin (read by the client component), which
+  // a Turbopack build doesn't run.
+  // .env sets NEXT_PUBLIC_STRIPE_KEY to STRIPE_SECRET_KEY's value, written
+  // out, which the client component reads and /stripe renders; it also sets
+  // NEXT_PUBLIC_FROM_SECRET, which next.config replaces with PUBLIC_SOURCE's
+  // value.
   const values = {
     dbPassword: "sk-test-dbpass-111", // .env; next.config copies it as RENAMED_KEY
     colon: "sk-test-colon-222", // .env, on a `KEY: value` line
@@ -393,6 +397,10 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     defineServer: "sk-test-define-server-1919", // .env's DEFINE_SERVER_SECRET; compiler.defineServer copies it, JSON-encoded, as process.env.DEFINE_SERVER_COPY
     definePlugin: "sk-test-define-plugin-2020", // .env's PLUGIN_SECRET; a DefinePlugin copies it as process.env.PLUGIN_COPY
     environmentPlugin: "sk-test-environment-plugin-2121", // .env's ENV_PLUGIN_SECRET, which an EnvironmentPlugin defines
+    stripe: "sk_live_MADEUP0001abcd", // .env's STRIPE_SECRET_KEY, which .env also writes out as NEXT_PUBLIC_STRIPE_KEY
+    envJs: "envjs_MADEUP0002", // .env's ENVJS_SECRET, which public/env.js holds
+    defineCode: "sq_MADEUP0003", // .env's SQ_SECRET; a DefinePlugin copies it as process.env.SQ_COPY, in plain code
+    runtimeValue: "rt_MADEUP0004", // .env's RT_SECRET; a DefinePlugin runtimeValue copies it as process.env.RT_COPY
   };
   const configEnv: Record<string, string> = {
     API_URL: "https://api.example.test",
@@ -410,7 +418,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
   const files: Record<string, string> = {
     ".env": `ROOT_SECRET=${values.root}\n`,
     "web/package.json": JSON.stringify({ private: true, type: "module" }),
-    "web/.env": `DB_PASSWORD=${values.dbPassword}\nCOLON_KEY: ${values.colon}\nDB_USER=${values.dbUser}\nAPI_TOKEN=sk-test-token-666-encrypted\nWEIRD_PASS=${values.weird}\nPUBLIC_SOURCE=${values.publicCopy}\nCONFIG_PUBLIC_SOURCE=${values.configPublic}\nPAGE_SECRET='${values.page}'\nPIN=${values.pin}\nEMBED_SECRET=${values.embed}\nNEXT_PUBLIC_MAPS_URL=https://maps.example.test/embed?key=$EMBED_SECRET\nSTATIC_SECRET=${values.static}\nAPP_ENV=production\nDB_HOST=localhost\nPAGES_SECRET=${values.pages}\nMETA_SECRET=${values.meta}\nNOT_FOUND_SECRET=${values.notFound}\nPUBLIC_FILE_SECRET=${values.publicFile}\nSITE_URL=https://example-shop.test\nAPP_NAME=Acme Storefront\nDEFINE_SECRET=${values.define}\nDEFINE_SERVER_SECRET=${values.defineServer}\nPLUGIN_SECRET=${values.definePlugin}\nENV_PLUGIN_SECRET=${values.environmentPlugin}\nSUPPORT_EMAIL=help@acme-shop.test\nNEXT_PUBLIC_SUPPORT_EMAIL=help@acme-shop.test\nNEXT_PUBLIC_FROM_SECRET=replaced-by-next-config\n`,
+    "web/.env": `DB_PASSWORD=${values.dbPassword}\nCOLON_KEY: ${values.colon}\nDB_USER=${values.dbUser}\nAPI_TOKEN=sk-test-token-666-encrypted\nWEIRD_PASS=${values.weird}\nPUBLIC_SOURCE=${values.publicCopy}\nCONFIG_PUBLIC_SOURCE=${values.configPublic}\nPAGE_SECRET='${values.page}'\nPIN=${values.pin}\nEMBED_SECRET=${values.embed}\nNEXT_PUBLIC_MAPS_URL=https://maps.example.test/embed?key=$EMBED_SECRET\nSTATIC_SECRET=${values.static}\nAPP_ENV=production\nDB_HOST=localhost\nPAGES_SECRET=${values.pages}\nMETA_SECRET=${values.meta}\nNOT_FOUND_SECRET=${values.notFound}\nPUBLIC_FILE_SECRET=${values.publicFile}\nSITE_URL=https://example-shop.test\nAPP_NAME=Acme Storefront\nDEFINE_SECRET=${values.define}\nDEFINE_SERVER_SECRET=${values.defineServer}\nPLUGIN_SECRET=${values.definePlugin}\nENV_PLUGIN_SECRET=${values.environmentPlugin}\nSTRIPE_SECRET_KEY=${values.stripe}\nNEXT_PUBLIC_STRIPE_KEY=${values.stripe}\nENVJS_SECRET=${values.envJs}\nSQ_SECRET=${values.defineCode}\nRT_SECRET=${values.runtimeValue}\nNEXT_PUBLIC_FROM_SECRET=replaced-by-next-config\n`,
     "web/next.config.mjs": `import { resolve } from "node:path";
       process.loadEnvFile(resolve(import.meta.dirname, "../.env"));
       process.env.API_TOKEN = process.env.API_TOKEN.replace("encrypted", "decrypted");
@@ -421,7 +429,11 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
         defineServer: { "process.env.DEFINE_SERVER_COPY": JSON.stringify(process.env.DEFINE_SERVER_SECRET) },
       },
       webpack(config, { webpack }) {
-        config.plugins.push(new webpack.DefinePlugin({ "process.env.PLUGIN_COPY": JSON.stringify(process.env.PLUGIN_SECRET) }), new webpack.EnvironmentPlugin(["ENV_PLUGIN_SECRET"]));
+        config.plugins.push(
+          new webpack.DefinePlugin({ "process.env.PLUGIN_COPY": JSON.stringify(process.env.PLUGIN_SECRET), "process.env.SQ_COPY": "'" + process.env.SQ_SECRET + "'" }),
+          new webpack.DefinePlugin({ "process.env.RT_COPY": webpack.DefinePlugin.runtimeValue(() => JSON.stringify(process.env.RT_SECRET)) }),
+          new webpack.EnvironmentPlugin(["ENV_PLUGIN_SECRET"]),
+        );
         return config;
       },
       env: {
@@ -439,7 +451,8 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
       } };`,
     "web/app/layout.js": "export default function Layout({ children }) { return <html><body>{children}</body></html>; }",
     "web/app/page.js": `import { Button } from "./button";
-      export default function Page() { return <main><h1>Env</h1><p>{process.env.HTML_KEY}</p><p>{process.env.NEXT_PUBLIC_SUPPORT_EMAIL}</p><Button /></main>; }`,
+      export default function Page() { return <main><h1>Env</h1><p>{process.env.HTML_KEY}</p><Button /></main>; }`,
+    "web/app/stripe/page.js": "export default function Stripe() { return <p>{process.env.NEXT_PUBLIC_STRIPE_KEY}</p>; }",
     "web/app/secret/page.js": "export default function Secret() { return <p>{process.env.PAGE_SECRET} {process.env.PIN}</p>; }",
     "web/pages/legacy.js": "export default function Legacy() { return <p>{process.env.PAGES_SECRET}</p>; }",
     "web/app/sitemap.js": "export default function sitemap() { return [{ url: `https://example.test/${process.env.META_SECRET}` }]; }",
@@ -460,13 +473,14 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
       export function GET() { return new Response("<feed>from dynamic route</feed>"); }`,
     "web/public/_Appos/mine.js": "// public/_Appos\n",
     "web/public/config.json": `{ "key": "${values.publicFile}" }\n`,
+    "web/public/env.js": `window.__ENV = { ENVJS_SECRET: "${values.envJs}" };\n`,
     "web/app/canonical/page.js": "export default function Canonical() { return <a href={`${process.env.SITE_URL}/canonical`}>Canonical</a>; }",
     "web/app/defines/page.js": "export default function Defines() { return <p>{process.env.DEFINE_SERVER_COPY}</p>; }",
     "web/app/dburl/page.js": "export default function DbUrl() { return <p>{process.env.DB_USER}</p>; }",
     "web/app/api/static/route.js": `export const dynamic = "force-static";
       export function GET() { return Response.json({ secret: process.env.STATIC_SECRET }); }`,
     "web/app/button.js": `"use client";
-      export function Button() { return <button onClick={() => console.log(process.env.RENAMED_KEY, process.env.NEXT_PUBLIC_MAPS_URL, process.env.DEFINE_COPY, process.env.PLUGIN_COPY, process.env.ENV_PLUGIN_SECRET)}>Log</button>; }`,
+      export function Button() { return <button onClick={() => console.log(process.env.RENAMED_KEY, process.env.NEXT_PUBLIC_MAPS_URL, process.env.DEFINE_COPY, process.env.PLUGIN_COPY, process.env.SQ_COPY, process.env.RT_COPY, process.env.ENV_PLUGIN_SECRET, process.env.NEXT_PUBLIC_STRIPE_KEY)}>Log</button>; }`,
     "web/app/api/route.js": `export const dynamic = "force-dynamic";
       export function GET() {
         return Response.json({ api: process.env.API_URL, renamed: process.env.RENAMED_KEY ?? null, colon: process.env.COLON_KEY ?? null,
@@ -536,7 +550,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
 
   it("reads a .env line written `KEY: value` as Next does: server env, out of server.js", () => {
     expect(server).not.toContain(values.colon);
-    expect(named(/^server env (.+): route handlers read them at request time/)).toEqual(["DB_PASSWORD", "COLON_KEY", "DB_USER", "API_TOKEN", "WEIRD_PASS", "PUBLIC_SOURCE", "CONFIG_PUBLIC_SOURCE", "PAGE_SECRET", "PIN", "EMBED_SECRET", "STATIC_SECRET", "APP_ENV", "DB_HOST", "PAGES_SECRET", "META_SECRET", "NOT_FOUND_SECRET", "PUBLIC_FILE_SECRET", "SITE_URL", "APP_NAME", "DEFINE_SECRET", "DEFINE_SERVER_SECRET", "PLUGIN_SECRET", "ENV_PLUGIN_SECRET", "SUPPORT_EMAIL"]);
+    expect(named(/^server env (.+): route handlers read them at request time/)).toEqual(["DB_PASSWORD", "COLON_KEY", "DB_USER", "API_TOKEN", "WEIRD_PASS", "PUBLIC_SOURCE", "CONFIG_PUBLIC_SOURCE", "PAGE_SECRET", "PIN", "EMBED_SECRET", "STATIC_SECRET", "APP_ENV", "DB_HOST", "PAGES_SECRET", "META_SECRET", "NOT_FOUND_SECRET", "PUBLIC_FILE_SECRET", "SITE_URL", "APP_NAME", "DEFINE_SECRET", "DEFINE_SERVER_SECRET", "PLUGIN_SECRET", "ENV_PLUGIN_SECRET", "STRIPE_SECRET_KEY", "ENVJS_SECRET", "SQ_SECRET", "RT_SECRET"]);
     expect(get()).toMatchObject({ colon: null });
   });
 
@@ -592,7 +606,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
   };
   const page = / which anyone who can open the app can download \(a page rendered it at build time\)\. If it is secret, take it out of the page\.$/;
 
-  it("names a .env value compiler.define or compiler.defineServer writes into code, and in a webpack build a DefinePlugin's or EnvironmentPlugin's, with its file", () => {
+  it("names a .env value compiler.define or compiler.defineServer writes into code, and in a webpack build a DefinePlugin's, as JSON or as plain code, or an EnvironmentPlugin's, with its file, and a DefinePlugin runtimeValue as unread", () => {
     const files = publicFiles();
     const bundled = (path: string) => readFileSync(join(root, "web/.next/appos", path), "utf8");
     const chunk = [expect.stringMatching(/^\/_next\/static\/chunks\/.+\.js$/)];
@@ -601,16 +615,23 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     // Next JSON-encodes a define's value: this one is in the page with its quotes.
     expect(files['compiler.defineServer "process.env.DEFINE_SERVER_COPY"']?.[0]).toMatch(/^\/defines[./]/);
     expect(bundled("defines/index.html")).toContain(`&quot;${values.defineServer}&quot;`);
-    const plugins = ['webpack() DefinePlugin "process.env.PLUGIN_COPY"', 'webpack() EnvironmentPlugin "ENV_PLUGIN_SECRET"'];
+    const plugins = { 'webpack() DefinePlugin "process.env.PLUGIN_COPY"': values.definePlugin, 'webpack() DefinePlugin "process.env.SQ_COPY"': values.defineCode, 'webpack() EnvironmentPlugin "ENV_PLUGIN_SECRET"': values.environmentPlugin };
+    const runtimeValue = `next.config's webpack() DefinePlugin "process.env.RT_COPY" is a runtimeValue, which can't be read here: the value it writes into client code isn't named if it is public.`;
+    const all = readdirSync(join(root, "web/.next/appos"), { recursive: true, withFileTypes: true }).filter((e) => e.isFile());
+    const holding = (value: string) => all.filter((e) => readFileSync(join(e.parentPath, e.name), "utf8").includes(value));
     if (bundler === "--webpack") {
-      for (const key of plugins) expect(files[key]).toEqual(chunk);
-      expect(bundled(files[plugins[0]][0])).toContain(values.definePlugin);
-      expect(bundled(files[plugins[1]][0])).toContain(values.environmentPlugin);
+      for (const [key, value] of Object.entries(plugins)) {
+        expect(files[key]).toEqual(chunk);
+        expect(bundled(files[key][0])).toContain(value);
+      }
+      // A runtimeValue's value ships too, and the build says it couldn't read it.
+      expect(holding(values.runtimeValue).map((e) => e.name)).toEqual([expect.stringMatching(/\.js$/)]);
+      expect(warnings).toContainEqual(runtimeValue);
     } else {
-      // Turbopack doesn't run webpack(): no file holds the values, and the build names neither.
-      for (const key of plugins) expect(files[key]).toBeUndefined();
-      const all = readdirSync(join(root, "web/.next/appos"), { recursive: true, withFileTypes: true }).filter((e) => e.isFile());
-      for (const e of all) expect(readFileSync(join(e.parentPath, e.name), "utf8")).not.toMatch(/sk-test-(define-plugin|environment-plugin)/);
+      // Turbopack doesn't run webpack(): no file holds the values, and the build names none.
+      for (const key of Object.keys(plugins)) expect(files[key]).toBeUndefined();
+      for (const value of [...Object.values(plugins), values.runtimeValue]) expect(holding(value)).toEqual([]);
+      expect(warnings).not.toContainEqual(runtimeValue);
     }
   });
 
@@ -686,14 +707,17 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     }
   });
 
-  it("names a .env value a public/ file holds, and says to take it out of public/ if it is secret", () => {
+  it("names a .env value a public/ file holds, a script included, and says to take it out of public/ if it is secret", () => {
     const publicFile = (key: string, files: string) => `.env ${key}'s value is in ${files}, which anyone who can open the app can download (the app's public/ folder ships as is). If it is secret, take it out of public/.`;
     expect(prerenderedEnv()).toMatchObject({
       PUBLIC_FILE_SECRET: [publicFile("PUBLIC_FILE_SECRET", "/config.json")],
-      // /canonical renders SITE_URL too: an ordinary value, named with the same "if it is secret" advice.
+      ENVJS_SECRET: [publicFile("ENVJS_SECRET", "/env.js")],
+      // /canonical renders SITE_URL too: an ordinary value with a symbol, named with the same "if it is secret" advice.
       SITE_URL: [expect.stringMatching(/^\.env SITE_URL's value is in \/canonical\.rsc, .+, which anyone who can open the app can download \(a page rendered it at build time\)\. If it is secret, take it out of the page\.$/), publicFile("SITE_URL", "/robots.txt")],
-      APP_NAME: [publicFile("APP_NAME", "/site.webmanifest")],
     });
+    // site.webmanifest holds APP_NAME's value, letters and a space only: it isn't looked for.
+    expect(readFileSync(join(root, "web/.next/appos/site.webmanifest"), "utf8")).toContain("Acme Storefront");
+    expect(prerenderedEnv().APP_NAME).toBeUndefined();
   });
 
   it("names a force-static route handler's prerendered body as a route", () => {
@@ -706,43 +730,108 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     expect(publicFiles().NEXT_PUBLIC_MAPS_URL).toEqual([expect.stringMatching(/^\/_next\/static\/chunks\/.+\.js$/)]);
   });
 
-  it("names nothing for a NEXT_PUBLIC_ name .env writes out with another .env name's value, and still names one next.config changes", () => {
-    expect(readFileSync(join(root, "web/.next/appos/index.html"), "utf8")).toContain("help@acme-shop.test");
-    expect(warnings.filter((w) => !w.startsWith("server env ")).join("\n")).not.toMatch(/SUPPORT_EMAIL/);
+  it("names a NEXT_PUBLIC_ name .env writes out with another .env name's secret, in the client chunk and the page, and that .env name in the page", () => {
+    const files = publicFiles().NEXT_PUBLIC_STRIPE_KEY ?? [];
+    expect(files.filter((f) => f.startsWith("/_next/static/chunks/"))).toEqual([expect.stringMatching(/\.js$/)]);
+    expect(readFileSync(join(root, "web/.next/appos", files[0]), "utf8")).toContain(values.stripe);
+    expect(files).toContainEqual(expect.stringMatching(/^\/stripe[./]/));
+    expect(prerenderedEnv().STRIPE_SECRET_KEY).toEqual([expect.stringMatching(/^\.env STRIPE_SECRET_KEY's value is in \/stripe/)]);
+    expect(prerenderedEnv().STRIPE_SECRET_KEY?.[0]).toMatch(page);
     // .env sets NEXT_PUBLIC_FROM_SECRET too, but next.config replaces it with PUBLIC_SOURCE's value.
     expect(publicFiles().NEXT_PUBLIC_FROM_SECRET).toEqual(["/_appos/server.js"]);
   });
 
-  it("names no common .env value that code holds, Next's, the server module's or public/'s, and nothing in a script, stylesheet or source map", () => {
+  it("names no common .env value that code holds, Next's, the server module's or a vendored script's in public/", () => {
     for (const file of ["lib.min.js", "lib.min.js.map", "lib.css"]) expect(readFileSync(join(root, "web/.next/appos/vendor", file), "utf8")).toMatch(/production.+localhost/);
-    expect(Object.keys(prerenderedEnv()).sort()).toEqual(["APP_NAME", "DB_USER", "META_SECRET", "NOT_FOUND_SECRET", "PAGES_SECRET", "PAGE_SECRET", "PUBLIC_FILE_SECRET", "SITE_URL", "STATIC_SECRET"]);
-    expect(warnings.filter((w) => w.startsWith(".env ")).join("\n")).not.toMatch(/\.(js|css|map)\b/);
+    // /defines renders compiler.defineServer's copy of DEFINE_SERVER_SECRET, which is named as public too.
+    expect(Object.keys(prerenderedEnv()).sort()).toEqual(["DB_USER", "DEFINE_SERVER_SECRET", "ENVJS_SECRET", "META_SECRET", "NOT_FOUND_SECRET", "PAGES_SECRET", "PAGE_SECRET", "PUBLIC_FILE_SECRET", "SITE_URL", "STATIC_SECRET", "STRIPE_SECRET_KEY"]);
+    expect(warnings.join("\n")).not.toMatch(/\/vendor\//);
   });
+});
 
+describe.each([
+  ["--webpack", true],
+  ["--turbopack", true],
+  ["--webpack", false],
+  ["--turbopack", false],
+])("examples/next-hello with an ordinary .env, next build %s with appOS's adapter (a NEXT_PUBLIC_ twin of its name: %s)", (bundler, twin) => {
+  // next-hello as it is, its TypeScript stripped to .js, with no tsconfig and
+  // made-up ordinary values: the app's name, which its page writes itself,
+  // with or without a NEXT_PUBLIC_ twin, plain words, its site's URL, a URL
+  // with a port and a cloud region.
+  const env = {
+    APP_NAME: "Next Hello",
+    ...(twin && { NEXT_PUBLIC_SITE_NAME: "Next Hello" }),
+    APP_ENV: "production",
+    DB_HOST: "localhost",
+    SITE_URL: "https://example-shop.test",
+    API_URL: "http://localhost:3000",
+    AWS_REGION: "us-east-1",
+  };
+  const example = join(import.meta.dirname, "../../examples/next-hello");
+  let root: string;
+  let output: string;
+
+  beforeAll(() => {
+    root = mkdtempSync(join(tmpdir(), "appos-next-hello-"));
+    const { transformSync } = createRequire(join(import.meta.dirname, "../../packages/appos-host/package.json"))("esbuild") as { transformSync(code: string, options: object): { code: string } };
+    for (const file of readdirSync(example, { recursive: true, encoding: "utf8" })) {
+      if (!/^(app|public)\//.test(file) || !/\.\w+$/.test(file)) continue;
+      const to = join(root, file.replace(/\.tsx?$/, ".js"));
+      mkdirSync(dirname(to), { recursive: true });
+      const source = readFileSync(join(example, file), "utf8");
+      writeFileSync(to, /\.tsx?$/.test(file) ? transformSync(source, { loader: file.endsWith("x") ? "tsx" : "ts", jsx: "preserve", format: "esm" }).code : source);
+    }
+    writeFileSync(join(root, "package.json"), JSON.stringify({ private: true, type: "module" }));
+    writeFileSync(join(root, ".env"), Object.entries(env).map(([k, v]) => `${k}=${v}\n`).join(""));
+    // Turbopack refuses packages linked from outside its root.
+    writeFileSync(join(root, "next.config.mjs"), `export default { turbopack: { root: "/" } };\n`);
+    mkdirSync(join(root, "node_modules"));
+    for (const name of ["next", "react", "react-dom", "ai"]) symlinkSync(nextHello(name), join(root, "node_modules", name), "dir");
+    const built = spawnSync(process.execPath, [join(root, "node_modules/next/dist/bin/next"), "build", bundler], {
+      cwd: root,
+      encoding: "utf8",
+      env: { ...process.env, NODE_PATH: "", NEXT_TELEMETRY_DISABLED: "1", NEXT_ADAPTER_PATH: join(import.meta.dirname, "../../packages/appos-host/src/next/adapter.ts") },
+    });
+    expect(built.status, built.stdout + built.stderr).toBe(0);
+    output = built.stdout + built.stderr;
+  }, 180_000);
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  it("warns of nothing but its server env names", () => {
+    expect(readFileSync(join(root, ".next/appos/index.html"), "utf8")).toContain("<h1>Next Hello</h1>");
+    const warnings = output.split("\n").flatMap((l) => (l.startsWith("appOS: ") && !l.startsWith("appOS: wrote ") ? [l.slice(7)] : []));
+    expect(warnings).toEqual([
+      "server env APP_NAME, APP_ENV, DB_HOST, SITE_URL, API_URL, AWS_REGION: route handlers read them at request time. Set them for the app's cloud server with `appos secrets <dir> --key <keyfile>`; without the cloud, route handlers run in the page without them.",
+    ]);
+  });
 });
 
 describe("definedValues", () => {
   it("reads compiler.define's and compiler.defineServer's string values in either bundler, as Next JSON-encodes them", () => {
     const config = { compiler: { define: { "process.env.A": "sk-a", "process.env.QUOTED": '"sk-q"', COUNT: 3, ON: true, EMPTY: "" }, defineServer: { "process.env.B": "sk-b" } } };
     const expected = [['compiler.define "process.env.A"', "sk-a"], ['compiler.define "process.env.QUOTED"', '"sk-q"'], ['compiler.defineServer "process.env.B"', "sk-b"]];
-    expect(definedValues(config, "/app", true)).toEqual({ values: expected });
-    expect(definedValues(config, "/app", false)).toEqual({ values: expected });
+    expect(definedValues(config, "/app", true)).toEqual({ values: expected, code: [], unread: [] });
+    expect(definedValues(config, "/app", false)).toEqual({ values: expected, code: [], unread: [] });
   });
 
-  it("reads what a webpack build's DefinePlugins and EnvironmentPlugins define, for the client and the server, and nothing in a Turbopack build", () => {
+  it("reads the code a webpack build's DefinePlugins write in, as written, and what its EnvironmentPlugins define, for the client and the server, a runtimeValue as unread, and nothing in a Turbopack build", () => {
     vi.stubEnv("FROM_SHELL", "sk-shell");
     vi.stubEnv("LISTED", "sk-listed");
     try {
       const config = {
         webpack(c: unknown, context: unknown) {
-          const { isServer, webpack } = context as { isServer: boolean; webpack: Record<string, new (...args: unknown[]) => object> };
+          type Plugin = new (...args: unknown[]) => object;
+          const { isServer, webpack } = context as { isServer: boolean; webpack: Record<string, Plugin> & { DefinePlugin: Plugin & { runtimeValue(fn: () => string): unknown } } };
           (c as { plugins: object[] }).plugins.push(
             new webpack.DefinePlugin({
               "process.env.JSON": JSON.stringify("sk-json"),
-              "process.env": { NESTED: JSON.stringify({ deep: ["sk-nested"] }) },
+              "process.env": { NESTED: JSON.stringify({ deep: ["sk-nested"] }), LIST: ["'sk-list'"] },
               CODE: "process.env.OTHER",
               SINGLE: "'sk-single-quoted'",
-              NUMBER: "1",
+              NUMBER: 1,
+              REGEX: /sk-regex/,
+              RUNTIME: webpack.DefinePlugin.runtimeValue(() => JSON.stringify("sk-runtime")),
             }),
             isServer ? new webpack.EnvironmentPlugin("FROM_SHELL", "UNSET") : new webpack.EnvironmentPlugin({ LISTED: "default", MISSING: "sk-default" }),
           );
@@ -751,14 +840,22 @@ describe("definedValues", () => {
       };
       expect(definedValues(config, "/app", false)).toEqual({
         values: [
-          ['webpack() DefinePlugin "process.env.JSON"', "sk-json"],
-          ['webpack() DefinePlugin "process.env.NESTED.deep.0"', "sk-nested"],
           ['webpack() EnvironmentPlugin "LISTED"', "sk-listed"],
           ['webpack() EnvironmentPlugin "MISSING"', "sk-default"],
           ['webpack() EnvironmentPlugin "FROM_SHELL"', "sk-shell"],
         ],
+        code: [
+          ['webpack() DefinePlugin "process.env.JSON"', '"sk-json"'],
+          ['webpack() DefinePlugin "process.env.NESTED"', '{"deep":["sk-nested"]}'],
+          ['webpack() DefinePlugin "process.env.LIST.0"', "'sk-list'"],
+          ['webpack() DefinePlugin "CODE"', "process.env.OTHER"],
+          ['webpack() DefinePlugin "SINGLE"', "'sk-single-quoted'"],
+          ['webpack() DefinePlugin "NUMBER"', "1"],
+          ['webpack() DefinePlugin "REGEX"', "/sk-regex/"],
+        ],
+        unread: [`next.config's webpack() DefinePlugin "RUNTIME" is a runtimeValue, which can't be read here: the value it writes into client code isn't named if it is public.`],
       });
-      expect(definedValues(config, "/app", true)).toEqual({ values: [] });
+      expect(definedValues(config, "/app", true)).toEqual({ values: [], code: [], unread: [] });
     } finally {
       vi.unstubAllEnvs();
     }
@@ -769,11 +866,13 @@ describe("definedValues", () => {
     const { DefinePlugin, EnvironmentPlugin } = (next("next/dist/compiled/webpack/webpack") as { webpack: Record<string, new (...args: unknown[]) => object> }).webpack;
     vi.stubEnv("REAL_ENV", "sk-real-env");
     try {
-      const config = { webpack: (c: unknown) => ((c as { plugins: object[] }).plugins.push(new DefinePlugin({ X: JSON.stringify("sk-real-define") }), new EnvironmentPlugin(["REAL_ENV"])), c) };
-      expect(definedValues(config, "/app", false).values).toEqual([
-        ['webpack() DefinePlugin "X"', "sk-real-define"],
-        ['webpack() EnvironmentPlugin "REAL_ENV"', "sk-real-env"],
-      ]);
+      const runtimeValue = (DefinePlugin as unknown as { runtimeValue(fn: () => string): unknown }).runtimeValue(() => JSON.stringify("sk-real-runtime"));
+      const config = { webpack: (c: unknown) => ((c as { plugins: object[] }).plugins.push(new DefinePlugin({ X: JSON.stringify("sk-real-define"), R: runtimeValue }), new EnvironmentPlugin(["REAL_ENV"])), c) };
+      expect(definedValues(config, "/app", false)).toEqual({
+        values: [['webpack() EnvironmentPlugin "REAL_ENV"', "sk-real-env"]],
+        code: [['webpack() DefinePlugin "X"', '"sk-real-define"']],
+        unread: [`next.config's webpack() DefinePlugin "R" is a runtimeValue, which can't be read here: the value it writes into client code isn't named if it is public.`],
+      });
     } finally {
       vi.unstubAllEnvs();
     }
@@ -781,7 +880,11 @@ describe("definedValues", () => {
 
   it("keeps compiler.define's values and says why when webpack() throws here", () => {
     const config = { compiler: { define: { A: "sk-a" } }, webpack: () => { throw new Error("no oneOf rule"); } };
-    expect(definedValues(config, "/app", false)).toEqual({ values: [['compiler.define "A"', "sk-a"]], unread: "no oneOf rule" });
+    expect(definedValues(config, "/app", false)).toEqual({
+      values: [['compiler.define "A"', "sk-a"]],
+      code: [],
+      unread: ["next.config's webpack() couldn't be read here (no oneOf rule): a value a DefinePlugin or EnvironmentPlugin in it writes into client code isn't named if it is public."],
+    });
   });
 });
 
@@ -876,8 +979,8 @@ describe("skippedTransforms", () => {
       for (const { dir, config } of [plain, aui]) {
         expect(skippedTransforms(config, dir, true)).toEqual([]);
         expect(skippedTransforms(config, dir, false)).toEqual([]);
-        expect(definedValues(config, dir, true)).toEqual({ values: [] });
-        expect(definedValues(config, dir, false)).toEqual({ values: [] });
+        expect(definedValues(config, dir, true)).toEqual({ values: [], code: [], unread: [] });
+        expect(definedValues(config, dir, false)).toEqual({ values: [], code: [], unread: [] });
       }
     } finally {
       for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
