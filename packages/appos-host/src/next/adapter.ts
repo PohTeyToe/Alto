@@ -699,8 +699,8 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   const where = (paths: string[]) => listed(paths.length > 3 ? [...paths.slice(0, 3), more(paths.length - 3)] : paths);
   for (const [k, { page, route, public: files }] of leaked) {
     const download = "which anyone who can open the app can download";
-    if (page.length) warnings.push(`.env ${k}'s value is in ${where(page)}, ${download} (a page that reads it at build time was prerendered). Read it in a route handler instead.`);
-    if (route.length) warnings.push(`.env ${k}'s value is in ${where(route)}, ${download} (a route handler that reads it at build time was prerendered). Remove its \`dynamic = "force-static"\` so the route runs at request time.`);
+    if (page.length) warnings.push(`.env ${k}'s value is in ${where(page)}, ${download} (a page rendered it at build time). If it is secret, take it out of the page.`);
+    if (route.length) warnings.push(`.env ${k}'s value is in ${where(route)}, ${download} (a route handler answered with it at build time). If it is secret, remove the route's \`dynamic = "force-static"\` so it runs at request time.`);
     if (files.length) warnings.push(`.env ${k}'s value is in ${where(files)}, ${download} (the app's public/ folder ships as is). If it is secret, take it out of public/.`);
   }
   if (found.size) {
