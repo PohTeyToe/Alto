@@ -58,6 +58,9 @@ jobs:
         run: pnpm install --frozen-lockfile
       # Each check below runs once the install worked, whatever failed before it, so one failure doesn't hide the
       # others' results.
+      # Each published package exports the names Simon approved in its public-exports.json (scripts/check-exports.mjs).
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node scripts/check-exports.mjs
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm typecheck
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}

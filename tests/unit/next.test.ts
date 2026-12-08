@@ -8,7 +8,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { definedValues, skippedTransforms, writeApp } from "../../packages/appos-host/src/next/adapter";
+import { writeApp } from "../../packages/appos-host/src/next/adapter";
+import { definedValues, skippedTransforms } from "../../packages/appos-host/src/next/config";
 import { compile } from "../../packages/appos-host/src/next/routes";
 import { serve } from "../../packages/appos-host/src/next/runtime";
 

@@ -8,6 +8,7 @@
   },
   "scripts": {
     "appos": "node scripts/appos.mjs",
+    "prepare": "sh scripts/pre-push.sh install",
     "dev": "vite",
     "build": "tsc --noEmit && vite build && pnpm sandbox:build",
     "preview": "vite preview",
