@@ -6,7 +6,7 @@
 // rule for which boxes open.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DIFF_ROWS, DiffRows, lineDiff } from "appos-ui/diff";
 import { collapsedBecause, DIFF_MAX, lineCounts, LONG_LINES, OPEN_FILES, openAtFirst, tooLargeToDiff } from "appos-ui/diff-counts";
 
@@ -25,7 +25,13 @@ const rows = () => host.querySelector(".min-w-max")!.children.length;
 const more = () => [...host.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Show "));
 const text = (n: number) => Array.from({ length: n }, (_, i) => `line ${i}\n`).join("");
 
+// lineDiff gives up past its time limit on the clock (DIFF_MS), and on a loaded machine a diff of a few thousand lines
+// can take that long. These tests are about the diff once made, so the clock stands still while they run; Bakeoff's
+// files test the limit itself (bakeoff-files.test.tsx).
+beforeEach(() => void vi.useFakeTimers({ toFake: ["Date"] }));
+
 afterEach(() => {
+  vi.useRealTimers();
   act(() => root?.unmount());
   root = undefined;
   document.body.innerHTML = "";

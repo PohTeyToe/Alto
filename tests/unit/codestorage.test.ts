@@ -46,8 +46,8 @@ const tmpDir = () => {
 };
 afterAll(() => tmp.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
-// Stock git, away from the machine's own config.
-const GIT_ENV = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "Grace", GIT_AUTHOR_EMAIL: "grace@example.com", GIT_COMMITTER_NAME: "Grace", GIT_COMMITTER_EMAIL: "grace@example.com" };
+// Git as Grace (vitest.config.ts keeps it from the machine's own config).
+const GIT_ENV = { ...process.env, GIT_AUTHOR_NAME: "Grace", GIT_AUTHOR_EMAIL: "grace@example.com", GIT_COMMITTER_NAME: "Grace", GIT_COMMITTER_EMAIL: "grace@example.com" };
 const sh = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, env: GIT_ENV, encoding: "utf8" });
 let hasGit = true;
 try {

@@ -521,8 +521,9 @@ describe("Bakeoff's runner", () => {
 
     // An npm install with no .gitignore: only the agent's own files.
     for (const path of ["package.json", "src/app.ts", "node_modules/react/index.js", "web/node_modules/x/y.js", "dist/app.js", "npm-debug.log", "py/__pycache__/m.pyc", ".DS_Store"]) write(path);
-    expect(read(false).files.map((f) => f.path)).toEqual(["package.json", "src/app.ts"]);
-    expect(read(false).more).toBe(0);
+    const npm = read(false);
+    expect(npm.files.map((f) => f.path)).toEqual(["package.json", "src/app.ts"]);
+    expect(npm.more).toBe(0);
 
     // The run's own .gitignore adds to it, and can take a path back.
     write(".gitignore", "secret.txt\n!dist/\n");

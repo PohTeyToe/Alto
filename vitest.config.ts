@@ -8,5 +8,8 @@ export default defineConfig({
   test: {
     include: ["tests/unit/**/*.test.{ts,tsx}"],
     environment: "node",
+    // Git in the tests, and in what they start, reads no config of the machine's, as on CI: a machine's global hooks
+    // (TraceHub's run a node process on each commit) made one test's git ten times slower, and time out under load.
+    env: { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
   },
 });
