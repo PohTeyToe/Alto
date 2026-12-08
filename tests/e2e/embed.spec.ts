@@ -187,36 +187,41 @@ test("a pinch the browser hands the host page, on the frame element, goes to the
   await expect(frame.locator("#pinches")).toHaveText("1");
 });
 
-test.describe("in real Chrome, when it's installed", () => {
-  // Chrome 158 misroutes the pinch (the test above) and Playwright's bundled
-  // Chromium 156 doesn't. It is a second browser, started cold: on CI its
-  // launch and first page take 4 to 6 s and now and then 20 s or more, which
-  // once ran the test past its 30 s (AUI-458). So it starts here, on a clock
-  // of its own; and since a call on a browser the test didn't get from its
-  // fixtures isn't named when the test times out, its page fails a call that
-  // hangs by name.
+test.describe("in real Chrome", () => {
+  // Chrome 158 misroutes the pinch (the test above) and Playwright's bundled Chromium 156 doesn't, so only Google
+  // Chrome shows the bug. On CI it is the runner's own Chrome, which the Test workflow mounts into its container, and a
+  // run there without it fails; elsewhere, without Chrome, the test is skipped.
+  // It is a second browser, started cold: on CI its launch and first page take 4 to 6 s and now and then 20 s or more,
+  // which once ran the test past its 30 s (AUI-458). So it starts here, on a clock of its own; and since a call on a
+  // browser the test didn't get from its fixtures isn't named when the test times out, its page fails a call that hangs
+  // by name.
   // Its profile is a folder of the test's own, removed after Chrome closes: Playwright 1.64 leaves the one it makes in
   // TMPDIR when Chrome isn't installed.
   let profile: string;
   let chrome: BrowserContext | undefined;
-  let real: Page | undefined;
+  let page: Page;
   test.beforeAll(async ({ playwright }) => {
     test.setTimeout(120_000);
     profile = mkdtempSync(join(tmpdir(), "appos-chrome-"));
-    chrome = await playwright.chromium.launchPersistentContext(profile, { channel: "chrome", timeout: 90_000 }).catch(() => undefined);
-    real = chrome?.pages()[0] ?? (await chrome?.newPage());
-    real?.setDefaultTimeout(15_000);
+    const launched = await playwright.chromium.launchPersistentContext(profile, { channel: "chrome", timeout: 90_000 }).catch((error: Error) => error);
+    if (launched instanceof Error) {
+      const missing = /is not found at/.test(launched.message);
+      test.skip(missing && !process.env.CI, "Google Chrome isn't installed here (pnpm exec playwright install chrome); the Test workflow runs this in Chrome.");
+      throw launched;
+    }
+    chrome = launched;
+    page = chrome.pages()[0] ?? (await chrome.newPage());
+    page.setDefaultTimeout(15_000);
   });
   test.afterAll(async () => {
     await chrome?.close();
     rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
   });
 
-  test("Chrome's own trackpad pinch over the app zooms the app, not the host page", async ({ page: fallback, baseURL }) => {
+  test("Chrome's own trackpad pinch over the app zooms the app, not the host page", async ({ baseURL }) => {
     // The host page is on 127.0.0.1, its own site, so the app's frame is
     // cross-site; and the app sits below and right of the page's top left.
     // Both are needed to see it.
-    const page = real ?? fallback;
     await page.setViewportSize({ width: 1200, height: 800 });
     const host = new URL(baseURL!);
     host.hostname = "127.0.0.1";

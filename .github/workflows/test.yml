@@ -31,10 +31,14 @@ jobs:
     # Playwright's own image: Ubuntu 26.04 like ubuntu-latest, with Chromium and WebKit and their OS packages. Its tag
     # matches @playwright/test in package.json: after a bump that brings new browsers, the browser suites fail with
     # "Please update docker image as well", naming the image to move to. --user 1001 runs the steps as the runner's
-    # user; --ipc=host gives Chromium the shared memory Playwright's Docker docs ask for.
+    # user; --ipc=host gives Chromium the shared memory Playwright's Docker docs ask for. The image has no Google
+    # Chrome, and user 1001 can't install it: the runner's own Chrome is mounted where Playwright's "chrome" channel
+    # looks, for the e2e suite's real-Chrome test (tests/e2e/embed.spec.ts), which fails here without it.
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-resolute@sha256:f76885029244e5a384243a930ff283cef67d90653978ee27a77dd4cff8882fb4
       options: --user 1001 --ipc=host
+      volumes:
+        - /opt/google/chrome:/opt/google/chrome:ro
     # Steps run in bash, as on the runner; a container's default is sh.
     defaults:
       run:
