@@ -19,10 +19,10 @@ const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 /** The AI_GATEWAY_API_KEY that sends the gateway provider to appOS (cloud/ai.ts). */
 export const APPOS_GATEWAY_KEY = "appos";
 
-export function serve(table: { pathname: string; mod: RouteModule }[], env: Record<string, string> = {}) {
+export function serve(table: { pathname: string; mod: RouteModule }[]) {
   const g = globalThis as { process?: { env?: Record<string, string | undefined> } };
   g.process ??= {};
-  g.process.env = { AI_GATEWAY_API_KEY: APPOS_GATEWAY_KEY, ...g.process.env, ...env };
+  g.process.env = { AI_GATEWAY_API_KEY: APPOS_GATEWAY_KEY, ...g.process.env };
   const routes = table.map((r) => ({ match: compile(r.pathname), mod: r.mod }));
 
   return {

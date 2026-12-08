@@ -36,7 +36,7 @@ NEXT_ADAPTER_PATH=packages/appos-host/dist/next.js next build   # writes .next/a
 | Dynamic RSC pages, server actions | Not yet. The build warns. |
 | Middleware / `proxy.ts` | Not yet. Skipped with a warning. |
 | `next/image` | Built unoptimized: files are served as they are. |
-| `process.env` | `NEXT_PUBLIC_*` and next.config's `env` are inlined. Everything else is a server secret: in the cloud, never in the bundle (`appos secrets`). |
+| `process.env` | `NEXT_PUBLIC_*` and next.config's `env` are inlined where route handlers or their dependencies read `process.env.NAME` (that form only), as Next inlines them. Those values ship in the public bundle (`/_appos/server.js`). A next.config `env` name that a .env file lists is a server secret and stays out. Server secrets are in the cloud, never in the bundle (`appos secrets`). |
 | Storage | The app origin's own IndexedDB, Cache and OPFS, as in any appOS app. Shared state goes through LiveWorkers (`appos-client`). |
 
 ## Route handlers: one server Worker per app
@@ -88,7 +88,9 @@ const result = streamText({ model: "openai/gpt-5", messages });
 appos secrets examples/my-app --key app.pem   # .env, .env.production, .env.local, .env.production.local
 ```
 
-- Everything but `NEXT_PUBLIC_*` in those files (or `--env <file>`) goes to the cloud and becomes the server Worker's `env`, which the runtime copies into `process.env`. It never enters the bundle. The build lists the names it found.
+- Everything but `NEXT_PUBLIC_*` in those files (or `--env <file>`) goes to the cloud and becomes the server Worker's `env`, which the runtime copies into `process.env` on each request: read them inside a handler, not at a module's top level.
+- The build lists the names the .env files hold and keeps them out of the bundle, even when next.config's `env` copies one under the same name. A value next.config's `env` copies under another name ships in the public bundle.
+- An inlined read keeps its build value: a cloud secret of the same name doesn't replace it.
 - The upload is signed with the key that signs the app (`POST /api/cloud/secrets/<did>`, `cloud/secrets.ts`). The cloud checks the DID allows that key now, as for bundles. Each upload replaces all secrets; an older one is refused. No sign-in, no cookies.
 - At most 64 names, 8 KB each. They are stored in the app's `AppStore`.
 

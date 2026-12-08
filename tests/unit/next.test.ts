@@ -1,7 +1,7 @@
 // appos-host/next: route matching and the server module for Next.js route
 // handlers (docs/nextjs.md). The full build runs in tests/e2e/next.spec.ts.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -105,12 +105,15 @@ describe("writeApp", () => {
   /**
    * Writes an app's files to a folder outside this repo (`links`: symlinks,
    * as a workspace links a package), builds its /api/route route handler
-   * with no @assistant-ui/next and the given next.config, and answers what
-   * the route returns with the build's warnings, or the build's error. The
-   * adapter runs in its own node without pnpm's NODE_PATH, which reaches every
-   * package in this repo's store.
+   * with no @assistant-ui/next and the given next.config (`env`: the build's
+   * process env on top of this one's, as Next loads .env files into it), and
+   * answers what the route returns with the build's warnings and the server
+   * module's source, or the build's error. The adapter runs in its own node
+   * without pnpm's NODE_PATH, which reaches every package in this repo's
+   * store. The server module loads in another node with an empty env, as in a
+   * Worker or the page.
    */
-  function buildRoute(files: Record<string, string>, config: object = {}, links: Record<string, string> = {}): { body: unknown; warnings: string[] } | string {
+  function buildRoute(files: Record<string, string>, config: object = {}, links: Record<string, string> = {}, env: Record<string, string> = {}): { body: unknown; warnings: string[]; server: string } | string {
     const projectDir = mkdtempSync(join(tmpdir(), "appos-next-app-"));
     try {
       for (const [file, contents] of Object.entries(files)) {
@@ -123,20 +126,26 @@ describe("writeApp", () => {
       }
       const adapter = pathToFileURL(join(import.meta.dirname, "../../packages/appos-host/src/next/adapter.ts")).href;
       const routeOutputs = { ...outputs, appRoutes: [{ id: "/api", pathname: "/api", sourcePage: "/api/route" }] };
-      const script = `import { pathToFileURL } from "node:url";
-        import { writeApp } from ${JSON.stringify(adapter)};
-        const dir = process.argv[1];
+      const build = `import { writeApp } from ${JSON.stringify(adapter)};
         try {
-          const { out, warnings } = await writeApp({ projectDir: dir, distDir: dir + "/.next", config: ${JSON.stringify(config)}, outputs: ${JSON.stringify(routeOutputs)} });
-          const server = (await import(pathToFileURL(out + "/_appos/server.js").href)).default;
-          const body = await (await server.fetch(new Request("https://app.test/api"))).json();
-          console.log(JSON.stringify({ body, warnings }));
+          const { warnings } = await writeApp({ projectDir: process.argv[1], distDir: process.argv[1] + "/.next", config: ${JSON.stringify(config)}, outputs: ${JSON.stringify(routeOutputs)} });
+          console.log(JSON.stringify(warnings));
         } catch (e) { console.log(e.message); }`;
-      const { stdout, stderr } = spawnSync(process.execPath, ["--input-type=module", "-e", script, projectDir], { encoding: "utf8", env: { ...process.env, NODE_PATH: "" } });
+      const built = spawnSync(process.execPath, ["--input-type=module", "-e", build, projectDir], { encoding: "utf8", env: { ...process.env, NODE_PATH: "", ...env } });
+      let warnings: string[];
       try {
-        return JSON.parse(stdout);
+        warnings = JSON.parse(built.stdout);
       } catch {
-        return stdout + stderr;
+        return built.stdout + built.stderr;
+      }
+      const serverFile = join(projectDir, ".next/appos/_appos/server.js");
+      const load = `const server = (await import(${JSON.stringify(pathToFileURL(serverFile).href)})).default;
+        console.log(JSON.stringify(await (await server.fetch(new Request("https://app.test/api"))).json()));`;
+      const loaded = spawnSync(process.execPath, ["--input-type=module", "-e", load], { encoding: "utf8", env: {} });
+      try {
+        return { body: JSON.parse(loaded.stdout), warnings, server: readFileSync(serverFile, "utf8") };
+      } catch {
+        return loaded.stdout + loaded.stderr;
       }
     } finally {
       rmSync(projectDir, { recursive: true, force: true });
@@ -146,7 +155,7 @@ describe("writeApp", () => {
   it("builds an app with no @assistant-ui/next whose source mentions \"use generative\" in a comment", () => {
     const route = `// Toolkits that say "use generative" need withAui.
       export function GET() { return Response.json({ ok: true }); }`;
-    expect(buildRoute({ "app/api/route.ts": route })).toEqual({ body: { ok: true }, warnings: [] });
+    expect(buildRoute({ "app/api/route.ts": route })).toMatchObject({ body: { ok: true }, warnings: [] });
   });
 
   it("builds an app with no @assistant-ui/next whose workspace-linked dependency mentions \"use generative\"", () => {
@@ -157,15 +166,36 @@ describe("writeApp", () => {
       "packages/tools/package.json": JSON.stringify({ name: "tools", type: "module", main: "index.js" }),
       "packages/tools/index.js": `// Compiled from a module that said "use generative".\nexport const tools = { ok: true };`,
     };
-    expect(buildRoute(app, {}, { "node_modules/tools": "packages/tools" })).toEqual({ body: { ok: true }, warnings: [] });
+    expect(buildRoute(app, {}, { "node_modules/tools": "packages/tools" })).toMatchObject({ body: { ok: true }, warnings: [] });
   });
 
-  it("gives a route the next.config env, as Next inlines it, and doesn't list its names as server env", () => {
-    const route = `export function GET() { return Response.json({ api: process.env.API_URL ?? null }); }`;
-    // next.config's env often copies a name from .env: \`env: { API_URL: process.env.API_URL }\`.
-    const app = { "app/api/route.ts": route, ".env": "API_URL=https://api.test\nSECRET=s\n" };
-    const built = buildRoute(app, { env: { API_URL: "https://api.test" } });
-    expect(built).toEqual({ body: { api: "https://api.test" }, warnings: [expect.stringMatching(/^server env SECRET is not in the bundle/)] });
+  it("inlines next.config env and NEXT_PUBLIC_ variables where a route or a dependency reads them, at top level too, and ships no value the code doesn't read", () => {
+    const app = {
+      "app/api/route.ts": `import { site } from "dep";
+        const api = process.env.API_URL;
+        export function GET() { return Response.json({ api, site, inGet: process.env.API_URL, missing: process.env.NEXT_PUBLIC_MISSING ?? null }); }`,
+      "node_modules/dep/package.json": JSON.stringify({ name: "dep", type: "module", main: "index.js" }),
+      "node_modules/dep/index.js": "export const site = process.env.NEXT_PUBLIC_SITE;",
+    };
+    const config = { env: { API_URL: "https://api.test", UNREAD: "unread-config-value", NULLED: null } };
+    const built = buildRoute(app, config, {}, { NEXT_PUBLIC_SITE: "https://site.test", NEXT_PUBLIC_UNREAD: "unread-public-value" });
+    expect(built).toMatchObject({ body: { api: "https://api.test", site: "https://site.test", inGet: "https://api.test", missing: null }, warnings: [] });
+    const { server } = built as { server: string };
+    expect(server).not.toContain("unread-config-value");
+    expect(server).not.toContain("unread-public-value");
+  });
+
+  it("keeps a .env secret that next.config env copies out of the public server module, and names it in the server env warning", () => {
+    // The usual pattern: next.config.js has `env: { OPENAI_API_KEY: process.env.OPENAI_API_KEY }`.
+    const secret = "sk-test-not-a-secret";
+    const app = {
+      "app/api/route.ts": `const key = process.env.OPENAI_API_KEY;
+        export function GET() { return Response.json({ key: key ?? null, inGet: process.env.OPENAI_API_KEY ?? null }); }`,
+      ".env": `OPENAI_API_KEY=${secret}\n`,
+    };
+    const built = buildRoute(app, { env: { OPENAI_API_KEY: secret } }, {}, { OPENAI_API_KEY: secret });
+    expect(built).toMatchObject({ body: { key: null, inGet: null }, warnings: [expect.stringMatching(/^server env OPENAI_API_KEY is not in the bundle\. Set it .* with `appos secrets/)] });
+    expect((built as { server: string }).server).not.toContain(secret);
   });
 });
 

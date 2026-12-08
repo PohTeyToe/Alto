@@ -18,8 +18,11 @@
 //   Model strings use the AI SDK's gateway provider, answered by appOS.
 //   `"use generative"` modules are compiled for the server with the app's own
 //   compiler, the one withAui's loader runs in `next build`.
-// - Server env (not NEXT_PUBLIC_* or next.config's env) never enters the
-//   bundle: the build lists what .env files hold, for `appos secrets`.
+// - NEXT_PUBLIC_* and next.config's env are inlined where the code reads
+//   `process.env.NAME`, as Next inlines them: the server module is public.
+//   Server env (what .env files hold, but NEXT_PUBLIC_*) never enters the
+//   bundle, even when next.config's env copies it under the same name: the
+//   build lists it, for `appos secrets`.
 // - Dynamic pages, server actions, middleware and image optimization have no
 //   server here: the build warns, and `next/image` is built unoptimized.
 import { build, type Loader, type Plugin } from "esbuild";
@@ -316,21 +319,24 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   if (outputs.middleware) warnings.push("middleware (proxy) doesn't run in appOS yet; it is skipped.");
 
   if (routes.length) {
-    // NEXT_PUBLIC_ variables and next.config's env are inlined, as Next
-    // inlines them: this module ships inside the bundle. The rest are the
-    // cloud's (`appos secrets`), read at request time.
-    const secrets = serverEnvNames(projectDir).filter((name) => ctx.config.env?.[name] == null);
+    // /_appos/server.js is public: the page fetches it to run routes itself.
+    // NEXT_PUBLIC_ variables and next.config's env are inlined where the code
+    // reads them, as Next inlines them, so only values it reads ship. A
+    // next.config env name that .env lists is server env: it stays out, and
+    // the cloud supplies it (`appos secrets`), read at request time.
+    const secrets = serverEnvNames(projectDir);
     if (secrets.length) {
       warnings.push(`server env ${secrets.join(", ")} is not in the bundle. Set it for the app's cloud server with \`appos secrets <dir> --key <keyfile>\`; without the cloud, route handlers run in the page without it.`);
     }
     for (const what of skippedTransforms(ctx.config, projectDir)) {
       warnings.push(`next.config's ${what} doesn't apply to route handlers: appOS bundles them from source with esbuild. A route that relies on it may fail or behave differently than in \`next build\`.`);
     }
-    const env = Object.fromEntries([...Object.entries(process.env).filter(([k]) => k.startsWith("NEXT_PUBLIC_")), ...Object.entries(ctx.config.env ?? {})].filter(([, v]) => v != null)) as Record<string, string>;
+    const inlined = [...Object.entries(process.env).filter(([k]) => k.startsWith("NEXT_PUBLIC_")), ...Object.entries(ctx.config.env ?? {}).filter(([k]) => !secrets.includes(k))];
+    const define = Object.fromEntries(inlined.filter(([k, v]) => v != null && /^[A-Za-z_$][\w$]*$/.test(k)).map(([k, v]) => [`process.env.${k}`, JSON.stringify(v)]));
     const entry = [
       `import { serve } from ${JSON.stringify(sibling("runtime"))};`,
       ...routes.map((r, i) => `import * as r${i} from ${JSON.stringify(r.file)};`),
-      `export default serve([${routes.map((r, i) => `{ pathname: ${JSON.stringify(r.pathname)}, mod: r${i} }`).join(", ")}], ${JSON.stringify(env)});`,
+      `export default serve([${routes.map((r, i) => `{ pathname: ${JSON.stringify(r.pathname)}, mod: r${i} }`).join(", ")}]);`,
     ].join("\n");
     const tsconfig = join(projectDir, "tsconfig.json");
     await build({
@@ -345,7 +351,7 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
       outfile: join(out, "_appos/server.js"),
       tsconfig: existsSync(tsconfig) ? tsconfig : undefined,
       banner: { js: `globalThis.process??={env:{NODE_ENV:"production"}};` },
-      define: { "process.env.NODE_ENV": '"production"' },
+      define: { ...define, "process.env.NODE_ENV": '"production"' },
       plugins: [nextShims, generative(projectDir)],
       logLevel: "warning",
     });
