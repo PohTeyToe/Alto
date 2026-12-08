@@ -511,7 +511,7 @@ describe("next build with appOS's adapter", () => {
     expect(html).toContain(values.pin);
     // Its HTML, its RSC payload and the payload's segments, however each escapes it.
     expect(warnings.filter((w) => w.startsWith(".env "))).toEqual([
-      ".env PAGE_SECRET's value is in /secret.rsc, /secret.segments/_full.segment.rsc, /secret.segments/secret/__PAGE__.segment.rsc and 1 more file, which anyone who can open the app can download (a page that reads it at build time was prerendered). Read it in a route handler or mark the page dynamic.",
+      ".env PAGE_SECRET's value is in /secret.rsc, /secret.segments/_full.segment.rsc, /secret.segments/secret/__PAGE__.segment.rsc and 1 more file, which anyone who can open the app can download (a page that reads it at build time was prerendered). Read it in a route handler instead.",
     ]);
   });
 });

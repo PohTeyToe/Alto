@@ -517,7 +517,7 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   const more = (n: number) => `${n} more file${n === 1 ? "" : "s"}`;
   const where = (paths: string[]) => listed(paths.length > 3 ? [...paths.slice(0, 3), more(paths.length - 3)] : paths);
   for (const [k, paths] of prerendered) {
-    if (paths.length) warnings.push(`.env ${k}'s value is in ${where(paths)}, which anyone who can open the app can download (a page that reads it at build time was prerendered). Read it in a route handler or mark the page dynamic.`);
+    if (paths.length) warnings.push(`.env ${k}'s value is in ${where(paths)}, which anyone who can open the app can download (a page that reads it at build time was prerendered). Read it in a route handler instead.`);
   }
   if (found.size) {
     const advice = "have a route handler read its .env name and build the value from it there, not in next.config.";
