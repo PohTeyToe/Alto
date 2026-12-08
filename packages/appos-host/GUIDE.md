@@ -213,16 +213,19 @@ them on as appOS's shell does:
   id (its DID, or an unsigned bundle's URL), `message` the error's first
   line (300 characters at most), `route` the app page's path, with no query.
 - **Batched:** a new report waits 5 s for others, then they go together.
-  Each code and message goes once; its repeats go as a `count`, at most once
-  a minute. At most 20 reports and 32 KB a request: a bigger batch goes as
-  several. An embed keeps 500 distinct reports at most.
+  A code and message is reported once; its repeats go as a `count`, at
+  most once a minute. A batch can reach your server twice: when it got the
+  request but its answer was lost (a dropped connection, a response CORS
+  blocked), the batch goes again. At most 20 reports and 32 KB a request: a
+  bigger batch goes as several. An embed keeps 500 distinct reports at most.
 - **On close:** what's still waiting goes when the page hides or closes,
   or the app is removed (`destroy()`, or `<AppOSApp>` unmounting), as
   keepalive requests, which outlive the page. The browser gives a page
   64 KiB of keepalive requests in flight, shared with your page's own
   `sendBeacon` and keepalive fetches: whichever goes first can leave the
-  other none. A report that doesn't fit goes as a plain request, which an
-  open page sends and a closing page may lose.
+  other none. A batch that doesn't fit, or whose keepalive request fails,
+  goes as a plain request, which an open page sends and a closing page may
+  lose.
 - **Your end** checks the body with `readErrorReports` and logs it.
   Anyone can call the URL, so treat it as untrusted:
 

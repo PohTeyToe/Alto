@@ -116,8 +116,9 @@ export interface EmbedOptions {
    * `{ app, reports: [{ code, message, route?, count }] }` (`app` the app's id), batched, each code and message once
    * and its repeats as a count, at most 20 reports and 32 KB a request. What is still held goes when the page hides or
    * closes, or the embed is destroyed, as keepalive requests that outlive the page while the page's 64 KiB of them,
-   * shared with the page's own sendBeacon and keepalive fetches, has room; otherwise as plain requests, which a closing
-   * page may lose. Missing: nothing is sent.
+   * shared with the page's own sendBeacon and keepalive fetches, has room; otherwise, or when one fails, as plain
+   * requests, which a closing page may lose. A batch whose answer was lost after it arrived may arrive twice.
+   * Missing: nothing is sent.
    * `readErrorReports` (appos-host/server) checks a body.
    */
   forwardErrors?: string | URL;
@@ -242,12 +243,14 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
   let unwatch = watchColorScheme(preference, setScheme);
 
   // The app's error reports, held and sent as appOS's shell sends its own (src/lib/error-filing.ts); `host` is the
-  // URL each was filed for.
+  // URL each was filed for. The site's own sendBeacon and keepalive fetches share the page's keepalive budget, which
+  // withKeepalive can't count, so a keepalive request that fails goes once more as a plain one. That may send a batch
+  // twice: a request that reached the site's server but whose answer was lost fails too.
   const sendReports = (dest: ErrorDest, reports: ErrorReport[]) => {
     const body = JSON.stringify({ app: dest.app, reports });
-    return withKeepalive(body, (keepalive) =>
-      fetch(dest.host, { method: "POST", headers: { "content-type": "application/json" }, body, cache: "no-store", keepalive }),
-    );
+    const post = (keepalive: boolean) =>
+      fetch(dest.host, { method: "POST", headers: { "content-type": "application/json" }, body, cache: "no-store", keepalive });
+    return withKeepalive(body, (keepalive) => (keepalive ? post(true).catch(() => post(false)) : post(false)));
   };
   const reports = errorFiler(sendReports);
   const onHidden = () => {

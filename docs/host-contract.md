@@ -256,8 +256,8 @@ nothing.
   shell sends a report's first occurrence within about 5 s and its repeats at most once a minute, and drops a batch
   the host refuses (a host without the path answers 404). When its page hides or closes it sends everything it still
   holds at once, as keepalive requests while the page's keepalive bodies in flight stay within the browser's 64 KiB,
-  and the rest, and any the browser refuses, as plain requests, which a closing page may lose
-  (`src/lib/keepalive.ts`). A host keeps or drops a report as it likes. The appOS cloud takes the same body with
+  and the rest as plain requests, which a closing page may lose (`src/lib/keepalive.ts`). A host keeps or drops a
+  report as it likes. The appOS cloud takes the same body with
   `"app"` in it at `POST /api/cloud/error-reports` (the signed-in shell's, for apps with a file there or none, and
   the shell's own errors as app `appos-shell`) and writes each as a `client-error` line in its log. An app is named by
   its DID, also one its host serves; an app from a URL, which has none, as `<origin>#<label>`: its URL's origin and
