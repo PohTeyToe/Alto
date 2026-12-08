@@ -8,6 +8,7 @@
 //       The DID document of a did:web (https://<host>/.well-known/did.json or
 //       https://<host>/<path>/did.json) or did:plc (https://plc.directory/<did>),
 //       fetched server side because publishers rarely send CORS headers.
+//       Kept a minute in the edge cache, never by the browser (no-store).
 //   GET /__appos/fetch-update?type=manifest|bundle&url=<https URL>
 //       An app's update manifest (updates.json) or a newer .swbn, for the
 //       appOS dashboard (src/lib/updates.ts). Only for allowed dashboard
@@ -569,14 +570,19 @@ export function handleApi(
   if (request.method !== "GET") return undefined;
   if (url.pathname === DNS_PATH) return cached(request, () => resolveDns(url, fetcher));
   if (url.pathname === DID_PATH) {
-    // The dashboard reads it too, to show who published an app a share link
-    // opens (CORS for allowed dashboards only; DID documents are public).
+    // The dashboard reads it too, to check who signed a bundle before it
+    // installs it (CORS for allowed dashboards only; DID documents are
+    // public). The edge keeps it a minute; browsers keep nothing: the app's
+    // sandbox fetches it at each launch, and a browser copy would let another
+    // app's frame time a fetch of this URL to learn the app was just opened.
     const origin = request.headers.get("origin") ?? "";
     return cached(request, () => fetchDidDocument(url, fetcher)).then((res) => {
-      if (!ALLOWED_PARENTS.includes(origin)) return res;
       const out = new Response(res.body, res);
-      out.headers.set("Access-Control-Allow-Origin", origin);
-      out.headers.append("Vary", "Origin");
+      out.headers.set("Cache-Control", "no-store");
+      if (ALLOWED_PARENTS.includes(origin)) {
+        out.headers.set("Access-Control-Allow-Origin", origin);
+        out.headers.append("Vary", "Origin");
+      }
       return out;
     });
   }
