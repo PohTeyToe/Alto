@@ -27,7 +27,8 @@
 //   public: the build names each next.config env key, each value
 //   compiler.define, compiler.defineServer or a webpack() DefinePlugin or
 //   EnvironmentPlugin writes into code, and each NEXT_PUBLIC_* holding a .env
-//   value, whose value is in one, with the files, and each .env name whose
+//   value that no .env file writes out as its own, whose value is in one,
+//   with the files, and each .env name whose
 //   value (8 characters or more) a prerendered page holds.
 // - Dynamic pages, server actions, middleware and image optimization have no
 //   server here: the build warns, and `next/image` is built unoptimized.
@@ -341,31 +342,43 @@ export function definedValues(config: BuildContext["config"], projectDir: string
 
 /** What the adapter uses of @next/env, the loader `next build` reads .env files with. */
 interface NextEnv {
-  loadEnvConfig(dir: string, dev?: boolean): { loadedEnvFiles: { path: string; env: Record<string, string | undefined> }[] };
+  loadEnvConfig(dir: string, dev?: boolean): { loadedEnvFiles: EnvFile[] };
+}
+
+/** One .env file as @next/env loaded it: its text, and what it sets, `$NAME`s expanded. */
+interface EnvFile {
+  path: string;
+  contents: string;
+  env: Record<string, string | undefined>;
 }
 
 /**
- * The app's server env, read with the app's own @next/env (the one its next
- * depends on), so every line `next build` loads is read here: each name in its
- * .env files but NEXT_PUBLIC_*, with every value it has in this build: each
- * file's as the loader read it (the shell's or CI's where it sets the name),
- * and process.env's now, should next.config have changed it. In `next build`
+ * The app's .env files, read with the app's own @next/env (the one its next
+ * depends on), so every line `next build` loads is read here. In `next build`
  * this is Next's own load, answered from its cache.
  */
-function serverEnv(projectDir: string): Map<string, Set<string>> {
+function envFiles(projectDir: string): EnvFile[] {
   const next = createRequire(join(projectDir, "package.json")).resolve("next/package.json");
   const { loadEnvConfig } = createRequire(next)("@next/env") as NextEnv;
   // @next/env parses nothing in a process whose env a Next already loaded (it inherits
   // __NEXT_PROCESSED_ENV), unless it is the copy that did; parse either way.
   const processed = process.env.__NEXT_PROCESSED_ENV;
   delete process.env.__NEXT_PROCESSED_ENV;
-  let files: ReturnType<NextEnv["loadEnvConfig"]>["loadedEnvFiles"];
   try {
-    files = loadEnvConfig(projectDir, false).loadedEnvFiles;
+    return loadEnvConfig(projectDir, false).loadedEnvFiles;
   } finally {
     if (processed === undefined) delete process.env.__NEXT_PROCESSED_ENV;
     else process.env.__NEXT_PROCESSED_ENV = processed;
   }
+}
+
+/**
+ * The app's server env: each name in its .env files but NEXT_PUBLIC_*, with
+ * every value it has in this build: each file's as the loader read it (the
+ * shell's or CI's where it sets the name), and process.env's now, should
+ * next.config have changed it.
+ */
+function serverEnv(files: EnvFile[]): Map<string, Set<string>> {
   const env = new Map<string, Set<string>>();
   for (const { env: parsed } of files) {
     for (const [name, value] of Object.entries(parsed)) {
@@ -383,7 +396,25 @@ function serverEnv(projectDir: string): Map<string, Set<string>> {
 
 /** Names in the project's .env files that aren't NEXT_PUBLIC_: server secrets. */
 export function serverEnvNames(projectDir: string): string[] {
-  return [...serverEnv(projectDir).keys()];
+  return [...serverEnv(envFiles(projectDir)).keys()];
+}
+
+/**
+ * The NEXT_PUBLIC_* names a .env file makes public on purpose: it sets the
+ * name to the value the build has, written out on its line, with no `$NAME`
+ * that copies another value in.
+ */
+function writtenPublic(files: EnvFile[]): Set<string> {
+  const names = new Set<string>();
+  for (const { contents, env } of files) {
+    for (const [name, value] of Object.entries(env)) {
+      if (!name.startsWith("NEXT_PUBLIC_") || value !== process.env[name]) continue;
+      const line = new RegExp(`^[ \\t]*(?:export[ \\t]+)?${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[ \\t]*[=:](.*)$`, "gm");
+      const lines = [...contents.matchAll(line)];
+      if (lines.length && lines.every(([, raw]) => !raw.includes("$"))) names.add(name);
+    }
+  }
+  return names;
 }
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
@@ -517,7 +548,8 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   // server env too: the server module reads it at request time, and the cloud
   // supplies it (`appos secrets`). A NEXT_PUBLIC_* name never is: Next makes
   // it public.
-  const server = serverEnv(projectDir);
+  const loaded = envFiles(projectDir);
+  const server = serverEnv(loaded);
   /** The .env names holding `value`. */
   const holders = (value: string) => [...server].flatMap(([name, values]) => (values.has(value) ? [name] : []));
   const configEnv = Object.entries(ctx.config.env ?? {}).filter((e): e is [string, string] => e[1] != null);
@@ -614,11 +646,13 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   // copies included, and the server module holds what it inlines. Name each
   // key whose value a file holds, however the file escapes it: next.config's
   // env keys, each define, and NEXT_PUBLIC_* names holding a .env value (as
-  // when next.config sets one from a secret, or .env builds one with it).
+  // when next.config sets one from a secret, or .env builds one with it with
+  // a `$NAME`), but not one a .env file sets to a value written out there.
   const isSecret = (v: string) => v.length >= 8;
   const secretValues = [...server.values()].flatMap((values) => [...values]);
   const publicEnv = Object.entries(process.env).filter((e): e is [string, string] => e[0].startsWith("NEXT_PUBLIC_") && !!e[1]);
-  const exposed = new Map(publicEnv.filter(([, v]) => secretValues.some((s) => s === v || (isSecret(s) && v.includes(s)))));
+  const onPurpose = writtenPublic(loaded);
+  const exposed = new Map(publicEnv.filter(([k, v]) => !onPurpose.has(k) && secretValues.some((s) => s === v || (isSecret(s) && v.includes(s)))));
   for (const [k, v] of configEnv) if (v) exposed.set(k, v);
   const { values: defined, unread } = definedValues(ctx.config, projectDir);
   for (const [k, v] of defined) exposed.set(k, v);
@@ -627,7 +661,8 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   // rendered then: prerendered pages, RSC payloads and route bodies, Pages
   // Router pages, metadata routes like sitemap.xml, 404.html; public/ ships
   // as is. Name each .env value of 8 characters or more such a file holds,
-  // unless that file also holds a value named above that contains it. A
+  // unless that file also holds an inlined or defined value that contains it
+  // (a NEXT_PUBLIC_* a .env file writes out included). A
   // shorter one (PORT=3000, DEBUG=true) is in most files anyway. The scan
   // skips code, whose own text holds words like localhost and production:
   // Next's compiled code in /_next/static/, where the values named above put

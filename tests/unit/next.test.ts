@@ -367,6 +367,9 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
   // by the client component), compiler.defineServer (rendered by /defines),
   // and webpack()'s DefinePlugin and EnvironmentPlugin (read by the client
   // component), which a Turbopack build doesn't run.
+  // .env sets NEXT_PUBLIC_SUPPORT_EMAIL to SUPPORT_EMAIL's value, written
+  // out, and the page renders it; it also sets NEXT_PUBLIC_FROM_SECRET, which
+  // next.config replaces with PUBLIC_SOURCE's value.
   const values = {
     dbPassword: "sk-test-dbpass-111", // .env; next.config copies it as RENAMED_KEY
     colon: "sk-test-colon-222", // .env, on a `KEY: value` line
@@ -407,7 +410,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
   const files: Record<string, string> = {
     ".env": `ROOT_SECRET=${values.root}\n`,
     "web/package.json": JSON.stringify({ private: true, type: "module" }),
-    "web/.env": `DB_PASSWORD=${values.dbPassword}\nCOLON_KEY: ${values.colon}\nDB_USER=${values.dbUser}\nAPI_TOKEN=sk-test-token-666-encrypted\nWEIRD_PASS=${values.weird}\nPUBLIC_SOURCE=${values.publicCopy}\nCONFIG_PUBLIC_SOURCE=${values.configPublic}\nPAGE_SECRET='${values.page}'\nPIN=${values.pin}\nEMBED_SECRET=${values.embed}\nNEXT_PUBLIC_MAPS_URL=https://maps.example.test/embed?key=$EMBED_SECRET\nSTATIC_SECRET=${values.static}\nAPP_ENV=production\nDB_HOST=localhost\nPAGES_SECRET=${values.pages}\nMETA_SECRET=${values.meta}\nNOT_FOUND_SECRET=${values.notFound}\nPUBLIC_FILE_SECRET=${values.publicFile}\nSITE_URL=https://example-shop.test\nAPP_NAME=Acme Storefront\nDEFINE_SECRET=${values.define}\nDEFINE_SERVER_SECRET=${values.defineServer}\nPLUGIN_SECRET=${values.definePlugin}\nENV_PLUGIN_SECRET=${values.environmentPlugin}\n`,
+    "web/.env": `DB_PASSWORD=${values.dbPassword}\nCOLON_KEY: ${values.colon}\nDB_USER=${values.dbUser}\nAPI_TOKEN=sk-test-token-666-encrypted\nWEIRD_PASS=${values.weird}\nPUBLIC_SOURCE=${values.publicCopy}\nCONFIG_PUBLIC_SOURCE=${values.configPublic}\nPAGE_SECRET='${values.page}'\nPIN=${values.pin}\nEMBED_SECRET=${values.embed}\nNEXT_PUBLIC_MAPS_URL=https://maps.example.test/embed?key=$EMBED_SECRET\nSTATIC_SECRET=${values.static}\nAPP_ENV=production\nDB_HOST=localhost\nPAGES_SECRET=${values.pages}\nMETA_SECRET=${values.meta}\nNOT_FOUND_SECRET=${values.notFound}\nPUBLIC_FILE_SECRET=${values.publicFile}\nSITE_URL=https://example-shop.test\nAPP_NAME=Acme Storefront\nDEFINE_SECRET=${values.define}\nDEFINE_SERVER_SECRET=${values.defineServer}\nPLUGIN_SECRET=${values.definePlugin}\nENV_PLUGIN_SECRET=${values.environmentPlugin}\nSUPPORT_EMAIL=help@acme-shop.test\nNEXT_PUBLIC_SUPPORT_EMAIL=help@acme-shop.test\nNEXT_PUBLIC_FROM_SECRET=replaced-by-next-config\n`,
     "web/next.config.mjs": `import { resolve } from "node:path";
       process.loadEnvFile(resolve(import.meta.dirname, "../.env"));
       process.env.API_TOKEN = process.env.API_TOKEN.replace("encrypted", "decrypted");
@@ -436,7 +439,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
       } };`,
     "web/app/layout.js": "export default function Layout({ children }) { return <html><body>{children}</body></html>; }",
     "web/app/page.js": `import { Button } from "./button";
-      export default function Page() { return <main><h1>Env</h1><p>{process.env.HTML_KEY}</p><Button /></main>; }`,
+      export default function Page() { return <main><h1>Env</h1><p>{process.env.HTML_KEY}</p><p>{process.env.NEXT_PUBLIC_SUPPORT_EMAIL}</p><Button /></main>; }`,
     "web/app/secret/page.js": "export default function Secret() { return <p>{process.env.PAGE_SECRET} {process.env.PIN}</p>; }",
     "web/pages/legacy.js": "export default function Legacy() { return <p>{process.env.PAGES_SECRET}</p>; }",
     "web/app/sitemap.js": "export default function sitemap() { return [{ url: `https://example.test/${process.env.META_SECRET}` }]; }",
@@ -532,7 +535,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
 
   it("reads a .env line written `KEY: value` as Next does: server env, out of server.js", () => {
     expect(server).not.toContain(values.colon);
-    expect(named(/^server env (.+): route handlers read them at request time/)).toEqual(["DB_PASSWORD", "COLON_KEY", "DB_USER", "API_TOKEN", "WEIRD_PASS", "PUBLIC_SOURCE", "CONFIG_PUBLIC_SOURCE", "PAGE_SECRET", "PIN", "EMBED_SECRET", "STATIC_SECRET", "APP_ENV", "DB_HOST", "PAGES_SECRET", "META_SECRET", "NOT_FOUND_SECRET", "PUBLIC_FILE_SECRET", "SITE_URL", "APP_NAME", "DEFINE_SECRET", "DEFINE_SERVER_SECRET", "PLUGIN_SECRET", "ENV_PLUGIN_SECRET"]);
+    expect(named(/^server env (.+): route handlers read them at request time/)).toEqual(["DB_PASSWORD", "COLON_KEY", "DB_USER", "API_TOKEN", "WEIRD_PASS", "PUBLIC_SOURCE", "CONFIG_PUBLIC_SOURCE", "PAGE_SECRET", "PIN", "EMBED_SECRET", "STATIC_SECRET", "APP_ENV", "DB_HOST", "PAGES_SECRET", "META_SECRET", "NOT_FOUND_SECRET", "PUBLIC_FILE_SECRET", "SITE_URL", "APP_NAME", "DEFINE_SECRET", "DEFINE_SERVER_SECRET", "PLUGIN_SECRET", "ENV_PLUGIN_SECRET", "SUPPORT_EMAIL"]);
     expect(get()).toMatchObject({ colon: null });
   });
 
@@ -699,6 +702,13 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
 
   it("names a NEXT_PUBLIC_ value .env builds with a secret, in the client chunk that holds it", () => {
     expect(publicFiles().NEXT_PUBLIC_MAPS_URL).toEqual([expect.stringMatching(/^\/_next\/static\/chunks\/.+\.js$/)]);
+  });
+
+  it("names nothing for a NEXT_PUBLIC_ name .env writes out with another .env name's value, and still names one next.config changes", () => {
+    expect(readFileSync(join(root, "web/.next/appos/index.html"), "utf8")).toContain("help@acme-shop.test");
+    expect(warnings.filter((w) => !w.startsWith("server env ")).join("\n")).not.toMatch(/SUPPORT_EMAIL/);
+    // .env sets NEXT_PUBLIC_FROM_SECRET too, but next.config replaces it with PUBLIC_SOURCE's value.
+    expect(publicFiles().NEXT_PUBLIC_FROM_SECRET).toEqual(["/_appos/server.js"]);
   });
 
   it("names no common .env value that code holds, Next's, the server module's or public/'s, and nothing in a script, stylesheet or source map", () => {
