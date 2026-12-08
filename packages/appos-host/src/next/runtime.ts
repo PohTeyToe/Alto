@@ -27,7 +27,9 @@ export const APPOS_GATEWAY_KEY = "appos";
 export function serve(table: { pathname: string; load: () => Promise<RouteModule> }[]) {
   const g = globalThis as { process?: { env?: Record<string, string | undefined> } };
   g.process ??= {};
-  g.process.env = { AI_GATEWAY_API_KEY: APPOS_GATEWAY_KEY, ...g.process.env };
+  // In place: a host's own process.env (a Node test's) stays the object it is.
+  g.process.env ??= {};
+  g.process.env.AI_GATEWAY_API_KEY ??= APPOS_GATEWAY_KEY;
   const routes = table.map((r) => ({ match: compile(r.pathname), load: r.load, mod: undefined as Promise<RouteModule> | undefined }));
 
   return {

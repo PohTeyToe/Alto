@@ -61,6 +61,18 @@ describe("serve", () => {
     expect((globalThis as { AI_SDK_DEFAULT_PROVIDER?: unknown }).AI_SDK_DEFAULT_PROVIDER).toBeUndefined();
   });
 
+  it("sets env in the host's own process.env, so vi.unstubAllEnvs() still restores it", () => {
+    const env = process.env;
+    vi.stubEnv("APPOS_STUBBED", "1");
+    try {
+      serve([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(process.env).toBe(env);
+    expect(process.env.APPOS_STUBBED).toBeUndefined();
+  });
+
   it("answers 500 on each request to a route whose module fails to load, and still serves the others", async () => {
     const dir = mkdtempSync(join(tmpdir(), "appos-next-load-"));
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -320,12 +332,11 @@ describe("next build with appOS's adapter", () => {
     mkdirSync(join(root, "web/node_modules"));
     for (const name of ["next", "react", "react-dom"]) symlinkSync(nextHello(name), join(root, "web/node_modules", name), "dir");
     // webpack: Turbopack refuses packages linked from outside the app's folder.
-    const { TURBOPACK: _, ...env } = process.env;
     const built = spawnSync(process.execPath, [join(root, "web/node_modules/next/dist/bin/next"), "build", "--webpack"], {
       cwd: join(root, "web"),
       encoding: "utf8",
       env: {
-        ...env,
+        ...process.env,
         NODE_PATH: "",
         NEXT_TELEMETRY_DISABLED: "1",
         SHELL_SECRET: values.shell,
