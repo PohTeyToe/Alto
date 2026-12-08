@@ -460,6 +460,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
       export function GET() { return new Response("<feed>from dynamic route</feed>"); }`,
     "web/public/_Appos/mine.js": "// public/_Appos\n",
     "web/public/config.json": `{ "key": "${values.publicFile}" }\n`,
+    "web/app/canonical/page.js": "export default function Canonical() { return <a href={`${process.env.SITE_URL}/canonical`}>Canonical</a>; }",
     "web/app/defines/page.js": "export default function Defines() { return <p>{process.env.DEFINE_SERVER_COPY}</p>; }",
     "web/app/dburl/page.js": "export default function DbUrl() { return <p>{process.env.DB_USER}</p>; }",
     "web/app/api/static/route.js": `export const dynamic = "force-static";
@@ -589,7 +590,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     for (const w of warnings.filter((w) => w.startsWith(".env "))) (byKey[w.slice(5, w.indexOf("'s value"))] ??= []).push(w);
     return byKey;
   };
-  const page = / which anyone who can open the app can download \(a page that reads it at build time was prerendered\)\. Read it in a route handler instead\.$/;
+  const page = / which anyone who can open the app can download \(a page rendered it at build time\)\. If it is secret, take it out of the page\.$/;
 
   it("names a .env value compiler.define or compiler.defineServer writes into code, and in a webpack build a DefinePlugin's or EnvironmentPlugin's, with its file", () => {
     const files = publicFiles();
@@ -689,14 +690,15 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     const publicFile = (key: string, files: string) => `.env ${key}'s value is in ${files}, which anyone who can open the app can download (the app's public/ folder ships as is). If it is secret, take it out of public/.`;
     expect(prerenderedEnv()).toMatchObject({
       PUBLIC_FILE_SECRET: [publicFile("PUBLIC_FILE_SECRET", "/config.json")],
-      SITE_URL: [publicFile("SITE_URL", "/robots.txt")],
+      // /canonical renders SITE_URL too: an ordinary value, named with the same "if it is secret" advice.
+      SITE_URL: [expect.stringMatching(/^\.env SITE_URL's value is in \/canonical\.rsc, .+, which anyone who can open the app can download \(a page rendered it at build time\)\. If it is secret, take it out of the page\.$/), publicFile("SITE_URL", "/robots.txt")],
       APP_NAME: [publicFile("APP_NAME", "/site.webmanifest")],
     });
   });
 
   it("names a force-static route handler's prerendered body as a route", () => {
     expect(prerenderedEnv().STATIC_SECRET).toEqual([
-      `.env STATIC_SECRET's value is in /api/static, which anyone who can open the app can download (a route handler that reads it at build time was prerendered). Remove its \`dynamic = "force-static"\` so the route runs at request time.`,
+      `.env STATIC_SECRET's value is in /api/static, which anyone who can open the app can download (a route handler answered with it at build time). If it is secret, remove the route's \`dynamic = "force-static"\` so it runs at request time.`,
     ]);
   });
 
