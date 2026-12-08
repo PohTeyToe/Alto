@@ -189,7 +189,9 @@ function versioned(version: string, text: string) {
   return b.createBundle();
 }
 
-test("an older version is refused after a newer one ran", async ({ page }) => {
+// A drop of an older release is refused at once (replaceBundle), so the installed one keeps running; the sandbox's own
+// refusal of a release older than ran on its origin is tested in tests/unit/updates.test.ts.
+test("an older version of an installed app is refused at the drop, and the newer one still runs", async ({ page }) => {
   const did = "did:web:appos-test.example.com:apps:versions";
   const signer = await newSigner();
   await mockDid(page, did, () => didDocument(did, signer));
@@ -199,8 +201,9 @@ test("an older version is refused after a newer one ran", async ({ page }) => {
   await expect(appFrame(page).getByText("version two")).toBeVisible();
   await goHome(page);
   await dropFile(page, "v1.swbn", await signBundle(versioned("1.9.9", "version one"), did, [signer]));
+  await expect(page.getByRole("status")).toHaveText(/Versions 1\.9\.9, older than 2\.0, which is installed\. Downgrades are refused/);
   await openApp(page, "Versions");
-  await expect(appError(page)).toHaveText(/older than 2\.0.*Downgrades are refused/);
+  await expect(appFrame(page).getByText("version two")).toBeVisible();
 });
 
 test("the shell refuses a tampered bundle at install", async ({ page }) => {

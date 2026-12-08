@@ -4,6 +4,7 @@ import { hasKey, signWithKey, signWithNewKey } from "./signing";
 import { labelForId, parseDid } from "./swbn/identity";
 import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "./swbn/integrity";
 import { manifestDid, readManifest, type FramePermission, type GithubInfo, type ManifestInfo } from "./swbn/manifest";
+import { compareReleases, releaseLabel } from "./swbn/release";
 import type { UpdateMode } from "./swbn/updates";
 import { createLiveFile, liveFilesOf } from "./live-files";
 import { hostedBy } from "./remote";
@@ -369,7 +370,9 @@ export function followChannel(
 /**
  * Replaces an installed app's bundle, keeping its id and place on the home
  * screen. An unsigned bundle is signed with the app's own key, so a key app
- * keeps its origin and data. Open copies of the app reload.
+ * keeps its origin and data. Open copies of the app reload. A release of the
+ * same DID older than the installed one is refused: its sandbox would refuse
+ * to run it (no release older than ran here), so it would only break the app.
  */
 export async function replaceBundle(
   id: string,
@@ -385,6 +388,11 @@ export async function replaceBundle(
     );
   }
   const ready = await prepare(input, existing.signedHere);
+  if (ready.bundleId === existing.bundleId && compareReleases(ready.manifest, existing) < 0) {
+    throw new Error(
+      `This is ${existing.name} ${releaseLabel(ready.manifest)}, older than ${releaseLabel(existing)}, which is installed. Downgrades are refused.`,
+    );
+  }
   const app: InstalledApp = {
     ...existing,
     key: ready.label,

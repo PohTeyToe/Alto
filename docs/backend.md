@@ -1037,7 +1037,9 @@ await appos.install(swbnBytes);                // another app: appOS asks, then 
 
 `appos.install(bundle)` hands appOS a signed bundle the app made or keeps (Bakeoff's Play: an app an agent built,
 kept in its LiveWorker's blobs). appOS asks in its own prompt, "Install <name> from <app>?", saying whether its
-backend may reach the network, and only then installs it and opens it in a tab; "declined" otherwise. The bytes come
+backend may reach the network, and only then installs it and opens it in a tab; "declined" otherwise. A bundle of an
+app already installed updates it, asking "Update <name> to <release>, from <app>?", and only with a newer release:
+"not-newer" otherwise; the very bundle installed only opens the app, asking "Open <name> from <app>?". The bytes come
 from the frame because nothing in a file has a URL a browser can fetch ("No fetch path to a backend"), so an install
 link can't name it. The app it installs is any other app, with its own origin and data (src/lib/app-install.ts).
 

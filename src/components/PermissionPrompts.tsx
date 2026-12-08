@@ -196,10 +196,12 @@ function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
 }
 
 /**
- * "Install <name>?": an app hands appOS a bundle (appos.install); appOS asks, never the app. Escape or Cancel: nothing
- * is installed.
+ * "Install <name> from <app>?", or when that app is installed "Update <name> to <release>, from <app>?" (or "Open <name>
+ * from <app>?" for the very bundle installed): an app hands appOS a bundle (appos.install); appOS asks, never the app.
+ * Escape or Cancel: nothing is installed.
  */
 function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
+  const { installed } = prompt;
   const ref = useRef<HTMLDialogElement>(null);
   const answered = useRef(false);
   useEffect(() => {
@@ -215,19 +217,31 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
       <div className="app-info-head">
         <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />
         <h2 id="install-title">
-          Install {prompt.name} from {prompt.appName}?
+          {installed?.same
+            ? `Open ${installed.name} from ${prompt.appName}?`
+            : installed
+              ? `Update ${installed.name} to ${installed.to}, from ${prompt.appName}?`
+              : `Install ${prompt.name} from ${prompt.appName}?`}
         </h2>
       </div>
       <p className="notice">
-        {prompt.appName} made or holds this app; appOS hasn't checked what it does. It runs in its own sandbox, apart from your other apps and their data
-        {prompt.network === "none" ? ", and it can't reach the network." : ". It can reach the network."}
+        {installed?.same ? (
+          `${installed.name} ${installed.from} is installed already, from this same bundle; nothing changes.`
+        ) : (
+          <>
+            {installed
+              ? `${prompt.appName} holds this build, signed by ${installed.name}'s publisher; appOS hasn't checked what it does. It replaces ${installed.from}, keeping ${installed.name}'s data`
+              : `${prompt.appName} made or holds this app; appOS hasn't checked what it does. It runs in its own sandbox, apart from your other apps and their data`}
+            {prompt.network === "none" ? ", and it can't reach the network." : ". It can reach the network."}
+          </>
+        )}
       </p>
       <div className="app-info-actions permission-actions">
         <button type="button" className="ghost" onClick={() => answer(false)}>
           Cancel
         </button>
         <button type="button" autoFocus onClick={() => answer(true)}>
-          Install and open
+          {installed?.same ? "Open" : installed ? "Update and open" : "Install and open"}
         </button>
       </div>
     </dialog>
