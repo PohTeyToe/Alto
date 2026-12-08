@@ -52,7 +52,8 @@ A class the app's signed bundle exports, one instance per LiveWorker, with:
   they are written and tells the LiveWorker when the client went away (`request.signal`, or the stream's cancel).
   The cloud's answer to a person's request also says their role now, `x-appos-role` (none when they hold
   none), in place of any the app set; the shell tells the app's page when it changed (`appos.onAccess`). A host
-  may do the same; without it, the page hears only a lost role (a 403 `not-member`).
+  may send it too; one that does replaces any value the app set. Without it, the page hears only a lost role (a 403
+  `not-member`).
 - **RPC.** `POST …/_rpc { method, args }` calls a method of the class; reserved names can't be called
   (`RESERVED_METHODS`).
 - **`env.appos`**, from the first request on:

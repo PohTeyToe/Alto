@@ -987,8 +987,10 @@ export interface AccessChange {
 /**
  * Calls `fn` when appOS finds the signed-in person's role in a LiveWorker
  * changed: an answer from it, to this page's calls, says a role other than
- * the last one did. A role change ends their connections to it, so a page
- * that holds one hears at once, when it reconnects. Returns an unsubscribe.
+ * the last one did. A role change ends their connections to it: a page
+ * holding an event stream hears the new role when it redials, and a page
+ * holding only a WebSocket on its next fetch or RPC call. Returns an
+ * unsubscribe.
  */
 function onAccess(fn: (change: AccessChange) => void): () => void {
   const origin = parentOrigin();
