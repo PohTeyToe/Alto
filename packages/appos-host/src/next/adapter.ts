@@ -355,8 +355,9 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
 
   const warnings: string[] = [];
   // public/, as is: Next's outputs don't list it. At a URL Next also builds
-  // (public/sitemap.xml and app/sitemap.js), the public file wins, as in
-  // `next start`. A page's own file (/about/index.html, /404.html) wins
+  // (public/sitemap.xml and app/sitemap.js, public/feed.xml and a dynamic
+  // app/feed.xml/route.js), the public file wins, as in `next start`, and the
+  // build names it. A page's own file (/about/index.html, /404.html) wins
   // over a public file at that path, and /_appos/ is appOS's. Links are
   // followed, and one to nothing is left out, as `next start` does.
   const publicDir = join(projectDir, "public");
@@ -401,7 +402,8 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
       fromPublic.add(path);
     }
   }
-  const isServed = (o: Output) => served.has(o.pathname) || served.has(o.id);
+  /** Whether the bundle answers Next's output `o`: with a file Next built, or with a public file at its URL. */
+  const isServed = (o: Output) => served.has(o.pathname) || served.has(o.id) || fromPublic.has(o.pathname);
 
   // Route handlers with no static answer run in the app's server module.
   const extensions = ctx.config.pageExtensions ?? ["tsx", "ts", "jsx", "js"];
@@ -419,6 +421,8 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   for (const p of [...outputs.pages, ...outputs.pagesApi]) {
     if (!isServed(p) && !p.pathname.startsWith("/_")) warnings.push(`${p.pathname}: pages/ routes that run on a server aren't supported.`);
   }
+  const publicWins = new Set(Object.values(outputs).flat().flatMap((o) => (o && fromPublic.has(o.pathname) ? [o.pathname] : [])));
+  for (const path of [...publicWins].sort()) warnings.push(`public${path} is served at ${path}, not what Next builds there, as in \`next start\`.`);
   if (outputs.middleware) warnings.push("middleware (proxy) doesn't run in appOS yet; it is skipped.");
 
   // Server env (.env's names) and what next.config's env holds. A next.config

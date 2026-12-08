@@ -1,7 +1,7 @@
 // appos-host/next: route matching and the server module for Next.js route
 // handlers (docs/nextjs.md). "next build with appOS's adapter" runs a real
 // `next build`; the packed app runs in tests/e2e/next.spec.ts.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -340,7 +340,8 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
   // renders more at build time: pages/legacy (Pages Router) renders
   // PAGES_SECRET, app/sitemap.js lists META_SECRET, and app/not-found.js
   // renders NOT_FOUND_SECRET. public/ holds hello.txt, robots.txt (which
-  // app/robots.js also builds), legacy/index.html (the page's own file),
+  // app/robots.js also builds), status.json and feed.xml (a force-static and
+  // a force-dynamic route handler's URLs), legacy/index.html (the page's own file),
   // _Appos/mine.js (appOS's folder on a disk that ignores case), config.json with PUBLIC_FILE_SECRET's value, and
   // old-logo.png, a link to a file that doesn't exist.
   const values = {
@@ -408,6 +409,12 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     "web/public/robots.txt": "User-agent: * (from public/)\n",
     "web/app/robots.js": `export default function robots() { return { rules: { userAgent: "*", disallow: "/from-app" } }; }`,
     "web/public/legacy/index.html": "<p>public legacy</p>\n",
+    "web/public/status.json": `{ "from": "public" }\n`,
+    "web/app/status.json/route.js": `export const dynamic = "force-static";
+      export function GET() { return Response.json({ from: "static route" }); }`,
+    "web/public/feed.xml": "<feed>from public</feed>\n",
+    "web/app/feed.xml/route.js": `export const dynamic = "force-dynamic";
+      export function GET() { return new Response("<feed>from dynamic route</feed>"); }`,
     "web/public/_Appos/mine.js": "// public/_Appos\n",
     "web/public/config.json": `{ "key": "${values.publicFile}" }\n`,
     "web/app/dburl/page.js": "export default function DbUrl() { return <p>{process.env.DB_USER}</p>; }",
@@ -576,11 +583,40 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     // appOS's folder keeps its name and holds only appOS's files, on a disk that ignores case too.
     expect(readdirSync(join(root, "web/.next/appos")).filter((name) => name.toLowerCase() === "_appos")).toEqual(["_appos"]);
     expect(readdirSync(join(root, "web/.next/appos/_appos")).sort()).toEqual(["next.js", "server.js"]);
-    expect(warnings.filter((w) => w.startsWith("public/"))).toEqual([
+    expect(warnings.filter((w) => w.startsWith("public/") && w.includes(" is left out of the bundle: "))).toEqual([
       "public/old-logo.png is left out of the bundle: it links to a path that doesn't exist.",
       "public/_Appos/mine.js is left out of the bundle: /_appos/ holds appOS's own files.",
       "public/legacy/index.html is left out of the bundle: a page Next built is served from that file.",
     ]);
+  });
+
+  it("serves a public file at a URL Next also builds, a static, prerendered or dynamic one, as next start does on the same build, and names it", async () => {
+    const urls = ["/robots.txt", "/status.json", "/feed.xml"];
+    const bundled = (url: string) => readFileSync(join(root, "web/.next/appos", url), "utf8");
+    expect(urls.map(bundled)).toEqual(["User-agent: * (from public/)\n", `{ "from": "public" }\n`, "<feed>from public</feed>\n"]);
+    expect(JSON.parse(bundled("manifest.webmanifest")).appos.server.routes).toEqual(["/api"]);
+    expect(server).not.toContain("from dynamic route");
+    expect(warnings.filter((w) => w.startsWith("public/") && w.includes(" is served at "))).toEqual(
+      ["/feed.xml", "/robots.txt", "/status.json"].map((url) => `public${url} is served at ${url}, not what Next builds there, as in \`next start\`.`),
+    );
+    const start = spawn(process.execPath, [join(root, "web/node_modules/next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", "0"], {
+      cwd: join(root, "web"),
+      env: { ...process.env, NODE_PATH: "", NEXT_TELEMETRY_DISABLED: "1" },
+    });
+    try {
+      const origin = await new Promise<string>((resolve, reject) => {
+        let output = "";
+        start.stdout.on("data", (chunk) => {
+          output += chunk;
+          const url = /http:\/\/127\.0\.0\.1:\d+/.exec(output)?.[0];
+          if (url) resolve(url);
+        });
+        start.on("exit", () => reject(new Error(`next start exited: ${output}`)));
+      });
+      for (const url of urls) expect(await (await fetch(origin + url)).text()).toBe(bundled(url));
+    } finally {
+      start.kill();
+    }
   });
 
   it("names a .env value a public/ file holds", () => {
