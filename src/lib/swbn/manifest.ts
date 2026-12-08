@@ -163,16 +163,16 @@ export function parseEmbeddable(v: unknown): string[] | undefined {
   return out.length ? out : undefined;
 }
 
-/**
- * What every app's frame gets: copying (share links and the like) and keeping the screen on while it's in front (a
- * dictation, a recipe). Without screen-wake-lock Chrome refuses navigator.wakeLock in the frame by permissions policy.
- */
 /** The longest app description kept from a manifest; the rest is cut. */
 export const DESCRIPTION_MAX = 300;
 
 /** appos.extension: 1 to 16 lowercase letters or digits, no dot. */
 export const EXTENSION_RE = /^[a-z0-9]{1,16}$/;
 
+/**
+ * What every app's frame gets: copying (share links and the like) and keeping the screen on while it's in front (a
+ * dictation, a recipe). Without screen-wake-lock Chrome refuses navigator.wakeLock in the frame by permissions policy.
+ */
 export const BASE_FRAME_ALLOW = ["clipboard-write", "screen-wake-lock"] as const;
 
 /** The allow features for an app's frame: what it declared (FRAME_PERMISSIONS). */
