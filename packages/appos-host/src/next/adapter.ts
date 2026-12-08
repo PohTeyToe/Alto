@@ -643,8 +643,11 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   // of letters and spaces only (production, localhost, the app's name, a
   // passphrase of words) and a bare URL origin, scheme://host[:port] with at
   // most a trailing / (a site's URL in its canonical link), aren't: they hold
-  // no credential. A URL with userinfo, a path, a query or a fragment is.
-  const isOrigin = (v: string) => /^[a-z][a-z\d+.-]*:\/\/[^/?#@:\s]+(:\d+)?\/?$/i.test(v);
+  // no credential. The host is a name of letters, digits, dots and hyphens or
+  // a bracketed IPv6 address. A URL with userinfo, a path, a query, a
+  // fragment or any other character in its host (a SQL Server connection
+  // string, sqlserver://host;user=sa;password=...) is looked for.
+  const isOrigin = (v: string) => /^[a-z][a-z\d+.-]*:\/\/([\p{L}\p{M}\p{N}.-]+|\[[\da-f:.]+\])(:\d+)?\/?$/iu.test(v);
   const looksSecret = (v: string) => v.length >= 8 && /[^\p{L}\p{M}\s]/u.test(v) && !isOrigin(v);
   const secrets = [...server].flatMap(([k, values]) => [...values].filter(looksSecret).map((v) => [k, v] as const));
   /** The .env values `text` holds, however it escapes them. */
