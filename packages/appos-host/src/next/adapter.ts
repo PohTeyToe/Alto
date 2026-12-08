@@ -19,18 +19,19 @@
 //   `"use generative"` modules are compiled for the server with the app's own
 //   compiler, the one withAui's loader runs in `next build`.
 // - NEXT_PUBLIC_* and next.config's env are inlined where the code reads
-//   `process.env.NAME`, as Next inlines them: the server module is public, and
-//   the build names each next.config env key whose value it holds. Server env
-//   (what the app's .env files hold, but NEXT_PUBLIC_*, read with Next's own
-//   loader) is never inlined: not under its own name, and not as a next.config
-//   env value equal to one of its values, whatever that key's name. The build
-//   lists it, for `appos secrets`.
+//   `process.env.NAME`, as Next inlines them. Server env (what the app's .env
+//   files hold, but NEXT_PUBLIC_*, read with Next's own loader) is never
+//   inlined in the server module: not under its own name, and not as a
+//   next.config env value equal to one of its values, whatever that key's
+//   name. The build lists it, for `appos secrets`. Every file of the app is
+//   public: the build names each next.config env key, and each NEXT_PUBLIC_*
+//   holding a .env value, whose value is in one, with the files.
 // - Dynamic pages, server actions, middleware and image optimization have no
 //   server here: the build warns, and `next/image` is built unoptimized.
 import { build, type Loader, type Plugin } from "esbuild";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, extname, join, relative } from "node:path";
+import { dirname, extname, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 // The adapter runs from dist/next.js (its runtime files are dist/next-*.js),
@@ -297,8 +298,40 @@ export function serverEnvNames(projectDir: string): string[] {
   return [...serverEnv(projectDir).keys()];
 }
 
-/** Whether esbuild prints `value` as a string literal holding it as is: printable ASCII with no quote or backslash. */
-const printsAsIs = (value: string) => /^[ -~]*$/.test(value) && !/["'`\\]/.test(value);
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+/** `text` with its JS string escapes read (`\u003c`, `\/`, `\"`...), whatever a tool chose to escape. */
+const unescapeJs = (text: string) =>
+  text.replace(/\\(?:u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|(\r\n|[\n\r\u2028\u2029])|([^]))/g, (_, cp, u, x, newline, c) => {
+    if (cp) return String.fromCodePoint(Math.min(parseInt(cp, 16), 0x10ffff));
+    if (u || x) return String.fromCharCode(parseInt(u ?? x, 16));
+    if (newline) return "";
+    return { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f", v: "\v", 0: "\0" }[c as string] ?? c;
+  });
+/** `text` with its HTML character references read (`&lt;`, `&#x27;`, `&#60;`). */
+const unescapeHtml = (text: string) =>
+  text.replace(/&(?:#[xX]([0-9a-fA-F]+)|#(\d+)|(amp|lt|gt|quot|apos));/g, (_, hex, dec, name) =>
+    name ? ENTITIES[name] : String.fromCodePoint(Math.min(parseInt(hex ?? dec, hex ? 16 : 10), 0x10ffff)),
+  );
+
+/**
+ * Each way a shipped file can hold a value: as written, and with JS string
+ * escapes and HTML character references read, once or twice, in either order
+ * (a string in a JSON string in a script in HTML). A binary file is read as
+ * written only.
+ */
+function readings(text: string): string[] {
+  const seen = new Set([text]);
+  if (text.includes("\0")) return [...seen];
+  let level = [text];
+  for (let depth = 0; depth < 2; depth++) {
+    level = [...new Set(level.flatMap((t) => [unescapeJs(t), unescapeHtml(t)]))].filter((t) => !seen.has(t));
+    for (const t of level) seen.add(t);
+  }
+  return [...seen];
+}
+
+/** `items` as a list a sentence can hold: "a", "a and b", "a, b and c". */
+const listed = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 
 /** Adds appos.server to the app's manifest, keeping what it declares. */
 function declareServer(out: string, routes: string[]): void {
@@ -354,30 +387,45 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   }
   if (outputs.middleware) warnings.push("middleware (proxy) doesn't run in appOS yet; it is skipped.");
 
+  // Server env (.env's names) and what next.config's env holds. A next.config
+  // env key that .env lists, or whose value is a .env value under any name, is
+  // server env too: the server module reads it at request time, and the cloud
+  // supplies it (`appos secrets`). A NEXT_PUBLIC_* name never is: Next makes
+  // it public.
+  const server = serverEnv(projectDir);
+  /** The .env names holding `value`. */
+  const holders = (value: string) => [...server].flatMap(([name, values]) => (values.has(value) ? [name] : []));
+  const configEnv = Object.entries(ctx.config.env ?? {}).filter((e): e is [string, string] => e[1] != null);
+  const withheld = configEnv.filter(([k, v]) => !k.startsWith("NEXT_PUBLIC_") && (server.has(k) || holders(v).length)).map(([k]) => k);
+  /** The names /_appos/server.js inlines. */
+  const inServer = new Set<string>();
+
   if (routes.length) {
     // /_appos/server.js is public: the page fetches it to run routes itself.
     // NEXT_PUBLIC_ variables and next.config's env are inlined where the code
     // reads them, as Next inlines them, so only values it reads ship. Server
-    // env is not: a next.config env key that .env lists, or whose value is a
-    // .env value under any name, is read at request time; the cloud supplies
-    // it (`appos secrets`).
-    const server = serverEnv(projectDir);
-    const secretValues = new Set([...server.values()].flatMap((v) => [...v]));
-    const configEnv = Object.entries(ctx.config.env ?? {}).filter((e): e is [string, string] => e[1] != null);
-    const withheld = configEnv.filter(([k, v]) => server.has(k) || secretValues.has(v)).map(([k]) => k);
-    if (server.size) {
-      warnings.push(`server env ${[...server.keys()].join(", ")}: route handlers read it at request time. Set it for the app's cloud server with \`appos secrets <dir> --key <keyfile>\`; without the cloud, route handlers run in the page without it.`);
+    // env is not.
+    const names = [...server.keys()];
+    if (names.length) {
+      const it = names.length === 1 ? "it" : "them";
+      warnings.push(`server env ${names.join(", ")}: route handlers read ${it} at request time. Set ${it} for the app's cloud server with \`appos secrets <dir> --key <keyfile>\`; without the cloud, route handlers run in the page without ${it}.`);
     }
-    const copies = withheld.filter((k) => !server.has(k));
+    const copies = configEnv.filter(([k]) => withheld.includes(k) && !server.has(k));
     if (copies.length) {
-      warnings.push(`next.config env ${copies.join(", ")} holds a value from .env, so it is server env too: route handlers read it at request time. Add it to .env for \`appos secrets\` to set it.`);
+      const one = copies.length === 1;
+      const it = one ? "it" : "them";
+      const which = copies.map(([k, v]) => `${k} (the value of .env's ${listed(holders(v))})`).join(", ");
+      warnings.push(`next.config env ${which} ${one ? "holds a value from .env, so it is" : "hold values from .env, so they are"} server env too: route handlers read ${it} at request time. Add ${it} to .env for \`appos secrets\` to set ${it}, or give ${one ? "it" : "each"} a value of its own.`);
     }
     for (const what of skippedTransforms(ctx.config, projectDir)) {
       warnings.push(`next.config's ${what} doesn't apply to route handlers: appOS bundles them from source with esbuild. A route that relies on it may fail or behave differently than in \`next build\`.`);
     }
     const isName = (k: string) => /^[A-Za-z_$][\w$]*$/.test(k);
-    const inlinedConfig = configEnv.filter(([k]) => isName(k) && !withheld.includes(k));
-    const inlined = [...Object.entries(process.env).filter((e): e is [string, string] => e[0].startsWith("NEXT_PUBLIC_") && isName(e[0]) && e[1] != null), ...inlinedConfig];
+    const inlined = [
+      ...Object.entries(process.env).filter((e): e is [string, string] => e[0].startsWith("NEXT_PUBLIC_") && isName(e[0]) && e[1] != null),
+      ...configEnv.filter(([k]) => isName(k) && !withheld.includes(k)),
+    ];
+    for (const [k] of inlined) inServer.add(k);
     const define = Object.fromEntries(inlined.map(([k, v]) => [`process.env.${k}`, JSON.stringify(v)]));
     const entry = [
       `import { serve } from ${JSON.stringify(sibling("runtime"))};`,
@@ -401,12 +449,6 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
       plugins: [nextShims, generative(projectDir)],
       logLevel: "warning",
     });
-    // Each next.config env key whose value the module holds. A value esbuild may print escaped counts as held.
-    const code = readFileSync(join(out, "_appos/server.js"), "utf8");
-    const shipped = inlinedConfig.filter(([, v]) => !printsAsIs(v) || code.includes(v)).map(([k]) => k);
-    if (shipped.length) {
-      warnings.push(`next.config env ${shipped.join(", ")} is public: its value is in /_appos/server.js, which anyone who can open the app can download. Put a secret in the app's .env instead, as server env.`);
-    }
   }
 
   // The page shim goes first in every page, before Next's own scripts.
@@ -439,6 +481,39 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
     writeFileSync(join(out, "manifest.webmanifest"), JSON.stringify({ name, start_url: "/" }, null, 2) + "\n");
   }
   if (routes.length) declareServer(out, routes.map((r) => r.pathname));
+
+  // Every file here is public: anyone who can open the app can download it.
+  // Next inlines next.config's env and NEXT_PUBLIC_* into client code and
+  // prerendered pages, server env copies included, and the server module
+  // holds what it inlines. Name each key whose value a file holds, however
+  // the file escapes it: next.config's env keys, and NEXT_PUBLIC_* names
+  // holding a .env value (as when next.config sets one from a secret).
+  const exposed = new Map(Object.entries(process.env).filter((e): e is [string, string] => e[0].startsWith("NEXT_PUBLIC_") && !!e[1] && holders(e[1]).length > 0));
+  for (const [k, v] of configEnv) if (v) exposed.set(k, v);
+  const found = new Map([...exposed.keys()].map((k) => [k, [] as string[]]));
+  const files = exposed.size ? readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()) : [];
+  for (const file of files.map((e) => join(e.parentPath, e.name)).sort()) {
+    const path = "/" + relative(out, file).split(sep).join("/");
+    // appOS's own files hold no app value but what the server module inlines; a short one like "true" is in them anyway.
+    if (path === "/_appos/next.js") continue;
+    const texts = readings(readFileSync(file, "utf8"));
+    for (const [k, v] of exposed) {
+      if (path === "/_appos/server.js" && !inServer.has(k)) continue;
+      if (texts.some((t) => t.includes(v))) found.get(k)!.push(path);
+    }
+  }
+  for (const [k, paths] of found) if (!paths.length) found.delete(k);
+  if (found.size) {
+    const more = (n: number) => `${n} more file${n === 1 ? "" : "s"}`;
+    const where = (paths: string[]) => listed(paths.length > 3 ? [...paths.slice(0, 3), more(paths.length - 3)] : paths);
+    const advice = "have a route handler read its .env name and build the value from it there, not in next.config.";
+    const [[key, paths]] = found;
+    warnings.push(
+      found.size === 1
+        ? `${key} is public: its value is in ${where(paths)}, which anyone who can open the app can download. If it is secret, ${advice}`
+        : `${[...found.keys()].join(", ")} are public: their values are in files anyone who can open the app can download (${[...found].map(([k, p]) => `${k} in ${where(p)}`).join("; ")}). If one is secret, ${advice}`,
+    );
+  }
 
   return { out, routes: routes.map((r) => r.pathname), warnings };
 }
