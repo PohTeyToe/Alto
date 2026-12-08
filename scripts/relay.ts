@@ -3,8 +3,6 @@
 //   POST /__appos/push          `appos push` uploads an app (token required);
 //                               ?dev=1 (`appos dev`) also tells every open
 //                               dashboard, so open views of it reload
-//   POST /__appos/pack          packs uploaded files into a .wbn for `appos
-//                               push`/`sign` to sign (token required)
 //   POST /__appos/mcp           MCP (streamable HTTP) with the appOS tools (token required)
 //   /__appos/api/documents[/<id>]  Markdown documents for agents (token required, scripts/documents.ts)
 //   GET  /__appos/cli.mjs       the zero-dependency `appos` CLI, for other machines
@@ -340,7 +338,7 @@ export function createRelay(
       }
 
       const isRelay =
-        p.startsWith("/__appos/relay/") || p === "/__appos/push" || p === "/__appos/pack" || p === "/__appos/mcp";
+        p.startsWith("/__appos/relay/") || p === "/__appos/push" || p === "/__appos/mcp";
       if (!isRelay) return next();
       if (!authorized(req, url)) return json(res, 401, { error: "Bad or missing token" });
 
@@ -392,18 +390,6 @@ export function createRelay(
       }
 
       if (p === "/__appos/push" && req.method === "POST") return await handlePush(req, res, url);
-      if (p === "/__appos/pack" && req.method === "POST") {
-        const parsed = JSON.parse((await readBody(req)).toString("utf8")) as {
-          files?: { path: string; data: string }[];
-        };
-        if (!Array.isArray(parsed.files)) throw new Error("files[] missing");
-        const bundle = packFiles(
-          parsed.files.map((f) => ({ path: f.path, body: Buffer.from(f.data, "base64") })),
-        );
-        res.writeHead(200, { "content-type": "application/webbundle", "cache-control": "no-store" });
-        res.end(bundle);
-        return;
-      }
       if (p === "/__appos/mcp") return await handleMcp(req, res);
       return json(res, 404, { error: "Not found" });
     } catch (error) {

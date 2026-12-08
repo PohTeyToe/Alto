@@ -42,8 +42,13 @@ import { createInterface } from "node:readline";
 import { ReadStream, isatty } from "node:tty";
 import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
 import { createRequire } from "node:module";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
+import { packFiles } from "../src/lib/pack.ts";
+import { didKeyFor, labelForId, parseDid } from "../src/lib/swbn/identity.ts";
 import { isSigned, isWebBundle, parseSignedBundle, signBundle as signSwbn } from "../src/lib/swbn/integrity.ts";
+import { toMultikey } from "../src/lib/swbn/keys.ts";
+import { CHANNEL_NAME } from "../src/lib/swbn/manifest.ts";
+import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, parseBuild, parseVersion, releaseLabel, sameRelease } from "../src/lib/swbn/release.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** This CLI's version (appOS's own, as in package.json). */
@@ -224,79 +229,14 @@ function slotFor(dir, root) {
   return basename(dir);
 }
 
-// --- Signed Web Bundles: src/lib/swbn/integrity.ts writes and reads them (imported above)
+// --- Signed Web Bundles: src/lib/swbn/integrity.ts writes and reads them, identity.ts and keys.ts name their DIDs
+// (imported above)
 
-const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
-
-function base32(bytes) {
-  let bits = 0, value = 0, out = "";
-  for (const b of bytes) {
-    value = ((value << 8) | b) & 0xffff;
-    bits += 8;
-    while (bits >= 5) {
-      out += BASE32[(value >>> (bits - 5)) & 31];
-      bits -= 5;
-    }
-  }
-  if (bits > 0) out += BASE32[(value << (5 - bits)) & 31];
-  return out;
-}
+/** Ed25519 Multikey ("z6Mk…") of a raw public key. */
+const multikey = (raw) => toMultikey({ type: "ed25519", raw });
 
 function rawPublicKey(privateKey) {
   return Buffer.from(crypto.createPublicKey(privateKey).export({ format: "jwk" }).x, "base64url");
-}
-
-const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-
-function base58btc(bytes) {
-  let n = bytes.reduce((acc, b) => (acc << 8n) | BigInt(b), 0n);
-  let out = "";
-  while (n > 0n) {
-    out = B58[Number(n % 58n)] + out;
-    n /= 58n;
-  }
-  for (const b of bytes) {
-    if (b !== 0) break;
-    out = "1" + out;
-  }
-  return out;
-}
-
-/** Ed25519 Multikey: "z" + base58btc(0xed 0x01 + key). */
-function multikey(raw) {
-  return `z${base58btc(Buffer.concat([Buffer.from([0xed, 0x01]), raw]))}`;
-}
-
-function didKey(raw) {
-  return `did:key:${multikey(raw)}`;
-}
-
-/** Same rules as parseDid in src/lib/swbn/identity.ts. */
-function supportedDid(did) {
-  if (did.startsWith("did:key:")) return /^did:key:z6Mk[1-9A-HJ-NP-Za-km-z]+$/.test(did);
-  if (/^did:plc:[a-z2-7]{24}$/.test(did)) return true;
-  if (!did.startsWith("did:web:")) return false;
-  const [hostname, ...path] = did.slice(8).split(":");
-  const labels = hostname.split(".");
-  return (
-    hostname.length <= 253 &&
-    !/(^|\.)(localhost|local|internal|intranet|lan|home|corp|home\.arpa|onion|invalid|test|alt)$/.test(hostname) &&
-    labels.length >= 2 &&
-    labels.every((l) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(l)) &&
-    !/^[0-9]+$/.test(labels.at(-1)) &&
-    path.every((s) => /^(?:[A-Za-z0-9._~-]|%[0-9A-F]{2})+$/.test(s) && s !== "." && s !== "..") &&
-    [...path.join("").matchAll(/%([0-9A-F]{2})/g)].every((m) => !/[A-Za-z0-9._~-]/.test(String.fromCharCode(parseInt(m[1], 16))))
-  );
-}
-
-/** The origin label: base32 of SHA-256 of the DID, all 52 characters. */
-function originLabel(did) {
-  return base32(crypto.createHash("sha256").update(did, "utf8").digest());
-}
-
-function didWebUrl(did) {
-  const [host, ...path] = did.slice(8).split(":");
-  return `https://${host}/${path.length ? `${path.join("/")}/did.json` : ".well-known/did.json"}`;
 }
 
 function readKey(file) {
@@ -330,12 +270,12 @@ async function signBundle(wbn, privateKey, id) {
 
 /** --did, else the manifest's appos.did, else the key's own did:key. */
 function resolveDid(flag, privateKey, declared) {
-  const own = didKey(rawPublicKey(privateKey));
+  const own = didKeyFor(rawPublicKey(privateKey));
   if (flag && declared && flag !== declared) {
     die(`The manifest's appos.did is ${declared} but --did is ${flag}; appOS refuses bundles where they differ.`);
   }
   const did = flag ?? declared ?? own;
-  if (!supportedDid(did)) die(`"${did}" is not a supported DID. Use did:web:<host>[:path], did:plc:…, or leave --did off for ${own}.`);
+  if (!parseDid(did)) die(`"${did}" is not a supported DID. Use did:web:<host>[:path], did:plc:…, or leave --did off for ${own}.`);
   if (did.startsWith("did:key:") && did !== own) die(`${did} is a different key; this key signs as ${own}.`);
   return did;
 }
@@ -361,30 +301,14 @@ function devKey(path, variant) {
 
 // --- Packing folders into .wbn
 
-/** Packs with the repo's own packer if present, else asks appOS to. */
-async function pack(root, opts) {
+/** Packs a folder into a .wbn with the app's own packer (src/lib/pack.ts). */
+function pack(root) {
   const files = walk(root).map((f) => ({
     path: "/" + relative(root, f).split(sep).join("/"),
     body: readFileSync(f),
   }));
   console.error(`Packing ${files.length} files from ${relative(process.cwd(), root) || "."}`);
-  const local = resolve(here, "../src/lib/pack.ts");
-  if (existsSync(local) && existsSync(resolve(here, "../node_modules/wbn"))) {
-    try {
-      const { packFiles } = await import(pathToFileURL(local).href);
-      return Buffer.from(packFiles(files));
-    } catch (error) {
-      if (!(error instanceof Error) || !/Unknown file extension|ERR_UNKNOWN_FILE_EXTENSION/.test(String(error))) throw error;
-    }
-  }
-  const url = appUrl(opts);
-  const res = await fetch(`${url}/__appos/pack`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${findToken(opts.token)}`, "content-type": "application/json" },
-    body: JSON.stringify({ files: files.map((f) => ({ path: f.path, data: f.body.toString("base64") })) }),
-  }).catch((e) => die(`Could not reach appOS at ${url} to pack: ${e.cause?.message ?? e.message}`));
-  if (!res.ok) die(`appOS could not pack the app: ${res.status} ${await res.text()}`);
-  return Buffer.from(await res.arrayBuffer());
+  return Buffer.from(packFiles(files));
 }
 
 function appUrl(opts) {
@@ -404,7 +328,7 @@ async function load(target, opts) {
   const root = appRoot(path);
   return {
     path,
-    bytes: await pack(root, opts),
+    bytes: pack(root),
     slot: slotFor(path, root),
     declared: manifestDid(root),
     manifest: manifestJson(root),
@@ -436,7 +360,7 @@ async function resign(target, opts) {
   const bytes = readFileSync(path);
   if (!isSigned(bytes)) die(`${target} is not a signed bundle (.swbn).`);
   const { webBundleId: id, blockAttributes, signatures, bundle: wbn } = parseSignedBundle(bytes);
-  if (!supportedDid(id)) die(`${target} names no supported DID.`);
+  if (!parseDid(id)) die(`${target} names no supported DID.`);
   const out = resolve(opts.out ?? path);
   if (blockAttributes.has("apposFiles")) {
     if (out !== path) writeFileSync(out, bytes);
@@ -467,46 +391,16 @@ async function packCmd(target, opts) {
 
 // --- Publishing updates (see src/lib/swbn/updates.ts for the format)
 
-// Same rules as src/lib/swbn/release.ts: "version" is display text; the
-// integer appos.build orders builds. Apps without a build order by a
-// dot-number version, and any build is newer than any of those.
+// src/lib/swbn/release.ts orders builds (imported above): "version" is display text and the integer appos.build
+// orders them; apps without a build order by a dot-number version, and any build is newer than any of those.
 
-/** Same rule as parseVersion in src/lib/swbn/release.ts. */
-const VERSION_RE = /^(0|[1-9][0-9]{0,8})(\.(0|[1-9][0-9]{0,8})){0,3}$/;
-const CHANNEL_RE = /^[a-z][a-z0-9-]{0,31}$/;
-const MAX_BUILD = 2 ** 31 - 1;
-
-const isBuild = (v) => Number.isInteger(v) && v >= 1 && v <= MAX_BUILD;
-// eslint-disable-next-line no-control-regex
-const isDisplayVersion = (v) => typeof v === "string" && v.length >= 1 && v.length <= 64 && !/[\u0000-\u001f\u007f]/.test(v);
-const label = (e) => (isBuild(e?.build) ? `${e.version} (${e.build})` : String(e?.version));
-
-function compareVersions(a, b) {
-  const x = a.split(".").map(Number);
-  const y = b.split(".").map(Number);
-  for (let i = 0; i < Math.max(x.length, y.length); i++) {
-    const d = (x[i] ?? 0) - (y[i] ?? 0);
-    if (d) return Math.sign(d);
-  }
-  return 0;
-}
-
-/** -1, 0, 1, as compareReleases in release.ts. */
-function compareReleases(a, b) {
-  const x = isBuild(a?.build) ? a.build : undefined;
-  const y = isBuild(b?.build) ? b.build : undefined;
-  if (x !== undefined && y !== undefined) return Math.sign(x - y);
-  if (x !== undefined) return 1;
-  if (y !== undefined) return -1;
-  const va = VERSION_RE.test(a?.version) ? a.version : "0";
-  const vb = VERSION_RE.test(b?.version) ? b.version : "0";
-  return compareVersions(va, vb);
-}
+const isBuild = (v) => parseBuild(v) !== undefined;
+const label = (e) => releaseLabel(asRelease(e));
 
 /** Newest first. */
-const sortEntries = (list) => [...list].sort((a, b) => compareReleases(b, a));
+const sortEntries = (list) => [...list].sort((a, b) => compareReleases(asRelease(b), asRelease(a)));
 
-const sameEntry = (v, r) => (isBuild(r.build) || isBuild(v?.build) ? v?.build === r.build : v?.version === r.version);
+const sameEntry = (v, r) => sameRelease(asRelease(v), r);
 
 /** Every build any feed in `dir` lists. */
 function feedsIn(dir) {
@@ -544,7 +438,7 @@ async function publish(target, opts) {
     die(`${manifest.file}: "version" must be 1 to 64 characters, got ${JSON.stringify(version)}.`);
   }
   if (build === undefined) {
-    if (typeof version !== "string" || !VERSION_RE.test(version)) {
+    if (typeof version !== "string" || parseVersion(version) === undefined) {
       die(
         `${manifest.file}: without appos.build, "version" must be like 1.2.3 (one to four numbers), got ${JSON.stringify(version)}. ` +
           "Add appos.build (a whole number that goes up with every build) to use any version text.",
@@ -553,7 +447,7 @@ async function publish(target, opts) {
     console.error(`Warning: ${manifest.file} has no appos.build. Add one (1, 2, 3, …); updates are then ordered by it.`);
   }
   const channel = opts.channel ?? "stable";
-  if (!CHANNEL_RE.test(channel)) die(`--channel must be a name like beta, got ${channel}.`);
+  if (!CHANNEL_NAME.test(channel)) die(`--channel must be a name like beta, got ${channel}.`);
   const update = manifest.json.appos?.update;
   const channels = manifest.json.appos?.channels ?? {};
   const feedUrl = channel === "stable" ? update : channels[channel];
@@ -732,7 +626,7 @@ function promote(dir, opts) {
 /** A feed file: a channel name in `root`, or a .json path from the current directory. */
 function feedFile(root, value, base) {
   if (/\.json$/i.test(value)) return resolve(base, value);
-  if (!CHANNEL_RE.test(value)) die(`"${value}" is not a channel name (like beta) or a .json feed.`);
+  if (!CHANNEL_NAME.test(value)) die(`"${value}" is not a channel name (like beta) or a .json feed.`);
   return join(root, value === "stable" ? "updates.json" : `updates-${value}.json`);
 }
 
@@ -762,14 +656,15 @@ function keygen(target, opts) {
   const file = resolve(target ?? "appos-signing.key");
   if (existsSync(file)) die(`${file} exists; not overwriting it.`);
   const did = opts.did ?? "did:web:example.com";
-  if (!did.startsWith("did:web:") || !supportedDid(did)) die(`"${did}" is not a did:web like did:web:example.com:apps:todo.`);
+  const web = parseDid(did);
+  if (web?.method !== "web") die(`"${did}" is not a did:web like did:web:example.com:apps:todo.`);
   const key = writeKey(file);
   const raw = rawPublicKey(key);
   console.log(`Private key: ${file} (mode 600). Keep it secret.`);
-  console.log(`did:key:     ${didKey(raw)}`);
+  console.log(`did:key:     ${didKeyFor(raw)}`);
   console.log(`Multikey:    ${multikey(raw)}`);
   console.log(`\nSigned as its did:key (the default), the app needs nothing published.`);
-  console.log(`To publish it as ${did}, serve this at ${didWebUrl(did)}`);
+  console.log(`To publish it as ${did}, serve this at ${web.url}`);
   console.log(`(HTTPS, no redirects to other hosts):\n`);
   const vm = `${did}#appos`;
   console.log(
@@ -787,10 +682,10 @@ function keygen(target, opts) {
   console.log(`\nThen: appos sign <dir> --key ${relative(process.cwd(), file) || file} --did ${did}`);
 }
 
-function origin(did, opts) {
-  if (!supportedDid(did)) die(`"${did}" is not a supported DID (did:key, did:web or did:plc).`);
+async function origin(did, opts) {
+  if (!parseDid(did)) die(`"${did}" is not a supported DID (did:key, did:web or did:plc).`);
   const template = opts.sandbox ?? process.env.VITE_APPOS_SANDBOX_ORIGIN ?? "https://{key}.apps.auiusercontent.com";
-  console.log(template.replace("{key}", originLabel(did)));
+  console.log(template.replace("{key}", await labelForId(did)));
 }
 
 /** Uploads a bundle to appOS's relay. Returns the HTTP status and its JSON. */
@@ -1646,7 +1541,7 @@ else if (cmd === "publish" && opts._.length === 1) await publish(opts._[0], opts
 else if (cmd === "promote" && opts._.length === 1) promote(opts._[0], opts);
 else if (cmd === "prune" && opts._.length === 1) prune(opts._[0], opts);
 else if (cmd === "keygen" && opts._.length <= 1) keygen(opts._[0], opts);
-else if (cmd === "origin" && opts._.length === 1) origin(opts._[0], opts);
+else if (cmd === "origin" && opts._.length === 1) await origin(opts._[0], opts);
 else if (cmd === "secrets" && opts._.length === 1) await secrets(opts._[0], opts);
 else if (cmd === "git-credential" && opts._.length === 1) await gitCredential(opts._[0], opts);
 else if (cmd === "git-setup" && opts._.length <= 1) gitSetup(opts._[0]);
