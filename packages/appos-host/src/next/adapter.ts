@@ -357,11 +357,16 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   // public/, as is: Next's outputs don't list it. At a URL Next also builds
   // (public/sitemap.xml and app/sitemap.js), the public file wins, as in
   // `next start`. A page's own file (/about/index.html, /404.html) wins
-  // over a public file at that path, and /_appos/ is appOS's.
+  // over a public file at that path, and /_appos/ is appOS's. Links are
+  // followed, and one to nothing is left out, as `next start` does.
   const publicDir = join(projectDir, "public");
-  const publicFiles = existsSync(publicDir)
-    ? new Set(readdirSync(publicDir, { recursive: true, encoding: "utf8" }).filter((f) => statSync(join(publicDir, f)).isFile()).map((f) => "/" + f.split(sep).join("/")).sort())
-    : new Set<string>();
+  const publicFiles = new Set<string>();
+  for (const f of existsSync(publicDir) ? readdirSync(publicDir, { recursive: true, encoding: "utf8" }).sort() : []) {
+    const path = "/" + f.split(sep).join("/");
+    const stat = statSync(join(publicDir, f), { throwIfNoEntry: false });
+    if (!stat) warnings.push(`public${path} is left out of the bundle: it links to a path that doesn't exist.`);
+    else if (stat.isFile()) publicFiles.add(path);
+  }
 
   // Static files and prerenders: what a CDN would serve.
   const served = new Set<string>();

@@ -341,7 +341,8 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
   // PAGES_SECRET, app/sitemap.js lists META_SECRET, and app/not-found.js
   // renders NOT_FOUND_SECRET. public/ holds hello.txt, robots.txt (which
   // app/robots.js also builds), legacy/index.html (the page's own file),
-  // _appos/mine.js, and config.json with PUBLIC_FILE_SECRET's value.
+  // _appos/mine.js, config.json with PUBLIC_FILE_SECRET's value, and
+  // old-logo.png, a link to a file that doesn't exist.
   const values = {
     dbPassword: "sk-test-dbpass-111", // .env; next.config copies it as RENAMED_KEY
     colon: "sk-test-colon-222", // .env, on a `KEY: value` line
@@ -447,6 +448,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
       mkdirSync(dirname(join(root, file)), { recursive: true });
       writeFileSync(join(root, file), contents);
     }
+    symlinkSync("missing.png", join(root, "web/public/old-logo.png"));
     mkdirSync(join(root, "web/node_modules"));
     for (const name of ["next", "react", "react-dom"]) symlinkSync(nextHello(name), join(root, "web/node_modules", name), "dir");
     // next.config's turbopack.root is "/": Turbopack refuses packages linked from outside its root.
@@ -566,7 +568,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     expect(files("NOT_FOUND_SECRET")).toMatch(/\/404\.html/);
   });
 
-  it("ships public/ as is; a public file wins at a URL Next also builds, a page's own file wins at its path, and /_appos/ stays appOS's", () => {
+  it("ships public/ as is; a public file wins at a URL Next also builds, a page's own file wins at its path, /_appos/ stays appOS's, and a link to nothing is left out", () => {
     const bundled = (path: string) => readFileSync(join(root, "web/.next/appos", path), "utf8");
     expect(bundled("hello.txt")).toBe("Hello from public/\n");
     expect(bundled("robots.txt")).toBe("User-agent: * (from public/)\n");
@@ -574,6 +576,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     expect(bundled("_appos/next.js")).not.toContain("public/_appos");
     expect(() => bundled("_appos/mine.js")).toThrow(/ENOENT/);
     expect(warnings.filter((w) => w.startsWith("public/"))).toEqual([
+      "public/old-logo.png is left out of the bundle: it links to a path that doesn't exist.",
       "public/_appos/mine.js is left out of the bundle: /_appos/ holds appOS's own files.",
       "public/legacy/index.html is left out of the bundle: a page Next built is served from that file.",
     ]);
