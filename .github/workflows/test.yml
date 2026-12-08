@@ -1,5 +1,5 @@
 # On demand only (Actions tab, or `gh workflow run test.yml`): typecheck,
-# unit tests, the e2e suite and the cloud suite. Pushes to main only deploy
+# unit tests, @assistant-ui/appos's build, the e2e suite and the cloud suite. Pushes to main only deploy
 # (deploy.yml); tests cost runner minutes, so they run when asked.
 name: Test
 
@@ -65,6 +65,10 @@ jobs:
         run: pnpm typecheck
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test
+      # @assistant-ui/appos as it would ship: its declarations, trimmed to what the exports reach, must check as a
+      # NodeNext consumer reads them (packages/appos-host/prune-types.mjs), or the build fails.
+      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm host:build
       # The appOS CLI's own tests; its Board module's that start a board here need a Board checkout and are left out
       # (packages/appos-cli/scripts/test.mjs).
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}

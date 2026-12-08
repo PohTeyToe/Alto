@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Keeps in dist/types only the declarations an `exports` entry's types reach (`pnpm host:build` runs it after tsc,
 // which writes one for every file under src/ and everything those import). The TypeScript checker lists the files
-// each entry loads; every other .d.ts goes, so the package ships no declaration a consumer can't reach.
+// each entry loads; every other .d.ts goes, so the package ships no declaration a consumer can't reach. Then the
+// declarations left are checked as a NodeNext consumer reads them, the strictest resolution: an import with no file
+// extension (TS2834, the 0.0.2 break) or a declaration the trim dropped fails the build, and test.yml runs the build.
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -30,3 +32,17 @@ for (const sub of readdirSync(types, { recursive: true, withFileTypes: true }).f
 }
 const kept = [...reached].filter((f) => f.startsWith(`${types}/`)).length;
 console.log(`dist/types: kept the ${kept} declarations the exports reach; dropped ${dropped.length}${dropped.length ? `: ${dropped.map((f) => f.slice(types.length + 1)).join(", ")}` : ""}.`);
+
+// The entries again, after the trim, as a NodeNext consumer's checker reads them (skipLibCheck off, as tsc's default).
+try {
+  execFileSync(
+    process.execPath,
+    [join(dir, "../../node_modules/typescript/bin/tsc"), "--ignoreConfig", "--noEmit", "--module", "nodenext", "--moduleResolution", "nodenext", ...entries],
+    { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+  );
+} catch (e) {
+  console.error(`${e.stdout ?? ""}${e.stderr ?? ""}`.trim());
+  console.error("dist/types: the exports' declarations don't check under NodeNext (above), so a consumer on node16/nodenext can't use them.");
+  process.exit(1);
+}
+console.log("dist/types: the exports' declarations check under NodeNext.");
