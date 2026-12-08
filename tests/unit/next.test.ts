@@ -2,7 +2,7 @@
 // handlers (docs/nextjs.md). "next build with appOS's adapter" runs a real
 // `next build`; the packed app runs in tests/e2e/next.spec.ts.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -341,7 +341,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
   // PAGES_SECRET, app/sitemap.js lists META_SECRET, and app/not-found.js
   // renders NOT_FOUND_SECRET. public/ holds hello.txt, robots.txt (which
   // app/robots.js also builds), legacy/index.html (the page's own file),
-  // _appos/mine.js, config.json with PUBLIC_FILE_SECRET's value, and
+  // _Appos/mine.js (appOS's folder on a disk that ignores case), config.json with PUBLIC_FILE_SECRET's value, and
   // old-logo.png, a link to a file that doesn't exist.
   const values = {
     dbPassword: "sk-test-dbpass-111", // .env; next.config copies it as RENAMED_KEY
@@ -408,7 +408,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     "web/public/robots.txt": "User-agent: * (from public/)\n",
     "web/app/robots.js": `export default function robots() { return { rules: { userAgent: "*", disallow: "/from-app" } }; }`,
     "web/public/legacy/index.html": "<p>public legacy</p>\n",
-    "web/public/_appos/mine.js": "// public/_appos\n",
+    "web/public/_Appos/mine.js": "// public/_Appos\n",
     "web/public/config.json": `{ "key": "${values.publicFile}" }\n`,
     "web/app/dburl/page.js": "export default function DbUrl() { return <p>{process.env.DB_USER}</p>; }",
     "web/app/api/static/route.js": `export const dynamic = "force-static";
@@ -573,11 +573,12 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     expect(bundled("hello.txt")).toBe("Hello from public/\n");
     expect(bundled("robots.txt")).toBe("User-agent: * (from public/)\n");
     expect(bundled("legacy/index.html")).toContain(values.pages);
-    expect(bundled("_appos/next.js")).not.toContain("public/_appos");
-    expect(() => bundled("_appos/mine.js")).toThrow(/ENOENT/);
+    // appOS's folder keeps its name and holds only appOS's files, on a disk that ignores case too.
+    expect(readdirSync(join(root, "web/.next/appos")).filter((name) => name.toLowerCase() === "_appos")).toEqual(["_appos"]);
+    expect(readdirSync(join(root, "web/.next/appos/_appos")).sort()).toEqual(["next.js", "server.js"]);
     expect(warnings.filter((w) => w.startsWith("public/"))).toEqual([
       "public/old-logo.png is left out of the bundle: it links to a path that doesn't exist.",
-      "public/_appos/mine.js is left out of the bundle: /_appos/ holds appOS's own files.",
+      "public/_Appos/mine.js is left out of the bundle: /_appos/ holds appOS's own files.",
       "public/legacy/index.html is left out of the bundle: a page Next built is served from that file.",
     ]);
   });

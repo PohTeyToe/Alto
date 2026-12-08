@@ -393,7 +393,8 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   /** The bundle paths copied from public/. */
   const fromPublic = new Set<string>();
   for (const path of publicFiles) {
-    if (path.startsWith("/_appos/")) warnings.push(`public${path} is left out of the bundle: /_appos/ holds appOS's own files.`);
+    // In any letter case: on a disk that ignores case, public/_Appos/ is appOS's folder.
+    if (/^\/_appos(\/|$)/i.test(path)) warnings.push(`public${path} is left out of the bundle: /_appos/ holds appOS's own files.`);
     else if (existsSync(join(out, path))) warnings.push(`public${path} is left out of the bundle: a page Next built is served from that file.`);
     else {
       put(path, join(publicDir, path));
