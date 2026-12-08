@@ -329,12 +329,14 @@ describe("writeApp", () => {
   });
 });
 
-describe("next build with appOS's adapter", () => {
+describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter", (bundler) => {
   // An app in a monorepo whose next.config loads the root's .env, built with
   // made-up values. Its route reads every next.config env key but UNREAD,
   // RENAMED_KEY's client copy and HTML_KEY; a client component reads
-  // RENAMED_KEY, and the page renders HTML_KEY. /secret, a static page,
-  // renders .env's PAGE_SECRET and its 4-character PIN.
+  // RENAMED_KEY and NEXT_PUBLIC_MAPS_URL, and the page renders HTML_KEY.
+  // Static pages: /secret renders .env's PAGE_SECRET and its 4-character
+  // PIN, /dburl renders DB_USER, which next.config's DATABASE_URL holds.
+  // /api/static, a force-static route handler, answers STATIC_SECRET.
   const values = {
     dbPassword: "sk-test-dbpass-111", // .env; next.config copies it as RENAMED_KEY
     colon: "sk-test-colon-222", // .env, on a `KEY: value` line
@@ -348,6 +350,8 @@ describe("next build with appOS's adapter", () => {
     html: `sk-test-html-<b>"q"&ü-000`, // next.config env HTML_KEY, which the page renders
     page: `sk-test-page-<i>"&"-ü-321`, // .env's PAGE_SECRET, which /secret renders
     pin: "4321", // .env's PIN, which /secret renders
+    embed: "sk-test-embed-1212", // .env's EMBED_SECRET, which .env's NEXT_PUBLIC_MAPS_URL holds
+    static: "sk-test-static-1313", // .env's STATIC_SECRET, which /api/static answers
   };
   const configEnv: Record<string, string> = {
     API_URL: "https://api.example.test",
@@ -365,12 +369,12 @@ describe("next build with appOS's adapter", () => {
   const files: Record<string, string> = {
     ".env": `ROOT_SECRET=${values.root}\n`,
     "web/package.json": JSON.stringify({ private: true, type: "module" }),
-    "web/.env": `DB_PASSWORD=${values.dbPassword}\nCOLON_KEY: ${values.colon}\nDB_USER=${values.dbUser}\nAPI_TOKEN=sk-test-token-666-encrypted\nWEIRD_PASS=${values.weird}\nPUBLIC_SOURCE=${values.publicCopy}\nCONFIG_PUBLIC_SOURCE=${values.configPublic}\nPAGE_SECRET='${values.page}'\nPIN=${values.pin}\n`,
+    "web/.env": `DB_PASSWORD=${values.dbPassword}\nCOLON_KEY: ${values.colon}\nDB_USER=${values.dbUser}\nAPI_TOKEN=sk-test-token-666-encrypted\nWEIRD_PASS=${values.weird}\nPUBLIC_SOURCE=${values.publicCopy}\nCONFIG_PUBLIC_SOURCE=${values.configPublic}\nPAGE_SECRET='${values.page}'\nPIN=${values.pin}\nEMBED_SECRET=${values.embed}\nNEXT_PUBLIC_MAPS_URL=https://maps.example.test/embed?key=$EMBED_SECRET\nSTATIC_SECRET=${values.static}\nAPP_ENV=production\nDB_HOST=localhost\n`,
     "web/next.config.mjs": `import { resolve } from "node:path";
       process.loadEnvFile(resolve(import.meta.dirname, "../.env"));
       process.env.API_TOKEN = process.env.API_TOKEN.replace("encrypted", "decrypted");
       process.env.NEXT_PUBLIC_FROM_SECRET = process.env.PUBLIC_SOURCE;
-      export default { env: {
+      export default { turbopack: { root: "/" }, env: {
         API_URL: "https://api.example.test",
         UNREAD: "unread-config-value",
         RENAMED_KEY: process.env.DB_PASSWORD,
@@ -387,8 +391,11 @@ describe("next build with appOS's adapter", () => {
     "web/app/page.js": `import { Button } from "./button";
       export default function Page() { return <main><h1>Env</h1><p>{process.env.HTML_KEY}</p><Button /></main>; }`,
     "web/app/secret/page.js": "export default function Secret() { return <p>{process.env.PAGE_SECRET} {process.env.PIN}</p>; }",
+    "web/app/dburl/page.js": "export default function DbUrl() { return <p>{process.env.DB_USER}</p>; }",
+    "web/app/api/static/route.js": `export const dynamic = "force-static";
+      export function GET() { return Response.json({ secret: process.env.STATIC_SECRET }); }`,
     "web/app/button.js": `"use client";
-      export function Button() { return <button onClick={() => console.log(process.env.RENAMED_KEY)}>Log</button>; }`,
+      export function Button() { return <button onClick={() => console.log(process.env.RENAMED_KEY, process.env.NEXT_PUBLIC_MAPS_URL)}>Log</button>; }`,
     "web/app/api/route.js": `export const dynamic = "force-dynamic";
       export function GET() {
         return Response.json({ api: process.env.API_URL, renamed: process.env.RENAMED_KEY ?? null, colon: process.env.COLON_KEY ?? null,
@@ -424,8 +431,8 @@ describe("next build with appOS's adapter", () => {
     }
     mkdirSync(join(root, "web/node_modules"));
     for (const name of ["next", "react", "react-dom"]) symlinkSync(nextHello(name), join(root, "web/node_modules", name), "dir");
-    // webpack: Turbopack refuses packages linked from outside the app's folder.
-    const built = spawnSync(process.execPath, [join(root, "web/node_modules/next/dist/bin/next"), "build", "--webpack"], {
+    // next.config's turbopack.root is "/": Turbopack refuses packages linked from outside its root.
+    const built = spawnSync(process.execPath, [join(root, "web/node_modules/next/dist/bin/next"), "build", bundler], {
       cwd: join(root, "web"),
       encoding: "utf8",
       env: {
@@ -457,7 +464,7 @@ describe("next build with appOS's adapter", () => {
 
   it("reads a .env line written `KEY: value` as Next does: server env, out of server.js", () => {
     expect(server).not.toContain(values.colon);
-    expect(named(/^server env (.+): route handlers read them at request time/)).toEqual(["DB_PASSWORD", "COLON_KEY", "DB_USER", "API_TOKEN", "WEIRD_PASS", "PUBLIC_SOURCE", "CONFIG_PUBLIC_SOURCE", "PAGE_SECRET", "PIN"]);
+    expect(named(/^server env (.+): route handlers read them at request time/)).toEqual(["DB_PASSWORD", "COLON_KEY", "DB_USER", "API_TOKEN", "WEIRD_PASS", "PUBLIC_SOURCE", "CONFIG_PUBLIC_SOURCE", "PAGE_SECRET", "PIN", "EMBED_SECRET", "STATIC_SECRET", "APP_ENV", "DB_HOST"]);
     expect(get()).toMatchObject({ colon: null });
   });
 
@@ -505,15 +512,45 @@ describe("next build with appOS's adapter", () => {
     expect(readFileSync(join(root, "web/.next/appos/index.html"), "utf8")).not.toContain(values.html);
   });
 
+  /** The warnings naming a .env key, by key. */
+  const prerenderedEnv = () => {
+    const byKey: Record<string, string[]> = {};
+    for (const w of warnings.filter((w) => w.startsWith(".env "))) (byKey[w.slice(5, w.indexOf("'s value"))] ??= []).push(w);
+    return byKey;
+  };
+  const page = / which anyone who can open the app can download \(a page that reads it at build time was prerendered\)\. Read it in a route handler instead\.$/;
+
   it("names a .env value of 8 characters or more that a prerendered page holds, and not a 4-character one", () => {
     const html = readFileSync(join(root, "web/.next/appos/secret/index.html"), "utf8");
     expect(html).not.toContain(values.page);
     expect(html).toContain(values.pin);
     // Its HTML, its RSC payload and the payload's segments, however each escapes it.
-    expect(warnings.filter((w) => w.startsWith(".env "))).toEqual([
-      ".env PAGE_SECRET's value is in /secret.rsc, /secret.segments/_full.segment.rsc, /secret.segments/secret/__PAGE__.segment.rsc and 1 more file, which anyone who can open the app can download (a page that reads it at build time was prerendered). Read it in a route handler instead.",
+    expect(prerenderedEnv().PAGE_SECRET).toEqual([expect.stringMatching(/^\.env PAGE_SECRET's value is in \/secret\.rsc, \/secret\.segments\/.+ and \d more files?,/)]);
+    expect(prerenderedEnv().PAGE_SECRET?.[0]).toMatch(page);
+    expect(prerenderedEnv().PIN).toBeUndefined();
+  });
+
+  it("names a .env value a prerendered page shows on its own, though next.config's DATABASE_URL holds it", () => {
+    expect(readFileSync(join(root, "web/.next/appos/dburl/index.html"), "utf8")).toContain(values.dbUser);
+    expect(prerenderedEnv().DB_USER).toEqual([expect.stringMatching(/^\.env DB_USER's value is in \/dburl\.rsc, /)]);
+    expect(prerenderedEnv().DB_USER?.[0]).toMatch(page);
+  });
+
+  it("names a force-static route handler's prerendered body as a route", () => {
+    expect(prerenderedEnv().STATIC_SECRET).toEqual([
+      `.env STATIC_SECRET's value is in /api/static, which anyone who can open the app can download (a route handler that reads it at build time was prerendered). Remove its \`dynamic = "force-static"\` so the route runs at request time.`,
     ]);
   });
+
+  it("names a NEXT_PUBLIC_ value .env builds with a secret, in the client chunk that holds it", () => {
+    expect(publicFiles().NEXT_PUBLIC_MAPS_URL).toEqual([expect.stringMatching(/^\/_next\/static\/chunks\/.+\.js$/)]);
+  });
+
+  it("names no common .env value Next's own code or the server module holds, and nothing in a JS file", () => {
+    expect(Object.keys(prerenderedEnv()).sort()).toEqual(["DB_USER", "PAGE_SECRET", "STATIC_SECRET"]);
+    expect(warnings.filter((w) => w.startsWith(".env ")).join("\n")).not.toMatch(/\.js\b/);
+  });
+
 });
 
 describe("skippedTransforms", () => {

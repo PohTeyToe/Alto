@@ -360,10 +360,13 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
     put(bundlePath(f.pathname, f.filePath), f.filePath);
     served.add(f.pathname);
   }
+  /** Each prerendered file's bundle path, and whether a page or a route handler made it. */
+  const prerendered = new Map<string, "page" | "route">();
   for (const p of outputs.prerenders) {
     const file = p.fallback?.filePath;
     if (!file || p.pathname.startsWith("/_global-error")) continue;
     put(bundlePath(p.pathname, file), file);
+    prerendered.set(bundlePath(p.pathname, file), outputs.appRoutes.some((r) => r.id === p.parentOutputId) ? "route" : "page");
     served.add(p.pathname);
     if (p.parentOutputId) served.add(p.parentOutputId);
   }
@@ -488,18 +491,23 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   // prerendered pages, server env copies included, and the server module
   // holds what it inlines. Name each key whose value a file holds, however
   // the file escapes it: next.config's env keys, and NEXT_PUBLIC_* names
-  // holding a .env value (as when next.config sets one from a secret).
-  // Server env that a page read at build time is prerendered into its HTML
-  // and RSC payload: name each .env value of 8 characters or more a file
-  // holds, but one inside a value named above. A shorter one (PORT=3000,
-  // DEBUG=true) is in most bundles anyway.
+  // holding a .env value (as when next.config sets one from a secret, or .env
+  // builds one with it).
+  const isSecret = (v: string) => v.length >= 8;
+  const secretValues = [...server.values()].flatMap((values) => [...values]);
   const publicEnv = Object.entries(process.env).filter((e): e is [string, string] => e[0].startsWith("NEXT_PUBLIC_") && !!e[1]);
-  const exposed = new Map(publicEnv.filter(([, v]) => holders(v).length > 0));
+  const exposed = new Map(publicEnv.filter(([, v]) => secretValues.some((s) => s === v || (isSecret(s) && v.includes(s)))));
   for (const [k, v] of configEnv) if (v) exposed.set(k, v);
+  // Server env a page or route handler read at build time is in its
+  // prerendered output: name each .env value of 8 characters or more one
+  // holds, unless that file also holds a value named above that contains it.
+  // A shorter one (PORT=3000, DEBUG=true) is in most files anyway. Server env
+  // is in no other file: the server module never inlines it, and Next makes
+  // it undefined in client code.
   const inlinedValues = [...publicEnv, ...configEnv].map(([, v]) => v);
-  const secrets = [...server].flatMap(([k, values]) => [...values].filter((v) => v.length >= 8 && !inlinedValues.some((x) => x.includes(v))).map((v) => [k, v] as const));
+  const secrets = [...server].flatMap(([k, values]) => [...values].filter(isSecret).map((v) => [k, v] as const));
   const found = new Map([...exposed.keys()].map((k) => [k, [] as string[]]));
-  const prerendered = new Map(secrets.map(([k]) => [k, [] as string[]]));
+  const leaked = new Map<string, { page: string[]; route: string[] }>(secrets.map(([k]) => [k, { page: [], route: [] }]));
   const files = exposed.size || secrets.length ? readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()) : [];
   for (const file of files.map((e) => join(e.parentPath, e.name)).sort()) {
     const path = "/" + relative(out, file).split(sep).join("/");
@@ -511,13 +519,20 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
       if (path === "/_appos/server.js" && !inServer.has(k)) continue;
       if (holds(v)) found.get(k)!.push(path);
     }
-    for (const [k, v] of secrets) if (holds(v) && !prerendered.get(k)!.includes(path)) prerendered.get(k)!.push(path);
+    const kind = prerendered.get(path);
+    if (!kind) continue;
+    for (const [k, v] of secrets) {
+      const paths = leaked.get(k)![kind];
+      if (holds(v) && !inlinedValues.some((x) => x.includes(v) && holds(x)) && !paths.includes(path)) paths.push(path);
+    }
   }
   for (const [k, paths] of found) if (!paths.length) found.delete(k);
   const more = (n: number) => `${n} more file${n === 1 ? "" : "s"}`;
   const where = (paths: string[]) => listed(paths.length > 3 ? [...paths.slice(0, 3), more(paths.length - 3)] : paths);
-  for (const [k, paths] of prerendered) {
-    if (paths.length) warnings.push(`.env ${k}'s value is in ${where(paths)}, which anyone who can open the app can download (a page that reads it at build time was prerendered). Read it in a route handler instead.`);
+  for (const [k, { page, route }] of leaked) {
+    const download = "which anyone who can open the app can download";
+    if (page.length) warnings.push(`.env ${k}'s value is in ${where(page)}, ${download} (a page that reads it at build time was prerendered). Read it in a route handler instead.`);
+    if (route.length) warnings.push(`.env ${k}'s value is in ${where(route)}, ${download} (a route handler that reads it at build time was prerendered). Remove its \`dynamic = "force-static"\` so the route runs at request time.`);
   }
   if (found.size) {
     const advice = "have a route handler read its .env name and build the value from it there, not in next.config.";
