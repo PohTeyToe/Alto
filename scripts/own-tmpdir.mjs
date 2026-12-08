@@ -29,8 +29,10 @@ const child = spawn(command, args, { stdio: "inherit", env: { ...process.env, TM
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => child.kill(signal));
 child.on("error", (error) => console.error(error.message));
 child.on("close", (code) => {
+  // pulse-*: PulseAudio's runtime folder, which the browsers' audio makes in TMPDIR on Linux when XDG_RUNTIME_DIR isn't
+  // set (the CI container), not a test's.
   const left = readdirSync(dir)
-    .filter((name) => !CACHES.includes(name))
+    .filter((name) => !CACHES.includes(name) && !name.startsWith("pulse-"))
     .sort();
   // Processes the tests started may still be writing in it: the removal retries.
   rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
