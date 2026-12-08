@@ -21,8 +21,8 @@ NEXT_ADAPTER_PATH=packages/appos-host/dist/next.js next build   # writes .next/a
 - `onBuildComplete` lists every output by type, with its file and pathname. Scraping `.next/` instead would depend on file layouts that change between versions.
 - `modifyConfig` only sets `images.unoptimized` for the appOS build.
 - Route handlers are bundled from their source with esbuild, not from Next's compiled output. Next compiles them for Node, with its server runtime bundled in. Their source already takes a web `Request` and returns a `Response`.
-- So the bundle skips Next's webpack and Turbopack loaders. The one that changes what a route means, assistant-ui's `"use generative"` compiler (`withAui`), runs as an esbuild plugin instead: toolkits are compiled for the server with the app's own compiler, the one its `@assistant-ui/next` brings, as `next build` does. In an app with no `@assistant-ui/next`, a source file that says `"use generative"` fails the build.
-- Other next.config transforms don't apply to route handlers. The build warns of these by name: `env` entries, `experimental.swcPlugins`, and `compiler` transforms; in a Turbopack build, `turbopack.rules` loaders and `turbopack.resolveAlias` entries; in a webpack build, the rules, `resolve.alias` entries and plugins `webpack()` adds when called on an empty config, with a `use` function named "a use function". A `webpack()` that throws there is reported as a whole, not loader by loader. Changes `webpack()` makes to Next's own rules aren't reported.
+- So the bundle skips Next's webpack and Turbopack loaders. The one that changes what a route means, assistant-ui's `"use generative"` compiler (`withAui`), runs as an esbuild plugin instead: toolkits are compiled for the server with the app's own compiler, the one its `@assistant-ui/next` brings, as `next build` does. An app with no `@assistant-ui/next` compiles nothing, as `next build` without `withAui`.
+- Other next.config transforms don't apply to route handlers. The build warns of these by name: `experimental.swcPlugins` and `compiler` transforms; in a Turbopack build, `turbopack.rules` loaders and `turbopack.resolveAlias` entries; in a webpack build, the rules, `resolve.alias` entries and plugins `webpack()` adds when called on an empty config, with a `use` function named "a use function". A `webpack()` that throws there is reported as a whole, not loader by loader. Changes `webpack()` makes to Next's own rules aren't reported.
 
 ## How each output maps
 
@@ -36,7 +36,7 @@ NEXT_ADAPTER_PATH=packages/appos-host/dist/next.js next build   # writes .next/a
 | Dynamic RSC pages, server actions | Not yet. The build warns. |
 | Middleware / `proxy.ts` | Not yet. Skipped with a warning. |
 | `next/image` | Built unoptimized: files are served as they are. |
-| `process.env` | `NEXT_PUBLIC_*` is inlined. Everything else is a server secret: in the cloud, never in the bundle (`appos secrets`). |
+| `process.env` | `NEXT_PUBLIC_*` and next.config's `env` are inlined. Everything else is a server secret: in the cloud, never in the bundle (`appos secrets`). |
 | Storage | The app origin's own IndexedDB, Cache and OPFS, as in any appOS app. Shared state goes through LiveWorkers (`appos-client`). |
 
 ## Route handlers: one server Worker per app

@@ -18,12 +18,12 @@
 //   Model strings use the AI SDK's gateway provider, answered by appOS.
 //   `"use generative"` modules are compiled for the server with the app's own
 //   compiler, the one withAui's loader runs in `next build`.
-// - Server env (not NEXT_PUBLIC_*) never enters the bundle: the build lists
-//   what .env files hold, for `appos secrets`.
+// - Server env (not NEXT_PUBLIC_* or next.config's env) never enters the
+//   bundle: the build lists what .env files hold, for `appos secrets`.
 // - Dynamic pages, server actions, middleware and image optimization have no
 //   server here: the build warns, and `next/image` is built unoptimized.
 import { build, type Loader, type Plugin } from "esbuild";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, extname, join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -59,7 +59,7 @@ interface BuildContext {
     pageExtensions?: string[];
     turbopack?: { rules?: Record<string, unknown>; resolveAlias?: Record<string, unknown> };
     webpack?: ((config: unknown, context: unknown) => unknown) | null;
-    env?: Record<string, unknown>;
+    env?: Record<string, string | undefined>;
     experimental?: { swcPlugins?: [string, unknown][] };
     compiler?: Record<string, unknown>;
   };
@@ -127,9 +127,8 @@ async function appCompiler(projectDir: string): Promise<GenerativeCompiler | und
  * with the app's compiler, as @assistant-ui/next's loader does for Next's own
  * server build. Uncompiled, a toolkit keeps its client half (`humanTool()`,
  * `render`), which throws on import in a server module. `server-only` is
- * shimmed above, so the compiler's guard is left out. An app file that says
- * "use generative" in an app with no @assistant-ui/next fails the build;
- * dependencies (@assistant-ui/core's own comments say it) don't.
+ * shimmed above, so the compiler's guard is left out. An app with no
+ * @assistant-ui/next compiles nothing, as `next build` without withAui.
  */
 const generative = (projectDir: string): Plugin => ({
   name: "appos-use-generative",
@@ -138,11 +137,7 @@ const generative = (projectDir: string): Plugin => ({
       const source = readFileSync(path, "utf8");
       if (!source.includes("use generative")) return undefined;
       const compiler = await appCompiler(projectDir);
-      if (!compiler) {
-        if (path.split(/[\\/]/).includes("node_modules")) return undefined;
-        throw new Error(`${relative(realpathSync(projectDir), path)} says "use generative", and the app has no @assistant-ui/next to compile it with. Add @assistant-ui/next and wrap next.config in withAui.`);
-      }
-      if (!compiler.isGenerativeSource(path, source)) return undefined;
+      if (!compiler?.isGenerativeSource(path, source)) return undefined;
       const { code } = compiler.compileGenerative(source, { target: "server", filename: path, injectServerOnly: false });
       // The compiler keeps TypeScript and JSX; esbuild strips them as usual.
       const ext = extname(path);
@@ -210,7 +205,7 @@ function pluginName(plugin: unknown): string {
  * What next.config adds to a build that the server bundle doesn't apply, one
  * line each: route handlers are bundled from source with esbuild, so a
  * transform the app relies on would otherwise be dropped without a word.
- * Either bundler: env, experimental.swcPlugins and compiler transforms. A Turbopack
+ * Either bundler: experimental.swcPlugins and compiler transforms. A Turbopack
  * build: turbopack.rules and turbopack.resolveAlias. A webpack build: the
  * rules, aliases and plugins its `webpack()` adds, read by calling it on an
  * empty config, or one line for the whole webpack() when that throws.
@@ -219,7 +214,6 @@ export function skippedTransforms(config: BuildContext["config"], projectDir: st
   const skipped = (loaders: string[]) => loaders.filter((l) => !MIRRORED_LOADERS.has(l));
   const isSet = (v: unknown) => !!v && !(typeof v === "object" && Object.keys(v).length === 0);
   const found = [
-    ...Object.keys(config.env ?? {}).map((key) => `env "${key}"`),
     ...(config.experimental?.swcPlugins ?? []).map(([name]) => `experimental.swcPlugins "${name}"`),
     // runAfterProductionCompile is a hook after the build, not a transform.
     ...Object.entries(config.compiler ?? {}).flatMap(([key, value]) => (key !== "runAfterProductionCompile" && isSet(value) ? [`compiler.${key}`] : [])),
@@ -322,16 +316,17 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   if (outputs.middleware) warnings.push("middleware (proxy) doesn't run in appOS yet; it is skipped.");
 
   if (routes.length) {
-    // Only NEXT_PUBLIC_ variables are inlined: this module ships inside the
-    // bundle. The rest are the cloud's (`appos secrets`), read at request time.
-    const secrets = serverEnvNames(projectDir);
+    // NEXT_PUBLIC_ variables and next.config's env are inlined, as Next
+    // inlines them: this module ships inside the bundle. The rest are the
+    // cloud's (`appos secrets`), read at request time.
+    const secrets = serverEnvNames(projectDir).filter((name) => ctx.config.env?.[name] == null);
     if (secrets.length) {
       warnings.push(`server env ${secrets.join(", ")} is not in the bundle. Set it for the app's cloud server with \`appos secrets <dir> --key <keyfile>\`; without the cloud, route handlers run in the page without it.`);
     }
     for (const what of skippedTransforms(ctx.config, projectDir)) {
       warnings.push(`next.config's ${what} doesn't apply to route handlers: appOS bundles them from source with esbuild. A route that relies on it may fail or behave differently than in \`next build\`.`);
     }
-    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith("NEXT_PUBLIC_"))) as Record<string, string>;
+    const env = Object.fromEntries([...Object.entries(process.env).filter(([k]) => k.startsWith("NEXT_PUBLIC_")), ...Object.entries(ctx.config.env ?? {})].filter(([, v]) => v != null)) as Record<string, string>;
     const entry = [
       `import { serve } from ${JSON.stringify(sibling("runtime"))};`,
       ...routes.map((r, i) => `import * as r${i} from ${JSON.stringify(r.file)};`),

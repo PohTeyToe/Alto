@@ -1,10 +1,10 @@
 // appos-host/next: route matching and the server module for Next.js route
 // handlers (docs/nextjs.md). The full build runs in tests/e2e/next.spec.ts.
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { skippedTransforms, writeApp } from "../../packages/appos-host/src/next/adapter";
@@ -102,22 +102,70 @@ describe("writeApp", () => {
     }
   });
 
-  it("fails the build, naming the file, when the app has no @assistant-ui/next to compile a \"use generative\" module with", () => {
-    // The fixture's source, outside this repo's node_modules. The adapter runs
-    // in its own node without pnpm's NODE_PATH, which reaches every package in
-    // this repo's store.
-    const projectDir = mkdtempSync(join(tmpdir(), "appos-next-no-aui-"));
+  /**
+   * Writes an app's files to a folder outside this repo (`links`: symlinks,
+   * as a workspace links a package), builds its /api/route route handler
+   * with no @assistant-ui/next and the given next.config, and answers what
+   * the route returns with the build's warnings, or the build's error. The
+   * adapter runs in its own node without pnpm's NODE_PATH, which reaches every
+   * package in this repo's store.
+   */
+  function buildRoute(files: Record<string, string>, config: object = {}, links: Record<string, string> = {}): { body: unknown; warnings: string[] } | string {
+    const projectDir = mkdtempSync(join(tmpdir(), "appos-next-app-"));
     try {
-      for (const dir of ["app", "lib"]) cpSync(join(fixture, dir), join(projectDir, dir), { recursive: true });
+      for (const [file, contents] of Object.entries(files)) {
+        mkdirSync(dirname(join(projectDir, file)), { recursive: true });
+        writeFileSync(join(projectDir, file), contents);
+      }
+      for (const [link, target] of Object.entries(links)) {
+        mkdirSync(dirname(join(projectDir, link)), { recursive: true });
+        symlinkSync(join(projectDir, target), join(projectDir, link), "dir");
+      }
       const adapter = pathToFileURL(join(import.meta.dirname, "../../packages/appos-host/src/next/adapter.ts")).href;
-      const script = `import { writeApp } from ${JSON.stringify(adapter)};
-        await writeApp({ projectDir: process.argv[1], distDir: process.argv[1] + "/.next", config: {}, outputs: ${JSON.stringify(outputs)} })
-          .then(() => console.log("built"), (e) => console.log(e.message));`;
-      const { stdout } = spawnSync(process.execPath, ["--input-type=module", "-e", script, projectDir], { encoding: "utf8", env: { ...process.env, NODE_PATH: "" } });
-      expect(stdout).toContain('app/toolkit.tsx says "use generative", and the app has no @assistant-ui/next to compile it with. Add @assistant-ui/next and wrap next.config in withAui.');
+      const routeOutputs = { ...outputs, appRoutes: [{ id: "/api", pathname: "/api", sourcePage: "/api/route" }] };
+      const script = `import { pathToFileURL } from "node:url";
+        import { writeApp } from ${JSON.stringify(adapter)};
+        const dir = process.argv[1];
+        try {
+          const { out, warnings } = await writeApp({ projectDir: dir, distDir: dir + "/.next", config: ${JSON.stringify(config)}, outputs: ${JSON.stringify(routeOutputs)} });
+          const server = (await import(pathToFileURL(out + "/_appos/server.js").href)).default;
+          const body = await (await server.fetch(new Request("https://app.test/api"))).json();
+          console.log(JSON.stringify({ body, warnings }));
+        } catch (e) { console.log(e.message); }`;
+      const { stdout, stderr } = spawnSync(process.execPath, ["--input-type=module", "-e", script, projectDir], { encoding: "utf8", env: { ...process.env, NODE_PATH: "" } });
+      try {
+        return JSON.parse(stdout);
+      } catch {
+        return stdout + stderr;
+      }
     } finally {
       rmSync(projectDir, { recursive: true, force: true });
     }
+  }
+
+  it("builds an app with no @assistant-ui/next whose source mentions \"use generative\" in a comment", () => {
+    const route = `// Toolkits that say "use generative" need withAui.
+      export function GET() { return Response.json({ ok: true }); }`;
+    expect(buildRoute({ "app/api/route.ts": route })).toEqual({ body: { ok: true }, warnings: [] });
+  });
+
+  it("builds an app with no @assistant-ui/next whose workspace-linked dependency mentions \"use generative\"", () => {
+    // packages/tools is linked into node_modules, as pnpm links a workspace:*
+    // dependency: its real path has no node_modules segment.
+    const app = {
+      "app/api/route.ts": `import { tools } from "tools";\nexport function GET() { return Response.json(tools); }`,
+      "packages/tools/package.json": JSON.stringify({ name: "tools", type: "module", main: "index.js" }),
+      "packages/tools/index.js": `// Compiled from a module that said "use generative".\nexport const tools = { ok: true };`,
+    };
+    expect(buildRoute(app, {}, { "node_modules/tools": "packages/tools" })).toEqual({ body: { ok: true }, warnings: [] });
+  });
+
+  it("gives a route the next.config env, as Next inlines it, and doesn't list its names as server env", () => {
+    const route = `export function GET() { return Response.json({ api: process.env.API_URL ?? null }); }`;
+    // next.config's env often copies a name from .env: \`env: { API_URL: process.env.API_URL }\`.
+    const app = { "app/api/route.ts": route, ".env": "API_URL=https://api.test\nSECRET=s\n" };
+    const built = buildRoute(app, { env: { API_URL: "https://api.test" } });
+    expect(built).toEqual({ body: { api: "https://api.test" }, warnings: [expect.stringMatching(/^server env SECRET is not in the bundle/)] });
   });
 });
 
@@ -146,13 +194,13 @@ describe("skippedTransforms", () => {
     expect(skippedTransforms({}, "/app", true)).toEqual([]);
   });
 
-  it("names env, experimental.swcPlugins and compiler transforms in either bundler", () => {
+  it("names experimental.swcPlugins and compiler transforms in either bundler, and not env, which the bundle applies", () => {
     const config = {
       env: { API_URL: "https://api.test" },
       experimental: { swcPlugins: [["@swc/plugin-relay", {}]] as [string, unknown][] },
       compiler: { removeConsole: true, styledComponents: { ssr: true }, define: {}, emotion: false, runAfterProductionCompile: async () => {} },
     };
-    const expected = ['env "API_URL"', 'experimental.swcPlugins "@swc/plugin-relay"', "compiler.removeConsole", "compiler.styledComponents"];
+    const expected = ['experimental.swcPlugins "@swc/plugin-relay"', "compiler.removeConsole", "compiler.styledComponents"];
     expect(skippedTransforms(config, "/app", true)).toEqual(expected);
     expect(skippedTransforms(config, "/app", false)).toEqual(expected);
   });
