@@ -10,14 +10,14 @@
 //   return aiResponse(await request.json(), { model: () => anthropic("claude-haiku-5-5"), signal: request.signal });
 //
 // Imports carry .ts so Node can run this file with type stripping.
-import { AiError, plainAiError, plainPart, sanitizeAiOptions, type AiErrorData, type AiStreamPart } from "./ai-call";
+import { AiError, plainAiError, plainPart, sanitizeAiOptions, type AiErrorData, type AiStreamPart } from "./ai-call.ts";
 
 export { AiError, type AiErrorData };
 /**
  * The `reports` of a body `forwardErrors` sent (embed.ts), checked: undefined unless it holds at most 20; of those,
  * only the well-formed ones. The body's `app` is the app's id (its DID, or an unsigned bundle's URL).
  */
-export { readErrorReports, type ErrorReport } from "../../../src/lib/error-reports";
+export { readErrorReports, type ErrorReport } from "../../../src/lib/error-reports.ts";
 
 /** An AI SDK LanguageModelV4 (e.g. anthropic("claude-haiku-5-5")), loosely typed. */
 export interface StreamingModel {

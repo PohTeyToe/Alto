@@ -18,17 +18,17 @@
 //                 app page's appos:location, and on every change
 //   host -> frame appos:pinch-in { x, y, deltaY, deltaMode }  a trackpad pinch
 //                 Chrome gave this page instead of the app (src/lib/frame-pinch.ts)
-import { bundleUrlId, labelForId, labelForUrl, parseDid } from "../../../src/lib/swbn/identity";
-import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../src/lib/swbn/integrity";
-import { readBundleMeta } from "../../../src/lib/bundle-meta";
-import { frameAllow, readManifest, type FramePermission } from "../../../src/lib/swbn/manifest";
-import { colorSchemeMessage, watchColorScheme, type ColorScheme, type ColorSchemePreference } from "../../../src/lib/color-scheme";
-import { forwardFramePinch } from "../../../src/lib/frame-pinch";
-import { openExternal } from "../../../src/lib/external-link";
-import { aiBudget, browserSpendStore, serveAiPort, type AiService, type SpendStore } from "./ai";
-import { DEFAULT_LIMIT, parseLimit, type SpendLimit } from "../../../src/lib/ai-spend";
-import { errorFiler, type ErrorDest, type ErrorReport } from "../../../src/lib/error-reports";
-import { withKeepalive } from "../../../src/lib/keepalive";
+import { bundleUrlId, labelForId, labelForUrl, parseDid } from "../../../src/lib/swbn/identity.ts";
+import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../src/lib/swbn/integrity.ts";
+import { readBundleMeta } from "../../../src/lib/bundle-meta.ts";
+import { frameAllow, readManifest, type FramePermission } from "../../../src/lib/swbn/manifest.ts";
+import { colorSchemeMessage, watchColorScheme, type ColorScheme, type ColorSchemePreference } from "../../../src/lib/color-scheme.ts";
+import { forwardFramePinch } from "../../../src/lib/frame-pinch.ts";
+import { openExternal } from "../../../src/lib/external-link.ts";
+import { aiBudget, browserSpendStore, serveAiPort, type AiService, type SpendStore } from "./ai.ts";
+import { DEFAULT_LIMIT, parseLimit, type SpendLimit } from "../../../src/lib/ai-spend.ts";
+import { errorFiler, type ErrorDest, type ErrorReport } from "../../../src/lib/error-reports.ts";
+import { withKeepalive } from "../../../src/lib/keepalive.ts";
 
 /** The hosted sandbox: one origin per app identity. */
 export const DEFAULT_SANDBOX = "https://{key}.apps.auiusercontent.com";
