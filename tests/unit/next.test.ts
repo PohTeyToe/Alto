@@ -333,7 +333,8 @@ describe("next build with appOS's adapter", () => {
   // An app in a monorepo whose next.config loads the root's .env, built with
   // made-up values. Its route reads every next.config env key but UNREAD,
   // RENAMED_KEY's client copy and HTML_KEY; a client component reads
-  // RENAMED_KEY, and the page renders HTML_KEY.
+  // RENAMED_KEY, and the page renders HTML_KEY. /secret, a static page,
+  // renders .env's PAGE_SECRET and its 4-character PIN.
   const values = {
     dbPassword: "sk-test-dbpass-111", // .env; next.config copies it as RENAMED_KEY
     colon: "sk-test-colon-222", // .env, on a `KEY: value` line
@@ -345,6 +346,8 @@ describe("next build with appOS's adapter", () => {
     publicCopy: "sk-test-public-copy-888", // .env; next.config sets NEXT_PUBLIC_FROM_SECRET to it
     configPublic: "sk-test-config-public-999", // .env; next.config env NEXT_PUBLIC_CONFIG_COPY copies it
     html: `sk-test-html-<b>"q"&ü-000`, // next.config env HTML_KEY, which the page renders
+    page: `sk-test-page-<i>"&"-ü-321`, // .env's PAGE_SECRET, which /secret renders
+    pin: "4321", // .env's PIN, which /secret renders
   };
   const configEnv: Record<string, string> = {
     API_URL: "https://api.example.test",
@@ -362,7 +365,7 @@ describe("next build with appOS's adapter", () => {
   const files: Record<string, string> = {
     ".env": `ROOT_SECRET=${values.root}\n`,
     "web/package.json": JSON.stringify({ private: true, type: "module" }),
-    "web/.env": `DB_PASSWORD=${values.dbPassword}\nCOLON_KEY: ${values.colon}\nDB_USER=${values.dbUser}\nAPI_TOKEN=sk-test-token-666-encrypted\nWEIRD_PASS=${values.weird}\nPUBLIC_SOURCE=${values.publicCopy}\nCONFIG_PUBLIC_SOURCE=${values.configPublic}\n`,
+    "web/.env": `DB_PASSWORD=${values.dbPassword}\nCOLON_KEY: ${values.colon}\nDB_USER=${values.dbUser}\nAPI_TOKEN=sk-test-token-666-encrypted\nWEIRD_PASS=${values.weird}\nPUBLIC_SOURCE=${values.publicCopy}\nCONFIG_PUBLIC_SOURCE=${values.configPublic}\nPAGE_SECRET='${values.page}'\nPIN=${values.pin}\n`,
     "web/next.config.mjs": `import { resolve } from "node:path";
       process.loadEnvFile(resolve(import.meta.dirname, "../.env"));
       process.env.API_TOKEN = process.env.API_TOKEN.replace("encrypted", "decrypted");
@@ -383,6 +386,7 @@ describe("next build with appOS's adapter", () => {
     "web/app/layout.js": "export default function Layout({ children }) { return <html><body>{children}</body></html>; }",
     "web/app/page.js": `import { Button } from "./button";
       export default function Page() { return <main><h1>Env</h1><p>{process.env.HTML_KEY}</p><Button /></main>; }`,
+    "web/app/secret/page.js": "export default function Secret() { return <p>{process.env.PAGE_SECRET} {process.env.PIN}</p>; }",
     "web/app/button.js": `"use client";
       export function Button() { return <button onClick={() => console.log(process.env.RENAMED_KEY)}>Log</button>; }`,
     "web/app/api/route.js": `export const dynamic = "force-dynamic";
@@ -453,7 +457,7 @@ describe("next build with appOS's adapter", () => {
 
   it("reads a .env line written `KEY: value` as Next does: server env, out of server.js", () => {
     expect(server).not.toContain(values.colon);
-    expect(named(/^server env (.+): route handlers read them at request time/)).toEqual(["DB_PASSWORD", "COLON_KEY", "DB_USER", "API_TOKEN", "WEIRD_PASS", "PUBLIC_SOURCE", "CONFIG_PUBLIC_SOURCE"]);
+    expect(named(/^server env (.+): route handlers read them at request time/)).toEqual(["DB_PASSWORD", "COLON_KEY", "DB_USER", "API_TOKEN", "WEIRD_PASS", "PUBLIC_SOURCE", "CONFIG_PUBLIC_SOURCE", "PAGE_SECRET", "PIN"]);
     expect(get()).toMatchObject({ colon: null });
   });
 
@@ -499,6 +503,16 @@ describe("next build with appOS's adapter", () => {
     // The page's HTML escapes HTML_KEY's <, " and &, and its RSC payload escapes it again.
     expect(files.HTML_KEY).toContain("/index.html");
     expect(readFileSync(join(root, "web/.next/appos/index.html"), "utf8")).not.toContain(values.html);
+  });
+
+  it("names a .env value of 8 characters or more that a prerendered page holds, and not a 4-character one", () => {
+    const html = readFileSync(join(root, "web/.next/appos/secret/index.html"), "utf8");
+    expect(html).not.toContain(values.page);
+    expect(html).toContain(values.pin);
+    // Its HTML, its RSC payload and the payload's segments, however each escapes it.
+    expect(warnings.filter((w) => w.startsWith(".env "))).toEqual([
+      ".env PAGE_SECRET's value is in /secret.rsc, /secret.segments/_full.segment.rsc, /secret.segments/secret/__PAGE__.segment.rsc and 1 more file, which anyone who can open the app can download (a page that reads it at build time was prerendered). Read it in a route handler or mark the page dynamic.",
+    ]);
   });
 });
 

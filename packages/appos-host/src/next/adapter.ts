@@ -25,7 +25,8 @@
 //   next.config env value equal to one of its values, whatever that key's
 //   name. The build lists it, for `appos secrets`. Every file of the app is
 //   public: the build names each next.config env key, and each NEXT_PUBLIC_*
-//   holding a .env value, whose value is in one, with the files.
+//   holding a .env value, whose value is in one, with the files, and each
+//   .env name whose value (8 characters or more) a prerendered page holds.
 // - Dynamic pages, server actions, middleware and image optimization have no
 //   server here: the build warns, and `next/image` is built unoptimized.
 import { build, type Loader, type Plugin } from "esbuild";
@@ -488,24 +489,37 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   // holds what it inlines. Name each key whose value a file holds, however
   // the file escapes it: next.config's env keys, and NEXT_PUBLIC_* names
   // holding a .env value (as when next.config sets one from a secret).
-  const exposed = new Map(Object.entries(process.env).filter((e): e is [string, string] => e[0].startsWith("NEXT_PUBLIC_") && !!e[1] && holders(e[1]).length > 0));
+  // Server env that a page read at build time is prerendered into its HTML
+  // and RSC payload: name each .env value of 8 characters or more a file
+  // holds, but one inside a value named above. A shorter one (PORT=3000,
+  // DEBUG=true) is in most bundles anyway.
+  const publicEnv = Object.entries(process.env).filter((e): e is [string, string] => e[0].startsWith("NEXT_PUBLIC_") && !!e[1]);
+  const exposed = new Map(publicEnv.filter(([, v]) => holders(v).length > 0));
   for (const [k, v] of configEnv) if (v) exposed.set(k, v);
+  const inlinedValues = [...publicEnv, ...configEnv].map(([, v]) => v);
+  const secrets = [...server].flatMap(([k, values]) => [...values].filter((v) => v.length >= 8 && !inlinedValues.some((x) => x.includes(v))).map((v) => [k, v] as const));
   const found = new Map([...exposed.keys()].map((k) => [k, [] as string[]]));
-  const files = exposed.size ? readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()) : [];
+  const prerendered = new Map(secrets.map(([k]) => [k, [] as string[]]));
+  const files = exposed.size || secrets.length ? readdirSync(out, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()) : [];
   for (const file of files.map((e) => join(e.parentPath, e.name)).sort()) {
     const path = "/" + relative(out, file).split(sep).join("/");
     // appOS's own files hold no app value but what the server module inlines; a short one like "true" is in them anyway.
     if (path === "/_appos/next.js") continue;
     const texts = readings(readFileSync(file, "utf8"));
+    const holds = (v: string) => texts.some((t) => t.includes(v));
     for (const [k, v] of exposed) {
       if (path === "/_appos/server.js" && !inServer.has(k)) continue;
-      if (texts.some((t) => t.includes(v))) found.get(k)!.push(path);
+      if (holds(v)) found.get(k)!.push(path);
     }
+    for (const [k, v] of secrets) if (holds(v) && !prerendered.get(k)!.includes(path)) prerendered.get(k)!.push(path);
   }
   for (const [k, paths] of found) if (!paths.length) found.delete(k);
+  const more = (n: number) => `${n} more file${n === 1 ? "" : "s"}`;
+  const where = (paths: string[]) => listed(paths.length > 3 ? [...paths.slice(0, 3), more(paths.length - 3)] : paths);
+  for (const [k, paths] of prerendered) {
+    if (paths.length) warnings.push(`.env ${k}'s value is in ${where(paths)}, which anyone who can open the app can download (a page that reads it at build time was prerendered). Read it in a route handler or mark the page dynamic.`);
+  }
   if (found.size) {
-    const more = (n: number) => `${n} more file${n === 1 ? "" : "s"}`;
-    const where = (paths: string[]) => listed(paths.length > 3 ? [...paths.slice(0, 3), more(paths.length - 3)] : paths);
     const advice = "have a route handler read its .env name and build the value from it there, not in next.config.";
     const [[key, paths]] = found;
     warnings.push(
