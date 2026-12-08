@@ -261,9 +261,11 @@ export async function verifySigned(bytes: Uint8Array): Promise<VerifiedBundle> {
  * supported DID. Unsigned .wbn files are signed here with a new key (or
  * `reuseKey`, the did:key of the app being updated). Every bundle then
  * passes the sandbox's install checks (verifySigned), so nothing reaches the
- * store that its sandbox would refuse for who signed it.
+ * store that its sandbox would refuse for who signed it. `verified` is that
+ * check's answer for these same signed bytes, when the caller ran it already
+ * (an update, checked before its sandbox stores it: stage in updates.ts).
  */
-async function prepare(bytes: Uint8Array, reuseKey?: string) {
+async function prepare(bytes: Uint8Array, reuseKey?: string, verified?: VerifiedBundle) {
   let bundle = bytes;
   let signedHere: string | undefined;
   if (!isSigned(bytes)) {
@@ -284,7 +286,7 @@ async function prepare(bytes: Uint8Array, reuseKey?: string) {
       signedHere = made.did;
     }
   }
-  const { inner, identity, manifest } = await verifySigned(bundle);
+  const { inner, identity, manifest } = verified ?? (await verifySigned(bundle));
   // A did:key app whose key this device holds (a promoted dev app).
   if (!signedHere && identity.method === "key" && (await hasKey(identity.id))) signedHere = identity.id;
   return {
@@ -384,11 +386,13 @@ export function followChannel(
  * keeps its origin and data. Open copies of the app reload. A release of the
  * same DID older than the installed one is refused: its sandbox would refuse
  * to run it (no release older than ran here), so it would only break the app.
+ * `verified`: verifySigned's answer for `bytes`, when the caller has it (prepare).
  */
 export async function replaceBundle(
   id: string,
   bytes: ArrayBuffer,
   source?: AppSource,
+  verified?: VerifiedBundle,
 ): Promise<AppSummary> {
   const existing = await getApp(id);
   if (!existing) throw new Error(`No installed app with id ${id}`);
@@ -398,7 +402,7 @@ export async function replaceBundle(
       `${existing.name} is signed as ${existing.bundleId}; updates must be signed by its publisher.`,
     );
   }
-  const ready = await prepare(input, existing.signedHere);
+  const ready = await prepare(input, existing.signedHere, verified);
   if (ready.bundleId === existing.bundleId && compareReleases(ready.manifest, existing) < 0) {
     throw new Error(
       `This is ${existing.name} ${releaseLabel(ready.manifest)}, older than ${releaseLabel(existing)}, which is installed. Downgrades are refused.`,
