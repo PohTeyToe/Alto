@@ -1,0 +1,221 @@
+// Which of @assistant-ui/appos's public exports the examples use.
+//
+// The exports are read from the installed package, as users get it: each entry of its package.json `exports` (".",
+// "./server", …), its declaration file (the `types` condition), and the names that file exports, `export *` followed.
+// An example uses a name when a file under examples/ imports it (`import { AppOSApp }`, `import type { … }`, a default
+// import) or names the entry itself as a string, as a Next.js config does for the adapter
+// (`import.meta.resolve("@assistant-ui/appos/next")` uses its default export).
+//
+// coverage.json holds the names the examples covered when it was last updated. The check fails when the examples
+// cover a different set: fewer (an example stopped using a name) or more (the baseline is stale, so a later drop would
+// go unseen). Names the package adds stay uncovered without failing, and are listed.
+//
+//   node scripts/coverage.ts            report, and check against coverage.json (CI)
+//   node scripts/coverage.ts --update   write coverage.json from the examples now
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { parseSync } from "vite";
+
+export const PACKAGE = "@assistant-ui/appos";
+
+/** Per entry ("." , "./server", …), sorted names. */
+export type Names = Record<string, string[]>;
+
+type Node = { type: string; [key: string]: unknown };
+
+function parse(file: string, text: string): Node[] {
+  const lang = file.endsWith(".d.ts") ? "dts" : file.endsWith(".tsx") ? "tsx" : "ts";
+  const { program, errors } = parseSync(file, text, { lang, sourceType: "module" });
+  if (errors.length) throw new Error(`${file} doesn't parse: ${errors[0].message}`);
+  return program.body as unknown as Node[];
+}
+
+const nameOf = (n: unknown) => {
+  const node = n as { name?: string; value?: string };
+  return node.name ?? node.value ?? "";
+};
+
+/** The names a declaration file exports, `export *` followed through relative files. */
+export function declaredNames(file: string, read: (file: string) => string | undefined, seen = new Set<string>()): Set<string> {
+  const names = new Set<string>();
+  if (seen.has(file)) return names;
+  seen.add(file);
+  const text = read(file);
+  if (text === undefined) throw new Error(`${file} isn't there`);
+  for (const node of parse(file, text)) {
+    if (node.type === "ExportDefaultDeclaration") names.add("default");
+    else if (node.type === "ExportAllDeclaration") {
+      if (node.exported) names.add(nameOf(node.exported));
+      else {
+        const from = (node.source as { value: string }).value;
+        if (!from.startsWith(".")) throw new Error(`${file}: export * from "${from}" can't be listed`);
+        const target = join(dirname(file), from).replace(/\.(ts|tsx|js)$/, "") + ".d.ts";
+        for (const n of declaredNames(target, read, seen)) if (n !== "default") names.add(n);
+      }
+    } else if (node.type === "ExportNamedDeclaration") {
+      for (const s of (node.specifiers as { exported: unknown }[]) ?? []) names.add(nameOf(s.exported));
+      const d = node.declaration as { type: string; id?: unknown; declarations?: { id: unknown }[] } | null;
+      if (d?.type === "VariableDeclaration") for (const v of d.declarations ?? []) names.add(nameOf(v.id));
+      else if (d?.id) names.add(nameOf(d.id));
+    }
+  }
+  return names;
+}
+
+/** An exports target's declaration file: its `types` condition, nested conditions included. */
+function typesOf(target: unknown): string | undefined {
+  if (typeof target === "string") return /\.d\.[cm]?ts$/.test(target) ? target : undefined;
+  if (!target || typeof target !== "object") return undefined;
+  const t = target as Record<string, unknown>;
+  if (typeof t.types === "string") return t.types;
+  for (const v of Object.values(t)) {
+    const found = typesOf(v);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/** Each entry of the installed package and the names it exports. */
+export function packageExports(packageDir: string): { version: string; exports: Names } {
+  const manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8")) as { version: string; exports: Record<string, unknown> };
+  const read = (f: string) => (existsSync(f) ? readFileSync(f, "utf8") : undefined);
+  const exports: Names = {};
+  for (const [entry, target] of Object.entries(manifest.exports)) {
+    const types = typesOf(target);
+    if (!types) throw new Error(`${PACKAGE}: exports["${entry}"] names no types, so its names can't be listed`);
+    exports[entry] = [...declaredNames(join(packageDir, types), read)].sort();
+  }
+  return { version: manifest.version, exports };
+}
+
+/** The entry a module specifier names: "@assistant-ui/appos/server" → "./server"; another package → undefined. */
+function entryOf(specifier: string): string | undefined {
+  if (specifier === PACKAGE) return ".";
+  if (specifier.startsWith(`${PACKAGE}/`)) return `.${specifier.slice(PACKAGE.length)}`;
+  return undefined;
+}
+
+function walk(node: unknown, visit: (n: Node) => void) {
+  if (Array.isArray(node)) for (const n of node) walk(n, visit);
+  else if (node && typeof node === "object") {
+    if (typeof (node as Node).type === "string") visit(node as Node);
+    for (const v of Object.values(node)) if (v && typeof v === "object") walk(v, visit);
+  }
+}
+
+/** What one source file uses of the package, per entry. */
+export function usedNames(file: string, text: string): Names {
+  const used: Record<string, Set<string>> = {};
+  const use = (entry: string, name: string) => (used[entry] ??= new Set()).add(name);
+  const body = parse(file, text);
+  const imports = new Set<Node>();
+  for (const node of body) {
+    if (node.type !== "ImportDeclaration" && node.type !== "ExportNamedDeclaration" && node.type !== "ExportAllDeclaration") continue;
+    const source = node.source as { value: string } | null;
+    const entry = source && entryOf(source.value);
+    if (!source || !entry) continue;
+    imports.add(source as unknown as Node);
+    if (node.type === "ExportAllDeclaration") throw new Error(`${file}: export * from "${source.value}": name what the example uses`);
+    for (const s of (node.specifiers as Node[]) ?? []) {
+      if (s.type === "ImportNamespaceSpecifier") throw new Error(`${file}: import * from "${source.value}": import the names the example uses`);
+      if (s.type === "ImportDefaultSpecifier") use(entry, "default");
+      else if (s.type === "ImportSpecifier") use(entry, nameOf(s.imported));
+      else if (s.type === "ExportSpecifier") use(entry, nameOf(s.local));
+    }
+  }
+  // The entry named as a string, outside an import: a path to the module itself, as in a Next.js adapter config.
+  walk(body, (n) => {
+    if (n.type === "Literal" && typeof n.value === "string" && !imports.has(n)) {
+      const entry = entryOf(n.value);
+      if (entry) use(entry, "default");
+    }
+  });
+  return Object.fromEntries(Object.entries(used).map(([e, s]) => [e, [...s].sort()]));
+}
+
+/** Every .ts and .tsx file under `dir`, node_modules and build output aside. */
+export function sourceFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === "node_modules" || entry.name.startsWith(".") || entry.name === "dist") continue;
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...sourceFiles(path));
+    else if (/\.tsx?$/.test(entry.name) && !entry.name.endsWith(".d.ts")) out.push(path);
+  }
+  return out.sort();
+}
+
+export interface Report {
+  /** Per entry: exported names the examples use, and those they don't. */
+  covered: Names;
+  missing: Names;
+  /** Names an example imports that the package doesn't export: "./server AiThing (examples/x.ts)". */
+  unknown: string[];
+  count: { covered: number; total: number };
+}
+
+export function coverage(exports: Names, files: { path: string; text: string }[]): Report {
+  const used: Record<string, Map<string, string>> = {};
+  for (const { path, text } of files)
+    for (const [entry, names] of Object.entries(usedNames(path, text))) for (const n of names) (used[entry] ??= new Map()).set(n, path);
+  const covered: Names = {};
+  const missing: Names = {};
+  const unknown: string[] = [];
+  let c = 0;
+  let total = 0;
+  for (const [entry, names] of Object.entries(exports)) {
+    covered[entry] = names.filter((n) => used[entry]?.has(n));
+    missing[entry] = names.filter((n) => !used[entry]?.has(n));
+    c += covered[entry].length;
+    total += names.length;
+  }
+  for (const [entry, names] of Object.entries(used))
+    for (const [n, path] of names) if (!exports[entry]?.includes(n)) unknown.push(`${entry} ${n} (${path})`);
+  return { covered, missing, unknown, count: { covered: c, total } };
+}
+
+/** How the report differs from the baseline, one line each; empty when it matches. */
+export function differences(report: Report, baseline: Names): string[] {
+  const out: string[] = [];
+  const entries = new Set([...Object.keys(baseline), ...Object.keys(report.covered)]);
+  for (const entry of [...entries].sort()) {
+    const before = new Set(baseline[entry] ?? []);
+    const now = new Set(report.covered[entry] ?? []);
+    for (const n of before) if (!now.has(n)) out.push(`${entry} ${n}: no example uses it any more`);
+    for (const n of now) if (!before.has(n)) out.push(`${entry} ${n}: covered now, but coverage.json doesn't list it`);
+  }
+  return out;
+}
+
+function main() {
+  const root = resolve(import.meta.dirname, "..");
+  const { version, exports } = packageExports(join(root, "node_modules", PACKAGE));
+  const files = sourceFiles(join(root, "examples")).map((path) => ({ path: relative(root, path), text: readFileSync(path, "utf8") }));
+  const report = coverage(exports, files);
+  const pct = Math.round((100 * report.count.covered) / report.count.total);
+  console.log(`${PACKAGE} ${version}: the examples use ${report.count.covered} of ${report.count.total} exports (${pct}%)`);
+  for (const entry of Object.keys(exports)) {
+    const label = entry === "." ? PACKAGE : `${PACKAGE}${entry.slice(1)}`;
+    console.log(`  ${label}: ${report.covered[entry].length}/${exports[entry].length}`);
+    if (report.missing[entry].length) console.log(`    unused: ${report.missing[entry].join(", ")}`);
+  }
+  if (report.unknown.length) {
+    console.error(`Imported but not exported by ${PACKAGE} ${version}:\n  ${report.unknown.join("\n  ")}`);
+    process.exit(1);
+  }
+  const file = join(root, "coverage.json");
+  if (process.argv.includes("--update")) {
+    writeFileSync(file, `${JSON.stringify({ package: `${PACKAGE}@${version}`, covered: report.covered }, null, 2)}\n`);
+    console.log("Wrote coverage.json.");
+    return;
+  }
+  const baseline = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { covered: Names }).covered : {};
+  const diff = differences(report, baseline);
+  if (diff.length) {
+    console.error(`\nCoverage differs from coverage.json:\n  ${diff.join("\n  ")}`);
+    console.error("Bring back the example that used a dropped name, or, if the change is meant, run `pnpm coverage --update` and commit coverage.json.");
+    process.exit(1);
+  }
+}
+
+if (import.meta.main) main();

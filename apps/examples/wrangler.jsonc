@@ -1,0 +1,9 @@
+// The deployed gallery: `pnpm build && pnpm build:worker`, then `wrangler deploy`. The AI example answers with a real
+// model once the Worker has the secret: `wrangler secret put ANTHROPIC_API_KEY`.
+{
+  "name": "appos-examples",
+  "main": "dist-worker/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+}

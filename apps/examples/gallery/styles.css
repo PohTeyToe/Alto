@@ -1,0 +1,321 @@
+:root {
+  --bg: #ffffff;
+  --fg: #0a0a0a;
+  --muted: #6b6b6b;
+  --border: #e5e5e5;
+  --surface: #fafafa;
+  --hover: #f0f0f0;
+  --accent: #2563eb;
+  --danger: #dc2626;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0a0a0a;
+    --fg: #ededed;
+    --muted: #a1a1a1;
+    --border: #262626;
+    --surface: #111111;
+    --hover: #1c1c1c;
+    --accent: #60a5fa;
+    --danger: #f87171;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+a {
+  color: var(--accent);
+}
+code {
+  font: 0.92em ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--hover);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+.muted {
+  color: var(--muted);
+}
+.error {
+  color: var(--danger);
+}
+.pad {
+  padding: 16px;
+  margin: 0;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  min-height: 100vh;
+}
+.top {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.brand {
+  font-weight: 600;
+  color: inherit;
+  text-decoration: none;
+}
+.picker {
+  display: none;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px;
+  border-right: 1px solid var(--border);
+}
+.side a {
+  color: inherit;
+  text-decoration: none;
+  padding: 6px 10px;
+  border-radius: 6px;
+}
+.side a:hover {
+  background: var(--hover);
+}
+.side a[aria-current="page"] {
+  background: var(--hover);
+  font-weight: 600;
+}
+
+.content {
+  padding: 20px 24px 32px;
+  min-width: 0;
+}
+.content h1 {
+  font-size: 22px;
+  margin: 0 0 6px;
+}
+.prose {
+  max-width: 760px;
+  color: var(--fg);
+}
+.prose p,
+.prose ul {
+  margin: 0 0 10px;
+}
+.prose ul {
+  padding-left: 20px;
+}
+
+.panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+.pane {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: min(78vh, 760px);
+  min-width: 0;
+}
+.pane-head {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  font-weight: 600;
+}
+.pane-head .muted {
+  font-weight: 400;
+  font-size: 12px;
+}
+/* A host fills the pane: its controls stack above the app, which takes the rest (style={{ flex: 1 }}). */
+.app-body,
+.mount {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 6px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  scrollbar-width: thin;
+}
+.tabs a {
+  flex: none;
+  color: var(--muted);
+  text-decoration: none;
+  font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: 5px 9px;
+  border-radius: 6px;
+}
+.tabs a:hover {
+  background: var(--hover);
+}
+.tabs a[aria-selected="true"] {
+  color: var(--fg);
+  background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.tabs a.shared {
+  font-style: italic;
+}
+.code {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+}
+.code pre {
+  margin: 0;
+  padding: 14px 16px;
+  font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+  tab-size: 2;
+  background: transparent !important;
+}
+.code code {
+  font: inherit;
+  background: none;
+  padding: 0;
+}
+.shiki span {
+  color: var(--shiki-light);
+}
+@media (prefers-color-scheme: dark) {
+  .shiki span {
+    color: var(--shiki-dark);
+  }
+}
+
+/* Narrow screens: the app above its source, the example list as a select, code wrapped instead of scrolled sideways. */
+@media (max-width: 1100px) {
+  .panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pane {
+    height: auto;
+  }
+  .app-pane {
+    height: 560px;
+  }
+  .code {
+    max-height: 75vh;
+  }
+}
+@media (max-width: 760px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .side {
+    display: none;
+  }
+  .picker {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: inherit;
+  }
+  .content {
+    padding: 16px 16px 24px;
+  }
+  .app-pane {
+    height: 520px;
+  }
+  .code pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    padding: 12px;
+  }
+}
+
+/* What the examples' hosts use: a bar of controls above the app, and a panel beside or below it. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.toolbar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.toolbar button,
+.panel button {
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: 6px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+.toolbar button.primary,
+.panel button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.panel {
+  padding: 12px;
+  margin: 0;
+  border-top: 1px solid var(--border);
+  overflow: auto;
+}
+.panel:only-child {
+  border-top: 0;
+}
+.panel pre {
+  margin: 4px 0 10px;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 120px;
+  overflow: auto;
+}
+.panel dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 12px 0;
+}
+.panel dt {
+  color: var(--muted);
+}
+.panel dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.panel .toolbar {
+  padding: 0;
+  border: 0;
+  background: none;
+}

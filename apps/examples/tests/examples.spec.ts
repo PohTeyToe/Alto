@@ -1,0 +1,122 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Each example, opened in the gallery, does what its README says, in a real embed.
+const app = (page: Page) => page.frameLocator(".app-body iframe");
+
+async function ask(page: Page, prompt = "hi") {
+  await app(page).getByLabel("Prompt").fill(prompt);
+  await app(page).getByRole("button", { name: "Ask" }).click();
+}
+
+test("hello runs in the sandbox", async ({ page }) => {
+  await page.goto("/#/hello");
+  await expect(app(page).getByRole("heading")).toHaveText("Hello from an appOS app");
+  await expect(app(page).getByText(/apps\.auiusercontent\.com/)).toBeVisible();
+  await app(page).getByRole("button", { name: "Clicked 0 times" }).click();
+  await expect(app(page).getByRole("button", { name: "Clicked 1 time" })).toBeVisible();
+});
+
+test("color-scheme follows the host live", async ({ page }) => {
+  await page.goto("/#/color-scheme");
+  await page.getByRole("radio", { name: "dark" }).check();
+  await expect(app(page).locator("html")).toHaveClass(/dark/);
+  await expect(app(page).getByRole("heading")).toContainText("Dark");
+  await page.getByRole("radio", { name: "light" }).check();
+  await expect(app(page).getByRole("heading")).toContainText("Light");
+});
+
+test("ai streams from the page's service", async ({ page }) => {
+  await page.goto("/#/ai");
+  await ask(page, "streaming works");
+  await expect(app(page).getByText("You said: “streaming works”")).toBeVisible();
+});
+
+test("ai-gateway without a key answers unavailable", async ({ page }) => {
+  await page.goto("/#/ai-gateway");
+  await ask(page);
+  await expect(app(page).getByText("This site has no AI key set up.")).toBeVisible();
+});
+
+test("permissions asks in the host's own UI", async ({ page }) => {
+  await page.goto("/#/permissions");
+  await ask(page);
+  const dialog = page.getByRole("alertdialog", { name: "Permission" });
+  await expect(dialog).toContainText("wants to use ai");
+  await dialog.getByRole("button", { name: "Don't allow" }).click();
+  await expect(app(page).getByText(/^denied: /)).toBeVisible();
+  await page.reload();
+  await ask(page, "allowed");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Allow", exact: true }).click();
+  await expect(app(page).getByText("You said: “allowed”")).toBeVisible();
+});
+
+test("spend-limit stops the app over its limit", async ({ page }) => {
+  await page.goto("/#/spend-limit");
+  const over = app(page).getByText(/^over-limit: /);
+  for (let i = 0; i < 10 && !(await over.isVisible()); i++) {
+    await ask(page, `question ${i} ${"padding ".repeat(20)}`);
+    await expect(app(page).locator(".card, .error").first()).toBeVisible();
+    await expect(app(page).getByRole("button", { name: "Ask" })).toBeEnabled();
+    await page.waitForTimeout(300);
+  }
+  await expect(over).toContainText("($0.01/day)");
+});
+
+test("ai-errors passes the service's code to the app", async ({ page }) => {
+  await page.goto("/#/ai-errors");
+  await page.getByRole("radio", { name: "rate-limited" }).check();
+  await ask(page);
+  await expect(app(page).getByText("rate-limited: Too many requests. Try again in 20 s.")).toBeVisible();
+  await page.getByRole("radio", { name: "answer" }).check();
+  await ask(page, "back");
+  await expect(app(page).getByText("You said: “back”")).toBeVisible();
+});
+
+test("error-reports reach the console and the server", async ({ page }) => {
+  await page.goto("/#/error-reports");
+  await app(page).getByRole("button", { name: "Throw" }).click();
+  await app(page).getByRole("button", { name: "Load notes" }).click();
+  await expect(page.locator(".panel pre").first()).toContainText("The click handler crashed");
+  const received = page.locator(".panel pre").nth(1);
+  await expect(received).toContainText("uncaught", { timeout: 20_000 });
+  await expect(received).toContainText("notes-didnt-load");
+});
+
+test("without-react embeds with embedApp and updates live", async ({ page }) => {
+  await page.goto("/#/without-react");
+  await expect(page.locator(".toolbar span")).toHaveText("Without React is running on its own origin.");
+  await page.getByRole("button", { name: "Dark" }).click();
+  await expect(app(page).locator("html")).toHaveClass(/dark/);
+  await expect(app(page).locator(".card")).toContainText("dark mode");
+});
+
+test("inspect reads the bundle before running it", async ({ page }) => {
+  await page.goto("/#/inspect");
+  await expect(page.getByText("Sunrise", { exact: true })).toBeVisible();
+  await expect(page.locator(".panel img")).toHaveAttribute("src", /^data:/);
+  await page.getByRole("button", { name: "Open Sunrise" }).click();
+  await expect(app(page).getByRole("heading")).toHaveText("Sunrise");
+});
+
+test("every example shows its source", async ({ page }) => {
+  await page.goto("/#/hello");
+  for (const link of await page.locator(".side a").all()) {
+    await link.click();
+    await expect(page.locator(".code pre.shiki")).toBeVisible();
+  }
+});
+
+test("frame shows the app's name, and its own words for an error", async ({ page }) => {
+  await page.goto("/#/frame");
+  await expect(page.locator(".app-body .toolbar strong")).toHaveText("Sunrise");
+  await expect(app(page).getByRole("heading")).toHaveText("Sunrise");
+  await page.getByRole("radio", { name: "A page, not a bundle" }).check();
+  await expect(page.locator(".app-body .toolbar .error")).toHaveText("That file isn't an app.");
+});
+
+test("nextjs runs its prerendered page and its route handler", async ({ page }) => {
+  await page.goto("/#/nextjs");
+  await expect(app(page).getByRole("heading")).toHaveText("A Next.js app");
+  await app(page).getByRole("button", { name: "Greet" }).click();
+  await expect(app(page).locator(".card")).toContainText("Hello, appOS! Answered at");
+});
