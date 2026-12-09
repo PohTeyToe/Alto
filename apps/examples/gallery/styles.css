@@ -54,7 +54,7 @@ code {
 
 .layout {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: 260px minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   min-height: 100vh;
 }
@@ -74,25 +74,102 @@ code {
 .picker {
   display: none;
 }
+/* The examples, the open one with its file tree under it; it scrolls on its own beside the page. */
 .side {
+  padding: 12px;
+  border-right: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  align-self: start;
+  max-height: 100vh;
+  overflow-y: auto;
+}
+.side ul,
+.tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.side > ul {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 12px;
-  border-right: 1px solid var(--border);
 }
-.side a {
+.side a.example {
+  display: block;
   color: inherit;
   text-decoration: none;
   padding: 6px 10px;
   border-radius: 6px;
 }
-.side a:hover {
+.side a.example:hover {
   background: var(--hover);
 }
-.side a[aria-current="page"] {
+.side a.example[aria-current="page"] {
+  font-weight: 600;
+}
+.side .tree {
+  margin: 2px 0 8px;
+}
+
+/* A file tree as Bakeoff draws one: 28px rows, a folder or file icon, indented 14px a level. */
+.tree {
+  font-size: 13px;
+}
+.tree .folder,
+.tree a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding-right: 8px;
+  white-space: nowrap;
+}
+.tree .folder {
+  color: var(--muted);
+}
+.tree a {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 6px;
+  outline: none;
+}
+.tree a span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tree a .icon {
+  color: var(--muted);
+}
+.tree a:hover {
+  background: var(--hover);
+}
+.tree a:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.tree a[aria-current="true"] {
   background: var(--hover);
   font-weight: 600;
+}
+.tree a[aria-current="true"] .icon {
+  color: var(--accent);
+}
+.tree-label {
+  margin: 8px 0 2px;
+  padding-left: 22px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .content {
@@ -115,9 +192,10 @@ code {
   padding-left: 20px;
 }
 
+/* The open file's code in the center, the running app on the right. */
 .panes {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.5fr) minmax(340px, 1fr);
   gap: 16px;
   margin-top: 16px;
 }
@@ -152,33 +230,21 @@ code {
   flex-direction: column;
 }
 
-.tabs {
-  display: flex;
-  gap: 2px;
-  padding: 6px;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-  scrollbar-width: thin;
+.file-head {
+  align-items: center;
+  font: 500 12.5px ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-.tabs a {
-  flex: none;
+.file-head .icon {
   color: var(--muted);
-  text-decoration: none;
-  font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace;
-  padding: 5px 9px;
-  border-radius: 6px;
 }
-.tabs a:hover {
-  background: var(--hover);
+.file-head .path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.tabs a[aria-selected="true"] {
-  color: var(--fg);
-  background: var(--bg);
-  box-shadow: inset 0 0 0 1px var(--border);
-}
-.tabs a.shared {
-  font-style: italic;
+.files-narrow {
+  display: none;
 }
 .code {
   flex: 1;
@@ -196,6 +262,19 @@ code {
   font: inherit;
   background: none;
   padding: 0;
+  counter-reset: line;
+}
+/* Line numbers, as Bakeoff's file view has, from Shiki's one span.line per line. */
+.code .line::before {
+  counter-increment: line;
+  content: counter(line);
+  display: inline-block;
+  width: 3ch;
+  margin-right: 16px;
+  text-align: right;
+  color: var(--muted);
+  opacity: 0.6;
+  user-select: none;
 }
 .shiki span {
   color: var(--shiki-light);
@@ -206,8 +285,12 @@ code {
   }
 }
 
-/* Narrow screens: the app above its source, the example list as a select, code wrapped instead of scrolled sideways. */
+/* Narrower: the app above its code. Phone: the example list as a select, the file tree above the code, code wrapped
+   instead of scrolled sideways. */
 @media (max-width: 1100px) {
+  .layout {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
   .panes {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -215,6 +298,7 @@ code {
     height: auto;
   }
   .app-pane {
+    order: -1;
     height: 560px;
   }
   .code {
@@ -245,11 +329,19 @@ code {
   .app-pane {
     height: 520px;
   }
+  .files-narrow {
+    display: block;
+    padding: 6px;
+    border-bottom: 1px solid var(--border);
+  }
   .code pre {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     font-size: 12px;
     padding: 12px;
+  }
+  .code .line::before {
+    display: none;
   }
 }
 

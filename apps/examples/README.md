@@ -48,14 +48,15 @@ vendor/appos-client
 ```
 
 The number in a folder's name orders the gallery; the rest is the example's slug, in its URL (`#/hello`) and its
-bundle's (`/apps/hello.wbn`). The source pane shows the example's files, then the shared files they name by a
-relative path (`../../app.css`, a README link to `../pack.ts`).
+bundle's (`/apps/hello.wbn`). The sidebar shows the open example's files as a tree, then, under "From examples/",
+the files outside its folder that they name by a relative path (`../../app.css`, a README link to `../pack.ts`); the
+picked file's code is in the center, the running app on the right.
 
 ## Add an example
 
 1. Pick one API idea, the way a person would learn it. If an existing example nearly covers it, extend that one.
 2. Make `examples/<nn>-<slug>/` with a `README.md` and a `host.tsx`, and an `app/` unless the host embeds another
-   example's app (its README then links to that app's `main.tsx`, so the source pane shows it).
+   example's app (its README then links to that app's `main.tsx`, so the file tree shows it).
 3. Write it as you'd want people to copy it: no workarounds, no comments that restate the code. If the API makes
    that hard, keep the example honest and write the problem down for vetting.
 4. Add a test to `tests/examples.spec.ts` that does what the README says.

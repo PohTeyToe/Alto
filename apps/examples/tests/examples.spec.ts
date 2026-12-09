@@ -100,10 +100,22 @@ test("inspect reads the bundle before running it", async ({ page }) => {
 
 test("every example shows its source", async ({ page }) => {
   await page.goto("/#/hello");
-  for (const link of await page.locator(".side a").all()) {
+  for (const link of await page.locator(".side a.example").all()) {
     await link.click();
     await expect(page.locator(".code pre.shiki")).toBeVisible();
   }
+});
+
+test("the file tree opens a file in the code pane", async ({ page }) => {
+  await page.goto("/#/nextjs");
+  const tree = page.locator(".side .tree");
+  await expect(tree.locator(".folder", { hasText: "hello" })).toBeVisible();
+  await tree.getByRole("link", { name: "route.ts" }).click();
+  await expect(page.locator(".file-head .path")).toHaveText("app/src/app/api/hello/route.ts");
+  await expect(tree.getByRole("link", { name: "route.ts" })).toHaveAttribute("aria-current", "true");
+  await expect(page.locator(".code pre.shiki")).toContainText("export");
+  await tree.getByRole("link", { name: "pack.ts" }).click();
+  await expect(page.locator(".file-head .path")).toHaveText("examples/pack.ts");
 });
 
 test("frame shows the app's name, and its own words for an error", async ({ page }) => {
