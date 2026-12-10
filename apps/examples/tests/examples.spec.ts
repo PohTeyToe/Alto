@@ -151,9 +151,9 @@ test("the file tree opens a file in the code pane, and the URL selects it in the
   await expect(page.locator(".file-head .path")).toHaveText("app/src/app/api/hello/route.ts");
   await expect(route).toHaveAttribute("aria-selected", "true");
   await expect(code(page)).toContainText("export");
-  await page.goto("/#/nextjs/app/pack.ts");
-  await expect(code(page)).toContainText("pack(");
-  await expect(tree(page).getByRole("treeitem", { name: "pack.ts" })).toHaveAttribute("aria-selected", "true");
+  await page.goto("/#/nextjs/app/next.config.ts");
+  await expect(code(page)).toContainText("adapterPath");
+  await expect(tree(page).getByRole("treeitem", { name: "next.config.ts" })).toHaveAttribute("aria-selected", "true");
   await expect(route).not.toHaveAttribute("aria-selected", "true");
 });
 

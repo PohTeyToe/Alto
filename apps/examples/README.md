@@ -45,7 +45,7 @@ examples/
       index.css      the page's own look
     app/             the appOS app: a Vite site with index.html, public/manifest.webmanifest and a
                      vite.config.ts whose appos() packs it into ../public/apps/<slug>.wbn, or a Next.js
-                     app with next.config.ts and a pack.ts that packs it there with pack()
+                     app whose next.config.ts sets appOS's adapter, which packs it there on next build
     api/             optional: the backend, <route>.ts served at /api/<route>
 gallery/             the gallery site (Vite + React), its dev server routes and its Worker
 scripts/             build-apps, coverage, shots
@@ -79,11 +79,12 @@ pnpm dev          # builds the app in app/, then serves the host page
 pnpm build        # typechecks, builds the app, then the page into dist/
 ```
 
-Two things stop a plain copy today:
+Two things to know for a plain copy today:
 
-- pnpm 12 stops the install at esbuild's install script, which `@assistant-ui/appos` brings in (its Next.js adapter
-  uses esbuild). The project still installs; `pnpm approve-builds` or `allowBuilds: { esbuild: false }` in a
-  `pnpm-workspace.yaml` answers it.
+- The Next.js example (12-nextjs) has esbuild in its devDependencies, which appOS's Next.js adapter bundles with, and
+  pnpm 12 fails its install at esbuild's install script until the project answers it. esbuild runs without the
+  script: `allowBuilds: { esbuild: false }` in a `pnpm-workspace.yaml` (as this repo's) answers it, or
+  `pnpm approve-builds`. The other examples install no esbuild.
 - `appos-client` isn't on npm yet ("appos-client" below), so the examples whose app imports it (AI in an app
   through Error reports) install only beside this repo's copy, for instance with
   `overrides: { appos-client: "file:<this repo>/vendor/appos-client" }` in a `pnpm-workspace.yaml`.

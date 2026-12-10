@@ -6,12 +6,12 @@
   "scripts": {
     "dev": "npm run build:app && vite",
     "build": "npm run typecheck && npm run build:app && vite build",
-    "build:app": "next build app && node app/pack.ts",
+    "build:app": "APPOS_OUT=../public/apps/nextjs.wbn next build app",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc --noEmit -p app"
   },
   "dependencies": {
-    "@assistant-ui/appos": "^0.0.4",
+    "@assistant-ui/appos": "^0.0.5",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1"
@@ -21,6 +21,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
+    "esbuild": "0.28.2",
     "typescript": "7.0.2",
     "vite": "8.4.0"
   }

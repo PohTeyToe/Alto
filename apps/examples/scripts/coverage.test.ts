@@ -44,8 +44,9 @@ test("declaration files' names, export * followed", () => {
 test("the installed package lists its entries and names", () => {
   const { version, exports } = packageExports(join(root, "node_modules/@assistant-ui/appos"));
   assert.match(version, /^\d+\.\d+\.\d+/);
-  assert.deepEqual(Object.keys(exports), [".", "./server", "./pack", "./next", "./vite"]);
-  assert.ok(exports["."].includes("AppOSApp"));
+  assert.deepEqual(Object.keys(exports), [".", "./react", "./server", "./pack", "./next", "./vite"]);
+  assert.ok(exports["."].includes("embedApp"));
+  assert.ok(exports["./react"].includes("AppOSApp"));
   assert.ok(exports["./next"].includes("default"));
   assert.ok(exports["./vite"].includes("appos"));
 });

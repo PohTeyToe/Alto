@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { AppOSApp, type AppOSAppProps, type EmbedError, type EmbeddedApp } from "@assistant-ui/appos";
+import { type EmbedError, type EmbeddedApp } from "@assistant-ui/appos";
+import { AppOSApp, type AppOSAppProps } from "@assistant-ui/appos/react";
 
 const SOURCES = [
   { label: "Sunrise", src: "/apps/frame.wbn" },

@@ -1,13 +1,11 @@
 {
-  "package": "@assistant-ui/appos@0.0.4",
+  "package": "@assistant-ui/appos@0.0.5",
   "covered": {
     ".": [
       "AiError",
       "AiErrorCode",
       "AiService",
       "AiStreamPart",
-      "AppOSApp",
-      "AppOSAppProps",
       "ColorSchemePreference",
       "EmbedError",
       "EmbeddedApp",
@@ -19,15 +17,17 @@
       "embedApp",
       "loadBundle"
     ],
+    "./react": [
+      "AppOSApp",
+      "AppOSAppProps"
+    ],
     "./server": [
       "ErrorReport",
       "aiErrorResponse",
       "aiResponse",
       "readErrorReports"
     ],
-    "./pack": [
-      "pack"
-    ],
+    "./pack": [],
     "./next": [
       "default"
     ],

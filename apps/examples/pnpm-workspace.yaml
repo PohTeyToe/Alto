@@ -15,7 +15,7 @@ allowBuilds:
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   # assistant-ui's own, released Dec 10. Can go after Dec 13.
-  - "@assistant-ui/appos@0.0.4"
+  - "@assistant-ui/appos@0.0.5"
 permissions:
   ai:
     skills: false
