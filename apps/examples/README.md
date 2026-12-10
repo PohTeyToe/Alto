@@ -48,9 +48,10 @@ vendor/appos-client
 ```
 
 The number in a folder's name orders the gallery; the rest is the example's slug, in its URL (`#/hello`) and its
-bundle's (`/apps/hello.wbn`). The sidebar shows the open example's files as a tree, then, under "From examples/",
-the files outside its folder that they name by a relative path (`../../app.css`, a README link to `../pack.ts`); the
-picked file's code is in the center, the running app on the right.
+bundle's (`/apps/hello.wbn`). An example opens on its App tab, the running app; its Source tab shows the example's
+files as a tree beside the open file's code, then, under "From examples/", the files outside its folder that they name
+by a relative path (`../../app.css`, a README link to `../pack.ts`). A file in the URL (`#/hello/app/main.tsx`) opens
+Source on that file.
 
 ## Add an example
 

@@ -15,13 +15,14 @@ function useRoute(): { slug: string; file?: string } {
   return { slug, file: file.length ? file.join("/") : undefined };
 }
 
-// The page, as Bakeoff shows a run's files: a sidebar with the examples and the open one's file tree, the open file's
-// code in the center, and the running app beside it.
+// The page: the examples in the sidebar; the open one's README, then two tabs, App (the running app, the default) and
+// Source (its file tree beside the open file's code, as Bakeoff shows a run's files). A file in the URL opens Source.
 export function App() {
   const route = useRoute();
   const example = examples.find((e) => e.slug === route.slug) ?? examples[0];
   const files = useFiles(example);
   const current = files.find((f) => f.path === route.file) ?? files[0];
+  const tab: Tab = route.file ? "source" : "app";
   useEffect(() => {
     document.title = `${example.title} · appOS examples`;
   }, [example]);
@@ -45,38 +46,48 @@ export function App() {
         </select>
       </header>
       <nav className="side" aria-label="Examples">
-        <ul>
-          {examples.map((e) => (
-            <li key={e.slug}>
-              <a className="example" href={`#/${e.slug}`} aria-current={e === example ? "page" : undefined}>
-                {e.title}
-              </a>
-              {e === example && <Files slug={e.slug} files={files} current={current} />}
-            </li>
-          ))}
-        </ul>
+        {examples.map((e) => (
+          <a key={e.slug} href={`#/${e.slug}`} aria-current={e === example ? "page" : undefined}>
+            {e.title}
+          </a>
+        ))}
       </nav>
       <main className="content" key={example.slug}>
         <h1>{example.title}</h1>
         <Prose text={example.body} slug={example.slug} />
-        <div className="panes">
-          <Source slug={example.slug} files={files} file={current} />
-          <section className="pane app-pane" aria-label="Running app">
-            <div className="pane-head">
-              <span>App</span>
-              <span className="muted">embedded with @assistant-ui/appos</span>
-            </div>
-            <div className="app-body">
-              <HostBoundary>
-                <Host example={example} />
-              </HostBoundary>
-            </div>
-          </section>
+        <div className="tabs" role="tablist" aria-label="View">
+          <a role="tab" id="tab-app" aria-selected={tab === "app"} aria-controls="panel-app" href={`#/${example.slug}`}>
+            App
+          </a>
+          <a
+            role="tab"
+            id="tab-source"
+            aria-selected={tab === "source"}
+            aria-controls="panel-source"
+            href={`#/${example.slug}/${current.path}`}
+          >
+            Source
+          </a>
         </div>
+        {/* The app stays mounted under the Source tab, so it keeps its state while you read its code. */}
+        <section className="pane app-pane" id="panel-app" role="tabpanel" aria-labelledby="tab-app" hidden={tab !== "app"}>
+          <div className="pane-head">
+            <span>App</span>
+            <span className="muted">embedded with @assistant-ui/appos</span>
+          </div>
+          <div className="app-body">
+            <HostBoundary>
+              <Host example={example} />
+            </HostBoundary>
+          </div>
+        </section>
+        {tab === "source" && <Source slug={example.slug} files={files} file={current} />}
       </main>
     </div>
   );
 }
+
+type Tab = "app" | "source";
 
 /** The example's own files at once, then with the shared files they name once those are found (filesOf). */
 function useFiles(example: Example): SourceFile[] {
@@ -123,7 +134,10 @@ class HostBoundary extends Component<{ children: ReactNode }, { error?: Error }>
 const SHARED = "../";
 const isShared = (f: SourceFile) => f.path.startsWith(SHARED);
 
-/** The open file, highlighted with line numbers, under its path. */
+/** Where a file shows: its path in the example, or under examples/ for a shared one. */
+const shownPath = (f: SourceFile) => (isShared(f) ? `examples/${f.path.slice(SHARED.length)}` : f.path);
+
+/** The Source tab: the example's file tree in a narrow column, the open file's code beside it. */
 function Source({ slug, files, file }: { slug: string; files: SourceFile[]; file: SourceFile }) {
   const [html, setHtml] = useState<string>();
   useEffect(() => {
@@ -139,17 +153,31 @@ function Source({ slug, files, file }: { slug: string; files: SourceFile[]; file
     };
   }, [file]);
   return (
-    <section className="pane source-pane" aria-label="Source">
-      <div className="pane-head file-head">
-        <FileIcon />
-        <span className="path">{isShared(file) ? `examples/${file.path.slice(SHARED.length)}` : file.path}</span>
-      </div>
-      {/* Narrow screens hide the sidebar, so the tree shows here instead. */}
-      <div className="files-narrow">
+    <section className="pane source-pane" id="panel-source" role="tabpanel" aria-labelledby="tab-source">
+      <aside className="files">
         <Files slug={slug} files={files} current={file} />
+      </aside>
+      <div className="file">
+        <div className="pane-head file-head">
+          <FileIcon />
+          <span className="path">{shownPath(file)}</span>
+          {/* On a phone the tree column is hidden; this picks the file instead. */}
+          <select
+            className="file-picker"
+            aria-label="File"
+            value={file.path}
+            onChange={(e) => (location.hash = `#/${slug}/${e.target.value}`)}
+          >
+            {files.map((f) => (
+              <option key={f.path} value={f.path}>
+                {shownPath(f)}
+              </option>
+            ))}
+          </select>
+        </div>
+        {/* Shiki's output, from the example's own files. */}
+        <div className="code" dangerouslySetInnerHTML={{ __html: html ?? "<p class='muted pad'>Loading…</p>" }} />
       </div>
-      {/* Shiki's output, from the example's own files. */}
-      <div className="code" dangerouslySetInnerHTML={{ __html: html ?? "<p class='muted pad'>Loading…</p>" }} />
     </section>
   );
 }

@@ -100,15 +100,36 @@ test("inspect reads the bundle before running it", async ({ page }) => {
 
 test("every example shows its source", async ({ page }) => {
   await page.goto("/#/hello");
-  for (const link of await page.locator(".side a.example").all()) {
+  for (const link of await page.locator(".side a").all()) {
     await link.click();
+    await page.getByRole("tab", { name: "Source" }).click();
     await expect(page.locator(".code pre.shiki")).toBeVisible();
   }
 });
 
+test("App and Source are tabs, App first", async ({ page }) => {
+  await page.goto("/#/hello");
+  await expect(page.getByRole("tab", { name: "App" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".app-pane")).toBeVisible();
+  await expect(page.locator(".source-pane")).toHaveCount(0);
+  await page.getByRole("tab", { name: "Source" }).click();
+  await expect(page).toHaveURL(/#\/hello\/.+/);
+  await expect(page.locator(".app-pane")).toBeHidden();
+  await expect(page.locator(".code pre.shiki")).toBeVisible();
+  // The sidebar lists the examples only; the file tree sits beside the code, in the Source pane.
+  await expect(page.locator(".side .tree")).toHaveCount(0);
+  const tree = page.locator(".source-pane .files .tree");
+  const code = page.locator(".source-pane .code");
+  const [t, c] = [await tree.boundingBox(), await code.boundingBox()];
+  expect(t!.x + t!.width).toBeLessThanOrEqual(c!.x + 1);
+  await page.getByRole("tab", { name: "App" }).click();
+  await expect(page.locator(".app-pane")).toBeVisible();
+});
+
 test("the file tree opens a file in the code pane", async ({ page }) => {
   await page.goto("/#/nextjs");
-  const tree = page.locator(".side .tree");
+  await page.getByRole("tab", { name: "Source" }).click();
+  const tree = page.locator(".source-pane .tree");
   await expect(tree.locator(".folder", { hasText: "hello" })).toBeVisible();
   await tree.getByRole("link", { name: "route.ts" }).click();
   await expect(page.locator(".file-head .path")).toHaveText("app/src/app/api/hello/route.ts");
@@ -116,6 +137,16 @@ test("the file tree opens a file in the code pane", async ({ page }) => {
   await expect(page.locator(".code pre.shiki")).toContainText("export");
   await tree.getByRole("link", { name: "pack.ts" }).click();
   await expect(page.locator(".file-head .path")).toHaveText("examples/pack.ts");
+});
+
+test("on a phone the file tree is a picker in the Source pane", async ({ page }) => {
+  await page.setViewportSize({ width: 402, height: 874 });
+  await page.goto("/#/nextjs/README.md");
+  await expect(page.locator(".source-pane .files")).toBeHidden();
+  const picker = page.getByRole("combobox", { name: "File" });
+  await picker.selectOption("app/src/app/api/hello/route.ts");
+  await expect(page).toHaveURL(/#\/nextjs\/app\/src\/app\/api\/hello\/route\.ts$/);
+  await expect(page.locator(".code pre.shiki")).toContainText("export");
 });
 
 test("frame shows the app's name, and its own words for an error", async ({ page }) => {
