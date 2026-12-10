@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Breaking: `appos.ai.stream()` is gone; `appos.LanguageModel` is the Prompt API (AUI-799)
+
+`appos-client`'s `appos.LanguageModel` (also exported as `LanguageModel`) has the browser's Prompt API shape
+(`availability()`, `create()`, `params()`; `prompt()`, `promptStreaming()`, `append()`, `clone()`, `destroy()`,
+`measureContextUsage()`; `initialPrompts`, `responseConstraint`, `tools` with `execute`, `signal`), over the same
+`appos:ai` call, with appOS's `model` hint, `usage` and `reasoning` as additions. `appos.ai.stream()` and the `ai`
+namespace are removed: use `session.promptStreaming()`, or `apposModel()` from `appos-client/ai-sdk`.
+
+The host's `ai` port (`serveAiPort`) now adds what each call cost to its `finish` part, as `providerMetadata.appos`
+(`{ model, costUsd }`).
+
 ### Breaking: `@assistant-ui/appos/next` no longer exports `serverEnvNames` (AUI-777)
 
 Nothing called it: the adapter reads the app's server env itself when it builds. The build still lists the server env
