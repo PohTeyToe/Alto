@@ -1,5 +1,20 @@
 # @assistant-ui/appos
 
+## 0.0.5
+
+### The Next.js adapter packs the build (AUI-825)
+
+`@assistant-ui/appos/next` now packs the `.next/appos/` folder it writes into an unsigned `.wbn` after `next build`, as
+`appos()` does for `vite build`: `app.wbn` in the app's folder, or the path in `APPOS_OUT` (relative to that folder,
+`[hash]` as in `pack()`). An app no longer needs its own script calling `pack()`.
+
+### esbuild is an optional peer (AUI-825)
+
+Only the Next.js adapter uses esbuild, so it is no longer a dependency: installing `@assistant-ui/appos` runs no install
+script, and pnpm 10+ no longer stops a fresh install to ask about esbuild's. A Next.js app adds `esbuild` to its
+devDependencies; without it the adapter says so. esbuild works without its install script (with pnpm,
+`allowBuilds: { esbuild: false }`).
+
 ## 0.0.4
 
 ### Breaking: `appos.ai.stream()` is gone; `appos.LanguageModel` is the Prompt API (AUI-799)
