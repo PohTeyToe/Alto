@@ -6,11 +6,11 @@
 // rule for which boxes open. And a patch made elsewhere (a GitHub pull request's file, the Board's diff viewer) read
 // into the same rows, and those rows side by side. And what the rows show past the lines (AUI-821, from Blueprints' own
 // renderer): a changed line's words marked within a time budget, each row's kind and place in the new text, each hunk's
-// header in words, and the tally of lines added and removed.
-import { act } from "react";
+// header in words, and the tally of lines added and removed, shown one way (LineCounts).
+import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DIFF_ROWS, DiffRows, lineDiff, patchLines, splitRows, tally, type DiffLine } from "appos-ui/diff";
+import { DIFF_ROWS, DiffRows, LineCounts, lineDiff, patchLines, splitRows, tally, type DiffLine } from "appos-ui/diff";
 import { collapsedBecause, DIFF_MAX, lineCounts, LONG_LINES, OPEN_FILES, openAtFirst, tooLargeToDiff } from "appos-ui/diff-counts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -21,10 +21,13 @@ function draw(before: string, after: string) {
   drawLines(lineDiff(before, after)!);
 }
 function drawLines(lines: DiffLine[]) {
+  drawNode(<DiffRows lines={lines} />);
+}
+function drawNode(node: ReactNode) {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  act(() => root!.render(<DiffRows lines={lines} />));
+  act(() => root!.render(node));
 }
 /** Rows drawn: each line, and each hunk's header. */
 const rows = () => host.querySelectorAll("[data-kind]").length;
@@ -145,6 +148,18 @@ describe("a changed line's words, and what each row says", () => {
   it("says when there are no line changes", () => {
     drawLines([]);
     expect(host.textContent).toBe("No line changes.");
+  });
+
+  it("shows lines added and removed one way: thousands separated, a side left out when it's not given", () => {
+    const shown = (props: { add?: number; del?: number }) => {
+      act(() => root?.unmount());
+      drawNode(<LineCounts {...props} />);
+      return [host.textContent, [...host.querySelectorAll("span > span")].map((e) => e.className.split(" ")[0])];
+    };
+    expect(shown({ add: 1000, del: 3 })).toEqual(["+1,000 −3", ["text-emerald-600", "text-red-600"]]);
+    expect(shown({ add: 0, del: 0 })).toEqual(["+0 −0", ["text-emerald-600", "text-red-600"]]);
+    expect(shown({ add: 12 })).toEqual(["+12", ["text-emerald-600"]]);
+    expect(shown({ del: 12345 })).toEqual(["−12,345", ["text-red-600"]]);
   });
 
   it("tallies the lines added and removed", () => {

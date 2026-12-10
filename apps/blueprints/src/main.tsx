@@ -19,7 +19,7 @@ import { appos } from "appos-client";
 import { cloudTransport } from "appos-statewire/client";
 import { Button, Textarea } from "appos-ui";
 import { History } from "lucide-react";
-import { DiffRows, patchLines, tally, type DiffLine } from "appos-ui/diff";
+import { DiffRows, LineCounts, patchLines, tally, type DiffLine } from "appos-ui/diff";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
@@ -169,7 +169,6 @@ function ListScreen({ s }: { s: Extract<Shown, { name: "list" }> }) {
 // A blueprint, and a change in front.
 
 const kindLine = (kind: "philosophy" | "spec" | undefined) => (kind === "philosophy" ? "A philosophy: only you change it." : "A spec: agents edit it, and you look at each change.");
-const changeWords = (added: number, removed: number) => [added && `${added} line${added === 1 ? "" : "s"} added`, removed && `${removed} removed`].filter(Boolean).join(", ") || "no line changes";
 
 /** The change that waits after `id` in the order you go through them (`was`), as `now` has them; else the first. */
 function nextOf(was: Summary[], now: Summary[], id: number): Summary | undefined {
@@ -323,7 +322,8 @@ function ReviewBar({ s, lines, nextHunk }: { s: BlueprintShown; lines: readonly 
           {`${p.by} · `}
           <Time at={p.updated} />
           {p.revision > 1 ? ` · revision ${p.revision}` : ""}
-          {` · ${changeWords(add, del)}`}
+          {" · "}
+          {add || del ? <LineCounts add={add} del={del} /> : "no line changes"}
           {waiting.length > 1 && at >= 0 ? ` · ${at + 1} of ${waiting.length} waiting` : ""}
         </p>
         {front.since && (

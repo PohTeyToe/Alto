@@ -183,7 +183,21 @@ function words(a: string, b: string, ms: number): { old: ReactNode[]; new: React
   return { old: side("added", "bg-rose-500/[0.18] dark:bg-rose-400/[0.22]"), new: side("removed", "bg-emerald-500/[0.18] dark:bg-emerald-400/[0.22]") };
 }
 
-/** Lines added and removed among a diff's rows. */
+/**
+ * Lines added and removed, as every appOS page shows them (a changed file's box, a run's or a change's total): +n green,
+ * −n red, thousands separated. A side left undefined isn't shown: a file added has nothing removed to say.
+ */
+export function LineCounts({ add, del, className }: { add?: number; del?: number; className?: string }) {
+  return (
+    <span className={cn("tabular-nums", className)}>
+      {add !== undefined && <span className="text-emerald-600 dark:text-emerald-400">{`+${add.toLocaleString("en")}`}</span>}
+      {add !== undefined && del !== undefined && " "}
+      {del !== undefined && <span className="text-red-600 dark:text-red-400">{`−${del.toLocaleString("en")}`}</span>}
+    </span>
+  );
+}
+
+/** Lines added and removed among a diff's rows (LineCounts shows them). */
 export function tally(lines: readonly DiffLine[]): { add: number; del: number } {
   let add = 0;
   let del = 0;
