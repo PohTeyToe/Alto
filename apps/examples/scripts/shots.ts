@@ -1,4 +1,4 @@
-// Screenshots of every example with its app running: desktop in Chromium, phone in WebKit.
+// Screenshots of every example with its app running, then of its Source: desktop in Chromium, phone in WebKit.
 //
 //   node scripts/shots.ts <out dir> <base URL> [slug…]
 import { mkdirSync } from "node:fs";
@@ -30,11 +30,17 @@ for (const target of targets) {
     // The app has run once its frame is visible: <AppOSApp> and embedApp hide it until the app's page loaded.
     const frame = page.locator(".app-body iframe");
     if (await frame.count()) await frame.waitFor({ state: "visible", timeout: 30_000 }).catch(() => {});
-    await page.locator(".code pre.shiki").waitFor({ timeout: 10_000 });
     await page.waitForTimeout(500);
     const file = resolve(out, `${slug}-${target.name}.png`);
     await page.screenshot({ path: file, fullPage: true });
     console.log(file);
+    // Then its Source: the file tree and the host page's code (@pierre/diffs draws it in a shadow root).
+    await page.getByRole("tab", { name: "Source" }).click();
+    await page.locator(".source-pane .code pre").waitFor({ timeout: 10_000 });
+    await page.waitForTimeout(300);
+    const source = resolve(out, `${slug}-${target.name}-source.png`);
+    await page.screenshot({ path: source, fullPage: true });
+    console.log(source);
   }
   await browser.close();
 }

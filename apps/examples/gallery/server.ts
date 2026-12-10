@@ -1,78 +1,66 @@
-// Serves each example's backend in `vite` and `vite preview`: examples/<nn>-<slug>/api/<route>.ts answers
-// /api/<slug>/<route>, through the function named for the request's method (GET, POST, …), which takes a Request and
-// returns a Response, as a Next.js route handler or a Worker does.
+// Serves the examples' backends in `vite` and `vite preview`, as each example's own vite.config.ts does for itself:
+// examples/<nn>-<slug>/api/<route>.ts answers /api/<route>, through the function named for the request's method (GET,
+// POST, …), which takes a Request and returns a Response.
 import { existsSync, readdirSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { resolve } from "node:path";
 import { Readable } from "node:stream";
 import { pathToFileURL } from "node:url";
-import type { Connect, Plugin, ViteDevServer } from "vite";
-import { apiRouteFile } from "../scripts/examples.ts";
+import type { Connect, Plugin } from "vite";
+import { apiRouteName, apiRoutes } from "../scripts/examples.ts";
 
-type Handler = (request: Request) => Response | Promise<Response>;
+type Route = Partial<Record<string, (request: Request) => Response | Promise<Response>>>;
 
-const root = resolve(import.meta.dirname, "..");
+const examples = resolve(import.meta.dirname, "../examples");
 
-/** The file that answers `/api/<slug>/<route>`, or undefined. */
-function routeFile(pathname: string): string | undefined {
-  const rel = apiRouteFile(pathname, readdirSync(resolve(root, "examples")));
-  const file = rel && resolve(root, "examples", rel);
-  return file && existsSync(file) ? file : undefined;
-}
-
-function toRequest(req: IncomingMessage, controller: AbortController): Request {
-  const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
-  const headers = new Headers();
-  for (const [k, v] of Object.entries(req.headers)) if (typeof v === "string") headers.set(k, v);
-  const hasBody = req.method !== "GET" && req.method !== "HEAD";
-  return new Request(url, {
-    method: req.method,
-    headers,
-    body: hasBody ? (Readable.toWeb(req) as ReadableStream) : undefined,
-    signal: controller.signal,
-    // @ts-expect-error Node's fetch needs it for a streamed body.
-    duplex: hasBody ? "half" : undefined,
+/** Every example's route files, read again for each request, so a new one is served without a restart. */
+function routes(): Map<string, string> {
+  const files = readdirSync(examples).flatMap((folder) => {
+    const api = resolve(examples, folder, "api");
+    return existsSync(api) ? readdirSync(api).map((f) => `${folder}/api/${f}`) : [];
   });
+  return apiRoutes(files);
 }
 
-async function send(res: ServerResponse, response: Response) {
-  res.statusCode = response.status;
-  response.headers.forEach((v, k) => res.setHeader(k, v));
-  if (!response.body) return res.end();
-  res.flushHeaders();
-  for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) res.write(chunk);
-  res.end();
-}
-
-function middleware(load: (file: string) => Promise<Record<string, unknown>>): Connect.NextHandleFunction {
+function middleware(load: (file: string) => Promise<Route>): Connect.NextHandleFunction {
   return (req, res, next) => {
-    const file = routeFile(new URL(req.url ?? "/", "http://x").pathname);
+    const file = routes().get(apiRouteName(new URL(req.url ?? "/", "http://x").pathname) ?? "");
     if (!file) return next();
-    const controller = new AbortController();
-    res.on("close", () => controller.abort());
-    (async () => {
-      const handler = (await load(file))[req.method ?? "GET"] as Handler | undefined;
-      if (typeof handler !== "function") {
-        res.statusCode = 405;
-        return res.end();
-      }
-      await send(res, await handler(toRequest(req, controller)));
-    })().catch((error: unknown) => {
-      console.error(error);
-      if (!res.headersSent) res.statusCode = 500;
-      res.end();
-    });
+    load(resolve(examples, file))
+      .then(async (route) => {
+        const handler = route[req.method ?? "GET"];
+        await send(res, handler ? await handler(toRequest(req, res)) : new Response(null, { status: 405 }));
+      })
+      .catch(next);
   };
+}
+
+/** Node's request as a fetch Request, aborted when the client goes away. */
+function toRequest(req: IncomingMessage, res: ServerResponse): Request {
+  const abort = new AbortController();
+  res.on("close", () => abort.abort());
+  const hasBody = req.method !== "GET" && req.method !== "HEAD";
+  const init: RequestInit & { duplex?: "half" } = {
+    method: req.method,
+    headers: Object.entries(req.headers).flatMap(([k, v]) => (typeof v === "string" ? [[k, v]] : [])),
+    body: hasBody ? (Readable.toWeb(req) as ReadableStream) : undefined,
+    duplex: hasBody ? "half" : undefined,
+    signal: abort.signal,
+  };
+  return new Request(new URL(req.url ?? "/", `http://${req.headers.host}`), init);
+}
+
+/** A fetch Response to Node's response, streamed. */
+async function send(res: ServerResponse, response: Response) {
+  res.writeHead(response.status, Object.fromEntries(response.headers));
+  for await (const chunk of response.body ?? []) res.write(chunk);
+  res.end();
 }
 
 export function exampleRoutes(): Plugin {
   return {
     name: "example-routes",
-    configureServer(server: ViteDevServer) {
-      server.middlewares.use(middleware((file) => server.ssrLoadModule(file)));
-    },
-    configurePreviewServer(server) {
-      server.middlewares.use(middleware((file) => import(pathToFileURL(file).href)));
-    },
+    configureServer: (server) => void server.middlewares.use(middleware((file) => server.ssrLoadModule(file))),
+    configurePreviewServer: (server) => void server.middlewares.use(middleware((file) => import(pathToFileURL(file).href))),
   };
 }

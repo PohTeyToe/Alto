@@ -4,5 +4,5 @@ import { defineConfig } from "vite";
 
 // `vite build` writes the app to dist/, and appos() packs it into the bundle the host page loads.
 export default defineConfig({
-  plugins: [react(), appos({ out: "../../../public/apps/inspect.wbn" })],
+  plugins: [react(), appos({ out: "../public/apps/inspect.wbn" })],
 });

@@ -4,4 +4,4 @@
 
 - `onVerified` gives the `EmbeddedApp` once its bundle checks out: `name`, `icon`, `id`, `signed` and the `origin` it runs on.
 - `onError` gives an `EmbedError` with a stable `code`, such as `fetch-failed`, `not-a-bundle`, `bad-signature` or `no-sandbox`. Pick "A page, not a bundle" to see one.
-- The app is [Sunrise, from "Look before running"](../10-inspect/app/main.tsx).
+- The app is [a copy of Sunrise, from "Look before running"](app/main.tsx).

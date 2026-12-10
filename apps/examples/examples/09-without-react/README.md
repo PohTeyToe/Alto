@@ -6,3 +6,4 @@
 - `update()` takes every live option, not only the ones that changed: keep your options and pass them again, changed. `src` and `sandbox` can't change; make a new embed for another app.
 - `destroy()` stops the app, aborts its open calls and blanks the frame. Call it when the iframe leaves the page.
 - The app hears light or dark as any page does: `prefers-color-scheme`, which the host's `colorScheme` sets, and its `change` event.
+- `react` is still in [package.json](package.json): `@assistant-ui/appos` imports it from its main entry, `embedApp` included, so the build needs it though nothing here uses it.

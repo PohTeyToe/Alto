@@ -14,5 +14,5 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true
   },
-  "include": ["examples", "gallery", "scripts", "tests", "vite.config.ts", "playwright.config.ts"]
+  "include": ["gallery", "scripts", "tests", "vite.config.ts", "playwright.config.ts"]
 }

@@ -95,65 +95,6 @@ code {
   font-weight: 600;
 }
 
-/* A file tree as Bakeoff draws one: 28px rows, a folder or file icon, indented 14px a level. */
-.tree {
-  font-size: 13px;
-}
-.tree ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.tree .folder,
-.tree a {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding-right: 8px;
-  white-space: nowrap;
-}
-.tree .folder {
-  color: var(--muted);
-}
-.tree a {
-  color: inherit;
-  text-decoration: none;
-  border-radius: 6px;
-  outline: none;
-}
-.tree a span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.tree a .icon {
-  color: var(--muted);
-}
-.tree a:hover {
-  background: var(--hover);
-}
-.tree a:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-.tree a[aria-current="true"] {
-  background: var(--hover);
-  font-weight: 600;
-}
-.tree a[aria-current="true"] .icon {
-  color: var(--accent);
-}
-.icon {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 .content {
   padding: 20px 24px 32px;
   min-width: 0;
@@ -214,11 +155,17 @@ code {
 }
 .files {
   flex: none;
-  width: 220px;
-  padding: 6px;
+  width: 240px;
   border-right: 1px solid var(--border);
   background: var(--surface);
-  overflow: auto;
+}
+/* @pierre/trees draws the tree in its own shadow root, in the gallery's colors. It scrolls itself, so it gets a height. */
+.tree {
+  height: 100%;
+  --trees-bg-override: var(--surface);
+  --trees-fg-override: var(--fg);
+  --trees-border-color-override: var(--border);
+  --trees-accent-override: var(--accent);
 }
 .file {
   flex: 1;
@@ -255,9 +202,6 @@ code {
   align-items: center;
   font: 500 12.5px ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-.file-head .icon {
-  color: var(--muted);
-}
 .file-head .path {
   min-width: 0;
   overflow: hidden;
@@ -269,40 +213,6 @@ code {
   overflow: auto;
   min-height: 0;
 }
-.code pre {
-  margin: 0;
-  padding: 14px 16px;
-  font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
-  tab-size: 2;
-  background: transparent !important;
-}
-.code code {
-  font: inherit;
-  background: none;
-  padding: 0;
-  counter-reset: line;
-}
-/* Line numbers, as Bakeoff's file view has, from Shiki's one span.line per line. */
-.code .line::before {
-  counter-increment: line;
-  content: counter(line);
-  display: inline-block;
-  width: 3ch;
-  margin-right: 16px;
-  text-align: right;
-  color: var(--muted);
-  opacity: 0.6;
-  user-select: none;
-}
-.shiki span {
-  color: var(--shiki-light);
-}
-@media (prefers-color-scheme: dark) {
-  .shiki span {
-    color: var(--shiki-dark);
-  }
-}
-
 /* Phone: the example list and the file tree each as a select, code wrapped instead of scrolled sideways. */
 @media (max-width: 760px) {
   .layout {
@@ -337,15 +247,6 @@ code {
   }
   .files,
   .file-head .path {
-    display: none;
-  }
-  .code pre {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    font-size: 12px;
-    padding: 12px;
-  }
-  .code .line::before {
     display: none;
   }
 }

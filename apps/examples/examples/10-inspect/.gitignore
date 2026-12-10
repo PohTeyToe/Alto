@@ -1,0 +1,5 @@
+node_modules/
+dist/
+# What `npm run build:app` writes: the app's build and its bundle.
+app/dist/
+public/apps/

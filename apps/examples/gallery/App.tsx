@@ -1,6 +1,7 @@
-import { Component, Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { examples, linkHref, type Example, type HostModule, type SourceFile } from "./examples.ts";
-import { highlight } from "./highlight.ts";
+import { Component, Fragment, lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { examples, linkHref, type Example, type HostModule } from "./examples.ts";
+
+const Source = lazy(() => import("./Source.tsx"));
 
 // The route is the hash: #/<slug>, or #/<slug>/<file path> to open one file ("#/hello/app/main.tsx").
 function useRoute(): { slug: string; file?: string } {
@@ -81,7 +82,11 @@ export function App() {
             </HostBoundary>
           </div>
         </section>
-        {tab === "source" && <Source slug={example.slug} files={files} file={current} />}
+        {tab === "source" && (
+          <Suspense fallback={<p className="muted pad">Loading…</p>}>
+            <Source slug={example.slug} files={files} file={current} />
+          </Suspense>
+        )}
       </main>
     </div>
   );
@@ -115,129 +120,6 @@ class HostBoundary extends Component<{ children: ReactNode }, { error?: Error }>
   render() {
     return this.state.error ? <p className="error pad">{this.state.error.message}</p> : this.props.children;
   }
-}
-
-/** The Source tab: the example's file tree in a narrow column, the open file's code beside it. */
-function Source({ slug, files, file }: { slug: string; files: SourceFile[]; file: SourceFile }) {
-  const [html, setHtml] = useState<string>();
-  useEffect(() => {
-    let live = true;
-    setHtml(undefined);
-    file
-      .load()
-      .then((text) => highlight(text, file.path))
-      .then((h) => live && setHtml(h))
-      .catch((e: unknown) => live && setHtml(`<pre class="error">${String(e)}</pre>`));
-    return () => {
-      live = false;
-    };
-  }, [file]);
-  return (
-    <section className="pane source-pane" id="panel-source" role="tabpanel" aria-labelledby="tab-source">
-      <aside className="files">
-        <Files slug={slug} files={files} current={file} />
-      </aside>
-      <div className="file">
-        <div className="pane-head file-head">
-          <FileIcon />
-          <span className="path">{file.path}</span>
-          {/* On a phone the tree column is hidden; this picks the file instead. */}
-          <select
-            className="file-picker"
-            aria-label="File"
-            value={file.path}
-            onChange={(e) => (location.hash = `#/${slug}/${e.target.value}`)}
-          >
-            {files.map((f) => (
-              <option key={f.path} value={f.path}>
-                {f.path}
-              </option>
-            ))}
-          </select>
-        </div>
-        {/* Shiki's output, from the example's own files. */}
-        <div className="code" dangerouslySetInnerHTML={{ __html: html ?? "<p class='muted pad'>Loading…</p>" }} />
-      </div>
-    </section>
-  );
-}
-
-type Folder = { name: string; folders: Map<string, Folder>; files: { name: string; file: SourceFile }[] };
-
-/** Files as folders, by path. */
-function treeOf(files: SourceFile[]): Folder {
-  const root: Folder = { name: "", folders: new Map(), files: [] };
-  for (const file of files) {
-    const parts = file.path.split("/");
-    let at = root;
-    for (const part of parts.slice(0, -1)) {
-      let next = at.folders.get(part);
-      if (!next) at.folders.set(part, (next = { name: part, folders: new Map(), files: [] }));
-      at = next;
-    }
-    at.files.push({ name: parts[parts.length - 1], file });
-  }
-  return root;
-}
-
-/** The example's files as a tree, in Bakeoff's order: a folder's folders first, by name, then its files. */
-function Files({ slug, files, current }: { slug: string; files: SourceFile[]; current: SourceFile }) {
-  const indent = (depth: number) => ({ paddingLeft: `${depth * 14 + 8}px` });
-  const show = (folder: Folder, depth: number): ReactNode => (
-    <>
-      {[...folder.folders.values()]
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map((sub) => (
-          <li key={`d:${sub.name}`}>
-            <span className="folder" style={indent(depth)}>
-              <FolderIcon />
-              {sub.name}
-            </span>
-            <ul>{show(sub, depth + 1)}</ul>
-          </li>
-        ))}
-      {[...folder.files]
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map(({ name, file }) => (
-          <li key={file.path}>
-            <a
-              href={`#/${slug}/${file.path}`}
-              aria-current={file === current ? "true" : undefined}
-              title={file.path}
-              style={indent(depth)}
-            >
-              <FileIcon />
-              <span>{name}</span>
-            </a>
-          </li>
-        ))}
-    </>
-  );
-  return (
-    <div className="tree" role="group" aria-label="Files">
-      <ul>{show(treeOf(files), 1)}</ul>
-    </div>
-  );
-}
-
-// Lucide's Folder and FileCode icons (ISC license), as Bakeoff's tree uses.
-function FolderIcon() {
-  return (
-    <svg aria-hidden className="icon" viewBox="0 0 24 24">
-      <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
-    </svg>
-  );
-}
-
-function FileIcon() {
-  return (
-    <svg aria-hidden className="icon" viewBox="0 0 24 24">
-      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
-      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
-      <path d="m10 13-2 2 2 2" />
-      <path d="m14 17 2-2-2-2" />
-    </svg>
-  );
 }
 
 /** README prose: paragraphs and "- " lists, with `code` and [links](url). A relative link opens that file. */
