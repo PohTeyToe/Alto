@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AppOSApp, AiError, type AiErrorCode, type AiService } from "@assistant-ui/appos";
-import { echoModel } from "../echo-model.ts";
+import { echoModel } from "./echo-model.ts";
 
 const FAILURES = new Map<AiErrorCode, string>([
   ["rate-limited", "Too many requests. Try again in 20 s."],

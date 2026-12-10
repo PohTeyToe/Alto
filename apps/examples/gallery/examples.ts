@@ -1,7 +1,7 @@
 // Every example and its files, from the examples/ folder at build time. An example is examples/<nn>-<slug>/ with:
 //   README.md   its title (the first "# " line) and what it shows
 //   host.tsx    the page that embeds it (a React component as default export, or host.ts exporting mount(el))
-//   app/        the appOS app itself, packed into /apps/<slug>.wbn (scripts/build-apps.ts)
+//   app/        the appOS app itself, packed into /apps/<slug>.wbn by its own build (scripts/build-apps.ts)
 //   api/        optional: its backend's routes, served at /api/<slug>/<route> (gallery/server.ts)
 import type { ComponentType } from "react";
 import { EXAMPLE_FOLDER } from "../scripts/examples.ts";
@@ -13,7 +13,7 @@ export interface HostModule {
 }
 
 export interface SourceFile {
-  /** Relative to the example's folder: "host.tsx", "app/main.tsx", "../app.css". */
+  /** Relative to the example's folder: "host.tsx", "app/main.tsx". */
   path: string;
   load: () => Promise<string>;
 }
@@ -30,12 +30,15 @@ export interface Example {
 
 const hosts = import.meta.glob<HostModule>("../examples/*/host.{tsx,ts}");
 const readmes = import.meta.glob<string>("../examples/*/README.md", { query: "?raw", import: "default", eager: true });
-// READMEs are above, whole; next-env.d.ts is what `next build` writes, not source.
-const sources = import.meta.glob<string>(["../examples/**/*", "!**/README.md", "!**/next-env.d.ts"], { query: "?raw", import: "default" });
+// READMEs are above, whole; dist/ and next-env.d.ts are what the apps' builds write, not source.
+const sources = import.meta.glob<string>(["../examples/**/*", "!**/README.md", "!**/next-env.d.ts", "!**/dist/**"], {
+  query: "?raw",
+  import: "default",
+});
 
 const PREFIX = "../examples/";
 
-/** Host first, then its backend, then the app (entry first, manifest last), then shared files it references. */
+/** Host first, then its backend, then the app (entry first, manifest last), then the rest. */
 function rank(path: string): number {
   if (/^host\.tsx?$/.test(path)) return 0;
   if (path.startsWith("api/")) return 1;
@@ -44,30 +47,6 @@ function rank(path: string): number {
   if (path === "app/index.html") return 4;
   if (path.startsWith("app/")) return 3;
   return 6;
-}
-
-/**
- * Files outside the example's folder that its sources or README name by a relative path ("../../app.css"), as keys
- * under examples/ ("app.css").
- */
-function sharedRefs(folder: string, texts: string[]): string[] {
-  const found = new Set<string>();
-  for (const text of texts) {
-    for (const m of text.matchAll(/["'(](\.\.\/[^"')\s]+)["')]/g)) found.add(m[1]);
-  }
-  const shared: string[] = [];
-  for (const ref of found) {
-    // Resolve against both the folder and app/: "../pack.ts" from README.md, "../../app.css" from app/main.tsx.
-    for (const base of [`${folder}/`, `${folder}/app/`]) {
-      const key = new URL(ref, `https://x/${base}`).pathname.slice(1);
-      if (!key.startsWith(`${folder}/`) && `${PREFIX}${key}` in sources) shared.push(key);
-    }
-  }
-  return [...new Set(shared)].sort();
-}
-
-async function eagerTexts(keys: string[]): Promise<string[]> {
-  return Promise.all(keys.filter((k) => /\.(tsx?|md|html|css)$/.test(k)).map((k) => sources[k]()));
 }
 
 function build(): Example[] {
@@ -96,10 +75,14 @@ function build(): Example[] {
 
 export const examples = build();
 
-/** The example's files with the shared ones it references appended, e.g. "../app.css". */
-export async function filesOf(example: Example): Promise<SourceFile[]> {
-  const keys = example.files.map((f) => `${PREFIX}${example.folder}/${f.path}`);
-  const texts = [...(await eagerTexts(keys)), example.body];
-  const shared = sharedRefs(example.folder, texts).map((key) => ({ path: `../${key}`, load: sources[`${PREFIX}${key}`] }));
-  return [...example.files, ...shared];
+/**
+ * Where a README link goes in the gallery: a file of the example opens in its Source tab ("app/main.tsx"), a file of
+ * another example opens in that one's ("../03-ai/app/main.tsx"). Anything else (a URL, "#…") is left as written.
+ */
+export function linkHref(example: Example, href: string): string {
+  if (/^([a-z]+:|#)/.test(href)) return href;
+  const path = new URL(href, `https://x/${example.folder}/`).pathname.slice(1);
+  const [folder, ...rest] = path.split("/");
+  const target = examples.find((e) => e.folder === folder);
+  return target ? `#/${target.slug}/${rest.join("/")}` : href;
 }

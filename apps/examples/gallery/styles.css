@@ -143,12 +143,6 @@ code {
 .tree a[aria-current="true"] .icon {
   color: var(--accent);
 }
-.tree-label {
-  margin: 8px 0 2px;
-  padding-left: 22px;
-  font-size: 12px;
-  color: var(--muted);
-}
 .icon {
   flex: none;
   width: 14px;

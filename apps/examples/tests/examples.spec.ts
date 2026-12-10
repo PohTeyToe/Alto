@@ -3,6 +3,14 @@ import { expect, test, type Page } from "@playwright/test";
 // Each example, opened in the gallery, does what its README says, in a real embed.
 const app = (page: Page) => page.frameLocator(".app-body iframe");
 
+// The host's light or dark reaches an app as its frame's color-scheme, which WebKit and Chrome from 159 make the app's
+// own prefers-color-scheme. Playwright's Chromium is older, so the @scheme tests skip there and run in WebKit
+// (playwright.config.ts).
+function skipOldChromium({ browserName, browser }: { browserName: string; browser: { version(): string } }) {
+  const major = Number(browser.version().split(".")[0]);
+  test.skip(browserName === "chromium" && major < 159, `Chromium ${major} doesn't pass an iframe's color-scheme to the app's prefers-color-scheme`);
+}
+
 async function ask(page: Page, prompt = "hi") {
   await app(page).getByLabel("Prompt").fill(prompt);
   await app(page).getByRole("button", { name: "Ask" }).click();
@@ -16,13 +24,15 @@ test("hello runs in the sandbox", async ({ page }) => {
   await expect(app(page).getByRole("button", { name: "Clicked 1 time" })).toBeVisible();
 });
 
-test("color-scheme follows the host live", async ({ page }) => {
+test("color-scheme follows the host live", { tag: "@scheme" }, async ({ page, browserName, browser }) => {
+  skipOldChromium({ browserName, browser });
   await page.goto("/#/color-scheme");
   await page.getByRole("radio", { name: "dark" }).check();
-  await expect(app(page).locator("html")).toHaveClass(/dark/);
   await expect(app(page).getByRole("heading")).toContainText("Dark");
+  await expect(app(page).locator("body")).toHaveCSS("background-color", "rgb(10, 10, 10)");
   await page.getByRole("radio", { name: "light" }).check();
   await expect(app(page).getByRole("heading")).toContainText("Light");
+  await expect(app(page).locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
 });
 
 test("ai streams from the page's service", async ({ page }) => {
@@ -82,12 +92,13 @@ test("error-reports reach the console and the server", async ({ page }) => {
   await expect(received).toContainText("notes-didnt-load");
 });
 
-test("without-react embeds with embedApp and updates live", async ({ page }) => {
+test("without-react embeds with embedApp and updates live", { tag: "@scheme" }, async ({ page, browserName, browser }) => {
+  skipOldChromium({ browserName, browser });
   await page.goto("/#/without-react");
   await expect(page.locator(".toolbar span")).toHaveText("Without React is running on its own origin.");
   await page.getByRole("button", { name: "Dark" }).click();
-  await expect(app(page).locator("html")).toHaveClass(/dark/);
   await expect(app(page).locator(".card")).toContainText("dark mode");
+  await expect(app(page).locator("body")).toHaveCSS("background-color", "rgb(10, 10, 10)");
 });
 
 test("inspect reads the bundle before running it", async ({ page }) => {
@@ -135,8 +146,22 @@ test("the file tree opens a file in the code pane", async ({ page }) => {
   await expect(page.locator(".file-head .path")).toHaveText("app/src/app/api/hello/route.ts");
   await expect(tree.getByRole("link", { name: "route.ts" })).toHaveAttribute("aria-current", "true");
   await expect(page.locator(".code pre.shiki")).toContainText("export");
-  await tree.getByRole("link", { name: "pack.ts" }).click();
-  await expect(page.locator(".file-head .path")).toHaveText("examples/pack.ts");
+  await tree.getByRole("link", { name: "app.css" }).click();
+  await expect(page.locator(".file-head .path")).toHaveText("app/src/app/app.css");
+});
+
+test("an example's Source is its own folder; a link into another example opens that one", async ({ page }) => {
+  await page.goto("/#/hello/README.md");
+  const tree = page.locator(".source-pane .tree");
+  await tree.getByRole("link", { name: "vite.config.ts" }).click();
+  await expect(page.locator(".code pre.shiki")).toContainText("appos(");
+  await expect(tree.getByRole("link")).toHaveText(["manifest.webmanifest", "app.css", "index.html", "main.tsx", "vite.config.ts", "host.tsx"]);
+
+  await page.goto("/#/permissions");
+  await page.locator(".prose").getByRole("link", { name: "the one from \"AI in an app\"" }).click();
+  await expect(page).toHaveURL(/#\/ai\/app\/main\.tsx$/);
+  await expect(page.locator("h1")).toHaveText("AI in an app");
+  await expect(page.locator(".file-head .path")).toHaveText("app/main.tsx");
 });
 
 test("on a phone the file tree is a picker in the Source pane", async ({ page }) => {

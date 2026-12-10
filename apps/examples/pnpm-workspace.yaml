@@ -1,7 +1,7 @@
 packages:
   - "."
   # appos-client, the SDK an app imports, isn't on npm yet: a copy of appOS's packages/appos-client from the commit
-  # that released @assistant-ui/appos 0.0.3 (README, "appos-client").
+  # that released @assistant-ui/appos 0.0.4 (README, "appos-client").
   - "vendor/appos-client"
 allowBuilds:
   esbuild: false
@@ -9,8 +9,8 @@ allowBuilds:
 # first. A version needed sooner goes in minimumReleaseAgeExclude as name@version.
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
-  # assistant-ui's own, released Dec 8. Can go after Dec 11.
-  - "@assistant-ui/appos@0.0.3"
+  # assistant-ui's own, released Dec 10. Can go after Dec 13.
+  - "@assistant-ui/appos@0.0.4"
 permissions:
   ai:
     skills: false

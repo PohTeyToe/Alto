@@ -1,4 +1,4 @@
-import "../../app.css";
+import "./app.css";
 
 // An app needs no framework: this one is a page and a script.
 const main = document.createElement("main");
@@ -10,9 +10,10 @@ main.innerHTML = `
 document.getElementById("root")!.append(main);
 
 const card = main.querySelector(".card")!;
+const dark = matchMedia("(prefers-color-scheme: dark)");
 const show = () => {
-  card.textContent = `Running on ${location.host}, in ${document.documentElement.classList.contains("dark") ? "dark" : "light"} mode.`;
+  card.textContent = `Running on ${location.host}, in ${dark.matches ? "dark" : "light"} mode.`;
 };
 show();
-// The sandbox fires this when the host changes light or dark.
-addEventListener("appos:color-scheme", show);
+// The host's light or dark is this page's prefers-color-scheme, which fires "change" when the host switches.
+dark.addEventListener("change", show);

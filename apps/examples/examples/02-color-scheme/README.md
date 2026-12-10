@@ -2,5 +2,5 @@
 
 The host decides whether the app is light or dark, with `colorScheme` on `<AppOSApp>`: `"light"`, `"dark"`, or `"system"` (the default), which follows the host page's own `prefers-color-scheme`. Changing it doesn't reload the app.
 
-- The sandbox puts the `dark` class on the app's `<html>` before the app's first paint, so the app styles on the class ([app.css](../app.css)), not on the media query, which Chromium doesn't pass into the frame.
-- In the app's code, `theme` from `appos-client` says which scheme is on and when it changes.
+- The embed sets the CSS `color-scheme` of the app's iframe, and the browser makes that the app's own `prefers-color-scheme`, from its first paint and live as it changes (WebKit, and Chrome from 159; older Chromium follows the system). So the app styles with the plain media query ([app.css](app/app.css)), as any page does.
+- In the app's code, `matchMedia("(prefers-color-scheme: dark)")` says which scheme is on, and its `change` event says when the host changes it.

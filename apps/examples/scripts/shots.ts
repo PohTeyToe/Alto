@@ -1,13 +1,14 @@
 // Screenshots of every example with its app running: desktop in Chromium, phone in WebKit.
 //
-//   node scripts/shots.ts <out dir> [base URL, default http://127.0.0.1:10195] [slug…]
+//   node scripts/shots.ts <out dir> <base URL> [slug…]
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium, devices, webkit, type Browser } from "@playwright/test";
 
-const [outArg, base = "http://127.0.0.1:10195", ...only] = process.argv.slice(2);
-if (!outArg) {
-  console.error("Usage: node scripts/shots.ts <out dir> [base URL] [slug…]");
+// The base URL is always named: a default would shoot whatever gallery happens to run on that port.
+const [outArg, base, ...only] = process.argv.slice(2);
+if (!outArg || !base) {
+  console.error("Usage: node scripts/shots.ts <out dir> <base URL> [slug…]");
   process.exit(1);
 }
 const out = resolve(outArg);

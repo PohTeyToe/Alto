@@ -1,20 +1,25 @@
 import { useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
-import { theme } from "appos-client";
-import "../../app.css";
+import "./app.css";
 
-// The sandbox already put the host's scheme on <html> (the "dark" class) before this script ran, so app.css styles
-// the first paint right. theme tells the app's code which one it is, and when the host changes it.
+// The host's scheme is this page's prefers-color-scheme, so app.css styles the first paint right with the media query,
+// and the app's code reads the same query, which fires "change" when the host switches.
+const dark = matchMedia("(prefers-color-scheme: dark)");
+const subscribe = (onChange: () => void) => {
+  dark.addEventListener("change", onChange);
+  return () => dark.removeEventListener("change", onChange);
+};
+
 function App() {
-  const scheme = useSyncExternalStore(theme.onChange, theme.get);
+  const isDark = useSyncExternalStore(subscribe, () => dark.matches);
   return (
     <main>
-      <h1>{scheme === "dark" ? "🌙 Dark" : "☀️ Light"}</h1>
+      <h1>{isDark ? "🌙 Dark" : "☀️ Light"}</h1>
       <p className="muted">
-        The host picks light or dark. Styles that key on the <code>dark</code> class follow it in every browser, with no
-        flash on load.
+        The host picks light or dark, and it reaches the app as plain <code>prefers-color-scheme</code>, with no flash
+        on load.
       </p>
-      <div className="card">theme.get() → "{scheme}"</div>
+      <div className="card">matchMedia("(prefers-color-scheme: dark)").matches → {String(isDark)}</div>
     </main>
   );
 }

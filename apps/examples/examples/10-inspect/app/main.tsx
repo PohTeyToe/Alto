@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import "../../app.css";
+import "./app.css";
 
 function App() {
   return (

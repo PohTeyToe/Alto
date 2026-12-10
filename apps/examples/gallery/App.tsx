@@ -1,5 +1,5 @@
 import { Component, Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { examples, filesOf, type Example, type HostModule, type SourceFile } from "./examples.ts";
+import { examples, linkHref, type Example, type HostModule, type SourceFile } from "./examples.ts";
 import { highlight } from "./highlight.ts";
 
 // The route is the hash: #/<slug>, or #/<slug>/<file path> to open one file ("#/hello/app/main.tsx").
@@ -20,7 +20,7 @@ function useRoute(): { slug: string; file?: string } {
 export function App() {
   const route = useRoute();
   const example = examples.find((e) => e.slug === route.slug) ?? examples[0];
-  const files = useFiles(example);
+  const files = example.files;
   const current = files.find((f) => f.path === route.file) ?? files[0];
   const tab: Tab = route.file ? "source" : "app";
   useEffect(() => {
@@ -54,7 +54,7 @@ export function App() {
       </nav>
       <main className="content" key={example.slug}>
         <h1>{example.title}</h1>
-        <Prose text={example.body} slug={example.slug} />
+        <Prose example={example} />
         <div className="tabs" role="tablist" aria-label="View">
           <a role="tab" id="tab-app" aria-selected={tab === "app"} aria-controls="panel-app" href={`#/${example.slug}`}>
             App
@@ -89,19 +89,6 @@ export function App() {
 
 type Tab = "app" | "source";
 
-/** The example's own files at once, then with the shared files they name once those are found (filesOf). */
-function useFiles(example: Example): SourceFile[] {
-  const [found, setFound] = useState<{ example: Example; files: SourceFile[] }>();
-  useEffect(() => {
-    let live = true;
-    filesOf(example).then((files) => live && setFound({ example, files }));
-    return () => {
-      live = false;
-    };
-  }, [example]);
-  return found?.example === example ? found.files : example.files;
-}
-
 function Host({ example }: { example: Example }) {
   const [mod, setMod] = useState<HostModule>();
   const el = useRef<HTMLDivElement>(null);
@@ -130,13 +117,6 @@ class HostBoundary extends Component<{ children: ReactNode }, { error?: Error }>
   }
 }
 
-/** A file outside the example's folder ("../app.css") and its path under examples/ ("app.css"). */
-const SHARED = "../";
-const isShared = (f: SourceFile) => f.path.startsWith(SHARED);
-
-/** Where a file shows: its path in the example, or under examples/ for a shared one. */
-const shownPath = (f: SourceFile) => (isShared(f) ? `examples/${f.path.slice(SHARED.length)}` : f.path);
-
 /** The Source tab: the example's file tree in a narrow column, the open file's code beside it. */
 function Source({ slug, files, file }: { slug: string; files: SourceFile[]; file: SourceFile }) {
   const [html, setHtml] = useState<string>();
@@ -160,7 +140,7 @@ function Source({ slug, files, file }: { slug: string; files: SourceFile[]; file
       <div className="file">
         <div className="pane-head file-head">
           <FileIcon />
-          <span className="path">{shownPath(file)}</span>
+          <span className="path">{file.path}</span>
           {/* On a phone the tree column is hidden; this picks the file instead. */}
           <select
             className="file-picker"
@@ -170,7 +150,7 @@ function Source({ slug, files, file }: { slug: string; files: SourceFile[]; file
           >
             {files.map((f) => (
               <option key={f.path} value={f.path}>
-                {shownPath(f)}
+                {f.path}
               </option>
             ))}
           </select>
@@ -184,11 +164,11 @@ function Source({ slug, files, file }: { slug: string; files: SourceFile[]; file
 
 type Folder = { name: string; folders: Map<string, Folder>; files: { name: string; file: SourceFile }[] };
 
-/** Files as folders, by `pathOf` each. */
-function treeOf(files: SourceFile[], pathOf: (f: SourceFile) => string): Folder {
+/** Files as folders, by path. */
+function treeOf(files: SourceFile[]): Folder {
   const root: Folder = { name: "", folders: new Map(), files: [] };
   for (const file of files) {
-    const parts = pathOf(file).split("/");
+    const parts = file.path.split("/");
     let at = root;
     for (const part of parts.slice(0, -1)) {
       let next = at.folders.get(part);
@@ -200,10 +180,7 @@ function treeOf(files: SourceFile[], pathOf: (f: SourceFile) => string): Folder 
   return root;
 }
 
-/**
- * The example's files as a tree, in Bakeoff's order: a folder's folders first, by name, then its files. Each opens in
- * the code pane. The files it uses from elsewhere in examples/ follow, as a tree of their own.
- */
+/** The example's files as a tree, in Bakeoff's order: a folder's folders first, by name, then its files. */
 function Files({ slug, files, current }: { slug: string; files: SourceFile[]; current: SourceFile }) {
   const indent = (depth: number) => ({ paddingLeft: `${depth * 14 + 8}px` });
   const show = (folder: Folder, depth: number): ReactNode => (
@@ -236,16 +213,9 @@ function Files({ slug, files, current }: { slug: string; files: SourceFile[]; cu
         ))}
     </>
   );
-  const shared = files.filter(isShared);
   return (
     <div className="tree" role="group" aria-label="Files">
-      <ul>{show(treeOf(files.filter((f) => !isShared(f)), (f) => f.path), 1)}</ul>
-      {shared.length > 0 && (
-        <>
-          <p className="tree-label">From examples/</p>
-          <ul>{show(treeOf(shared, (f) => f.path.slice(SHARED.length)), 1)}</ul>
-        </>
-      )}
+      <ul>{show(treeOf(files), 1)}</ul>
     </div>
   );
 }
@@ -271,8 +241,8 @@ function FileIcon() {
 }
 
 /** README prose: paragraphs and "- " lists, with `code` and [links](url). A relative link opens that file. */
-function Prose({ text, slug }: { text: string; slug: string }) {
-  const blocks = text.split(/\n\s*\n/).filter((b) => b.trim());
+function Prose({ example }: { example: Example }) {
+  const blocks = example.body.split(/\n\s*\n/).filter((b) => b.trim());
   return (
     <div className="prose">
       {blocks.map((b, i) => {
@@ -281,24 +251,23 @@ function Prose({ text, slug }: { text: string; slug: string }) {
           return (
             <ul key={i}>
               {lines.map((l, j) => (
-                <li key={j}>{inline(l.slice(2), slug)}</li>
+                <li key={j}>{inline(l.slice(2), example)}</li>
               ))}
             </ul>
           );
-        return <p key={i}>{inline(lines.join(" "), slug)}</p>;
+        return <p key={i}>{inline(lines.join(" "), example)}</p>;
       })}
     </div>
   );
 }
 
-function inline(text: string, slug: string): ReactNode[] {
+function inline(text: string, example: Example): ReactNode[] {
   return text.split(/(`[^`]+`|\[[^\]]+\]\([^)]+\))/).map((part, i) => {
     if (part.startsWith("`")) return <code key={i}>{part.slice(1, -1)}</code>;
     const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
     if (link) {
-      const href = /^([a-z]+:|#)/.test(link[2]) ? link[2] : `#/${slug}/${link[2]}`;
       return (
-        <a key={i} href={href}>
+        <a key={i} href={linkHref(example, link[2])}>
           {link[1]}
         </a>
       );

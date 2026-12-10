@@ -1,5 +1,5 @@
 {
-  "package": "@assistant-ui/appos@0.0.3",
+  "package": "@assistant-ui/appos@0.0.4",
   "covered": {
     ".": [
       "AiError",
@@ -25,11 +25,12 @@
       "aiResponse",
       "readErrorReports"
     ],
-    "./pack": [
-      "pack"
-    ],
+    "./pack": [],
     "./next": [
       "default"
+    ],
+    "./vite": [
+      "appos"
     ]
   }
 }

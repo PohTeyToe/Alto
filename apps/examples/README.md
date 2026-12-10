@@ -35,12 +35,10 @@ examples/
     README.md      title (the first "# " line) and what the example shows, rendered above it
     host.tsx       the page that embeds the app: a React component as default export
                    (or host.ts exporting mount(el), for a host without React)
-    app/           the appOS app: a Vite site with index.html and public/manifest.webmanifest,
-                   or a Next.js app with next.config.ts
+    app/           the appOS app: a Vite site with index.html, public/manifest.webmanifest and a
+                   vite.config.ts whose appos() packs it into public/apps/<slug>.wbn, or a Next.js app
+                   with next.config.ts, which scripts/build-apps.ts packs with pack()
     api/           optional: the example's backend, <route>.ts served at /api/<slug>/<route>
-  pack.ts          builds an app and packs it with pack() into public/apps/<slug>.wbn
-  app.css          the look every example app shares, light and dark
-  echo-model.ts    a stand-in AI model in the page, so the AI examples run without a key
 gallery/           the gallery site (Vite + React), its dev server routes and its Worker
 scripts/           build-apps, coverage, shots
 tests/             every example in a real embed (Playwright)
@@ -49,15 +47,17 @@ vendor/appos-client
 
 The number in a folder's name orders the gallery; the rest is the example's slug, in its URL (`#/hello`) and its
 bundle's (`/apps/hello.wbn`). An example opens on its App tab, the running app; its Source tab shows the example's
-files as a tree beside the open file's code, then, under "From examples/", the files outside its folder that they name
-by a relative path (`../../app.css`, a README link to `../pack.ts`). A file in the URL (`#/hello/app/main.tsx`) opens
-Source on that file.
+files as a tree beside the open file's code. A file in the URL (`#/hello/app/main.tsx`) opens Source on that file.
+
+Each example's folder holds everything it uses, its app's CSS and a stand-in model included, so its Source tab is the
+whole example. A README link into another example's folder (`../03-ai/app/main.tsx`) opens that example's Source.
 
 ## Add an example
 
 1. Pick one API idea, the way a person would learn it. If an existing example nearly covers it, extend that one.
 2. Make `examples/<nn>-<slug>/` with a `README.md` and a `host.tsx`, and an `app/` unless the host embeds another
-   example's app (its README then links to that app's `main.tsx`, so the file tree shows it).
+   example's app (its README then links to that app's `main.tsx`). Copy what it needs from other examples, such as an
+   `app.css` or `echo-model.ts`, rather than importing across folders.
 3. Write it as you'd want people to copy it: no workarounds, no comments that restate the code. If the API makes
    that hard, keep the example honest and write the problem down for vetting.
 4. Add a test to `tests/examples.spec.ts` that does what the README says.
@@ -70,9 +70,9 @@ Source on that file.
   `node_modules`, so it matches the published version) against what `examples/` imports. It fails when the examples
   use a different set than `coverage.json` lists: an export dropped, or a baseline left stale. CI runs it on every
   push (`.github/workflows/check.yml`), with `pnpm typecheck` and `pnpm test`.
-- `pnpm test:e2e`: every example, built and served as in production, in Chromium. `BASE_URL=<url>` tests a gallery
-  already running. On demand in CI (`gh workflow run e2e.yml -R assistant-ui/appos-examples`).
-- `node scripts/shots.ts <dir> [base URL]`: screenshots of every example, desktop (Chromium) and phone (WebKit).
+- `pnpm test:e2e`: every example, built and served as in production on its own port (10295), in Chromium, and light
+  and dark in WebKit too. `BASE_URL=<url>` tests a gallery already running. On demand in CI (`gh workflow run e2e.yml -R assistant-ui/appos-examples`).
+- `node scripts/shots.ts <dir> <base URL>`: screenshots of every example, desktop (Chromium) and phone (WebKit).
 
 ## Deploy
 
@@ -83,6 +83,6 @@ The gallery is a Cloudflare Worker with static assets (`wrangler.jsonc`): `pnpm 
 ## appos-client
 
 `@assistant-ui/appos` (the host side) is on npm; `appos-client`, what an app imports to reach its shell (AI,
-`theme`, `reportError`), isn't yet. `vendor/appos-client` is a copy of appOS's `packages/appos-client` from the commit
-that released `@assistant-ui/appos` 0.0.3 (assistant-ui/appOS@907092b6), so the apps import it by its real name. It
+`LanguageModel`, `reportError`), isn't yet. `vendor/appos-client` is a copy of appOS's `packages/appos-client` from the
+commit that released `@assistant-ui/appos` 0.0.4 (assistant-ui/appOS@c2d71e3a), so the apps import it by its real name. It
 goes once appos-client is published.

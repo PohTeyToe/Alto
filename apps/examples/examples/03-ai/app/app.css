@@ -1,10 +1,8 @@
-/* The look every example app shares. Light or dark comes from the host: the sandbox puts the "dark" class on <html>
-   before the app paints, so the tokens switch on the class, never on the media query (which Chromium doesn't map
-   from the frame). */
+/* Light or dark comes from the host: it sets the frame's color-scheme, which the browser makes this page's
+   prefers-color-scheme from the first paint (WebKit, and Chrome from 159). */
 :root {
   --bg: #ffffff;
   --fg: #0a0a0a;
-  --muted: #6b6b6b;
   --border: #e5e5e5;
   --surface: #f5f5f5;
   --accent: #2563eb;
@@ -12,18 +10,18 @@
   --danger: #dc2626;
   color-scheme: light;
 }
-:root.dark {
-  --bg: #0a0a0a;
-  --fg: #ededed;
-  --muted: #a1a1a1;
-  --border: #262626;
-  --surface: #171717;
-  --accent: #3b82f6;
-  --accent-fg: #ffffff;
-  --danger: #f87171;
-  color-scheme: dark;
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0a0a0a;
+    --fg: #ededed;
+    --border: #262626;
+    --surface: #171717;
+    --accent: #3b82f6;
+    --accent-fg: #ffffff;
+    --danger: #f87171;
+    color-scheme: dark;
+  }
 }
-
 * {
   box-sizing: border-box;
 }
@@ -51,9 +49,6 @@ p {
   margin: 0;
   overflow-wrap: anywhere;
 }
-.muted {
-  color: var(--muted);
-}
 .error {
   color: var(--danger);
 }
@@ -64,9 +59,7 @@ p {
   align-items: center;
 }
 button,
-input,
-textarea,
-select {
+input {
   font: inherit;
   color: inherit;
 }
@@ -82,12 +75,7 @@ button.primary {
   border-color: var(--accent);
   color: var(--accent-fg);
 }
-button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-input,
-textarea {
+input {
   flex: 1;
   min-width: 0;
   border: 1px solid var(--border);

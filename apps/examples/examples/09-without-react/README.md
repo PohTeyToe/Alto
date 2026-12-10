@@ -5,4 +5,4 @@
 - `onVerified` fires once the bundle's identity checks out (`app.name`, `app.signed`, `app.origin`), `onLoad` once the app's page has loaded, `onError` with a stable `code` if it can't run.
 - `update()` takes every live option, not only the ones that changed: keep your options and pass them again, changed. `src` and `sandbox` can't change; make a new embed for another app.
 - `destroy()` stops the app, aborts its open calls and blanks the frame. Call it when the iframe leaves the page.
-- The app hears light or dark through the sandbox's `appos:color-scheme` event, the same one `theme` from `appos-client` uses.
+- The app hears light or dark as any page does: `prefers-color-scheme`, which the host's `colorScheme` sets, and its `change` event.
