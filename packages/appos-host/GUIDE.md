@@ -41,7 +41,7 @@ export async function POST(request: Request) {
   identity is its DID; its keys decide what runs on its origin, wherever the
   bundle is served from.
 - **An unsigned `.wbn`** (`appos pack`, or `pack()` below) at a URL on your
-  own site, https (or http on localhost). Its identity is that URL (without
+  own site, https (or http on localhost or 127.0.0.1). Its identity is that URL (without
   query or fragment): the origin is `{hash of the URL}.apps.auiusercontent.com`,
   as appOS does for apps opened from a URL. Trust is your HTTPS: **whoever
   controls that URL controls the app**, and the sandbox only accepts the
@@ -240,7 +240,8 @@ A report carries what failed, never what people wrote. Without
   ran. The service worker checks again before serving a byte. A host can
   only run what the app's key or publisher signed, on that app's origin.
 - **Unsigned bundles.** The sandbox takes a `.wbn` only with a URL on the
-  sending page's own origin (https, or http on localhost) and only on the
+  sending page's own origin (https, or http on localhost or 127.0.0.1) and
+  only on the
   origin whose label is that URL's hash. So a site can fill only the origins
   of its own URLs, never another site's or a signed app's.
 - **What the host sees.** The bundle (it is public), every capability call
@@ -262,7 +263,10 @@ A report carries what failed, never what people wrote. Without
 
 ## Who may embed
 
-Any website. The sandbox knows two kinds of parent
+Any https site, or http on `localhost` or `127.0.0.1` while you build, in
+browsers that expose `location.ancestorOrigins` (Chromium and WebKit do;
+"Limits of this choice" below has the rest). There is no list to join. The sandbox
+knows two kinds of parent
 (`sandbox/src/frame-policy.ts`):
 
 - **appOS shells** (`ALLOWED_PARENTS` in `sandbox/src/config.ts`): the whole
@@ -288,7 +292,7 @@ Why the parent's identity doesn't need a list:
 - **What the parent does see** is its own copy: the app's capability calls
   (prompts included), its console output, and what it renders. That is the
   shell's role.
-- **What the app can do to its parent**: post messages, which appos-host
+- **What the app can do to its parent**: post messages, which @assistant-ui/appos
   checks by origin and source and answers only for the services the host
   gave it. The frame has no `allow-top-navigation`, so it can't navigate the
   page. It can open popups (`allow-popups`) and hand the person a file
@@ -310,9 +314,9 @@ Limits of this choice:
 - Browsers without `location.ancestorOrigins` (Firefox today) only show
   apps inside appOS shells. Embeds there get a clear error, not the app.
 - An embedder on the same site as an appOS shell shares its partition. The
-  tailnet dev setup (`mac-mini.taile68139.ts.net:10031` and `:10090`) and
-  `localhost` ports are one site each, so dev embeds there share data with
-  the dev appOS. Production appOS and the sandbox are on their own sites.
+  tailnet dev setup (`mac-mini.taile68139.ts.net:10031` and `:10090`),
+  `localhost` ports and `127.0.0.1` ports are one site each, so dev embeds
+  there share data with the dev appOS (on `:10031`, and nomOS on `:3200`). Production appOS and the sandbox are on their own sites.
 - Cookies an app sets with `SameSite=None` are not partitioned in Chrome
   while third-party cookies are on, so they would be shared across
   embedders. Apps should keep their data in storage, not cookies.
@@ -331,4 +335,3 @@ Locally, `pnpm sandbox` in appOS serves `http://{key}.localhost:10032`.
   fails with `keys-changed` (appOS offers a takeover; the embed doesn't).
 - Apps served file by file from a URL (`appos:remote`); unsigned bundles
   from another origin (sign them).
-- Published packages: install it from git by commit ("Install" above).
