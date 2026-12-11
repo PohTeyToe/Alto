@@ -18,8 +18,10 @@ localStorage.setItem("runs", String(runs + 1));
 </script>`;
 
 const PROBE = `<!doctype html><html><head><meta charset="utf-8"><title>Leaf</title></head><body>${COUNT}
-<button id="ask">Ask</button><pre id="out"></pre>
+<button id="ask">Ask</button><pre id="out"></pre><output id="ancestors"></output>
 <script>
+// What the browser shows the app of the pages around it, whatever appOS does.
+document.getElementById("ancestors").textContent = location.ancestorOrigins ? JSON.stringify([...location.ancestorOrigins]) : "none";
 document.getElementById("ask").onclick = () => {
   const out = document.getElementById("out");
   out.textContent = "";
@@ -30,7 +32,7 @@ document.getElementById("ask").onclick = () => {
     else if (d.error) out.textContent = d.error.code + ": " + d.error.message;
   };
   ch.port1.start();
-  window.parent.postMessage({ type: "appos:ai" }, location.ancestorOrigins[0], [ch.port2]);
+  window.parent.postMessage({ type: "appos:ai" }, "*", [ch.port2]);
   ch.port1.postMessage({ op: "stream", model: "probe-model", options: { prompt: [{ role: "user", content: [{ type: "text", text: "ping" }] }] } });
 };
 </script></body></html>`;

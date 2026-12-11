@@ -122,12 +122,14 @@ describe("the sandbox agent", () => {
     const globals = {
       window: {
         parent,
+        // The shell's quick open: the top page, the referrer.
+        top: parent,
         addEventListener: (type: string, fn: (e: unknown) => void) => listeners.set(type, [...(listeners.get(type) ?? []), fn]),
         removeEventListener() {},
         dispatchEvent: () => true,
       },
-      document: { documentElement: root, addEventListener() {} },
-      location: { ancestorOrigins: [SHELL], pathname: "/", search: "", hash: "" },
+      document: { documentElement: root, addEventListener() {}, referrer: `${SHELL}/` },
+      location: { pathname: "/", search: "", hash: "" },
       history: { pushState() {}, replaceState() {} },
       sessionStorage: { getItem: () => null, setItem() {} },
       matchMedia: fakeMedia(true).matchMedia,

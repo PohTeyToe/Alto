@@ -14,7 +14,6 @@ function fakePage(start = "/") {
   const parent = { postMessage: (data: { type?: string; path?: string }) => posted.push(data) };
   const pops: unknown[] = [];
   const location = {
-    ancestorOrigins: [SHELL],
     origin: APP,
     href: "",
     pathname: "",
@@ -30,6 +29,8 @@ function fakePage(start = "/") {
   const pushes: string[] = [];
   const window = {
     parent,
+    // A frame the boot page named (boot.ts markFrame): this origin's token, and the parent it checked.
+    name: `appos-frame:t ${SHELL}`,
     addEventListener: (type: string, fn: (e: unknown) => void) => listeners.set(type, [...(listeners.get(type) ?? []), fn]),
     removeEventListener: () => {},
     dispatchEvent: (e: { type: string }) => {
@@ -52,7 +53,7 @@ function fakePage(start = "/") {
     document: { documentElement: { dataset: {}, style: {}, classList: { toggle() {} } } },
     location,
     history,
-    sessionStorage: { getItem: () => null, setItem() {} },
+    sessionStorage: { getItem: () => "t", setItem() {} },
     matchMedia: () => ({ matches: false }),
     CustomEvent: class {
       constructor(readonly type: string) {}
@@ -164,7 +165,7 @@ describe("appos:navigate in the sandbox agent", () => {
 
   it("app pages under an embedder take it too", () => {
     const page = fakePage("/");
-    page.location.ancestorOrigins = ["https://site.example"];
+    page.globals.window.name = "appos-frame:t https://site.example";
     const script = agentScript([SHELL]).slice("<script>".length, -"</script>".length);
     const names = Object.keys(page.globals);
     new Function(...names, script)(...names.map((n) => page.globals[n as keyof typeof page.globals]));

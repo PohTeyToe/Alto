@@ -136,30 +136,25 @@ describe("origin labels", () => {
     expect(isAppLabel("A".repeat(52))).toBe(false);
   });
 
-  it("gives an app inside other pages a label of its own for that exact chain (frame-policy.ts)", async () => {
+  it("gives an app inside another page a label of its own for that parent, folding in the chain step by step", async () => {
     const appos = "https://app-os.assistant-ui.workers.dev";
-    const A = `https://${await labelForId("did:web:a.example")}.apps.auiusercontent.com`;
-    const C = `https://${await labelForId("did:web:c.example")}.apps.auiusercontent.com`;
+    const at = (label: string) => `https://${label}.apps.auiusercontent.com`;
+    const A = at(await labelForId("did:web:a.example"));
+    const C = at(await labelForId("did:web:c.example"));
     expect(await labelIn(WEB)).toBe(WEB_LABEL);
     expect(await labelIn("https://site.example/app.wbn")).toBe(await labelForUrl("https://site.example/app.wbn"));
-    const inA = await labelIn(WEB, [A, appos]);
-    // A DNS label (63 at most) at any depth, never another app's own label, and one per id, chain and order.
+    const inA = await labelIn(WEB, A);
+    // A DNS label (63 at most), never another app's own label, and one per id and parent.
     expect(inA).toMatch(/^[a-z2-7]{52}$/);
     expect(isAppLabel(inA)).toBe(true);
-    const deep = await labelIn(WEB, Array.from({ length: 40 }, (_, i) => `https://${"x".repeat(52)}${i}.apps.auiusercontent.com`));
+    for (const other of [WEB_LABEL, await labelIn(WEB, C), await labelIn(WEB, appos), await labelIn("did:web:simonfarshid.com", A)]) {
+      expect(other).not.toBe(inA);
+    }
+    // Deeper: B's own nested origin is the parent of the next, so the same app under A-in-appOS and A-in-C differs.
+    const deep = await labelIn("did:web:simonfarshid.com", at(inA));
+    expect(deep).not.toBe(await labelIn("did:web:simonfarshid.com", at(await labelIn(WEB, C))));
     expect(deep).toMatch(/^[a-z2-7]{52}$/);
-    const others = [
-      WEB_LABEL,
-      await labelIn(WEB, [C, appos]),
-      await labelIn(WEB, [appos, A]),
-      await labelIn(WEB, [A]),
-      await labelIn(WEB, [A, appos, appos]),
-      await labelIn("did:web:simonfarshid.com", [A, appos]),
-      // The chain's items can't run together: JSON keeps them apart.
-      await labelIn(WEB, [`${A}","${appos}`]),
-    ];
-    for (const other of others) expect(other).not.toBe(inA);
-    await expect(labelIn("todo.example.com", [A])).rejects.toThrow();
+    await expect(labelIn("todo.example.com", A)).rejects.toThrow();
   });
 
   it("only per-app hosts have a label", () => {

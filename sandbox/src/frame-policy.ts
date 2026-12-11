@@ -12,87 +12,44 @@
 // site, so a website only ever sees its own copy of the app. Inside appOS,
 // that alone isn't enough: appOS → app A → app B would run B on the
 // person's real copy of B (appOS's storage) with A as its shell. So an app
-// runs on its own origin (labelForId) only right under appOS, or in a site
-// that is itself the top. Anywhere deeper (appOS → A → B, a site in a site,
-// appOS → A → a site → B, any depth) it runs on an origin of its own for
-// that exact chain of pages (labelIn in src/lib/swbn/identity.ts, of the
-// app's id and `nested`): its own storage, which starts empty, like a
-// website's embed. The boot page and the service worker check that this
-// origin's label is the one for the app's id and these ancestors; the
+// runs on its own origin (labelForId) only when its parent is the top page:
+// appOS, or a site. Under any parent that is itself framed (an app's page, a
+// site inside appOS or inside another site), it runs on an origin of its own
+// for that parent, labelIn(id, parent's origin) (src/lib/swbn/identity.ts),
+// with its own storage, which starts empty, like a website's embed. A parent
+// that is a nested app has such a label itself, so the chain is folded in,
+// one step at a time.
+//
+// The boot page learns its parent from the parent's own first message
+// (event.origin, which the browser sets) and whether it is the top from
+// window.parent === window.top; it never reads the ancestors' list. The
 // threat model is in frame-policy.md.
-//
-// An embed must show its whole ancestor chain (location.ancestorOrigins).
-// Browsers without it only get apps from shells.
-//
-// Self-contained (no imports, no outer names): the injected agent
-// (inject.ts) runs a stringified copy inside every app document.
 
 export type FrameParent =
-  /** `nested`: the app runs on the origin of this chain, nearest first (labelIn), not its own. */
-  | { origin: string; trusted: boolean; nested?: string[] }
-  /** `appAncestor`: an app or appOS is around the frame; the app's page stops (inject.ts). */
-  | { refused: string; origin?: string; appAncestor?: boolean };
+  /** `nested`: the app runs on labelIn(its id, origin), not its own origin. */
+  | { origin: string; trusted: boolean; nested?: boolean }
+  | { refused: string; origin: string };
 
-export function frameParent(
-  chain: string[] | undefined,
-  referrer: string | undefined,
-  shells: string[],
-  appSuffixes: string[],
-): FrameParent {
-  const host = (origin: string) => {
-    try {
-      return new URL(origin).hostname.toLowerCase();
-    } catch {
-      return "";
-    }
-  };
-  const isApp = (origin: string) => appSuffixes.some((s) => host(origin).endsWith(`.${s}`));
-  const isEmbedder = (origin: string) => {
-    if (isApp(origin) || shells.includes(origin)) return false;
-    try {
-      const u = new URL(origin);
-      if (u.origin !== origin) return false;
-      if (u.protocol === "https:") return true;
-      return u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1");
-    } catch {
-      return false;
-    }
-  };
-  /** An app's origin as the browser writes it: scheme, host and port, nothing else. */
-  const isAppOrigin = (origin: string) => {
-    try {
-      return isApp(origin) && new URL(origin).origin === origin;
-    } catch {
-      return false;
-    }
-  };
-  let refOrigin: string | undefined;
+export function frameParent(origin: string, parentIsTop: boolean, shells: string[], appSuffixes: string[]): FrameParent {
+  let url: URL | undefined;
   try {
-    refOrigin = referrer ? new URL(referrer).origin : undefined;
+    url = new URL(origin);
   } catch {
-    refOrigin = undefined;
+    url = undefined;
   }
-  const origin = chain && chain.length ? chain[0] : refOrigin;
-  if (!origin) return { refused: "This frame's parent is unknown." };
-  const seen = chain && chain.length ? chain : [origin];
-  const appAncestor = seen.some(isApp);
+  // An origin as the browser writes it: scheme, host and port, nothing else ("null" for an opaque one isn't).
+  if (!url || url.origin !== origin) return { refused: "This frame's parent has no origin appOS can name.", origin };
+  const host = url.hostname.toLowerCase();
+  const isApp = appSuffixes.some((s) => host.endsWith(`.${s}`));
   if (shells.includes(origin)) {
-    // appOS inside an app would hand the app appOS's powers over the person's real copies.
-    if (appAncestor) return { refused: "appOS can't run apps inside another app's page.", origin, appAncestor };
-    return { origin, trusted: true };
+    // appOS inside another page would hand that page appOS's powers over the person's real copies.
+    return parentIsTop ? { origin, trusted: true } : { refused: "appOS runs apps only as the top page.", origin };
   }
-  if (!chain || !chain.length) {
-    return { refused: "This browser doesn't show a frame's ancestors (location.ancestorOrigins), so it can't run embedded appOS apps yet.", origin, appAncestor };
-  }
-  if (!chain.every((o) => isEmbedder(o) || isAppOrigin(o) || shells.includes(o))) {
-    return {
-      refused: `${origin} can't embed appOS apps here: every page around the app must be appOS, an appOS app, or an https site (or http on localhost or 127.0.0.1).`,
-      origin,
-      appAncestor: appAncestor || chain.some((o) => shells.includes(o)),
-    };
+  const site = url.protocol === "https:" || (url.protocol === "http:" && (host === "localhost" || host === "127.0.0.1"));
+  if (!isApp && !site) {
+    return { refused: `${origin} can't embed appOS apps: the page around the app must be appOS, an appOS app, or an https site (or http on localhost or 127.0.0.1).`, origin };
   }
   // A site that is the top page: the app's own origin, as any website embed has it. (An app's page is never the top.)
-  if (chain.length === 1) return isEmbedder(origin) ? { origin, trusted: false } : { refused: "An app's page can't embed apps as the top page.", origin, appAncestor: true };
-  // Anything deeper: an origin of its own for this chain.
-  return { origin, trusted: false, nested: [...chain] };
+  if (parentIsTop) return isApp ? { refused: "An app's page can't embed apps as the top page.", origin } : { origin, trusted: false };
+  return { origin, trusted: false, nested: true };
 }

@@ -13,9 +13,11 @@ function fakePage() {
   const listeners = new Map<string, ((e: unknown) => void)[]>();
   const posted: Record<string, unknown>[] = [];
   const parent = { postMessage: (data: Record<string, unknown>, target: string) => posted.push({ ...data, target }) };
-  const location = { ancestorOrigins: [SHELL], origin: APP, href: `${APP}/`, pathname: "/", search: "", hash: "" };
+  const location = { origin: APP, href: `${APP}/`, pathname: "/", search: "", hash: "" };
   const window = {
     parent,
+    // A frame the boot page named (boot.ts markFrame): this origin's token, and the parent it checked.
+    name: `appos-frame:t ${SHELL}`,
     addEventListener: (type: string, fn: (e: unknown) => void) => listeners.set(type, [...(listeners.get(type) ?? []), fn]),
     removeEventListener: () => {},
     dispatchEvent: () => true,
@@ -25,7 +27,7 @@ function fakePage() {
     document: { documentElement: { dataset: {}, style: {}, classList: { toggle() {} } } },
     location,
     history: { pushState() {}, replaceState() {} },
-    sessionStorage: { getItem: () => null, setItem() {} },
+    sessionStorage: { getItem: () => "t", setItem() {} },
     matchMedia: () => ({ matches: false }),
     CustomEvent: class {
       constructor(readonly type: string) {}

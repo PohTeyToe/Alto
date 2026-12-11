@@ -264,8 +264,7 @@ A report carries what failed, never what people wrote. Without
 ## Who may embed
 
 Any https site, or http on `localhost` or `127.0.0.1` while you build, in
-browsers that expose `location.ancestorOrigins` (Chromium and WebKit do;
-"Limits of this choice" below has the rest). There is no list to join. The sandbox
+any browser. There is no list to join. The sandbox
 knows two kinds of parent
 (`sandbox/src/frame-policy.ts`):
 
@@ -281,8 +280,8 @@ knows two kinds of parent
 **Apps hosting apps.** An appOS app may use `<AppOSApp>` in its own page,
 at any depth. When the host page is itself framed (an app's page in appOS,
 or a site inside another site), the app runs on an origin of its own for
-that exact chain of pages, not its usual one: its storage starts empty and
-belongs to that chain only, and the person's own copy of the app is never
+that page, not its usual one: its storage starts empty and belongs to that
+page only, and the person's own copy of the app is never
 touched. The page's `permissions`, `services` and `onPermissionRequest`
 answer none of its asks then: its AI calls and permission asks go up as the
 host page's own, to appOS (or the site on top), which asks the person and
@@ -315,16 +314,16 @@ appOS → app A → app B, or appOS → app A → some site → app B. B would t
 run on appOS's partition, with the user's real data, and A's side as its
 shell. So:
 
-- an embed is accepted only when the whole ancestor chain is visible
-  (`location.ancestorOrigins`) and every ancestor is an embedder, with no
-  appOS shell and no app origin among them;
+- the sandbox's boot page learns its parent from the parent's first message
+  (`event.origin`) and whether that parent is the top page; an app runs on
+  its own origin only under a top page, and on an origin made for its parent
+  under any other, so B inside A never touches appOS's B;
 - every app page, even one served straight from the service worker, stops
-  before its own scripts run when an app origin is among its ancestors.
+  before its own scripts run unless it is in the frame its boot page named
+  (or one appOS, as the top page, opened directly).
 
 Limits of this choice:
 
-- Browsers without `location.ancestorOrigins` (Firefox today) only show
-  apps inside appOS shells. Embeds there get a clear error, not the app.
 - An embedder on the same site as an appOS shell shares its partition. The
   tailnet dev setup (`mac-mini.taile68139.ts.net:10031` and `:10090`),
   `localhost` ports and `127.0.0.1` ports are one site each, so dev embeds

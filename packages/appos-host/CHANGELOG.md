@@ -5,10 +5,13 @@
 ### Apps can host apps (AUI-844)
 
 `<AppOSApp>` and `embedApp` work in an appOS app's own page, at any depth. When the host page is itself framed, the
-app runs on an origin of its own for that chain of pages, with its own storage, and its AI calls and
+app runs on an origin of its own for that page (a hash of the app's id and the page's origin, so a deeper chain is
+folded in one step at a time and spelled out nowhere), with its own storage, and its AI calls and
 permission asks go up as the host page's own, to appOS or the site on top; the page's `permissions`, `services` and
 `onPermissionRequest` answer none of them. The sandbox enforces both (sandbox/src/frame-policy.md). A site embedded in
-another site is framed too, so its apps move to an origin of their own, with fresh storage.
+another site is framed too, so its apps move to an origin of their own, with fresh storage. The sandbox now learns
+the page around an app from that page's messages, not from `location.ancestorOrigins`, so embeds work in Firefox too,
+and the app's frame has `referrerpolicy="no-referrer"`.
 
 ## 0.0.7
 

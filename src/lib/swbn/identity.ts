@@ -126,16 +126,17 @@ export async function labelForUrl(base: string): Promise<string> {
 }
 
 /**
- * The origin label of an app framed inside other pages (sandbox/src/frame-policy.ts, "nested"): `id` is its DID or,
- * unsigned, its URL; `chain` is every origin around its frame, nearest first, as location.ancestorOrigins lists them.
- * Without a chain, its own label (labelForId, or labelForUrl). With one, the same hash of [id, ...chain] as JSON, which
- * starts with "[" where a DID starts with "did:" and a URL with "http", so it never equals another app's label: each
- * chain gets its own origin, so its own storage, cookies and service worker, whatever its depth, in 52 characters.
+ * The origin label of an app framed inside another page (sandbox/src/frame-policy.ts, "nested"): `id` is its DID or,
+ * unsigned, its URL; `parent` is the origin of the page right around its frame. Without one, its own label
+ * (labelForId, or labelForUrl). With one, the same hash of [id, parent] as JSON, which starts with "[" where a DID
+ * starts with "did:" and a URL with "http", so it never equals another app's own label. A parent that is itself a
+ * nested app has such a label in its origin, so the whole chain is folded in, one step at a time, without being
+ * spelled out anywhere: 52 characters at any depth.
  */
-export async function labelIn(id: string, chain: readonly string[] = []): Promise<string> {
+export async function labelIn(id: string, parent?: string): Promise<string> {
   const own = await (id.startsWith("did:") ? labelForId(id) : labelForUrl(id));
-  if (!chain.length) return own;
-  return base32(await sha256(new TextEncoder().encode(JSON.stringify([id, ...chain])))).slice(0, LABEL_CHARS);
+  if (parent === undefined) return own;
+  return base32(await sha256(new TextEncoder().encode(JSON.stringify([id, parent])))).slice(0, LABEL_CHARS);
 }
 
 /**

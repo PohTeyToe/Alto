@@ -2,7 +2,8 @@ import { bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelIn, l
 import { isSigned, isWebBundle, parseSignedBundle } from "../../src/lib/swbn/integrity";
 import { normalizeAppUrl } from "../../src/lib/remote";
 import { originLabel } from "./config";
-import { parentFrame } from "./parent";
+import { ALLOWED_PARENTS, APP_HOST_SUFFIXES } from "./config";
+import { frameParent, type FrameParent } from "./frame-policy";
 import { appPath } from "./app-path";
 import {
   clearBundle,
@@ -28,7 +29,8 @@ import { bundleKey, hex, KeptSource, RangeBundle, rangeManifest, readHead, sha25
 import { bundleUrl, cacheStorageBytes, WorkerSource } from "./range";
 
 // Protocol with the appOS parent:
-//   boot   -> parent  appos:ready
+//   boot   -> parent  appos:ready   to any page around it: it says nothing else. The parent's first message
+//                     names the parent (its event.origin), and frame-policy.ts decides what it may do.
 //   parent -> boot    appos:open { hash, path?, ack? }  (or appos:load { bundle })
 //   boot   -> parent  appos:need-bundle           if the stored hash differs
 //   parent -> boot    appos:load { bundle, hash, path?, takeover?, ack? }
@@ -158,22 +160,22 @@ async function navigate(origin: string, loaded: Loaded, path: string | undefined
     : undefined;
   reply(origin, { type: "appos:loaded", ...loaded });
   await taken;
-  markFrame();
+  markFrame(origin);
   location.replace(path ?? loaded.primaryPath);
 }
 
 /**
- * Names this frame with this origin's frame token (FRAME_TOKEN in inject.ts), so the app's pages run in it where the
- * browser shows no ancestors (Firefox): the token is proof this page, which checked the parent, put them here. A
- * frame another page makes has a name that page chose, and the token stays in this origin's sessionStorage.
+ * Names this frame with this origin's frame token and its parent's origin (inject.ts reads both), so the app's pages
+ * run only in a frame this page, which checked the parent, put them in. A frame another page makes has a name that
+ * page chose, and the token stays in this origin's sessionStorage, which no other origin reads.
  */
-function markFrame() {
+function markFrame(parentOrigin: string) {
   try {
     let token = sessionStorage.getItem("appos:frame-token");
     if (!token) sessionStorage.setItem("appos:frame-token", (token = crypto.randomUUID()));
-    window.name = `appos-frame:${token}`;
+    window.name = `appos-frame:${token} ${parentOrigin}`;
   } catch {
-    // Storage blocked: without ancestors, the app's pages then stop.
+    // Storage blocked: the app's pages then stop.
   }
 }
 
@@ -183,7 +185,7 @@ async function urlBundleAllowed(url: unknown, parent: string): Promise<string> {
   if (!id || id !== url) throw new Error("An unsigned bundle needs an https URL (or http on localhost or 127.0.0.1), with no query.");
   const from = new URL(id).origin;
   if (from !== parent) throw new Error(`An unsigned bundle must come from the embedding site's own origin (${parent}), not ${from}.`);
-  if ((await labelFor(id).catch(() => undefined)) !== (await labelForUrl(id))) throw new Error(`${location.host} is not the origin of ${id}${nested ? ` inside ${nested[0]}` : ""}.`);
+  if ((await labelFor(id).catch(() => undefined)) !== (await labelForUrl(id))) throw new Error(`${location.host} is not the origin of ${id}${nested ? ` inside ${nested}` : ""}.`);
   return id;
 }
 
@@ -251,10 +253,13 @@ async function eraseAppData() {
   }
 }
 
-/** Who may drive this page: an appOS shell, or an embedding site or app (frame-policy.ts). */
-const parent = parentFrame();
-/** The pages around this frame, nearest first, when the app runs on an origin of its own for them (frame-policy.ts). */
-const nested = parent && "trusted" in parent ? parent.nested : undefined;
+/**
+ * Who drives this page: an appOS shell, or an embedding site or app (frame-policy.ts), named by its first message.
+ * It stays that one: a later message from another origin is ignored.
+ */
+let parent: FrameParent | undefined;
+/** The parent's origin, when the app runs on an origin of its own for that parent (labelIn, frame-policy.ts). */
+let nested: string | undefined;
 
 /**
  * The label a bundle signed as `id` (or an unsigned one's URL) is checked against here. On an app's own origin, this
@@ -265,7 +270,7 @@ const nested = parent && "trusted" in parent ? parent.nested : undefined;
 async function labelFor(id: string): Promise<string | undefined> {
   if (!nested) return label;
   if (!label || label !== (await labelIn(id, nested).catch(() => ""))) {
-    throw new Error(`${id} doesn't run on this origin inside ${nested[0]}: an app inside another page gets an origin of its own for that page.`);
+    throw new Error(`${id} doesn't run on this origin inside ${nested}: an app inside another page gets an origin of its own for that page.`);
   }
   return labelIn(id);
 }
@@ -361,7 +366,18 @@ const EMBED_MESSAGES = new Set(["appos:open", "appos:load", "appos:load-url", "a
 
 window.addEventListener("message", async (event) => {
   if (event.source !== window.parent) return;
-  if (!parent || !("trusted" in parent) || event.origin !== parent.origin) return;
+  if (!parent) {
+    // The browser sets event.origin: the parent's own. Whether it is the top page is all this page learns above it.
+    parent = frameParent(event.origin, window.parent === window.top, ALLOWED_PARENTS, APP_HOST_SUFFIXES);
+    if (!("trusted" in parent)) {
+      say(parent.refused);
+      // Tell the page why, so it can show it (@assistant-ui/appos-host does).
+      reply(event.origin, { type: "appos:error", message: parent.refused, code: "refused-parent" });
+      return;
+    }
+    if (parent.nested) nested = parent.origin;
+  }
+  if (!("trusted" in parent) || event.origin !== parent.origin) return;
   if (!parent.trusted && !EMBED_MESSAGES.has((event.data as { type?: string } | null)?.type ?? "")) return;
   if ((event.data as { type?: unknown } | null)?.type === "appos:loaded:reply") {
     loadedTaken?.();
@@ -570,18 +586,12 @@ window.addEventListener("message", async (event) => {
   }
 });
 
-if (!parent) {
+if (window.parent === window) {
   say("This sandbox only runs apps opened from appOS or embedded in a site.");
-} else if (!("trusted" in parent)) {
-  say(parent.refused);
-  // Tell the page why, so it can show it (@assistant-ui/appos-host does).
-  if (parent.origin) window.parent.postMessage({ type: "appos:error", message: parent.refused, code: "refused-parent" }, parent.origin);
 } else if (!label) {
   say("This origin does not belong to an app.");
-  window.parent.postMessage(
-    { type: "appos:error", message: `${location.host} is not a per-app origin, so it cannot run apps.` },
-    parent.origin,
-  );
+  window.parent.postMessage({ type: "appos:error", message: `${location.host} is not a per-app origin, so it cannot run apps.` }, "*");
 } else {
-  window.parent.postMessage({ type: "appos:ready" }, parent.origin);
+  // Nothing in it but that this page is ready, so it may go to whatever page frames it.
+  window.parent.postMessage({ type: "appos:ready" }, "*");
 }
