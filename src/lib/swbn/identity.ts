@@ -163,7 +163,9 @@ export function bundleUrlId(raw: unknown): string | undefined {
   } catch {
     return undefined;
   }
-  const local = u.hostname === "localhost" || u.hostname === "127.0.0.1" || u.hostname === "[::1]";
+  // A *.localhost name is loopback too (RFC 6761; every engine resolves it there): an app's own origin in a local
+  // sandbox, where an app that hosts apps serves their bundles.
+  const local = u.hostname === "localhost" || u.hostname.endsWith(".localhost") || u.hostname === "127.0.0.1" || u.hostname === "[::1]";
   if (u.protocol !== "https:" && !(u.protocol === "http:" && local)) return undefined;
   if (u.username || u.password) return undefined;
   return `${u.origin}${u.pathname}`;

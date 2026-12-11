@@ -41,7 +41,7 @@ export async function POST(request: Request) {
   identity is its DID; its keys decide what runs on its origin, wherever the
   bundle is served from.
 - **An unsigned `.wbn`** (`appos pack`, or `pack()` below) at a URL on your
-  own site, https (or http on localhost or 127.0.0.1). Its identity is that URL (without
+  own site, https (or http on localhost, *.localhost or 127.0.0.1). Its identity is that URL (without
   query or fragment): the origin is `{hash of the URL}.apps.auiusercontent.com`,
   as appOS does for apps opened from a URL. Trust is your HTTPS: **whoever
   controls that URL controls the app**, and the sandbox only accepts the
@@ -96,7 +96,7 @@ or `sandbox` reloads the app):
 | `permissions` | `{ ai?: "granted" \| "denied" \| "prompt" }` |
 | `spendLimit` | the app's AI spend limit, US dollars per UTC day; default `5`, `null` for none; see [Spend limit](#spend-limit) |
 | `colorScheme` | `"light" \| "dark" \| "system"` (default); see [Light and dark](#light-and-dark) |
-| `sandbox` | origin template with `{key}`; default `https://{key}.apps.auiusercontent.com` |
+| `sandbox` | origin template with `{key}`; default `https://{key}.apps.auiusercontent.com`, or in an appOS app's own page the sandbox it runs in |
 | `onPermissionRequest` | `({ capability, app }) => boolean \| Promise<boolean>`; replaces the built-in dialog |
 | `onVerified`, `onLoad`, `onError`, `onLog` | progress, the app's console |
 | `forwardErrors` | a URL the app's error reports go to; see [Error reports](#error-reports) |

@@ -78,7 +78,7 @@ export class EmbedError extends Error {
 export interface EmbedOptions {
   /**
    * The bundle: a signed .swbn (a URL or its bytes), or an unsigned .wbn at
-   * a URL on this page's own origin, https or http on localhost or 127.0.0.1.
+   * a URL on this page's own origin, https or http on localhost, *.localhost or 127.0.0.1.
    */
   src: string | URL | ArrayBuffer | Uint8Array;
   services?: Services;
@@ -102,7 +102,8 @@ export interface EmbedOptions {
   colorScheme?: ColorSchemePreference;
   /**
    * The sandbox origin template, with `{key}` for the app's label. Default
-   * DEFAULT_SANDBOX. The host's origin must be one of the sandbox's allowed
+   * DEFAULT_SANDBOX, or, in an app's own page, the sandbox that page runs in
+   * (ownSandbox). The host's origin must be one of the sandbox's allowed
    * parents (sandbox/src/config.ts).
    */
   sandbox?: string;
@@ -136,6 +137,15 @@ export interface Embed {
   update(options: LiveOptions): void;
   /** Stops listening, aborts open calls and blanks the frame. */
   destroy(): void;
+}
+
+/**
+ * In an app's own page (an origin `<52-character label>.<sandbox host>`), the sandbox it runs in, as a template: its
+ * apps run beside it, in a local or test sandbox too, not in the hosted one.
+ */
+export function ownSandbox(at: Pick<Location, "protocol" | "hostname" | "port"> = location): string | undefined {
+  const m = /^[a-z2-7]{52}\.(.+)$/.exec(at.hostname);
+  return m ? `${at.protocol}//{key}.${m[1]}${at.port ? `:${at.port}` : ""}` : undefined;
 }
 
 /** The iframe's sandbox flags: the same as appOS's app frames. */
@@ -191,7 +201,7 @@ export async function loadBundle(src: EmbedOptions["src"], signal?: AbortSignal)
   if (!isSigned(view)) {
     if (!isWebBundle(view)) throw new EmbedError("not-a-bundle", "Not an app bundle (.wbn or .swbn).");
     const id = url ? bundleUrlId(url) : undefined;
-    if (!url || !id) throw new EmbedError("unsigned", "An unsigned bundle (.wbn) needs an https URL (or http on localhost or 127.0.0.1).");
+    if (!url || !id) throw new EmbedError("unsigned", "An unsigned bundle (.wbn) needs an https URL (or http on localhost, *.localhost or 127.0.0.1).");
     if (new URL(id).origin !== location.origin) {
       throw new EmbedError("unsigned", `An unsigned bundle must come from this site (${location.origin}). Sign it (appos sign) to embed it from ${new URL(id).origin}.`);
     }
@@ -313,7 +323,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     if (destroyed) return;
     // Inside other pages, the app's asks go up as this page's own (askUp), and the app gets an origin for the chain.
     const nested = window.parent !== window;
-    const origin = sandboxOrigin(options.sandbox ?? DEFAULT_SANDBOX, nested ? await labelIn(bundle.id, location.origin) : bundle.key);
+    const origin = sandboxOrigin(options.sandbox ?? ownSandbox() ?? DEFAULT_SANDBOX, nested ? await labelIn(bundle.id, location.origin) : bundle.key);
     if (destroyed) return;
     const app: EmbeddedApp = { id: bundle.id, signed: bundle.signed, name: bundle.name, icon: bundle.icon, origin };
     // Not a limit (missing, NaN, over MAX_LIMIT): the default, never none.

@@ -1,7 +1,7 @@
 // Salted origins (AUI-844 step 6): the label, the boot page's fragment, and the digest both sides of a move compare.
 import { describe, expect, it } from "vitest";
 import { FRAGMENT_MAX, readFragment, writeFragment } from "../../src/lib/fragment";
-import { labelForId, labelIn, labelSalted } from "../../src/lib/swbn/identity";
+import { bundleUrlId, labelForId, labelIn, labelSalted } from "../../src/lib/swbn/identity";
 import { canonical } from "../../sandbox/src/move";
 
 const SALT = "A".repeat(43);
@@ -17,6 +17,16 @@ describe("labelSalted", () => {
       expect(other).not.toBe(salted);
     }
     await expect(labelSalted("todo.example.com", SALT)).rejects.toThrow();
+  });
+});
+
+describe("bundleUrlId", () => {
+  it("takes https, and http on loopback names only: an app's own origin in a local sandbox is one", () => {
+    expect(bundleUrlId("http://abc.localhost:10132/apps/hello.wbn?x=1#y")).toBe("http://abc.localhost:10132/apps/hello.wbn");
+    expect(bundleUrlId("https://example.com/a.wbn")).toBe("https://example.com/a.wbn");
+    for (const bad of ["http://example.com/a.wbn", "http://localhost.example.com/a.wbn", "http://notlocalhost/a.wbn", "https://u:p@example.com/a.wbn"]) {
+      expect(bundleUrlId(bad)).toBeUndefined();
+    }
   });
 });
 
@@ -58,5 +68,16 @@ describe("the move's digest", () => {
     ]) {
       expect(await canonical(changed)).not.toBe(same);
     }
+  });
+});
+
+describe("ownSandbox", () => {
+  it("is the sandbox an app's own page runs in, and nothing for a site", async () => {
+    const { ownSandbox } = await import("../../packages/appos-host/src/embed");
+    const L = "a".repeat(52);
+    expect(ownSandbox({ protocol: "https:", hostname: `${L}.apps.auiusercontent.com`, port: "" })).toBe("https://{key}.apps.auiusercontent.com");
+    expect(ownSandbox({ protocol: "http:", hostname: `${L}.localhost`, port: "10132" })).toBe("http://{key}.localhost:10132");
+    expect(ownSandbox({ protocol: "https:", hostname: "example.com", port: "" })).toBeUndefined();
+    expect(ownSandbox({ protocol: "https:", hostname: `${L.slice(1)}.example.com`, port: "" })).toBeUndefined();
   });
 });

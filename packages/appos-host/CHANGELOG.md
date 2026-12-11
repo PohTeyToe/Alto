@@ -1,5 +1,13 @@
 # @assistant-ui/appos-host
 
+## 0.0.9
+
+### An app's apps run in its own sandbox, a local one too (AUI-844)
+
+In an appOS app's own page, `<AppOSApp>` and `embedApp` default to the sandbox that page runs in, so an app hosting
+apps in a local or test sandbox keeps them there rather than in the hosted one. An unsigned bundle may come over http
+from a `*.localhost` name as well as `localhost` and `127.0.0.1`: in a local sandbox, that is an app's own origin.
+
 ## 0.0.8
 
 ### Apps can host apps (AUI-844)

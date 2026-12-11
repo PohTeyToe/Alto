@@ -200,7 +200,7 @@ function markFrame(parentOrigin: string) {
 /** An unsigned bundle at `url` may run here for `parent`: its own origin, and this origin's label. */
 async function urlBundleAllowed(url: unknown, parent: string): Promise<string> {
   const id = bundleUrlId(url);
-  if (!id || id !== url) throw new Error("An unsigned bundle needs an https URL (or http on localhost or 127.0.0.1), with no query.");
+  if (!id || id !== url) throw new Error("An unsigned bundle needs an https URL (or http on localhost, *.localhost or 127.0.0.1), with no query.");
   const from = new URL(id).origin;
   if (from !== parent) throw new Error(`An unsigned bundle must come from the embedding site's own origin (${parent}), not ${from}.`);
   if ((await labelFor(id).catch(() => undefined)) !== (await labelForUrl(id))) throw new Error(`${location.host} is not the origin of ${id}${nested ? ` inside ${nested}` : ""}.`);
