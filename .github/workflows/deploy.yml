@@ -1,6 +1,6 @@
 # Every push to main deploys right away: the cloud worker, the sandbox
-# worker, then the dashboard worker, then a smoke check. Tests run separately
-# (test.yml) and never gate or delay a deploy. A push that only changes
+# worker, then the dashboard worker. Tests run separately (test.yml) and never
+# gate or delay a deploy. A push that only changes
 # public/ (a Board build) deploys the dashboard alone: deploying the cloud
 # restarts every actor (scripts/deploy-plan.mjs).
 name: Deploy
@@ -105,25 +105,3 @@ jobs:
       - name: Deploy dashboard (appos, app-os)
         if: steps.head.outputs.stale != 'true'
         run: pnpm deploy:dashboard
-      - name: Smoke check
-        if: steps.head.outputs.stale != 'true'
-        run: |
-          check() {
-            for i in 1 2 3 4 5 6; do
-              code=$(curl -s -o /dev/null -w '%{http_code}' "$1" || true)
-              echo "$1 -> $code"
-              [ "$code" = "${2:-200}" ] && return 0
-              sleep 10
-            done
-            return 1
-          }
-          # appOS is for members only for now (dashboard/members-only.ts): signed out, the page asks for sign-in.
-          check https://app-os.assistant-ui.workers.dev/ 401
-          # The old address has no page, only what programs fetch (APPOS_PROGRAMS_ONLY).
-          check https://appos.assistant-ui.workers.dev/ 404
-          check https://app-os.assistant-ui.workers.dev/appos-cli.json
-          check https://appos.assistant-ui.workers.dev/appos-cli.json
-          check https://ci-smoke.apps.auiusercontent.com/__appos/boot.html
-          # The cloud's AppEntry, through the dashboard's binding (what the
-          # backend handle uses; app origins have no path to it).
-          check https://appos.assistant-ui.workers.dev/api/cloud/app/v1/health

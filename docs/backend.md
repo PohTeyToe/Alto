@@ -1281,8 +1281,7 @@ pnpm test:cloud          # the cloud suites, local
 - `pnpm test:cloud` runs side by side from several worktrees: each run
   takes free ports and its own wrangler dev registry, and
   `APPOS_TEST_PORT_BASE` pins the ports (README, "Cloud backends").
-- CI deploys the cloud, then the sandbox, then the dashboard. The smoke
-  check includes `https://appos.assistant-ui.workers.dev/api/cloud/app/v1/health`.
+- CI deploys the cloud, then the sandbox, then the dashboard.
 - The CI token (Workers Scripts Edit, Workers Routes Edit) covers the cloud
   worker, its Durable Objects, the Worker Loader binding and secrets. No new
   scopes are needed.

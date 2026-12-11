@@ -1,3 +1,5 @@
+// Under a coding agent, outside CI, this exits: agents don't run the tests (scripts/no-agent-tests.mjs).
+import "./scripts/no-agent-tests.mjs";
 import { defineConfig } from "vitest/config";
 import { backendReactShim } from "./apps/static-app.vite.ts";
 import { GIT_CONFIG_ENV } from "./tests/git.ts";
