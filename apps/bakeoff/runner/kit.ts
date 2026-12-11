@@ -9,7 +9,8 @@ import { dirname, join } from "node:path";
 /** The kit's sources, keyed by their paths in the repository ("./docs/backend.md"). */
 const KIT_FILES = import.meta.glob(
   [
-    "./docs/*.md",
+    // The docs an agent making an app needs; the rest of docs/ is about running appOS itself.
+    "./docs/{backend,host-contract,appos-cli,nextjs,oauth}.md",
     "./apps/docs/content/01-spec/*.md",
     "./packages/appos-client/package.json",
     "./packages/appos-client/src/**/*",
