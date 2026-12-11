@@ -5,9 +5,10 @@
 Every push to `main` deploys production right away
 (`.github/workflows/deploy.yml`; also runs from the Actions tab). One deploy
 at a time, never cancelled halfway; a newer push replaces an older one still
-waiting, and a run whose commit is no longer the head of `main` skips.
-`pnpm cloud:deploy`, `pnpm sandbox:deploy`, then `pnpm deploy:dashboard`
-(which typechecks).
+waiting. `pnpm cloud:deploy`, `pnpm sandbox:deploy`, the CLI's package, then
+`pnpm deploy:dashboard` (which typechecks). A push where only `public/` changed
+since the last successful deploy skips the cloud and the sandbox (deploying
+the cloud restarts every actor); a manual run deploys everything.
 
 Tests do not run on push. Run them on demand with `gh workflow run test.yml`
 (`.github/workflows/test.yml`): `pnpm typecheck`, `pnpm test`, `pnpm test:e2e`

@@ -1,6 +1,4 @@
-# On demand only (Actions tab, or `gh workflow run test.yml`): typecheck,
-# unit tests, @assistant-ui/appos's build, the e2e suite and the cloud suite. Pushes to main only deploy
-# (deploy.yml); tests cost runner minutes, so they run when asked.
+# On demand only: `gh workflow run test.yml`. Pushes to main only deploy (deploy.yml).
 name: Test
 
 on:
@@ -9,10 +7,7 @@ on:
 permissions:
   contents: read
 
-# One run per ref at a time, and it finishes: a newer one waits, and of those
-# waiting only the newest stays (GitHub keeps one pending run per group).
-# Cancelling the running one let each builder's dispatch cancel the last
-# before its cloud suite ran.
+# Never cancel a running suite: each builder's dispatch would cancel the last.
 concurrency:
   group: test-${{ github.ref }}
   cancel-in-progress: false
@@ -24,26 +19,14 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # On Dec 7 unit tests took 3-6 minutes, the e2e suite 5-9 and the cloud suite 6-9. Installing the browsers' OS
-    # packages from Ubuntu's apt mirror took 4 to 25 minutes on five of twenty runs, and two of those hit this limit
-    # partway through the cloud suite. The image below carries those packages, so the job takes nothing from apt.
     timeout-minutes: 40
-    # Playwright's own image: Ubuntu 26.04 like ubuntu-latest, with Chromium and WebKit and their OS packages. Its tag
-    # matches @playwright/test in package.json: after a bump that brings new browsers, the browser suites fail with
-    # "Please update docker image as well", naming the image to move to. --user 1001 runs the steps as the runner's
-    # user; --ipc=host gives Chromium the shared memory Playwright's Docker docs ask for. The image has no Google
-    # Chrome, and user 1001 can't install it: the runner's own Chrome is mounted where Playwright's "chrome" channel
-    # looks, for the e2e suite's real-Chrome tests (tests/e2e/embed.spec.ts, and embed-color-scheme.spec.ts in the
-    # chrome-light and chrome-dark projects), which fail here without it.
+    # Playwright's image (browsers and their OS packages; its tag matches @playwright/test), as the runner's user.
+    # The runner's Chrome is mounted for the e2e suite's real-Chrome tests.
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-resolute@sha256:f76885029244e5a384243a930ff283cef67d90653978ee27a77dd4cff8882fb4
       options: --user 1001 --ipc=host
       volumes:
         - /opt/google/chrome:/opt/google/chrome:ro
-    # Steps run in bash, as on the runner; a container's default is sh.
-    defaults:
-      run:
-        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,35 +40,23 @@ jobs:
           cache: pnpm
       - id: install
         run: pnpm install --frozen-lockfile
-      # Each check below runs once the install worked, whatever failed before it, so one failure doesn't hide the
-      # others' results.
-      # Each published package exports the names Simon approved in its public-exports.json (scripts/check-exports.mjs).
+      # Every check runs after a good install, so one failure doesn't hide the rest.
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: node scripts/check-exports.mjs
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm typecheck
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test
-      # @assistant-ui/appos and @assistant-ui/appos-host as they would ship: their declarations, trimmed to what the
-      # exports reach, must check as a NodeNext consumer reads them (scripts/prune-types.mjs), or the build fails.
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm host:build
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm client:build
-      # The appOS CLI's own tests; its Board module's that start a board here need a Board checkout and are left out
-      # (packages/appos-cli/scripts/test.mjs).
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm -C packages/appos-cli typecheck
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm -C packages/appos-cli test
-      # Starts the dev dashboard (:10031), the sandbox preview (:10032) and a
-      # production build of the dashboard (:10091, PWA tests) itself; see
-      # playwright.config.ts. Retries absorb timing noise on shared runners.
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test:e2e --retries=2 --reporter=line
-      # The cloud: dashboard, sandbox and cloud workers under wrangler dev
-      # (Worker Loader and facets run locally) against a mock accounts
-      # issuer; see playwright.cloud.config.ts.
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test:cloud --retries=2 --reporter=line
       - if: failure()

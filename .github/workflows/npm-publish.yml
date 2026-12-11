@@ -1,17 +1,6 @@
-# Publishes appOS's two npm packages: packages/appos-client as
-# `@assistant-ui/appos` (the app side: SDK and build tools) and
-# packages/appos-host as `@assistant-ui/appos-host` (the host side). A push to
-# main that changes either package.json publishes, for each package, the
-# version in it when npm doesn't have that version yet. A manual run (Actions
-# tab) checks and packs only, unless dry_run is unticked.
-#
-# The pack job runs the install and the build checks; the publish job holds
-# the publishing identity (npm trusted publishing over OIDC, no npm token),
-# runs in the "npm Publish" environment (deploys from main only) and
-# runs no package code: it publishes the tarball the pack job made. Each
-# package needs its own trusted publisher on npmjs.com (this repository, this
-# workflow file, that environment), and npm sets one only for a package that
-# already exists: a new package's first version is published by hand.
+# Publishes @assistant-ui/appos (packages/appos-client) and @assistant-ui/appos-host when a push to main bumps a
+# version npm doesn't have. A manual run is a dry run unless dry_run is unticked.
+# The publish job holds the npm identity (trusted publishing over OIDC) and runs no package code.
 name: npm Publish
 
 on:
@@ -54,11 +43,9 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Each package exports the names Simon approved in its public-exports.json, no others and none still pending.
       - run: node scripts/check-exports.mjs --publish
       - run: pnpm ${{ matrix.package == 'appos-client' && 'client' || 'host' }}:build
       - name: Is this version on npm yet?
-        id: version
         working-directory: packages/${{ matrix.package }}
         run: |
           name=$(node -p 'require("./package.json").name')
@@ -73,9 +60,8 @@ jobs:
           fi
       - name: Pack
         working-directory: packages/${{ matrix.package }}
-        # pnpm, which packs publishConfig's exports (dist/) where a package has them; npm would keep the in-repo ones.
+        # pnpm packs publishConfig's exports; npm wouldn't.
         run: pnpm pack --pack-destination "$RUNNER_TEMP/pack"
-      # npm refuses even a dry run over a version it already has.
       - name: Publish dry run
         run: |
           if [ "$(cat "$RUNNER_TEMP/pack/publish")" = true ]; then npm publish --dry-run --access public "$RUNNER_TEMP"/pack/*.tgz; fi
@@ -94,7 +80,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      # npm trusted publishing (OIDC).
       id-token: write
     strategy:
       fail-fast: false
@@ -104,7 +89,6 @@ jobs:
       group: npm-publish-${{ matrix.package }}
       cancel-in-progress: false
     steps:
-      # No checkout, no install, no cache: this job only publishes the tarball.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -112,8 +96,7 @@ jobs:
         with:
           name: tarball-${{ matrix.package }}
           path: ${{ runner.temp }}/pack
-      # Verbose, because npm says why the trusted publishing exchange failed
-      # only at that level; otherwise a refusal shows up as ENEEDAUTH.
+      # Verbose: only then does npm say why the OIDC exchange failed (otherwise just ENEEDAUTH).
       - name: Publish to npm
         run: |
           if [ "$(cat "$RUNNER_TEMP/pack/publish")" = true ]; then
