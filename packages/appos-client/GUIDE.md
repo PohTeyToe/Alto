@@ -60,6 +60,17 @@ import { defineConfig } from "vite";
 export default defineConfig({ plugins: [react(), appos({ out: "../../public/apps/assistant.wbn" })] });
 ```
 
+An app with a server names it, as `withAppOS` finds a Next app's route handlers:
+`appos({ server: { main: "server.ts", routes: ["/api/chat", "/api/items/[id]"] } })`.
+`main`, relative to the Vite root, is a module whose default export is
+`{ fetch(request) }` (it may use `import.meta.glob` and the app's aliases);
+`routes` are the paths it answers, Next-style. `vite build` bundles it into
+`_appos/server.js`, declares it as the manifest's `appos.server`, and puts a
+small script first in the page. In appOS the app's requests to those paths
+go to its server in the appOS cloud, or, where there is none (signed out, or
+embedded in a site), to the same module run in the app's page. Like every
+file of a bundle, the server's code is public: secrets go in `appos secrets`.
+
 A Next.js app (16.2+) packs itself with the adapter in `@assistant-ui/appos/next`:
 wrap next.config in `withAppOS`, and `next build` writes the app as an appOS app in
 `.next/appos/` and packs it into `dist/app.wbn` in the app's folder, or the path

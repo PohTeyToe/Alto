@@ -427,6 +427,41 @@ describe("the Vite plugin", () => {
     expect(readFileSync(join(linked, "node_modules/.appos/dist", "index.html"), "utf8").match(/rel="manifest"/g)).toHaveLength(1);
   });
 
+  it("bundles a declared server into _appos/server.js, declares it in the manifest, and runs it from the page", async () => {
+    const { mkdirSync, readFileSync, writeFileSync } = await import("node:fs");
+    const { Bundle } = await import("wbn");
+    const { build } = await import("vite");
+    const { appos } = await import("../../packages/appos-client/src/vite");
+    const { readManifest } = await import("../../src/lib/swbn/manifest");
+    const root = await app();
+    mkdirSync(join(root, "api"));
+    // import.meta.glob and the app's aliases work in the server, as in the page.
+    writeFileSync(join(root, "api", "hello.ts"), 'export const GET = () => new Response("hi");');
+    writeFileSync(
+      join(root, "server.ts"),
+      'const routes = import.meta.glob<{ GET: () => Response }>("./api/*.ts");\n' +
+        'export default { async fetch(r: Request) { const m = await routes["./api/" + new URL(r.url).pathname.split("/").pop() + ".ts"]?.(); return m ? m.GET() : new Response(null, { status: 404 }); } };',
+    );
+    await build({ root, configFile: false, logLevel: "silent", plugins: [appos({ server: { main: "server.ts", routes: ["/api/[name]"] } })] });
+    const wbn = readFileSync(join(root, "dist", "app.wbn"));
+    const bundle = new Bundle(wbn);
+    expect(bundle.urls).toContain("/_appos/server.js");
+    expect(readManifest(wbn).server).toEqual({ main: "_appos/server.js", routes: ["/api/[name]"] });
+    const page = new TextDecoder().decode(bundle.getResponse("/index.html").body);
+    // The page runtime runs first in the page's entry, so it listens before the app's own code asks.
+    const entry = /src="([^"]+\.js)"/.exec(page)![1];
+    const js = new TextDecoder().decode(bundle.getResponse(entry).body);
+    expect(js.indexOf("appos:server-fetch")).toBeGreaterThan(-1);
+    expect(js.indexOf("appos:server-fetch")).toBeLessThan(js.search(/document\.title\s*=/));
+    const dist = join(root, "node_modules/.appos/dist");
+    const server = (await import(join(dist, "_appos/server.js"))).default as { fetch(r: Request): Promise<Response> };
+    expect(await (await server.fetch(new Request("https://x.example/api/hello"))).text()).toBe("hi");
+    expect((await server.fetch(new Request("https://x.example/api/nope"))).status).toBe(404);
+
+    expect(() => appos({ server: { main: "server.ts", routes: [] } })).toThrow(/routes/);
+    await expect(build({ root, configFile: false, logLevel: "silent", plugins: [appos({ server: { main: "nope.ts", routes: ["/api/x"] } })] })).rejects.toThrow(/nope\.ts/);
+  });
+
   it("adds, writes and serves no manifest with manifest: false", async () => {
     const { existsSync, readFileSync, rmSync } = await import("node:fs");
     const { build } = await import("vite");

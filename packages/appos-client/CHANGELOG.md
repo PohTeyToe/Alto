@@ -1,5 +1,13 @@
 # @assistant-ui/appos
 
+## 0.0.8
+
+### `appos()` for Vite takes the app's server (AUI-844)
+
+`appos({ server: { main: "server.ts", routes: ["/api/chat"] } })`: `vite build` bundles `main` (a module whose default
+export is `{ fetch(request) }`) into `_appos/server.js`, declares it as the manifest's `appos.server`, and runs it from
+the page where appOS has no cloud for the app, as `withAppOS` does for a Next app's route handlers.
+
 ## 0.0.7
 
 ### `withAppOS` puts the Next.js adapter in next.config, and it needs no esbuild install (AUI-843)

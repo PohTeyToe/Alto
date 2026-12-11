@@ -11,12 +11,23 @@
 // rel="manifest">. A page that links none gets a link: to public/'s
 // manifest.webmanifest or manifest.json, else to a manifest.webmanifest the
 // build writes and `vite` (dev) serves (default-manifest.ts says what it
-// holds). Imports carry .ts so Node can run this file with type stripping.
-import { existsSync, readFileSync, rmSync } from "node:fs";
-import { isAbsolute, join, relative, resolve } from "node:path";
+// holds). An app with a server names it (`server`), as withAppOS finds a
+// Next app's route handlers: the build bundles it into _appos/server.js and
+// declares it in the manifest. Imports carry .ts so Node can run this file
+// with type stripping.
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { Plugin, ResolvedConfig } from "vite";
+import { manifestPath } from "../../../src/lib/swbn/manifest.ts";
 import { defaultManifest, linksManifest } from "./default-manifest.ts";
 import { pack } from "./pack.ts";
+
+/** Where the app's server goes in the bundle, as the Next.js adapter puts it. */
+const SERVER_MAIN = "_appos/server.js";
+/** The page side that runs the server where appOS has no cloud for it: next/page.ts, or the published next-page.js. */
+const PAGE_RUNTIME = fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? "./next/page.ts" : "./next-page.js", import.meta.url));
+const PAGE_ID = "virtual:appos-page";
 
 /** Where `vite build` writes the app before it is packed, relative to the Vite root. */
 const STAGE = "node_modules/.appos/dist";
@@ -43,6 +54,16 @@ export interface AppOSPluginOptions {
    * serves nothing: appOS requires a linked manifest, so the app then links its own.
    */
   manifest?: boolean;
+  /**
+   * The app's server, as withAppOS makes one of a Next app's route handlers. `main`, relative to the Vite root, is a
+   * module whose default export is `{ fetch(request) }` (a WinterTC module; it may use import.meta.glob and the app's
+   * aliases); `routes` are the paths it answers, Next-style ("/api/chat", "/api/items/[id]", "/docs/[...slug]"), 1 to
+   * 256. `vite build` bundles it into _appos/server.js, declares it as the manifest's appos.server, and puts a
+   * small script in the page. Inside appOS, the app's requests to those paths then go to its server in the appOS
+   * cloud, or, where there is none (signed out, or embedded in a site), to the same module run in the app's page.
+   * Every file of a bundle is public, the server's too: secrets go in `appos secrets`, never in its code.
+   */
+  server?: { main: string; routes: string[] };
 }
 
 /**
@@ -50,7 +71,10 @@ export interface AppOSPluginOptions {
  * written it, and links (and, for an app without one, writes) a
  * web app manifest when index.html links none.
  */
-export function appos({ out, manifest: writeManifest = true }: AppOSPluginOptions = {}): Plugin {
+export function appos({ out, manifest: writeManifest = true, server }: AppOSPluginOptions = {}): Plugin {
+  if (server && (!server.main || !Array.isArray(server.routes) || !server.routes.length)) {
+    throw new Error('appos(): server must be { main: "server.ts", routes: ["/api/chat"] }.');
+  }
   let config: ResolvedConfig;
   // The app's build.outDir, which holds only the bundle; Vite's own build goes to STAGE.
   let bundleDir = "dist";
@@ -85,6 +109,12 @@ export function appos({ out, manifest: writeManifest = true }: AppOSPluginOption
     configResolved(resolved) {
       config = resolved;
     },
+    resolveId(id) {
+      return server && id === PAGE_ID ? `\0${PAGE_ID}` : undefined;
+    },
+    load(id) {
+      return server && id === `\0${PAGE_ID}` ? `import { install } from ${JSON.stringify(PAGE_RUNTIME)};\ninstall();\n` : undefined;
+    },
     configureServer(server) {
       // Read from index.html at each request: the page may not have loaded yet, and its source may have changed.
       server.middlewares.use((req, res, next) => {
@@ -103,8 +133,10 @@ export function appos({ out, manifest: writeManifest = true }: AppOSPluginOption
         if (ctx.path !== "/index.html") return;
         const missing = manifestFor(html);
         generated = missing?.source;
-        if (!missing) return;
-        return [{ tag: "link", attrs: { rel: "manifest", href: missing.href }, injectTo: "head" }];
+        const tags = missing ? [{ tag: "link", attrs: { rel: "manifest", href: missing.href }, injectTo: "head" as const }] : [];
+        // The page answers the server's routes where appOS has no cloud for it (built only: `vite` has no appOS).
+        if (server && !ctx.server) tags.push({ tag: "script", attrs: { type: "module" } as never, children: `import ${JSON.stringify(PAGE_ID)};`, injectTo: "head-prepend" as never } as never);
+        return tags;
       },
     },
     buildStart() {
@@ -125,8 +157,45 @@ export function appos({ out, manifest: writeManifest = true }: AppOSPluginOption
       const target = resolve(root, out ?? join(bundleDir, "app.wbn"));
       // As Vite empties build.outDir: only a folder inside the root, and only when the bundle goes there.
       if (inside(dir, target) && inside(root, dir) && emptyBundleDir !== false) rmSync(dir, { recursive: true, force: true });
+      if (server) await buildServer(config, server, outDir);
       const r = await pack({ dir: outDir, out: target });
       config.logger.info(`appos: packed ${relative(root, outDir) || "."} into ${relative(root, r.out)} (${r.files} files, ${Math.round(r.size / 1024)} KB)`);
     },
   };
+}
+
+/**
+ * Bundles the app's server into `outDir`/_appos/server.js with Vite (the app's aliases and defines, import.meta.glob),
+ * one module with nothing to import, and declares it, with its routes, as the manifest's appos.server.
+ */
+async function buildServer(config: ResolvedConfig, server: { main: string; routes: string[] }, outDir: string): Promise<void> {
+  const { build } = await import("vite");
+  const entry = resolve(config.root, server.main);
+  if (!existsSync(entry)) throw new Error(`appos(): server.main ${server.main} doesn't exist (it is relative to the Vite root, ${config.root}).`);
+  const file = join(outDir, SERVER_MAIN);
+  mkdirSync(dirname(file), { recursive: true });
+  await build({
+    configFile: false,
+    root: config.root,
+    mode: config.mode,
+    logLevel: "warn",
+    resolve: { alias: config.resolve.alias },
+    define: config.define,
+    publicDir: false,
+    build: {
+      outDir: dirname(file),
+      emptyOutDir: false,
+      copyPublicDir: false,
+      minify: config.build.minify,
+      lib: { entry, formats: ["es"], fileName: () => "server.js" },
+      rollupOptions: { output: { codeSplitting: false } },
+    },
+  });
+  const html = readFileSync(join(outDir, "index.html"), "utf8");
+  const linked = manifestPath(html, "/index.html");
+  const manifestFile = linked && join(outDir, linked);
+  if (!manifestFile || !existsSync(manifestFile)) throw new Error("appos(): an app with a server needs a web app manifest, to declare it in.");
+  const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+  manifest.appos = { ...manifest.appos, server: { main: SERVER_MAIN, routes: [...server.routes] } };
+  writeFileSync(manifestFile, JSON.stringify(manifest));
 }
