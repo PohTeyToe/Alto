@@ -9,56 +9,56 @@
 export type Essential = "*" | string | readonly [from: string, to: string];
 
 export const ESSENTIALS: Record<string, Record<string, readonly Essential[]>> = {
-  "01-hello": {
+  "01-packing/01-hello": {
     "app/main.tsx": ["*"],
     "app/index.html": ['<link rel="manifest"'],
     "app/vite.config.ts": ['import { appos } from "@assistant-ui/appos/vite";', "appos({ out:"],
     "app/package.json": ['"@assistant-ui/appos"'],
   },
-  "02-color-scheme": {
+  "03-look-and-feel/01-color-scheme": {
     "host/src/host.tsx": ["useState<ColorSchemePreference>", "colorScheme={scheme}"],
     "app/use-match-media.ts": ["*"],
     "app/main.tsx": ['useMatchMedia("(prefers-color-scheme: dark)")'],
     "app/index.html": ["dark:scheme-dark", "dark:bg-neutral-950"],
   },
-  "03-ai": {
+  "04-ai/01-ai": {
     "host/src/host.tsx": ["services={{ ai: echoModel }}"],
     "app/main.tsx": ["appos.LanguageModel.create()", "session.promptStreaming(", "e instanceof CloudError"],
   },
-  "04-ai-gateway": {
+  "04-ai/02-ai-gateway": {
     "host/src/host.tsx": ['aiGateway({ url: "/api/ai" })', "services={{ ai }}"],
     "host/api/ai.ts": ["export async function POST", 'aiErrorResponse(503, "unavailable"', "return aiResponse("],
     "app/main.tsx": ['import { apposModel } from "appos-client/ai-sdk";', "streamText({ model: apposModel("],
   },
-  "05-permissions": {
+  "05-permissions-and-spend/01-permissions": {
     "host/src/host.tsx": [
       ["const onPermissionRequest = (request: PermissionRequest) =>", "    );"],
       'permissions={{ ai: "prompt" }}',
       "onPermissionRequest={onPermissionRequest}",
     ],
   },
-  "06-spend-limit": {
+  "05-permissions-and-spend/03-spend-limit": {
     "host/src/host.tsx": [["const tabStore: SpendStore = {", "};"], "spendLimit={limit}", "spendStore={tabStore}"],
   },
-  "07-ai-errors": {
+  "04-ai/03-ai-errors": {
     "host/src/host.tsx": [["const ai: AiService = (request) => {", "return echoModel(request);"], "services={{ ai }}"],
   },
-  "08-error-reports": {
+  "02-embedding/03-error-reports": {
     "host/src/host.tsx": ["forwardErrors={REPORTS}", "onLog={"],
     "host/api/reports.ts": ["const reports = readErrorReports(body);", "if (!reports)"],
     "app/main.tsx": ['appos.reportError("notes-didnt-load", error);'],
   },
-  "09-without-react": {
+  "02-embedding/01-without-react": {
     "host/src/host.ts": ["let options: LiveOptions = {", "const embed = embedApp(", "embed.update(options);", "embed.destroy();"],
     "app/main.ts": ['const dark = matchMedia("(prefers-color-scheme: dark)");', 'dark.addEventListener("change", show);'],
   },
-  "10-inspect": {
+  "02-embedding/02-inspect": {
     "host/src/host.tsx": ["loadBundle(SRC, abort.signal)", "if (running) return <AppOSApp src={SRC}"],
   },
-  "11-frame": {
+  "03-look-and-feel/02-frame": {
     "host/src/host.tsx": [["function AppFrame(", "style={{ flex: 1, ...style }}"]],
   },
-  "12-nextjs": {
+  "01-packing/02-nextjs": {
     "app/next.config.ts": ['adapterPath: import.meta.resolve("@assistant-ui/appos/next")'],
     "app/package.json": ['"build": "APPOS_OUT=', '"@assistant-ui/appos"', '"esbuild"'],
     "app/src/app/api/hello/route.ts": ["*"],

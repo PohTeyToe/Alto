@@ -117,6 +117,24 @@ test("inspect reads the bundle before running it", async ({ page }) => {
 const code = (page: Page) => page.locator(".source-pane .code pre");
 const tree = (page: Page) => page.locator(".source-pane .files");
 
+const sidebar = (page: Page) => page.locator(".side .tree");
+
+test("the sidebar is a tree of feature areas, each example a file in its area's folder", async ({ page }) => {
+  await page.goto("/#/hello");
+  const hello = sidebar(page).locator('[role=treeitem][data-item-path="Packing/React and Vite"]');
+  await expect(hello).toHaveAttribute("aria-selected", "true");
+  await sidebar(page).getByRole("treeitem", { name: "Spend limit" }).click();
+  await expect(page).toHaveURL(/#\/spend-limit$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Spend limit");
+  // A folder collapses: its examples leave the tree, the others stay.
+  await sidebar(page).getByRole("treeitem", { name: "Packing" }).click();
+  await expect(hello).toHaveCount(0);
+  await expect(sidebar(page).getByRole("treeitem", { name: "AI in an app" })).toBeVisible();
+  // The URL picks the example in the tree too.
+  await page.goto("/#/ai");
+  await expect(sidebar(page).locator('[role=treeitem][data-item-path="AI/AI in an app"]')).toHaveAttribute("aria-selected", "true");
+});
+
 const views = (page: Page) => page.getByRole("tablist", { name: "View" }).getByRole("tab");
 const inTree = (page: Page, path: string) => tree(page).locator(`[role=treeitem][data-item-path="${path}"]`);
 
@@ -126,9 +144,9 @@ const APP_ALONE = ["hello", "nextjs"];
 
 test("every example's Source tabs are its codebases: Source alone, or Host Source and App Source", async ({ page }) => {
   await page.goto("/#/hello");
-  for (const link of await page.locator(".side a").all()) {
-    await link.click();
-    const slug = new URL(page.url()).hash.slice(2);
+  const slugs = await page.locator(".picker option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+  for (const slug of slugs) {
+    await page.goto(`/#/${slug}`);
     await expect(page.getByRole("tablist", { name: "Codebase" })).toHaveCount(0);
     if (APP_ALONE.includes(slug)) {
       await expect(views(page)).toHaveText(["App", "Source"]);

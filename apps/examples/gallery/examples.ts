@@ -1,12 +1,12 @@
-// Every example and its files, from the examples/ folder at build time. An example is examples/<nn>-<slug>/ (README.md,
-// "Layout"):
+// Every example and its files, from the examples/ folder at build time. An example is
+// examples/<nn>-<area>/<nn>-<slug>/ (README.md, "Layout"):
 //   README.md  its title (the first "# " line) and what it shows
 //   app/       the appOS app, a package of its own, packed into /apps/<slug>.wbn by its own build (scripts/build-apps.ts)
 //   host/      optional: the page that embeds the app, a package of its own: src/host.tsx (a React component as default
 //              export, or host.ts exporting mount(el)), and api/, its backend's routes at /api/<route> (gallery/server.ts)
 // An example with host/ is a host and an app; without it, an app alone, which the gallery embeds with <AppOSApp src>.
 import type { ComponentType } from "react";
-import { EXAMPLE_FOLDER } from "../scripts/examples.ts";
+import { exampleFolders } from "../scripts/examples.ts";
 import { ESSENTIALS, type Essential } from "./essentials.ts";
 
 export interface HostModule {
@@ -35,7 +35,10 @@ export interface Codebase {
 
 export interface Example {
   slug: string;
+  /** Relative to examples/: "01-packing/01-hello". */
   folder: string;
+  /** Its feature area's title, from the area folder's README.md. */
+  area: string;
   title: string;
   /** README.md after its title. */
   body: string;
@@ -45,12 +48,16 @@ export interface Example {
   codebases: Codebase[];
 }
 
-const hosts = import.meta.glob<HostModule>("../examples/*/host/src/host.{tsx,ts}");
-const readmes = import.meta.glob<string>("../examples/*/README.md", { query: "?raw", import: "default", eager: true });
+const hosts = import.meta.glob<HostModule>("../examples/*/*/host/src/host.{tsx,ts}");
+const readmes = import.meta.glob<string>(["../examples/*/README.md", "../examples/*/*/README.md"], {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
 // What a fresh copy of each codebase holds: not what install and the builds write (its .gitignore lists them).
 const sources = import.meta.glob<string>(
   [
-    "../examples/*/{app,host}/**/*",
+    "../examples/*/*/{app,host}/**/*",
     "!**/node_modules/**",
     "!**/dist/**",
     "!**/public/apps/**",
@@ -61,7 +68,11 @@ const sources = import.meta.glob<string>(
   { query: "?raw", import: "default" },
 );
 // Dotfiles take `exhaustive`, which `vite build` needs to see them.
-const dotfiles = import.meta.glob<string>("../examples/*/{app,host}/.gitignore", { query: "?raw", import: "default", exhaustive: true });
+const dotfiles = import.meta.glob<string>("../examples/*/*/{app,host}/.gitignore", {
+  query: "?raw",
+  import: "default",
+  exhaustive: true,
+});
 
 const PREFIX = "../examples/";
 
@@ -73,46 +84,50 @@ function rank(path: string): number {
   return 3;
 }
 
+/** A README's title (its first line, a "# " heading) and the rest. */
+function readme(text: string): { title: string; body: string } {
+  const [first, ...rest] = text.split("\n");
+  return { title: first.replace(/^#\s*/, ""), body: rest.join("\n").trim() };
+}
+
 function build(): Example[] {
-  const folders = Object.keys(readmes).map((k) => k.slice(PREFIX.length).split("/")[0]);
+  const paths = Object.keys(readmes).map((k) => k.slice(PREFIX.length, -"/README.md".length));
   const all = Object.entries({ ...sources, ...dotfiles });
-  return folders
-    .filter((f) => EXAMPLE_FOLDER.test(f))
-    .sort()
-    .map((folder) => {
-      const [first, ...rest] = readmes[`${PREFIX}${folder}/README.md`].split("\n");
-      const codebase = (dir: Codebase["dir"], label: Codebase["label"]): Codebase => {
-        const files = all
-          .filter(([k]) => k.startsWith(`${PREFIX}${folder}/${dir}/`))
-          .map(([k, load]) => {
-            const path = k.slice(`${PREFIX}${folder}/`.length);
-            return { path, load, essentials: ESSENTIALS[folder]?.[path] };
-          })
-          .sort((a, b) => rank(a.path) - rank(b.path) || a.path.localeCompare(b.path));
-        return { dir, label, files, main: files.find((f) => f.essentials) ?? files[0] };
-      };
-      const hostKey = Object.keys(hosts).find((k) => k.startsWith(`${PREFIX}${folder}/`));
-      return {
-        slug: folder.replace(EXAMPLE_FOLDER, "$2"),
-        folder,
-        title: first.replace(/^#\s*/, ""),
-        body: rest.join("\n").trim(),
-        host: hostKey ? hosts[hostKey] : undefined,
-        codebases: hostKey ? [codebase("host", "Host"), codebase("app", "App")] : [codebase("app", "App")],
-      };
-    });
+  return exampleFolders(paths).map(({ folder, slug }) => {
+    const { title, body } = readme(readmes[`${PREFIX}${folder}/README.md`]);
+    const codebase = (dir: Codebase["dir"], label: Codebase["label"]): Codebase => {
+      const files = all
+        .filter(([k]) => k.startsWith(`${PREFIX}${folder}/${dir}/`))
+        .map(([k, load]) => {
+          const path = k.slice(`${PREFIX}${folder}/`.length);
+          return { path, load, essentials: ESSENTIALS[folder]?.[path] };
+        })
+        .sort((a, b) => rank(a.path) - rank(b.path) || a.path.localeCompare(b.path));
+      return { dir, label, files, main: files.find((f) => f.essentials) ?? files[0] };
+    };
+    const hostKey = Object.keys(hosts).find((k) => k.startsWith(`${PREFIX}${folder}/`));
+    return {
+      slug,
+      folder,
+      area: readme(readmes[`${PREFIX}${folder.split("/")[0]}/README.md`]).title,
+      title,
+      body,
+      host: hostKey ? hosts[hostKey] : undefined,
+      codebases: hostKey ? [codebase("host", "Host"), codebase("app", "App")] : [codebase("app", "App")],
+    };
+  });
 }
 
 export const examples = build();
 
 /**
  * Where a README link goes in the gallery: a file of the example opens in its Source tab ("app/main.tsx"), a file of
- * another example opens in that one's ("../03-ai/app/main.tsx"). Anything else (a URL, "#…") is left as written.
+ * another example opens in that one's ("../../04-ai/01-ai/app/main.tsx"). Anything else (a URL, "#…") is left as written.
  */
 export function linkHref(example: Example, href: string): string {
   if (/^([a-z]+:|#)/.test(href)) return href;
   const path = new URL(href, `https://x/${example.folder}/`).pathname.slice(1);
-  const [folder, ...rest] = path.split("/");
-  const target = examples.find((e) => e.folder === folder);
+  const [area, folder, ...rest] = path.split("/");
+  const target = examples.find((e) => e.folder === `${area}/${folder}`);
   return target ? `#/${target.slug}/${rest.join("/")}` : href;
 }

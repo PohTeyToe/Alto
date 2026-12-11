@@ -41,28 +41,32 @@ imports the other's files (`pnpm test` checks). The host gets the app's bundle t
 
 ```
 examples/
-  01-hello/          an app alone
-    README.md        title (the first "# " line) and what the example shows, rendered above it
-    app/             the appOS app, a package of its own
-      package.json   its dependencies, at published versions, and its scripts: dev, build, typecheck
-      vite.config.ts appos() packs what vite build writes into dist/app.wbn, so dist/ holds the bundle
-                     alone (a Next.js app instead has a next.config.ts that sets appOS's adapter, which
-                     packs dist/app.wbn on next build)
-      index.html     the page, its manifest link, and Tailwind (`@import "tailwindcss"`), which styles the app
-      main.tsx, public/manifest.webmanifest, tsconfig.json, .gitignore
-  03-ai/             a host and an app
+  01-packing/        a feature area: the sidebar's folders
+    README.md        its title (the first "# " line) and one line on what it covers
+    01-hello/        an example: an app alone
+      README.md        title (the first "# " line) and what the example shows, rendered above it
+      app/             the appOS app, a package of its own
+        package.json   its dependencies, at published versions, and its scripts: dev, build, typecheck
+        vite.config.ts appos() packs what vite build writes into dist/app.wbn, so dist/ holds the bundle
+                       alone (a Next.js app instead has a next.config.ts that sets appOS's adapter, which
+                       packs dist/app.wbn on next build)
+        index.html     the page, its manifest link, and Tailwind (`@import "tailwindcss"`), which styles the app
+        main.tsx, public/manifest.webmanifest, tsconfig.json, .gitignore
+  04-ai/
     README.md
-    app/             the appOS app, as above
-    host/            the page that embeds it, a package of its own
-      package.json   its scripts: dev, build, build:app (builds ../app and copies its dist/app.wbn into
-                     public/apps/<slug>.wbn), preview, typecheck
-      index.html     the host page, which src/main.tsx renders
-      vite.config.ts the page's build; with api/, it also serves the backend under vite
-      src/host.tsx   what embeds the app: a React component as default export (or host.ts exporting
-                     mount(el), for a host without React). The gallery runs it too.
-      src/main.tsx   renders the host into the page
-      api/           optional: the backend, <route>.ts served at /api/<route>
-      tsconfig.json, .gitignore, src/index.css
+    01-ai/           an example: a host and an app
+      README.md
+      app/             the appOS app, as above
+      host/            the page that embeds it, a package of its own
+        package.json   its scripts: dev, build, build:app (builds ../app and copies its dist/app.wbn into
+                       public/apps/<slug>.wbn), preview, typecheck
+        index.html     the host page, which src/main.tsx renders
+        vite.config.ts the page's build; with api/, it also serves the backend under vite
+        src/host.tsx   what embeds the app: a React component as default export (or host.ts exporting
+                       mount(el), for a host without React). The gallery runs it too.
+        src/main.tsx   renders the host into the page
+        api/           optional: the backend, <route>.ts served at /api/<route>
+        tsconfig.json, .gitignore, src/index.css
 gallery/             the gallery site (Vite + React), its dev server routes and its Worker
 scripts/             build-apps, coverage, shots
 tests/               every example in a real embed (Playwright)
@@ -73,18 +77,19 @@ Why folders rather than a field: the folders are the codebases, so what an examp
 nothing to keep in step.
 
 The repo is a pnpm workspace: the gallery at the root, and each example's app and host packages of their own. The
-number in a folder's name orders the gallery; the rest is the example's slug, in its URL (`#/hello`) and its bundle's
-(`/apps/hello.wbn`). `pnpm apps` runs each app's own `build` and copies its `dist/app.wbn` into the gallery's
-`public/apps/` as `<slug>.wbn`. The gallery serves every example's backend on one origin, so a route name (`/api/ai`) belongs to one
-example only; `pnpm test` checks.
+examples are grouped by feature area, `examples/<nn>-<area>/<nn>-<slug>/`, and the sidebar is that tree: one folder
+per area, each example a file in it. The numbers order areas and examples; the rest of an example's folder name is its
+slug, unique across areas, in its URL (`#/hello`) and its bundle's (`/apps/hello.wbn`). `pnpm apps` runs each app's
+own `build` and copies its `dist/app.wbn` into the gallery's `public/apps/` as `<slug>.wbn`. The gallery serves every
+example's backend on one origin, so a route name (`/api/ai`) belongs to one example only; `pnpm test` checks.
 
 An example opens on its App tab, the running app, in its own host page or, for an app alone, the gallery's. Beside it
 is a Source tab per codebase, Source for an app alone, Host Source and App Source for a host and an app, each what a
 fresh copy of that folder holds, as a tree beside the open file's code. A file in the URL (`#/ai/host/src/host.tsx`,
 `#/hello/app/main.tsx`) opens its codebase's tab on that file. Each example's essential lines, the ones it teaches,
 are highlighted, and its tabs open on the first file that has some; `gallery/essentials.ts` names them by their text,
-so `pnpm test` fails when an edit removes or duplicates one. The tree is [`@pierre/trees`](https://trees.software) and the code [`@pierre/diffs`](https://diffs.com)'s
-`File`, Pierre's Shiki-based viewer, light or dark with the page.
+so `pnpm test` fails when an edit removes or duplicates one. The trees are [`@pierre/trees`](https://trees.software)
+and the code [`@pierre/diffs`](https://diffs.com)'s `File`, Pierre's Shiki-based viewer, light or dark with the page.
 
 Each example's folder holds everything it uses, so it runs alone. An example that shows a host feature with another
 example's app has a copy of that app (Asking for permission, Spend limit and Failing an AI call have AI in an app's;
@@ -107,7 +112,7 @@ An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any 
 
 Two things to know for a plain copy today:
 
-- The Next.js example's app (12-nextjs/app) has esbuild in its devDependencies, which appOS's Next.js adapter bundles with, and
+- The Next.js example's app (01-packing/02-nextjs/app) has esbuild in its devDependencies, which appOS's Next.js adapter bundles with, and
   pnpm 12 fails its install at esbuild's install script until the project answers it. esbuild runs without the
   script: `allowBuilds: { esbuild: false }` in a `pnpm-workspace.yaml` (as this repo's) answers it, or
   `pnpm approve-builds`. The other examples install no esbuild.
@@ -120,9 +125,9 @@ Two things to know for a plain copy today:
 1. Pick one API idea, the way a person would learn it. If an existing example nearly covers it, extend that one.
 2. Decide its kind: an app alone when the lesson is all in the app, a host and an app when it is in the page that
    embeds it.
-3. Copy the example nearest to it to `examples/<nn>-<slug>/` and rename its packages (`appos-example-<slug>-app`, and
-   `appos-example-<slug>-host` with the bundle's name, `/apps/<slug>.wbn`, in `host/package.json`'s `build:app` and
-   `host/src/host.tsx`). Change its `README.md`, `app/` and `host/`. Copy what it needs from other examples, such as an
+3. Copy the example nearest to it into its feature area, `examples/<nn>-<area>/<nn>-<slug>/` (a new area is a folder
+   with a README.md), and rename its packages (`appos-example-<slug>-app`, and `appos-example-<slug>-host` with the
+   bundle's name, `/apps/<slug>.wbn`, in `host/package.json`'s `build:app` and `host/src/host.tsx`). Change its `README.md`, `app/` and `host/`. Copy what it needs from other examples, such as an
    app or `echo-model.ts`, rather than importing across folders; a copied app goes in `COPIES` in
    `scripts/examples.test.ts`.
 4. Write it as you'd want people to copy it: no workarounds, no comments that restate the code. If the API makes

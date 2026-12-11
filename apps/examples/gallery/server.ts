@@ -1,13 +1,13 @@
 // Serves the examples' backends in `vite` and `vite preview`, as each example's host/vite.config.ts does for itself:
-// examples/<nn>-<slug>/host/api/<route>.ts answers /api/<route>, through the function named for the request's method (GET,
-// POST, …), which takes a Request and returns a Response.
+// examples/<area>/<nn>-<slug>/host/api/<route>.ts answers /api/<route>, through the function named for the request's
+// method (GET, POST, …), which takes a Request and returns a Response.
 import { existsSync, readdirSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { resolve } from "node:path";
 import { Readable } from "node:stream";
 import { pathToFileURL } from "node:url";
 import type { Connect, Plugin } from "vite";
-import { apiRouteName, apiRoutes } from "../scripts/examples.ts";
+import { apiRouteName, apiRoutes, listExamples } from "../scripts/examples.ts";
 
 type Route = Partial<Record<string, (request: Request) => Response | Promise<Response>>>;
 
@@ -15,7 +15,7 @@ const examples = resolve(import.meta.dirname, "../examples");
 
 /** Every example's route files, read again for each request, so a new one is served without a restart. */
 function routes(): Map<string, string> {
-  const files = readdirSync(examples).flatMap((folder) => {
+  const files = listExamples(examples).flatMap(({ folder }) => {
     const api = resolve(examples, folder, "host/api");
     return existsSync(api) ? readdirSync(api).map((f) => `${folder}/host/api/${f}`) : [];
   });

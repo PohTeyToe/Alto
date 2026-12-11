@@ -5,16 +5,16 @@
 // The bundles are unsigned, so an app's identity is the URL this site serves it from: keep the name stable, or the
 // app gets a new origin and empty storage on every build.
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, readdirSync } from "node:fs";
+import { cpSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { exampleFolders } from "./examples.ts";
+import { listExamples } from "./examples.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const only = process.argv[2];
 const out = resolve(root, "public/apps");
 mkdirSync(out, { recursive: true });
 let failed = false;
-for (const { folder, slug } of exampleFolders(readdirSync(resolve(root, "examples")))) {
+for (const { folder, slug } of listExamples(resolve(root, "examples"))) {
   if (only && only !== slug) continue;
   const dir = resolve(root, "examples", folder, "app");
   console.log(`${slug}:`);

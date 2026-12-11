@@ -1,6 +1,7 @@
 import { AppOSApp } from "@assistant-ui/appos/react";
 import { Component, Fragment, lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { examples, linkHref, type Example, type HostModule } from "./examples.ts";
+import { Sidebar } from "./Sidebar.tsx";
 
 const Source = lazy(() => import("./Source.tsx"));
 
@@ -43,19 +44,21 @@ export function App() {
           value={example.slug}
           onChange={(e) => (location.hash = `#/${e.target.value}`)}
         >
-          {examples.map((e) => (
-            <option key={e.slug} value={e.slug}>
-              {e.title}
-            </option>
+          {[...new Set(examples.map((e) => e.area))].map((area) => (
+            <optgroup key={area} label={area}>
+              {examples
+                .filter((e) => e.area === area)
+                .map((e) => (
+                  <option key={e.slug} value={e.slug}>
+                    {e.title}
+                  </option>
+                ))}
+            </optgroup>
           ))}
         </select>
       </header>
       <nav className="side" aria-label="Examples">
-        {examples.map((e) => (
-          <a key={e.slug} href={`#/${e.slug}`} aria-current={e === example ? "page" : undefined}>
-            {e.title}
-          </a>
-        ))}
+        <Sidebar current={example} />
       </nav>
       <main className="content" key={example.slug}>
         <h1>{example.title}</h1>

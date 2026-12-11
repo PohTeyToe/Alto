@@ -1,31 +1,41 @@
-// The examples are the folders examples/<nn>-<slug>: <nn> orders them in the gallery, <slug> names them in URLs and
-// their bundle (/apps/<slug>.wbn). Each holds its app in app/ and, when it shows a host page of its own, that page in
-// host/: two packages, neither importing the other (README.md, "Layout"). The gallery (gallery/examples.ts) reads the
-// same names through import.meta.glob.
+// The examples are grouped by feature area: examples/<nn>-<area>/<nn>-<slug>/. The numbers order the areas and the
+// examples in the gallery's sidebar; <slug> names an example in URLs and its bundle (/apps/<slug>.wbn), so it is unique
+// across areas. An area folder holds a README.md (its title, the first "# " line) and its examples. Each example holds
+// its app in app/ and, when it shows a host page of its own, that page in host/: two packages, neither importing the
+// other (README.md, "Layout"). The gallery (gallery/examples.ts) reads the same names through import.meta.glob.
+import { readdirSync } from "node:fs";
 
 export interface ExampleFolder {
+  /** Relative to examples/: "01-packing/01-hello". */
   folder: string;
   slug: string;
 }
 
-export const EXAMPLE_FOLDER = /^(\d\d)-([a-z0-9-]+)$/;
+export const NUMBERED = /^(\d\d)-([a-z0-9-]+)$/;
 
-export function exampleFolders(names: string[]): ExampleFolder[] {
-  return names
-    .filter((n) => EXAMPLE_FOLDER.test(n))
+/** The examples among `paths` ("<area>/<example>", relative to examples/), in order. */
+export function exampleFolders(paths: string[]): ExampleFolder[] {
+  return paths
+    .filter((p) => p.split("/").length === 2 && p.split("/").every((part) => NUMBERED.test(part)))
     .sort()
-    .map((folder) => ({ folder, slug: folder.replace(EXAMPLE_FOLDER, "$2") }));
+    .map((folder) => ({ folder, slug: folder.split("/")[1].replace(NUMBERED, "$2") }));
+}
+
+/** Every example under `dir` (examples/), in order. */
+export function listExamples(dir: string): ExampleFolder[] {
+  const areas = readdirSync(dir).filter((a) => NUMBERED.test(a));
+  return exampleFolders(areas.flatMap((a) => readdirSync(`${dir}/${a}`).map((e) => `${a}/${e}`)));
 }
 
 /**
- * Which route file answers each /api/<route>: "<nn>-<slug>/host/api/<route>.ts", relative to examples/, as an example's
- * host/vite.config.ts serves it. The gallery serves every example on one origin, so two examples can't share a route name.
+ * Which route file answers each /api/<route>: "<area>/<nn>-<slug>/host/api/<route>.ts", relative to examples/, as an
+ * example's host/vite.config.ts serves it. The gallery serves every example on one origin, so two examples can't share a route name.
  * `files` are the examples' route files, relative to examples/.
  */
 export function apiRoutes(files: string[]): Map<string, string> {
   const routes = new Map<string, string>();
   for (const file of files) {
-    const m = /^(\d\d-[a-z0-9-]+)\/host\/api\/([a-z0-9-]+)\.ts$/.exec(file);
+    const m = /^(\d\d-[a-z0-9-]+\/\d\d-[a-z0-9-]+)\/host\/api\/([a-z0-9-]+)\.ts$/.exec(file);
     if (!m) continue;
     const other = routes.get(m[2]);
     if (other) throw new Error(`/api/${m[2]} is both examples/${other} and examples/${file}: rename one, since the gallery serves them on one origin`);

@@ -1,4 +1,4 @@
-# Hello
+# React and Vite
 
 The smallest appOS app: a web page with a manifest, packed into a bundle. This example is the app alone, an ordinary Vite + React site in `app/`; this gallery is its host, with `<AppOSApp src="/apps/hello.wbn" />`.
 
