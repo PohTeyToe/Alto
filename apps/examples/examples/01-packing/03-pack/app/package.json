@@ -4,12 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "build": "node pack.ts",
-    "typecheck": "tsc --noEmit"
+    "build": "appos-pack site --out dist/app.wbn"
   },
   "devDependencies": {
-    "@assistant-ui/appos": "^0.0.6",
-    "@types/node": "26.6.11",
-    "typescript": "7.0.2"
+    "@assistant-ui/appos": "^0.0.7"
   }
 }

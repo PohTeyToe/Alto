@@ -13,6 +13,9 @@ minimumReleaseAgeExclude:
   # assistant-ui's own, released Dec 11. Can go after Dec 14.
   - "@assistant-ui/appos@0.0.6"
   - "@assistant-ui/appos-host@0.0.6"
+  # Released Dec 11 too (withAppOS, appos-pack). Can go after Dec 14.
+  - "@assistant-ui/appos@0.0.7"
+  - "@assistant-ui/appos-host@0.0.7"
 permissions:
   ai:
     skills: false

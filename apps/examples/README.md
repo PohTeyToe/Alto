@@ -113,12 +113,6 @@ pnpm build        # typechecks, builds the app, then the page into dist/
 An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any site to serve and embed with
 `<AppOSApp src>`; `pnpm dev` serves it as a plain site, outside appOS.
 
-One thing to know for a plain copy today:
-
-- The Next.js example's app (01-packing/02-nextjs/app) has esbuild in its devDependencies, which appOS's Next.js adapter bundles with, and
-  pnpm 12 fails its install at esbuild's install script until the project answers it. esbuild runs without the
-  script: `allowBuilds: { esbuild: false }` in a `pnpm-workspace.yaml` (as this repo's) answers it, or
-  `pnpm approve-builds`. The other examples install no esbuild.
 
 ## Add an example
 

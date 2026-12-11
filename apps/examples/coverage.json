@@ -1,7 +1,7 @@
 {
   "packages": [
-    "@assistant-ui/appos@0.0.6",
-    "@assistant-ui/appos-host@0.0.6"
+    "@assistant-ui/appos@0.0.7",
+    "@assistant-ui/appos-host@0.0.7"
   ],
   "covered": {
     "@assistant-ui/appos": [
@@ -16,11 +16,9 @@
       "appos"
     ],
     "@assistant-ui/appos/next": [
-      "default"
+      "withAppOS"
     ],
-    "@assistant-ui/appos/pack": [
-      "pack"
-    ],
+    "@assistant-ui/appos/pack": [],
     "@assistant-ui/appos-host": [
       "AiError",
       "AiErrorCode",

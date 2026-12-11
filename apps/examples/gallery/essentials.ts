@@ -61,13 +61,12 @@ export const ESSENTIALS: Record<string, Record<string, readonly Essential[]>> = 
     "host/src/host.tsx": [["function AppFrame(", "style={{ flex: 1, ...style }}"]],
   },
   "01-packing/02-nextjs": {
-    "app/next.config.ts": ['adapterPath: import.meta.resolve("@assistant-ui/appos/next")'],
-    "app/package.json": ['"@assistant-ui/appos"', '"esbuild"'],
+    "app/next.config.ts": ['import { withAppOS } from "@assistant-ui/appos/next";', "export default withAppOS({});"],
+    "app/package.json": ['"@assistant-ui/appos"'],
     "app/src/app/api/hello/route.ts": ["*"],
   },
   "01-packing/03-pack": {
-    "app/pack.ts": ["*"],
-    "app/package.json": ['"build": "node pack.ts"', '"@assistant-ui/appos"'],
+    "app/package.json": ['"build": "appos-pack site --out dist/app.wbn"', '"@assistant-ui/appos"'],
     "app/site/index.html": ['<link rel="manifest"'],
   },
 };

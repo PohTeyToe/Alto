@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@assistant-ui/appos": "^0.0.6",
+    "@assistant-ui/appos": "^0.0.7",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
