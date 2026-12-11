@@ -3,7 +3,8 @@
 // across areas. An area folder holds a README.md (its title, the first "# " line) and its examples. Each example holds
 // its app in app/ and, when it shows a host page of its own, that page in host/: two packages, neither importing the
 // other (README.md, "Layout"). The gallery (gallery/examples.ts) reads the same names through import.meta.glob.
-import { readdirSync } from "node:fs";
+//
+// The page imports this file, so it uses nothing of Node's; list-examples.ts reads the folders from disk.
 
 export interface ExampleFolder {
   /** Relative to examples/: "01-packing/01-hello". */
@@ -19,12 +20,6 @@ export function exampleFolders(paths: string[]): ExampleFolder[] {
     .filter((p) => p.split("/").length === 2 && p.split("/").every((part) => NUMBERED.test(part)))
     .sort()
     .map((folder) => ({ folder, slug: folder.split("/")[1].replace(NUMBERED, "$2") }));
-}
-
-/** Every example under `dir` (examples/), in order. */
-export function listExamples(dir: string): ExampleFolder[] {
-  const areas = readdirSync(dir).filter((a) => NUMBERED.test(a));
-  return exampleFolders(areas.flatMap((a) => readdirSync(`${dir}/${a}`).map((e) => `${a}/${e}`)));
 }
 
 /**

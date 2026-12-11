@@ -7,7 +7,8 @@ import { resolve } from "node:path";
 import { Readable } from "node:stream";
 import { pathToFileURL } from "node:url";
 import type { Connect, Plugin } from "vite";
-import { apiRouteName, apiRoutes, listExamples } from "../scripts/examples.ts";
+import { apiRouteName, apiRoutes } from "../scripts/examples.ts";
+import { listExamples } from "../scripts/list-examples.ts";
 
 type Route = Partial<Record<string, (request: Request) => Response | Promise<Response>>>;
 

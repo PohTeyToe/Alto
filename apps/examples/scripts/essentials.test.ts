@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { ESSENTIALS, essentialLines } from "../gallery/essentials.ts";
-import { listExamples } from "./examples.ts";
+import { listExamples } from "./list-examples.ts";
 
 const examples = resolve(import.meta.dirname, "../examples");
 

@@ -7,7 +7,7 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { listExamples } from "./examples.ts";
+import { listExamples } from "./list-examples.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const only = process.argv[2];
