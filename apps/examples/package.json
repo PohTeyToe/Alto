@@ -8,6 +8,7 @@
     "apps": "node scripts/build-apps.ts",
     "dev": "node scripts/build-apps.ts && vite --host 127.0.0.1",
     "build": "node scripts/build-apps.ts && vite build",
+    "build:app": "node scripts/build-apps.ts && vite build --mode app",
     "preview": "vite preview --host 127.0.0.1",
     "typecheck": "tsc --noEmit && pnpm --filter \"./examples/**\" --workspace-concurrency=4 typecheck",
     "coverage": "node scripts/coverage.ts",
@@ -17,14 +18,14 @@
     "build:worker": "vite build -c vite.worker.config.ts"
   },
   "dependencies": {
-    "@assistant-ui/appos-host": "^0.0.7",
+    "@assistant-ui/appos-host": "^0.0.9",
     "@pierre/diffs": "1.7.2",
     "@pierre/trees": "1.0.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@assistant-ui/appos": "^0.0.7",
+    "@assistant-ui/appos": "^0.0.8",
     "@playwright/test": "1.64.1",
     "@shikijs/langs": "4.6.0",
     "@shikijs/types": "4.6.0",

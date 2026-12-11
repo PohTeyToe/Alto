@@ -16,6 +16,10 @@ minimumReleaseAgeExclude:
   # Released Dec 11 too (withAppOS, appos-pack). Can go after Dec 14.
   - "@assistant-ui/appos@0.0.7"
   - "@assistant-ui/appos-host@0.0.7"
+  # Released Dec 11 too (apps inside apps, appos() server). Can go after Dec 14.
+  - "@assistant-ui/appos@0.0.8"
+  - "@assistant-ui/appos-host@0.0.8"
+  - "@assistant-ui/appos-host@0.0.9"
 permissions:
   ai:
     skills: false

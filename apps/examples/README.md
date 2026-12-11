@@ -24,8 +24,17 @@ pnpm dev          # packs every example's app, then serves the gallery on http:/
 ```
 
 The apps run in appOS's hosted sandbox (`https://{key}.apps.auiusercontent.com`), exactly as on a real site, so the
-gallery needs the network, and Chromium or Safari (Firefox lacks `location.ancestorOrigins`, which embeds need).
+gallery needs the network.
 `vite` doesn't rebuild apps: after changing one, run `pnpm apps` (or `pnpm apps <slug>`) and reload.
+
+The gallery is also an appOS app: `pnpm build:app` packs it, every example's bundle inside, into
+`dist-app/gallery.wbn`. Open that in appOS and each example runs as an app inside the gallery app, on an origin of its
+own for that place, with storage of its own. Two things differ there. The examples' `/api/<route>` files are the app's
+server (`gallery/app-server.ts`, `appos({ server })`), which appOS runs in its cloud or, without one, in the gallery's
+page; Error reports works as on the site. And inside an app, an
+embedded app's AI calls and permission asks go up to appOS, which asks you and counts the spend: the host page's own
+`services`, `permissions`, `onPermissionRequest` and `spendLimit` answer none of them, so the AI, Permissions and spend
+examples show appOS's AI and prompts rather than their own host's.
 
 The AI-through-your-backend example answers with a real model when the server has `ANTHROPIC_API_KEY`; without it,
 it shows the "unavailable" error a keyless site gives.

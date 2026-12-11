@@ -186,8 +186,8 @@ importers:
   .:
     dependencies:
       '@assistant-ui/appos-host':
-        specifier: ^0.0.7
-        version: 0.0.7(react@19.3.1)
+        specifier: ^0.0.9
+        version: 0.0.9(react@19.3.1)
       '@pierre/diffs':
         specifier: 1.7.2
         version: 1.7.2(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -202,8 +202,8 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@assistant-ui/appos':
-        specifier: ^0.0.7
-        version: 0.0.7(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
+        specifier: ^0.0.8
+        version: 0.0.8(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
       '@playwright/test':
         specifier: 1.64.1
         version: 1.64.1
@@ -242,8 +242,8 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@assistant-ui/appos':
-        specifier: ^0.0.7
-        version: 0.0.7(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
+        specifier: ^0.0.8
+        version: 0.0.8(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
@@ -282,8 +282,8 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@assistant-ui/appos':
-        specifier: ^0.0.7
-        version: 0.0.7(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
+        specifier: ^0.0.8
+        version: 0.0.8(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
       '@tailwindcss/postcss':
         specifier: 4.3.5
         version: 4.3.5
@@ -306,14 +306,14 @@ importers:
   examples/01-packing/03-pack/app:
     devDependencies:
       '@assistant-ui/appos':
-        specifier: ^0.0.7
-        version: 0.0.7(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
+        specifier: ^0.0.8
+        version: 0.0.8(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
 
   examples/02-embedding/01-without-react/app:
     devDependencies:
       '@assistant-ui/appos':
-        specifier: ^0.0.7
-        version: 0.0.7(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
+        specifier: ^0.0.8
+        version: 0.0.8(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
@@ -333,8 +333,8 @@ importers:
   examples/02-embedding/01-without-react/host:
     dependencies:
       '@assistant-ui/appos-host':
-        specifier: ^0.0.7
-        version: 0.0.7(react@19.3.1)
+        specifier: ^0.0.9
+        version: 0.0.9(react@19.3.1)
     devDependencies:
       '@types/node':
         specifier: 26.6.11
@@ -356,8 +356,8 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@assistant-ui/appos':
-        specifier: ^0.0.7
-        version: 0.0.7(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
+        specifier: ^0.0.8
+        version: 0.0.8(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
@@ -386,8 +386,8 @@ importers:
   examples/02-embedding/02-inspect/host:
     dependencies:
       '@assistant-ui/appos-host':
-        specifier: ^0.0.7
-        version: 0.0.7(react@19.3.1)
+        specifier: ^0.0.9
+        version: 0.0.9(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -417,8 +417,8 @@ importers:
   examples/02-embedding/03-error-reports/app:
     dependencies:
       '@assistant-ui/appos':
-        specifier: ^0.0.7
-        version: 0.0.7(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
+        specifier: ^0.0.8
+        version: 0.0.8(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -457,8 +457,8 @@ importers:
   examples/02-embedding/03-error-reports/host:
     dependencies:
       '@assistant-ui/appos-host':
-        specifier: ^0.0.7
-        version: 0.0.7(react@19.3.1)
+        specifier: ^0.0.9
+        version: 0.0.9(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -495,8 +495,8 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@assistant-ui/appos':
-        specifier: ^0.0.7
-        version: 0.0.7(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
+        specifier: ^0.0.8
+        version: 0.0.8(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
@@ -525,8 +525,8 @@ importers:
   examples/03-look-and-feel/01-color-scheme/host:
     dependencies:
       '@assistant-ui/appos-host':
-        specifier: ^0.0.7
-        version: 0.0.7(react@19.3.1)
+        specifier: ^0.0.9
+        version: 0.0.9(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -563,8 +563,8 @@ importers:
         version: 19.3.1(react@19.3.1)
     devDependencies:
       '@assistant-ui/appos':
-        specifier: ^0.0.7
-        version: 0.0.7(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
+        specifier: ^0.0.8
+        version: 0.0.8(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
@@ -593,8 +593,8 @@ importers:
   examples/03-look-and-feel/02-frame/host:
     dependencies:
       '@assistant-ui/appos-host':
-        specifier: ^0.0.7
-        version: 0.0.7(react@19.3.1)
+        specifier: ^0.0.9
+        version: 0.0.9(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -624,8 +624,8 @@ importers:
   examples/04-ai/01-ai/app:
     dependencies:
       '@assistant-ui/appos':
-        specifier: ^0.0.7
-        version: 0.0.7(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
+        specifier: ^0.0.8
+        version: 0.0.8(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -664,8 +664,8 @@ importers:
   examples/04-ai/01-ai/host:
     dependencies:
       '@assistant-ui/appos-host':
-        specifier: ^0.0.7
-        version: 0.0.7(react@19.3.1)
+        specifier: ^0.0.9
+        version: 0.0.9(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -701,8 +701,8 @@ importers:
         specifier: 4.0.39
         version: 4.0.39
       '@assistant-ui/appos':
-        specifier: ^0.0.7
-        version: 0.0.7(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
+        specifier: ^0.0.8
+        version: 0.0.8(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
       ai:
         specifier: 7.0.183
         version: 7.0.183(zod@4.6.7)
@@ -744,8 +744,8 @@ importers:
         specifier: 4.0.110
         version: 4.0.110(zod@4.6.7)
       '@assistant-ui/appos-host':
-        specifier: ^0.0.7
-        version: 0.0.7(react@19.3.1)
+        specifier: ^0.0.9
+        version: 0.0.9(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -775,8 +775,8 @@ importers:
   examples/04-ai/03-ai-errors/app:
     dependencies:
       '@assistant-ui/appos':
-        specifier: ^0.0.7
-        version: 0.0.7(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
+        specifier: ^0.0.8
+        version: 0.0.8(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -815,8 +815,8 @@ importers:
   examples/04-ai/03-ai-errors/host:
     dependencies:
       '@assistant-ui/appos-host':
-        specifier: ^0.0.7
-        version: 0.0.7(react@19.3.1)
+        specifier: ^0.0.9
+        version: 0.0.9(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -849,8 +849,8 @@ importers:
   examples/05-permissions-and-spend/01-permissions/app:
     dependencies:
       '@assistant-ui/appos':
-        specifier: ^0.0.7
-        version: 0.0.7(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
+        specifier: ^0.0.8
+        version: 0.0.8(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -889,8 +889,8 @@ importers:
   examples/05-permissions-and-spend/01-permissions/host:
     dependencies:
       '@assistant-ui/appos-host':
-        specifier: ^0.0.7
-        version: 0.0.7(react@19.3.1)
+        specifier: ^0.0.9
+        version: 0.0.9(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -923,8 +923,8 @@ importers:
   examples/05-permissions-and-spend/02-permission-dialog/app:
     dependencies:
       '@assistant-ui/appos':
-        specifier: ^0.0.7
-        version: 0.0.7(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
+        specifier: ^0.0.8
+        version: 0.0.8(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -963,8 +963,8 @@ importers:
   examples/05-permissions-and-spend/02-permission-dialog/host:
     dependencies:
       '@assistant-ui/appos-host':
-        specifier: ^0.0.7
-        version: 0.0.7(react@19.3.1)
+        specifier: ^0.0.9
+        version: 0.0.9(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -997,8 +997,8 @@ importers:
   examples/05-permissions-and-spend/03-spend-limit/app:
     dependencies:
       '@assistant-ui/appos':
-        specifier: ^0.0.7
-        version: 0.0.7(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
+        specifier: ^0.0.8
+        version: 0.0.8(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1037,8 +1037,8 @@ importers:
   examples/05-permissions-and-spend/03-spend-limit/host:
     dependencies:
       '@assistant-ui/appos-host':
-        specifier: ^0.0.7
-        version: 0.0.7(react@19.3.1)
+        specifier: ^0.0.9
+        version: 0.0.9(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -1096,16 +1096,16 @@ packages:
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
     engines: {node: '>=10'}
 
-  '@assistant-ui/appos-host@0.0.7':
-    resolution: {integrity: sha512-G6vGPik6yaQEvQte7d91dRfU4pqgZirvUoSs3R59/NZN9Ht/PA82w/WhXT0mG1JkyNPo5uDF5IZOFK28ga5nkQ==}
+  '@assistant-ui/appos-host@0.0.9':
+    resolution: {integrity: sha512-NSWkJhSVtDkOEONtP8yyvDFGZAWyYxOYjiju2MOb4oEsmss23jTQfJhpevhzHZfmQVnaaTZser4kA38WCkGreA==}
     peerDependencies:
       react: ^19.0.0
     peerDependenciesMeta:
       react:
         optional: true
 
-  '@assistant-ui/appos@0.0.7':
-    resolution: {integrity: sha512-njPaCYDh0qlNwmhwd6/SU5Dt4dAR7FKiOySRlYZr8GCaP9xZ3QFtNn0A654Zr4WaoWi/2Nk5jyqBpL+VejR3mg==}
+  '@assistant-ui/appos@0.0.8':
+    resolution: {integrity: sha512-+cGIOyo2WBq7qMZfvV+eAkB/m26TdGNckvjtAwx94CR3BAR56FdKxshYf5/0pQYqbJQpo0ZFRvnurdJAsfhvtg==}
     hasBin: true
     peerDependencies:
       '@ai-sdk/provider': ^4.0.0
@@ -2453,13 +2453,13 @@ snapshots:
 
   '@alloc/quick-lru@5.3.0': {}
 
-  '@assistant-ui/appos-host@0.0.7(react@19.3.1)':
+  '@assistant-ui/appos-host@0.0.9(react@19.3.1)':
     dependencies:
       wbn: 0.0.10
     optionalDependencies:
       react: 19.3.1
 
-  '@assistant-ui/appos@0.0.7(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))':
+  '@assistant-ui/appos@0.0.8(@ai-sdk/provider@4.0.39)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0))':
     dependencies:
       esbuild-wasm: 0.28.2
       wbn: 0.0.10
