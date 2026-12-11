@@ -2,9 +2,9 @@
 // deployed, promotes a build and rolls back from the page, and a deploy's link opens that build in appOS.
 //
 // The suites sign Mint with a key of their own (the cloud's test env lets any app make Mint's host call). Mint's apps'
-// DIDs name production's host, so the sandbox's DID lookups for them are answered from the test dashboard's own
-// /mint/ files.
-import { expect, test, type Page } from "@playwright/test";
+// DIDs name production's host; the test sandbox reads DID documents there from the test dashboard, which serves the
+// same /mint/ files (sandbox/worker.ts APPOS_TEST_DID_ORIGIN).
+import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -34,18 +34,6 @@ test.beforeAll(() => {
 });
 test.afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-/** The sandbox's DID lookups for Mint's apps, from the test dashboard's /mint/ files. */
-async function mintDids(page: Page) {
-  await page.context().route(
-    (url) => url.pathname === "/__appos/did" && (url.searchParams.get("id") ?? "").startsWith("did:web:appos.assistant-ui.workers.dev:mint:"),
-    async (route) => {
-      const [, , , , store, app] = new URL(route.request().url()).searchParams.get("id")!.split(":");
-      const res = await fetch(`${DASHBOARD}/mint/${store}/${app}/did.json`);
-      await route.fulfill({ status: res.status, json: await res.json(), headers: { "cache-control": "no-store" } });
-    },
-  );
-}
-
 function hello(text: string, version: string) {
   return packFiles([
     { path: "/index.html", body: `<!doctype html><link rel="manifest" href="/manifest.json"><h1>Hello ${text}</h1>` },
@@ -61,7 +49,6 @@ async function deploy(token: string, bytes: Uint8Array) {
 
 test("make a store, promote a deploy and roll back from the page; a deploy's link opens it in appOS", { tag: "@e2e" }, async ({ page }) => {
   test.setTimeout(150_000);
-  await mintDids(page);
   const sub = `mint-${uniq()}`;
   await signInToCloud(page, sub);
   await dropFile(page, "mint.swbn", mintBundle);
@@ -115,15 +102,10 @@ test("make a store, promote a deploy and roll back from the page; a deploy's lin
 
 test("Mint is in the App Store, and opens from it", { tag: "@e2e" }, async ({ page }) => {
   test.setTimeout(120_000);
-  // Its DID document, as production serves it (public/apps/mint/did.json): to the sandbox, and to the cloud, which
-  // deploys its LiveWorker.
-  const MINT = "did:web:appos.assistant-ui.workers.dev:apps:mint";
+  // Its DID document, as production serves it (public/apps/mint/did.json), for the cloud, which deploys its
+  // LiveWorker (the sandbox reads it from the test dashboard: sandbox/worker.ts APPOS_TEST_DID_ORIGIN).
   const doc = JSON.parse(readFileSync(join(repoRoot, "public/apps/mint/did.json"), "utf8"));
   await mockRoute("https://appos.assistant-ui.workers.dev/apps/mint/did.json", doc);
-  await page.context().route(
-    (url) => url.pathname === "/__appos/did" && url.searchParams.get("id") === MINT,
-    (route) => route.fulfill({ json: doc, headers: { "cache-control": "no-store" } }),
-  );
   await signInToCloud(page, "alice");
   await clickApp(page, "App Store");
   const store = page.locator(".app-pane.active.store-pane");
