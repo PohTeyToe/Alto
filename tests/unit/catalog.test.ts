@@ -61,11 +61,23 @@ describe("public/apps/catalog.json", () => {
   const apps = parseCatalog(JSON.parse(readFileSync(resolve(PUBLIC, "apps/catalog.json"), "utf8")), BASE);
   const local = (url: string) => resolve(PUBLIC, new URL(url).pathname.slice(1));
 
-  it("lists Docs, Draw, Riff, Markdown, Files, Lightbox, CodeStorage, Indexical, Board, Harvest, PR Summaries, Bakeoff, Switchboard, TraceHub, Tracelake and Mint", () => {
-    expect(apps.map((a) => a.name)).toEqual(["Docs", "Draw", "Riff", "Markdown", "Files", "Lightbox", "CodeStorage", "Indexical", "Board", "Harvest", "PR Summaries", "Bakeoff", "Switchboard", "TraceHub", "Tracelake", "Mint"]);
+  it("lists Docs, Draw, Riff, Markdown, Files, Lightbox, CodeStorage, Indexical, Board, Harvest, PR Summaries, Bakeoff, Switchboard, TraceHub, Tracelake, Mint and the examples gallery", () => {
+    expect(apps.map((a) => a.name)).toEqual(["Docs", "Draw", "Riff", "Markdown", "Files", "Lightbox", "CodeStorage", "Indexical", "Board", "Harvest", "PR Summaries", "Bakeoff", "Switchboard", "TraceHub", "Tracelake", "Mint", "appOS examples"]);
   });
 
-  for (const app of apps) {
+  // An app deployed with Mint lives there (docs/backend.md, Mint): its DID, feed and builds are its store's, and Mint
+  // signs every build, so nothing of it is committed here.
+  const MINT = /^did:web:appos\.assistant-ui\.workers\.dev:mint:([a-z0-9-]+):([a-z0-9-]+)$/;
+  for (const app of apps.filter((a) => MINT.test(a.id))) {
+    it(`${app.name}: a Mint app, its feed and build at its store`, () => {
+      const [, store, name] = MINT.exec(app.id)!;
+      expect(app.feed).toBe(`https://appos.assistant-ui.workers.dev/mint/${store}/${name}/updates.json`);
+      expect(app.bundle.startsWith(`https://appos.assistant-ui.workers.dev/api/cloud/bundles/${encodeURIComponent(app.id)}/`)).toBe(true);
+      expect(app.description.length).toBeGreaterThan(0);
+    });
+  }
+
+  for (const app of apps.filter((a) => !MINT.test(a.id))) {
     it(`${app.name}: the bundle is signed as its DID and follows its feed`, () => {
       const signed = parseSignedBundle(new Uint8Array(readFileSync(local(app.bundle))));
       expect(signed.webBundleId).toBe(app.id);
