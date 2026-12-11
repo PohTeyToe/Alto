@@ -1,5 +1,25 @@
 # @assistant-ui/appos
 
+## 0.0.6
+
+### `appos()` links the app's manifest, and writes one for an app without (AUI-843)
+
+appOS requires a web app manifest and finds it as the web does, by `index.html`'s `<link rel="manifest">`. When the
+page links none, `appos()` now adds the link: to `public/manifest.webmanifest` or `public/manifest.json`, or, for an app
+with neither, to a `manifest.webmanifest` it writes into the build and serves in `vite` dev, named for the page's
+`<title>`, else `package.json`'s `name` without its scope, starting at `/`. The page's own link always wins.
+`appos({ manifest: false })` adds nothing (a new option). The Next.js adapter likewise links `public/`'s manifest or
+the one it writes from every page that links none, and names the one it writes the same way (a `<title>` with `&amp;`
+now reads `&`, and a package name loses its scope).
+
+### Breaking: `vite build` and `next build` write only the bundle, `dist/app.wbn` (AUI-843)
+
+`appos()` now has Vite write the unpacked app into `node_modules/.appos/dist/` and packs it into `dist/app.wbn` (in
+`build.outDir`), so `dist/` holds only the bundle; a build empties `dist/` first, as Vite does. The default was
+`app.wbn` in the Vite root. `out` still names any other path. The Next.js adapter packs into `dist/app.wbn` too (was
+`app.wbn`); `APPOS_OUT` still names any other. `appos sign`, `pack` and `push` find a Vite build in
+`node_modules/.appos/dist/`.
+
 ## 0.0.5
 
 ### Breaking: `<AppOSApp>` moves to `@assistant-ui/appos/react` (AUI-825)

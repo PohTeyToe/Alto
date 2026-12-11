@@ -574,7 +574,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     expect(name).toMatch(/^app\.[0-9a-f]{12}\.wbn$/);
     expect(new Bundle(readFileSync(join(root, "packed", name))).urls).toEqual(expect.arrayContaining(["/index.html", "/_appos/server.js", "/hello.txt"]));
     expect(warnings).toContainEqual(expect.stringMatching(new RegExp(`^packed \\.next/appos into \\.\\./packed/${name.replace(/\./g, "\\.")} \\(`)));
-    expect(existsSync(join(root, "web/app.wbn"))).toBe(false);
+    expect(existsSync(join(root, "web/dist/app.wbn"))).toBe(false);
   });
 
   it("keeps a .env value out of server.js when next.config env copies it under another name, and lists that name as server env", () => {
@@ -723,6 +723,8 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     const bundled = (url: string) => readFileSync(join(root, "web/.next/appos", url), "utf8");
     expect(urls.map(bundled)).toEqual(["web/public/robots.txt", "web/public/status.json", "web/public/feed.xml"].map((f) => files[f]));
     expect(JSON.parse(bundled("manifest.webmanifest")).appos.server.routes).toEqual(["/api"]);
+    // The app has no manifest: the adapter writes one and every page links it.
+    expect(bundled("index.html")).toContain('<link rel="manifest" href="/manifest.webmanifest">');
     expect(server).not.toContain("from dynamic route");
     expect(warnings.filter((w) => w.startsWith("public/") && w.includes(" is served at "))).toEqual(
       ["/feed.xml", "/robots.txt", "/status.json"].map((url) => `public${url} is served at ${url}, not what Next builds there, as in \`next start\`.`),
@@ -856,11 +858,11 @@ describe.each([
     ]);
   });
 
-  it("packs .next/appos/ into app.wbn in the app's folder, as appos() packs a Vite build", async () => {
+  it("packs .next/appos/ into dist/app.wbn in the app's folder, as appos() packs a Vite build", async () => {
     const { Bundle } = await import("wbn");
-    const urls = new Bundle(readFileSync(join(root, "app.wbn"))).urls;
+    const urls = new Bundle(readFileSync(join(root, "dist/app.wbn"))).urls;
     expect(urls).toEqual(expect.arrayContaining(["/index.html", "/_appos/next.js", "/_appos/server.js", "/manifest.webmanifest"]));
-    expect(output).toMatch(/^appOS: packed \.next\/appos into app\.wbn \(\d+ files, \d+ KB\)$/m);
+    expect(output).toMatch(/^appOS: packed \.next\/appos into dist\/app\.wbn \(\d+ files, \d+ KB\)$/m);
   });
 });
 
