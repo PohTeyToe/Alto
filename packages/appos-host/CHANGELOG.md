@@ -1,5 +1,15 @@
 # @assistant-ui/appos-host
 
+## 0.0.8
+
+### Apps can host apps (AUI-844)
+
+`<AppOSApp>` and `embedApp` work in an appOS app's own page, at any depth. When the host page is itself framed, the
+app runs on an origin of its own for that chain of pages, with its own storage, and its AI calls and
+permission asks go up as the host page's own, to appOS or the site on top; the page's `permissions`, `services` and
+`onPermissionRequest` answer none of them. The sandbox enforces both (sandbox/src/frame-policy.md). A site embedded in
+another site is framed too, so its apps move to an origin of their own, with fresh storage.
+
 ## 0.0.7
 
 ### Docs say who may embed as the sandbox enforces it (AUI-35)
