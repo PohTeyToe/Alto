@@ -1,6 +1,5 @@
-// The Source tab: the example's codebases as tabs, Host and App, or App alone for an app the gallery embeds itself; under
-// them the open codebase's file tree in a narrow column, the open file's code beside it, as Bakeoff shows a run's
-// files. Both are Pierre's: the tree is @pierre/trees, the code @pierre/diffs's File (Shiki, light or dark by the
+// A Source tab: one codebase of the example, its host's or its app's, as a file tree in a narrow column with the open
+// file's code beside it, as Bakeoff shows a run's files. Both are Pierre's: the tree is @pierre/trees, the code @pierre/diffs's File (Shiki, light or dark by the
 // page's prefers-color-scheme). Loaded on the first visit to a Source tab, so the App tab doesn't pay for them.
 import { File } from "@pierre/diffs/react";
 import { FileTree, useFileTree } from "@pierre/trees/react";
@@ -17,9 +16,8 @@ const subscribe = (fn: () => void) => {
   return () => phone.removeEventListener("change", fn);
 };
 
-export default function Source({ slug, codebases, file }: { slug: string; codebases: Codebase[]; file: SourceFile }) {
-  const open = codebases.find((c) => c.files.includes(file)) ?? codebases[0];
-  const files = open.files;
+export default function Source({ slug, codebase, file }: { slug: string; codebase: Codebase; file: SourceFile }) {
+  const files = codebase.files;
   const [text, setText] = useState<{ file: SourceFile; contents: string } | { file: SourceFile; error: string }>();
   useEffect(() => {
     let live = true;
@@ -35,50 +33,38 @@ export default function Source({ slug, codebases, file }: { slug: string; codeba
   const shown = text?.file === file ? text : undefined;
   const ext = file.path.slice(file.path.lastIndexOf(".") + 1);
   return (
-    <section className="pane source-pane" id="panel-source" role="tabpanel" aria-labelledby="tab-source">
-      <div className="codebases" role="tablist" aria-label="Codebase">
-        {codebases.map((c) => (
-          <a key={c.dir} role="tab" aria-selected={c === open} href={`#/${slug}/${c.files[0].path}`}>
-            {c.label} <span className="muted">{c.dir}/</span>
-          </a>
-        ))}
-        <span className="muted note">
-          {codebases.length > 1 ? "two packages: the host page, and the app it embeds" : "the app alone: this gallery is its host"}
-        </span>
-      </div>
-      <div className="source-body">
-        <aside className="files">
-          <Files key={open.dir} slug={slug} codebase={open} current={file} />
-        </aside>
-        <div className="file">
-          <div className="pane-head file-head">
-            <span className="path">{file.path}</span>
-            {/* On a phone the tree column is hidden; this picks the file instead. */}
-            <select
-              className="file-picker"
-              aria-label="File"
-              value={file.path}
-              onChange={(e) => (location.hash = `#/${slug}/${e.target.value}`)}
-            >
-              {files.map((f) => (
-                <option key={f.path} value={f.path}>
-                  {f.path}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="code">
-            {!shown ? (
-              <p className="muted pad">Loading…</p>
-            ) : "error" in shown ? (
-              <p className="error pad">{shown.error}</p>
-            ) : (
-              <File
-                file={{ name: file.path, contents: shown.contents, lang: LANGS[ext] }}
-                options={{ disableFileHeader: true, themeType: "system", overflow: wrap ? "wrap" : "scroll" }}
-              />
-            )}
-          </div>
+    <section className="pane source-pane" id="panel-source" role="tabpanel" aria-labelledby={`tab-source-${codebase.dir}`}>
+      <aside className="files">
+        <Files slug={slug} codebase={codebase} current={file} />
+      </aside>
+      <div className="file">
+        <div className="pane-head file-head">
+          <span className="path">{file.path}</span>
+          {/* On a phone the tree column is hidden; this picks the file instead. */}
+          <select
+            className="file-picker"
+            aria-label="File"
+            value={file.path}
+            onChange={(e) => (location.hash = `#/${slug}/${e.target.value}`)}
+          >
+            {files.map((f) => (
+              <option key={f.path} value={f.path}>
+                {f.path}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="code">
+          {!shown ? (
+            <p className="muted pad">Loading…</p>
+          ) : "error" in shown ? (
+            <p className="error pad">{shown.error}</p>
+          ) : (
+            <File
+              file={{ name: file.path, contents: shown.contents, lang: LANGS[ext] }}
+              options={{ disableFileHeader: true, themeType: "system", overflow: wrap ? "wrap" : "scroll" }}
+            />
+          )}
         </div>
       </div>
     </section>

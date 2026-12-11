@@ -114,30 +114,34 @@ test("inspect reads the bundle before running it", async ({ page }) => {
 const code = (page: Page) => page.locator(".source-pane .code pre");
 const tree = (page: Page) => page.locator(".source-pane .files");
 
-const codebases = (page: Page) => page.getByRole("tablist", { name: "Codebase" }).getByRole("tab");
+const views = (page: Page) => page.getByRole("tablist", { name: "View" }).getByRole("tab");
 const inTree = (page: Page, path: string) => tree(page).locator(`[role=treeitem][data-item-path="${path}"]`);
 
-// An app alone shows one codebase, App; a host and an app show two, Host (open first) and App, each its own package.
+// An app alone has the tabs App and Source; a host and an app have App, Host Source and App Source, one per package,
+// with no other header. A file's URL opens the tab of its package.
 const APP_ALONE = ["hello", "nextjs"];
 
-test("every example's Source is its codebases: Host and App, or App alone", async ({ page }) => {
+test("every example's Source tabs are its codebases: Source alone, or Host Source and App Source", async ({ page }) => {
   await page.goto("/#/hello");
   for (const link of await page.locator(".side a").all()) {
     await link.click();
     const slug = new URL(page.url()).hash.slice(2);
-    await page.getByRole("tab", { name: "Source" }).click();
+    await expect(page.getByRole("tablist", { name: "Codebase" })).toHaveCount(0);
     if (APP_ALONE.includes(slug)) {
-      await expect(codebases(page)).toHaveText([/^App/]);
+      await expect(views(page)).toHaveText(["App", "Source"]);
+      await views(page).nth(1).click();
       await expect(page.locator(".file-head .path")).toHaveText(/^app\//);
     } else {
-      await expect(codebases(page)).toHaveText([/^Host/, /^App/]);
-      await expect(codebases(page).first()).toHaveAttribute("aria-selected", "true");
+      await expect(views(page)).toHaveText(["App", "Host Source", "App Source"]);
+      await page.getByRole("tab", { name: "Host Source" }).click();
+      await expect(page.getByRole("tab", { name: "Host Source" })).toHaveAttribute("aria-selected", "true");
       await expect(page.locator(".file-head .path")).toHaveText(/^host\/src\/host\.tsx?$/);
       await expect(code(page)).toContainText("@assistant-ui/appos");
       for (const path of ["package.json", "index.html", "vite.config.ts", "tsconfig.json"]) await expect(inTree(page, path)).toBeVisible();
       await expect(inTree(page, "README.md")).toHaveCount(0);
-      await codebases(page).nth(1).click();
-      await expect(codebases(page).nth(1)).toHaveAttribute("aria-selected", "true");
+      await page.getByRole("tab", { name: "App Source" }).click();
+      await expect(page.getByRole("tab", { name: "App Source" })).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByRole("tab", { name: "Host Source" })).toHaveAttribute("aria-selected", "false");
       await expect(page.locator(".file-head .path")).toHaveText(/^app\//);
     }
     await expect(inTree(page, "package.json")).toBeVisible();
@@ -145,6 +149,15 @@ test("every example's Source is its codebases: Host and App, or App alone", asyn
     await expect(tree(page).getByRole("treeitem", { name: "node_modules" })).toHaveCount(0);
     await expect(inTree(page, "src/host.tsx")).toHaveCount(0);
   }
+});
+
+test("a file's URL opens the Source tab of its package", async ({ page }) => {
+  await page.goto("/#/ai/host/src/echo-model.ts");
+  await expect(page.getByRole("tab", { name: "Host Source" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".file-head .path")).toHaveText("host/src/echo-model.ts");
+  await page.goto("/#/ai/app/main.tsx");
+  await expect(page.getByRole("tab", { name: "App Source" })).toHaveAttribute("aria-selected", "true");
+  await expect(code(page)).toContainText("appos.LanguageModel.create()");
 });
 
 test("App and Source are tabs, App first", async ({ page }) => {

@@ -34,8 +34,9 @@ for (const target of targets) {
     const file = resolve(out, `${slug}-${target.name}.png`);
     await page.screenshot({ path: file, fullPage: true });
     console.log(file);
-    // Then its Source: the file tree and the host page's code (@pierre/diffs draws it in a shadow root).
-    await page.getByRole("tab", { name: "Source" }).click();
+    // Then its first Source tab (Source, or Host Source): the file tree and the code (@pierre/diffs draws it in a shadow
+    // root).
+    await page.getByRole("tablist", { name: "View" }).getByRole("tab").nth(1).click();
     await page.locator(".source-pane .code pre").waitFor({ timeout: 10_000 });
     await page.waitForTimeout(300);
     const source = resolve(out, `${slug}-${target.name}-source.png`);

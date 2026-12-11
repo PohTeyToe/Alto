@@ -76,10 +76,10 @@ number in a folder's name orders the gallery; the rest is the example's slug, in
 as `<slug>.wbn`. The gallery serves every example's backend on one origin, so a route name (`/api/ai`) belongs to one
 example only; `pnpm test` checks.
 
-An example opens on its App tab, the running app, in its own host page or, for an app alone, the gallery's. Its Source
-tab shows its codebases as tabs, Host and App (or App alone), each what a fresh copy of that folder holds, as a tree
-beside the open file's code. A file in the URL (`#/ai/host/src/host.tsx`, `#/hello/app/main.tsx`) opens Source on that
-file. The tree is [`@pierre/trees`](https://trees.software) and the code [`@pierre/diffs`](https://diffs.com)'s
+An example opens on its App tab, the running app, in its own host page or, for an app alone, the gallery's. Beside it
+is a Source tab per codebase, Source for an app alone, Host Source and App Source for a host and an app, each what a
+fresh copy of that folder holds, as a tree beside the open file's code. A file in the URL (`#/ai/host/src/host.tsx`,
+`#/hello/app/main.tsx`) opens its codebase's tab on that file. The tree is [`@pierre/trees`](https://trees.software) and the code [`@pierre/diffs`](https://diffs.com)'s
 `File`, Pierre's Shiki-based viewer, light or dark with the page.
 
 Each example's folder holds everything it uses, so it runs alone. An example that shows a host feature with another

@@ -18,14 +18,15 @@ function useRoute(): { slug: string; file?: string } {
   return { slug, file: file.length ? file.join("/") : undefined };
 }
 
-// The page: the examples in the sidebar; the open one's README, then two tabs, App (the running app, the default) and
-// Source (its codebases, the host's and the app's or the app's alone, each a file tree beside the open file's code, as
-// Bakeoff shows a run's files). A file in the URL opens Source.
+// The page: the examples in the sidebar; the open one's README, then tabs: App (the running app, the default), then a
+// Source tab per codebase, each its file tree beside the open file's code, as Bakeoff shows a run's files. An app alone
+// has one, Source; a host and an app have Host Source and App Source. A file in the URL opens the tab of its codebase.
 export function App() {
   const route = useRoute();
   const example = examples.find((e) => e.slug === route.slug) ?? examples[0];
   const files = example.codebases.flatMap((c) => c.files);
   const current = files.find((f) => f.path === route.file) ?? example.codebases[0].files[0];
+  const open = example.codebases.find((c) => c.files.includes(current))!;
   const tab: Tab = route.file ? "source" : "app";
   useEffect(() => {
     document.title = `${example.title} · appOS examples`;
@@ -63,15 +64,18 @@ export function App() {
           <a role="tab" id="tab-app" aria-selected={tab === "app"} aria-controls="panel-app" href={`#/${example.slug}`}>
             App
           </a>
-          <a
-            role="tab"
-            id="tab-source"
-            aria-selected={tab === "source"}
-            aria-controls="panel-source"
-            href={`#/${example.slug}/${current.path}`}
-          >
-            Source
-          </a>
+          {example.codebases.map((c) => (
+            <a
+              key={c.dir}
+              role="tab"
+              id={`tab-source-${c.dir}`}
+              aria-selected={tab === "source" && c === open}
+              aria-controls="panel-source"
+              href={`#/${example.slug}/${(c === open ? current : c.files[0]).path}`}
+            >
+              {example.codebases.length > 1 ? `${c.label} Source` : "Source"}
+            </a>
+          ))}
         </div>
         {/* The app stays mounted under the Source tab, so it keeps its state while you read its code. */}
         <section className="pane app-pane" id="panel-app" role="tabpanel" aria-labelledby="tab-app" hidden={tab !== "app"}>
@@ -89,7 +93,7 @@ export function App() {
         </section>
         {tab === "source" && (
           <Suspense fallback={<p className="muted pad">Loading…</p>}>
-            <Source slug={example.slug} codebases={example.codebases} file={current} />
+            <Source key={open.dir} slug={example.slug} codebase={open} file={current} />
           </Suspense>
         )}
       </main>
