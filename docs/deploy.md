@@ -86,15 +86,17 @@ One-time zone setup (already done):
 - `*.auiusercontent.com` is on the Public Suffix List, so each
   `<key>.apps.auiusercontent.com` is its own site.
 
-## The dashboard (the demo)
+## The dashboard
 
-The public demo is the Cloudflare Worker `appos` at
-https://appos.assistant-ui.workers.dev. It serves the production build of
-the dashboard, pointed at the deployed sandbox.
+The dashboard is one production build, pointed at the deployed sandbox. It
+deploys to two Cloudflare Workers. `app-os`, at
+https://app-os.assistant-ui.workers.dev, serves appOS's page. `appos`, at
+https://appos.assistant-ui.workers.dev, has no page: it answers only what
+programs fetch (`APPOS_PROGRAMS_ONLY`; see app-store.md, "Its addresses").
 
 ```sh
 export CLOUDFLARE_ACCOUNT_ID=5c52327048f352f85fb041947c406ab4
-pnpm deploy:dashboard   # tsc, vite build with the live sandbox origin, wrangler deploy
+pnpm deploy:dashboard   # tsc, vite build with the live sandbox origin, wrangler deploy of both Workers
 ```
 
 - `wrangler.dashboard.jsonc`: `workers_dev` only, no routes, no preview
@@ -102,9 +104,9 @@ pnpm deploy:dashboard   # tsc, vite build with the live sandbox origin, wrangler
 - `dashboard/worker.ts`: CSP (frames only from
   `https://*.apps.auiusercontent.com`, no framing of the dashboard),
   `nosniff`, `Referrer-Policy`, and a 404 for every `/__appos/` path.
-- The origin is in `ALLOWED_PARENTS`. A new demo origin needs adding there
-  and `pnpm sandbox:deploy`.
-- The dev relay lives in the Vite dev server, so the demo has no MCP
+- Both origins are in `ALLOWED_PARENTS`. A new dashboard origin needs adding
+  there and `pnpm sandbox:deploy`.
+- The dev relay lives in the Vite dev server, so the deployed dashboard has no MCP
   server, `appos push` or token. The relay client never runs in a
   production build. WebMCP and
   `window.appos` tools work, since they run in the page.

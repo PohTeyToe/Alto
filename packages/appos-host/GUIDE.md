@@ -277,6 +277,12 @@ knows two kinds of parent
   nothing else.
   The sandbox's `frame-ancestors` allows `https:` and local http for this.
 
+The sandbox never reads `location.ancestorOrigins`, so this works the same in
+every browser, Firefox included. The boot page learns its parent from the
+parent's first message. An app's page then runs only in the frame its boot
+page named with a token, or in one appOS opened itself as the top page.
+Anywhere else it stops before the app's scripts run.
+
 **Apps hosting apps.** An appOS app may use `<AppOSApp>` in its own page,
 at any depth. When the host page is itself framed (an app's page in appOS,
 or a site inside another site), the app runs on an origin of its own for
