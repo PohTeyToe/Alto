@@ -156,7 +156,7 @@ const APP_ALONE = ["hello", "nextjs", "pack"];
 
 test("every example's Source tabs are its codebases: Source alone, or Host Source and App Source", async ({ page }) => {
   await page.goto("/#/hello");
-  const slugs = await page.locator(".picker option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+  const slugs = await page.locator(".picker optgroup:not([label=Docs]) option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
   for (const slug of slugs) {
     await page.goto(`/#/${slug}`);
     await expect(page.getByRole("tablist", { name: "Codebase" })).toHaveCount(0);
@@ -277,4 +277,12 @@ test("nextjs runs its prerendered page and its route handler", async ({ page }) 
   await expect(app(page).getByRole("heading")).toHaveText("A Next.js app");
   await app(page).getByRole("button", { name: "Greet" }).click();
   await expect(app(page).getByText(/^Hello, appOS! Answered at/)).toBeVisible();
+});
+
+test("the File format page is a top-level entry of the sidebar", async ({ page }) => {
+  await page.goto("/#/hello");
+  await page.locator('.side [role=treeitem][data-item-path="File format"]').click();
+  await expect(page).toHaveURL(/#\/file-format$/);
+  await expect(page.getByRole("heading", { level: 1, name: "File format" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "The file list (apposFiles)" })).toBeVisible();
 });

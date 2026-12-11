@@ -1,12 +1,13 @@
 import { AppOSApp } from "@assistant-ui/appos-host/react";
 import { Component, Fragment, lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { examples, linkHref, type Example, type HostModule } from "./examples.ts";
-import { Sidebar } from "./Sidebar.tsx";
+import FileFormat, { FILE_FORMAT } from "./FileFormat.tsx";
+import { pathOf, Sidebar } from "./Sidebar.tsx";
 
 const Source = lazy(() => import("./Source.tsx"));
 
 // The route is the hash: #/<slug>, or #/<slug>/<file path> to open one file ("#/hello/app/main.tsx",
-// "#/ai/host/src/host.tsx").
+// "#/ai/host/src/host.tsx"). #/file-format is the File format page.
 function useRoute(): { slug: string; file?: string } {
   const hash = useSyncExternalStore(
     (fn) => {
@@ -24,14 +25,15 @@ function useRoute(): { slug: string; file?: string } {
 // has one, Source; a host and an app have Host Source and App Source. A file in the URL opens the tab of its codebase.
 export function App() {
   const route = useRoute();
+  const doc = route.slug === FILE_FORMAT.slug;
   const example = examples.find((e) => e.slug === route.slug) ?? examples[0];
   const files = example.codebases.flatMap((c) => c.files);
   const current = files.find((f) => f.path === route.file) ?? example.codebases[0].main;
   const open = example.codebases.find((c) => c.files.includes(current))!;
   const tab: Tab = route.file ? "source" : "app";
   useEffect(() => {
-    document.title = `${example.title} · appOS examples`;
-  }, [example]);
+    document.title = `${doc ? FILE_FORMAT.title : example.title} · appOS examples`;
+  }, [doc, example]);
   return (
     <div className="layout">
       <header className="top">
@@ -41,7 +43,7 @@ export function App() {
         <select
           className="picker"
           aria-label="Example"
-          value={example.slug}
+          value={doc ? FILE_FORMAT.slug : example.slug}
           onChange={(e) => (location.hash = `#/${e.target.value}`)}
         >
           {[...new Set(examples.map((e) => e.area))].map((area) => (
@@ -55,45 +57,54 @@ export function App() {
                 ))}
             </optgroup>
           ))}
+          <optgroup label="Docs">
+            <option value={FILE_FORMAT.slug}>{FILE_FORMAT.title}</option>
+          </optgroup>
         </select>
       </header>
       <nav className="side" aria-label="Examples">
-        <Sidebar current={example} />
+        <Sidebar current={doc ? FILE_FORMAT.title : pathOf(example)} />
       </nav>
-      <main className="content" key={example.slug}>
-        <h1>{example.title}</h1>
-        <Prose example={example} />
-        <div className="tabs" role="tablist" aria-label="View">
-          <a role="tab" id="tab-app" aria-selected={tab === "app"} aria-controls="panel-app" href={`#/${example.slug}`}>
-            App
-          </a>
-          {example.codebases.map((c) => (
-            <a
-              key={c.dir}
-              role="tab"
-              id={`tab-source-${c.dir}`}
-              aria-selected={tab === "source" && c === open}
-              aria-controls="panel-source"
-              href={`#/${example.slug}/${(c === open && route.file ? current : c.main).path}`}
-            >
-              {example.codebases.length > 1 ? `${c.label} Source` : "Source"}
+      {doc ? (
+        <main className="content">
+          <FileFormat />
+        </main>
+      ) : (
+        <main className="content" key={example.slug}>
+          <h1>{example.title}</h1>
+          <Prose example={example} />
+          <div className="tabs" role="tablist" aria-label="View">
+            <a role="tab" id="tab-app" aria-selected={tab === "app"} aria-controls="panel-app" href={`#/${example.slug}`}>
+              App
             </a>
-          ))}
-        </div>
-        {/* The app stays mounted under the Source tab, so it keeps its state while you read its code. */}
-        <section className="pane app-pane" id="panel-app" role="tabpanel" aria-labelledby="tab-app" hidden={tab !== "app"}>
-          <div className="app-body">
-            <HostBoundary>
-              <Host example={example} />
-            </HostBoundary>
+            {example.codebases.map((c) => (
+              <a
+                key={c.dir}
+                role="tab"
+                id={`tab-source-${c.dir}`}
+                aria-selected={tab === "source" && c === open}
+                aria-controls="panel-source"
+                href={`#/${example.slug}/${(c === open && route.file ? current : c.main).path}`}
+              >
+                {example.codebases.length > 1 ? `${c.label} Source` : "Source"}
+              </a>
+            ))}
           </div>
-        </section>
-        {tab === "source" && (
-          <Suspense fallback={<p className="muted pad">Loading…</p>}>
-            <Source key={open.dir} slug={example.slug} codebase={open} file={current} />
-          </Suspense>
-        )}
-      </main>
+          {/* The app stays mounted under the Source tab, so it keeps its state while you read its code. */}
+          <section className="pane app-pane" id="panel-app" role="tabpanel" aria-labelledby="tab-app" hidden={tab !== "app"}>
+            <div className="app-body">
+              <HostBoundary>
+                <Host example={example} />
+              </HostBoundary>
+            </div>
+          </section>
+          {tab === "source" && (
+            <Suspense fallback={<p className="muted pad">Loading…</p>}>
+              <Source key={open.dir} slug={example.slug} codebase={open} file={current} />
+            </Suspense>
+          )}
+        </main>
+      )}
     </div>
   );
 }
