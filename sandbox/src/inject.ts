@@ -29,6 +29,22 @@ function apposAgent(parents: string[], suffixes: string[], policy: typeof frameP
   } catch {
     chain = undefined;
   }
+  if (!chain) {
+    // No ancestors to check (Firefox): the page runs only in a frame the boot page named with this origin's token
+    // (boot.ts markFrame), never in one another page made, such as an app framing this app's page directly.
+    let marked = false;
+    try {
+      const token = sessionStorage.getItem("appos:frame-token");
+      marked = !!token && window.name === `appos-frame:${token}`;
+    } catch {
+      marked = false;
+    }
+    if (!marked) {
+      window.stop();
+      document.documentElement.replaceChildren();
+      throw new Error("appOS: this app's page runs only in the frame appOS opened it in.");
+    }
+  }
   const parent = policy(chain, undefined, parents, suffixes);
   const nested = "nested" in parent && parent.nested ? parent.nested.join(" ") : null;
   const wrongPlace = placed ? nested !== placed.join(" ") : nested !== null || ("appAncestor" in parent && parent.appAncestor);

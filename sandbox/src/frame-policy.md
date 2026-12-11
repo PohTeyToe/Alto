@@ -15,6 +15,7 @@ So A's copy of B has its own IndexedDB, cookies, caches and service worker, and 
 - **Boot** (`boot.ts`, `labelFor`): nested, a bundle runs only if this origin's label is `labelIn(its id, the ancestors this frame sees now)`. Every other check (signatures, `appos.did`, keys, releases) then runs as on the app's own origin. On success it records the chain.
 - **Service worker** (`sw.ts`): serves the stored app only if the recorded chain hashes, with the app's id, to the origin's label. A record the app itself changes serves nothing.
 - **The page's agent** (`inject.ts`), first in every document the service worker serves: on a nested origin the page stops before the app's scripts unless its ancestors are exactly the recorded chain; on an app's own origin it stops when any app or appOS is around it other than as its direct shell. This covers a hosting app that frames an app's page directly instead of the boot page.
+- **Without ancestors** (Firefox), the agent can't see who framed the page, so it runs only in a frame the boot page named (`window.name`) with this origin's random token, kept in its sessionStorage (`markFrame` in `boot.ts`). The boot page there accepts only a shell, known by its referrer. A frame another page makes carries a name that page chose, so an app that frames another app's page directly gets a stopped page (nested.spec.ts, Firefox).
 
 ## What a hosting app can do
 
@@ -32,5 +33,6 @@ So A's copy of B has its own IndexedDB, cookies, caches and service worker, and 
 ## Known limits
 
 - appOS's prompt names the app the person opened (A), not B: B's calls are A's. Asking about B by name needs appOS to know the chain; not built.
+- The frame token stays in the frame's name for the app's own reloads and links, so a page the app sends its own frame to, on another origin, could read it. Using it still takes framing that page inside appOS from an app, in Firefox.
 - Voice, connections and backends aren't passed up: a nested app gets "unavailable" for them, as on a website.
 - An app's own Content-Security-Policy, if it sets one, must allow the sandbox origins in `frame-src` for it to host apps. Bundles have none by default, and the sandbox's `frame-ancestors` already allows https pages.

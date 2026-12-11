@@ -158,7 +158,23 @@ async function navigate(origin: string, loaded: Loaded, path: string | undefined
     : undefined;
   reply(origin, { type: "appos:loaded", ...loaded });
   await taken;
+  markFrame();
   location.replace(path ?? loaded.primaryPath);
+}
+
+/**
+ * Names this frame with this origin's frame token (FRAME_TOKEN in inject.ts), so the app's pages run in it where the
+ * browser shows no ancestors (Firefox): the token is proof this page, which checked the parent, put them here. A
+ * frame another page makes has a name that page chose, and the token stays in this origin's sessionStorage.
+ */
+function markFrame() {
+  try {
+    let token = sessionStorage.getItem("appos:frame-token");
+    if (!token) sessionStorage.setItem("appos:frame-token", (token = crypto.randomUUID()));
+    window.name = `appos-frame:${token}`;
+  } catch {
+    // Storage blocked: without ancestors, the app's pages then stop.
+  }
 }
 
 /** An unsigned bundle at `url` may run here for `parent`: its own origin, and this origin's label. */

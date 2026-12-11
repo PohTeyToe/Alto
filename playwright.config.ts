@@ -43,6 +43,8 @@ export default defineConfig({
     // closes, the shell's and an embed's). What an app asking to install sees of appOS's prompt (blur, focus, resize,
     // visibility) is each engine's own. So is location.ancestorOrigins, which places an app inside apps (nested.spec.ts).
     { name: "webkit", testMatch: /(embed-color-scheme|embed-errors|error-report-close|install-signals|nested)\.spec\.ts$/, use: { ...devices["Desktop Safari"] } },
+    // Firefox shows no location.ancestorOrigins: an app's page there runs only in the frame its boot page named.
+    { name: "firefox", testMatch: /nested\.spec\.ts$/, use: { ...devices["Desktop Firefox"] } },
     // Chrome's media emulation (emulateMedia, the colorScheme option) overrides every frame's prefers-color-scheme,
     // the iframe's color-scheme too, so these set the browser's own preference instead: once light, once dark.
     ...(["light", "dark"] as const).map((system) => ({

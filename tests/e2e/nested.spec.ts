@@ -10,6 +10,9 @@ import { hostApp, leafApp, type App } from "./nested/apps";
 const SANDBOX = `http://{key}.localhost:${SANDBOX_PORT}`;
 const at = (label: string) => SANDBOX.replace("{key}", label);
 
+/** The tests that need location.ancestorOrigins, which Firefox lacks: it gets no embeds. */
+const needsAncestors = (browserName: string) => test.skip(browserName === "firefox", "Firefox shows no ancestors, so it runs no embeds.");
+
 let served = 0;
 /** Opens `app` right under the shell, as appOS opens an app. */
 async function open(page: Page, app: App) {
@@ -26,7 +29,8 @@ async function pageAt(page: Page, origin: string) {
   return () => frame.evaluate(() => document.documentElement.innerHTML).catch(() => "(not yet)");
 }
 
-test("an app hosts an app that hosts an app: each on its chain's own origin, and their AI asks go to the top", async ({ page, baseURL }) => {
+test("an app hosts an app that hosts an app: each on its chain's own origin, and their AI asks go to the top", async ({ page, baseURL, browserName }) => {
+  needsAncestors(browserName);
   const top = new URL(baseURL!).origin;
   const C = await leafApp();
   const B = await hostApp(SANDBOX, { inner: C });
@@ -47,7 +51,8 @@ test("an app hosts an app that hosts an app: each on its chain's own origin, and
   expect(await page.evaluate(() => (window as unknown as { aiCalls: unknown[] }).aiCalls)).toEqual([{ model: "probe-model", text: "ping" }]);
 });
 
-test("A's copy of B starts empty and stays apart: from the person's own B, and from A", async ({ page }) => {
+test("A's copy of B starts empty and stays apart: from the person's own B, and from A", async ({ page, browserName }) => {
+  needsAncestors(browserName);
   const B = await leafApp();
   const A = await hostApp(SANDBOX, { inner: B });
   // The person's own B, opened twice.
@@ -67,7 +72,8 @@ test("A's copy of B starts empty and stays apart: from the person's own B, and f
   await expect((await open(page, B)).locator("#runs")).toHaveText("2");
 });
 
-test("inside A, B can't open on its own origin: neither booted nor its page loaded directly", async ({ page }) => {
+test("inside A, B can't open on its own origin: neither booted nor its page loaded directly", async ({ page, browserName }) => {
+  needsAncestors(browserName);
   const B = await leafApp();
   const own = at(await labelIn(B.did));
   await expect((await open(page, B)).locator("#runs")).toHaveText("0");
@@ -85,7 +91,8 @@ test("inside A, B can't open on its own origin: neither booted nor its page load
   await expect((await open(page, B)).locator("#runs")).toHaveText("1");
 });
 
-test("B's origin inside A refuses to run inside C", async ({ page, baseURL }) => {
+test("B's origin inside A refuses to run inside C", async ({ page, baseURL, browserName }) => {
+  needsAncestors(browserName);
   const top = new URL(baseURL!).origin;
   const B = await leafApp();
   const A = await hostApp(SANDBOX, { inner: B });
@@ -102,4 +109,17 @@ test("B's origin inside A refuses to run inside C", async ({ page, baseURL }) =>
 
   // A's copy ran once, only in A.
   await expect((await open(page, A)).frameLocator("iframe").locator("#runs")).toHaveText("1");
+});
+
+test("where the browser shows no ancestors (Firefox), an app's page runs only in the frame appOS's boot put it in", async ({ page, browserName }) => {
+  test.skip(browserName !== "firefox", "The other engines show ancestors, which the tests above check.");
+  const B = await leafApp();
+  const own = at(await labelIn(B.did));
+  // The person's own B, right under the shell: its boot page names the frame it runs in.
+  await expect((await open(page, B)).locator("#runs")).toHaveText("0");
+  // An app frames B's page on B's own origin in a frame of its own: it stops before B's scripts run.
+  const a = await open(page, await hostApp(SANDBOX, { raw: { origin: own, path: "/" } }));
+  await expect(a.locator("#runs")).toHaveText("0");
+  await expect.poll(await pageAt(page, own)).toBe("");
+  await expect((await open(page, B)).locator("#runs")).toHaveText("1");
 });
