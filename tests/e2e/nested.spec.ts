@@ -42,8 +42,8 @@ test("an app hosts an app that hosts an app: each on an origin made for its pare
   await expect(c.locator("#origin")).toHaveText(OC);
   await expect(c.locator("#runs")).toHaveText("0");
   // appOS spells out no chain, but Chromium and WebKit list every ancestor to the app all the same, though each frame
-  // has referrerpolicy="no-referrer"; Firefox lists none.
-  await expect(c.locator("#ancestors")).toHaveText(browserName === "firefox" ? "none" : JSON.stringify([OB, OA, top]));
+  // has referrerpolicy="no-referrer"; Firefox lists them, each as "null", under that policy.
+  await expect(c.locator("#ancestors")).toHaveText(browserName === "firefox" ? JSON.stringify(["null", "null", "null"]) : JSON.stringify([OB, OA, top]));
   // C's ask goes up through B and A, each of which denies AI itself, to the top, which answers.
   await c.getByRole("button", { name: "Ask" }).click();
   await expect(c.locator("#out")).toHaveText("fake reply to ping");
