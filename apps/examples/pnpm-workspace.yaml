@@ -1,8 +1,9 @@
 packages:
   # The gallery.
   - "."
-  # Each example is a Vite app of its own, which runs copied out of this repo.
-  - "examples/*"
+  # Each example's app, and its host page when it has one: each a package of its own, which runs copied out of this repo.
+  - "examples/*/app"
+  - "examples/*/host"
   # appos-client, the SDK an app imports, isn't on npm yet: a copy of appOS's packages/appos-client from the commit
   # that released @assistant-ui/appos 0.0.4 (README, "appos-client"). An example names it by the version it has here,
   # and this links it in.

@@ -16,8 +16,9 @@ async function ask(page: Page, prompt = "hi") {
   await app(page).getByRole("button", { name: "Ask" }).click();
 }
 
-test("hello runs in the sandbox", async ({ page }) => {
+test("hello, an app alone, runs in the sandbox in the gallery's own host", async ({ page }) => {
   await page.goto("/#/hello");
+  await expect(page.locator(".app-pane .pane-head")).toContainText("embedded by this gallery");
   await expect(app(page).getByRole("heading")).toHaveText("Hello from an appOS app");
   await expect(app(page).getByText(/apps\.auiusercontent\.com/)).toBeVisible();
   await app(page).getByRole("button", { name: "Clicked 0 times" }).click();
@@ -113,22 +114,42 @@ test("inspect reads the bundle before running it", async ({ page }) => {
 const code = (page: Page) => page.locator(".source-pane .code pre");
 const tree = (page: Page) => page.locator(".source-pane .files");
 
-test("every example's Source is a whole Vite app, beside the app", async ({ page }) => {
+const codebases = (page: Page) => page.getByRole("tablist", { name: "Codebase" }).getByRole("tab");
+const inTree = (page: Page, path: string) => tree(page).locator(`[role=treeitem][data-item-path="${path}"]`);
+
+// An app alone shows one codebase, App; a host and an app show two, Host (open first) and App, each its own package.
+const APP_ALONE = ["hello", "nextjs"];
+
+test("every example's Source is its codebases: Host and App, or App alone", async ({ page }) => {
   await page.goto("/#/hello");
   for (const link of await page.locator(".side a").all()) {
     await link.click();
+    const slug = new URL(page.url()).hash.slice(2);
     await page.getByRole("tab", { name: "Source" }).click();
-    await expect(page.locator(".file-head .path")).toHaveText(/^src\/host\.tsx?$/);
-    await expect(code(page)).toContainText("@assistant-ui/appos");
-    for (const path of ["package.json", "index.html", "vite.config.ts", "tsconfig.json", "README.md", "app/"])
-      await expect(tree(page).locator(`[role=treeitem][data-item-path="${path}"]`)).toBeVisible();
+    if (APP_ALONE.includes(slug)) {
+      await expect(codebases(page)).toHaveText([/^App/]);
+      await expect(page.locator(".file-head .path")).toHaveText(/^app\//);
+    } else {
+      await expect(codebases(page)).toHaveText([/^Host/, /^App/]);
+      await expect(codebases(page).first()).toHaveAttribute("aria-selected", "true");
+      await expect(page.locator(".file-head .path")).toHaveText(/^host\/src\/host\.tsx?$/);
+      await expect(code(page)).toContainText("@assistant-ui/appos");
+      for (const path of ["package.json", "index.html", "vite.config.ts", "tsconfig.json"]) await expect(inTree(page, path)).toBeVisible();
+      await expect(inTree(page, "README.md")).toHaveCount(0);
+      await codebases(page).nth(1).click();
+      await expect(codebases(page).nth(1)).toHaveAttribute("aria-selected", "true");
+      await expect(page.locator(".file-head .path")).toHaveText(/^app\//);
+    }
+    await expect(inTree(page, "package.json")).toBeVisible();
+    await expect(inTree(page, "index.html").or(inTree(page, "next.config.ts"))).toBeVisible();
     await expect(tree(page).getByRole("treeitem", { name: "node_modules" })).toHaveCount(0);
+    await expect(inTree(page, "src/host.tsx")).toHaveCount(0);
   }
 });
 
 test("App and Source are tabs, App first", async ({ page }) => {
   await page.goto("/#/hello");
-  await expect(page.getByRole("tab", { name: "App" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "App", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".app-pane")).toBeVisible();
   await expect(page.locator(".source-pane")).toHaveCount(0);
   await page.getByRole("tab", { name: "Source" }).click();
@@ -138,7 +159,7 @@ test("App and Source are tabs, App first", async ({ page }) => {
   // The sidebar lists the examples only; the file tree sits beside the code, in the Source pane.
   const [t, c] = [await tree(page).boundingBox(), await page.locator(".source-pane .code").boundingBox()];
   expect(t!.x + t!.width).toBeLessThanOrEqual(c!.x + 1);
-  await page.getByRole("tab", { name: "App" }).click();
+  await page.getByRole("tab", { name: "App", exact: true }).click();
   await expect(page.locator(".app-pane")).toBeVisible();
 });
 
@@ -167,7 +188,7 @@ test("a README link opens that file of the example", async ({ page }) => {
 
 test("on a phone the file tree is a picker in the Source pane", async ({ page }) => {
   await page.setViewportSize({ width: 402, height: 874 });
-  await page.goto("/#/nextjs/README.md");
+  await page.goto("/#/nextjs/app/next.config.ts");
   await expect(tree(page)).toBeHidden();
   const picker = page.getByRole("combobox", { name: "File" });
   await picker.selectOption("app/src/app/api/hello/route.ts");

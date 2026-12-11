@@ -1,9 +1,11 @@
+import { AppOSApp } from "@assistant-ui/appos/react";
 import { Component, Fragment, lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { examples, linkHref, type Example, type HostModule } from "./examples.ts";
 
 const Source = lazy(() => import("./Source.tsx"));
 
-// The route is the hash: #/<slug>, or #/<slug>/<file path> to open one file ("#/hello/app/main.tsx").
+// The route is the hash: #/<slug>, or #/<slug>/<file path> to open one file ("#/hello/app/main.tsx",
+// "#/ai/host/src/host.tsx").
 function useRoute(): { slug: string; file?: string } {
   const hash = useSyncExternalStore(
     (fn) => {
@@ -17,12 +19,13 @@ function useRoute(): { slug: string; file?: string } {
 }
 
 // The page: the examples in the sidebar; the open one's README, then two tabs, App (the running app, the default) and
-// Source (its file tree beside the open file's code, as Bakeoff shows a run's files). A file in the URL opens Source.
+// Source (its codebases, the host's and the app's or the app's alone, each a file tree beside the open file's code, as
+// Bakeoff shows a run's files). A file in the URL opens Source.
 export function App() {
   const route = useRoute();
   const example = examples.find((e) => e.slug === route.slug) ?? examples[0];
-  const files = example.files;
-  const current = files.find((f) => f.path === route.file) ?? files[0];
+  const files = example.codebases.flatMap((c) => c.files);
+  const current = files.find((f) => f.path === route.file) ?? example.codebases[0].files[0];
   const tab: Tab = route.file ? "source" : "app";
   useEffect(() => {
     document.title = `${example.title} · appOS examples`;
@@ -74,7 +77,9 @@ export function App() {
         <section className="pane app-pane" id="panel-app" role="tabpanel" aria-labelledby="tab-app" hidden={tab !== "app"}>
           <div className="pane-head">
             <span>App</span>
-            <span className="muted">embedded with @assistant-ui/appos</span>
+            <span className="muted">
+              {example.host ? "in its host page, embedded with @assistant-ui/appos" : "alone, embedded by this gallery with <AppOSApp>"}
+            </span>
           </div>
           <div className="app-body">
             <HostBoundary>
@@ -84,7 +89,7 @@ export function App() {
         </section>
         {tab === "source" && (
           <Suspense fallback={<p className="muted pad">Loading…</p>}>
-            <Source slug={example.slug} files={files} file={current} />
+            <Source slug={example.slug} codebases={example.codebases} file={current} />
           </Suspense>
         )}
       </main>
@@ -94,16 +99,22 @@ export function App() {
 
 type Tab = "app" | "source";
 
+/** The example's own host page, or for an app alone the gallery's: the app's bundle, as <AppOSApp> embeds it. */
 function Host({ example }: { example: Example }) {
+  if (!example.host) return <AppOSApp src={`/apps/${example.slug}.wbn`} style={{ flex: 1 }} />;
+  return <HostPage load={example.host} />;
+}
+
+function HostPage({ load }: { load: () => Promise<HostModule> }) {
   const [mod, setMod] = useState<HostModule>();
   const el = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let live = true;
-    example.host().then((m) => live && setMod(m));
+    load().then((m) => live && setMod(m));
     return () => {
       live = false;
     };
-  }, [example]);
+  }, [load]);
   useEffect(() => {
     if (mod?.mount && el.current) return mod.mount(el.current);
   }, [mod]);

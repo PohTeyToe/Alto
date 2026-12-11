@@ -149,9 +149,43 @@ code {
 .pane[hidden] {
   display: none;
 }
-/* Source: a narrow file-tree column, the open file's code beside it. */
-.source-pane {
-  flex-direction: row;
+/* Source: the codebases as tabs (Host, App), then the open one's narrow file-tree column, the open file's code beside it. */
+.codebases {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.codebases a {
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 600;
+}
+.codebases a:hover {
+  color: var(--fg);
+}
+.codebases a[aria-selected="true"] {
+  color: var(--fg);
+  background: var(--bg);
+  border-color: var(--border);
+}
+.codebases a .muted {
+  font: 400 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.codebases .note {
+  margin-left: auto;
+  font-size: 12px;
+}
+.source-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
 }
 .files {
   flex: none;

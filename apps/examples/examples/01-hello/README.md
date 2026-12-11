@@ -1,8 +1,7 @@
 # Hello
 
-The smallest appOS app: a web page with a manifest, packed into a bundle and shown with `<AppOSApp src>`.
+The smallest appOS app: a web page with a manifest, packed into a bundle. This example is the app alone, an ordinary Vite + React site in `app/`; this gallery is its host, with `<AppOSApp src="/apps/hello.wbn" />`.
 
-- This folder is the whole site: a Vite page that embeds the app, and the app in `app/`, an ordinary Vite + React site of its own. `npm run dev` builds the app, then serves the page.
-- `appos()` from `@assistant-ui/appos/vite`, in the app's [vite.config.ts](app/vite.config.ts), packs what `vite build` writes into `public/apps/hello.wbn`, which the page loads from `/apps/hello.wbn`.
-- [src/host.tsx](src/host.tsx) is the whole embedding: one element, one URL. The bundle is unsigned, so its URL on this site is its identity.
-- The app runs on its own origin in appOS's sandbox, so this page and the app can't read each other's DOM or storage.
+- `appos()` from `@assistant-ui/appos/vite`, in the app's [vite.config.ts](app/vite.config.ts), packs what `vite build` writes into `app.wbn`. A site serves that file and embeds it by its URL; the next examples each have a host page of their own that does.
+- The bundle is unsigned, so its URL on the site that serves it is its identity.
+- The app runs on its own origin in appOS's sandbox, so the page around it and the app can't read each other's DOM or storage.

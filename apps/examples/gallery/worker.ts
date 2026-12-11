@@ -4,7 +4,7 @@ import { apiRouteName, apiRoutes } from "../scripts/examples.ts";
 
 type Route = Partial<Record<string, (request: Request) => Response | Promise<Response>>>;
 
-const modules = import.meta.glob<Route>("../examples/*/api/*.ts", { eager: true });
+const modules = import.meta.glob<Route>("../examples/*/host/api/*.ts", { eager: true });
 const routes = apiRoutes(Object.keys(modules).map((k) => k.slice("../examples/".length)));
 
 export default {

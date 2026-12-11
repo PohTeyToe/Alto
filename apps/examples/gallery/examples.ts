@@ -1,9 +1,10 @@
-// Every example and its files, from the examples/ folder at build time. An example is examples/<nn>-<slug>/, a Vite app
-// of its own (README.md, "Layout"):
-//   README.md     its title (the first "# " line) and what it shows
-//   src/host.tsx  the page that embeds the app (a React component as default export, or host.ts exporting mount(el))
-//   app/          the appOS app itself, packed into /apps/<slug>.wbn by its own build (scripts/build-apps.ts)
-//   api/          optional: its backend's routes, served at /api/<route> (gallery/server.ts)
+// Every example and its files, from the examples/ folder at build time. An example is examples/<nn>-<slug>/ (README.md,
+// "Layout"):
+//   README.md  its title (the first "# " line) and what it shows
+//   app/       the appOS app, a package of its own, packed into /apps/<slug>.wbn by its own build (scripts/build-apps.ts)
+//   host/      optional: the page that embeds the app, a package of its own: src/host.tsx (a React component as default
+//              export, or host.ts exporting mount(el)), and api/, its backend's routes at /api/<route> (gallery/server.ts)
+// An example with host/ is a host and an app; without it, an app alone, which the gallery embeds with <AppOSApp src>.
 import type { ComponentType } from "react";
 import { EXAMPLE_FOLDER } from "../scripts/examples.ts";
 
@@ -14,9 +15,17 @@ export interface HostModule {
 }
 
 export interface SourceFile {
-  /** Relative to the example's folder: "src/host.tsx", "app/main.tsx". */
+  /** Relative to the example's folder: "host/src/host.tsx", "app/main.tsx". */
   path: string;
   load: () => Promise<string>;
+}
+
+/** One package of an example: its app, or its host page. */
+export interface Codebase {
+  /** Its folder in the example, the first part of each of its files' paths. */
+  dir: "host" | "app";
+  label: "Host" | "App";
+  files: SourceFile[];
 }
 
 export interface Example {
@@ -25,62 +34,64 @@ export interface Example {
   title: string;
   /** README.md after its title. */
   body: string;
-  host: () => Promise<HostModule>;
-  files: SourceFile[];
+  /** The example's own host page; an app alone has none, and the gallery embeds it itself. */
+  host?: () => Promise<HostModule>;
+  /** The host's, if it has one, then the app's. */
+  codebases: Codebase[];
 }
 
-const hosts = import.meta.glob<HostModule>("../examples/*/src/host.{tsx,ts}");
+const hosts = import.meta.glob<HostModule>("../examples/*/host/src/host.{tsx,ts}");
 const readmes = import.meta.glob<string>("../examples/*/README.md", { query: "?raw", import: "default", eager: true });
-// What a fresh copy of the example holds: not what install and the builds write (its .gitignore lists them). The README
-// is above, already loaded.
+// What a fresh copy of each codebase holds: not what install and the builds write (its .gitignore lists them).
 const sources = import.meta.glob<string>(
   [
-    "../examples/*/**/*",
-    "!../examples/*/README.md",
+    "../examples/*/{app,host}/**/*",
     "!**/node_modules/**",
     "!**/dist/**",
     "!**/public/apps/**",
+    "!**/*.wbn",
     "!**/.next/**",
     "!**/next-env.d.ts",
   ],
   { query: "?raw", import: "default" },
 );
 // Dotfiles take `exhaustive`, which `vite build` needs to see them.
-const dotfiles = import.meta.glob<string>("../examples/*/.gitignore", { query: "?raw", import: "default", exhaustive: true });
+const dotfiles = import.meta.glob<string>("../examples/*/{app,host}/.gitignore", { query: "?raw", import: "default", exhaustive: true });
 
 const PREFIX = "../examples/";
 
-/** The order of the phone's file picker: the host page first, then its backend, then the app, then the rest. */
+/** The order of the phone's file picker: the code that embeds or is the app first, then the rest. */
 function rank(path: string): number {
-  if (/^src\/host\.tsx?$/.test(path)) return 0;
-  if (path.startsWith("src/")) return 1;
-  if (path.startsWith("api/")) return 2;
-  if (/^app\/main\.tsx?$/.test(path)) return 3;
-  if (path.startsWith("app/")) return 4;
-  return 5;
+  if (/^host\/src\/host\.tsx?$/.test(path) || /^app\/(main\.tsx?|src\/app\/page\.tsx)$/.test(path)) return 0;
+  if (path.startsWith("host/src/") || path.startsWith("app/src/")) return 1;
+  if (path.startsWith("host/api/")) return 2;
+  return 3;
 }
 
 function build(): Example[] {
-  const folders = new Set(Object.keys(hosts).map((k) => k.slice(PREFIX.length).split("/")[0]));
-  return [...folders]
+  const folders = Object.keys(readmes).map((k) => k.slice(PREFIX.length).split("/")[0]);
+  const all = Object.entries({ ...sources, ...dotfiles });
+  return folders
     .filter((f) => EXAMPLE_FOLDER.test(f))
     .sort()
     .map((folder) => {
-      const readme = readmes[`${PREFIX}${folder}/README.md`];
-      const [first, ...rest] = (readme ?? `# ${folder}`).split("\n");
-      const own = Object.entries({ ...sources, ...dotfiles })
-        .filter(([k]) => k.startsWith(`${PREFIX}${folder}/`))
-        .map(([k, load]) => ({ path: k.slice(`${PREFIX}${folder}/`.length), load }))
-        .concat(readme === undefined ? [] : [{ path: "README.md", load: async () => readme }])
-        .sort((a, b) => rank(a.path) - rank(b.path) || a.path.localeCompare(b.path));
-      const hostKey = Object.keys(hosts).find((k) => k.startsWith(`${PREFIX}${folder}/`))!;
+      const [first, ...rest] = readmes[`${PREFIX}${folder}/README.md`].split("\n");
+      const codebase = (dir: Codebase["dir"], label: Codebase["label"]): Codebase => ({
+        dir,
+        label,
+        files: all
+          .filter(([k]) => k.startsWith(`${PREFIX}${folder}/${dir}/`))
+          .map(([k, load]) => ({ path: k.slice(`${PREFIX}${folder}/`.length), load }))
+          .sort((a, b) => rank(a.path) - rank(b.path) || a.path.localeCompare(b.path)),
+      });
+      const hostKey = Object.keys(hosts).find((k) => k.startsWith(`${PREFIX}${folder}/`));
       return {
         slug: folder.replace(EXAMPLE_FOLDER, "$2"),
         folder,
         title: first.replace(/^#\s*/, ""),
         body: rest.join("\n").trim(),
-        host: hosts[hostKey],
-        files: own,
+        host: hostKey ? hosts[hostKey] : undefined,
+        codebases: hostKey ? [codebase("host", "Host"), codebase("app", "App")] : [codebase("app", "App")],
       };
     });
 }

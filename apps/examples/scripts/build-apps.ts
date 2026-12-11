@@ -1,5 +1,5 @@
-// Builds every example's app with the example's own `build:app` script, which packs it into the example's
-// public/apps/<slug>.wbn, and copies that bundle into the gallery's public/apps/, where the example's host page loads it.
+// Builds every example's app with the app's own `build` script, which packs it into app/app.wbn, and copies that bundle
+// to the gallery's public/apps/<slug>.wbn, where the example's host page (or, for an app alone, the gallery's) loads it.
 // `node scripts/build-apps.ts <slug>` builds one.
 //
 // The bundles are unsigned, so an app's identity is the URL this site serves it from: keep the name stable, or the
@@ -16,12 +16,11 @@ mkdirSync(out, { recursive: true });
 let failed = false;
 for (const { folder, slug } of exampleFolders(readdirSync(resolve(root, "examples")))) {
   if (only && only !== slug) continue;
-  const dir = resolve(root, "examples", folder);
+  const dir = resolve(root, "examples", folder, "app");
   console.log(`${slug}:`);
   try {
-    execFileSync("pnpm", ["run", "--silent", "build:app"], { cwd: dir, stdio: ["ignore", "ignore", "inherit"] });
-    const bundle = resolve(dir, "public/apps", `${slug}.wbn`);
-    cpSync(bundle, resolve(out, `${slug}.wbn`));
+    execFileSync("pnpm", ["run", "--silent", "build"], { cwd: dir, stdio: ["ignore", "ignore", "inherit"] });
+    cpSync(resolve(dir, "app.wbn"), resolve(out, `${slug}.wbn`));
   } catch (error) {
     failed = true;
     console.error(`${slug}: ${error instanceof Error ? error.message : String(error)}`);

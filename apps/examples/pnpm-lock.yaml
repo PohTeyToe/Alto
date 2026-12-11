@@ -185,6 +185,9 @@ importers:
 
   .:
     dependencies:
+      '@assistant-ui/appos':
+        specifier: ^0.0.5
+        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
       '@pierre/diffs':
         specifier: 1.7.2
         version: 1.7.2(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -198,9 +201,6 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
-      '@assistant-ui/appos':
-        specifier: ^0.0.5
-        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
       '@playwright/test':
         specifier: 1.64.1
         version: 1.64.1
@@ -223,7 +223,69 @@ importers:
         specifier: 8.4.0
         version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
 
-  examples/01-hello:
+  examples/01-hello/app:
+    dependencies:
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@assistant-ui/appos':
+        specifier: ^0.0.5
+        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitejs/plugin-react':
+        specifier: 6.3.0
+        version: 6.3.0(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
+
+  examples/02-color-scheme/app:
+    dependencies:
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@assistant-ui/appos':
+        specifier: ^0.0.5
+        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitejs/plugin-react':
+        specifier: 6.3.0
+        version: 6.3.0(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
+
+  examples/02-color-scheme/host:
     dependencies:
       '@assistant-ui/appos':
         specifier: ^0.0.5
@@ -254,45 +316,48 @@ importers:
         specifier: 8.4.0
         version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
 
-  examples/02-color-scheme:
+  examples/03-ai/app:
     dependencies:
-      '@assistant-ui/appos':
-        specifier: ^0.0.5
-        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-      react-dom:
-        specifier: 19.3.1
-        version: 19.3.1(react@19.3.1)
-    devDependencies:
-      '@types/node':
-        specifier: 26.6.11
-        version: 26.6.11
-      '@types/react':
-        specifier: 19.3.3
-        version: 19.3.3
-      '@types/react-dom':
-        specifier: 19.3.0
-        version: 19.3.0(@types/react@19.3.3)
-      '@vitejs/plugin-react':
-        specifier: 6.3.0
-        version: 6.3.0(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
-      typescript:
-        specifier: 7.0.2
-        version: 7.0.2
-      vite:
-        specifier: 8.4.0
-        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
-
-  examples/03-ai:
-    dependencies:
-      '@assistant-ui/appos':
-        specifier: ^0.0.5
-        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
       appos-client:
         specifier: 0.0.1
-        version: link:../../vendor/appos-client
+        version: link:../../../vendor/appos-client
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@ai-sdk/provider':
+        specifier: 4.0.39
+        version: 4.0.39
+      '@assistant-ui/appos':
+        specifier: ^0.0.5
+        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitejs/plugin-react':
+        specifier: 6.3.0
+        version: 6.3.0(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
+
+  examples/03-ai/host:
+    dependencies:
+      '@assistant-ui/appos':
+        specifier: ^0.0.5
+        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -322,23 +387,54 @@ importers:
         specifier: 8.4.0
         version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
 
-  examples/04-ai-gateway:
+  examples/04-ai-gateway/app:
     dependencies:
-      '@ai-sdk/anthropic':
-        specifier: 4.0.110
-        version: 4.0.110(zod@4.6.7)
       '@ai-sdk/provider':
         specifier: 4.0.39
         version: 4.0.39
-      '@assistant-ui/appos':
-        specifier: ^0.0.5
-        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
       ai:
         specifier: 7.0.183
         version: 7.0.183(zod@4.6.7)
       appos-client:
         specifier: 0.0.1
-        version: link:../../vendor/appos-client
+        version: link:../../../vendor/appos-client
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@assistant-ui/appos':
+        specifier: ^0.0.5
+        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitejs/plugin-react':
+        specifier: 6.3.0
+        version: 6.3.0(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
+
+  examples/04-ai-gateway/host:
+    dependencies:
+      '@ai-sdk/anthropic':
+        specifier: 4.0.110
+        version: 4.0.110(zod@4.6.7)
+      '@assistant-ui/appos':
+        specifier: ^0.0.5
+        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -365,14 +461,48 @@ importers:
         specifier: 8.4.0
         version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
 
-  examples/05-permissions:
+  examples/05-permissions/app:
+    dependencies:
+      appos-client:
+        specifier: 0.0.1
+        version: link:../../../vendor/appos-client
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@ai-sdk/provider':
+        specifier: 4.0.39
+        version: 4.0.39
+      '@assistant-ui/appos':
+        specifier: ^0.0.5
+        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitejs/plugin-react':
+        specifier: 6.3.0
+        version: 6.3.0(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
+
+  examples/05-permissions/host:
     dependencies:
       '@assistant-ui/appos':
         specifier: ^0.0.5
         version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
-      appos-client:
-        specifier: 0.0.1
-        version: link:../../vendor/appos-client
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -402,14 +532,48 @@ importers:
         specifier: 8.4.0
         version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
 
-  examples/06-spend-limit:
+  examples/06-spend-limit/app:
+    dependencies:
+      appos-client:
+        specifier: 0.0.1
+        version: link:../../../vendor/appos-client
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@ai-sdk/provider':
+        specifier: 4.0.39
+        version: 4.0.39
+      '@assistant-ui/appos':
+        specifier: ^0.0.5
+        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitejs/plugin-react':
+        specifier: 6.3.0
+        version: 6.3.0(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
+
+  examples/06-spend-limit/host:
     dependencies:
       '@assistant-ui/appos':
         specifier: ^0.0.5
         version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
-      appos-client:
-        specifier: 0.0.1
-        version: link:../../vendor/appos-client
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -439,14 +603,48 @@ importers:
         specifier: 8.4.0
         version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
 
-  examples/07-ai-errors:
+  examples/07-ai-errors/app:
+    dependencies:
+      appos-client:
+        specifier: 0.0.1
+        version: link:../../../vendor/appos-client
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@ai-sdk/provider':
+        specifier: 4.0.39
+        version: 4.0.39
+      '@assistant-ui/appos':
+        specifier: ^0.0.5
+        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitejs/plugin-react':
+        specifier: 6.3.0
+        version: 6.3.0(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
+
+  examples/07-ai-errors/host:
     dependencies:
       '@assistant-ui/appos':
         specifier: ^0.0.5
         version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
-      appos-client:
-        specifier: 0.0.1
-        version: link:../../vendor/appos-client
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -476,14 +674,11 @@ importers:
         specifier: 8.4.0
         version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
 
-  examples/08-error-reports:
+  examples/08-error-reports/app:
     dependencies:
-      '@assistant-ui/appos':
-        specifier: ^0.0.5
-        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
       appos-client:
         specifier: 0.0.1
-        version: link:../../vendor/appos-client
+        version: link:../../../vendor/appos-client
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -491,6 +686,12 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@ai-sdk/provider':
+        specifier: 4.0.39
+        version: 4.0.39
+      '@assistant-ui/appos':
+        specifier: ^0.0.5
+        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
@@ -510,54 +711,7 @@ importers:
         specifier: 8.4.0
         version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
 
-  examples/09-without-react:
-    dependencies:
-      '@assistant-ui/appos':
-        specifier: ^0.0.5
-        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
-    devDependencies:
-      '@types/node':
-        specifier: 26.6.11
-        version: 26.6.11
-      typescript:
-        specifier: 7.0.2
-        version: 7.0.2
-      vite:
-        specifier: 8.4.0
-        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
-
-  examples/10-inspect:
-    dependencies:
-      '@assistant-ui/appos':
-        specifier: ^0.0.5
-        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
-      react:
-        specifier: 19.3.1
-        version: 19.3.1
-      react-dom:
-        specifier: 19.3.1
-        version: 19.3.1(react@19.3.1)
-    devDependencies:
-      '@types/node':
-        specifier: 26.6.11
-        version: 26.6.11
-      '@types/react':
-        specifier: 19.3.3
-        version: 19.3.3
-      '@types/react-dom':
-        specifier: 19.3.0
-        version: 19.3.0(@types/react@19.3.3)
-      '@vitejs/plugin-react':
-        specifier: 6.3.0
-        version: 6.3.0(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
-      typescript:
-        specifier: 7.0.2
-        version: 7.0.2
-      vite:
-        specifier: 8.4.0
-        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
-
-  examples/11-frame:
+  examples/08-error-reports/host:
     dependencies:
       '@assistant-ui/appos':
         specifier: ^0.0.5
@@ -588,11 +742,163 @@ importers:
         specifier: 8.4.0
         version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
 
-  examples/12-nextjs:
+  examples/09-without-react/app:
+    devDependencies:
+      '@assistant-ui/appos':
+        specifier: ^0.0.5
+        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
+
+  examples/09-without-react/host:
     dependencies:
       '@assistant-ui/appos':
         specifier: ^0.0.5
         version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
+
+  examples/10-inspect/app:
+    dependencies:
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@assistant-ui/appos':
+        specifier: ^0.0.5
+        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitejs/plugin-react':
+        specifier: 6.3.0
+        version: 6.3.0(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
+
+  examples/10-inspect/host:
+    dependencies:
+      '@assistant-ui/appos':
+        specifier: ^0.0.5
+        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitejs/plugin-react':
+        specifier: 6.3.0
+        version: 6.3.0(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
+
+  examples/11-frame/app:
+    dependencies:
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@assistant-ui/appos':
+        specifier: ^0.0.5
+        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitejs/plugin-react':
+        specifier: 6.3.0
+        version: 6.3.0(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
+
+  examples/11-frame/host:
+    dependencies:
+      '@assistant-ui/appos':
+        specifier: ^0.0.5
+        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      '@vitejs/plugin-react':
+        specifier: 6.3.0
+        version: 6.3.0(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vite:
+        specifier: 8.4.0
+        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
+
+  examples/12-nextjs/app:
+    dependencies:
       next:
         specifier: 16.4.6
         version: 16.4.6(@playwright/test@1.64.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -603,6 +909,9 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@assistant-ui/appos':
+        specifier: ^0.0.5
+        version: 0.0.5(esbuild@0.28.2)(react@19.3.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
@@ -612,18 +921,12 @@ importers:
       '@types/react-dom':
         specifier: 19.3.0
         version: 19.3.0(@types/react@19.3.3)
-      '@vitejs/plugin-react':
-        specifier: 6.3.0
-        version: 6.3.0(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2))
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
       typescript:
         specifier: 7.0.2
         version: 7.0.2
-      vite:
-        specifier: 8.4.0
-        version: 8.4.0(@types/node@26.6.11)(esbuild@0.28.2)
 
   vendor/appos-client:
     devDependencies:
