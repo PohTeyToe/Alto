@@ -1,3 +1,5 @@
+// Under a coding agent, outside CI, this exits: agents don't run the tests (scripts/no-agent-tests.mjs).
+import "./scripts/no-agent-tests.mjs";
 import { defineConfig, devices } from "@playwright/test";
 import { E2E_PORT_BASE, e2ePortsFor, reservePortBase } from "./tests/ports.ts";
 import "./tests/localhost-dns.ts";

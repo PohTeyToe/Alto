@@ -1,3 +1,5 @@
+// Under a coding agent, outside CI, this exits: agents don't run the tests (scripts/no-agent-tests.mjs).
+import "./scripts/no-agent-tests.mjs";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
