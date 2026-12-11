@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { appFrame, clickApp, dropFile, signInToCloud } from "../e2e/helpers";
 import { DASHBOARD } from "./apps";
-import { auiToken } from "./client";
+import { auiToken, mockRoute } from "./client";
 import { packFiles } from "../../src/lib/pack";
 
 const repoRoot = resolve(import.meta.dirname, "../..");
@@ -111,4 +111,26 @@ test("make a store, promote a deploy and roll back from the page; a deploy's lin
   });
   await page.goto(d1.links.open);
   await expect(appFrame(page).getByRole("heading", { name: "Hello one" })).toBeVisible({ timeout: 30_000 });
+});
+
+test("Mint is in the App Store, and opens from it", { tag: "@e2e" }, async ({ page }) => {
+  test.setTimeout(120_000);
+  // Its DID document, as production serves it (public/apps/mint/did.json): to the sandbox, and to the cloud, which
+  // deploys its LiveWorker.
+  const MINT = "did:web:appos.assistant-ui.workers.dev:apps:mint";
+  const doc = JSON.parse(readFileSync(join(repoRoot, "public/apps/mint/did.json"), "utf8"));
+  await mockRoute("https://appos.assistant-ui.workers.dev/apps/mint/did.json", doc);
+  await page.context().route(
+    (url) => url.pathname === "/__appos/did" && url.searchParams.get("id") === MINT,
+    (route) => route.fulfill({ json: doc, headers: { "cache-control": "no-store" } }),
+  );
+  await signInToCloud(page, "alice");
+  await clickApp(page, "App Store");
+  const store = page.locator(".app-pane.active.store-pane");
+  await expect(store.locator(".store-row", { hasText: "Mint" })).toContainText("Your own app store");
+  await store.getByRole("button", { name: "Open Mint" }).click();
+  const app = appFrame(page);
+  await expect(app.getByRole("heading", { level: 1, name: "Mint" })).toBeVisible({ timeout: 30_000 });
+  // alice's store: none yet, or the one an earlier try made.
+  await expect(app.getByRole("heading", { name: "Make your store" }).or(app.getByText(/^Store /))).toBeVisible();
 });

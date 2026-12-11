@@ -61,8 +61,8 @@ describe("public/apps/catalog.json", () => {
   const apps = parseCatalog(JSON.parse(readFileSync(resolve(PUBLIC, "apps/catalog.json"), "utf8")), BASE);
   const local = (url: string) => resolve(PUBLIC, new URL(url).pathname.slice(1));
 
-  it("lists Docs, Draw, Riff, Markdown, Files, Lightbox, CodeStorage, Indexical, Board, Harvest, PR Summaries, Bakeoff, Switchboard, TraceHub and Tracelake", () => {
-    expect(apps.map((a) => a.name)).toEqual(["Docs", "Draw", "Riff", "Markdown", "Files", "Lightbox", "CodeStorage", "Indexical", "Board", "Harvest", "PR Summaries", "Bakeoff", "Switchboard", "TraceHub", "Tracelake"]);
+  it("lists Docs, Draw, Riff, Markdown, Files, Lightbox, CodeStorage, Indexical, Board, Harvest, PR Summaries, Bakeoff, Switchboard, TraceHub, Tracelake and Mint", () => {
+    expect(apps.map((a) => a.name)).toEqual(["Docs", "Draw", "Riff", "Markdown", "Files", "Lightbox", "CodeStorage", "Indexical", "Board", "Harvest", "PR Summaries", "Bakeoff", "Switchboard", "TraceHub", "Tracelake", "Mint"]);
   });
 
   for (const app of apps) {

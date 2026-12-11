@@ -134,6 +134,15 @@
       "publisher": "appos.assistant-ui.workers.dev",
       "feed": "tracelake/updates.json",
       "bundle": "tracelake/tracelake.swbn"
+    },
+    {
+      "id": "did:web:appos.assistant-ui.workers.dev:apps:mint",
+      "name": "Mint",
+      "description": "Your own app store: deploy appOS apps, share each build by link, promote to production, roll back.",
+      "icon": "mint/icon.svg",
+      "publisher": "appos.assistant-ui.workers.dev",
+      "feed": "mint/updates.json",
+      "bundle": "mint/mint.swbn"
     }
   ]
 }

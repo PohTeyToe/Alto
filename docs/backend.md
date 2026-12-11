@@ -1231,6 +1231,33 @@ These run in CI under `wrangler dev`, against a mock accounts issuer.
 - "New board" makes a new file and tab, with a new cloud LiveWorker;
 - a wrong `#k`, and a bad or unknown build hash.
 
+## Mint: your own app store
+
+Mint (AUI-844; `cloud/mint.ts`, `cloud/mint-core.ts`, the app in `apps/mint`) is a deployments cloud for appOS apps.
+A store (v1: one per account, its owner's) holds apps; each app is one identity from its first deploy to production.
+
+- **Identity and keys:** an app is `did:web:<MINT_ORIGIN's host>:mint:<store>:<app>`. Mint makes its Ed25519 key in
+  the store's Durable Object on the first deploy and keeps it there, like `KeyStore`'s platform key: no route returns
+  it, nothing logs it. `/mint/<store>/<app>/did.json` lists its public half and the production feed. The cloud reads
+  these documents from the store itself (`didFetcher` with `exports`), not over the internet.
+- **Deploy:** the author's `.wbn` (or a `.swbn`: only its contents count) with its manifest restamped: `appos.did`, the
+  store's next `appos.build`, `appos.update` the production feed; `appos.channels` dropped. Mint signs it and the
+  AppStore keeps it (`put(…, { frontendOnly: true })`: the sandbox's checks against Mint's DID document, with or
+  without a backend), public by hash at `/api/cloud/bundles/<DID>/<hash>`. Its link is an install link to that build
+  (`<page>/?install=<bundle URL>`): the hash is the secret, anyone with the link opens it.
+- **Promote:** `/mint/<store>/<app>/updates.json` lists the promoted build; installed copies take it on their next
+  update check. **Rollback:** promoting a build at or below one production listed before signs its contents again as a
+  new build ("rollback of …"), since appOS never installs a lower build than one it ran. A store's production apps
+  are its catalog, `/mint/<store>/catalog.json`, in the App Store's format.
+- **Doors:** the `mint` CLI (`apps/mint/cli`) on the person's device login: `POST /api/cloud/cli/mint/call { op, input }`
+  and `POST /api/cloud/cli/mint/deploy?app=&note=&store=` with the build as the body (30 MB). The Mint app's
+  LiveWorker: `env.appos.host.call("mint", { op, input })`, the cloud's one host call, offered only to `MINT_APP` and
+  acting for the caller of the request (its ticket), never the file's owner. The public files at `/mint/…`, which the
+  dashboard passes to ShellEntry (`mint` is a reserved handle, so no file's address is there).
+- **Tests:** tests/unit/mint.test.ts (restamp, the signature against the DID document, paths, rollback),
+  tests/cloud/mint.spec.ts (deploy, promote, rollback, the store's owner, the CLI), tests/cloud/mint-ui.spec.ts (the
+  page, a deploy's link opening in appOS, Mint from the App Store).
+
 ## Out of scope in v0
 
 - **Local mode** (the backend running in the browser for offline or
