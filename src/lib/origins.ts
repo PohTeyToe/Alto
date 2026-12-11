@@ -30,13 +30,32 @@ export const KEEP_LABEL = "appos-keep";
 export const MAX_TRIES = 3;
 const FRAME_TIMEOUT_MS = 15_000;
 /** A copy may take a while: big databases, many files. */
-const COPY_TIMEOUT_MS = 10 * 60_000;
+/**
+ * How long an open waits for its app's move. Past it the copy stops, and the app opens where it was, with its data, and
+ * moves on a later open: an app is never kept waiting on a copy that hangs.
+ */
+const COPY_TIMEOUT_MS = 20_000;
 
 /** What became of an app's move to its salted origin. */
 export type OriginMove =
   | { to: string; state: "copying"; at: number; tries: number }
   | { to: string; state: "moved"; from: string; at: number; items: number }
   | { to: string; state: "failed"; reason: string; at: number; tries: number };
+
+/**
+ * Where a newly installed app runs: straight on its salted origin. It never ran on its id's own (removing an app erases
+ * that origin), so nothing moves and its first open frames nothing more. Nothing, for an app that doesn't salt, or when
+ * the salt can't be had now: then it moves on its first open, as an app installed before.
+ */
+export async function newPlacement(app: Pick<InstalledApp, "key" | "remote" | "bundleId">): Promise<Pick<InstalledApp, "runsOn" | "originMove">> {
+  if (!salts(app)) return {};
+  try {
+    const to = await labelSalted(app.bundleId, await getSalt());
+    return { runsOn: to, originMove: { to, state: "moved", from: app.key, at: Date.now(), items: 0 } };
+  } catch {
+    return {};
+  }
+}
 
 /** The label of the origin `app` runs on: its salted one once it moved there, else its id's own. */
 export function runsOn(app: Pick<InstalledApp, "key" | "runsOn">): string {
@@ -116,7 +135,7 @@ export function bootFrame(
     iframe.setAttribute("aria-hidden", "true");
     iframe.tabIndex = -1;
     iframe.style.cssText = "position:fixed;width:0;height:0;border:0;visibility:hidden";
-    const timer = setTimeout(() => finish(new Error("The sandbox did not answer.")), timeoutMs);
+    const timer = setTimeout(() => finish(new Error(`The sandbox did not answer within ${Math.round(timeoutMs / 1000)} s.`)), timeoutMs);
     const finish = (error?: Error, value?: Record<string, unknown>) => {
       clearTimeout(timer);
       window.removeEventListener("message", onMessage);

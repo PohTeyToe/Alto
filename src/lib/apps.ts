@@ -369,6 +369,7 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource): Prom
     embeddable: ready.manifest.embeddable,
     connections: ready.manifest.connections,
   };
+  Object.assign(app, await (await import("./origins")).newPlacement(app));
   await req((await store("readwrite")).put(app));
   notifyAppsChanged();
   return summarize(app);

@@ -195,6 +195,7 @@ export async function saveHosted(read: HostedRead, source: AppSource, { followsU
     github: undefined,
     ...(prev?.bundleHash !== read.hash && { sandbox: undefined, problem: undefined }),
   };
+  if (!prev) Object.assign(app, await (await import("./origins")).newPlacement(app));
   await req((await store("readwrite")).put(app));
   notifyAppsChanged();
   return app;
