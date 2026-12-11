@@ -50,7 +50,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           base=$(gh run list -R "$GITHUB_REPOSITORY" -w deploy.yml -b main -s success -L 1 --json headSha -q '.[0].headSha' || true)
-          if [ -n "$base" ] && git diff --quiet --no-renames "$base" "$GITHUB_SHA" -- . ':!public'; then
+          # --name-only: --quiet would fetch blobs, which this clone lacks.
+          if [ -n "$base" ] && changed=$(git diff --name-only --no-renames "$base" "$GITHUB_SHA" -- . ':!public') && [ -z "$changed" ]; then
             echo "Only public/ changed since $base."
             echo backend=false >> "$GITHUB_OUTPUT"
           fi
