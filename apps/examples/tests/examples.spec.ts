@@ -11,6 +11,9 @@ function skipOldChromium({ browserName, browser }: { browserName: string; browse
   test.skip(browserName === "chromium" && major < 159, `Chromium ${major} doesn't pass an iframe's color-scheme to the app's prefers-color-scheme`);
 }
 
+// The apps' dark background, Tailwind's neutral-950, as the browser computes it.
+const DARK_BG = /^oklch\(0\.145 0 /;
+
 async function ask(page: Page, prompt = "hi") {
   await app(page).getByLabel("Prompt").fill(prompt);
   await app(page).getByRole("button", { name: "Ask" }).click();
@@ -30,7 +33,7 @@ test("color-scheme follows the host live", { tag: "@scheme" }, async ({ page, br
   await page.goto("/#/color-scheme");
   await page.getByRole("radio", { name: "dark" }).check();
   await expect(app(page).getByRole("heading")).toContainText("Dark");
-  await expect(app(page).locator("body")).toHaveCSS("background-color", "rgb(10, 10, 10)");
+  await expect(app(page).locator("body")).toHaveCSS("background-color", DARK_BG);
   await page.getByRole("radio", { name: "light" }).check();
   await expect(app(page).getByRole("heading")).toContainText("Light");
   await expect(app(page).locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
@@ -66,7 +69,7 @@ test("spend-limit stops the app over its limit", async ({ page }) => {
   const over = app(page).getByText(/^over-limit: /);
   for (let i = 0; i < 10 && !(await over.isVisible()); i++) {
     await ask(page, `question ${i} ${"padding ".repeat(20)}`);
-    await expect(app(page).locator(".card, .error").first()).toBeVisible();
+    await expect(app(page).getByText(/^You said|^[a-z-]+: /).first()).toBeVisible();
     await expect(app(page).getByRole("button", { name: "Ask" })).toBeEnabled();
     await page.waitForTimeout(300);
   }
@@ -98,8 +101,8 @@ test("without-react embeds with embedApp and updates live", { tag: "@scheme" }, 
   await page.goto("/#/without-react");
   await expect(page.locator(".toolbar span")).toHaveText("Without React is running on its own origin.");
   await page.getByRole("button", { name: "Dark" }).click();
-  await expect(app(page).locator(".card")).toContainText("dark mode");
-  await expect(app(page).locator("body")).toHaveCSS("background-color", "rgb(10, 10, 10)");
+  await expect(app(page).getByText(/^Running on /)).toContainText("dark mode");
+  await expect(app(page).locator("body")).toHaveCSS("background-color", DARK_BG);
 });
 
 test("inspect reads the bundle before running it", async ({ page }) => {
@@ -221,5 +224,5 @@ test("nextjs runs its prerendered page and its route handler", async ({ page }) 
   await page.goto("/#/nextjs");
   await expect(app(page).getByRole("heading")).toHaveText("A Next.js app");
   await app(page).getByRole("button", { name: "Greet" }).click();
-  await expect(app(page).locator(".card")).toContainText("Hello, appOS! Answered at");
+  await expect(app(page).getByText(/^Hello, appOS! Answered at/)).toBeVisible();
 });

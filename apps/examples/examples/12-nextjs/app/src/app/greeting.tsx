@@ -10,11 +10,20 @@ export function Greeting() {
   }
   return (
     <>
-      <form action={greet} className="row">
-        <input name="name" defaultValue="appOS" aria-label="Name" />
-        <button className="primary">Greet</button>
+      <form action={greet} className="flex gap-2">
+        <input
+          name="name"
+          defaultValue="appOS"
+          aria-label="Name"
+          className="min-w-0 flex-1 rounded-lg border border-neutral-200 px-2.5 py-1.5 dark:border-neutral-800"
+        />
+        <button className="rounded-lg bg-blue-600 px-3 py-1.5 text-white dark:bg-blue-500">Greet</button>
       </form>
-      {greeting && <p className="card">{greeting}</p>}
+      {greeting && (
+        <p className="rounded-xl border border-neutral-200 bg-neutral-100 px-3.5 py-3 dark:border-neutral-800 dark:bg-neutral-900">
+          {greeting}
+        </p>
+      )}
     </>
   );
 }

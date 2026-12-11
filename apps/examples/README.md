@@ -48,7 +48,8 @@ examples/
       vite.config.ts appos() packs what vite build writes into dist/app.wbn, so dist/ holds the bundle
                      alone (a Next.js app instead has a next.config.ts that sets appOS's adapter, which
                      packs dist/app.wbn on next build)
-      index.html, main.tsx, app.css, public/manifest.webmanifest, tsconfig.json, .gitignore
+      index.html     the page, its manifest link, and Tailwind (`@import "tailwindcss"`), which styles the app
+      main.tsx, public/manifest.webmanifest, tsconfig.json, .gitignore
   03-ai/             a host and an app
     README.md
     app/             the appOS app, as above

@@ -1,4 +1,5 @@
 import { appos } from "@assistant-ui/appos/vite";
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
@@ -6,5 +7,5 @@ import { defineConfig } from "vite";
 // dist/app.wbn, the bundle a host page loads: dist/ holds the bundle alone.
 export default defineConfig({
   build: { outDir: "node_modules/.appos/site" },
-  plugins: [react(), appos({ out: "dist/app.wbn" })],
+  plugins: [react(), tailwindcss(), appos({ out: "dist/app.wbn" })],
 });
