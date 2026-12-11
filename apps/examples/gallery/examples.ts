@@ -7,6 +7,7 @@
 // An example with host/ is a host and an app; without it, an app alone, which the gallery embeds with <AppOSApp src>.
 import type { ComponentType } from "react";
 import { EXAMPLE_FOLDER } from "../scripts/examples.ts";
+import { ESSENTIALS, type Essential } from "./essentials.ts";
 
 export interface HostModule {
   default?: ComponentType;
@@ -18,6 +19,8 @@ export interface SourceFile {
   /** Relative to the example's folder: "host/src/host.tsx", "app/main.tsx". */
   path: string;
   load: () => Promise<string>;
+  /** The lines this example is about, highlighted (gallery/essentials.ts). */
+  essentials?: readonly Essential[];
 }
 
 /** One package of an example: its app, or its host page. */
@@ -26,6 +29,8 @@ export interface Codebase {
   dir: "host" | "app";
   label: "Host" | "App";
   files: SourceFile[];
+  /** The file its tab opens on: the first with essential lines, else the first. */
+  main: SourceFile;
 }
 
 export interface Example {
@@ -76,14 +81,16 @@ function build(): Example[] {
     .sort()
     .map((folder) => {
       const [first, ...rest] = readmes[`${PREFIX}${folder}/README.md`].split("\n");
-      const codebase = (dir: Codebase["dir"], label: Codebase["label"]): Codebase => ({
-        dir,
-        label,
-        files: all
+      const codebase = (dir: Codebase["dir"], label: Codebase["label"]): Codebase => {
+        const files = all
           .filter(([k]) => k.startsWith(`${PREFIX}${folder}/${dir}/`))
-          .map(([k, load]) => ({ path: k.slice(`${PREFIX}${folder}/`.length), load }))
-          .sort((a, b) => rank(a.path) - rank(b.path) || a.path.localeCompare(b.path)),
-      });
+          .map(([k, load]) => {
+            const path = k.slice(`${PREFIX}${folder}/`.length);
+            return { path, load, essentials: ESSENTIALS[folder]?.[path] };
+          })
+          .sort((a, b) => rank(a.path) - rank(b.path) || a.path.localeCompare(b.path));
+        return { dir, label, files, main: files.find((f) => f.essentials) ?? files[0] };
+      };
       const hostKey = Object.keys(hosts).find((k) => k.startsWith(`${PREFIX}${folder}/`));
       return {
         slug: folder.replace(EXAMPLE_FOLDER, "$2"),

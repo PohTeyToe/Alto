@@ -25,7 +25,7 @@ export function App() {
   const route = useRoute();
   const example = examples.find((e) => e.slug === route.slug) ?? examples[0];
   const files = example.codebases.flatMap((c) => c.files);
-  const current = files.find((f) => f.path === route.file) ?? example.codebases[0].files[0];
+  const current = files.find((f) => f.path === route.file) ?? example.codebases[0].main;
   const open = example.codebases.find((c) => c.files.includes(current))!;
   const tab: Tab = route.file ? "source" : "app";
   useEffect(() => {
@@ -71,7 +71,7 @@ export function App() {
               id={`tab-source-${c.dir}`}
               aria-selected={tab === "source" && c === open}
               aria-controls="panel-source"
-              href={`#/${example.slug}/${(c === open ? current : c.files[0]).path}`}
+              href={`#/${example.slug}/${(c === open && route.file ? current : c.main).path}`}
             >
               {example.codebases.length > 1 ? `${c.label} Source` : "Source"}
             </a>

@@ -194,6 +194,22 @@ test("the file tree opens a file in the code pane, and the URL selects it in the
   await expect(route).not.toHaveAttribute("aria-selected", "true");
 });
 
+test("an example's essential lines are highlighted, and its tab opens on the first file that has them", async ({ page }) => {
+  await page.goto("/#/permissions");
+  await page.getByRole("tab", { name: "Host Source" }).click();
+  await expect(page.locator(".file-head .path")).toHaveText("host/src/host.tsx");
+  const bg = (n: number) => code(page).locator(`[data-line="${n}"]`).evaluate((el) => getComputedStyle(el).backgroundColor);
+  await expect(code(page).locator('[data-line="11"]')).toContainText("const onPermissionRequest");
+  const [plain, essential] = [await bg(10), await bg(11)];
+  expect(essential).not.toBe(plain);
+  expect(await bg(20)).toBe(essential);
+  expect(await bg(21)).toBe(plain);
+  await expect(page.locator(".file-picker option", { hasText: "●" })).toHaveText(["host/src/host.tsx ●"]);
+  await page.goto("/#/hello");
+  await page.getByRole("tab", { name: "Source" }).click();
+  await expect(page.locator(".file-head .path")).toHaveText("app/main.tsx");
+});
+
 test("a README link opens that file of the example", async ({ page }) => {
   await page.goto("/#/permissions");
   await page.locator(".prose").getByRole("link", { name: "a copy of the one from \"AI in an app\"" }).click();

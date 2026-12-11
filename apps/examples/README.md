@@ -81,7 +81,9 @@ example only; `pnpm test` checks.
 An example opens on its App tab, the running app, in its own host page or, for an app alone, the gallery's. Beside it
 is a Source tab per codebase, Source for an app alone, Host Source and App Source for a host and an app, each what a
 fresh copy of that folder holds, as a tree beside the open file's code. A file in the URL (`#/ai/host/src/host.tsx`,
-`#/hello/app/main.tsx`) opens its codebase's tab on that file. The tree is [`@pierre/trees`](https://trees.software) and the code [`@pierre/diffs`](https://diffs.com)'s
+`#/hello/app/main.tsx`) opens its codebase's tab on that file. Each example's essential lines, the ones it teaches,
+are highlighted, and its tabs open on the first file that has some; `gallery/essentials.ts` names them by their text,
+so `pnpm test` fails when an edit removes or duplicates one. The tree is [`@pierre/trees`](https://trees.software) and the code [`@pierre/diffs`](https://diffs.com)'s
 `File`, Pierre's Shiki-based viewer, light or dark with the page.
 
 Each example's folder holds everything it uses, so it runs alone. An example that shows a host feature with another
@@ -125,8 +127,9 @@ Two things to know for a plain copy today:
    `scripts/examples.test.ts`.
 4. Write it as you'd want people to copy it: no workarounds, no comments that restate the code. If the API makes
    that hard, keep the example honest and write the problem down for vetting.
-5. Add a test to `tests/examples.spec.ts` that does what the README says.
-6. `pnpm install`, `pnpm apps <slug>`, look at it in `pnpm dev`, then `pnpm typecheck`, `pnpm test` and
+5. Name its essential lines in `gallery/essentials.ts`: only the lines that teach the idea.
+6. Add a test to `tests/examples.spec.ts` that does what the README says.
+7. `pnpm install`, `pnpm apps <slug>`, look at it in `pnpm dev`, then `pnpm typecheck`, `pnpm test` and
    `pnpm coverage`. If coverage went up, `pnpm coverage --update` and commit `coverage.json`.
 
 ## Checks

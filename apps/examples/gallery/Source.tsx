@@ -1,9 +1,12 @@
 // A Source tab: one codebase of the example, its host's or its app's, as a file tree in a narrow column with the open
-// file's code beside it, as Bakeoff shows a run's files. Both are Pierre's: the tree is @pierre/trees, the code @pierre/diffs's File (Shiki, light or dark by the
-// page's prefers-color-scheme). Loaded on the first visit to a Source tab, so the App tab doesn't pay for them.
+// file's code beside it, as Bakeoff shows a run's files. Both are Pierre's: the tree is @pierre/trees, the code
+// @pierre/diffs's File (Shiki, light or dark by the page's prefers-color-scheme). The example's essential lines
+// (essentials.ts) are highlighted, and the tree marks the files that have them. Loaded on the first visit to a Source
+// tab, so the App tab doesn't pay for them.
 import { File } from "@pierre/diffs/react";
 import { FileTree, useFileTree } from "@pierre/trees/react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { essentialLines } from "./essentials.ts";
 import type { Codebase, SourceFile } from "./examples.ts";
 
 // Languages Diffs can't tell from the file name.
@@ -15,6 +18,17 @@ const subscribe = (fn: () => void) => {
   phone.addEventListener("change", fn);
   return () => phone.removeEventListener("change", fn);
 };
+
+// What marks a file with essential lines, in the tree and the phone's picker.
+const MARK = "●";
+
+/** CSS for Diffs' shadow root: a tint behind each essential line, and a bar beside its number. */
+function highlightCSS(lines: number[]): string | undefined {
+  if (!lines.length) return undefined;
+  const any = (attr: string) => `:is(${lines.map((n) => `[${attr}="${n}"]`).join(",")})`;
+  const tint = "--diffs-computed-decoration-bg: light-dark(#fff3c4, #3b3212);";
+  return `${any("data-line")} { ${tint} }\n${any("data-column-number")} { ${tint} box-shadow: inset 3px 0 #e8a800; }`;
+}
 
 export default function Source({ slug, codebase, file }: { slug: string; codebase: Codebase; file: SourceFile }) {
   const files = codebase.files;
@@ -32,6 +46,11 @@ export default function Source({ slug, codebase, file }: { slug: string; codebas
   const wrap = useSyncExternalStore(subscribe, () => phone.matches);
   const shown = text?.file === file ? text : undefined;
   const ext = file.path.slice(file.path.lastIndexOf(".") + 1);
+  const contents = shown && "contents" in shown ? shown.contents : undefined;
+  const css = useMemo(
+    () => (contents !== undefined && file.essentials ? highlightCSS(essentialLines(contents, file.essentials)) : undefined),
+    [contents, file],
+  );
   return (
     <section className="pane source-pane" id="panel-source" role="tabpanel" aria-labelledby={`tab-source-${codebase.dir}`}>
       <aside className="files">
@@ -49,7 +68,7 @@ export default function Source({ slug, codebase, file }: { slug: string; codebas
           >
             {files.map((f) => (
               <option key={f.path} value={f.path}>
-                {f.path}
+                {f.essentials ? `${f.path} ${MARK}` : f.path}
               </option>
             ))}
           </select>
@@ -62,7 +81,7 @@ export default function Source({ slug, codebase, file }: { slug: string; codebas
           ) : (
             <File
               file={{ name: file.path, contents: shown.contents, lang: LANGS[ext] }}
-              options={{ disableFileHeader: true, themeType: "system", overflow: wrap ? "wrap" : "scroll" }}
+              options={{ disableFileHeader: true, themeType: "system", overflow: wrap ? "wrap" : "scroll", unsafeCSS: css }}
             />
           )}
         </div>
@@ -79,8 +98,10 @@ function Files({ slug, codebase, current }: { slug: string; codebase: Codebase; 
   const prefix = `${codebase.dir}/`;
   const [paths] = useState(() => codebase.files.map((f) => f.path.slice(prefix.length)));
   const own = current.path.slice(prefix.length);
+  const [marked] = useState(() => new Set(codebase.files.filter((f) => f.essentials).map((f) => f.path.slice(prefix.length))));
   const { model } = useFileTree({
     paths,
+    renderRowDecoration: ({ item }) => (marked.has(item.path) ? { text: MARK, title: "Has the example's essential lines" } : null),
     initialExpansion: "open",
     initialSelectedPaths: [own],
     onSelectionChange: (selected) => {
