@@ -1,7 +1,10 @@
 # appOS examples
 
-Small appOS apps, each showing one idea of the API, in a gallery that runs every one embedded through
-[`@assistant-ui/appos`](https://www.npmjs.com/package/@assistant-ui/appos) beside its full source.
+Small appOS apps, each showing one idea of the API, in a gallery that runs every one embedded beside its full source.
+appOS has two packages: [`@assistant-ui/appos`](https://www.npmjs.com/package/@assistant-ui/appos), what an app
+imports (its SDK, and `appos()`, the Next.js adapter and `pack()`, which build it into a bundle), and
+[`@assistant-ui/appos-host`](https://www.npmjs.com/package/@assistant-ui/appos-host), what a site that embeds apps
+imports (`<AppOSApp>`, `embedApp`, `./server`). Apps depend on the first, hosts and this gallery on the second.
 
 ## Why
 
@@ -10,7 +13,7 @@ them is how we find what's awkward: a cast an app shouldn't need, a type that ca
 thing. The next step is vetting each example's source and turning what it shows into API changes in appOS. A
 problem an example exposes goes to that review; the example shows the API as it is, not a workaround.
 
-Coverage keeps the examples honest about breadth: `pnpm coverage` lists which of the package's public exports no
+Coverage keeps the examples honest about breadth: `pnpm coverage` lists which of the packages' public exports no
 example uses yet.
 
 ## Run it
@@ -48,10 +51,11 @@ examples/
       app/             the appOS app, a package of its own
         package.json   its dependencies, at published versions, and its scripts: dev, build, typecheck
         vite.config.ts appos() packs what vite build writes into dist/app.wbn, so dist/ holds the bundle
-                       alone (a Next.js app instead has a next.config.ts that sets appOS's adapter, which
-                       packs dist/app.wbn on next build)
-        index.html     the page, its manifest link, and Tailwind (`@import "tailwindcss"`), which styles the app
-        main.tsx, public/manifest.webmanifest, tsconfig.json, .gitignore
+                       alone, and gives the page a manifest named for its <title> (a Next.js app instead
+                       has a next.config.ts that sets appOS's adapter, which packs dist/app.wbn on next build)
+        index.html     the page, and Tailwind (`@import "tailwindcss"`), which styles the app
+        main.tsx, tsconfig.json, .gitignore; public/manifest.webmanifest only where the
+                       manifest is the lesson (Look before running, Your own frame)
   04-ai/
     README.md
     01-ai/           an example: a host and an app
@@ -70,7 +74,6 @@ examples/
 gallery/             the gallery site (Vite + React), its dev server routes and its Worker
 scripts/             build-apps, coverage, shots
 tests/               every example in a real embed (Playwright)
-vendor/appos-client
 ```
 
 Why folders rather than a field: the folders are the codebases, so what an example holds is what it is, and there is
@@ -110,15 +113,12 @@ pnpm build        # typechecks, builds the app, then the page into dist/
 An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any site to serve and embed with
 `<AppOSApp src>`; `pnpm dev` serves it as a plain site, outside appOS.
 
-Two things to know for a plain copy today:
+One thing to know for a plain copy today:
 
 - The Next.js example's app (01-packing/02-nextjs/app) has esbuild in its devDependencies, which appOS's Next.js adapter bundles with, and
   pnpm 12 fails its install at esbuild's install script until the project answers it. esbuild runs without the
   script: `allowBuilds: { esbuild: false }` in a `pnpm-workspace.yaml` (as this repo's) answers it, or
   `pnpm approve-builds`. The other examples install no esbuild.
-- `appos-client` isn't on npm yet ("appos-client" below), so the examples whose app imports it (AI in an app
-  through Error reports) install only beside this repo's copy, for instance with
-  `overrides: { appos-client: "file:<this repo>/vendor/appos-client" }` in a `pnpm-workspace.yaml`.
 
 ## Add an example
 
@@ -139,7 +139,7 @@ Two things to know for a plain copy today:
 
 ## Checks
 
-- `pnpm coverage`: the exports of the installed `@assistant-ui/appos` (each entry's declaration file, read from
+- `pnpm coverage`: the exports of the installed `@assistant-ui/appos` and `@assistant-ui/appos-host` (each entry's declaration file, read from
   `node_modules`, so it matches the published version) against what `examples/` imports. It fails when the examples
   use a different set than `coverage.json` lists: an export dropped, or a baseline left stale. CI runs it on every
   push (`.github/workflows/check.yml`), with `pnpm typecheck` (the gallery, then each app and host by its own
@@ -154,11 +154,3 @@ Two things to know for a plain copy today:
 The gallery is a Cloudflare Worker with static assets (`wrangler.jsonc`): `pnpm build && pnpm build:worker`, then
 `wrangler deploy`. The Worker answers each example's `/api/` routes (`gallery/worker.ts`); everything else is
 `dist/`. Optionally `wrangler secret put ANTHROPIC_API_KEY` for real AI answers.
-
-## appos-client
-
-`@assistant-ui/appos` (the host side) is on npm; `appos-client`, what an app imports to reach its shell (AI,
-`LanguageModel`, `reportError`), isn't yet. `vendor/appos-client` is a copy of appOS's `packages/appos-client` from the
-commit that released `@assistant-ui/appos` 0.0.4 (assistant-ui/appOS@c2d71e3a), so the apps import it by its real name.
-The examples name it by its version there, `0.0.1`, and the workspace links this copy in (`linkWorkspacePackages`). It
-goes once appos-client is published.

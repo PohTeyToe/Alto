@@ -1,7 +1,27 @@
 {
-  "package": "@assistant-ui/appos@0.0.5",
+  "packages": [
+    "@assistant-ui/appos@0.0.6",
+    "@assistant-ui/appos-host@0.0.6"
+  ],
   "covered": {
-    ".": [
+    "@assistant-ui/appos": [
+      "CloudError",
+      "LanguageModel",
+      "appos"
+    ],
+    "@assistant-ui/appos/ai-sdk": [
+      "apposModel"
+    ],
+    "@assistant-ui/appos/vite": [
+      "appos"
+    ],
+    "@assistant-ui/appos/next": [
+      "default"
+    ],
+    "@assistant-ui/appos/pack": [
+      "pack"
+    ],
+    "@assistant-ui/appos-host": [
       "AiError",
       "AiErrorCode",
       "AiService",
@@ -17,24 +37,15 @@
       "embedApp",
       "loadBundle"
     ],
-    "./react": [
+    "@assistant-ui/appos-host/react": [
       "AppOSApp",
       "AppOSAppProps"
     ],
-    "./server": [
+    "@assistant-ui/appos-host/server": [
       "ErrorReport",
       "aiErrorResponse",
       "aiResponse",
       "readErrorReports"
-    ],
-    "./pack": [
-      "pack"
-    ],
-    "./next": [
-      "default"
-    ],
-    "./vite": [
-      "appos"
     ]
   }
 }

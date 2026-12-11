@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@assistant-ui/appos": "^0.0.5",
+    "@assistant-ui/appos": "^0.0.6",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.11",
     "tailwindcss": "4.3.5",

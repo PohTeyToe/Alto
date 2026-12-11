@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { loadBundle } from "@assistant-ui/appos";
-import { AppOSApp } from "@assistant-ui/appos/react";
+import { loadBundle } from "@assistant-ui/appos-host";
+import { AppOSApp } from "@assistant-ui/appos-host/react";
 
 const SRC = "/apps/inspect.wbn";
 

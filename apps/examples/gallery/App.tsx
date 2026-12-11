@@ -1,4 +1,4 @@
-import { AppOSApp } from "@assistant-ui/appos/react";
+import { AppOSApp } from "@assistant-ui/appos-host/react";
 import { Component, Fragment, lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { examples, linkHref, type Example, type HostModule } from "./examples.ts";
 import { Sidebar } from "./Sidebar.tsx";

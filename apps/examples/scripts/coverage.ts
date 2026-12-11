@@ -1,7 +1,9 @@
-// Which of @assistant-ui/appos's public exports the examples use.
+// Which public exports of appOS's two packages the examples use: @assistant-ui/appos (what an app imports, and the
+// build tools that make it a bundle) and @assistant-ui/appos-host (what a site that embeds apps imports).
 //
-// The exports are read from the installed package, as users get it: each entry of its package.json `exports` (".",
+// The exports are read from the installed packages, as users get them: each entry of a package.json `exports` (".",
 // "./server", …), its declaration file (the `types` condition), and the names that file exports, `export *` followed.
+// Entries are named by their module specifier: "@assistant-ui/appos-host/react".
 // An example uses a name when a file under examples/ imports it (`import { AppOSApp }`, `import type { … }`, a default
 // import) or names the entry itself as a string, as a Next.js config does for the adapter
 // (`import.meta.resolve("@assistant-ui/appos/next")` uses its default export).
@@ -16,9 +18,9 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { parseSync } from "vite";
 
-export const PACKAGE = "@assistant-ui/appos";
+export const PACKAGES = ["@assistant-ui/appos", "@assistant-ui/appos-host"];
 
-/** Per entry ("." , "./server", …), sorted names. */
+/** Per entry ("@assistant-ui/appos", "@assistant-ui/appos-host/server", …), sorted names. */
 export type Names = Record<string, string[]>;
 
 type Node = { type: string; [key: string]: unknown };
@@ -75,24 +77,26 @@ function typesOf(target: unknown): string | undefined {
   return undefined;
 }
 
-/** Each entry of the installed package and the names it exports. */
-export function packageExports(packageDir: string): { version: string; exports: Names } {
-  const manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8")) as { version: string; exports: Record<string, unknown> };
+/** Each entry of the installed package, by its specifier, and the names it exports. */
+export function packageExports(packageDir: string): { name: string; version: string; exports: Names } {
+  const manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8")) as {
+    name: string;
+    version: string;
+    exports: Record<string, unknown>;
+  };
   const read = (f: string) => (existsSync(f) ? readFileSync(f, "utf8") : undefined);
   const exports: Names = {};
   for (const [entry, target] of Object.entries(manifest.exports)) {
     const types = typesOf(target);
-    if (!types) throw new Error(`${PACKAGE}: exports["${entry}"] names no types, so its names can't be listed`);
-    exports[entry] = [...declaredNames(join(packageDir, types), read)].sort();
+    if (!types) throw new Error(`${manifest.name}: exports["${entry}"] names no types, so its names can't be listed`);
+    exports[`${manifest.name}${entry.slice(1)}`] = [...declaredNames(join(packageDir, types), read)].sort();
   }
-  return { version: manifest.version, exports };
+  return { name: manifest.name, version: manifest.version, exports };
 }
 
-/** The entry a module specifier names: "@assistant-ui/appos/server" → "./server"; another package → undefined. */
+/** The entry a module specifier names, when it is one of PACKAGES' ("@assistant-ui/appos-host/server"). */
 function entryOf(specifier: string): string | undefined {
-  if (specifier === PACKAGE) return ".";
-  if (specifier.startsWith(`${PACKAGE}/`)) return `.${specifier.slice(PACKAGE.length)}`;
-  return undefined;
+  return PACKAGES.some((p) => specifier === p || specifier.startsWith(`${p}/`)) ? specifier : undefined;
 }
 
 function walk(node: unknown, visit: (n: Node) => void) {
@@ -149,7 +153,7 @@ export interface Report {
   /** Per entry: exported names the examples use, and those they don't. */
   covered: Names;
   missing: Names;
-  /** Names an example imports that the package doesn't export: "./server AiThing (examples/x.ts)". */
+  /** Names an example imports that the packages don't export: "@assistant-ui/appos-host/server AiThing (examples/x.ts)". */
   unknown: string[];
   count: { covered: number; total: number };
 }
@@ -189,23 +193,24 @@ export function differences(report: Report, baseline: Names): string[] {
 
 function main() {
   const root = resolve(import.meta.dirname, "..");
-  const { version, exports } = packageExports(join(root, "node_modules", PACKAGE));
+  const installed = PACKAGES.map((p) => packageExports(join(root, "node_modules", p)));
+  const packages = installed.map((p) => `${p.name}@${p.version}`);
+  const exports: Names = Object.assign({}, ...installed.map((p) => p.exports));
   const files = sourceFiles(join(root, "examples")).map((path) => ({ path: relative(root, path), text: readFileSync(path, "utf8") }));
   const report = coverage(exports, files);
   const pct = Math.round((100 * report.count.covered) / report.count.total);
-  console.log(`${PACKAGE} ${version}: the examples use ${report.count.covered} of ${report.count.total} exports (${pct}%)`);
+  console.log(`${packages.join(", ")}: the examples use ${report.count.covered} of ${report.count.total} exports (${pct}%)`);
   for (const entry of Object.keys(exports)) {
-    const label = entry === "." ? PACKAGE : `${PACKAGE}${entry.slice(1)}`;
-    console.log(`  ${label}: ${report.covered[entry].length}/${exports[entry].length}`);
+    console.log(`  ${entry}: ${report.covered[entry].length}/${exports[entry].length}`);
     if (report.missing[entry].length) console.log(`    unused: ${report.missing[entry].join(", ")}`);
   }
   if (report.unknown.length) {
-    console.error(`Imported but not exported by ${PACKAGE} ${version}:\n  ${report.unknown.join("\n  ")}`);
+    console.error(`Imported but not exported by ${packages.join(" or ")}:\n  ${report.unknown.join("\n  ")}`);
     process.exit(1);
   }
   const file = join(root, "coverage.json");
   if (process.argv.includes("--update")) {
-    writeFileSync(file, `${JSON.stringify({ package: `${PACKAGE}@${version}`, covered: report.covered }, null, 2)}\n`);
+    writeFileSync(file, `${JSON.stringify({ packages, covered: report.covered }, null, 2)}\n`);
     console.log("Wrote coverage.json.");
     return;
   }

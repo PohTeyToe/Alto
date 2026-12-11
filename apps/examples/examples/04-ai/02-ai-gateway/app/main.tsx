@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { streamText } from "ai";
-import { apposModel } from "appos-client/ai-sdk";
+import { apposModel } from "@assistant-ui/appos/ai-sdk";
 
 // apposModel() is an AI SDK language model that the shell serves, so the whole AI SDK works in an appOS app. The id
 // is a hint: the shell decides which model answers.

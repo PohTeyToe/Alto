@@ -169,7 +169,7 @@ test("every example's Source tabs are its codebases: Source alone, or Host Sourc
       await page.getByRole("tab", { name: "Host Source" }).click();
       await expect(page.getByRole("tab", { name: "Host Source" })).toHaveAttribute("aria-selected", "true");
       await expect(page.locator(".file-head .path")).toHaveText(/^host\/src\/host\.tsx?$/);
-      await expect(code(page)).toContainText("@assistant-ui/appos");
+      await expect(code(page)).toContainText("@assistant-ui/appos-host");
       for (const path of ["package.json", "index.html", "vite.config.ts", "tsconfig.json"]) await expect(inTree(page, path)).toBeVisible();
       await expect(inTree(page, "README.md")).toHaveCount(0);
       await page.getByRole("tab", { name: "App Source" }).click();

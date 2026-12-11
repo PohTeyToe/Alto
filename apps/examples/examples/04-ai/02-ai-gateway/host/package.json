@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.110",
-    "@assistant-ui/appos": "^0.0.5",
+    "@assistant-ui/appos-host": "^0.0.6",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

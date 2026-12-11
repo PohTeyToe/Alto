@@ -7,23 +7,25 @@ const root = join(import.meta.dirname, "..");
 
 test("an import of each kind uses its names; other packages don't count", () => {
   const text = `
-    import { AppOSApp, type EmbedError, loadBundle as load } from "@assistant-ui/appos";
-    import type { ErrorReport } from "@assistant-ui/appos/server";
+    import { type EmbedError, loadBundle as load } from "@assistant-ui/appos-host";
+    import type { ErrorReport } from "@assistant-ui/appos-host/server";
+    import { appos } from "@assistant-ui/appos";
     import adapter from "@assistant-ui/appos/next";
     import { useState } from "react";
     export { pack } from "@assistant-ui/appos/pack";
   `;
   assert.deepEqual(usedNames("x.tsx", text), {
-    ".": ["AppOSApp", "EmbedError", "loadBundle"],
-    "./server": ["ErrorReport"],
-    "./next": ["default"],
-    "./pack": ["pack"],
+    "@assistant-ui/appos-host": ["EmbedError", "loadBundle"],
+    "@assistant-ui/appos-host/server": ["ErrorReport"],
+    "@assistant-ui/appos": ["appos"],
+    "@assistant-ui/appos/next": ["default"],
+    "@assistant-ui/appos/pack": ["pack"],
   });
 });
 
 test("naming an entry as a string, outside an import, uses its default export", () => {
   const text = `const config = { adapterPath: import.meta.resolve("@assistant-ui/appos/next") };`;
-  assert.deepEqual(usedNames("next.config.ts", text), { "./next": ["default"] });
+  assert.deepEqual(usedNames("next.config.ts", text), { "@assistant-ui/appos/next": ["default"] });
   assert.deepEqual(usedNames("x.ts", `const s = "@assistant-ui/appos-not-it";`), {});
 });
 
@@ -41,38 +43,42 @@ test("declaration files' names, export * followed", () => {
   assert.throws(() => declaredNames("/p/missing.d.ts", (f) => files[f]), /\/p\/missing\.d\.ts isn't there/);
 });
 
-test("the installed package lists its entries and names", () => {
-  const { version, exports } = packageExports(join(root, "node_modules/@assistant-ui/appos"));
-  assert.match(version, /^\d+\.\d+\.\d+/);
-  assert.deepEqual(Object.keys(exports), [".", "./react", "./server", "./pack", "./next", "./vite"]);
-  assert.ok(exports["."].includes("embedApp"));
-  assert.ok(exports["./react"].includes("AppOSApp"));
-  assert.ok(exports["./next"].includes("default"));
-  assert.ok(exports["./vite"].includes("appos"));
+test("the installed packages list their entries and names", () => {
+  const app = packageExports(join(root, "node_modules/@assistant-ui/appos"));
+  assert.match(app.version, /^\d+\.\d+\.\d+/);
+  assert.ok(app.exports["@assistant-ui/appos"].includes("LanguageModel"));
+  assert.ok(app.exports["@assistant-ui/appos/next"].includes("default"));
+  assert.ok(app.exports["@assistant-ui/appos/vite"].includes("appos"));
+  const host = packageExports(join(root, "node_modules/@assistant-ui/appos-host"));
+  assert.deepEqual(Object.keys(host.exports), ["@assistant-ui/appos-host", "@assistant-ui/appos-host/react", "@assistant-ui/appos-host/server"]);
+  assert.ok(host.exports["@assistant-ui/appos-host"].includes("embedApp"));
+  assert.ok(host.exports["@assistant-ui/appos-host/react"].includes("AppOSApp"));
 });
 
-const exports = { ".": ["AppOSApp", "embedApp"], "./pack": ["pack"] };
+const HOST = "@assistant-ui/appos-host";
+const PACK = "@assistant-ui/appos/pack";
+const exports = { [HOST]: ["embedApp", "loadBundle"], [PACK]: ["pack"] };
 
 test("coverage counts used names per entry and lists the rest", () => {
-  const report = coverage(exports, [{ path: "a.tsx", text: `import { AppOSApp } from "@assistant-ui/appos";` }]);
-  assert.deepEqual(report.covered, { ".": ["AppOSApp"], "./pack": [] });
-  assert.deepEqual(report.missing, { ".": ["embedApp"], "./pack": ["pack"] });
+  const report = coverage(exports, [{ path: "a.tsx", text: `import { embedApp } from "@assistant-ui/appos-host";` }]);
+  assert.deepEqual(report.covered, { [HOST]: ["embedApp"], [PACK]: [] });
+  assert.deepEqual(report.missing, { [HOST]: ["loadBundle"], [PACK]: ["pack"] });
   assert.deepEqual(report.count, { covered: 1, total: 3 });
   assert.deepEqual(report.unknown, []);
 });
 
-test("a name the package doesn't export is reported with its file", () => {
-  const report = coverage(exports, [{ path: "a.ts", text: `import { Gone } from "@assistant-ui/appos";` }]);
-  assert.deepEqual(report.unknown, [". Gone (a.ts)"]);
+test("a name the packages don't export is reported with its file", () => {
+  const report = coverage(exports, [{ path: "a.ts", text: `import { Gone } from "@assistant-ui/appos-host";` }]);
+  assert.deepEqual(report.unknown, [`${HOST} Gone (a.ts)`]);
 });
 
 test("a planted drop fails against the baseline, and so does a stale baseline", () => {
-  const baseline = { ".": ["AppOSApp", "embedApp"] };
-  const dropped = coverage(exports, [{ path: "a.tsx", text: `import { AppOSApp } from "@assistant-ui/appos";` }]);
-  assert.deepEqual(differences(dropped, baseline), [". embedApp: no example uses it any more"]);
+  const baseline = { [HOST]: ["embedApp", "loadBundle"] };
+  const dropped = coverage(exports, [{ path: "a.tsx", text: `import { embedApp } from "@assistant-ui/appos-host";` }]);
+  assert.deepEqual(differences(dropped, baseline), [`${HOST} loadBundle: no example uses it any more`]);
   const grown = coverage(exports, [
-    { path: "a.tsx", text: `import { AppOSApp, embedApp } from "@assistant-ui/appos"; import { pack } from "@assistant-ui/appos/pack";` },
+    { path: "a.tsx", text: `import { embedApp, loadBundle } from "@assistant-ui/appos-host"; import { pack } from "@assistant-ui/appos/pack";` },
   ]);
-  assert.deepEqual(differences(grown, baseline), ["./pack pack: covered now, but coverage.json doesn't list it"]);
-  assert.deepEqual(differences(grown, { ".": ["AppOSApp", "embedApp"], "./pack": ["pack"] }), []);
+  assert.deepEqual(differences(grown, baseline), [`${PACK} pack: covered now, but coverage.json doesn't list it`]);
+  assert.deepEqual(differences(grown, { [HOST]: ["embedApp", "loadBundle"], [PACK]: ["pack"] }), []);
 });

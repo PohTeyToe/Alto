@@ -1,4 +1,4 @@
-import { AppOSApp } from "@assistant-ui/appos/react";
+import { AppOSApp } from "@assistant-ui/appos-host/react";
 import { echoModel } from "./echo-model";
 
 // services answers the app's capability calls; permissions answers "may it?" without asking the visitor.

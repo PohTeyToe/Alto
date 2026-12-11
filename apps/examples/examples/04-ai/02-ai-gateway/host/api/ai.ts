@@ -1,5 +1,5 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
-import { aiErrorResponse, aiResponse } from "@assistant-ui/appos/server";
+import { aiErrorResponse, aiResponse } from "@assistant-ui/appos-host/server";
 
 // The key stays on the server. Without one, every call fails with "unavailable", which the app shows.
 const apiKey = process.env.ANTHROPIC_API_KEY;

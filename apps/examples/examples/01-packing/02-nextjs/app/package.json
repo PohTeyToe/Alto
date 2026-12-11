@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "APPOS_OUT=dist/app.wbn next build",
+    "build": "next build",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -14,7 +14,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@assistant-ui/appos": "^0.0.5",
+    "@assistant-ui/appos": "^0.0.6",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",

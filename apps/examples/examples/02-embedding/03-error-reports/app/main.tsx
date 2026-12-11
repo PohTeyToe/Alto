@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { appos } from "appos-client";
+import { appos } from "@assistant-ui/appos";
 
 // Uncaught errors, rejections and files that fail to load are reported for the app by appOS's sandbox. An error the
 // app catches and shows is reported with appos.reportError: a steady code for what failed, never what people wrote.

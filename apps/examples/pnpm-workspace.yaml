@@ -4,19 +4,15 @@ packages:
   # Each example's app, and its host page when it has one: each a package of its own, which runs copied out of this repo.
   - "examples/*/*/app"
   - "examples/*/*/host"
-  # appos-client, the SDK an app imports, isn't on npm yet: a copy of appOS's packages/appos-client from the commit
-  # that released @assistant-ui/appos 0.0.4 (README, "appos-client"). An example names it by the version it has here,
-  # and this links it in.
-  - "vendor/appos-client"
-linkWorkspacePackages: true
 allowBuilds:
   esbuild: false
 # Install only versions published at least 3 days ago (in minutes), so a hijacked release has time to be caught
 # first. A version needed sooner goes in minimumReleaseAgeExclude as name@version.
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
-  # assistant-ui's own, released Dec 10. Can go after Dec 13.
-  - "@assistant-ui/appos@0.0.5"
+  # assistant-ui's own, released Dec 11. Can go after Dec 14.
+  - "@assistant-ui/appos@0.0.6"
+  - "@assistant-ui/appos-host@0.0.6"
 permissions:
   ai:
     skills: false

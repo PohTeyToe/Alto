@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { AiError, type AiErrorCode, type AiService } from "@assistant-ui/appos";
-import { AppOSApp } from "@assistant-ui/appos/react";
+import { AiError, type AiErrorCode, type AiService } from "@assistant-ui/appos-host";
+import { AppOSApp } from "@assistant-ui/appos-host/react";
 import { echoModel } from "./echo-model";
 
 const FAILURES = new Map<AiErrorCode, string>([

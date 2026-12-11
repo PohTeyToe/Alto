@@ -1,5 +1,5 @@
 # On every push and pull request: typecheck, the scripts' unit tests, and the export-coverage check (scripts/coverage.ts:
-# the examples must use every @assistant-ui/appos export that coverage.json lists).
+# the examples must use every @assistant-ui/appos and @assistant-ui/appos-host export that coverage.json lists).
 name: Check
 
 on:

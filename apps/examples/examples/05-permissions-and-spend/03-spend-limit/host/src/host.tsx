@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { type SpendLimit, type SpendStore } from "@assistant-ui/appos";
-import { AppOSApp } from "@assistant-ui/appos/react";
+import { type SpendLimit, type SpendStore } from "@assistant-ui/appos-host";
+import { AppOSApp } from "@assistant-ui/appos-host/react";
 import { echoModel } from "./echo-model";
 
 const LIMITS: SpendLimit[] = [0.01, 1, null];

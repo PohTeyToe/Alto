@@ -11,8 +11,7 @@ export type Essential = "*" | string | readonly [from: string, to: string];
 export const ESSENTIALS: Record<string, Record<string, readonly Essential[]>> = {
   "01-packing/01-hello": {
     "app/main.tsx": ["*"],
-    "app/index.html": ['<link rel="manifest"'],
-    "app/vite.config.ts": ['import { appos } from "@assistant-ui/appos/vite";', "appos({ out:"],
+    "app/vite.config.ts": ['import { appos } from "@assistant-ui/appos/vite";', "appos()"],
     "app/package.json": ['"@assistant-ui/appos"'],
   },
   "03-look-and-feel/01-color-scheme": {
@@ -28,7 +27,7 @@ export const ESSENTIALS: Record<string, Record<string, readonly Essential[]>> = 
   "04-ai/02-ai-gateway": {
     "host/src/host.tsx": ['aiGateway({ url: "/api/ai" })', "services={{ ai }}"],
     "host/api/ai.ts": ["export async function POST", 'aiErrorResponse(503, "unavailable"', "return aiResponse("],
-    "app/main.tsx": ['import { apposModel } from "appos-client/ai-sdk";', "streamText({ model: apposModel("],
+    "app/main.tsx": ['import { apposModel } from "@assistant-ui/appos/ai-sdk";', "streamText({ model: apposModel("],
   },
   "05-permissions-and-spend/01-permissions": {
     "host/src/host.tsx": [
@@ -63,7 +62,7 @@ export const ESSENTIALS: Record<string, Record<string, readonly Essential[]>> = 
   },
   "01-packing/02-nextjs": {
     "app/next.config.ts": ['adapterPath: import.meta.resolve("@assistant-ui/appos/next")'],
-    "app/package.json": ['"build": "APPOS_OUT=', '"@assistant-ui/appos"', '"esbuild"'],
+    "app/package.json": ['"@assistant-ui/appos"', '"esbuild"'],
     "app/src/app/api/hello/route.ts": ["*"],
   },
   "01-packing/03-pack": {
