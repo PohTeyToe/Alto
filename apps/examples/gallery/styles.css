@@ -150,13 +150,9 @@ code {
   border-right: 1px solid var(--border);
   background: var(--surface);
 }
-/* @pierre/trees draws the tree in its own shadow root, in the gallery's colors. It scrolls itself, so it gets a height. */
+/* @pierre/trees draws the tree in its own shadow root, in its own colors. It scrolls itself, so it gets a height. */
 .tree {
   height: 100%;
-  --trees-bg-override: var(--surface);
-  --trees-fg-override: var(--fg);
-  --trees-border-color-override: var(--border);
-  --trees-accent-override: var(--accent);
 }
 .file {
   flex: 1;

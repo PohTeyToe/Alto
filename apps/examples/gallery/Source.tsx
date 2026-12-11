@@ -1,7 +1,7 @@
 // A Source tab: one codebase of the example, its host's or its app's, as a file tree in a narrow column with the open
-// file's code beside it, as Bakeoff shows a run's files. Both are Pierre's: the tree is @pierre/trees, the code
-// @pierre/diffs's File (Shiki, light or dark by the page's prefers-color-scheme). The example's essential lines
-// (essentials.ts) are highlighted, and the tree marks the files that have them. Loaded on the first visit to a Source
+// file's code beside it, as Bakeoff shows a run's files. Both are Pierre's and as they come: the tree is @pierre/trees,
+// the code @pierre/diffs's File (its own light or dark theme, by the page's prefers-color-scheme). The example's
+// essential lines (essentials.ts) are highlighted, and the tree marks the files that have them. Loaded on the first visit to a Source
 // tab, so the App tab doesn't pay for them.
 import { File } from "@pierre/diffs/react";
 import { FileTree, useFileTree } from "@pierre/trees/react";
@@ -22,12 +22,16 @@ const subscribe = (fn: () => void) => {
 // What marks a file with essential lines, in the tree and the phone's picker.
 const MARK = "●";
 
-/** CSS for Diffs' shadow root: a tint behind each essential line, and a bar beside its number. */
+/**
+ * CSS for Diffs' shadow root: each essential line looks as Diffs draws a selected line, in its own colors. Its
+ * `selectedLines` takes one range, and the user's own selection; an example has several.
+ */
 function highlightCSS(lines: number[]): string | undefined {
   if (!lines.length) return undefined;
   const any = (attr: string) => `:is(${lines.map((n) => `[${attr}="${n}"]`).join(",")})`;
-  const tint = "--diffs-computed-decoration-bg: light-dark(#fff3c4, #3b3212);";
-  return `${any("data-line")} { ${tint} }\n${any("data-column-number")} { ${tint} box-shadow: inset 3px 0 #e8a800; }`;
+  const bg = (light: string, dark: string) =>
+    `--diffs-computed-selected-line-bg: light-dark(color-mix(in lab, var(--diffs-computed-diff-line-bg) ${light}, var(--diffs-selection-mix-target)), color-mix(in lab, var(--diffs-computed-diff-line-bg) ${dark}, var(--diffs-selection-mix-target)));`;
+  return `${any("data-line")} { ${bg("82%", "75%")} }\n${any("data-column-number")} { ${bg("75%", "60%")} color: var(--diffs-selection-number-fg); }`;
 }
 
 export default function Source({ slug, codebase, file }: { slug: string; codebase: Codebase; file: SourceFile }) {
@@ -81,7 +85,7 @@ export default function Source({ slug, codebase, file }: { slug: string; codebas
           ) : (
             <File
               file={{ name: file.path, contents: shown.contents, lang: LANGS[ext] }}
-              options={{ disableFileHeader: true, themeType: "system", overflow: wrap ? "wrap" : "scroll", unsafeCSS: css }}
+              options={{ disableFileHeader: true, overflow: wrap ? "wrap" : "scroll", unsafeCSS: css }}
             />
           )}
         </div>
