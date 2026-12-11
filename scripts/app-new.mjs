@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// pnpm app:new <name> [<Title>]: a new appOS app, apps/<name>, as a copy of the baseline app (apps/baseline), which
+// pnpm app:new <name> [<Title>] [--single]: a new appOS app, apps/<name>, as a copy of the baseline app (apps/baseline), which
 // has every feature apps share and nothing else: auto updates from its own feed, a Statewire host for the page's live
 // state, an MCP server for agents (which the appOS CLI reaches with `appos attach`), and appos-ui's look.
 //
@@ -7,6 +7,9 @@
 //     and a dev port of its own.
 //   - Makes its signing key, ~/.config/appos/keys/appos-<name>.pem (or --key <file>), with `appos keygen`, and its
 //     identity, public/apps/<name>/did.json: did:web:appos.assistant-ui.workers.dev:apps:<name>, which lists its feed.
+//   - `--single`: an app that isn't about files (Mint): each person has its one home file, and opening the app goes
+//     straight there. The copy drops the baseline's appos.extension, which makes an app file-based, opening on a
+//     start page with New file.
 //   - Adds `pnpm <name>:dev` and `pnpm <name>:publish` to package.json. Its backend is a workspace package already
 //     (pnpm-workspace.yaml: apps/*/backend).
 //
@@ -23,7 +26,7 @@ const NAME = /^[a-z][a-z0-9]{0,15}$/;
 const SKIP = new Set(["node_modules", "dist"]);
 
 /** apps/<name> in `repo`, from its apps/baseline; its key at `key`. Answers what it made. */
-export function newApp({ repo, name, title = name[0].toUpperCase() + name.slice(1), key = join(homedir(), `.config/appos/keys/appos-${name}.pem`) }) {
+export function newApp({ repo, name, title = name[0].toUpperCase() + name.slice(1), key = join(homedir(), `.config/appos/keys/appos-${name}.pem`), single = false }) {
   if (!NAME.test(name ?? "")) throw new Error(`app:new: a name is 1 to 16 lowercase letters or digits, starting with a letter (notes, todo2), not ${JSON.stringify(name)}.`);
   if (!/^[A-Z][A-Za-z0-9 ]{0,39}$/.test(title)) throw new Error(`app:new: a title is up to 40 letters, digits or spaces, starting with a capital (Notes, Todo List), not ${JSON.stringify(title)}.`);
   const app = join(repo, "apps", name);
@@ -44,6 +47,12 @@ export function newApp({ repo, name, title = name[0].toUpperCase() + name.slice(
     }
   };
   walk(app);
+  if (single) {
+    const file = join(app, "manifest.json");
+    const manifest = JSON.parse(readFileSync(file, "utf8"));
+    delete manifest.appos.extension;
+    writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
+  }
   // A dev port of its own: the highest free one below the baseline's.
   const config = join(app, "vite.config.ts");
   const taken = new Set(readdirSync(join(repo, "apps")).flatMap((dir) => {
@@ -88,9 +97,11 @@ if (import.meta.main) {
   const args = process.argv.slice(2);
   const at = args.indexOf("--key");
   const key = at >= 0 ? resolve(args.splice(at, 2)[1] ?? "") : undefined;
+  const s = args.indexOf("--single");
+  const single = s >= 0 && !!args.splice(s, 1);
   const [name, ...words] = args;
   try {
-    const made = newApp({ repo: resolve(import.meta.dirname, ".."), name, ...(words.length && { title: words.join(" ") }), ...(key && { key }) });
+    const made = newApp({ repo: resolve(import.meta.dirname, ".."), name, ...(words.length && { title: words.join(" ") }), ...(key && { key }), single });
     console.log(`${made.app}: ${made.did}, signed with ${made.key}.
 Next: pnpm install, then pnpm ${name}:dev to see it (or pnpm app:stub ${name}), and pnpm ${name}:publish to release it.`);
   } catch (e) {

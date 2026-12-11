@@ -163,4 +163,12 @@ describe("app:new", () => {
     expect(() => newApp({ repo: root, name: "notes", key: join(root, "keys/other.pem") })).toThrow(/exists already/);
     expect(() => newApp({ repo: root, name: "Notes!", key })).toThrow(/lowercase/);
   });
+
+  it("--single: an app with one home file and no start page has no appos.extension", () => {
+    const root = scratchRepo();
+    newApp({ repo: root, name: "store", key: join(root, "keys/appos-store.pem"), single: true });
+    const manifest = JSON.parse(readFileSync(join(root, "apps/store/manifest.json"), "utf8"));
+    expect(manifest.appos.extension).toBeUndefined();
+    expect([manifest.appos.home, manifest.appos.did]).toEqual([true, "did:web:appos.assistant-ui.workers.dev:apps:store"]);
+  });
 });
