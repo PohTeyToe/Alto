@@ -32,7 +32,7 @@ So A's copy of B has its own IndexedDB, cookies, caches and service worker, and 
 ## What a nested app can learn about the pages around it
 
 - **Its direct parent's origin**: every message from the parent carries it, so appOS gives nothing away by naming it in the frame's name or the stored record.
-- **Every ancestor's origin, from the browser**: Chromium (156, and Chrome 159) and WebKit list them all in `location.ancestorOrigins`, even when each frame has `referrerpolicy="no-referrer"`, which appos-host sets; that only empties `document.referrer`. Firefox lists none. nested.spec.ts checks this in each engine, so a browser that starts hiding them shows up.
+- **Every ancestor's origin, from the browser**: Chromium (156, and Chrome 159) and WebKit list them all in `location.ancestorOrigins`, even when each frame has `referrerpolicy="no-referrer"`, which appos-host sets; that only empties `document.referrer`. Firefox (Playwright's, in CI) lists each one as `"null"` under that policy. nested.spec.ts checks this in each engine, so a browser that changes shows up.
 - **Who those ancestors are**: in appOS, an app's own label is salted per install, so a parent app's origin names nothing outside that appOS, and a nested parent's label folds that salted label in. The salt reaches the sandbox only in the boot page's fragment, which the boot page removes before anything runs, and is never kept on an app's origin. In a site, an app's label is `labelForId(its DID)`, which anyone can compute for a known app; a site's apps are that site's to show anyway.
 - Also what any frame sees: its size, focus and timing.
 
