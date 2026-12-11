@@ -1,133 +1,262 @@
-// The File format page: how an appOS app is packed into one file, as appOS reads and writes it today (appOS's
-// src/lib/swbn/: integrity.ts, range.ts, chunks.ts, identity.ts, manifest.ts; src/lib/pack.ts; sandbox/src/boot.ts).
+// The File format page: the specification of the web app bundle, the file an appOS app ships as. Where it
+// carries over, it matches appOS today: identity and origin labels (src/lib/swbn/identity.ts), keys
+// (keys.ts), builds (release.ts), the manifest (manifest.ts) and the boot page's checks (sandbox/src/boot.ts).
 import type { ReactNode } from "react";
 
 /** The route (#/file-format) and the sidebar's entry. */
 export const FILE_FORMAT = { slug: "file-format", title: "File format" } as const;
 
+/** The format's names, in one place so a rename is one edit (the magic bytes spell the extension). */
+export const BUNDLE = {
+  /** What the prose calls it. */
+  name: "web app bundle",
+  ext: ".webapp",
+  /** The first 8 bytes of every head: 0x89, the extension's letters, LF. */
+  magic: "89 77 65 62 61 70 70 0A",
+  magicText: "\\x89webapp\\n",
+  /** Served exploded, the head sits at this path. */
+  head: "/.webapp/head",
+  /** Paths under this prefix are the format's own. */
+  reserved: "/.webapp/",
+} as const;
+
+const CHUNK = "64 KiB";
+
 export default function FileFormat() {
+  const { name, ext } = BUNDLE;
   return (
     <article className="doc">
       <h1>{FILE_FORMAT.title}</h1>
       <p>
-        An appOS app ships as one file that holds every file of its build. It comes in two forms. A <code>.wbn</code> is
-        a plain Web Bundle: what <code>appos()</code>, <code>withAppOS</code> and <code>appos-pack</code> write, and
-        what a site embeds and serves itself, as every example here does. A <code>.swbn</code> is the same{" "}
-        <code>.wbn</code> with a signed integrity block in front, which names the app's identity and proves who made
-        it: what <code>appos sign</code> writes (<code>push</code> and <code>publish</code> sign the same way), and what
-        appOS signs apps made on the device into.
+        An appOS app ships as a <dfn>{name}</dfn> (<code>{ext}</code>): one signed header that names the app, its build
+        and every file with its hash, followed by the files' bytes. The same signed header is delivered two ways, both
+        first-class: <strong>packed</strong>, as one <code>{ext}</code> file read by range from any static host, a USB
+        stick or an email; and <strong>exploded</strong>, as a directory served over plain HTTP. Either way the host is
+        never trusted: verifying the header's signature verifies everything, and every byte read later is checked
+        against its hash before it is used.
+      </p>
+      <p className="doc-note">
+        It replaces the Signed Web Bundles (<code>.swbn</code>) appOS read before: their signature covers a hash of the
+        whole file, so nothing could be checked until all of it was read. Here the signature covers an index of
+        hashes, so any part can be verified alone.
+      </p>
+      <p>
+        "Must" is normative: a writer that breaks a rule writes no {name}, and a reader refuses one that breaks a rule.
       </p>
 
       <Layout />
 
-      <h2>The Web Bundle (.wbn)</h2>
+      <h2>The head</h2>
       <p>
-        A <a href="https://github.com/WICG/webpackage">Web Bundle</a>{" "}
-        (version <code>b2</code>) is one CBOR array: the magic <code>🌐📦</code>, the version, the lengths of its
-        sections, the sections, and the bundle's total length. Three sections matter:
+        A {name} starts with its head: a fixed 20-byte prefix, the header, then the signatures. The lengths come first,
+        so a reader gets the whole head with one read of the first 64 KiB (and a second read only for a bigger head).
       </p>
+      <Table
+        head={["Bytes", "Field", "Value"]}
+        rows={[
+          ["0–7", "magic", <><code>{BUNDLE.magic}</code> (<code>"{BUNDLE.magicText}"</code>)</>],
+          ["8–11", "format version", <>uint32, big-endian: <code>1</code></>],
+          ["12–15", "header length H", "uint32, big-endian; at most 16 MiB"],
+          ["16–19", "signatures length S", "uint32, big-endian; at most 64 KiB"],
+          ["20 …", "header", "H bytes of deterministic CBOR"],
+          ["20 + H …", "signatures", "S bytes of CBOR"],
+          ["20 + H + S …", "body", <>the files' bytes (packed only). Offsets in the header count from here.</>],
+        ]}
+      />
+      <p>
+        A reader must refuse an unknown magic or format version. Offsets count from the body, not from the start of the
+        file, so adding a signature changes neither the header nor its hash.
+      </p>
+
+      <h2>The header</h2>
+      <p>
+        The header is one CBOR map in{" "}
+        <a href="https://www.rfc-editor.org/rfc/rfc8949#section-4.2.1">core deterministic encoding</a> (shortest forms,
+        definite lengths, map keys sorted, no duplicate keys, no tags, no floats). A reader must refuse a header whose
+        bytes are not exactly the deterministic encoding of what it decodes to, so one header has one hash.
+      </p>
+      <Code>{`header = {
+  "v":       1,                ; the format version; equals the head's
+  ? "id":    tstr,             ; the app's DID; absent only when unsigned
+  "version": tstr,             ; the manifest's version: 1–64 characters
+  ? "build": uint,             ; appos.build: 1 to 2^31 − 1
+  "primary": tstr,             ; the path the app opens on
+  "alg":     "sha-256",        ; the hash algorithm of every hash below
+  "files":   { + path => file }
+}
+file = {
+  "offset":  uint,             ; from the start of the body
+  "length":  uint,
+  "hash":    bstr,             ; see Files and chunks
+  "headers": { + tstr => tstr },
+  ? "chunks": bstr             ; only when length > ${CHUNK}
+}`}</Code>
+      <p>
+        The <dfn>bundle hash</dfn> is the hash (with <code>alg</code>) of the header's bytes, written as lowercase hex.
+        It names one build exactly: it covers every file, and not the signatures. Readers ignore keys they don't know
+        in the header and in file entries; a change to how bytes are read raises the format version instead.
+      </p>
+
+      <h3>Paths</h3>
       <ul>
         <li>
-          <code>index</code>: each URL, mapped to where its response sits in <code>responses</code>.
+          A path starts with <code>/</code>, is percent-encoded as in a URL path, and has no query, fragment,{" "}
+          <code>.</code> or <code>..</code> segment, empty segment or trailing slash. Each path appears once.
         </li>
         <li>
-          <code>primary</code>: the URL the app opens on. appOS packs it as <code>/</code>.
+          <code>primary</code> must be a path in <code>files</code>; writers use <code>/index.html</code>.
         </li>
         <li>
-          <code>responses</code>: one <code>[headers, payload]</code> per file. The headers are a CBOR map with{" "}
-          <code>:status</code> and <code>content-type</code>; the payload is the file's bytes.
+          Paths under <code>{BUNDLE.reserved}</code> belong to the format, and paths under <code>/__appos/</code> to the
+          appOS runtime: neither may be in <code>files</code>.
+        </li>
+        <li>
+          A request for <code>/</code> is served <code>/index.html</code>, and <code>/a</code> or <code>/a/</code> is
+          served <code>/a/index.html</code>, when that path is listed and <code>/a</code> is not.
+        </li>
+      </ul>
+
+      <h3>Headers</h3>
+      <p>
+        A file's headers are the HTTP response headers it is served with, names in lowercase.{" "}
+        <code>content-type</code> is required. <code>content-length</code>, <code>content-encoding</code>,{" "}
+        <code>content-range</code>, <code>transfer-encoding</code> and <code>set-cookie</code> must not appear. Headers
+        come only from here, never from the host that sent the bytes; the sandbox may add its own (its content security
+        policy, for one).
+      </p>
+
+      <h2>Files and chunks</h2>
+      <p>
+        Each file's bytes are the <code>length</code> bytes at <code>offset</code> in the body, stored as they are,
+        uncompressed. Every range must end within the body, and two ranges must not overlap unless they are the same
+        range with the same hash (one copy of identical files). Writers put the files back to back with no gaps, the
+        primary page and the manifest first, so a first open needs one read.
+      </p>
+      <p>
+        A file of up to {CHUNK} (65,536 bytes) has no <code>chunks</code>, and its <code>hash</code> is the hash of its
+        bytes. A longer file is split into {CHUNK} chunks, the last one shorter or full; <code>chunks</code> is the
+        hash of each chunk, in order, back to back (32 bytes each for SHA-256), and <code>hash</code> is the hash of{" "}
+        <code>chunks</code>. So a reader checks a big file one chunk at a time: it can stream it, render it as it
+        arrives, and seek, reading only the chunks that cover the range it wants.
+      </p>
+      <p>
+        <code>hash</code> is also a reader's check on the header itself: a reader must refuse a header in which a
+        file's <code>chunks</code> has the wrong length or doesn't hash to its <code>hash</code>.
+      </p>
+
+      <h2>Signatures</h2>
+      <Code>{`signatures = [ * signature ]           ; 0 to 8
+signature  = [ key: tstr, alg: tstr, sig: bstr ]`}</Code>
+      <Table
+        head={["alg", "key", "sig"]}
+        rows={[
+          [
+            <code>ed25519</code>,
+            <>an Ed25519 multikey (<code>z6Mk…</code>), as in a <code>did:key</code></>,
+            "64 bytes",
+          ],
+          [
+            <code>ecdsa-p256</code>,
+            <>a P-256 multikey (<code>zDn…</code>, the compressed point)</>,
+            <>64 bytes, r ‖ s: ECDSA with SHA-256, as WebCrypto writes it</>,
+          ],
+        ]}
+      />
+      <p>
+        Each signature signs the head's first 12 bytes (the magic and the format version) followed by the header's H
+        bytes. Nothing else: not the lengths, not the other signatures, not the body. A reader must verify every
+        signature, and refuse the bundle if one fails, if a key's type doesn't match its <code>alg</code>, or if an{" "}
+        <code>alg</code> is unknown. Both algorithms are WebCrypto's, so the sandbox verifies in the browser.
+      </p>
+
+      <h2>Verifying</h2>
+      <p>A reader checks, in order, before it stores or serves a byte:</p>
+      <ol>
+        <li>The magic, the format version, and the lengths within their limits.</li>
+        <li>The header: deterministic, every required field valid, every path valid, every range in bounds.</li>
+        <li>Every signature, over the head's first 12 bytes and the header.</li>
+        <li>The identity: the DID's keys and the origin (below).</li>
+        <li>The build: not older than one that ran on that origin (below).</li>
+      </ol>
+      <p>
+        After that, the header is trusted and the host is not: every file or chunk read later must hash to the value in
+        the header before any of it is used. A mismatch fails that read (and the reader may try another host); it never
+        falls back to the unchecked bytes.
+      </p>
+
+      <h2>Delivery</h2>
+      <h3>Packed</h3>
+      <p>
+        One <code>{ext}</code> file: the head, then the body. A reader reads it whole, or with HTTP Range requests, or
+        from a local file: the first 64 KiB (the rest of the head if it is longer), then each file at{" "}
+        <code>20 + H + S + offset</code>, a chunk at a time for big ones, merging small neighbours into one read. A host
+        that ignores Range is read whole once. Any static host, a USB stick or an email attachment carries it.
+      </p>
+      <h3>Exploded</h3>
+      <p>
+        A directory on any HTTP server, at a base URL ending in <code>/</code>: the head (the packed file's bytes up to
+        the body) at <code>{BUNDLE.head}</code>, and each file at its own path.
+      </p>
+      <Code>{`https://example.com/apps/todo/
+  ${BUNDLE.head.slice(1)}             the head: prefix, header, signatures
+  index.html                each file at base + its path, its bytes as they are
+  manifest.webmanifest
+  assets/app.js`}</Code>
+      <ul>
+        <li>
+          The reader fetches the head once and verifies it as for a packed file. The head is the same bytes in both
+          deliveries, so the bundle hash and the signatures are too.
+        </li>
+        <li>
+          It fetches each file at the base URL plus its path. Only status 200, or 206 for a Range request, counts. The
+          server's <code>Content-Type</code> and other headers are ignored. The server may compress the transfer (
+          <code>Content-Encoding</code>); hashes are checked on the decoded bytes.
+        </li>
+        <li>
+          A big file is checked chunk by chunk as it streams; a seek asks for a Range aligned to {CHUNK}.
         </li>
       </ul>
       <p>
-        appOS stores every file as it is, uncompressed, so any of them can be read from the middle, with its content
-        type from its extension. <code>/index.html</code> is also served at <code>/</code> (and{" "}
-        <code>/a/index.html</code> at <code>/a</code>). Paths under <code>/__appos/</code> are reserved; TypeScript
-        declarations (<code>.d.ts</code>) are left out.
+        Both deliveries need a host that allows cross-origin reads (<code>Access-Control-Allow-Origin</code>), since
+        the reader runs on the app's sandbox origin.
       </p>
 
-      <h2>The signed bundle (.swbn)</h2>
+      <h2>Identity and origin</h2>
       <p>
-        A <code>.swbn</code> is an integrity block, per Chrome's{" "}
-        <a href="https://github.com/WICG/webpackage/blob/main/explainers/integrity-signature.md">
-          integrity-signature explainer
-        </a>
-        , followed by the <code>.wbn</code> byte for byte. The block is a CBOR array:
-      </p>
-      <Code>{`integrity-block = [
-  magic:      h'F0 9F 96 8B F0 9F 93 A6',   ; "🖋📦"
-  version:    h'32 62 00 00',               ; "2b\\0\\0", as Chrome and wbn-sign write
-  attributes: { "webBundleId": tstr, ? "apposFiles": {…} },
-  signatures: [ [ { "ed25519PublicKey": bstr .size 32 }
-                / { "ecdsaP256SHA256PublicKey": bstr .size 33 }, signature: bstr ] ]
-]`}</Code>
-      <p>
-        There are one to eight signatures, and every one must verify. Each signs three things, each prefixed with its
-        length as a 64-bit big-endian integer: the SHA-512 of the <code>.wbn</code>, the integrity block with an empty
-        signature list, and that signature's own attributes map. So a signature covers the files and every attribute of
-        the block, <code>apposFiles</code> included. Verifying needs only WebCrypto, so the sandbox does it in the
-        browser.
-      </p>
-
-      <h3>Identity and origin</h3>
-      <p>
-        <code>webBundleId</code> is the app's DID: a <code>did:key</code> (one Ed25519 key, the default of the CLI and
-        of apps made on the device), a <code>did:web</code> (keys from the site's <code>did.json</code>) or a{" "}
-        <code>did:plc</code>. The keys that may sign are those in the DID document's <code>assertionMethod</code>. If
-        the manifest names a DID (<code>appos.did</code>), it must equal <code>webBundleId</code>.
+        <code>id</code> is the app's DID: a <code>did:key</code> (one Ed25519 key, the default of the CLI and of apps
+        made on the device), a <code>did:web</code> (keys from the site's <code>did.json</code>) or a{" "}
+        <code>did:plc</code> (keys from <code>plc.directory</code>). The keys that may sign are the Ed25519 and P-256
+        keys in the DID document's <code>assertionMethod</code>; a <code>did:key</code> is its own key.
       </p>
       <p>
-        The DID decides where the app runs. Its origin label is the lowercase base32 of the SHA-256 of the DID, all 52
-        characters, so the app runs on <code>https://&lt;label&gt;.apps.auiusercontent.com</code>, and the sandbox there
-        runs only the app whose DID hashes to its own label. The first keys that sign an app are pinned on its origin;
-        an update signed by other keys is refused unless a pinned key co-signs it, or the user chooses to replace the app, which erases its data. An unsigned <code>.wbn</code> has
-        its URL as its identity (https, or http on localhost for development), labelled the same way from the URL, and
-        must be served from the embedding site's own origin.
+        The DID decides where the app runs. Its origin label is the lowercase base32 of the SHA-256 of the DID's UTF-8,
+        all 52 characters, so the app runs on <code>https://&lt;label&gt;.apps.auiusercontent.com</code>, and the
+        sandbox there runs only an app whose DID hashes to its own label.
       </p>
-
-      <h2>The file list (apposFiles)</h2>
-      <p>
-        appOS's signer adds one attribute next to <code>webBundleId</code>: a list of every file, where it sits and its
-        hash.
-      </p>
-      <Code>{`"apposFiles": {
-  "v": 1,
-  "wbn": bstr,           ; SHA-512 of the .wbn: what the signatures cover
-  "version": tstr,       ; the manifest's version ("0" if none)
-  ? "build": uint,       ; appos.build
-  "primary": tstr,       ; the path the app opens on
-  "files": { path: [status, headers, offset, length, sha256, ? table] }
-}
-table = [offset, length, sha256]   ; files of 4 MiB or more`}</Code>
-      <p>
-        Offsets count from the start of the <code>.wbn</code>, the byte after the integrity block. A file's{" "}
-        <code>sha256</code> covers its payload, and its headers (its content type too) come from this list, never from
-        the server that sent the bytes. A file of 4 MiB or more also has a chunk table, a resource of its own in the
-        bundle at <code>/__appos/chunks</code> + its path: one SHA-256 per 1 MiB chunk, back to back. Its entry's{" "}
-        <code>table</code> says where that table sits and its hash. Resources under <code>/__appos/</code> are not
-        listed themselves.
-      </p>
-      <p>
-        <strong>Why.</strong> The list lets a bundle be opened from any static host that answers HTTP Range requests,
-        without downloading it whole and without trusting that host. The signatures cover the integrity block, so they
-        sign the list, and they cover the <code>.wbn</code>'s SHA-512, which a reader that never downloads the{" "}
-        <code>.wbn</code> takes from the list instead of computing it. So one small read (the first 64 KiB, more if the
-        block is bigger) proves who signed which files. Every later read is checked against its hash before a byte of
-        it is used; a big file streams and seeks one checked 1 MiB chunk at a time.
-      </p>
-      <p>
-        <strong>Compatibility.</strong> The list is one more entry in the attributes map, so the file is still a valid{" "}
-        <code>.swbn</code>: readers that don't know <code>apposFiles</code> ignore it, and installing a whole bundle
-        works as before. A bundle signed without the list opens whole, but not from its URL.
-      </p>
+      <ul>
+        <li>
+          <strong>Keys.</strong> At least one signature must be by a key the DID allows now. The first keys that sign
+          an app are pinned on its origin; a later bundle must be signed by a pinned key, or co-signed by one (a
+          rotation: the old key signs the first bundle under the new one). Otherwise it is refused as "keys changed",
+          unless the person chooses to replace the app, which erases its data and pins the new keys.
+        </li>
+        <li>
+          <strong>Builds.</strong> The origin remembers the highest build it ran and refuses an older one; an update
+          must be newer than the build stored. Builds compare by <code>build</code>; a bundle without one orders by a
+          dot-number <code>version</code>, and any bundle with a build is newer than every bundle without.
+        </li>
+        <li>
+          <strong>Unsigned.</strong> A bundle with no signatures has no <code>id</code>. Its identity is the URL it was
+          loaded from (https, or http on localhost for development), labelled the same way from the URL, and appOS opens
+          it only from the embedding site's own origin: whoever controls that URL controls the app.
+        </li>
+      </ul>
 
       <h2>The manifest</h2>
       <p>
-        appOS reads the app's web app manifest from the bundle, the one its <code>index.html</code> links with{" "}
-        <code>&lt;link rel="manifest"&gt;</code>, and requires one. When the page links none, <code>appos()</code> and{" "}
-        <code>withAppOS</code> link <code>public/manifest.webmanifest</code> (or <code>manifest.json</code>), or write
-        one named for the page's <code>&lt;title&gt;</code> with <code>start_url</code> <code>/</code>. Besides{" "}
-        <code>name</code>, <code>description</code> and <code>version</code> (what App info shows), appOS's own
-        settings sit in an <code>appos</code> member, signed with the rest of the bundle:
+        Every {name} holds a web app manifest, the one its primary page links with{" "}
+        <code>&lt;link rel="manifest"&gt;</code>. Besides <code>name</code>, <code>description</code> and{" "}
+        <code>version</code> (what App info shows), appOS's own settings sit in an <code>appos</code> member:
       </p>
       <Code>{`{
   "name": "Todo",
@@ -141,15 +270,14 @@ table = [offset, length, sha256]   ; files of 4 MiB or more`}</Code>
 }`}</Code>
       <ul>
         <li>
-          <code>did</code>: the app's identity; the bundle's <code>webBundleId</code> must equal it.
+          <code>did</code>: the app's identity. When present, the header's <code>id</code> must equal it.
         </li>
         <li>
-          <code>build</code>: a positive integer that goes up with every published build. The sandbox remembers the
-          highest build each origin ran and refuses older ones. Without it, a dot-number <code>version</code> orders
-          builds.
+          <code>build</code> and <code>version</code>: the header's <code>build</code> and <code>version</code> must
+          equal them (the header carries them so a reader knows the release before it reads a file).
         </li>
         <li>
-          <code>update</code> and <code>channels</code>: where appOS looks for newer versions.
+          <code>update</code> and <code>channels</code>: where appOS looks for newer builds.
         </li>
         <li>
           <code>permissions</code>: browser features the app's frame needs, delegated when the frame is made.
@@ -160,48 +288,60 @@ table = [offset, length, sha256]   ; files of 4 MiB or more`}</Code>
         <code>network</code>), the person's accounts it uses (<code>connections</code>), and more.
       </p>
 
-      <h2>Making one</h2>
-      <ul>
+      <h2>Writing one</h2>
+      <ol>
+        <li>List the built files, each with its content type (from its extension) and other headers.</li>
+        <li>Lay out the body: the primary page and the manifest first, then the rest, back to back.</li>
+        <li>Hash each file, by {CHUNK} chunk when it is longer than one.</li>
+        <li>Encode the header deterministically, and sign the magic, the version and the header with each key.</li>
         <li>
-          <code>appos()</code>, the Vite plugin: <code>vite build</code> writes the app to{" "}
-          <code>node_modules/.appos/dist/</code> and packs it into <code>dist/app.wbn</code>.
+          Write the head and the body to one <code>{ext}</code> file, or the head to <code>{BUNDLE.head}</code> and
+          each file to its path. Adding a signature later rewrites the head only.
         </li>
-        <li>
-          <code>withAppOS</code>, the Next.js adapter, packs <code>dist/app.wbn</code> on <code>next build</code>.
-        </li>
-        <li>
-          <code>appos-pack &lt;dir&gt; --out app.wbn</code>, or <code>pack({"{ dir, out }"})</code> from{" "}
-          <code>@assistant-ui/appos/pack</code>, packs any built folder with an <code>index.html</code> at its root.{" "}
-          <code>[hash]</code> in <code>out</code> becomes the first 12 hex digits of the bundle's SHA-256.
-        </li>
-        <li>
-          These write an unsigned <code>.wbn</code>. <code>appos sign &lt;dir|file.wbn&gt; --key &lt;keyfile&gt;</code>{" "}
-          (and <code>push</code>, <code>publish</code>) signs one into a <code>.swbn</code>, with the file list.
-        </li>
-      </ul>
+      </ol>
 
-      <h2>Loading one</h2>
+      <h2>Loading one in appOS</h2>
       <p>
-        A bundle reaches the sandbox, on the app's own origin, as a message to its boot page. For a signed bundle, the
-        boot page checks the signatures, the identity and the label, and that the release is no older than one that
-        ran there, before it stores or serves a byte.
+        A load instruction reaches the app's sandbox origin as a message to its boot page, or in the URL fragment it
+        opens with. It names the bundle one of three ways, and the boot page runs every check above before it stores
+        or serves a byte; then the service worker serves each request from the index, checking every read.
       </p>
+      <Table
+        head={["Field", "Type", "Meaning"]}
+        rows={[
+          [<code>bundle</code>, "bytes", <>A whole packed file. It is stored, and checked again from storage on every open.</>],
+          [<code>url</code>, "string", <>A packed file to read by range.</>],
+          [<code>base</code>, "string", <>An exploded directory (ending in <code>/</code>).</>],
+          [
+            <code>hash</code>,
+            "string, optional",
+            <>The bundle hash to expect: another header is refused, and a stored bundle with this hash opens with no read at all.</>,
+          ],
+          [<code>path</code>, "string, optional", <>Open this path instead of <code>primary</code>.</>],
+          [
+            <code>seed</code>,
+            "bytes, optional",
+            <>Bytes appOS already read as it added the app (the head, or a prefix of the packed file). Reads they cover are answered from them, and checked all the same.</>,
+          ],
+        ]}
+      />
+      <p>
+        Exactly one of <code>bundle</code>, <code>url</code> and <code>base</code> is given.
+      </p>
+
+      <h2>Extensions</h2>
+      <p>Not part of format version 1; named so they fit later without breaking readers.</p>
       <ul>
         <li>
-          <strong>Whole</strong>: <code>appos:load {"{ bundle, hash }"}</code> hands over the whole <code>.swbn</code>,
-          which is stored and checked again from storage on every open; <code>appos:open {"{ hash }"}</code> opens a
-          stored one. <code>appos:load-url {"{ bundle, url, hash }"}</code> does the same for an unsigned{" "}
-          <code>.wbn</code> from the embedding site's own origin: what <code>&lt;AppOSApp src&gt;</code> does.
+          <strong>Merkle index.</strong> The header signs a Merkle root over the file entries instead of listing them,
+          and an exploded host sends each file's entry with an inclusion proof in a response header, so one file can be
+          verified without fetching the whole header. For apps with very many files.
         </li>
         <li>
-          <strong>By range</strong>:{" "}
-          <code>appos:load-range {"{ url, hash?, path?, seed? }"}</code> opens a <code>.swbn</code> at{" "}
-          <code>url</code> on any host that answers Range requests. The boot page reads and checks its head, then the
-          service worker serves each file by a range read checked against the file list (a first open fetches the small
-          files in a few ranges). <code>hash</code> pins the build (the SHA-512 of its <code>.wbn</code>): another is
-          refused, and the one stored from that URL opens with no read at all. <code>seed</code> is the bytes appOS's
-          shell already read as it added the app; reads they cover are answered from them, and checked all the same.{" "}
-          <code>path</code> opens a page other than the primary one. A host without Range support is read whole once.
+          <strong>More hash algorithms.</strong> Another <code>alg</code> (BLAKE3, say) for every hash in a header.
+        </li>
+        <li>
+          <strong>Compression.</strong> Files stored compressed, with hashes over the stored bytes.
         </li>
       </ul>
     </article>
@@ -216,7 +356,32 @@ function Code({ children }: { children: string }) {
   );
 }
 
-/** The bytes of a .swbn, start to end: the integrity block, then the .wbn its offsets count from. */
+function Table({ head, rows }: { head: string[]; rows: ReactNode[][] }) {
+  return (
+    <div className="doc-table">
+      <table>
+        <thead>
+          <tr>
+            {head.map((h, i) => (
+              <th key={i}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={i}>
+              {row.map((cell, j) => (
+                <td key={j}>{typeof cell === "string" && j === 0 ? <code>{cell}</code> : cell}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** The bytes of a packed bundle, start to end: the head (signed header, signatures), then the body. */
 function Layout() {
   const cell = (label: ReactNode, note: string, kind: string, grow = 1) => (
     <div className={`byte ${kind}`} style={{ flexGrow: grow }}>
@@ -225,34 +390,36 @@ function Layout() {
     </div>
   );
   return (
-    <figure className="bytes" aria-label="The byte layout of a .swbn">
+    <figure className="bytes" aria-label={`The byte layout of a ${BUNDLE.ext} file`}>
       <div className="bytes-group">
         <div className="bytes-head">
-          <span>Integrity block</span>
-          <small>signed; read first</small>
+          <span>Head</span>
+          <small>read first, in one read; served alone at {BUNDLE.head}</small>
         </div>
         <div className="bytes-row">
-          {cell("🖋📦", "magic", "sig")}
-          {cell("2b\\0\\0", "version", "sig")}
-          {cell("webBundleId · apposFiles", "attributes", "sig", 4)}
-          {cell("[key, sig] …", "signatures", "sig", 2)}
+          {cell(BUNDLE.magicText, "magic", "head")}
+          {cell("1", "version", "head")}
+          {cell("H", "header length", "head")}
+          {cell("S", "signatures length", "head")}
+          {cell("id · version · build · primary · alg · files", "header (signed)", "head", 5)}
+          {cell("[key, alg, sig] …", "signatures", "sig", 2)}
         </div>
       </div>
       <div className="bytes-group">
         <div className="bytes-head">
-          <span>.wbn</span>
+          <span>Body</span>
           <small>offsets count from here</small>
         </div>
         <div className="bytes-row">
-          {cell("🌐📦", "magic", "wbn")}
-          {cell("b2", "version", "wbn")}
-          {cell("index · primary", "sections", "wbn", 2)}
-          {cell("[headers, payload] …", "responses", "wbn", 5)}
-          {cell("length", "", "wbn")}
+          {cell("/index.html", "file", "body", 2)}
+          {cell("/manifest.webmanifest", "file", "body", 2)}
+          {cell("/assets/app.js", `checked per ${CHUNK} chunk`, "body", 5)}
+          {cell("…", "", "body")}
         </div>
       </div>
       <figcaption>
-        A <code>.swbn</code>, start to end. A <code>.wbn</code> is the second part alone.
+        A packed <code>{BUNDLE.ext}</code>, start to end. Exploded, the head is one file and each file sits at its own
+        path.
       </figcaption>
     </figure>
   );

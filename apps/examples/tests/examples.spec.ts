@@ -284,5 +284,5 @@ test("the File format page is a top-level entry of the sidebar", async ({ page }
   await page.locator('.side [role=treeitem][data-item-path="File format"]').click();
   await expect(page).toHaveURL(/#\/file-format$/);
   await expect(page.getByRole("heading", { level: 1, name: "File format" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "The file list (apposFiles)" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "The header", exact: true })).toBeVisible();
 });
