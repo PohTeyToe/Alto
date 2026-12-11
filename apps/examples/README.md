@@ -92,9 +92,9 @@ so `pnpm test` fails when an edit removes or duplicates one. The trees are [`@pi
 and the code [`@pierre/diffs`](https://diffs.com)'s `File`, Pierre's Shiki-based viewer, light or dark with the page.
 
 Each example's folder holds everything it uses, so it runs alone. An example that shows a host feature with another
-example's app has a copy of that app (Asking for permission, Spend limit and Failing an AI call have AI in an app's;
-Your own frame has Look before running's), and the AI examples' hosts each have the stand-in model; `pnpm test` checks
-the copies match.
+example's app has a copy of that app (Asking for permission, The built-in dialog, Spend limit and Failing an AI call
+have AI in an app's; Your own frame has Look before running's), and the AI examples' hosts each have the stand-in
+model; `pnpm test` checks the copies match.
 
 ## Run one on its own
 

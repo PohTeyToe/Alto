@@ -37,6 +37,9 @@ export const ESSENTIALS: Record<string, Record<string, readonly Essential[]>> = 
       "onPermissionRequest={onPermissionRequest}",
     ],
   },
+  "05-permissions-and-spend/02-permission-dialog": {
+    "host/src/host.tsx": ['permissions={{ ai: "prompt" }}'],
+  },
   "05-permissions-and-spend/03-spend-limit": {
     "host/src/host.tsx": [["const tabStore: SpendStore = {", "};"], "spendLimit={limit}", "spendStore={tabStore}"],
   },

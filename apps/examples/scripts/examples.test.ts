@@ -28,6 +28,7 @@ test("two examples with one route name fail, since the gallery serves them on on
 // package's name differs.
 const COPIES: Record<string, string> = {
   "05-permissions-and-spend/01-permissions": "04-ai/01-ai",
+  "05-permissions-and-spend/02-permission-dialog": "04-ai/01-ai",
   "05-permissions-and-spend/03-spend-limit": "04-ai/01-ai",
   "04-ai/03-ai-errors": "04-ai/01-ai",
   "03-look-and-feel/02-frame": "02-embedding/02-inspect",
@@ -56,7 +57,7 @@ test("the stand-in model is the same in every example that has one", () => {
   const copies = listExamples(examples)
     .map((e) => e.folder)
     .filter((e) => files(join(examples, e)).includes("host/src/echo-model.ts"));
-  assert.deepEqual(copies, ["04-ai/01-ai", "04-ai/03-ai-errors", "05-permissions-and-spend/01-permissions", "05-permissions-and-spend/03-spend-limit"]);
+  assert.deepEqual(copies, ["04-ai/01-ai", "04-ai/03-ai-errors", "05-permissions-and-spend/01-permissions", "05-permissions-and-spend/02-permission-dialog", "05-permissions-and-spend/03-spend-limit"]);
   const [first, ...rest] = copies.map((e) => readFileSync(join(examples, e, "host/src/echo-model.ts"), "utf8"));
   for (const [i, text] of rest.entries()) assert.equal(text, first, `${copies[i + 1]}/host/src/echo-model.ts differs from ${copies[0]}'s`);
 });

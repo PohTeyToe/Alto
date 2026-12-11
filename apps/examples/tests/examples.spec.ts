@@ -64,6 +64,19 @@ test("permissions asks in the host's own UI", async ({ page }) => {
   await expect(app(page).getByText("You said: “allowed”")).toBeVisible();
 });
 
+test("permission-dialog asks in <AppOSApp>'s own dialog", async ({ page }) => {
+  await page.goto("/#/permission-dialog");
+  await ask(page);
+  const dialog = page.getByRole("dialog", { name: "Permission" });
+  await expect(dialog).toContainText("wants to");
+  await dialog.getByRole("button", { name: "Don't allow" }).click();
+  await expect(app(page).getByText(/^denied: /)).toBeVisible();
+  await page.reload();
+  await ask(page, "allowed");
+  await page.getByRole("dialog", { name: "Permission" }).getByRole("button", { name: "Allow", exact: true }).click();
+  await expect(app(page).getByText("You said: “allowed”")).toBeVisible();
+});
+
 test("spend-limit stops the app over its limit", async ({ page }) => {
   await page.goto("/#/spend-limit");
   const over = app(page).getByText(/^over-limit: /);
