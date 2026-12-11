@@ -44,4 +44,11 @@ describe("what a host may not offer", () => {
     expect(calls).toEqual([["board.stepAnswer", { step: "s1" }], ["ping", null]]);
     expect(() => appos.host!.call("" as string)).toThrow(/name is a string/);
   });
+
+  it('host: a host that answers { ok } or { refused } (the cloud\'s Mint) has the refusal thrown with its code', async () => {
+    const platform = { hostCall: async (_: string, payload: { op: string }) => (payload.op === "no" ? { refused: { code: "forbidden", message: "Not yours." } } : { ok: { apps: [] } }) };
+    const appos = await liveWorker(platform, { hostCalls: "answers" });
+    expect(await appos.host!.call("mint", { op: "apps" })).toEqual({ apps: [] });
+    await expect(appos.host!.call("mint", { op: "no" })).rejects.toMatchObject({ code: "forbidden", message: "Not yours." });
+  });
 });

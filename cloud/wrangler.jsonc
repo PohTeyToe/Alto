@@ -19,7 +19,8 @@
     { "tag": "v7", "new_sqlite_classes": ["Drive", "Directory"] },
     { "tag": "v8", "new_sqlite_classes": ["OAuthClients"] },
     { "tag": "v9", "new_sqlite_classes": ["Workspace"] },
-    { "tag": "v10", "new_sqlite_classes": ["GithubAccount"] }
+    { "tag": "v10", "new_sqlite_classes": ["GithubAccount"] },
+    { "tag": "v11", "new_sqlite_classes": ["MintStore"] }
   ],
   "worker_loaders": [{ "binding": "LOADER" }],
   // Blob storage for actors (env.appos.blobs, cloud/blobs.ts): each actor's files under a prefix of its own.
@@ -36,7 +37,12 @@
     // The first is the address the cloud writes into the URLs it makes (files' addresses, webhooks, CLI URLs).
     "APPOS_SHELL_ORIGINS": "https://appos.assistant-ui.workers.dev https://app-os.assistant-ui.workers.dev",
     // Store-only app folders on either address (the same files) are read through STORE_FILES, never publicly.
-    "APPOS_STORE_ORIGIN": "https://appos.assistant-ui.workers.dev https://app-os.assistant-ui.workers.dev"
+    "APPOS_STORE_ORIGIN": "https://appos.assistant-ui.workers.dev https://app-os.assistant-ui.workers.dev",
+    // Mint (cloud/mint.ts): its public files and its apps' DIDs on the address programs fetch, the page its links
+    // open, and the one app that may call it from a LiveWorker.
+    "MINT_ORIGIN": "https://appos.assistant-ui.workers.dev",
+    "MINT_PAGE_ORIGIN": "https://app-os.assistant-ui.workers.dev",
+    "MINT_APP": "did:web:appos.assistant-ui.workers.dev:apps:mint"
   },
   // Store-only app folders (feeds, bundles) are read through the dashboard's StoreFiles entrypoint.
   "services": [{ "binding": "STORE_FILES", "service": "appos", "entrypoint": "StoreFiles" }],
@@ -73,7 +79,13 @@
         // Every LiveWorker has room for 32 MB of blobs before its owner gives more (production: 1 GB), so the suite can fill it.
         "APPOS_TEST_BLOB_BYTES": "33554432",
         // The test dashboard serves the same public/apps/ files.
-        "APPOS_STORE_ORIGIN": "https://appos.assistant-ui.workers.dev https://app-os.assistant-ui.workers.dev"
+        "APPOS_STORE_ORIGIN": "https://appos.assistant-ui.workers.dev https://app-os.assistant-ui.workers.dev",
+        // Mint's DIDs name production's host (a DID can't name localhost); the cloud reads their documents from its
+        // own store, and the suites read its files from the test dashboard. Any app may call it: the suites sign
+        // their Mint with a key of their own.
+        "MINT_ORIGIN": "https://appos.assistant-ui.workers.dev",
+        "MINT_PAGE_ORIGIN": "http://localhost:10071",
+        "APPOS_TEST_MINT_ANY_APP": "1"
       },
       "services": [{ "binding": "STORE_FILES", "service": "appos-test", "entrypoint": "StoreFiles" }]
     }

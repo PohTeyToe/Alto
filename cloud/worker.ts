@@ -98,6 +98,8 @@ import { cappedStream, drainRequest, readRequestCapped } from "./bodies";
 import { BLOB_LIMITS, BlobError, Blobs, type BlobObjects, type BlobRoom } from "./blobs";
 import { APPOS_GATEWAY_KEY, gatewayError, gatewayResponse, isApposGatewayCall, modelCall, type CallBudget, type Refusal } from "./ai";
 import { AiAccount, parsePolicy, type AppPolicy } from "./ai-account";
+import { MintStore, mintCall, mintDeploy, mintPublic } from "./mint";
+import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./mint-core";
 import { isAiKey } from "./ai-keys";
 import { ConnectionsAccount, parseConnectionPolicy, type ConnectionPolicy, type ConnectionsSummary, type CustomInput, type CustomSummary } from "./connections-account";
 import { CUSTOM_ID, CUSTOM_REFUSALS, MAX_CUSTOM_PER_FILE, type ConnectionInfo, type ConnectionResult, type RefusalCode } from "./connections";
@@ -181,6 +183,14 @@ export interface Env {
    */
   APPOS_STORE_ORIGIN?: string;
   STORE_FILES?: { fetch(request: Request): Promise<Response> };
+  /** Mint (cloud/mint.ts): where its public files live and the host its apps' DIDs name. */
+  MINT_ORIGIN?: string;
+  /** Mint: appOS's page, which a deployment's link opens. */
+  MINT_PAGE_ORIGIN?: string;
+  /** Mint: the Mint app's DID, the one app whose LiveWorkers may call env.appos.host.call("mint", …). */
+  MINT_APP?: string;
+  /** Tests only: every app may make Mint's host call (the suites sign Mint with a key of their own). Refused in production. */
+  APPOS_TEST_MINT_ANY_APP?: string;
 }
 
 /** The little of R2 the blob store uses. */
@@ -326,10 +336,21 @@ function publicFetch(env: Env): (url: string, init?: RequestInit) => Promise<Res
   return test ? (url, init) => fetch(`${test}/fetch?url=${encodeURIComponent(url)}`, init) : (url, init) => fetch(url, init);
 }
 
-/** The DID resolver the shared verification code uses (/__appos/did?id=…). */
-function didFetcher(env: Env) {
+/**
+ * The DID resolver the shared verification code uses (/__appos/did?id=…). With `exports`, Mint's own DID documents
+ * (cloud/mint.ts) are read from its store here, not over the internet: the same document the public route serves.
+ */
+function didFetcher(env: Env, exports?: any) {
   const pf = publicFetch(env);
-  return (u: string) => fetchDidDocument(new URL(u, "https://cloud.invalid"), pf);
+  const origin = env.MINT_ORIGIN ? new URL(env.MINT_ORIGIN).origin : undefined;
+  const fetcher: typeof pf = async (url, init) => {
+    const u = new URL(url);
+    const m = exports && u.origin === origin ? parseMintPath(u.pathname) : undefined;
+    if (!m || m.file !== "did.json") return pf(url, init);
+    const doc = await mintPublic(exports, m.store, m.app, m.file);
+    return doc ? new Response(JSON.stringify(doc), { headers: { "content-type": "application/did+json" } }) : new Response("Not found", { status: 404 });
+  };
+  return (u: string) => fetchDidDocument(new URL(u, "https://cloud.invalid"), fetcher);
 }
 
 /** Reads at most `max` bytes of a response; undefined if it is bigger. A request's: readRequestCapped (cloud/bodies.ts). */
@@ -867,8 +888,8 @@ export class AppStore extends DurableObject<Env> {
    * now) and stores it by the SHA-512 of its inner .wbn. Storing changes no
    * instance: each instance decides on its own upgrades (AppRunner).
    */
-  async put(bytes: Uint8Array, did: string): Promise<Deployed> {
-    const result = await verifyDeploy(bytes, undefined, { fetcher: didFetcher(this.env) });
+  async put(bytes: Uint8Array, did: string, { frontendOnly = false }: { frontendOnly?: boolean } = {}): Promise<Deployed> {
+    const result = await verifyDeploy(bytes, undefined, { fetcher: didFetcher(this.env, this.ctx.exports), frontendOnly });
     if (result.record.did !== did) throw new DeployError(`This bundle is ${result.record.did}, not ${did}.`, "wrong-app");
     const existing = this.get(result.record.bundleHash);
     if (existing) return existing;
@@ -1411,6 +1432,9 @@ export class InstanceApi extends WorkerEntrypoint<Env> {
   }
   connections(ticket: unknown, op: unknown, input: unknown) {
     return this.#runner().platformConnections(ticket, op, input);
+  }
+  hostCall(name: unknown, payload: unknown, ticket: unknown) {
+    return this.#runner().platformHostCall(name, payload, ticket);
   }
   signUrl(path: unknown, options: unknown) {
     return this.#runner().platformSignUrl(path, options);
@@ -2120,7 +2144,7 @@ export class AppRunner extends DurableObject<Env> {
     try {
       identity = await checkIdentity(record.did, record.identity.signers, record.label, {
         previous: running.identity,
-        fetcher: didFetcher(this.env),
+        fetcher: didFetcher(this.env, this.ctx.exports),
       });
     } catch (e) {
       if (e instanceof KeysChangedError || e instanceof IdentityError) {
@@ -2214,6 +2238,8 @@ export class AppRunner extends DurableObject<Env> {
         instance: { className: meta.className, name: meta.name, owner: meta.owner },
         // env.appos.origins: the shell pages whose requests reach this file.
         origins: shellOrigins(this.env),
+        // env.appos.host: the cloud's one host service, Mint's, for the Mint app (platformHostCall).
+        ...(this.#isMint(meta.app) ? { hostCalls: "answers" } : {}),
       });
       this.#attached = true;
       this.#budget.reset();
@@ -2854,7 +2880,8 @@ export class AppRunner extends DurableObject<Env> {
    */
   /** A ticket for env.appos.connections in a request `user` makes, when the running build declares appos.connections. */
   #callerTicket(user: string): string | undefined {
-    if (!connectionsOf(this.#running())) return undefined;
+    const running = this.#running();
+    if (!connectionsOf(running) && !(running && this.#isMint(running.did))) return undefined;
     const now = Date.now();
     for (const [t, v] of this.#callerTickets) if (v.exp < now) this.#callerTickets.delete(t);
     const ticket = toB64(crypto.getRandomValues(new Uint8Array(24)));
@@ -2999,6 +3026,35 @@ export class AppRunner extends DurableObject<Env> {
     const r: ConnectionResult = await account(owner).call({ app: meta.app, declared, ...(provider ? {} : { liveWorker }) }, i.id, i.request);
     log("connection", { app: meta.app, provider: provider?.id ?? "custom", via: "liveworker", ...("ok" in r ? { status: r.ok.status } : { refused: r.refused }) });
     return r;
+  }
+
+  /** The Mint app (env MINT_APP; in tests, any app): the one whose LiveWorkers get the cloud's "mint" host call. */
+  #isMint(app: string): boolean {
+    if (this.env.APPOS_TEST_MINT_ANY_APP) {
+      if (this.env.APPOS_ENV === "production") throw new Error("APPOS_TEST_MINT_ANY_APP is set in production");
+      return true;
+    }
+    return !!this.env.MINT_APP && app === this.env.MINT_APP;
+  }
+
+  /**
+   * env.appos.host.call(name, payload): the cloud offers one, "mint", to the Mint app only (cloud/mint.ts). It acts for
+   * the person whose request holds `ticket` (#callerTicket), never for the file's owner by default: a store is its
+   * owner's, whoever's file the call came through. Answers { ok } or { refused: { code, message } }.
+   */
+  async platformHostCall(name: unknown, payload: unknown, ticket: unknown): Promise<unknown> {
+    this.#budget.charge();
+    const meta = this.#meta();
+    if (!meta || !this.#isMint(meta.app) || name !== "mint") return { refused: { code: "no-service", message: "This host offers no such service." } };
+    const held = typeof ticket === "string" ? this.#callerTickets.get(ticket) : undefined;
+    if (!held || held.exp < Date.now()) return { refused: { code: "no-caller", message: "Mint acts only for the person whose request this is." } };
+    const p = (payload ?? {}) as { op?: unknown; input?: unknown };
+    try {
+      return { ok: await mintCall(this.ctx.exports, held.user, p.op, p.input) };
+    } catch (e) {
+      if (e instanceof MintError) return { refused: { code: e.code, message: e.message } };
+      throw e;
+    }
   }
 
   async platformWebhookUrl(): Promise<string> {
@@ -4185,7 +4241,7 @@ let verifyShared: ReturnType<typeof sharedVerify> | undefined;
 // The person's connections. Bound under the name it began with: renaming a Durable Object class is a migration of
 // every person's account (wrangler's renamed_classes), which is Simon's to run.
 export { ConnectionsAccount as GithubAccount };
-export { ShareRoom, LiveFile, FileQuota, AiAccount, HookRelay, SignInRenewals, OAuthClients };
+export { ShareRoom, LiveFile, FileQuota, AiAccount, HookRelay, SignInRenewals, OAuthClients, MintStore };
 
 /** On the answer to a person's call to a LiveWorker: their role in it now (owner, editor or viewer), none when they hold none. */
 const ROLE_HEADER = "x-appos-role";
@@ -4232,6 +4288,25 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     const members = request.headers.get(MEMBERS_ONLY);
     if (p && members !== null && !p.member?.(members)) throw new NotAMember();
     return p ? { sub: p.id, name: p.name, image: p.image, handle: p.handle } : undefined;
+  }
+
+  async #mint(request: Request, path: string, user: string): Promise<Response> {
+    if (request.method !== "POST") return fail("method", "POST it.", 405);
+    try {
+      if (path === "/cli/mint/call") {
+        const body = (await request.json().catch(() => null)) as { op?: unknown; input?: unknown } | null;
+        if (!body || typeof body.op !== "string") return fail("bad-request", "Send { op, input }.", 400);
+        return json(await mintCall(this.ctx.exports, user, body.op, body.input));
+      }
+      const q = new URL(request.url).searchParams;
+      const bytes = await readRequestCapped(request, MAX_DEPLOY_BYTES);
+      if (!bytes) return fail("too-big", `A build is capped at ${MAX_DEPLOY_BYTES >> 20} MB.`, 413);
+      if (!bytes.length) return fail("bad-request", "Send the app's .wbn (or .swbn) as the body.", 400);
+      return json(await mintDeploy(this.ctx.exports, user, { app: q.get("app") ?? "", bytes, note: q.get("note") ?? undefined, store: q.get("store") ?? undefined }));
+    } catch (e) {
+      if (e instanceof MintError) return fail(e.code, e.message, e.status);
+      throw e;
+    }
   }
 
   async #user(request: Request): Promise<string | undefined> {
@@ -4410,6 +4485,15 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         ? json({ version: r.version, build: r.build, hash: r.bundleHash, did: r.did })
         : fail("not-found", "The cloud has no build of this app.", 404);
     }
+    // Mint's public files (cloud/mint.ts): its apps' DID documents and feeds, and each store's catalog. Public like
+    // bundles by hash: the sandbox resolves the DIDs, appOS reads the feeds, the App Store reads catalogs.
+    const mintFile = request.method === "GET" || request.method === "HEAD" ? parseMintPath(path) : undefined;
+    if (mintFile) {
+      const doc = await mintPublic(this.ctx.exports, mintFile.store, mintFile.app, mintFile.file);
+      if (!doc) return fail("not-found", "Mint has nothing here.", 404);
+      const type = mintFile.file === "did.json" ? "application/did+json" : "application/json";
+      return new Response(JSON.stringify(doc), { headers: { "Content-Type": type, "Cache-Control": "no-cache", "Access-Control-Allow-Origin": "*", "X-Content-Type-Options": "nosniff" } });
+    }
     const m =/^\/bundles\/([^/]+)(?:\/([0-9a-f]{128}))?(\/info)?$/.exec(path);
     if (m) {
       const did = decodeURIComponent(m[1]);
@@ -4559,6 +4643,9 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const profile: Profile | null = await this.ctx.exports.Inbox.getByName(id).profile().catch(() => null);
       return json({ id, handle, ...(profile?.name ? { name: profile.name } : {}), ...(profile?.image ? { image: profile.image } : {}) });
     }
+    // Mint (cloud/mint.ts), from its CLI on the person's device login: /cli/mint/call { op, input }, and
+    // /cli/mint/deploy?app=&note=&store= with the bundle as the body.
+    if (path === "/cli/mint/call" || path === "/cli/mint/deploy") return this.#mint(request, path, user);
     // A file's address: the page's, or a CLI's on its device login (the Board CLI's board attach).
     if ((path === "/path" || path === "/cli/path") && request.method === "GET") return this.#resolvePath(new URL(request.url).searchParams.get("p") ?? "", user);
     // The person's file tree (cloud/drive.ts): the page's, or a CLI's on their device login.

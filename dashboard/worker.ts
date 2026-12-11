@@ -19,6 +19,7 @@ import { csp } from "./csp";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath } from "./store";
 import { isProgramFile, refusal } from "./members-only";
+import { parseMintPath } from "../cloud/mint-core";
 import { COMMITTED_BUILD, bundleSrc, catalogFile, committedSrc, feedPath, servedFeed, topBuild, withUploads, type Feed, type Upload } from "./store-uploads";
 import { renewOnce, type RenewalStore } from "./renewal";
 import { sliceAnswer } from "./byte-range";
@@ -417,6 +418,17 @@ async function hook(request: Request, env: Env): Promise<Response> {
 /** For the cloud, on a CLI's sign-in: with APPOS_MEMBERS_ONLY it lets only members through (cloud/auth.ts MEMBERS_ONLY). */
 const membersOnly = (env: Env): Record<string, string> => (env.APPOS_MEMBERS_ONLY ? { [MEMBERS_ONLY]: env.STORE_EXTRA_MEMBERS ?? "" } : {});
 
+/**
+ * Mint's public files (cloud/mint.ts): its apps' DID documents and feeds, and its stores' catalogs, at
+ * /mint/<store>[/<app>]/<file>. What programs fetch (the sandbox resolves the DIDs), so no sign-in and no members-only.
+ */
+async function mintFile(request: Request, env: Env): Promise<Response> {
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response("Not found\n", { status: 404 });
+  if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
+  const url = new URL(request.url);
+  return env.CLOUD.fetch(new Request(new URL(`/api/cloud${url.pathname}`, url), { method: request.method }));
+}
+
 async function cli(request: Request, env: Env): Promise<Response> {
   const noStore = { "Cache-Control": "no-store" };
   const url = new URL(request.url);
@@ -436,7 +448,7 @@ async function cli(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   // The webhook relay's host side (cloud/relay.ts), the person's file tree (cloud/drive.ts), a file's address
   // ("File paths") and their workspace (cloud/workspace.ts): the owner's accounts token, as on the token route.
-  if (/^\/api\/cloud\/cli\/(relay|drive|path|workspace)(\/|$)/.test(url.pathname)) {
+  if (/^\/api\/cloud\/cli\/(relay|drive|path|workspace|mint)(\/|$)/.test(url.pathname)) {
     if (!auth?.startsWith("Bearer ")) return Response.json({ error: "signed-out", message: "Send the device login's access token as a bearer." }, { status: 401, headers: noStore });
     const headers = new Headers({ Authorization: auth, ...membersOnly(env) });
     const type = h.get("content-type");
@@ -712,6 +724,9 @@ export default {
       res = signInReady(env)
         ? await storeFile(request, env, ctx)
         : Response.json({ error: "sign-in-not-configured" }, { status: 503 });
+    } else if (parseMintPath(pathname)) {
+      // Before files' addresses: "mint" is a reserved handle (src/lib/handles.ts), so no file is at these paths.
+      res = await mintFile(request, env);
     } else if (parseGitAddress(pathname) || (parseResourcePath(pathname, "") && !isPageLoad(request))) {
       res = await address(request, env);
       if (res.status === 101) return res;

@@ -312,10 +312,19 @@ function makeAppos(state) {
       if (!state.info?.hostCalls) return undefined;
       const p = platform();
       if (typeof p.hostCall !== "function") return undefined;
+      // The caller's ticket goes too (a host acts for whoever's request this is, as with connections). A host that
+      // attaches with hostCalls: "answers" (the cloud: Mint, cloud/mint.ts) answers { ok } or { refused }, since
+      // an error's code doesn't cross RPC: a refusal is thrown here with its code.
+      const answers = state.info.hostCalls === "answers";
       return Object.freeze({
         call: (name, payload) => {
           if (typeof name !== "string" || !name) throw new Error("host.call(name, payload): name is a string.");
-          return p.hostCall(name, payload === undefined ? null : payload);
+          const r = p.hostCall(name, payload === undefined ? null : payload, als.getStore()?.ticket ?? null);
+          if (!answers) return r;
+          return Promise.resolve(r).then((a) => {
+            if (a && a.refused) throw codedError(a.refused.code, a.refused.message);
+            return a ? a.ok : a;
+          });
         },
       });
     },

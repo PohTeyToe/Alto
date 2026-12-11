@@ -293,6 +293,16 @@ importers:
         specifier: 19.3.3
         version: 19.3.3
 
+  apps/mint/backend:
+    dependencies:
+      '@cloudflare/workers-types':
+        specifier: '>=4'
+        version: 5.20261127.1
+    devDependencies:
+      '@assistant-ui/x-buildutils':
+        specifier: 0.0.33
+        version: 0.0.33(supports-color@10.2.2)(tsx@4.23.15)
+
   apps/riff:
     dependencies:
       '@assistant-ui/appos':

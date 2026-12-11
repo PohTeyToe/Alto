@@ -92,7 +92,16 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
 export async function verifyDeploy(
   bytes: Uint8Array,
   previous: Deployed | undefined,
-  { fetcher, now = Date.now() }: { fetcher?: (url: string) => Promise<Response>; now?: number } = {},
+  {
+    fetcher,
+    now = Date.now(),
+    frontendOnly = false,
+  }: {
+    fetcher?: (url: string) => Promise<Response>;
+    now?: number;
+    /** Keep a build without a backend too: Mint's (cloud/mint.ts), which the cloud keeps to serve by hash. */
+    frontendOnly?: boolean;
+  } = {},
 ): Promise<DeployResult> {
   if (bytes.length > MAX_BUNDLE_BYTES) throw new DeployError("The bundle is over 32 MB.", "too-big", 413);
   let did: string;
@@ -121,7 +130,7 @@ export async function verifyDeploy(
   }
   const { manifest } = verified;
   if (manifest.backendError) throw new DeployError(manifest.backendError, "backend");
-  if (!manifest.backend && !manifest.server) throw new DeployError("This app declares no appos.actors or appos.server.", "no-backend");
+  if (!manifest.backend && !manifest.server && !frontendOnly) throw new DeployError("This app declares no appos.actors or appos.server.", "no-backend");
   const moduleText = (main: string) => {
     const file = readBundleFile(verified.inner, `/${main}`);
     if (!file) throw new DeployError(`The bundle has no ${main}.`, "backend");
