@@ -1,11 +1,11 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import crypto from "node:crypto";
 import { createServer, type Server } from "node:http";
-import { didKeyFor, labelForId } from "../../src/lib/swbn/identity";
+import { didKeyFor } from "../../src/lib/swbn/identity";
 import { signBundle } from "../../src/lib/swbn/integrity";
 import { packFiles } from "../../src/lib/pack";
 import { CHUNK_SIZE } from "../../src/lib/swbn/range";
-import { activeTab, appFrame, closeActiveTab, openMenu, originForLabel, SANDBOX_BASE } from "./helpers";
+import { activeTab, appFrame, closeActiveTab, openMenu, appOrigin, SANDBOX_BASE } from "./helpers";
 import { installTimingProbes, median, timeOpen } from "./timing";
 
 // Range-loaded bundles (src/lib/swbn/range.ts): a signed .swbn on a plain
@@ -199,8 +199,8 @@ test("a signed bundle on a static host loads by range reads, checked against its
   const tab = activeTab(page);
   await expect(tab).toContainText("Range Demo");
   await expect(tab).toHaveAttribute("data-open-path", "boot-range");
-  // Its origin is its DID's, as for an installed bundle: the host's origin plays no part.
-  await expect(tab).toHaveAttribute("data-sandbox-origin", originForLabel(await labelForId(DID)));
+  // Its origin is its DID's in this appOS (salted, src/lib/origins.ts), as for an installed bundle: the host's origin plays no part.
+  await expect(tab).toHaveAttribute("data-sandbox-origin", await appOrigin(page, DID));
 
   // Only range reads reached the host, and far less than the bundle.
   const gets = hits.filter((h) => h.method === "GET" && h.path === "/apps/demo.swbn");

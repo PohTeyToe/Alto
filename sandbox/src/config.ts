@@ -52,6 +52,12 @@ export const RESERVED_PREFIX = "/__appos/";
 // port) the sandbox refuses to install apps.
 export const APP_HOST_SUFFIXES = ["apps.auiusercontent.com", "localhost"];
 
+/**
+ * The label of the origin where an appOS install keeps a copy of its salt (src/lib/origins.ts). Never an app's: app
+ * labels are 52 base32 characters, with no hyphen.
+ */
+export const KEEP_LABEL = "appos-keep";
+
 /** This origin's app label, or undefined if it is not a per-app origin. */
 export function originLabel(hostname: string): string | undefined {
   const host = hostname.toLowerCase();

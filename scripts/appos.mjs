@@ -17,6 +17,7 @@
 //   appos promote <dir> --from <channel|feed.json> --to <channel|feed.json> [--build <n>]
 //   appos keygen [<keyfile>] [--did did:web:<host>[:path]]
 //   appos origin <did> [--sandbox <origin template>]
+//                 the app's origin in a site that embeds it (appOS salts its own: App info shows it)
 //   appos secrets <dir> --key <keyfile> [--did <did>] [--env <file>] [--cloud <dashboard url>]
 //                 the server env (not NEXT_PUBLIC_*) of a Next.js app's .env files, for
 //                 its server Worker in the appOS cloud; signed with the app's key, never bundled
@@ -74,6 +75,7 @@ function usage(code = 1) {
       "  appos promote <dir> --from <channel|feed.json> --to <channel|feed.json> [--build <n>]\n" +
       "  appos keygen [<keyfile>] [--did did:web:<host>[:path]]\n" +
       "  appos origin <did>\n" +
+      "             the app's origin in a site that embeds it; in appOS, App info shows the app's origin there\n" +
       "  appos secrets <dir> --key <keyfile> [--did <did>] [--env <file>] [--cloud <dashboard-url>]\n" +
       "             the app server's env (not NEXT_PUBLIC_*), for its server Worker in the appOS cloud\n" +
       "  appos git-setup [<appOS origin>]\n" +
@@ -690,6 +692,8 @@ async function origin(did, opts) {
   if (!parseDid(did)) die(`"${did}" is not a supported DID (did:key, did:web or did:plc).`);
   const template = opts.sandbox ?? process.env.VITE_APPOS_SANDBOX_ORIGIN ?? "https://{key}.apps.auiusercontent.com";
   console.log(template.replace("{key}", await labelForId(did)));
+  // appOS opens each app on its own salted origin per install (src/lib/origins.ts): only that appOS knows it.
+  console.error("That is the app's origin in a site that embeds it. In appOS, each install runs it on an origin of its own: App info shows it.");
 }
 
 /** Uploads a bundle to appOS's relay. Returns the HTTP status and its JSON. */

@@ -38,6 +38,7 @@ import { watchColorScheme } from "./color-scheme";
 import { forwardFramePinch } from "./frame-pinch";
 import { openExternal } from "./external-link";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
+import { bootUrl, placeApp, runsOn, salts } from "./origins";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
 import { BASE_FRAME_ALLOW, frameAllow } from "./swbn/manifest";
 
@@ -297,8 +298,9 @@ export function sandboxOrigin(key: string): string {
  * of the bundle), in a hidden boot page. For deleting an app's last local
  * live file. Resolves once the sandbox says it is done.
  */
-export function eraseOrigin(app: Pick<InstalledApp, "key" | "sandbox">): Promise<void> {
-  const origin = sandboxOrigin(app.key);
+export function eraseOrigin(app: Pick<InstalledApp, "key" | "runsOn" | "sandbox">): Promise<void> {
+  // The origin the app runs on now. Its id's own origin, which it ran on before it moved, keeps what it held then.
+  const origin = sandboxOrigin(runsOn(app));
   return new Promise((resolve, reject) => {
     const iframe = document.createElement("iframe");
     iframe.setAttribute("sandbox", SANDBOX_FLAGS);
@@ -327,7 +329,7 @@ export function eraseOrigin(app: Pick<InstalledApp, "key" | "sandbox">): Promise
 }
 
 /** Erases an app origin's data, and forgets what the sandbox held and what the shell kept for it, for live-files.ts. */
-export async function eraseAppData(app: Pick<InstalledApp, "id" | "key" | "sandbox">): Promise<void> {
+export async function eraseAppData(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "sandbox">): Promise<void> {
   await eraseOrigin(app);
   await forgetKept(app.id);
   await updateApp(app.id, { sandbox: undefined });
@@ -441,7 +443,9 @@ export function launch(
   { onError, onAppLoaded, onHide, onLocation, onIdentity, onAccess }: LaunchHandlers,
   { startPath, persist = true, takeover = false, liveFile, pinchToCanvas = false, embed }: LaunchOptions = {},
 ): () => void {
-  const origin = sandboxOrigin(app.key);
+  // Set once the app is placed (src/lib/origins.ts): an app opened for the first time since it got a salted origin
+  // moves there, with its data, first. Until then no message is the app's.
+  let origin = "";
   const start = takeOpenStart();
   let disposed = false;
   let expectAppLoad = false;
@@ -489,7 +493,13 @@ export function launch(
   const boot = () => {
     expectAppLoad = false;
     path = "boot-cached";
-    iframe.src = `${origin}/__appos/boot.html`;
+    // With the salt in its fragment when the app runs on its salted origin (src/lib/origins.ts).
+    void bootUrl(app).then(
+      (url) => {
+        if (!disposed) iframe.src = url;
+      },
+      (error: unknown) => onError(error instanceof Error ? error.message : String(error)),
+    );
   };
 
   // The pages of other apps this frame shows (src/lib/embeds.ts), from its first appos:embed; none for a shown page.
@@ -883,28 +893,44 @@ export function launch(
   };
   window.addEventListener("message", onMessage);
   iframe.addEventListener("load", onLoad);
-  // Chrome's misrouted pinch over the frame goes to the app (src/lib/frame-pinch.ts).
-  // In the canvas layout the canvas takes pinches over windows itself.
-  const offPinch = forwardFramePinch(iframe, origin, () => pinchToCanvas);
   iframe.setAttribute("sandbox", SANDBOX_FLAGS);
+  let offPinch = () => {};
 
-  const known = app.sandbox;
-  if (
-    !takeover &&
-    // A bundle that follows its URL boots every time: its head is read fresh, so a newer version at the URL is picked up.
-    !app.followsUrl &&
-    known &&
-    known.origin === origin &&
-    known.hash === app.hash &&
-    isPrivateOrigin(origin, app.key)
-  ) {
-    path = "direct";
-    expectAppLoad = true;
-    // The service worker answers a page the bundle doesn't hold with its primary document, as the boot page's landing.
-    iframe.src = `${origin}${startPath ?? known.primaryPath}`;
-  } else {
-    boot();
-  }
+  const open = (placed: InstalledApp) => {
+    if (disposed) return;
+    app = placed;
+    origin = sandboxOrigin(runsOn(app));
+    // Chrome's misrouted pinch over the frame goes to the app (src/lib/frame-pinch.ts).
+    // In the canvas layout the canvas takes pinches over windows itself.
+    offPinch = forwardFramePinch(iframe, origin, () => pinchToCanvas);
+    const known = app.sandbox;
+    if (
+      !takeover &&
+      // A bundle that follows its URL boots every time: its head is read fresh, so a newer version at the URL is picked up.
+      !app.followsUrl &&
+      known &&
+      known.origin === origin &&
+      known.hash === app.hash &&
+      isPrivateOrigin(origin, runsOn(app))
+    ) {
+      path = "direct";
+      expectAppLoad = true;
+      // The service worker answers a page the bundle doesn't hold with its primary document, as the boot page's landing.
+      // No salt here: the service worker serves the app the boot page bound this origin to, and the app never sees it.
+      iframe.src = `${origin}${startPath ?? known.primaryPath}`;
+    } else {
+      boot();
+    }
+  };
+  // An app opened before placing (AppView places first, and tries again on each open): only one never tried here.
+  if (app.runsOn || !salts(app) || app.originMove) open(app);
+  else
+    void placeApp(app).then(open, (error: unknown) => {
+      if (disposed) return;
+      // Nothing moved: it opens where it was.
+      console.warn("[appos] could not place the app", error);
+      open(app);
+    });
 
   const unmark = markRunning(app.id);
   return () => {

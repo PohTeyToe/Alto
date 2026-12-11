@@ -23,7 +23,11 @@ test("first open transfers the bundle; reopens skip the boot page", async ({ pag
   await expect(source).toHaveAttribute("data-open-path", "boot-transfer");
   const firstInternal = Number(await source.getAttribute("data-open-ms"));
   await expect(source).toHaveAttribute("title", /Opened in \d+ ms \(boot-transfer\)/);
-  expect(bootRequests).toHaveLength(1);
+  // The app's boot page, after its move to its salted origin (src/lib/origins.ts): one on each origin it had, and the
+  // keep origin's, once.
+  const origin = (await source.getAttribute("data-sandbox-origin"))!;
+  expect(bootRequests.filter((u) => u.startsWith(origin))).toHaveLength(2);
+  const firstBoots = bootRequests.length;
 
   const reopen: number[] = [];
   for (let i = 0; i < 5; i++) {
@@ -41,7 +45,7 @@ test("first open transfers the bundle; reopens skip the boot page", async ({ pag
   }
 
   // No boot page, no handshake, no transfer after the first open.
-  expect(bootRequests).toHaveLength(1);
+  expect(bootRequests).toHaveLength(firstBoots);
   console.log(
     `TIMINGS first open ${first} ms (internal mark ${firstInternal} ms); reopen median ${median(reopen)} ms; ` +
       `cold installed median ${median(cold)} ms`,

@@ -140,6 +140,17 @@ export async function labelIn(id: string, parent?: string): Promise<string> {
 }
 
 /**
+ * The origin label of an app opened in appOS (AUI-844 step 6): a hash of its id and a random salt this appOS install
+ * keeps (src/lib/origins.ts), so the origin says nothing to anyone without the salt about which app it is, and differs
+ * on every install. The JSON starts with "[\"appos:salted\"", which neither an own label's input (a DID or a URL) nor
+ * labelIn's ("[" and the id) does, so it never equals another app's label of another kind.
+ */
+export async function labelSalted(id: string, salt: string): Promise<string> {
+  if (!id.startsWith("did:") && !/^https?:\/\//.test(id)) throw new Error(`Not an app id: ${id}`);
+  return base32(await sha256(new TextEncoder().encode(JSON.stringify(["appos:salted", id, salt])))).slice(0, LABEL_CHARS);
+}
+
+/**
  * The identity of an unsigned .wbn served at `raw` (@assistant-ui/appos-host embeds): its
  * URL without query or fragment. Only https, or http on localhost, 127.0.0.1 or [::1] for dev;
  * its origin label is labelForUrl of it. Undefined if not allowed.

@@ -10,6 +10,7 @@ import { sandboxOrigin } from "./sandbox";
 import type { UpdateMode } from "./swbn/updates";
 import { createLiveFile, liveFilesOf } from "./live-files";
 import { hostedBy } from "./remote";
+import type { OriginMove } from "./origins";
 import { appBytes, installHosted, servedFrom } from "./hosted";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
@@ -95,6 +96,13 @@ export interface InstalledApp {
   followsUrl?: true;
   /** An app its host serves: its signed manifest as read when it was opened (there are no bytes here to read it from). */
   manifest?: ManifestInfo;
+  /**
+   * The label of the origin the app runs on in this appOS, labelSalted(bundleId, this install's salt), once it moved
+   * there (src/lib/origins.ts). Missing: it runs on `key`, its id's own (an app not opened since, or not salted).
+   */
+  runsOn?: string;
+  /** How its move to `runsOn` went: moved, or why it couldn't (src/lib/origins.ts). */
+  originMove?: OriginMove;
 }
 
 /** True if the app's code isn't kept here: an app from a URL, or an app its host serves. */
@@ -412,6 +420,8 @@ export async function replaceBundle(
   }
   const app: InstalledApp = {
     ...existing,
+    // Another id is another app: its salted origin is another, made on its first open.
+    ...(ready.bundleId !== existing.bundleId ? { runsOn: undefined, originMove: undefined } : {}),
     key: ready.label,
     bundleId: ready.bundleId,
     signedHere: ready.signedHere,
@@ -635,6 +645,18 @@ export async function updateApp(
   if (updates) next.updates = { ...app.updates, ...updates };
   await req(s.put(next));
   if (notify) notifyAppsChanged();
+}
+
+/**
+ * Records how an app's move to its salted origin went (src/lib/origins.ts); with `runsOn`, it runs there from now on,
+ * so what the shell knew of its old origin goes.
+ */
+export async function setOriginMove(id: string, move: OriginMove, runsOn?: string): Promise<void> {
+  const s = await store("readwrite");
+  const app = (await req(s.get(id))) as InstalledApp | undefined;
+  if (!app) return;
+  await req(s.put({ ...app, originMove: move, ...(runsOn ? { runsOn, sandbox: undefined } : {}) }));
+  if (runsOn) notifyAppsChanged();
 }
 
 export async function removeApp(id: string): Promise<void> {

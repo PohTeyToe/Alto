@@ -32,6 +32,32 @@ export function originForLabel(label: string): string {
   return TEMPLATE ? TEMPLATE.replace("{key}", label) : `http://${label}.localhost:${SANDBOX_PORT}`;
 }
 
+/**
+ * The origin an installed app runs on in this appOS (src/lib/origins.ts): labelSalted(its id, this install's salt),
+ * which only the shell can compute, so tests ask it. `salt` is the shell's, from its IndexedDB.
+ */
+export async function shellSalt(page: Page): Promise<string> {
+  return page.evaluate(async () => {
+    const d = await new Promise<IDBDatabase>((res, rej) => {
+      const o = indexedDB.open("appos");
+      o.onsuccess = () => res(o.result);
+      o.onerror = () => rej(o.error);
+    });
+    const salt = await new Promise<unknown>((res, rej) => {
+      const r = d.transaction("meta").objectStore("meta").get("origin-salt");
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    d.close();
+    if (typeof salt !== "string") throw new Error("This appOS has no salt yet.");
+    return salt;
+  });
+}
+export async function appOrigin(page: Page, id: string): Promise<string> {
+  const { labelSalted } = await import("../../src/lib/swbn/identity");
+  return originForLabel(await labelSalted(id, await shellSalt(page)));
+}
+
 /** A sandbox origin to load the boot page from directly. */
 export const SANDBOX_BASE = TEMPLATE
   ? TEMPLATE.replace("{key}", "test")

@@ -4,7 +4,7 @@ An appOS app may host other appOS apps (`@assistant-ui/appos-host` in its page),
 
 ## Where an app runs
 
-- **Its own origin**, `labelForId(did)`, only when its parent is the top page: appOS (a shell in `ALLOWED_PARENTS`), or a site. That origin holds the person's copy of the app.
+- **Its own origin** only when its parent is the top page: in appOS (a shell in `ALLOWED_PARENTS`), `labelSalted(did, this install's salt)` (`src/lib/origins.ts`); in a site, `labelForId(did)`. That origin holds the person's copy of the app.
 - **Under a parent that is itself framed** (an app's page in appOS, a site inside appOS, a site in a site): an origin of its own for that parent, `labelIn(id, parent's origin)` (`src/lib/swbn/identity.ts`): base32 of SHA-256 of `[id, parent]` as JSON, 52 characters. A parent that is a nested app has such a label in its own origin, so the whole chain is folded in, one step at a time, and never spelled out.
 
 So A's copy of B has its own IndexedDB, cookies, caches and service worker, and starts empty, like a website's embed of B. Nothing is shared with the person's own B in v1. The copy belongs to its direct parent: a site S that embeds B gets one copy of B under any top page that frames S (and browsers still split it by top-level site).
@@ -33,7 +33,7 @@ So A's copy of B has its own IndexedDB, cookies, caches and service worker, and 
 
 - **Its direct parent's origin**: every message from the parent carries it, so appOS gives nothing away by naming it in the frame's name or the stored record.
 - **Every ancestor's origin, from the browser**: Chromium (156, and Chrome 159) and WebKit list them all in `location.ancestorOrigins`, even when each frame has `referrerpolicy="no-referrer"`, which appos-host sets; that only empties `document.referrer`. Firefox lists none. nested.spec.ts checks this in each engine, so a browser that starts hiding them shows up.
-- **Who those ancestors are**: an app's own label is `labelForId(its DID)`, which anyone can compute for a known app, so a parent on its own origin is recognizable. A nested parent's label is a hash of its id and its parent, which a page can match only by guessing both. A per-person salt in labels would stop that matching, but not the browser's list above; it is step 6 of AUI-844 (salted top-level origins).
+- **Who those ancestors are**: in appOS, an app's own label is salted per install, so a parent app's origin names nothing outside that appOS, and a nested parent's label folds that salted label in. The salt reaches the sandbox only in the boot page's fragment, which the boot page removes before anything runs, and is never kept on an app's origin. In a site, an app's label is `labelForId(its DID)`, which anyone can compute for a known app; a site's apps are that site's to show anyway.
 - Also what any frame sees: its size, focus and timing.
 
 ## Known limits

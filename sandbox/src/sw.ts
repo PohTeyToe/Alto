@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { RESERVED_PREFIX, originLabel } from "./config";
 import { agentScript, injectIntoHtml } from "./inject";
-import { lookup, openStore, readMeta, readNested, readRange, readRemote, readSignedBundle, readUrlBundle, sha512Hex, toResponse, type RemoteMeta, type StoredResponse } from "./store";
+import { lookup, openStore, readBound, readMeta, readNested, readRange, readRemote, readSignedBundle, readUrlBundle, sha512Hex, toResponse, type RemoteMeta, type StoredResponse } from "./store";
 import { verifyStored, verifyStoredHead } from "../../src/lib/swbn/verify";
 import { bundleKey, HttpRangeSource, RangeBundle, type FileEntry } from "../../src/lib/swbn/range";
 import { bundleUrl, cacheStorageBytes, pruneRangeCaches } from "./range";
@@ -43,13 +43,18 @@ async function nestedParent(database: IDBDatabase): Promise<string | null> {
 }
 
 /**
- * The label the stored app `id` (a DID, or an unsigned bundle's URL) is checked against: this origin's, or on a
- * nested origin id's own label when this origin's is labelIn(id, parent) (boot.ts's labelFor), else none.
+ * The label the stored app `id` (a DID, or an unsigned bundle's URL) is checked against: this origin's; on a nested
+ * origin id's own label when this origin's is labelIn(id, parent); on a salted one id's own label when the boot page
+ * bound this origin to id (boot.ts's labelFor); else none.
  */
 async function labelFor(database: IDBDatabase, id: string): Promise<string | undefined> {
   const parent = await nestedParent(database);
-  if (!parent) return LABEL;
-  return LABEL && LABEL === (await labelIn(id, parent).catch(() => "")) ? labelIn(id) : undefined;
+  if (parent) return LABEL && LABEL === (await labelIn(id, parent).catch(() => "")) ? labelIn(id) : undefined;
+  // A salted origin (labelSalted): the app its boot page checked with the salt, which this worker never has. An own
+  // origin (labelForId): this origin's label, checked against the app's as before.
+  const own = await labelIn(id).catch(() => undefined);
+  if (own === LABEL) return LABEL;
+  return (await readBound(database)) === id ? own : undefined;
 }
 
 /** The agent for this origin's pages (inject.ts): they run only in a frame the boot page put them in. */

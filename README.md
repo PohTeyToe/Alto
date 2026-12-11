@@ -154,7 +154,8 @@ An app picks up a change to them on its next publish.
   prints its `did:key` and a `did.json`; `pnpm appos sign <dir|file.wbn>
   --key <keyfile> [--did <did>]` writes a `.swbn` (the DID defaults to the
   manifest's `appos.did`, else the key's `did:key`); `pnpm appos origin
-  <did>` prints the app's origin.
+  <did>` prints the app's origin in a site that embeds it (appOS runs each
+  app on an origin of its own per install; App info shows it).
 - **Publish**: `pnpm appos publish <dir> --key <keyfile> [--did <did>] --out
   <dir> [--channel beta]` signs `<name>-<version>-<build>.swbn` into `--out`
   and adds it to the channel's feed there (`updates.json` for stable,

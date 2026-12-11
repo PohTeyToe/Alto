@@ -44,6 +44,7 @@ import { isHosted, readHosted, saveHosted } from "./hosted";
 import { BundleRangeError } from "./swbn/range";
 import type { VerifiedBundle } from "./swbn/verify";
 import { SANDBOX_FLAGS, sandboxOrigin } from "./sandbox";
+import { bootUrl, runsOn } from "./origins";
 import { isSigned, parseSignedBundle } from "./swbn/integrity";
 import { DEFAULT_CHANNEL, readManifest } from "./swbn/manifest";
 import { compareReleases, releaseLabel, type Release } from "./swbn/release";
@@ -255,7 +256,9 @@ interface Staged {
  */
 async function stage(app: InstalledApp, bundle: ArrayBuffer, apply: boolean): Promise<Staged> {
   const verified = await verifySigned(new Uint8Array(bundle));
-  const origin = sandboxOrigin(app.key);
+  // The origin the app runs on now, with the salt it needs there (src/lib/origins.ts).
+  const origin = sandboxOrigin(runsOn(app));
+  const url = await bootUrl(app);
   return new Promise((resolve, reject) => {
     const iframe = document.createElement("iframe");
     iframe.setAttribute("sandbox", SANDBOX_FLAGS);
@@ -295,7 +298,7 @@ async function stage(app: InstalledApp, bundle: ArrayBuffer, apply: boolean): Pr
       }
     };
     window.addEventListener("message", onMessage);
-    iframe.src = `${origin}/__appos/boot.html`;
+    iframe.src = url;
     document.body.append(iframe);
   });
 }
@@ -384,7 +387,7 @@ async function swapIn(app: InstalledApp, bundle: ArrayBuffer, staged: Staged) {
     {
       hash: staged.hash,
       sandbox: {
-        origin: sandboxOrigin(app.key),
+        origin: sandboxOrigin(runsOn(app)),
         hash: staged.hash,
         primaryPath: staged.primaryPath,
         identity: staged.identity,

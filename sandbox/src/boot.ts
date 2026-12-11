@@ -1,8 +1,9 @@
-import { bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelIn, labelForUrl, type VerifiedIdentity } from "../../src/lib/swbn/identity";
+import { bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelIn, labelForUrl, labelSalted, type VerifiedIdentity } from "../../src/lib/swbn/identity";
+import { readFragment } from "../../src/lib/fragment";
+import { exportData, hasData, importData } from "./move";
 import { isSigned, isWebBundle, parseSignedBundle } from "../../src/lib/swbn/integrity";
 import { normalizeAppUrl } from "../../src/lib/remote";
-import { originLabel } from "./config";
-import { ALLOWED_PARENTS, APP_HOST_SUFFIXES } from "./config";
+import { ALLOWED_PARENTS, APP_HOST_SUFFIXES, KEEP_LABEL, originLabel } from "./config";
 import { frameParent, type FrameParent } from "./frame-policy";
 import { appPath } from "./app-path";
 import {
@@ -10,15 +11,18 @@ import {
   openStore,
   parseBundle,
   readHighest,
+  readKeptSalt,
   readMeta,
   readRange,
   readSignedBundle,
   readUrlBundle,
   sha256Hex,
   sha512Hex,
+  writeBound,
   writeBundle,
   writeUrlBundle,
   writeIdentity,
+  writeKeptSalt,
   writeNested,
   writeRange,
   writeRemote,
@@ -84,8 +88,18 @@ import { bundleUrl, cacheStorageBytes, WorkerSource } from "./range";
 // checked again from storage on every open.
 
 const status = document.getElementById("status")!;
-/** This origin's label: the hash of the only DID it may run. */
+/** This origin's label: the hash of the only DID it may run (labelForId), or of it and a salt (labelSalted), or of it and a parent (labelIn). */
 const label = originLabel(location.hostname);
+
+/**
+ * What appOS put in this page's fragment (src/lib/fragment.ts): the salt, and the app's own fragment.
+ * Read first, and the address goes back to the app's own fragment at once, so nothing that runs on this origin later
+ * (the app, from its history) sees the salt.
+ */
+const sent = readFragment(location.hash);
+if (sent) history.replaceState(history.state, "", `${location.pathname}${location.search}${sent.h ?? ""}`);
+/** This appOS install's salt, when appOS opened this origin as an app's salted origin. Never stored here. */
+const salt = sent?.s;
 
 /** How often a cached did:web/did:plc app's keys are re-checked, when online. */
 const RECHECK_MS = 10 * 60 * 1000;
@@ -147,6 +161,10 @@ async function navigate(origin: string, loaded: Loaded, path: string | undefined
     // The service worker serves this origin's files only for these pages (sw.ts), and its pages stop under others (inject.ts).
     const db = await openStore();
     await writeNested(db, nested).finally(() => db.close());
+  } else if (salt && boundId) {
+    // The service worker has no salt: it serves the app this page checked (sw.ts).
+    const db = await openStore();
+    await writeBound(db, boundId).finally(() => db.close());
   }
   await registration;
   // The parent treats the next iframe load event as the app's, so this
@@ -268,11 +286,29 @@ let nested: string | undefined;
  * runs as it does anywhere and accepts nothing but `id`.
  */
 async function labelFor(id: string): Promise<string | undefined> {
-  if (!nested) return label;
-  if (!label || label !== (await labelIn(id, nested).catch(() => ""))) {
-    throw new Error(`${id} doesn't run on this origin inside ${nested}: an app inside another page gets an origin of its own for that page.`);
+  if (!id) return label;
+  if (nested) {
+    if (!label || label !== (await labelIn(id, nested).catch(() => ""))) {
+      throw new Error(`${id} doesn't run on this origin inside ${nested}: an app inside another page gets an origin of its own for that page.`);
+    }
+    return labelIn(id);
   }
-  return labelIn(id);
+  if (salt && label && label === (await labelSalted(id, salt).catch(() => ""))) {
+    boundId = id;
+    return labelIn(id);
+  }
+  // An app's own origin (labelForId), the only other origin it runs on outside other pages: checked as before.
+  return label;
+}
+/** The app id this origin's label matched with the salt, recorded for the service worker as the app opens. */
+let boundId: string | undefined;
+/** The id a bundle says it is signed as, or "" for one that isn't signed (verifyBundle then says why it is refused). */
+function signedId(bytes: Uint8Array): string {
+  try {
+    return parseSignedBundle(bytes).webBundleId;
+  } catch {
+    return "";
+  }
 }
 /**
  * Loads the signed bundle at `raw` by range reads (appos:load-range). Returns
@@ -336,7 +372,7 @@ async function loadRange(raw: unknown, takeover: boolean, pinned?: string, seed?
       verified = await verifyRangeHead(head, manifest, await labelFor(head.signed.webBundleId), options);
     } catch (error) {
       if (!(takeover && error instanceof KeysChangedError)) throw error;
-      verified = await verifyRangeHead(head, manifest, label, { ...options, takeover });
+      verified = await verifyRangeHead(head, manifest, await labelFor(head.signed.webBundleId), { ...options, takeover });
       await eraseAppData();
     }
     const primaryPath = head.list.primary;
@@ -364,7 +400,7 @@ async function loadRange(raw: unknown, takeover: boolean, pinned?: string, seed?
 /** What an embedding site may ask: open or load a bundle. Takeover, updates, URL apps and erase are appOS's. */
 const EMBED_MESSAGES = new Set(["appos:open", "appos:load", "appos:load-url", "appos:loaded:reply"]);
 
-window.addEventListener("message", async (event) => {
+window.addEventListener("message", (event) => {
   if (event.source !== window.parent) return;
   if (!parent) {
     // The browser sets event.origin: the parent's own. Whether it is the top page is all this page learns above it.
@@ -379,11 +415,18 @@ window.addEventListener("message", async (event) => {
   }
   if (!("trusted" in parent) || event.origin !== parent.origin) return;
   if (!parent.trusted && !EMBED_MESSAGES.has((event.data as { type?: string } | null)?.type ?? "")) return;
-  if ((event.data as { type?: unknown } | null)?.type === "appos:loaded:reply") {
+  void handle(event.origin, event.data, [...event.ports]);
+});
+
+/** One message from the parent, `origin`, already checked: from the frame's parent, which may send it. */
+async function handle(origin: string, message: unknown, ports: MessagePort[]) {
+  const event = { origin };
+  const trusted = !!parent && "trusted" in parent && parent.trusted;
+  if ((message as { type?: unknown } | null)?.type === "appos:loaded:reply") {
     loadedTaken?.();
     return;
   }
-  const data = event.data as {
+  const data = message as {
     type?: string;
     bundle?: unknown;
     hash?: unknown;
@@ -396,6 +439,69 @@ window.addEventListener("message", async (event) => {
   const path = appPath(data?.path);
   const ack = data?.ack === true;
   if (busy) return;
+
+  if (trusted && (data?.type === "appos:keep-salt" || data?.type === "appos:recall-salt")) {
+    // The keep origin holds the shell's salt, in case the shell loses its own (src/lib/origins.ts). No app runs here.
+    try {
+      if (label !== KEEP_LABEL) throw new Error("Only the keep origin keeps a salt.");
+      const db = await openStore();
+      try {
+        const kept = await readKeptSalt(db);
+        const given = (data as { salt?: unknown }).salt;
+        // The first salt stays: a shell that lost its own gets it back rather than replacing it.
+        if (data.type === "appos:keep-salt" && !kept && typeof given === "string") await writeKeptSalt(db, given);
+        reply(event.origin, { type: "appos:salt", salt: kept ?? (data.type === "appos:keep-salt" ? given : undefined) });
+      } finally {
+        db.close();
+      }
+    } catch (error) {
+      fail(event.origin, error);
+    }
+    return;
+  }
+
+  if (trusted && (data?.type === "appos:export-data" || data?.type === "appos:import-data")) {
+    // Copying an app's data to its salted origin (move.ts): this origin's side, on the port the shell hands over.
+    const port = ports[0];
+    if (!port) {
+      reply(event.origin, { type: "appos:error", message: "port missing" });
+      return;
+    }
+    busy = true;
+    try {
+      if (data.type === "appos:export-data") {
+        say("Copying…");
+        const summary = await exportData(port);
+        reply(event.origin, { type: "appos:exported", ...summary });
+      } else {
+        if (await hasData()) {
+          // Never over data: unless the shell says a copy here started and didn't finish, this origin keeps its own.
+          if ((data as { replace?: unknown }).replace !== true) {
+            port.close();
+            reply(event.origin, { type: "appos:error", message: "This origin holds data already.", code: "not-empty" });
+            busy = false;
+            return;
+          }
+          await eraseAppData();
+        }
+        say("Copying…");
+        let summary;
+        try {
+          summary = await importData(port);
+        } catch (error) {
+          // Half a copy is nobody's data: it goes, so the next try starts clean. (The old origin is never touched.)
+          await eraseAppData().catch(() => {});
+          throw error;
+        }
+        reply(event.origin, { type: "appos:imported", ...summary });
+      }
+      say("");
+    } catch (error) {
+      fail(event.origin, error);
+    }
+    busy = false;
+    return;
+  }
 
   if (data?.type === "appos:erase") {
     // The user deleted the app's last local file in appOS: its data goes,
@@ -438,7 +544,7 @@ window.addEventListener("message", async (event) => {
   if (data?.type === "appos:load-range") {
     busy = true;
     try {
-      const loaded = await loadRange((data as { url?: unknown }).url, data.takeover === true && parent.trusted, (data as { hash?: unknown }).hash as string | undefined, (data as { seed?: unknown }).seed);
+      const loaded = await loadRange((data as { url?: unknown }).url, data.takeover === true && trusted, (data as { hash?: unknown }).hash as string | undefined, (data as { seed?: unknown }).seed);
       await navigate(event.origin, loaded, path, ack);
     } catch (error) {
       fail(event.origin, error);
@@ -493,7 +599,7 @@ window.addEventListener("message", async (event) => {
         : data.current === undefined
           ? undefined
           : asRelease(data.current as Release | string);
-      const verified = await verifyBundle(bytes, label, { previous: meta?.identity, highest, newerThan: current });
+      const verified = await verifyBundle(bytes, await labelFor(signedId(bytes)), { previous: meta?.identity, highest, newerThan: current });
       const parsed = parseBundle(verified.inner);
       if (data.apply === true) {
         await writeBundle(db, parsed, hash, verified.identity, {
@@ -554,7 +660,7 @@ window.addEventListener("message", async (event) => {
   try {
     say("Checking signature…");
     const bytes = new Uint8Array(data.bundle);
-    const takeover = data.takeover === true && parent.trusted;
+    const takeover = data.takeover === true && trusted;
     const [hash, db] = await Promise.all([sha256Hex(bytes), openStore()]);
     const meta = await readMeta(db);
     const highest = await readHighest(db);
@@ -563,10 +669,10 @@ window.addEventListener("message", async (event) => {
     // really changed, so a parent can't use it to erase data for nothing.
     let verified;
     try {
-      verified = await verifyBundle(bytes, nested ? await labelFor(parseSignedBundle(bytes).webBundleId) : label, { previous: meta?.identity, highest });
+      verified = await verifyBundle(bytes, await labelFor(signedId(bytes)), { previous: meta?.identity, highest });
     } catch (error) {
       if (!(takeover && error instanceof KeysChangedError)) throw error;
-      verified = await verifyBundle(bytes, label, { previous: meta?.identity, highest, takeover });
+      verified = await verifyBundle(bytes, await labelFor(signedId(bytes)), { previous: meta?.identity, highest, takeover });
       await eraseAppData();
     }
     say("Installing…");
@@ -584,7 +690,7 @@ window.addEventListener("message", async (event) => {
   } catch (error) {
     fail(event.origin, error);
   }
-});
+}
 
 if (window.parent === window) {
   say("This sandbox only runs apps opened from appOS or embedded in a site.");

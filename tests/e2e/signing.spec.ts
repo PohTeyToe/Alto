@@ -4,7 +4,7 @@ import { labelForId, didKeyFor } from "../../src/lib/swbn/identity";
 import { signBundle, webCryptoSigner, type Signer } from "../../src/lib/swbn/integrity";
 import { toMultikey } from "../../src/lib/swbn/keys";
 import { BundleBuilder } from "wbn";
-import { ACTIVE_FRAME, TODO_WBN, dropFile, iconlessBundle, openApp, originForLabel, appFrame, activeTab, appError, homeIcon, goHome, clickApp, openApps } from "./helpers";
+import { ACTIVE_FRAME, TODO_WBN, dropFile, iconlessBundle, openApp, originForLabel, appOrigin, appFrame, activeTab, appError, homeIcon, goHome, clickApp, openApps } from "./helpers";
 
 // Signed apps against whichever sandbox the dashboard uses (the deployed one
 // with VITE_APPOS_SANDBOX_ORIGIN). did:web documents are mocked by routing
@@ -49,7 +49,9 @@ test("an unsigned .wbn is signed on this device and runs as its did:key", async 
   const source = activeTab(page);
   await expect(source).toHaveAttribute("data-publisher", "Unsigned");
   const did = /DID: (did:key:\w+)/.exec((await source.getAttribute("title"))!)![1];
-  expect(await source.getAttribute("data-sandbox-origin")).toBe(originForLabel(await labelForId(did)));
+  // Its origin in this appOS: its DID's, salted with this install's salt (src/lib/origins.ts).
+  expect(await source.getAttribute("data-sandbox-origin")).toBe(await appOrigin(page, did));
+  expect(await source.getAttribute("data-sandbox-origin")).not.toBe(originForLabel(await labelForId(did)));
 });
 
 test("a did:web app verifies through its DID document", async ({ page }) => {
@@ -61,7 +63,7 @@ test("a did:web app verifies through its DID document", async ({ page }) => {
   await expect(appFrame(page).getByText("Drop a bundle into appOS")).toBeVisible();
   const source = activeTab(page);
   await expect(source).toHaveAttribute("data-publisher", "by appos-test.example.com ✓");
-  expect(await source.getAttribute("data-sandbox-origin")).toBe(originForLabel(await labelForId(WEB_DID)));
+  expect(await source.getAttribute("data-sandbox-origin")).toBe(await appOrigin(page, WEB_DID));
 
   await goHome(page);
   await clickApp(page, "Todo", { button: "right" });
@@ -375,7 +377,7 @@ test("live: the demo did:web app verifies with no mocks", async ({ page }) => {
   await expect(appError(page)).toHaveCount(0);
 });
 
-test("Download saves the verified .swbn; a fresh profile installs it as the same DID and origin", async ({ page, browser }) => {
+test("Download saves the verified .swbn; a fresh profile installs it as the same DID, on an origin of its own", async ({ page, browser }) => {
   await page.goto("/");
   await dropFile(page, "todo.wbn", todoWbn());
   await openApp(page);
@@ -411,7 +413,9 @@ test("Download saves the verified .swbn; a fresh profile installs it as the same
   await openApp(other);
   await expect(appFrame(other).getByText("Drop a bundle into appOS")).toBeVisible();
   await expect(activeTab(other)).toHaveAttribute("data-publisher", "Unverified publisher");
-  await expect(activeTab(other)).toHaveAttribute("data-sandbox-origin", origin!);
+  // Another appOS, another salt: the same app, on an origin that says nothing of the first's.
+  await expect(activeTab(other)).toHaveAttribute("data-sandbox-origin", await appOrigin(other, did));
+  expect(await activeTab(other).getAttribute("data-sandbox-origin")).not.toBe(origin);
   expect((await activeTab(other).getAttribute("title"))!).toContain(`DID: ${did}`);
   await expect(appError(other)).toHaveCount(0);
   await friend.close();
