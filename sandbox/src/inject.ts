@@ -14,11 +14,14 @@ import { appPath } from "./app-path";
 /**
  * Runs inside the app's page. Kept free of imports; it is stringified, with
  * frame-policy.ts's frameParent passed in as `policy` and app-path.ts's
- * appPath as `cleanPath`. Under another app (appOS → app A → app B)
- * the page stops before the app's own scripts run: B would be on appOS's
- * storage with A as its shell.
+ * appPath as `cleanPath`. `placed` is the chain of pages a nested origin
+ * was made for (frame-policy.ts), null on an app's own origin. In any other
+ * place the page stops before the app's own scripts run: on its own origin
+ * under another app (appOS → app A → app B), B would be on appOS's storage
+ * with A as its shell; on a nested origin under other pages, they would be
+ * the shell of the copy A's pages made.
  */
-function apposAgent(parents: string[], suffixes: string[], policy: typeof frameParent, cleanPath: typeof appPath) {
+function apposAgent(parents: string[], suffixes: string[], policy: typeof frameParent, cleanPath: typeof appPath, placed: string[] | null) {
   if (window.parent === window) return;
   let chain: string[] | undefined;
   try {
@@ -27,10 +30,12 @@ function apposAgent(parents: string[], suffixes: string[], policy: typeof frameP
     chain = undefined;
   }
   const parent = policy(chain, undefined, parents, suffixes);
-  if ("appAncestor" in parent && parent.appAncestor) {
+  const nested = "nested" in parent && parent.nested ? parent.nested.join(" ") : null;
+  const wrongPlace = placed ? nested !== placed.join(" ") : nested !== null || ("appAncestor" in parent && parent.appAncestor);
+  if (wrongPlace) {
     window.stop();
     document.documentElement.replaceChildren();
-    throw new Error(`appOS: ${parent.refused}`);
+    throw new Error(`appOS: ${"refused" in parent ? parent.refused : "this app's page doesn't run here."}`);
   }
   if (!("trusted" in parent)) return;
   const target = parent.origin;
@@ -228,8 +233,8 @@ function apposAgent(parents: string[], suffixes: string[], policy: typeof frameP
   for (const t of ["gesturestart", "gesturechange", "gestureend"]) window.addEventListener(t, onGesture, opts);
 }
 
-export function agentScript(parents: string[], suffixes: string[] = APP_HOST_SUFFIXES): string {
-  return `<script>(${apposAgent.toString()})(${JSON.stringify(parents)}, ${JSON.stringify(suffixes)}, ${frameParent.toString()}, ${appPath.toString()});</script>`;
+export function agentScript(parents: string[], suffixes: string[] = APP_HOST_SUFFIXES, placed: string[] | null = null): string {
+  return `<script>(${apposAgent.toString()})(${JSON.stringify(parents)}, ${JSON.stringify(suffixes)}, ${frameParent.toString()}, ${appPath.toString()}, ${JSON.stringify(placed).replace(/</g, "\\u003c")});</script>`;
 }
 
 /** Puts `script` first in the document's head, or as early as it can. */

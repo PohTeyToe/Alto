@@ -237,6 +237,23 @@ export async function readMeta(
   return meta?.identity && meta.bundleHash ? meta : undefined;
 }
 
+/**
+ * On a nested origin (frame-policy.ts), the pages around the frame it was made for, nearest first: its label is
+ * labelIn(the app's id, this chain), so a changed record only makes the app's files unservable (sw.ts).
+ */
+const NESTED_KEY = "nested";
+
+export async function readNested(db: IDBDatabase): Promise<string[] | undefined> {
+  const chain = await req(db.transaction(META).objectStore(META).get(NESTED_KEY));
+  return Array.isArray(chain) && chain.length && chain.every((o) => typeof o === "string") ? (chain as string[]) : undefined;
+}
+
+export async function writeNested(db: IDBDatabase, chain: string[]): Promise<void> {
+  const tx = db.transaction(META, "readwrite");
+  tx.objectStore(META).put(chain, NESTED_KEY);
+  return done(tx);
+}
+
 /** Updates the stored identity (after a re-check), keeping the bundle (or range head). */
 export async function writeIdentity(db: IDBDatabase, identity: VerifiedIdentity): Promise<void> {
   const tx = db.transaction(META, "readwrite");

@@ -126,6 +126,19 @@ export async function labelForUrl(base: string): Promise<string> {
 }
 
 /**
+ * The origin label of an app framed inside other pages (sandbox/src/frame-policy.ts, "nested"): `id` is its DID or,
+ * unsigned, its URL; `chain` is every origin around its frame, nearest first, as location.ancestorOrigins lists them.
+ * Without a chain, its own label (labelForId, or labelForUrl). With one, the same hash of [id, ...chain] as JSON, which
+ * starts with "[" where a DID starts with "did:" and a URL with "http", so it never equals another app's label: each
+ * chain gets its own origin, so its own storage, cookies and service worker, whatever its depth, in 52 characters.
+ */
+export async function labelIn(id: string, chain: readonly string[] = []): Promise<string> {
+  const own = await (id.startsWith("did:") ? labelForId(id) : labelForUrl(id));
+  if (!chain.length) return own;
+  return base32(await sha256(new TextEncoder().encode(JSON.stringify([id, ...chain])))).slice(0, LABEL_CHARS);
+}
+
+/**
  * The identity of an unsigned .wbn served at `raw` (@assistant-ui/appos-host embeds): its
  * URL without query or fragment. Only https, or http on localhost, 127.0.0.1 or [::1] for dev;
  * its origin label is labelForUrl of it. Undefined if not allowed.

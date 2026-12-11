@@ -41,8 +41,8 @@ export default defineConfig({
     // Chromium (156) is older, so the color-scheme tests skip there and run in real Chrome (the Test workflow mounts
     // the runner's). WebKit drops a fetch that starts after an await in pagehide (error reports sent as the page
     // closes, the shell's and an embed's). What an app asking to install sees of appOS's prompt (blur, focus, resize,
-    // visibility) is each engine's own.
-    { name: "webkit", testMatch: /(embed-color-scheme|embed-errors|error-report-close|install-signals)\.spec\.ts$/, use: { ...devices["Desktop Safari"] } },
+    // visibility) is each engine's own. So is location.ancestorOrigins, which places an app inside apps (nested.spec.ts).
+    { name: "webkit", testMatch: /(embed-color-scheme|embed-errors|error-report-close|install-signals|nested)\.spec\.ts$/, use: { ...devices["Desktop Safari"] } },
     // Chrome's media emulation (emulateMedia, the colorScheme option) overrides every frame's prefers-color-scheme,
     // the iframe's color-scheme too, so these set the browser's own preference instead: once light, once dark.
     ...(["light", "dark"] as const).map((system) => ({

@@ -1,5 +1,5 @@
-import { bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelForUrl, type VerifiedIdentity } from "../../src/lib/swbn/identity";
-import { isSigned, isWebBundle } from "../../src/lib/swbn/integrity";
+import { bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelIn, labelForUrl, type VerifiedIdentity } from "../../src/lib/swbn/identity";
+import { isSigned, isWebBundle, parseSignedBundle } from "../../src/lib/swbn/integrity";
 import { normalizeAppUrl } from "../../src/lib/remote";
 import { originLabel } from "./config";
 import { parentFrame } from "./parent";
@@ -18,6 +18,7 @@ import {
   writeBundle,
   writeUrlBundle,
   writeIdentity,
+  writeNested,
   writeRange,
   writeRemote,
 } from "./store";
@@ -140,6 +141,11 @@ interface Loaded {
  * identity. A parent that doesn't ask for it gets no wait.
  */
 async function navigate(origin: string, loaded: Loaded, path: string | undefined, ack: boolean) {
+  if (nested) {
+    // The service worker serves this origin's files only for these pages (sw.ts), and its pages stop under others (inject.ts).
+    const db = await openStore();
+    await writeNested(db, nested).finally(() => db.close());
+  }
   await registration;
   // The parent treats the next iframe load event as the app's, so this
   // page's own load event must already be behind us.
@@ -161,7 +167,7 @@ async function urlBundleAllowed(url: unknown, parent: string): Promise<string> {
   if (!id || id !== url) throw new Error("An unsigned bundle needs an https URL (or http on localhost or 127.0.0.1), with no query.");
   const from = new URL(id).origin;
   if (from !== parent) throw new Error(`An unsigned bundle must come from the embedding site's own origin (${parent}), not ${from}.`);
-  if (!label || label !== (await labelForUrl(id))) throw new Error(`${location.host} is not the origin of ${id}.`);
+  if ((await labelFor(id).catch(() => undefined)) !== (await labelForUrl(id))) throw new Error(`${location.host} is not the origin of ${id}${nested ? ` inside ${nested[0]}` : ""}.`);
   return id;
 }
 
@@ -181,7 +187,7 @@ function fail(origin: string, error: unknown) {
 async function recheck(db: IDBDatabase, identity: VerifiedIdentity): Promise<VerifiedIdentity> {
   if (identity.method === "key" || !navigator.onLine) return identity;
   if (Date.now() - identity.verifiedAt < RECHECK_MS) return identity;
-  const fresh = checkIdentity(identity.id, identity.signers, label, { previous: identity });
+  const fresh = checkIdentity(identity.id, identity.signers, await labelFor(identity.id), { previous: identity });
   const timeout = new Promise<undefined>((r) => setTimeout(() => r(undefined), RECHECK_WAIT_MS));
   try {
     const next = await Promise.race([fresh, timeout]);
@@ -229,8 +235,24 @@ async function eraseAppData() {
   }
 }
 
-/** Who may drive this page: an appOS shell, or an embedding site (frame-policy.ts). */
+/** Who may drive this page: an appOS shell, or an embedding site or app (frame-policy.ts). */
 const parent = parentFrame();
+/** The pages around this frame, nearest first, when the app runs on an origin of its own for them (frame-policy.ts). */
+const nested = parent && "trusted" in parent ? parent.nested : undefined;
+
+/**
+ * The label a bundle signed as `id` (or an unsigned one's URL) is checked against here. On an app's own origin, this
+ * origin's. Nested, this origin's label must be labelIn(id, nested), so only `id` and only inside these very pages;
+ * the bundle is then checked against id's own label, so every check after it (signatures, appos.did, keys, release)
+ * runs as it does anywhere and accepts nothing but `id`.
+ */
+async function labelFor(id: string): Promise<string | undefined> {
+  if (!nested) return label;
+  if (!label || label !== (await labelIn(id, nested).catch(() => ""))) {
+    throw new Error(`${id} doesn't run on this origin inside ${nested[0]}: an app inside another page gets an origin of its own for that page.`);
+  }
+  return labelIn(id);
+}
 /**
  * Loads the signed bundle at `raw` by range reads (appos:load-range). Returns
  * what appos:loaded says.
@@ -264,7 +286,7 @@ async function loadRange(raw: unknown, takeover: boolean, pinned?: string, seed?
     const [stored, meta, highest] = await Promise.all([readRange(db), readMeta(db), readHighest(db)]);
     const reopen = async (why?: unknown) => {
       if (!stored || stored.url !== url) throw why;
-      await verifyStoredHead(stored.block, label, stored.identity);
+      await verifyStoredHead(stored.block, await labelFor(stored.identity.id), stored.identity);
       const identity = await recheck(db, stored.identity);
       const release = { version: stored.version, ...(stored.build !== undefined ? { build: stored.build } : {}) };
       return { hash: stored.hash, primaryPath: stored.primaryPath, cached: true, identity: identitySummary(identity), ...release };
@@ -290,7 +312,7 @@ async function loadRange(raw: unknown, takeover: boolean, pinned?: string, seed?
     const options = { previous: stored?.identity ?? meta?.identity, highest };
     let verified;
     try {
-      verified = await verifyRangeHead(head, manifest, label, options);
+      verified = await verifyRangeHead(head, manifest, await labelFor(head.signed.webBundleId), options);
     } catch (error) {
       if (!(takeover && error instanceof KeysChangedError)) throw error;
       verified = await verifyRangeHead(head, manifest, label, { ...options, takeover });
@@ -399,7 +421,7 @@ window.addEventListener("message", async (event) => {
       const meta = await readMeta(db);
       if (meta?.hash === data.hash) {
         // Checked again from storage: signatures, hash, label.
-        await verifyStored(await readSignedBundle(db, meta.bundleHash), meta.bundleHash, label, meta.identity);
+        await verifyStored(await readSignedBundle(db, meta.bundleHash), meta.bundleHash, await labelFor(meta.identity.id), meta.identity);
         const identity = await recheck(db, meta.identity);
         db.close();
         const loaded = { hash: meta.hash, primaryPath: meta.primaryPath, cached: true, identity: identitySummary(identity) };
@@ -509,7 +531,7 @@ window.addEventListener("message", async (event) => {
     // really changed, so a parent can't use it to erase data for nothing.
     let verified;
     try {
-      verified = await verifyBundle(bytes, label, { previous: meta?.identity, highest });
+      verified = await verifyBundle(bytes, nested ? await labelFor(parseSignedBundle(bytes).webBundleId) : label, { previous: meta?.identity, highest });
     } catch (error) {
       if (!(takeover && error instanceof KeysChangedError)) throw error;
       verified = await verifyBundle(bytes, label, { previous: meta?.identity, highest, takeover });

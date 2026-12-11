@@ -278,6 +278,18 @@ knows two kinds of parent
   nothing else.
   The sandbox's `frame-ancestors` allows `https:` and local http for this.
 
+**Apps hosting apps.** An appOS app may use `<AppOSApp>` in its own page,
+at any depth. When the host page is itself framed (an app's page in appOS,
+or a site inside another site), the app runs on an origin of its own for
+that exact chain of pages, not its usual one: its storage starts empty and
+belongs to that chain only, and the person's own copy of the app is never
+touched. The page's `permissions`, `services` and `onPermissionRequest`
+answer none of its asks then: its AI calls and permission asks go up as the
+host page's own, to appOS (or the site on top), which asks the person and
+counts the spend. An app that sets its own Content-Security-Policy must
+allow the sandbox origins in `frame-src`. The threat model is
+`sandbox/src/frame-policy.md`.
+
 Why the parent's identity doesn't need a list:
 
 - **The parent can't choose the code.** It only delivers bytes. The sandbox

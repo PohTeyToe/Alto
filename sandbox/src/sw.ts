@@ -1,11 +1,11 @@
 /// <reference lib="webworker" />
 import { ALLOWED_PARENTS, RESERVED_PREFIX, originLabel } from "./config";
 import { agentScript, injectIntoHtml } from "./inject";
-import { lookup, openStore, readMeta, readRange, readRemote, readSignedBundle, readUrlBundle, sha512Hex, toResponse, type RemoteMeta, type StoredResponse } from "./store";
+import { lookup, openStore, readMeta, readNested, readRange, readRemote, readSignedBundle, readUrlBundle, sha512Hex, toResponse, type RemoteMeta, type StoredResponse } from "./store";
 import { verifyStored, verifyStoredHead } from "../../src/lib/swbn/verify";
 import { bundleKey, HttpRangeSource, RangeBundle, type FileEntry } from "../../src/lib/swbn/range";
 import { bundleUrl, cacheStorageBytes, pruneRangeCaches } from "./range";
-import { labelForUrl } from "../../src/lib/swbn/identity";
+import { labelIn } from "../../src/lib/swbn/identity";
 import { manifestPaths, parseServer } from "../../src/lib/swbn/manifest";
 import { compile } from "../../packages/appos-client/src/next/routes";
 
@@ -30,8 +30,32 @@ function getDb() {
   return db;
 }
 
-const AGENT = agentScript(ALLOWED_PARENTS);
 const LABEL = originLabel(self.location.hostname);
+
+/**
+ * The pages this origin was made for, on a nested origin (frame-policy.ts); null on an app's own origin. Read until
+ * the boot page records it at the first install; a record that doesn't hash to this origin's label serves nothing.
+ */
+let nested: string[] | null = null;
+async function nestedChain(database: IDBDatabase): Promise<string[] | null> {
+  nested ??= (await readNested(database)) ?? null;
+  return nested;
+}
+
+/**
+ * The label the stored app `id` (a DID, or an unsigned bundle's URL) is checked against: this origin's, or on a
+ * nested origin id's own label when this origin's is labelIn(id, chain) (boot.ts's labelFor), else none.
+ */
+async function labelFor(database: IDBDatabase, id: string): Promise<string | undefined> {
+  const chain = await nestedChain(database);
+  if (!chain) return LABEL;
+  return LABEL && LABEL === (await labelIn(id, chain).catch(() => "")) ? labelIn(id) : undefined;
+}
+
+/** The agent for this origin's pages: on a nested origin, they run only inside the pages it was made for. */
+async function agent(): Promise<string> {
+  return agentScript(ALLOWED_PARENTS, undefined, await getDb().then(nestedChain).catch(() => null));
+}
 
 let verified = false;
 /**
@@ -46,7 +70,7 @@ async function storeIsVerified(database: IDBDatabase): Promise<boolean> {
   const meta = await readMeta(database);
   if (!LABEL || !meta) return false;
   try {
-    await verifyStored(await readSignedBundle(database, meta.bundleHash), meta.bundleHash, LABEL, meta.identity);
+    await verifyStored(await readSignedBundle(database, meta.bundleHash), meta.bundleHash, await labelFor(database, meta.identity.id), meta.identity);
     verified = true;
   } catch (error) {
     console.error("[appos] stored app failed verification", error);
@@ -66,7 +90,7 @@ async function urlBundleIsValid(database: IDBDatabase): Promise<boolean> {
   if (!LABEL || !meta) return false;
   try {
     const wbn = await readSignedBundle(database, meta.bundleHash);
-    unsignedOk = !!wbn && LABEL === (await labelForUrl(meta.url)) && (await sha512Hex(wbn)) === meta.bundleHash;
+    unsignedOk = !!wbn && !!LABEL && (await labelFor(database, meta.url)) === (await labelIn(meta.url)) && (await sha512Hex(wbn)) === meta.bundleHash;
   } catch {
     unsignedOk = false;
   }
@@ -81,7 +105,8 @@ let remote: RemoteMeta | null | undefined;
 async function remoteApp(database: IDBDatabase): Promise<RemoteMeta | undefined> {
   if (remote === undefined) {
     const r = await readRemote(database);
-    remote = r && LABEL && LABEL === (await labelForUrl(r.base).catch(() => "")) ? r : null;
+    // Only appOS opens apps from a URL, so never on a nested origin.
+    remote = r && LABEL && !(await nestedChain(database)) && LABEL === (await labelIn(r.base).catch(() => "")) ? r : null;
   }
   return remote ?? undefined;
 }
@@ -124,7 +149,7 @@ async function rangeApp(database: IDBDatabase, navigate: boolean): Promise<Range
   }
   if (ranged?.hash === meta.hash) return ranged.bundle;
   try {
-    const head = await verifyStoredHead(meta.block, LABEL, meta.identity);
+    const head = await verifyStoredHead(meta.block, await labelFor(database, meta.identity.id), meta.identity);
     const bundle = new RangeBundle(sourceFor(bundleUrl(meta.url, DEV_BUNDLE_ORIGINS)), head, cacheStorageBytes(bundleKey(head)));
     ranged = { hash: meta.hash, bundle };
     void pruneRangeCaches(bundle.key).catch(() => {});
@@ -143,7 +168,7 @@ async function serveRange(bundle: RangeBundle, request: Request, url: URL): Prom
   const type = Object.entries(entry.headers).find(([k]) => k.toLowerCase() === "content-type")?.[1] ?? "";
   try {
     if (entry.status === 200 && type.toLowerCase().startsWith("text/html")) {
-      return serve({ path: entry.path, status: 200, headers: entry.headers, body: await bundle.file(entry) });
+      return await serve({ path: entry.path, status: 200, headers: entry.headers, body: await bundle.file(entry) });
     }
     return bundle.respond(entry, request.headers.get("range"));
   } catch (error) {
@@ -192,20 +217,20 @@ async function serveRemote(app: RemoteMeta, request: Request, url: URL): Promise
   const headers = { "content-type": type, "x-content-type-options": "nosniff" };
   if (NULL_BODY.has(status) || status < 200 || status > 599) return new Response(null, { status: status < 200 || status > 599 ? 502 : status, headers });
   if (status === 200 && type.toLowerCase().startsWith("text/html")) {
-    return new Response(injectIntoHtml(await proxied.text(), AGENT), { status, headers });
+    return new Response(injectIntoHtml(await proxied.text(), await agent()), { status, headers });
   }
   return new Response(proxied.body, { status, headers });
 }
 
 /** Serves a stored response; HTML documents get the log/location agent. */
-function serve(record: StoredResponse): Response {
+async function serve(record: StoredResponse): Promise<Response> {
   const type = Object.entries(record.headers).find(
     ([k]) => k.toLowerCase() === "content-type",
   )?.[1];
   if (!type?.toLowerCase().startsWith("text/html") || record.status !== 200) {
     return toResponse(record);
   }
-  const html = injectIntoHtml(new TextDecoder().decode(record.body), AGENT);
+  const html = injectIntoHtml(new TextDecoder().decode(record.body), await agent());
   const headers = Object.fromEntries(
     Object.entries(record.headers).filter(([k]) => k.toLowerCase() !== "content-length"),
   );
@@ -426,7 +451,7 @@ function serveApp(event: FetchEvent, url: URL): Promise<Response> {
       const record = (await storeIsVerified(database)) || (await urlBundleIsValid(database))
         ? await lookup(database, url.pathname, { navigate: event.request.mode === "navigate" })
         : undefined;
-      if (record) return serve(record);
+      if (record) return await serve(record);
       // Nothing stored for this origin: let the server's "no app here"
       // page answer, which tells appOS to boot the app the long way.
       if (event.request.mode === "navigate") return fetch(event.request);

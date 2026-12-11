@@ -5,6 +5,12 @@
 // then answers the app's capability calls (appos:ai, appos:permission) with
 // its own services and default permissions.
 //
+// A host page that is itself framed (an appOS app's page, or a site inside
+// another) runs the app on an origin of its own for that chain of pages
+// (nestedChain; sandbox/src/frame-policy.ts and frame-policy.md), and answers
+// none of its asks: appos:ai and appos:permission go up to this page's own
+// parent as this page's, so appOS asks the person and meters the spend.
+//
 // Wire (sandbox/src/boot.ts has the boot side, src/lib/sandbox.ts appOS's):
 //   boot -> host  appos:ready
 //   host -> boot  appos:open { hash, ack }   the origin may hold it already
@@ -16,7 +22,7 @@
 //   app  -> host  appos:error-report { report }   filed to `forwardErrors`, when set (src/lib/error-reports.ts)
 //   host -> frame appos:pinch-in { x, y, deltaY, deltaMode }  a trackpad pinch
 //                 Chrome gave this page instead of the app (src/lib/frame-pinch.ts)
-import { bundleUrlId, labelForId, labelForUrl, parseDid } from "../../../src/lib/swbn/identity.ts";
+import { bundleUrlId, labelForId, labelForUrl, labelIn, parseDid } from "../../../src/lib/swbn/identity.ts";
 import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../src/lib/swbn/integrity.ts";
 import { readBundleMeta } from "../../../src/lib/bundle-meta.ts";
 import { frameAllow, readManifest, type FramePermission } from "../../../src/lib/swbn/manifest.ts";
@@ -214,6 +220,16 @@ function nameOf(wbn: Uint8Array): { name: string; icon?: string; permissions?: F
   }
 }
 
+/**
+ * The pages the app's frame will sit in, nearest first, when this page is itself framed (in appOS, an app's page, or
+ * a site in a site): the app then runs on an origin of its own for them (labelIn, sandbox/src/frame-policy.ts), with
+ * its own empty storage. Undefined for a top page, or a browser that doesn't show ancestors (the sandbox refuses it).
+ */
+export function nestedChain(): string[] | undefined {
+  if (window.parent === window || !location.ancestorOrigins) return undefined;
+  return [location.origin, ...Array.from(location.ancestorOrigins)];
+}
+
 /** How long the boot page has to say it is ready. */
 const READY_TIMEOUT_MS = 15_000;
 
@@ -279,10 +295,36 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     return p;
   };
 
+  /**
+   * Nested: the app's ask for AI, sent up as this page's own. appOS (or the site on top) answers it, asking the person
+   * there if it must; this page's permissions and onPermissionRequest never do.
+   */
+  const askUp = (to: string, request: boolean) =>
+    new Promise<string>((resolve) => {
+      const upId = `appos-host-${crypto.randomUUID()}`;
+      const done = (state: string) => {
+        window.removeEventListener("message", onReply);
+        abort.signal.removeEventListener("abort", stop);
+        resolve(state);
+      };
+      const onReply = (e: MessageEvent) => {
+        const d = e.data as { type?: unknown; id?: unknown; state?: unknown } | null;
+        if (e.source !== window.parent || e.origin !== to || d?.type !== "appos:permission:reply" || d.id !== upId) return;
+        done(d.state === "granted" || d.state === "prompt" ? d.state : "denied");
+      };
+      const stop = () => done("denied");
+      window.addEventListener("message", onReply);
+      abort.signal.addEventListener("abort", stop);
+      window.parent.postMessage({ type: "appos:permission", id: upId, cap: "ai", request }, to);
+    });
+
   void (async () => {
     const bundle = await loadBundle(options.src, abort.signal);
     if (destroyed) return;
-    const origin = sandboxOrigin(options.sandbox ?? DEFAULT_SANDBOX, bundle.key);
+    // Inside other pages, the app's asks go up as this page's own (askUp), and the app gets an origin for the chain.
+    const nested = nestedChain();
+    const origin = sandboxOrigin(options.sandbox ?? DEFAULT_SANDBOX, nested ? await labelIn(bundle.id, nested) : bundle.key);
+    if (destroyed) return;
     const app: EmbeddedApp = { id: bundle.id, signed: bundle.signed, name: bundle.name, icon: bundle.icon, origin };
     // Not a limit (missing, NaN, over MAX_LIMIT): the default, never none.
     const limit = () => parseLimit(live.spendLimit) ?? DEFAULT_LIMIT;
@@ -336,13 +378,20 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
         }
         case "appos:ai": {
           const port = event.ports[0];
-          if (port) cleanups.push(serveAiPort(port, live.services?.ai, () => allowed(app, "ai"), budget));
+          if (!port) return;
+          // Nested: the call goes up as this page's own, so appOS (or the site on top) asks and meters it.
+          if (nested) window.parent.postMessage({ type: "appos:ai" }, nested[1], [port]);
+          else cleanups.push(serveAiPort(port, live.services?.ai, () => allowed(app, "ai"), budget));
           return;
         }
         case "appos:permission": {
           const reply = (body: Record<string, unknown>) => send({ type: "appos:permission:reply", id, ...body });
           if (data?.cap !== "ai") {
             reply({ state: "denied" });
+            return;
+          }
+          if (nested) {
+            void askUp(nested[1], !!data.request).then((state) => reply({ state }));
             return;
           }
           if (!live.services?.ai) reply({ state: "denied" });
