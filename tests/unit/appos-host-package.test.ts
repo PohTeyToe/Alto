@@ -53,7 +53,7 @@ describe("installing @assistant-ui/appos-host and @assistant-ui/appos", () => {
 
 describe("dist/ in a site's node_modules", () => {
   // The site: a folder outside this repo whose node_modules holds the package's dist/ and package.json, and its
-  // dependencies linked from here. No react, no esbuild.
+  // dependencies linked from here. No react.
   let site: string;
   beforeAll(async () => {
     site = mkdtempSync(join(tmpdir(), "appos-host-site-"));
@@ -88,15 +88,18 @@ describe("dist/ in a site's node_modules", () => {
     expect(modules.filter((m) => /react/.test(m))).toEqual([]);
   });
 
-  it("the Next.js adapter says to install esbuild, an optional peer, when the site has none", () => {
-    const r = run(`import { writeApp } from "@assistant-ui/appos/next";
-      try { await writeApp({ projectDir: process.cwd(), distDir: ".next", config: {}, outputs: {} }); console.log("built"); }
-      catch (e) { console.log(e.message); }`);
+  it("the appos-pack bin runs from dist/ with what the package brings", () => {
+    const { bin } = JSON.parse(readFileSync(join(site, "node_modules/@assistant-ui/appos/package.json"), "utf8"));
+    const r = spawnSync(process.execPath, [join(site, "node_modules/@assistant-ui/appos", bin["appos-pack"]), "--help"], { cwd: site, encoding: "utf8" });
     expect(r.stderr).toBe("");
-    expect(r.stdout.trim()).toBe(
-      "appOS's Next.js adapter bundles the app with esbuild, which isn't installed. Add it to the app's devDependencies " +
-        "(npm install -D esbuild). esbuild runs without its install script, so with pnpm you can skip it: " +
-        "allowBuilds: { esbuild: false } in pnpm-workspace.yaml.",
-    );
+    expect(r.stdout).toMatch(/^Usage: appos-pack <dir>/);
+  });
+
+  it("withAppOS points next.config at the installed adapter, which loads its bundler (esbuild-wasm) from the package's dependencies", () => {
+    const r = run(`import { withAppOS } from "@assistant-ui/appos/next";
+      const { adapterPath } = withAppOS({}, { out: "dist/app.wbn" });
+      console.log(adapterPath === (await import("node:url")).fileURLToPath(import.meta.resolve("@assistant-ui/appos/next")));`);
+    expect(r.stderr).toBe("");
+    expect(r.stdout.trim()).toBe("true");
   });
 });

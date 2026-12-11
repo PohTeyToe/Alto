@@ -1,12 +1,14 @@
-// @assistant-ui/appos/next: a Next.js build adapter (Next 16.2+, `adapterPath`) that
-// writes the build as an appOS app folder, `<distDir>/appos/`, next to the
-// normal output. The app needs no changes: set the adapter for one build,
+// @assistant-ui/appos/next: a Next.js build adapter (Next 16.2+, `adapterPath`)
+// that writes the build as an appOS app folder, `<distDir>/appos/`, next to
+// the normal output, and packs it. The app turns it on in next.config:
 //
-//   NEXT_ADAPTER_PATH=$(node -p 'require.resolve("@assistant-ui/appos/next")') next build
+//   import { withAppOS } from "@assistant-ui/appos/next";
+//   export default withAppOS({ ...nextConfig }, { out: "dist/app.wbn" });
 //
-// (`appos pack|sign|push|dev <dir>` do this for a Next.js folder), then pack
-// the folder like any app. Without the variable, `next build` and Vercel are
-// untouched. Design and limits: docs/nextjs.md.
+// `next dev` is untouched: the adapter only acts in `next build`. `appos
+// pack|sign|push|dev <dir>` set it for one build with NEXT_ADAPTER_PATH, and
+// name where the bundle goes with APPOS_OUT, which wins over `out`.
+// Design and limits: docs/nextjs.md.
 //
 // - Prerendered pages, their RSC payloads, static files and static metadata
 //   routes become bundle files, and so does public/, as is.
@@ -34,11 +36,12 @@
 // - Dynamic pages, server actions, middleware and image optimization have no
 //   server here: the build warns, and `next/image` is built unoptimized.
 // - The folder is then packed into an unsigned .wbn, as appos() packs a Vite
-//   build: `dist/app.wbn` in the project folder, or the path APPOS_OUT names
-//   (relative to it; "[hash]" works as in pack()).
-// - The bundling runs on esbuild, an optional peer of @assistant-ui/appos:
-//   only this adapter needs it, so the app installs it (esbuild()).
-import type { Loader, Plugin } from "esbuild";
+//   build: withAppOS's `out`, relative to the project folder ("[hash]" works
+//   as in pack()), `dist/app.wbn` by default.
+// - The bundling runs on esbuild-wasm, a dependency of @assistant-ui/appos:
+//   esbuild's WebAssembly build, which has no install script to approve.
+import { build } from "esbuild-wasm";
+import type { Loader, Plugin } from "esbuild-wasm";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
@@ -113,24 +116,6 @@ const nextShims: Plugin = {
     b.onLoad({ filter: /.*/, namespace: "appos-empty" }, () => ({ contents: "", loader: "js" }));
   },
 };
-
-/**
- * esbuild, loaded when a build needs it: it is an optional peer, so a site that only embeds apps doesn't install it
- * (or its install script, which pnpm 10+ asks to approve).
- */
-async function esbuild(): Promise<typeof import("esbuild")> {
-  try {
-    return await import("esbuild");
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== "ERR_MODULE_NOT_FOUND" || !(e as Error).message.includes("'esbuild'")) throw e;
-    throw new Error(
-      "appOS's Next.js adapter bundles the app with esbuild, which isn't installed. Add it to the app's devDependencies " +
-        "(npm install -D esbuild). esbuild runs without its install script, so with pnpm you can skip it: " +
-        "allowBuilds: { esbuild: false } in pnpm-workspace.yaml.",
-      { cause: e },
-    );
-  }
-}
 
 /** What the adapter uses of @assistant-ui/x-generative-compiler. */
 interface GenerativeCompiler {
@@ -274,9 +259,11 @@ function declareServer(out: string, linked: string, routes: string[]): void {
   writeFileSync(file, JSON.stringify(manifest));
 }
 
-export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes: string[]; warnings: string[] }> {
+export async function writeApp(
+  ctx: BuildContext,
+  { manifest: writeManifest = true }: Pick<AppOSNextOptions, "manifest"> = {},
+): Promise<{ out: string; routes: string[]; warnings: string[] }> {
   const { outputs, projectDir } = ctx;
-  const { build } = await esbuild();
   const out = join(ctx.distDir, "appos");
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
@@ -444,10 +431,13 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   }
 
   // appOS reads the app's name and icons from the manifest its page links, as the web does (app/manifest.ts makes Next
-  // link one). A page that links none links public/'s manifest.webmanifest or manifest.json, else one written here.
+  // link one). A page that links none links public/'s manifest.webmanifest or manifest.json, else one written here
+  // (none with manifest: false: appOS requires a linked manifest).
   const index = existsSync(join(out, "index.html")) ? readFileSync(join(out, "index.html"), "utf8") : "";
   let linked = manifestPath(index, "/");
-  if (!linked) {
+  if (!linked && !writeManifest) {
+    throw new Error("index.html links no web app manifest, and withAppOS's manifest: false adds none. Link one (app/manifest.ts does).");
+  } else if (!linked) {
     const own = ["manifest.webmanifest", "manifest.json"].find((f) => existsSync(join(out, f)));
     if (!own) writeFileSync(join(out, "manifest.webmanifest"), JSON.stringify(defaultManifest(projectDir, index, "Next.js app"), null, 2) + "\n");
     linked = `/${own ?? "manifest.webmanifest"}`;
@@ -551,6 +541,34 @@ export async function writeApp(ctx: BuildContext): Promise<{ out: string; routes
   return { out, routes: routes.map((r) => r.pathname), warnings };
 }
 
+/** withAppOS's options. */
+export interface AppOSNextOptions {
+  /** Where `next build` packs the app, relative to the app's folder ("[hash]" works as in pack()). Default dist/app.wbn. */
+  out?: string;
+  /**
+   * Whether to give the pages a web app manifest when they link none (default true): public/'s manifest.webmanifest or
+   * manifest.json, else a manifest.webmanifest named for the page's <title>, else package.json's name. With false the
+   * build fails when no manifest is linked: appOS requires one.
+   */
+  manifest?: boolean;
+}
+
+// withAppOS's options, for the adapter: Next imports next.config and the adapter in the same process, but not
+// necessarily the same copy of this module.
+const OPTIONS = Symbol.for("@assistant-ui/appos/next options");
+const options = (): AppOSNextOptions => (globalThis as { [OPTIONS]?: AppOSNextOptions })[OPTIONS] ?? {};
+
+/**
+ * Builds the app for appOS too: sets next.config's `adapterPath` to this adapter, so `next build` writes `.next/appos/`
+ * and packs it into `out`. `next dev` is untouched. A NEXT_ADAPTER_PATH in the environment, a deploy platform's own
+ * adapter, still wins.
+ */
+export function withAppOS<C extends object>(nextConfig: C, appOS: AppOSNextOptions = {}): C & { adapterPath?: string } {
+  (globalThis as { [OPTIONS]?: AppOSNextOptions })[OPTIONS] = appOS;
+  if (process.env.NEXT_ADAPTER_PATH) return nextConfig;
+  return { ...nextConfig, adapterPath: fileURLToPath(import.meta.url) };
+}
+
 const adapter = {
   name: "appOS",
   modifyConfig<C extends { images?: object }>(config: C, { phase }: { phase: string }): C {
@@ -559,11 +577,12 @@ const adapter = {
     return { ...config, images: { ...config.images, unoptimized: true } };
   },
   async onBuildComplete(ctx: BuildContext) {
-    const { out, routes, warnings } = await writeApp(ctx);
+    const { out: appOut, manifest } = options();
+    const { out, routes, warnings } = await writeApp(ctx, { manifest });
     for (const w of warnings) console.warn(`appOS: ${w}`);
     const where = (path: string) => relative(process.cwd(), path) || path;
     console.log(`appOS: wrote ${where(out)}${routes.length ? ` with route handlers ${routes.join(", ")}` : ""}`);
-    const packed = await pack({ dir: out, out: resolve(ctx.projectDir, process.env.APPOS_OUT || "dist/app.wbn") });
+    const packed = await pack({ dir: out, out: resolve(ctx.projectDir, process.env.APPOS_OUT || appOut || "dist/app.wbn") });
     console.log(`appOS: packed ${where(out)} into ${where(packed.out)} (${packed.files} files, ${Math.round(packed.size / 1024)} KB)`);
   },
 };

@@ -1,7 +1,7 @@
-// @assistant-ui/appos/pack: packs a built app folder into an unsigned .wbn, for a
-// site's build to embed (an unsigned bundle's identity is its URL, so it
-// must be served from the embedding site itself). Node only; the CLI has
-// the same step as `appos pack <dir> --out app.wbn`.
+// @assistant-ui/appos/pack: packs a built app folder into an unsigned .wbn,
+// for a site's build to embed (an unsigned bundle's identity is its URL, so it
+// must be served from the embedding site itself). Node only; the package's
+// bin has the same step as `appos-pack <dir> --out app.wbn` (pack-cli.ts).
 //
 //   import { pack } from "@assistant-ui/appos/pack";
 //   const { out } = await pack({ dir: "examples/assistant/dist", out: "public/apps/assistant.[hash].wbn" });

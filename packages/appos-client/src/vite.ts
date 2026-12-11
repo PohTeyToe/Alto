@@ -1,4 +1,4 @@
-// appos-host/vite: a Vite plugin that packs the app `vite build` writes into an
+// @assistant-ui/appos/vite: a Vite plugin that packs the app `vite build` writes into an
 // unsigned .wbn, for a site to embed (as pack() does; an unsigned bundle's
 // identity is its URL, so the site serves it itself). Node only.
 //

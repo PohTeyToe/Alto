@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { writeApp } from "../../packages/appos-client/src/next/adapter";
+import { withAppOS, writeApp } from "../../packages/appos-client/src/next/adapter";
 import { definedValues, skippedTransforms } from "../../packages/appos-client/src/next/config";
 import { compile } from "../../packages/appos-client/src/next/routes";
 import { serve } from "../../packages/appos-client/src/next/runtime";
@@ -97,6 +97,43 @@ describe("serve", () => {
 
 /** examples/next-hello's installed packages, which a test app links as its own. */
 const nextHello = (name: string) => realpathSync(join(import.meta.dirname, "../../examples/next-hello/node_modules", name));
+
+describe("withAppOS", () => {
+  const adapterFile = join(import.meta.dirname, "../../packages/appos-client/src/next/adapter.ts");
+
+  it("sets next.config's adapterPath to the adapter and keeps the rest of the config", () => {
+    vi.stubEnv("NEXT_ADAPTER_PATH", "");
+    try {
+      expect(withAppOS({ reactStrictMode: true }, { out: "out/app.wbn" })).toEqual({ reactStrictMode: true, adapterPath: adapterFile });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("leaves adapterPath to a NEXT_ADAPTER_PATH in the environment, a deploy platform's adapter", () => {
+    vi.stubEnv("NEXT_ADAPTER_PATH", "/platform/adapter.js");
+    try {
+      expect(withAppOS({ reactStrictMode: true })).toEqual({ reactStrictMode: true });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("with manifest: false, fails a build whose pages link no manifest instead of writing one", async () => {
+    const projectDir = mkdtempSync(join(tmpdir(), "appos-next-nomanifest-"));
+    try {
+      writeFileSync(join(projectDir, "index.html"), "<!doctype html><title>Plain</title><p>hi</p>");
+      const page = { id: "/", pathname: "/", filePath: join(projectDir, "index.html") };
+      const none: never[] = [];
+      const ctx = { projectDir, distDir: join(projectDir, ".next"), config: {}, outputs: { pages: none, pagesApi: none, appPages: none, appRoutes: none, prerenders: none, staticFiles: [page] } };
+      await expect(writeApp(ctx, { manifest: false })).rejects.toThrow("index.html links no web app manifest, and withAppOS's manifest: false adds none.");
+      await writeApp(ctx);
+      expect(readFileSync(join(projectDir, ".next/appos/index.html"), "utf8")).toContain('<link rel="manifest" href="/manifest.webmanifest">');
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+});
 
 describe("writeApp", () => {
   // tests/fixtures/next-generative: a route handler imports a toolkit whose
@@ -448,10 +485,11 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
     "web/package.json": JSON.stringify({ private: true, type: "module" }),
     "web/.env": `DB_PASSWORD=${values.dbPassword}\nCOLON_KEY: ${values.colon}\nDB_USER=${values.dbUser}\nAPI_TOKEN=sk-test-token-666-encrypted\nWEIRD_PASS=${values.weird}\nPUBLIC_SOURCE=${values.publicCopy}\nCONFIG_PUBLIC_SOURCE=${values.configPublic}\nPAGE_SECRET='${values.page}'\nPIN=${values.pin}\nEMBED_SECRET=${values.embed}\nNEXT_PUBLIC_MAPS_URL=https://maps.example.test/embed?key=$EMBED_SECRET\nSTATIC_SECRET=${values.static}\nAPP_ENV=production\nDB_HOST=localhost\nPAGES_SECRET=${values.pages}\nMETA_SECRET=${values.meta}\nNOT_FOUND_SECRET=${values.notFound}\nPUBLIC_FILE_SECRET=${values.publicFile}\nSITE_URL=https://myshop.com\n${Object.entries(urls).map(([k, v]) => `${k}=${v.replaceAll("$", "\\$")}\n`).join("")}APP_NAME=Acme Storefront\nDEFINE_SECRET=${values.define}\nDEFINE_SERVER_SECRET=${values.defineServer}\nPLUGIN_SECRET=${values.definePlugin}\nENV_PLUGIN_SECRET=${values.environmentPlugin}\nSTRIPE_SECRET_KEY=${values.stripe}\nNEXT_PUBLIC_STRIPE_KEY=${values.stripe}\nENVJS_SECRET=${values.envJs}\nSQ_SECRET=${values.defineCode}\nRT_SECRET=${values.runtimeValue}\nNEXT_PUBLIC_FROM_SECRET=replaced-by-next-config\n`,
     "web/next.config.mjs": `import { resolve } from "node:path";
+      import { withAppOS } from ${JSON.stringify(pathToFileURL(join(import.meta.dirname, "../../packages/appos-client/src/next/adapter.ts")).href)};
       process.loadEnvFile(resolve(import.meta.dirname, "../.env"));
       process.env.API_TOKEN = process.env.API_TOKEN.replace("encrypted", "decrypted");
       process.env.NEXT_PUBLIC_FROM_SECRET = process.env.PUBLIC_SOURCE;
-      export default { turbopack: { root: "/" },
+      export default withAppOS({ turbopack: { root: "/" },
       compiler: {
         define: { "process.env.DEFINE_COPY": process.env.DEFINE_SECRET },
         defineServer: { "process.env.DEFINE_SERVER_COPY": JSON.stringify(process.env.DEFINE_SERVER_SECRET) },
@@ -476,7 +514,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
         DSN: "mysql://app:" + process.env.WEIRD_PASS + "@db.example.test",
         NEXT_PUBLIC_CONFIG_COPY: process.env.CONFIG_PUBLIC_SOURCE,
         HTML_KEY: ${JSON.stringify(values.html)},
-      } };`,
+      } }, { out: "../packed/app.[hash].wbn" });`,
     "web/app/layout.js": "export default function Layout({ children }) { return <html><body>{children}</body></html>; }",
     "web/app/page.js": `import { Button } from "./button";
       export default function Page() { return <main><h1>Env</h1><p>{process.env.HTML_KEY}</p><Button /></main>; }`,
@@ -555,9 +593,6 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
         NODE_PATH: "",
         NEXT_TELEMETRY_DISABLED: "1",
         SHELL_SECRET: values.shell,
-        NEXT_ADAPTER_PATH: join(import.meta.dirname, "../../packages/appos-client/src/next/adapter.ts"),
-        // Relative to the app's folder, root/web.
-        APPOS_OUT: "../packed/app.[hash].wbn",
       },
     });
     expect(built.status, built.stdout + built.stderr).toBe(0);
@@ -568,7 +603,7 @@ describe.each(["--webpack", "--turbopack"])("next build %s with appOS's adapter"
   }, 180_000);
   afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-  it("packs .next/appos/ into the .wbn APPOS_OUT names, relative to the app's folder, with [hash] in the name", async () => {
+  it("packs .next/appos/ into the .wbn withAppOS's out names, relative to the app's folder, with [hash] in the name", async () => {
     const { Bundle } = await import("wbn");
     const [name] = readdirSync(join(root, "packed"));
     expect(name).toMatch(/^app\.[0-9a-f]{12}\.wbn$/);
@@ -826,7 +861,7 @@ describe.each([
 
   beforeAll(() => {
     root = mkdtempSync(join(tmpdir(), "appos-next-hello-"));
-    const { transformSync } = createRequire(join(import.meta.dirname, "../../packages/appos-client/package.json"))("esbuild") as { transformSync(code: string, options: object): { code: string } };
+    const { transformSync } = createRequire(join(import.meta.dirname, "../../packages/appos-client/package.json"))("esbuild-wasm") as { transformSync(code: string, options: object): { code: string } };
     for (const file of readdirSync(example, { recursive: true, encoding: "utf8" })) {
       if (!/^(app|public)\//.test(file) || !/\.\w+$/.test(file)) continue;
       const to = join(root, file.replace(/\.tsx?$/, ".js"));

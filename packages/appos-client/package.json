@@ -1,6 +1,6 @@
 {
   "name": "@assistant-ui/appos",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "description": "The appOS SDK for apps (capabilities, the backend handle, LiveWorkers, share links, versions) and the build tools that make an app a bundle: appos() for Vite (./vite), the Next.js adapter (./next), pack() (./pack)",
   "license": "MIT",
   "repository": {
@@ -9,6 +9,9 @@
     "directory": "packages/appos-client"
   },
   "type": "module",
+  "bin": {
+    "appos-pack": "./dist/appos-pack.js"
+  },
   "files": [
     "dist"
   ],
@@ -44,22 +47,18 @@
     }
   },
   "dependencies": {
+    "esbuild-wasm": "0.28.2",
     "wbn": "0.0.10"
   },
   "devDependencies": {
-    "@ai-sdk/provider": "4.0.39",
-    "esbuild": "0.28.2"
+    "@ai-sdk/provider": "4.0.39"
   },
   "peerDependencies": {
     "@ai-sdk/provider": "^4.0.0",
-    "esbuild": "^0.28.2",
     "vite": "^8.0.0"
   },
   "peerDependenciesMeta": {
     "@ai-sdk/provider": {
-      "optional": true
-    },
-    "esbuild": {
       "optional": true
     },
     "vite": {

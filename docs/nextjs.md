@@ -4,22 +4,28 @@
 
 An unchanged Next.js app builds into an appOS app, the way Vercel turns the same app into its own infrastructure. One source, two adapters: Vercel's adapter for Vercel, appOS's for a bundle.
 
+```ts
+// next.config.ts: every `next build` also packs the app
+import { withAppOS } from "@assistant-ui/appos/next";
+export default withAppOS({ reactStrictMode: true }, { out: "dist/app.wbn" }); // out and manifest are optional
+```
+
 ```sh
-pnpm appos pack examples/next-hello      # or sign / push / dev / publish
+pnpm appos pack examples/next-hello      # or sign / push / dev / publish, for an app without withAppOS
 # what it runs:
 pnpm client:build                                                # the adapter, from its source
 NEXT_ADAPTER_PATH=packages/appos-client/dist/next.js next build # writes .next/appos/ and packs it
 ```
 
-- `next dev`, `next build` and Vercel deploys stay as they are. The adapter is only set for the appOS build.
-- After writing `.next/appos/`, the adapter packs it into an unsigned `.wbn`, as `appos()` packs a Vite build: `dist/app.wbn` in the app's folder (the only file there), or the path `APPOS_OUT` names, relative to that folder (`[hash]` works as in `pack()`). `appos pack` sets it to `.next/app.wbn` and packs the folder itself.
-- The adapter bundles with esbuild, an optional peer of `@assistant-ui/appos-host`: a Next.js app adds it to its devDependencies (a site that only embeds apps uses `@assistant-ui/appos-host`, which has no esbuild). esbuild runs without its install script, so with pnpm 10+ the app can skip it (`allowBuilds: { esbuild: false }`) instead of approving it.
-- Code: `packages/appos-client/src/next/` (`@assistant-ui/appos-host/next`), the sandbox's service worker (`sandbox/src/sw.ts`), the cloud's `cloud/ai.ts` and `cloud/secrets.ts`. Example: `examples/next-hello`.
+- `withAppOS(nextConfig, { out?, manifest? })` sets next.config's `adapterPath` to the adapter. `next dev` stays as it is: the adapter only acts in `next build`. A `NEXT_ADAPTER_PATH` in the environment wins (a deploy platform's adapter, or `appos pack`'s), so withAppOS then leaves `adapterPath` alone.
+- After writing `.next/appos/`, the adapter packs it into an unsigned `.wbn`, as `appos()` packs a Vite build: `dist/app.wbn` in the app's folder (the only file there), or `out`, relative to that folder (`[hash]` works as in `pack()`). `manifest: false` is `appos()`'s option: no manifest is written or linked, and the build fails when the pages link none. `appos pack` packs into `.next/app.wbn` (it sets the internal `APPOS_OUT`, which wins over `out`).
+- The adapter bundles with esbuild-wasm, a dependency of `@assistant-ui/appos`: esbuild's WebAssembly build, which has no install script, so pnpm 10+ has nothing to approve (native esbuild's postinstall stops `pnpm add` until it is approved). A site that only embeds apps uses `@assistant-ui/appos-host`, which has neither.
+- Code: `packages/appos-client/src/next/` (`@assistant-ui/appos/next`), the sandbox's service worker (`sandbox/src/sw.ts`), the cloud's `cloud/ai.ts` and `cloud/secrets.ts`. Example: `examples/next-hello`.
 - Tests: `tests/e2e/next.spec.ts` (no cloud: an embed), `tests/cloud/next.spec.ts` (signed in, through the cloud), `tests/cloud/api.spec.ts` ("an app server"), `tests/unit/next-cloud.test.ts`.
 
 ## Adapter, not post-processing
 
-- Next 16.2 made the build adapter API stable (`adapterPath`, or `NEXT_ADAPTER_PATH` with no config change). We use it.
+- Next 16.2 made the build adapter API stable (`adapterPath`, or `NEXT_ADAPTER_PATH` with no config change). We use it: `withAppOS` sets the first, `appos pack` the second.
 - `onBuildComplete` lists every output by type, with its file and pathname. Scraping `.next/` instead would depend on file layouts that change between versions.
 - `modifyConfig` only sets `images.unoptimized` for the appOS build.
 - Route handlers are bundled from their source with esbuild, not from Next's compiled output. Next compiles them for Node, with its server runtime bundled in. Their source already takes a web `Request` and returns a `Response`.
@@ -58,7 +64,7 @@ fetch(request, env) ── outbound ──▶ Gateway (the app's appos.network, 
 - **Limits:** 5 s CPU and 50 subrequests a request, 1 MB request bodies, a 4 MB module.
 - **Loading:** each route's module loads on the route's first request. One that throws while loading answers 500 on each request to its route; the other routes still answer.
 - **The service worker** hands every request for a declared route (any method, not navigations) to the page that made it, over a MessagePort, and streams the answer back. A GET or HEAD for a path the bundle has a file at gets the file, as in `next start`: a catch-all route (`app/[...path]/route.js`) leaves `public/` files and `/_next/static/` to the bundle. The Next.js client's `fetch` needs no change, and nothing patches `fetch` for routes.
-- **Fallback: no cloud.** Signed out, outside appOS, or embedded by another site (@assistant-ui/appos-host), the page shim runs the same module in the page, in the app's origin. That is v1's mode. Server secrets aren't there.
+- **Fallback: no cloud.** Signed out, outside appOS, or embedded by another site (appos-host), the page shim runs the same module in the page, in the app's origin. That is v1's mode. Server secrets aren't there.
 
 ## AI: plain model strings
 
@@ -115,4 +121,4 @@ appos secrets examples/my-app --key app.pem   # .env, .env.production, .env.loca
 
 - Render dynamic RSC pages in the server module by running Next's own page handlers in the server Worker.
 - Run middleware in the page shim for its `fetch`es, and in the server Worker for navigations.
-- Offer the same adapter to other hosts. It is on npm as `@assistant-ui/appos-host/next`, so `NEXT_ADAPTER_PATH=$(node -p 'require.resolve("@assistant-ui/appos-host/next")')` works in a Next.js app that installs it.
+- Offer the same adapter to other hosts.

@@ -284,7 +284,8 @@ answers (`tests/cloud/try-mcp.spec.ts`).
 
 An unchanged Next.js app builds into an appOS app: `pnpm appos pack|sign|push|dev
 <dir>` on a Next.js folder runs `next build` with appOS's build adapter
-(`NEXT_ADAPTER_PATH`, `@assistant-ui/appos/next`), which writes `.next/appos/`.
+(`withAppOS` from `@assistant-ui/appos/next`, which an app can also put in its
+next.config so `next build` packs it), which writes `.next/appos/`.
 Prerendered pages and static files become the bundle; route handlers become
 one `export default { fetch }` module, the app's server Worker in the appOS cloud
 (in the page when there is no cloud). `streamText({ model: "openai/gpt-5" })`

@@ -21,6 +21,8 @@ export default defineConfig({
         index: here("./src/index.ts"),
         "ai-sdk": here("./src/ai-sdk.ts"),
         pack: here("./src/pack.ts"),
+        // The appos-pack bin (Node).
+        "appos-pack": here("./src/pack-cli.ts"),
         // The Vite plugin (Node), which packs a `vite build`'s output with pack().
         vite: here("./src/vite.ts"),
         // The Next.js adapter (Node) and the files it bundles into apps (browser).
@@ -32,7 +34,7 @@ export default defineConfig({
       formats: ["es"],
     },
     rolldownOptions: {
-      external: [/^node:/, /^vite(\/|$)/, /^@ai-sdk\//, "wbn", "esbuild"],
+      external: [/^node:/, /^vite(\/|$)/, /^@ai-sdk\//, "wbn", "esbuild-wasm"],
       output: { chunkFileNames: "chunks/[name].js" },
     },
   },

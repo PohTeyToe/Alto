@@ -48,7 +48,9 @@
       "apposModel"
     ],
     "./next": [
+      "AppOSNextOptions",
       "default",
+      "withAppOS",
       "writeApp"
     ],
     "./pack": [

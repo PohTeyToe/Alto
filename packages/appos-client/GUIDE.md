@@ -25,9 +25,17 @@ const { out, hash } = await pack({ dir: "examples/assistant/dist", out: "public/
 // "[hash]" in `out` becomes the first 12 hex digits of the SHA-256: assistant.[hash].wbn
 ```
 
-or from a shell: `appos pack examples/assistant --out public/apps/assistant.wbn`
-(it runs the folder's `build` script first, like `appos sign`; `--no-build`
-skips it). A content-hashed name gives the app a new identity, and new
+or from a shell, with the package's `appos-pack` bin (a hand-written page, or
+another bundler's output; `--out` defaults to `dist/app.wbn`, and must be
+outside the folder it packs):
+
+```sh
+appos-pack site --out dist/app.wbn
+# appos: packed site into dist/app.wbn (3 files, 2 KB)
+```
+
+In the appOS repo, `appos pack examples/assistant --out public/apps/assistant.wbn`
+does the same after running the folder's `build` script (`--no-build` skips it). A content-hashed name gives the app a new identity, and new
 storage, on every change; use a stable name if the app keeps data.
 
 A Vite app can pack itself instead: `appos()` from `@assistant-ui/appos/vite`
@@ -53,21 +61,19 @@ export default defineConfig({ plugins: [react(), appos({ out: "../../public/apps
 ```
 
 A Next.js app (16.2+) packs itself with the adapter in `@assistant-ui/appos/next`:
-`next build` writes the app as an appOS app in `.next/appos/` and packs it into
-`dist/app.wbn` in the app's folder, or the path `APPOS_OUT` names (relative to that
-folder, `[hash]` as above). The adapter bundles with esbuild, an optional
-peer: add `esbuild` to the app's devDependencies (with pnpm,
-`allowBuilds: { esbuild: false }` skips its install script, which it doesn't
-need). Details: docs/nextjs.md in the appOS repo.
+wrap next.config in `withAppOS`, and `next build` writes the app as an appOS app in
+`.next/appos/` and packs it into `dist/app.wbn` in the app's folder, or the path
+`out` names (relative to that folder, `[hash]` as above). `manifest: false` works as
+in `appos()`: the build then fails when no page links a manifest. `next dev` is
+untouched. Nothing else to install: the adapter bundles route handlers with
+`esbuild-wasm`, a dependency with no install script. Details: docs/nextjs.md in the
+appOS repo.
 
 ```ts
 // next.config.ts
-const config = { adapterPath: import.meta.resolve("@assistant-ui/appos/next") };
-export default config;
-```
+import { withAppOS } from "@assistant-ui/appos/next";
 
-```sh
-APPOS_OUT=../public/apps/nextjs.wbn next build
+export default withAppOS({ reactStrictMode: true }, { out: "../public/apps/nextjs.wbn" });
 ```
 
 ## Install

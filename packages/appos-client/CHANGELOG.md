@@ -1,5 +1,29 @@
 # @assistant-ui/appos
 
+## 0.0.7
+
+### `withAppOS` puts the Next.js adapter in next.config, and it needs no esbuild install (AUI-843)
+
+`import { withAppOS } from "@assistant-ui/appos/next"` and `export default withAppOS(nextConfig, { out, manifest })`:
+it sets `adapterPath`, so `next build` packs the app into `out` (relative to the app's folder, default `dist/app.wbn`),
+and `manifest: false` works as in `appos()` (the build fails when no page links a manifest). `next dev` is untouched,
+and a `NEXT_ADAPTER_PATH` in the environment still wins. `APPOS_OUT` is no longer how an app names its bundle: use
+`out`. The adapter now bundles with `esbuild-wasm`, a dependency with no install script, in place of the optional
+`esbuild` peer: a Next.js app drops `esbuild` from its devDependencies (and pnpm's `allowBuilds` entry for it).
+
+### `appos.connections`: accounts at other services, GitHub the first (AUI-800)
+
+`appos.connections` lists, adds, removes and fetches through a person's connections (`list()`, `add({ url, label })`,
+`remove(id)`, `fetch(id, url, init)`), declared in the manifest's `appos.connections`; the app never sees a token or a
+key. New types `Connection` and `ConnectionInit`. `appos.github` stays, now a connection; its `fetch` takes a
+`ConnectionInit` (`GithubInit` is gone).
+
+### `appos-pack <dir> [--out <file>]`, a bin (AUI-843)
+
+The package now has a command for `pack()`, for an app built without Vite or Next.js: `appos-pack site --out
+dist/app.wbn` packs the folder (`--out` defaults to `dist/app.wbn` and must be outside it; `[hash]` works as in
+`pack()`) and prints what it packed, as `appos()` does. `--help` says the rest.
+
 ## 0.0.6
 
 ### Breaking: `@assistant-ui/appos` is the app side; the host side moves to `@assistant-ui/appos-host` (AUI-843)
