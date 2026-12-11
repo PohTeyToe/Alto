@@ -1,17 +1,9 @@
-import { useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import "./app.css";
-
-// The host's scheme is this page's prefers-color-scheme, so app.css styles the first paint right with the media query,
-// and the app's code reads the same query, which fires "change" when the host switches.
-const dark = matchMedia("(prefers-color-scheme: dark)");
-const subscribe = (onChange: () => void) => {
-  dark.addEventListener("change", onChange);
-  return () => dark.removeEventListener("change", onChange);
-};
+import { useMatchMedia } from "./use-match-media.ts";
 
 function App() {
-  const isDark = useSyncExternalStore(subscribe, () => dark.matches);
+  const isDark = useMatchMedia("(prefers-color-scheme: dark)");
   return (
     <main>
       <h1>{isDark ? "🌙 Dark" : "☀️ Light"}</h1>
