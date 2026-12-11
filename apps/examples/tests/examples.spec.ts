@@ -140,7 +140,7 @@ const inTree = (page: Page, path: string) => tree(page).locator(`[role=treeitem]
 
 // An app alone has the tabs App and Source; a host and an app have App, Host Source and App Source, one per package,
 // with no other header. A file's URL opens the tab of its package.
-const APP_ALONE = ["hello", "nextjs"];
+const APP_ALONE = ["hello", "nextjs", "pack"];
 
 test("every example's Source tabs are its codebases: Source alone, or Host Source and App Source", async ({ page }) => {
   await page.goto("/#/hello");
@@ -166,7 +166,7 @@ test("every example's Source tabs are its codebases: Source alone, or Host Sourc
       await expect(page.locator(".file-head .path")).toHaveText(/^app\//);
     }
     await expect(inTree(page, "package.json")).toBeVisible();
-    await expect(inTree(page, "index.html").or(inTree(page, "next.config.ts"))).toBeVisible();
+    await expect(inTree(page, "index.html").or(inTree(page, "next.config.ts")).or(inTree(page, "site/index.html"))).toBeVisible();
     await expect(tree(page).getByRole("treeitem", { name: "node_modules" })).toHaveCount(0);
     await expect(inTree(page, "src/host.tsx")).toHaveCount(0);
   }
@@ -252,6 +252,12 @@ test("frame shows the app's name, and its own words for an error", async ({ page
   await expect(app(page).getByRole("heading")).toHaveText("Sunrise");
   await page.getByRole("radio", { name: "A page, not a bundle" }).check();
   await expect(page.locator(".app-body .toolbar .error")).toHaveText("That file isn't an app.");
+});
+
+test("pack runs a hand-written page that pack() packed as it is", async ({ page }) => {
+  await page.goto("/#/pack");
+  await expect(app(page).getByRole("heading")).toHaveText("Packed as written");
+  await expect(app(page).getByText(/^It runs on its own origin, .+\.apps\.auiusercontent\.com\.$/)).toBeVisible();
 });
 
 test("nextjs runs its prerendered page and its route handler", async ({ page }) => {

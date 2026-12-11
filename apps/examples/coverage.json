@@ -27,7 +27,9 @@
       "aiResponse",
       "readErrorReports"
     ],
-    "./pack": [],
+    "./pack": [
+      "pack"
+    ],
     "./next": [
       "default"
     ],

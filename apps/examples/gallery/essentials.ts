@@ -63,6 +63,11 @@ export const ESSENTIALS: Record<string, Record<string, readonly Essential[]>> = 
     "app/package.json": ['"build": "APPOS_OUT=', '"@assistant-ui/appos"', '"esbuild"'],
     "app/src/app/api/hello/route.ts": ["*"],
   },
+  "01-packing/03-pack": {
+    "app/pack.ts": ["*"],
+    "app/package.json": ['"build": "node pack.ts"', '"@assistant-ui/appos"'],
+    "app/site/index.html": ['<link rel="manifest"'],
+  },
 };
 
 /** The 1-based numbers of the lines `essentials` names in `text`; throws when one names no line, or two. */

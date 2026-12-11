@@ -32,7 +32,7 @@ it shows the "unavailable" error a keyless site gives.
 An example is one of two kinds, told by which folders it has:
 
 - **An app alone** (`app/` only): the appOS app is the whole lesson. The gallery is its host, with
-  `<AppOSApp src="/apps/<slug>.wbn" />`. Hello and A Next.js app are this kind.
+  `<AppOSApp src="/apps/<slug>.wbn" />`. The Packing examples are this kind.
 - **A host and an app** (`host/` and `app/`): the lesson is in the page that embeds the app (services, permissions,
   its own frame…), so the example has that page too. Every other example is this kind.
 
