@@ -21,7 +21,6 @@ async function ask(page: Page, prompt = "hi") {
 
 test("hello, an app alone, runs in the sandbox in the gallery's own host", async ({ page }) => {
   await page.goto("/#/hello");
-  await expect(page.locator(".app-pane .pane-head")).toContainText("embedded by this gallery");
   await expect(app(page).getByRole("heading")).toHaveText("Hello from an appOS app");
   await expect(app(page).getByText(/apps\.auiusercontent\.com/)).toBeVisible();
   await app(page).getByRole("button", { name: "Clicked 0 times" }).click();

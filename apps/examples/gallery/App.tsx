@@ -82,12 +82,6 @@ export function App() {
         </div>
         {/* The app stays mounted under the Source tab, so it keeps its state while you read its code. */}
         <section className="pane app-pane" id="panel-app" role="tabpanel" aria-labelledby="tab-app" hidden={tab !== "app"}>
-          <div className="pane-head">
-            <span>App</span>
-            <span className="muted">
-              {example.host ? "in its host page, embedded with @assistant-ui/appos" : "alone, embedded by this gallery with <AppOSApp>"}
-            </span>
-          </div>
           <div className="app-body">
             <HostBoundary>
               <Host example={example} />

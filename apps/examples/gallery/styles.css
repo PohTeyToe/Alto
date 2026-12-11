@@ -172,10 +172,6 @@ code {
   background: var(--surface);
   font-weight: 600;
 }
-.pane-head .muted {
-  font-weight: 400;
-  font-size: 12px;
-}
 /* A host fills the pane: its controls stack above the app, which takes the rest (style={{ flex: 1 }}). */
 .app-body,
 .mount {
