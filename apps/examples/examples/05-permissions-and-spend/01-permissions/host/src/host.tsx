@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { type PermissionRequest } from "@assistant-ui/appos";
 import { AppOSApp } from "@assistant-ui/appos/react";
-import { echoModel } from "./echo-model.ts";
+import { echoModel } from "./echo-model";
 
 // "prompt" asks the visitor the first time the app uses AI. onPermissionRequest asks in your own UI; without it,
 // <AppOSApp> shows a small built-in dialog over the frame. The answer holds until the page reloads.

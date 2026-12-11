@@ -1,5 +1,5 @@
 import { AppOSApp } from "@assistant-ui/appos/react";
-import { echoModel } from "./echo-model.ts";
+import { echoModel } from "./echo-model";
 
 // services answers the app's capability calls; permissions answers "may it?" without asking the visitor.
 export default function Host() {

@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { useMatchMedia } from "./use-match-media.ts";
+import { useMatchMedia } from "./use-match-media";
 
 function App() {
   const isDark = useMatchMedia("(prefers-color-scheme: dark)");
