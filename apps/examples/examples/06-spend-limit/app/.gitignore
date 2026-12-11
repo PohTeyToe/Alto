@@ -1,4 +1,3 @@
 node_modules/
-# What `npm run build` writes: the app's build and its bundle.
+# What `npm run build` writes: the app's bundle, dist/app.wbn.
 dist/
-app.wbn

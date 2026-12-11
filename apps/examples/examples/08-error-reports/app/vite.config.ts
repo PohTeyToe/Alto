@@ -2,7 +2,9 @@ import { appos } from "@assistant-ui/appos/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-// `vite build` writes the app to dist/, and appos() packs it into app.wbn, the bundle a host page loads.
+// `vite build` writes the app to node_modules/.appos/site/, only the input to its bundle, and appos() packs that into
+// dist/app.wbn, the bundle a host page loads: dist/ holds the bundle alone.
 export default defineConfig({
-  plugins: [react(), appos()],
+  build: { outDir: "node_modules/.appos/site" },
+  plugins: [react(), appos({ out: "dist/app.wbn" })],
 });

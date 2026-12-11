@@ -45,14 +45,15 @@ examples/
     README.md        title (the first "# " line) and what the example shows, rendered above it
     app/             the appOS app, a package of its own
       package.json   its dependencies, at published versions, and its scripts: dev, build, typecheck
-      vite.config.ts appos() packs what vite build writes into app.wbn (a Next.js app instead has a
-                     next.config.ts that sets appOS's adapter, which packs app.wbn on next build)
+      vite.config.ts appos() packs what vite build writes into dist/app.wbn, so dist/ holds the bundle
+                     alone (a Next.js app instead has a next.config.ts that sets appOS's adapter, which
+                     packs dist/app.wbn on next build)
       index.html, main.tsx, app.css, public/manifest.webmanifest, tsconfig.json, .gitignore
   03-ai/             a host and an app
     README.md
     app/             the appOS app, as above
     host/            the page that embeds it, a package of its own
-      package.json   its scripts: dev, build, build:app (builds ../app and copies its app.wbn into
+      package.json   its scripts: dev, build, build:app (builds ../app and copies its dist/app.wbn into
                      public/apps/<slug>.wbn), preview, typecheck
       index.html     the host page, which src/main.tsx renders
       vite.config.ts the page's build; with api/, it also serves the backend under vite
@@ -72,8 +73,8 @@ nothing to keep in step.
 
 The repo is a pnpm workspace: the gallery at the root, and each example's app and host packages of their own. The
 number in a folder's name orders the gallery; the rest is the example's slug, in its URL (`#/hello`) and its bundle's
-(`/apps/hello.wbn`). `pnpm apps` runs each app's own `build` and copies its `app.wbn` into the gallery's `public/apps/`
-as `<slug>.wbn`. The gallery serves every example's backend on one origin, so a route name (`/api/ai`) belongs to one
+(`/apps/hello.wbn`). `pnpm apps` runs each app's own `build` and copies its `dist/app.wbn` into the gallery's
+`public/apps/` as `<slug>.wbn`. The gallery serves every example's backend on one origin, so a route name (`/api/ai`) belongs to one
 example only; `pnpm test` checks.
 
 An example opens on its App tab, the running app, in its own host page or, for an app alone, the gallery's. Beside it
@@ -98,7 +99,7 @@ pnpm dev          # builds the app in ../app, copies its bundle into public/apps
 pnpm build        # typechecks, builds the app, then the page into dist/
 ```
 
-An app alone: `pnpm build` in `app/` writes its bundle, `app.wbn`, for any site to serve and embed with
+An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any site to serve and embed with
 `<AppOSApp src>`; `pnpm dev` serves it as a plain site, outside appOS.
 
 Two things to know for a plain copy today:

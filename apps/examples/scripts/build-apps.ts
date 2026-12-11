@@ -1,4 +1,4 @@
-// Builds every example's app with the app's own `build` script, which packs it into app/app.wbn, and copies that bundle
+// Builds every example's app with the app's own `build` script, which packs it into app/dist/app.wbn, and copies that bundle
 // to the gallery's public/apps/<slug>.wbn, where the example's host page (or, for an app alone, the gallery's) loads it.
 // `node scripts/build-apps.ts <slug>` builds one.
 //
@@ -20,7 +20,7 @@ for (const { folder, slug } of exampleFolders(readdirSync(resolve(root, "example
   console.log(`${slug}:`);
   try {
     execFileSync("pnpm", ["run", "--silent", "build"], { cwd: dir, stdio: ["ignore", "ignore", "inherit"] });
-    cpSync(resolve(dir, "app.wbn"), resolve(out, `${slug}.wbn`));
+    cpSync(resolve(dir, "dist/app.wbn"), resolve(out, `${slug}.wbn`));
   } catch (error) {
     failed = true;
     console.error(`${slug}: ${error instanceof Error ? error.message : String(error)}`);

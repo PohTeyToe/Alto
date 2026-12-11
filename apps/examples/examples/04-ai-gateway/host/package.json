@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "npm run build:app && vite",
     "build": "npm run typecheck && npm run build:app && vite build",
-    "build:app": "npm --prefix ../app run build && mkdir -p public/apps && cp ../app/app.wbn public/apps/ai-gateway.wbn",
+    "build:app": "npm --prefix ../app run build && mkdir -p public/apps && cp ../app/dist/app.wbn public/apps/ai-gateway.wbn",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit"
   },
