@@ -8,7 +8,8 @@ appOS stays as it is, without backends.
 
 The code lives in `cloud/` (the worker), `packages/appos-client` (the SDK
 apps import), `packages/appos-statewire` (the recommended sync layer) and
-`examples/draw` (the demo). The Docs app's "Cloud backends" page
+`examples/draw` (the demo). The shell's side is `src/lib/backend.ts`: it relays
+an app's handle to `/api/cloud/app/*` with the app's token. The Docs app's "Cloud backends" page
 (`apps/docs/content/01-spec/04-cloud.md`) is the short version for app authors.
 
 ## How a request flows
@@ -1258,6 +1259,38 @@ A store (v1: one per account, its owner's) holds apps; each app is one identity 
   tests/cloud/mint.spec.ts (deploy, promote, rollback, the store's owner, the CLI), tests/cloud/mint-ui.spec.ts (the
   page, a deploy's link opening in appOS, Mint from the App Store).
 
+## Testing locally
+
+`pnpm test:cloud` runs the dashboard, sandbox and cloud under wrangler dev,
+with mock accounts. It starts its own stack: the dashboard on :10071, the sandbox
+and cloud on :10072 and mock accounts on :10125 (`tests/cloud/ports.ts`).
+When those ports are busy, for example because another worktree is running
+the suite, the run takes the next free base (10171, 10271, …) and prints it.
+Each base gets its own wrangler dev registry and test configs under
+`.wrangler/test-<base>/`, so parallel runs never reach each other's workers.
+A run that starts its stack starts it on fresh storage there.
+`APPOS_TEST_PORT_BASE` pins the base, and only then does the run reuse
+servers already listening on those ports (and their storage):
+
+```sh
+APPOS_TEST_PORT_BASE=10471 pnpm test:cloud   # :10471, :10472 and :10525
+pnpm test:cloud tests/cloud/harvest-api.spec.ts --project=api   # one file
+pnpm cloud:mcp harvest list '{"status":"new"}'   # call an app's MCP tool by hand
+```
+
+Name a project with `=`: Playwright 1.64 reads every word after `--project `
+as another project name. `pnpm cloud:mcp <app> <tool> [<json>] …` builds
+`apps/<app>`, opens a file of it as a new person, signs an MCP client in to
+its `/mcp` through appOS's OAuth and calls each tool in turn, printing the
+answers (`tests/cloud/try-mcp.spec.ts`).
+
+## The example app
+
+The example is `examples/draw` (signed:
+`examples/draw.swbn`, `pnpm draw:sign`; its feed on the demo:
+`public/apps/draw/`, from `pnpm appos publish examples/draw --key
+~/.config/appos/keys/simonfarshid-draw.pem --out public/apps/draw`).
+
 ## Out of scope in v0
 
 - **Local mode** (the backend running in the browser for offline or
@@ -1280,7 +1313,7 @@ pnpm test:cloud          # the cloud suites, local
 
 - `pnpm test:cloud` runs side by side from several worktrees: each run
   takes free ports and its own wrangler dev registry, and
-  `APPOS_TEST_PORT_BASE` pins the ports (README, "Cloud backends").
+  `APPOS_TEST_PORT_BASE` pins the ports ("Testing locally" below).
 - CI deploys the cloud, then the sandbox, then the dashboard.
 - The CI token (Workers Scripts Edit, Workers Routes Edit) covers the cloud
   worker, its Durable Objects, the Worker Loader binding and secrets. No new
