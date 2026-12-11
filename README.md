@@ -732,9 +732,7 @@ Every push to `main` deploys production right away
 at a time, never cancelled halfway; a newer push replaces an older one still
 waiting, and a run whose commit is no longer the head of `main` skips.
 `pnpm cloud:deploy`, `pnpm sandbox:deploy`, then `pnpm deploy:dashboard`
-(which typechecks), then a check that
-https://appos.assistant-ui.workers.dev and
-`https://ci-smoke.apps.auiusercontent.com/__appos/boot.html` return 200.
+(which typechecks).
 
 Tests do not run on push. Run them on demand with `gh workflow run test.yml`
 (`.github/workflows/test.yml`): `pnpm typecheck`, `pnpm test`, `pnpm test:e2e`
