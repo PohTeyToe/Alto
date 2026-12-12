@@ -10,4 +10,14 @@ pnpm sandbox    # the app sandbox on :10032, <key>.localhost:10032 per app
 
 Make an app with `pnpm app:new <name>`, run it with `pnpm app dev <name>`, ship it with `pnpm app publish <name>`.
 
+```
+apps/       the App Store's apps (and the Desktop prototype)
+packages/   the libraries: @assistant-ui/appos, @assistant-ui/appos-host, the appos CLI, the host kit, appos-ui
+workers/    the Cloudflare Workers: dashboard (appos, the page and its API), cloud (appos-cloud),
+            sandbox (appos-sandbox, the apps' origins) and app-os (a redirect to appos)
+examples/   example apps: todo, next-hello
+docs/       how appOS works
+scripts/    the repo's tooling: the appos signing CLI, app tooling, deploys
+```
+
 Everything else is in [docs/](docs/README.md).

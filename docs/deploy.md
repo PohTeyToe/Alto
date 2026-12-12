@@ -110,10 +110,10 @@ The dashboard is one production build, pointed at the deployed sandbox. It
 deploys to the Cloudflare Worker `appos`, at
 https://appos.assistant-ui.workers.dev: appOS's page and everything programs
 fetch. The Worker `app-os`, where the page lived Dec 2-11, redirects every
-request to the same path on appos (`redirect/app-os/`, 301, or 308 for
+request to the same path on appos (`workers/app-os/`, 301, or 308 for
 anything but GET and HEAD). It is not part of Deploy and never needs
 redeploying; deploy it by hand only if its own files change:
-`pnpm exec wrangler deploy -c redirect/app-os/wrangler.jsonc`.
+`pnpm exec wrangler deploy -c workers/app-os/wrangler.jsonc`.
 
 ```sh
 export CLOUDFLARE_ACCOUNT_ID=5c52327048f352f85fb041947c406ab4

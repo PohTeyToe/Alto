@@ -14,7 +14,7 @@
   },
   "include": [
     "workers",
-    "host",
+    "packages/host-kit",
     "packages/*/src",
     "examples/*/src",
     "examples/*/backend",

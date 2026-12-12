@@ -12,12 +12,12 @@
 // It also carries the shell's side (the host client with its PKCE and
 // DPoP, and the LiveWorker router) and test helpers (signing bundles), so a host
 // can test against the real client.
-export { didKeyFor, labelForId, parseDid } from "../workers/dashboard/src/lib/swbn/identity";
-import { DeployError, verifyDeploy as verifyCloudDeploy } from "../workers/cloud/deploy";
-export { DeployError, MAX_BUNDLE_BYTES, releaseLess, releaseOf, type Deployed } from "../workers/cloud/deploy";
-export { RESERVED_METHODS, RUNTIME_VERSION, backendModules } from "../workers/cloud/runtime";
-export { CLOUD, ROLES, liveWorkerId, hostLiveWorkerId, isRole, parseLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef, type Claims, type Role } from "../workers/dashboard/src/lib/live-workers/model";
-export { createLiveWorker, registerLiveWorkerHost, routeLiveWorker, setDefaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type CloudSide } from "../workers/dashboard/src/lib/live-workers/hosts";
+export { didKeyFor, labelForId, parseDid } from "../../workers/dashboard/src/lib/swbn/identity";
+import { DeployError, verifyDeploy as verifyCloudDeploy } from "../../workers/cloud/deploy";
+export { DeployError, MAX_BUNDLE_BYTES, releaseLess, releaseOf, type Deployed } from "../../workers/cloud/deploy";
+export { RESERVED_METHODS, RUNTIME_VERSION, backendModules } from "../../workers/cloud/runtime";
+export { CLOUD, ROLES, liveWorkerId, hostLiveWorkerId, isRole, parseLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef, type Claims, type Role } from "../../workers/dashboard/src/lib/live-workers/model";
+export { createLiveWorker, registerLiveWorkerHost, routeLiveWorker, setDefaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type CloudSide } from "../../workers/dashboard/src/lib/live-workers/hosts";
 export {
   APP_HEADER,
   DISCOVERY_PATH,
@@ -35,9 +35,9 @@ export {
   parseHostInput,
   redeemCode,
   revokeHostToken,
-} from "../workers/dashboard/src/lib/live-workers/host-client";
-export { innerBundle, signBundle, webCryptoSigner, type Signer } from "../workers/dashboard/src/lib/swbn/integrity";
-import { parseSignedBundle } from "../workers/dashboard/src/lib/swbn/integrity";
+} from "../../workers/dashboard/src/lib/live-workers/host-client";
+export { innerBundle, signBundle, webCryptoSigner, type Signer } from "../../workers/dashboard/src/lib/swbn/integrity";
+import { parseSignedBundle } from "../../workers/dashboard/src/lib/swbn/integrity";
 
 /**
  * The DID a signed bundle says it is (its webBundleId), not yet verified: what a host looks up the app's newest kept build
@@ -45,14 +45,14 @@ import { parseSignedBundle } from "../workers/dashboard/src/lib/swbn/integrity";
  * Throws for bytes that aren't a signed bundle.
  */
 export const signedBundleId = (bytes: Uint8Array): string => parseSignedBundle(bytes).webBundleId;
-export { sha512Hex } from "../workers/dashboard/src/lib/swbn/verify";
-export { packFiles } from "../workers/dashboard/src/lib/pack";
+export { sha512Hex } from "../../workers/dashboard/src/lib/swbn/verify";
+export { packFiles } from "../../workers/dashboard/src/lib/pack";
 
 // What every appOS host gives a LiveWorker, from one source (docs/host-contract.md): schedules delivered at
 // least once over the runtime's one wake primitive, the auth adapter (accounts, or a host's single account),
 // app tokens (a CLI's token trade), and the routing checks a CLI's requests pass.
-export { SCHEDULE_LIMITS, Schedules, type Deliver, type ScheduleExec, type ScheduleOptions, type ScheduleRuntime } from "../workers/cloud/schedules";
-export { AGENT_NAME, AGENT_SCOPES, agentScopes, accountsAuth, singleUserAuth, type AgentScope, type AuthAdapter, type AuthStore, type Login, type Person, type SingleUserAuth, type SingleUserOptions } from "../workers/cloud/auth";
+export { SCHEDULE_LIMITS, Schedules, type Deliver, type ScheduleExec, type ScheduleOptions, type ScheduleRuntime } from "../../workers/cloud/schedules";
+export { AGENT_NAME, AGENT_SCOPES, agentScopes, accountsAuth, singleUserAuth, type AgentScope, type AuthAdapter, type AuthStore, type Login, type Person, type SingleUserAuth, type SingleUserOptions } from "../../workers/cloud/auth";
 export {
   TOKEN_LIFETIME_S,
   TokenError,
@@ -66,10 +66,10 @@ export {
   type AppTokenClaims,
   type SigningKey,
   type VerifyingKey,
-} from "../workers/cloud/token";
-export { OriginError, bearerOf, checkShell, cliUrlApp } from "../workers/cloud/routing";
-export { RELAY_LIMITS, relayClient, type RelayDelivery } from "../workers/cloud/relay-client";
-export { BLOB_KEY, BLOB_LIMITS, BlobError, Blobs, memoryBlobObjects, type BlobExec, type BlobInfo, type BlobObjects, type BlobRoom } from "../workers/cloud/blobs";
+} from "../../workers/cloud/token";
+export { OriginError, bearerOf, checkShell, cliUrlApp } from "../../workers/cloud/routing";
+export { RELAY_LIMITS, relayClient, type RelayDelivery } from "../../workers/cloud/relay-client";
+export { BLOB_KEY, BLOB_LIMITS, BlobError, Blobs, memoryBlobObjects, type BlobExec, type BlobInfo, type BlobObjects, type BlobRoom } from "../../workers/cloud/blobs";
 export { fileBlobObjects } from "./file-blobs";
 
 /** Bumped when the kit's API or wire changes; a host may check it. */
@@ -92,7 +92,7 @@ export const verifyDeploy: typeof verifyCloudDeploy = async (...args) => {
   return result;
 };
 
-// host/appos-host-kit.d.ts is the kit's types as the one file a host vendors beside the built module. TypeScript 7
+// packages/host-kit/appos-host-kit.d.ts is the kit's types as the one file a host vendors beside the built module. TypeScript 7
 // can't emit one file, so it's kept by hand, and `pnpm typecheck` holds it to this module: it declares exactly the
 // values exported here, and the records a host reads field by field match theirs, field for field and type for type
 // (AUI-518: nomOS read record.mcp, which the types left out; appOS#211: HostSignIn.alwaysOn). A mismatch fails below.
@@ -104,7 +104,7 @@ type Kit = typeof import("./kit");
 type Declared = typeof import("./appos-host-kit");
 type _KitTypesMatch = [
   Holds<Same<keyof Declared, keyof Kit>>,
-  Holds<AllSame<import("./appos-host-kit").Deployed, import("../workers/cloud/deploy").Deployed>>,
-  Holds<AllSame<Awaited<ReturnType<Declared["verifyDeploy"]>>, import("../workers/cloud/deploy").DeployResult>>,
-  Holds<AllSame<import("./appos-host-kit").HostSignIn, import("../workers/dashboard/src/lib/live-workers/host-client").HostSignIn>>,
+  Holds<AllSame<import("./appos-host-kit").Deployed, import("../../workers/cloud/deploy").Deployed>>,
+  Holds<AllSame<Awaited<ReturnType<Declared["verifyDeploy"]>>, import("../../workers/cloud/deploy").DeployResult>>,
+  Holds<AllSame<import("./appos-host-kit").HostSignIn, import("../../workers/dashboard/src/lib/live-workers/host-client").HostSignIn>>,
 ];

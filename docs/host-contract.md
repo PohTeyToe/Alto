@@ -16,7 +16,7 @@ Two hosts exist:
 | Public origin | `appos.assistant-ui.workers.dev` | the host's own URL |
 
 Everything below the table is the same. The shared parts are one implementation each, in this repository,
-and a host other than the cloud takes them from the host kit (`pnpm host:kit`, `host/kit.ts`):
+and a host other than the cloud takes them from the host kit (`pnpm host:kit`, `packages/host-kit/kit.ts`):
 
 - the platform module that wraps an app's class and gives it `env.appos` (`workers/cloud/runtime.ts`);
 - bundle verification (`workers/cloud/deploy.ts`), whose record carries what a host reads of the manifest (`appos.mcp`,

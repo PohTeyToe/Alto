@@ -1,12 +1,12 @@
-// pnpm host:kit: host/kit.ts as one ES module for Node, every dependency
-// inlined (dist-host/appos-host-kit.js); scripts/host-kit.mjs puts its types
-// (host/appos-host-kit.d.ts) beside it.
+// pnpm host:kit: packages/host-kit/kit.ts as one ES module for Node, every dependency
+// inlined (dist-host/appos-host-kit.js); packages/host-kit/build.mjs puts its types
+// (packages/host-kit/appos-host-kit.d.ts) beside it.
 import { defineConfig } from "vite";
 
 export default defineConfig({
   publicDir: false,
   build: {
-    ssr: "host/kit.ts",
+    ssr: "packages/host-kit/kit.ts",
     outDir: "dist-host",
     emptyOutDir: true,
     target: "node22",

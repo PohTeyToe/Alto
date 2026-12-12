@@ -20,7 +20,7 @@
     "dashboard:upload": "node scripts/deploy-dashboard.mjs upload",
     "dashboard:promote": "node scripts/deploy-dashboard.mjs promote",
     "bundle": "node scripts/bundle.ts",
-    "host:kit": "node scripts/host-kit.mjs",
+    "host:kit": "node packages/host-kit/build.mjs",
     "host:build": "vite build -c packages/appos-host/vite.config.ts && tsc -p packages/appos-host/tsconfig.build.json && node scripts/prune-types.mjs packages/appos-host",
     "client:build": "vite build -c packages/appos-client/vite.config.ts && tsc -p packages/appos-client/tsconfig.build.json && node scripts/prune-types.mjs packages/appos-client",
     "typecheck": "tsc --noEmit && tsc -p apps/harvest/cli && tsc -p apps/bakeoff/runner && tsc -p apps/tracelake/cli && tsc -p apps/mint/cli",
