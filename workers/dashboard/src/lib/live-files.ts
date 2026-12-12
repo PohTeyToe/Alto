@@ -9,6 +9,7 @@
 // app's first live file (`primary`) owns what the origin held before live files.
 import { listApps, removeApp, type AppSummary, type InstalledApp } from "./apps";
 import { LIVE_FILES, META, REMOVED_PREFIX, req, store } from "./db";
+import { tabMemo } from "./tab-memo";
 
 export interface LiveFile {
   id: string;
@@ -42,67 +43,22 @@ export interface LiveFile {
 }
 
 const HIDDEN = "home-hidden";
-const CHANGED = "appos:live-files-changed";
+const liveFilesMemo = tabMemo("live-files", async () => (await req((await store("readonly", LIVE_FILES)).getAll())) as LiveFile[]);
 
-let cachedLiveFiles: Promise<LiveFile[]> | undefined;
-let liveFilesGeneration = 0;
+const invalidateLiveFilesCache = liveFilesMemo.invalidate;
 
-function dropLiveFilesCache() {
-  liveFilesGeneration++;
-  cachedLiveFiles = undefined;
-}
+/** After live files or Home change: every shell tab's list reads afresh and onLiveFilesChanged runs. */
+export const notifyLiveFilesChanged = liveFilesMemo.notify;
 
-// A write clears this tab's memo directly and other tabs' over a BroadcastChannel (people run the shell in several
-// tabs); a notifying write also fires their CHANGED.
-const channel = typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel("appos-live-files");
-channel?.addEventListener("message", (e: MessageEvent<{ notify: boolean }>) => {
-  dropLiveFilesCache();
-  if (e.data.notify && typeof window !== "undefined") window.dispatchEvent(new Event(CHANGED));
-});
+/** Calls `fn` whenever live files or Home change, in any shell tab. */
+export const onLiveFilesChanged = liveFilesMemo.onChange;
 
-function invalidateLiveFilesCache() {
-  dropLiveFilesCache();
-  channel?.postMessage({ notify: false });
-}
-
-export function notifyLiveFilesChanged() {
-  dropLiveFilesCache();
-  channel?.postMessage({ notify: true });
-  if (typeof window !== "undefined") window.dispatchEvent(new Event(CHANGED));
-}
-
-/** Calls `fn` whenever live files or Home change. */
-export function onLiveFilesChanged(fn: () => void): () => void {
-  window.addEventListener(CHANGED, fn);
-  return () => window.removeEventListener(CHANGED, fn);
-}
-
-async function allLiveFiles(): Promise<LiveFile[]> {
-  return (await req((await store("readonly", LIVE_FILES)).getAll())) as LiveFile[];
-}
+/** All live files on this device, memoized in memory until a live-file record changes in any tab. */
+export const listLiveFiles = liveFilesMemo.get;
 
 async function putLiveFile(g: LiveFile) {
   await req((await store("readwrite", LIVE_FILES)).put(g));
   invalidateLiveFilesCache();
-}
-
-/** All live files on this device, memoized in memory until a live-file record changes. */
-export async function listLiveFiles(): Promise<LiveFile[]> {
-  if (!cachedLiveFiles) {
-    const gen = liveFilesGeneration;
-    const promise: Promise<LiveFile[]> = allLiveFiles().then(
-      (res) => {
-        if (liveFilesGeneration !== gen && cachedLiveFiles === promise) cachedLiveFiles = undefined;
-        return res;
-      },
-      (error) => {
-        if (cachedLiveFiles === promise) cachedLiveFiles = undefined;
-        throw error;
-      },
-    );
-    cachedLiveFiles = promise;
-  }
-  return (await cachedLiveFiles).slice();
 }
 
 export async function getLiveFile(id: string): Promise<LiveFile | undefined> {

@@ -9,6 +9,7 @@ import { verifyBundle, type VerifiedBundle } from "./swbn/verify";
 import type { UpdateEntry, UpdateMode } from "./swbn/updates";
 import { createLiveFile, liveFilesOf } from "./live-files";
 import { hostedBy } from "./remote";
+import { tabMemo } from "./tab-memo";
 import type { OriginMove } from "./origins";
 import { appBytes, installHosted, servedFrom, type StoredRanges } from "./hosted";
 
@@ -602,65 +603,24 @@ async function migrated(): Promise<InstalledApp[] | void> {
   return current;
 }
 
-const APPS_CHANGED = "appos:apps-changed";
-
-let cachedApps: Promise<AppSummary[]> | undefined;
-let appsGeneration = 0;
-
-function dropAppsCache() {
-  appsGeneration++;
-  cachedApps = undefined;
-}
-
-// A write clears this tab's memo directly and other tabs' over a BroadcastChannel (people run the shell in several
-// tabs); a notifying write also fires their APPS_CHANGED.
-const appsChannel = typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel("appos-apps");
-appsChannel?.addEventListener("message", (e: MessageEvent<{ notify: boolean }>) => {
-  dropAppsCache();
-  if (e.data.notify) window.dispatchEvent(new Event(APPS_CHANGED));
+const appsMemo = tabMemo("apps", async (): Promise<AppSummary[]> => {
+  const first = await migrated();
+  if (first) return sortApps(first.map(summarize), await getAppOrder());
+  const tx = (await db()).transaction([APPS, META], "readonly");
+  const [all, order] = await Promise.all([readApps(tx.objectStore(APPS)), req(tx.objectStore(META).get(ORDER_KEY))]);
+  return sortApps(all.map(summarize), Array.isArray(order) ? (order as string[]) : []);
 });
 
-function invalidateAppsCache() {
-  dropAppsCache();
-  appsChannel?.postMessage({ notify: false });
-}
+const invalidateAppsCache = appsMemo.invalidate;
 
-export function notifyAppsChanged() {
-  dropAppsCache();
-  appsChannel?.postMessage({ notify: true });
-  window.dispatchEvent(new Event(APPS_CHANGED));
-}
+/** After an app is installed or removed: every shell tab's list reads afresh and onAppsChanged runs. */
+export const notifyAppsChanged = appsMemo.notify;
 
-/** Calls `fn` whenever an app is installed or removed. */
-export function onAppsChanged(fn: () => void): () => void {
-  window.addEventListener(APPS_CHANGED, fn);
-  return () => window.removeEventListener(APPS_CHANGED, fn);
-}
+/** Calls `fn` whenever an app is installed or removed, in any shell tab. */
+export const onAppsChanged = appsMemo.onChange;
 
-/** Installed app summaries in home-screen order, memoized in memory until an app record changes. */
-export async function listApps(): Promise<AppSummary[]> {
-  if (!cachedApps) {
-    const gen = appsGeneration;
-    const promise: Promise<AppSummary[]> = (async () => {
-      const first = await migrated();
-      if (first) return sortApps(first.map(summarize), await getAppOrder());
-      const tx = (await db()).transaction([APPS, META], "readonly");
-      const [all, order] = await Promise.all([readApps(tx.objectStore(APPS)), req(tx.objectStore(META).get(ORDER_KEY))]);
-      return sortApps(all.map(summarize), Array.isArray(order) ? (order as string[]) : []);
-    })().then(
-      (res) => {
-        if (appsGeneration !== gen && cachedApps === promise) cachedApps = undefined;
-        return res;
-      },
-      (error) => {
-        if (cachedApps === promise) cachedApps = undefined;
-        throw error;
-      },
-    );
-    cachedApps = promise;
-  }
-  return (await cachedApps).slice();
-}
+/** Installed app summaries in home-screen order, memoized in memory until an app record changes in any tab. */
+export const listApps = appsMemo.get;
 
 /**
  * Orders apps by the saved home screen order. Apps missing from it, such as
