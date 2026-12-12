@@ -12,6 +12,7 @@
 // Some grants also go into the app's frame (frameAllowFor): the browser keys
 // those on appOS's origin, not the app's, so the frame gets them only once
 // the user allowed this app here.
+import { shownName } from "./shown-name";
 import { META, req, store } from "./db";
 import { setLimit } from "./ai-budget";
 import type { SpendLimit } from "./ai-spend";
@@ -168,7 +169,7 @@ export function requestPermission(
     }
     const scopes = cap === "github" || cap === "atproto" ? connectionsOf(app)?.[cap]?.scopes : undefined;
     const [answer, limit] = await new Promise<[Grant | undefined, SpendLimit | undefined]>((resolve) => {
-      queue.push({ id: ++seq, did, appName: app.name, icon: app.icon, appKey: app.key, cap, ...(scopes ? { scopes } : {}), answer: (g, l) => resolve([g, l]) });
+      queue.push({ id: ++seq, did, appName: shownName(app.name), icon: app.icon, appKey: app.key, cap, ...(scopes ? { scopes } : {}), answer: (g, l) => resolve([g, l]) });
       changed();
     });
     // AI's prompt also sets the app's daily spend limit (src/lib/ai-budget.ts), first, so the grant syncs with it.
@@ -239,14 +240,14 @@ export function currentSetupNotice(): SetupNotice | undefined {
 
 export function askToSetUpAi(app: { name: string; icon?: string; key: string }) {
   if (setup) return;
-  setup = { appName: app.name, icon: app.icon, appKey: app.key };
+  setup = { appName: shownName(app.name), icon: app.icon, appKey: app.key };
   changed();
 }
 
 /** "PR Summaries wants to use your GitHub. Connect GitHub in Settings." An app's call through a provider found none connected. */
 export function askToConnect(app: { name: string; icon?: string; key: string }, kind: ProviderCapability, signedOut = false) {
   if (setup) return;
-  setup = { appName: app.name, icon: app.icon, appKey: app.key, kind, ...(signedOut ? { signedOut } : {}) };
+  setup = { appName: shownName(app.name), icon: app.icon, appKey: app.key, kind, ...(signedOut ? { signedOut } : {}) };
   changed();
 }
 
@@ -273,7 +274,7 @@ export function currentLimitNotice(): LimitNotice | undefined {
 
 export function askToRaiseLimit(app: { bundleId: string; name: string; icon?: string; key: string }) {
   if (limitNotice) return;
-  limitNotice = { did: app.bundleId, appName: app.name, icon: app.icon, appKey: app.key };
+  limitNotice = { did: app.bundleId, appName: shownName(app.name), icon: app.icon, appKey: app.key };
   changed();
 }
 

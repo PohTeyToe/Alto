@@ -12,6 +12,7 @@
 // bundle installed (Play pressed again) only opens the app. One that isn't newer installs nothing: appOS tells the
 // person, and the asking app hears "declined" once they close that, as after a no, so it can't learn from the answer
 // or its timing whether an app is installed or on which release.
+import { shownName } from "./shown-name";
 import { installBundle, listApps, sha256Hex, verifySigned, type AppSummary, type InstalledApp } from "./apps";
 import { readBundleMeta } from "./bundle-meta";
 import { CloudError } from "./cloud";
@@ -100,7 +101,7 @@ export async function describeBundle(bytes: unknown): Promise<Omit<InstallPrompt
 export async function requestInstall(asker: Pick<InstalledApp, "name" | "icon" | "key">, bytes: unknown): Promise<AppSummary> {
   const what = await describeBundle(bytes);
   const install = await new Promise<boolean>((resolve) => {
-    queue.push({ id: ++seq, appName: asker.name, icon: asker.icon, appKey: asker.key, ...what, answer: resolve });
+    queue.push({ id: ++seq, appName: shownName(asker.name), icon: asker.icon, appKey: asker.key, ...what, name: shownName(what.name), ...(what.installed ? { installed: { ...what.installed, name: shownName(what.installed.name) } } : {}), answer: resolve });
     listeners.forEach((fn) => fn());
   });
   if (!install || what.installed?.kind === "current") throw new CloudError("declined", `${what.name} wasn't installed.`);

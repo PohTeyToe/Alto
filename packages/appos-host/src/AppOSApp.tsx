@@ -68,7 +68,14 @@ export function AppOSApp({ src, sandbox, salt, className, style, title, ...live 
     },
     onPermissionRequest:
       live.onPermissionRequest ??
-      ((request: PermissionRequest) => new Promise<boolean>((answer) => setPrompt({ request, answer }))),
+      // One question shows at a time: one it replaces is answered no, so the app's earlier ask settles.
+      ((request: PermissionRequest) =>
+        new Promise<boolean>((answer) =>
+          setPrompt((prev) => {
+            prev?.answer(false);
+            return { request, answer };
+          }),
+        )),
   };
   const latest = useRef(liveOptions);
   latest.current = liveOptions;

@@ -1,5 +1,10 @@
 # @assistant-ui/appos-host
 
+## 0.0.29
+
+- The built-in permission dialog answers no to a question a newer one replaces, so the app's earlier request settles
+  instead of waiting forever.
+
 ## 0.0.28
 
 - The built-in permission dialog's 600 ms Allow delay starts over for each question: one that replaces another (a

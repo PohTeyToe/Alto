@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { shownName } from "../lib/shown-name";
 import { AppIcon } from "./AppIcon";
 import {
   CAPABILITIES,
@@ -20,11 +21,8 @@ import { gb } from "../../../cloud/blobs";
 import { DEFAULT_LIMIT, type SpendLimit } from "../lib/ai-spend";
 import { LimitNoticeBar, LimitPicker } from "./SpendLimit";
 
-/** An app's name as appOS's questions show it: its own words, on one line and at most 40 characters. */
-const shown = (name: string) => {
-  const one = name.replace(/[\s\p{Cc}\p{Cf}]+/gu, " ").trim();
-  return one.length > 40 ? `${one.slice(0, 39)}…` : one || "This app";
-};
+// Names come shortened from their queues (src/lib/shown-name.ts); shown() again for any that didn't.
+const shown = shownName;
 
 /** How long a question's yes waits after it shows, so a click or key meant for the app can't answer it. */
 const YES_DELAY_MS = 600;
@@ -223,7 +221,7 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
       className="app-info permission-prompt"
       aria-labelledby="permission-title"
       data-testid="permission-prompt"
-      // Escape: no answer yet; it asks again next time.
+      // Escape: no answer; a no, and not asked again in this page till the person decides (requestPermission).
       onClose={() => answer(undefined)}
     >
       <div className="app-info-head">
