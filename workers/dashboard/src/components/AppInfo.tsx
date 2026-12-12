@@ -218,7 +218,9 @@ function AppFiles({ app, files, onOpen, onNew }: { app: AppSummary } & AppFilesP
 /** What the app may use beyond its sandbox (src/lib/permissions.ts), when it ever asked. */
 function AppPermissions({ did, name, declared, network }: { did: string; name: string; declared?: FramePermission[]; network?: AppSummary["network"] }) {
   const grants = useGrants()[did];
-  if (!grants && !declared?.length && (!network || network === "none")) return null;
+  // An app installed before may hold "none" here: it lists no host.
+  const reaches = network === "public" || (Array.isArray(network) && network.length > 0);
+  if (!grants && !declared?.length && !reaches) return null;
   return (
     <section className="app-updates" aria-label="Permissions">
       <h3>Permissions</h3>
@@ -233,7 +235,7 @@ function AppPermissions({ did, name, declared, network }: { did: string; name: s
           ))}
         </ul>
       ) : null}
-      {network && network !== "none" ? (
+      {reaches ? (
         <ul className="grant-list" aria-label="Internet">
           <li data-testid="app-network">
             <span>{network === "public" ? "Any public website" : "Websites"}</span>

@@ -1149,8 +1149,6 @@ export function launch(
     },
     onDocumentLoad: () => embeds?.reset(),
     onAppLoad,
-    // A link's URL carries whatever the app puts in it: an app that declares no network sends nothing out that way.
-    noNetwork: () => app.network === "none",
     mayAct: () => mayAct(app.id),
     rateLimited: RATE_LIMITED,
     onMessage: (type, data, event, post) => void onMessage(type, data, event, post),

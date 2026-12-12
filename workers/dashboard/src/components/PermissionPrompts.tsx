@@ -343,12 +343,9 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
         ) : installed?.kind === "open" ? (
           `${installed.name} ${installed.from} is installed already, from this same bundle; nothing changes.`
         ) : (
-          <>
-            {installed
-              ? `${prompt.appName} holds this build, signed by ${installed.name}'s publisher; appOS hasn't checked what it does. It replaces ${installed.from}, keeping ${installed.name}'s data`
-              : `${prompt.appName} made or holds this app; appOS hasn't checked what it does. It runs in its own sandbox, apart from your other apps and their data`}
-            {prompt.network === "none" ? ", and it can't reach the network." : ". It can reach the network."}
-          </>
+          installed
+            ? `${prompt.appName} holds this build, signed by ${installed.name}'s publisher; appOS hasn't checked what it does. It replaces ${installed.from}, keeping ${installed.name}'s data.`
+            : `${prompt.appName} made or holds this app; appOS hasn't checked what it does. It runs in its own sandbox, apart from your other apps and their data.`
         )}
       </p>
       <div className="app-info-actions permission-actions">

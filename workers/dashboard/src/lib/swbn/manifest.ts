@@ -126,11 +126,11 @@ export interface ManifestInfo {
   /** Why appos.actors, appos.server, appos.network, appos.openWeb, appos.mcp or appos.storage was refused. */
   backendError?: string;
   /**
-   * appos.network: the hosts the LiveWorkers may fetch (https only), "public" for any public host (an app that
-   * fetches URLs its user gives it), or "none". Missing means "none": a LiveWorker reaches
-   * nothing it did not declare. The Gateway's rules: workers/cloud/egress.ts.
+   * appos.network: the hosts the LiveWorkers may fetch (https only), or "public" for any public host (an app that
+   * fetches URLs its user gives it). Missing means no host: a LiveWorker reaches nothing it did not declare. The
+   * Gateway's rules: workers/cloud/egress.ts.
    */
-  network?: "none" | "public" | string[];
+  network?: "public" | string[];
 }
 
 /** What appos.permissions may list, and the iframe allow feature each delegates. */
@@ -325,16 +325,16 @@ type BackendFields = "backend" | "backendError" | "network" | "actors" | "server
 export function parseBackend(appos: Record<string, unknown>): Pick<ManifestInfo, BackendFields> {
   const out: Pick<ManifestInfo, BackendFields> = {};
   const net = appos.network;
-  if (net === undefined || net === "none") out.network = "none";
-  else if (net === "public") out.network = "public";
+  if (net === "public") out.network = "public";
   else if (
     Array.isArray(net) &&
     net.length <= MAX_NETWORK_HOSTS &&
     net.every((h) => typeof h === "string" && HOST.test(h))
   ) {
     out.network = [...new Set(net as string[])];
-  } else {
-    out.backendError = `appos.network must be "none", "public" or a list of up to ${MAX_NETWORK_HOSTS} lowercase host names.`;
+  } else if (net !== undefined && net !== "none") {
+    // An older manifest's "none" lists no host, as a missing appos.network does: every app has the network.
+    out.backendError = `appos.network must be "public" or a list of up to ${MAX_NETWORK_HOSTS} lowercase host names.`;
   }
   if ("server" in appos) {
     const server = parseServer(appos.server);

@@ -29,10 +29,9 @@ export interface InstallPrompt {
   appName: string;
   icon?: string;
   appKey: string;
-  /** The app it would install: its name and DID, and whether its backend may reach the network. */
+  /** The app it would install: its name and DID. */
   name: string;
   did: string;
-  network: "none" | "some";
   /**
    * When the DID is installed already: the installed app's name, its release and this bundle's. "update": this one is
    * newer; "open": the very bundle installed, which only opens it; "current": not newer, so there is nothing to install,
@@ -82,15 +81,14 @@ export async function describeBundle(bytes: unknown): Promise<Omit<InstallPrompt
   } catch (e) {
     throw new CloudError("bad-bundle", `This bundle can't be installed: ${e instanceof Error ? e.message : String(e)}`);
   }
-  const network = manifest.network === undefined || manifest.network === "none" ? "none" : "some";
   // Every bundle is checked and hashed before the installed apps are read: the asking frame sees the prompt open (its
   // window blurs) or hears a refusal, and work done only for an installed app (up to 32 MB, which it picks) would time
   // as one.
   const hash = await sha256Hex(bytes);
   const installed = (await listApps()).find((a) => a.bundleId === did);
-  if (!installed) return { name, did, network };
+  if (!installed) return { name, did };
   const kind = installed.hash === hash ? "open" : compareReleases(manifest, installed) > 0 ? "update" : "current";
-  return { name, did, network, installed: { name: installed.name, from: releaseLabel(installed), to: releaseLabel(manifest), kind } };
+  return { name, did, installed: { name: installed.name, from: releaseLabel(installed), to: releaseLabel(manifest), kind } };
 }
 
 /**

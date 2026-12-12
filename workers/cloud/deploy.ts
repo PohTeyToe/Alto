@@ -46,8 +46,8 @@ export interface Deployed {
   server?: ServerInfo & { codeHash: string };
   /** appos.update of this version: the feed the host reads for upgrades. */
   update?: string;
-  /** appos.network: "none", the hosts listed, or "public" (any public host): workers/cloud/egress.ts. */
-  network: "none" | "public" | string[];
+  /** appos.network: the hosts listed, or "public" (any public host): workers/cloud/egress.ts. */
+  network: "public" | string[];
   /** appos.openWeb: its files' owners may open one to the open web, with this largest body. */
   openWeb?: OpenWebInfo;
   /** appos.mcp: each file serves MCP at its address + /mcp, the LiveWorker's onMcp. */
@@ -290,7 +290,7 @@ async function deployed(
       ...(manifest.home ? { home: true as const } : {}),
       ...(manifest.embeddable ? { embeddable: manifest.embeddable } : {}),
       ...(manifest.connections ? { connections: manifest.connections } : {}),
-      network: manifest.network ?? "none",
+      network: manifest.network ?? [],
       codeHash: liveWorkers ? await sha256Hex(liveWorkers.file) : "",
       deployedAt: now,
     },

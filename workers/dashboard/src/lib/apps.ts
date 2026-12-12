@@ -52,7 +52,7 @@ export interface InstalledApp {
   /** The signed manifest's appos.permissions: what its frame is delegated (swbn/manifest.ts). */
   permissions?: FramePermission[];
   /** The signed manifest's appos.network: what its backend may fetch, shown in App info (workers/cloud/egress.ts). */
-  network?: "none" | "public" | string[];
+  network?: "public" | string[];
   /** The signed manifest's appos.embeddable: its pages other apps may show inside theirs (src/lib/embeds.ts). */
   embeddable?: string[];
   /** The signed manifest's appos.connections: what the app uses through appOS (01-spec/10-connections.md). */

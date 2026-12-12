@@ -1659,7 +1659,7 @@ function aiBudget(exports: any, user: string, app: string): CallBudget {
 // --- What app code may reach
 
 /**
- * globalOutbound for apps that declare a network: https to the hosts it lists, or to any public host ("public").
+ * globalOutbound for app code: https to the hosts its appos.network lists, or to any public host ("public").
  * An app server's (props.ai) also reaches appOS's AI gateway: requests to
  * the Vercel AI Gateway host with appOS's key (workers/cloud/ai.ts).
  */
@@ -2512,10 +2512,7 @@ export class AppRunner extends DurableObject<Env> {
           mainModule: "appos.js",
           modules: backendModules(stored.code, running.backend?.classes ?? [], { attachFirst: true, storageBytes: LIMITS.storageBytes }),
           env: {},
-          globalOutbound:
-            running.network === "none"
-              ? null
-              : this.ctx.exports.Gateway({ props: { allow: running.network, app: running.did } }),
+          globalOutbound: this.ctx.exports.Gateway({ props: { allow: running.network, app: running.did } }),
           limits: { cpuMs: LIMITS.cpuMs, subRequests: FACET_BUDGET.subRequests },
           tails: [this.ctx.exports.Tail({ props: { app: running.did } })],
         };
