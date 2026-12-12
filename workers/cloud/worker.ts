@@ -1995,7 +1995,17 @@ export class AppRunner extends DurableObject<Env> {
     }
     if (trashCall) return this.#trashCall(request, meta, target.call!, isOwner);
     if (target.call === "_join") return this.#join(request, user, isMember);
-    if (!isMember) return fail("not-member", "You are not a member of this live file. Ask for a share link.", 403);
+    if (!isMember) {
+      // Leaving again: a leave whose index call failed (#setRole) sends it again, so the file leaves their lists.
+      if (target.call === "_members" && request.method === "DELETE") {
+        const body = (await jsonBody(request)) as { user?: unknown } | null | undefined;
+        if (body?.user === user) {
+          await this.#store(meta.app).setGrant(meta.className, meta.name, user, null);
+          return json({ left: true });
+        }
+      }
+      return fail("not-member", "You are not a member of this live file. Ask for a share link.", 403);
+    }
     this.#seen(user, call.profile);
 
     switch (target.call) {
