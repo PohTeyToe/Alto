@@ -293,13 +293,14 @@ async function prepare(bytes: Uint8Array, reuseKey?: string, verified?: Verified
   let signedHere: string | undefined;
   if (!isSigned(bytes)) {
     if (!isWebBundle(bytes)) throw new Error("Not an app bundle (.swbn or .wbn).");
+    // An unsigned bundle names a key this device holds only as the update of that key's app (reuseKey): anyone can
+    // write any appos.did, and signed here it would run as that app, with its data and grants (AUI-888).
     const declared = manifestDid(bytes);
-    if (declared && !(declared.startsWith("did:key:") && (await hasKey(declared)))) {
+    if (declared && declared !== reuseKey) {
       throw new Error(
         `This app's manifest says it is ${declared} (appos.did). Install the .swbn its publisher signed, or remove appos.did to install it as your own app.`,
       );
     }
-    if (declared) reuseKey = declared;
     // Each bundle signed here is the next build of its key (signBuild), as `appos dev` does.
     signedHere = reuseKey ?? (await createSigningKey());
     bundle = await signBuild(bytes, signedHere);

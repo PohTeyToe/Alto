@@ -231,7 +231,7 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
       // Synchronous, so the tap that sent it still counts as a gesture (external-link.ts).
       const id = typeof data.id === "string" ? data.id : "";
       if (openExternal(data.url)) post({ type: "appos:open-external:reply", id });
-      else post({ type: "appos:open-external:reply", id, error: "bad-request", message: "Only https links can be opened." });
+      else post({ type: "appos:open-external:reply", id, error: "bad-request", message: "Only https links off appOS's own origin can be opened." });
       return;
     }
 
