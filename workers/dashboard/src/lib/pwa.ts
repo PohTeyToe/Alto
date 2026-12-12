@@ -85,14 +85,17 @@ async function register() {
   // Only a worker that replaces a running one is an update; the first
   // install just takes over. "Running" is another worker: WebKit can report
   // a first install as "installed" after its clients.claim() already made it
-  // the controller, and taking that for an update reloaded the page.
+  // the controller, and taking that for an update reloaded the page. A page
+  // opened with a hard reload has no controller while the old worker is
+  // active: it runs that one's version, so it counts as running too.
+  const running0 = navigator.serviceWorker.controller ?? reg.active;
   let watched: ServiceWorker | null = null;
   const watch = (sw: ServiceWorker | null) => {
     if (!sw || sw === watched) return;
     watched = sw;
     if (opening) sw.postMessage({ type: "APP_OPENING" });
     const check = () => {
-      const running = navigator.serviceWorker.controller;
+      const running = navigator.serviceWorker.controller ?? running0;
       if (sw.state === "installed" && running && running !== sw) {
         waiting = sw;
         set({ updateReady: true });
@@ -104,13 +107,14 @@ async function register() {
     check();
     sw.addEventListener("statechange", check);
   };
-  // The new version taking over this page (controllerchange). The first install's clients.claim() takes over from no
-  // worker: not an update.
-  let controller = navigator.serviceWorker.controller;
+  // The new version taking over this page (controllerchange), from the worker it runs on: its controller, or after a
+  // hard reload the active one, which a page with no controller doesn't hold back from activating. The first install's
+  // clients.claim() takes over from no worker at all: not an update.
+  let controller = running0;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     const was = controller;
     controller = navigator.serviceWorker.controller;
-    if (was && controller) claimed(controller);
+    if (was && controller && controller !== was) claimed(controller);
   });
   watch(reg.waiting);
   watch(reg.installing);
@@ -250,9 +254,7 @@ function withdraw() {
 }
 
 function activate() {
-  // Another tab may have activated it already: this page then only needs the reload.
-  if (!waiting || navigator.serviceWorker.controller === waiting) return location.reload();
-  waiting.postMessage({ type: "SKIP_WAITING" });
+  waiting?.postMessage({ type: "SKIP_WAITING" });
 }
 
 /**
@@ -260,7 +262,7 @@ function activate() {
  * waiting, this one reloads anyway, into the newest page from the network, still under the old worker.
  */
 export function applyUpdate() {
-  if (!waiting || moved) return location.reload();
+  if (!waiting) return location.reload();
   asked = true;
   agree();
   setTimeout(() => activating || location.reload(), 1000);
