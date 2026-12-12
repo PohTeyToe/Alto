@@ -386,7 +386,8 @@ export interface RangeHead {
   block: Uint8Array;
 }
 
-function truncated(error: unknown) {
+/** Whether a head failed to parse because the read stopped short of its end. */
+export function truncated(error: unknown) {
   return error instanceof CborError || /unexpected end|runs past the end/.test(String((error as Error)?.message));
 }
 

@@ -156,6 +156,7 @@ export const backendApp = (
       hosted: {
         hash: app.bundleHash,
         load: () => appBytes(app),
+        url: app.bundleUrl,
         declares: app.manifest?.backend !== undefined || app.manifest?.backendError !== undefined,
       },
     }),

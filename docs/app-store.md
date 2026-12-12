@@ -50,6 +50,8 @@ manifest's feed. Each `bundle` must be its feed's newest build.
 
 Every app's build goes live by upload: `pnpm app publish <app>` (docs/making-apps.md, "Releasing"), or
 `curl --data-binary @<app>.swbn https://appos.assistant-ui.workers.dev/api/cloud/store/<DID>`.
+A build over 32 MB (up to 2 GB) goes up in parts, which `pnpm app publish`
+does on its own (docs/backend.md, "Bundles in parts").
 The signature is the credential: the cloud checks it against the app's DID
 and takes only a build newer than the last upload. The hosted worker then
 lists the newest five uploads as the app's feed and serves them at the app's

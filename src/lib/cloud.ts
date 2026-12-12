@@ -7,6 +7,9 @@
 // /api/cloud/* (forwarded to the cloud with the access token). The Vite dev
 // server has neither, so a dev dashboard shows the cloud as unavailable.
 import { innerBundle } from "./swbn/integrity";
+import { uploadParts } from "./swbn/parts";
+import { HttpRangeSource } from "./swbn/range";
+import { BUNDLE_MAX_BYTES } from "./swbn/updates";
 import type { HostFile } from "./live-workers/hosts";
 import { FILE_KEY_HEADER } from "../livefile/protocol";
 import { forgetKeys } from "./kept";
@@ -219,6 +222,23 @@ const uploading = new Map<string, Promise<void>>();
 export interface LazyBundle {
   hash: string;
   load: () => Promise<ArrayBuffer>;
+  /** Where its host serves it by range: one over 32 MB goes to the cloud from there in parts, never loaded whole. */
+  url?: string;
+}
+
+/**
+ * Sends the bundle at `url` to the cloud in parts if it is over 32 MB (src/lib/swbn/parts.ts), read by range a part
+ * at a time; the cloud checks it whole against its signature. False for a smaller one, or a host that doesn't say the
+ * size by range: that one goes whole.
+ */
+async function uploadBig(base: string, url: string, hash: string): Promise<boolean> {
+  const probe = await fetch(url, { headers: { range: "bytes=0-0" }, credentials: "omit" }).catch(() => undefined);
+  const size = Number(/\/(\d+)$/.exec((probe?.status === 206 && probe.headers.get("content-range")) || "")?.[1]);
+  if (!(size > BUNDLE_MAX_BYTES)) return false;
+  const source = new HttpRangeSource(url);
+  const out = await uploadParts<{ hash: string }>((method, query, body) => cloudJson(`${base}/parts?${query}`, { method, body: body as BodyInit }), (start, end) => source.read(start, end), size);
+  if (out.hash !== hash) throw new CloudError("bad-hash", "The bundle does not match its hash.");
+  return true;
 }
 
 /** Makes sure the cloud holds this bundle (it verifies it); uploads only if unknown. A lazy bundle is fetched only then. */
@@ -234,8 +254,10 @@ export async function ensureUploaded(did: string, swbn: ArrayBuffer | LazyBundle
         await cloudJson(`${base}/${hash}/info`);
       } catch (e) {
         if (!(e instanceof CloudError) || e.code !== "not-found") throw e;
-        const body = swbn instanceof ArrayBuffer ? swbn : await swbn.load();
-        await cloudJson(base, { method: "POST", body, headers: { "content-type": "application/octet-stream" } });
+        if (swbn instanceof ArrayBuffer || !swbn.url || !(await uploadBig(base, swbn.url, hash))) {
+          const body = swbn instanceof ArrayBuffer ? swbn : await swbn.load();
+          await cloudJson(base, { method: "POST", body, headers: { "content-type": "application/octet-stream" } });
+        }
       }
       uploaded.add(hash);
     })().finally(() => uploading.delete(key));

@@ -2,16 +2,24 @@
 // runs before it stores a bundle (src/lib/swbn/verify.ts), then reads the
 // backend out of the verified bytes. Nothing reaches the Worker Loader that
 // did not pass here.
-import { labelForId, type VerifiedIdentity } from "../src/lib/swbn/identity";
+import { checkIdentity, labelForId, type VerifiedIdentity } from "../src/lib/swbn/identity";
 import { parseSignedBundle } from "../src/lib/swbn/integrity";
 import { readBundleFile, type BackendInfo, type ConnectionsInfo, type GithubInfo, type OpenWebInfo, type ServerInfo } from "../src/lib/swbn/manifest";
+import { BundleRangeError, hex, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../src/lib/swbn/range";
 import { asRelease, compareReleases, parseVersion, type Release } from "../src/lib/swbn/release";
-import { verifyBundle, VerifyError } from "../src/lib/swbn/verify";
+import { verifyBundle, verifyRangeHead, VerifyError, type VerifiedBundle } from "../src/lib/swbn/verify";
 
 /** A backend module is one bundled ES module; this is its cap. */
 export const MAX_BACKEND_BYTES = 4 * 1024 * 1024;
-/** The cap on a whole signed bundle the cloud stores (same as updates). */
+/** The cap on a signed bundle sent whole, in one request, and checked in memory (same as updates). */
 export const MAX_BUNDLE_BYTES = 32 * 1024 * 1024;
+/**
+ * The cap on a signed bundle sent in parts (verifyDeployRange): it is never held whole, so this is only what a store
+ * is willing to keep of one build.
+ */
+export const MAX_PARTS_BUNDLE_BYTES = 2 * 1024 * 1024 * 1024;
+/** One part of a bundle sent in parts: every part but the last is exactly this. */
+export const BUNDLE_PART_BYTES = 16 * 1024 * 1024;
 
 /** What the registry keeps about the deployed version of an app. */
 export interface Deployed {
@@ -103,7 +111,7 @@ export async function verifyDeploy(
     frontendOnly?: boolean;
   } = {},
 ): Promise<DeployResult> {
-  if (bytes.length > MAX_BUNDLE_BYTES) throw new DeployError("The bundle is over 32 MB.", "too-big", 413);
+  if (bytes.length > MAX_BUNDLE_BYTES) throw new DeployError("The bundle is over 32 MB: send it in parts.", "too-big", 413);
   let did: string;
   try {
     did = parseSignedBundle(bytes).webBundleId;
@@ -128,21 +136,100 @@ export async function verifyDeploy(
     const code = e instanceof VerifyError ? e.code : ((e as { code?: string }).code ?? "verify");
     throw new DeployError(e instanceof Error ? e.message : String(e), code, code === "rollback" ? 409 : 400);
   }
+  const file = (main: string) => readBundleFile(verified.inner, `/${main}`);
+  return { ...(await deployed(did, label, verified, async (main) => file(main)?.length, async (main) => file(main)!, now, frontendOnly)), swbn: bytes };
+}
+
+/** A big file's SHA-512 from byte `from` on, read as a stream: how a store hashes a bundle it never holds whole. */
+export type HashFrom = (from: number) => Promise<Uint8Array>;
+
+/**
+ * verifyDeploy for a bundle a store holds but never reads whole (one sent in parts): the same checks, by ranges. Its
+ * integrity block must carry the signed file list (src/lib/swbn/range.ts), whose signatures cover the .wbn's SHA-512:
+ * `hash` reads the stored bytes after the block once, as a stream, and they must hash to it, so what is stored is
+ * byte for byte what was signed. The manifest and the backend's modules are then read by range, each checked against
+ * the list.
+ */
+export async function verifyDeployRange(
+  source: RangeSource,
+  hash: HashFrom,
+  { fetcher, now = Date.now(), frontendOnly = false }: { fetcher?: (url: string) => Promise<Response>; now?: number; frontendOnly?: boolean } = {},
+): Promise<Omit<DeployResult, "swbn">> {
+  const { head, did, label } = await deployHead(source);
+  const bundle = new RangeBundle(source, head);
+  let verified;
+  try {
+    verified = await verifyRangeHead(head, await rangeManifest(bundle), label, { fetcher });
+  } catch (e) {
+    const code = e instanceof VerifyError || e instanceof BundleRangeError ? e.code : ((e as { code?: string }).code ?? "verify");
+    throw new DeployError(e instanceof Error ? e.message : String(e), code);
+  }
+  if (hex(await hash(head.block.length)) !== verified.bundleHash) throw new DeployError("These bytes are not the bundle its signature covers.", "verify");
+  const entry = (main: string) => {
+    const e = head.list.files.get(`/${main}`);
+    return e?.status === 200 ? e : undefined;
+  };
+  return deployed(did, label, verified, async (main) => entry(main)?.length, (main) => bundle.file(entry(main)!), now, frontendOnly);
+}
+
+/** A bundle's head read by ranges, with the DID it is signed as and that DID's label. Signatures are not checked here. */
+export async function deployHead(source: RangeSource): Promise<{ head: RangeHead; did: string; label: string }> {
+  let head: RangeHead;
+  try {
+    head = await readHead(source);
+  } catch (e) {
+    // "short-head": the bytes end inside the integrity block (a sender of first bytes sends more).
+    const code = e instanceof BundleRangeError && e.code === "no-list" ? "no-list" : truncated(e) ? "short-head" : "unsigned";
+    throw new DeployError(e instanceof Error ? e.message : String(e), code);
+  }
+  const did = head.signed.webBundleId;
+  try {
+    return { head, did, label: await labelForId(did) };
+  } catch {
+    throw new DeployError(`"${did}" is not a supported DID.`, "identity");
+  }
+}
+
+/**
+ * What a store checks before it takes a bundle's parts, from its first bytes: the head is signed by a key its DID
+ * lists now. That is the upload's credential: without it nobody starts one. Answers the DID and the .wbn's hash.
+ */
+export async function verifyPartsHead(source: RangeSource, fetcher?: (url: string) => Promise<Response>): Promise<{ did: string; hash: string }> {
+  const { head, did, label } = await deployHead(source);
+  try {
+    await checkIdentity(did, await verifyHead(head), label, { fetcher });
+  } catch (e) {
+    throw new DeployError(e instanceof Error ? e.message : String(e), (e as { code?: string }).code ?? "verify");
+  }
+  return { did, hash: hex(head.list.wbn) };
+}
+
+/** The record and modules of a verified bundle: `size` and `read` answer for a module by its path in the bundle. */
+async function deployed(
+  did: string,
+  label: string,
+  verified: Omit<VerifiedBundle, "inner">,
+  size: (main: string) => Promise<number | undefined>,
+  read: (main: string) => Promise<Uint8Array>,
+  now: number,
+  frontendOnly: boolean,
+): Promise<Omit<DeployResult, "swbn">> {
   const { manifest } = verified;
   if (manifest.backendError) throw new DeployError(manifest.backendError, "backend");
   if (!manifest.backend && !manifest.server && !frontendOnly) throw new DeployError("This app declares no appos.actors or appos.server.", "no-backend");
-  const moduleText = (main: string) => {
-    const file = readBundleFile(verified.inner, `/${main}`);
-    if (!file) throw new DeployError(`The bundle has no ${main}.`, "backend");
-    if (file.length > MAX_BACKEND_BYTES) throw new DeployError(`${main} is over 4 MB.`, "too-big", 413);
+  const moduleText = async (main: string) => {
+    const length = await size(main);
+    if (length === undefined) throw new DeployError(`The bundle has no ${main}.`, "backend");
+    if (length > MAX_BACKEND_BYTES) throw new DeployError(`${main} is over 4 MB.`, "too-big", 413);
+    const file = await read(main);
     try {
       return { file, text: new TextDecoder("utf-8", { fatal: true }).decode(file) };
     } catch {
       throw new DeployError(`${main} is not UTF-8 text.`, "backend");
     }
   };
-  const liveWorkers = manifest.backend && moduleText(manifest.backend.main);
-  const server = manifest.server && moduleText(manifest.server.main);
+  const liveWorkers = manifest.backend && (await moduleText(manifest.backend.main));
+  const server = manifest.server && (await moduleText(manifest.server.main));
   const code = liveWorkers?.text ?? "";
   return {
     record: {
@@ -168,7 +255,6 @@ export async function verifyDeploy(
     },
     code,
     ...(server ? { serverCode: server.text } : {}),
-    swbn: bytes,
   };
 }
 

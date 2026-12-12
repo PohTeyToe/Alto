@@ -42,14 +42,20 @@ import type { Upload } from "../dashboard/store-uploads";
 import { parseRange, rangeAnswer, rangeHeaders } from "../dashboard/byte-range";
 import { BUNDLE_MAX_BYTES, MANIFEST_MAX_BYTES, checkUpdateUrl, parseUpdateManifest, type UpdateEntry } from "../src/lib/swbn/updates";
 import {
+  BUNDLE_PART_BYTES,
   DeployError,
   MAX_BUNDLE_BYTES,
+  MAX_PARTS_BUNDLE_BYTES,
   releaseLess,
   releaseOf,
   sha256Hex,
   verifyDeploy,
+  verifyDeployRange,
+  verifyPartsHead,
   type Deployed,
+  type DeployResult,
 } from "./deploy";
+import { MAX_HEAD } from "../src/lib/swbn/range";
 import { compareReleases, isDisplayVersion, parseBuild, releaseLabel, sameRelease, type Release } from "../src/lib/swbn/release";
 import {
   APP_PROTOCOL,
@@ -139,7 +145,10 @@ import {
 
 export interface Env {
   LOADER: WorkerLoader;
-  /** Blob storage for LiveWorkers (env.appos.blobs): an R2 bucket. Without it, blobs answer "no blob storage". */
+  /**
+   * An R2 bucket: blob storage for LiveWorkers (env.appos.blobs), and the bundles sent in parts (AppStore.putParts).
+   * Without it, blobs answer "no blob storage" and bundles stay at 32 MB.
+   */
   BLOBS?: R2BucketLike;
   /** "production" | "dev". */
   APPOS_ENV: string;
@@ -171,12 +180,26 @@ export interface Env {
   MINT_APP?: string;
 }
 
-/** The little of R2 the blob store uses. */
+/** The little of R2 the blob store and the bundles sent in parts use. */
 interface R2BucketLike {
   put(key: string, value: ArrayBuffer | Uint8Array): Promise<unknown>;
-  get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
+  get(key: string, options?: { range: { offset: number; length?: number } }): Promise<{ body: ReadableStream<Uint8Array>; arrayBuffer(): Promise<ArrayBuffer> } | null>;
   delete(keys: string | string[]): Promise<void>;
+  createMultipartUpload(key: string): Promise<R2UploadLike>;
+  resumeMultipartUpload(key: string, uploadId: string): R2UploadLike;
 }
+interface R2UploadLike {
+  uploadId: string;
+  uploadPart(partNumber: number, value: Uint8Array): Promise<{ etag: string }>;
+  complete(parts: { partNumber: number; etag: string }[]): Promise<{ size: number }>;
+  abort(): Promise<void>;
+}
+
+/**
+ * Where a bundle sent in parts is kept in the bucket. LiveWorkers' blobs sit under 64-hex prefixes (r2Objects), so
+ * nothing of theirs is under "bundles/".
+ */
+const bundleKey = (did: string, hash: string) => `bundles/${did}/${hash}`;
 
 /** One LiveWorker's objects in the bucket: under a prefix only its supervisor knows how to name. */
 function r2Objects(bucket: R2BucketLike, prefix: string): BlobObjects {
@@ -849,7 +872,11 @@ export class AppStore extends DurableObject<Env> {
    * instance: each instance decides on its own upgrades (AppRunner).
    */
   async put(bytes: Uint8Array, did: string, { frontendOnly = false }: { frontendOnly?: boolean } = {}): Promise<Deployed> {
-    const result = await verifyDeploy(bytes, undefined, { fetcher: didFetcher(this.env, this.ctx.exports), frontendOnly });
+    return this.#keep(await verifyDeploy(bytes, undefined, { fetcher: didFetcher(this.env, this.ctx.exports), frontendOnly }), did, bytes);
+  }
+
+  /** Stores a verified bundle: its bytes in chunks, or, for one sent in parts, the size of its object in R2. */
+  async #keep(result: Omit<DeployResult, "swbn">, did: string, swbn: Uint8Array | number): Promise<Deployed> {
     if (result.record.did !== did) throw new DeployError(`This bundle is ${result.record.did}, not ${did}.`, "wrong-app");
     const existing = this.get(result.record.bundleHash);
     if (existing) return existing;
@@ -863,7 +890,8 @@ export class AppStore extends DurableObject<Env> {
     const { record } = result;
     this.#write(record.bundleHash, "code", new TextEncoder().encode(result.code));
     if (result.serverCode !== undefined) this.#write(record.bundleHash, "server", new TextEncoder().encode(result.serverCode));
-    this.#write(record.bundleHash, "swbn", result.swbn);
+    if (typeof swbn === "number") this.ctx.storage.sql.exec(`INSERT OR REPLACE INTO chunks (hash, kind, idx, data) VALUES (?, 'r2', 0, ?)`, record.bundleHash, swbn);
+    else this.#write(record.bundleHash, "swbn", swbn);
     this.ctx.storage.sql.exec(
       `INSERT INTO bundles (hash, version, record, created) VALUES (?, ?, ?, ?)`,
       record.bundleHash,
@@ -873,6 +901,86 @@ export class AppStore extends DurableObject<Env> {
     );
     log("bundle-stored", { app: did, hash: record.bundleHash.slice(0, 16), version: record.version });
     return record;
+  }
+
+  /** The size of a bundle whose bytes are in R2 (one sent in parts); undefined for one in chunks. */
+  #inR2(hash: string): number | undefined {
+    const row = this.ctx.storage.sql.exec(`SELECT data FROM chunks WHERE hash = ? AND kind = 'r2'`, hash).toArray()[0];
+    return row ? Number(row.data) : undefined;
+  }
+
+  /**
+   * A bundle over 32 MB comes in parts, an R2 multipart upload, and is never held whole (docs/backend.md, "Bundles in
+   * parts"). This starts one, from the bundle's first bytes: its integrity block, which must be signed by a key the
+   * DID lists now. So only the publisher's signature starts an upload, as it is the only credential of a whole one.
+   * No `upload` in the answer: the store holds this bundle already.
+   */
+  async beginParts(head: Uint8Array, size: number, did: string): Promise<{ hash: string; upload?: string; partBytes: number }> {
+    const bucket = this.env.BLOBS;
+    if (!bucket) throw new DeployError("This host takes bundles of at most 32 MB.", "host-limit", 409);
+    if (!Number.isSafeInteger(size) || size < head.length) throw new DeployError("Say the bundle's size: ?size=<bytes>.", "bad-request");
+    if (size > MAX_PARTS_BUNDLE_BYTES) throw new DeployError(`The bundle is over ${MAX_PARTS_BUNDLE_BYTES >> 30} GB.`, "too-big", 413);
+    const checked = await verifyPartsHead({ read: async (start, end) => head.subarray(start, end) }, didFetcher(this.env, this.ctx.exports));
+    if (checked.did !== did) throw new DeployError(`This bundle is ${checked.did}, not ${did}.`, "wrong-app");
+    if (this.get(checked.hash)) return { hash: checked.hash, partBytes: BUNDLE_PART_BYTES };
+    const upload = await bucket.createMultipartUpload(bundleKey(did, checked.hash));
+    return { hash: checked.hash, upload: upload.uploadId, partBytes: BUNDLE_PART_BYTES };
+  }
+
+  /** The bundles being checked now (putParts), by hash: one at a time, so a check never reads another upload's object. */
+  #checking = new Set<string>();
+
+  /**
+   * Ends an upload in parts: R2 puts the parts together, and the object is checked where it lies, by ranges
+   * (verifyDeployRange): the head's signatures and the DID's keys, then every byte after the head hashed once as a
+   * stream (crypto.DigestStream) against the SHA-512 the signatures cover. Only then is it recorded, and only a
+   * recorded bundle is served; one that fails is deleted. An object is written only here, under #checking and with no
+   * record, so a stored bundle is never replaced.
+   */
+  async putParts(did: string, hash: string, uploadId: string | undefined, etags: string[], { frontendOnly = false }: { frontendOnly?: boolean } = {}): Promise<Deployed> {
+    const bucket = this.env.BLOBS;
+    if (!bucket) throw new DeployError("This host takes bundles of at most 32 MB.", "host-limit", 409);
+    const key = bundleKey(did, hash);
+    const existing = this.get(hash);
+    if (existing) {
+      if (uploadId) await bucket.resumeMultipartUpload(key, uploadId).abort().catch(() => {});
+      return existing;
+    }
+    if (!uploadId) throw new DeployError("Name the upload: ?upload=<id>.", "bad-request");
+    if (this.#checking.has(hash)) throw new DeployError("This bundle is being checked already. Try again in a moment.", "busy", 409);
+    this.#checking.add(hash);
+    try {
+      let size: number;
+      try {
+        ({ size } = await bucket.resumeMultipartUpload(key, uploadId).complete(etags.map((etag, i) => ({ partNumber: i + 1, etag }))));
+      } catch (e) {
+        throw new DeployError(`These parts don't make a bundle: ${e instanceof Error ? e.message : String(e)}`, "bad-parts");
+      }
+      try {
+        if (size > MAX_PARTS_BUNDLE_BYTES) throw new DeployError(`The bundle is over ${MAX_PARTS_BUNDLE_BYTES >> 30} GB.`, "too-big", 413);
+        const read = async (start: number, end: number) => {
+          if (start >= size) return new Uint8Array(0);
+          const o = await bucket.get(key, { range: { offset: start, length: Math.min(end, size) - start } });
+          return new Uint8Array(await o!.arrayBuffer());
+        };
+        const result = await verifyDeployRange(
+          { read },
+          async (from) => {
+            const digest = new (crypto as any).DigestStream("SHA-512");
+            await (await bucket.get(key, { range: { offset: from } }))!.body.pipeTo(digest);
+            return new Uint8Array(await digest.digest);
+          },
+          { fetcher: didFetcher(this.env, this.ctx.exports), frontendOnly },
+        );
+        if (result.record.bundleHash !== hash) throw new DeployError("This is not the bundle the upload was started for.", "verify");
+        return await this.#keep(result, did, size);
+      } finally {
+        // Not recorded (it failed a check, or the same bundle came whole meanwhile): nothing serves the object.
+        if (this.#inR2(hash) === undefined) await bucket.delete(key).catch(() => {});
+      }
+    } finally {
+      this.#checking.delete(hash);
+    }
   }
 
   #full(): boolean {
@@ -890,7 +998,11 @@ export class AppStore extends DurableObject<Env> {
    * again is a retry and answers the same. The feed keeps the newest STORE_FEED_KEPT.
    */
   async publish(bytes: Uint8Array, did: string): Promise<Upload> {
-    const record = await this.put(bytes, did, { frontendOnly: true });
+    return this.#list(await this.put(bytes, did, { frontendOnly: true }), did);
+  }
+
+  /** Puts a stored build at the head of the App Store's feed. */
+  #list(record: Deployed, did: string): Upload {
     if (record.build === undefined) throw new DeployError("An App Store build needs appos.build in its manifest.", "no-build");
     const feed = this.published();
     const upload = { version: record.version, build: record.build, hash: record.bundleHash };
@@ -939,6 +1051,7 @@ export class AppStore extends DurableObject<Env> {
     const old = bundles.slice(0, Math.max(0, bundles.length - BUNDLES_KEPT_NEWEST)).filter((b) => !inUse.has(b.hash));
     const go = old.slice(0, Math.max(0, bundles.length - BUNDLES_AFTER_PRUNE));
     for (const b of go) {
+      if (this.#inR2(b.hash) !== undefined) await this.env.BLOBS?.delete(bundleKey(did, b.hash));
       sql.exec(`DELETE FROM chunks WHERE hash = ?`, b.hash);
       sql.exec(`DELETE FROM bundles WHERE hash = ?`, b.hash);
     }
@@ -948,12 +1061,23 @@ export class AppStore extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const did = url.searchParams.get("did") ?? "";
-    if (request.method === "POST" && (url.pathname === "/put" || url.pathname === "/publish")) {
-      const bytes = await readRequestCapped(request, MAX_BUNDLE_BYTES);
-      if (!bytes) return fail("too-big", "The bundle is over 32 MB.", 413);
+    // A bundle whole (/put, /publish), or in parts (/parts: its first bytes start an upload, ?hash ends one); with
+    // ?publish, into the App Store's feed too.
+    if (request.method === "POST" && (url.pathname === "/put" || url.pathname === "/publish" || url.pathname === "/parts")) {
+      const publish = url.pathname === "/publish" || url.searchParams.has("publish");
+      const hash = url.searchParams.get("hash");
+      const parts = url.pathname === "/parts";
+      const body = parts && hash ? undefined : await readRequestCapped(request, parts ? MAX_HEAD : MAX_BUNDLE_BYTES);
+      if (body === undefined && !(parts && hash)) return fail("too-big", parts ? "Send only the bundle's first bytes: its integrity block." : "The bundle is over 32 MB: send it in parts.", 413);
       try {
-        if (url.pathname === "/publish") return json(await this.publish(bytes, did));
-        const record = await this.put(bytes, did);
+        if (parts && !hash) return json(await this.beginParts(body!, Number(url.searchParams.get("size")), did));
+        let record: Deployed;
+        if (parts) {
+          const etags = (await request.json().catch(() => null)) as unknown;
+          if (!HASH.test(hash!) || !Array.isArray(etags) || etags.some((e) => typeof e !== "string")) return fail("bad-request", "Send the parts' etags, in order.", 400);
+          record = await this.putParts(did, hash!, url.searchParams.get("upload") ?? undefined, etags as string[], { frontendOnly: publish });
+        } else record = await this.put(body!, did, { frontendOnly: publish });
+        if (publish) return json(this.#list(record, did));
         return json({ hash: record.bundleHash, version: record.version, build: record.build });
       } catch (e) {
         if (e instanceof DeployError) return fail(e.code, e.message, e.status);
@@ -962,7 +1086,9 @@ export class AppStore extends DurableObject<Env> {
     }
     if (request.method === "GET" && url.pathname === "/swbn") {
       const hash = url.searchParams.get("hash") ?? "";
-      const size = this.get(hash) ? this.#size(hash, "swbn") : undefined;
+      const record = this.get(hash);
+      const big = record ? this.#inR2(hash) : undefined;
+      const size = record ? (big ?? this.#size(hash, "swbn")) : undefined;
       if (size === undefined) return fail("not-found", "This cloud has no bundle with that hash.", 404);
       // Public and by ranges, to any origin: the shell's sandbox opens an app by reading its bundle a range at a
       // time (src/lib/swbn/range.ts), and checks every byte against the bundle's signature.
@@ -977,9 +1103,12 @@ export class AppStore extends DurableObject<Env> {
         }),
       );
       const range = parseRange(request.headers.get("range"), size);
-      if (range) return rangeAnswer(range, size, headers, () => (range === "unsatisfiable" ? null : (this.#readRange(hash, "swbn", range.start, range.end) as BodyInit)));
+      // One sent in parts is in R2: its range, or all of it, as a stream. Never held whole.
+      const object = big !== undefined && range !== "unsatisfiable" ? await this.env.BLOBS?.get(bundleKey(record!.did, hash), range && { range: { offset: range.start, length: range.end - range.start } }) : undefined;
+      if (big !== undefined && range !== "unsatisfiable" && !object) return fail("not-found", "This cloud lost that bundle's bytes.", 404);
+      if (range) return rangeAnswer(range, size, headers, () => (range === "unsatisfiable" ? null : object ? object.body : (this.#readRange(hash, "swbn", range.start, range.end) as BodyInit)));
       headers.set("Content-Length", String(size));
-      return new Response(this.#read(hash, "swbn") as BodyInit, { headers });
+      return new Response(object ? object.body : (this.#read(hash, "swbn") as BodyInit), { headers });
     }
     return fail("not-found", "Not found", 404);
   }
@@ -4405,6 +4534,35 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       if (!doc) return fail("not-found", "Mint has nothing here.", 404);
       const type = mintFile.file === "did.json" ? "application/did+json" : "application/json";
       return new Response(JSON.stringify(doc), { headers: { "Content-Type": type, "Cache-Control": "no-cache", "Access-Control-Allow-Origin": "*", "X-Content-Type-Options": "nosniff" } });
+    }
+    // A bundle over 32 MB, in parts (AppStore.beginParts, putParts): POST its first bytes with ?size, PUT each part
+    // (?hash&upload&part, straight into the R2 upload, which only its id opens), POST the parts' etags (?hash&upload).
+    // /bundles/<DID>/parts from a signed-in person, /store/<DID>/parts into the App Store, on the signature alone.
+    const parts = /^\/(bundles|store)\/([^/]+)\/parts$/.exec(path);
+    if (parts && (request.method === "POST" || request.method === "PUT")) {
+      const did = decodeURIComponent(parts[2]);
+      if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
+      if (parts[1] === "bundles" && !(await this.#user(request))) return fail("signed-out", "Sign in to upload app backends.", 401);
+      const q = url.searchParams;
+      if (request.method === "PUT") {
+        const [hash, upload, n] = [q.get("hash") ?? "", q.get("upload") ?? "", Number(q.get("part"))];
+        if (!this.env.BLOBS || !HASH.test(hash) || !upload || !Number.isInteger(n) || n < 1 || n > MAX_PARTS_BUNDLE_BYTES / BUNDLE_PART_BYTES) {
+          return fail("bad-request", "Name the upload and the part: ?hash=&upload=&part=.", 400);
+        }
+        const bytes = await readRequestCapped(request, BUNDLE_PART_BYTES);
+        if (!bytes) return fail("too-big", `A part is at most ${BUNDLE_PART_BYTES >> 20} MB.`, 413);
+        try {
+          const { etag } = await this.env.BLOBS.resumeMultipartUpload(bundleKey(did, hash), upload).uploadPart(n, bytes);
+          return json({ etag });
+        } catch (e) {
+          return fail("no-upload", `That upload isn't open: ${e instanceof Error ? e.message : String(e)}`, 404);
+        }
+      }
+      const to = new URL("https://store/parts");
+      for (const name of ["size", "hash", "upload"]) if (q.has(name)) to.searchParams.set(name, q.get(name)!);
+      to.searchParams.set("did", did);
+      if (parts[1] === "store") to.searchParams.set("publish", "");
+      return this.ctx.exports.AppStore.getByName(did).fetch(new Request(to, { method: "POST", body: request.body, headers: { "content-length": request.headers.get("content-length") ?? "" } }));
     }
     const m =/^\/bundles\/([^/]+)(?:\/([0-9a-f]{128}))?(\/info)?$/.exec(path);
     if (m) {

@@ -2,7 +2,10 @@
 // newest build the cloud holds of an app, which the next build goes above, and the upload that puts a signed build
 // live. The bundle's signature is the upload's only credential (dashboard/worker.ts storeUpload); the dashboard then
 // serves it at the app's feed and file paths (dashboard/store-uploads.ts), so installed copies update.
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
+import { open } from "node:fs/promises";
+import { uploadParts } from "../src/lib/swbn/parts.ts";
+import { BUNDLE_MAX_BYTES } from "../src/lib/swbn/updates.ts";
 
 const CLOUD = "https://appos.assistant-ui.workers.dev/api/cloud";
 
@@ -28,10 +31,27 @@ export async function releasedBuild(did, first = false) {
   return { build: 0, version: undefined };
 }
 
-/** Uploads a signed build (.swbn): live once it answers. Uploading the same file again answers the same. */
+/**
+ * Uploads a signed build (.swbn): live once it answers. Uploading the same file again answers the same. One over
+ * 32 MB goes up in parts, read from the file a part at a time (src/lib/swbn/parts.ts).
+ */
 export async function upload(did, file) {
-  const res = await fetch(`${CLOUD}/store/${encodeURIComponent(did)}`, { method: "POST", body: readFileSync(file) });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`The App Store refused ${file}: ${body.message ?? body.error ?? res.status}`);
-  return body;
+  const url = `${CLOUD}/store/${encodeURIComponent(did)}`;
+  const answer = async (res) => {
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(`The App Store refused ${file}: ${body.message ?? body.error ?? res.status}`), { code: body.error });
+    return body;
+  };
+  const { size } = statSync(file);
+  if (size <= BUNDLE_MAX_BYTES) return answer(await fetch(url, { method: "POST", body: readFileSync(file) }));
+  const fd = await open(file);
+  try {
+    const read = async (start, end) => {
+      const { bytesRead, buffer } = await fd.read(Buffer.alloc(end - start), 0, end - start, start);
+      return buffer.subarray(0, bytesRead);
+    };
+    return await uploadParts(async (method, query, body) => answer(await fetch(`${url}/parts?${query}`, { method, body })), read, size);
+  } finally {
+    await fd.close();
+  }
 }

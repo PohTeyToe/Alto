@@ -23,6 +23,7 @@ import { parseMintPath } from "../cloud/mint-core";
 import { appFileAt, bundleSrc, feedPath, uploadsFeed, type Upload } from "./store-uploads";
 import { Bundle } from "wbn";
 import { innerBundle } from "../src/lib/swbn/integrity";
+import { BundleRangeError, HttpRangeSource, RangeBundle, readHead } from "../src/lib/swbn/range";
 import { renewOnce, type RenewalStore } from "./renewal";
 import { parseGitAddress } from "../src/lib/address";
 import { parseResourcePath } from "../cloud/oauth";
@@ -210,15 +211,29 @@ async function isAsset(env: Env, path: string, base: string): Promise<boolean> {
 
 const NOT_FOUND = () => new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
-/** An app's CLI (docs/appos-cli.md "An app's own CLI"): the file at `path` in its newest uploaded build, if it has one. */
+/**
+ * An app's CLI (docs/appos-cli.md "An app's own CLI"): the file at `path` in its newest uploaded build, if it has one.
+ * Read by range from the build's signed file list, so a big build is never loaded for it; a build signed before file
+ * lists is read whole (those are at most 32 MB).
+ */
 async function cliFile(env: Env, did: string, hash: string, path: string, base: string): Promise<Response | undefined> {
-  const res = await env.CLOUD!.fetch(new Request(new URL(bundleSrc(did, hash), base)));
+  const src = new URL(bundleSrc(did, hash), base);
+  const js = (body: Uint8Array) => new Response(body as BodyInit, { headers: { "Content-Type": "text/javascript; charset=utf-8" } });
+  try {
+    const source = new HttpRangeSource(src.href, (input, init) => env.CLOUD!.fetch(new Request(input as string, { headers: (init as RequestInit).headers })));
+    const bundle = new RangeBundle(source, await readHead(source));
+    const entry = bundle.head.list.files.get(path);
+    return entry?.status === 200 ? js(await bundle.file(entry)) : undefined;
+  } catch (e) {
+    if (!(e instanceof BundleRangeError) || e.code !== "no-list") return undefined;
+  }
+  const res = await env.CLOUD!.fetch(new Request(src));
   if (!res.ok) return undefined;
   const bundle = new Bundle(innerBundle(new Uint8Array(await res.arrayBuffer())));
   const url = bundle.urls.find((u) => new URL(u, "https://bundle.invalid/").pathname === path);
   const file = url && bundle.getResponse(url);
   if (!file || file.status !== 200) return undefined;
-  return new Response(new Uint8Array(file.body), { headers: { "Content-Type": "text/javascript; charset=utf-8" } });
+  return js(new Uint8Array(file.body));
 }
 
 /**
@@ -238,17 +253,19 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
 }
 
 /**
- * POST /api/cloud/store/<DID>: a build for a catalog app (`curl --data-binary @<app>.swbn`). No session and no
- * cookies go along: the cloud checks the bundle's signature against the app's DID, and takes it only above the last
- * upload.
+ * POST /api/cloud/store/<DID>: a build for a catalog app (`curl --data-binary @<app>.swbn`), or one over 32 MB in
+ * parts (<DID>/parts). No session and no cookies go along: the cloud checks the bundle's signature against the app's
+ * DID, and takes it only above the last upload.
  */
 async function storeUpload(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
-  if (request.method !== "POST") return Response.json({ error: "method" }, { status: 405 });
   const url = new URL(request.url);
+  // A build over 32 MB comes in parts (cloud/worker.ts, "A bundle over 32 MB"): <DID>/parts, each part a PUT.
+  const [, rest, parts = ""] = /^(.*?)(\/parts)?$/.exec(url.pathname.slice("/api/cloud/store/".length))!;
+  if (request.method !== "POST" && !(parts && request.method === "PUT")) return Response.json({ error: "method" }, { status: 405 });
   let did = "";
   try {
-    did = decodeURIComponent(url.pathname.slice("/api/cloud/store/".length));
+    did = decodeURIComponent(rest!);
   } catch {
     /* not a DID */
   }
@@ -256,7 +273,7 @@ async function storeUpload(request: Request, env: Env): Promise<Response> {
   const headers = new Headers();
   const length = request.headers.get("content-length");
   if (length) headers.set("content-length", length);
-  return env.CLOUD.fetch(new Request(new URL(`/api/cloud/store/${encodeURIComponent(did)}`, url.origin), { method: "POST", headers, body: request.body }));
+  return env.CLOUD.fetch(new Request(new URL(`/api/cloud/store/${encodeURIComponent(did)}${parts}${url.search}`, url.origin), { method: request.method, headers, body: request.body }));
 }
 
 /**

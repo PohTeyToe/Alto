@@ -58,7 +58,7 @@ dashboard (https://appos.assistant-ui.workers.dev)
 | No URL reaches a backend: apps get a handle (`backend.fetch`, `backend.connect`), a MessagePort to the shell | Private services must not share a namespace with public URLs (decision 18, Kenton's lesson from Workers). Code that fetches a URL from a link, a message or another site can't hit the app's backend, because no URL does. Until 2026-11-16 backends sat at `/__appos/cloud/*` on the app's origin; that path now answers 404 `no-fetch-path`. Three exceptions, each opt-in per LiveWorker: its own webhook URL, which it must ask for ("Webhooks"), a file its owner opened to the web through appOS's prompt ("Open to the web"), and a URL it signed for one path ("Signed URLs"). |
 | The shell holds app tokens and sends handle requests from its own page | The frame never sees a token, so its own code can't build a backend request outside the handle either. The shell knows which frame asked (the port came from the frame it opened) and which build it runs, so the version headers are the shell's, not the frame's. |
 | Separate entrypoints for handle requests and the dashboard | Handle requests can't mint tokens or upload bundles. Dashboard requests can't reach instances. |
-| Bundles in Durable Object SQLite (1 MB chunks, 32 MB cap), not R2 | The store is consistent per app, and the code sits next to the records that say it was verified. (R2 holds LiveWorkers' blobs, not bundles.) |
+| Bundles in Durable Object SQLite (1 MB chunks) up to 32 MB; bigger ones in R2 | The store is consistent per app, and the code sits next to the records that say it was verified. A bundle over 32 MB comes in parts and is never held whole ("Bundles in parts"): its bytes are in R2, beside LiveWorkers' blobs; its record and modules are in SQLite like any other's. |
 | Platform key generated inside a Durable Object | No secret to provision or rotate in CI. The key never leaves the cloud worker. |
 | Backend version per instance, not per app | A newer client must not change a LiveWorker other people use (see Versions). |
 | Statewire over SSE (`StatewireHttp`), through the handle | Plain HTTP streams relay simply over a port (head, chunks, end, abort). WebSockets work too: the shell opens them with the token in the subprotocol and relays messages. |
@@ -120,6 +120,37 @@ The cloud runs the sandbox's own checks (`src/lib/swbn/verify.ts`, now shared):
    are fetched by the cloud);
 4. `label(DID)` names the app;
 5. well-formed `appos.actors` whose main module exists.
+
+### Bundles in parts
+
+A bundle sent whole, in one request, is at most 32 MB: the cloud holds it in
+memory to check it, and keeps it in the app's Durable Object. A bigger one,
+up to 2 GB, goes up in parts and is never held whole, by the sender or the
+cloud (`src/lib/swbn/parts.ts` sends it; `pnpm app publish` and the dashboard
+do so on their own above 32 MB):
+
+1. `POST …/parts?size=<bytes>` with the bundle's first bytes, its integrity
+   block (`short-head`: send more of them). The block must carry the signed
+   file list (`src/lib/swbn/range.ts`) and be signed by a key the DID lists
+   now: nobody else starts an upload. The answer is `{ hash, upload,
+   partBytes }`; no `upload` means the cloud holds this bundle already.
+2. `PUT …/parts?hash=&upload=&part=<n>` for each part, `partBytes` (16 MB)
+   each but the last, in any order: an R2 multipart upload, which only its
+   id opens. Each answers `{ etag }`.
+3. `POST …/parts?hash=&upload=` with the etags in order, as a JSON array.
+   R2 puts the parts together and the cloud checks the object where it lies,
+   by ranges: the checks above from the head and the files it lists, then
+   every byte after the head, hashed once as a stream against the SHA-512
+   the signatures cover. So what is stored is byte for byte what was signed,
+   as with a bundle checked whole. A bundle that fails is deleted; only a
+   recorded one is ever served.
+
+`…` is `/api/cloud/bundles/<DID>` (signed in) or `/api/cloud/store/<DID>`
+(the App Store, on the signature alone). Such a bundle stays in R2 and is
+served from there, by range or as a stream; its record and backend modules
+sit in the Durable Object like any other's. It opens only by range
+(`appos.install(bundle)` and updates fetched whole stay at 32 MB), which is
+how every bundle with a file list opens anyway.
 
 Uploading only stores a bundle. It never changes what an instance runs.
 Before code reaches the Worker Loader, the supervisor checks the stored
@@ -1156,7 +1187,7 @@ const { state, commands } = useStatewire({ transport: cloudTransport(notes) }); 
 | LiveWorkers a user owns per app | 50 |
 | Members per LiveWorker | 100 |
 | Bundles kept per app | 50; a new build past it prunes the lowest builds no LiveWorker runs or waits to approve, down to 40 (the newest 10 always stay) |
-| Backend module | 4 MB; bundle 32 MB |
+| Backend module | 4 MB; bundle 32 MB whole, 2 GB in parts of 16 MB ("Bundles in parts") |
 | Schedules | 100 pending per instance |
 | Blobs | 1 MB a put, 1 GB a blob, 1 GB and 10,000 blobs a LiveWorker; up to 20 GB (and 10,000 blobs a GB) once its owner allows it ("More room for files") |
 | Notifications | 30 per instance per hour; 100 kept per user |
