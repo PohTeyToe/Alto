@@ -1,5 +1,11 @@
 # @assistant-ui/appos-host
 
+## 0.0.25
+
+- A file of 4 MiB or more is read four 1 MiB chunks ahead of the one being sent, so a cold read of it takes a few round
+  trips rather than one per MiB, and a Range request reads and checks its first chunk once (AUI-875). Every chunk is
+  still checked before it is sent.
+
 ## 0.0.24
 
 - A copy keeps its own floor (AUI-874): its sandbox origin runs no build below the highest `appos.minimumBuild` (or
