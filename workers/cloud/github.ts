@@ -178,7 +178,14 @@ export function checkRequest(req: unknown, scopes: readonly GithubScope[]): { me
   if (path.length > 2048 || !PATH.test(path)) throw refusal("bad-request", "path is a GitHub API path, like /repos/owner/repo.");
   const bare = path.split("?")[0]!;
   if (bare.includes("//") || /(^|\/)\.\.?(\/|$)/.test(bare) || /%2e|%2f|%5c/i.test(bare)) throw refusal("bad-request", "path is a GitHub API path, like /repos/owner/repo.");
-  if (BLOCKED.some((re) => re.test(bare))) throw refusal("bad-request", `appOS doesn't send ${bare} for apps.`);
+  // GitHub decodes a percent-encoded letter (/user/%65mails is /user/emails): the blocks read the path as it does.
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(bare);
+  } catch {
+    throw refusal("bad-request", "path is a GitHub API path, like /repos/owner/repo.");
+  }
+  if (BLOCKED.some((re) => re.test(decoded))) throw refusal("bad-request", `appOS doesn't send ${decoded} for apps.`);
   const body = r.body === undefined || r.body === null ? null : r.body;
   if (body !== null && typeof body !== "string") throw refusal("bad-request", "body is a string (JSON for GitHub's API).");
   if (body !== null && new TextEncoder().encode(body).length > MAX_REQUEST_BODY) throw refusal("bad-request", "The request body is over 1 MB.");
