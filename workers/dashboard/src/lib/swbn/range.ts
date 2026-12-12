@@ -784,12 +784,6 @@ export class RangeBundle {
 
 const NULL_BODY = new Set([101, 103, 204, 205, 304]);
 
-/** The primary document's text, checked (or "" if it has none). */
-export async function primaryHtml(bundle: RangeBundle): Promise<string> {
-  const e = bundle.find(bundle.head.list.primary, true);
-  return e ? new TextDecoder().decode(await bundle.file(e)) : "";
-}
-
 /** The bundle's manifest (findManifest), from its checked files. */
 export function rangeManifest(bundle: RangeBundle): Promise<ManifestJson | undefined> {
   const read = async (path: string) => {

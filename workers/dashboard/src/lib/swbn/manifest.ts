@@ -27,7 +27,7 @@
 // appOS (the "clipboard" permission); the browser still asks the user on the
 // first such request.
 // No DOMParser: this runs in the sandbox's boot page, workers and Node.
-import { bootManifestInfo, findManifest, findWbnManifest, type ManifestJson } from "./boot-manifest.ts";
+import { bootManifestInfo, findWbnManifest, type ManifestJson } from "./boot-manifest.ts";
 import { pathOfUrl, readWbn } from "./wbn.ts";
 
 export { compareVersions, parseVersion } from "./release.ts";
@@ -431,11 +431,6 @@ export function manifestInfo(m: ManifestJson | undefined): ManifestInfo {
   }
   if (appos && ("actors" in appos || "server" in appos || "network" in appos)) Object.assign(out, parseBackend(appos));
   return out;
-}
-
-/** Reads the app's manifest from a file lookup function (findManifest). */
-export function readManifestFrom(text: (path: string) => string | undefined, primary: string): ManifestInfo {
-  return manifestInfo(findManifest(text, primary));
 }
 
 /** Reads the app's manifest from a .wbn (findManifest). */
