@@ -1,5 +1,14 @@
 # @assistant-ui/appos-host
 
+## 0.0.10
+
+### `clipboard`: reading the clipboard, for an app that declares it (AUI-856)
+
+`permissions` takes `clipboard` beside `ai`, and `Capability` gains `"clipboard"`. An app whose manifest lists
+`"clipboard-read"` in `appos.permissions` gets `allow="clipboard-read"` on its frame only once it's granted: `"prompt"`
+(the default) asks the visitor before the app loads, since a frame's `allow` is set when it navigates. The browser asks
+the visitor too.
+
 ## 0.0.9
 
 ### An app's apps run in its own sandbox, a local one too (AUI-844)

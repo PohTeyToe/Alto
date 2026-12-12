@@ -1,5 +1,14 @@
 # @assistant-ui/appos
 
+## 0.0.10
+
+### `pack` keeps a build's own `node_modules` and TypeScript's standard library (AUI-856)
+
+`pack` (`@assistant-ui/appos/pack`, and so `appos()` for Vite and the Next.js adapter) now keeps `node_modules` folders
+below the top of a build's output, a library the app serves as files, and still leaves out a project folder's
+installs. It follows no symlink out of the folder, and it keeps TypeScript's `lib.*.d.ts` files, which an editor in the
+app reads, while leaving out other declarations.
+
 ## 0.0.9
 
 ### `"atproto"` is a connection: apps publish to the person's Atmosphere account (AUI-856)
