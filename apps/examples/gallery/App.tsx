@@ -1,13 +1,13 @@
 import { AppOSApp } from "@assistant-ui/appos-host/react";
 import { Component, Fragment, lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { examples, linkHref, type Example, type HostModule } from "./examples.ts";
-import FileFormat, { FILE_FORMAT } from "./FileFormat.tsx";
-import { pathOf, Sidebar } from "./Sidebar.tsx";
+import { DOCS, DOCS_AREA } from "./Docs.tsx";
+import { docPathOf, pathOf, Sidebar } from "./Sidebar.tsx";
 
 const Source = lazy(() => import("./Source.tsx"));
 
 // The route is the hash: #/<slug>, or #/<slug>/<file path> to open one file ("#/hello/app/main.tsx",
-// "#/ai/host/src/host.tsx"). #/file-format is the File format page.
+// "#/ai/host/src/host.tsx"). A Docs page is #/<its slug>: #/what-is-appos, #/file-format (gallery/Docs.tsx).
 function useRoute(): { slug: string; file?: string } {
   const hash = useSyncExternalStore(
     (fn) => {
@@ -25,14 +25,14 @@ function useRoute(): { slug: string; file?: string } {
 // has one, Source; a host and an app have Host Source and App Source. A file in the URL opens the tab of its codebase.
 export function App() {
   const route = useRoute();
-  const doc = route.slug === FILE_FORMAT.slug;
+  const doc = DOCS.find((d) => d.slug === route.slug);
   const example = examples.find((e) => e.slug === route.slug) ?? examples[0];
   const files = example.codebases.flatMap((c) => c.files);
   const current = files.find((f) => f.path === route.file) ?? example.codebases[0].main;
   const open = example.codebases.find((c) => c.files.includes(current))!;
   const tab: Tab = route.file ? "source" : "app";
   useEffect(() => {
-    document.title = `${doc ? FILE_FORMAT.title : example.title} · appOS examples`;
+    document.title = `${doc ? doc.title : example.title} · appOS examples`;
   }, [doc, example]);
   return (
     <div className="layout">
@@ -43,7 +43,7 @@ export function App() {
         <select
           className="picker"
           aria-label="Example"
-          value={doc ? FILE_FORMAT.slug : example.slug}
+          value={doc ? doc.slug : example.slug}
           onChange={(e) => (location.hash = `#/${e.target.value}`)}
         >
           {[...new Set(examples.map((e) => e.area))].map((area) => (
@@ -57,17 +57,21 @@ export function App() {
                 ))}
             </optgroup>
           ))}
-          <optgroup label="Docs">
-            <option value={FILE_FORMAT.slug}>{FILE_FORMAT.title}</option>
+          <optgroup label={DOCS_AREA}>
+            {DOCS.map((d) => (
+              <option key={d.slug} value={d.slug}>
+                {d.title}
+              </option>
+            ))}
           </optgroup>
         </select>
       </header>
       <nav className="side" aria-label="Examples">
-        <Sidebar current={doc ? FILE_FORMAT.title : pathOf(example)} />
+        <Sidebar current={doc ? docPathOf(doc) : pathOf(example)} />
       </nav>
       {doc ? (
-        <main className="content">
-          <FileFormat />
+        <main className="content" key={doc.slug}>
+          <doc.Page />
         </main>
       ) : (
         <main className="content" key={example.slug}>

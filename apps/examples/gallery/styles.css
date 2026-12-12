@@ -106,7 +106,7 @@ code {
   padding-left: 20px;
 }
 
-/* A docs page (File format): prose in a readable column, code blocks, and the byte layout as boxes. */
+/* A Docs page: prose in a readable column, code blocks, a diagram, and File format's byte layout as boxes. */
 .doc {
   max-width: 760px;
 }
@@ -126,6 +126,19 @@ code {
 .doc ul,
 .doc ol {
   padding-left: 20px;
+}
+.doc hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 24px 0 16px;
+}
+.diagram {
+  margin: 20px 0;
+}
+.diagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 .doc-note {
   color: var(--muted);

@@ -3,7 +3,7 @@
 // (keys.ts), builds (release.ts), the manifest (manifest.ts) and the boot page's checks (sandbox/src/boot.ts).
 import type { ReactNode } from "react";
 
-/** The route (#/file-format) and the sidebar's entry. */
+/** The route (#/file-format) and its title, the last of the Docs pages (gallery/Docs.tsx). */
 export const FILE_FORMAT = { slug: "file-format", title: "File format" } as const;
 
 /** The format's names, in one place so a rename is one edit (the magic bytes spell the extension). */

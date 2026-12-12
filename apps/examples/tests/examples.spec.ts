@@ -279,9 +279,16 @@ test("nextjs runs its prerendered page and its route handler", async ({ page }) 
   await expect(app(page).getByText(/^Hello, appOS! Answered at/)).toBeVisible();
 });
 
-test("the File format page is a top-level entry of the sidebar", async ({ page }) => {
+test("the Docs pages are the sidebar's Docs folder", async ({ page }) => {
   await page.goto("/#/hello");
-  await page.locator('.side [role=treeitem][data-item-path="File format"]').click();
+  await page.locator('.side [role=treeitem][data-item-path="Docs/What is appOS"]').click();
+  await expect(page).toHaveURL(/#\/what-is-appos$/);
+  await expect(page.getByRole("heading", { level: 1, name: "What is appOS" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Hosted web apps compared with appOS" })).toBeVisible();
+  await page.getByRole("link", { name: "embeds the app" }).click();
+  await expect(page).toHaveURL(/#\/embed-an-app$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Embed an app in your website" })).toBeVisible();
+  await page.locator('.side [role=treeitem][data-item-path="Docs/File format"]').click();
   await expect(page).toHaveURL(/#\/file-format$/);
   await expect(page.getByRole("heading", { level: 1, name: "File format" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "The header", exact: true })).toBeVisible();

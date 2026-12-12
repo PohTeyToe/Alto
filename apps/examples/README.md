@@ -1,6 +1,7 @@
 # appOS examples
 
 Small appOS apps, each showing one idea of the API, in a gallery that runs every one embedded beside its full source.
+Its Docs pages say what appOS is, why apps are files, and how to embed one in a site.
 appOS has two packages: [`@assistant-ui/appos`](https://www.npmjs.com/package/@assistant-ui/appos), what an app
 imports (its SDK, and `appos()`, the Next.js adapter and `pack()`, which build it into a bundle), and
 [`@assistant-ui/appos-host`](https://www.npmjs.com/package/@assistant-ui/appos-host), what a site that embeds apps
@@ -81,6 +82,7 @@ examples/
         api/           optional: the backend, <route>.ts served at /api/<route>
         tsconfig.json, .gitignore, src/index.css
 gallery/             the gallery site (Vite + React), its dev server routes and its Worker
+  docs/              the Docs pages, after the examples in the sidebar: <nn>-<slug>.md each, then File format
 scripts/             build-apps, coverage, shots
 tests/               every example in a real embed (Playwright)
 ```

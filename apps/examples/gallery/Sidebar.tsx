@@ -1,28 +1,29 @@
 // The sidebar: the examples as a file tree (@pierre/trees, as Source's), one folder per feature area and each example a
-// file in it, in the areas' and examples' own order, then the File format page at the top level. Folders collapse; the
-// open page is selected, and picking one opens it in the URL.
+// file in it, in the areas' and examples' own order, then the Docs folder, its pages in their order (gallery/Docs.tsx).
+// Folders collapse; the open page is selected, and picking one opens it in the URL.
 import { FileTree, useFileTree } from "@pierre/trees/react";
 import { useEffect, useState } from "react";
+import { DOCS, DOCS_AREA, type DocPage } from "./Docs.tsx";
 import { examples, type Example } from "./examples.ts";
-import { FILE_FORMAT } from "./FileFormat.tsx";
 
 /** An example's row in the tree. */
 export const pathOf = (e: Example) => `${e.area}/${e.title}`;
+/** A Docs page's row in the tree. */
+export const docPathOf = (d: DocPage) => `${DOCS_AREA}/${d.title}`;
 
-/** A row's place: an area by its first example, an example by itself, the File format page after them. */
+const rows = [...examples.map((e) => ({ path: pathOf(e), slug: e.slug })), ...DOCS.map((d) => ({ path: docPathOf(d), slug: d.slug }))];
+
+/** A row's place: a folder by its first page, a page by itself. */
 function order(row: string): number {
   const path = row.replace(/\/$/, "");
-  if (path === FILE_FORMAT.title) return examples.length;
-  return examples.findIndex((e) => pathOf(e) === path || pathOf(e).startsWith(`${path}/`));
+  return rows.findIndex((r) => r.path === path || r.path.startsWith(`${path}/`));
 }
 
-/** `current`: the open page's row, an example's pathOf or the File format page's title. */
+/** `current`: the open page's row, an example's pathOf or a Docs page's docPathOf. */
 export function Sidebar({ current }: { current: string }) {
-  const [bySlug] = useState(
-    () => new Map([...examples.map((e) => [pathOf(e), e.slug] as const), [FILE_FORMAT.title, FILE_FORMAT.slug] as const]),
-  );
+  const [bySlug] = useState(() => new Map(rows.map((r) => [r.path, r.slug] as const)));
   const { model } = useFileTree({
-    paths: [...examples.map(pathOf), FILE_FORMAT.title],
+    paths: rows.map((r) => r.path),
     sort: (a, b) => order(a.path) - order(b.path),
     initialExpansion: "open",
     initialSelectedPaths: [current],
