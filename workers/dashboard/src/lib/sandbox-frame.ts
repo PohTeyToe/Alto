@@ -104,6 +104,8 @@ export interface SandboxFrameOptions {
   onDocumentLoad?: () => void;
   /** Fired when the app's own document finishes loading (direct open or after appos:loaded). */
   onAppLoad?: () => void;
+  /** Why this app may open no link off appOS (appos:open-external), or undefined when it may. Read on each ask. */
+  refuseExternal?: () => string | undefined;
   /** All app-level messages from this frame's origin (after boot messages and appos:open-external). */
   onMessage?: (type: string, data: Record<string, unknown>, event: MessageEvent, post: FramePost) => void;
 }
@@ -230,7 +232,9 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
     if (type === "appos:open-external") {
       // Synchronous, so the tap that sent it still counts as a gesture (external-link.ts).
       const id = typeof data.id === "string" ? data.id : "";
-      if (openExternal(data.url)) post({ type: "appos:open-external:reply", id });
+      const refused = options.refuseExternal?.();
+      if (refused) post({ type: "appos:open-external:reply", id, error: "denied", message: refused });
+      else if (openExternal(data.url)) post({ type: "appos:open-external:reply", id });
       else post({ type: "appos:open-external:reply", id, error: "bad-request", message: "Only https links off appOS's own origin can be opened." });
       return;
     }

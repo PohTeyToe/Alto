@@ -1093,6 +1093,8 @@ export function launch(
     },
     onDocumentLoad: () => embeds?.reset(),
     onAppLoad,
+    // A link's URL carries whatever the app puts in it: an app that declares no network sends nothing out that way.
+    refuseExternal: () => (app.network === "none" ? "This app declares no network (appos.network), so it opens no links off appOS." : undefined),
     onMessage: (type, data, event, post) => void onMessage(type, data, event, post),
   };
   const frame = early?.frame ?? createSandboxFrame(iframe, handlers);
