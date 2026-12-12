@@ -27,7 +27,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
-import { newestBuild, upload } from "./app-store.mjs";
+import { nextBuild, upload } from "./app-store.mjs";
 
 const repo = resolve(import.meta.dirname, "..");
 const app = join(repo, "apps/docs");
@@ -122,10 +122,10 @@ async function publishOnce(opts) {
   const base = (opts.base ?? process.env.APPOS_DOCS_LOCAL_BASE ?? LOCAL_BASE).replace(/\/+$/, "");
   const manifest = JSON.parse(readFileSync(join(app, "manifest.json"), "utf8"));
   const did = manifest.appos.did;
-  const released = await newestBuild(did);
+  const released = await nextBuild(did);
   const dev = entries(devFeed).reduce((max, e) => (isBuild(e.build) && e.build > max ? e.build : max), 0);
-  const build = Math.max(released?.build ?? 0, dev) + 1;
-  const version = opts.local ? nextDev(released?.version) : nextRelease(released?.version, opts.bump, opts.version);
+  const build = Math.max(released.build - 1, dev) + 1;
+  const version = opts.local ? nextDev(released.version) : nextRelease(released.version, opts.bump, opts.version);
   const devUpdate = `${base}/updates.json`;
   const out = opts.local ? devFeed : mkdtempSync(join(tmpdir(), "docs-release-"));
 

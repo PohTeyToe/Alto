@@ -16,6 +16,18 @@ export async function newestBuild(did) {
   return { version, build };
 }
 
+/**
+ * The next build's number: one above the newest the cloud holds. With none there it refuses, unless `first` (the
+ * app's first release, `--first`): a build numbered from 1 under copies already installed at a higher one would never
+ * reach them, since installs never go down a build.
+ */
+export async function nextBuild(did, first = false) {
+  const newest = await newestBuild(did);
+  if (newest) return { build: newest.build + 1, version: newest.version };
+  if (!first) throw new Error(`The App Store has no build of ${did}. For its first release, add --first.`);
+  return { build: 1, version: undefined };
+}
+
 /** Uploads a signed build (.swbn): live once it answers. Uploading the same file again answers the same. */
 export async function upload(did, file) {
   const res = await fetch(`${CLOUD}/store/${encodeURIComponent(did)}`, { method: "POST", body: readFileSync(file) });

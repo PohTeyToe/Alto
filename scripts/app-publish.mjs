@@ -7,8 +7,9 @@
 // The DID document in public/apps/<app>/did.json makes the app did:web:appos.assistant-ui.workers.dev:apps:<app> and
 // lists that feed, so /a/<DID>/… links find the app on devices that don't have it.
 //
-//   pnpm app publish <app>        the next build, version 0.0.<build>, one above the newest the cloud holds
-//                                 (scripts/app.mjs runs this)
+//   pnpm app publish <app>          the next build, version 0.0.<build>, one above the newest the cloud holds
+//                                   (scripts/app.mjs runs this)
+//   pnpm app publish <app> --first  the app's first release, build 1: refused without it when the cloud has none
 //
 // An app with a command-line tool names it in its manifest (`appos.cli`: ["<command>"], docs/appos-cli.md "An app's
 // own CLI"): its apps/<app>/cli/vite.config.ts builds it to cli/dist/<command>.mjs, one file that runs on Node, which
@@ -20,7 +21,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { newestBuild, upload } from "./app-store.mjs";
+import { nextBuild, upload } from "./app-store.mjs";
 
 const repo = resolve(import.meta.dirname, "..");
 /** The apps it publishes: each folder in apps/ whose Vite config is staticApp's. */
@@ -59,7 +60,7 @@ if (!existsSync(key)) {
   process.exit(1);
 }
 
-const build = ((await newestBuild(did))?.build ?? 0) + 1;
+const { build } = await nextBuild(did, args.includes("--first"));
 const version = `0.0.${build}`;
 const env = { ...process.env, INIT_CWD: repo, [`${ENV}_VERSION`]: version, [`${ENV}_BUILD`]: String(build) };
 const node = (a) => execFileSync(process.execPath, a, { cwd: repo, env, stdio: ["ignore", "inherit", "inherit"] });
