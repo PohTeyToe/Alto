@@ -1,13 +1,14 @@
 // A browser's sign-in renews here, in the Worker: the access token and the refresh token are host-only, HttpOnly
 // cookies (aui-auth), and a request whose access token is due spends the refresh token at accounts and answers with
 // new cookies. accounts rotates the refresh token on every use; a spent one that comes back after its 60-second
-// grace counts as theft and ends every appOS sign-in of the person (every browser, the CLI, nomOS). A browser can
-// send a spent one: a request that took its cookies before a renewal answered and went out after it (a tab that
-// slept), or an answer whose cookies never reached the jar (LIFE-3042: 95 s later, from a Board tab).
+// grace counts as theft and ends that browser's sign-in (the token's whole chain; the person's other sign-ins stay).
+// A browser can send a spent one: a request that took its cookies before a renewal answered and went out after it (a
+// tab that slept), or an answer whose cookies never reached the jar (LIFE-3042: 95 s later, from a Board tab).
 //
-// So this Worker never sends accounts a refresh token it has already exchanged. Each exchange is written down
-// (the spent token's hash -> the new refresh token, sealed with a key only the spent token derives), and a request
-// that brings a spent token is answered from it:
+// So for an hour after it exchanged a refresh token (RENEWAL_KEEP_MS), this Worker doesn't send it to accounts again;
+// after that a spent token is accounts' to judge. Each exchange is written down (the spent token's hash -> the new
+// refresh token, sealed with a key only the spent token derives), and a request that brings a spent token is answered
+// from it:
 // - the newer token was never used (its answer was lost): the request goes on with the newer token, and the browser
 //   gets it in a cookie;
 // - the newer token was used too (the request is stale): the request goes on without a refresh token and leaves the
