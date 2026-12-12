@@ -93,9 +93,8 @@ jobs:
         env:
           APPOS_CLI_RELEASE_KEY: ${{ secrets.APPOS_CLI_RELEASE_KEY }}
         run: node scripts/deploy.mjs sign "$RUNNER_TEMP/deploy"
-      # deploy.mjs looks at main's head (GitHub's API, this job's read-only token) before deploying and right before the
-      # promote. Exit 3: this commit's cloud or sandbox went out under a newer commit's dashboard, so the redeploy job
-      # (below) deploys main again.
+      # deploy.mjs looks at main's head (GitHub's API, this job's read-only token) and the live dashboard before
+      # deploying and right before the promote (its header says how); its exit 3 is the redeploy job's (below).
       - name: Deploy cloud, sandbox and dashboard (appos-cloud, appos-sandbox, appos)
         id: deploy
         if: steps.defer.outputs.deploy == 'true'
@@ -115,8 +114,9 @@ jobs:
           echo "::error::The deploy runner (infra/deploy-runner) didn't put $GITHUB_SHA live within 45 s; this workflow deployed it instead. Check the runner: curl -s localhost:47870 on the Mac mini, ~/.appos-deploy-runner/logs/runner.log."
           exit 1
 
-  # Exit 3 from the deploy: this commit's cloud or sandbox went out under a newer commit's dashboard, so main deploys
-  # again (a dispatched run deploys whatever main is). A job of its own, the only one that may start a run: no checkout,
+  # Exit 3 from the deploy: after this commit's cloud or sandbox deployed, a newer commit was live or on main, so
+  # either may now be older than the dashboard beside it, and main deploys again (a dispatched run deploys whatever
+  # main is). A job of its own, the only one that may start a run: no checkout,
   # no install, no build, nothing of the repo's runs here.
   redeploy:
     needs: deploy
