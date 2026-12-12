@@ -1,6 +1,6 @@
 import type { VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
 import { parseRangeHeader } from "../../dashboard/src/lib/swbn/range";
-import { pathOfUrl, readWbn } from "../../dashboard/src/lib/swbn/wbn";
+import { readWbn } from "../../dashboard/src/lib/swbn/wbn";
 
 /** One HTTP response from an unsigned bundle, keyed by its URL path. */
 export interface StoredResponse {
@@ -152,9 +152,6 @@ export async function writeRemote(db: IDBDatabase, remote: RemoteMeta): Promise<
   tx.objectStore(META).put(remote, REMOTE_KEY);
   return done(tx);
 }
-
-/** Maps a bundle URL (relative or absolute) to the path it is served at. */
-export const urlToPath = (url: string) => pathOfUrl(url);
 
 export function parseBundle(bytes: Uint8Array): ParsedBundle {
   const { primary, responses } = readWbn(bytes);

@@ -31,7 +31,8 @@ import {
 } from "./store";
 import { asRelease, type Release } from "../../dashboard/src/lib/swbn/release";
 import { identitySummary, verifyRangeHead, verifyStoredHead, VerifyError } from "../../dashboard/src/lib/swbn/verify";
-import { bundleKey, COLD_HEAD_READ, FILES_ATTRIBUTE, HEAD_READ, hex, HttpRangeSource, KeptSource, RangeBundle, rangeBootManifest, readHead, sha256, wholeHead, BundleRangeError, type KeptPart } from "../../dashboard/src/lib/swbn/range";
+import { bundleKey, COLD_HEAD_READ, FILES_ATTRIBUTE, HEAD_READ, hex, HttpRangeSource, KeptSource, RangeBundle, rangeManifest, readHead, sha256, wholeHead, BundleRangeError, type KeptPart } from "../../dashboard/src/lib/swbn/range";
+import { bootManifestInfo } from "../../dashboard/src/lib/swbn/boot-manifest";
 import { bundleUrl, cacheStorageBytes } from "./range";
 
 // Protocol with the appOS parent:
@@ -340,7 +341,7 @@ async function verifyWholeSigned(
   const expectedLabel = await labelFor(head.signed.webBundleId);
   const source = new KeptSource(undefined, [{ start: 0, bytes }]);
   const bundle = new RangeBundle(source, head, cacheStorageBytes(bundleKey(head)));
-  const manifest = await rangeBootManifest(bundle);
+  const manifest = bootManifestInfo(await rangeManifest(bundle));
   const verified = await verifyRangeHead(head, manifest, expectedLabel, { ...options, fetcher: browserDidFetch });
   return { head, bundle, verified, swbn: head.signed.blockAttributes.has(FILES_ATTRIBUTE) ? undefined : bytes };
 }
@@ -438,7 +439,7 @@ async function loadRange(
     const bundle = new RangeBundle(source, head, cacheStorageBytes(bundleKey(head)));
     // The app's small files in one go, checked and cached: the page then loads them from the cache, as from an install.
     await bundle.prefetch();
-    const manifest = await rangeBootManifest(bundle);
+    const manifest = bootManifestInfo(await rangeManifest(bundle));
     const options = { previous: stored?.identity, highest, fetcher };
     let verified;
     try {

@@ -27,8 +27,6 @@ interface ManifestIcon {
   purpose?: string;
 }
 
-const pathOf = pathOfUrl;
-
 /** Biggest declared size of an icon; `any` (SVG) wins. */
 function iconSize(icon: ManifestIcon): number {
   if (!icon.sizes) return 0;
@@ -70,7 +68,7 @@ export function readBundleMetaFrom(lookup: (path: string) => BundleMetaEntry | u
   let manifest: { name?: string; short_name?: string; icons?: ManifestIcon[] } | undefined;
   let manifestPath: string | undefined;
   for (const candidate of [
-    linkHref("manifest") && pathOf(linkHref("manifest")!, primaryPath),
+    linkHref("manifest") && pathOfUrl(linkHref("manifest")!, primaryPath),
     "/manifest.webmanifest",
     "/manifest.json",
   ]) {
@@ -90,10 +88,10 @@ export function readBundleMetaFrom(lookup: (path: string) => BundleMetaEntry | u
   const manifestIcons = (manifest?.icons ?? [])
     .filter((i) => i.src && (!i.purpose || i.purpose.split(/\s+/).includes("any")))
     .sort((a, b) => iconSize(b) - iconSize(a));
-  for (const icon of manifestIcons) iconPaths.push(pathOf(icon.src!, manifestPath));
+  for (const icon of manifestIcons) iconPaths.push(pathOfUrl(icon.src!, manifestPath));
   for (const rel of ["apple-touch-icon", "icon"]) {
     const href = linkHref(rel);
-    if (href && !href.startsWith("data:")) iconPaths.push(pathOf(href, primaryPath));
+    if (href && !href.startsWith("data:")) iconPaths.push(pathOfUrl(href, primaryPath));
   }
   iconPaths.push("/favicon.svg", "/favicon.png", "/favicon.ico");
 
