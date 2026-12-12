@@ -149,6 +149,19 @@ function setRefreshToken(setCookies: string[], names: TokenNames): string | unde
   return undefined;
 }
 
+/**
+ * Logs an error when the session's answer sets a refresh-token cookie under another name than `names.rt`: aui-auth
+ * renamed its cookies and tokenNames no longer copies them (appOS#413), so renewals stop being recorded. Logged, not
+ * refused, so the drift shows in production logs before the sign-outs it brings.
+ */
+function reportNameDrift(setCookies: string[], names: TokenNames) {
+  for (const c of setCookies) {
+    const pair = c.split(";")[0]!;
+    const name = pair.slice(0, Math.max(pair.indexOf("="), 0)).trim();
+    if (name.endsWith(".rt") && name !== names.rt) console.error("renewal-cookie-name", `aui-auth set ${name}, renewal.ts expects ${names.rt}`);
+  }
+}
+
 /** Whether a Set-Cookie is one of the sign-in's token cookies. */
 export function isTokenCookie(setCookie: string, names: TokenNames): boolean {
   const pair = setCookie.split(";")[0]!;
@@ -255,6 +268,7 @@ export async function renewOnce<T>(
     const prepared = await prepare(request, store, names, now());
     const result = await run(prepared.request);
     const set = setCookiesOf(result);
+    reportNameDrift(set, names);
     await record(store, prepared.spends, set, names).catch((e) => console.error("renewal-record", e instanceof Error ? e.message : String(e)));
     const answer = answerCookies(prepared, set, names);
     finish?.(answer);
