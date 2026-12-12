@@ -22,6 +22,7 @@ import { isProgramFile, refusal } from "./members-only";
 import { parseMintPath } from "../cloud/mint-core";
 import { appFileAt, feedPath, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
 import { bundleUrl } from "./src/lib/bundle-url";
+import { cachedResponse, type CachedAsset } from "./src/lib/cached-asset";
 import { readWbn } from "./src/lib/swbn/wbn";
 import { leaving } from "../cloud/bodies";
 import { withoutCookies } from "../cloud/cookies";
@@ -217,10 +218,7 @@ function withCookies(res: Response, cookies: string[]): Response {
   return out;
 }
 
-interface CachedShellHtml {
-  body: ArrayBuffer;
-  contentType: string;
-  etag?: string;
+interface CachedShellHtml extends CachedAsset {
   linkHeader?: string;
 }
 
@@ -250,37 +248,18 @@ async function loadShellHtml(env: Env, url: string): Promise<CachedShellHtml | u
     if (!r.ok || !(r.headers.get("Content-Type") ?? "").startsWith("text/html")) return undefined;
     const body = await r.arrayBuffer();
     const html = new TextDecoder().decode(body);
+    const linkHeader = extractShellLinks(html);
     cachedShell = {
       body,
       contentType: r.headers.get("Content-Type") ?? "text/html; charset=utf-8",
       etag: r.headers.get("ETag") ?? undefined,
-      linkHeader: extractShellLinks(html),
+      linkHeader,
+      headers: linkHeader ? { Link: linkHeader } : undefined,
     };
     return cachedShell;
   } catch {
     return undefined;
   }
-}
-
-/**
- * If-None-Match compared weakly (RFC 9110 13.1.2), as the assets worker does: Cloudflare weakens the ETag it compresses
- * under, so the browser sends back W/"…" for the strong tag stored here. A list and * count too (AUI-900).
- */
-function etagMatches(ifNoneMatch: string | null, etag: string): boolean {
-  if (!ifNoneMatch) return false;
-  if (ifNoneMatch.trim() === "*") return true;
-  const opaque = (tag: string) => tag.trim().replace(/^W\//, "");
-  const want = opaque(etag);
-  return ifNoneMatch.split(",").some((tag) => opaque(tag) === want);
-}
-
-function shellHtmlResponse(shell: CachedShellHtml, request: Request): Response {
-  const headers = new Headers({ "Content-Type": shell.contentType });
-  if (shell.etag) headers.set("ETag", shell.etag);
-  if (shell.linkHeader) headers.set("Link", shell.linkHeader);
-  if (shell.etag && etagMatches(request.headers.get("If-None-Match"), shell.etag)) return new Response(null, { status: 304, headers });
-  headers.set("Content-Length", String(shell.body.byteLength));
-  return new Response(request.method === "HEAD" ? null : shell.body, { status: 200, headers });
 }
 
 const KNOWN_SPA_ROUTE = /^\/(?:a|f|dev|settings|accounts|share|oauth)(?:\/|$)/;
@@ -295,7 +274,7 @@ async function appFile(request: Request, env: Env): Promise<Response> {
   const clean = new URL(normalize(pathname), "https://appos.local").pathname;
   if ((request.method === "GET" || request.method === "HEAD") && (clean === "/" || KNOWN_SPA_ROUTE.test(clean))) {
     const shell = await loadShellHtml(env, request.url);
-    if (shell) return shellHtmlResponse(shell, request);
+    if (shell) return cachedResponse(shell, request);
   }
   const file = request.method === "GET" ? appFileAt(pathname) : undefined;
   if (!file || (file.own && !(await isAsset(env, `/apps/${file.own}/did.json`, request.url)))) return env.ASSETS.fetch(request);
