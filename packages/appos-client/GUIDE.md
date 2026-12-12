@@ -85,9 +85,10 @@ untouched. Nothing else to install: the adapter bundles route handlers with
 
 A build that sets the adapter with `NEXT_ADAPTER_PATH` instead (as `appos pack`
 does, or a site that embeds the app and builds it for appOS) is only for appOS:
-it writes to `node_modules/.appos/next/`, so it never shares `.next` with the
-app's own `next build`, and checks types with `node_modules/.appos/tsconfig.json`,
-which extends the app's tsconfig and leaves it as it is.
+it writes to `.next/cache/appos/`, which the app's own `next build` leaves alone,
+so the two can run at the same time. It checks its own types with
+`node_modules/.appos/tsconfig.json`, which extends the app's tsconfig and leaves it
+as it is.
 
 ```ts
 // next.config.ts

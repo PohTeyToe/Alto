@@ -1,5 +1,15 @@
 # @assistant-ui/appos
 
+## 0.0.16
+
+### A build only for appOS checks its own types
+
+0.0.15's build only for appOS checked types with the app's include, so with the app's `.next/types` (stale, or from
+another build) and not its own. It now writes to `.next/cache/appos/` (the app's own `next build` empties everything in
+`.next/` but `cache/`, and every app ignores `.next/`), and checks types with `node_modules/.appos/tsconfig.json`,
+which now extends the app's tsconfig and includes what the app's includes, but for `.next/`'s types, and the build's own
+types. In 0.0.15 the build wrote to `node_modules/.appos/next/`, where the app's `node_modules` exclude kept its types out.
+
 ## 0.0.15
 
 ### A build only for appOS writes its own folder

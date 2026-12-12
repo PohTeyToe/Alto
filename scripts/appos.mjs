@@ -164,7 +164,7 @@ function run(cmd, args, cwd, env) {
   execFileSync(cmd, args, { cwd, stdio: ["ignore", "inherit", "inherit"], env: env ? { ...process.env, ...env } : undefined });
 }
 
-/** A Next.js app: its build runs with appOS's adapter, which writes node_modules/.appos/next/appos/. */
+/** A Next.js app: its build runs with appOS's adapter, which writes .next/cache/appos/appos/. */
 function isNext(dir, pkg) {
   return ["next.config.js", "next.config.mjs", "next.config.ts", "next.config.cjs"].some((f) => existsSync(join(dir, f))) || !!(pkg?.dependencies?.next ?? pkg?.devDependencies?.next);
 }
@@ -182,8 +182,8 @@ function build(dir) {
     if (isNext(dir, pkg)) {
       const bin = join(dir, "node_modules/.bin/next");
       const [cmd, ...args] = existsSync(bin) ? [bin, "build"] : ["npx", "next", "build"];
-      // The adapter also packs the build; this CLI packs node_modules/.appos/next/appos/ itself, so that copy goes beside it.
-      run(cmd, args, dir, { NEXT_ADAPTER_PATH: nextAdapter(), APPOS_OUT: join(dir, "node_modules/.appos/app.wbn") });
+      // The adapter also packs the build; this CLI packs .next/cache/appos/appos/ itself, so that copy goes beside it.
+      run(cmd, args, dir, { NEXT_ADAPTER_PATH: nextAdapter(), APPOS_OUT: join(dir, ".next/cache/appos.wbn") });
       return;
     }
     if (pkg.scripts?.build) {
@@ -207,7 +207,7 @@ function build(dir) {
 }
 
 /** Where a build writes the app: Next's adapter (NEXT_ADAPTER_PATH, then withAppOS), the appos() Vite plugin (which packs it into dist/), or the usual folders. */
-const BUILT = ["node_modules/.appos/next/appos", ".next/appos", "node_modules/.appos/dist", "dist", "build", "out"];
+const BUILT = [".next/cache/appos/appos", ".next/appos", "node_modules/.appos/dist", "dist", "build", "out"];
 
 function appRoot(dir) {
   for (const sub of BUILT) {

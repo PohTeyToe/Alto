@@ -8,9 +8,9 @@
 // `next dev` is untouched: the adapter only acts in `next build`. `appos
 // pack|sign|push|dev <dir>` set it for one build with NEXT_ADAPTER_PATH, and
 // name where the bundle goes with APPOS_OUT, which wins over `out`. Such a
-// build is only for appOS, so its distDir is node_modules/.appos/next/, not
-// the app's own: the app's `next build` can run beside it, and `next start`
-// still serves the app's own build.
+// build is only for appOS, so its distDir is .next/cache/appos/, not the
+// app's own: the app's `next build` can run beside it, and `next start` still
+// serves the app's own build.
 //
 // - Prerendered pages, their RSC payloads, static files and static metadata
 //   routes become bundle files, and so does public/, as is.
@@ -571,13 +571,34 @@ export function withAppOS<C extends object>(nextConfig: C, appOS: AppOSNextOptio
   return { ...nextConfig, adapterPath: fileURLToPath(import.meta.url) };
 }
 
-// A build only for appOS: its distDir, and the tsconfig Next checks it with (beside it: Next empties the distDir first).
-const NEXT_DIST_DIR = "node_modules/.appos/next";
-const NEXT_TSCONFIG = "node_modules/.appos/tsconfig.json";
+// Next's include for an app's sources, when its tsconfig names none of its own.
+const NEXT_INCLUDE = ["next-env.d.ts", "**/*.mts", "**/*.ts", "**/*.tsx"];
+
+/**
+ * The tsconfig a build only for appOS checks with (`file`): it extends the app's (`tsconfig`) and includes
+ * what the app's includes, but for the app's own distDir's types, and the build's own instead. Next writes no include
+ * into a tsconfig that extends another, so it is written here. A tsconfig that inherits its include, or can't be read,
+ * gets Next's.
+ */
+function writeAppOSTsconfig(projectDir: string, tsconfig: string, appDistDir: string, distDir: string, file: string) {
+  let include: unknown;
+  try {
+    // JSON with comments and trailing commas, as tsconfig.json is: each dropped outside a string.
+    const json = readFileSync(tsconfig, "utf8").replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\/|,(?=\s*[}\]])/g, (_, str?: string) => str ?? "");
+    include = (JSON.parse(json) as { include?: unknown }).include;
+  } catch {}
+  const from = dirname(tsconfig);
+  const app = Array.isArray(include) && include.every((p) => typeof p === "string") ? (include as string[]) : NEXT_INCLUDE.map((p) => relative(from, join(projectDir, p)));
+  const own = relative(from, join(projectDir, appDistDir)).split(sep).join("/");
+  const rebased = app.filter((p) => !p.replace(/^\.\//, "").startsWith(`${own}/`)).map((p) => relative(dirname(file), resolve(from, p)).split(sep).join("/"));
+  const types = `${relative(dirname(file), join(projectDir, distDir)).split(sep).join("/")}/types/**/*.ts`;
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify({ extends: relative(dirname(file), tsconfig).split(sep).join("/"), include: [...rebased, types] }, null, 2)}\n`);
+}
 
 const adapter = {
   name: "appOS",
-  modifyConfig<C extends { images?: object; typescript?: { tsconfigPath?: string } }>(
+  modifyConfig<C extends { images?: object; distDir?: string; typescript?: { tsconfigPath?: string } }>(
     config: C,
     { phase, projectDir }: { phase: string; projectDir: string },
   ): C {
@@ -585,15 +606,17 @@ const adapter = {
     if (phase !== "phase-production-build") return config;
     const built = { ...config, images: { ...config.images, unoptimized: true } };
     // A build only for appOS (NEXT_ADAPTER_PATH: `appos pack`, a site that embeds the app) writes its own distDir, so
-    // the app's own `next build` can run beside it. Next adds a distDir's types to the tsconfig it checks with, so that is
-    // one of ours that extends the app's, and the app's tsconfig.json stays as it is.
+    // the app's own `next build` can run beside it: in the app's distDir's cache/, which that build keeps when it empties
+    // the rest, and which every app already ignores. Its tsconfig is ours, so the app's tsconfig.json stays as it is: in
+    // node_modules/.appos/, as Turbopack reads no tsconfig in `.next`.
     if (!process.env.NEXT_ADAPTER_PATH) return built;
+    const appDistDir = config.distDir ?? ".next";
+    const distDir = join(appDistDir, "cache/appos");
     const tsconfig = resolve(projectDir, config.typescript?.tsconfigPath ?? "tsconfig.json");
-    if (!existsSync(tsconfig)) return { ...built, distDir: NEXT_DIST_DIR };
-    const ours = join(projectDir, NEXT_TSCONFIG);
-    mkdirSync(dirname(ours), { recursive: true });
-    writeFileSync(ours, `${JSON.stringify({ extends: relative(dirname(ours), tsconfig) }, null, 2)}\n`);
-    return { ...built, distDir: NEXT_DIST_DIR, typescript: { ...config.typescript, tsconfigPath: NEXT_TSCONFIG } };
+    if (!existsSync(tsconfig)) return { ...built, distDir };
+    const ours = "node_modules/.appos/tsconfig.json";
+    writeAppOSTsconfig(projectDir, tsconfig, appDistDir, distDir, join(projectDir, ours));
+    return { ...built, distDir, typescript: { ...config.typescript, tsconfigPath: ours } };
   },
   async onBuildComplete(ctx: BuildContext) {
     const { out: appOut, manifest } = options();
