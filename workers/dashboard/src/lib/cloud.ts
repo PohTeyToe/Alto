@@ -66,8 +66,32 @@ let loading: Promise<Account> | undefined;
 let reading = false;
 let readAt = 0;
 
+const userOf = (a: Account) => (a.status === "signed-in" ? a.user.id : a.status === "signed-out" ? null : undefined);
+
+/**
+ * The other tabs of this origin hear who is signed in, as each tab reads it: a sign-out or a new sign-in in one leaves
+ * the others' app tokens (minted for the person before) unused, and has them read the sign-in again.
+ */
+const accountChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("appos-account") : undefined;
+if (accountChannel) {
+  accountChannel.onmessage = (e: MessageEvent<{ user?: unknown }>) => {
+    const user = e.data?.user;
+    if ((typeof user === "string" || user === null) && user !== userOf(account)) {
+      forgetTokens();
+      void loadAccount(true);
+    }
+  };
+}
+
 function set(next: Account) {
+  const was = userOf(account);
   account = next;
+  const now = userOf(next);
+  // Someone else (or no one) is signed in now: app tokens minted before were another person's.
+  if (now !== undefined && was !== now) {
+    if (was !== undefined) forgetTokens();
+    accountChannel?.postMessage({ user: now });
+  }
   for (const fn of listeners) fn();
 }
 
@@ -158,8 +182,8 @@ export function restoreReturnHash() {
  * POST, because link prefetching runs a GET; same-origin, which aui-auth checks.
  */
 export function signOut(doc: Pick<Document, "createElement" | "body"> = document) {
-  tokens.clear();
-  pendingTokens.clear();
+  forgetTokens();
+  accountChannel?.postMessage({ user: null });
   // The apps' device keys go with the sign-in (kept.ts): one small IndexedDB clear, in long before the logout's answer
   // replaces this page. Each is kept by person besides, so a key never reaches someone else's sign-in either way.
   void forgetKeys();
@@ -320,6 +344,10 @@ interface AppToken {
 }
 const tokens = new Map<string, AppToken>();
 const pendingTokens = new Map<string, Promise<AppToken>>();
+function forgetTokens() {
+  tokens.clear();
+  pendingTokens.clear();
+}
 
 /** An app token for `did`, minted by the cloud for the signed-in person. */
 export async function appToken(did: string, fresh = false): Promise<AppToken> {
@@ -341,7 +369,8 @@ export async function appToken(did: string, fresh = false): Promise<AppToken> {
         throw new CloudError("unreachable", "appOS can't reach the cloud right now.");
       });
       const t = await cloudAnswer<AppToken>(res);
-      tokens.set(did, t);
+      // Kept only while it is the signed-in person's (forgetTokens may have run while it was minted).
+      if (pendingTokens.get(did) === run && (account.status !== "signed-in" || account.user.id === t.user)) tokens.set(did, t);
       return t;
     } catch (e) {
       if (e instanceof CloudError && e.code === "signed-out") void loadAccount(true);
