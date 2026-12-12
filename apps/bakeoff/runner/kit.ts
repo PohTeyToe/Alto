@@ -14,7 +14,8 @@ const KIT_FILES = import.meta.glob(
     "./apps/docs/content/01-spec/*.md",
     "./packages/appos-client/package.json",
     "./packages/appos-client/src/**/*",
-    // The SDK only: the build tools (appos(), the Next.js adapter, pack()) import appOS's src/lib, which the kit has not.
+    // The SDK only: the build tools (appos(), the Next.js adapter, pack()) import appOS's src/lib by a path out of the
+    // package, which breaks once an agent copies them into its repository. The kit's CLI packs and signs instead.
     "!./packages/appos-client/src/{vite,pack,default-manifest}.ts",
     "!./packages/appos-client/src/next/**",
     "./packages/appos-statewire/package.json",
