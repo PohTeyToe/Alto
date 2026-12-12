@@ -153,7 +153,7 @@ const BUNDLE_BY_HASH = /^\/api\/cloud\/bundles\/[^/]+\/[0-9a-f]{128}$/;
 const SIMPLE_RANGE = /^bytes=\d*-\d*$/;
 /** Cache entries up to 4 MiB (covers every 64 KB head and 4 MiB prefetch without buffering huge streams). */
 const MAX_BUNDLE_CACHE_ENTRY = 4 * 1024 * 1024;
-/** Total in-isolate LRU budget for immutable bundle ranges (works on *.workers.dev where caches.default is a no-op). */
+/** Total in-isolate LRU budget for immutable bundle ranges (caches.default is a no-op on *.workers.dev, where this Worker lives). */
 const MAX_BUNDLE_CACHE_BYTES = 16 * 1024 * 1024;
 
 type CachedBundleEntry = { status: number; headers: [string, string][]; bytes: Uint8Array };
@@ -161,10 +161,6 @@ const bundleCache = new Map<string, CachedBundleEntry>();
 let bundleCacheBytes = 0;
 /** Immutable build-number → hash map for /apps/<app>/<app>-<build>.swbn (capped at 256 entries). */
 const buildHashes = new Map<string, string>();
-
-function edgeCache(): Cache | undefined {
-  return typeof caches !== "undefined" ? (caches as unknown as { default?: Cache }).default : undefined;
-}
 
 function cacheBundleMem(key: string, entry: CachedBundleEntry) {
   const prev = bundleCache.get(key);
@@ -183,17 +179,15 @@ function cacheBundleMem(key: string, entry: CachedBundleEntry) {
 
 /**
  * Fetches a content-addressed bundle (/api/cloud/bundles/<did>/<hash>, optionally by single Range) through:
- *   1. an in-isolate 16 MiB LRU cache (fast on *.workers.dev where caches.default is a no-op),
- *   2. Cloudflare's edge cache (caches.default, active on custom domains),
- *   3. env.CLOUD (AppStore DO / R2) on a miss.
+ *   1. an in-isolate 16 MiB LRU cache,
+ *   2. env.CLOUD (AppStore DO / R2) on a miss.
  */
-async function cachedBundle(bundleUrl: string, rawRange: string | null, env: Env, ctx?: Ctx): Promise<Response> {
+async function cachedBundle(bundleUrl: string, rawRange: string | null, env: Env): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   const range = rawRange?.trim() ?? "";
   const cacheable = range === "" || SIMPLE_RANGE.test(range);
-  const { origin, pathname } = new URL(bundleUrl);
+  const { pathname } = new URL(bundleUrl);
   const memKey = `${pathname}\0${range}`;
-  const edgeUrl = `${origin}${pathname}${range ? `?range=${encodeURIComponent(range)}` : ""}`;
 
   if (cacheable) {
     const mem = bundleCache.get(memKey);
@@ -201,24 +195,6 @@ async function cachedBundle(bundleUrl: string, rawRange: string | null, env: Env
       bundleCache.delete(memKey);
       bundleCache.set(memKey, mem);
       return new Response(mem.bytes as BodyInit, { status: mem.status, headers: new Headers(mem.headers) });
-    }
-    const edge = edgeCache();
-    if (edge) {
-      const hit = await edge.match(new Request(edgeUrl)).catch(() => undefined);
-      if (hit) {
-        const status = hit.headers.get("x-appos-status") === "206" ? 206 : hit.status;
-        const headers = new Headers(hit.headers);
-        headers.delete("x-appos-status");
-        const len = Number(headers.get("content-length"));
-        if (Number.isFinite(len) && len > 0 && len <= MAX_BUNDLE_CACHE_ENTRY) {
-          const bytes = new Uint8Array(await hit.arrayBuffer());
-          if (bytes.byteLength <= MAX_BUNDLE_CACHE_ENTRY) {
-            cacheBundleMem(memKey, { status, headers: [...headers.entries()], bytes });
-          }
-          return new Response(bytes as BodyInit, { status, headers });
-        }
-        return new Response(hit.body, { status, headers });
-      }
     }
   }
 
@@ -238,17 +214,6 @@ async function cachedBundle(bundleUrl: string, rawRange: string | null, env: Env
   const headers = new Headers(res.headers);
   if (bytes.byteLength <= MAX_BUNDLE_CACHE_ENTRY) {
     cacheBundleMem(memKey, { status: res.status, headers: [...headers.entries()], bytes });
-    const edge = edgeCache();
-    if (edge) {
-      const edgeHeaders = new Headers(headers);
-      // Cloudflare's caches.default rejects 206; store as 200 under a range-qualified key and restore 206 on hit.
-      if (res.status === 206) edgeHeaders.set("x-appos-status", "206");
-      edgeHeaders.delete("set-cookie");
-      edgeHeaders.delete("vary");
-      edgeHeaders.set("Cache-Control", "public, max-age=86400, immutable");
-      const put = edge.put(new Request(edgeUrl), new Response(bytes as BodyInit, { status: 200, headers: edgeHeaders })).catch(() => {});
-      if (ctx) ctx.waitUntil(put);
-    }
   }
   return new Response(bytes as BodyInit, { status: res.status, headers });
 }
@@ -265,7 +230,7 @@ async function storeFile(request: Request, env: Env, ctx: Ctx): Promise<Response
       { status: 403 },
     );
   } else {
-    res = await appFile(request, env, ctx);
+    res = await appFile(request, env);
   }
   return withCookies(new Response(res.body, res), setCookies);
 }
@@ -282,7 +247,7 @@ function withCookies(res: Response, cookies: string[]): Response {
  * (the newest build), each build's own file name, and its CLI from the newest build. Every other path is a static
  * file (DID documents, icons, the catalog).
  */
-async function appFile(request: Request, env: Env, ctx?: Ctx): Promise<Response> {
+async function appFile(request: Request, env: Env): Promise<Response> {
   const { pathname } = new URL(request.url);
   const file = request.method === "GET" ? appFileAt(pathname) : undefined;
   if (!file || (file.own && !(await isAsset(env, `/apps/${file.own}/did.json`, request.url)))) return env.ASSETS.fetch(request);
@@ -309,7 +274,7 @@ async function appFile(request: Request, env: Env, ctx?: Ctx): Promise<Response>
     }
   }
   const range = request.headers.get("range");
-  const res = await cachedBundle(new URL(bundleSrc(file.did, hash), request.url).href, range, env, ctx);
+  const res = await cachedBundle(new URL(bundleSrc(file.did, hash), request.url).href, range, env);
   if (!res.ok) return res.status === 503 ? res : NOT_FOUND();
   const h = new Headers({ "Content-Type": "application/webbundle" });
   for (const name of ["content-length", "content-range", "accept-ranges", "access-control-allow-origin", "access-control-expose-headers"]) {
@@ -357,15 +322,15 @@ async function cliFile(env: Env, did: string, hash: string, path: string, base: 
  * programs fetch is served to anyone, unless the path named no file and fell back to the shell's page.
  */
 async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response> {
-  if (!env.APPOS_MEMBERS_ONLY) return appFile(request, env, ctx);
+  if (!env.APPOS_MEMBERS_ONLY) return appFile(request, env);
   if (isProgramFile(new URL(request.url).pathname)) {
-    const res = await appFile(request, env, ctx);
+    const res = await appFile(request, env);
     if (!(res.headers.get("Content-Type") ?? "").startsWith("text/html")) return res;
   }
   // Before the Worker has its key (a new Worker's first deploy), nobody is signed in.
   const { session, setCookies } = signInReady(env) ? await sessionOf(request, env, ctx) : { session: null, setCookies: [] };
   const no = refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request));
-  return withCookies(no ?? (await appFile(request, env, ctx)), setCookies);
+  return withCookies(no ?? (await appFile(request, env)), setCookies);
 }
 
 /**
@@ -424,7 +389,7 @@ async function cloud(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   const url = new URL(request.url);
   // Public, content-addressed bundle by SHA-512 hash: skip session/cookies and serve from cache when warm.
   if (request.method === "GET" && BUNDLE_BY_HASH.test(url.pathname)) {
-    return cachedBundle(url.href, request.headers.get("range"), env, ctx);
+    return cachedBundle(url.href, request.headers.get("range"), env);
   }
   const write = !["GET", "HEAD"].includes(request.method);
   // Writes from other origins never act as the person.
@@ -730,7 +695,7 @@ export class StoreFiles extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === "GET" && BUNDLE_BY_HASH.test(url.pathname) && this.env.CLOUD) {
-      return cachedBundle(url.href, request.headers.get("range"), this.env, this.ctx);
+      return cachedBundle(url.href, request.headers.get("range"), this.env);
     }
     if (request.method === "GET" && url.pathname.startsWith("/api/cloud/bundles/") && this.env.CLOUD) {
       return this.env.CLOUD.fetch(new Request(url.href, { headers: request.headers }));
@@ -738,7 +703,7 @@ export class StoreFiles extends WorkerEntrypoint<Env> {
     if (request.method !== "GET" || !isStorePath(url.pathname) || url.pathname.toLowerCase() === "/apps/catalog.json") {
       return new Response("Not found\n", { status: 404 });
     }
-    const res = await appFile(new Request(url.href), this.env, this.ctx);
+    const res = await appFile(new Request(url.href), this.env);
     // A missing file falls back to the SPA's index.html: that is not a feed or a bundle.
     if (!res.ok || (res.headers.get("Content-Type") ?? "").startsWith("text/html")) return new Response("Not found\n", { status: 404 });
     return res;
