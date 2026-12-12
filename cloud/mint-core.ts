@@ -15,7 +15,7 @@
 import { BundleBuilder, Bundle } from "wbn";
 import { chunkTable, CHUNKS_PREFIX } from "../src/lib/swbn/chunks";
 import { toMultikey } from "../src/lib/swbn/keys";
-import { manifestPaths } from "../src/lib/swbn/manifest";
+import { manifestPath } from "../src/lib/swbn/manifest";
 
 /** A store's or an app's name: what its DID and its URLs carry. */
 export const SLUG = /^[a-z][a-z0-9-]{0,30}[a-z0-9]$|^[a-z]$/;
@@ -124,23 +124,16 @@ export function restamp(wbn: Uint8Array, stamp: { did: string; build: number; fe
   const primary = pathOf(bundle.primaryURL ?? "/");
   const html = text(primary) ?? text("/index.html");
   if (html === undefined) throw new MintError("no-index", "The bundle has no index page.");
-  let manifestAt: string | undefined;
+  const manifestAt = manifestPath(html, primary);
+  const manifestText = manifestAt && text(manifestAt);
   let manifest: Record<string, unknown> | undefined;
-  for (const path of manifestPaths(html, primary)) {
-    const body = text(path);
-    if (body === undefined) continue;
-    try {
-      const m = JSON.parse(body);
-      if (m && typeof m === "object" && !Array.isArray(m)) {
-        manifestAt = path;
-        manifest = m;
-        break;
-      }
-    } catch {
-      // Not this one.
-    }
+  try {
+    const m = manifestText && JSON.parse(manifestText);
+    if (m && typeof m === "object" && !Array.isArray(m)) manifest = m;
+  } catch {
+    // Not JSON.
   }
-  if (!manifestAt || !manifest) throw new MintError("no-manifest", "The bundle has no app manifest (manifest.json, linked from its index page).");
+  if (!manifestAt || !manifest) throw new MintError("no-manifest", 'The bundle has no app manifest: the file its index page links (<link rel="manifest">).');
   const name = typeof manifest.name === "string" && manifest.name.trim() ? manifest.name.trim().slice(0, 60) : undefined;
   if (!name) throw new MintError("no-name", "The app's manifest needs a name.");
   const appos = manifest.appos && typeof manifest.appos === "object" && !Array.isArray(manifest.appos) ? { ...(manifest.appos as Record<string, unknown>) } : {};

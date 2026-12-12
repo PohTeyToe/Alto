@@ -192,7 +192,7 @@ function appRoot(dir) {
   die(`No index.html in ${dir} (or its ${BUILT.map((d) => `${d}/`).join(", ")}).`);
 }
 
-/** The web app manifest of a built folder, parsed, if it has one. */
+/** The web app manifest a built folder's index.html links, parsed, if it links one. */
 function manifestJson(root) {
   const html = existsSync(join(root, "index.html")) ? readFileSync(join(root, "index.html"), "utf8") : "";
   const files = [];
@@ -203,7 +203,6 @@ function manifestJson(root) {
       files.push(join(root, href.replace(/^\/+/, "").split(/[?#]/)[0]));
     }
   }
-  files.push(join(root, "manifest.webmanifest"), join(root, "manifest.json"));
   for (const f of files) {
     if (!existsSync(f)) continue;
     try {
@@ -224,15 +223,8 @@ function manifestDid(root) {
 }
 
 function slotFor(dir, root) {
-  for (const f of ["manifest.webmanifest", "manifest.json"]) {
-    const p = join(root, f);
-    if (!existsSync(p)) continue;
-    try {
-      const m = JSON.parse(readFileSync(p, "utf8"));
-      if (m.short_name || m.name) return String(m.short_name || m.name);
-    } catch {}
-  }
-  return basename(dir);
+  const m = manifestJson(root)?.json;
+  return m?.short_name || m?.name ? String(m.short_name || m.name) : basename(dir);
 }
 
 // --- Signed Web Bundles: src/lib/swbn/integrity.ts writes and reads them, identity.ts and keys.ts name their DIDs
