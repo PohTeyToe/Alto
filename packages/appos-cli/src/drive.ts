@@ -192,8 +192,7 @@ export async function driveCommand(given: string[], io: Out, deps: Deps = {}): P
   const args = argv.filter((a) => a !== "--json" && a !== "--all");
   const [sub = "ls", ...rest] = args;
   switch (sub) {
-    case "ls":
-    case "list": {
+    case "ls": {
       const drive = await readDrive(host, deps);
       const all = argv.includes("--all");
       const files = drive.files.filter((f) => all || f.trashed === undefined);
