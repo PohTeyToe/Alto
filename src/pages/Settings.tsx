@@ -452,7 +452,7 @@ function AppPermissions() {
     <section aria-labelledby="app-permissions">
       <h2 id="app-permissions">App permissions</h2>
       {asked.length === 0 ? (
-        <p className="settings-hint">No app has asked for AI, the microphone, GitHub or an Atmosphere account yet.</p>
+        <p className="settings-hint">No app has asked for a permission yet.</p>
       ) : (
         asked.map((a) => (
           <div key={a.id} className="settings-app">

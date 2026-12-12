@@ -28,7 +28,7 @@ import { compareReleases, type Release } from "./swbn/release";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, installVerifiedUpdate, updateNow } from "./updates";
 import { forwardPinch, pinchInPage, readInnerPinch } from "../canvas/pinch";
-import { askToConnect, askToRaiseLimit, askToSetUpAi, grantsOf, isCapability, requestPermission } from "./permissions";
+import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, requestPermission } from "./permissions";
 import { pushPolicies } from "./ai-account";
 import { ConnectionError, connectionCall, connectionList, loadCloudProvider, policiesSettled, pushPolicy, removeConnection, requestConnection } from "./connections-account";
 import { connectionsOf } from "./swbn/manifest";
@@ -40,7 +40,6 @@ import { openExternal } from "./external-link";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
 import { bootUrl, placeApp, runsOn, salts } from "./origins";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
-import { BASE_FRAME_ALLOW, frameAllow } from "./swbn/manifest";
 
 /**
  * Whose an app's device key is here (kept.ts keepKey): the person signed in to appOS, "" on a shell with no one
@@ -436,7 +435,7 @@ function embedShell(app: InstalledApp): EmbedShell<InstalledApp> {
       const [grants, files] = await Promise.all([grantsOf(target.bundleId), liveFilesOf(target.id)]);
       const frame = document.createElement("iframe");
       frame.title = target.name;
-      frame.allow = [...BASE_FRAME_ALLOW, ...(grants.microphone === "granted" ? ["microphone"] : []), ...frameAllow(target.permissions)].join("; ");
+      frame.allow = frameAllowFor(target.permissions, grants);
       box.append(frame);
       return launch(frame, target, { onError: fail, onAppLoaded: () => loaded(true), onHide: () => loaded(false) }, { startPath: path, liveFile: files[0], embed });
     },

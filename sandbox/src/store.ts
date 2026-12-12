@@ -1,5 +1,6 @@
 import { Bundle } from "wbn";
 import type { VerifiedIdentity } from "../../src/lib/swbn/identity";
+import { parseRangeHeader } from "../../src/lib/swbn/range";
 
 /** One HTTP response from a bundle, keyed by its URL path. */
 export interface StoredResponse {
@@ -121,6 +122,23 @@ export async function writeUrlBundle(db: IDBDatabase, parsed: ParsedBundle, meta
   return done(tx);
 }
 
+/**
+ * What the app's page hands its companion origin (config.ts, companion.ts)
+ * with the bundle: the app's own record of it, stored there as it is here.
+ */
+export type CompanionBundle =
+  | { kind: "signed"; meta: BundleMeta }
+  | { kind: "url"; meta: UrlBundleMeta }
+  // A range-loaded app (RangeMeta): its integrity block travels as the message's bytes, not in the record.
+  | { kind: "range"; meta: Omit<RangeMeta, "block"> };
+
+/**
+ * What the app vouches for when it hands its companion origin a bundle: a whole bundle's SHA-512, or for a range-loaded
+ * one its RangeMeta hash ("range:" + SHA-256 of the integrity block). The block is the head the files are checked
+ * against, so pinning it pins every byte the companion serves.
+ */
+export const companionPin = ({ kind, meta }: CompanionBundle): string => (kind === "range" ? meta.hash : meta.bundleHash);
+
 export interface RemoteMeta {
   /** The app's normalized URL; this origin's label is its hash. */
   base: string;
@@ -169,6 +187,34 @@ export function parseBundle(bytes: Uint8Array): ParsedBundle {
       ? "/"
       : "/index.html";
   return { primaryPath, records };
+}
+
+/**
+ * What a response must be to be served: its status, its headers and the
+ * SHA-256 of its body. Equal only for the same response.
+ */
+export async function recordDigest(record: Pick<StoredResponse, "status" | "headers" | "body">): Promise<string> {
+  const headers = Object.entries(record.headers).map(([k, v]) => [k.toLowerCase(), v]).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return `${record.status} ${JSON.stringify(headers)} ${await sha256Hex(record.body)}`;
+}
+
+/**
+ * Each path's recordDigest in a bundle (its inner .wbn) that was just
+ * verified. The service worker keeps them and checks every stored row
+ * against them before serving it (matchesBundle), so a row changed in
+ * IndexedDB after the bundle was checked is never served.
+ */
+export async function bundleDigests(wbn: Uint8Array): Promise<Map<string, string>> {
+  const bundle = new Bundle(wbn);
+  const digests = new Map<string, string>();
+  for (const url of bundle.urls) digests.set(urlToPath(url), await recordDigest(bundle.getResponse(url)));
+  return digests;
+}
+
+/** Whether a stored row is the response the verified bundle has at its path. */
+export async function matchesBundle(record: StoredResponse, digests: Map<string, string>): Promise<boolean> {
+  const expected = digests.get(record.path);
+  return expected !== undefined && expected === (await recordDigest(record));
 }
 
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
@@ -384,7 +430,21 @@ export async function lookup(
 
 const NULL_BODY_STATUS = new Set([101, 103, 204, 205, 304]);
 
-export function toResponse(record: StoredResponse): Response {
+/**
+ * A stored response as the page gets it. With a request's Range header, a 200 answers with just those bytes (206), as
+ * a range-loaded bundle's do (swbn/range.ts): code that reads a big file a piece at a time (the VS Code app's Linux
+ * disk image) needs it from either kind of bundle.
+ */
+export function toResponse(record: StoredResponse, range: string | null = null): Response {
+  const part = record.status === 200 && range ? parseRangeHeader(range, record.body.length) : undefined;
+  if (part === "unsatisfiable") return new Response(null, { status: 416, headers: { "content-range": `bytes */${record.body.length}` } });
+  if (part) {
+    const headers = new Headers(record.headers);
+    headers.set("content-range", `bytes ${part.start}-${part.end - 1}/${record.body.length}`);
+    headers.set("content-length", String(part.end - part.start));
+    headers.set("accept-ranges", "bytes");
+    return new Response(record.body.slice(part.start, part.end) as BodyInit, { status: 206, headers });
+  }
   const body = NULL_BODY_STATUS.has(record.status)
     ? null
     : (record.body as BodyInit);

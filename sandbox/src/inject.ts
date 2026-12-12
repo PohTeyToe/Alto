@@ -1,4 +1,4 @@
-import { ALLOWED_PARENTS, RESERVED_PREFIX } from "./config";
+import { ALLOWED_PARENTS, COMPANION_PATH, RESERVED_PREFIX } from "./config";
 import { checkAppPath, type appPath } from "./app-path";
 
 // A small script the service worker puts at the top of every HTML document
@@ -9,6 +9,8 @@ import { checkAppPath, type appPath } from "./app-path";
 // route the shell names (appos:navigate), tells the shell of ⌘/Ctrl keys the
 // app didn't take (appos:key). Light or dark isn't its: the frame's CSS
 // color-scheme is the page's prefers-color-scheme (src/lib/color-scheme.ts).
+// A second one hands the app's companion origin its bundle
+// (companionResponder).
 
 /**
  * Runs inside the app's page. Kept free of imports; it is stringified, with app-path.ts's appPath passed in as
@@ -19,9 +21,20 @@ import { checkAppPath, type appPath } from "./app-path";
  *     boot page): it is the referrer, and only the top page makes its own frames.
  * Anything else (an app framing another app's page, on its own origin or on a copy made for another parent) stops,
  * and says only appos:empty, so a shell that meant it boots the app the long way. It never reads the ancestors.
+ *
+ * One more frame runs: one a page of this very origin made (a plain <iframe> of the app's own page; frame-policy.md,
+ * "An app's own frames"). The browser says so: window.parent's origin is readable only from the same origin, and reads
+ * as this one. That parent is this app's own running page, never a shell, so the agent does nothing there: no logs,
+ * no path, no keys, nothing from above. Only the app's top page talks to appOS.
  */
 function apposAgent(shells: string[], cleanPath: typeof appPath) {
   if (window.parent === window) return;
+  try {
+    // Throws for a parent on any other origin. Checked before the frame's name, which the parent chooses.
+    if (window.parent.location.origin === location.origin) return;
+  } catch {
+    // Another origin's frame: the checks below.
+  }
   let target: string | undefined;
   try {
     const token = sessionStorage.getItem("appos:frame-token");
@@ -252,8 +265,63 @@ function apposAgent(shells: string[], cleanPath: typeof appPath) {
   for (const t of ["gesturestart", "gesturechange", "gestureend"]) window.addEventListener(t, onGesture, opts);
 }
 
-export function agentScript(shells: string[] = ALLOWED_PARENTS): string {
-  return `<script>(${apposAgent.toString()})(${JSON.stringify(shells)}, (raw) => (${checkAppPath.toString()})(raw, ${JSON.stringify(RESERVED_PREFIX)}));</script>`;
+/**
+ * Runs inside every page of the app that the agent let run, and kept free of imports like the agent: hands a frame on
+ * the app's companion origin (config.ts) that asks (companion.ts) the app's verified bundle, from the service worker
+ * (COMPANION_PATH as `path`), with the app's record of it, or only the record when the frame has that bundle already
+ * or asks for no more (`record`). Only a frame this page's own document holds is answered, and only on the companion
+ * origin, both as the browser says. The worker refuses an app whose manifest names no companion page. The frame checks
+ * the bundle again before storing it.
+ */
+function companionResponder(companion: string, path: string) {
+  window.addEventListener("message", async (e) => {
+    const d = e.data as { type?: unknown; have?: unknown; record?: unknown } | null;
+    if (e.origin !== companion || !e.source || !d || d.type !== "appos:companion-hello") return;
+    const source = e.source as Window;
+    // A direct child frame of this page: never a companion frame someone else placed elsewhere in the tab.
+    if (source.parent !== window) return;
+    try {
+      const res = await fetch(`${path}?have=${encodeURIComponent(String(d.have ?? ""))}${d.record === true ? "&record=1" : ""}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(await res.text());
+      const companionBundle = JSON.parse(decodeURIComponent(res.headers.get("x-appos-companion") ?? ""));
+      const bundle = res.status === 204 ? undefined : await res.arrayBuffer();
+      source.postMessage({ type: "appos:companion-bundle", companion: companionBundle, bundle }, companion, bundle ? [bundle] : []);
+    } catch (error) {
+      source.postMessage({ type: "appos:companion-bundle", error: error instanceof Error ? error.message : String(error) }, companion);
+    }
+  });
+}
+
+/**
+ * Runs in a companion origin's pages, from a script the service worker serves (sw.ts): when the worker restarted and
+ * lost the bundle hash the app vouched for, it asks the app's page for it (companionResponder) and hands it back. Kept
+ * free of imports: it is stringified.
+ */
+function companionRelay(app: string) {
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    const port = e.ports[0];
+    if ((e.data as { type?: unknown } | null)?.type !== "appos:companion-pin" || !port) return;
+    const onReply = (m: MessageEvent) => {
+      if (m.source !== window.parent || m.origin !== app || m.data?.type !== "appos:companion-bundle") return;
+      window.removeEventListener("message", onReply);
+      const record = m.data.companion;
+      port.postMessage(record?.kind === "range" ? record.meta?.hash : record?.meta?.bundleHash);
+    };
+    window.addEventListener("message", onReply);
+    window.parent.postMessage({ type: "appos:companion-hello", record: true }, app);
+  });
+  navigator.serviceWorker.startMessages();
+}
+
+/** The companion relay for the app at `app`, as a script. */
+export const companionRelayScript = (app: string) => `(${companionRelay.toString()})(${JSON.stringify(app)});`;
+
+/** The agent, and with `companion` (the app's companion origin) the companionResponder, as one inline script. */
+export function agentScript(shells: string[] = ALLOWED_PARENTS, companion?: string): string {
+  const agent = `(${apposAgent.toString()})(${JSON.stringify(shells)}, (raw) => (${checkAppPath.toString()})(raw, ${JSON.stringify(RESERVED_PREFIX)}));`;
+  // After the agent, which throws on a page it stops: that page answers nobody.
+  const responder = companion ? `(${companionResponder.toString()})(${JSON.stringify(companion)}, ${JSON.stringify(COMPANION_PATH)});` : "";
+  return `<script>${agent}${responder}</script>`;
 }
 
 /** Puts `script` first in the document's head, or as early as it can. */

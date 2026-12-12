@@ -8,12 +8,16 @@
 // (PermissionPrompts in src/components). Grants are revoked in Settings and
 // App info. Camera, location and notifications slot in as more entries of
 // CAPABILITIES.
+//
+// Some grants also go into the app's frame (frameAllowFor): the browser keys
+// those on appOS's origin, not the app's, so the frame gets them only once
+// the user allowed this app here.
 import { META, req, store } from "./db";
 import { setLimit } from "./ai-budget";
 import type { SpendLimit } from "./ai-spend";
-import { connectionsOf, type ConnectionsInfo, type GithubInfo } from "./swbn/manifest";
+import { ASKED_FRAME_PERMISSIONS, BASE_FRAME_ALLOW, connectionsOf, frameAllow, type ConnectionsInfo, type FramePermission, type GithubInfo } from "./swbn/manifest";
 
-export type Capability = "ai" | "microphone" | "github" | "atproto";
+export type Capability = "ai" | "microphone" | "github" | "atproto" | "clipboard";
 /** The capabilities that are a provider's connection (src/lib/connections-account.ts): the decision lives in the account. */
 export type ProviderCapability = "github" | "atproto";
 export type Grant = "granted" | "denied";
@@ -41,6 +45,12 @@ export const CAPABILITIES: Record<Capability, { label: string; ask: string; deta
     ask: "wants to publish to your Atmosphere account",
     detail:
       "appOS publishes for it as you: it can add, change and delete records of the kinds it names. Anyone can see what it publishes. It can't read anything in your account, such as your DMs, or change the account itself, and it never sees your sign-in.",
+  },
+  // Asked when an app that declares clipboard-read (appos.permissions) opens; see frameAllowFor.
+  clipboard: {
+    label: "Clipboard",
+    ask: "wants to read your clipboard",
+    detail: "It can read what you copied when you paste in it. This applies from the next time it opens.",
   },
 };
 
@@ -154,6 +164,23 @@ export function requestPermission(
   })().finally(() => pending.delete(k));
   pending.set(k, p);
   return p;
+}
+
+/**
+ * The allow attribute for an app's frame: copying and the wake lock (BASE_FRAME_ALLOW), the mic once granted, and what
+ * the app declared (appos.permissions), the clipboard only once granted. An iframe reads allow when it navigates, so a
+ * grant applies from the app's next launch and a running app is never reloaded for it.
+ */
+export function frameAllowFor(declared: readonly FramePermission[] | undefined, grants: Grants): string {
+  const granted = (cap: Capability) => grants[cap] === "granted";
+  return [...BASE_FRAME_ALLOW, ...(granted("microphone") ? ["microphone"] : []), ...frameAllow(declared, granted)].join("; ");
+}
+
+/** Asks for what the app declared that needs a grant (ASKED_FRAME_PERMISSIONS) and was never answered. */
+export function askDeclared(app: { bundleId: string; name: string; icon?: string; key: string }, declared: readonly FramePermission[] | undefined) {
+  for (const p of declared ?? []) {
+    if (Object.hasOwn(ASKED_FRAME_PERMISSIONS, p)) void requestPermission(app, ASKED_FRAME_PERMISSIONS[p as keyof typeof ASKED_FRAME_PERMISSIONS]);
+  }
 }
 
 /** The prompt's answer; called by PermissionPrompts. */

@@ -24,6 +24,17 @@
 // (event.origin, which the browser sets) and whether it is the top from
 // window.parent === window.top; it never reads the ancestors' list. The
 // threat model is in frame-policy.md.
+//
+// One exception, which needs no rule here: an app's own frames. A plain
+// <iframe> an app's page makes of a page on its own origin runs: it is the
+// same app's verified code on the same storage, so it gains nothing. The
+// page's agent (inject.ts) tells such a frame by what the browser says
+// (window.parent's origin reads as its own), and gives it no shell: only the
+// app's top page talks to appOS. The boot page under such a parent is still
+// refused below (nested, and this origin isn't the one made for that parent),
+// so an app's own page is never a shell or an embedder of its own origin.
+// Code the app doesn't trust runs on its companion origin instead
+// (config.ts), whose pages this policy never sees.
 
 export type FrameParent =
   /** `nested`: the app runs on labelIn(its id, origin), not its own origin. */

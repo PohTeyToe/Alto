@@ -4,7 +4,7 @@
 // index.html, the "no app here" page, which tells appOS to boot the app.
 // Once the service worker is installed it answers app paths itself.
 import { handleApi, type RateLimiter } from "./api";
-import { ALLOWED_PARENTS, EMBEDDER_SOURCES, RESERVED_PREFIX } from "./src/config";
+import { ALLOWED_PARENTS, EMBEDDER_SOURCES, RESERVED_PREFIX, companionApp, companionOrigin } from "./src/config";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -20,6 +20,7 @@ interface Env {
 const CLOUD_PREFIX = `${RESERVED_PREFIX}cloud/`;
 
 const SW_PATH = `${RESERVED_PREFIX}sw.js`;
+const BOOT_PATH = `${RESERVED_PREFIX}boot.html`;
 const ASSETS_PREFIX = `${RESERVED_PREFIX}assets/`;
 const FONTS_PREFIX = `${RESERVED_PREFIX}fonts/`;
 
@@ -35,11 +36,20 @@ const PAGE_CSP = [
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
-  // appOS shells, and any site or app embedding an app (@assistant-ui/appos-host; app origins are https). The
-  // boot page checks the rest itself (src/frame-policy.ts): under a framed parent, an app runs only on the origin
-  // made for that parent.
-  `frame-ancestors ${[...ALLOWED_PARENTS, ...EMBEDDER_SOURCES].join(" ")}`,
 ].join("; ");
+
+/**
+ * A sandbox page's CSP on `origin`. Its frame-ancestors are appOS shells, and any site or app embedding an app
+ * (@assistant-ui/appos-host; app origins are https). The boot page checks the rest itself (src/frame-policy.ts): under
+ * a framed parent, an app runs only on the origin made for that parent. A companion origin's page (src/companion.ts)
+ * opens only in frames of its app, so that app's origin is its one ancestor source besides the shells above it. The
+ * boot page frames the app's companion origin to erase it with the app (boot.ts), and frames nothing else.
+ */
+export function pageCsp(origin: string): string {
+  const app = companionApp(origin);
+  const ancestors = app ? [...ALLOWED_PARENTS, ...EMBEDDER_SOURCES, app] : [...ALLOWED_PARENTS, ...EMBEDDER_SOURCES];
+  return `${PAGE_CSP}; frame-ancestors ${ancestors.join(" ")}; frame-src ${companionOrigin(origin) ?? "'none'"}`;
+}
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -52,6 +62,10 @@ export default {
         },
         { status: 404, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } },
       );
+    }
+    // A companion origin (src/config.ts) has no boot page: nothing is installed, updated or erased there by a parent.
+    if (pathname === BOOT_PATH && companionApp(new URL(request.url).origin)) {
+      return new Response("Not found.\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
     }
     const api = handleApi(request, undefined, {
       remoteLimiters: { perClient: env.REMOTE_CLIENT_LIMIT, perHost: env.REMOTE_HOST_LIMIT },
@@ -74,7 +88,7 @@ export default {
     } else if ((pathname.startsWith(ASSETS_PREFIX) || pathname.startsWith(FONTS_PREFIX)) && res.ok) {
       h.set("Cache-Control", "public, max-age=31536000, immutable");
     } else if ((h.get("Content-Type") ?? "").startsWith("text/html")) {
-      h.set("Content-Security-Policy", PAGE_CSP);
+      h.set("Content-Security-Policy", pageCsp(new URL(request.url).origin));
       h.set("Cache-Control", "no-cache");
     }
     return out;

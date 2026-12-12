@@ -5,6 +5,7 @@ import { isSigned, isWebBundle, parseSignedBundle } from "../../src/lib/swbn/int
 import { normalizeAppUrl } from "../../src/lib/remote";
 import { ALLOWED_PARENTS, APP_HOST_SUFFIXES, KEEP_LABEL, originLabel } from "./config";
 import { frameParent, type FrameParent } from "./frame-policy";
+import { eraseCompanion } from "./companion";
 import { appPath } from "./app-path";
 import {
   clearBundle,
@@ -244,7 +245,7 @@ async function recheck(db: IDBDatabase, identity: VerifiedIdentity): Promise<Ver
   }
 }
 
-/** Erases everything this origin stores, except the sandbox's own records. */
+/** Erases everything this origin stores, except the sandbox's own records, and its companion origin's (companion.ts). */
 async function eraseAppData() {
   try {
     localStorage.clear();
@@ -273,6 +274,7 @@ async function eraseAppData() {
     const name = c.split("=")[0].trim();
     if (name) document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
   }
+  await eraseCompanion(location.origin);
 }
 
 /**
