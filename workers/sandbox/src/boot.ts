@@ -232,8 +232,9 @@ async function urlBundleAllowed(url: unknown, parent: string): Promise<string> {
 
 function fail(origin: string, error: unknown) {
   busy = false;
-  const message = error instanceof Error ? error.message : String(error);
   const code = (error as { code?: unknown })?.code;
+  // An app opening on a device: the device's words, not the checker's (verify.ts names the DID document it missed).
+  const message = code === "publisher-unavailable" ? PUBLISHER_REQUIRED : error instanceof Error ? error.message : String(error);
   say(`Could not load app: ${message}`);
   reply(origin, { type: "appos:error", message, code: typeof code === "string" ? code : undefined });
 }

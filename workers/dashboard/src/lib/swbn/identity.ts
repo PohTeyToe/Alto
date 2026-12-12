@@ -339,7 +339,17 @@ export function canOpenCached(id: string, identity: VerifiedIdentity | undefined
   return identity.verifiedAt > 0 && age >= 0 && age < OFFLINE_LIMIT_MS;
 }
 
+/** What a device says when an app can't open without a live publisher (code "publisher-unavailable"). */
 export const PUBLISHER_REQUIRED = "Connect to the internet to verify this app with its publisher. Your app data is still here.";
+
+/**
+ * Why a bundle signed as `id` couldn't be checked (code "publisher-unavailable"), said to whoever checks it: the cloud,
+ * a developer, an install. A device opening an app shows PUBLISHER_REQUIRED for the code instead.
+ */
+export function publisherUnreachable(id: string): string {
+  const url = (parseDid(id) as { url?: string } | undefined)?.url;
+  return `Couldn't read ${url ? `${url}, the DID document of ${id},` : `the DID document of ${id}`} to check that its key signed this bundle.`;
+}
 
 /**
  * What a parent keeps for its copy of an app, and hands the boot page with every open, load and update
