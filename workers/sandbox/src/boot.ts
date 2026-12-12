@@ -1,4 +1,4 @@
-import { asTrust, bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelIn, labelForUrl, labelInSalted, type Trust, type VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
+import { asTrust, bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelIn, labelForUrl, labelInKeyed, type Trust, type VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
 import { readFragment, SALT_RE } from "../../dashboard/src/lib/fragment";
 import { browserDidFetch, prefetchDid } from "../../dashboard/src/lib/swbn/did-fetch";
 import { isSigned, isWebBundle } from "../../dashboard/src/lib/swbn/integrity";
@@ -40,7 +40,7 @@ import { bundleUrl, cacheStorageBytes } from "./range";
 //                     names the parent (its event.origin), and frame-policy.ts says whether it may frame apps.
 //   Every parent may send every message below (AUI-856: no trusted shells). Each acts on the parent's own copy only:
 //   an app runs here only when this origin's label is labelIn(its id, the parent's origin), or
-//   labelInSalted(id, parent's origin, salt) with the salt in this page's fragment (labelFor).
+//   labelInKeyed(id, parent's origin, key) with the app's key from the parent's salt in this page's fragment (labelFor).
 //   parent -> boot    appos:open { hash, path?, ack? }  (or appos:load { bundle })
 //   boot   -> parent  appos:need-bundle           if the stored hash differs
 //   parent -> boot    appos:load { bundle, hash, path?, takeover?, ack? }
@@ -107,14 +107,14 @@ const status = document.getElementById("status")!;
 const label = originLabel(location.hostname);
 
 /**
- * What appOS put in this page's fragment (workers/dashboard/src/lib/fragment.ts): the salt, and the app's own fragment.
- * Read first, and the address goes back to the app's own fragment at once, so nothing that runs on this origin later
- * (the app, from its history) sees the salt.
+ * What the parent put in this page's fragment (workers/dashboard/src/lib/fragment.ts): the app's key, and the app's own
+ * fragment. The address goes back to the app's own fragment at once. Never the parent's salt: the app runs on this
+ * origin, and can read a boot page's address beside it before this line runs.
  */
 const sent = readFragment(location.hash);
 if (sent) history.replaceState(history.state, "", `${location.pathname}${location.search}${sent.h ?? ""}`);
-/** The parent page's salt, when it opened this origin as an app's salted origin (labelInSalted). Never stored here. */
-const salt = sent?.s;
+/** The app's key from the parent's salt (copyKey), when the parent opened this origin as an app's salted copy. */
+const key = sent?.k;
 
 /** A forced revocation re-check never holds up an open for longer than this. */
 const RECHECK_WAIT_MS = 2000;
@@ -179,10 +179,10 @@ interface Loaded {
  */
 async function navigate(origin: string, loaded: Loaded, path: string | undefined, ack: boolean, known?: { parent?: string; bound?: string }) {
   const needParent = known?.parent !== origin;
-  const needBound = !!(salt && boundId && known?.bound !== boundId);
+  const needBound = !!(key && boundId && known?.bound !== boundId);
   if (needParent || needBound) {
     // The service worker serves this origin's files only for this parent (sw.ts), and its pages stop under others
-    // (inject.ts). It has no salt: on a salted origin it serves the app this page checked (writeBound).
+    // (inject.ts). It has no key: on a salted origin it serves the app this page checked (writeBound).
     const db = await openStore();
     await (needParent ? writeParent(db, origin) : Promise.resolve())
       .then(() => (needBound ? writeBound(db, boundId!) : undefined))
@@ -291,18 +291,18 @@ const parentOrigin = () => (parent && !("refused" in parent) ? parent.origin : "
 
 /**
  * The label a bundle signed as `id` (or an unsigned one's URL) is checked against here: id's own label, once this
- * origin's is id's for this parent, labelIn(id, parent) or, with a salt, labelInSalted(id, parent, salt). Every check
+ * origin's is id's for this parent, labelIn(id, parent) or, salted, labelInKeyed(id, parent, key). Every check
  * after it (signatures, appos.did, keys, release) then runs as anywhere and accepts nothing but `id`.
  */
 async function labelFor(id: string): Promise<string | undefined> {
   if (!id) return label;
   const p = parentOrigin();
-  if (label && salt && label === (await labelInSalted(id, p, salt).catch(() => ""))) {
+  if (label && key && label === (await labelInKeyed(id, p, key).catch(() => ""))) {
     boundId = id;
     return labelIn(id);
   }
   if (label && label === (await labelIn(id, p).catch(() => ""))) return labelIn(id);
-  throw new Error(`${id} doesn't run on this origin for ${p}: a page's copy of an app runs on the origin made for that page${salt ? " and its salt" : ""}.`);
+  throw new Error(`${id} doesn't run on this origin for ${p}: a page's copy of an app runs on the origin made for that page${key ? " and its salt" : ""}.`);
 }
 
 /**
@@ -341,7 +341,7 @@ const nextTrust = (identity: VerifiedIdentity, highest: Release | undefined, rel
   highest: highest ? maxRelease(highest, release) : release,
 });
 
-/** The app id this origin's label matched with the salt, recorded for the service worker as the app opens. */
+/** The app id this origin's label matched with the key, recorded for the service worker as the app opens. */
 let boundId: string | undefined;
 
 /**

@@ -1,5 +1,12 @@
 # @assistant-ui/appos-host
 
+## 0.0.22
+
+- A salted copy's boot page gets the app's key, never the page's salt (AUI-874): HMAC-SHA-256 of the app's id, keyed by
+  the salt. The app, on the same origin as its boot pages, could read the salt from a boot page's address before; the
+  key tells it only how to compute its own label. **Salted copies move to new origins and start fresh there: data
+  in a copy from before stays on its old origin.** Copies without a salt don't change.
+
 ## 0.0.21
 
 - An embed's first open or load always carries its page's record of the copy (AUI-874): an early boot page that was

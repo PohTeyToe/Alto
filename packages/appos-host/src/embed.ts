@@ -1,7 +1,7 @@
 // Runs a signed appOS app in an iframe on the host's page, with the host as
 // its shell. The same sandbox appOS uses: the app runs on an origin made for
 // this page, labelIn(its id, this page's origin) (`{key}`), or
-// labelInSalted(id, origin, salt) with `salt`, whose boot page checks every
+// labelInSalted(id, origin, salt) with `salt` (the salt never leaves this page), whose boot page checks every
 // signature and the identity before it serves a byte. That origin is this
 // page's copy of the app: no other page, same-site ones included, opens it. The host then answers the app's
 // capability calls (appos:ai, appos:permission) with its own services and

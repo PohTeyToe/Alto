@@ -2,7 +2,7 @@
 // (workers/sandbox/src/boot.ts): erase it, check or apply an update, and keep its salt. The sandbox
 // lets every page do these to its own copy, and only to its own (workers/sandbox/src/frame-policy.ts): the copy on the origin
 // made for this page's origin, and its salt when it brings one.
-import { asTrust, labelIn, labelInSalted, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
+import { asTrust, copyKey, labelIn, labelInKeyed, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import { SALT_RE, toBase64url, writeFragment } from "../../../workers/dashboard/src/lib/fragment.ts";
 import { hiddenBootFrame, SANDBOX_FLAGS } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
 
@@ -48,11 +48,15 @@ export function checkSalt(salt: string | undefined): string | undefined {
   return salt;
 }
 
-/** Where `id` runs for this page: its origin and its boot page's address (with the salt in its fragment). */
+/**
+ * Where `id` runs for this page: its origin and its boot page's address. With a salt, the fragment carries the app's key
+ * from it (copyKey), never the salt: the app can read its boot pages' addresses.
+ */
 export async function copyOf(id: string, sandbox: string | undefined, salt: string | undefined): Promise<{ origin: string; boot: string }> {
-  const label = salt ? await labelInSalted(id, location.origin, salt) : await labelIn(id, location.origin);
+  const key = salt ? await copyKey(salt, id) : undefined;
+  const label = key ? await labelInKeyed(id, location.origin, key) : await labelIn(id, location.origin);
   const origin = sandboxOrigin(templateOf(sandbox), label);
-  return { origin, boot: `${origin}/__appos/boot.html${salt ? writeFragment({ s: salt }) : ""}` };
+  return { origin, boot: `${origin}/__appos/boot.html${key ? writeFragment({ k: key }) : ""}` };
 }
 
 /**

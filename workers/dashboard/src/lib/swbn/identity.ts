@@ -147,14 +147,34 @@ export async function labelIn(id: string, parent?: string): Promise<string> {
 
 /**
  * The origin label of an app whose page brings a secret salt (appOS's per-install salt, src/lib/origins.ts; any site's
- * `salt`, @assistant-ui/appos-host): a hash of its id, the page's origin and the salt. Still bound to the page around
- * it, which the sandbox checks against the origin the browser reports; the salt only keeps the origin from naming the
- * app, or the page, to anyone without it. The JSON starts with "[\"appos:salted\"" and has four entries, so it never
- * equals a label of another kind.
+ * `salt`, @assistant-ui/appos-host): labelInKeyed with the app's key from that salt (copyKey). Still bound to the page
+ * around it, which the sandbox checks against the origin the browser reports; the salt only keeps the origin from naming
+ * the app, or the page, to anyone without it.
  */
 export async function labelInSalted(id: string, parent: string, salt: string): Promise<string> {
+  return labelInKeyed(id, parent, await copyKey(salt, id));
+}
+
+/**
+ * The key of one app's salted copies (AUI-874): HMAC-SHA-256 of the app's id, keyed by the page's salt, base64url (43
+ * characters, like a salt). The page sends the sandbox this, never the salt: the boot page checks the origin's label
+ * with it (labelInKeyed), and the app may read it there. It tells the app only how to compute its own label, which it
+ * knows; neither the salt nor another app's key follows from it.
+ */
+export async function copyKey(salt: string, id: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(salt), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(`appos:copy-key\n${id}`)));
+  return btoa(String.fromCharCode(...mac)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/**
+ * The origin label of an app's salted copy, from its key (copyKey): a hash of its id, the page's origin and the key. The
+ * JSON starts with "[\"appos:keyed\"" and has four entries, so it never equals a label of another kind.
+ */
+export async function labelInKeyed(id: string, parent: string, key: string): Promise<string> {
   if (!id.startsWith("did:") && !/^https?:\/\//.test(id)) throw new Error(`Not an app id: ${id}`);
-  return base32(await sha256(new TextEncoder().encode(JSON.stringify(["appos:salted", id, parent, salt])))).slice(0, COPY_LABEL_CHARS);
+  return base32(await sha256(new TextEncoder().encode(JSON.stringify(["appos:keyed", id, parent, key])))).slice(0, COPY_LABEL_CHARS);
 }
 
 /**

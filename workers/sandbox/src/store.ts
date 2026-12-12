@@ -255,7 +255,7 @@ export async function writeParent(db: IDBDatabase, parent: string): Promise<void
 
 /**
  * On a salted origin (labelInSalted, identity.ts), the app id the boot page checked this origin's label against with
- * the salt in its fragment. The salt itself is never kept on an app's origin, where the app could read it: the
+ * the app's key in its fragment. The salt itself never reaches an app's origin, where the app could read it: the
  * service worker serves the stored app only when its id is this one (sw.ts). An app that changes the record only
  * changes what its own origin serves.
  */

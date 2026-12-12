@@ -337,8 +337,9 @@ erases the copy first.
 **With a salt.** `salt` (a secret of your page: 32 random bytes, `keepSalt()`) runs the app on
 `labelInSalted(id, your origin, salt)` instead: still your page's alone, since the origin is checked too, but the label
 no longer names the app or your page to anyone without the salt, the app included. appOS runs every app this way. Off
-by default. The salt reaches the sandbox only in the boot page's fragment, which the boot page removes before anything
-runs there, and is never stored on the app's origin. What still tells an app who frames it:
+by default. The salt never reaches the sandbox: the boot page's fragment carries the app's key from it (HMAC-SHA-256 of
+the app's id, keyed by the salt), which the app can read. The key tells the app only how to compute its own label; it
+can't get the salt back, or another app's key. What still tells an app who frames it:
 
 - `location.ancestorOrigins`: Chromium and WebKit list every ancestor's origin, whatever the referrer policy (checked
   in Chromium 156 and WebKit 26 with a salt and `referrerpolicy="no-referrer"`, which appos-host sets on every frame).

@@ -522,7 +522,7 @@ export function launch(
     verifyKeys = recheck;
     frame.clear();
     path = "boot-cached";
-    // With the salt in its fragment when the app runs on its salted origin (src/lib/origins.ts).
+    // With the app's key from the salt in its fragment when the app runs on its salted origin (src/lib/origins.ts).
     void bootTarget(app).then(
       ({ url }) => {
         if (disposed) return;

@@ -70,7 +70,7 @@ async function recordedParent(database: IDBDatabase): Promise<string | null> {
 /**
  * The label the stored app `id` (a DID, or an unsigned bundle's URL) is checked against: id's own label when this
  * origin's is labelIn(id, the recorded parent), or when the boot page bound this salted origin to id (boot.ts's
- * labelFor; this worker never has the salt); else none.
+ * labelFor; this worker has neither the salt nor the key); else none.
  */
 async function labelFor(database: IDBDatabase, id: string): Promise<string | undefined> {
   const own = await labelIn(id).catch(() => undefined);
