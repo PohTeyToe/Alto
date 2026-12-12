@@ -115,7 +115,7 @@ until that Worker becomes a redirect to appos (app-store.md, "Its addresses").
 
 ```sh
 export CLOUDFLARE_ACCOUNT_ID=5c52327048f352f85fb041947c406ab4
-pnpm deploy:dashboard   # vite build with the live sandbox origin, wrangler deploy of both Workers
+pnpm deploy:dashboard   # vite build with the live sandbox origin, wrangler deploy of both Workers (scripts/deploy-dashboard.mjs)
 ```
 
 - `wrangler.dashboard.jsonc`: `workers_dev` only, no routes, no preview
