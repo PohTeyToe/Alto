@@ -317,12 +317,31 @@ export function warmSandbox(): void {
   warmSandboxOrigin(sandboxOrigin(KEEP_LABEL));
 }
 
+/** Each app's frames launch() runs in this page, by app id. */
+const appFrames = new Map<string, Set<HTMLIFrameElement>>();
+
+/** Ends the app's running frames in this page: each goes to about:blank, so its pagehide runs and nothing writes after. */
+async function stopFrames(appId: string): Promise<void> {
+  await Promise.all(
+    [...(appFrames.get(appId) ?? [])].map(
+      (iframe) =>
+        new Promise<void>((done) => {
+          const timer = setTimeout(done, 2000);
+          iframe.addEventListener("load", () => (clearTimeout(timer), done()), { once: true });
+          iframe.src = "about:blank";
+        }),
+    ),
+  );
+}
+
 /**
  * Erases what an app's origin stores (its local data and the sandbox's copy
  * of the bundle), in a hidden boot page. For deleting an app's last local
- * live file. Resolves once the sandbox says it is done.
+ * live file. Its frames open in this page stop first, so a running app can't
+ * write its data back after the erase. Resolves once the sandbox says it is done.
  */
 export async function eraseOrigin(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "remote" | "bundleId">): Promise<void> {
+  await stopFrames(app.id);
   // The origin the app runs on now, with the salt it was opened with: the sandbox erases only this appOS's copy of the
   // app it names (workers/sandbox/src/boot.ts).
   const { url } = await bootTarget(app);
@@ -1125,8 +1144,12 @@ export function launch(
 
   if (persist) holdBuild(app.id, abort.signal);
   const unmark = markRunning(app.id);
+  const mine = appFrames.get(app.id) ?? new Set<HTMLIFrameElement>();
+  appFrames.set(app.id, mine.add(iframe));
   return () => {
     disposed = true;
+    mine.delete(iframe);
+    if (!mine.size && appFrames.get(app.id) === mine) appFrames.delete(app.id);
     abort.abort();
     stopChecking?.();
     unmark();
