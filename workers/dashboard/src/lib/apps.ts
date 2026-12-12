@@ -406,13 +406,15 @@ export function followChannel(
  * same DID no newer than the installed one goes in only when the app's copy
  * would run it (updates.ts copyTakes: its floor, appos.minimumBuild): else it
  * would only break the app.
- * `verified`: verifySigned's answer for `bytes`, when the caller has it (prepare).
+ * `verified`: verifySigned's answer for `bytes`, when the caller has it (prepare). `staged`: the copy took the bundle
+ * already (updates.ts stage, which checks its floor and stores it), so it isn't asked again.
  */
 export async function replaceBundle(
   id: string,
   bytes: ArrayBuffer,
   source?: AppSource,
   verified?: VerifiedBundle,
+  { staged = false }: { staged?: boolean } = {},
 ): Promise<AppSummary> {
   const existing = await getApp(id);
   if (!existing) throw new Error(`No installed app with id ${id}`);
@@ -425,13 +427,14 @@ export async function replaceBundle(
   const ready = await prepare(input, existing.signedHere, verified);
   if (ready.bundleId === existing.bundleId && (await sha256Hex(ready.bundle)) !== existing.hash) {
     // Another build of the app: only one its copy may run (its floor, from appos.minimumBuild, and one bundle per build
-    // number that ran there), which the copy says; `appos dev`'s saves, each a new build, go in without asking. Apps
+    // number that ran there), which the copy says; the Dev page's promotions, each a new build, and a feed update the
+    // copy staged go in without asking again. Apps
     // without builds keep the old rule: never back.
     if (ready.manifest.build === undefined || existing.build === undefined) {
       if (compareReleases(ready.manifest, existing) < 0) {
         throw new Error(`This is ${existing.name} ${releaseLabel(ready.manifest)}, older than ${releaseLabel(existing)}, which is installed. Downgrades are refused.`);
       }
-    } else if (source?.kind !== "dev") {
+    } else if (source?.kind !== "dev" && !staged) {
       await (await import("./updates")).copyTakes(existing, ready.bundle).catch((error: unknown) => {
         throw new Error(`${existing.name} ${releaseLabel(ready.manifest)} can't replace ${releaseLabel(existing)}: ${error instanceof Error ? error.message : String(error)}`);
       });

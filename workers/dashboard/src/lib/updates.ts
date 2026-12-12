@@ -382,7 +382,8 @@ async function moveHosted(app: InstalledApp, entry: UpdateEntry): Promise<CheckR
 
 /** Replaces the stored bundle with a staged update the origin now holds. */
 async function swapIn(app: InstalledApp, bundle: ArrayBuffer, staged: Staged) {
-  await replaceBundle(app.id, bundle, app.source, staged.verified);
+  // The copy checked it against its floor and stored it (stage): not asked again.
+  await replaceBundle(app.id, bundle, app.source, staged.verified, { staged: true });
   await updateApp(
     app.id,
     {
