@@ -7,7 +7,7 @@
 //
 //   pnpm sync:board [<Board commit>]           (BOARD_REPO: a Board checkout, default ~/code/board; origin/main by default)
 //   node scripts/sync-board.mjs --check <dir>  exits 1 when the copy here isn't the packages/cli of the Board checkout at <dir>
-//   node scripts/sync-board.mjs --verify [<commit>]  exits 1 when a copy here (at <commit>) isn't as this wrote it (board.json's SHA-256s)
+//   node scripts/sync-board.mjs --verify [<commit>]  exits 1 when a copy at <commit> (HEAD) isn't as this wrote it (board.json's SHA-256s)
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -39,14 +39,13 @@ const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 const withoutHeader = (text) => text.slice(text.indexOf("\n") + 1);
 
 if (process.argv[2] === "--verify") {
-  // The copy at a commit (the pre-push hook's), or in the working tree.
-  const at = process.argv[3];
-  // From the repo's root, as a hook's git (its GIT_DIR may be relative to the root) expects.
-  const inGit = (...args) => execFileSync("git", args, { cwd: resolve(cli, "../.."), encoding: "utf8", maxBuffer: 64 << 20 });
-  const read = (place) => (at ? inGit("show", `${at}:packages/appos-cli/${place}`) : readFileSync(join(cli, place), "utf8"));
-  const list = () => (at ? inGit("ls-tree", "-r", "--name-only", at, "--", "packages/appos-cli/src", "packages/appos-cli/docs").split("\n").filter(Boolean).map((p) => p.slice("packages/appos-cli/".length)) : ["src", "docs"].flatMap((dir) => readdirSync(join(cli, dir), { recursive: true }).map((f) => join(dir, f))));
+  // The copy at a commit (the pre-push hook's; HEAD by default), read through git from the repo's root, as a hook's git
+  // (its GIT_DIR may be relative to the root) expects.
+  const at = process.argv[3] ?? "HEAD";
+  const git = (...args) => execFileSync("git", args, { cwd: resolve(cli, "../.."), encoding: "utf8", maxBuffer: 64 << 20 });
+  const read = (place) => git("show", `${at}:packages/appos-cli/${place}`);
+  const here = new Set(git("ls-tree", "-r", "--name-only", at, "--", "packages/appos-cli/src", "packages/appos-cli/docs").split("\n").filter(Boolean).map((p) => p.slice("packages/appos-cli/".length)));
   const { files } = JSON.parse(read("board.json"));
-  const here = new Set(list());
   const edited = Object.entries(files).filter(([place, hash]) => !here.has(place) || sha256(read(place)) !== hash);
   const stray = [...here].filter((place) => /\.(ts|md)$/.test(place) && !(place in files) && read(place).split("\n", 1)[0].includes("A copy of assistant-ui/board packages/cli/"));
   if (edited.length || stray.length) {
