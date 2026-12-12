@@ -1,6 +1,6 @@
 /**
  * A wrangler config, read as JSONC (comments, trailing commas) without importing wrangler, which costs seconds on a
- * cold runner (deploy-worker.mjs and deploy-dashboard.mjs read a few of its fields; the deploy itself is wrangler's).
+ * cold runner.
  */
 export function readJsonc(text, name = "config") {
   let out = "";
