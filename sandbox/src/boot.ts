@@ -125,9 +125,13 @@ function reply(origin: string, data: unknown) {
   window.parent.postMessage(data, origin);
 }
 
-const registration = navigator.serviceWorker
-  .register("/__appos/sw.js", { scope: "/" })
-  .then(() => navigator.serviceWorker.ready);
+/**
+ * The service worker, registered once this page is asked to run an app. The hidden pages that only keep a salt, copy
+ * an app's data or erase it never register one: they close as soon as they answer, and in Linux WebKit a registration
+ * cut off by its frame's removal leaves the origin's next one never ready, so the app opened there next never ran.
+ */
+let registration: Promise<ServiceWorkerRegistration> | undefined;
+const workerReady = () => (registration ??= navigator.serviceWorker.register("/__appos/sw.js", { scope: "/" }).then(() => navigator.serviceWorker.ready));
 
 const pageLoaded =
   document.readyState === "complete"
@@ -166,7 +170,7 @@ async function navigate(origin: string, loaded: Loaded, path: string | undefined
     const db = await openStore();
     await writeBound(db, boundId).finally(() => db.close());
   }
-  await registration;
+  await workerReady();
   // The parent treats the next iframe load event as the app's, so this
   // page's own load event must already be behind us.
   await pageLoaded;
@@ -334,7 +338,7 @@ async function loadRange(raw: unknown, takeover: boolean, pinned?: string, seed?
   const url = bundleUrl(raw, DEV_REMOTE_ORIGINS);
   // `pinned`: the build the shell's record names (a host's bundle by hash, a feed's build). Another is refused.
   const pin = typeof pinned === "string" && /^[0-9a-f]{128}$/.test(pinned) ? pinned : undefined;
-  const worker = (await registration).active;
+  const worker = (await workerReady()).active;
   if (!worker) throw new Error("The sandbox's service worker isn't running.");
   // Bytes the shell read already, when it just added the app: checked like any read, never trusted for being handed over.
   const source = new KeptSource(new WorkerSource(url, worker), seedParts(seed));
@@ -519,6 +523,9 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
     busy = false;
     return;
   }
+
+  // Every message from here runs an app: its worker registers while the app loads.
+  workerReady().catch(() => {});
 
   if (data?.type === "appos:remote") {
     // An app from a URL: this origin's label must be the hash of its URL.
