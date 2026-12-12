@@ -39,8 +39,7 @@
 //
 // It writes nothing: the caller keeps the pack and stores this index once both
 // are known good.
-import zlib from "pako/lib/zlib/inflate.js";
-import ZStream from "pako/lib/zlib/zstream.js";
+import { ZStream, Z_BLOCK, Z_BUF_ERROR, Z_OK, Z_STREAM_END, zlibInflate, zlibInflateInit2, zlibInflateReset } from "pako";
 import { Sha1 } from "../backend/sha1";
 
 /** A pack git or a person sent that can't be taken in; the message says why, for git's "unpack" line. */
@@ -213,7 +212,7 @@ class Pool {
   constructor(private most: number) {}
 
   /** `n` bytes, not zeroed. */
-  take(n: number): Uint8Array {
+  take(n: number): Uint8Array<ArrayBuffer> {
     if (n < POOL_MIN) return new Uint8Array(n);
     let best = -1;
     for (let i = 0; i < this.free.length; i++) {
@@ -248,7 +247,7 @@ class Pool {
 }
 
 /** A buffer (from `pool`) for an object of `size` bytes with git's "<type> <size>\0" in front (what its id hashes); where the object starts. */
-function objectBuffer(pool: Pool, type: ObjectType, size: number): [Uint8Array, number] {
+function objectBuffer(pool: Pool, type: ObjectType, size: number): [Uint8Array<ArrayBuffer>, number] {
   const head = enc.encode(`${type} ${size}\0`);
   const out = pool.take(head.byteLength + size);
   out.set(head);
@@ -267,11 +266,6 @@ function entryHeader(type: ObjectType, size: number): Uint8Array {
 
 /** zlib data given to pako at a time, so how far it has read is checked as it goes. */
 const ZLIB_STEP = 4 * 1024;
-const Z_OK = 0;
-const Z_STREAM_END = 1;
-const Z_BUF_ERROR = -5;
-/** inflate()'s flush that stops at the end of each deflate block. */
-const Z_BLOCK = 5;
 /** Where inflating goes once its object is full: a byte there means the object inflates past its size. */
 const past = new Uint8Array(1);
 
@@ -295,7 +289,7 @@ function inflateInto(
   strm: ZStream,
   pack: PackReader,
   at: number,
-  out: Uint8Array,
+  out: Uint8Array<ArrayBuffer>,
   from: number,
   block: () => void,
   end = pack.size - 20,
@@ -309,7 +303,7 @@ function inflateInto(
   // One stream for the pack, started again for each object: its window and tables made once. zlib's inflateReset
   // leaves the window to be taken up again at its full size; pako's port sizes it only when it makes one, so it's
   // sized here (or a match into an earlier block is "too far back").
-  zlib.inflateReset(strm);
+  zlibInflateReset(strm);
   if (strm.state.window) Object.assign(strm.state, { wsize: 1 << 15, whave: 0, wnext: 0 });
   // Its input is the part it's in, a step at a time; `base` is where that part starts in the pack. pako takes up a new
   // input on each call (and gives back unused bytes only of the call's own input), so a step may start a new part.
@@ -345,7 +339,7 @@ function inflateInto(
       fed = next;
     }
     const [read, made] = [strm.total_in, strm.total_out];
-    const status = zlib.inflate(strm, Z_BLOCK);
+    const status = zlibInflate(strm, Z_BLOCK);
     if (crc && base + strm.next_in > summed) {
       crc.c = crcOn(crc.c, strm.input.subarray(summed - base, strm.next_in));
       summed = base + strm.next_in;
@@ -485,7 +479,7 @@ export { OFS_DELTA, REF_DELTA, TYPES, entryHeader };
 export class EntryReader {
   private strm = new ZStream();
   constructor(private max: number) {
-    zlib.inflateInit2(this.strm, 15);
+    zlibInflateInit2(this.strm, 15);
   }
 
   /** The `size` bytes the zlib data at `at` of `bytes` (to its end) inflates to; `block` is called for each deflate block past the first. */
@@ -584,7 +578,7 @@ export async function indexPack(
 
   /** The zlib stream each object is inflated with, started again for each. */
   const strm = new ZStream();
-  zlib.inflateInit2(strm, 15);
+  zlibInflateInit2(strm, 15);
   /** Buffers for objects and deltas: two objects, and a delta, are in hand at a time, past what's kept and held. */
   const pool = new Pool(2 * max + (max >> 2));
   const own = (o: Held) => {
@@ -649,7 +643,7 @@ export async function indexPack(
   // object named; each delta's base found (an ofs-delta's by its place, a ref-delta's later by its id), refused
   // already if it says it makes more than `max`.
   /** Where a blob too big to hold is made, a part at a time. */
-  let window: Uint8Array | undefined;
+  let window: Uint8Array<ArrayBuffer> | undefined;
   let n = 0;
   let deltas = 0;
   let at = 12;
