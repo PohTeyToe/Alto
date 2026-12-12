@@ -1,0 +1,37 @@
+# nomOS's code-review bot dispatches this, so each finding on main opens as an issue by github-actions[bot], not by a person.
+name: Review issue
+
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        required: true
+        type: string
+      body:
+        required: true
+        type: string
+      severe:
+        type: boolean
+        default: false
+
+permissions:
+  issues: write
+
+jobs:
+  open:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: ${{ inputs.title }}
+          BODY: ${{ inputs.body }}
+          SEVERE: ${{ inputs.severe }}
+        run: |
+          gh label create review --color 5319e7 --description "nomOS's code review of main" --force
+          labels=review
+          if [ "$SEVERE" = true ]; then
+            gh label create severe --color b60205 --description "Roll back" --force
+            labels=review,severe
+          fi
+          gh issue create --title "$TITLE" --body "$BODY" --label "$labels"
