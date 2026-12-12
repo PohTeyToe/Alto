@@ -96,7 +96,42 @@ async function updateFromCloud(appId: string, did: string, name: string, hash: s
 }
 
 /** What the appos-client SDK in an app's frame asks its shell. `embed`: the frame is a page another app shows. */
+/**
+ * Requests that act on the shell where the person sees it: a tab, a dialog, a prompt, a page or a sign-in. An app gets
+ * SHELL_ACTIONS_MAX of them in any SHELL_ACTION_WINDOW_MS, across all its frames; more are refused ("rate-limited"),
+ * so an app can't bury the person in them. appos:open-settings and appos:open-external (sandbox-frame.ts) count too;
+ * reads and quiet requests don't.
+ */
+const SHELL_ACTIONS = new Set([
+  "appos:new-grain",
+  "appos:open-grain",
+  "appos:files-open",
+  "appos:files-new",
+  "appos:files-open-address",
+  "appos:files-open-in",
+  "appos:open-web",
+  "appos:install",
+  "appos:storage",
+  "appos:share-sheet",
+  "appos:sign-in",
+]);
+const SHELL_ACTIONS_MAX = 5;
+const SHELL_ACTION_WINDOW_MS = 10_000;
+const shellActionTimes = new Map<string, number[]>();
+
+/** Counts one of the app's shell actions: false (refuse it) when it has had SHELL_ACTIONS_MAX in the window. */
+function mayAct(appId: string, now = Date.now()): boolean {
+  const recent = (shellActionTimes.get(appId) ?? []).filter((t) => now - t < SHELL_ACTION_WINDOW_MS);
+  const ok = recent.length < SHELL_ACTIONS_MAX;
+  if (ok) recent.push(now);
+  shellActionTimes.set(appId, recent);
+  return ok;
+}
+
+const RATE_LIMITED = `Too many requests to appOS at once: at most ${SHELL_ACTIONS_MAX} every ${SHELL_ACTION_WINDOW_MS / 1000} seconds.`;
+
 async function cloudRequest(app: InstalledApp, liveFile: LiveFile | undefined, msg: Record<string, unknown>, embed?: EmbedOf): Promise<Record<string, unknown>> {
+  if (SHELL_ACTIONS.has(String(msg.type)) && !mayAct(app.id)) throw new CloudError("rate-limited", RATE_LIMITED);
   // The newest copy: an update may have replaced the bundle since launch.
   const current = (await getApp(app.id)) ?? app;
   const did = current.bundleId;
@@ -1043,8 +1078,13 @@ export function launch(
       }
       case "appos:open-settings": {
         const msg = event.data as { id?: unknown };
+        const id = typeof msg.id === "string" ? msg.id : "";
+        if (!mayAct(app.id)) {
+          post({ type: "appos:open-settings:reply", id, error: "rate-limited", message: RATE_LIMITED });
+          break;
+        }
         window.dispatchEvent(new CustomEvent(OPEN_SETTINGS));
-        post({ type: "appos:open-settings:reply", id: typeof msg.id === "string" ? msg.id : "" });
+        post({ type: "appos:open-settings:reply", id });
         break;
       }
       case "appos:hello":
@@ -1112,6 +1152,8 @@ export function launch(
     onAppLoad,
     // A link's URL carries whatever the app puts in it: an app that declares no network sends nothing out that way.
     noNetwork: () => app.network === "none",
+    mayAct: () => mayAct(app.id),
+    rateLimited: RATE_LIMITED,
     onMessage: (type, data, event, post) => void onMessage(type, data, event, post),
   };
   const frame = early?.frame ?? createSandboxFrame(iframe, handlers);
