@@ -740,6 +740,8 @@ export class Repo<F extends GitFs = GitFs> {
   }
 
   async createBranch(name: string, from: string) {
+    // Branches under this name (name/x): isomorphic-git would call it taken; the reason is the clash.
+    if (await this.fs.promises.stat(`${GITDIR}/refs/heads/${name}`).then((s) => s.isDirectory(), () => false)) throw new RefClash(`refs/heads/${name}`);
     await git.branch({ fs: this.fs, gitdir: GITDIR, ref: name, object: from });
     await this.fs.flush();
   }

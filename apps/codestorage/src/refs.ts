@@ -19,16 +19,16 @@ export class RefClash extends Error {
   }
 }
 
-/** Throws RefClash when a new ref file at `path` would sit above or below another ref, loose or packed. */
-export function checkNewRef(path: string, store: { isFile(path: string): boolean; isDir(path: string): boolean; read(path: string): Uint8Array | undefined }): void {
+/**
+ * Throws RefClash when a new ref file at `path` would sit above or below another ref. `isFile` says whether a file is
+ * at a path; `hasFilesUnder` whether any file is below one (a folder with nothing in it is no ref). Neither store
+ * writes packed-refs, so loose files are every ref.
+ */
+export function checkNewRef(path: string, store: { isFile(path: string): boolean; hasFilesUnder(path: string): boolean }): void {
   if (!path.startsWith(`${GITDIR}/refs/`)) return;
   const ref = path.slice(GITDIR.length + 1);
-  const packedBytes = store.read(`${GITDIR}/packed-refs`);
-  const packed = packedBytes ? new TextDecoder().decode(packedBytes).split("\n").map((l) => l.split(" ")[1] ?? "") : [];
-  const parts = ref.split("/");
-  for (let i = 3; i < parts.length; i++) {
-    const up = parts.slice(0, i).join("/");
-    if (store.isFile(`${GITDIR}/${up}`) || packed.includes(up)) throw new RefClash(ref);
-  }
-  if (store.isDir(path) || packed.some((name) => name.startsWith(`${ref}/`))) throw new RefClash(ref);
+  const parts = path.split("/");
+  // "", "git", "refs", "heads", ...: a folder from refs/heads/<first> down.
+  for (let i = 5; i < parts.length; i++) if (store.isFile(parts.slice(0, i).join("/"))) throw new RefClash(ref);
+  if (store.hasFilesUnder(path)) throw new RefClash(ref);
 }

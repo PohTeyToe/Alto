@@ -95,8 +95,14 @@ export class RepoFs {
     },
     writeFile: async (p: string, data: Uint8Array | string) => {
       const path = clean(p);
-      if (this.dirs.has(path)) throw fail("EISDIR", path);
-      if (!this.files.has(path)) checkNewRef(path, { isFile: (f) => this.files.has(f), isDir: (d) => [...this.files.keys()].some((f) => f.startsWith(`${d}/`)), read: (f) => this.files.get(f) });
+      const under = (d: string) => [...this.files.keys()].some((f) => f.startsWith(`${d}/`));
+      // The same rule as the server's store (refs.ts), and as there, a folder is only while files are in it: an empty
+      // one left by a deleted ref (a/b) doesn't stop a file in its place (a).
+      if (!this.files.has(path)) checkNewRef(path, { isFile: (f) => this.files.has(f), hasFilesUnder: under });
+      if (this.dirs.has(path)) {
+        if (under(path)) throw fail("EISDIR", path);
+        for (const d of [...this.dirs]) if (d === path || d.startsWith(`${path}/`)) this.dirs.delete(d);
+      }
       // A copy: isomorphic-git may reuse its buffers, and IndexedDB stores plain bytes.
       const bytes = typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(data);
       this.put(path, bytes);
@@ -108,6 +114,9 @@ export class RepoFs {
       if (!this.files.delete(path)) throw fail("ENOENT", path);
       this.puts.delete(path);
       this.dels.add(path);
+      // A ref's folders go with its last ref, as on the server (sqlfs.ts keeps folders only while files are in
+      // them), so a deleted a/b leaves room for a branch a.
+      for (let d = parentOf(path); /^\/git\/refs\/(heads|tags)\/./.test(d) && ![...this.files.keys()].some((f) => f.startsWith(`${d}/`)); d = parentOf(d)) this.dirs.delete(d);
     },
     readdir: async (p: string) => {
       const path = clean(p);
