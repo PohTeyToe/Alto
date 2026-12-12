@@ -94,11 +94,11 @@ Open the address Vite prints. Click the button a few times, then reload the page
 
 ## What happened
 
-- `<AppOSApp>` added a frame on `https://<hash of the bundle's URL>.apps.auiusercontent.com`. Each app gets an origin of its own, so your page and the app can't read each other's DOM, storage or cookies. They talk only through messages.
+- `<AppOSApp>` added a frame on `https://<hash of the bundle's URL and your page's origin>.apps.auiusercontent.com`. Each app gets an origin of its own for your page, so your page and the app can't read each other's DOM, storage or cookies. They talk only through messages.
 - The sandbox ran the bundle only after checking that its URL is on your page's own origin. Another site can't run its code as your app.
 - The count lives in the app's storage on that origin. The browser keeps it separate for each site that embeds the app.
 
-An unsigned bundle's identity is its URL. Move or rename the file and it becomes a new app, with empty storage. For an app that other sites embed, or one whose data should survive a move, sign it into a `.swbn` with your own key. A signed app's identity is its key, and it runs from any URL.
+An unsigned bundle's identity is its URL. Move or rename the file and it becomes a new app, with empty storage. For an app that other sites embed, or one whose data should survive a move, sign it into a `.swbn` with your own key. A signed app's identity is its DID, and it runs from any URL.
 
 ## Next
 

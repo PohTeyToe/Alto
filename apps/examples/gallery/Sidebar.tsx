@@ -1,5 +1,5 @@
 // The sidebar: the examples as a file tree (@pierre/trees, as Source's), one folder per feature area and each example a
-// file in it, in the areas' and examples' own order, then the Docs folder, its pages in their order (gallery/Docs.tsx).
+// file in it, in the areas' and examples' own order, then the Docs folder, its pages and folders in their order (gallery/Docs.tsx).
 // Folders collapse; the open page is selected, and picking one opens it in the URL.
 import { FileTree, useFileTree } from "@pierre/trees/react";
 import { useEffect, useState } from "react";
@@ -9,7 +9,7 @@ import { examples, type Example } from "./examples.ts";
 /** An example's row in the tree. */
 export const pathOf = (e: Example) => `${e.area}/${e.title}`;
 /** A Docs page's row in the tree. */
-export const docPathOf = (d: DocPage) => `${DOCS_AREA}/${d.title}`;
+export const docPathOf = (d: DocPage) => `${DOCS_AREA}/${d.group ? `${d.group}/` : ""}${d.title}`;
 
 const rows = [...examples.map((e) => ({ path: pathOf(e), slug: e.slug })), ...DOCS.map((d) => ({ path: docPathOf(d), slug: d.slug }))];
 

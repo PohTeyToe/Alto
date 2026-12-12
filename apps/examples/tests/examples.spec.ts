@@ -156,7 +156,7 @@ const APP_ALONE = ["hello", "nextjs", "pack"];
 
 test("every example's Source tabs are its codebases: Source alone, or Host Source and App Source", async ({ page }) => {
   await page.goto("/#/hello");
-  const slugs = await page.locator(".picker optgroup:not([label=Docs]) option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
+  const slugs = await page.locator(".picker optgroup:not([label^=Docs]) option").evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value));
   for (const slug of slugs) {
     await page.goto(`/#/${slug}`);
     await expect(page.getByRole("tablist", { name: "Codebase" })).toHaveCount(0);
@@ -280,6 +280,9 @@ test("nextjs runs its prerendered page and its route handler", async ({ page }) 
 });
 
 test("the Docs pages are the sidebar's Docs folder", async ({ page }) => {
+  // Tall enough for the whole tree: a click on the tree scrolls its selected row into view first, which would move a
+  // row scrolled in to reach it out from under the pointer.
+  await page.setViewportSize({ width: 1280, height: 1400 });
   await page.goto("/#/hello");
   await page.locator('.side [role=treeitem][data-item-path="Docs/What is appOS"]').click();
   await expect(page).toHaveURL(/#\/what-is-appos$/);
@@ -288,6 +291,11 @@ test("the Docs pages are the sidebar's Docs folder", async ({ page }) => {
   await page.getByRole("link", { name: "embeds the app" }).click();
   await expect(page).toHaveURL(/#\/embed-an-app$/);
   await expect(page.getByRole("heading", { level: 1, name: "Embed an app in your website" })).toBeVisible();
+  await page.goto("/#/cloud/limits");
+  await expect(page.getByRole("heading", { level: 1, name: "Cloud backends" })).toBeVisible();
+  await expect(page.locator(".side [role=treeitem][data-item-path=\"Docs/Spec/Cloud backends\"]")).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("link", { name: "LiveWorkers" }).first().click();
+  await expect(page).toHaveURL(/#\/live-workers(\/[\w-]+)?$/);
   await page.locator('.side [role=treeitem][data-item-path="Docs/File format"]').click();
   await expect(page).toHaveURL(/#\/file-format$/);
   await expect(page.getByRole("heading", { level: 1, name: "File format" })).toBeVisible();

@@ -7,7 +7,7 @@ import { docPathOf, pathOf, Sidebar } from "./Sidebar.tsx";
 const Source = lazy(() => import("./Source.tsx"));
 
 // The route is the hash: #/<slug>, or #/<slug>/<file path> to open one file ("#/hello/app/main.tsx",
-// "#/ai/host/src/host.tsx"). A Docs page is #/<its slug>: #/what-is-appos, #/file-format (gallery/Docs.tsx).
+// "#/ai/host/src/host.tsx"). A Docs page is #/<its slug>, or #/<its slug>/<a heading's id>: #/what-is-appos, #/signing/keys (gallery/Docs.tsx).
 function useRoute(): { slug: string; file?: string } {
   const hash = useSyncExternalStore(
     (fn) => {
@@ -57,13 +57,15 @@ export function App() {
                 ))}
             </optgroup>
           ))}
-          <optgroup label={DOCS_AREA}>
-            {DOCS.map((d) => (
-              <option key={d.slug} value={d.slug}>
-                {d.title}
-              </option>
-            ))}
-          </optgroup>
+          {[...new Set(DOCS.map((d) => d.group))].map((group) => (
+            <optgroup key={group ?? ""} label={group ? `${DOCS_AREA}: ${group}` : DOCS_AREA}>
+              {DOCS.filter((d) => d.group === group).map((d) => (
+                <option key={d.slug} value={d.slug}>
+                  {d.title}
+                </option>
+              ))}
+            </optgroup>
+          ))}
         </select>
       </header>
       <nav className="side" aria-label="Examples">
@@ -71,7 +73,7 @@ export function App() {
       </nav>
       {doc ? (
         <main className="content" key={doc.slug}>
-          <doc.Page />
+          <doc.Page section={route.file} />
         </main>
       ) : (
         <main className="content" key={example.slug}>

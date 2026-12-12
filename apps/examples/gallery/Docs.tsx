@@ -1,71 +1,137 @@
-// The Docs pages, the sidebar's Docs folder after the examples: the Markdown in gallery/docs/, then File format.
-// A page is gallery/docs/<nn>-<slug>.md: the number orders it, the slug is its route (#/what-is-appos), and its first
-// "# " line is its title. A link to another page is to its file ([Embed](03-embed-an-app.md)); a link to a file that
-// is no page fails the build. `<!-- diagram:<name> -->` puts gallery/docs/<name>.svg there.
+// The Docs pages, the sidebar's Docs folder after the examples: the Markdown in gallery/docs/, then File format, then
+// each subfolder of gallery/docs/ as a folder of its own (docs/01-spec/ is "Spec"). A page is <nn>-<slug>.md: the number
+// orders it, the slug is its route (#/what-is-appos), and its first "# " line is its title. A link to another page is to
+// its file, relative to this one ([Signing](02-signing.md#keys), [What is appOS](../01-what-is-appos.md)), and a link to
+// a heading of this page is #<its id>; a link to a file that is no page fails the build. `<!-- diagram:<name> -->` puts
+// gallery/docs/<name>.svg there. A heading's route is #/<slug>/<its id>.
 import { Marked } from "marked";
-import type { ComponentType } from "react";
+import { useEffect, type ComponentType } from "react";
+import { examples } from "./examples.ts";
 import FileFormat, { FILE_FORMAT } from "./FileFormat.tsx";
 
 export interface DocPage {
   slug: string;
   title: string;
-  Page: ComponentType;
+  /** Its folder under Docs in the sidebar ("Spec"), or none for a page directly in Docs. */
+  group?: string;
+  /** `section`: the id of the heading the route names, scrolled to. */
+  Page: ComponentType<{ section?: string }>;
 }
 
 /** The sidebar's folder for the Docs pages, and the picker's group. */
 export const DOCS_AREA = "Docs";
 
-const sources = import.meta.glob<string>("./docs/*.md", { query: "?raw", import: "default", eager: true });
+const sources = import.meta.glob<string>("./docs/**/*.md", { query: "?raw", import: "default", eager: true });
 const diagrams = import.meta.glob<string>("./docs/*.svg", { query: "?raw", import: "default", eager: true });
 
-const PAGE_FILE = /^\d+-([\w-]+)\.md$/;
+const PAGE_FILE = /^(?:([\w-]+)\/)?\d+-([\w-]+)\.md$/;
+const LINK = /^((?:\.\.\/)?(?:[\w-]+\/)?\d+-[\w-]+\.md)(?:#([\w-]+))?$/;
 
-const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** One Markdown page's HTML. Code blocks are the File format page's, plain. */
-export function render(source: string, slugs: ReadonlySet<string>, file: string): string {
+/** A heading's id: its text, lowercased, with runs of anything else as one hyphen. */
+const headingId = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/<[^>]+>/g, "")
+    .replace(/&[a-z#0-9]+;/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+/** A path in docs/ ("01-spec/02-signing.md") from a link in the page at `file`. */
+function resolvePath(file: string, href: string): string {
+  const parts = [...file.split("/").slice(0, -1), ...href.split("/")];
+  const out: string[] = [];
+  for (const p of parts) p === ".." ? out.pop() : out.push(p);
+  return out.join("/");
+}
+
+/** One Markdown page's HTML. `slugs`: each page's docs/ path to its slug. Code blocks are plain. */
+export function render(source: string, slugs: ReadonlyMap<string, string>, file: string): string {
+  const self = slugs.get(file)!;
   const md = new Marked({
     gfm: true,
     walkTokens(token) {
-      if (token.type !== "link" || /^[a-z]+:/.test(token.href) || !token.href.endsWith(".md")) return;
-      const slug = PAGE_FILE.exec(token.href)?.[1];
-      if (!slug || !slugs.has(slug)) throw new Error(`docs: ${file} links to ${token.href}, which is no page`);
-      token.href = `#/${slug}`;
+      if (token.type !== "link" || /^[a-z]+:/.test(token.href)) return;
+      if (token.href.startsWith("#") && !token.href.startsWith("#/")) {
+        token.href = `#/${self}/${token.href.slice(1)}`;
+        return;
+      }
+      if (!token.href.includes(".md")) return;
+      const m = LINK.exec(token.href);
+      const slug = m && slugs.get(resolvePath(file, m[1]));
+      if (!slug) throw new Error(`docs: ${file} links to ${token.href}, which is no page`);
+      token.href = `#/${slug}${m[2] ? `/${m[2]}` : ""}`;
     },
     renderer: {
       code({ text }) {
         return `<pre class="doc-code"><code>${escape(text)}</code></pre>\n`;
       },
+      heading({ tokens, depth }) {
+        const inner = this.parser.parseInline(tokens);
+        return depth === 1 ? `<h1>${inner}</h1>\n` : `<h${depth} id="${headingId(inner)}">${inner}</h${depth}>\n`;
+      },
     },
   });
-  return (md.parse(source) as string).replace(/<!-- diagram:([\w-]+) -->/g, (_, name: string) => {
+  return (md.parse(source) as string)
+    .replace(/<table>/g, '<div class="doc-table"><table>')
+    .replace(/<\/table>/g, "</table></div>")
+    .replace(/<!-- diagram:([\w-]+) -->/g, (_, name: string) => {
     const svg = diagrams[`./docs/${name}.svg`];
     if (!svg) throw new Error(`docs: ${file} has no diagram ${name}`);
     return `<figure class="diagram">${svg}</figure>`;
   });
 }
 
-function markdownPages(): DocPage[] {
+/** Scrolls to the heading the route names, once the page is drawn. */
+function useSection(section?: string) {
+  useEffect(() => {
+    if (section) document.getElementById(section)?.scrollIntoView();
+  }, [section]);
+}
+
+/** A folder's title: "01-spec" → "Spec". The number orders the folders. */
+const groupTitle = (folder: string) => {
+  const name = folder.replace(/^\d+-/, "").replace(/-/g, " ");
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
+
+function markdownPages(): { top: DocPage[]; grouped: DocPage[] } {
   const files = Object.keys(sources)
     .map((path) => path.slice("./docs/".length))
-    .sort();
-  const slugOf = (f: string) => {
-    const slug = PAGE_FILE.exec(f)?.[1];
-    if (!slug) throw new Error(`docs: ${f} is not named <nn>-<slug>.md`);
-    return slug;
-  };
-  const slugs = new Set(files.map(slugOf));
-  return files.map((f) => {
+    .sort((a, b) => Number(a.includes("/")) - Number(b.includes("/")) || a.localeCompare(b));
+  const slugs = new Map(
+    files.map((f) => {
+      const m = PAGE_FILE.exec(f);
+      if (!m) throw new Error(`docs: ${f} is not named [<folder>/]<nn>-<slug>.md`);
+      return [f, m[2]] as const;
+    }),
+  );
+  const pages = files.map((f): DocPage => {
     const source = sources[`./docs/${f}`];
     const title = /^# (.+)$/m.exec(source)?.[1];
     if (!title) throw new Error(`docs: ${f} has no "# " title`);
     const html = render(source, slugs, f);
+    const folder = PAGE_FILE.exec(f)![1];
     return {
-      slug: slugOf(f),
+      slug: slugs.get(f)!,
       title,
-      Page: () => <article className="doc" dangerouslySetInnerHTML={{ __html: html }} />,
+      group: folder && groupTitle(folder),
+      Page: ({ section }) => {
+        useSection(section);
+        return <article className="doc" dangerouslySetInnerHTML={{ __html: html }} />;
+      },
     };
   });
+  return { top: pages.filter((p) => !p.group), grouped: pages.filter((p) => p.group) };
 }
 
-export const DOCS: DocPage[] = [...markdownPages(), { ...FILE_FORMAT, Page: FileFormat }];
+const { top, grouped } = markdownPages();
+export const DOCS: DocPage[] = [...top, { ...FILE_FORMAT, Page: FileFormat }, ...grouped];
+
+// A route names one page: no two Docs pages, or a page and an example, share a slug.
+const taken = new Set<string>(examples.map((e) => e.slug));
+for (const d of DOCS) {
+  if (taken.has(d.slug)) throw new Error(`docs: two pages have the slug ${d.slug}`);
+  taken.add(d.slug);
+}
