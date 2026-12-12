@@ -269,21 +269,24 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
 /**
  * POST /api/cloud/store/<DID>: a build for a catalog app (`curl --data-binary @<app>.swbn`), or one over 32 MB in
  * parts (<DID>/parts). No session and no cookies go along: the cloud checks the bundle's signature against the app's
- * DID, and takes it only above the last upload.
+ * DID, and takes it only above the last upload. DELETE /api/cloud/store/<DID>?key=&at=&sig= takes the app out of the
+ * store, signed by its publisher (AppStore.remove).
  */
 async function storeUpload(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   const url = new URL(request.url);
   // A build over 32 MB comes in parts (workers/cloud/worker.ts, "A bundle over 32 MB"): <DID>/parts, each part a PUT.
   const [, rest, parts = ""] = /^(.*?)(\/parts)?$/.exec(url.pathname.slice("/api/cloud/store/".length))!;
-  if (request.method !== "POST" && !(parts && request.method === "PUT")) return Response.json({ error: "method" }, { status: 405 });
+  const remove = request.method === "DELETE" && !parts;
+  if (request.method !== "POST" && !(parts && request.method === "PUT") && !remove) return Response.json({ error: "method" }, { status: 405 });
   let did = "";
   try {
     did = decodeURIComponent(rest!);
   } catch {
     /* not a DID */
   }
-  if (!feedPath(did)) return Response.json({ error: "not-in-store", message: "The App Store doesn't list this app." }, { status: 404 });
+  // DELETE takes an app out (AppStore.remove), one the catalog no longer lists too.
+  if (!remove && !feedPath(did)) return Response.json({ error: "not-in-store", message: "The App Store doesn't list this app." }, { status: 404 });
   const headers = new Headers();
   const length = request.headers.get("content-length");
   if (length) headers.set("content-length", length);

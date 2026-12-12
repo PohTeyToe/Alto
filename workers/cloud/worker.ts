@@ -55,7 +55,7 @@ import {
 } from "./deploy";
 import { MAX_HEAD } from "../dashboard/src/lib/swbn/range";
 import { BUNDLES_ORIGIN, bundleObject, bundleUrl } from "../dashboard/src/lib/bundle-url";
-import { partsProof, PROOF_MS } from "../dashboard/src/lib/swbn/parts";
+import { partsProof, PROOF_MS, removalProof } from "../dashboard/src/lib/swbn/parts";
 import { compareReleases, isDisplayVersion, parseBuild, releaseLabel, sameRelease, type Release } from "../dashboard/src/lib/swbn/release";
 import {
   APP_PROTOCOL,
@@ -113,6 +113,7 @@ import { providerOf } from "./providers";
 import { connectionsOf, parseConnections } from "../dashboard/src/lib/swbn/manifest";
 import { NO_KEY_MESSAGE, costMicros, overLimitMessage } from "../dashboard/src/lib/ai-spend";
 import { SecretsError, verifySecrets } from "./secrets";
+import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
 import { DriveError, ROOT, Tree, baseName, type Assignment, type DriveFile, type Folder, type Unnamed } from "./drive";
 import { Directory as HandleDirectory, HandleError, cleanHandle } from "./handles";
 import { addressPath, parseGitAddress } from "../dashboard/src/lib/address";
@@ -1193,6 +1194,39 @@ export class AppStore extends DurableObject<Env> {
     this.ctx.storage.kv.put("store-feed", [upload, ...feed].slice(0, STORE_FEED_KEPT));
     log("store-published", { app: did, build: upload.build, hash: upload.hash.slice(0, 16) });
     return upload;
+  }
+
+  /**
+   * Takes the app out of the App Store (DELETE /store/<DID>): its feed, and every build it holds with its bytes. Its
+   * publisher asks: `key` (ed25519:<base64url>) signed removalProof(did, at) as `signature`, within PROOF_MS, and signed
+   * a build held here, so this works after the DID stops resolving. Refused while the app has files: their LiveWorkers
+   * run its builds.
+   */
+  async remove(did: string, key: string, at: number, signature: Uint8Array): Promise<{ removed: number } | { error: string; message: string; status: number }> {
+    const sql = this.ctx.storage.sql;
+    const records = sql.exec(`SELECT record FROM bundles`).toArray().map((r) => JSON.parse(r.record as string) as Deployed);
+    let raw: Uint8Array | undefined;
+    try {
+      raw = key.startsWith("ed25519:") ? fromBase64(key.slice(8)) : undefined;
+    } catch {
+      /* not a key */
+    }
+    const ok =
+      raw?.length === 32 &&
+      signature.length === 64 &&
+      Math.abs(Date.now() - at) <= PROOF_MS &&
+      records.some((r) => r.identity.signers.includes(key)) &&
+      (await crypto.subtle.verify("Ed25519", await crypto.subtle.importKey("raw", raw as BufferSource, "Ed25519", false, ["verify"]), signature as BufferSource, new TextEncoder().encode(removalProof(did, at))));
+    if (!ok) return { error: "no-proof", message: "Sign the removal, now, with a key that signed a build of this app here.", status: 403 };
+    if ((sql.exec(`SELECT count(*) AS n FROM rooms`).one().n as number) > 0) return { error: "in-use", message: "This app has files in the cloud, whose LiveWorkers run its builds.", status: 409 };
+    this.ctx.storage.kv.delete("store-feed");
+    for (const { bundleHash: hash } of records) {
+      await this.env.BUNDLES?.delete(bundleObject(did, hash));
+      sql.exec(`DELETE FROM chunks WHERE hash = ?`, hash);
+      sql.exec(`DELETE FROM bundles WHERE hash = ?`, hash);
+    }
+    log("store-removed", { app: did, n: records.length });
+    return { removed: records.length };
   }
 
   /**
@@ -4774,6 +4808,20 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
           headers: { "content-length": request.headers.get("content-length") ?? "" },
         }),
       );
+    }
+    // An app out of the App Store (AppStore.remove): its publisher's signature is the credential.
+    if (upload && request.method === "DELETE") {
+      const did = decodeURIComponent(upload[1]);
+      if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
+      const q = url.searchParams;
+      let signature: Uint8Array;
+      try {
+        signature = fromBase64(q.get("sig") ?? "");
+      } catch {
+        return fail("no-proof", "Send ?key=&at=&sig=.", 403);
+      }
+      const r = await this.ctx.exports.AppStore.getByName(did).remove(did, q.get("key") ?? "", Number(q.get("at")), signature);
+      return "error" in r ? fail(r.error, r.message, r.status) : json(r);
     }
     // An app server's secrets: the publisher's signature is the credential (workers/cloud/secrets.ts).
     const sec = /^\/secrets\/([^/]+)$/.exec(path);

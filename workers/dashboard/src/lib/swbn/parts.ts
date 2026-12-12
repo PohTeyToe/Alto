@@ -14,6 +14,9 @@ export type PartsSend = (method: "POST" | "PUT", query: string, body: Uint8Array
 export const partsProof = (did: string, size: number, at: number) => `appos-parts:${did}:${size}:${at}`;
 export const PROOF_MS = 5 * 60_000;
 
+/** What the publisher signs to take its app out of the App Store (AppStore.remove), with the time (ms). */
+export const removalProof = (did: string, at: number) => `appos-remove:${did}:${at}`;
+
 /** Parts sent at once. */
 const AT_ONCE = 4;
 
