@@ -290,8 +290,8 @@ async function deploy(reasons) {
 }
 
 const secs = (ms) => `${(ms / 1000).toFixed(1)}s`;
-/** What each deploy did: deployed, or unchanged and skipped (deploy-worker.mjs's own line). */
-const summarize = (parts) => Object.entries(parts).map(([k, v]) => `${k} ${v.skipped ? "unchanged" : "deployed"} ${secs(v.ms)}`).join(", ");
+/** Each part's time, and whether it was unchanged and skipped (deploy-worker.mjs's own line). */
+const summarize = (parts) => Object.entries(parts).map(([k, v]) => `${k} ${v.skipped ? "unchanged " : ""}${secs(v.ms)}`).join(", ");
 
 // ---- Events: GitHub's push webhook, straight or through the relay.
 function verified(body, signature) {
