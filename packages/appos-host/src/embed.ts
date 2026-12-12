@@ -1,9 +1,18 @@
 // Runs a signed appOS app in an iframe on the host's page, with the host as
-// its shell. The same sandbox appOS uses: the bundle goes to the app's own
-// origin (`{key}` = the hash of its DID), whose boot page checks every
-// signature and the identity before it stores or serves a byte. The host
-// then answers the app's capability calls (appos:ai, appos:permission) with
-// its own services and default permissions.
+// its shell. The same sandbox appOS uses: the app runs on its own origin
+// (`{key}` = the hash of its DID), whose boot page checks every signature
+// and the identity before it serves a byte. The host then answers the app's
+// capability calls (appos:ai, appos:permission) with its own services and
+// default permissions.
+//
+// A signed bundle at an https URL loads as appOS loads the apps their host
+// serves (src/lib/read-hosted.ts): this page reads its head and small files
+// by range requests, and the sandbox reads the rest from the bundle's URL,
+// file by file, each checked against its signed file list. Nothing is
+// downloaded or stored whole. A bundle given as bytes, an unsigned one, one
+// signed before file lists, or one whose host doesn't let the sandbox read
+// it (CORS) goes whole, as before. A host without Range answers the whole
+// file to each read: it works, slowly, and nothing is stored whole.
 //
 // A host page that is itself framed (an appOS app's page, or a site inside
 // another) runs the app on an origin of its own for this page, labelIn(id,
@@ -13,6 +22,8 @@
 //
 // Wire (sandbox/src/boot.ts has the boot side, src/lib/sandbox.ts appOS's):
 //   boot -> host  appos:ready
+//   host -> boot  appos:load-range { url, hash, seed, ack }   a signed bundle at a URL, read by range
+//                 on appos:error with no code (the sandbox couldn't read the URL): the whole bundle, as below
 //   host -> boot  appos:open { hash, ack }   the origin may hold it already
 //   boot -> host  appos:need-bundle
 //   host -> boot  appos:load { bundle, hash, ack }   (unsigned: appos:load-url { bundle, url, hash, ack })
@@ -24,6 +35,9 @@
 //                 Chrome gave this page instead of the app (src/lib/frame-pinch.ts)
 import { bundleUrlId, labelForId, labelForUrl, labelIn, parseDid } from "../../../src/lib/swbn/identity.ts";
 import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../src/lib/swbn/integrity.ts";
+import { verifyHead, type KeptPart } from "../../../src/lib/swbn/range.ts";
+import { checkUpdateUrl } from "../../../src/lib/swbn/updates.ts";
+import { readBundleAt, type BundleAt } from "../../../src/lib/read-hosted.ts";
 import { readBundleMeta } from "../../../src/lib/bundle-meta.ts";
 import { frameAllow, readManifest, type FramePermission } from "../../../src/lib/swbn/manifest.ts";
 import { watchColorScheme, type ColorScheme, type ColorSchemePreference } from "../../../src/lib/color-scheme.ts";
@@ -223,6 +237,55 @@ export async function loadBundle(src: EmbedOptions["src"], signal?: AbortSignal)
   return { bytes, hash, id: signed.webBundleId, signed: true, key: await labelForId(signed.webBundleId), ...nameOf(signed.bundle) };
 }
 
+/** A signed bundle at a URL, read by range (readBundleAt): what the sandbox is sent instead of its bytes. */
+interface RangedBundle extends Omit<LoadedBundle, "bytes" | "hash"> {
+  url: string;
+  /** SHA-512 of its .wbn, hex: the build the sandbox is pinned to. */
+  build: string;
+  /** What this page read past the head, for the sandbox to start from. */
+  seed: KeptPart[];
+}
+
+/**
+ * The bundle at `src`, read by range when it can be (a signed bundle at a public https URL, with a file list), else
+ * whole (loadBundle), which also says what is wrong with a bad one. A host without Range support answers each range
+ * with the whole file: it is still never stored whole, and the sandbox reads it once per service worker run.
+ */
+async function openBundle(src: EmbedOptions["src"], signal: AbortSignal): Promise<LoadedBundle | RangedBundle> {
+  if (typeof src === "string" || src instanceof URL) {
+    // The sandbox reads only https URLs on public hosts (sandbox/src/range.ts): others go whole.
+    const url = checkUpdateUrl(new URL(src, location.href).href);
+    if (typeof url !== "string") {
+      const read = await readBundleAt(url.href).catch(() => undefined);
+      if (read) return ranged(read);
+    }
+  }
+  return loadBundle(src, signal);
+}
+
+async function ranged(read: BundleAt): Promise<RangedBundle> {
+  try {
+    await verifyHead(read.head);
+  } catch (e) {
+    throw new EmbedError("bad-signature", `The bundle's signature does not check out: ${(e as Error).message}`);
+  }
+  if (!parseDid(read.did)) throw new EmbedError("bad-identity", `"${read.did}" is not a DID appOS runs (did:key, did:web, did:plc).`);
+  // The head is left out of the seed: the sandbox reads it itself, which proves it can read the URL (CORS) before
+  // it commits to reading from there.
+  const headEnd = read.head.block.length;
+  return {
+    url: read.url,
+    build: read.hash,
+    seed: read.parts.filter((p) => p.start >= headEnd),
+    id: read.did,
+    signed: true,
+    key: await labelForId(read.did),
+    name: read.name ?? "This app",
+    icon: read.icon,
+    permissions: read.manifest.permissions,
+  };
+}
+
 function nameOf(wbn: Uint8Array): { name: string; icon?: string; permissions?: FramePermission[] } {
   try {
     const meta = readBundleMeta(wbn);
@@ -322,7 +385,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     });
 
   void (async () => {
-    const bundle = await loadBundle(options.src, abort.signal);
+    let bundle = await openBundle(options.src, abort.signal);
     if (destroyed) return;
     // Inside other pages, the app's asks go up as this page's own (askUp), and the app gets an origin for the chain.
     const nested = window.parent !== window;
@@ -342,9 +405,19 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
 
     const send = (msg: unknown, transfer: Transferable[] = []) => iframe.contentWindow?.postMessage(msg, origin, transfer);
     const sendBundle = () => {
+      if (!("bytes" in bundle)) return;
       const copy = bundle.bytes.slice(0);
       if (bundle.signed) send({ type: "appos:load", bundle: copy, hash: bundle.hash, ack: true }, [copy]);
       else send({ type: "appos:load-url", bundle: copy, url: bundle.id, hash: bundle.hash, ack: true }, [copy]);
+    };
+    const open = () => {
+      if ("bytes" in bundle) {
+        send({ type: "appos:open", hash: bundle.hash, ack: true });
+        return;
+      }
+      // As appOS opens an app its host serves (src/lib/sandbox.ts): pinned to the build this page read, from the bytes it read.
+      const seed = bundle.seed.map((p) => ({ start: p.start, bytes: p.bytes.slice().buffer as ArrayBuffer }));
+      send({ type: "appos:load-range", url: bundle.url, hash: bundle.build, seed, ack: true }, seed.map((p) => p.bytes));
     };
 
     const onMessage = (event: MessageEvent) => {
@@ -355,7 +428,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       switch (type) {
         case "appos:ready":
           clearTimeout(silent);
-          send({ type: "appos:open", hash: bundle.hash, ack: true });
+          open();
           return;
         case "appos:need-bundle":
           sendBundle();
@@ -366,6 +439,20 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
           return;
         case "appos:error": {
           const d = event.data as { message?: unknown; code?: unknown };
+          if (!("bytes" in bundle) && d.code === undefined) {
+            // The sandbox couldn't read the bundle's URL (its host's CORS doesn't let the sandbox's origin read it, or
+            // it is gone offline with nothing kept): this page sends it whole, as for a host without Range.
+            const from = bundle;
+            void loadBundle(from.url, abort.signal).then((whole) => {
+              if (destroyed) return;
+              if (whole.id !== from.id) throw new EmbedError("bad-identity", `${from.url} is no longer ${from.id}.`);
+              bundle = whole;
+              sendBundle();
+            }).catch((e) => {
+              if (!abort.signal.aborted) fail(e);
+            });
+            return;
+          }
           fail(new EmbedError(typeof d.code === "string" ? d.code : "sandbox", String(d.message ?? "The sandbox refused the app.")));
           return;
         }

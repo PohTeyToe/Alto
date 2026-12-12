@@ -49,6 +49,39 @@ export async function POST(request: Request) {
   it a new app, with new, empty storage. Use this for a site's own examples;
   sign apps that others embed or that keep user data across moves.
 
+### Serving a signed bundle: Range and CORS
+
+A signed `.swbn` at an https URL is never downloaded or stored whole. Your
+page reads its head (the signatures and the signed list of its files) and
+its small files by HTTP Range requests, and the app's sandbox reads the
+rest from the same URL, file by file, as the app asks for it, checking
+each read against the signed list. appOS opens the apps their host serves
+the same way. A 100 MB app starts after a few hundred KB, and a file the
+app never opens is never read. Checked files are cached on the app's
+origin, so a second visit reads only the head (64 KB), and an unchanged
+build opens with no read at all.
+
+What the bundle's host must answer:
+
+- **Range:** `206 Partial Content` to `Range: bytes=start-end`. Static
+  hosts, CDNs, R2 and S3 do. A host that ignores Range (answers `200` with
+  the whole file) still works, slowly: each reader gets the whole file,
+  and still nothing is stored whole.
+- **CORS:** `Access-Control-Allow-Origin: *`. Two origins read the file:
+  your page and the app's sandbox origin
+  (`{key}.apps.auiusercontent.com`), so allowing only your own site isn't
+  enough. A single `Range` header is CORS-safelisted, so there is no
+  preflight in current browsers; a host that preflights anyway must allow
+  the `range` header. No exposed headers are needed.
+- **https on port 443, a public host.** The sandbox reads nothing else.
+
+Falls back to the whole bundle, downloaded by your page and stored in the
+sandbox as before (fine for small apps; browsers may refuse to store a
+very big one): a bundle given as bytes, an unsigned `.wbn`, a URL on
+`localhost` or another non-public host, a bundle signed before signed
+file lists (`appos resign` adds one), and a host whose CORS lets only your
+page read it.
+
 Make the bundle with the app side's build tools, `@assistant-ui/appos`:
 `appos()` for Vite, its Next.js adapter, or `pack()` (packages/appos-client/GUIDE.md).
 
@@ -236,7 +269,7 @@ A report carries what failed, never what people wrote. Without
   storage or cookies. They talk only through `postMessage`, checked by
   origin and source on both sides.
 - **Signatures.** For a `.swbn`, the host checks the integrity block and
-  every signature before it boots anything (`loadBundle`), for early errors.
+  every signature before it boots anything, for early errors.
   The check that matters runs in the sandbox: the boot page verifies the
   signatures, that the DID's current keys signed it, that the DID hashes to
   the origin's label, and that the build is no older than what that origin
@@ -276,7 +309,7 @@ knows two kinds of parent
   replacing an app whose keys changed.
 - **Embedders**: any https origin, or http on `localhost`/`127.0.0.1` for
   dev. They may open and load a bundle (`appos:open`, `appos:load`,
-  `appos:load-url`), move the app to a route (`appos:navigate`) and answer the app's capability calls,
+  `appos:load-url`, `appos:load-range`), move the app to a route (`appos:navigate`) and answer the app's capability calls,
   nothing else.
   The sandbox's `frame-ancestors` allows `https:` and local http for this.
 

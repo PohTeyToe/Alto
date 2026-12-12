@@ -1,5 +1,17 @@
 # @assistant-ui/appos-host
 
+## 0.0.11
+
+### A signed bundle at a URL loads by range, never downloaded or stored whole (AUI-865)
+
+`<AppOSApp src>` and `embedApp` with a signed `.swbn` at an https URL now load it as appOS loads the apps their host
+serves: the page reads the bundle's head and small files by HTTP Range requests, and the app's sandbox reads the rest
+from the same URL, file by file, each checked against the bundle's signed file list. A 105 MB app no longer has to be
+downloaded first, and no longer fails to store in WebKit. The bundle's host must answer Range requests and send
+`Access-Control-Allow-Origin: *` (the sandbox's origin reads it too); GUIDE.md, "Serving a signed bundle". A host
+without Range still works, slowly. Bytes, unsigned bundles, non-public URLs, bundles signed without a file list and
+hosts whose CORS admits only the page load whole, as before.
+
 ## 0.0.10
 
 ### `clipboard`: reading the clipboard, for an app that declares it (AUI-856)
