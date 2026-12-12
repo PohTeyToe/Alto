@@ -5,13 +5,12 @@
 // The fingerprint is wrangler's own bundle (a --dry-run, minus its source map and README), the static assets, the
 // config file and wrangler's version. Each deploy stores it as the version's tag; the live version's tag is read back
 // over the API. Anything that can't be read (no token, a split deployment, an API error) deploys.
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
-import { experimental_readRawConfig } from "wrangler";
 
 const configPath = process.argv[2];
 if (!configPath) throw new Error("usage: deploy-worker.mjs <wrangler config>");
@@ -20,6 +19,36 @@ const wrangler = (args) => {
   const r = spawnSync("wrangler", ["-c", configPath, "--env=", ...args], { stdio: "inherit" });
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
+/** The same, without blocking: the live tag is fetched while the dry run goes. */
+const wranglerAsync = (args) =>
+  new Promise((done) =>
+    spawn("wrangler", ["-c", configPath, "--env=", ...args], { stdio: "inherit" })
+      .on("error", (e) => (console.error(e.message), process.exit(1)))
+      .on("exit", (code) => (code === 0 ? done() : process.exit(code ?? 1))),
+  );
+
+/**
+ * The config's top level, read as JSONC (comments, trailing commas) without importing wrangler, which costs seconds
+ * on a cold runner. Only name, account_id and assets.directory are read; the deploy itself is still wrangler's.
+ */
+function readJsonc(text) {
+  let out = "";
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"') {
+      const start = i;
+      for (i++; i < text.length && text[i] !== '"'; i++) if (text[i] === "\\") i++;
+      out += text.slice(start, i + 1);
+    } else if (c === "/" && text[i + 1] === "/") {
+      while (i < text.length && text[i] !== "\n") i++;
+      out += "\n";
+    } else if (c === "/" && text[i + 1] === "*") {
+      i = text.indexOf("*/", i + 2) + 1;
+      if (i === 0) throw new Error(`${configPath}: an unclosed /* comment`);
+    } else out += c;
+  }
+  return JSON.parse(out.replace(/,(\s*[}\]])/g, "$1"));
+}
 
 const files = (dir) =>
   readdirSync(dir, { recursive: true, withFileTypes: true })
@@ -27,15 +56,16 @@ const files = (dir) =>
     .map((e) => join(e.parentPath, e.name))
     .sort();
 
-const { rawConfig } = experimental_readRawConfig({ config: configPath });
+const rawConfig = readJsonc(readFileSync(configPath, "utf8"));
 const hash = createHash("sha256");
 const add = (label, data) => hash.update(`${label}\0${data.length}\0`).update(data);
 add("wrangler", createRequire(import.meta.url)("wrangler/package.json").version);
 add("config", readFileSync(configPath));
 
+const live = liveTag();
 const out = mkdtempSync(join(tmpdir(), "deploy-worker-"));
 try {
-  wrangler(["deploy", "--dry-run", "--outdir", out]);
+  await wranglerAsync(["deploy", "--dry-run", "--outdir", out]);
   for (const f of files(out)) if (!f.endsWith(".map") && !f.endsWith("README.md")) add(`bundle/${relative(out, f)}`, readFileSync(f));
 } finally {
   rmSync(out, { recursive: true, force: true });
@@ -68,11 +98,11 @@ async function liveTag() {
   }
 }
 
-const live = await liveTag();
-if (live === fingerprint) {
+const liveFingerprint = await live;
+if (liveFingerprint === fingerprint) {
   console.log(`${rawConfig.name} is unchanged (${fingerprint}); not deploying.`);
 } else {
-  console.log(`${rawConfig.name}: ${fingerprint}, live ${live}; deploying.`);
+  console.log(`${rawConfig.name}: ${fingerprint}, live ${liveFingerprint}; deploying.`);
   const sha = process.env.APPOS_DEPLOY_SHA;
   wrangler(["deploy", "--tag", fingerprint, ...(sha ? ["--message", sha] : [])]);
 }
