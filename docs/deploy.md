@@ -9,6 +9,13 @@ waiting. `pnpm cloud:deploy` and `pnpm sandbox:deploy` side by
 side, the CLI's package, then `pnpm deploy:dashboard` (both dashboard Workers
 side by side).
 
+`pnpm cloud:deploy` and `pnpm sandbox:deploy` skip a Worker whose upload
+would be the same as the live version (`scripts/deploy-worker.mjs`): they
+fingerprint wrangler's dry-run bundle, the static assets, the config file
+and wrangler's version, store it as the version's tag, and deploy whenever
+the live tag differs or can't be read (no `CLOUDFLARE_API_TOKEN`, a split
+deployment, an API error).
+
 There are no test suites (PHILOSOPHY.md, "How we build"): production is the test.
 
 Repo settings:
@@ -50,7 +57,7 @@ at `https://<app-key>.apps.auiusercontent.com`.
 
 ```sh
 export CLOUDFLARE_ACCOUNT_ID=5c52327048f352f85fb041947c406ab4
-pnpm sandbox:deploy   # builds sandbox/dist, then wrangler deploy
+pnpm sandbox:deploy   # builds sandbox/dist, then deploys it unless it is live already
 ```
 
 - `sandbox/wrangler.jsonc`: route `*.apps.auiusercontent.com/*` on the
