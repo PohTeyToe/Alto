@@ -871,12 +871,20 @@ export class Repo<F extends GitFs = GitFs> {
     // Every ref checked before any is written, so a bad bundle leaves no refs (a ref git refuses, one above or below
     // another, or one naming an object its pack lacks): only its pack, which nothing reaches.
     const kept = refs.filter(([, r]) => r.startsWith("refs/heads/") || r.startsWith("refs/tags/"));
-    for (const [, ref] of kept) {
-      if (!validRef(ref)) throw new Error(`The bundle names a ref git refuses: ${ref}.`);
-      if (kept.some(([, other]) => other.startsWith(`${ref}/`))) throw new RefClash(ref);
+    for (const [, ref] of kept) if (!validRef(ref)) throw new Error(`The bundle names a ref git refuses: ${ref}.`);
+    // A ref above another is one of its folders: each ref's folders looked up in the set of names (not a sort: a-b
+    // sorts between a and a/b).
+    const names = new Set(kept.map(([, r]) => r));
+    for (const name of names) {
+      const parts = name.split("/");
+      for (let i = 3; i < parts.length; i++) if (names.has(parts.slice(0, i).join("/"))) throw new RefClash(name);
     }
     await store();
-    for (const [oid, ref] of kept) if (!(await this.typeOf(oid))) throw new Error(`The bundle's ${ref} names ${oid.slice(0, 7)}, which its pack lacks.`);
+    for (const [oid, ref] of kept) {
+      const type = await this.typeOf(oid);
+      if (!type) throw new Error(`The bundle's ${ref} names ${oid.slice(0, 7)}, which its pack lacks.`);
+      if (ref.startsWith("refs/heads/") && type !== "commit") throw new Error(`The bundle's branch ${ref.slice(11)} names a ${type}, not a commit.`);
+    }
     for (const [oid, ref] of kept) await git.writeRef({ fs: this.fs, gitdir: GITDIR, ref, value: oid, force: true });
     const head = refs.find(([, r]) => r === "HEAD")?.[0];
     const pick =
