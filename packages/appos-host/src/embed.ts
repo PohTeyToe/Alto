@@ -50,7 +50,7 @@ import { readBundleAt, type BundleAt, type CachedBundleMeta } from "../../../wor
 import { readBundleMeta } from "../../../workers/dashboard/src/lib/bundle-meta.ts";
 import { frameAllow, readManifest, type FramePermission } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
 import { type ColorSchemePreference } from "../../../workers/dashboard/src/lib/color-scheme.ts";
-import { checkHostedHead, watchKeys, createSandboxFrame, directOpenUrl, laterRead } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
+import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
 import { aiBudget, browserSpendStore, serveAiPort, type AiService, type SpendStore } from "./ai.ts";
 import { DEFAULT_LIMIT, parseLimit, type SpendLimit } from "../../../workers/dashboard/src/lib/ai-spend.ts";
 import { errorFiler, type ErrorDest, type ErrorReport } from "../../../workers/dashboard/src/lib/error-reports.ts";
@@ -679,9 +679,16 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       restartAt = undefined;
       recheckKeys = false;
       const answered = bundle?.signed ? asTrust(data.trust) : undefined;
-      if (answered && trustOrigin) {
-        void keepTrust(trustStore, trustOrigin, (trust = laterRead(trust, answered)));
-        observe();
+      if (answered && trustOrigin && bundle) {
+        // The boot page's origin is the app's, whose code can answer in its place: only what this page's own read of
+        // the DID confirms is kept (confirmTrust).
+        const keepAt = trustOrigin;
+        void confirmTrust(bundle.id, trust, answered).then((next) => {
+          if (!next || next === trust || destroyed) return;
+          trust = next;
+          void keepTrust(trustStore, keepAt, next);
+          observe();
+        });
       }
       if (cachedUrl && data.primaryPath && bundle && !("bytes" in bundle) && !("remote" in bundle)) {
         directTarget = { bundleHash: data.bundleHash ?? bundle.build, primaryPath: data.primaryPath };
@@ -757,7 +764,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
               return;
             }
             const path = typeof at === "string" && at.startsWith("/") ? at : directTarget.primaryPath;
-            frame.openDirect(directOpenUrl(frame.origin, directTarget.bundleHash, path), { allow: allowFor(bootPermissions) });
+            frame.openDirect(directOpenUrl(frame.origin, directTarget.bundleHash, path, trust.identity?.keys), { allow: allowFor(bootPermissions) });
           }
           return;
         case "appos:error-report": {
@@ -911,7 +918,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       frame.setOrigin(origin);
       setApp({ id: cached.did, signed: true, name: cached.name ?? "This app", icon: cached.icon, origin }, cached.manifest.permissions);
       armSilent(origin);
-      frame.openDirect(directOpenUrl(origin, cached.hash, cached.primaryPath), { allow: allowFor(cached.manifest.permissions) });
+      frame.openDirect(directOpenUrl(origin, cached.hash, cached.primaryPath, trust.identity?.keys), { allow: allowFor(cached.manifest.permissions) });
       observe();
       void checkHostedHead(url, { did: cached.did, hash: cached.hash }, { signal: abort.signal }).then((res) => {
         if (!destroyed && res.status === "changed") setEmbedPrimaryPath(url, undefined);

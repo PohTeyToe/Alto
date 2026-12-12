@@ -26,10 +26,13 @@ export interface BootLoadedData {
 
 /**
  * The sandbox's verified quick-open URL (workers/sandbox/src/sw.ts quickOpen): opens `path` directly without boot.html
- * only if the sandbox's service worker serves `bundleHash`, else answers the empty page (appos:empty) so the host boots.
+ * only if the sandbox's service worker serves `bundleHash`, signed by one of `keys` (the keys the parent's own record
+ * says the app's DID lists: its origin's storage is the app's to write, so the parent's word is the one checked), else
+ * answers the empty page (appos:empty) so the host boots.
  */
-export function directOpenUrl(origin: string, bundleHash: string, path: string): string {
-  return `${origin}/__appos/open?bundle=${encodeURIComponent(bundleHash)}&path=${encodeURIComponent(path)}`;
+export function directOpenUrl(origin: string, bundleHash: string, path: string, keys: readonly string[] = []): string {
+  const key = keys.map((k) => `&key=${encodeURIComponent(k)}`).join("");
+  return `${origin}/__appos/open?bundle=${encodeURIComponent(bundleHash)}&path=${encodeURIComponent(path)}${key}`;
 }
 
 const warmedOrigins = new Set<string>();
@@ -159,8 +162,24 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
     if (allow !== undefined) iframe.allow = allow;
   };
 
+  /**
+   * A new browsing context for what loads next, before it loads (AUI-888): the document there now (the app's) is
+   * gone at once, so it can't answer as the boot page, win the boot page's navigation, rewrite its own URL to look
+   * like it, or hold a takedown with beforeunload, and what it already posted comes from a window that is no longer
+   * the frame's. The element stays where it is (its owner's, React's): out and back in, with no src between.
+   */
+  const renew = () => {
+    const parent = iframe.parentNode;
+    if (!parent) return;
+    const next = iframe.nextSibling;
+    iframe.removeAttribute("src");
+    iframe.remove();
+    parent.insertBefore(iframe, next);
+  };
+
   const onLoad = () => {
-    if (disposed) return;
+    // A renewed frame's own about:blank (renew), on this page's origin: not the boot page.
+    if (disposed || (doc === "navigating" && iframe.contentDocument)) return;
     options.onDocumentLoad?.();
     if (doc === "navigating") {
       doc = "boot";
@@ -273,6 +292,7 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
     },
     openBoot(bootUrl, opts) {
       if (disposed) return;
+      renew();
       doc = "navigating";
       readyWaits = false;
       expectAppLoad = false;
@@ -286,8 +306,8 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
       doc = "app";
       readyWaits = false;
       expectAppLoad = false;
-      if (src === null) iframe.removeAttribute("src");
-      else if (src !== undefined) iframe.src = src;
+      if (src !== undefined) renew();
+      if (src !== null && src !== undefined) iframe.src = src;
     },
     post,
     dispose() {
@@ -460,14 +480,28 @@ export function watchKeys(trust: Trust | undefined, changed: (next: Trust, revok
   return stop;
 }
 
+const sameKeys = (a: VerifiedIdentity, b: VerifiedIdentity) =>
+  a.id === b.id && [a.signers, a.keys, a.pinnedKeys].every((list, i) => {
+    const other = [b.signers, b.keys, b.pinnedKeys][i]!;
+    return list.length === other.length && list.every((k, j) => k === other[j]);
+  });
+
 /**
- * The record to keep from the boot page's answer: `answered`, but with the parent's own later read of the same DID
- * (checkKeys, alongside the open) when it pinned the same keys, so the answer doesn't put that read back.
+ * The trust to keep from a boot page's answer (AUI-888). The boot page shares its origin with the app's code, which
+ * can answer in its place, so its identity goes in only as the parent's own read of the DID confirms it (checkIdentity
+ * against the keys the parent pinned, at the parent's clock); an answer for another DID, or one the parent can't
+ * confirm, keeps what the parent had. The same keys as kept confirm nothing new: the kept read (and its time) stays,
+ * and the parent's own checks (watchKeys) renew it. `takeover`: the person chose to accept the app's new keys.
  */
-export function laterRead(kept: Trust | undefined, answered: Trust): Trust {
-  const k = kept?.identity;
-  const a = answered.identity;
-  const same = k && a && k.id === a.id && k.signers.length === a.signers.length && k.signers.every((key, i) => key === a.signers[i]) &&
-    k.pinnedKeys.length === a.pinnedKeys.length && k.pinnedKeys.every((key, i) => key === a.pinnedKeys[i]);
-  return same && k.verifiedAt > a.verifiedAt ? { ...answered, identity: k } : answered;
+export async function confirmTrust(did: string, kept: Trust | undefined, answered: Trust | undefined, takeover = false): Promise<Trust | undefined> {
+  const said = answered?.identity;
+  const known = kept?.identity;
+  if (!answered || !said || said.id !== did) return kept;
+  if (known && !takeover && sameKeys(known, said)) return { ...answered, identity: known };
+  try {
+    const own = await checkIdentity(did, said.signers, await labelForId(did), { previous: known, takeover });
+    return own.offline ? kept : { ...answered, identity: own };
+  } catch {
+    return kept;
+  }
 }

@@ -26,6 +26,7 @@ import {
   getApp,
   listApps,
   replaceBundle,
+  sha256Hex,
   updateApp,
   verifySigned,
   sandboxTrust,
@@ -35,12 +36,12 @@ import {
   type VerifiedSummary,
 } from "./apps";
 import { runningApps } from "./logs";
-import { signedInFetch } from "./cloud";
+import { bundleHash, signedInFetch } from "./cloud";
 import { isHosted, readHosted, saveHosted, servedFrom, storeRanges, type StoredRanges } from "./hosted";
 import { BundleRangeError } from "./swbn/range";
 import { asTrust, PublisherUnavailableError } from "./swbn/identity";
-import { sha512Hex, VerifyError, type VerifiedBundle } from "./swbn/verify";
-import { hiddenBootFrame } from "./sandbox-frame";
+import { identitySummary, sha512Hex, VerifyError, type VerifiedBundle } from "./swbn/verify";
+import { confirmTrust, hiddenBootFrame } from "./sandbox-frame";
 import { bootTarget } from "./origins";
 import { isSigned, parseSignedBundle } from "./swbn/integrity";
 import { DEFAULT_CHANNEL, readManifest } from "./swbn/manifest";
@@ -384,22 +385,26 @@ async function moveHosted(app: InstalledApp, entry: UpdateEntry, defer: boolean,
   return { status: "updated", version: got.version, build: got.build };
 }
 
-/** Replaces the stored bundle with a staged update the origin now holds. */
+/**
+ * Replaces the stored bundle with a staged update the origin now holds. The staging page's origin is the app's, whose
+ * code can answer in its place (AUI-888): the shell keeps its own hashes of `bundle`, the identity its own read of the
+ * DID confirms (confirmTrust), and quick opens of this build only when the answer names it.
+ */
 async function swapIn(app: InstalledApp, bundle: ArrayBuffer, staged: Staged) {
   // The copy checked it against its floor and stored it (stage): not asked again.
   await replaceBundle(app.id, bundle, app.source, staged.verified);
+  const hash = await sha256Hex(bundle);
+  const build = await bundleHash(bundle);
+  const trust = await confirmTrust(app.bundleId, (await getApp(app.id))?.trust ?? app.trust, asTrust(staged.trust));
+  const named = staged.hash === hash && staged.bundleHash === build && trust?.identity;
   await updateApp(
     app.id,
     {
-      hash: staged.hash,
-      ...(asTrust(staged.trust) ? { trust: asTrust(staged.trust) } : {}),
-      sandbox: {
-        origin: staged.origin,
-        hash: staged.hash,
-        primaryPath: staged.primaryPath,
-        identity: staged.identity,
-        ...(typeof staged.bundleHash === "string" ? { bundleHash: staged.bundleHash } : {}),
-      },
+      hash,
+      ...(trust ? { trust } : {}),
+      sandbox: named
+        ? { origin: staged.origin, hash, primaryPath: staged.primaryPath, identity: identitySummary(trust.identity!) as VerifiedSummary, bundleHash: build }
+        : undefined,
       updates: {
         updated: {
           from: app.version,

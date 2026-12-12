@@ -35,7 +35,8 @@ import { ConnectionError, connectionCall, connectionList, loadCloudProvider, pol
 import { connectionsOf } from "./swbn/manifest";
 import { serveAi } from "./capabilities/ai";
 import { serveVoice } from "./capabilities/voice";
-import { checkHostedHead, watchKeys, createSandboxFrame, directOpenUrl, hiddenBootFrame, laterRead, SANDBOX_FLAGS, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
+import { identitySummary } from "./swbn/verify";
+import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, hiddenBootFrame, SANDBOX_FLAGS, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
 import type { StoreBoot } from "./store-boot";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
 import { bootTarget, KEEP_LABEL, runsOn } from "./origins";
@@ -674,21 +675,35 @@ export function launch(
     });
   };
 
+  /**
+   * The boot page's appos:loaded. Its origin is the app's, whose code can answer in its place (AUI-888), so the shell
+   * keeps only what it confirms itself: the identity its own read of the DID gives (confirmTrust), and the build only
+   * when it is the one the shell holds (a bundle that follows its URL excepted: the shell doesn't know its newest).
+   */
   const handleBootLoaded = (data: BootLoadedData) => {
     bootGen++;
     verifyKeys = false;
-    const identity = data.identity as VerifiedSummary | undefined;
-    if (identity) onIdentity?.(identity);
-    const answered = asTrust(data.trust);
-    if (answered) app = { ...app, trust: answered };
-    observe(answered, data.hash);
-    if (persist && data.hash && data.primaryPath) {
-      const id = app.id;
-      const patch = {
+    const loadedApp = app;
+    const kept = app.trust;
+    // The build the shell asked for: its own hash of what it holds (answerReady), or the one its host was read as.
+    const expected = hash ?? app.hash;
+    void (async () => {
+      const trust = await confirmTrust(loadedApp.bundleId, (await getApp(loadedApp.id))?.trust ?? kept, asTrust(data.trust), takeover);
+      if (disposed) return;
+      const identity = trust?.identity ? (identitySummary(trust.identity) as VerifiedSummary) : undefined;
+      if (identity) onIdentity?.(identity);
+      if (trust) app = { ...app, trust };
+      observe(trust, data.hash);
+      if (!persist || !data.hash || !data.primaryPath) return;
+      const follows = !!loadedApp.followsUrl;
+      if (!follows && data.hash !== expected) return;
+      const bundleHash = follows ? data.bundleHash : loadedApp.remote ? loadedApp.hash : await appHash(loadedApp).catch(() => undefined);
+      if (!follows && typeof data.bundleHash === "string" && data.bundleHash !== bundleHash) return;
+      await updateApp(loadedApp.id, {
         hash: data.hash,
         problem: undefined,
         // A bundle that follows its URL may have moved to a newer version there.
-        ...(app.followsUrl && typeof data.version === "string"
+        ...(follows && typeof data.version === "string"
           ? { version: data.version, build: typeof data.build === "number" ? data.build : undefined }
           : {}),
         sandbox: {
@@ -696,14 +711,11 @@ export function launch(
           hash: data.hash,
           primaryPath: data.primaryPath,
           identity,
-          ...(typeof data.bundleHash === "string" ? { bundleHash: data.bundleHash } : {}),
+          ...(typeof bundleHash === "string" ? { bundleHash } : {}),
         },
-      };
-      // A read of the DID the shell made alongside (checkKeys) stays, rather than the answer's older one.
-      void (answered ? getApp(id).then((kept) => laterRead(kept?.trust, answered)) : Promise.resolve(undefined)).then((trust) =>
-        updateApp(id, { ...patch, ...(trust ? { trust } : {}) }),
-      );
-    }
+        ...(trust ? { trust } : {}),
+      });
+    })();
   };
 
   const handleBootError = async (data: BootErrorData) => {
@@ -1128,7 +1140,7 @@ export function launch(
       // The service worker opens the page only if it serves the build the boot page last checked (sw.ts quickOpen), and
       // answers a page the bundle doesn't hold with its primary document, as the boot page's landing. No salt here: the
       // service worker serves the app the boot page bound this origin to, and the app never sees it.
-      frame.openDirect(directOpenUrl(origin, known.bundleHash, startPath ?? known.primaryPath));
+      frame.openDirect(directOpenUrl(origin, known.bundleHash, startPath ?? known.primaryPath, app.trust?.identity?.keys));
       observe(app.trust, known.hash);
       if (app.followsUrl && app.bundleUrl && persist) {
         // Offline-first stale-while-revalidate: open immediately from cache, then check the URL's head in the background

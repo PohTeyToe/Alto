@@ -27,6 +27,7 @@ import {
   type StoredResponse,
 } from "./store";
 import { verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
+import { formatKey } from "../../dashboard/src/lib/swbn/keys";
 import { BundleRangeError, bundleKey, CHUNK_SIZE, hex, HttpRangeSource, KeptSource, parseHead, parseRangeHeader, RangeBundle, rangeManifest, sha256, type FileEntry, type RangeSource } from "../../dashboard/src/lib/swbn/range";
 import { bundleUrl, cacheStorageBytes, pruneRangeCaches } from "./range";
 import { canOpenCached, checkIdentity, IdentityError, labelIn } from "../../dashboard/src/lib/swbn/identity";
@@ -747,7 +748,7 @@ async function quickOpen(url: URL): Promise<Response> {
     if (path && want) {
       const database = await getDb();
       const snap = await readOriginMeta(database);
-      if (want === (await servedBuild(database, snap))) {
+      if (want === (await servedBuild(database, snap, url.searchParams.getAll("key")))) {
         const target = new URL(path, self.location.origin);
         quickOpenSnap = { targetPath: target.pathname, at: Date.now(), snap };
         return Response.redirect(target.href, 302);
@@ -761,12 +762,16 @@ async function quickOpen(url: URL): Promise<Response> {
   });
 }
 
-/** The build this origin serves now (boot.ts's Loaded.bundleHash), checked as serveApp checks it before serving it. */
-async function servedBuild(database: IDBDatabase, snap: OriginMeta): Promise<string | undefined> {
+/**
+ * The build this origin serves now (boot.ts's Loaded.bundleHash), checked as serveApp checks it before serving it, and
+ * a signed one also against `keys`, the parent's (AUI-888): what this origin stores, the identity its head is checked
+ * against included, is the app's code's to write, and a head it signed itself must not open as the publisher's build.
+ */
+async function servedBuild(database: IDBDatabase, snap: OriginMeta, keys: string[]): Promise<string | undefined> {
   const app = await remoteApp(database, snap);
   if (app) return `remote:${app.base}`;
   const bundle = await rangeApp(database, true, undefined, snap);
-  if (bundle) return hex(bundle.head.list.wbn);
+  if (bundle) return bundle.head.signed.signatures.some((sig) => keys.includes(formatKey(sig.key))) ? hex(bundle.head.list.wbn) : undefined;
   return (await verifiedBundle(database, snap))?.bundleHash;
 }
 
