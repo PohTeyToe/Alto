@@ -27,7 +27,6 @@
     "docs:publish": "node scripts/docs-publish.mjs",
     "store:resign": "node scripts/store-resign.mjs",
     "docs:serve": "node scripts/feed-server.mjs",
-    "draw:sign": "node scripts/appos.mjs sign examples/draw --key ~/.config/appos/keys/simonfarshid-draw.pem --out examples/draw.swbn",
     "riff:dev": "pnpm -C apps/riff dev",
     "riff:typecheck": "pnpm -C apps/riff typecheck",
     "riff:publish": "node scripts/riff-publish.mjs",

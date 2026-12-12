@@ -1216,7 +1216,7 @@ A store (v1: one per account, its owner's) holds apps; each app is one identity 
 ## The example app
 
 The example is `examples/draw` (signed:
-`examples/draw.swbn`, `pnpm draw:sign`; its feed on the demo:
+`examples/draw.swbn`; its feed on the demo:
 `public/apps/draw/`, from `pnpm appos publish examples/draw --key
 ~/.config/appos/keys/simonfarshid-draw.pem --out public/apps/draw`).
 
