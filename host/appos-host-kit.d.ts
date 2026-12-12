@@ -1,6 +1,6 @@
 // Types of the appOS host kit (host/kit.ts, built by `pnpm host:kit`).
-// Kept by hand next to the source: every name here is exported by the built
-// module and the other way round.
+// Kept by hand next to the source (TypeScript 7 can't emit one file); the end
+// of host/kit.ts holds it to the module at `pnpm typecheck`.
 
 // --- Identity (src/lib/swbn/identity.ts)
 export declare function didKeyFor(raw: Uint8Array): string;
