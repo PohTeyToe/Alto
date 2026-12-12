@@ -293,9 +293,9 @@ const DEV_BUNDLE_ORIGINS = self.location.hostname.endsWith(".localhost")
 
 /** One reader per bundle URL, so a host without Range support is read whole once. */
 const sources = new Map<string, HttpRangeSource>();
-function sourceFor(url: string, fresh = false): HttpRangeSource {
+function sourceFor(url: string): HttpRangeSource {
   let source = sources.get(url);
-  if (!source || fresh) sources.set(url, (source = new HttpRangeSource(url)));
+  if (!source) sources.set(url, (source = new HttpRangeSource(url)));
   return source;
 }
 
@@ -365,29 +365,6 @@ async function serveRange(bundle: RangeBundle, request: Request, url: URL): Prom
     return text(502, `appOS: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
-
-// The boot page reads a bundle's URL through here: its CSP keeps it to its own origin (workers/sandbox/src/range.ts).
-// Only the boot page: an app's pages keep to their own CSP's connect-src.
-self.addEventListener("message", (event) => {
-  const data = event.data as { type?: string; url?: unknown; start?: unknown; end?: unknown; fresh?: unknown } | null;
-  const port = event.ports[0];
-  if (data?.type !== "appos:range-read" || !port) return;
-  const from = (event.source as Client | null)?.url;
-  if (!from || new URL(from).pathname !== BOOT_PAGE) {
-    port.postMessage({ error: "Only the sandbox's boot page reads bundles." });
-    return;
-  }
-  const read = async () => {
-    const { start, end } = data;
-    if (typeof start !== "number" || typeof end !== "number" || start < 0 || end < start) throw new Error("bad range");
-    const bytes = await sourceFor(bundleUrl(data.url, DEV_BUNDLE_ORIGINS), data.fresh === true).read(start, end);
-    const copy = bytes.slice();
-    port.postMessage({ bytes: copy.buffer }, [copy.buffer]);
-  };
-  const fail = (error: unknown) =>
-    port.postMessage({ error: error instanceof Error ? error.message : String(error), ...(error instanceof BundleRangeError && error.code === "gone" && { code: "gone" }) });
-  event.waitUntil(read().catch(fail));
-});
 
 /**
  * Serves a path of an app from a URL: the same path on its server, through

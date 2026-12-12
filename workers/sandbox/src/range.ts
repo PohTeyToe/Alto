@@ -1,12 +1,7 @@
 // The sandbox's side of range-loaded bundles (src/lib/swbn/range.ts): where
-// checked bytes are kept, and how the boot page reads a bundle's URL.
-//
-// Only the service worker fetches the bundle's host: the boot page's CSP
-// allows connect-src 'self' alone, so it asks the worker over a
-// MessageChannel (appos:range-read). The worker hands back raw bytes; the
-// boot page checks them, as the worker checks everything it serves.
+// checked bytes are kept, and which bundle URLs the sandbox may read.
 import { checkUpdateUrl } from "../../../src/lib/swbn/updates";
-import { BundleRangeError, type ByteCache, type RangeSource } from "../../../src/lib/swbn/range";
+import { type ByteCache } from "../../../src/lib/swbn/range";
 
 /** Caches of checked bytes are named for one bundle: this, then its hash. */
 export const RANGE_CACHE_PREFIX = "appos-range-";
@@ -42,32 +37,4 @@ export function bundleUrl(raw: unknown, devOrigins: readonly string[]): string {
   const url = checkUpdateUrl(raw, devOrigins);
   if (typeof url === "string") throw new Error(`Can't load a bundle from ${String(raw)}: ${url}.`);
   return url.href;
-}
-
-/** Reads through the service worker. The first read asks for a fresh copy (the head: is there a new version?). */
-export class WorkerSource implements RangeSource {
-  #fresh = true;
-
-  constructor(
-    readonly url: string,
-    private readonly worker: ServiceWorker | Promise<ServiceWorker>,
-  ) {}
-
-  async read(start: number, end: number): Promise<Uint8Array> {
-    const fresh = this.#fresh;
-    this.#fresh = false;
-    const worker = await this.worker;
-    const { port1, port2 } = new MessageChannel();
-    return new Promise((resolve, reject) => {
-      port1.onmessage = (e) => {
-        port1.close();
-        const { bytes, error, code } = e.data as { bytes?: ArrayBuffer; error?: string; code?: string };
-        if (bytes instanceof ArrayBuffer) resolve(new Uint8Array(bytes));
-        // A build its host no longer has fails the open (boot.ts), so the shell moves the app on; anything else may be offline.
-        else if (code === "gone") reject(new BundleRangeError(error ?? "The bundle is gone.", "gone"));
-        else reject(new Error(error ?? "The sandbox could not read the bundle."));
-      };
-      worker.postMessage({ type: "appos:range-read", url: this.url, start, end, fresh }, [port2]);
-    });
-  }
 }

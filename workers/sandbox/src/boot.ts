@@ -31,8 +31,8 @@ import {
 } from "./store";
 import { asRelease, type Release } from "../../../src/lib/swbn/release";
 import { identitySummary, verifyBundle, verifyRangeHead, verifyStored, verifyStoredHead, VerifyError } from "../../../src/lib/swbn/verify";
-import { bundleKey, hex, KeptSource, RangeBundle, rangeManifest, readHead, sha256, BundleRangeError, type KeptPart } from "../../../src/lib/swbn/range";
-import { bundleUrl, cacheStorageBytes, WorkerSource } from "./range";
+import { bundleKey, hex, HttpRangeSource, KeptSource, RangeBundle, rangeManifest, readHead, sha256, BundleRangeError, type KeptPart } from "../../../src/lib/swbn/range";
+import { bundleUrl, cacheStorageBytes } from "./range";
 
 // Protocol with the appOS parent:
 //   boot   -> parent  appos:ready   to any page around it: it says nothing else. The parent's first message
@@ -361,15 +361,11 @@ async function loadRange(raw: unknown, takeover: boolean, pinned?: string, seed?
   const url = bundleUrl(raw, DEV_REMOTE_ORIGINS);
   // `pinned`: the build the shell's record names (a host's bundle by hash, a feed's build). Another is refused.
   const pin = typeof pinned === "string" && /^[0-9a-f]{128}$/.test(pinned) ? pinned : undefined;
-  // Start registering the service worker without waiting for it up front: seeded reads, IndexedDB lookup and DID
-  // verification run in parallel with sw.js downloading/activating, and WorkerSource awaits it only on network reads.
-  const worker = workerReady().then((reg) => {
-    if (!reg.active) throw new Error("The sandbox's service worker isn't running.");
-    return reg.active;
-  });
-  worker.catch(() => {});
+  // Start registering the service worker in parallel while boot.ts reads and verifies directly (connect-src 'self' https:).
+  // navigate() awaits workerReady() before navigating to the app.
+  workerReady().catch(() => {});
   // Bytes the shell read already, when it just added the app: checked like any read, never trusted for being handed over.
-  const source = new KeptSource(new WorkerSource(url, worker), seedParts(seed));
+  const source = new KeptSource(new HttpRangeSource(url), seedParts(seed));
   const db = await openStore();
   try {
     const [stored, meta, highest] = await Promise.all([readRange(db), readMeta(db), readHighest(db)]);
