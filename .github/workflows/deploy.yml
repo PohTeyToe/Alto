@@ -46,23 +46,47 @@ jobs:
         env:
           APPOS_CLI_RELEASE_KEY: ${{ secrets.APPOS_CLI_RELEASE_KEY }}
         run: node packages/appos-cli/scripts/site.mjs --sign public
-      # Side by side: the dashboard needs only the signed CLI in public/. Each one's output is printed whole as it
-      # finishes, and the step fails if any does, once all have finished.
+      # Side by side: the dashboard needs only the signed CLI in public/. Its two Workers are uploaded as new versions
+      # meanwhile but go live only once cloud and sandbox have deployed, since it calls them: a failed one leaves the
+      # live dashboard as it was. Each part's output prints whole as it finishes; the step fails if any part does.
+      # (A version upload doesn't apply workers_dev or routes: change those with pnpm deploy:dashboard.)
       - name: Deploy cloud, sandbox and dashboard (appos-cloud, appos-sandbox, appos, app-os)
         run: |
           logs=$(mktemp -d)
+          dashboard_workers=("" app-os) # wrangler.dashboard.jsonc's envs: appos, app-os
+          upload_dashboard() {
+            pnpm dashboard:build || return
+            local env pids=() s=0
+            for env in "${dashboard_workers[@]}"; do
+              WRANGLER_OUTPUT_FILE_PATH="$logs/version-${env:-appos}.json" pnpm exec wrangler versions upload \
+                -c wrangler.dashboard.jsonc --env="$env" --message "$APPOS_DEPLOY_SHA" & pids+=($!)
+            done
+            for pid in "${pids[@]}"; do wait "$pid" || s=1; done
+            return "$s"
+          }
           declare -A part
-          for p in cloud:deploy sandbox:deploy deploy:dashboard; do
-            pnpm "$p" > "$logs/$p" 2>&1 & part[$!]=$p
-          done
+          pnpm cloud:deploy > "$logs/cloud" 2>&1 & part[$!]=cloud
+          pnpm sandbox:deploy > "$logs/sandbox" 2>&1 & part[$!]=sandbox
+          upload_dashboard > "$logs/dashboard-upload" 2>&1 & part[$!]=dashboard-upload
           status=0
           while [ ${#part[@]} -gt 0 ]; do
             code=0; wait -n -p done "${!part[@]}" || code=$?
             p=${part[$done]}; unset "part[$done]"
             if [ "$code" = 0 ]; then
-              echo "::group::pnpm $p: done at ${SECONDS}s"; cat "$logs/$p"; echo "::endgroup::"
+              echo "::group::$p: done at ${SECONDS}s"; cat "$logs/$p"; echo "::endgroup::"
             else
-              status=1; echo "::error::pnpm $p failed (exit $code) at ${SECONDS}s"; cat "$logs/$p"
+              status=1; echo "::error::$p failed (exit $code) at ${SECONDS}s"; cat "$logs/$p"
             fi
           done
+          if [ "$status" != 0 ]; then
+            echo "::error::The dashboard's new versions stay unpromoted: the live dashboard is unchanged."
+            exit 1
+          fi
+          pids=()
+          for env in "${dashboard_workers[@]}"; do
+            id=$(jq -r 'select(.type == "version-upload") | .version_id' "$logs/version-${env:-appos}.json")
+            pnpm exec wrangler versions deploy "$id@100" -c wrangler.dashboard.jsonc --env="$env" \
+              --message "$APPOS_DEPLOY_SHA" -y & pids+=($!)
+          done
+          for pid in "${pids[@]}"; do wait "$pid" || status=1; done
           exit "$status"
