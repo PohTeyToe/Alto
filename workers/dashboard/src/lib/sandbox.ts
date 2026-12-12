@@ -2,7 +2,6 @@ import { getApp, listApps, onAppsChanged, sandboxTrust, sha256Hex, updateApp, ty
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "./swbn/identity";
 import { backendApp, serveBackend } from "./backend";
 import { appHash, hasSeed, isHosted, moveToCloudBuild, prefetchColdSeed, takeSeed } from "./hosted";
-import { BUNDLES_ORIGIN } from "./bundle-url";
 import {
   CloudError,
   createLiveText,
@@ -309,29 +308,13 @@ export function sandboxOrigin(key: string): string {
   return `${protocol}//${hostname}:${port}`;
 }
 
-const warmedHints = new Set<string>();
-function addOriginHint(origin: string, rel: "preconnect" | "dns-prefetch", crossOrigin = false) {
-  if (typeof document === "undefined" || !document.head) return;
-  const key = `${rel}:${crossOrigin ? "anon:" : ""}${origin}`;
-  if (warmedHints.has(key)) return;
-  warmedHints.add(key);
-  const link = document.createElement("link");
-  link.rel = rel;
-  link.href = origin;
-  if (crossOrigin) link.crossOrigin = "anonymous";
-  document.head.append(link);
-}
-
 /**
- * Warms one shared TLS/H2 connection to the sandbox's wildcard domain in the subframe socket partition (so cross-site
- * app iframes coalesce onto it with no TCP/TLS handshake) and a top-level anonymous connection to the bundle CDN
- * (matching HttpRangeSource's credentials: "omit"). Only the keep origin, which names no app: installed apps' origins
+ * Warm the sandbox's shared connection on the keep origin, which names no app. Installed apps' origins
  * aren't looked up ahead of an open, since each lookup would tell the sandbox zone's DNS a salted label the person
  * isn't loading (AUI-856).
  */
-export function warmSandboxOrigins(): void {
+export function warmSandbox(): void {
   warmSandboxOrigin(sandboxOrigin(KEEP_LABEL));
-  addOriginHint(BUNDLES_ORIGIN, "preconnect", true);
 }
 
 /**
