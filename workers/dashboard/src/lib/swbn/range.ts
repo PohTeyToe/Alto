@@ -13,6 +13,7 @@
 //     "version": tstr,        ; the manifest's version ("0" if none)
 //     ? "build": uint,        ; appos.build
 //     "primary": tstr,        ; the path the app opens on
+//     ? "startupEnd": uint,   ; prefetch only files before this offset in the .wbn
 //     "files": { path: [status, headers, offset, length, sha256, ? table] }
 //   }
 //   table = [offset, length, sha256]   ; files of CHUNK_CUTOFF bytes or more
@@ -38,7 +39,7 @@ import { CborError, type CborValue } from "./cbor.ts";
 import { parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
 import { findManifestAsync, readBootManifest, type ManifestJson } from "./boot-manifest.ts";
 import { releaseError } from "./release.ts";
-import { CHUNK_CUTOFF, CHUNK_SIZE, CHUNKS_PREFIX, chunkTable } from "./chunks.ts";
+import { CHUNK_CUTOFF, CHUNK_SIZE, CHUNKS_PREFIX, STARTUP_MARKER, chunkTable } from "./chunks.ts";
 import { pathOfUrl, readWbn, type WbnResponse } from "./wbn.ts";
 
 export { CHUNK_CUTOFF, CHUNK_SIZE, CHUNKS_PREFIX, chunkTable } from "./chunks.ts";
@@ -73,6 +74,7 @@ export interface FileList {
   version: string;
   build?: number;
   primary: string;
+  startupEnd?: number;
   files: Map<string, FileEntry>;
 }
 
@@ -121,6 +123,7 @@ export async function buildFileList(wbn: Uint8Array): Promise<Map<string, CborVa
   const manifest = readBootManifest(wbn);
   const version = manifest.version ?? "0";
   const byPath = new Map(responses.map((r) => [r.path, r]));
+  const startupEnd = byPath.get(STARTUP_MARKER)?.offset;
   const files = new Map<CborValue, CborValue>();
   for (const r of responses) {
     if (r.path.startsWith("/__appos/")) continue;
@@ -140,6 +143,7 @@ export async function buildFileList(wbn: Uint8Array): Promise<Map<string, CborVa
     ["version", version],
     ...(manifest.build !== undefined ? ([["build", manifest.build]] as [string, CborValue][]) : []),
     ["primary", primary ?? (byPath.has("/") ? "/" : "/index.html")],
+    ...(startupEnd !== undefined ? ([["startupEnd", startupEnd]] as [string, CborValue][]) : []),
     ["files", files],
   ]);
 }
@@ -162,11 +166,13 @@ export function decodeFileList(attributes: Map<CborValue, CborValue>): FileList 
   const version = m.get("version");
   const build = m.get("build");
   const primary = m.get("primary");
+  const startupEnd = m.get("startupEnd");
   const files = m.get("files");
   if (!(wbn instanceof Uint8Array) || wbn.length !== 64) bad("wbn");
   if (typeof version !== "string") bad("version");
   if (build !== undefined && !uint(build)) bad("build");
   if (typeof primary !== "string" || !primary.startsWith("/")) bad("primary");
+  if (startupEnd !== undefined && !uint(startupEnd)) bad("startupEnd");
   if (!(files instanceof Map) || files.size > MAX_FILES) bad("files");
   const out = new Map<string, FileEntry>();
   for (const [path, e] of files as Map<CborValue, CborValue>) {
@@ -198,6 +204,7 @@ export function decodeFileList(attributes: Map<CborValue, CborValue>): FileList 
   }
   const list: FileList = { wbn: wbn as Uint8Array, version: version as string, primary: primary as string, files: out };
   if (build !== undefined) list.build = build as number;
+  if (startupEnd !== undefined) list.startupEnd = startupEnd as number;
   const problem = releaseError({ version: list.version, build: list.build });
   if (problem) bad(problem);
   return list;
@@ -439,6 +446,11 @@ export async function wholeHead(swbn: Uint8Array): Promise<RangeHead> {
 /** Reads the head with as few reads as it takes: `initialRead` bytes (HEAD_READ by default), then more if the block is bigger. */
 export async function readHead(source: RangeSource, initialRead = HEAD_READ): Promise<RangeHead> {
   let want = Math.max(HEAD_READ, Math.min(initialRead, MAX_HEAD));
+  // A complete small bundle handed over by the parent can be shorter than HEAD_READ. Do not seek past EOF.
+  const seed = source instanceof KeptSource && source.parts.find((p) => p.start === 0);
+  if (seed && seed.bytes.length < want) {
+    try { return parseHead(seed.bytes); } catch { /* A partial seed still needs the rest of the head. */ }
+  }
   for (;;) {
     const bytes = await source.read(0, want);
     try {
@@ -522,23 +534,28 @@ export class RangeBundle {
   }
 
   /**
-   * Reads many files at once: those `want` picks (by default every file
-   * without a chunk table), up to `maxBytes`, as few ranges as their places in
+   * Reads many files at once: those `want` picks (by default the small startup files,
+   * or all small files without a startup boundary), up to `maxBytes`, as few ranges as their places in
    * the bundle allow, all read in parallel. Each file is checked like any
    * other read and kept (in the cache, and here) for the reads that follow.
    * So a first open costs about one round trip, not one per file.
    */
-  async prefetch({ want = (e: FileEntry) => !e.table, maxBytes = PREFETCH_BYTES }: { want?: (e: FileEntry) => boolean; maxBytes?: number } = {}): Promise<void> {
+  async prefetch({ want, maxBytes = PREFETCH_BYTES }: { want?: (e: FileEntry) => boolean; maxBytes?: number } = {}): Promise<void> {
+    const { startupEnd } = this.head.list;
+    want ??= (e) => !e.table && (startupEnd === undefined || e.offset + e.length <= startupEnd);
     const picked: FileEntry[] = [];
     let total = 0;
     const seen = new Set<number>();
-    for (const e of this.head.list.files.values()) {
+    // Only new bundles have an intentional packing order. Preserve the previous selection on older builds.
+    const entries = this.head.list.files.values();
+    const files = startupEnd === undefined ? entries : [...entries].sort((a, b) => a.offset - b.offset);
+    for (const e of files) {
       if (!want(e) || seen.has(e.offset) || total + e.length > maxBytes) continue;
       seen.add(e.offset);
       picked.push(e);
       total += e.length;
     }
-    picked.sort((a, b) => a.offset - b.offset);
+    if (startupEnd === undefined) picked.sort((a, b) => a.offset - b.offset);
     // Skip files already verified in cache (e.g. when a bundle moved URLs or a previous boot was cut off).
     const missing = this.cache
       ? (

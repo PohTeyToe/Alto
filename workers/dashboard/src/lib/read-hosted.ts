@@ -71,7 +71,7 @@ async function readFrom(url: string, source: KeptSource, cached?: CachedBundleMe
   // one can use that request. Reading the manifest first would split the range into two requests.
   await Promise.all([
     bundle.prefetch(),
-    bundle.prefetch({ want: (e) => e.length <= MAX_ICON_BYTES && /^(text\/html|application\/(manifest\+)?json|image\/)/.test(e.headers["content-type"] ?? ""), maxBytes: 1024 * 1024 }),
+    head.list.startupEnd === undefined && bundle.prefetch({ want: (e) => e.length <= MAX_ICON_BYTES && /^(text\/html|application\/(manifest\+)?json|image\/)/.test(e.headers["content-type"] ?? ""), maxBytes: 1024 * 1024 }),
   ]);
   const { primary } = head.list;
   const html = await primaryHtml(bundle);

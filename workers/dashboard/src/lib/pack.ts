@@ -1,7 +1,8 @@
 import { BundleBuilder } from "wbn";
-import { CHUNK_CUTOFF, CHUNKS_PREFIX, chunkTable } from "./swbn/chunks.ts";
-import { findManifestAt, readBootManifest } from "./swbn/boot-manifest.ts";
+import { CHUNK_CUTOFF, CHUNKS_PREFIX, STARTUP_MARKER, chunkTable } from "./swbn/chunks.ts";
+import { findManifestAt, manifestPaths, readBootManifest } from "./swbn/boot-manifest.ts";
 import { readWbn } from "./swbn/wbn.ts";
+
 
 // Packs a set of files into a Web Bundle. Shared by the browser (dev apps,
 // promote), scripts/bundle.ts and the dev relay.
@@ -73,14 +74,39 @@ export function normalizePath(input: string): string {
 const DECLARATION = /\.d\.[cm]?ts(\.map)?$/;
 const TS_LIB = /\/lib(\.[\w.-]+)?\.d\.ts$/;
 
+const textOf = (file: PackFile) => typeof file.body === "string" ? file.body : new TextDecoder().decode(file.body);
+const STARTUP_INPUT = "/.vite/appos-startup.json";
+
+/** Only local files can be hints. A stale hint can affect ordering, never what is signed or served. */
+function startupOrder(index: PackFile, hint?: PackFile) {
+  const order = new Map<string, number>([["/index.html", 0]]);
+  const html = textOf(index);
+  for (const path of manifestPaths(html, "/")) order.set(path, 1);
+  for (const tag of html.match(/<(?:script|link)\b[^>]*>/gi) ?? []) {
+    if (/^<link/i.test(tag) && !/\brel\s*=\s*["']?(?:stylesheet|icon|modulepreload|preload)\b/i.test(tag)) continue;
+    const url = /\b(?:src|href)\s*=\s*["']?([^"'\s>]+)/i.exec(tag)?.[1];
+    if (!url) continue;
+    try {
+      const resolved = new URL(url, "https://bundle.invalid/");
+      if (resolved.origin === "https://bundle.invalid") order.set(resolved.pathname, 2);
+    } catch { /* An invalid URL has no effect on packing. */ }
+  }
+  if (hint) {
+    const files: unknown = JSON.parse(textOf(hint));
+    if (!Array.isArray(files) || !files.every((f) => typeof f === "string")) throw new Error("Invalid Vite startup asset list");
+    for (const path of files) if (!order.has("/" + path)) order.set("/" + path, 3);
+  }
+  return order;
+}
+
 /**
  * Builds a .wbn. `/index.html` is also served at `/`, the primary URL, and
  * `/a/index.html` at `/a`. Declaration files (.d.ts, .d.ts.map) stay out,
  * but for TypeScript's standard library.
  * A file of CHUNK_CUTOFF bytes or more gets its chunk table beside it, under
  * /__appos/chunks/ (swbn/range.ts), so it can stream from a static host.
- * Files are stored as they are, uncompressed, so any of them can be read
- * from the middle.
+ * The entry page and manifest come first. A Vite build also tells the packer
+ * which chunks it needs to start. Other files remain independently readable.
  */
 export function packFiles(files: PackFile[]): Uint8Array {
   const sorted = files
@@ -89,8 +115,19 @@ export function packFiles(files: PackFile[]): Uint8Array {
     .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const index = sorted.find((f) => f.path === "/index.html");
   if (!index) throw new Error("An app needs an index.html at its root");
+  const hint = sorted.find((f) => f.path === STARTUP_INPUT);
+  const order = startupOrder(index, hint);
+  // Stable within a group, with the path order above as tie breaker.
+  sorted.sort((a, b) => (order.get(a.path) ?? 4) - (order.get(b.path) ?? 4));
   const builder = new BundleBuilder("b2");
+  let marked = false;
   for (const file of sorted) {
+    if (file === hint) continue;
+    // Without a build graph, keep the broad prefetch used by previous readers.
+    if (hint && !marked && !order.has(file.path)) {
+      builder.addExchange(STARTUP_MARKER, 200, { "content-type": "application/octet-stream" }, new Uint8Array());
+      marked = true;
+    }
     const headers = { "content-type": mimeFor(file.path) };
     builder.addExchange(file.path, 200, headers, file.body);
     const body = typeof file.body === "string" ? new TextEncoder().encode(file.body) : file.body;

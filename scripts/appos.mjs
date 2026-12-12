@@ -149,6 +149,10 @@ function findToken(flag) {
  */
 function walk(dir, built, top = true) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    if (top && e.name === ".vite" && e.isDirectory()) {
+      const vite = join(dir, e.name);
+      return readdirSync(vite, { withFileTypes: true }).filter((f) => f.name === "appos-startup.json" && f.isFile()).map((f) => join(vite, f.name));
+    }
     if (e.name.startsWith(".") || (e.name === "node_modules" && (top || !built))) return [];
     const full = join(dir, e.name);
     return e.isDirectory() ? walk(full, built, false) : e.isFile() ? [full] : [];

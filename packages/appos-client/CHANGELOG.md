@@ -1,5 +1,12 @@
 # @assistant-ui/appos
 
+## 0.0.13
+
+### Pack startup assets together
+
+The Vite plugin puts the entry page, manifest, initial JavaScript and CSS first in a bundle. Once signed, a
+supporting sandbox can start the app without first downloading lazy views and backend code.
+
 ## 0.0.12
 
 ### The SDK talks only to the parent appOS checked (AUI-874)
