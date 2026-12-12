@@ -12,7 +12,8 @@ Make an app with `pnpm app:new <name>`, run it with `pnpm app dev <name>`, ship 
 
 ```
 apps/       the App Store's apps (and the Desktop prototype)
-packages/   the libraries: @assistant-ui/appos, @assistant-ui/appos-host, the appos CLI, the host kit, appos-ui
+packages/   the libraries: appos-client (@assistant-ui/appos), appos-host (@assistant-ui/appos-host), appos-cli,
+            appos-statewire, appos-ui, atif, atif-ui and host-kit (the Node host kit nomOS vendors)
 workers/    the Cloudflare Workers: dashboard (appos, the page and its API), cloud (appos-cloud),
             sandbox (appos-sandbox, the apps' origins) and app-os (a redirect to appos)
 examples/   example apps: todo, next-hello

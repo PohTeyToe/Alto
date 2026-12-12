@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- The appOS mark (public/icons/icon.svg) on the macOS icon grid: an
+  <!-- The appOS mark (workers/dashboard/public/icons/icon.svg) on the macOS icon grid: an
        824px rounded-square tile centered on a 1024 canvas, with a soft drop
        shadow. Rebuild icon.icns with `node make-icon.cjs`. -->
   <defs>

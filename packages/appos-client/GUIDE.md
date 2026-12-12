@@ -44,7 +44,7 @@ into `out`, relative to the app's Vite root (default `dist/app.wbn`, in
 `build.outDir`, `[hash]` as above): `dist/` holds only the bundle. appOS requires a web
 app manifest, which it finds as the web does, by `index.html`'s
 `<link rel="manifest">`. When the page links none, `appos()` adds the link: to
-`workers/dashboard/public/manifest.webmanifest` or `public/manifest.json`, or, with neither, to
+`public/manifest.webmanifest` or `public/manifest.json`, or, with neither, to
 a `manifest.webmanifest` named for the page's `<title>`, else
 `package.json`'s `name` (without its scope), with `start_url` `/`, which the
 build writes and `vite` dev serves. With no icon in it, appOS uses the page's

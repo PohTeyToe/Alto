@@ -31,8 +31,8 @@ without it, only @assistant-ui.com emails and staff get in, a CLI's
 sign-in too.
 Organization membership isn't enough. The hosted worker answers the catalog
 and store-only app folders (`STORE_ONLY_DIRS`:
-`public/apps/riff/`, `workers/dashboard/public/apps/indexical/`, `workers/dashboard/public/apps/board/`,
-`public/apps/prsummary/`) with 401
+`workers/dashboard/public/apps/riff/`, `workers/dashboard/public/apps/indexical/`, `workers/dashboard/public/apps/board/`,
+`workers/dashboard/public/apps/prsummary/`) with 401
 signed out and 403 to anyone else, and Home shows the store only when the
 catalog loads. Every other app folder (Docs, Draw, Files and the rest) stays public,
 and install links (`/?install=<url>`) don't go through the store, so they
