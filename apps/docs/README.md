@@ -29,10 +29,10 @@ like any app.
   `dev` channel in the manifest's `appos.channels` (`--base`, default
   `https://mac-mini.taile68139.ts.net:10061`, or `APPOS_DOCS_LOCAL_BASE`).
   Pick "Dev" under Channel in App info to follow it. `pnpm docs:serve` serves that folder on
-  127.0.0.1:10061. A dev dashboard (`pnpm dev` + `pnpm sandbox`) follows it
-  through the normal update path: dev builds and the local sandbox accept
-  the feed origins in `VITE_APPOS_DEV_UPDATE_ORIGINS` (default the tailnet
-  URL above and `http://127.0.0.1:10061`). Install the first local version
-  by dropping `~/.appos/docs-feed/docs.swbn` on it. The deployed sandbox
-  never fetches these: Cloudflare can't reach the tailnet, and production
-  takes only https on 443.
+  127.0.0.1:10061, with `Access-Control-Allow-Origin: *`. A dev dashboard
+  (`pnpm dev` + `pnpm sandbox`) follows it through the normal update path,
+  reading the feed in the browser: dev builds accept the feed origins in
+  `VITE_APPOS_DEV_UPDATE_ORIGINS` (default the tailnet URL above and
+  `http://127.0.0.1:10061`). Install the first local version by dropping
+  `~/.appos/docs-feed/docs.swbn` on it. A production build never reads
+  these: it takes only https on 443.
