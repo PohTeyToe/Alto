@@ -41,9 +41,9 @@
 // --build), and push and dev a counter kept beside the signing keys (dev's every save, its own build as well).
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
-import { chmodSync, closeSync, existsSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, existsSync, linkSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { createInterface } from "node:readline";
 import { ReadStream, isatty } from "node:tty";
 import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
@@ -169,15 +169,36 @@ function isNext(dir, pkg) {
   return ["next.config.js", "next.config.mjs", "next.config.ts", "next.config.cjs"].some((f) => existsSync(join(dir, f))) || !!(pkg?.dependencies?.next ?? pkg?.devDependencies?.next);
 }
 
-/** @assistant-ui/appos's Next.js adapter, built from its source first, so it is never out of date. */
+let adapterPath;
+/** @assistant-ui/appos's Next.js adapter, built from its source first (once a run), so it is never out of date. */
 function nextAdapter() {
-  run("pnpm", ["client:build"], resolve(here, ".."));
-  return resolve(here, "../packages/appos-client/dist/next.js");
+  if (!adapterPath) {
+    run("pnpm", ["client:build"], resolve(here, ".."));
+    adapterPath = resolve(here, "../packages/appos-client/dist/next.js");
+  }
+  return adapterPath;
 }
 
-/** Prints the distDir of the Next app in the working folder, as `next build` loads its config (with NEXT_ADAPTER_PATH's modifyConfig). */
+/** Writes the distDir of the Next app in the working folder, as `next build` loads its config, to the file argv names. */
 const NEXT_DIST_DIR = `const m = require(require.resolve("next/dist/server/config", { paths: [process.cwd()] }));
-(m.default ?? m)("phase-production-build", process.cwd(), { silent: true }).then((c) => process.stdout.write(c.distDir));`;
+(m.default ?? m)("phase-production-build", process.cwd(), { silent: true }).then((c) => require("node:fs").writeFileSync(process.argv[1], c.distDir));`;
+
+/**
+ * The distDir `next build` gives the Next app in `dir`: Next's own config load, with the adapter's modifyConfig for a
+ * build only for appOS (`adapter`, NEXT_ADAPTER_PATH), else the app's own. It comes back in a file, never on stdout,
+ * which next.config may print to.
+ */
+function nextDistDir(dir, adapter) {
+  const tmp = mkdtempSync(join(tmpdir(), "appos-distdir-"));
+  const env = { ...process.env, NEXT_ADAPTER_PATH: adapter };
+  if (!adapter) delete env.NEXT_ADAPTER_PATH;
+  try {
+    execFileSync(process.execPath, ["-e", NEXT_DIST_DIR, join(tmp, "distDir")], { cwd: dir, env, stdio: ["ignore", "ignore", "inherit"] });
+    return resolve(dir, readFileSync(join(tmp, "distDir"), "utf8"));
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
 
 /** Builds the app in `dir`; a Next app's build returns the folder its adapter wrote. */
 function build(dir) {
@@ -188,8 +209,7 @@ function build(dir) {
       const bin = join(dir, "node_modules/.bin/next");
       const [cmd, ...args] = existsSync(bin) ? [bin, "build"] : ["npx", "next", "build"];
       const env = { NEXT_ADAPTER_PATH: nextAdapter() };
-      // Where the adapter writes: the distDir Next's own config load gives, the adapter's modifyConfig applied.
-      const distDir = resolve(dir, execFileSync(process.execPath, ["-e", NEXT_DIST_DIR], { cwd: dir, env: { ...process.env, ...env }, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }));
+      const distDir = nextDistDir(dir, env.NEXT_ADAPTER_PATH);
       // The adapter also packs the build; this CLI packs <distDir>/appos/ itself, so that copy goes beside it.
       run(cmd, args, dir, { ...env, APPOS_OUT: `${distDir}.wbn` });
       return join(distDir, "appos");
@@ -214,15 +234,22 @@ function build(dir) {
   if (config && existsSync(vite)) run(process.execPath, [vite, "build", "--config", config, "--logLevel", "warn"], dir);
 }
 
-/** Where a build writes the app: Next's adapter (NEXT_ADAPTER_PATH, then withAppOS), the appos() Vite plugin (which packs it into dist/), or the usual folders. */
-const BUILT = [".next/cache/appos/appos", ".next/appos", "node_modules/.appos/dist", "dist", "build", "out"];
+/** Where a build writes the app: the appos() Vite plugin (which packs it into dist/), or the usual folders. */
+const BUILT = ["node_modules/.appos/dist", "dist", "build", "out"];
 
+/**
+ * The built app in `dir` (`--no-build`): a Next app's where Next's adapter writes it, a build only for appOS's distDir,
+ * then withAppOS's (the app's own), each as Next gives it; else BUILT's.
+ */
 function appRoot(dir) {
-  for (const sub of BUILT) {
+  const pkgPath = join(dir, "package.json");
+  const pkg = existsSync(pkgPath) ? JSON.parse(readFileSync(pkgPath, "utf8")) : undefined;
+  const next = pkg && isNext(dir, pkg) ? [nextDistDir(dir, nextAdapter()), nextDistDir(dir)].map((d) => relative(dir, join(d, "appos"))) : [];
+  for (const sub of [...next, ...BUILT]) {
     if (existsSync(join(dir, sub, "index.html"))) return join(dir, sub);
   }
   if (existsSync(join(dir, "index.html"))) return dir;
-  die(`No index.html in ${dir} (or its ${BUILT.map((d) => `${d}/`).join(", ")}).`);
+  die(`No index.html in ${dir} (or its ${[...next, ...BUILT].map((d) => `${d}/`).join(", ")}).`);
 }
 
 /** The web app manifest a built folder's index.html links, parsed, if it links one. */

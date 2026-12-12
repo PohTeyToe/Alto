@@ -1,6 +1,6 @@
 # @assistant-ui/appos
 
-## 0.0.17
+## 0.0.18
 
 ### A build only for appOS reads the app's tsconfig as Next does
 
