@@ -15,7 +15,10 @@ origin, `/__appos/fetch-update`, and the sandbox runs the install checks on
 the bundle (`appos:stage` in `sandbox/src/boot.ts`) before appOS stores it.
 An update applies at once, open or not: an open app's frame relaunches with
 it. An app can also ask for its newest build now with
-`appos.checkForUpdate()`. Per app: auto (default), ask, off.
+`appos.checkForUpdate()`. Per app: auto (default), ask, off. An app its host
+serves whose build's file is gone (404 or 410: feeds prune old builds) moves
+to its feed's newest whatever the setting, through the same checks, since the
+build it kept no longer exists.
 
 ## Bundles on a static host
 

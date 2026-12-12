@@ -3,7 +3,7 @@ import { RESERVED_PREFIX, originLabel } from "./config";
 import { agentScript, injectIntoHtml } from "./inject";
 import { lookup, openStore, readBound, readMeta, readNested, readRange, readRemote, readSignedBundle, readUrlBundle, sha512Hex, toResponse, type RemoteMeta, type StoredResponse } from "./store";
 import { verifyStored, verifyStoredHead } from "../../src/lib/swbn/verify";
-import { bundleKey, HttpRangeSource, RangeBundle, type FileEntry } from "../../src/lib/swbn/range";
+import { BundleRangeError, bundleKey, HttpRangeSource, RangeBundle, type FileEntry, type RangeSource } from "../../src/lib/swbn/range";
 import { bundleUrl, cacheStorageBytes, pruneRangeCaches } from "./range";
 import { labelIn } from "../../src/lib/swbn/identity";
 import { manifestPaths, parseServer } from "../../src/lib/swbn/manifest";
@@ -137,6 +137,22 @@ function sourceFor(url: string, fresh = false): HttpRangeSource {
   return source;
 }
 
+/**
+ * A bundle's reads, telling this origin's pages (inject.ts, then the shell) when its host no longer has the build: the
+ * shell moves the app to its feed's newest (src/lib/sandbox.ts), as an open session two builds behind needs.
+ */
+function tellingGone(source: RangeSource): RangeSource {
+  return {
+    read: (start, end) =>
+      source.read(start, end).catch(async (error: unknown) => {
+        if (error instanceof BundleRangeError && error.code === "gone") {
+          for (const client of await self.clients.matchAll({ type: "window" })) client.postMessage({ type: "appos:gone" });
+        }
+        throw error;
+      }),
+  };
+}
+
 let ranged: { hash: string; bundle: RangeBundle } | null | undefined;
 /**
  * The range-loaded bundle this origin holds, its stored head checked again
@@ -153,7 +169,7 @@ async function rangeApp(database: IDBDatabase, navigate: boolean): Promise<Range
   if (ranged?.hash === meta.hash) return ranged.bundle;
   try {
     const head = await verifyStoredHead(meta.block, await labelFor(database, meta.identity.id), meta.identity);
-    const bundle = new RangeBundle(sourceFor(bundleUrl(meta.url, DEV_BUNDLE_ORIGINS)), head, cacheStorageBytes(bundleKey(head)));
+    const bundle = new RangeBundle(tellingGone(sourceFor(bundleUrl(meta.url, DEV_BUNDLE_ORIGINS))), head, cacheStorageBytes(bundleKey(head)));
     ranged = { hash: meta.hash, bundle };
     void pruneRangeCaches(bundle.key).catch(() => {});
   } catch (error) {
@@ -197,7 +213,9 @@ self.addEventListener("message", (event) => {
     const copy = bytes.slice();
     port.postMessage({ bytes: copy.buffer }, [copy.buffer]);
   };
-  event.waitUntil(read().catch((error) => port.postMessage({ error: error instanceof Error ? error.message : String(error) })));
+  const fail = (error: unknown) =>
+    port.postMessage({ error: error instanceof Error ? error.message : String(error), ...(error instanceof BundleRangeError && error.code === "gone" && { code: "gone" }) });
+  event.waitUntil(read().catch(fail));
 });
 
 /**

@@ -147,6 +147,10 @@ function apposAgent(shells: string[], cleanPath: typeof appPath) {
   }
   window.addEventListener("popstate", where);
   window.addEventListener("hashchange", where);
+  // The service worker found this build gone from its host (sw.ts tellingGone): the shell moves the app to its newest.
+  navigator.serviceWorker?.addEventListener("message", (e) => {
+    if ((e.data as { type?: unknown } | null)?.type === "appos:gone") post({ type: "appos:gone" });
+  });
 
   // The shell takes the app to a route after boot: { type: "appos:navigate",
   // path }, from any parent that may open the app (embedders too). A step in

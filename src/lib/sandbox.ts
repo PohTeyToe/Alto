@@ -452,6 +452,13 @@ export function launch(
   let path: OpenPath = "boot-cached";
   let revealed = false;
   let hash = app.hash;
+  // The build this frame runs is gone from its host (its feed keeps only its newest builds): the app moves to the
+  // feed's newest whatever its update setting (an app set to ask or off kept a build that no longer exists, so there is
+  // nothing left to ask: its setting holds for the next update), with every check an update makes (updates.ts
+  // updateNow), and its frame relaunches there. True once it moved.
+  let movingOn: Promise<boolean> | undefined;
+  const moveOn = () =>
+    (movingOn ??= isHosted(app) && !app.followsUrl ? updateNow(app.id).then((r) => r.status === "updated", () => false) : Promise.resolve(false));
   // Backend handle ports this frame opened, and the app record they use
   // (re-read after an update replaces the bundle).
   const backendPorts: (() => void)[] = [];
@@ -597,11 +604,25 @@ export function launch(
         if (persist) void updateApp(app.id, { sandbox: undefined });
         boot();
         break;
-      case "appos:error":
+      case "appos:error": {
+        let moved = false;
+        if (data.code === "gone") {
+          // Off the boot page first: the relaunch on the new build sets the same URL, which wouldn't load it again.
+          iframe.src = "about:blank";
+          moved = await moveOn();
+        }
+        if (disposed) break;
         pushLog(app.id, { level: "error", text: data.message ?? "Unknown error", time: Date.now() });
-        if (persist) void updateApp(app.id, { problem: data.message ?? "Unknown error", sandbox: undefined });
+        // A record that moved on has no problem: the frame relaunches on its new build.
+        if (persist && !moved) void updateApp(app.id, { problem: data.message ?? "Unknown error", sandbox: undefined });
         onError(data.message ?? "Unknown error", data.code);
         reveal();
+        break;
+      }
+      case "appos:gone":
+        // From the app's page (inject.ts): a file of its build is gone. An app may say it falsely; it could already ask
+        // for its newest build (appos:check-update), which is all this does.
+        void moveOn();
         break;
       case "appos:log": {
         const entry = logFromMessage(data as Parameters<typeof logFromMessage>[0]);
