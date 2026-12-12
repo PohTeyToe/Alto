@@ -50,12 +50,13 @@ export class WorkerSource implements RangeSource {
 
   constructor(
     readonly url: string,
-    private readonly worker: ServiceWorker,
+    private readonly worker: ServiceWorker | Promise<ServiceWorker>,
   ) {}
 
-  read(start: number, end: number): Promise<Uint8Array> {
+  async read(start: number, end: number): Promise<Uint8Array> {
     const fresh = this.#fresh;
     this.#fresh = false;
+    const worker = await this.worker;
     const { port1, port2 } = new MessageChannel();
     return new Promise((resolve, reject) => {
       port1.onmessage = (e) => {
@@ -66,7 +67,7 @@ export class WorkerSource implements RangeSource {
         else if (code === "gone") reject(new BundleRangeError(error ?? "The bundle is gone.", "gone"));
         else reject(new Error(error ?? "The sandbox could not read the bundle."));
       };
-      this.worker.postMessage({ type: "appos:range-read", url: this.url, start, end, fresh }, [port2]);
+      worker.postMessage({ type: "appos:range-read", url: this.url, start, end, fresh }, [port2]);
     });
   }
 }

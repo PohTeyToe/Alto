@@ -591,18 +591,20 @@ async function serveBootFile(event: FetchEvent, path: string) {
     return hit;
   }
   const res = await fetch(event.request);
-  if (res.ok && path !== BOOT_PAGE) await cache.put(path, res.clone());
+  // boot.html is self-contained (its script is inlined), so a miss can cache it right away too.
+  if (res.status === 200 && event.request.method === "GET") event.waitUntil(cache.put(path, res.clone()).catch(() => {}));
   return res;
 }
 
-self.addEventListener("install", (event) => {
-  // A companion origin has no boot page to keep: its pages come from companion.ts on the network (companionFetch).
-  if (!APP_ORIGIN) event.waitUntil(refreshBoot().catch(() => {}));
+self.addEventListener("install", () => {
   void self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
+  // Populate the boot cache in the background without blocking install or activate on a cold origin.
+  // A companion origin has no boot page to keep: its pages come from companion.ts on the network (companionFetch).
+  if (!APP_ORIGIN) void refreshBoot().catch(() => {});
 });
 
 self.addEventListener("fetch", (event) => {

@@ -1,4 +1,4 @@
-import { bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelIn, labelForUrl, labelSalted, type VerifiedIdentity } from "../../src/lib/swbn/identity";
+import { bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelIn, labelForUrl, labelSalted, parseDid, type VerifiedIdentity } from "../../src/lib/swbn/identity";
 import { readFragment } from "../../src/lib/fragment";
 import { exportData, hasData, importData } from "./move";
 import { isSigned, isWebBundle, parseSignedBundle } from "../../src/lib/swbn/integrity";
@@ -340,8 +340,13 @@ async function loadRange(raw: unknown, takeover: boolean, pinned?: string, seed?
   const url = bundleUrl(raw, DEV_REMOTE_ORIGINS);
   // `pinned`: the build the shell's record names (a host's bundle by hash, a feed's build). Another is refused.
   const pin = typeof pinned === "string" && /^[0-9a-f]{128}$/.test(pinned) ? pinned : undefined;
-  const worker = (await workerReady()).active;
-  if (!worker) throw new Error("The sandbox's service worker isn't running.");
+  // Start registering the service worker without waiting for it up front: seeded reads, IndexedDB lookup and DID
+  // verification run in parallel with sw.js downloading/activating, and WorkerSource awaits it only on network reads.
+  const worker = workerReady().then((reg) => {
+    if (!reg.active) throw new Error("The sandbox's service worker isn't running.");
+    return reg.active;
+  });
+  worker.catch(() => {});
   // Bytes the shell read already, when it just added the app: checked like any read, never trusted for being handed over.
   const source = new KeptSource(new WorkerSource(url, worker), seedParts(seed));
   const db = await openStore();
@@ -368,17 +373,31 @@ async function loadRange(raw: unknown, takeover: boolean, pinned?: string, seed?
     if (pin && hex(head.list.wbn) !== pin) throw new BundleRangeError(`${new URL(url).host} served another build than the one this app runs.`, "mismatch");
     const hash = `range:${hex(await sha256(head.block))}`;
     if (stored?.url === url && stored.hash === hash) return await reopen();
+    const expectedLabel = await labelFor(head.signed.webBundleId);
+    // Start resolving did:web / did:plc keys right away so the DID lookup overlaps with bundle.prefetch().
+    const did = parseDid(head.signed.webBundleId);
+    const didUrl = did && did.method !== "key" ? `/__appos/did?id=${encodeURIComponent(did.id)}` : undefined;
+    let pendingDid = didUrl ? fetch(didUrl) : undefined;
+    pendingDid?.catch(() => {});
+    const fetcher = (u: string) => {
+      if (pendingDid && u === didUrl) {
+        const p = pendingDid;
+        pendingDid = undefined;
+        return p;
+      }
+      return fetch(u);
+    };
     const bundle = new RangeBundle(source, head, cacheStorageBytes(bundleKey(head)));
     // The app's small files in one go, checked and cached: the page then loads them from the cache, as from an install.
     await bundle.prefetch();
     const manifest = await rangeManifest(bundle);
-    const options = { previous: stored?.identity ?? meta?.identity, highest };
+    const options = { previous: stored?.identity ?? meta?.identity, highest, fetcher };
     let verified;
     try {
-      verified = await verifyRangeHead(head, manifest, await labelFor(head.signed.webBundleId), options);
+      verified = await verifyRangeHead(head, manifest, expectedLabel, options);
     } catch (error) {
       if (!(takeover && error instanceof KeysChangedError)) throw error;
-      verified = await verifyRangeHead(head, manifest, await labelFor(head.signed.webBundleId), { ...options, takeover });
+      verified = await verifyRangeHead(head, manifest, expectedLabel, { ...options, takeover });
       await eraseAppData();
     }
     const primaryPath = head.list.primary;

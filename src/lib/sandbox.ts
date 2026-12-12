@@ -38,7 +38,7 @@ import { watchColorScheme } from "./color-scheme";
 import { forwardFramePinch } from "./frame-pinch";
 import { openExternal } from "./external-link";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
-import { bootUrl, placeApp, runsOn, salts } from "./origins";
+import { bootUrl, KEEP_LABEL, placeApp, runsOn, salts } from "./origins";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
 
 /**
@@ -307,6 +307,40 @@ export function sandboxOrigin(key: string): string {
     return `http://${key}.localhost:${port}`;
   }
   return `${protocol}//${hostname}:${port}`;
+}
+
+const warmedHints = new Set<string>();
+function addOriginHint(origin: string, rel: "preconnect" | "dns-prefetch") {
+  if (typeof document === "undefined" || !document.head) return;
+  const key = `${rel}:${origin}`;
+  if (warmedHints.has(key)) return;
+  warmedHints.add(key);
+  const link = document.createElement("link");
+  link.rel = rel;
+  link.href = origin;
+  document.head.append(link);
+}
+
+/**
+ * Warms one shared TLS/H2 connection to the sandbox's wildcard domain (so new app subdomains coalesce onto it with
+ * zero TCP/TLS handshake) and prefetches DNS for installed apps' origins.
+ */
+export function warmSandboxOrigins(): void {
+  addOriginHint(sandboxOrigin(KEEP_LABEL), "preconnect");
+  const prefetchInstalled = () => {
+    void listApps()
+      .then((apps) => {
+        const recent = [...apps].sort((a, b) => (b.lastOpenedAt ?? b.addedAt) - (a.lastOpenedAt ?? a.addedAt)).slice(0, 64);
+        for (const app of recent) {
+          const label = runsOn(app);
+          const origin = sandboxOrigin(label);
+          if (isPrivateOrigin(origin, label)) addOriginHint(origin, "dns-prefetch");
+        }
+      })
+      .catch(() => {});
+  };
+  prefetchInstalled();
+  onAppsChanged(prefetchInstalled);
 }
 
 /**

@@ -42,6 +42,14 @@ const smokeProfile = SMOKE ? require("node:fs").mkdtempSync(path.join(os.tmpdir(
 if (smokeProfile) app.setPath("userData", smokeProfile);
 // --user-data=<dir>: another profile (tests).
 if (argValue("--user-data")) app.setPath("userData", path.resolve(argValue("--user-data")));
+// Every sandboxed app runs on <label>.apps.auiusercontent.com (one Cloudflare wildcard zone).
+// Resolve one host via DNS and reuse that lookup across all app subdomains while keeping real SNI, cert and origin isolation.
+const SANDBOX_RESOLVER_RULES = "EXCLUDE appos-keep.apps.auiusercontent.com, MAP *.apps.auiusercontent.com appos-keep.apps.auiusercontent.com";
+const existingResolverRules = app.commandLine.getSwitchValue("host-resolver-rules");
+app.commandLine.appendSwitch(
+  "host-resolver-rules",
+  existingResolverRules ? `${existingResolverRules}, ${SANDBOX_RESOLVER_RULES}` : SANDBOX_RESOLVER_RULES,
+);
 
 // Updates (update.cjs). The release script stamps `appBuild` into the packaged
 // package.json; dev runs are build 0 and never update (they would swap Electron.app).

@@ -16,6 +16,7 @@ import { startUpdateChecks } from "./lib/updates";
 import { startPwa } from "./lib/pwa";
 import { pinViewport } from "./lib/viewport";
 import { startHosts } from "./lib/live-workers/saved-hosts";
+import { warmSandboxOrigins } from "./lib/sandbox";
 import { loadAccount } from "./lib/cloud";
 import { syncAi } from "./lib/ai-account";
 import { watchShellErrors } from "./lib/error-filing";
@@ -25,6 +26,7 @@ watchShellErrors();
 startUpdateChecks();
 startPwa();
 pinViewport();
+warmSandboxOrigins();
 void startHosts();
 // Signed in: this device's AI key and each app's AI grant and limit reach the account.
 void loadAccount().then((a) => {

@@ -247,17 +247,31 @@ interface RangedBundle extends Omit<LoadedBundle, "bytes" | "hash"> {
   seed: KeptPart[];
 }
 
+const warmedOrigins = new Set<string>();
+function preconnectOrigin(origin: string) {
+  if (typeof document === "undefined" || !document.head || warmedOrigins.has(origin)) return;
+  warmedOrigins.add(origin);
+  const link = document.createElement("link");
+  link.rel = "preconnect";
+  link.href = origin;
+  document.head.append(link);
+}
+
 /**
  * The bundle at `src`, read by range when it can be (a signed bundle at a public https URL, with a file list), else
  * whole (loadBundle), which also says what is wrong with a bad one. A host without Range support answers each range
  * with the whole file: it is still never stored whole, and the sandbox reads it once per service worker run.
  */
-async function openBundle(src: EmbedOptions["src"], signal: AbortSignal): Promise<LoadedBundle | RangedBundle> {
+async function openBundle(
+  src: EmbedOptions["src"],
+  signal: AbortSignal,
+  onHead?: (did: string) => void,
+): Promise<LoadedBundle | RangedBundle> {
   if (typeof src === "string" || src instanceof URL) {
     // The sandbox reads only https URLs on public hosts (sandbox/src/range.ts): others go whole.
     const url = checkUpdateUrl(new URL(src, location.href).href);
     if (typeof url !== "string") {
-      const read = await readBundleAt(url.href).catch(() => undefined);
+      const read = await readBundleAt(url.href, { onHead }).catch(() => undefined);
       if (read) return ranged(read);
     }
   }
@@ -386,11 +400,21 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     });
 
   void (async () => {
-    let bundle = await openBundle(options.src, abort.signal);
+    const template = options.sandbox ?? ownSandbox() ?? DEFAULT_SANDBOX;
+    const nested = window.parent !== window;
+    // Warm the app's sandbox origin (DNS + TLS) as soon as the 64 KB head names its DID, overlapping with prefetch().
+    const warmForDid = (did: string) => {
+      if (!parseDid(did)) return;
+      void (nested ? labelIn(did, location.origin) : labelForId(did))
+        .then((key) => {
+          if (!destroyed) preconnectOrigin(sandboxOrigin(template, key));
+        })
+        .catch(() => {});
+    };
+    let bundle = await openBundle(options.src, abort.signal, warmForDid);
     if (destroyed) return;
     // Inside other pages, the app's asks go up as this page's own (askUp), and the app gets an origin for the chain.
-    const nested = window.parent !== window;
-    const origin = sandboxOrigin(options.sandbox ?? ownSandbox() ?? DEFAULT_SANDBOX, nested ? await labelIn(bundle.id, location.origin) : bundle.key);
+    const origin = sandboxOrigin(template, nested ? await labelIn(bundle.id, location.origin) : bundle.key);
     if (destroyed) return;
     const app: EmbeddedApp = { id: bundle.id, signed: bundle.signed, name: bundle.name, icon: bundle.icon, origin };
     // Not a limit (missing, NaN, over MAX_LIMIT): the default, never none.

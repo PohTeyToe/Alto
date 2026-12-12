@@ -30,7 +30,7 @@ export interface BundleAt {
  * Reads the signed bundle at `url` without downloading it. Throws a BundleRangeError with code "unsigned" for a
  * bundle that isn't signed, and "no-list" for one signed without the file list (both can only be read whole).
  */
-export async function readBundleAt(url: string): Promise<BundleAt> {
+export async function readBundleAt(url: string, options?: { onHead?: (did: string) => void }): Promise<BundleAt> {
   const source = new KeptSource(new HttpRangeSource(url));
   const head = await readHead(source).catch(async (e: Error) => {
     if (e instanceof BundleRangeError && e.code === "no-list") throw e;
@@ -40,6 +40,7 @@ export async function readBundleAt(url: string): Promise<BundleAt> {
     throw new Error(`Could not read ${url}: ${e.message}`);
   });
   const did = head.signed.webBundleId;
+  options?.onHead?.(did);
   const bundle = new RangeBundle(source, head);
   // At once: the page, its manifest and small images (what the name and icon come from), and the small files the
   // sandbox reads first when the app opens (its own prefetch, the same reads), which are handed to it.
