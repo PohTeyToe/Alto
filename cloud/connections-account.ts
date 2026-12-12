@@ -48,10 +48,8 @@ import type { ConnectionsInfo } from "../src/lib/swbn/manifest";
 
 export interface ConnectionsEnv {
   APPOS_AI_KEYS_SECRET?: string;
-  /** Tests: custom connections' servers on a mock (<base>/<host>/<path>). Refused in production. */
-  APPOS_TEST_CONNECTIONS?: string;
   APPOS_ENV?: string;
-  /** Each provider's own: its OAuth client's id and secret (Worker secrets), and its test switch. */
+  /** Each provider's own: its OAuth client's id and secret (Worker secrets). */
   [name: string]: unknown;
 }
 
@@ -391,10 +389,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
    * and never a redirect, which comes back as the answer.
    */
   async #egress(url: URL, init: RequestInit): Promise<Response> {
-    const test = this.env.APPOS_TEST_CONNECTIONS;
-    if (test && this.env.APPOS_ENV === "production") throw new Error("APPOS_TEST_CONNECTIONS is set in production");
     if (url.protocol !== "https:" || url.port !== "") throw customRefusal("host", "Connections reach https servers on port 443 only.");
-    if (test) return fetch(`${test}/${url.hostname}${url.pathname}${url.search}`, { ...init, redirect: "manual" });
     const verdict = await checkEgress(url, "public", { resolve: dohResolver((input, i) => fetch(input, i)), isPublicHost, isPlatformHost });
     if (!verdict.ok) throw customRefusal("host", verdict.message);
     return fetch(url, { ...init, redirect: "manual" });

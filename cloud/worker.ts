@@ -141,41 +141,21 @@ export interface Env {
   LOADER: WorkerLoader;
   /** Blob storage for LiveWorkers (env.appos.blobs): an R2 bucket. Without it, blobs answer "no blob storage". */
   BLOBS?: R2BucketLike;
-  /** "production" | "dev" | "test". */
+  /** "production" | "dev". */
   APPOS_ENV: string;
   /** The accounts origin whose access tokens the shell presents. */
   AUI_ISSUER: string;
   /** The dashboards' resources (space-separated): each one's origin client id. */
   AUI_AUDIENCE: string;
-  /**
-   * Tests only: every public fetch the cloud makes (DID documents, update
-   * feeds, bundles) goes to `${APPOS_TEST_FETCH}/fetch?url=…` instead.
-   * Refused in production.
-   */
-  APPOS_TEST_FETCH?: string;
   /** The shell origins (space-separated) whose page may use app backends. */
   APPOS_SHELL_ORIGINS: string;
   /** Secret: 32 random bytes (base64) that encrypt users' AI keys (cloud/ai-account.ts). */
   APPOS_AI_KEYS_SECRET?: string;
-  /** Tests only: the AI gateway's model calls go to `${APPOS_TEST_AI}/v1/messages`. */
-  APPOS_TEST_AI?: string;
   /** appOS's GitHub App (cloud/github-account.ts): client id and secret, Worker secrets. Without them GitHub is off. */
   GITHUB_CLIENT_ID?: string;
   GITHUB_CLIENT_SECRET?: string;
   /** appOS's GitHub App's slug (a var), for Settings' install link. */
   GITHUB_APP_SLUG?: string;
-  /** Tests only: GitHub's web and API on the mock (…/web, …/api). Refused in production. */
-  APPOS_TEST_GITHUB?: string;
-  /** Tests only: custom connections' servers on the mock (…/<host>/<path>). Refused in production. */
-  APPOS_TEST_CONNECTIONS?: string;
-  /** Tests only: a LiveWorker's facet restarts after this many env.appos calls (FACET_BUDGET.restartAt). */
-  APPOS_TEST_FACET_RESTART_AT?: string;
-  /** Tests only: an app's store reads its feeds this often (ms) instead of FEED_POLL_MS. Refused in production. */
-  APPOS_TEST_FEED_POLL_MS?: string;
-  /** Tests only: LINK_SETTLE_MS (ms). Refused in production. */
-  APPOS_TEST_LINK_SETTLE_MS?: string;
-  /** Tests only: the room for blobs every LiveWorker has before its owner gives more, in bytes (1 GB otherwise). */
-  APPOS_TEST_BLOB_BYTES?: string;
   /**
    * The hosted dashboard's origins, space separated (the old address and app-os serve the same files). Their
    * store-only app folders (dashboard/store.ts) answer 401 to the public, so feeds and bundles there, and the
@@ -189,8 +169,6 @@ export interface Env {
   MINT_PAGE_ORIGIN?: string;
   /** Mint: the Mint app's DID, the one app whose LiveWorkers may call env.appos.host.call("mint", …). */
   MINT_APP?: string;
-  /** Tests only: every app may make Mint's host call (the suites sign Mint with a key of their own). Refused in production. */
-  APPOS_TEST_MINT_ANY_APP?: string;
 }
 
 /** The little of R2 the blob store uses. */
@@ -306,15 +284,9 @@ const AGENT_REFUSED = "x-appos-agent-refused";
 const streamedOn = new WeakSet<Request>();
 /**
  * A grant a workspace linked on a file is this old before the file's Share sheet may sweep it as hanging on nothing
- * (AppRunner #withoutDeadLinks): an attach links the file first, then notes it in the workspace (tests:
- * APPOS_TEST_LINK_SETTLE_MS).
+ * (AppRunner #withoutDeadLinks): an attach links the file first, then notes it in the workspace.
  */
 const LINK_SETTLE_MS = 60_000;
-function linkSettleMs(env: Env): number {
-  const test = env.APPOS_TEST_LINK_SETTLE_MS;
-  if (test && env.APPOS_ENV === "production") throw new Error("APPOS_TEST_LINK_SETTLE_MS is set in production");
-  return test ? Number(test) : LINK_SETTLE_MS;
-}
 function agentRefused(): Response {
   const r = fail("bad-token", "This token's grant is revoked or gone.", 401);
   r.headers.set(AGENT_REFUSED, "1");
@@ -329,19 +301,13 @@ function log(event: string, fields: Record<string, unknown>) {
   console.log(JSON.stringify({ src: "appos-cloud", event, ...fields }));
 }
 
-/** fetch for public URLs, rewritten to the test server in tests. */
-function publicFetch(env: Env): (url: string, init?: RequestInit) => Promise<Response> {
-  const test = env.APPOS_TEST_FETCH;
-  if (test && env.APPOS_ENV === "production") throw new Error("APPOS_TEST_FETCH is set in production");
-  return test ? (url, init) => fetch(`${test}/fetch?url=${encodeURIComponent(url)}`, init) : (url, init) => fetch(url, init);
-}
 
 /**
  * The DID resolver the shared verification code uses (/__appos/did?id=…). With `exports`, Mint's own DID documents
  * (cloud/mint.ts) are read from its store here, not over the internet: the same document the public route serves.
  */
 function didFetcher(env: Env, exports?: any) {
-  const pf = publicFetch(env);
+  const pf = (url: string, init?: RequestInit) => fetch(url, init);
   const origin = env.MINT_ORIGIN ? new URL(env.MINT_ORIGIN).origin : undefined;
   const fetcher: typeof pf = async (url, init) => {
     const u = new URL(url);
@@ -410,7 +376,7 @@ async function getPublicWith(env: Env, raw: string, max: number, timeoutMs: numb
   const res =
     internal && env.STORE_FILES && storeOrigins(env).includes(url.origin) && (isStorePath(url.pathname) || url.pathname.startsWith("/api/cloud/bundles/"))
       ? await env.STORE_FILES.fetch(new Request(url.href, init))
-      : await publicFetch(env)(url.href, init);
+      : await fetch(url.href, init);
   if (res.status >= 300 && res.status < 400) throw new Error(`${url.href} redirects; redirects are not followed`);
   if (!res.ok) throw new Error(`${url.host} answered ${res.status}`);
   const bytes = await readCapped(res.body, max, res.headers.get("content-length"));
@@ -420,18 +386,12 @@ async function getPublicWith(env: Env, raw: string, max: number, timeoutMs: numb
 
 // --- Following the feeds (docs/backend.md, "Versions")
 
-/** How often an app's store reads its feeds while it has LiveWorkers (tests: APPOS_TEST_FEED_POLL_MS). */
+/** How often an app's store reads its feeds while it has LiveWorkers. */
 const FEED_POLL_MS = 60_000;
 /** A LiveWorker reads its feeds on a request at most this often (in memory; the store's poll is the rest). */
 const FEED_MEMO_MS = 60_000;
 /** Polls a LiveWorker whose check failed is asked again on, for one feed build. */
 const FEED_RETRIES = 30;
-
-function feedPollMs(env: Env): number {
-  const test = env.APPOS_TEST_FEED_POLL_MS;
-  if (test && env.APPOS_ENV === "production") throw new Error("APPOS_TEST_FEED_POLL_MS is set in production");
-  return test ? Number(test) : FEED_POLL_MS;
-}
 
 /**
  * The feeds a build trusts: its own appos.update and its DID document's
@@ -624,7 +584,7 @@ export class AppStore extends DurableObject<Env> {
     const next = [...new Set([...feeds, ...known])].slice(0, 8);
     if (next.length !== known.length || next.some((f, i) => f !== known[i])) kv.put("feeds", next);
     if (next.length === 0 || kv.get<number>("feed-next") !== undefined) return;
-    kv.put("feed-next", Date.now() + feedPollMs(this.env));
+    kv.put("feed-next", Date.now() + FEED_POLL_MS);
     await this.#arm();
   }
 
@@ -650,7 +610,7 @@ export class AppStore extends DurableObject<Env> {
       kv.delete("feed-next");
       return;
     }
-    kv.put("feed-next", now + feedPollMs(this.env));
+    kv.put("feed-next", now + FEED_POLL_MS);
     let newest: UpdateEntry | undefined;
     try {
       for (const feed of feeds) {
@@ -1269,12 +1229,11 @@ export class Workspace extends DurableObject<Env> {
 
   /**
    * The person ends an agent: its tokens are refused from the next request on, and its files' linked grants end.
-   * `unreachable`, tests only: as when its files' runners don't answer, their linked grants stay there.
    */
-  async revoke(id: string, unreachable = false): Promise<boolean> {
+  async revoke(id: string): Promise<boolean> {
     const g = this.#grants().revoke(id);
     if (!g) return false;
-    await this.#ended(g, unreachable && this.env.APPOS_ENV === "test");
+    await this.#ended(g);
     return true;
   }
 
@@ -1308,10 +1267,10 @@ export class Workspace extends DurableObject<Env> {
   }
 
   /** An agent's grant ended: so do the grants linked on its files (best effort; each is usable only through it). */
-  async #ended(g: AgentGrant, unreachable = false) {
+  async #ended(g: AgentGrant) {
     log("agent-revoked", { workspace: true, via: g.via });
     const files = this.#files().drop(g.id);
-    if (!unreachable) for (const f of files) await unlinkFile(this.ctx.exports, f, g.id);
+    for (const f of files) await unlinkFile(this.ctx.exports, f, g.id);
   }
 }
 
@@ -1367,12 +1326,7 @@ export class Gateway extends WorkerEntrypoint<Env> {
     const url = new URL(request.url);
     if (ai && isApposGatewayCall(request)) {
       if (!user) return gatewayError(424, "failed_dependency", "appOS's AI gateway serves signed-in users' calls only.");
-      const test = this.env.APPOS_TEST_AI;
-      if (test && this.env.APPOS_ENV === "production") throw new Error("APPOS_TEST_AI is set in production");
-      const res = await gatewayResponse(request, {
-        ...aiBudget(this.ctx.exports, user, app),
-        fetch: test ? (input, init) => fetch(`${test}${new URL(input instanceof Request ? input.url : String(input)).pathname}`, init) : undefined,
-      });
+      const res = await gatewayResponse(request, aiBudget(this.ctx.exports, user, app));
       log("ai", { app, status: res.status, model: request.headers.get("ai-language-model-id") });
       return res;
     }
@@ -1531,13 +1485,6 @@ export class AppRunner extends DurableObject<Env> {
   #callerTickets = new Map<string, { user: string; exp: number }>();
   /** Calls into the facet now running (#withFacet). */
   #busy = 0;
-  /**
-   * Tests only: the longest call into the facet since this object started, in wall time until its answer (or result).
-   * wrangler dev neither measures nor enforces a LiveWorker's CPU (limits.cpuMs; its tails get cpuTime 0), and a
-   * Worker's clock stands still while code runs, so this is what a spec can check against LIMITS.cpuMs: an upper
-   * bound on the CPU for a call that waits on nothing (a push, a parse), in _info's `test`.
-   */
-  #longestCallMs = 0;
   /** The running build's onUpgrade while it runs: every call into the facet waits for it (#upgraded). */
   #upgrading?: Promise<void>;
   /** The rows the running facet had written at the last call that may write; a change AppStore hasn't heard yet, and when it last did (#noteChange). */
@@ -1548,9 +1495,7 @@ export class AppRunner extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    const restartAt = env.APPOS_TEST_FACET_RESTART_AT;
-    if (restartAt && env.APPOS_ENV === "production") throw new Error("APPOS_TEST_FACET_RESTART_AT is set in production");
-    this.#budget = new FacetBudget(restartAt ? Number(restartAt) : undefined);
+    this.#budget = new FacetBudget();
     this.#schedules = new Schedules({
       exec: (query, ...params) => ctx.storage.sql.exec(query, ...params).toArray() as Record<string, unknown>[],
       setAlarm: (at) => (at === null ? ctx.storage.deleteAlarm() : ctx.storage.setAlarm(at)),
@@ -1931,8 +1876,6 @@ export class AppRunner extends DurableObject<Env> {
         by: pending.by,
         denied: pending.denied === true,
       },
-      // Tests only: what a spec checks a call's CPU against (#longestCallMs).
-      ...(this.env.APPOS_ENV === "test" && { test: { longestCallMs: this.#longestCallMs, cpuMs: LIMITS.cpuMs } }),
     };
   }
 
@@ -2294,10 +2237,8 @@ export class AppRunner extends DurableObject<Env> {
       const facet = await this.#facet();
       const which = this.#budget.facet;
       this.#busy++;
-      let started: number | undefined;
       try {
         await this.#upgraded(facet);
-        started = Date.now();
         return await fn(facet);
       } catch (e) {
         // A facet the runtime started again under this supervisor refuses the call before any app code runs
@@ -2311,7 +2252,6 @@ export class AppRunner extends DurableObject<Env> {
         throw e;
       } finally {
         this.#busy--;
-        if (started !== undefined && this.env.APPOS_ENV === "test") this.#longestCallMs = Math.max(this.#longestCallMs, Date.now() - started);
       }
     }
   }
@@ -2581,14 +2521,7 @@ export class AppRunner extends DurableObject<Env> {
       );
       return json({ links: out });
     }
-    const body = (await request.json().catch(() => null)) as { role?: unknown; rotate?: unknown; id?: unknown; expiresIn?: unknown; seedLegacy?: unknown } | null;
-    // Tests only: a role key as appOS kept them before links (kv invite:<role>), to show it still opens the file.
-    if (request.method === "POST" && this.env.APPOS_ENV === "test" && isGrantRole(body?.seedLegacy)) {
-      const key = toB64(crypto.getRandomValues(new Uint8Array(24)));
-      this.#kv.put(`invite:${body.seedLegacy}`, key);
-      this.#kv.delete(`invite-link:${body.seedLegacy}`);
-      return json({ key });
-    }
+    const body = (await request.json().catch(() => null)) as { role?: unknown; rotate?: unknown; id?: unknown; expiresIn?: unknown} | null;
     if (request.method === "DELETE") {
       const id = typeof body?.id === "string" ? body.id : "";
       if (!links[id]) return fail("no-link", "No such link.", 404);
@@ -2764,11 +2697,9 @@ export class AppRunner extends DurableObject<Env> {
     return this.#blobStore;
   }
 
-  /** The room every LiveWorker's blobs have before its owner gives more: 1 GB (tests: APPOS_TEST_BLOB_BYTES). */
+  /** The room every LiveWorker's blobs have before its owner gives more: 1 GB. */
   #blobBase(): number {
-    const test = this.env.APPOS_TEST_BLOB_BYTES;
-    if (test && this.env.APPOS_ENV === "production") throw new Error("APPOS_TEST_BLOB_BYTES is set in production");
-    return test ? Number(test) : BLOB_LIMITS.totalBytes;
+    return BLOB_LIMITS.totalBytes;
   }
 
   // --- More room for files (docs/backend.md, "More room for files")
@@ -3028,12 +2959,8 @@ export class AppRunner extends DurableObject<Env> {
     return r;
   }
 
-  /** The Mint app (env MINT_APP; in tests, any app): the one whose LiveWorkers get the cloud's "mint" host call. */
+  /** The Mint app (env MINT_APP): the one whose LiveWorkers get the cloud's "mint" host call. */
   #isMint(app: string): boolean {
-    if (this.env.APPOS_TEST_MINT_ANY_APP) {
-      if (this.env.APPOS_ENV === "production") throw new Error("APPOS_TEST_MINT_ANY_APP is set in production");
-      return true;
-    }
     return !!this.env.MINT_APP && app === this.env.MINT_APP;
   }
 
@@ -3236,14 +3163,7 @@ export class AppRunner extends DurableObject<Env> {
     if (request.method !== "POST") return fail("method", "POST.", 405);
     if (!isOwner) return fail("forbidden", "Only the file's owner opens it to the web.", 403);
     if (call.via || call.agent) return fail("forbidden", "Only appOS's own prompt opens a file to the web.", 403);
-    const body = (await request.json().catch(() => null)) as { open?: unknown; seedOldHook?: unknown } | null;
-    // Tests only: a webhook URL as appOS made them before URLs needed the grant (a key, no grant), to show it still works.
-    if (this.env.APPOS_ENV === "test" && body?.seedOldHook === true) {
-      const key = toB64(crypto.getRandomValues(new Uint8Array(24)));
-      this.#kv.delete("open-web");
-      this.#kv.put("hook", key);
-      return json({ key });
-    }
+    const body = (await request.json().catch(() => null)) as { open?: unknown } | null;
     if (typeof body?.open !== "boolean") return fail("bad-request", "Send { open: true } or { open: false }.", 400);
     if (body.open) {
       if (!this.#running()?.openWeb) return fail("not-declared", "This app's build doesn't declare appos.openWeb.", 409);
@@ -3410,7 +3330,7 @@ export class AppRunner extends DurableObject<Env> {
    */
   async #withoutDeadLinks(shown: AgentView[]): Promise<AgentView[]> {
     const meta = this.#meta();
-    const settled = Date.now() - linkSettleMs(this.env);
+    const settled = Date.now() - LINK_SETTLE_MS;
     const linked = shown.flatMap((v) => {
       const g = v.workspace ? this.#agents().get(v.id) : undefined;
       return g?.workspace !== undefined && g.at <= settled ? [g] : [];
@@ -3737,10 +3657,6 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       return json({ actors: liveWorkers.map(({ owner: _, ...a }) => a) });
     }
     if (target.kind === "trash") {
-      // Tests only: the 30-day purge, at a time the test names.
-      if (request.method === "POST" && this.env.APPOS_ENV === "test") {
-        return json({ purged: await this.ctx.exports.AppStore.getByName(claims.aud).purge(Number(url.searchParams.get("now") ?? Date.now())) });
-      }
       if (request.method !== "GET") return fail("method", "GET.", 405);
       return json({ actors: await this.ctx.exports.AppStore.getByName(claims.aud).trashOf(claims.sub) });
     }
@@ -4417,9 +4333,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
     const str = (k: string) => (typeof body?.[k] === "string" ? (body[k] as string) : "");
     if (path === "/workspace/agents" && request.method === "DELETE") {
-      // Tests only (`unreachable`): as when its files' runners don't answer (AppRunner #withoutDeadLinks).
-      const unreachable = this.env.APPOS_ENV === "test" && body?.unreachable === true;
-      return (await ws.revoke(str("id"), unreachable)) ? json({ revoked: str("id") }) : fail("no-agent", "No such agent in your workspace.", 404);
+      return (await ws.revoke(str("id"))) ? json({ revoked: str("id") }) : fail("no-agent", "No such agent in your workspace.", 404);
     }
     if (path !== "/workspace/files" || (request.method !== "POST" && request.method !== "DELETE")) return fail("not-found", "Not found", 404);
     const agent: { id: string; client: string; name: string; kind: ClientKind; resource: string } | undefined = await ws.agent(str("agent"));
@@ -4430,9 +4344,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (request.method === "DELETE") {
       const gone: Attachment | undefined = await ws.detach(agent.id, app, str("id"));
       if (!gone) return fail("not-attached", "That file isn't attached to this agent.", 404);
-      // Tests only: as when the file's runner doesn't answer, its linked grant stays there (AppRunner #withoutDeadLinks).
-      const unreachable = this.env.APPOS_ENV === "test" && body?.unreachable === true;
-      if (!unreachable) await unlinkFile(exports, gone, agent.id);
+      await unlinkFile(exports, gone, agent.id);
       return json({ detached: gone });
     }
     const runner = exports.AppRunner.getByName(instanceName(app, { kind: "actor", className: ref.name, name: ref.key, path: "/" }));
@@ -4608,7 +4520,6 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         return { sub: p.sub, ...(p.name ? { name: p.name } : {}), ...(handle ? { handle } : {}) };
       },
       log,
-      test: this.env.APPOS_ENV === "test",
     });
     if (oauth) return oauth;
     // Live files have no owner: the link's key is the credential, so no sign-in.
@@ -4813,14 +4724,9 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
     if (path === "/ai/call" && request.method === "POST") {
       const { app, model, options } = await body();
       if (typeof app !== "string" || !parseDid(app)) return fail("bad-did", "Name the app by its DID.", 400);
-      const test = env.APPOS_TEST_AI;
-      if (test && env.APPOS_ENV === "production") throw new Error("APPOS_TEST_AI is set in production");
       const res = await modelCall(
         { modelId: typeof model === "string" ? `anthropic/${model}` : null, streaming: true, options, signal: request.signal },
-        {
-          ...aiBudget(exports, user, app),
-          fetch: test ? (input, init) => fetch(`${test}${new URL(input instanceof Request ? input.url : String(input)).pathname}`, init) : undefined,
-        },
+        aiBudget(exports, user, app),
       );
       log("ai", { app, status: res.status, model, via: "shell" });
       return res;

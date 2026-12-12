@@ -204,15 +204,13 @@ export function updateLocation(url: string): string {
   } catch {
     return url;
   }
-  // Test hook (cloud e2e): the test dashboard stands in for app-os.
-  const movedTo = u.origin in MOVED_ORIGINS ? ((globalThis as { __apposMovedTo?: string }).__apposMovedTo ?? MOVED_ORIGINS[u.origin]) : undefined;
+  const movedTo = MOVED_ORIGINS[u.origin];
   if (movedTo !== location.origin || !isStorePath(u.pathname)) return url;
   // Swapped as text: resolving "//apps/…" against the origin would read it as another host.
   return `${location.origin}${u.pathname}${u.search}`;
 }
 
-/** Exported for tests. */
-export async function proxyFetch(app: Pick<InstalledApp, "key">, type: "manifest" | "bundle", raw: string): Promise<Response> {
+async function proxyFetch(app: Pick<InstalledApp, "key">, type: "manifest" | "bundle", raw: string): Promise<Response> {
   // A feed on this dashboard's own origin needs no CORS proxy, and goes with
   // the sign-in: App Store apps' feeds are for signed-in members only
   // (dashboard/store.ts). Everything else goes through the app's sandbox.
@@ -571,10 +569,7 @@ export async function updateNow(id: string): Promise<CheckResult> {
 
 /** Checks every app that takes updates and is due, now and periodically. */
 export function startUpdateChecks(): () => void {
-  // Test hooks (e2e): turn the scan off, or make the interval short.
-  const hooks = globalThis as { __apposUpdateScan?: boolean; __apposUpdateIntervalMs?: number };
-  if (hooks.__apposUpdateScan === false) return () => {};
-  const interval = hooks.__apposUpdateIntervalMs ?? CHECK_INTERVAL_MS;
+  const interval = CHECK_INTERVAL_MS;
   let stopped = false;
   const scan = async () => {
     const apps = await listApps().catch(() => [] as AppSummary[]);

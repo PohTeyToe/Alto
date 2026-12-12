@@ -44,8 +44,6 @@ interface Env {
   AUI_ISSUER?: string;
   /** The origin client's key (a secret the worker-key job writes). */
   AUI_ORIGIN_CLIENT_KEY?: string;
-  /** Tests: the local sandbox's app origins for the CSP (http://*.localhost:10072). */
-  APPOS_APPS_SRC?: string;
   /** More emails that see the App Store once verified, comma separated (a secret; dashboard/store.ts). */
   STORE_EXTRA_MEMBERS?: string;
   /** Set: only App Store members load the shell or use the signed-in cloud routes (dashboard/members-only.ts). */
@@ -76,7 +74,7 @@ function signInReady(env: Env) {
   return env.AUI_ENV !== "production" || Boolean(env.AUI_ORIGIN_CLIENT_KEY);
 }
 
-/** App origins (production; the test env names its local sandbox in APPOS_APPS_SRC). */
+/** App origins. */
 const APPS_SRC = "https://*.apps.auiusercontent.com";
 
 let auth: ReturnType<typeof createAuth> | undefined;
@@ -559,9 +557,7 @@ async function files(request: Request, env: Env): Promise<Response> {
     const v = request.headers.get(name);
     if (v) headers.set(name, v);
   }
-  // Local test runs name a client IP per test, so the creation limits can be tested.
-  const testIp = env.AUI_ENV === "test" ? request.headers.get("x-test-client-ip") : null;
-  headers.set("x-appos-client-ip", testIp ?? request.headers.get("cf-connecting-ip") ?? "unknown");
+  headers.set("x-appos-client-ip", request.headers.get("cf-connecting-ip") ?? "unknown");
   return env.CLOUD.fetch(new Request(url, { method: request.method, headers, body: write ? request.body : undefined }));
 }
 
@@ -608,8 +604,7 @@ async function oauth(request: Request, env: Env): Promise<Response> {
     const v = request.headers.get(name);
     if (v) headers.set(name, v);
   }
-  const testIp = env.AUI_ENV === "test" ? request.headers.get("x-test-client-ip") : null;
-  const ip = testIp ?? request.headers.get("cf-connecting-ip") ?? "unknown";
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
   headers.set("x-appos-client-ip", ip);
   // The cloud serves registration, tokens and revocation only with this (cloud/oauth-routes.ts OAUTH_FRONT).
   headers.set(OAUTH_FRONT, "1");
@@ -749,7 +744,7 @@ export default {
       // the same on an agent's answers; the shell's page CSP would let scripts from 'self' run).
       h.set("Content-Security-Policy", "sandbox; default-src 'none'");
     } else if ((h.get("Content-Type") ?? "").startsWith("text/html")) {
-      h.set("Content-Security-Policy", csp(env.APPOS_APPS_SRC ?? APPS_SRC, issuerOf(env)));
+      h.set("Content-Security-Policy", csp(APPS_SRC, issuerOf(env)));
       h.set("Cache-Control", "no-cache");
     } else if (pathname === "/sw.js" || pathname === "/manifest.webmanifest") {
       // The PWA's service worker and manifest: always checked for updates.

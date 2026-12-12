@@ -559,11 +559,6 @@ function migrated(): Promise<void> {
   return migration;
 }
 
-/** Test hook: run the pre-signing migration again on the next read. */
-export function resetMigration() {
-  migration = undefined;
-}
-
 const APPS_CHANGED = "appos:apps-changed";
 
 export function notifyAppsChanged() {

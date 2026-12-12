@@ -11,23 +11,6 @@ interface Env {
   /** Apps from a URL: per client IP + app host, and per app host (wrangler.jsonc). */
   REMOTE_CLIENT_LIMIT?: RateLimiter;
   REMOTE_HOST_LIMIT?: RateLimiter;
-  /**
-   * Tests only (wrangler.jsonc's test env): "<public origin>=<test origin>". A DID document on the public origin is
-   * read from the test origin instead, as the cloud's test env reads it from its mock (APPOS_TEST_FETCH): the local
-   * dashboard serves the same /apps/ and /mint/ files production does, so the suites open those did:web apps for real.
-   */
-  APPOS_TEST_DID_ORIGIN?: string;
-}
-
-/** fetch, with DID documents on the test env's public origin read from its stand-in (APPOS_TEST_DID_ORIGIN). */
-function testDidFetcher(spec: string | undefined): typeof fetch | undefined {
-  const [from, to] = (spec ?? "").split("=");
-  if (!from || !to) return undefined;
-  return ((input: RequestInfo | URL, init?: RequestInit) => {
-    const url = new URL(typeof input === "string" || input instanceof URL ? input.toString() : input.url);
-    if (url.origin !== from || !url.pathname.endsWith("/did.json")) return fetch(input, init);
-    return fetch(`${to}${url.pathname}`, init);
-  }) as typeof fetch;
 }
 
 /**
@@ -70,7 +53,7 @@ export default {
         { status: 404, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } },
       );
     }
-    const api = handleApi(request, testDidFetcher(env.APPOS_TEST_DID_ORIGIN), {
+    const api = handleApi(request, undefined, {
       remoteLimiters: { perClient: env.REMOTE_CLIENT_LIMIT, perHost: env.REMOTE_HOST_LIMIT },
     });
     if (api) return api;

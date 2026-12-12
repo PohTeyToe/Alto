@@ -233,7 +233,7 @@ export interface OAuthApp {
   fetch?: typeof fetch;
 }
 
-/** What the provider's Worker secrets and test switches are read from. */
+/** What the provider's Worker secrets are read from. */
 export type ProviderEnv = Record<string, unknown>;
 
 /**

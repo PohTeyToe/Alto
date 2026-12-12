@@ -15,8 +15,8 @@ export const GITHUB_WEB = "https://github.com";
 /** Where its token may go, and nowhere else. */
 const HOSTS = [new URL(GITHUB_API).hostname];
 
-/** Where GitHub is: the real one, or a test's mock (APPOS_TEST_GITHUB, never in production). */
-export const githubBases = (test?: string): Bases => (test ? { api: `${test}/api`, web: `${test}/web` } : { api: GITHUB_API, web: GITHUB_WEB });
+/** Where GitHub is. */
+const BASES: Bases = { api: GITHUB_API, web: GITHUB_WEB };
 
 /** An app's call as it sends it. */
 export interface GithubRequest {
@@ -202,11 +202,9 @@ export async function whoIs(app: Pick<OAuthApp, "bases" | "fetch">, access: stri
 }
 
 /** The GitHub App this cloud signs in to (its client id and secret are Worker secrets), or undefined while it has none. */
-export function githubApp(env: { GITHUB_CLIENT_ID?: unknown; GITHUB_CLIENT_SECRET?: unknown; APPOS_TEST_GITHUB?: unknown; APPOS_ENV?: unknown }, f?: typeof fetch): OAuthApp | undefined {
-  if (env.APPOS_TEST_GITHUB && env.APPOS_ENV === "production") throw new Error("APPOS_TEST_GITHUB is set in production");
+export function githubApp(env: { GITHUB_CLIENT_ID?: unknown; GITHUB_CLIENT_SECRET?: unknown }, f?: typeof fetch): OAuthApp | undefined {
   if (typeof env.GITHUB_CLIENT_ID !== "string" || !env.GITHUB_CLIENT_ID || typeof env.GITHUB_CLIENT_SECRET !== "string" || !env.GITHUB_CLIENT_SECRET) return undefined;
-  const test = typeof env.APPOS_TEST_GITHUB === "string" && env.APPOS_TEST_GITHUB ? env.APPOS_TEST_GITHUB : undefined;
-  return { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET, bases: githubBases(test), ...(f ? { fetch: f } : {}) };
+  return { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET, bases: BASES, ...(f ? { fetch: f } : {}) };
 }
 
 /** GitHub's row of the provider table (cloud/providers.ts). */

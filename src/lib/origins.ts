@@ -112,11 +112,6 @@ async function markKept() {
   tx.objectStore(META).put(true, KEPT_KEY);
 }
 
-/** Test hook: read the salt again. */
-export function resetSalt() {
-  salt = undefined;
-}
-
 /** Gives the keep origin `value` unless it holds one already; resolves to the one it holds. */
 async function keepSalt(value: string): Promise<string | undefined> {
   const answer = await bootFrame(KEEP_LABEL, undefined, (post) => post({ type: "appos:keep-salt", salt: value }), ["appos:salt"]);

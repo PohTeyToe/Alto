@@ -47,24 +47,6 @@
         { "binding": "CLOUD", "service": "appos-cloud", "entrypoint": "ShellEntry" },
         { "binding": "CLOUD_APP", "service": "appos-cloud", "entrypoint": "AppEntry" }
       ]
-    },
-    // A local stack against a mock accounts issuer.
-    "test": {
-      "name": "appos-test",
-      "workers_dev": false,
-      // Built with the local test sandbox origin (VITE_APPOS_SANDBOX_PORT=10072).
-      "assets": {
-        "directory": "./dist-cloud-e2e",
-        "binding": "ASSETS",
-        "run_worker_first": true,
-        "not_found_handling": "single-page-application"
-      },
-      "vars": { "AUI_ENV": "test", "AUI_ISSUER": "http://localhost:10125", "APPOS_APPS_SRC": "http://*.localhost:10072" },
-      "ratelimits": [{ "name": "REGISTER_LIMIT", "namespace_id": "4170211", "simple": { "limit": 20, "period": 60 } }],
-      "services": [
-        { "binding": "CLOUD", "service": "appos-cloud-test", "entrypoint": "ShellEntry" },
-        { "binding": "CLOUD_APP", "service": "appos-cloud-test", "entrypoint": "AppEntry" }
-      ]
     }
   }
 }
