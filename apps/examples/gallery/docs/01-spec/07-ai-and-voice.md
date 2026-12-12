@@ -81,8 +81,9 @@ for await (const text of result.textStream) show(text);
 ## Spend limits
 
 - Each app has a daily limit, per UTC day, on every path: the app's page, and its server in the cloud (a Next.js route handler).
-- Spend is measured, not estimated: each call's token usage (input, cache reads and writes, output) times the model's list price. appOS keeps one price table. A model it doesn't know costs as much as the dearest one.
-- A call starts only while the app is under its limit, so the last call can go over by what one call costs.
+- A finished call costs its token usage (input, cache reads and writes, output) at the model's list price. appOS keeps one price table. A model it doesn't know costs as much as the dearest one.
+- A call that ends before it finishes, because the app stopped it, the client went away or the provider cut it off, still counts: its prompt and what it streamed, estimated from their length. A call the provider refuses before answering costs nothing.
+- A call starts only while the app's spend today, plus what its running calls may cost (their prompt and output limit), is under its limit. Calls started together can't all go over: the last one can go over by what one call costs.
 - Signed in, the account meters both paths together. Signed out, appOS meters the app's calls on that device.
 - There are no call caps: every call runs on the user's own key, so the spend limit is the only daily limit. In the cloud, a call returns at most 4,096 output tokens.
 - An app embedded on another site (@assistant-ui/appos-host) gets the same limit, set by the host page (`spendLimit`, $5/day unless it says otherwise, `null` for none). The embed meters it per visitor in that browser. The visitor's appOS account isn't used: an embed has no appOS sign-in.
