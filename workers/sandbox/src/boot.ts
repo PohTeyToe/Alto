@@ -374,7 +374,9 @@ async function verifyWholeSigned(
   const head = await wholeHead(bytes);
   const expectedLabel = await labelFor(head.signed.webBundleId);
   const source = new KeptSource(undefined, [{ start: 0, bytes }]);
-  const bundle = new RangeBundle(source, head, cacheStorageBytes(bundleKey(head)));
+  // The manifest is already in memory. Open the cache only when installing, after any approved key change has
+  // cleared the old origin. A Cache opened before that reset can no longer take writes.
+  const bundle = new RangeBundle(source, head);
   const manifest = bootManifestInfo(await rangeManifest(bundle));
   const verified = await verifyRangeHead(head, manifest, expectedLabel, { ...options, fetcher: browserDidFetch });
   return { head, bundle, verified, swbn: head.signed.blockAttributes.has(FILES_ATTRIBUTE) ? undefined : bytes };
@@ -503,6 +505,7 @@ async function loadRange(
       // Whole: this page's own connection goes first, or the store couldn't be deleted.
       db.close();
       await eraseAppData();
+      await bundle.storePrefetched(cacheStorageBytes(bundle.key));
       // The records the service worker serves by went with it: navigate() writes them again. So did the builds it ran.
       known = {};
       ran = undefined;
@@ -723,7 +726,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
       const release = { version: verified.version, ...(verified.build !== undefined ? { build: verified.build } : {}) };
       checkRan(ran, release, verified.bundleHash);
       if (data.apply === true) {
-        await bundle.storeAll(bytes);
+        await bundle.storeAll(bytes, cacheStorageBytes(bundle.key));
         await writeRange(
           db,
           {
@@ -793,12 +796,13 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
     return;
   }
   busy = true;
+  let db: IDBDatabase | undefined;
   try {
     say("Checking signature…");
     const bytes = new Uint8Array(data.bundle);
     const takeover = data.takeover === true;
     const [hash, opened] = await Promise.all([sha256Hex(bytes), openStore()]);
-    let db = opened;
+    db = opened;
     const [stored, savedParent, savedBound, ranBefore] = await Promise.all([readRange(db), readParent(db), readBound(db), ranHere(db)]);
     let ran = ranBefore;
     let known: { parent?: string; bound?: string } = { parent: savedParent, bound: savedBound };
@@ -823,7 +827,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
     const release = { version: res.verified.version, ...(res.verified.build !== undefined ? { build: res.verified.build } : {}) };
     checkRan(ran, release, res.verified.bundleHash);
     say("Installing…");
-    await res.bundle.storeAll(bytes);
+    await res.bundle.storeAll(bytes, cacheStorageBytes(res.bundle.key));
     await writeRange(
       db,
       {
@@ -850,6 +854,8 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
     };
     await navigate(event.origin, loaded, path, ack, known);
   } catch (error) {
+    // A keys-changed reply can be retried in this very frame. Its first connection must not block the reset.
+    db?.close();
     fail(event.origin, error);
   }
 }

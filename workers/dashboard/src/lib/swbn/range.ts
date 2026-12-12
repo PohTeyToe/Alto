@@ -725,12 +725,16 @@ export class RangeBundle {
     });
   }
 
+  /** Restore checked startup files when an approved key change cleared the cache they came from. */
+  async storePrefetched(cache: ByteCache): Promise<void> {
+    await Promise.all(Array.from(this.#memo, ([offset, bytes]) => cache.put(`${this.key}/f/${offset}`, bytes).catch(() => {})));
+  }
+
   /**
    * Checks and caches every file (and chunked file's table and chunks) from a complete .swbn buffer in memory.
    * Used when a signed bundle is installed whole (appos:load / appos:stage) so the service worker serves it from ByteCache.
    */
-  async storeAll(swbn: Uint8Array): Promise<void> {
-    if (!this.cache) return;
+  async storeAll(swbn: Uint8Array, cache: ByteCache): Promise<void> {
     const base = this.#base();
     const seen = new Set<number>();
     const entries = [...this.head.list.files.values()].filter((e) => {
@@ -746,7 +750,7 @@ export class RangeBundle {
           if (tableBytes.length !== t.length || !equal(await sha256(tableBytes), t.sha256)) {
             throw new BundleRangeError(`The chunk table of ${e.path} does not match the bundle's signed file list.`, "mismatch");
           }
-          await this.cache!.put(`${this.key}/t/${t.offset}`, tableBytes);
+          await cache.put(`${this.key}/t/${t.offset}`, tableBytes);
           const count = Math.ceil(e.length / CHUNK_SIZE);
           for (let i = 0; i < count; i++) {
             const start = e.offset + i * CHUNK_SIZE;
@@ -755,7 +759,7 @@ export class RangeBundle {
             if (chunk.length !== end - start || !equal(await sha256(chunk), tableBytes.subarray(i * 32, i * 32 + 32))) {
               throw new BundleRangeError(`${e.path} (chunk ${i}) does not match the bundle's signed file list.`, "mismatch");
             }
-            await this.cache!.put(`${this.key}/c/${e.offset}/${i}`, chunk);
+            await cache.put(`${this.key}/c/${e.offset}/${i}`, chunk);
           }
           return;
         }
@@ -764,7 +768,7 @@ export class RangeBundle {
           throw new BundleRangeError(`${e.path} does not match the bundle's signed file list.`, "mismatch");
         }
         this.#memo.set(e.offset, body);
-        await this.cache!.put(`${this.key}/f/${e.offset}`, body);
+        await cache.put(`${this.key}/f/${e.offset}`, body);
       }),
     );
   }
