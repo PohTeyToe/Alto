@@ -259,7 +259,8 @@ let remote: RemoteMeta | null | undefined;
 let remoteParent: string | undefined;
 /**
  * An app from a URL (workers/dashboard/src/lib/remote.ts), if this origin is one: its stored URL and the recorded parent must hash to this
- * origin's label (no salt: the sandbox's proxy checks it too). Read once per worker.
+ * origin's label (no salt: the sandbox's proxy checks it too). Read once per worker, and again on each navigation
+ * from its META snapshot.
  */
 async function remoteApp(database: IDBDatabase, snap?: OriginMeta): Promise<RemoteMeta | undefined> {
   if (remote === undefined || snap) {

@@ -86,9 +86,9 @@ function builtinApps(): Builtin[] {
  * kept as Recent files.
  */
 export const HOME_VIEW: "apps" | "files" = "apps";
-/** The view Home was left on: until a reload, Home comes back to it. */
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
 
+/** The view Home was left on: until a reload, Home comes back to it. */
 let lastView: "apps" | "files" = HOME_VIEW;
 
 /**
