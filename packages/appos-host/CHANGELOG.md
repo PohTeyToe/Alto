@@ -1,5 +1,15 @@
 # @assistant-ui/appos-host
 
+## 0.0.13
+
+### `clipboard` is asked when the app asks, not before it loads (AUI-856)
+
+An app that declares `"clipboard-read"` now asks for it in context (`appos.permissions.request("clipboard")`), and a
+`"prompt"` (the default) reaches the built-in dialog or `onPermissionRequest` then: nothing is asked before the app
+loads. Once granted, the app calls `appos.restart()` and the host loads its frame again, on the page it was on, with
+`allow="clipboard-read"`. `"granted"` in `permissions` still puts it in the frame from the first load. `appos.restart()`
+works for any embedded app.
+
 ## 0.0.12
 
 ### A bundle only the page may read opens from the sandbox's verified copy (AUI-865)

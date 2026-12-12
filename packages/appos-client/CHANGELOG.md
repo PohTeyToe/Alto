@@ -1,5 +1,14 @@
 # @assistant-ui/appos
 
+## 0.0.11
+
+### `appos.restart()`, and `"clipboard"` as a permission the app asks for (AUI-856)
+
+`Capability` gains `"clipboard"`: an app whose manifest declares `"clipboard-read"` (`appos.permissions`) asks when it
+needs to read, with `appos.permissions.request("clipboard")`. Its frame may read only from its next launch, so on
+`"granted"` it calls the new `appos.restart()`: appOS starts the app again in a fresh frame, on the page it was on. The
+promise never resolves; it rejects where nothing can restart the app, and outside appOS it reloads the page.
+
 ## 0.0.10
 
 ### `pack` keeps a build's own `node_modules` and TypeScript's standard library (AUI-856)
