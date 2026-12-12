@@ -1,5 +1,14 @@
 # @assistant-ui/appos
 
+## 0.0.15
+
+### A build only for appOS writes its own folder
+
+A `next build` with the adapter set through `NEXT_ADAPTER_PATH` (`appos pack`, a site building an app it embeds) now
+writes to `node_modules/.appos/next/` instead of the app's `.next/`, so it can run beside the app's own `next build`.
+It checks types with `node_modules/.appos/tsconfig.json`, which extends the app's tsconfig, so the app's tsconfig.json
+is left as it is. A build through `withAppOS` still writes `.next/appos/` next to the app's own build.
+
 ## 0.0.14
 
 ### `appos.delayShow()`: the app says when it's ready to show (AUI-876)
