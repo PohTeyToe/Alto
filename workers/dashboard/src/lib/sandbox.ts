@@ -1,5 +1,5 @@
 import { getApp, listApps, onAppsChanged, sandboxTrust, sha256Hex, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
-import { asTrust, checkIdentity, IdentityError, labelForId } from "./swbn/identity";
+import { asTrust } from "./swbn/identity";
 import { backendApp, serveBackend } from "./backend";
 import { appHash, isHosted, moveToCloudBuild, takeSeed } from "./hosted";
 import {
@@ -35,7 +35,7 @@ import { ConnectionError, connectionCall, connectionList, loadCloudProvider, pol
 import { connectionsOf } from "./swbn/manifest";
 import { serveAi } from "./capabilities/ai";
 import { serveVoice } from "./capabilities/voice";
-import { checkHostedHead, createSandboxFrame, directOpenUrl, hiddenBootFrame, SANDBOX_FLAGS, type BootErrorData, type BootLoadedData } from "./sandbox-frame";
+import { checkHostedHead, checkKeys, createSandboxFrame, directOpenUrl, hiddenBootFrame, laterRead, SANDBOX_FLAGS, type BootErrorData, type BootLoadedData } from "./sandbox-frame";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
 import { bootTarget, KEEP_LABEL, runsOn } from "./origins";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
@@ -348,28 +348,6 @@ export async function eraseAppData(app: Pick<InstalledApp, "id" | "key" | "runsO
   await updateApp(app.id, { sandbox: undefined });
 }
 
-/** How often the shell reads an app's DID again before a quick open, as the boot page does (workers/sandbox/src/boot.ts). */
-const KEYS_RECHECK_MS = 10 * 60 * 1000;
-
-/**
- * Whether the keys the shell keeps for the app (InstalledApp.trust) still sign for it: its DID read again when the
- * last read is older than KEYS_RECHECK_MS, and the record moved on. Offline, unreachable or never read: yes, as the
- * boot page decides. No only when the DID no longer lists them.
- */
-async function keysHold(app: InstalledApp): Promise<boolean> {
-  const trust = app.trust;
-  const identity = trust?.identity;
-  const age = identity ? Date.now() - identity.verifiedAt : 0;
-  if (!identity || identity.method === "key" || !navigator.onLine || (age >= 0 && age < KEYS_RECHECK_MS)) return true;
-  try {
-    const next = await checkIdentity(identity.id, identity.signers, await labelForId(identity.id), { previous: identity });
-    if (!next.offline) await updateApp(app.id, { trust: { ...trust, identity: next } });
-    return true;
-  } catch (error) {
-    return !(error instanceof IdentityError);
-  }
-}
-
 /** True when the origin belongs to this app alone, so what it holds is ours. */
 function isPrivateOrigin(origin: string, key: string) {
   return new URL(origin).hostname.split(".")[0] === key;
@@ -605,11 +583,11 @@ export function launch(
     const identity = data.identity as VerifiedSummary | undefined;
     if (identity) onIdentity?.(identity);
     if (persist && data.hash && data.primaryPath) {
-      const trust = asTrust(data.trust);
-      void updateApp(app.id, {
+      const answered = asTrust(data.trust);
+      const id = app.id;
+      const patch = {
         hash: data.hash,
         problem: undefined,
-        ...(trust ? { trust } : {}),
         // A bundle that follows its URL may have moved to a newer version there.
         ...(app.followsUrl && typeof data.version === "string"
           ? { version: data.version, build: typeof data.build === "number" ? data.build : undefined }
@@ -621,7 +599,11 @@ export function launch(
           identity,
           ...(typeof data.bundleHash === "string" ? { bundleHash: data.bundleHash } : {}),
         },
-      });
+      };
+      // A read of the DID the shell made alongside (checkKeys) stays, rather than the answer's older one.
+      void (answered ? getApp(id).then((kept) => laterRead(kept?.trust, answered)) : Promise.resolve(undefined)).then((trust) =>
+        updateApp(id, { ...patch, ...(trust ? { trust } : {}) }),
+      );
     }
   };
 
@@ -1019,17 +1001,6 @@ export function launch(
       // answers a page the bundle doesn't hold with its primary document, as the boot page's landing. No salt here: the
       // service worker serves the app the boot page bound this origin to, and the app never sees it.
       frame.openDirect(directOpenUrl(origin, known.bundleHash, startPath ?? known.primaryPath));
-      // No boot page here to read the app's DID again: the shell does, from its own record, and a DID that no longer
-      // lists the app's keys sends it the long way, where the sandbox refuses it and drops its copy.
-      void keysHold(app).then((hold) => {
-        if (hold || disposed) return;
-        if (revealed) {
-          revealed = false;
-          onHide();
-          timer = setTimeout(reveal, REVEAL_TIMEOUT_MS);
-        }
-        boot(true);
-      });
       if (app.followsUrl && app.bundleUrl && persist) {
         // Offline-first stale-while-revalidate: open immediately from cache, then check the URL's head in the background
         // so a newer build is picked up on the next open.
@@ -1040,6 +1011,26 @@ export function launch(
       }
     } else {
       boot();
+    }
+    // Opened at once, from what the sandbox keeps; the app's DID is read again alongside when the shell's last read is
+    // old (checkKeys, the rule appos-host's embeds follow too), and one that no longer lists the app's keys takes it
+    // down and boots it with `recheck`, where the sandbox refuses it and drops its copy.
+    if (!takeover) {
+      const id = app.id;
+      void checkKeys(app.trust).then(async (keys) => {
+        if (disposed) return;
+        if (!keys.revoked) {
+          const kept = keys.identity && (await getApp(id))?.trust;
+          if (kept && keys.identity) await updateApp(id, { trust: { ...kept, identity: keys.identity } });
+          return;
+        }
+        if (revealed) {
+          revealed = false;
+          onHide();
+          timer = setTimeout(reveal, REVEAL_TIMEOUT_MS);
+        }
+        boot(true);
+      });
     }
   };
   // Placed first, as every boot of an installed app is (origins.ts bootTarget): after the cut, an app on an old label

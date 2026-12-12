@@ -2,7 +2,7 @@
 // (workers/sandbox/src/boot.ts): erase it, check or apply an update, and keep its salt. The sandbox
 // lets every page do these to its own copy, and only to its own (workers/sandbox/src/frame-policy.ts): the copy on the origin
 // made for this page's origin, and its salt when it brings one.
-import { labelIn, labelInSalted } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
+import { asTrust, labelIn, labelInSalted, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import { SALT_RE, toBase64url, writeFragment } from "../../../workers/dashboard/src/lib/fragment.ts";
 import { hiddenBootFrame, SANDBOX_FLAGS } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
 
@@ -55,6 +55,60 @@ export async function copyOf(id: string, sandbox: string | undefined, salt: stri
   return { origin, boot: `${origin}/__appos/boot.html${salt ? writeFragment({ s: salt }) : ""}` };
 }
 
+/**
+ * Where this page keeps what the sandbox checks each of its copies of an app against: the identity it last verified
+ * there (the keys pinned, when its DID was last read) and the highest release that ran. The sandbox can't keep it: the
+ * app writes everything its own origin stores, so it could pin its own keys or bring an older build back. Each record
+ * is a string, kept as given, under its copy's origin (one per app, page and salt). Default: this page's localStorage.
+ * A record lost (storage cleared) makes the copy's next open check the app as a first install.
+ */
+export interface TrustStore {
+  get(copy: string): string | null | undefined | Promise<string | null | undefined>;
+  set(copy: string, record: string): void | Promise<void>;
+}
+
+const TRUST_KEY = "appos-host:trust:";
+
+/** localStorage, or memory for this page load when the browser refuses it. */
+export function browserTrustStore(): TrustStore {
+  const memory = new Map<string, string>();
+  return {
+    get(copy) {
+      try {
+        return localStorage.getItem(TRUST_KEY + copy) ?? memory.get(copy);
+      } catch {
+        return memory.get(copy);
+      }
+    },
+    set(copy, record) {
+      memory.set(copy, record);
+      try {
+        localStorage.setItem(TRUST_KEY + copy, record);
+      } catch {
+        // Storage blocked or full: this page load keeps it.
+      }
+    },
+  };
+}
+
+/** The copy's record, or none (`{}`: checked as a first install). A store that fails counts as none. */
+export async function readTrust(store: TrustStore, copy: string): Promise<Trust> {
+  try {
+    const raw = await store.get(copy);
+    return (raw ? asTrust(JSON.parse(raw)) : undefined) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/** Keeps the record the boot page answered with (appos:loaded, appos:staged), when it is one. */
+export async function keepTrust(store: TrustStore, copy: string, raw: unknown): Promise<Trust | undefined> {
+  const trust = asTrust(raw);
+  if (!trust) return undefined;
+  await Promise.resolve(store.set(copy, JSON.stringify(trust))).catch(() => {});
+  return trust;
+}
+
 const HIDDEN_TIMEOUT_MS = 20_000;
 
 /**
@@ -103,6 +157,8 @@ export async function keepSalt(fresh?: string, options: KeepSaltOptions = {}): P
 export interface StageOptions {
   sandbox?: string;
   salt?: string;
+  /** Where this page keeps its copies' records (EmbedOptions.trustStore): the same one its embeds use. */
+  trustStore?: TrustStore;
   /** Store it as the copy's app (it runs from the next open); without, only check it. */
   apply?: boolean;
 }
@@ -114,9 +170,16 @@ export interface StageOptions {
  * reason otherwise.
  */
 export async function stageBundle(id: string, bundle: ArrayBuffer, options: StageOptions = {}): Promise<{ version: string; build?: number; applied: boolean }> {
-  const { boot } = await copyOf(id, options.sandbox, checkSalt(options.salt));
+  const { origin, boot } = await copyOf(id, options.sandbox, checkSalt(options.salt));
+  const store = options.trustStore ?? browserTrustStore();
+  const trust = await readTrust(store, origin);
   const copy = bundle.slice(0);
-  const answer = await hiddenBoot(boot, (post) => post({ type: "appos:stage", bundle: copy, apply: options.apply === true }, [copy]), ["appos:staged"]).done;
+  const apply = options.apply === true;
+  // Newer than the highest release that ran in the copy, which is at least the one it holds.
+  const current = trust.highest;
+  const answer = await hiddenBoot(boot, (post) => post({ type: "appos:stage", bundle: copy, apply, trust, ...(current && { current }) }, [copy]), ["appos:staged"]).done;
+  // Only an update stored moves the record on: a build checked but not stored hasn't run.
+  if (apply && answer.applied === true) await keepTrust(store, origin, answer.trust);
   return {
     version: String(answer.version ?? ""),
     ...(typeof answer.build === "number" ? { build: answer.build } : {}),

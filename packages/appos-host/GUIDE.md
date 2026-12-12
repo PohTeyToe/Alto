@@ -136,6 +136,7 @@ change live; those reload the app):
 | `permissions` | `{ ai?, clipboard?: "granted" \| "denied" \| "prompt" }` |
 | `spendLimit` | the app's AI spend limit, US dollars per UTC day; default `5`, `null` for none; see [Spend limit](#spend-limit) |
 | `colorScheme` | `"light" \| "dark" \| "system"` (default); see [Light and dark](#light-and-dark) |
+| `trustStore` | where your page keeps what the sandbox checks its copy of a signed app against (`{ get(copy), set(copy, record) }`, may be async); default `localStorage`; see [Security model](#security-model) |
 | `sandbox` | origin template with `{key}`; default `https://{key}.apps.auiusercontent.com`, or in an appOS app's own page the sandbox it runs in |
 | `onPermissionRequest` | `({ capability, app }) => boolean \| Promise<boolean>`; replaces the built-in dialog |
 | `onVerified`, `onLoad`, `onError`, `onLog` | progress, the app's console |
@@ -294,6 +295,10 @@ A report carries what failed, never what people wrote. Without
   the origin's label, and that the build is no older than what that origin
   ran. The service worker checks again before serving a byte. A host can
   only run what the app's key or publisher signed, on that app's origin.
+- **Your page keeps the records.** What the boot page checks your copy against (the keys it pinned, when it last read
+  the app's DID, the highest release that ran) is kept by your page, in `localStorage` or your `trustStore`, keyed by
+  the copy's origin, and sent with every open and update: the app's own origin can't hold them, since the app writes
+  everything stored there. Lose them and the next open checks the app as a first install.
 - **Unsigned bundles.** The sandbox takes a `.wbn` only with a URL on the
   sending page's own origin (https, or http on localhost or 127.0.0.1) and
   only on the

@@ -116,8 +116,8 @@ let verifying: { bundleHash: string; result: Promise<Verified> } | undefined;
  * .swbn is read back and its signatures, SHA-512, appos.did and label
  * checked again (verify.ts, against labelFor); an unsigned one from a URL
  * (boot.ts, appos:load-url) must be from a URL this origin is for (labelFor)
- * and still match its SHA-512; and neither may be older than the highest release this
- * origin ran. On a companion origin only the bytes count: they must hash to
+ * and still match its SHA-512. Which build may open is the boot page's to say, by the parent's records (boot.ts
+ * `trust`). On a companion origin only the bytes count: they must hash to
  * the pin, or they are dropped and companion.ts gets the bundle from the app
  * again; a range-loaded app's pinned head is then what every file read from
  * its URL is checked against. Checked once per bundle and worker, so nothing

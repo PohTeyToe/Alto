@@ -13,7 +13,6 @@ import {
   openStore,
   parseBundle,
   readBound,
-  readHighest,
   readKeptSalt,
   readParent,
   readRange,
@@ -97,7 +96,7 @@ import { bundleUrl, cacheStorageBytes } from "./range";
 // parent sends it, it is all this page checks against: what this origin stores is the app's to write, so the app could
 // pin its own keys, put off the next read of its DID for ever, or refuse every newer build. appos:loaded and
 // appos:staged answer with `trust` to keep, and `bundleHash`, the build the service worker serves (sw.ts's quick
-// open). A parent that sends none gets this origin's own records, as before.
+// open). A parent that sends none gets nothing from this origin's records: every bundle is checked as on a first install.
 //
 // `bundle` is a Signed Web Bundle (.swbn). It is stored only after its
 // signatures and identity check out for this origin (verify.ts), and
@@ -314,14 +313,12 @@ async function owns(id: unknown): Promise<boolean> {
 }
 
 /**
- * What a stored bundle is checked against: the parent's Trust when it sent one, else what this origin kept. A
- * parent's Trust with no identity (one it never had, or lost) opens nothing stored: the bundle is read and checked as
- * on a first install.
+ * What a bundle is checked against: the parent's Trust, and nothing this origin stores, which is the app's to write. A
+ * parent that sends none, or one with no identity (it never had one, or lost it), opens nothing stored: the bundle is
+ * read and checked as on a first install.
  */
-async function records(db: IDBDatabase, trust: Trust | undefined, stored: RangeMeta | undefined): Promise<{ previous?: VerifiedIdentity; highest?: Release }> {
-  if (trust) return { previous: trust.identity, highest: trust.highest };
-  const highest = await readHighest(db);
-  return { previous: stored?.identity, highest: highest ? asRelease(highest) : undefined };
+function records(trust: Trust | undefined): { previous?: VerifiedIdentity; highest?: Release } {
+  return { previous: trust?.identity, highest: trust?.highest };
 }
 
 /**
@@ -409,7 +406,7 @@ async function loadRange(
   let db = await openStore();
   try {
     const [stored, savedParent, savedBound] = await Promise.all([readRange(db), readParent(db), readBound(db)]);
-    const { previous, highest } = await records(db, trust, stored);
+    const { previous, highest } = records(trust);
     let known: { parent?: string; bound?: string } = { parent: savedParent, bound: savedBound };
     // What this origin holds from the same URL, if `previous` (the parent's, when it sent its own) signs it.
     const kept = stored?.url === url && previous ? stored : undefined;
@@ -483,7 +480,6 @@ async function loadRange(
         ...(verified.build !== undefined ? { build: verified.build } : {}),
         identity: verified.identity,
       },
-      verified.highest,
     );
     const release = { version: verified.version, ...(verified.build !== undefined ? { build: verified.build } : {}) };
     const loaded = { hash, primaryPath, cached: false, identity: identitySummary(verified.identity), ...release, bundleHash: verified.bundleHash };
@@ -620,7 +616,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
       const db = await openStore();
       const [stored, savedParent, savedBound] = await Promise.all([readRange(db), readParent(db), readBound(db)]);
       const known = { parent: savedParent, bound: savedBound };
-      const { previous, highest } = await records(db, trust, stored);
+      const { previous, highest } = records(trust);
       // Checked again from storage: signatures, label, identity, and its release against the highest that ran. One the
       // parent's records don't open (its keys changed, an older release) is asked for whole, and checked as an install,
       // which says why, and which a takeover can answer.
@@ -665,15 +661,9 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
       say("Checking update…");
       const bytes = new Uint8Array(data.bundle);
       const [hash, db] = await Promise.all([sha256Hex(bytes), openStore()]);
-      const stored = await readRange(db);
-      const { previous, highest } = await records(db, trust, stored);
-      // The release it must be newer than: the parent's, when it keeps its own records; else the one stored here.
-      const current: Release | undefined =
-        stored && !trust
-          ? { version: stored.version, build: stored.build }
-          : data.current === undefined
-            ? undefined
-            : asRelease(data.current as Release | string);
+      const { previous, highest } = records(trust);
+      // The release it must be newer than: the parent's.
+      const current: Release | undefined = data.current === undefined ? undefined : asRelease(data.current as Release | string);
       const { head, bundle, verified, swbn } = await verifyWholeSigned(bytes, { previous, highest, newerThan: current });
       if (data.apply === true) {
         await bundle.storeAll(bytes);
@@ -689,7 +679,6 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
             ...(verified.build !== undefined ? { build: verified.build } : {}),
             identity: verified.identity,
           },
-          verified.highest,
           swbn,
         );
       }
@@ -754,7 +743,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
     let db = opened;
     const [stored, savedParent, savedBound] = await Promise.all([readRange(db), readParent(db), readBound(db)]);
     let known: { parent?: string; bound?: string } = { parent: savedParent, bound: savedBound };
-    const { previous, highest } = await records(db, trust, stored);
+    const { previous, highest } = records(trust);
     // Verified every time, even when the bytes match what is stored: the
     // DID's keys may have changed. A takeover only applies when the keys
     // really changed, so a parent can't use it to erase data for nothing.
@@ -785,7 +774,6 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
         ...(res.verified.build !== undefined ? { build: res.verified.build } : {}),
         identity: res.verified.identity,
       },
-      res.verified.highest,
       res.swbn,
     );
     db.close();

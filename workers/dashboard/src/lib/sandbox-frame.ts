@@ -7,6 +7,7 @@ import { watchColorScheme, type ColorSchemePreference } from "./color-scheme.ts"
 import { openExternal } from "./external-link.ts";
 import { forwardFramePinch } from "./frame-pinch.ts";
 import { HEAD_READ, hex, HttpRangeSource, readHead, sha256, verifyHead, type RangeHead } from "./swbn/range.ts";
+import { checkIdentity, IdentityError, labelForId, type Trust, type VerifiedIdentity } from "./swbn/identity.ts";
 
 /** The iframe's sandbox flags: shared by appOS app frames, hidden boot frames, and @assistant-ui/appos-host embeds. */
 export const SANDBOX_FLAGS = "allow-scripts allow-same-origin allow-forms allow-popups allow-downloads";
@@ -366,4 +367,42 @@ export async function checkHostedHead(
   } catch {
     return { status: "offline" };
   }
+}
+
+/** How long a read of an app's DID holds before an open reads it again (the service worker's RECHECK_MS too). */
+export const KEYS_RECHECK_MS = 10 * 60 * 1000;
+
+export type KeysCheck = { revoked: true; message: string } | { revoked: false; identity?: VerifiedIdentity };
+
+/**
+ * The one rule for a stored app whose DID may have dropped its keys, for every open, direct or by the boot page:
+ * offline-first, the app opens at once from what its sandbox keeps, and when the parent's record (Trust) last read the
+ * DID longer ago than KEYS_RECHECK_MS the parent reads it again alongside. Offline, unreachable, a did:key, never read,
+ * or read lately: it holds, and `identity` is the read to keep, if one was made. Reachable and no longer listing the
+ * keys the record pinned: revoked, and the parent takes the app down and boots it with `recheck: true`, where the boot
+ * page refuses it and drops its copy (workers/sandbox/src/boot.ts).
+ */
+export async function checkKeys(trust: Trust | undefined): Promise<KeysCheck> {
+  const identity = trust?.identity;
+  if (!identity || identity.method === "key" || (typeof navigator !== "undefined" && !navigator.onLine)) return { revoked: false };
+  // A check time not yet come counts as never (asTrust clamps it the same way).
+  const age = Date.now() - identity.verifiedAt;
+  if (age >= 0 && age < KEYS_RECHECK_MS) return { revoked: false };
+  try {
+    const next = await checkIdentity(identity.id, identity.signers, await labelForId(identity.id), { previous: identity });
+    return { revoked: false, ...(next.offline ? {} : { identity: next }) };
+  } catch (error) {
+    return error instanceof IdentityError ? { revoked: true, message: error.message } : { revoked: false };
+  }
+}
+
+/**
+ * The record to keep from the boot page's answer: `answered`, but with the parent's own later read of the same DID
+ * (checkKeys, alongside the open) when it pinned the same keys, so the answer doesn't put that read back.
+ */
+export function laterRead(kept: Trust | undefined, answered: Trust): Trust {
+  const k = kept?.identity;
+  const a = answered.identity;
+  const same = k && a && k.id === a.id && k.pinnedKeys.length === a.pinnedKeys.length && k.pinnedKeys.every((key, i) => key === a.pinnedKeys[i]);
+  return same && k.verifiedAt > a.verifiedAt ? { ...answered, identity: k } : answered;
 }

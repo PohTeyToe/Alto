@@ -25,6 +25,7 @@ export {
   type RemoteSrc,
   type Services,
   type StageOptions,
+  type TrustStore,
 } from "./embed.ts";
 export { aiGateway, type AiGatewayOptions, type AiRequest, type AiService, type AiStreamPart, type SpendStore } from "./ai.ts";
 export type { SpendLimit } from "../../../workers/dashboard/src/lib/ai-spend.ts";

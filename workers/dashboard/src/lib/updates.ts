@@ -45,7 +45,7 @@ import { isHosted, readHosted, saveHosted, servedFrom } from "./hosted";
 import { BundleRangeError } from "./swbn/range";
 import { asTrust } from "./swbn/identity";
 import type { VerifiedBundle } from "./swbn/verify";
-import { SANDBOX_FLAGS } from "./sandbox";
+import { hiddenBootFrame } from "./sandbox-frame";
 import { bootTarget } from "./origins";
 import { isSigned, parseSignedBundle } from "./swbn/integrity";
 import { DEFAULT_CHANNEL, readManifest } from "./swbn/manifest";
@@ -266,49 +266,20 @@ async function stage(app: InstalledApp, bundle: ArrayBuffer, apply: boolean): Pr
   const verified = await verifySigned(new Uint8Array(bundle));
   // The origin the app runs on now (placed first), with the salt it needs there (src/lib/origins.ts).
   const { origin, url } = await bootTarget(app);
-  return new Promise((resolve, reject) => {
-    const iframe = document.createElement("iframe");
-    iframe.referrerPolicy = "no-referrer";
-    iframe.setAttribute("sandbox", SANDBOX_FLAGS);
-    iframe.setAttribute("aria-hidden", "true");
-    iframe.tabIndex = -1;
-    iframe.className = "appos-update-frame";
-    iframe.style.display = "none";
-    let settled = false;
-    const finish = (error?: Error, value?: Staged) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      window.removeEventListener("message", onMessage);
-      iframe.remove();
-      if (error) reject(error);
-      else resolve(value!);
-    };
-    const timer = setTimeout(() => finish(new UpdateError("The app's sandbox did not answer.")), STAGE_TIMEOUT_MS);
-    const onMessage = (event: MessageEvent) => {
-      if (event.origin !== origin || event.source !== iframe.contentWindow) return;
-      const data = event.data as { type?: string; message?: string; code?: string } & Partial<Staged>;
-      if (data?.type === "appos:ready") {
-        const copy = bundle.slice(0);
-        iframe.contentWindow?.postMessage(
-          { type: "appos:stage", bundle: copy, apply, current: releaseOf(app), trust: sandboxTrust(app) },
-          origin,
-          [copy],
-        );
-      } else if (data?.type === "appos:staged") {
-        finish(undefined, { ...(data as Staged), verified, origin });
-      } else if (data?.type === "appos:error") {
-        const error = new UpdateError(data.message ?? "The sandbox refused the update.");
-        if (data.code === "keys-changed") {
-          error.message += " (Install the new version by hand to replace the app.)";
-        }
-        finish(error);
-      }
-    };
-    window.addEventListener("message", onMessage);
-    iframe.src = url;
-    document.body.append(iframe);
-  });
+  const copy = bundle.slice(0);
+  const answer = await hiddenBootFrame(
+    url,
+    (post) => post({ type: "appos:stage", bundle: copy, apply, current: releaseOf(app), trust: sandboxTrust(app) }, [copy]),
+    ["appos:staged"],
+    {
+      timeoutMs: STAGE_TIMEOUT_MS,
+      makeError: (code, message) =>
+        code === "no-sandbox"
+          ? new UpdateError("The app's sandbox did not answer.")
+          : new UpdateError(code === "keys-changed" ? `${message} (Install the new version by hand to replace the app.)` : message),
+    },
+  ).done;
+  return { ...(answer as unknown as Omit<Staged, "verified" | "origin">), verified, origin };
 }
 
 /** Downloads `entry` and runs the checks that need no sandbox. */

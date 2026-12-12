@@ -10,15 +10,6 @@ export interface StoredResponse {
   body: Uint8Array;
 }
 
-/**
- * The highest release this origin has run, kept across updates (see
- * workers/dashboard/src/lib/swbn/release.ts). Stores from before builds have only a version.
- */
-export interface Highest {
-  version?: string;
-  build?: number;
-}
-
 export interface ParsedBundle {
   primaryPath: string;
   records: StoredResponse[];
@@ -31,6 +22,7 @@ const META = "meta";
 const BUNDLES = "bundles";
 /** Legacy key from before signed bundles unified onto RANGE_KEY; still cleared on write/erase. */
 const META_KEY = "current";
+/** The highest release that ran, from when this origin kept its own: the parent keeps it now (boot.ts `trust`). Cleared on write. */
 const HIGHEST_KEY = "highest";
 /** An app from a URL: { base } (workers/dashboard/src/lib/remote.ts). Never alongside a bundle. */
 const REMOTE_KEY = "remote";
@@ -61,10 +53,10 @@ export async function readRange(db: IDBDatabase): Promise<RangeMeta | undefined>
 }
 
 /**
- * Makes this origin a range-loaded bundle: whatever it held goes; the highest release stays and rises. `swbn`: the
+ * Makes this origin a range-loaded bundle: whatever it held goes. `swbn`: the
  * whole bundle, kept (under meta.bundleHash) for one signed without a file list, whose list comes from it (wholeHead).
  */
-export async function writeRange(db: IDBDatabase, meta: RangeMeta, highest: Highest, swbn?: Uint8Array): Promise<void> {
+export async function writeRange(db: IDBDatabase, meta: RangeMeta, swbn?: Uint8Array): Promise<void> {
   const tx = db.transaction([RESPONSES, META, BUNDLES], "readwrite");
   tx.objectStore(RESPONSES).clear();
   tx.objectStore(BUNDLES).clear();
@@ -72,14 +64,8 @@ export async function writeRange(db: IDBDatabase, meta: RangeMeta, highest: High
   tx.objectStore(META).delete(META_KEY);
   tx.objectStore(META).delete(URL_BUNDLE_KEY);
   tx.objectStore(META).delete(REMOTE_KEY);
+  tx.objectStore(META).delete(HIGHEST_KEY);
   tx.objectStore(META).put(meta, RANGE_KEY);
-  tx.objectStore(META).put(
-    {
-      ...(highest.version !== undefined ? { version: highest.version } : {}),
-      ...(highest.build !== undefined ? { build: highest.build } : {}),
-    } satisfies Highest,
-    HIGHEST_KEY,
-  );
   return done(tx);
 }
 
@@ -247,10 +233,6 @@ export async function readSignedBundle(db: IDBDatabase, bundleHash: string): Pro
   return value instanceof Uint8Array ? value : undefined;
 }
 
-export async function readHighest(db: IDBDatabase): Promise<Highest | undefined> {
-  return req(db.transaction(META).objectStore(META).get(HIGHEST_KEY));
-}
-
 /**
  * The origin of the page that opened the app here (frame-policy.ts), recorded by the boot page as it opens it. On an
  * origin labelIn(the app's id, parent), a changed record only makes the app's files unservable (sw.ts); on a salted one
@@ -321,8 +303,8 @@ export async function writeIdentity(db: IDBDatabase, identity: VerifiedIdentity)
 
 /**
  * Makes the stored signed bundle `hash` match no open (appos:open), so the next one asks the parent for the bundle
- * again (appos:need-bundle): for one installed whole whose files went from Cache Storage. Its identity and the highest
- * release stay, so the bundle sent again is checked against them.
+ * again (appos:need-bundle): for one installed whole whose files went from Cache Storage. The bundle sent again is
+ * checked against the parent's records (boot.ts `trust`).
  */
 export async function forgetRangeHash(db: IDBDatabase, hash: string): Promise<void> {
   const tx = db.transaction(META, "readwrite");
@@ -334,8 +316,8 @@ export async function forgetRangeHash(db: IDBDatabase, hash: string): Promise<vo
 
 /**
  * Forgets the stored bundle, e.g. when its DID stops listing the key. The
- * highest version seen stays, so an older bundle can't come back. (Erasing
- * takes the whole origin instead: erase.ts.)
+ * parent's records (boot.ts `trust`) keep the highest release, so an older
+ * bundle can't come back. (Erasing takes the whole origin instead: erase.ts.)
  */
 export async function clearBundle(db: IDBDatabase): Promise<void> {
   const tx = db.transaction([RESPONSES, META, BUNDLES], "readwrite");

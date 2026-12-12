@@ -26,6 +26,7 @@
       "SpendLimit",
       "SpendStore",
       "StageOptions",
+      "TrustStore",
       "aiGateway",
       "embedApp",
       "keepSalt",

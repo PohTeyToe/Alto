@@ -1,5 +1,17 @@
 # @assistant-ui/appos-host
 
+## 0.0.19
+
+- Your page keeps what the sandbox checks its copy of a signed app against: the keys it pinned, when it last read the
+  app's DID, and the highest release that ran. They go with every open and `stageApp` update and come back with each
+  answer, kept in `localStorage` by the copy's origin, or in a `trustStore` (`{ get(copy), set(copy, record) }`) of
+  your own (AUI-874). The app's own origin no longer holds them: the app writes everything stored there. A visitor's
+  first open after the upgrade checks the app as on a first install.
+- `stageApp` needs a higher build than the highest that ran in the copy.
+- An app whose DID no longer lists the keys that signed it stops: it opens at once from what the sandbox keeps, and
+  when the page's last read of the DID is over 10 minutes old it is read again alongside; if it no longer lists the
+  keys, the frame boots again and the sandbox refuses the app and drops its copy. Offline, the app still opens.
+
 ## 0.0.18
 
 - An AI call is charged for the model that answered, as the service's `response-metadata` names it, and at the dearest
