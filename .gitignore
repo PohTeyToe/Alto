@@ -7,7 +7,6 @@ dist
 dist-host
 # A backend package's copy that aui-build builds in (apps/static-app.vite.ts), if a build stopped before removing it.
 .aui-build-*
-apps/docs/content/*notes/
 .next
 # What the site serves of the appOS CLI, written as the Deploy workflow builds it (packages/appos-cli/scripts/site.mjs).
 workers/dashboard/public/appos-cli.tgz

@@ -59,7 +59,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="accounts" element={<Accounts />} />
           {/* A file's address: /<owner's handle>/<folders>/<name> (src/pages/PathOpen.tsx). Handles never name a route above. */}
           <Route path=":handle/*" element={<PathOpen />} />
-          {/* The docs are the Docs app now (apps/docs); old links go home. */}
+          {/* Any other path, such as an old /docs link, goes home. */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

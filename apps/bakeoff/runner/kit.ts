@@ -1,17 +1,15 @@
-// appOS's kit for a convert run's agent, mounted read-only at /appos (kit/README.md says what is in it): appOS's docs,
-// its SDK's sources, two example apps, and its CLI with the packer it uses, from this runner's own build of the repo.
+// appOS's kit for a convert run's agent, mounted read-only at /appos (kit/README.md says what is in it): its SDK's guide
+// and sources, two example apps, and its CLI with the packer it uses, from this runner's own build of the repo.
 // Files only: the agent gets no access to appOS's repositories.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
-/** The kit's sources, keyed by their paths in the repository ("./docs/backend.md"). */
+/** The kit's sources, keyed by their paths in the repository ("./packages/appos-client/GUIDE.md"). */
 const KIT_FILES = import.meta.glob(
   [
-    // The docs an agent making an app needs; the rest of docs/ is about running appOS itself.
-    "./docs/{backend,host-contract,appos-cli,nextjs,oauth}.md",
-    "./apps/docs/content/01-spec/*.md",
+    "./packages/appos-client/GUIDE.md",
     "./packages/appos-client/package.json",
     "./packages/appos-client/src/**/*",
     // The SDK only: the build tools (appos(), the Next.js adapter, pack()) import appOS's workers/dashboard/src/lib by a path out of the
@@ -37,7 +35,6 @@ const KIT_FILES = import.meta.glob(
 export function kitFiles(): Record<string, string> {
   const moves: [RegExp, string][] = [
     [/^\.\/apps\/bakeoff\/runner\/kit\//, ""],
-    [/^\.\/apps\/docs\/content\/01-spec\//, "docs/spec/"],
     [/^\.\/apps\/baseline\//, "examples/baseline/"],
     [/^\.\/apps\/draw\//, "examples/draw/"],
     [/^\.\//, ""],

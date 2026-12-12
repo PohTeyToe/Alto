@@ -12,7 +12,7 @@ console.log(await model.prompt("Hello"));
 ```
 
 `apposModel()` from `@assistant-ui/appos/ai-sdk` is the same model for the AI
-SDK. The spec says what each capability does (apps/docs/content/01-spec).
+SDK. The spec says what each capability does (https://appos-examples.assistant-ui.workers.dev/#/ai-and-voice).
 
 ## Making the bundle
 

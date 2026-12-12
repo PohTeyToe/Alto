@@ -2,7 +2,7 @@
 
 `apps/switchboard` (did:web:appos.assistant-ui.workers.dev:apps:switchboard) is one MCP endpoint for every tool your
 agents use (AUI-721). A file holds your connections: remote MCP servers by URL, each signed in to, or given its key,
-in appOS's own dialog (apps/docs/content/01-spec/10-connections.md). Any
+in appOS's own dialog (https://appos-examples.assistant-ui.workers.dev/#/connections). Any
 agent that signs in at the file's address plus `/mcp` (appOS's OAuth, docs/oauth.md) sees every connection's tools as
 `<connection>.<tool>`, and every call lands in the file's log and raises `called`.
 

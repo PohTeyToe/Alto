@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // pnpm app dev <name> [args]      the app's dev server: its own package.json's dev script where it has one (Riff),
 //                                 else Vite on apps/<name>/vite.config.ts. Args go to it (--port 5199).
-// pnpm app publish <name> [args]  a release: apps/<name>/publish.mjs where the app has its own (Docs, Riff), else
-//                                 scripts/app-publish.mjs <name>. Args go to it (pnpm app publish docs --minor).
+// pnpm app publish <name> [args]  a release: apps/<name>/publish.mjs where the app has its own (Riff), else
+//                                 scripts/app-publish.mjs <name>. Args go to it (pnpm app publish riff --minor).
 //
 // pnpm app:new makes an app and pnpm app:stub opens its pages as an agent; they are their own scripts.
 import { spawnSync } from "node:child_process";
