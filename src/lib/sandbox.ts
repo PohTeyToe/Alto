@@ -612,9 +612,18 @@ export function launch(
           moved = await moveOn();
         }
         if (disposed) break;
+        // Moved: no error, the frame stays on its loading state and boots the new build (a shell that relaunches on the
+        // change, like AppView, may get there first and dispose this).
+        const next = moved ? await getApp(app.id) : undefined;
+        if (disposed) break;
+        if (next) {
+          app = next;
+          hash = next.hash;
+          boot();
+          break;
+        }
         pushLog(app.id, { level: "error", text: data.message ?? "Unknown error", time: Date.now() });
-        // A record that moved on has no problem: the frame relaunches on its new build.
-        if (persist && !moved) void updateApp(app.id, { problem: data.message ?? "Unknown error", sandbox: undefined });
+        if (persist) void updateApp(app.id, { problem: data.message ?? "Unknown error", sandbox: undefined });
         onError(data.message ?? "Unknown error", data.code);
         reveal();
         break;
