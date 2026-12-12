@@ -16,7 +16,7 @@
 // A request whose access token is fresh renews nothing and never reads the record. Tabs renewing at once present the
 // same token: accounts answers the second with the first's answer inside its grace, and both are written down alike.
 
-import { requestOrigin } from "aui-auth";
+import { REFRESH_MARGIN_MS, type TokenCookieNames } from "aui-auth";
 
 /** Where exchanges are written down: shared by every isolate (workers/cloud/renewals.ts). */
 export type RenewalStore = {
@@ -24,26 +24,14 @@ export type RenewalStore = {
   put(id: string, value: string): Promise<void>;
 };
 
-/** aui-auth refreshes an access token this close to expiry (REFRESH_MARGIN_MS). */
-const REFRESH_MARGIN_MS = 60_000;
-/** The names of the sign-in's two token cookies. */
-export type TokenNames = { at: string; rt: string };
-
 /**
- * The token cookies' names aui-auth reads and sets for a request, as aui-auth names them: `__Host-aui.<kind>` on
- * https (or any host but localhost), `aui-<client>.<kind>` on http://localhost. Only these: a cookie named like
- * them that the sign-in never set (an app's, say, at another path, which the browser sends first) is not the
+ * The names of the sign-in's two token cookies for a request (aui-auth's tokenCookieNames). Only these: a cookie named
+ * like them that the sign-in never set (an app's, say, at another path, which the browser sends first) is not the
  * sign-in's, and a renewal recorded under it would hand the person's next refresh token to whoever planted it.
  */
-export function tokenNames(request: Request, clientId: string): TokenNames {
-  const origin = new URL(requestOrigin(request));
-  const host = origin.hostname.toLowerCase().replace(/\.$/, "");
-  const local = host === "localhost" || host.endsWith(".localhost") || host === "[::1]" || /^127(?:\.\d{1,3}){3}$/.test(host);
-  const prefix = origin.protocol === "https:" || !local ? "__Host-aui." : `aui-${clientId.replace(/[^A-Za-z0-9-]+/g, "-")}.`;
-  return { at: `${prefix}at`, rt: `${prefix}rt` };
-}
+export type TokenNames = TokenCookieNames;
 
-const isTokenName = (name: string, names: TokenNames) => name === names.at || name === names.rt;
+const isTokenName = (name: string, names: TokenNames) => name === names.accessToken || name === names.refreshToken;
 const REFRESH_COOKIE_SECONDS = 14 * 24 * 60 * 60;
 
 export type Prepared = {
@@ -71,8 +59,8 @@ function tokenCookies(header: string | null, names: TokenNames) {
   let at: { name: string; value: string } | undefined;
   let rt: { name: string; value: string } | undefined;
   for (const [name, value] of cookies(header)) {
-    if (name === names.at && !at) at = { name, value };
-    if (name === names.rt && !rt) rt = { name, value };
+    if (name === names.accessToken && !at) at = { name, value };
+    if (name === names.refreshToken && !rt) rt = { name, value };
   }
   return { at, rt };
 }
@@ -145,22 +133,9 @@ function setRefreshToken(setCookies: string[], names: TokenNames): string | unde
   for (const c of setCookies) {
     const [pair] = c.split(";");
     const i = pair!.indexOf("=");
-    if (i > 0 && pair!.slice(0, i).trim() === names.rt) return pair!.slice(i + 1).trim() || undefined;
+    if (i > 0 && pair!.slice(0, i).trim() === names.refreshToken) return pair!.slice(i + 1).trim() || undefined;
   }
   return undefined;
-}
-
-/**
- * Logs an error when the session's answer sets a refresh-token cookie under another name than `names.rt`: aui-auth
- * renamed its cookies and tokenNames no longer copies them (appOS#413), so renewals stop being recorded. Logged, not
- * refused, so the drift shows in production logs before the sign-outs it brings.
- */
-function reportNameDrift(setCookies: string[], names: TokenNames) {
-  for (const c of setCookies) {
-    const pair = c.split(";")[0]!;
-    const name = pair.slice(0, Math.max(pair.indexOf("="), 0)).trim();
-    if (name.endsWith(".rt") && name !== names.rt) console.error("renewal-cookie-name", `aui-auth set ${name}, renewal.ts expects ${names.rt}`);
-  }
 }
 
 /** Whether a Set-Cookie is one of the sign-in's token cookies. */
@@ -269,7 +244,6 @@ export async function renewOnce<T>(
     const prepared = await prepare(request, store, names, now());
     const result = await run(prepared.request);
     const set = setCookiesOf(result);
-    reportNameDrift(set, names);
     await record(store, prepared.spends, set, names).catch((e) => console.error("renewal-record", e instanceof Error ? e.message : String(e)));
     const answer = answerCookies(prepared, set, names);
     finish?.(answer);

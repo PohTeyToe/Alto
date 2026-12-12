@@ -13,7 +13,7 @@
 // person's access token as a bearer, so the cloud verifies who they are
 // itself. /api/cloud/app/* goes to the cloud's
 // AppEntry: app backend requests the shell relays from an app's handle.
-import { createAuth, resolveEnvironment, type AuiJson } from "aui-auth";
+import { createAuth, resolveEnvironment, tokenCookieNames, type AuiJson } from "aui-auth";
 import aui from "./aui.json";
 import { csp } from "./csp";
 import { WorkerEntrypoint } from "cloudflare:workers";
@@ -27,7 +27,7 @@ import { leaving } from "../cloud/bodies";
 import { withoutCookies } from "../cloud/cookies";
 import { innerBundle } from "./src/lib/swbn/integrity";
 import { BundleRangeError, HttpRangeSource, RangeBundle, readHead } from "./src/lib/swbn/range";
-import { renewOnce, tokenNames, withoutBody, type RenewalStore, type TokenNames } from "./renewal";
+import { renewOnce, withoutBody, type RenewalStore, type TokenNames } from "./renewal";
 import { parseGitAddress } from "./src/lib/address";
 import { parseResourcePath } from "../cloud/oauth";
 import { OAUTH_FRONT, ipKey } from "../cloud/oauth-routes";
@@ -77,7 +77,7 @@ const APPS_SRC = "https://*.apps.auiusercontent.com";
 
 let auth: ReturnType<typeof createAuth> | undefined;
 let issuer: string | undefined;
-/** The origin client's id: aui-auth names its cookies after it on http://localhost (renewal.ts tokenNames). */
+/** The origin client's id: aui-auth names its cookies after it on http://localhost (tokenCookieNames). */
 let clientId = "";
 function authFor(env: Env) {
   if (!auth) {
@@ -121,7 +121,7 @@ function sessionOf(request: Request, env: Env, ctx: Ctx) {
 /** The sign-in's token cookies for this request: only these are renewed (workers/dashboard/renewal.ts). */
 function names(request: Request, env: Env): TokenNames {
   authFor(env);
-  return tokenNames(request, clientId);
+  return tokenCookieNames(request, clientId);
 }
 
 /** Where sign-in renewals are written down (workers/dashboard/renewal.ts): the cloud's record, else nowhere. */

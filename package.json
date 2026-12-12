@@ -45,7 +45,7 @@
     "appos-ui": "workspace:*",
     "atif": "workspace:*",
     "atif-ui": "workspace:*",
-    "aui-auth": "0.3.0",
+    "aui-auth": "0.4.0",
     "cmdfold": "0.1.0",
     "fzstd": "0.1.1",
     "perfect-freehand": "1.2.3",
