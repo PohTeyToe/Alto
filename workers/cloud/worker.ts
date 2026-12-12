@@ -1834,7 +1834,21 @@ interface Pending {
 }
 
 export class AppRunner extends DurableObject<Env> {
-  #facetHash?: string;
+  /**
+   * The build the facet was started on, kept in storage too: whether a facet can outlive this instance of its
+   * supervisor (hibernated WebSockets, a code reset) isn't known, and one that did must still be ended as "upgraded".
+   */
+  #facetBuild?: string | null;
+  get #facetHash(): string | undefined {
+    if (this.#facetBuild === undefined) this.#facetBuild = this.#kv.get<string>("facet-hash") ?? null;
+    return this.#facetBuild ?? undefined;
+  }
+  set #facetHash(hash: string | undefined) {
+    if (hash === this.#facetHash) return;
+    this.#facetBuild = hash ?? null;
+    if (hash) this.#kv.put("facet-hash", hash);
+    else this.#kv.delete("facet-hash");
+  }
   #attached = false;
   #writes = 0;
   #feedChecked = new Map<string, number>();
@@ -1847,7 +1861,8 @@ export class AppRunner extends DurableObject<Env> {
   #budget: FacetBudget;
   /**
    * env.appos.connections' link to the person a request runs for: a random ticket per request into the facet, for a
-   * build that declares appos.connections, kept here only while that request runs (and never past CALLER_TICKET_MS).
+   * build that declares appos.connections, kept here only until the facet answers (its headers; never past
+   * CALLER_TICKET_MS): what a streamed body or a WebSocket's later messages do runs with no caller (no-caller).
    * The facet names the ticket, never a user, so app code can't use a connection as anyone but the person it is
    * serving now. `role` is the request's: an agent's is the capped one #handle sends as x-appos-roles.
    */
