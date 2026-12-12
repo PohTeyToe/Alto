@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 env:
   NODE_VERSION: "26"
@@ -34,9 +33,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Full history: the CLI's build stamp (packages/appos-cli/scripts/stamp.mjs) and the diff below need it.
-          fetch-depth: 0
-          filter: blob:none
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: ${{ env.PNPM_VERSION }}
@@ -44,27 +40,17 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
-      # Deploying the cloud restarts every actor: skip it and the sandbox when only public/ changed since the last
-      # successful deploy. A manual run deploys everything.
-      - name: Backend changed?
-        id: plan
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          base=$(gh run list -R "$GITHUB_REPOSITORY" -w deploy.yml -b main -s success -L 1 --json headSha -q '.[0].headSha' || true)
-          # --name-only: --quiet would fetch blobs, which this clone lacks.
-          if [ -n "$base" ] && changed=$(git diff --name-only --no-renames "$base" "$GITHUB_SHA" -- . ':!public') && [ -z "$changed" ]; then
-            echo "Only public/ changed since $base."
-            echo backend=false >> "$GITHUB_OUTPUT"
-          fi
       - run: pnpm install --frozen-lockfile
-      - name: Deploy cloud (appos-cloud)
-        if: steps.plan.outputs.backend != 'false'
-        run: pnpm cloud:deploy
-      - name: Deploy sandbox (appos-sandbox)
-        if: steps.plan.outputs.backend != 'false'
-        run: pnpm sandbox:deploy
+      # Side by side, with the typecheck that keeps a type error off the dashboard (nothing else typechecks main). The
+      # step fails if any does, once all have finished.
+      - name: Deploy cloud and sandbox (appos-cloud, appos-sandbox), typecheck
+        run: |
+          pnpm cloud:deploy & cloud=$!
+          pnpm sandbox:deploy & sandbox=$!
+          pnpm exec tsc --noEmit & types=$!
+          status=0
+          for p in "$cloud" "$sandbox" "$types"; do wait "$p" || status=1; done
+          exit "$status"
       - name: Pack the CLI (appos-cli)
         env:
           APPOS_CLI_BUILD: ${{ github.run_number }}
