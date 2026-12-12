@@ -2813,13 +2813,18 @@ export class AppRunner extends DurableObject<Env> {
     if (role === null && !(who in g.grants)) return json(view());
     let rotated: { id: string; key: string; role: GrantRole } | undefined;
     if (role === null) {
-      // The link they came by goes with them; a live one is replaced, so the others it was sent to can still join.
+      // The links they could rejoin by go with them: the one they came by, and the standing ones every member of their
+      // role reads (#invite). A live one is replaced, so the others it was sent to can still join.
+      const links = await this.#links();
       const via = this.#vias()[who]?.via;
-      if (via && via !== "direct") {
-        const links = await this.#links();
-        rotated = await this.#revokeLink(links, via, true, user);
-        this.#kv.put("links", links);
+      const known = new Set<string>();
+      if (via && via !== "direct") known.add(via);
+      for (const r of g.grants[who] === "viewer" ? ["viewer"] : ["viewer", "editor"]) {
+        const standing = this.#kv.get<string>(`invite-link:${r}`);
+        if (standing) known.add(standing);
       }
+      for (const id of known) rotated = (await this.#revokeLink(links, id, true, user)) ?? rotated;
+      if (known.size) this.#kv.put("links", links);
     }
     await this.#setRole(meta, who, role, { by: user, via: role !== null && !(who in g.grants) ? "direct" : undefined });
     return json({ ...view(), ...(rotated ? { rotated } : {}) });
