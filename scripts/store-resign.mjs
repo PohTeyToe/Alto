@@ -8,8 +8,8 @@
 //   pnpm store:resign [<app> …]
 //
 // Each app is signed with the key its publish script uses (appos resign refuses any other), a file in
-// ~/.config/appos/keys/. An app whose key isn't on this machine, or with no builds committed here (Board ships by
-// upload), is skipped, with why. Commit and push; CI deploys it.
+// ~/.config/appos/keys/. An app whose key isn't on this machine, or with no builds committed here, is skipped, with
+// why. Commit and push; CI deploys it.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";

@@ -35,7 +35,7 @@
 import { CborError, decodeCbor, readCbor, type CborItem, type CborValue } from "./cbor.ts";
 import { parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
 import { BundleBuilder } from "wbn";
-import { manifestPath, readManifest, type ManifestInfo } from "./manifest.ts";
+import { manifestPaths, readManifest, type ManifestInfo } from "./manifest.ts";
 import { releaseError } from "./release.ts";
 import { CHUNK_CUTOFF, CHUNK_SIZE, CHUNKS_PREFIX, chunkTable } from "./chunks.ts";
 
@@ -654,6 +654,5 @@ export async function primaryHtml(bundle: RangeBundle): Promise<string> {
 export async function rangeManifest(bundle: RangeBundle): Promise<ManifestInfo> {
   const { primary } = bundle.head.list;
   const html = await primaryHtml(bundle);
-  const linked = manifestPath(html, primary);
-  return readManifest(await partialBundle(bundle, [primary, "/index.html", ...(linked ? [linked] : [])]));
+  return readManifest(await partialBundle(bundle, [primary, "/index.html", ...manifestPaths(html, primary)]));
 }

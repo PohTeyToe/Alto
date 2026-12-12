@@ -72,16 +72,23 @@ export function readBundleMeta(bytes: Uint8Array): BundleMeta {
       ?.querySelector(`link[rel~="${rel}"][href]`)
       ?.getAttribute("href") ?? undefined;
 
-  // Manifest: the one the page links.
+  // Manifest: declared in the HTML, else a conventional path.
   let manifest: { name?: string; short_name?: string; icons?: ManifestIcon[] } | undefined;
-  const linked = linkHref("manifest");
-  const manifestPath = linked && pathOf(linked, primaryPath);
-  const json = manifestPath && text(manifestPath);
-  if (json) {
+  let manifestPath: string | undefined;
+  for (const candidate of [
+    linkHref("manifest") && pathOf(linkHref("manifest")!, primaryPath),
+    "/manifest.webmanifest",
+    "/manifest.json",
+  ]) {
+    if (!candidate) continue;
+    const json = text(candidate);
+    if (!json) continue;
     try {
       manifest = JSON.parse(json);
+      manifestPath = candidate;
+      break;
     } catch {
-      // Not JSON: the page names the app.
+      // Not JSON; try the next one.
     }
   }
 
