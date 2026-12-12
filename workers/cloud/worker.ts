@@ -913,17 +913,19 @@ export class AppStore extends DurableObject<Env> {
    * now) and stores it by the SHA-512 of its inner .wbn. Storing changes no
    * instance: each instance decides on its own upgrades (AppRunner).
    */
-  async put(bytes: Uint8Array, did: string, { frontendOnly = false }: { frontendOnly?: boolean } = {}): Promise<Deployed> {
-    return this.#keep(await verifyDeploy(bytes, undefined, { fetcher: didFetcher(this.env, this.ctx.exports), frontendOnly }), did, bytes);
+  async put(bytes: Uint8Array, did: string, { frontendOnly = false, list = false }: { frontendOnly?: boolean; list?: boolean } = {}): Promise<Deployed> {
+    return this.#keep(await verifyDeploy(bytes, undefined, { fetcher: didFetcher(this.env, this.ctx.exports), frontendOnly }), did, bytes, list);
   }
 
   /**
    * Stores a verified bundle: into BUNDLES, where it is served, before it is recorded, so a recorded bundle is always
    * there. Kept here: its record and its backend's code. `swbn` is its bytes, or, for one sent in parts, the size of
-   * its object staged in BLOBS.
+   * its object staged in BLOBS. With `list` (an App Store upload), one the feed would refuse is refused before anything
+   * is kept.
    */
-  async #keep(result: Omit<DeployResult, "swbn">, did: string, swbn: Uint8Array | number): Promise<Deployed> {
+  async #keep(result: Omit<DeployResult, "swbn">, did: string, swbn: Uint8Array | number, list = false): Promise<Deployed> {
     if (result.record.did !== did) throw new DeployError(`This bundle is ${result.record.did}, not ${did}.`, "wrong-app");
+    if (list) this.#listable(result.record);
     const existing = this.get(result.record.bundleHash);
     if (existing) return existing;
     if (this.#full()) await this.#makeRoom(did);
@@ -1050,7 +1052,7 @@ export class AppStore extends DurableObject<Env> {
    * recorded bundle is served; one that fails is deleted. An object is written only here, under #checking and with no
    * record, so a stored bundle is never replaced.
    */
-  async putParts(did: string, hash: string, uploadId: string | undefined, etags: string[], { frontendOnly = false }: { frontendOnly?: boolean } = {}): Promise<Deployed> {
+  async putParts(did: string, hash: string, uploadId: string | undefined, etags: string[], { frontendOnly = false, list = false }: { frontendOnly?: boolean; list?: boolean } = {}): Promise<Deployed> {
     const bucket = this.env.BLOBS;
     if (!bucket) throw new DeployError("This host takes bundles of at most 32 MB.", "host-limit", 409);
     const key = bundleKey(did, hash);
@@ -1089,7 +1091,7 @@ export class AppStore extends DurableObject<Env> {
           { fetcher: didFetcher(this.env, this.ctx.exports), frontendOnly },
         );
         if (result.record.bundleHash !== hash) throw new DeployError("This is not the bundle the upload was started for.", "verify");
-        return await this.#keep(result, did, size);
+        return await this.#keep(result, did, size, list);
       } finally {
         // Copied to BUNDLES once verified, or not recorded (it failed a check, or the same bundle came whole meanwhile):
         // either way nothing reads the staged object again.
@@ -1115,17 +1117,23 @@ export class AppStore extends DurableObject<Env> {
    * again is a retry and answers the same. The feed keeps the newest STORE_FEED_KEPT.
    */
   async publish(bytes: Uint8Array, did: string): Promise<Upload> {
-    return this.#list(await this.put(bytes, did, { frontendOnly: true }), did);
+    return this.#list(await this.put(bytes, did, { frontendOnly: true, list: true }), did);
+  }
+
+  /** Throws unless the feed takes this build: it has one, above the live build's, or it is the live build again (a retry). */
+  #listable(record: Deployed): number {
+    if (record.build === undefined) throw new DeployError("An App Store build needs appos.build in its manifest.", "no-build");
+    const head = this.published()[0];
+    const live = head?.build ?? 0;
+    if (head?.hash !== record.bundleHash && record.build <= live) throw new DeployError(`Build ${record.build} isn't newer than build ${live}, the live one.`, "not-newer", 409);
+    return record.build;
   }
 
   /** Puts a stored build at the head of the App Store's feed. */
   #list(record: Deployed, did: string): Upload {
-    if (record.build === undefined) throw new DeployError("An App Store build needs appos.build in its manifest.", "no-build");
     const feed = this.published();
-    const upload = { version: record.version, build: record.build, hash: record.bundleHash };
+    const upload = { version: record.version, build: this.#listable(record), hash: record.bundleHash };
     if (feed[0]?.hash === upload.hash) return feed[0];
-    const live = feed[0]?.build ?? 0;
-    if (upload.build <= live) throw new DeployError(`Build ${upload.build} isn't newer than build ${live}, the live one.`, "not-newer", 409);
     this.ctx.storage.kv.put("store-feed", [upload, ...feed].slice(0, STORE_FEED_KEPT));
     log("store-published", { app: did, build: upload.build, hash: upload.hash.slice(0, 16) });
     return upload;
@@ -1241,8 +1249,8 @@ export class AppStore extends DurableObject<Env> {
         if (parts) {
           const etags = (await request.json().catch(() => null)) as unknown;
           if (!HASH.test(hash!) || !Array.isArray(etags) || etags.some((e) => typeof e !== "string")) return fail("bad-request", "Send the parts' etags, in order.", 400);
-          record = await this.putParts(did, hash!, url.searchParams.get("upload") ?? undefined, etags as string[], { frontendOnly: publish });
-        } else record = await this.put(body!, did, { frontendOnly: publish });
+          record = await this.putParts(did, hash!, url.searchParams.get("upload") ?? undefined, etags as string[], { frontendOnly: publish, list: publish });
+        } else record = await this.put(body!, did, { frontendOnly: publish, list: publish });
         if (publish) return json(this.#list(record, did));
         return json({ hash: record.bundleHash, version: record.version, build: record.build });
       } catch (e) {
