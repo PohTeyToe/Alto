@@ -31,10 +31,6 @@ no session, and answer CORS for any origin. The consent page's own calls are `PO
 `POST /api/cloud/oauth/device { user_code }` and `POST /api/cloud/oauth/decide { request, allow }`, same-origin with
 the person's session.
 
-The issuer's address has no page since appOS's page moved to app-os (AUI-602), so it sends `GET /oauth/authorize` and
-`GET /oauth/device` on, with their query, to the page's origin (`APPOS_PAGE_ORIGIN`, dashboard/worker.ts
-`consentPage`), where the person is signed in. Everything else stays on the issuer.
-
 ## Clients
 
 - **appOS's own clients** are built in with fixed ids (`APPOS_CLIENTS` in `cloud/oauth.ts`): `appos-git`, the git

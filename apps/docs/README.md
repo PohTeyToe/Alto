@@ -3,8 +3,8 @@
 The docs are their own signed appOS app, `apps/docs` (did:web:simonfarshid.com:apps:docs,
 `https://simonfarshid.com/apps/docs/did.json`). The dashboard has no docs of
 its own. Install it from
-`https://app-os.assistant-ui.workers.dev/?install=/apps/docs/docs.swbn`, or
-the share link `https://app-os.assistant-ui.workers.dev/a/did:web:simonfarshid.com:apps:docs`
+`https://appos.assistant-ui.workers.dev/?install=/apps/docs/docs.swbn`, or
+the share link `https://appos.assistant-ui.workers.dev/a/did:web:simonfarshid.com:apps:docs`
 (found through the DID document's `AppOSUpdates` service). Installed copies
 update from `https://appos.assistant-ui.workers.dev/apps/docs/updates.json`
 like any app.

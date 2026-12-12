@@ -13,11 +13,11 @@ package, and the manifest and icons. Remove the variable to open appOS up.
 
 ## Its addresses
 
-The page lives at `https://app-os.assistant-ui.workers.dev` (the `app-os`
-Worker, the same build). The old address,
-`https://appos.assistant-ui.workers.dev`, has no page (`APPOS_PROGRAMS_ONLY`):
-it answers only what programs fetch, and stays the address in app IDs,
-update feeds and the URLs the cloud makes until those move.
+appOS lives at `https://appos.assistant-ui.workers.dev`: the page and
+everything programs fetch, and the host in app IDs, update feeds and the
+URLs the cloud makes. From Dec 2 to Dec 11 the page lived on
+`https://app-os.assistant-ui.workers.dev` (AUI-602); that Worker still
+serves the same build until it becomes a redirect to appos (AUI-853).
 
 ## The App Store
 
@@ -25,10 +25,10 @@ The App Store (`src/store`) is built in, in Apps for people signed in with
 a verified email, @assistant-ui.com or one the dashboard worker's
 `STORE_EXTRA_MEMBERS` lists (comma separated), or as accounts staff
 (`dashboard/store.ts`).
-Only app-os (the page) has the list; set it with
-`wrangler secret put STORE_EXTRA_MEMBERS -c wrangler.dashboard.jsonc --env=app-os`.
-The old address has none, so a CLI signs in there only with an
-@assistant-ui.com email or as staff.
+Set the list with
+`wrangler secret put STORE_EXTRA_MEMBERS -c wrangler.dashboard.jsonc --env=""`;
+without it, only @assistant-ui.com emails and staff get in, a CLI's
+sign-in too.
 Organization membership isn't enough. The hosted worker answers the catalog
 and store-only app folders (`STORE_ONLY_DIRS`:
 `public/apps/riff/`, `public/apps/indexical/`, `public/apps/board/`,
@@ -37,9 +37,9 @@ signed out and 403 to anyone else, and Home shows the store only when the
 catalog loads. Every other app folder (Docs, Draw, Files and the rest) stays public,
 and install links (`/?install=<url>`) don't go through the store, so they
 keep working for everyone. Store-only feeds and builds are read signed in, so
-the page reads them from its own address: copies whose manifests name the
-old address (Riff before 0.0.7, Indexical, Board) are checked against the
-same files on app-os (`updateLocation` in `src/lib/updates.ts`), and the
+the page reads them from its own address: copies whose manifests name
+app-os (Riff 0.0.7 on, PR Summaries) are checked against the same files on
+appos (`updateLocation` in `src/lib/updates.ts`), and the
 cloud reads either address's through `STORE_FILES` (`APPOS_STORE_ORIGIN`). It
 lists `public/apps/catalog.json` (DID, name, one line, icon, publisher, feed,
 bundle; URLs relative to the catalog). "Get" runs the normal install

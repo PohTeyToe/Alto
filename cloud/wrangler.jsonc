@@ -29,8 +29,8 @@
     "APPOS_ENV": "production",
     "AUI_ISSUER": "https://accounts.assistant-ui.com",
     // The dashboard's origin client: its tokens name its origin as audience
-    // (docs/backend.md, "Sign-in"). Two while appOS's page moves to app-os (AUI-602): the page signs in there, and
-    // CLIs and hosts still sign in at the old address.
+    // (docs/backend.md, "Sign-in"). Two until app-os, where the page lived Dec 2-11 (AUI-602),
+    // becomes a redirect to appos (AUI-853).
     "AUI_AUDIENCE": "https://appos.assistant-ui.workers.dev https://app-os.assistant-ui.workers.dev",
     // The only page that may send app backend requests (an app's handle,
     // relayed by the shell). App origins have no path to AppEntry.
@@ -41,7 +41,7 @@
     // Mint (cloud/mint.ts): its public files and its apps' DIDs on the address programs fetch, the page its links
     // open, and the one app that may call it from a LiveWorker.
     "MINT_ORIGIN": "https://appos.assistant-ui.workers.dev",
-    "MINT_PAGE_ORIGIN": "https://app-os.assistant-ui.workers.dev",
+    "MINT_PAGE_ORIGIN": "https://appos.assistant-ui.workers.dev",
     "MINT_APP": "did:web:appos.assistant-ui.workers.dev:apps:mint"
   },
   // Store-only app folders (feeds, bundles) are read through the dashboard's StoreFiles entrypoint.

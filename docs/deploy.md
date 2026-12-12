@@ -99,10 +99,10 @@ One-time zone setup (already done):
 ## The dashboard
 
 The dashboard is one production build, pointed at the deployed sandbox. It
-deploys to two Cloudflare Workers. `app-os`, at
-https://app-os.assistant-ui.workers.dev, serves appOS's page. `appos`, at
-https://appos.assistant-ui.workers.dev, has no page: it answers only what
-programs fetch (`APPOS_PROGRAMS_ONLY`; see app-store.md, "Its addresses").
+deploys to the Cloudflare Worker `appos`, at
+https://appos.assistant-ui.workers.dev: appOS's page and everything programs
+fetch. The same build also deploys to `app-os`, where the page lived Dec 2-11,
+until that Worker becomes a redirect to appos (app-store.md, "Its addresses").
 
 ```sh
 export CLOUDFLARE_ACCOUNT_ID=5c52327048f352f85fb041947c406ab4

@@ -157,7 +157,7 @@ export interface Env {
   /** appOS's GitHub App's slug (a var), for Settings' install link. */
   GITHUB_APP_SLUG?: string;
   /**
-   * The hosted dashboard's origins, space separated (the old address and app-os serve the same files). Their
+   * The hosted dashboard's origins, space separated (appos, and app-os, whose folders builds still name). Their
    * store-only app folders (dashboard/store.ts) answer 401 to the public, so feeds and bundles there, and the builds
    * those feeds list by hash, are read through STORE_FILES, the dashboard's StoreFiles entrypoint.
    */

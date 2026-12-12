@@ -33,7 +33,7 @@ import {
 export interface MintEnv {
   /** Where Mint's public files live, and the host its DIDs name: https://appos.assistant-ui.workers.dev. */
   MINT_ORIGIN?: string;
-  /** appOS's page, which opens a build from its link: https://app-os.assistant-ui.workers.dev. */
+  /** appOS's page, which opens a build from its link: https://appos.assistant-ui.workers.dev. */
   MINT_PAGE_ORIGIN?: string;
 }
 

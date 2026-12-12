@@ -13,7 +13,7 @@ runs it, since the Board is the one app with events and hooks here. The spec's s
 Needs Node 22.18 or later.
 
 ```sh
-npm i -g --allow-remote=all 'https://app-os.assistant-ui.workers.dev/appos-cli.tgz'
+npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/appos-cli.tgz'
 appos attach '<board URL or address>'
 ```
 
@@ -27,7 +27,7 @@ Switching from the Board CLI installed with npm is one line, which the Board CLI
 `@agentbase/board` offers to run:
 
 ```sh
-npm i -g --allow-remote=all 'https://app-os.assistant-ui.workers.dev/appos-cli.tgz' && npm rm -g @agentbase/board && appos setup
+npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/appos-cli.tgz' && npm rm -g @agentbase/board && appos setup
 ```
 
 The first appos command on a machine that ran the Board CLI copies `~/.config/board` to `~/.config/appos` (the boards

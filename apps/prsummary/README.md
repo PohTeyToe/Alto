@@ -8,7 +8,7 @@ in the app's storage on that device), just-bash holds the PR's files in
 memory, and Claude is appOS's AI capability on their own Anthropic key and
 the app's spend limit. `vendor/` is pr-summary's core and review block
 views, copied unchanged. Store-only, so its DID is a did:key and its feed is
-on app-os (`https://app-os.assistant-ui.workers.dev/apps/prsummary/updates.json`),
+on appOS (`https://appos.assistant-ui.workers.dev/apps/prsummary/updates.json`),
 which members fetch signed in. Release: `pnpm app publish prsummary` (key
 `~/.config/appos/keys/appos-prsummary.pem`, nomOS secret
 `APPOS_PRSUMMARY_KEY`) uploads it to the App Store.

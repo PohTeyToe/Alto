@@ -51,13 +51,6 @@ interface Env {
   APPOS_MEMBERS_ONLY?: string;
   /** This Worker's own origin, when it isn't aui.json's: the origin client it signs in as (the app-os Worker). */
   APPOS_ORIGIN?: string;
-  /** Set: this address has no page and no signed-in cloud routes, for anyone; only what programs fetch (the old address). */
-  APPOS_PROGRAMS_ONLY?: string;
-  /**
-   * Where appOS's page is, for an address with none (APPOS_PROGRAMS_ONLY): the OAuth issuer's consent pages
-   * (/oauth/authorize, /oauth/device) are sent there, where the person is signed in.
-   */
-  APPOS_PAGE_ORIGIN?: string;
   /** Dynamic client registrations (POST /oauth/register) per client IP (an IPv6 /64) per minute, before the cloud. */
   REGISTER_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
 }
@@ -229,31 +222,16 @@ async function cliFile(env: Env, did: string, hash: string, path: string, base: 
   return new Response(new Uint8Array(file.body), { headers: { "Content-Type": "text/javascript; charset=utf-8" } });
 }
 
-/** The old address's answer where the page was (APPOS_PROGRAMS_ONLY): nothing, and no word on where it went. */
-const NO_PAGE = () => new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
-
-/**
- * The OAuth issuer's two consent pages at an address with no page (the old one, which is still the issuer): sent on to
- * appOS's page (APPOS_PAGE_ORIGIN) with their query, since an agent's client was sent here by the issuer's metadata.
- * Everything else that was the page stays NO_PAGE.
- */
-function consentPage(request: Request, env: Env): Response | undefined {
-  const url = new URL(request.url);
-  if (!env.APPOS_PAGE_ORIGIN || request.method !== "GET" || (url.pathname !== "/oauth/authorize" && url.pathname !== "/oauth/device")) return undefined;
-  return new Response(null, { status: 302, headers: { Location: `${env.APPOS_PAGE_ORIGIN}${url.pathname}${url.search}`, "Cache-Control": "no-store" } });
-}
-
 /**
  * The shell's page and files. With APPOS_MEMBERS_ONLY they are for members (dashboard/members-only.ts): a file
  * programs fetch is served to anyone, unless the path named no file and fell back to the shell's page.
  */
 async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response> {
-  if (!env.APPOS_MEMBERS_ONLY && !env.APPOS_PROGRAMS_ONLY) return appFile(request, env);
+  if (!env.APPOS_MEMBERS_ONLY) return appFile(request, env);
   if (isProgramFile(new URL(request.url).pathname)) {
     const res = await appFile(request, env);
     if (!(res.headers.get("Content-Type") ?? "").startsWith("text/html")) return res;
   }
-  if (env.APPOS_PROGRAMS_ONLY) return consentPage(request, env) ?? NO_PAGE();
   // Before the Worker has its key (a new Worker's first deploy), nobody is signed in.
   const { session, setCookies } = signInReady(env) ? await sessionOf(request, env, ctx) : { session: null, setCookies: [] };
   const no = refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request));
@@ -649,7 +627,7 @@ export default {
     } else if (pathname.startsWith("/api/auth/")) {
       res = (await authRoute(request, env, ctx)) ?? new Response("Not found\n", { status: 404 });
     } else if (pathname === "/api/cloud/share" || pathname.startsWith("/api/cloud/share/")) {
-      res = env.APPOS_PROGRAMS_ONLY ? NO_PAGE() : await share(request, env, ctx);
+      res = await share(request, env, ctx);
       if (res.status === 101) return res;
     } else if (pathname === "/api/cloud/cli" || pathname.startsWith("/api/cloud/cli/")) {
       res = await cli(request, env);
@@ -664,8 +642,7 @@ export default {
       res = await files(request, env);
       if (res.status === 101) return res;
     } else if (pathname.startsWith("/api/cloud/")) {
-      // Bundles stay (hosts and publish scripts read them); the rest is the page's own.
-      res = env.APPOS_PROGRAMS_ONLY && !pathname.startsWith("/api/cloud/bundles/") ? NO_PAGE() : await cloud(request, env, ctx);
+      res = await cloud(request, env, ctx);
     } else if (pathname.startsWith("/api/")) {
       res = new Response("Not found\n", { status: 404 });
     } else if (Object.hasOwn(OAUTH_PUBLIC, pathname) || (pathname.startsWith(RESOURCE_METADATA) && pathname.length > RESOURCE_METADATA.length)) {

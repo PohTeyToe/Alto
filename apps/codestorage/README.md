@@ -59,7 +59,7 @@ in 1 MB parts (`backend/sqlfs.ts`), written through isomorphic-git
   on this device (IndexedDB, `src/store.ts`) and offers Move to server: a new
   file on the server takes in its history (a bundle, uploaded in parts), name
   and draft, and the old file empties.
-- Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/codestorage/codestorage.swbn`.
+- Install: `https://appos.assistant-ui.workers.dev/?install=/apps/codestorage/codestorage.swbn`.
   Release: `pnpm app publish codestorage` signs the next build with
   `~/.config/appos/keys/appos-codestorage.pem` (nomOS secret `APPOS_CODESTORAGE_KEY`)
   and uploads it to the App Store.

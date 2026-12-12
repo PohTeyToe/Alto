@@ -4,12 +4,12 @@
 //   pnpm app publish riff --release  a release: signed here and uploaded to the App Store
 //                                    (scripts/app-store.mjs), live once it answers; the
 //                                    dashboard Worker serves it at
-//                                    https://app-os.assistant-ui.workers.dev/apps/riff/,
+//                                    https://appos.assistant-ui.workers.dev/apps/riff/,
 //                                    to App Store members only (dashboard/store.ts). Its
 //                                    manifest's update feed is that folder's
-//                                    updates.json on app-os, where the page and its
-//                                    sign-in are (builds before 0.0.7 name the old
-//                                    address, which the shell reads from app-os:
+//                                    updates.json, where the page and its sign-in
+//                                    are (builds 0.0.7 to this one name app-os,
+//                                    which the shell reads from its own address:
 //                                    src/lib/updates.ts updateLocation), and its dev
 //                                    channel the local feed.
 //   pnpm app publish riff            a dev build to the local feed. Nothing public:
@@ -33,7 +33,7 @@ const app = join(repo, "apps/riff");
 const FEED_DIR = join(homedir(), ".appos/docs-feed/riff");
 const FEED_URL = "https://mac-mini.taile68139.ts.net:10061/riff/updates.json";
 const DID = JSON.parse(readFileSync(join(app, "manifest.json"), "utf8")).appos.did;
-const RELEASE_URL = "https://app-os.assistant-ui.workers.dev/apps/riff/updates.json";
+const RELEASE_URL = "https://appos.assistant-ui.workers.dev/apps/riff/updates.json";
 
 const args = process.argv.slice(2);
 const flag = (name) => {
@@ -90,7 +90,7 @@ async function publishOnce() {
     copyFileSync(file, join(out, "riff.swbn"));
     console.log(`\nRiff ${version} (build ${build}) → ${out}`);
   }
-  console.log(`Install: https://app-os.assistant-ui.workers.dev/?install=${feedUrl.replace("updates.json", "riff.swbn")}`);
+  console.log(`Install: https://appos.assistant-ui.workers.dev/?install=${feedUrl.replace("updates.json", "riff.swbn")}`);
 }
 
 await publishOnce();

@@ -20,4 +20,4 @@ agent said in Markdown, and each tool call with its result.
   (`runner/collect.mjs`); nothing of a run's is read on the machine itself.
 
 In the App Store. Release: `pnpm app publish bakeoff` (key `~/.config/appos/keys/appos-bakeoff.pem`) uploads it.
-Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/bakeoff/bakeoff.swbn`.
+Install: `https://appos.assistant-ui.workers.dev/?install=/apps/bakeoff/bakeoff.swbn`.

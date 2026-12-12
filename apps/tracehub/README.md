@@ -22,6 +22,6 @@ reads at the file's address with the hosted API's own routes (`backend/index.ts`
   `apps/tracehub/upstream/` (`pnpm tracehub:sync [<commit>]`; change them there). Storage runs on the file's SQLite
   (gzipped, in 1 MB parts) and redacts on write and read as the hosted Worker does. A trace shows in TraceHub's own
   page, rendered here and shown in a sandboxed frame without the app's origin.
-- Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/tracehub/tracehub.swbn`, or Get in the App Store.
+- Install: `https://appos.assistant-ui.workers.dev/?install=/apps/tracehub/tracehub.swbn`, or Get in the App Store.
   Release: `pnpm app publish tracehub` signs the next build, with the CLI in it, with
   `~/.config/appos/keys/appos-tracehub.pem` and uploads it to the App Store.
