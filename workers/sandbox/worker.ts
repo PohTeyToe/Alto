@@ -59,30 +59,29 @@ interface CachedAsset {
   etag?: string;
 }
 
-const cachedAssets = new Map<string, Promise<CachedAsset | undefined>>();
+// Only settled values live across requests: a promise made in one request can't settle in another (the runtime
+// fails it), so a request that finds nothing reads for itself, and concurrent cold requests may each read.
+const cachedAssets = new Map<string, CachedAsset>();
 /**
  * Reads a static sandbox asset once per isolate (`boot.html`, `sw.js`), skipping `env.ASSETS.fetch()` on warm hits.
  * Safe across deploys because each deployment starts fresh isolates.
  */
-function loadCachedAsset(env: Env, pathname: string, url: string): Promise<CachedAsset | undefined> {
-  let pending = cachedAssets.get(pathname);
-  if (!pending) {
-    pending = env.ASSETS.fetch(new Request(new URL(pathname, url)))
-      .then(async (r) => {
-        if (!r.ok) throw new Error(`${pathname}: ${r.status}`);
-        return {
-          body: await r.arrayBuffer(),
-          contentType: r.headers.get("Content-Type") ?? "application/octet-stream",
-          etag: r.headers.get("ETag") ?? undefined,
-        };
-      })
-      .catch(() => {
-        cachedAssets.delete(pathname);
-        return undefined;
-      });
-    cachedAssets.set(pathname, pending);
+async function loadCachedAsset(env: Env, pathname: string, url: string): Promise<CachedAsset | undefined> {
+  const hit = cachedAssets.get(pathname);
+  if (hit) return hit;
+  try {
+    const r = await env.ASSETS.fetch(new Request(new URL(pathname, url)));
+    if (!r.ok) return undefined;
+    const asset = {
+      body: await r.arrayBuffer(),
+      contentType: r.headers.get("Content-Type") ?? "application/octet-stream",
+      etag: r.headers.get("ETag") ?? undefined,
+    };
+    cachedAssets.set(pathname, asset);
+    return asset;
+  } catch {
+    return undefined;
   }
-  return pending;
 }
 
 /** A cached asset answered as env.ASSETS would: 304 when If-None-Match matches its ETag. */
@@ -94,18 +93,17 @@ function cachedResponse(asset: CachedAsset, request: Request): Response {
   return new Response(request.method === "HEAD" ? null : asset.body, { status: 200, headers });
 }
 
-let bootHash: Promise<string | undefined> | undefined;
-function loadBootHash(env: Env, url: string): Promise<string | undefined> {
-  bootHash ??= env.ASSETS.fetch(new Request(new URL(BOOT_HASH_PATH, url)))
-    .then((r) => {
-      if (!r.ok) throw new Error(`${BOOT_HASH_PATH}: ${r.status}`);
-      return r.text().then((t) => t.trim() || undefined);
-    })
-    .catch(() => {
-      bootHash = undefined;
-      return undefined;
-    });
-  return bootHash;
+let bootHash: string | undefined;
+async function loadBootHash(env: Env, url: string): Promise<string | undefined> {
+  if (bootHash) return bootHash;
+  try {
+    const r = await env.ASSETS.fetch(new Request(new URL(BOOT_HASH_PATH, url)));
+    if (!r.ok) return undefined;
+    bootHash = (await r.text()).trim() || undefined;
+    return bootHash;
+  } catch {
+    return undefined;
+  }
 }
 
 export default {
