@@ -125,7 +125,7 @@ export interface EmbedOptions {
   spendStore?: SpendStore;
   /**
    * Where this page keeps what the sandbox checks its copy of a signed app against (TrustStore): the keys it pinned,
-   * when the app's DID was last read, the highest release that ran. Sent with every open and kept from each answer.
+   * and when the app's DID was last read. Sent with every open and kept from each answer.
    * Default: localStorage.
    */
   trustStore?: TrustStore;

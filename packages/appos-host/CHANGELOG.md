@@ -1,5 +1,13 @@
 # @assistant-ui/appos-host
 
+## 0.0.24
+
+- A copy keeps its own floor (AUI-874): its sandbox origin runs no build below the highest `appos.minimumBuild` (or
+  build) stored there, and no other bundle under a build number that already ran there. Your page's record no longer
+  gates builds, so a page that loses it, or sends an old one, can't roll the copy back. `appos.minimumBuild` in an
+  app's manifest (1 up to its `appos.build`) lets a publisher roll a bad build back to it. `Trust.highest` gates
+  nothing now; boot pages still answer with it for older pages, and it goes in a later release.
+
 ## 0.0.23
 
 - `Trust` and `VerifiedIdentity` (types): the record `checkKeys` takes and the DID read it answers with, so a shell that

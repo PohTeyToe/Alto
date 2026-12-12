@@ -15,6 +15,7 @@ import {
   readBound,
   readKeptSalt,
   readParent,
+  readRan,
   readRange,
   readSignedBundle,
   readUrlBundle,
@@ -29,7 +30,7 @@ import {
   writeRemote,
   type RangeMeta,
 } from "./store";
-import { asRelease, maxRelease, releaseLabel, releaseLess, type Release } from "../../dashboard/src/lib/swbn/release";
+import { asRelease, ranAfter, ranRefuses, type RanBuilds, type Release } from "../../dashboard/src/lib/swbn/release";
 import { identitySummary, verifyRangeHead, verifyStoredHead, VerifyError } from "../../dashboard/src/lib/swbn/verify";
 import { bundleKey, FILES_ATTRIBUTE, hex, HttpRangeSource, KeptSource, RangeBundle, rangeManifest, readHead, sha256, wholeHead, BundleRangeError, type KeptPart, type RangeHead } from "../../dashboard/src/lib/swbn/range";
 import { bootManifestInfo } from "../../dashboard/src/lib/swbn/boot-manifest";
@@ -92,11 +93,12 @@ import { bundleUrl, cacheStorageBytes } from "./range";
 //                     the parent's origin (the first it gave), or `salt` kept now; boot -> parent appos:salt { salt? }
 //
 // `trust` (on appos:open, appos:load, appos:load-range, appos:stage; identity.ts Trust): what the parent keeps for its
-// copy, the identity it trusts (pinned keys, when the DID was last read) and the highest release that ran. When a
-// parent sends it, it is all this page checks against: what this origin stores is the app's to write, so the app could
-// pin its own keys, put off the next read of its DID for ever, or refuse every newer build. appos:loaded and
+// copy, the identity it trusts (pinned keys, when the DID was last read). When a parent sends it, it is all this page
+// checks keys against: the app could pin its own keys, or put off the next read of its DID for ever. appos:loaded and
 // appos:staged answer with `trust` to keep, and `bundleHash`, the build the service worker serves (sw.ts's quick
-// open). A parent that sends none gets nothing from this origin's records: every bundle is checked as on a first install.
+// open). A parent that sends none gets nothing from this origin's identity record: every bundle is checked as on a
+// first install. Which builds may run is this origin's own record instead (checkRan): the parent can't roll a copy back.
+// (`trust.highest` gates nothing now; answers still carry the build that runs there, for pages that keep it.)
 //
 // `bundle` is a Signed Web Bundle (.swbn). It is stored only after its
 // signatures and identity check out for this origin (verify.ts), and
@@ -318,28 +320,45 @@ async function owns(id: unknown): Promise<boolean> {
  * parent that sends none, or one with no identity (it never had one, or lost it), opens nothing stored: the bundle is
  * read and checked as on a first install.
  */
-function records(trust: Trust | undefined): { previous?: VerifiedIdentity; highest?: Release } {
-  return { previous: trust?.identity, highest: trust?.highest };
+function records(trust: Trust | undefined): { previous?: VerifiedIdentity } {
+  return { previous: trust?.identity };
 }
 
 /**
- * A stored head, checked by `previous`'s pinned keys (verifyStoredHead), may open only as no older a release than
- * `highest` and, when the parent pins one, as that build: what the stored record says of either is the app's to write.
+ * The builds this copy ran (release.ts RanBuilds), from this origin's storage. A copy that keeps none yet, from before
+ * it kept them, seeds them once from the build it holds: that build is its floor.
+ *
+ * Who is trusted with it: the app is, with its own copy's storage (it could only hurt itself); the page around it (the
+ * parent, the host) is not. So the floor lives here, out of the parent's reach: a parent that sends no record, or an
+ * old one, still can't put a lower build in, nor another bundle under a build number that ran. Erasing the copy (or a
+ * takeover, which erases it) takes the floor with it, as it takes the data the floor protects.
  */
-function keptBuild(head: RangeHead, highest: Release | undefined, pin?: string) {
+async function ranHere(db: IDBDatabase): Promise<RanBuilds | undefined> {
+  const ran = await readRan(db);
+  if (ran) return ran;
+  const stored = await readRange(db);
+  return stored ? ranAfter(undefined, { version: stored.version, ...(stored.build !== undefined ? { build: stored.build } : {}) }, stored.bundleHash) : undefined;
+}
+
+/** Refuses a build this copy may not run (ranHere): below its floor, another bundle as a build that ran, or older than a dot-version that ran. */
+function checkRan(ran: RanBuilds | undefined, release: Release, bundleHash: string) {
+  const refused = ranRefuses(ran, release, bundleHash);
+  if (refused) throw new VerifyError(refused.message, refused.code);
+}
+
+/**
+ * A stored head, checked by `previous`'s pinned keys (verifyStoredHead), may open only as a build this copy may run
+ * (checkRan) and, when the parent pins one, as that build.
+ */
+function keptBuild(head: RangeHead, ran: RanBuilds | undefined, pin?: string) {
   if (pin && hex(head.list.wbn) !== pin) throw new BundleRangeError("This origin holds another build than the one this app runs.", "mismatch");
   const release: Release = { version: head.list.version, ...(head.list.build !== undefined ? { build: head.list.build } : {}) };
-  if (highest && releaseLess(release, highest)) {
-    throw new VerifyError(`This origin holds ${releaseLabel(release)}, older than ${releaseLabel(highest)}, which already ran here.`, "rollback");
-  }
+  checkRan(ran, release, hex(head.list.wbn));
   return release;
 }
 
-/** The Trust to answer with: the identity checked now, and the highest release, this one included. */
-const nextTrust = (identity: VerifiedIdentity, highest: Release | undefined, release: Release): Trust => ({
-  identity,
-  highest: highest ? maxRelease(highest, release) : release,
-});
+/** The Trust to answer with: the identity checked now, and (for pages that still keep it) the build that runs. */
+const nextTrust = (identity: VerifiedIdentity, release: Release): Trust => ({ identity, highest: release });
 
 /** The app id this origin's label matched with the key, recorded for the service worker as the app opens. */
 let boundId: string | undefined;
@@ -351,7 +370,7 @@ let boundId: string | undefined;
  */
 async function verifyWholeSigned(
   bytes: Uint8Array,
-  options: { previous?: VerifiedIdentity; highest?: { version?: string; build?: number }; newerThan?: Release; takeover?: boolean },
+  options: { previous?: VerifiedIdentity; newerThan?: Release; takeover?: boolean },
 ) {
   if (!isSigned(bytes)) {
     throw new VerifyError(
@@ -407,18 +426,19 @@ async function loadRange(
   const source = new KeptSource(http, seeded);
   let db = await openStore();
   try {
-    const [stored, savedParent, savedBound] = await Promise.all([readRange(db), readParent(db), readBound(db)]);
-    const { previous, highest } = records(trust);
+    const [stored, savedParent, savedBound, ranBefore] = await Promise.all([readRange(db), readParent(db), readBound(db), ranHere(db)]);
+    let ran = ranBefore;
+    const { previous } = records(trust);
     let known: { parent?: string; bound?: string } = { parent: savedParent, bound: savedBound };
     // What this origin holds from the same URL, if `previous` (the parent's, when it sent its own) signs it.
     const kept = stored?.url === url && previous ? stored : undefined;
     const reopen = async (why?: unknown) => {
       if (!kept || !previous) throw why;
       const head = await verifyStoredHead(kept.block, await labelFor(previous.id), previous);
-      const release = keptBuild(head, highest, pin);
+      const release = keptBuild(head, ran, pin);
       const identity = await recheck(db, previous, forceRecheck);
       const loaded = { hash: kept.hash, primaryPath: head.list.primary, cached: true, identity: identitySummary(identity), ...release, bundleHash: hex(head.list.wbn) };
-      return { loaded: { ...loaded, ...(trust ? { trust: nextTrust(identity, highest, release) } : {}) }, known };
+      return { loaded: { ...loaded, ...(trust ? { trust: nextTrust(identity, release) } : {}) }, known };
     };
     // The build this origin checked already, at the same URL: opened from what it keeps, with no read. One the parent's
     // records don't open (its keys changed, an older release) is read and checked whole below, which says why, and
@@ -457,7 +477,7 @@ async function loadRange(
     await bundle.prefetch();
     const manifest = bootManifestInfo(await rangeManifest(bundle));
     http.stop();
-    const options = { previous, highest, fetcher };
+    const options = { previous, fetcher };
     let verified;
     try {
       verified = await verifyRangeHead(head, manifest, expectedLabel, options);
@@ -467,10 +487,13 @@ async function loadRange(
       // Whole: this page's own connection goes first, or the store couldn't be deleted.
       db.close();
       await eraseAppData();
-      // The records the service worker serves by went with it: navigate() writes them again.
+      // The records the service worker serves by went with it: navigate() writes them again. So did the builds it ran.
       known = {};
+      ran = undefined;
       db = await openStore();
     }
+    const release = { version: verified.version, ...(verified.build !== undefined ? { build: verified.build } : {}) };
+    checkRan(ran, release, verified.bundleHash);
     const primaryPath = head.list.primary;
     await writeRange(
       db,
@@ -484,10 +507,11 @@ async function loadRange(
         ...(verified.build !== undefined ? { build: verified.build } : {}),
         identity: verified.identity,
       },
+      undefined,
+      ranAfter(ran, release, verified.bundleHash, verified.manifest.minimumBuild),
     );
-    const release = { version: verified.version, ...(verified.build !== undefined ? { build: verified.build } : {}) };
     const loaded = { hash, primaryPath, cached: false, identity: identitySummary(verified.identity), ...release, bundleHash: verified.bundleHash };
-    return { loaded: { ...loaded, ...(trust ? { trust: { identity: verified.identity, highest: verified.highest } } : {}) }, known };
+    return { loaded: { ...loaded, ...(trust ? { trust: nextTrust(verified.identity, release) } : {}) }, known };
   } finally {
     http.stop();
     db.close();
@@ -619,17 +643,17 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
     busy = true;
     try {
       const db = await openStore();
-      const [stored, savedParent, savedBound] = await Promise.all([readRange(db), readParent(db), readBound(db)]);
+      const [stored, savedParent, savedBound, ran] = await Promise.all([readRange(db), readParent(db), readBound(db), ranHere(db)]);
       const known = { parent: savedParent, bound: savedBound };
-      const { previous, highest } = records(trust);
-      // Checked again from storage: signatures, label, identity, and its release against the highest that ran. One the
-      // parent's records don't open (its keys changed, an older release) is asked for whole, and checked as an install,
-      // which says why, and which a takeover can answer.
+      const { previous } = records(trust);
+      // Checked again from storage: signatures, label, identity, and its build against those that ran (checkRan). One
+      // that doesn't open (its keys changed, a lower build) is asked for whole, and checked as an install, which says
+      // why, and which a takeover can answer.
       const kept =
         stored?.hash === data.hash && previous
           ? await (async () => {
               const head = await verifyStoredHead(stored.block, await labelFor(previous.id), previous, await readSignedBundle(db, stored.bundleHash));
-              return { head, release: keptBuild(head, highest) };
+              return { head, release: keptBuild(head, ran) };
             })().catch(() => undefined)
           : undefined;
       if (stored && kept && previous) {
@@ -637,7 +661,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
         const identity = await recheck(db, previous, forceRecheck);
         db.close();
         const loaded = { hash: stored.hash, primaryPath: head.list.primary, cached: true, identity: identitySummary(identity), bundleHash: hex(head.list.wbn) };
-        await navigate(event.origin, { ...loaded, ...(trust ? { trust: nextTrust(identity, highest, release) } : {}) }, path, ack, known);
+        await navigate(event.origin, { ...loaded, ...(trust ? { trust: nextTrust(identity, release) } : {}) }, path, ack, known);
       } else {
         const unsigned = await readUrlBundle(db);
         db.close();
@@ -666,10 +690,13 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
       say("Checking update…");
       const bytes = new Uint8Array(data.bundle);
       const [hash, db] = await Promise.all([sha256Hex(bytes), openStore()]);
-      const { previous, highest } = records(trust);
-      // The release it must be newer than: the parent's.
+      const { previous } = records(trust);
+      // The release it must be newer than: the parent's (whether it is an update is the parent's to ask; whether it may
+      // run here is checkRan's).
       const current: Release | undefined = data.current === undefined ? undefined : asRelease(data.current as Release | string);
-      const { head, bundle, verified, swbn } = await verifyWholeSigned(bytes, { previous, highest, newerThan: current });
+      const [{ head, bundle, verified, swbn }, ran] = await Promise.all([verifyWholeSigned(bytes, { previous, newerThan: current }), ranHere(db)]);
+      const release = { version: verified.version, ...(verified.build !== undefined ? { build: verified.build } : {}) };
+      checkRan(ran, release, verified.bundleHash);
       if (data.apply === true) {
         await bundle.storeAll(bytes);
         await writeRange(
@@ -685,6 +712,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
             identity: verified.identity,
           },
           swbn,
+          ranAfter(ran, release, verified.bundleHash, verified.manifest.minimumBuild),
         );
       }
       db.close();
@@ -699,7 +727,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
         identity: identitySummary(verified.identity),
         applied: data.apply === true,
         bundleHash: verified.bundleHash,
-        ...(trust ? { trust: { identity: verified.identity, highest: verified.highest } } : {}),
+        ...(trust ? { trust: nextTrust(verified.identity, release) } : {}),
       });
     } catch (error) {
       fail(event.origin, error);
@@ -746,25 +774,29 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
     const takeover = data.takeover === true;
     const [hash, opened] = await Promise.all([sha256Hex(bytes), openStore()]);
     let db = opened;
-    const [stored, savedParent, savedBound] = await Promise.all([readRange(db), readParent(db), readBound(db)]);
+    const [stored, savedParent, savedBound, ranBefore] = await Promise.all([readRange(db), readParent(db), readBound(db), ranHere(db)]);
+    let ran = ranBefore;
     let known: { parent?: string; bound?: string } = { parent: savedParent, bound: savedBound };
-    const { previous, highest } = records(trust);
+    const { previous } = records(trust);
     // Verified every time, even when the bytes match what is stored: the
     // DID's keys may have changed. A takeover only applies when the keys
     // really changed, so a parent can't use it to erase data for nothing.
     let res;
     try {
-      res = await verifyWholeSigned(bytes, { previous, highest });
+      res = await verifyWholeSigned(bytes, { previous });
     } catch (error) {
       if (!(takeover && error instanceof KeysChangedError)) throw error;
-      res = await verifyWholeSigned(bytes, { previous, highest, takeover });
+      res = await verifyWholeSigned(bytes, { previous, takeover });
       // Whole: this page's own connection goes first, or the store couldn't be deleted.
       db.close();
       await eraseAppData();
       db = await openStore();
-      // The records the service worker serves by went with it: navigate() writes them again.
+      // The records the service worker serves by went with it: navigate() writes them again. So did the builds it ran.
       known = {};
+      ran = undefined;
     }
+    const release = { version: res.verified.version, ...(res.verified.build !== undefined ? { build: res.verified.build } : {}) };
+    checkRan(ran, release, res.verified.bundleHash);
     say("Installing…");
     await res.bundle.storeAll(bytes);
     await writeRange(
@@ -780,6 +812,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
         identity: res.verified.identity,
       },
       res.swbn,
+      ranAfter(ran, release, res.verified.bundleHash, res.verified.manifest.minimumBuild),
     );
     db.close();
     const loaded = {
@@ -788,7 +821,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
       cached: stored?.hash === hash,
       identity: identitySummary(res.verified.identity),
       bundleHash: res.verified.bundleHash,
-      ...(trust ? { trust: { identity: res.verified.identity, highest: res.verified.highest } } : {}),
+      ...(trust ? { trust: nextTrust(res.verified.identity, release) } : {}),
     };
     await navigate(event.origin, loaded, path, ack, known);
   } catch (error) {

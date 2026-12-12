@@ -104,20 +104,20 @@ export interface InstalledApp {
   /** How its move to `runsOn` went: moved, or why it couldn't (src/lib/origins.ts). */
   originMove?: OriginMove;
   /**
-   * What its sandbox origin checks it against, kept here, where the app can't write it (swbn/identity.ts Trust): the
-   * identity the sandbox last verified, with the keys pinned and when its DID was last read, and the highest release
-   * that ran. Sent with every boot (sandboxTrust); the boot page answers with the next. It outlives the origin's data.
+   * What its sandbox origin checks its keys against, kept here (swbn/identity.ts Trust): the identity the sandbox last
+   * verified, with the keys pinned and when its DID was last read. Sent with every boot (sandboxTrust); the boot page
+   * answers with the next. It outlives the origin's data. (Which builds may run there, the origin keeps itself.)
    */
   trust?: Trust;
 }
 
 /**
- * What the app's boot page checks it against (InstalledApp.trust). An app from before the shell kept one: no identity,
- * so the sandbox reads and checks the bundle as on a first install (its keys pinned anew), and its installed release
- * as the highest, so nothing older opens.
+ * What the app's boot page checks its keys against (InstalledApp.trust). An app from before the shell kept one: no
+ * identity, so the sandbox reads and checks the bundle as on a first install (its keys pinned anew). Which builds may
+ * run there is the origin's own record (workers/sandbox/src/boot.ts checkRan).
  */
-export function sandboxTrust(app: Pick<InstalledApp, "trust" | "version" | "build">): Trust {
-  return app.trust ?? { highest: { version: app.version ?? "0", ...(app.build !== undefined ? { build: app.build } : {}) } };
+export function sandboxTrust(app: Pick<InstalledApp, "trust">): Trust {
+  return app.trust ?? {};
 }
 
 /** True if the app's code isn't kept here: an app from a URL, or an app its host serves. */

@@ -333,11 +333,12 @@ export interface VerifiedIdentity {
 /**
  * What a parent keeps for its copy of an app, and hands the boot page with every open, load and update
  * (workers/sandbox/src/boot.ts): the identity it last verified there (the keys it pinned, and when the DID was last
- * read) and the highest release that ran. The boot page answers with the next one, to keep. The app's own origin
- * can't keep these: the app writes everything stored there.
+ * read). The boot page answers with the next one, to keep. Which builds may run in the copy, the copy's own origin
+ * keeps (boot.ts checkRan): the page around it can't roll it back.
  */
 export interface Trust {
   identity?: VerifiedIdentity;
+  /** The build that last ran in the copy. It gates nothing now; boot pages still answer with it for pages that keep it, and it goes in a later release. */
   highest?: Release;
 }
 

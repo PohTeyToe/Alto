@@ -8,11 +8,11 @@
 //   appos push <dir|file.wbn|file.swbn> [--name <slot>] [--key <keyfile>] [--did <did>]
 //              [--url <appos>] [--token <t>] [--no-build]
 //   appos dev <dir> [--name <slot>] [--url <appos>] [--token <t>] [--no-build] [--no-open]
-//   appos sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.swbn>] [--no-build]
+//   appos sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.swbn>] [--build <n>] [--no-build]
 //   appos pack <dir> [--out <file.wbn>] [--no-build]
 //              an unsigned .wbn, for a site that embeds it (@assistant-ui/appos)
 //   appos publish <dir> --key <keyfile> [--did <did>] --out <dir> [--channel <name>] [--feed <file>]
-//                 [--keep <n>] [--force] [--no-build]
+//                 [--keep <n>] [--no-build]
 //   appos prune <dir|feed.json> --keep <n>
 //   appos promote <dir> --from <channel|feed.json> --to <channel|feed.json> [--build <n>]
 //   appos keygen [<keyfile>] [--did did:web:<host>[:path]]
@@ -34,6 +34,11 @@
 // did:web / did:plc whose DID document lists the key. `push` signs with a
 // key kept per folder in ~/.config/appos/keys/, so the app keeps its
 // did:key, origin and data across pushes.
+//
+// Every bundle signed here has a build (appos.build; workers/dashboard/src/lib/swbn/release.ts): a copy runs no build
+// below its floor, and a build number names one bundle. A manifest's own build stays; one without gets the next:
+// publish takes 1 + the highest its live feeds and --out list, sign the same from the feeds the manifest names (else
+// --build), and push and dev a counter kept beside the signing keys (dev's every save, its own build as well).
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import { chmodSync, closeSync, existsSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
@@ -45,11 +50,14 @@ import { basename, delimiter, dirname, join, relative, resolve, sep } from "node
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { packFiles } from "../workers/dashboard/src/lib/pack.ts";
+import { findManifestAt } from "../workers/dashboard/src/lib/swbn/boot-manifest.ts";
+import { CHUNKS_PREFIX } from "../workers/dashboard/src/lib/swbn/chunks.ts";
+import { readWbn } from "../workers/dashboard/src/lib/swbn/wbn.ts";
 import { didKeyFor, labelIn, parseDid } from "../workers/dashboard/src/lib/swbn/identity.ts";
 import { isSigned, isWebBundle, parseSignedBundle, signBundle as signSwbn } from "../workers/dashboard/src/lib/swbn/integrity.ts";
 import { toMultikey } from "../workers/dashboard/src/lib/swbn/keys.ts";
 import { CHANNEL_NAME } from "../workers/dashboard/src/lib/swbn/manifest.ts";
-import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, parseBuild, parseVersion, releaseLabel, sameRelease } from "../workers/dashboard/src/lib/swbn/release.ts";
+import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, minimumBuildError, parseBuild, releaseLabel, sameRelease } from "../workers/dashboard/src/lib/swbn/release.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** This CLI's version (appOS's own, as in package.json). */
@@ -62,13 +70,15 @@ function usage(code = 1) {
       "             [--url <appos-url>] [--token <token>] [--no-build]\n" +
       "  appos dev <dir> [--name <slot>] [--url <appos-url>] [--token <token>] [--no-build] [--no-open]\n" +
       "             push, open it in appOS, then rebuild and push again on every change\n" +
-      "  appos sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.swbn>] [--no-build]\n" +
+      "  appos sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.swbn>] [--build <n>] [--no-build]\n" +
+      "             --build: the build, for a manifest with no appos.build and no update feed\n" +
       "  appos resign <file.swbn> --key <keyfile> [--out <file.swbn>]\n" +
       "             sign a published bundle again with the key that signed it, adding its signed file list\n" +
       "  appos pack <dir> [--out <file.wbn>] [--no-build]\n" +
       "             an unsigned .wbn, for a site that embeds it (@assistant-ui/appos)\n" +
       "  appos publish <dir> --key <keyfile> [--did <did>] --out <dir> [--channel <name>] [--feed <file>]\n" +
-      "                [--keep <n>] [--force] [--no-build]\n" +
+      "                [--keep <n>] [--no-build]\n" +
+      "             a manifest without appos.build gets 1 + the highest build its feeds list\n" +
       "  appos prune <dir|feed.json> --keep <n>\n" +
       "             a feed keeps its newest n builds and those marked \"pinned\": true; the others' bundles go\n" +
       "  appos promote <dir> --from <channel|feed.json> --to <channel|feed.json> [--build <n>]\n" +
@@ -84,7 +94,9 @@ function usage(code = 1) {
       "  appos --version\n" +
       "  token: --token, $APPOS_TOKEN, or .appos-token in the appOS repo\n" +
       "  url:   --url, $APPOS_URL, default http://localhost:10031\n" +
-      "  did:   the key's did:key by default; did:web:… or did:plc:… for published apps",
+      "  did:   the key's did:key by default; did:web:… or did:plc:… for published apps\n" +
+      "  build: appos.build in the manifest; appos.minimumBuild (1 to the build) lets a copy that ran this build\n" +
+      "         go back to any build from it; one build number names one bundle",
   );
   process.exit(code);
 }
@@ -103,6 +115,11 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--no-build") out.build = false;
+    else if (a === "--build") {
+      // A build number (sign, promote), not the build step --no-build skips.
+      if (argv[i + 1] === undefined) usage();
+      out.buildNumber = argv[++i];
+    } else if (a.startsWith("--build=")) out.buildNumber = a.slice("--build=".length);
     else if (a === "--no-open") out.open = false;
     else if (a === "--force") out.force = true;
     else if (a === "-h" || a === "--help") usage(0);
@@ -302,6 +319,113 @@ function devKey(path, variant) {
   return writeKey(file);
 }
 
+// --- Builds: every bundle signed here has one (appos.build)
+
+/** The manifest of a .wbn appos packed, as { path, json }, or undefined. */
+function wbnManifest(wbn) {
+  const { primary, byPath } = readWbn(wbn);
+  const read = (path) => {
+    const res = byPath.get(path);
+    return res?.status === 200 ? new TextDecoder().decode(res.body) : undefined;
+  };
+  const found = findManifestAt(read, primary ?? "/");
+  return found && { path: found.path, json: found.manifest };
+}
+
+/**
+ * Refuses a manifest whose appos.build or appos.minimumBuild appOS would refuse (release.ts): before anything is
+ * signed, as the sandbox would after.
+ */
+function checkBuilds(json, where) {
+  const build = json?.appos?.build;
+  if (build !== undefined && !isBuild(build)) die(`${where}: appos.build must be a whole number from 1 to ${MAX_BUILD}, got ${JSON.stringify(build)}.`);
+  const problem = minimumBuildError(json?.appos?.minimumBuild, build);
+  if (problem) die(`${where}: ${problem}`);
+}
+
+/**
+ * The .wbn `wbn` with its manifest's appos.build set to `build`. Only a bundle appos's packer wrote (packFiles: every
+ * file, its chunk table, its directory alias) is rewritten, so nothing else in it changes; another is refused.
+ */
+function withBuild(wbn, build) {
+  const found = wbnManifest(wbn);
+  if (!found) die("The app has no web app manifest (the file its index.html links), so it can't take a build.");
+  const { responses, byPath } = readWbn(wbn);
+  const alias = (path) => path === "/" || byPath.has(`${path}/index.html`);
+  const files = responses
+    .filter((r) => r.status === 200 && !r.path.startsWith(`${CHUNKS_PREFIX}/`) && !alias(r.path))
+    .map((r) => ({ path: r.path, body: r.body }));
+  if (!Buffer.from(packFiles(files)).equals(Buffer.from(wbn))) {
+    die("This .wbn wasn't packed by appos, so its manifest can't be given a build here. Put appos.build in its manifest, or sign its folder.");
+  }
+  const json = { ...found.json, appos: { ...(found.json.appos ?? {}), build } };
+  checkBuilds(json, found.path);
+  const body = new TextEncoder().encode(`${JSON.stringify(json, null, 2)}\n`);
+  return Buffer.from(packFiles(files.map((f) => (f.path === found.path ? { path: f.path, body } : f))));
+}
+
+/** The highest build a feed at `url` lists; 0 when nothing is served there yet (404). Dies when it can't be read. */
+async function liveFeedTop(url, what) {
+  let res;
+  try {
+    res = await fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
+  } catch (e) {
+    die(`Could not read ${what} (${url}): ${e instanceof Error ? e.message : e}. The next build goes above the builds it lists, so it must be readable.`);
+  }
+  if (res.status === 404) {
+    await res.body?.cancel().catch(() => {});
+    console.error(`Note: nothing is served at ${what} (${url}) yet.`);
+    return 0;
+  }
+  if (!res.ok) die(`${what} (${url}) answered ${res.status}. The next build goes above the builds it lists, so it must be readable.`);
+  let list;
+  try {
+    list = await res.json();
+  } catch {
+    die(`${what} (${url}) is not JSON.`);
+  }
+  if (!list || !Array.isArray(list.versions)) die(`${what} (${url}) is not { "versions": [...] }.`);
+  return Math.max(0, ...list.versions.map((v) => (isBuild(v?.build) ? v.build : 0)));
+}
+
+/** The feeds a manifest names (appos.update, appos.channels), as [what, url]. */
+function feedUrls(json) {
+  const channels = json?.appos?.channels && typeof json.appos.channels === "object" ? json.appos.channels : {};
+  return [["appos.update", json?.appos?.update], ...Object.entries(channels).map(([n, u]) => [`appos.channels.${n}`, u])].filter(([, u]) => typeof u === "string");
+}
+
+/** 1 + the highest build the manifest's live feeds list (and `local`, more already known), or undefined when it names none. */
+async function nextFromFeeds(json, local = 0) {
+  const feeds = feedUrls(json);
+  if (!feeds.length && !local) return undefined;
+  const tops = await Promise.all(feeds.map(([what, url]) => liveFeedTop(url, what)));
+  const next = Math.max(local, ...tops) + 1;
+  if (next > MAX_BUILD) die(`The next build would be ${next}, above ${MAX_BUILD}.`);
+  return next;
+}
+
+/**
+ * push and dev's build counter for an app (its DID), beside the signing keys: each signing takes the next. A copy
+ * refuses another bundle under a build number it ran, and dev signs every save anew, so its saves can't share one.
+ */
+function counterBuild(did, own) {
+  const dir = join(process.env.APPOS_KEYS_DIR ?? join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "appos", "keys"), "builds");
+  const file = join(dir, `${crypto.createHash("sha256").update(did).digest("hex").slice(0, 16)}.json`);
+  // None yet: above the manifest's own build, which an earlier push may have signed already.
+  let last = own ?? 0;
+  try {
+    last = parseBuild(JSON.parse(readFileSync(file, "utf8")).build) ?? last;
+  } catch {
+    // None yet.
+  }
+  const build = Math.max(last + 1, own ?? 1);
+  if (build > MAX_BUILD) die(`${did}'s next build would be ${build}, above ${MAX_BUILD}.`);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  writeFileSync(`${file}.part`, `${JSON.stringify({ did, build })}\n`);
+  renameSync(`${file}.part`, file);
+  return build;
+}
+
 // --- Packing folders into .wbn
 
 /** Packs a folder into a .wbn with the app's own packer (workers/dashboard/src/lib/pack.ts). `built`: `root` is a build's output (appRoot). */
@@ -341,10 +465,23 @@ async function load(target, opts) {
 
 async function sign(target, opts) {
   if (!opts.key) die("appos sign needs --key <keyfile> (make one with appos keygen).");
-  const { path, bytes, declared } = await load(target, opts);
+  let { path, bytes, declared } = await load(target, opts);
   if (isSigned(bytes)) die(`${target} is already signed.`);
   const key = readKey(resolve(opts.key));
   const did = resolveDid(opts.did ?? opts.id, key, declared);
+  const manifest = wbnManifest(bytes);
+  checkBuilds(manifest?.json, manifest?.path ?? target);
+  const own = manifest?.json.appos?.build;
+  const given = opts.buildNumber === undefined ? undefined : Number(opts.buildNumber);
+  if (given !== undefined && !isBuild(given)) die(`--build must be a whole number from 1 to ${MAX_BUILD}, got ${opts.buildNumber}.`);
+  if (given !== undefined && own !== undefined && given !== own) die(`The manifest's appos.build is ${own}; --build ${given} differs.`);
+  if (own === undefined) {
+    // The manifest's own build stays; one without takes --build, else 1 + what its feeds list.
+    const build = given ?? (await nextFromFeeds(manifest?.json));
+    if (build === undefined) die(`${target} has no appos.build and names no update feed: pass --build <n>, a whole number above every build of it before.`);
+    bytes = withBuild(bytes, build);
+    console.error(`Build ${build}`);
+  }
   const out = resolve(opts.out ?? `${path.replace(/\.wbn$/i, "").replace(/\/+$/, "")}.swbn`);
   writeFileSync(out, await signBundle(bytes, key, did));
   console.log(`Signed as ${did} → ${relative(process.cwd(), out) || out}`);
@@ -423,6 +560,7 @@ function feedsIn(dir) {
  * pruned to its newest n builds (pruneFeeds).
  */
 async function publish(target, opts) {
+  if (opts.force) die("appos publish --force is gone: a build number names one bundle, and copies that ran it refuse another. Publish a new build.");
   if (!opts.key) die("appos publish needs --key <keyfile> (make one with appos keygen).");
   if (!opts.out) die("appos publish needs --out <dir> (where the .swbn files and updates.json live).");
   const keep = opts.keep === undefined ? undefined : keepCount(opts.keep);
@@ -430,25 +568,13 @@ async function publish(target, opts) {
   if (!existsSync(resolve(base, target)) || !statSync(resolve(base, target)).isDirectory()) {
     die("appos publish takes an app folder.");
   }
-  const { bytes, declared, manifest, slot } = await load(target, opts);
-  if (!manifest) die("The app has no web app manifest; publish needs its \"version\" and appos.build.");
+  let { bytes, declared, manifest, slot } = await load(target, opts);
+  if (!manifest) die("The app has no web app manifest; publish needs its \"version\".");
   const version = manifest.json.version;
-  const rawBuild = manifest.json.appos?.build;
-  const build = rawBuild === undefined ? undefined : rawBuild;
-  if (build !== undefined && !isBuild(build)) {
-    die(`${manifest.file}: appos.build must be a whole number from 1 to ${MAX_BUILD}, got ${JSON.stringify(rawBuild)}.`);
-  }
-  if (build !== undefined && !isDisplayVersion(version)) {
+  checkBuilds(manifest.json, manifest.file);
+  let build = manifest.json.appos?.build;
+  if (!isDisplayVersion(version)) {
     die(`${manifest.file}: "version" must be 1 to 64 characters, got ${JSON.stringify(version)}.`);
-  }
-  if (build === undefined) {
-    if (typeof version !== "string" || parseVersion(version) === undefined) {
-      die(
-        `${manifest.file}: without appos.build, "version" must be like 1.2.3 (one to four numbers), got ${JSON.stringify(version)}. ` +
-          "Add appos.build (a whole number that goes up with every build) to use any version text.",
-      );
-    }
-    console.error(`Warning: ${manifest.file} has no appos.build. Add one (1, 2, 3, …); updates are then ordered by it.`);
   }
   const channel = opts.channel ?? "stable";
   if (!CHANNEL_NAME.test(channel)) die(`--channel must be a name like beta, got ${channel}.`);
@@ -479,29 +605,31 @@ async function publish(target, opts) {
         ? basename(new URL(feedUrl).pathname)
         : channel === "stable" ? "updates.json" : `updates-${channel}.json`);
   const list = existsSync(listFile) ? readFeed(listFile) : { versions: [] };
-  if (build !== undefined) {
-    const top = sortEntries(list.versions.filter((v) => isBuild(v?.build)))[0];
-    if (top && top.build > build) die(`${basename(listFile)} already has build ${top.build}. Builds only go up: use ${top.build + 1} or more.`);
-    if (top && top.build === build && !opts.force) die(`${basename(listFile)} already has build ${build}. Use ${build + 1}, or pass --force to replace it.`);
-    for (const feed of feedsIn(outDir)) {
-      if (feed.file === listFile) continue;
-      const other = feed.list.versions.find((v) => v?.build === build);
-      if (other && !opts.force) {
-        die(`${basename(feed.file)} already has build ${build}. Use a new build, or appos promote to list that one here.`);
-      }
-    }
+  if (build === undefined) {
+    // The next build: 1 + the highest any live feed of the app lists, and any feed in --out.
+    const local = Math.max(0, ...feedsIn(outDir).flatMap((f) => f.list.versions.map((v) => (isBuild(v?.build) ? v.build : 0))), ...list.versions.map((v) => (isBuild(v?.build) ? v.build : 0)));
+    build = await nextFromFeeds(manifest.json, local);
+    if (build === undefined) build = 1;
+    bytes = withBuild(bytes, build);
+    console.error(`Build ${build} (1 + the highest build its feeds list)`);
+  }
+  const top = sortEntries(list.versions.filter((v) => isBuild(v?.build)))[0];
+  if (top && top.build > build) die(`${basename(listFile)} already has build ${top.build}. Builds only go up: use ${top.build + 1} or more.`);
+  if (top && top.build === build) die(`${basename(listFile)} already has build ${build}: a build number names one bundle. Use ${build + 1}.`);
+  for (const feed of feedsIn(outDir)) {
+    if (feed.file === listFile) continue;
+    const other = feed.list.versions.find((v) => v?.build === build);
+    if (other) die(`${basename(feed.file)} already has build ${build}. Use a new build, or appos promote to list that one here.`);
   }
   const safe = String(version).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "v";
-  const file = build !== undefined ? `${name}-${safe}-${build}.swbn` : `${name}-${version}.swbn`;
+  const file = `${name}-${safe}-${build}.swbn`;
   const out = join(outDir, file);
-  if (existsSync(out) && !opts.force) {
-    die(`${out} exists. Raise ${build !== undefined ? "appos.build" : '"version"'} (installed copies only take higher builds), or pass --force.`);
-  }
+  if (existsSync(out)) die(`${out} exists. Raise appos.build (installed copies only take higher builds).`);
   writeFileSync(out, await signBundle(bytes, key, did));
 
   list.versions = sortEntries([
     // hash: SHA-512 of the inner .wbn, so the appOS cloud can use a copy it holds.
-    { version, ...(build !== undefined ? { build } : {}), src: file, hash: crypto.createHash("sha512").update(bytes).digest("hex") },
+    { version, build, src: file, hash: crypto.createHash("sha512").update(bytes).digest("hex") },
     ...list.versions.filter((v) => !sameEntry(v, { version, build })),
   ]);
   writeFeed(listFile, list);
@@ -587,10 +715,9 @@ function promote(dir, opts) {
   const from = readFeed(fromFile);
   const builds = from.versions.filter((v) => isBuild(v?.build));
   let entry;
-  // opts.build is true/false (--no-build) unless --build <n> was given.
-  if (typeof opts.build === "string") {
-    const want = Number(opts.build);
-    if (!isBuild(want)) die(`--build must be a whole number from 1, got ${opts.build}.`);
+  if (opts.buildNumber !== undefined) {
+    const want = Number(opts.buildNumber);
+    if (!isBuild(want)) die(`--build must be a whole number from 1, got ${opts.buildNumber}.`);
     entry = builds.find((v) => v.build === want);
     if (!entry) die(`${basename(fromFile)} lists no build ${want}.`);
   } else {
@@ -759,7 +886,16 @@ async function signFor(path, bytes, declared, opts, variant) {
     await checkDidCors(did);
     corsChecked.add(did);
   }
-  console.error(`Signed as ${did}`);
+  const manifest = wbnManifest(bytes);
+  checkBuilds(manifest?.json, manifest?.path ?? path);
+  const own = manifest?.json.appos?.build;
+  // The next build from the counter: when the manifest has none, and with the dev key on every signing (its saves
+  // would share the manifest's own otherwise, and a copy refuses a second bundle under a build it ran).
+  if (manifest && (own === undefined || !opts.key)) {
+    const build = counterBuild(did, own);
+    bytes = withBuild(bytes, build);
+    console.error(`Signed as ${did}, build ${build}`);
+  } else console.error(`Signed as ${did}`);
   return signBundle(bytes, key, did);
 }
 /** DIDs whose document's host checkDidCors found readable (appos dev signs on every change). */

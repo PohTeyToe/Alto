@@ -1,5 +1,6 @@
 import type { VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
 import { parseRangeHeader } from "../../dashboard/src/lib/swbn/range";
+import { asRanBuilds, type RanBuilds } from "../../dashboard/src/lib/swbn/release";
 import { readWbn } from "../../dashboard/src/lib/swbn/wbn";
 
 /** One HTTP response from an unsigned bundle, keyed by its URL path. */
@@ -22,7 +23,10 @@ const META = "meta";
 const BUNDLES = "bundles";
 /** Legacy key from before signed bundles unified onto RANGE_KEY; still cleared on write/erase. */
 const META_KEY = "current";
-/** The highest release that ran, from when this origin kept its own: the parent keeps it now (boot.ts `trust`). Cleared on write. */
+/**
+ * The builds this copy ran (release.ts RanBuilds): its floor, and the highest build with its hash. Only goes up; erasing
+ * the origin takes it (boot.ts checkRan). A record from before, when this key held the highest release, reads as none.
+ */
 const HIGHEST_KEY = "highest";
 /** An app from a URL: { base } (workers/dashboard/src/lib/remote.ts). Never alongside a bundle. */
 const REMOTE_KEY = "remote";
@@ -52,11 +56,17 @@ export async function readRange(db: IDBDatabase): Promise<RangeMeta | undefined>
   return m && typeof m.url === "string" && m.block instanceof Uint8Array && m.identity ? m : undefined;
 }
 
+/** The builds this copy ran (HIGHEST_KEY), if it keeps any yet. */
+export async function readRan(db: IDBDatabase): Promise<RanBuilds | undefined> {
+  return asRanBuilds(await req(db.transaction(META).objectStore(META).get(HIGHEST_KEY)));
+}
+
 /**
  * Makes this origin a range-loaded bundle: whatever it held goes. `swbn`: the
  * whole bundle, kept (under meta.bundleHash) for one signed without a file list, whose list comes from it (wholeHead).
+ * `ran`: the builds the copy ran, this one included (release.ts ranAfter), kept in the same write.
  */
-export async function writeRange(db: IDBDatabase, meta: RangeMeta, swbn?: Uint8Array): Promise<void> {
+export async function writeRange(db: IDBDatabase, meta: RangeMeta, swbn?: Uint8Array, ran?: RanBuilds): Promise<void> {
   const tx = db.transaction([RESPONSES, META, BUNDLES], "readwrite");
   tx.objectStore(RESPONSES).clear();
   tx.objectStore(BUNDLES).clear();
@@ -64,7 +74,7 @@ export async function writeRange(db: IDBDatabase, meta: RangeMeta, swbn?: Uint8A
   tx.objectStore(META).delete(META_KEY);
   tx.objectStore(META).delete(URL_BUNDLE_KEY);
   tx.objectStore(META).delete(REMOTE_KEY);
-  tx.objectStore(META).delete(HIGHEST_KEY);
+  if (ran) tx.objectStore(META).put(ran, HIGHEST_KEY);
   tx.objectStore(META).put(meta, RANGE_KEY);
   return done(tx);
 }
@@ -316,8 +326,7 @@ export async function forgetRangeHash(db: IDBDatabase, hash: string): Promise<vo
 
 /**
  * Forgets the stored bundle, e.g. when its DID stops listing the key. The
- * parent's records (boot.ts `trust`) keep the highest release, so an older
- * bundle can't come back. (Erasing takes the whole origin instead: erase.ts.)
+ * builds it ran stay (HIGHEST_KEY), so a lower one can't come back. (Erasing takes the whole origin instead: erase.ts.)
  */
 export async function clearBundle(db: IDBDatabase): Promise<void> {
   const tx = db.transaction([RESPONSES, META, BUNDLES], "readwrite");

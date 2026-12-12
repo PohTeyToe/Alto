@@ -9,10 +9,13 @@
 //
 // "version" is what App info shows. "appos.build" (a positive integer that
 // goes up with every published build) orders builds: the sandbox remembers
-// the highest build each origin ran and refuses older ones (release.ts).
+// the highest build each copy ran and refuses lower ones (release.ts RanBuilds).
 // Apps without a build order by a dot-number version ("1.2.3", up to four
 // integers), as before; a missing version counts as 0, so such apps can be
 // updated freely but give no rollback protection.
+// "appos.minimumBuild" (from 1 up to appos.build): a copy that has run this
+// build may be replaced by any build from minimumBuild up, the publisher's
+// way to roll a bad build back. Without it, the build itself is the floor.
 // "appos.channels" names more update feeds, like { "beta": "https://…" };
 // the default feed (appos.update) is the "stable" channel.
 // "appos.permissions" lists what the app's frame needs from the browser,
@@ -67,7 +70,9 @@ export interface ManifestInfo {
   description?: string;
   /** appos.build, if present and a positive integer. */
   build?: number;
-  /** Why appos.build was refused, when it is present but malformed. */
+  /** appos.minimumBuild: the lowest build that may replace this one in a copy that ran it (release.ts). */
+  minimumBuild?: number;
+  /** Why appos.build or appos.minimumBuild was refused, when present but malformed. */
   buildError?: string;
   /** appos.channels: more update feeds by name (the default is appos.update). */
   channels?: Record<string, string>;

@@ -61,8 +61,8 @@ export async function copyOf(id: string, sandbox: string | undefined, salt: stri
 
 /**
  * Where this page keeps what the sandbox checks each of its copies of an app against: the identity it last verified
- * there (the keys pinned, when its DID was last read) and the highest release that ran. The sandbox can't keep it: the
- * app writes everything its own origin stores, so it could pin its own keys or bring an older build back. Each record
+ * there (the keys pinned, when its DID was last read). The sandbox can't keep it: the app writes everything its own
+ * origin stores, so it could pin its own keys. (Which builds may run there, the copy keeps itself.) Each record
  * is a string, kept as given, under its copy's origin (one per app, page and salt). Default: this page's localStorage.
  * A record lost (storage cleared) makes the copy's next open check the app as a first install.
  */
@@ -179,7 +179,8 @@ export async function stageBundle(id: string, bundle: ArrayBuffer, options: Stag
   const trust = await readTrust(store, origin);
   const copy = bundle.slice(0);
   const apply = options.apply === true;
-  // Newer than the highest release that ran in the copy, which is at least the one it holds.
+  // An update: newer than the build the copy last ran, as its record says. (Whether the copy may run it at all is the
+  // sandbox's own record of the builds it ran.)
   const current = trust.highest;
   const answer = await hiddenBoot(boot, (post) => post({ type: "appos:stage", bundle: copy, apply, trust, ...(current && { current }) }, [copy]), ["appos:staged"]).done;
   // Only an update stored moves the record on: a build checked but not stored hasn't run.

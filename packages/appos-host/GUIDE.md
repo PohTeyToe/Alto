@@ -291,13 +291,16 @@ A report carries what failed, never what people wrote. Without
   every signature before it boots anything, for early errors.
   The check that matters runs in the sandbox: the boot page verifies the
   signatures, that the DID's current keys signed it, that the DID hashes to
-  the origin's label, and that the build is no older than what that origin
-  ran. The service worker checks again before serving a byte. A host can
-  only run what the app's key or publisher signed, on that app's origin.
-- **Your page keeps the records.** What the boot page checks your copy against (the keys it pinned, when it last read
-  the app's DID, the highest release that ran) is kept by your page, in `localStorage` or your `trustStore`, keyed by
-  the copy's origin, and sent with every open and update: the app's own origin can't hold them, since the app writes
-  everything stored there. Lose them and the next open checks the app as a first install.
+  the origin's label, and that the copy may run that build. The service worker checks again before serving a byte. A
+  host can only run what the app's key or publisher signed, on that app's origin.
+- **The copy keeps its builds.** Each copy's origin keeps a floor that only goes up: the highest `appos.minimumBuild`
+  of the builds stored there, or their own build when they declare none. It runs no build below it, and no other
+  bundle under a build number that already ran there. Your page can't move it, with or without its records. Erasing the
+  copy resets it, with the copy's data.
+- **Your page keeps the identity.** What the boot page checks your copy's keys against (the keys it pinned, when it
+  last read the app's DID) is kept by your page, in `localStorage` or your `trustStore`, keyed by the copy's origin,
+  and sent with every open and update: the app's own origin can't hold them, since the app could pin its own keys
+  there. Lose them and the next open checks the app's keys as on a first install.
 - **Unsigned bundles.** The sandbox takes a `.wbn` only with a URL on the
   sending page's own origin (https, or http on localhost or 127.0.0.1) and
   only on the
