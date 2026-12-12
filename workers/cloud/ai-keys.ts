@@ -3,12 +3,8 @@
 // key from the APPOS_AI_KEYS_SECRET cloud secret (named for its first use), bound by associated data to its owner
 // (the user's id, or a string such as "custom:<id>:<user>"), so a ciphertext opens only where it was sealed.
 
-// In chunks: spreading a large array into one call passes the engine's argument limit.
-function b64(b: Uint8Array) {
-  let s = "";
-  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
-  return btoa(s);
-}
+import { b64 } from "./b64";
+
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 // Kept as the key once imported, never as a promise another request awaits (workers/cloud/worker.ts platformKeys, AUI-706).

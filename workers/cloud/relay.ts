@@ -14,6 +14,7 @@
 //   DELETE /cli/relay/<id>                (the owner)                   → 204
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { RELAY_LIMITS } from "./relay-client";
+import { b64 } from "./b64";
 import { readRequestCapped } from "./bodies";
 
 
@@ -23,11 +24,6 @@ const DROPPED = /^(authorization|cookie|host|content-length|connection|cf-.*|x-a
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const fail = (error: string, message: string, status: number) => json({ error, message }, status);
 
-function b64(bytes: Uint8Array) {
-  let s = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(s);
-}
 function equal(a: string, b: string) {
   if (a.length !== b.length) return false;
   let d = 0;
