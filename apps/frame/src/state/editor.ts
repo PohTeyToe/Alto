@@ -17,6 +17,8 @@ import {
   type Viewport,
 } from "../model";
 
+export const VIEW_ONLY = "You can view this design. Only its owner and editors can change it.";
+
 export type Tool = "move" | "frame" | "rect" | "ellipse" | "line" | "pen" | "text" | "hand";
 
 export interface TextEdit {
@@ -52,6 +54,10 @@ export interface EditorState {
   spacePan: boolean;
   /** Marquee being dragged, in world coordinates. */
   marquee: Rect | null;
+  /** A shared file this person may only view: changes are not made, and the page says so. */
+  readOnly: boolean;
+  /** A line for the person about their changes: why one didn't happen. */
+  notice: string | null;
 }
 
 type Listener = () => void;
@@ -86,6 +92,8 @@ export class Editor {
       pen: null,
       spacePan: false,
       marquee: null,
+      readOnly: false,
+      notice: null,
     };
   }
 
@@ -108,8 +116,12 @@ export class Editor {
 
   /** Applies ops as one undoable step, then selects `selection` (kept to nodes that still exist). */
   commit(ops: readonly Op[], selection: readonly string[] = this.state.selection) {
-    const result = transact(this.state.doc, ops);
     const cleared = { preview: null, guides: [], dropTargetId: null };
+    if (this.state.readOnly) {
+      this.set({ ...cleared, notice: VIEW_ONLY });
+      return;
+    }
+    const result = transact(this.state.doc, ops);
     if (result.ops.length === 0) {
       this.set({ ...cleared, selection: existing(this.state.doc, selection) });
       return;
@@ -146,9 +158,17 @@ export class Editor {
   }
 
   private step(result: ReturnType<typeof undo>) {
-    if (!result) return;
+    if (!result || this.state.readOnly) return;
     this.set({ doc: result.doc, history: result.history, preview: null, selection: existing(result.doc, this.state.selection) });
     this.send?.(result.ops);
+  }
+
+  /**
+   * The shared file refused a batch this page sent: it is gone from the drawing (sync.ts drops it), so the history,
+   * which holds its inverse, no longer matches what happened and goes too. Says why.
+   */
+  refused(message: string) {
+    this.set({ history: emptyHistory, notice: `That change wasn't kept: ${message}` });
   }
 
   select(ids: readonly string[]) {

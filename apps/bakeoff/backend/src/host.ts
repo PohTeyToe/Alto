@@ -46,7 +46,7 @@
 // A runner (runner/runner.ts) is an agent on the file like any other, signed in as its owner: it waits for `queued`,
 // claims a run, runs the agent in a container, and sends what came of it.
 import { resource } from "@assistant-ui/tap";
-import { statewireFile, type AppOSClaims, type FileEvents } from "appos-statewire/server";
+import { canWrite, statewireFile, type AppOSClaims, type FileEvents } from "appos-statewire/server";
 import { StatewireReject, getStateHost, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { useMcpEvent, useMcpServer, waitForEvents } from "statewire/mcp";
@@ -95,11 +95,6 @@ export interface BakeoffFile {
   /** Where convert runs' bundles go; undefined on a host without blob storage. */
   blobs(): Blobs | undefined;
 }
-
-const canWrite = (ctx: StatewireHost.Ctx) => {
-  const { roles } = ctx.caller.claims as AppOSClaims;
-  return roles.includes("owner") || roles.includes("editor");
-};
 
 const reject = (message: string, code: string): never => {
   throw new StatewireReject(message, { code });

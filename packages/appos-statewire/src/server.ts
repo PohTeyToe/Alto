@@ -29,6 +29,12 @@ export interface AppOSClaims {
   roles: ("owner" | "editor" | "viewer")[];
 }
 
+/** Whether a command's caller may change the file: its owner or an editor. */
+export const canWrite = (ctx: StatewireHost.Ctx): boolean => {
+  const { roles } = ctx.caller.claims as AppOSClaims;
+  return roles.includes("owner") || roles.includes("editor");
+};
+
 /** The part of env.appos this package reads. A host's runtime older than RUNTIME_VERSION 13 has neither field. */
 interface AppOSEnv {
   appos?: {

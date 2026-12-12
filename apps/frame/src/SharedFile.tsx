@@ -10,7 +10,7 @@ import type { Commands, Presence, State } from "../backend/src/host";
 import { Opening, Workspace, type Kept } from "./App";
 import { Peers } from "./canvas/Peers";
 import { emptyDoc, parseViewport, type Op, type Vec, type Viewport } from "./model";
-import { Editor } from "./state/editor";
+import { Editor, useEditor, useEditorState, VIEW_ONLY } from "./state/editor";
 import type { Storage } from "./storage";
 import { HEARTBEAT_MS, newest, optimistic, peers, PRESENCE_MS, STALE_MS, track, type Seen } from "./sync";
 
@@ -67,18 +67,47 @@ function PresenceLayer({ worker, onCursor }: { worker: LiveWorker; onCursor: (cu
   return <Peers peers={shown} names={names} onCursor={onCursor} />;
 }
 
+/** The editor's notice over the top of the canvas: a viewer's standing line, or why a change wasn't kept. */
+function Notice() {
+  const editor = useEditor();
+  const notice = useEditorState((s) => s.notice);
+  const readOnly = useEditorState((s) => s.readOnly);
+  if (!notice) return null;
+  return (
+    <div role="status" data-canvas-ignore className="absolute left-1/2 top-3 flex max-w-[90%] -translate-x-1/2 items-center gap-2 rounded-md border border-line bg-panel px-3 py-1.5 text-[12px] shadow-sm">
+      <span>{notice}</span>
+      {!readOnly && (
+        <button type="button" onClick={() => editor.set({ notice: null })} className="text-dim hover:text-fg" aria-label="Dismiss">
+          ×
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function SharedFile({ worker, viewport }: { worker: LiveWorker; viewport: Storage }) {
   const [transport] = useState(() => cloudTransport<State, Commands>(worker));
   const { state, commands } = useStatewire<State | undefined, Commands>({ transport, optimistic });
   const saved = useSavedViewport(viewport);
   const [editor, setEditor] = useState<Editor>();
   const [me, setMe] = useState<string>();
+  const [writer, setWriter] = useState<boolean>();
+
+  // A viewer's editor makes no changes and says why (the file would refuse them all).
+  useEffect(() => {
+    if (editor && writer !== undefined) editor.set({ readOnly: !writer, notice: writer ? null : VIEW_ONLY });
+  }, [editor, writer]);
 
   const isReady = state !== undefined && saved !== undefined;
   useEffect(() => {
     if (!isReady || editor) return;
-    const send = (ops: readonly Op[]) => void commands.apply([...ops]).catch((error: unknown) => console.error("[frame] the file refused a change:", error));
-    setEditor(new Editor({ ...emptyDoc(), nodes: state.nodes, viewport: saved ?? emptyDoc().viewport }, send));
+    const send = (ops: readonly Op[]) =>
+      void commands.apply([...ops]).catch((error: unknown) => {
+        console.error("[frame] the file refused a change:", error);
+        made.refused(error instanceof Error ? error.message : String(error));
+      });
+    const made = new Editor({ ...emptyDoc(), nodes: state.nodes, viewport: saved ?? emptyDoc().viewport }, send);
+    setEditor(made);
   }, [isReady, editor, state, saved, commands]);
 
   useEffect(() => {
@@ -91,7 +120,10 @@ export function SharedFile({ worker, viewport }: { worker: LiveWorker; viewport:
     const send = newest(
       (p: { cursor: Vec | null; selection: string[] }) =>
         commands.presence(p).then(
-          ({ user }) => setMe(user),
+          ({ user, writer }) => {
+            setMe(user);
+            setWriter(writer);
+          },
           (error: unknown) => console.error("[frame] presence failed:", error),
         ),
       PRESENCE_MS,
@@ -121,7 +153,13 @@ export function SharedFile({ worker, viewport }: { worker: LiveWorker; viewport:
       mine.current.cursor = cursor;
       tell();
     };
-    return <Workspace editor={editor} storage={viewport} kept={keepViewport} layer={<PresenceLayer worker={worker} onCursor={onCursor} />} />;
+    const layer = (
+      <>
+        <PresenceLayer worker={worker} onCursor={onCursor} />
+        <Notice />
+      </>
+    );
+    return <Workspace editor={editor} storage={viewport} kept={keepViewport} layer={layer} />;
   }, [editor, viewport, worker, tell]);
   const presence = useMemo(() => ({ presence: state?.presence ?? {}, me }), [state?.presence, me]);
   return <PresenceContext.Provider value={presence}>{workspace}</PresenceContext.Provider>;
