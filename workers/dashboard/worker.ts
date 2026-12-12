@@ -26,7 +26,7 @@ import { readWbn } from "./src/lib/swbn/wbn";
 import { leaving } from "../cloud/bodies";
 import { innerBundle } from "./src/lib/swbn/integrity";
 import { BundleRangeError, HttpRangeSource, RangeBundle, readHead } from "./src/lib/swbn/range";
-import { renewOnce, type RenewalStore } from "./renewal";
+import { renewOnce, withoutBody, type RenewalStore } from "./renewal";
 import { parseGitAddress } from "./src/lib/address";
 import { parseResourcePath } from "../cloud/oauth";
 import { OAUTH_FRONT, ipKey } from "../cloud/oauth-routes";
@@ -109,7 +109,7 @@ type Ctx = { waitUntil(promise: Promise<unknown>): void };
  * settles. waitUntil keeps this request alive until its part is done, so a load it started always finishes.
  */
 function sessionOf(request: Request, env: Env, ctx: Ctx) {
-  const resolving = renewOnce(request, renewals(env), (r) => authFor(env).resolve(r), (r) => r.setCookies).then(({ result, setCookies }) => ({ ...result, setCookies }));
+  const resolving = renewOnce(withoutBody(request), renewals(env), (r) => authFor(env).resolve(r), (r) => r.setCookies).then(({ result, setCookies }) => ({ ...result, setCookies }));
   ctx.waitUntil(resolving.catch(() => {}));
   return resolving;
 }
@@ -355,9 +355,11 @@ async function cloud(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     if (v) headers.set(name, v);
   }
   if (session) headers.set("Authorization", `Bearer ${session.accessToken}`);
+  // Built before the call: a request this Worker can't make is its own fault, not a cloud that didn't answer.
+  const forward = new Request(url, { method: request.method, headers, body: write ? request.body : undefined });
   let res: Response;
   try {
-    res = await env.CLOUD.fetch(new Request(url, { method: request.method, headers, body: write ? request.body : undefined }));
+    res = await env.CLOUD.fetch(forward);
   } catch (e) {
     // The cloud worker threw: say so as JSON the shell can read and retry, never a bare 500.
     console.error("cloud", url.pathname, e instanceof Error ? e.message : String(e));

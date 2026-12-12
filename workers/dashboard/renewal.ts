@@ -69,6 +69,16 @@ function expiresAt(jwt: string): number | undefined {
   }
 }
 
+/**
+ * The request as a session is resolved from: its URL, method and headers, without its body. A renewal goes on with a
+ * copy of the request that has other cookies (withCookieHeader), and a copy takes the body with it: the body has to
+ * stay the request's own, for whatever forwards it after (AUI-880: a POST /api/cloud/token that waited on another
+ * request's renewal reached the cloud with its body already gone).
+ */
+export function withoutBody(request: Request): Request {
+  return new Request(request.url, { method: request.method, headers: request.headers });
+}
+
 function withCookieHeader(request: Request, header: string): Request {
   const headers = new Headers(request.headers);
   if (header) headers.set("cookie", header);
