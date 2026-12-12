@@ -10,6 +10,7 @@ import { markOpenStart } from "../lib/sandbox";
 import { startStoreBoot } from "../lib/store-boot";
 import { setTabInfo } from "../lib/tabs";
 import { drawNextWindow } from "../canvas/Launcher";
+import { isStartId } from "../terminal/bridge";
 import "./store.css";
 
 
@@ -79,7 +80,8 @@ export function StorePane({ id, active, windowed, side }: { id: string; active: 
     try {
       const app = here ?? (await storeApp(c));
       const id = await openApp(app.id);
-      if (!id && !here) prioritizeApp(false);
+      // A file picker is drawn by the dashboard. No sandbox will signal that it is visible.
+      if (!here && (!id || isStartId(id))) prioritizeApp(false);
       if (!id || app.bundleId !== c.id) cancelBoot?.();
       markOpenStart(started);
       // On the canvas, the window opens where it is drawn.
