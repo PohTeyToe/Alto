@@ -96,7 +96,7 @@ import { LIMITS_ACL, keyHash, linkForKey, linkKey, linkState, liveLinks, makeLin
 import { FileQuota, LiveFile, liveFileRoute } from "./livefile";
 import { HookRelay, relayRoute } from "./relay";
 import { SignInRenewals } from "./renewals";
-import { COMPATIBILITY_DATE, RUNTIME_VERSION, backendModules, isUnattached } from "./runtime";
+import { COMPATIBILITY_DATE, backendModules, configVersion, isUnattached } from "./runtime";
 import { SCHEDULE_LIMITS, Schedules } from "./schedules";
 import { storageWarning } from "./storage-warning";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
@@ -2557,20 +2557,24 @@ export class AppRunner extends DurableObject<Env> {
       // The runtime starts the facet: on its own too (its isolate evicted, an abort), under a supervisor that attached
       // the one before. This one has nothing attached yet.
       this.#attached = false;
-      // The cap is in the id: a warm isolate loaded with another cap is not reused.
-      const worker = this.env.LOADER.get(`appos:${RUNTIME_VERSION}:${FACET_BUDGET.subRequests}:${running.bundleHash}`, async () => {
+      const config = (code: string) => ({
+        compatibilityDate: COMPATIBILITY_DATE,
+        compatibilityFlags: ["nodejs_als"],
+        mainModule: "appos.js",
+        modules: backendModules(code, running.backend?.classes ?? [], { attachFirst: true, storageBytes: LIMITS.storageBytes }),
+        limits: { cpuMs: LIMITS.cpuMs, subRequests: FACET_BUDGET.subRequests },
+      });
+      // The whole config is in the id (the app's code as its bundle's hash): a warm isolate loaded from any other one,
+      // another wrapper, quota or cap, is not reused.
+      const worker = this.env.LOADER.get(`appos:${configVersion(config(""))}:${running.bundleHash}`, async () => {
         const stored: { record: Deployed; code: string } | null = await this.#store(running.did).code(running.bundleHash);
         if (!stored || (await sha256Hex(new TextEncoder().encode(stored.code))) !== running.codeHash) {
           throw new Error("The stored backend does not match its verified hash.");
         }
         return {
-          compatibilityDate: COMPATIBILITY_DATE,
-          compatibilityFlags: ["nodejs_als"],
-          mainModule: "appos.js",
-          modules: backendModules(stored.code, running.backend?.classes ?? [], { attachFirst: true, storageBytes: LIMITS.storageBytes }),
+          ...config(stored.code),
           env: {},
           globalOutbound: this.ctx.exports.Gateway({ props: { allow: running.network, app: running.did } }),
-          limits: { cpuMs: LIMITS.cpuMs, subRequests: FACET_BUDGET.subRequests },
           tails: [this.ctx.exports.Tail({ props: { app: running.did } })],
         };
       });
@@ -4511,15 +4515,15 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const secrets: { rev: number; values: Record<string, string> } = await store.secrets();
     // One Worker per user too: its AI gateway serves that user's calls with their key.
     const userTag = (await sha256Hex(new TextEncoder().encode(claims.sub))).slice(0, 32);
-    const worker = this.env.LOADER.get(`appos-server:${RUNTIME_VERSION}:${hash}:${secrets.rev}:${userTag}`, async () => ({
-      compatibilityDate: COMPATIBILITY_DATE,
-      mainModule: "server.js",
+    // The config but the code (its bundle's hash) and the bindings (the secrets' rev, the user) is in the id.
+    const config = { compatibilityDate: COMPATIBILITY_DATE, mainModule: "server.js", limits: { cpuMs: LIMITS.cpuMs, subRequests: LIMITS.subRequests } };
+    const worker = this.env.LOADER.get(`appos-server:${configVersion(config)}:${hash}:${secrets.rev}:${userTag}`, async () => ({
+      ...config,
       modules: { "server.js": { js: code } },
       env: { AI_GATEWAY_API_KEY: APPOS_GATEWAY_KEY, ...secrets.values },
       globalOutbound: this.ctx.exports.Gateway({
         props: { allow: record.network, app: record.did, ai: true, user: claims.sub },
       }),
-      limits: { cpuMs: LIMITS.cpuMs, subRequests: LIMITS.subRequests },
       tails: [this.ctx.exports.Tail({ props: { app: record.did } })],
     }));
     const headers = forwardedHeaders(request);

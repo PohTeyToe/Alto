@@ -732,11 +732,21 @@ export const ERROR = Error;
 `;
 
 /**
- * The platform's modules, as a version: a hash of everything backendModules ships but the app (appos.js and
- * appos-prims.js, and what it fills them with that is the same on every call). It is in every loader id, so a change to
- * any of it starts new isolates, and a warm one with an older wrapper is never reused; nobody has to remember a bump.
+ * The platform's runtime, as a version: a hash of everything backendModules ships but the app (appos.js and
+ * appos-prims.js, and what it fills them with that is the same on every call) and the compatibility date. A host names
+ * its builds by it; the cloud's loader ids hash their whole config instead (configVersion).
  */
-export const RUNTIME_VERSION = versionOf([RUNTIME, PRIMS, JSON.stringify(RESERVED_METHODS), String(AGENT_NAME), FACET_UNATTACHED]);
+export const RUNTIME_VERSION = versionOf([RUNTIME, PRIMS, JSON.stringify(RESERVED_METHODS), String(AGENT_NAME), FACET_UNATTACHED, COMPATIBILITY_DATE]);
+
+/**
+ * A Worker Loader config as a version, for its loader id: every field but the bindings (env, globalOutbound, tails),
+ * so any change to the modules, the generated exports, the quota, the compatibility date or flags or the limits starts
+ * new isolates, and a warm one built from an older config is never reused. Nobody has to remember a bump.
+ */
+export function configVersion(config: Record<string, unknown>): string {
+  const { env: _e, globalOutbound: _g, tails: _t, ...rest } = config;
+  return versionOf([JSON.stringify(rest)]);
+}
 
 /** FNV-1a, twice over (two offsets), as 16 hex digits: synchronous, so the version is a plain constant. */
 function versionOf(parts: string[]): string {
