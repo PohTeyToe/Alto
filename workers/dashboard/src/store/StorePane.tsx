@@ -4,6 +4,7 @@ import { AppIcon } from "../components/AppIcon";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { loadCatalog, storeApp, type CatalogApp } from "../lib/catalog";
 import { openApp } from "../lib/files";
+import { getSalt } from "../lib/origins";
 import { markOpenStart } from "../lib/sandbox";
 import { startStoreBoot } from "../lib/store-boot";
 import { setTabInfo } from "../lib/tabs";
@@ -49,6 +50,11 @@ export function StorePane({ id, active, windowed, side }: { id: string; active: 
   }, []);
   useEffect(load, [load]);
 
+  // Recover this install's salt while the person browses. Only Open contacts an app's origin.
+  useEffect(() => {
+    if (active && catalog?.length && navigator.onLine) void getSalt().catch(() => {});
+  }, [active, catalog]);
+
   useEffect(() => {
     let stale = false;
     const refresh = () =>
@@ -64,6 +70,7 @@ export function StorePane({ id, active, windowed, side }: { id: string; active: 
   }, []);
 
   async function open(c: CatalogApp, here: AppSummary | undefined) {
+    const started = performance.now();
     const cancelBoot = !here ? startStoreBoot(c.id) : undefined;
     setBusy((b) => ({ ...b, [c.id]: true }));
     setFailed((f) => omit(f, c.id));
@@ -71,7 +78,7 @@ export function StorePane({ id, active, windowed, side }: { id: string; active: 
       const app = here ?? (await storeApp(c));
       const id = await openApp(app.id);
       if (!id || app.bundleId !== c.id) cancelBoot?.();
-      markOpenStart();
+      markOpenStart(started);
       // On the canvas, the window opens where it is drawn.
       drawNextWindow();
       // Several files: Home lists them.

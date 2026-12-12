@@ -421,9 +421,9 @@ const HOLD_MAX_MS = 5000;
 let openStart: number | undefined;
 
 /** Call when the user asks to open an app; the open is timed from here. */
-export function markOpenStart() {
-  openStart = performance.now();
-  performance.mark("appos:open-start");
+export function markOpenStart(startTime = performance.now()) {
+  openStart = startTime;
+  performance.mark("appos:open-start", { startTime });
 }
 
 function takeOpenStart() {

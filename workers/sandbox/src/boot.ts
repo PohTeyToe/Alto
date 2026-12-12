@@ -43,6 +43,7 @@ import { bundleUrl, cacheStorageBytes } from "./range";
 //   Every parent may send every message below (AUI-856: no trusted shells). Each acts on the parent's own copy only:
 //   an app runs here only when this origin's label is labelIn(its id, the parent's origin), or
 //   labelInKeyed(id, parent's origin, key) with the app's key from the parent's salt in this page's fragment (labelFor).
+//   parent -> boot    appos:prepare { did }       optional work during the parent's download, no reply or launch
 //   parent -> boot    appos:open { hash, path?, ack? }  (or appos:load { bundle })
 //   boot   -> parent  appos:need-bundle           if the stored hash differs
 //   parent -> boot    appos:load { bundle, hash, path?, takeover?, ack? }
@@ -153,6 +154,9 @@ const pageLoaded =
     : new Promise((r) => addEventListener("load", r, { once: true }));
 
 let busy = false;
+// One hint per boot document. A slow install still gets a fresh publisher check.
+let preparing = false;
+let prepared: { did: string; at: number; fetcher: typeof browserDidFetch } | undefined;
 /** Resolves the wait in navigate() when the parent answers appos:loaded. */
 let loadedTaken: (() => void) | undefined;
 
@@ -445,7 +449,8 @@ async function loadRange(
     // Fetch the publisher's DID document from the parent's hint in parallel (verified against the signed head).
     const cold = !kept || (pin !== undefined && kept.bundleHash !== pin);
     const hint = cold ? didHint : undefined;
-    const hinted = prefetchDid(hint);
+    const hinted = prepared && prepared.did === hint && performance.now() - prepared.at < 5000 ? prepared.fetcher : prefetchDid(hint);
+    prepared = undefined;
     let head;
     try {
       if (cold && seeded.length === 0) await http.start();
@@ -550,6 +555,20 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
   const ack = data?.ack === true;
   const forceRecheck = data?.recheck === true;
   if (busy) return;
+
+  if (data?.type === "appos:prepare") {
+    const { did } = message as { did?: unknown };
+    if (preparing || typeof did !== "string" || !did) return;
+    preparing = true;
+    if (!(await owns(did)) || busy) return;
+    const pending = workerReady();
+    pending.catch(() => {
+      // A speculative registration failure must not poison the real launch.
+      if (registration === pending) registration = undefined;
+    });
+    prepared = { did, at: performance.now(), fetcher: prefetchDid(did) };
+    return;
+  }
 
   if (data?.type === "appos:keep-salt" || data?.type === "appos:recall-salt") {
     // The keep origin holds each page's salt, by the page's origin, in case it loses its own (workers/dashboard/src/lib/origins.ts). No

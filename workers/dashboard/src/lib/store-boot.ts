@@ -1,5 +1,5 @@
-// A first Store install knows the DID before it knows the build or live file. Load only the sandbox's boot
-// document in parallel. It receives neither app bytes nor a connection to the shell until launch() takes it.
+// A first Store install knows the DID before it knows the build or live file. Boot can prepare its worker and
+// independent publisher lookup. It receives neither app bytes nor a connection to the shell until launch() takes it.
 import type { InstalledApp } from "./apps";
 import { writeFragment } from "./fragment";
 import { getSalt, runsOn } from "./origins";
@@ -43,7 +43,10 @@ export function startStoreBoot(did: string): () => void {
     let failed = false;
     const fail = () => { failed = true; cancel(); };
     const handlers: SandboxFrameOptions = {
-      onBootReady: () => { ready = true; },
+      onBootReady: (post) => {
+        ready = true;
+        post({ type: "appos:prepare", did });
+      },
       onBootLoaded: fail,
       onBootError: fail,
     };
