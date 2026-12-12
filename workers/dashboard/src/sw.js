@@ -76,7 +76,11 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
-  if (event.data?.type === "VERSION") event.ports[0]?.postMessage(VERSION);
+  // A page asks whether it runs this version: every built file it has loaded is one of this build's (src/lib/pwa.ts).
+  if (event.data?.type === "RUNS_ON") {
+    const built = new Set([...PRECACHE, ...LAZY]);
+    event.ports[0]?.postMessage(Array.isArray(event.data.paths) && event.data.paths.every((p) => built.has(p)));
+  }
   if (event.data?.type === "APP_OPENING") defer(10000);
   if (event.data?.type === "APP_VISIBLE") proceed();
   if (event.data?.type === "CACHE_LAZY") {

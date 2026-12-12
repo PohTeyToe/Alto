@@ -82,39 +82,36 @@ async function register() {
     fill();
   });
   window.addEventListener("online", fill);
-  // Only a worker that replaces a running one is an update; the first
-  // install just takes over. "Running" is another worker: WebKit can report
-  // a first install as "installed" after its clients.claim() already made it
-  // the controller, and taking that for an update reloaded the page. A page
-  // opened with a hard reload has no controller while the old worker is
-  // active: it runs that one's version, so it counts as running too.
-  const running0 = navigator.serviceWorker.controller ?? reg.active;
+  // A worker is an update only if this page doesn't already run its version (runsThisPage): not the first install,
+  // nor a deploy this page was loaded after (a hard reload, or any load: navigations are network-first).
   let watched: ServiceWorker | null = null;
   const watch = (sw: ServiceWorker | null) => {
     if (!sw || sw === watched) return;
     watched = sw;
     if (opening) sw.postMessage({ type: "APP_OPENING" });
-    const check = () => {
-      const running = navigator.serviceWorker.controller ?? running0;
-      if (sw.state === "installed" && running && running !== sw) {
-        waiting = sw;
-        set({ updateReady: true });
-        // A tab left open keeps no old appOS: the update applies at once when nothing is in use, else when the page is
-        // next hidden, with "Update available · Reload" meanwhile. Open apps come back (tabs are kept) and relaunch.
-        applyWhenQuiet();
-      }
+    // A newer version on its way: this page holds it back again until it agrees, even if it let a version go before.
+    if (sw.state === "installing") {
+      withdraw();
+      holdShell();
+    }
+    const check = async () => {
+      if (sw.state !== "installed" || sw === navigator.serviceWorker.controller) return;
+      const runs = await runsThisPage(sw);
+      if (sw.state !== "installed") return;
+      if (runs) return current(sw);
+      waiting = sw;
+      set({ updateReady: true });
+      // A tab left open keeps no old appOS: the update applies at once when nothing is in use, else when the page is
+      // next hidden, with "Update available · Reload" meanwhile. Open apps come back (tabs are kept) and relaunch.
+      applyWhenQuiet();
     };
-    check();
-    sw.addEventListener("statechange", check);
+    void check();
+    sw.addEventListener("statechange", () => void check());
   };
-  // The new version taking over this page (controllerchange), from the worker it runs on: its controller, or after a
-  // hard reload the active one, which a page with no controller doesn't hold back from activating. The first install's
-  // clients.claim() takes over from no worker at all: not an update.
-  let controller = running0;
+  // A worker taking over this page (controllerchange): claimed() decides by what the page runs.
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    const was = controller;
-    controller = navigator.serviceWorker.controller;
-    if (was && controller && controller !== was) claimed(controller);
+    const sw = navigator.serviceWorker.controller;
+    if (sw) void claimed(sw);
   });
   watch(reg.waiting);
   watch(reg.installing);
@@ -169,14 +166,19 @@ let moved = false;
  * One in use, whether it activated the update, took its agreement back, or never saw the update arrive, stays as it
  * is with "Update available · Reload", and reloads on Reload or once it is hidden and its work done (agree).
  */
-function claimed(sw: ServiceWorker) {
+async function claimed(sw: ServiceWorker) {
   const reload = (agreed || activating) && !inUseNow();
-  waiting = sw;
-  moved = true;
   activating = false;
   agreed = false;
   clearTimeout(retry);
   releaseActivation();
+  // Already its version (the first install, or a page loaded after the deploy): nothing to move to.
+  if (await runsThisPage(sw)) {
+    waiting = null;
+    return set({ updateReady: false });
+  }
+  waiting = sw;
+  moved = true;
   if (reload) return location.reload();
   set({ updateReady: true });
   watchQuiet();
@@ -251,6 +253,43 @@ function withdraw() {
   agreed = false;
   clearTimeout(retry);
   holdShell();
+}
+
+/**
+ * Whether `sw` runs this page's version: every built file the page has loaded (index.html's links, and the lazy chunks
+ * and styles added since) is one of its build's (sw.js RUNS_ON). A worker that doesn't answer counts as another
+ * version.
+ */
+function runsThisPage(sw: ServiceWorker): Promise<boolean> {
+  const paths = [...document.querySelectorAll<HTMLScriptElement | HTMLLinkElement>("script[src], link[href]")]
+    .map((el) => new URL(el instanceof HTMLScriptElement ? el.src : el.href, location.href))
+    .filter((url) => url.origin === location.origin && url.pathname.startsWith("/assets/"))
+    .map((url) => url.pathname);
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    const timer = setTimeout(() => resolve(false), 3000);
+    port1.onmessage = (e) => {
+      clearTimeout(timer);
+      resolve(e.data === true);
+    };
+    sw.postMessage({ type: "RUNS_ON", paths }, [port2]);
+  });
+}
+
+/**
+ * This page already runs `sw`'s version: it holds nothing back, shows no update, and starts that version if no tab
+ * holds it back (claimed() then finds nothing to move to).
+ */
+function current(sw: ServiceWorker) {
+  shellHeld = false;
+  releaseShell();
+  void shellGone.then(() =>
+    navigator.locks?.request(SHELL_LOCK, { ifAvailable: true }, (lock) => {
+      if (!lock) return;
+      sw.postMessage({ type: "SKIP_WAITING" });
+      return new Promise<void>((resolve) => (releaseActivation = resolve));
+    }),
+  );
 }
 
 function activate() {
