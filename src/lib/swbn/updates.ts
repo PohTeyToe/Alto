@@ -36,10 +36,10 @@ export class UpdateError extends Error {}
 
 /**
  * Local update feeds for development, such as a docs feed served on the
- * Mac mini (pnpm docs:serve). Only a dev dashboard (import.meta.env.DEV) and
- * the local sandbox server read them, from VITE_APPOS_DEV_UPDATE_ORIGINS
- * (comma-separated origins); the deployed sandbox and production builds
- * never do.
+ * Mac mini (pnpm docs:serve). Only a dev dashboard (import.meta.env.DEV)
+ * reads them, in the browser, from VITE_APPOS_DEV_UPDATE_ORIGINS
+ * (comma-separated origins); production builds never do. The sandbox reads
+ * no feeds (AUI-856).
  */
 export const DEFAULT_DEV_UPDATE_ORIGINS = ["https://mac-mini.taile68139.ts.net:10061", "http://127.0.0.1:10061"];
 
@@ -110,8 +110,9 @@ export async function fetchPublished(url: URL, type: "manifest" | "bundle"): Pro
  * no credentials, a public host (no IP addresses, localhost, .local or other
  * special-use names). Returns the URL, or an error message.
  *
- * `devOrigins` are local feeds a dev dashboard and the local sandbox also
- * accept, any scheme and port (see devUpdateOrigins). Deployed builds pass
+ * `devOrigins` are local origins a dev build also accepts, any scheme and
+ * port: a dev dashboard's feeds (devUpdateOrigins), or the local sandbox's
+ * bundles at a URL (VITE_APPOS_DEV_REMOTE_ORIGINS). Deployed builds pass
  * none.
  */
 export function checkUpdateUrl(raw: unknown, devOrigins: readonly string[] = []): URL | string {
