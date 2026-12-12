@@ -26,7 +26,7 @@
 //   status is then Harvest's own (changedBy "harvest"), and `marked` says so.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { Items, PREVIEW_CHARS, STATES, isState, parseMark, type By, type From, type Listed, type Mark, type Told } from "./items";
-import { fileEvents, type FileEvents } from "appos-statewire/server";
+import { canWrite, fileEvents, type FileEvents } from "appos-statewire/server";
 import type { StatewireHost } from "statewire/host";
 import { harvestHost } from "./mcp";
 
@@ -159,7 +159,7 @@ export class Harvest extends DurableObject<Env> {
         return item ? json(item) : error(404, "not-found", "No such item.");
       }
       if (request.method === "POST") {
-        if (!roles.includes("owner") && !roles.includes("editor")) return error(403, "forbidden", "Only the file's owner and editors triage.");
+        if (!canWrite(roles)) return error(403, "forbidden", "Only the file's owner and editors triage.");
         const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
         if (!body) return error(400, "bad-mark", `Send { state, note }: state one of ${states}.`);
         const mark = parseMark({ status: body.state, note: body.note, links: body.links });

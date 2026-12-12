@@ -29,9 +29,12 @@ export interface AppOSClaims {
   roles: ("owner" | "editor" | "viewer")[];
 }
 
-/** Whether a command's caller may change the file: its owner or an editor. */
-export const canWrite = (ctx: StatewireHost.Ctx): boolean => {
-  const { roles } = ctx.caller.claims as AppOSClaims;
+/**
+ * Whether a caller may change the file: its owner or an editor. Takes a command's context, or the roles an HTTP
+ * request carries (x-appos-roles).
+ */
+export const canWrite = (who: StatewireHost.Ctx | readonly string[]): boolean => {
+  const roles: readonly string[] = Array.isArray(who) ? who : ((who as StatewireHost.Ctx).caller.claims as AppOSClaims).roles;
   return roles.includes("owner") || roles.includes("editor");
 };
 

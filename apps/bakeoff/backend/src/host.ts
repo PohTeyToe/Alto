@@ -10,7 +10,7 @@
 //              start { prompt, agent?, model?, effort? }   owner, editor: queues a run; answers its id
 //              craft { request, target?, mode?, on? }   owner, editor: queues a craft run (craft.ts): Craft Anything
 //                                                    rebuilds the target from the request, on this computer's runner
-//                                                    (craft.ts PLACES); answers its id
+//                                                    (craft.ts OFFERED); answers its id
 //              answer { id, card, choice?, text?, allow?, always? }   owner, editor: answers a craft run's card; its
 //                                                    runner hands the answer to Craft Anything at its next report
 //              play { id }                           owner, editor: a finished run's convert run, queued now if it
@@ -51,7 +51,7 @@ import { StatewireReject, getStateHost, useStatewireCommands, useStatewireState,
 import { useEffect, useState } from "react";
 import { useMcpEvent, useMcpServer, waitForEvents } from "statewire/mcp";
 import { tool } from "toolport";
-import { CRAFT_LIMITS, IMAGE_NAME, MODES, PLACES, STEPS, imageKey, imageType, isPlace, merge, refusal, type Answer, type Check, type Craft, type Mode, type Place, type Report } from "./craft";
+import { CRAFT_LIMITS, IMAGE_NAME, MODES, OFFERED, PLACES, STEPS, imageKey, imageType, isPlace, merge, refusal, type Answer, type Check, type Craft, type Mode, type Place, type Report } from "./craft";
 import { AGENTS, EFFORTS, KINDS, KINDS_OF_RUN, LIMITS, MODELS, appKey, convertPrompt, defaultModel, isAgent, isEffort, isModel, type Agent, type Commit, type Detail, type Entry, type File, type Kind, type Run, type Store, type TraceChunk, type TracePart } from "./store";
 
 /** runs: newest first. agents: what the runners heard from lately run (the page offers only those). */
@@ -366,7 +366,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       writer(this, "start runs");
       text(request, LIMITS.prompt, "A request");
       if (!request.trim()) reject("Say what to make.", "empty");
-      if (!isPlace(on)) reject(`A run runs on ${Object.keys(PLACES).join(" or ")}.`, "bad-place");
+      if (!OFFERED.includes(on)) reject(`A new run runs on ${OFFERED.join(" or ")}.`, "bad-place");
       if (target !== undefined) text(target, LIMITS.prompt, "A web address");
       const craft = cleanCraft({ ...(target?.trim() && { target: target.trim() }), mode }, on);
       const run = file.runs.addCraft(request, craft, on);
@@ -561,7 +561,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
               request: { type: "string" },
               target: { type: "string" },
               mode: { type: "string", enum: Object.keys(MODES) },
-              on: { type: "string", enum: Object.keys(PLACES) },
+              on: { type: "string", enum: [...OFFERED] },
             },
             required: ["request"],
           },
@@ -584,7 +584,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
               runner: { type: "string", description: "This runner's name, the same at every start." },
               agents: { type: "array", items: { type: "string", enum: Object.keys(AGENTS) } },
               kinds: { type: "array", items: { type: "string", enum: [...KINDS_OF_RUN] }, description: "The kinds of run it runs: build (the default), convert (a run with from: make that run's output an appOS app) and craft (Craft Anything on a request)." },
-              on: { type: "string", enum: Object.keys(PLACES), description: "Where it runs: local, a runner on the owner's computer (the only place for now)." },
+              on: { type: "string", enum: Object.keys(PLACES), description: "Where it runs: local, a runner on the owner's computer, or cloud, appOS's." },
             },
             required: ["runner", "agents"],
           },

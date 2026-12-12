@@ -50,7 +50,7 @@
 //   Through appOS, for agents: the file's address + /mcp (mcp.ts, the platform hands it to onMcp), which the manifest
 //   declares (appos.mcp).
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
-import { fileEvents, type FileEvents } from "appos-statewire/server";
+import { canWrite, fileEvents, type FileEvents } from "appos-statewire/server";
 import { blueprintsHost, callerNow, eventOf } from "./mcp";
 import { Refusal, STATUSES, Store, byOf, ruleText, seenOf, titleOf, type Change, type Proposal, type Status } from "./store";
 import { unified } from "./diff";
@@ -82,7 +82,7 @@ export function whoOf(headers: Headers): Who | undefined {
   if (!user) return undefined;
   const roles = (headers.get("x-appos-roles") ?? "").split(",").map((r) => r.trim()).filter(Boolean);
   const via = headers.get("x-appos-via")?.trim() || (roles.includes("host") ? "host" : "");
-  return { user, roles, simon: roles.includes("owner") && !roles.includes("host") && !via, writer: roles.includes("owner") || roles.includes("editor"), via: via || "page" };
+  return { user, roles, simon: roles.includes("owner") && !roles.includes("host") && !via, writer: canWrite(roles), via: via || "page" };
 }
 
 const proposalPath = /^\/proposals\/(\d{1,12})(?:\/(revise|reply|withdraw|acknowledge|reject|comment))?$/;

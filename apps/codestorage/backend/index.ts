@@ -26,6 +26,7 @@
 // (objects.ts), never a pack whole, and what a request reads is counted.
 import "../src/buffer";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
+import { canWrite } from "appos-statewire/server";
 import { leanCommit, MovedError, OBJECT_MAX, OID, Repo as GitRepo, type Author, type Changes } from "../src/git";
 import { unframeFiles } from "../src/batch";
 import { sqlAnswers } from "./answers";
@@ -402,7 +403,7 @@ export class Repo extends DurableObject<Env> {
   async #api(request: Request, url: URL, path: string, caller: Caller & { user: string }): Promise<Response> {
     const repo = await this.#git();
     const q = (k: string) => url.searchParams.get(k) ?? "";
-    const write = caller.roles.includes("owner") || caller.roles.includes("editor");
+    const write = canWrite(caller.roles);
     const method = request.method;
     const needWrite = () => (write ? undefined : error(403, "forbidden", "Viewers can't change this repository."));
     const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
