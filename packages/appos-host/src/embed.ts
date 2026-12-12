@@ -668,7 +668,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       if (bundle) openInBoot();
       else if (earlyState) {
         earlyState.ready = true;
-        // Start SW registration and publisher DID lookup in parallel while openBundle finishes streaming.
+        // Start the publisher DID lookup while openBundle finishes streaming (the worker registers on appos:open/load).
         frame.post({ type: "appos:prepare", did: earlyState.did });
       }
     },

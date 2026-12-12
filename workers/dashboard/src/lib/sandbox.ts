@@ -615,7 +615,7 @@ export function launch(
       if (!seed && coldSeed) {
         const pending = coldSeed;
         coldSeed = undefined;
-        // Start SW registration and publisher DID lookup in boot.html immediately while the parallel bundle download finishes.
+        // Start the publisher DID lookup in boot.html while the parallel bundle download finishes (the worker registers on appos:open/load).
         frame.post({ type: "appos:prepare", did: app.bundleId });
         seed = await pending;
         if (disposed || gen !== bootGen) return;
