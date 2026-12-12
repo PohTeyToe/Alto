@@ -112,7 +112,7 @@ import { ConnectionsAccount, parseConnectionPolicy, type ConnectionPolicy, type 
 import { CUSTOM_ID, CUSTOM_REFUSALS, MAX_CUSTOM_PER_FILE, type ConnectionInfo, type ConnectionResult, type RefusalCode } from "./connections";
 import { providerOf } from "./providers";
 import { connectionsOf, parseConnections } from "../dashboard/src/lib/swbn/manifest";
-import { NO_KEY_MESSAGE, costMicros, overLimitMessage } from "../dashboard/src/lib/ai-spend";
+import { NO_KEY_MESSAGE, overLimitMessage } from "../dashboard/src/lib/ai-spend";
 import { SecretsError, verifySecrets } from "./secrets";
 import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
 import { DriveError, ROOT, Tree, baseName, type Assignment, type DriveFile, type Folder, type Unnamed } from "./drive";
@@ -1631,17 +1631,19 @@ const REFUSALS: Record<string, (limit?: number | null) => Refusal> = {
   "over-limit": (limit) => ({ status: 429, type: "rate_limit_exceeded", code: "over-limit", message: overLimitMessage(limit ?? null) }),
 };
 
-/** One user's calls for one app: their policy and key, and the spend after. */
+/** One user's call for one app: their policy and key, its hold while it runs, and its spend after. */
 function aiBudget(exports: any, user: string, app: string): CallBudget {
   const account = exports.AiAccount.getByName(user);
+  let hold = 0;
   return {
-    async authorize() {
-      const r: { apiKey: string } | { refused: string; limit?: number | null } = await account.begin(app);
+    async authorize(_model, held) {
+      const r: { apiKey: string } | { refused: string; limit?: number | null } = await account.begin(app, held);
       if (!("apiKey" in r)) return REFUSALS[r.refused](r.limit);
+      hold = held;
       return r;
     },
-    async spend(model, usage) {
-      await account.addSpend(app, costMicros(model, usage));
+    async end(micros) {
+      await account.end(app, hold, micros);
     },
   };
 }
