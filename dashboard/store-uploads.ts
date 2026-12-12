@@ -1,7 +1,7 @@
-// App Store builds uploaded to the cloud (POST /api/cloud/store/<DID>, dashboard/worker.ts). The bundle's signature
-// is the credential, and the cloud keeps the newest few (AppStore.publish in cloud/worker.ts). The dashboard lists
-// them in the app's feed beside the builds committed to public/apps/, and serves the newest at the app's bundle path:
-// an upload goes live with no commit.
+// App Store builds uploaded to the cloud (POST /api/cloud/store/<DID>, dashboard/worker.ts) by `pnpm app publish`
+// (scripts/app-store.mjs). The bundle's signature is the credential, and the cloud keeps the newest few
+// (AppStore.publish in cloud/worker.ts). The dashboard lists them in the app's feed beside any builds committed to
+// public/apps/, and serves them at the app's file paths: the stable bundle path, each build's own file name and its CLI.
 import catalog from "../public/apps/catalog.json";
 import { isStorePath, normalize } from "./store";
 
@@ -17,24 +17,61 @@ export interface Feed {
   versions?: { build?: unknown; src?: unknown; hash?: unknown }[];
 }
 
-/** The newest build the app's committed feed lists, from the dashboard to the cloud: an upload must be above it. */
-export const COMMITTED_BUILD = "x-appos-committed-build";
+/** The Board before its did:web DID, which the catalog no longer lists: its last build, 0.0.14, still runs installed. */
+const UNLISTED = [{ id: "did:key:z6MktEmoxXEPsrSB5N5F9UiskX3i1iA623mS3u6818AcyUag", feed: "board/updates.json", bundle: "board/board.swbn" }];
+const LISTED = [...catalog.apps, ...UNLISTED].filter((a) => !/^[a-z]+:/i.test(a.feed));
+
+/**
+ * An app this dashboard is the DID host of, by its folder: did:web:appos.assistant-ui.workers.dev:apps:<name>, whose
+ * DID document is public/apps/<name>/did.json (`pnpm app:new` writes it). Its feed is <name>/updates.json and its
+ * bundle <name>/<name>.swbn, listed in the catalog or not (Blueprints isn't).
+ */
+const OWN_APP = /^did:web:appos\.assistant-ui\.workers\.dev:apps:([a-z0-9][a-z0-9-]{0,62})$/;
+
+/**
+ * What a path in an app's folder is: its feed, its stable bundle, one build's file (`<name>-<version>-<build>.swbn`),
+ * or a CLI. `own` names the folder of an app found by OWN_APP alone: it is one only if its did.json is there.
+ */
+export type AppFile = ({ kind: "feed" | "bundle" } | { kind: "build"; build: number } | { kind: "cli"; file: string }) & { did: string; own?: string };
 
 const files = new Map<string, { did: string; kind: "feed" | "bundle" }>();
-for (const app of catalog.apps) {
+const dirs = new Map<string, string>();
+for (const app of LISTED) {
   files.set(`/apps/${app.feed}`.toLowerCase(), { did: app.id, kind: "feed" });
   files.set(`/apps/${app.bundle}`.toLowerCase(), { did: app.id, kind: "bundle" });
+  dirs.set(`/apps/${app.feed}`.toLowerCase().replace(/\/[^/]*$/, ""), app.id);
 }
 
-/** The catalog app whose feed or bundle is at this path, if any. */
-export function catalogFile(pathname: string): { did: string; kind: "feed" | "bundle" } | undefined {
-  return files.get(normalize(pathname));
+/** The published app whose file is at this path, if any. */
+export function appFileAt(pathname: string): AppFile | undefined {
+  const p = normalize(pathname);
+  const listed = files.get(p);
+  if (listed) return listed;
+  const m = /^(.*)\/([^/]+)$/.exec(p);
+  if (!m) return undefined;
+  const [, dir, name] = m as unknown as [string, string, string];
+  let did = dirs.get(dir);
+  let own: string | undefined;
+  if (!did) {
+    own = /^\/apps\/([a-z0-9][a-z0-9-]{0,62})$/.exec(dir)?.[1];
+    if (!own) return undefined;
+    did = `did:web:appos.assistant-ui.workers.dev:apps:${own}`;
+  }
+  if (name === "updates.json") return { did, kind: "feed", own };
+  if (name === `${own}.swbn`) return { did, kind: "bundle", own };
+  const build = /-(\d{1,9})\.swbn$/.exec(name);
+  if (build) return { did, kind: "build", build: Number(build[1]), own };
+  // An app's CLI (manifest appos.cli, docs/appos-cli.md "An app's own CLI"): in its build, at /<command>.mjs.
+  if (/^[a-z][a-z0-9-]{0,31}\.mjs$/.test(name)) return { did, kind: "cli", file: `/${name}`, own };
+  return undefined;
 }
 
-/** A catalog app's feed path; undefined for an app the catalog doesn't list. */
+/** A published app's feed path; undefined for an app the dashboard doesn't serve. */
 export function feedPath(did: string): string | undefined {
-  const app = catalog.apps.find((a) => a.id === did);
-  return app && `/apps/${app.feed}`;
+  const app = LISTED.find((a) => a.id === did);
+  if (app) return `/apps/${app.feed}`;
+  const own = OWN_APP.exec(did)?.[1];
+  return own && `/apps/${own}/updates.json`;
 }
 
 /**

@@ -20,7 +20,9 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath } from "./store";
 import { isProgramFile, refusal } from "./members-only";
 import { parseMintPath } from "../cloud/mint-core";
-import { COMMITTED_BUILD, bundleSrc, catalogFile, committedSrc, feedPath, servedFeed, topBuild, withUploads, type Feed, type Upload } from "./store-uploads";
+import { appFileAt, bundleSrc, committedSrc, feedPath, servedFeed, topBuild, withUploads, type Feed, type Upload } from "./store-uploads";
+import { Bundle } from "wbn";
+import { innerBundle } from "../src/lib/swbn/integrity";
 import { renewOnce, type RenewalStore } from "./renewal";
 import { sliceAnswer } from "./byte-range";
 import { parseGitAddress } from "../src/lib/address";
@@ -184,14 +186,20 @@ async function committedFeed(env: Env, did: string, origin: string): Promise<Fee
 }
 
 /**
- * A static file, with the App Store's uploaded builds (dashboard/store-uploads.ts): a catalog app's feed lists them
- * beside its committed builds, and its bundle path serves the newest build of either. When the cloud doesn't answer,
- * the committed files alone. A members-only app's feed lists every build by hash (servedFeed).
+ * A static file, with the App Store's uploaded builds (dashboard/store-uploads.ts): a published app's feed lists them
+ * beside its committed builds, its bundle path serves the newest build of either, and a build's own file name and the
+ * app's CLI come from the store when no committed file has them. When the cloud doesn't answer, the committed files
+ * alone. A members-only app's feed lists every build by hash (servedFeed).
  */
 async function appFile(request: Request, env: Env): Promise<Response> {
   const { pathname } = new URL(request.url);
-  const file = request.method === "GET" ? catalogFile(pathname) : undefined;
-  if (!file) return staticFile(request, env);
+  const file = request.method === "GET" ? appFileAt(pathname) : undefined;
+  if (!file || (file.own && !(await isAsset(env, `/apps/${file.own}/did.json`, request.url)))) return staticFile(request, env);
+  if (file.kind === "build" || file.kind === "cli") {
+    const res = await staticFile(request, env);
+    // A missing file falls back to the SPA's index.html.
+    if (res.ok && !(res.headers.get("Content-Type") ?? "").startsWith("text/html")) return res;
+  }
   const uploads = env.CLOUD?.storeFeed
     ? await env.CLOUD.storeFeed(file.did).catch((e: unknown) => {
         console.error("store feed", file.did, e instanceof Error ? e.message : String(e));
@@ -202,17 +210,38 @@ async function appFile(request: Request, env: Env): Promise<Response> {
     if (uploads.length === 0 && !isStorePath(pathname)) return staticFile(request, env);
     return Response.json(servedFeed(withUploads(await committedFeed(env, file.did, request.url), uploads, file.did), file.did, pathname));
   }
-  if (uploads.length === 0 || !env.CLOUD) return staticFile(request, env);
-  if (uploads[0]!.build <= topBuild(await committedFeed(env, file.did, request.url))) return staticFile(request, env);
+  const upload = file.kind === "build" ? uploads.find((u) => u.build === file.build) : uploads[0];
+  if (!upload || !env.CLOUD) return file.kind === "bundle" ? staticFile(request, env) : NOT_FOUND();
+  if (file.kind === "bundle" && upload.build <= topBuild(await committedFeed(env, file.did, request.url))) return staticFile(request, env);
+  if (file.kind === "cli") return cliFile(env, file.did, upload.hash, file.file, request.url);
   const range = request.headers.get("range");
-  const res = await env.CLOUD.fetch(new Request(new URL(bundleSrc(file.did, uploads[0]!.hash), request.url), range ? { headers: { range } } : {}));
-  if (!res.ok) return staticFile(request, env);
+  const res = await env.CLOUD.fetch(new Request(new URL(bundleSrc(file.did, upload.hash), request.url), range ? { headers: { range } } : {}));
+  if (!res.ok) return file.kind === "bundle" ? staticFile(request, env) : NOT_FOUND();
   const h = new Headers({ "Content-Type": "application/webbundle" });
   for (const name of ["content-length", "content-range", "accept-ranges", "access-control-allow-origin", "access-control-expose-headers"]) {
     const v = res.headers.get(name);
     if (v) h.set(name, v);
   }
   return new Response(res.body, { status: res.status, headers: h });
+}
+
+/** Whether public/ has this file: a missing one falls back to the SPA's index.html. */
+async function isAsset(env: Env, path: string, base: string): Promise<boolean> {
+  const res = await env.ASSETS.fetch(new Request(new URL(path, base)));
+  return res.ok && !(res.headers.get("Content-Type") ?? "").startsWith("text/html");
+}
+
+const NOT_FOUND = () => new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+
+/** An app's CLI (docs/appos-cli.md "An app's own CLI"): the file at `path` in its newest uploaded build. */
+async function cliFile(env: Env, did: string, hash: string, path: string, base: string): Promise<Response> {
+  const res = await env.CLOUD!.fetch(new Request(new URL(bundleSrc(did, hash), base)));
+  if (!res.ok) return NOT_FOUND();
+  const bundle = new Bundle(innerBundle(new Uint8Array(await res.arrayBuffer())));
+  const url = bundle.urls.find((u) => new URL(u, "https://bundle.invalid/").pathname === path);
+  const file = url && bundle.getResponse(url);
+  if (!file || file.status !== 200) return NOT_FOUND();
+  return new Response(new Uint8Array(file.body), { headers: { "Content-Type": "text/javascript; charset=utf-8" } });
 }
 
 /**
@@ -294,8 +323,8 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
 
 /**
  * POST /api/cloud/store/<DID>: a build for a catalog app (`curl --data-binary @<app>.swbn`). No session and no
- * cookies go along: the cloud checks the bundle's signature against the app's DID, and takes it only above the
- * newest build its committed feed lists, which goes along, and above the last upload.
+ * cookies go along: the cloud checks the bundle's signature against the app's DID, and takes it only above the last
+ * upload.
  */
 async function storeUpload(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
@@ -308,7 +337,7 @@ async function storeUpload(request: Request, env: Env): Promise<Response> {
     /* not a DID */
   }
   if (!feedPath(did)) return Response.json({ error: "not-in-store", message: "The App Store doesn't list this app." }, { status: 404 });
-  const headers = new Headers({ [COMMITTED_BUILD]: String(topBuild(await committedFeed(env, did, url.origin))) });
+  const headers = new Headers();
   const length = request.headers.get("content-length");
   if (length) headers.set("content-length", length);
   return env.CLOUD.fetch(new Request(new URL(`/api/cloud/store/${encodeURIComponent(did)}`, url.origin), { method: "POST", headers, body: request.body }));

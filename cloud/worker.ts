@@ -38,7 +38,7 @@ import {
   updateFeedsFromDidDocument,
 } from "../src/lib/swbn/identity";
 import { isStorePath } from "../dashboard/store";
-import { COMMITTED_BUILD, type Upload } from "../dashboard/store-uploads";
+import type { Upload } from "../dashboard/store-uploads";
 import { parseRange, rangeAnswer, rangeHeaders } from "../dashboard/byte-range";
 import { BUNDLE_MAX_BYTES, MANIFEST_MAX_BYTES, checkUpdateUrl, parseUpdateManifest, type UpdateEntry } from "../src/lib/swbn/updates";
 import {
@@ -885,17 +885,16 @@ export class AppStore extends DurableObject<Env> {
   }
 
   /**
-   * An App Store upload: a signed bundle (put() checks it against the DID's keys) with a build above `floor`, the
-   * newest build the app's committed feed lists, and above the last upload. The same bundle as the last upload
-   * again is a retry and answers the same. The feed keeps the newest STORE_FEED_KEPT.
+   * An App Store upload: a signed bundle (put() checks it against the DID's keys) with a build above the last upload.
+   * The same bundle as the last upload again is a retry and answers the same. The feed keeps the newest STORE_FEED_KEPT.
    */
-  async publish(bytes: Uint8Array, did: string, floor: number): Promise<Upload> {
+  async publish(bytes: Uint8Array, did: string): Promise<Upload> {
     const record = await this.put(bytes, did);
     if (record.build === undefined) throw new DeployError("An App Store build needs appos.build in its manifest.", "no-build");
     const feed = this.published();
     const upload = { version: record.version, build: record.build, hash: record.bundleHash };
     if (feed[0]?.hash === upload.hash) return feed[0];
-    const live = Math.max(floor, feed[0]?.build ?? 0);
+    const live = feed[0]?.build ?? 0;
     if (upload.build <= live) throw new DeployError(`Build ${upload.build} isn't newer than build ${live}, the live one.`, "not-newer", 409);
     this.ctx.storage.kv.put("store-feed", [upload, ...feed].slice(0, STORE_FEED_KEPT));
     log("store-published", { app: did, build: upload.build, hash: upload.hash.slice(0, 16) });
@@ -952,7 +951,7 @@ export class AppStore extends DurableObject<Env> {
       const bytes = await readRequestCapped(request, MAX_BUNDLE_BYTES);
       if (!bytes) return fail("too-big", "The bundle is over 32 MB.", 413);
       try {
-        if (url.pathname === "/publish") return json(await this.publish(bytes, did, Number(url.searchParams.get("floor")) || 0));
+        if (url.pathname === "/publish") return json(await this.publish(bytes, did));
         const record = await this.put(bytes, did);
         return json({ hash: record.bundleHash, version: record.version, build: record.build });
       } catch (e) {
@@ -4436,14 +4435,13 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       }
       return fail("method", "Not allowed.", 405);
     }
-    // An App Store upload, from the dashboard with the committed feed's newest build: the signature is the credential.
+    // An App Store upload, from the dashboard: the signature is the credential.
     const upload = /^\/store\/([^/]+)$/.exec(path);
     if (upload && request.method === "POST") {
       const did = decodeURIComponent(upload[1]);
       if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
-      const floor = Number(request.headers.get(COMMITTED_BUILD)) || 0;
       return this.ctx.exports.AppStore.getByName(did).fetch(
-        new Request(`https://store/publish?did=${encodeURIComponent(did)}&floor=${floor}`, {
+        new Request(`https://store/publish?did=${encodeURIComponent(did)}`, {
           method: "POST",
           body: request.body,
           headers: { "content-length": request.headers.get("content-length") ?? "" },
