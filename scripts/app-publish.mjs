@@ -26,7 +26,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { newestBuild, packedHash, releasedBuild, upload } from "./app-store.mjs";
+import { changedSinceNewest, releasedBuild, upload } from "./app-store.mjs";
 
 const repo = resolve(import.meta.dirname, "..");
 /** The apps it publishes: each folder in apps/ whose Vite config is staticApp's. */
@@ -79,15 +79,7 @@ function buildAs(version, build) {
 }
 
 if (args.includes("--if-changed") || args.includes("--check")) {
-  const newest = await newestBuild(did);
-  if (!newest) {
-    console.log(`${title}: the App Store has no build of it, so nothing to compare; its first release is pnpm app publish ${name} --first.`);
-    process.exit(0);
-  }
-  buildAs(newest.version, newest.build);
-  const same = packedHash(app) === newest.hash;
-  console.log(`${title}: ${same ? `the same as` : `changed since`} ${newest.version} (build ${newest.build}), the App Store's newest.`);
-  if (same || args.includes("--check")) process.exit(0);
+  if (!(await changedSinceNewest(did, app, title, buildAs)) || args.includes("--check")) process.exit(0);
 }
 
 if (!existsSync(key)) {

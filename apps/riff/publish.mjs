@@ -29,7 +29,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, watch } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { newestBuild, packedHash, releasedBuild, upload } from "../../scripts/app-store.mjs";
+import { changedSinceNewest, releasedBuild, upload } from "../../scripts/app-store.mjs";
 
 const repo = resolve(import.meta.dirname, "../..");
 const app = join(repo, "apps/riff");
@@ -87,16 +87,8 @@ function buildAs(version, build) {
 }
 
 async function publishOnce() {
-  if (compare) {
-    const newest = await newestBuild(DID);
-    if (!newest) {
-      console.log("Riff: the App Store has no build of it, so nothing to compare.");
-      return rmSync(out, { recursive: true, force: true });
-    }
-    buildAs(newest.version, newest.build);
-    const same = packedHash(app) === newest.hash;
-    console.log(`Riff: ${same ? "the same as" : "changed since"} ${newest.version} (build ${newest.build}), the App Store's newest.`);
-    if (same || args.includes("--check")) return rmSync(out, { recursive: true, force: true });
+  if (compare && (!(await changedSinceNewest(DID, app, "Riff", buildAs)) || args.includes("--check"))) {
+    return rmSync(out, { recursive: true, force: true });
   }
   const build = (await highestBuild()) + 1;
   const version = `0.0.${build}`;

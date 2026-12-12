@@ -13,14 +13,15 @@ import { BUNDLE_MAX_BYTES } from "../workers/dashboard/src/lib/swbn/updates.ts";
 
 const CLOUD = "https://appos.assistant-ui.workers.dev/api/cloud";
 
-/** The newest build of the app the cloud holds, as { version, build }; undefined for none. */
+/** The newest build of the app the cloud holds, as { version, build, hash } (hash: the SHA-512 of its .wbn); undefined for none. */
 export async function newestBuild(did) {
   const res = await fetch(`${CLOUD}/bundles/${encodeURIComponent(did)}/latest`);
   if (res.status === 404) return undefined;
   if (!res.ok) throw new Error(`The appOS cloud's newest build of ${did} answered ${res.status}.`);
-  const { version, build } = await res.json();
+  const { version, build, hash } = await res.json();
   if (!Number.isInteger(build)) throw new Error(`The appOS cloud's newest build of ${did} has no build number.`);
-  return { version, build };
+  if (typeof hash !== "string" || !/^[0-9a-f]{128}$/.test(hash)) throw new Error(`The appOS cloud's newest build of ${did} has no hash.`);
+  return { version, build, hash };
 }
 
 /**
@@ -33,6 +34,23 @@ export async function releasedBuild(did, first = false) {
   if (newest) return newest;
   if (!first) throw new Error(`The App Store has no build of ${did}. For its first release, add --first.`);
   return { build: 0, version: undefined };
+}
+
+/**
+ * Whether the app at `app` differs from the Store's newest build of `did`: `buildAs(version, build)` builds it into its
+ * dist/ as that build, and the packed .wbn's SHA-512 is compared with the hash the cloud lists. Says which; undefined
+ * when the Store has no build of it (nothing to compare: its first release is a person's call).
+ */
+export async function changedSinceNewest(did, app, title, buildAs) {
+  const newest = await newestBuild(did);
+  if (!newest) {
+    console.log(`${title}: the App Store has no build of it, so nothing to compare (its first release is --first).`);
+    return undefined;
+  }
+  buildAs(newest.version, newest.build);
+  const changed = packedHash(app) !== newest.hash;
+  console.log(`${title}: ${changed ? "changed since" : "the same as"} ${newest.version} (build ${newest.build}), the App Store's newest.`);
+  return changed;
 }
 
 /**
