@@ -1,5 +1,5 @@
-import { ALLOWED_PARENTS } from "./config";
-import { appPath } from "./app-path";
+import { ALLOWED_PARENTS, RESERVED_PREFIX } from "./config";
+import { checkAppPath, type appPath } from "./app-path";
 
 // A small script the service worker puts at the top of every HTML document
 // it serves. It forwards the app's console output and errors to the appOS
@@ -12,7 +12,7 @@ import { appPath } from "./app-path";
 
 /**
  * Runs inside the app's page. Kept free of imports; it is stringified, with app-path.ts's appPath passed in as
- * `cleanPath`. The page runs in a frame only where appOS put it, before the app's own scripts:
+ * `cleanPath` (its checkAppPath, as source, with the reserved prefix). The page runs in a frame only where appOS put it, before the app's own scripts:
  *   - a frame the boot page named (boot.ts markFrame) with this origin's token, kept in its sessionStorage, and the
  *     parent the boot page checked (frame-policy.ts);
  *   - or a frame an appOS shell, the top page, opened right at the app's page (the shell's quick open, without the
@@ -249,7 +249,7 @@ function apposAgent(shells: string[], cleanPath: typeof appPath) {
 }
 
 export function agentScript(shells: string[] = ALLOWED_PARENTS): string {
-  return `<script>(${apposAgent.toString()})(${JSON.stringify(shells)}, ${appPath.toString()});</script>`;
+  return `<script>(${apposAgent.toString()})(${JSON.stringify(shells)}, (raw) => (${checkAppPath.toString()})(raw, ${JSON.stringify(RESERVED_PREFIX)}));</script>`;
 }
 
 /** Puts `script` first in the document's head, or as early as it can. */
