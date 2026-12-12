@@ -4,7 +4,7 @@ import { findManifestAt, manifestPaths, readBootManifest } from "./swbn/boot-man
 import { readWbn } from "./swbn/wbn.ts";
 
 // Packs a set of files into a Web Bundle. Shared by the browser (dev apps,
-// promote), scripts/bundle.ts and the dev relay.
+// promote) and the dev relay.
 
 export const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
