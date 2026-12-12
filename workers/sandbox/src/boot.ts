@@ -635,7 +635,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
       const { url, start } = data as { url?: unknown; start?: unknown };
       const base = normalizeAppUrl(url, DEV_REMOTE_ORIGINS);
       if (typeof base !== "string") throw new Error(base.error);
-      // An app from a URL takes no salt: the sandbox's proxy checks its label too (api.ts), and has no salt.
+      // An app from a URL takes no salt.
       const ok = base === url && !!label && label === (await labelIn(base, origin));
       if (!ok) throw new Error(`${location.host} is not the origin of ${String(url)} for ${origin}.`);
       const startPath = appPath(start) ?? new URL(base).pathname;

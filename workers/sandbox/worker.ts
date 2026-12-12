@@ -3,16 +3,11 @@
 // the headers the boot page and service worker need. Paths with no file get
 // index.html, the "no app here" page, which tells appOS to boot the app.
 // Once the service worker is installed it answers app paths itself.
-import { handleApi, type RateLimiter } from "./api";
+import { handleApi } from "./api";
 import { EMBEDDER_SOURCES, RESERVED_PREFIX, companionApp, companionOrigin } from "./src/config";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
-  /** Apps from a URL: per client IP + app host, and per app host (wrangler.jsonc). */
-  REMOTE_CLIENT_LIMIT?: RateLimiter;
-  REMOTE_HOST_LIMIT?: RateLimiter;
-  /** The remote-manifest endpoint, per client IP and endpoint (wrangler.jsonc). */
-  PROXY_CLIENT_LIMIT?: RateLimiter;
 }
 
 /**
@@ -125,10 +120,7 @@ export default {
     if (pathname === BOOT_PATH && companionApp(new URL(request.url).origin)) {
       return new Response("Not found.\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
     }
-    const api = handleApi(request, undefined, {
-      remoteLimiters: { perClient: env.REMOTE_CLIENT_LIMIT, perHost: env.REMOTE_HOST_LIMIT },
-      proxyLimiter: env.PROXY_CLIENT_LIMIT,
-    });
+    const api = handleApi(request);
     if (api) return api;
     // boot.html and sw.js come from isolate memory on warm hits, skipping the per-request env.ASSETS.fetch() subrequest.
     // Only the source differs: the headers below are the same either way.

@@ -862,7 +862,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       });
       if (destroyed) return;
       if (!matchesDid(candidate.id)) throw new EmbedError("wrong-app", `This bundle is ${candidate.id}, not ${options.did}.`);
-      // An app from a URL takes no salt: the sandbox's proxy checks its origin, and has none.
+      // An app from a URL takes no salt: it runs on labelIn(its URL, this page), which its boot page checks.
       const salt = "remote" in candidate ? undefined : checkedSalt;
       const { origin, boot } = await copyOf(candidate.id, options.sandbox, salt);
       if (destroyed) return;

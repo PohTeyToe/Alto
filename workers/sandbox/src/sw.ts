@@ -255,11 +255,11 @@ async function verifiedLookup(database: IDBDatabase, path: string, navigate: boo
 }
 
 let remote: RemoteMeta | null | undefined;
-/** The parent an app from a URL's origin is labelIn(base, parent) for, sent to the proxy (api.ts). */
+/** The parent an app from a URL's origin is labelIn(base, parent) for. */
 let remoteParent: string | undefined;
 /**
  * An app from a URL (workers/dashboard/src/lib/remote.ts), if this origin is one: its stored URL and the recorded parent must hash to this
- * origin's label (no salt: the sandbox's proxy checks it too). Read once per worker, and again on each navigation
+ * origin's label (no salt). Read once per worker, and again on each navigation
  * from its META snapshot.
  */
 async function remoteApp(database: IDBDatabase, snap?: OriginMeta): Promise<RemoteMeta | undefined> {
@@ -446,28 +446,33 @@ async function serveRange(bundle: RangeBundle, request: Request, url: URL, known
 }
 
 /**
- * Serves a path of an app from a URL: the same path on its server, through
- * the sandbox's proxy (/__appos/remote), which sends no cookies and only
- * fetches from that server. HTML documents get the log/location agent.
+ * Serves a path of an app from a URL: the same path on its server, read straight from it with CORS (no cookies, no
+ * referrer), so the server must send Access-Control-Allow-Origin: * (AUI-889: no proxy). Only that server answers: a
+ * redirect off it is refused. HTML documents get the log/location agent.
  */
 async function serveRemote(app: RemoteMeta, request: Request, url: URL): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return text(405, "Apps from a URL can only load files from their server here. Send other requests to your server's own URL.");
   }
   const upstream = new URL(url.pathname + url.search, app.base);
-  const proxied = await fetch(
-    `${RESERVED_PREFIX}remote?base=${encodeURIComponent(app.base)}&url=${encodeURIComponent(upstream.href)}${remoteParent ? `&parent=${encodeURIComponent(remoteParent)}` : ""}`,
-    { headers: { accept: request.headers.get("accept") ?? "*/*" }, cache: "no-store" },
-  );
-  if (!proxied.ok) return text(proxied.status, `appOS could not load ${upstream.href}: ${await proxied.text()}`);
-  const status = Number(proxied.headers.get("x-appos-status")) || 502;
-  const type = proxied.headers.get("x-appos-type") ?? "application/octet-stream";
-  const headers = { "content-type": type, "x-content-type-options": "nosniff" };
-  if (NULL_BODY.has(status) || status < 200 || status > 599) return new Response(null, { status: status < 200 || status > 599 ? 502 : status, headers });
-  if (isDocument(type)) {
-    return new Response(withAgent(await proxied.text(), type, await agent(await getDb(), remoteParent ?? null)), { status, headers });
+  let res: Response;
+  try {
+    res = await fetch(upstream.href, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" });
+  } catch {
+    return text(502, `appOS could not load ${upstream.href}. The app's server must send Access-Control-Allow-Origin: *, since the browser reads it directly; or you're offline.`);
   }
-  return new Response(proxied.body, { status, headers });
+  if (new URL(res.url || upstream.href).origin !== new URL(app.base).origin) {
+    await res.body?.cancel().catch(() => {});
+    return text(502, `appOS could not load ${upstream.href}: it redirects off the app's server.`);
+  }
+  const status = res.status;
+  const type = res.headers.get("content-type") ?? "application/octet-stream";
+  const headers = { "content-type": type, "x-content-type-options": "nosniff" };
+  if (NULL_BODY.has(status)) return new Response(null, { status, headers });
+  if (isDocument(type)) {
+    return new Response(withAgent(await res.text(), type, await agent(await getDb(), remoteParent ?? null)), { status, headers });
+  }
+  return new Response(res.body, { status, headers });
 }
 
 /**
@@ -633,8 +638,6 @@ const OPEN_PATH = `${RESERVED_PREFIX}open`;
 const API_PATHS = new Set([
   CLEAR_PATH,
   `${RESERVED_PREFIX}dns`,
-  `${RESERVED_PREFIX}remote`,
-  `${RESERVED_PREFIX}remote-manifest`,
 ]);
 
 /** Fetches boot.html (its script is inlined) and drops any stale boot assets. */

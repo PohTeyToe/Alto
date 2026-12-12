@@ -89,6 +89,14 @@ very big one): a bundle given as bytes, an unsigned `.wbn`, a URL on
 file lists (`appos resign` adds one), and a host whose CORS lets only your
 page read it.
 
+### Serving an app from a URL: CORS
+
+`src: { remote: url }` (and appOS's Open by URL) runs whatever a server serves now, with a Web App Manifest linked
+from its page. Nothing of appOS's fetches it for you: the app's sandbox origin reads each file straight from your
+server in the browser, without cookies, and appOS reads its page, manifest and icon the same way. So your server must
+send **`Access-Control-Allow-Origin: *`** on every file (the readers are the app's sandbox origin and the page that
+opens it). Redirects must stay on your server. Without the header the app doesn't load.
+
 Make the bundle with the app side's build tools, `@assistant-ui/appos`:
 `appos()` for Vite, its Next.js adapter, or `pack()` (packages/appos-client/GUIDE.md).
 
@@ -363,8 +371,8 @@ What appOS's sandbox server sees: the label, in the host name of every request f
 page reads DID documents straight from the publisher, in the browser (so a did:web host must send
 `Access-Control-Allow-Origin: *`), a bundle at a URL is read from its own host, and `stageApp` takes the bundle from
 your page. With a salt, the label names neither the app nor your page; without one, anyone who knows the app and your
-origin can compute it. An app from a URL takes no salt: its files go through the sandbox's proxy, which fetches its
-server.
+origin can compute it. An app from a URL takes no salt; its files are read from its server in the browser, never
+through appOS (below).
 
 **Where the boot page learns its parent.** From the parent's first message (`event.origin`) and whether it is the top
 page; never from `document.referrer` or `location.ancestorOrigins`. An app's page then runs only in the frame its boot

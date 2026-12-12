@@ -1,7 +1,7 @@
 // Opening an app from a URL in the dashboard (decision 17; src/lib/remote.ts
-// for the rules). Its manifest comes through its own sandbox origin
-// (/__appos/remote-manifest); the app record has no bundle: the sandbox
-// serves the URL's server through its proxy.
+// for the rules). Its manifest is read straight from its server
+// (readRemoteManifest), which must send CORS; the app record has no bundle:
+// its sandbox origin's service worker serves the URL's server.
 //
 // A URL that ends in .swbn is a signed bundle on a static host instead
 // (src/lib/swbn/range.ts): streamed by one GET when cold, then read by
@@ -10,11 +10,12 @@
 import { listApps, notifyAppsChanged, type InstalledApp } from "./apps";
 import { req, store } from "./db";
 import { createLiveFile, liveFilesOf, type LiveFile } from "./live-files";
-import { normalizeAppUrl } from "./remote";
-import { sandboxOrigin } from "./sandbox";
+import { REMOTE_CORS_HEADER, normalizeAppUrl, onAppServer } from "./remote";
 import { checkUpdateUrl, devUpdateOrigins } from "./swbn/updates";
 import { labelForUrl, labelIn } from "./swbn/identity";
 import { readHosted, saveHosted } from "./hosted";
+import { MAX_ICON_BYTES, iconDataUrl } from "./bundle-meta";
+import { readCapped } from "./swbn/did-fetch";
 
 /** A URL whose path ends in .swbn: a signed bundle to read by ranges, not a server. */
 export function isBundleUrl(raw: string): boolean {
@@ -59,18 +60,7 @@ export async function openRemoteApp(raw: string): Promise<LiveFile> {
   const prev = existing ? ((await req((await store("readonly")).get(existing.id))) as InstalledApp | undefined) : undefined;
   // It runs on its origin for this appOS (AUI-856), where bootTarget (src/lib/origins.ts) places one opened before the cut.
   const runsOn = await labelIn(base, location.origin);
-  const res = await fetch(`${sandboxOrigin(runsOn)}/__appos/remote-manifest?base=${encodeURIComponent(base)}`, {
-    credentials: "omit",
-    referrerPolicy: "no-referrer",
-  }).catch(() => undefined);
-  if (!res) throw new Error("appOS's sandbox did not answer.");
-  const info = (await res.json().catch(() => ({ error: `The sandbox answered ${res.status}.` }))) as {
-    name?: string;
-    start?: string;
-    icon?: string;
-    error?: string;
-  };
-  if (!res.ok || !info.name || !info.start) throw new Error(info.error ?? `Could not read ${base}.`);
+  const info = await readRemoteManifest(base);
   const app: InstalledApp = {
     ...(prev ?? {
       id: crypto.randomUUID(),
@@ -82,7 +72,7 @@ export async function openRemoteApp(raw: string): Promise<LiveFile> {
     runsOn,
     bundleId: base,
     name: info.name,
-    icon: info.icon?.startsWith("data:image/") ? info.icon : undefined,
+    icon: info.icon,
     source: { kind: "url", value: base },
     hash: `remote:${base}`,
     remote: { url: base, start: info.start },
@@ -90,4 +80,84 @@ export async function openRemoteApp(raw: string): Promise<LiveFile> {
   await req((await store("readwrite")).put(app));
   notifyAppsChanged();
   return (await liveFilesOf(app.id))[0] ?? (await createLiveFile(app, { from: "link" }));
+}
+
+/** A GET of `url` on the app's server at `base`, in the browser: CORS, no cookies, no referrer, not off that server. */
+async function getOnServer(base: string, url: URL, accept: string): Promise<Response> {
+  const res = await fetch(url.href, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer", headers: { accept } }).catch(() => {
+    throw new Error(`Could not read ${url.href}. The app's server must send ${REMOTE_CORS_HEADER}, since the browser reads it directly; or you're offline.`);
+  });
+  if (!onAppServer(base, new URL(res.url || url.href))) throw new Error(`${url.href} redirects off the app's server.`);
+  return res;
+}
+
+/** The first `<link rel="manifest" href>` of an HTML page. */
+function manifestHref(html: string): string | undefined {
+  for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
+    const rel = /\brel\s*=\s*["']?([^"'>]+)/i.exec(tag)?.[1] ?? "";
+    const href = /\bhref\s*=\s*["']?([^"'\s>]+)/i.exec(tag)?.[1];
+    if (href && rel.toLowerCase().split(/\s+/).includes("manifest")) return href.replace(/&amp;/g, "&");
+  }
+  return undefined;
+}
+
+interface ManifestIcon {
+  src?: unknown;
+  sizes?: unknown;
+  purpose?: unknown;
+}
+
+/** The icon to show: "any" purpose, an SVG ("any" size) first, then the largest up to 512 px. */
+function pickIcon(icons: unknown): string | undefined {
+  if (!Array.isArray(icons)) return undefined;
+  const score = (i: ManifestIcon) => {
+    const sizes = typeof i.sizes === "string" ? i.sizes.split(/\s+/) : [];
+    if (sizes.includes("any")) return 100_000;
+    const px = Math.max(0, ...sizes.map((s) => Number(s.split("x")[0]) || 0));
+    return px <= 512 ? px : 1000 - px;
+  };
+  const usable = (icons as ManifestIcon[]).filter(
+    (i) => i && typeof i.src === "string" && (typeof i.purpose !== "string" || i.purpose.split(/\s+/).includes("any")),
+  );
+  return usable.sort((a, b) => score(b) - score(a))[0]?.src as string | undefined;
+}
+
+/**
+ * The name, start path and icon (a data: URL) of the app at `base`, from its page's Web App Manifest, read straight
+ * from its server (AUI-889: no proxy). Throws, saying why, when the page links no manifest or it has no name.
+ */
+export async function readRemoteManifest(base: string): Promise<{ name: string; start: string; icon?: string }> {
+  const page = await getOnServer(base, new URL(base), "text/html");
+  if (!page.ok) throw new Error(`${base} answered ${page.status}.`);
+  const href = manifestHref(await page.text());
+  if (!href) throw new Error(`${base} links no web app manifest (<link rel="manifest">).`);
+  const manifestUrl = new URL(href, page.url || base);
+  if (!onAppServer(base, manifestUrl)) throw new Error("The manifest is not on the app's server.");
+  const m = await getOnServer(base, manifestUrl, "application/manifest+json, application/json");
+  const manifest = (await m.json().catch(() => undefined)) as Record<string, unknown> | undefined;
+  if (!m.ok || !manifest || typeof manifest !== "object" || Array.isArray(manifest)) throw new Error("The manifest is not JSON.");
+  const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 80) : undefined);
+  const name = text(manifest.name) ?? text(manifest.short_name);
+  if (!name) throw new Error("The manifest has no name.");
+  let start = new URL(base).pathname;
+  try {
+    const s = new URL(typeof manifest.start_url === "string" ? manifest.start_url : ".", m.url || manifestUrl);
+    if (onAppServer(base, s)) start = s.pathname + s.search;
+  } catch {
+    /* the base path */
+  }
+  let icon: string | undefined;
+  try {
+    const src = pickIcon(manifest.icons);
+    const iconUrl = src ? new URL(src, m.url || manifestUrl) : undefined;
+    if (iconUrl && onAppServer(base, iconUrl)) {
+      const got = await getOnServer(base, iconUrl, "image/*");
+      const type = (got.headers.get("content-type") ?? "").split(";")[0].trim();
+      const bytes = got.ok && /^image\/(png|jpeg|webp|gif|svg\+xml|x-icon|vnd\.microsoft\.icon)$/.test(type) ? await readCapped(got, MAX_ICON_BYTES) : undefined;
+      if (bytes) icon = iconDataUrl(type, bytes);
+    }
+  } catch {
+    /* no icon: a monogram */
+  }
+  return { name, start, ...(icon ? { icon } : {}) };
 }
