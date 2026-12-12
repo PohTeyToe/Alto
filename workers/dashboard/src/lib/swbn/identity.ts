@@ -41,7 +41,7 @@ import {
   toMultikey,
   type PublicKey,
 } from "./keys.ts";
-import { browserDidFetch, DID_CORS_HEADER } from "./did-fetch.ts";
+import { browserDidFetch } from "./did-fetch.ts";
 import { asRelease, type Release } from "./release.ts";
 
 export type DidMethod = "key" | "web" | "plc";
@@ -395,6 +395,14 @@ export class IdentityError extends Error {
   code = "identity";
 }
 
+/** Missing publisher keys are different from a publisher confirming that the signer is no longer listed. */
+export class PublisherUnavailableError extends Error {
+  readonly code = "publisher-unavailable";
+  constructor(id: string) {
+    super(publisherUnreachable(id));
+  }
+}
+
 /** The signer is listed by the DID but not trusted from before: needs a takeover. */
 export class KeysChangedError extends IdentityError {
   override code = "keys-changed";
@@ -442,11 +450,7 @@ export async function checkIdentity(
   let { keys, sources } = found;
   let offline = false;
   if (!found.reached) {
-    if (!prev) {
-      throw new IdentityError(
-        `Could not read ${did.method === "key" ? id : did.url} to check who may sign ${id}. It must be reachable and answer with ${DID_CORS_HEADER}, since the browser reads it directly; or you're offline.`,
-      );
-    }
+    if (!prev) throw new PublisherUnavailableError(id);
     ({ keys, sources } = prev);
     offline = true;
   }

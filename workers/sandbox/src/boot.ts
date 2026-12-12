@@ -1,6 +1,6 @@
-import { asTrust, bundleUrlId, canOpenCached, checkIdentity, PUBLISHER_REQUIRED, IdentityError, KeysChangedError, labelIn, labelForUrl, labelInKeyed, type Trust, type VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
+import { asTrust, bundleUrlId, canOpenCached, checkIdentity, PUBLISHER_REQUIRED, PublisherUnavailableError, IdentityError, KeysChangedError, labelIn, labelForUrl, labelInKeyed, type Trust, type VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
 import { readFragment, SALT_RE } from "../../dashboard/src/lib/fragment";
-import { browserDidFetch, prefetchDid } from "../../dashboard/src/lib/swbn/did-fetch";
+import { browserDidFetch, DID_CORS_HEADER, prefetchDid } from "../../dashboard/src/lib/swbn/did-fetch";
 import { isSigned, isWebBundle } from "../../dashboard/src/lib/swbn/integrity";
 import { formatKey } from "../../dashboard/src/lib/swbn/keys";
 import { normalizeAppUrl } from "../../dashboard/src/lib/remote";
@@ -234,7 +234,10 @@ function fail(origin: string, error: unknown) {
   busy = false;
   const code = (error as { code?: unknown })?.code;
   // An app opening on a device: the device's words, not the checker's (verify.ts names the DID document it missed).
-  const message = code === "publisher-unavailable" ? PUBLISHER_REQUIRED : error instanceof Error ? error.message : String(error);
+  let message = code === "publisher-unavailable" ? PUBLISHER_REQUIRED : error instanceof Error ? error.message : String(error);
+  if (error instanceof PublisherUnavailableError && navigator.onLine) {
+    message = `${error.message} The publisher must allow browser access with ${DID_CORS_HEADER}.`;
+  }
   say(`Could not load app: ${message}`);
   reply(origin, { type: "appos:error", message, code: typeof code === "string" ? code : undefined });
 }
