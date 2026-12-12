@@ -366,12 +366,14 @@ async function ranged(read: BundleAt): Promise<RangedBundle> {
   }
   if (!parseDid(read.did)) throw new EmbedError("bad-identity", `"${read.did}" is not a DID appOS runs (did:key, did:web, did:plc).`);
   // The head is left out of the seed: the sandbox reads it itself, which proves it can read the URL (CORS) before
-  // it commits to reading from there.
+  // it commits to reading from there. The bytes after it stay, cut from the first read, which starts at 0.
   const headEnd = read.head.block.length;
   return {
     url: read.url,
     build: read.hash,
-    seed: read.parts.filter((p) => p.start >= headEnd),
+    seed: read.parts.flatMap((p) =>
+      p.start >= headEnd ? [p] : p.start + p.bytes.length > headEnd ? [{ start: headEnd, bytes: p.bytes.subarray(headEnd - p.start) }] : [],
+    ),
     id: read.did,
     signed: true,
     key: await labelForId(read.did),
