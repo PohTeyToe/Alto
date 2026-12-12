@@ -1,4 +1,5 @@
-# Every push to main deploys.
+# Every push to main deploys: the deploy runner (infra/deploy-runner) within seconds, from a warm machine, and this
+# workflow as its fallback, deploying a push only when the runner hasn't within a minute (or when run by hand).
 name: Deploy
 
 on:
@@ -41,22 +42,58 @@ jobs:
           auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
           git -c http.extraheader="AUTHORIZATION: basic $auth" fetch -q --depth 1 --no-tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
           git checkout -q --detach FETCH_HEAD
-      - uses: ./.github/actions/setup
+      # The deploy runner puts each push live in seconds: wait up to 45 s for the live dashboard's version to be this
+      # commit (each version's message is the commit it was built from), and stop when it is, or when main has moved
+      # on (the newer push's run deploys; deploying this one after the runner put that one live would roll it back).
+      # Only curl and git here, no installed package, so the token's step runs no build code.
+      - name: Leave it to the deploy runner
+        id: defer
+        env:
+          TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then echo deploy=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/appos"
+          cf() { curl -fsS -m 10 -H "authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/$1"; }
+          live() {
+            v=$(cf deployments | jq -r '.result.deployments[0].versions | if length == 1 then .[0].version_id else empty end') &&
+              [ -n "$v" ] && cf "versions/$v" | jq -r '.result.annotations["workers/message"] // empty'
+          }
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          main() { git -c http.extraheader="AUTHORIZATION: basic $auth" ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1; }
+          for i in $(seq 15); do
+            if [ "$(live || true)" = "$GITHUB_SHA" ]; then
+              echo "The deploy runner put $GITHUB_SHA live: nothing to do here."; echo deploy=false >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            head=$(main || true)
+            if [ -n "$head" ] && [ "$head" != "$GITHUB_SHA" ]; then
+              echo "main is $head now: its run deploys."; echo deploy=false >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            sleep 3
+          done
+          echo "::warning::The deploy runner hasn't put $GITHUB_SHA live in 45 s: deploying it from here."
+          echo deploy=true >> "$GITHUB_OUTPUT"
+      - if: steps.defer.outputs.deploy == 'true'
+        uses: ./.github/actions/setup
         with:
           node-version: ${{ env.NODE_VERSION }}
           pnpm-version: ${{ env.PNPM_VERSION }}
       # Side by side: the CLI packs into a folder of its own, the dashboard builds into workers/dashboard/dist/ (the CLI
       # goes in after it is signed), then the sandbox. Any one failing fails the step.
+      # The CLI's release build is the commit's time, as the deploy runner's: the same commit packs as the same release
+      # whichever deploys it, and builds count up along main. (It was the run's number until Dec 12: never go back, or
+      # updated CLIs refuse every release as older.)
       - name: Pack the CLI (appos-cli) and build the dashboard and sandbox
-        env:
-          APPOS_CLI_BUILD: ${{ github.run_number }}
+        if: steps.defer.outputs.deploy == 'true'
         run: |
-          node packages/appos-cli/scripts/site.mjs "$RUNNER_TEMP/cli" & pack=$!
+          APPOS_CLI_BUILD=$(git log -1 --format=%ct) node packages/appos-cli/scripts/site.mjs "$RUNNER_TEMP/cli" & pack=$!
           build=0; pnpm dashboard:build || build=$?
           [ "$build" = 0 ] && { pnpm sandbox:build || build=$?; }
           wait $pack && [ "$build" = 0 ]
       # Its own step: the only one with the release key, and it runs no installed package.
       - name: Sign the CLI
+        if: steps.defer.outputs.deploy == 'true'
         env:
           APPOS_CLI_RELEASE_KEY: ${{ secrets.APPOS_CLI_RELEASE_KEY }}
         run: node packages/appos-cli/scripts/site.mjs --sign "$RUNNER_TEMP/cli"
@@ -65,6 +102,7 @@ jobs:
       # a failed one leaves the live dashboard as it was (scripts/deploy-dashboard.mjs). Each part's output prints
       # whole as it finishes; the step fails if any part does.
       - name: Deploy cloud, sandbox and dashboard (appos-cloud, appos-sandbox, appos)
+        if: steps.defer.outputs.deploy == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |

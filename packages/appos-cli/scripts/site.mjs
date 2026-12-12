@@ -7,7 +7,8 @@
 // on node's own crypto).
 //   node scripts/site.mjs <out dir>          packs, and signs too when APPOS_CLI_RELEASE_KEY is set
 //   node scripts/site.mjs --sign <out dir>   signs what is there: APPOS_CLI_RELEASE_KEY (the key's PEM)
-// The release build is APPOS_CLI_BUILD (the Deploy run's number: one per release, counting up). With no build or no
+// The release build is APPOS_CLI_BUILD (the commit's time, as the deploy runner and Deploy workflow set it: one per
+// release, counting up along main). With no build or no
 // key the release is unsigned, and an installed CLI won't update itself to it.
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
