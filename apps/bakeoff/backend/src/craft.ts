@@ -5,8 +5,11 @@
 // its questions and its checks here as the run's progress; the page answers a question, and the runner hands the
 // answer back to Craft Anything at its next report. On Ready the runner packs and signs the app Craft Anything built.
 
-/** Where a run runs: a runner on a machine of the owner's, or appOS's own in the cloud. */
-export const PLACES = { local: "This computer", cloud: "appOS Cloud" } as const;
+/**
+ * Where a run runs: a runner on a machine of the owner's. appOS Cloud joins once a cloud runner takes its runs (#280);
+ * until then a cloud run would wait in the queue for good.
+ */
+export const PLACES = { local: "This computer" } as const;
 export type Place = keyof typeof PLACES;
 export const isPlace = (place: unknown): place is Place => typeof place === "string" && Object.hasOwn(PLACES, place);
 

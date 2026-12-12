@@ -275,6 +275,8 @@ export async function runCraft(file: Pick<Bakeoff, "call">, run: Run, token: str
     let seen = 0;
     let missed = 0;
     let shown: Shown | undefined;
+    /** Answers that didn't reach Craft Anything yet. */
+    let retry: (Answer & { id: string })[] = [];
     for (;; await sleep(pollMs)) {
       let status: Status;
       let activity: { lines: string[]; total_lines_read: number };
@@ -320,12 +322,18 @@ export async function runCraft(file: Pick<Bakeoff, "call">, run: Run, token: str
       // before reportOf cuts any of it.
       const clean = <T>(value: T) => JSON.parse(redact(JSON.stringify(value))) as T;
       const { answers } = await file.call<{ answers: (Answer & { id: string })[] }>("progress", { id: run.id, ...reportOf(clean(status), clean(shown), images) });
-      for (const answer of answers) {
+      // The file counts an answer sent once it hands it over, so one that fails is kept here and tried again at each
+      // look while Craft Anything still waits on its question.
+      const waiting = new Set(shown.questions.map((q) => q.id));
+      const sending = [...retry.filter((a) => waiting.has(a.id) && !answers.some((b) => b.id === a.id)), ...answers];
+      retry = [];
+      for (const answer of sending) {
         try {
           const { shown: said } = await call<{ shown: string }>("project_inbox_answer", { project, ...answer });
           pending.push({ kind: "note", text: `Answered: ${said}` });
         } catch (e) {
-          pending.push({ kind: "note", text: `Your answer didn't reach Craft Anything: ${e instanceof Error ? e.message : String(e)}` });
+          retry.push(answer);
+          if (answers.includes(answer)) pending.push({ kind: "note", text: `Your answer didn't reach Craft Anything, trying again: ${e instanceof Error ? e.message : String(e)}` });
         }
       }
 

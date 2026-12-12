@@ -12,7 +12,7 @@ import "./styles.css";
 import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { cloudTransport } from "appos-statewire/client";
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, PANEL, SEGMENT, SEGMENT_ON, SEGMENTS, cn } from "appos-ui";
-import { AppWindow, ArrowUp, Bot, ChevronDown, ChevronLeft, Clock, Cloud, Cpu, FileCode, Gamepad2, Gauge, Globe, Hammer, Laptop, LoaderCircle, MessageSquare, Play as PlayIcon, RotateCcw, ScanSearch, Server, ShieldCheck } from "lucide-react";
+import { AppWindow, ArrowUp, Bot, ChevronDown, ChevronLeft, Clock, Cpu, FileCode, Gamepad2, Gauge, Globe, Hammer, Laptop, LoaderCircle, MessageSquare, Play as PlayIcon, RotateCcw, ScanSearch, Server, ShieldCheck } from "lucide-react";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { useStatewire } from "statewire";
@@ -102,7 +102,7 @@ function Status({ run }: { run: Run }) {
 
 /** A craft run's mode and where it runs, each with its icon: the composer's pickers and a run's facts show them. */
 const MODE_ICONS: Record<Mode, typeof Bot> = { clean: ShieldCheck, deep: ScanSearch };
-const PLACE_ICONS: Record<RunsOn, typeof Bot> = { local: Laptop, cloud: Cloud };
+const PLACE_ICONS: Record<RunsOn, typeof Bot> = { local: Laptop };
 
 /** A run's facts in a row: its status, agent (a craft run: Craft Anything, its mode and where it runs), runner, time taken and age. */
 function Facts({ run }: { run: Run }) {
@@ -228,7 +228,7 @@ function NewRun({ client, from }: { client: Client; from?: Run }) {
   const [job, setJob] = useState<Job>(from?.craft ? "craft" : "build");
   const [target, setTarget] = useState(from?.craft?.target ?? "");
   const [mode, setMode] = useState<Mode>(from?.craft?.mode ?? "clean");
-  const [on, setOn] = useState<RunsOn>(from?.on ?? "local");
+  const on: RunsOn = "local";
   const [problem, setProblem] = useState<string>();
   const box = useRef<HTMLTextAreaElement>(null);
   // As tall as its text, up to a cap where it scrolls.
@@ -281,29 +281,7 @@ function NewRun({ client, from }: { client: Client; from?: Run }) {
         <div className="flex items-end gap-0.5 px-2 pb-2">
           <div className="flex min-w-0 flex-wrap items-center gap-0.5">
             {job === "craft" ? (
-              // Deep reads the target's own code, so it runs only on this computer: picking one gives up the other.
-              <>
-                <Picker
-                  label="Mode"
-                  icon={MODE_ICONS[mode]}
-                  value={mode}
-                  options={MODES}
-                  onPick={(m) => {
-                    setMode(m as Mode);
-                    if (m === "deep") setOn("local");
-                  }}
-                />
-                <Picker
-                  label="Run on"
-                  icon={PLACE_ICONS[on]}
-                  value={on}
-                  options={PLACES}
-                  onPick={(p) => {
-                    setOn(p as RunsOn);
-                    if (p === "cloud") setMode("clean");
-                  }}
-                />
-              </>
+              <Picker label="Mode" icon={MODE_ICONS[mode]} value={mode} options={MODES} onPick={(m) => setMode(m as Mode)} />
             ) : (
               <>
                 <Picker

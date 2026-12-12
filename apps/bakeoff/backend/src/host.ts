@@ -10,7 +10,7 @@
 //              start { prompt, agent?, model?, effort? }   owner, editor: queues a run; answers its id
 //              craft { request, target?, mode?, on? }   owner, editor: queues a craft run (craft.ts): Craft Anything
 //                                                    rebuilds the target from the request, on this computer's runner
-//                                                    or appOS's in the cloud; answers its id
+//                                                    (craft.ts PLACES); answers its id
 //              answer { id, card, choice?, text?, allow?, always? }   owner, editor: answers a craft run's card; its
 //                                                    runner hands the answer to Craft Anything at its next report
 //              play { id }                           owner, editor: a finished run's convert run, queued now if it
@@ -554,7 +554,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
           execute: ({ id }, { commands }) => commands.play(id),
         }),
         craft: tool({
-          description: `Queues a craft run: Craft Anything studies target (a web address; none: it builds from the request alone) and has Claude Code rebuild it from request. mode clean (the default, Clean room: only what a visitor sees) or deep (it reads the target's own code; only on: local). on local (the default: a runner on the owner's computer) or cloud (appOS's runner). Answers its id; follow it with get, and answer its questions with answer.`,
+          description: `Queues a craft run: Craft Anything studies target (a web address; none: it builds from the request alone) and has Claude Code rebuild it from request. mode clean (the default, Clean room: only what a visitor sees) or deep (it reads the target's own code; only on: local). on local (the default, and for now the only place: a runner on the owner's computer). Answers its id; follow it with get, and answer its questions with answer.`,
           parameters: {
             type: "object",
             properties: {
@@ -584,7 +584,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
               runner: { type: "string", description: "This runner's name, the same at every start." },
               agents: { type: "array", items: { type: "string", enum: Object.keys(AGENTS) } },
               kinds: { type: "array", items: { type: "string", enum: [...KINDS_OF_RUN] }, description: "The kinds of run it runs: build (the default), convert (a run with from: make that run's output an appOS app) and craft (Craft Anything on a request)." },
-              on: { type: "string", enum: Object.keys(PLACES), description: "Where it runs: local (the default), a runner on the owner's computer, or cloud, appOS's." },
+              on: { type: "string", enum: Object.keys(PLACES), description: "Where it runs: local, a runner on the owner's computer (the only place for now)." },
             },
             required: ["runner", "agents"],
           },
