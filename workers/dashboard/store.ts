@@ -12,9 +12,9 @@ import type { Session } from "aui-auth";
 export const STORE_EMAIL_DOMAIN = "assistant-ui.com";
 
 /**
- * App folders under /apps/ that only the App Store lists. Docs and Draw are
- * not here: their install links and update feeds predate the store, and
- * everyone's installed copies update from them.
+ * App folders under /apps/ that only the App Store lists. Draw is not here:
+ * its install links and update feed predate the store, and everyone's
+ * installed copies update from them.
  */
 export const STORE_ONLY_DIRS = new Set(["riff", "indexical", "board", "prsummary"]);
 
