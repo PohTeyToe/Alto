@@ -541,6 +541,16 @@ export function launch(
   const settle = () => {
     if (appLoaded && (!paints || (!holds.size && (painted || held)))) reveal();
   };
+  /** The frame goes back to loading (a reboot): hidden again if it showed, and the next page's paint and holds count. */
+  const hide = () => {
+    appLoaded = painted = held = false;
+    holds.clear();
+    clearTimeout(wait);
+    if (!revealed) return;
+    revealed = false;
+    onHide();
+    timer = setTimeout(reveal, REVEAL_TIMEOUT_MS);
+  };
   const onAppLoad = () => {
     appLoaded = true;
     settle();
@@ -554,7 +564,10 @@ export function launch(
   };
 
   let verifyKeys = false;
+  // Every boot starts hidden: a reboot (a gone build, revoked keys, a direct open with nothing stored) hides a frame
+  // that showed.
   const boot = (recheck = false) => {
+    hide();
     verifyKeys = recheck;
     frame.clear();
     path = "boot-cached";
@@ -626,11 +639,6 @@ export function launch(
       if (!revoked) return;
       frame.clear("about:blank");
       for (const close of backendPorts.splice(0)) close();
-      if (revealed) {
-        revealed = false;
-        onHide();
-        timer = setTimeout(reveal, REVEAL_TIMEOUT_MS);
-      }
       boot(true);
     });
   };
@@ -1041,16 +1049,7 @@ export function launch(
     onBootLoaded: handleBootLoaded,
     onBootError: (data) => void handleBootError(data),
     onEmpty: () => {
-      // The direct URL found nothing stored; boot the long way. The empty
-      // page may have been revealed already, so hide the frame again.
-      if (revealed) {
-        revealed = false;
-        onHide();
-        timer = setTimeout(reveal, REVEAL_TIMEOUT_MS);
-      }
-      appLoaded = painted = held = false;
-      holds.clear();
-      clearTimeout(wait);
+      // The direct URL found nothing stored; boot the long way (boot hides the empty page again if it showed).
       if (persist) void updateApp(app.id, { sandbox: undefined });
       boot();
     },
