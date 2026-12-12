@@ -1182,7 +1182,11 @@ async function shareFile(data: string): Promise<{ url: string; created: boolean 
 // set up (their own key, a device model, later a gateway), holds the keys
 // and the microphone, and asks the user once per app.
 
-export type Capability = "ai" | "microphone" | "github" | "atproto";
+/**
+ * "clipboard" is reading the clipboard, for an app whose manifest declares "clipboard-read" (appos.permissions): once
+ * granted, the app's frame may read it from its next launch, which appos.restart() brings on.
+ */
+export type Capability = "ai" | "microphone" | "github" | "atproto" | "clipboard";
 export type PermissionState = "granted" | "denied" | "prompt";
 
 /** A port to the shell for one AI call or voice session. */
@@ -1692,6 +1696,18 @@ export const appos = {
     if (window.parent === window) return 0;
     const m = (await getHello()).markSpace;
     return typeof m === "number" && Number.isFinite(m) && m > 0 ? m : 0;
+  },
+  /**
+   * Starts the app again in a fresh frame, on the page it is on: what a grant that the frame gets only as it loads
+   * needs (the "clipboard" permission). Save what must survive first; nothing else carries over. The promise never
+   * resolves; it rejects where nothing can restart the app. Outside appOS it reloads the page.
+   */
+  restart(): Promise<never> {
+    if (window.parent === window) {
+      location.reload();
+      return new Promise<never>(() => {});
+    }
+    return ask<never>("appos:restart", {}, 10_000);
   },
   /**
    * Opens a web page (https) as a new top-level page with no opener: sign-in pages, docs, anything outside the

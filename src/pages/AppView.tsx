@@ -20,7 +20,7 @@ import { getLiveFile, liveFileTitle, listLiveFiles, onLiveFilesChanged, updateLi
 import { isBrowserId, isBuiltinId, isStartId, isStoreId, isTerminalId } from "../terminal/bridge";
 import { StorePane } from "../store/StorePane";
 import { StartPane } from "../start/StartPane";
-import { askDeclared, frameAllowFor, grantsOf, onPermissionsChanged, type Grants } from "../lib/permissions";
+import { frameAllowFor, grantsOf, onPermissionsChanged, type Grants } from "../lib/permissions";
 import { TerminalPane } from "../terminal/TerminalPane";
 import { appPathIn, appUrl, cleanAppPath } from "../lib/app-url";
 import { BrowserPane } from "../browser/BrowserPane";
@@ -161,10 +161,11 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
   // is on (appos:location), cleaned; undefined before it says, or when its path doesn't pass.
   const routed = active && !side;
   const at = useRef<string | undefined>(undefined);
+  const restartAt = useRef<string | undefined>(undefined);
   const navigateNow = useRef(navigate);
   navigateNow.current = navigate;
   // The mic and the clipboard go into the frame only once the app has the grant (frameAllowFor in
-  // src/lib/permissions.ts); appos.voice needs no delegation. A declared clipboard-read is asked for as the app opens.
+  // src/lib/permissions.ts); appos.voice needs no delegation. The app asks for the clipboard when it needs it.
   // The frame launches once they're read: its allow counts only when it navigates.
   const [grants, setGrants] = useState<Grants>();
   const grantsRead = grants !== undefined;
@@ -173,7 +174,6 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
     const did = app.bundleId;
     const load = () => void grantsOf(did).then(setGrants);
     load();
-    askDeclared(app, app.permissions);
     return onPermissionsChanged(load);
   }, [app]);
 
@@ -224,7 +224,9 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
     const run = takeover;
     setTakeover(false);
     // A share link's landing, else the page the URL names (a reload, a copied link).
-    const startPath = takeStartPath(id) ?? (routed ? appPathIn(window.location.pathname, window.location.search, window.location.hash) : undefined);
+    // After appos.restart(), the page the app was on.
+    const startPath = restartAt.current ?? takeStartPath(id) ?? (routed ? appPathIn(window.location.pathname, window.location.search, window.location.hash) : undefined);
+    restartAt.current = undefined;
     at.current = undefined;
     let ran = false;
     const stop = launch(
@@ -247,6 +249,13 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
           at.current = cleanAppPath(path);
           showInUrl(id, at.current, navigateNow.current);
         },
+        // The new frame's allow is read as it loads: the grants first, as they are now.
+        onRestart: () =>
+          void grantsOf(app.bundleId).then((now) => {
+            restartAt.current = at.current;
+            setGrants(now);
+            setGeneration((g) => g + 1);
+          }),
       },
       { takeover: run, startPath, liveFile: liveFile, pinchToCanvas: !!windowed },
     );

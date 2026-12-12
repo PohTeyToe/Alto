@@ -19,8 +19,9 @@
 // delegated when the frame is made (an iframe's allow is fixed then):
 // "local-network" lets it reach private addresses (Chrome's Local Network
 // Access), "clipboard-read" lets it read what the user copied (Paste in a
-// menu), once the user allows it in appOS; the browser still asks the user
-// on the first such request.
+// menu), once the app asked and the user allowed it in appOS (the
+// "clipboard" permission); the browser still asks the user on the first
+// such request.
 // No DOMParser: this runs in the sandbox's boot page, workers and Node.
 import { Bundle } from "wbn";
 import { parseBuild } from "./release.ts";

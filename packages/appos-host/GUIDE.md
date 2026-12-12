@@ -112,9 +112,11 @@ in git holds it.
   answer without asking; `"prompt"` (the default) asks the visitor once per
   page load, with a small built-in dialog over the frame, or your own
   `onPermissionRequest`. `clipboard` is reading the clipboard, for an app
-  that declares `clipboard-read` (`appos.permissions`): it is asked before
-  the app loads, since the frame's `allow` is set then, and the browser asks
-  the visitor too.
+  that declares `clipboard-read` (`appos.permissions`): it is asked when the
+  app asks for it (`appos.permissions.request("clipboard")`), never before
+  it loads. The frame's `allow` is set as it loads, so the app then restarts
+  (`appos.restart()`) and the frame loads again; the browser asks the
+  visitor too.
 - A service is a function from one call to a stream of parts, so it can be
   your backend (`aiGateway`), a model in the page, or a fake in tests.
   `aiGateway` streams NDJSON over `fetch`, because that is what every

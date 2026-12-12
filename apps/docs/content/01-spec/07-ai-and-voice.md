@@ -13,11 +13,26 @@ await appos.permissions.query("microphone");   // "granted" | "denied" | "prompt
 await appos.permissions.request("microphone"); // asks if never asked
 ```
 
-- Capabilities: `ai`, `microphone`, `github` and `atproto` ([GitHub](09-github.md) and the person's [Atmosphere account](11-atproto.md), two of an app's [connections](10-connections.md)). Camera, location and notifications come later the same way.
+- Capabilities: `ai`, `microphone`, `clipboard` ([Reading the clipboard](#reading-the-clipboard)), `github` and `atproto` ([GitHub](09-github.md) and the person's [Atmosphere account](11-atproto.md), two of an app's [connections](10-connections.md)). Camera, location and notifications come later the same way.
 - AI's prompt also sets the app's **spend limit**: $1, $5 or $20 a day, no limit, or a custom amount. It starts at $5/day. App info and Settings show what the app spent today and change the limit or turn AI off.
 - A granted `microphone` also lets the app's frame call `getUserMedia` itself, from its next launch. `appos.voice` needs no such delegation.
 - A public URL to one of the app's files (its webhook URL, git at its address, a URL it signs) is a permission too, asked of the file's owner for that file and closed in App info or Files: [Open a file to the web](04-cloud.md#open-a-file-to-the-web). Off by default.
-- `appos.permissions` in the manifest lists browser features the app's frame needs. `"local-network"` delegates Chrome's Local Network Access (`allow="local-network-access"`), so the app can fetch and frame private addresses: a server on the LAN or a tailnet. appOS delegates it only to apps that declare it, and only when it makes the frame, since a frame's `allow` is fixed when it loads. The browser still asks the user on the first local request. `"clipboard-read"` delegates reading the clipboard (`allow="clipboard-read"`), for Paste in the app's own menus; copying needs no declaration. appOS asks first, once per app as it opens, like the microphone, and delegates it from the app's next launch once allowed: the browser keys its own grant on appOS's origin, so after one yes any frame allowed to read would read silently. The browser still asks before the first read. App info lists both. Embeds (@assistant-ui/appos-host) delegate what the app declares, the clipboard included, since the site picked the app.
+- `appos.permissions` in the manifest lists browser features the app's frame needs. `"local-network"` delegates Chrome's Local Network Access (`allow="local-network-access"`), so the app can fetch and frame private addresses: a server on the LAN or a tailnet. appOS delegates it only to apps that declare it, and only when it makes the frame, since a frame's `allow` is fixed when it loads. The browser still asks the user on the first local request. `"clipboard-read"` lets the app read the clipboard, for Paste in its own menus (copying needs no declaration): [Reading the clipboard](#reading-the-clipboard). App info lists both. Embeds (@assistant-ui/appos-host) delegate what the app declares, the clipboard included, since the site picked the app.
+
+## Reading the clipboard
+
+An app that declares `"clipboard-read"` in `appos.permissions` asks when it needs to read, never before: appOS shows no prompt as the app opens.
+
+```js
+if ((await appos.permissions.query("clipboard")) !== "granted" &&
+    (await appos.permissions.request("clipboard")) === "granted") await appos.restart();
+```
+
+- appOS asks "VS Code wants to read your clipboard", once per app. Why appOS asks at all: the browser keys its own grant on appOS's origin, so after one yes there, any frame allowed to read would read silently.
+- The frame gets `allow="clipboard-read"` only as it loads, so a grant counts from the app's next launch. `appos.restart()` brings that on: appOS starts the app again in a fresh frame, on the page it was on. The app saves what must survive first; nothing is handed across. After it, `query("clipboard")` is `"granted"` and `navigator.clipboard.readText()` works; the browser still asks before the first read.
+- `appos.restart()` is for any app that needs a fresh start. Its promise never resolves; it rejects where nothing can restart the app. Outside appOS it reloads the page.
+- `"denied"`: for an app that doesn't declare it, after a no (changed in App info or Settings), and in a page another app shows.
+- Embeds (@assistant-ui/appos-host) answer both the same way: the site's `permissions.clipboard` or its `onPermissionRequest` decides when the app asks, and the restart loads the frame again.
 
 ## AI
 

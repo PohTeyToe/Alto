@@ -53,7 +53,8 @@ export const DEFAULT_SANDBOX = "https://{key}.apps.auiusercontent.com";
 
 /**
  * What a host can let an app do: "ai", served by `services.ai`, and "clipboard", reading the clipboard, for an app
- * that declares clipboard-read (appos.permissions). The browser asks the visitor too, keyed on this page's origin.
+ * that declares clipboard-read (appos.permissions) and asks for it (appos.permissions.request("clipboard")); the
+ * frame may read once the app restarts (appos.restart()). The browser asks the visitor too, keyed on this page's origin.
  */
 export type Capability = "ai" | "clipboard";
 export type PermissionState = "granted" | "denied" | "prompt";
@@ -397,6 +398,11 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     const budget = aiBudget(app.id, limit, options.spendStore ?? browserSpendStore());
     live.onVerified?.(app);
     let expectAppLoad = false;
+    // Where the app's page is (appos:location) and, restarting, where it lands again; the boot page checks the path.
+    let at: unknown;
+    let restartAt: unknown;
+    const landing = () => (typeof restartAt === "string" ? { path: restartAt } : {});
+    const declaresClipboard = !!bundle.permissions?.includes("clipboard-read");
     // A sandbox that refuses to be framed (frame-ancestors) or is down never says so.
     const silent = setTimeout(
       () => fail(new EmbedError("no-sandbox", `The sandbox at ${origin} did not answer. Check that it is reachable and lets ${location.origin} frame it.`)),
@@ -407,17 +413,17 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     const sendBundle = () => {
       if (!("bytes" in bundle)) return;
       const copy = bundle.bytes.slice(0);
-      if (bundle.signed) send({ type: "appos:load", bundle: copy, hash: bundle.hash, ack: true }, [copy]);
-      else send({ type: "appos:load-url", bundle: copy, url: bundle.id, hash: bundle.hash, ack: true }, [copy]);
+      if (bundle.signed) send({ type: "appos:load", bundle: copy, hash: bundle.hash, ack: true, ...landing() }, [copy]);
+      else send({ type: "appos:load-url", bundle: copy, url: bundle.id, hash: bundle.hash, ack: true, ...landing() }, [copy]);
     };
     const open = () => {
       if ("bytes" in bundle) {
-        send({ type: "appos:open", hash: bundle.hash, ack: true });
+        send({ type: "appos:open", hash: bundle.hash, ack: true, ...landing() });
         return;
       }
       // As appOS opens an app its host serves (src/lib/sandbox.ts): pinned to the build this page read, from the bytes it read.
       const seed = bundle.seed.map((p) => ({ start: p.start, bytes: p.bytes.slice().buffer as ArrayBuffer }));
-      send({ type: "appos:load-range", url: bundle.url, hash: bundle.build, seed, ack: true }, seed.map((p) => p.bytes));
+      send({ type: "appos:load-range", url: bundle.url, hash: bundle.build, seed, ack: true, ...landing() }, seed.map((p) => p.bytes));
     };
 
     const onMessage = (event: MessageEvent) => {
@@ -430,10 +436,19 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
           clearTimeout(silent);
           open();
           return;
+        case "appos:location":
+          at = (event.data as { path?: unknown }).path;
+          return;
+        case "appos:restart":
+          // No reply: the frame goes, and loads again with what is granted now. Nested, this page can't relaunch it with more.
+          restartAt = at;
+          start();
+          return;
         case "appos:need-bundle":
           sendBundle();
           return;
         case "appos:loaded":
+          restartAt = undefined;
           expectAppLoad = true;
           send({ type: "appos:loaded:reply" });
           return;
@@ -478,6 +493,13 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
         }
         case "appos:permission": {
           const reply = (body: Record<string, unknown>) => send({ type: "appos:permission:reply", id, ...body });
+          if (data?.cap === "clipboard") {
+            // Only for an app that declares it. Nested, no: the page above can't be asked to let this page's frame read.
+            if (!declaresClipboard || nested) reply({ state: "denied" });
+            else if (data.request) void allowed(app, "clipboard").then((yes) => reply({ state: yes ? "granted" : "denied" }));
+            else reply({ state: state("clipboard") });
+            return;
+          }
           if (data?.cap !== "ai") {
             reply({ state: "denied" });
             return;
@@ -539,13 +561,16 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     // The app's first page needs no referrer: the boot page learns this page from its messages. (Browsers still
     // list the ancestors in the app's location.ancestorOrigins: frame-policy.md.)
     iframe.referrerPolicy = "no-referrer";
-    // What the app declared (appos.permissions), before the frame loads: allow is read at navigation.
-    // Reading the clipboard is the "clipboard" capability, so a "prompt" (the default) is asked here, as appOS's shell asks it.
-    const clipboard = bundle.permissions?.includes("clipboard-read") ? await allowed(app, "clipboard") : false;
-    if (destroyed) return;
-    const extra = frameAllow(bundle.permissions, (cap) => cap === "clipboard" && clipboard);
-    if (extra.length) iframe.allow = [...new Set([...iframe.allow.split(";").map((f) => f.trim()).filter(Boolean), ...extra])].join("; ");
-    iframe.src = `${origin}/__appos/boot.html`;
+    // What the app declared (appos.permissions) goes in before the frame loads: allow is read at navigation. Reading the
+    // clipboard is the "clipboard" capability: in once granted, never asked here. The app asks when it needs it, then
+    // restarts (appos:restart), which loads the frame again.
+    const ownAllow = iframe.allow;
+    const start = () => {
+      const extra = frameAllow(bundle.permissions, (cap) => cap === "clipboard" && !nested && state("clipboard") === "granted");
+      iframe.allow = [...new Set([...ownAllow.split(";").map((f) => f.trim()).filter(Boolean), ...extra])].join("; ");
+      iframe.src = `${origin}/__appos/boot.html`;
+    };
+    start();
   })().catch((e) => {
     if (!abort.signal.aborted) fail(e);
   });

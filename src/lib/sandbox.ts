@@ -377,6 +377,8 @@ export interface LaunchHandlers {
   onHide: () => void;
   /** The app's page moved (load, pushState, hash change). */
   onLocation?: (path: string) => void;
+  /** The app asked for a fresh launch (appos.restart()): a new frame, with the grants as they are now. */
+  onRestart?: () => void;
   /** The sandbox verified the app's signature and identity. */
   onIdentity?: (identity: VerifiedSummary) => void;
   /**
@@ -436,7 +438,8 @@ function embedShell(app: InstalledApp): EmbedShell<InstalledApp> {
       const [grants, files] = await Promise.all([grantsOf(target.bundleId), liveFilesOf(target.id)]);
       const frame = document.createElement("iframe");
       frame.title = target.name;
-      frame.allow = frameAllowFor(target.permissions, grants);
+      // Without the clipboard: a shown page can't ask for it, and nothing restarts it.
+      frame.allow = frameAllowFor(target.permissions, { ...grants, clipboard: undefined });
       box.append(frame);
       return launch(frame, target, { onError: fail, onAppLoaded: () => loaded(true), onHide: () => loaded(false) }, { startPath: path, liveFile: files[0], embed });
     },
@@ -456,7 +459,7 @@ function embedShell(app: InstalledApp): EmbedShell<InstalledApp> {
 export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
-  { onError, onAppLoaded, onHide, onLocation, onIdentity, onAccess }: LaunchHandlers,
+  { onError, onAppLoaded, onHide, onLocation, onRestart, onIdentity, onAccess }: LaunchHandlers,
   { startPath, persist = true, takeover = false, liveFile, pinchToCanvas = false, embed }: LaunchOptions = {},
 ): () => void {
   // Set once the app is placed (src/lib/origins.ts): an app opened for the first time since it got a salted origin
@@ -842,7 +845,9 @@ export function launch(
         const a = await currentApp();
         // A provider only for an app whose signed manifest declares it, signed in to appOS.
         const noProvider = (msg.cap === "github" || msg.cap === "atproto") && (!connectionsOf(a)?.[msg.cap] || a.remote || (await loadAccount()).status !== "signed-in");
-        const state = noProvider
+        // The clipboard only for an app whose manifest declares it, in a frame appOS can relaunch for it.
+        const noClipboard = msg.cap === "clipboard" && (!a.permissions?.includes("clipboard-read") || !onRestart);
+        const state = noProvider || noClipboard
           ? "denied"
           : msg.request
             ? (await requestPermission(a, msg.cap)) ? "granted" : "denied"
@@ -850,6 +855,14 @@ export function launch(
         reply({ state });
         break;
       }
+      case "appos:restart":
+        // No reply: the frame goes. Where nothing relaunches it (a page another app shows), the app hears so.
+        if (onRestart) onRestart();
+        else {
+          const { id } = event.data as { id?: unknown };
+          post({ type: "appos:restart:reply", id: typeof id === "string" ? id : "", error: "unavailable", message: "This frame can't be restarted." });
+        }
+        break;
       case "appos:open-external": {
         // Synchronous, so the tap that sent it still counts as a gesture (src/lib/external-link.ts).
         const msg = event.data as { id?: unknown; url?: unknown };
