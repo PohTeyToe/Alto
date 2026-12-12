@@ -154,18 +154,12 @@ async function withLinks(entries: LiveWorkerEntry[], cloud: CloudSide): Promise<
   return Promise.all(entries.map(async (e) => ({ ...e, url: e.url ?? (await cloud.link(e.id)) })));
 }
 
-/** Whether a path has a dot segment (also as %2e) or a backslash (also as %5c). */
-const leaves = (pathname: string) => /\\|%5c/i.test(pathname) || pathname.split("/").some((s) => /^(?:\.|%2e){1,2}$/i.test(s));
-
 /**
  * Routes a LiveWorker request: a Response, or undefined when it goes to the
  * cloud as it is (a LiveWorker in the cloud, or any non-LiveWorker path).
  */
 export async function routeLiveWorker(app: HostedApp, req: LiveWorkerHostRequest, cloud: CloudSide): Promise<Response | undefined> {
   const pathname = req.path.split("?")[0];
-  // The shell hands over paths the URL parser already resolved; one still spelling a way out (a dot segment, plain or
-  // percent-encoded, or a backslash) would leave the LiveWorker's prefix at a host.
-  if (leaves(pathname)) return json({ error: "bad-path", message: "Not a backend path." }, 400);
   if (pathname === "/actors" && req.method === "GET") {
     // An app that declares no LiveWorkers has none in the cloud (whose LiveWorkers run the bundle's code): its LiveWorkers are
     // on other hosts only, like an app whose LiveWorkers a host serves itself.
