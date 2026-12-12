@@ -146,7 +146,7 @@ import {
 export interface Env {
   LOADER: WorkerLoader;
   /**
-   * An R2 bucket: blob storage for LiveWorkers (env.appos.blobs), and the bundles sent in parts (AppStore.putParts).
+   * An R2 bucket: blob storage for LiveWorkers (env.appos.blobs), and the bundles sent in parts while they are checked (AppStore.putParts).
    * Without it, blobs answer "no blob storage" and bundles stay at 32 MB.
    */
   BLOBS?: R2BucketLike;
@@ -918,7 +918,8 @@ export class AppStore extends DurableObject<Env> {
 
   /**
    * Stores a verified bundle: into BUNDLES, where it is served, before it is recorded, so a recorded bundle is always
-   * there. Kept here: its backend's code, and, for one sent in parts, the size of its object in BLOBS.
+   * there. Kept here: its record and its backend's code. `swbn` is its bytes, or, for one sent in parts, the size of
+   * its object staged in BLOBS.
    */
   async #keep(result: Omit<DeployResult, "swbn">, did: string, swbn: Uint8Array | number): Promise<Deployed> {
     if (result.record.did !== did) throw new DeployError(`This bundle is ${result.record.did}, not ${did}.`, "wrong-app");
@@ -936,7 +937,6 @@ export class AppStore extends DurableObject<Env> {
     const { record } = result;
     this.#write(record.bundleHash, "code", new TextEncoder().encode(result.code));
     if (result.serverCode !== undefined) this.#write(record.bundleHash, "server", new TextEncoder().encode(result.serverCode));
-    if (typeof swbn === "number") this.ctx.storage.sql.exec(`INSERT OR REPLACE INTO chunks (hash, kind, idx, data) VALUES (?, 'r2', 0, ?)`, record.bundleHash, swbn);
     this.ctx.storage.sql.exec(
       `INSERT INTO bundles (hash, version, record, created) VALUES (?, ?, ?, ?)`,
       record.bundleHash,
@@ -961,10 +961,69 @@ export class AppStore extends DurableObject<Env> {
     await bundles.put(bundleObject(did, hash), staged.body.pipeThrough(new (globalThis as any).FixedLengthStream(staged.size)), { httpMetadata: BUNDLE_HTTP });
   }
 
-  /** The size of a bundle whose bytes are in R2 (one sent in parts); undefined for one in chunks. */
-  #inR2(hash: string): number | undefined {
-    const row = this.ctx.storage.sql.exec(`SELECT data FROM chunks WHERE hash = ? AND kind = 'r2'`, hash).toArray()[0];
-    return row ? Number(row.data) : undefined;
+  /**
+   * One-off (AUI-868): drops what this store kept of bundles before BUNDLES served them, each only once its BUNDLES
+   * copy is checked byte for byte: a bundle's bytes in chunks, and a bundle sent in parts' object staged in BLOBS.
+   * `lost`: builds whose bytes were gone before BUNDLES, whose rows go too, unless a LiveWorker runs or waits on one.
+   */
+  async dropKeptBytes(lost: string[]): Promise<{ did?: string; rows: number; chunks: number; staged: number; dropped: number; kept: string[] }> {
+    const sql = this.ctx.storage.sql;
+    const out = { did: this.ctx.storage.kv.get<string>("did"), rows: 0, chunks: 0, staged: 0, dropped: 0, kept: [] as string[] };
+    const sha = async (body: ReadableStream<Uint8Array>) => {
+      const digest = new (crypto as any).DigestStream("SHA-256");
+      await body.pipeTo(digest);
+      return [...new Uint8Array(await digest.digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    };
+    for (const row of sql.exec(`SELECT hash, record FROM bundles`).toArray()) {
+      const hash = row.hash as string;
+      const did = (JSON.parse(row.record as string) as Deployed).did;
+      out.did ??= did;
+      out.rows++;
+      const copy = await this.env.BUNDLES!.get(bundleObject(did, hash));
+      if (!copy) {
+        if (!lost.includes(hash)) {
+          out.kept.push(`${hash.slice(0, 12)}: not in BUNDLES`);
+          continue;
+        }
+        const rooms = sql.exec(`SELECT class, name FROM rooms`).toArray();
+        const used = await Promise.all(
+          rooms.map((r): Promise<string[]> => this.ctx.exports.AppRunner.getByName(instanceName(did, { kind: "actor", className: r.class as string, name: r.name as string, path: "/" })).platformBundlesInUse()),
+        );
+        if (used.flat().includes(hash) || this.published().some((u) => u.hash === hash)) {
+          out.kept.push(`${hash.slice(0, 12)}: lost, but in use`);
+          continue;
+        }
+        sql.exec(`DELETE FROM chunks WHERE hash = ?`, hash);
+        sql.exec(`DELETE FROM bundles WHERE hash = ?`, hash);
+        out.dropped++;
+        continue;
+      }
+      const want = await sha(copy.body);
+      const parts = sql.exec(`SELECT data FROM chunks WHERE hash = ? AND kind = 'swbn' ORDER BY idx`, hash).toArray();
+      if (parts.length) {
+        const have = await sha(new ReadableStream({ start: (c) => { for (const p of parts) c.enqueue(new Uint8Array(p.data as ArrayBuffer)); c.close(); } }));
+        if (have !== want) {
+          out.kept.push(`${hash.slice(0, 12)}: chunks differ from BUNDLES`);
+          continue;
+        }
+        sql.exec(`DELETE FROM chunks WHERE hash = ? AND kind = 'swbn'`, hash);
+        out.chunks++;
+      }
+      if (sql.exec(`SELECT 1 FROM chunks WHERE hash = ? AND kind = 'r2'`, hash).toArray().length) {
+        const staged = await this.env.BLOBS?.get(bundleKey(did, hash));
+        if (staged) {
+          if ((await sha(staged.body)) !== want) {
+            out.kept.push(`${hash.slice(0, 12)}: staged object differs from BUNDLES`);
+            continue;
+          }
+          await this.env.BLOBS!.delete(bundleKey(did, hash));
+          out.staged++;
+        }
+        sql.exec(`DELETE FROM chunks WHERE hash = ? AND kind = 'r2'`, hash);
+      }
+    }
+    log("kept-bytes-dropped", { app: out.did ?? "", ...out, kept: out.kept.length });
+    return out;
   }
 
   /**
@@ -1096,8 +1155,9 @@ export class AppStore extends DurableObject<Env> {
         if (result.record.bundleHash !== hash) throw new DeployError("This is not the bundle the upload was started for.", "verify");
         return await this.#keep(result, did, size);
       } finally {
-        // Not recorded (it failed a check, or the same bundle came whole meanwhile): nothing serves the object.
-        if (this.#inR2(hash) === undefined) await bucket.delete(key).catch(() => {});
+        // Copied to BUNDLES once verified, or not recorded (it failed a check, or the same bundle came whole meanwhile):
+        // either way nothing reads the staged object again.
+        await bucket.delete(key).catch(() => {});
       }
     } finally {
       this.#checking.delete(hash);
@@ -1172,7 +1232,6 @@ export class AppStore extends DurableObject<Env> {
     const old = bundles.slice(0, Math.max(0, bundles.length - BUNDLES_KEPT_NEWEST)).filter((b) => !inUse.has(b.hash));
     const go = old.slice(0, Math.max(0, bundles.length - BUNDLES_AFTER_PRUNE));
     for (const b of go) {
-      if (this.#inR2(b.hash) !== undefined) await this.env.BLOBS?.delete(bundleKey(did, b.hash));
       await this.env.BUNDLES?.delete(bundleObject(did, b.hash));
       sql.exec(`DELETE FROM chunks WHERE hash = ?`, b.hash);
       sql.exec(`DELETE FROM bundles WHERE hash = ?`, b.hash);
