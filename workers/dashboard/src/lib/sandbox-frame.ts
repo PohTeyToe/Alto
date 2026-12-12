@@ -6,7 +6,7 @@
 import { watchColorScheme, type ColorSchemePreference } from "./color-scheme.ts";
 import { openExternal } from "./external-link.ts";
 import { forwardFramePinch } from "./frame-pinch.ts";
-import { HEAD_READ, hex, HttpRangeSource, readHead, sha256, verifyHead, type RangeHead } from "./swbn/range.ts";
+import { hex, HttpRangeSource, KeptSource, readHead, sha256, verifyHead, type RangeHead } from "./swbn/range.ts";
 import { checkIdentity, IdentityError, labelForId, type Trust, type VerifiedIdentity } from "./swbn/identity.ts";
 
 /** The iframe's sandbox flags: shared by appOS app frames, hidden boot frames, and @assistant-ui/appos-host embeds. */
@@ -387,7 +387,8 @@ export async function checkHostedHead(
   try {
     const baseFetch = options?.fetcher ?? fetch;
     const fetcher: typeof fetch = (input, init) => baseFetch(input, { ...init, signal: options?.signal ?? init?.signal });
-    const head = await readHead(new HttpRangeSource(url, fetcher), HEAD_READ);
+    const http = new HttpRangeSource(url, fetcher);
+    const head = await readHead(new KeptSource(http)).finally(() => http.stop());
     const did = head.signed.webBundleId;
     const hash = hex(head.list.wbn);
     const rangeHash = `range:${hex(await sha256(head.block))}`;

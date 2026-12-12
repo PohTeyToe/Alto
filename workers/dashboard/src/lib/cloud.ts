@@ -234,10 +234,16 @@ export interface LazyBundle {
  */
 async function uploadBig(base: string, url: string, hash: string): Promise<boolean> {
   const probe = await fetch(url, { headers: { range: "bytes=0-0" }, credentials: "omit" }).catch(() => undefined);
+  // A server that ignores Range is already sending the whole bundle. We only need its headers here.
+  void probe?.body?.cancel().catch(() => {});
   const size = Number(/\/(\d+)$/.exec((probe?.status === 206 && probe.headers.get("content-range")) || "")?.[1]);
   if (!(size > BUNDLE_MAX_BYTES)) return false;
   const source = new HttpRangeSource(url);
-  const out = await uploadParts<{ hash: string }>((method, query, body) => cloudJson(`${base}/parts?${query}`, { method, body: body as BodyInit }), (start, end) => source.read(start, end), size);
+  const out = await uploadParts<{ hash: string }>(
+    (method, query, body) => cloudJson(`${base}/parts?${query}`, { method, body: body as BodyInit }),
+    (start, end) => source.read(start, end),
+    size,
+  ).finally(() => source.stop());
   if (out.hash !== hash) throw new CloudError("bad-hash", "The bundle does not match its hash.");
   return true;
 }

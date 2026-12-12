@@ -253,13 +253,15 @@ const NOT_FOUND = () => new Response("Not found\n", { status: 404, headers: { "C
 async function cliFile(did: string, hash: string, path: string): Promise<Response | undefined> {
   const src = bundleUrl(did, hash);
   const js = (body: Uint8Array) => new Response(body as BodyInit, { headers: { "Content-Type": "text/javascript; charset=utf-8" } });
+  const source = new HttpRangeSource(src);
   try {
-    const source = new HttpRangeSource(src);
     const bundle = new RangeBundle(source, await readHead(source));
     const entry = bundle.head.list.files.get(path);
     return entry?.status === 200 ? js(await bundle.file(entry)) : undefined;
   } catch (e) {
     if (!(e instanceof BundleRangeError) || e.code !== "no-list") return undefined;
+  } finally {
+    source.stop();
   }
   const res = await fetch(src);
   if (!res.ok) return undefined;

@@ -401,6 +401,12 @@ export class HttpRangeSource implements RangeSource {
       void res.body?.cancel().catch(() => {});
       return new Uint8Array(0);
     }
+    // A host can ignore a Range for the head and send the whole file. Stream just the prefix now.
+    // A contiguous read can keep going on this response, otherwise stop() cancels the unused tail.
+    if (start === 0 && end <= MAX_HEAD && res.body && !this.#whole && !this.#download) {
+      this.#download = new Download(res.body);
+      return this.#download.read(0, end)!;
+    }
     // No Range support: keep one whole answer even if several seeks were in flight.
     if (this.#whole) void res.body?.cancel().catch(() => {});
     else this.#whole = res.arrayBuffer().then((b) => new Uint8Array(b));
