@@ -20,6 +20,8 @@ minimumReleaseAgeExclude:
   - "@assistant-ui/appos@0.0.8"
   - "@assistant-ui/appos-host@0.0.8"
   - "@assistant-ui/appos-host@0.0.9"
+  # Released Dec 12 (each page's own copy of an app, AUI-856). Can go after Dec 15.
+  - "@assistant-ui/appos-host@0.0.14"
 permissions:
   ai:
     skills: false

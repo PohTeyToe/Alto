@@ -14,7 +14,7 @@ appOS splits the stack the other way around.
 
 An appOS app is a **Signed Web Bundle** (`.swbn`): static frontend code and optional backend code packed into one file and signed by the app's Decentralized Identifier (`did:web`, `did:key` or `did:plc`).
 
-There is no install step. Open a `.swbn` by its URL, or a share link, and it runs on its own sandboxed origin (`https://<hash of the DID>.apps.auiusercontent.com`). The file can sit on any website, and the website doesn't need to be trusted: the sandbox checks the signature against the DID before it serves a single byte. Distributing an app is putting a file online.
+There is no install step. Open a `.swbn` by its URL, or a share link, and it runs on a sandboxed origin of its own for the page that opened it (`https://<hash of the DID and that page's origin>.apps.auiusercontent.com`), so every site that runs it keeps its own copy, with its own data. The file can sit on any website, and the website doesn't need to be trusted: the sandbox checks the signature against the DID before it serves a single byte. Distributing an app is putting a file online.
 
 ## Files live on hosts you choose
 
