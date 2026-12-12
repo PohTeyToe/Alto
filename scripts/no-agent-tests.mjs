@@ -1,7 +1,6 @@
 // Coding agents don't run appOS's tests. Running or importing this file exits with one line saying so under a coding
-// agent, outside CI. `pnpm test`, `pnpm test:e2e`, `pnpm test:cloud` and the appOS CLI's `test` run it first, and
-// vitest.config.ts, playwright.config.ts and playwright.cloud.config.ts import it, so `npx vitest` and
-// `npx playwright test` stop too.
+// agent, outside CI. `pnpm test:e2e` and `pnpm test:cloud` run it first, and playwright.config.ts and
+// playwright.cloud.config.ts import it, so `npx playwright test` stops too.
 //
 // A coding agent is told by what each sets in the shells it runs: Claude Code CLAUDECODE and CLAUDE_CODE_ENTRYPOINT;
 // Codex CODEX_THREAD_ID, and CODEX_SANDBOX, CODEX_SANDBOX_NETWORK_DISABLED and CODEX_CI by sandbox and mode; Cursor's

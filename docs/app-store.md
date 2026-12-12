@@ -44,8 +44,7 @@ cloud reads either address's through `STORE_FILES` (`APPOS_STORE_ORIGIN`). It
 lists `public/apps/catalog.json` (DID, name, one line, icon, publisher, feed,
 bundle; URLs relative to the catalog). "Get" runs the normal install
 (`installFromUrl`), so the app is verified against its DID and follows its
-manifest's feed. Each `bundle` must be its feed's newest build
-(`tests/unit/catalog.test.ts`).
+manifest's feed. Each `bundle` must be its feed's newest build.
 
 ## Going live by upload
 

@@ -420,8 +420,7 @@ test.describe("blobs", () => {
     expect(new Uint8Array(await (await alice.fetch(`${a}/blob/att_1`)).arrayBuffer())).toEqual(bytes(10, 9));
     expect(((await (await put(a, "bad key!", bytes(1, 1))).json()) as { error: string }).error).toBe("bad-key");
     expect(((await (await put(a, "att_none", bytes(1, 1), true)).json()) as { error: string }).error).toBe("no-blob");
-    // Past the old 25 MB: a blob is at most 1 GB (a part is at most 1 MB, the size of a request an app can receive;
-    // tests/unit/blobs.test.ts has the cap refusing).
+    // Past the old 25 MB: a blob is at most 1 GB (a part is at most 1 MB, the size of a request an app can receive).
     expect((await put(a, "big", bytes(1_000_000, 3))).status).toBe(200);
     let last = { status: 200, error: "" };
     for (let i = 0; i < 27 && last.status === 200; i++) {

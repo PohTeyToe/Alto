@@ -9,7 +9,7 @@
 // Either way an app sends a request without credentials and gets the answer back. The credential is added in one
 // place, `withCredential`, which refuses every host but the connection's own.
 //
-// This file is the rules both kinds share, with no Workers imports (unit tests run it).
+// This file is the rules both kinds share, with no Workers imports.
 
 export type RefusalCode =
   | "bad-request"

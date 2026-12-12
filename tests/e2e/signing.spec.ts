@@ -192,7 +192,7 @@ function versioned(version: string, text: string) {
 }
 
 // A drop of an older release is refused at once (replaceBundle), so the installed one keeps running; the sandbox's own
-// refusal of a release older than ran on its origin is tested in tests/unit/updates.test.ts.
+// refusal of a release older than ran on its origin isn't tested here.
 test("an older version of an installed app is refused at the drop, and the newer one still runs", async ({ page }) => {
   const did = "did:web:appos-test.example.com:apps:versions";
   const signer = await newSigner();

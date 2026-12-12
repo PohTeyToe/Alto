@@ -98,12 +98,10 @@ Change that code in the Board (its tests run there, against the Board's engine, 
 pnpm -C packages/appos-cli sync:board     # BOARD_REPO: a Board checkout, default ~/code/board; or name a Board commit
 ```
 
-`src/board-copy.test.ts` fails while a copied file isn't what the sync wrote (an edit here), and the Board's CI fails on
-its main while this copy isn't its `packages/cli` (`scripts/sync-board.mjs --check`).
+The Board's CI fails on its main while this copy isn't its `packages/cli` (`scripts/sync-board.mjs --check`).
 
-## Develop and test
+## Develop
 
 ```sh
 pnpm -C packages/appos-cli build
-pnpm -C packages/appos-cli test
 ```

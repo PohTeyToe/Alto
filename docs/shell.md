@@ -100,6 +100,6 @@ The cloud's ShareRoom (`cloud/share.ts`, one Durable Object per share) keeps
 only the owner, a hash of the key and the access level, and relays messages;
 it refuses view-only guests' edits. The owner's page applies edits inside
 the frame only. Wire format and checks: `src/share/protocol.ts`. Creating a
-share needs a sign-in. Tests: `tests/unit/share.test.ts`,
+share needs a sign-in. Tests:
 `tests/cloud/share.spec.ts` (access, server-side) and
 `tests/cloud/share-ui.spec.ts`.

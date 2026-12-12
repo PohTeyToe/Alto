@@ -1,6 +1,6 @@
-// node:sqlite as a Durable Object's SQLite (ctx.storage.sql), for tests and the bench that run Durable Object code off
-// workerd. Where a Durable Object differs, so must this: it refuses a statement of more than 100 bound parameters
-// ("too many SQL variables"; a query of 200 passed every unit test on plain node:sqlite and was a 500 on clone in
+// node:sqlite as a Durable Object's SQLite (ctx.storage.sql), for the app stub (scripts/app-stub.mjs) and the bench that
+// run Durable Object code off workerd. Where a Durable Object differs, so must this: it refuses a statement of more than
+// 100 bound parameters ("too many SQL variables"; a query of 200 passed on plain node:sqlite and was a 500 on clone in
 // workerd, AUI-449), it hands back BLOBs as ArrayBuffer where node:sqlite hands back Uint8Array, and its cursor says
 // how many rows a statement read and wrote. durableStorage is a whole ctx.storage: that sql, a kv and transactionSync.
 import type { DatabaseSync, StatementSync } from "node:sqlite";

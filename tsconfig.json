@@ -28,7 +28,6 @@
     "scripts",
     "tests",
     "vite.config.ts",
-    "vitest.config.ts",
     "playwright.config.ts"
   ],
   "exclude": ["apps/riff", "packages/appos-cli"]

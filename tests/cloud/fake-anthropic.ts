@@ -1,6 +1,6 @@
 // A fake Anthropic Messages API for appOS's AI gateway (cloud/ai.ts): it
 // answers "fake reply to <last user text>" and remembers what it was asked.
-// Used by the unit tests and, behind the mock server, by the cloud suite.
+// Used, behind the mock server, by the cloud suite.
 
 export interface FakeCall {
   model: string;

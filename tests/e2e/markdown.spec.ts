@@ -123,7 +123,7 @@ test("the app carries Geist's Latin only, and Cyrillic loads from the sandbox wh
   // Latin (the umlaut and the cedilla too) and Cyrillic, nothing else; each one loaded.
   expect(faces.map((f) => f.status)).toEqual(["loaded", "loaded"]);
   expect(faces.map((f) => f.range).join(" ")).toContain("U+400-45F");
-  // Every file in appos-ui's fonts folder is served there, the license too (tests/unit/appos-ui-fonts.test.ts pins them).
+  // Every file in appos-ui's fonts folder is served there, the license too.
   const paths = readdirSync(join(repo, "packages/appos-ui/fonts")).map((f) => `/__appos/fonts/${f}`);
   expect(paths).toHaveLength(12);
   const served = await frame.locator("body").evaluate(

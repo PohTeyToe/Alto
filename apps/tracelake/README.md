@@ -26,4 +26,4 @@ a session is read, so a better converter needs no re-import.
 
 Release: `pnpm tracelake:publish` (key `~/.config/appos/keys/appos-tracelake.pem`), which publishes the CLI with the
 build; commit and push.
-Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/tracelake/tracelake.swbn`. Tests: `tests/unit/tracelake.test.ts`.
+Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/tracelake/tracelake.swbn`.

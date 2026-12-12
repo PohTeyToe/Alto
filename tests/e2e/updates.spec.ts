@@ -13,8 +13,8 @@ import { appFrame, closeActiveTab, dropFile, goHome, homeIcon, openApp, originFo
 // /__appos/fetch-update proxy only fetches public https URLs, which a test
 // can't serve, so a Playwright route stands in for it: it maps
 // https://updates-test.example.com/<path> to the local server. The real
-// proxy's hardening is tested in tests/unit/updates.test.ts and, against the
-// running sandbox, at the end of this file. DID documents are mocked as in
+// proxy's hardening is tested, against the running sandbox, at the end of
+// this file. DID documents are mocked as in
 // signing.spec.ts. Everything else (the hidden boot page, the sandbox's
 // verification, the dashboard's storage) is real.
 

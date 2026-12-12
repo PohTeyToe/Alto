@@ -4,7 +4,7 @@
 // a request without credentials and get GitHub's answer back: status, a few headers, the body. No route returns the
 // token.
 //
-// This file is the rules, with no Workers imports (unit tests run it): which requests a scope allows, which headers
+// This file is the rules, with no Workers imports: which requests a scope allows, which headers
 // go out and come back, and GitHub's OAuth calls (sign-in, refresh, revoke). `github` at the end is its row of the
 // provider table.
 import { GITHUB_SCOPES, parseGithub, type GithubScope } from "../src/lib/swbn/manifest";

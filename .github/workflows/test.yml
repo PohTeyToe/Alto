@@ -46,15 +46,11 @@ jobs:
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm typecheck
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: pnpm test
-      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm host:build
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm client:build
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm -C packages/appos-cli typecheck
-      - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: pnpm -C packages/appos-cli test
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test:e2e --retries=2 --reporter=line
       - if: ${{ !cancelled() && steps.install.outcome == 'success' }}

@@ -25,4 +25,4 @@ reads at the file's address with the hosted API's own routes (`backend/index.ts`
 - Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/tracehub/tracehub.swbn`, or Get in the App Store.
   Release: `pnpm tracehub:publish` signs the next build into `public/apps/tracehub/` with
   `~/.config/appos/keys/appos-tracehub.pem`, and builds and publishes the CLI beside it; commit and push.
-- Test: `tests/unit/tracehub-access.test.ts`, `tests/cloud/tracehub-ui.spec.ts` (`APPOS_SHOTS=<dir>` for screenshots).
+- Test: `tests/cloud/tracehub-ui.spec.ts` (`APPOS_SHOTS=<dir>` for screenshots).

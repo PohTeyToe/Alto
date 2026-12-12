@@ -9,8 +9,8 @@ import { ACTIVE_FRAME, activeTab, appFrame, installByDrop, openApp } from "./hel
 // (which the person only closes), and a build signed by a key its DID doesn't list (refused before any prompt). Until
 // the person answers, the first three give the same signals; after a no, or after the notice is closed, too; a refused
 // build gives the same answer whether its app is installed or not. When each signal arrives is recorded in the test's
-// annotations, not asserted: tests/unit/app-install.test.ts checks that the work before the prompt or the refusal is the
-// same either way (src/lib/app-install.ts).
+// annotations, not asserted (src/lib/app-install.ts keeps the work before the prompt or the refusal the same either
+// way).
 
 const NAME = "Signals target";
 /** Big enough that hashing it takes a few milliseconds, as a bundle an app picks to time the prompt could. */

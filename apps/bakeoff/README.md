@@ -20,4 +20,4 @@ agent said in Markdown, and each tool call with its result.
   (`runner/collect.mjs`); nothing of a run's is read on the machine itself.
 
 In the App Store. Release: `pnpm bakeoff:publish` (key `~/.config/appos/keys/appos-bakeoff.pem`); commit and push.
-Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/bakeoff/bakeoff.swbn`. Tests: `tests/unit/bakeoff.test.ts`.
+Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/bakeoff/bakeoff.swbn`.

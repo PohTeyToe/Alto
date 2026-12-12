@@ -388,7 +388,7 @@ file (2026-11-28, AUI-496).
   `…/mcp` covers only that), answers `{ "surface": "mcp", "mcp": "<file address>/mcp" }` for a build that declares
   it, from the supervisor without waking the LiveWorker. Without the declaration `/agent` is the app's own path.
 - Every app made from the baseline has one (apps/baseline/backend/src/host.ts), as Harvest and Blueprints do;
-  tests/cloud/mcp-app is one on the MCP SDK's server. Tests: tests/unit/runtime-mcp.test.ts, tests/unit/harvest-mcp.test.ts, tests/cloud/mcp.spec.ts,
+  tests/cloud/mcp-app is one on the MCP SDK's server. Tests: tests/cloud/mcp.spec.ts,
   tests/cloud/harvest-mcp.spec.ts.
 
 ### Workspace MCP
@@ -424,7 +424,7 @@ that agent) → appOS (sign-in, manifests, routing). Sign-in, grants and attachi
   `tools/call` and the meta tools stay as they are.
 - **CLI:** `GET <origin>/<handle>/agent`, with a token for the workspace (`<origin>/<handle>`), answers
   `{ "surface": "mcp", "mcp": "<origin>/<handle>/mcp" }`, as a file's `/agent` does.
-- Tests: tests/unit/workspace-mcp.test.ts, tests/cloud/workspace-mcp.spec.ts.
+- Tests: tests/cloud/workspace-mcp.spec.ts.
 
 ### Connections
 
@@ -439,7 +439,7 @@ chooses.
   connection's Authorization, no route returns a credential, and nothing logs one.
 - **The provider table** (cloud/providers.ts) has one row per service: its hosts, its scopes, which requests a scope
   allows, which headers go out and come back, and its OAuth calls with appOS's own client, whose id and secret are
-  Worker secrets. Adding a provider is adding a row. GitHub's row is cloud/github.ts (unit tested): read scope is GET,
+  Worker secrets. Adding a provider is adding a row. GitHub's row is cloud/github.ts: read scope is GET,
   HEAD and GraphQL queries (a document that says `mutation` or `subscription` outside strings and comments is a
   write); the token and App endpoints and `/user/emails` are never sent; the app's headers are filtered both ways;
   bodies 1 MB out, 8 MB back.
@@ -500,7 +500,7 @@ chooses.
   them `GET /connections` says `configured: false` for GitHub and its calls fail `not-configured`. Tests point
   `APPOS_TEST_GITHUB` at the mock (tests/cloud/mock-github.ts) and `APPOS_TEST_CONNECTIONS` at the custom servers'
   (tests/cloud/mock-connections.ts); both are refused in production.
-- Tests: tests/unit/connections.test.ts and tests/unit/github.test.ts (the rules); tests/cloud/connections.spec.ts
+- Tests: tests/cloud/connections.spec.ts
   (no app code reads a key, a key goes to its own host only, one app's connection is no other app's, file's or
   person's, a removed one stops at once, an editor's stops when they stop being an editor in each way that happens
   and the owner sees and removes it, a removed sign-in's tokens are revoked at the server and one with no
@@ -508,7 +508,7 @@ chooses.
   server's sign-in, Settings' list and Remove);
   tests/cloud/github.spec.ts and github-ui.spec.ts (GitHub as apps built before connections use it: Settings' connect
   and disconnect, a page's calls by scope, a LiveWorker's write-access check as TraceHub makes it, no-caller in
-  onSchedule, an undeclared app); tests/unit/switchboard.test.ts (an app on connections).
+  onSchedule, an undeclared app).
 
 ### Webhooks
 
@@ -607,9 +607,7 @@ an address answers nobody without access differently from one that names nothing
   a build without `appos.openWeb` closes the git route while it runs (the grant stays). Trash closes it too.
 - Tests: tests/cloud/open-web.spec.ts (closed by default, undeclared refused, owner only and no CLI, headers, one
   answer for nothing, bearer and browser refused, git's routes only, rename, move and handle change, body limit,
-  revoke, delete), tests/cloud/open-web-ui.spec.ts (the prompt, the webhook URL it allows, App info's Close),
-  tests/unit/address.test.ts (the
-  address parser), tests/unit/runtime-web.test.ts (nobody, never the owner).
+  revoke, delete), tests/cloud/open-web-ui.spec.ts (the prompt, the webhook URL it allows, App info's Close).
 
 ### Signed URLs
 
@@ -652,9 +650,7 @@ load at an address opens the file in appOS. Like every public URL, only while it
   anyway, for as short a time as it can.
 - The URL shows the file's address (its owner's handle, its folders and its name) to whoever gets it, and what keeps
   it keeps that too (`npm i <url>` writes it into package-lock.json).
-- Tests: tests/unit/signed-url.test.ts (paths, lifetimes, signatures, the answer's headers), tests/unit/streams.test.ts
-  (an event stream ends at its expiry), tests/unit/runtime-web.test.ts (nobody, never the owner),
-  tests/cloud/signed-url.spec.ts (the edge: GET and HEAD as nobody, one spelling, every refusal the same as nothing,
+- Tests: tests/cloud/signed-url.spec.ts (the edge: GET and HEAD as nobody, one spelling, every refusal the same as nothing,
   the answer's headers, expiry, an event stream ended, any address of the file, Trash, only while open to the web).
 
 ### More room for files
@@ -686,7 +682,7 @@ Simon: "appOS apps should be able to prompt for more storage access on hosts tha
   good drops its room with its blobs. A host that later gives less (its disk policy) caps the grant there, and gives
   it back when it gives more again.
 - **Only blobs.** The LiveWorker's SQLite keeps its own 256 MB ("Quotas and limits").
-- Tests: tests/unit/blobs.test.ts ("room"), tests/unit/cloud.test.ts (`appos.storage`), tests/cloud/storage.spec.ts
+- Tests: tests/cloud/storage.spec.ts
   (the grant and its limits, owner only and no CLI, the blobs using it, taking it back, the prompt and App info).
 
 ## No fetch path to a backend
@@ -1189,7 +1185,7 @@ const { state, commands } = useStatewire({ transport: cloudTransport(notes) }); 
 ## Security tests
 
 These run in CI under `wrangler dev`, against a mock accounts issuer.
-`tests/cloud/api.spec.ts` and `tests/unit/cloud.test.ts` cover:
+`tests/cloud/api.spec.ts` covers:
 
 - no path on an app's origin reaches a backend, even with a valid token
   (404 `no-fetch-path`);
@@ -1255,8 +1251,7 @@ A store (v1: one per account, its owner's) holds apps; each app is one identity 
   LiveWorker: `env.appos.host.call("mint", { op, input })`, the cloud's one host call, offered only to `MINT_APP` and
   acting for the caller of the request (its ticket), never the file's owner. The public files at `/mint/…`, which the
   dashboard passes to ShellEntry (`mint` is a reserved handle, so no file's address is there).
-- **Tests:** tests/unit/mint.test.ts (restamp, the signature against the DID document, paths, rollback),
-  tests/cloud/mint.spec.ts (deploy, promote, rollback, the store's owner, the CLI), tests/cloud/mint-ui.spec.ts (the
+- **Tests:** tests/cloud/mint.spec.ts (deploy, promote, rollback, the store's owner, the CLI), tests/cloud/mint-ui.spec.ts (the
   page, a deploy's link opening in appOS, Mint from the App Store).
 
 ## Testing locally

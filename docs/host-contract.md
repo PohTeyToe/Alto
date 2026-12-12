@@ -341,8 +341,7 @@ entry stays as it is.
 A host passes when these run unchanged against it, given only its origin and a way to sign a test person in:
 
 1. `tests/cloud/platform.spec.ts`: profiles, CLI sign-in, a schedule that fails and is retried, webhooks.
-2. `tests/unit/host-runtime.test.ts`: the shared schedules and the single-account provider.
-3. An app's own end-to-end run (the Board's `apps/board/scripts/e2e-cloud.mjs` in assistant-ui/board, and its
+2. An app's own end-to-end run (the Board's `apps/board/scripts/e2e-cloud.mjs` in assistant-ui/board, and its
    CLI's `cloud-check.sh`).
 
 ## 9. The shell and an app's page

@@ -262,7 +262,7 @@ function writeKey(file) {
 /**
  * Signs a .wbn into a .swbn as `id` with the app's signBundle (src/lib/swbn/integrity.ts), so it carries the signed file
  * list (range.ts) and also loads from any static host that answers Range requests. APPOS_NO_FILE_LIST leaves the list
- * out: the same bytes as wbn-sign (tests/unit/cli.test.ts).
+ * out: the same bytes as wbn-sign.
  */
 async function signBundle(wbn, privateKey, id) {
   if (!isWebBundle(wbn)) die("Not a Web Bundle (.wbn).");

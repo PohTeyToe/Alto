@@ -11,5 +11,4 @@ views, copied unchanged. Store-only, so its DID is a did:key and its feed is
 on app-os (`https://app-os.assistant-ui.workers.dev/apps/prsummary/updates.json`),
 which members fetch signed in. Release: `pnpm prsummary:publish` (key
 `~/.config/appos/keys/appos-prsummary.pem`, nomOS secret
-`APPOS_PRSUMMARY_KEY`); commit and push. Tests:
-`tests/unit/prsummary.test.ts`.
+`APPOS_PRSUMMARY_KEY`); commit and push.

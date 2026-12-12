@@ -1,5 +1,5 @@
-// Mint's rules (AUI-844): your own app store, a deployments cloud for appOS apps. No Workers imports, so unit tests
-// run it (tests/unit/mint.test.ts); cloud/mint.ts is the Durable Object that keeps a store.
+// Mint's rules (AUI-844): your own app store, a deployments cloud for appOS apps. No Workers imports;
+// cloud/mint.ts is the Durable Object that keeps a store.
 //
 // One app is one identity from its first deploy to production: did:web:<Mint's host>:mint:<store>:<app>. Mint holds
 // the app's Ed25519 signing key (made inside its Durable Object, never sent anywhere) and serves its DID document, so

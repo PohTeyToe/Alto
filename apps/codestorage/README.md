@@ -63,7 +63,7 @@ in 1 MB parts (`backend/sqlfs.ts`), written through isomorphic-git
   Release: `pnpm codestorage:publish` signs the next build into
   `public/apps/codestorage/` with `~/.config/appos/keys/appos-codestorage.pem`
   (nomOS secret `APPOS_CODESTORAGE_KEY`); commit and push.
-- Tests: `tests/unit/codestorage*.test.ts`, `tests/e2e/codestorage.spec.ts`
+- Tests: `tests/e2e/codestorage.spec.ts`
   (on this device), `tests/cloud/codestorage-git.spec.ts` (stock git: clone,
   push, pull, fetch, branches, tags, force, auth) and
   `tests/cloud/codestorage-ui.spec.ts` (the prompt, tokens, Move to server).

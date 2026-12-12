@@ -3,7 +3,7 @@
 // page for appos:navigate (inject.ts, which stringifies it), and the shell's URL (src/lib/app-url.ts).
 //
 // Kept free of imports and of anything outside its body, so inject.ts can pass it into the page as source. The
-// reserved prefix is config.ts's RESERVED_PREFIX (tests/unit/app-path.test.ts holds them together).
+// reserved prefix is config.ts's RESERVED_PREFIX (keep them together).
 
 /**
  * `raw` as a path on the app's own origin ("/a?b#c"), parsed and normalized as a browser would ("/a/../b" is "/b",

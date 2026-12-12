@@ -101,7 +101,7 @@ test("a path is signed and checked in one spelling, and the app gets that spelli
   for (const other of ["/echo/", "/ECHO", "/echo.", "/echo%20"]) await nothing(`${address}${other}?appos-sig=${sig}`);
   // An encoded "/" or a control character: the dashboard doesn't take it for an address (its own page answers), and it
   // never reaches the app. Dot segments never leave the client's URL parser, and under wrangler dev `…//echo` arrives
-  // merged, as `/echo` (the signed path). tests/unit/signed-url.test.ts has them all, for the edge's own check.
+  // merged, as `/echo` (the signed path).
   for (const other of [`${address}/echo%2F`, `${address}/echo%00`, `${address}/echo%5C`]) {
     expect(await (await fetch(`${other}?appos-sig=${sig}`)).text(), other).not.toContain('"signed":true');
   }
