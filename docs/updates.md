@@ -53,6 +53,5 @@ checked, so the app opens offline from then on (big media is cached as it
 plays). The shell hands the sandbox what it read while adding the app, so a
 first open reads nothing twice. Apps installed from their bundle stay as they
 are; a bundle signed before file lists, or one the sandbox can't read (the
-store's members-only folders), installs whole as before. `pnpm store:resign`
-(`appos resign`) signs published builds again with their own key to add the
-list without changing the build.
+store's members-only folders), installs whole as before. `appos resign` signs
+a build again with its own key to add the list without changing the build.

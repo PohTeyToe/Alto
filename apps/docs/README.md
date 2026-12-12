@@ -21,11 +21,9 @@ like any app.
 - Release: `pnpm app publish docs` (`--minor`, `--major` or `--version 0.1.0`;
   patch by default) builds, signs with
   `~/.config/appos/keys/simonfarshid-docs.pem` (or the nomOS secret
-  `APPOS_SIMONFARSHID_DOCS_KEY`), and writes `public/apps/docs/docs-<v>-<build>.swbn`,
-  `docs.swbn` and `updates.json`. The build is one above the highest in the
-  release and dev feeds. Commit and push to `main`; CI deploys the
-  dashboard Worker, which serves `/apps/` uncached. The key stays local:
-  CI only deploys files already signed.
+  `APPOS_SIMONFARSHID_DOCS_KEY`), and uploads it to the App Store, which
+  the dashboard Worker serves at `/apps/docs/`. The build is one above the
+  highest of the App Store's and the dev feed's. The key stays local.
 - Dev channel: `pnpm app publish docs --local` (`--watch` to republish on
   every save) signs `<next patch>-dev` builds into `~/.appos/docs-feed`, the
   `dev` channel in the manifest's `appos.channels` (`--base`, default

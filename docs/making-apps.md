@@ -5,8 +5,8 @@
 Every app starts as a copy of the baseline app (`apps/baseline`, a file of notes), which has the features apps share
 and nothing else:
 
-- **Auto updates:** its manifest names its own feed, and `pnpm app publish <app>` signs the next build into it
-  (`scripts/app-publish.mjs`); appOS updates the app from there.
+- **Auto updates:** its manifest names its own feed, and `pnpm app publish <app>` releases the next build to it (below);
+  appOS updates the app from there.
 - **Statewire for sync:** one Statewire host per file (`appos-statewire`'s `statewireFile`) gives the page live state
   and commands; the data lives in the LiveWorker's own SQLite.
 - **An MCP server:** the same host, at the file's address + `/mcp` (`appos.mcp`).
@@ -18,6 +18,14 @@ and nothing else:
 never published). Only what the baseline uses is shared:
 `appos-client`, `appos-statewire`, `appos-ui`, `appos-cli`, `apps/static-app.vite.ts` and `scripts/app-publish.mjs`.
 An app picks up a change to them on its next publish.
+
+## Releasing
+
+`pnpm app publish <name>` is the release, from a Mac with the app's key in `~/.config/appos/keys`: it builds the app,
+signs it there and uploads it to the App Store (`scripts/app-store.mjs`); it is live once the command ends, with no
+commit. The build number is one above the newest the cloud holds. The dashboard serves the uploads at the app's old
+addresses (`/apps/<app>/updates.json`, `<app>.swbn`, each build's own file name and the app's CLI;
+`dashboard/store-uploads.ts`), so installed copies update as before. Nothing releases on a push.
 
 ## Build apps with agents
 

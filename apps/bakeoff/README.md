@@ -19,5 +19,5 @@ agent said in Markdown, and each tool call with its result.
   Its only credential is the agent's token. What it built is read in a second container with no network
   (`runner/collect.mjs`); nothing of a run's is read on the machine itself.
 
-In the App Store. Release: `pnpm app publish bakeoff` (key `~/.config/appos/keys/appos-bakeoff.pem`); commit and push.
+In the App Store. Release: `pnpm app publish bakeoff` (key `~/.config/appos/keys/appos-bakeoff.pem`) uploads it.
 Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/bakeoff/bakeoff.swbn`.

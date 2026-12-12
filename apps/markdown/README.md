@@ -7,9 +7,9 @@ live file id, titled by its first H1. New makes a file; Import or a dropped .md
 fills an empty one, else opens as a new file; Copy link moves the document
 to the cloud, shared by link, and copies its short link.
 Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/markdown/markdown.swbn`.
-Release: `pnpm app publish markdown` signs the next build into
-`public/apps/markdown/` with `~/.config/appos/keys/appos-markdown.pem`
-(nomOS secret `APPOS_MARKDOWN_KEY`); commit and push.
+Release: `pnpm app publish markdown` signs the next build with
+`~/.config/appos/keys/appos-markdown.pem` (nomOS secret `APPOS_MARKDOWN_KEY`)
+and uploads it to the App Store.
 
 Live files shared by link, `/f/<id>#k=<key>`, have no owner and need no
 account: the link is the capability, and anyone who has it opens the document

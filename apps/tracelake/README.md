@@ -24,6 +24,6 @@ a session is read, so a better converter needs no re-import.
 - **The converters** (`packages/atif`): Claude Code and Antigravity CLI to ATIF, with Harbor's converters' mappings
   (Apache-2.0). The page (`src/viewer.tsx`) fetches a session's raw files and converts them in the browser.
 
-Release: `pnpm app publish tracelake` (key `~/.config/appos/keys/appos-tracelake.pem`), which publishes the CLI with the
-build; commit and push.
+Release: `pnpm app publish tracelake` (key `~/.config/appos/keys/appos-tracelake.pem`), which puts the CLI in the build and
+uploads it to the App Store.
 Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/tracelake/tracelake.swbn`.

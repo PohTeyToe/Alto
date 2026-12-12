@@ -23,7 +23,6 @@
     "client:build": "vite build -c packages/appos-client/vite.config.ts && tsc -p packages/appos-client/tsconfig.build.json && node scripts/prune-types.mjs packages/appos-client",
     "typecheck": "tsc --noEmit && tsc -p apps/harvest/cli && tsc -p apps/bakeoff/runner && tsc -p apps/tracelake/cli && tsc -p apps/mint/cli",
     "cloud:deploy": "wrangler deploy -c cloud/wrangler.jsonc --env=\"\" ${APPOS_DEPLOY_SHA:+--message $APPOS_DEPLOY_SHA}",
-    "store:resign": "node scripts/store-resign.mjs",
     "docs:serve": "node scripts/feed-server.mjs",
     "riff:typecheck": "pnpm -C apps/riff typecheck",
     "codestorage:bench": "node apps/codestorage/bench/run.mjs",

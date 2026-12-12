@@ -158,8 +158,8 @@ export interface Env {
   GITHUB_APP_SLUG?: string;
   /**
    * The hosted dashboard's origins, space separated (the old address and app-os serve the same files). Their
-   * store-only app folders (dashboard/store.ts) answer 401 to the public, so feeds and bundles there, and the
-   * committed builds those feeds list by hash, are read through STORE_FILES, the dashboard's StoreFiles entrypoint.
+   * store-only app folders (dashboard/store.ts) answer 401 to the public, so feeds and bundles there, and the builds
+   * those feeds list by hash, are read through STORE_FILES, the dashboard's StoreFiles entrypoint.
    */
   APPOS_STORE_ORIGIN?: string;
   STORE_FILES?: { fetch(request: Request): Promise<Response> };
@@ -4412,8 +4412,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
       const store = this.ctx.exports.AppStore.getByName(did);
       // Read-only and public, for every app, members-only store apps' too: the hash is the capability. Anyone with a
-      // share link, or a feed that lists the build, fetches it (the dashboard answers committed store builds here
-      // itself: dashboard/worker.ts committedBuild).
+      // share link, or a feed that lists the build, fetches it.
       if (request.method === "GET" && m[2] && m[3]) {
         const r: Deployed | null = await store.get(m[2]);
         return r

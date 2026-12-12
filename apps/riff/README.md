@@ -6,8 +6,8 @@ from the shell. `pnpm app publish riff` signs a dev build (did:key,
 `~/.config/appos/keys/riff.pem`) into `~/.appos/docs-feed/riff`, which the
 local feed server (`pnpm docs:serve`) serves on the tailnet. Install link:
 `https://app-os.assistant-ui.workers.dev/?install=https://mac-mini.taile68139.ts.net:10061/riff/riff.swbn`.
-`pnpm app publish riff --release` signs a release into `public/apps/riff/`, the
-App Store's copy: commit it and push to main. Store installs update from
+`pnpm app publish riff --release` signs a release and uploads it to the App
+Store. Store installs update from
 `https://app-os.assistant-ui.workers.dev/apps/riff/updates.json` (members
 only; the dashboard fetches its own origin's feeds with the sign-in). Riff
 needs the person's own Anthropic key in Settings → AI & voice.

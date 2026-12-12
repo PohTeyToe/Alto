@@ -48,12 +48,13 @@ manifest's feed. Each `bundle` must be its feed's newest build.
 
 ## Going live by upload
 
-A catalog app's build can also go live by upload, with no commit:
+Every app's build goes live by upload: `pnpm app publish <app>` (docs/making-apps.md, "Releasing"), or
 `curl --data-binary @<app>.swbn https://appos.assistant-ui.workers.dev/api/cloud/store/<DID>`.
 The signature is the credential: the cloud checks it against the app's DID
-and takes only a build newer than the live one, committed or uploaded. The
-hosted worker then lists the newest five uploads in the app's feed, beside
-its committed builds, and serves the newest build at the app's `bundle` path
-(`dashboard/store-uploads.ts`). Only apps with a backend (`appos.actors` or
-`appos.server`) can upload, since the cloud stores the build as it stores
-any app backend.
+and takes only a build newer than the last upload. The hosted worker then
+lists the newest five uploads as the app's feed and serves them at the app's
+paths: the newest at its `bundle` path, each at its own file name, and the
+CLI an app names (`appos.cli`) from the newest build
+(`dashboard/store-uploads.ts`). It takes uploads for the catalog's apps, any
+`did:web:appos.assistant-ui.workers.dev:apps:<name>` whose `did.json` is in
+`public/apps/<name>/`, and the did:key Board.
