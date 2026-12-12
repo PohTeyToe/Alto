@@ -100,6 +100,46 @@ function sizeReader(sql) {
 }
 
 /**
+ * A cursor read to its end: its rows, column names and counts, as a cursor over them (next, the iterator, toArray,
+ * one, raw, columnNames, rowsRead, rowsWritten).
+ */
+function readCursor(cursor) {
+  const columnNames = cursor.columnNames;
+  const raw = cursor.raw().toArray();
+  const rowsRead = cursor.rowsRead;
+  const rowsWritten = cursor.rowsWritten;
+  const rows = [];
+  for (let i = 0; i < raw.length; i++) {
+    const row = {};
+    for (let j = 0; j < columnNames.length; j++) row[columnNames[j]] = raw[i][j];
+    rows[i] = row;
+  }
+  const over = (list) => {
+    let at = 0;
+    const it = {
+      next: () => (at < list.length ? { done: false, value: list[at++] } : { done: true, value: undefined }),
+      [Symbol.iterator]: () => it,
+      toArray: () => {
+        const rest = [];
+        while (at < list.length) rest[rest.length] = list[at++];
+        return rest;
+      },
+      columnNames,
+      rowsRead,
+      rowsWritten,
+    };
+    return it;
+  };
+  const cursor2 = over(rows);
+  cursor2.raw = () => over(raw);
+  cursor2.one = () => {
+    if (rows.length !== 1) throw new ERROR(rows.length ? "Expected exactly one result from SQL query, but got multiple results." : "Expected exactly one result from SQL query, but got no results.");
+    return rows[0];
+  };
+  return cursor2;
+}
+
+/**
  * The ctx the app's class gets: ctx with storage as a sealed, capped stand-in (seal), so the app never holds the real
  * storage, and so can't write around the quota. ctx.facets is left out: a facet's own facets would be storage of their
  * own, outside it.
@@ -113,15 +153,18 @@ function sealCtx(ctx) {
   };
   const transactionSync = storage.transactionSync;
   const transaction = storage.transaction;
+  const exec = sql.exec;
   // One call: as it is under the quota, else in a transaction the check can roll back. The KV API's async methods
-  // answer the refusal as a rejection.
+  // answer the refusal as a rejection. An exec's cursor is read to its end inside it (a write with RETURNING runs as
+  // its rows are read, and a cursor still open keeps the transaction from ending), and answered as one over its rows.
   const capped = (async) => (fn, real) => (...args) => {
     if (size() <= STORAGE_BYTES) return apply(fn, real, args);
     try {
       return apply(transactionSync, storage, [
         () => {
           const before = size();
-          const out = apply(fn, real, args);
+          let out = apply(fn, real, args);
+          if (fn === exec) out = readCursor(out);
           check(before);
           return out;
         },
