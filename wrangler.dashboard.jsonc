@@ -3,7 +3,7 @@
 {
   "name": "appos",
   "main": "dashboard/worker.ts",
-  "compatibility_date": "2026-10-01",
+  "compatibility_date": "2026-12-01",
   "account_id": "5c52327048f352f85fb041947c406ab4",
   "workers_dev": true,
   "preview_urls": false,

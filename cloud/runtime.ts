@@ -8,8 +8,8 @@ import { AGENT_NAME } from "./auth";
 
 // Bumping RUNTIME_VERSION changes every loader id, so warm isolates with an
 // older wrapper are not reused.
-export const RUNTIME_VERSION = "23";
-export const COMPATIBILITY_DATE = "2026-10-01";
+export const RUNTIME_VERSION = "24";
+export const COMPATIBILITY_DATE = "2026-12-01";
 
 /** Lifecycle and platform names a client may never call over _rpc. */
 export const RESERVED_METHODS = [
