@@ -1310,6 +1310,8 @@ input.sharing-manual {
    open that shows them only for a moment doesn't flash them. */
 .app-message.app-loading {
   color: transparent;
+  /* Use an opaque gradient so Chrome still reports a covered frame's first paint. */
+  background: linear-gradient(var(--bg), var(--bg));
   animation: app-loading-words 0.3s ease 0.4s forwards;
 }
 
