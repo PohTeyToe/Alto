@@ -2,10 +2,12 @@
 // commit of the Board's main. This copies its src (but the tests, and the files each CLI has its own of: OWN), its docs
 // and its README (as docs/board-cli.md), each with the commit in its first line, and writes board.json: the commit and
 // each copy's SHA-256. Change them in the Board, then run this. Where the two CLIs differ, the code asks
-// src/edition.ts (in the Board). The Board's CI fails while the copy isn't its main's packages/cli (--check).
+// src/edition.ts (in the Board). The Board's CI fails while the copy isn't its main's packages/cli (--check), and
+// this CLI's typecheck (CI, on every push here) while a copy was edited here (--verify).
 //
 //   pnpm sync:board [<Board commit>]           (BOARD_REPO: a Board checkout, default ~/code/board; origin/main by default)
 //   node scripts/sync-board.mjs --check <dir>  exits 1 when the copy here isn't the packages/cli of the Board checkout at <dir>
+//   node scripts/sync-board.mjs --verify       exits 1 when a copy here isn't as this wrote it (board.json's SHA-256s)
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -35,6 +37,21 @@ const header = (place, path, commit) =>
     : `// A copy of assistant-ui/board packages/cli/${path} at ${commit}: change it there, then pnpm sync:board.\n`;
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 const withoutHeader = (text) => text.slice(text.indexOf("\n") + 1);
+
+if (process.argv[2] === "--verify") {
+  const { files } = JSON.parse(readFileSync(MANIFEST, "utf8"));
+  const edited = Object.entries(files).filter(([place, hash]) => !existsSync(join(cli, place)) || sha256(readFileSync(join(cli, place), "utf8")) !== hash);
+  const stray = ["src", "docs"]
+    .flatMap((dir) => readdirSync(join(cli, dir), { recursive: true }).map((f) => join(dir, f)))
+    .filter((place) => /\.(ts|md)$/.test(place) && !(place in files) && readFileSync(join(cli, place), "utf8").split("\n", 1)[0].includes("A copy of assistant-ui/board packages/cli/"));
+  if (edited.length || stray.length) {
+    console.error(
+      `The Board module was changed here: ${[...edited.map(([p]) => `${p} isn't as pnpm sync:board wrote it`), ...stray.map((p) => `${p} says it is a copy but board.json doesn't name it`)].join(", ")}. Change it in the Board (packages/cli), then pnpm sync:board.`,
+    );
+    process.exit(1);
+  }
+  process.exit(0);
+}
 
 if (process.argv[2] === "--check") {
   const board = resolve(process.argv[3] ?? "");
