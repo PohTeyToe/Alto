@@ -2,9 +2,12 @@
 // newest build the cloud holds of an app, which the next build goes above, and the upload that puts a signed build
 // live. The bundle's signature is the upload's only credential (workers/dashboard/worker.ts storeUpload); the dashboard then
 // serves it at the app's feed and file paths (workers/dashboard/store-uploads.ts), so installed copies update.
+import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { partsProof, uploadParts } from "../workers/dashboard/src/lib/swbn/parts.ts";
 import { BUNDLE_MAX_BYTES } from "../workers/dashboard/src/lib/swbn/updates.ts";
 
@@ -30,6 +33,21 @@ export async function releasedBuild(did, first = false) {
   if (newest) return newest;
   if (!first) throw new Error(`The App Store has no build of ${did}. For its first release, add --first.`);
   return { build: 0, version: undefined };
+}
+
+/**
+ * The SHA-512 of the .wbn `appos publish <app> --no-build` would sign from the app's dist/ (`appos pack` packs it the same
+ * way): what the cloud lists as a build's `hash`, so an app built as its newest build compares with it.
+ */
+export function packedHash(app) {
+  const dir = mkdtempSync(join(tmpdir(), "app-pack-"));
+  try {
+    const out = join(dir, "app.wbn");
+    execFileSync(process.execPath, [join(import.meta.dirname, "appos.mjs"), "pack", app, "--no-build", "--out", out], { stdio: ["ignore", "ignore", "inherit"] });
+    return crypto.createHash("sha512").update(readFileSync(out)).digest("hex");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /**
