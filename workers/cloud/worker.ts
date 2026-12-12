@@ -1680,8 +1680,13 @@ export class Gateway extends WorkerEntrypoint<Env> {
       log("egress-blocked", { app, host: url.hostname, why: verdict.reason });
       return new Response(verdict.message, { status: verdict.status });
     }
-    // Redirects come back to the app, whose next fetch passes here again, so each hop is checked.
-    return fetch(new Request(request, { redirect: "manual" }));
+    // Redirects come back to the app, whose next fetch passes here again, so each hop is checked. Only the checked URL,
+    // the method, headers and body go out: never the request's cf options (resolveOverride, cache keys), which would
+    // send it somewhere or keep it in a way the check never saw.
+    const headers = new Headers(request.headers);
+    for (const name of [...headers.keys()]) if (name.startsWith("cf-")) headers.delete(name);
+    const body = request.method === "GET" || request.method === "HEAD" ? undefined : request.body;
+    return fetch(url, { method: request.method, headers, body, redirect: "manual" });
   }
 }
 
