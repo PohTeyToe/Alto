@@ -9,8 +9,10 @@ import { closeTab, getTabs, lastUsedTab, openTab, reorderTabs, useIsAwake, useTa
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { HomeTab } from "./components/HomeTab";
 import { OPEN_LIVE_FILE, OPEN_SETTINGS, OPEN_SHARE } from "./lib/sandbox";
-import { PermissionPrompts } from "./components/PermissionPrompts";
-import { VoiceNotice } from "./components/VoiceNotice";
+import { currentLimitNotice, currentPrompt, currentSetupNotice, onPrompts } from "./lib/permissions";
+import { currentOwnerPrompt, onOwnerPrompts } from "./lib/owner-prompts";
+import { currentInstallPrompt, onInstallPrompts } from "./lib/app-install";
+import { currentConnectionPrompt, onConnectionPrompts } from "./lib/connections-account";
 import { currentPick, onPicks } from "./lib/picker";
 import { AppHost, activeAppId } from "./pages/AppView";
 import { withParam } from "./lib/app-url";
@@ -21,6 +23,23 @@ import { isBuiltinId } from "./terminal/bridge";
 const Canvas = lazy(() => import("./canvas/Canvas").then((m) => ({ default: m.Canvas })));
 const FilePicker = lazy(() => import("./components/FilePicker").then((m) => ({ default: m.FilePicker })));
 const ShareSheet = lazy(() => import("./components/ShareSheet").then((m) => ({ default: m.ShareSheet })));
+const PermissionPrompts = lazy(() => import("./components/PermissionPrompts").then((m) => ({ default: m.PermissionPrompts })));
+const VoiceNotice = lazy(() => import("./components/VoiceNotice").then((m) => ({ default: m.VoiceNotice })));
+
+const hasActivePrompt = () =>
+  Boolean(
+    currentPrompt() ||
+      currentSetupNotice() ||
+      currentLimitNotice() ||
+      currentOwnerPrompt() ||
+      currentInstallPrompt() ||
+      currentConnectionPrompt(),
+  );
+
+function subscribePrompts(fn: () => void) {
+  const offs = [onPrompts(fn), onOwnerPrompts(fn), onInstallPrompts(fn), onConnectionPrompts(fn)];
+  return () => offs.forEach((off) => off());
+}
 
 export function Layout() {
   const location = useLocation();
@@ -93,6 +112,13 @@ export function Layout() {
   }, [navigate]);
   const [share, setShare] = useState<{ appId: string; liveWorker: string; title?: string } | null>(null);
   const picking = Boolean(useSyncExternalStore(onPicks, currentPick, currentPick));
+  const prompting = useSyncExternalStore(subscribePrompts, hasActivePrompt, hasActivePrompt);
+  const [voiceShown, setVoiceShown] = useState(false);
+  useEffect(() => {
+    const show = () => setVoiceShown(true);
+    window.addEventListener("appos:voice-notice", show, { once: true });
+    return () => window.removeEventListener("appos:voice-notice", show);
+  }, []);
   return (
     <div className="shell">
       {/* The canvas is full-window: its launcher (Cmd+K) is Home there. */}
@@ -118,8 +144,16 @@ export function Layout() {
       )}
       <DropToInstall />
       <PwaPrompts />
-      <PermissionPrompts />
-      <VoiceNotice />
+      {prompting && (
+        <Suspense fallback={null}>
+          <PermissionPrompts />
+        </Suspense>
+      )}
+      {voiceShown && (
+        <Suspense fallback={null}>
+          <VoiceNotice />
+        </Suspense>
+      )}
       {picking && (
         <Suspense fallback={null}>
           <FilePicker />

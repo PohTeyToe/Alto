@@ -1,5 +1,5 @@
 import { readBundleMeta } from "./bundle-meta";
-import { META, req, store } from "./db";
+import { APPS, db, META, req, store } from "./db";
 import { createSigningKey, hasKey, signBuild, signWithNewKey } from "./signing";
 import { labelForId, parseDid, type Trust } from "./swbn/identity";
 import { isSigned, isWebBundle, parseSignedBundle } from "./swbn/integrity";
@@ -598,7 +598,16 @@ async function migrated(): Promise<InstalledApp[] | void> {
 
 const APPS_CHANGED = "appos:apps-changed";
 
+let cachedApps: Promise<AppSummary[]> | undefined;
+let appsGeneration = 0;
+
+function invalidateAppsCache() {
+  appsGeneration++;
+  cachedApps = undefined;
+}
+
 export function notifyAppsChanged() {
+  invalidateAppsCache();
   window.dispatchEvent(new Event(APPS_CHANGED));
 }
 
@@ -608,9 +617,39 @@ export function onAppsChanged(fn: () => void): () => void {
   return () => window.removeEventListener(APPS_CHANGED, fn);
 }
 
+/** Installed app summaries in home-screen order, memoized in memory until an app record changes. */
 export async function listApps(): Promise<AppSummary[]> {
-  const all = await migrated() ?? await readApps();
-  return sortApps(all.map(summarize), await getAppOrder());
+  if (!cachedApps) {
+    const gen = appsGeneration;
+    const promise: Promise<AppSummary[]> = (async () => {
+      const first = await migrated();
+      if (first) return sortApps(first.map(summarize), await getAppOrder());
+      const database = await db();
+      const { all, order } = await new Promise<{ all: InstalledApp[]; order: string[] }>((resolve, reject) => {
+        const tx = database.transaction([APPS, META], "readonly");
+        const appsReq = tx.objectStore(APPS).getAll();
+        const orderReq = tx.objectStore(META).get(ORDER_KEY);
+        tx.onerror = () => reject(tx.error);
+        tx.oncomplete = () =>
+          resolve({
+            all: (appsReq.result as InstalledApp[]) ?? [],
+            order: Array.isArray(orderReq.result) ? (orderReq.result as string[]) : [],
+          });
+      });
+      return sortApps(all.map(summarize), order);
+    })().then(
+      (res) => {
+        if (appsGeneration !== gen && cachedApps === promise) cachedApps = undefined;
+        return res;
+      },
+      (error) => {
+        if (cachedApps === promise) cachedApps = undefined;
+        throw error;
+      },
+    );
+    cachedApps = promise;
+  }
+  return (await cachedApps).slice();
 }
 
 /**
@@ -679,6 +718,7 @@ export async function updateApp(
   // Update state merges one level deep, in the same transaction.
   if (updates) next.updates = { ...app.updates, ...updates };
   await req(s.put(next));
+  invalidateAppsCache();
   if (notify) notifyAppsChanged();
 }
 
@@ -691,6 +731,7 @@ export async function setOriginMove(id: string, move: OriginMove, runsOn?: strin
   const app = (await req(s.get(id))) as InstalledApp | undefined;
   if (!app) return;
   await req(s.put({ ...app, originMove: move, ...(runsOn ? { runsOn, sandbox: undefined } : {}) }));
+  invalidateAppsCache();
   if (runsOn) notifyAppsChanged();
 }
 

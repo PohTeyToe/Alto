@@ -43,7 +43,14 @@ export function startPwa() {
     set({ canInstall: false });
   });
   if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
-  void register();
+  // Wait until the initial page load and an idle beat settle so precaching lazy chunks never contends with FCP or app boot.
+  const schedule = () => {
+    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void }).requestIdleCallback;
+    if (idle) idle(() => void register(), { timeout: 2000 });
+    else setTimeout(() => void register(), 1000);
+  };
+  if (document.readyState === "complete") schedule();
+  else window.addEventListener("load", schedule, { once: true });
 }
 
 async function register() {

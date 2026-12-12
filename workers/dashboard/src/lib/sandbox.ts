@@ -1,6 +1,6 @@
 import { getApp, listApps, onAppsChanged, sandboxTrust, sha256Hex, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "./swbn/identity";
-import { backendApp, serveBackend } from "./backend";
+import { backendApp, serveBackend, warmBackend } from "./backend";
 import { appHash, hasSeed, isHosted, moveToCloudBuild, prefetchColdSeed, takeSeed } from "./hosted";
 import {
   CloudError,
@@ -34,7 +34,6 @@ import { pushPolicies } from "./ai-account";
 import { ConnectionError, connectionCall, connectionList, loadCloudProvider, policiesSettled, pushPolicy, removeConnection, requestConnection } from "./connections-account";
 import { connectionsOf } from "./swbn/manifest";
 import { serveAi } from "./capabilities/ai";
-import { serveVoice } from "./capabilities/voice";
 import { identitySummary } from "./swbn/verify";
 import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, hiddenBootFrame, SANDBOX_FLAGS, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
 import type { StoreBoot } from "./store-boot";
@@ -829,7 +828,17 @@ export function launch(
         // token only from here on (src/lib/backend.ts).
         const port = event.ports[0];
         const id = (event.data as { id?: unknown }).id;
-        if (!port || app.remote) break;
+        if (!port) break;
+        if (app.remote) {
+          port.close();
+          post({
+            type: "appos:backend:reply",
+            id: typeof id === "string" ? id : "",
+            error: "unavailable",
+            message: "Apps from a URL have no appOS cloud backend.",
+          });
+          break;
+        }
         dataPorts.push(
           serveBackend(
             port,
@@ -878,23 +887,35 @@ export function launch(
         reply({ url: liveFileUrl(location.origin, g.live.id, g.live.key) });
         break;
       }
-      case "appos:ai":
-      case "appos:voice": {
+      case "appos:ai": {
         // A shell capability (src/lib/capabilities): a port per call. The
         // permission check, and its prompt, run on the first request.
         const port = event.ports[0];
         if (!port) break;
         const a = await currentApp();
+        if (disposed) {
+          port.close();
+          break;
+        }
         capPorts.push(
-          data.type === "appos:ai"
-            ? serveAi(port, a.bundleId, {
-                allowed: () => requestPermission(a, "ai"),
-                onNotConfigured: () => askToSetUpAi(a),
-                onOverLimit: () => askToRaiseLimit(a),
-                hold,
-              })
-            : serveVoice(port, a.bundleId, () => requestPermission(a, "microphone"), undefined, hold),
+          serveAi(port, a.bundleId, {
+            allowed: () => requestPermission(a, "ai"),
+            onNotConfigured: () => askToSetUpAi(a),
+            onOverLimit: () => askToRaiseLimit(a),
+            hold,
+          }),
         );
+        break;
+      }
+      case "appos:voice": {
+        const port = event.ports[0];
+        if (!port) break;
+        const [a, { serveVoice }] = await Promise.all([currentApp(), import("./capabilities/voice")]);
+        if (disposed) {
+          port.close();
+          break;
+        }
+        capPorts.push(serveVoice(port, a.bundleId, () => requestPermission(a, "microphone"), undefined, hold));
         break;
       }
       case "appos:github":
@@ -1167,6 +1188,7 @@ export function launch(
       void handleBootError({ code: "publisher-unavailable", message: PUBLISHER_REQUIRED });
       return;
     }
+    if (!app.remote) warmBackend(backendApp(app));
     if (
       fresh &&
       !takeover &&

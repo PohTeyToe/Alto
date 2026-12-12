@@ -380,6 +380,7 @@ export function currentVoiceNotice(): string | undefined {
 export function showVoiceNotice(message: string) {
   if (closed.has(message)) return;
   notice = message;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("appos:voice-notice"));
   noticeListeners.forEach((fn) => fn());
 }
 

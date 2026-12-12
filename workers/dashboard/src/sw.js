@@ -23,7 +23,10 @@ const INDEX = "/";
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE).then((cache) =>
-      cache.addAll(PRECACHE.map((url) => new Request(url, { cache: "reload" }))),
+      cache.addAll(
+        // Hashed /assets/* filenames are immutable: reuse the HTTP cache instead of re-downloading index.js and index.css.
+        PRECACHE.map((url) => (url.startsWith("/assets/") ? new Request(url) : new Request(url, { cache: "reload" }))),
+      ),
     ),
   );
 });

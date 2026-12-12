@@ -1,5 +1,12 @@
 # @assistant-ui/appos
 
+## 0.0.17
+
+### Pipeline the backend handle's first call
+
+`backend.fetch()` and `backend.connect()` now queue their first request onto the `MessagePort` in the same step that
+hands the port to appOS, without waiting a message round-trip for `appos:backend:reply` first.
+
 ## 0.0.16
 
 ### A build only for appOS checks its own types

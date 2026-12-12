@@ -44,7 +44,16 @@ export interface LiveFile {
 const HIDDEN = "home-hidden";
 const CHANGED = "appos:live-files-changed";
 
+let cachedLiveFiles: Promise<LiveFile[]> | undefined;
+let liveFilesGeneration = 0;
+
+function invalidateLiveFilesCache() {
+  liveFilesGeneration++;
+  cachedLiveFiles = undefined;
+}
+
 export function notifyLiveFilesChanged() {
+  invalidateLiveFilesCache();
   if (typeof window !== "undefined") window.dispatchEvent(new Event(CHANGED));
 }
 
@@ -60,10 +69,26 @@ async function allLiveFiles(): Promise<LiveFile[]> {
 
 async function putLiveFile(g: LiveFile) {
   await req((await store("readwrite", LIVE_FILES)).put(g));
+  invalidateLiveFilesCache();
 }
 
-export function listLiveFiles(): Promise<LiveFile[]> {
-  return allLiveFiles();
+/** All live files on this device, memoized in memory until a live-file record changes. */
+export async function listLiveFiles(): Promise<LiveFile[]> {
+  if (!cachedLiveFiles) {
+    const gen = liveFilesGeneration;
+    const promise: Promise<LiveFile[]> = allLiveFiles().then(
+      (res) => {
+        if (liveFilesGeneration !== gen && cachedLiveFiles === promise) cachedLiveFiles = undefined;
+        return res;
+      },
+      (error) => {
+        if (cachedLiveFiles === promise) cachedLiveFiles = undefined;
+        throw error;
+      },
+    );
+    cachedLiveFiles = promise;
+  }
+  return (await cachedLiveFiles).slice();
 }
 
 export async function getLiveFile(id: string): Promise<LiveFile | undefined> {
@@ -129,6 +154,7 @@ export async function findOrCreateLiveFile(
     createdAt: Date.now(),
   };
   await req(files.put(liveFile));
+  invalidateLiveFilesCache();
   // Opened again (a share link, the picker): back on Home.
   if (liveFile.actor) await unhide(liveFile.actor);
   notifyLiveFilesChanged();
@@ -176,6 +202,7 @@ export async function deleteLiveFile(id: string, erase: Eraser): Promise<void> {
     throw new Error(`Couldn't delete ${app.name}'s data on this device: ${e instanceof Error ? e.message : String(e)}`);
   });
   await req((await store("readwrite", LIVE_FILES)).delete(id));
+  invalidateLiveFilesCache();
   if (g.kind === "local" && app && !last) await noteRemoved(g.app, g.id);
   notifyLiveFilesChanged();
 }

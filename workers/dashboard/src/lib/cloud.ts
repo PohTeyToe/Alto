@@ -158,6 +158,7 @@ export function restoreReturnHash() {
  */
 export function signOut(doc: Pick<Document, "createElement" | "body"> = document) {
   tokens.clear();
+  pendingTokens.clear();
   // The apps' device keys go with the sign-in (kept.ts): one small IndexedDB clear, in long before the logout's answer
   // replaces this page. Each is kept by person besides, so a key never reaches someone else's sign-in either way.
   void forgetKeys();
@@ -312,27 +313,39 @@ interface AppToken {
   user: string;
 }
 const tokens = new Map<string, AppToken>();
+const pendingTokens = new Map<string, Promise<AppToken>>();
 
 /** An app token for `did`, minted by the cloud for the signed-in person. */
 export async function appToken(did: string, fresh = false): Promise<AppToken> {
   const cached = tokens.get(did);
   if (!fresh && cached && cached.exp * 1000 - Date.now() > 120_000) return cached;
-  try {
-    // Goes with the sign-in, which it may renew; bounded like the sign-in read, since every backend call waits on it.
-    const res = await signedInFetch(
-      "/api/cloud/token",
-      { method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify({ app: did }) },
-      SESSION_ANSWER_MS,
-    ).catch(() => {
-      throw new CloudError("unreachable", "appOS can't reach the cloud right now.");
-    });
-    const t = await cloudAnswer<AppToken>(res);
-    tokens.set(did, t);
-    return t;
-  } catch (e) {
-    if (e instanceof CloudError && e.code === "signed-out") void loadAccount(true);
-    throw e;
+  if (!fresh) {
+    const inflight = pendingTokens.get(did);
+    if (inflight) return inflight;
   }
+  let run: Promise<AppToken> | undefined;
+  run = (async () => {
+    try {
+      // Goes with the sign-in, which it may renew; bounded like the sign-in read, since every backend call waits on it.
+      const res = await signedInFetch(
+        "/api/cloud/token",
+        { method: "POST", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify({ app: did }) },
+        SESSION_ANSWER_MS,
+      ).catch(() => {
+        throw new CloudError("unreachable", "appOS can't reach the cloud right now.");
+      });
+      const t = await cloudAnswer<AppToken>(res);
+      tokens.set(did, t);
+      return t;
+    } catch (e) {
+      if (e instanceof CloudError && e.code === "signed-out") void loadAccount(true);
+      throw e;
+    } finally {
+      if (pendingTokens.get(did) === run) pendingTokens.delete(did);
+    }
+  })();
+  pendingTokens.set(did, run);
+  return run;
 }
 
 /** A folder in the person's cloud files (workers/cloud/drive.ts). `parent` is "" at the top. */
