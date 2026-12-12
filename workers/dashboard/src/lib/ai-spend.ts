@@ -83,12 +83,18 @@ export function costMicros(model: string, usage: AiUsage | undefined): number {
 const HELD_OUTPUT_TOKENS = 4096;
 /** Text as tokens, a token per 3 characters: more than most text has, so an estimate rarely under-counts. */
 const tokensIn = (chars: number) => Math.ceil(chars / 3);
+/** A token count, plain or as the AI SDK's { total }. */
+const total = (v: unknown) => (typeof v === "object" && v ? (v as { total?: unknown }).total : v);
+/** Usage with the provider's input and output counts. */
+const measured = (u: unknown): u is AiUsage =>
+  !!u && typeof u === "object" && typeof total((u as AiUsage).inputTokens) === "number" && typeof total((u as AiUsage).outputTokens) === "number";
 
 /**
- * One call's meter, for a shell that meters calls itself. `held(model)` is what the call counts against the app's
+ * One call's meter, for each path that meters calls. `held(model)` is what the call counts against the app's
  * limit while it runs (its prompt and tools, and the output it may write), so calls started at once can't all start
  * under the limit. `cost(model)` is what it spent: its finish part's usage, or, for a call stopped or cut off before
  * that part, its prompt and what it streamed, counted from their characters (the provider bills those either way).
+ * A stream cut off upstream still ends with a finish part, without counts: that call is cut off too.
  */
 export function callMeter(options: { prompt?: unknown; tools?: unknown; maxOutputTokens?: unknown }) {
   const input = tokensIn(JSON.stringify([options.prompt ?? null, options.tools ?? null]).length);
@@ -97,7 +103,7 @@ export function callMeter(options: { prompt?: unknown; tools?: unknown; maxOutpu
   return {
     held: (model: string) => costMicros(model, { inputTokens: input, outputTokens: n(options.maxOutputTokens) || HELD_OUTPUT_TOKENS }),
     part(part: { type: string; usage?: unknown; delta?: unknown }) {
-      if (part.type === "finish" && part.usage) usage = part.usage as AiUsage;
+      if (part.type === "finish" && measured(part.usage)) usage = part.usage;
       else if (typeof part.delta === "string") output += part.delta.length;
     },
     cost: (model: string) => costMicros(model, usage ?? { inputTokens: input, outputTokens: tokensIn(output) }),
