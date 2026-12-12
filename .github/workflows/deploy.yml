@@ -7,10 +7,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Read-only everywhere: the redeploy job alone (below) may start a run, and it runs no code of the repo's.
 permissions:
   contents: read
-  # Only to run this workflow again on main when a deploy found an older commit's Worker under a newer dashboard.
-  actions: write
 
 env:
   NODE_VERSION: "26"
@@ -25,6 +24,8 @@ jobs:
     concurrency:
       group: deploy-prod
       cancel-in-progress: false
+    outputs:
+      redeploy: ${{ steps.deploy.outputs.redeploy }}
     # The Cloudflare token is only the deploy step's (below): no step that runs build code (Vite, its plugins, the CLI's
     # pack) holds it.
     env:
@@ -92,8 +93,9 @@ jobs:
         env:
           APPOS_CLI_RELEASE_KEY: ${{ secrets.APPOS_CLI_RELEASE_KEY }}
         run: node scripts/deploy.mjs sign "$RUNNER_TEMP/deploy"
-      # deploy.mjs looks at main's head (GitHub's API, this run's read token) before deploying and right before the
-      # promote. Exit 3: this commit's cloud or sandbox went out under a newer commit's dashboard, so main deploys again.
+      # deploy.mjs looks at main's head (GitHub's API, this job's read-only token) before deploying and right before the
+      # promote. Exit 3: this commit's cloud or sandbox went out under a newer commit's dashboard, so the redeploy job
+      # (below) deploys main again.
       - name: Deploy cloud, sandbox and dashboard (appos-cloud, appos-sandbox, appos)
         id: deploy
         if: steps.defer.outputs.deploy == 'true'
@@ -105,11 +107,6 @@ jobs:
           code=0; node scripts/deploy.mjs deploy "$RUNNER_TEMP/deploy" || code=$?
           if [ "$code" = 3 ]; then echo redeploy=true >> "$GITHUB_OUTPUT"; fi
           exit "$code"
-      - name: Deploy main again
-        if: failure() && steps.deploy.outputs.redeploy == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main
       # The runner missed this push (down, failing or slow): this run deployed it, and fails here so it shows as red CI
       # on main, which reaches nom.
       - name: Say the deploy runner missed it
@@ -117,3 +114,19 @@ jobs:
         run: |
           echo "::error::The deploy runner (infra/deploy-runner) didn't put $GITHUB_SHA live within 45 s; this workflow deployed it instead. Check the runner: curl -s localhost:47870 on the Mac mini, ~/.appos-deploy-runner/logs/runner.log."
           exit 1
+
+  # Exit 3 from the deploy: this commit's cloud or sandbox went out under a newer commit's dashboard, so main deploys
+  # again (a dispatched run deploys whatever main is). A job of its own, the only one that may start a run: no checkout,
+  # no install, no build, nothing of the repo's runs here.
+  redeploy:
+    needs: deploy
+    if: failure() && needs.deploy.outputs.redeploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - name: Deploy main again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main

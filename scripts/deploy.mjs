@@ -13,8 +13,8 @@
 // Newest wins: the CLI's release build and the dashboard version's tag are the commit's time, and before deploying
 // and again right before its promote, deploy looks at the live dashboard's tag and at main's head (APPOS_DEPLOY_MAIN_URL,
 // below). When main moved on, or a newer commit is live (the runner and the workflow both deploy, and either can be
-// late), it stops: exit 0 ("superseded"), as the newer commit's deploy follows; but 3 when a newer commit is live
-// already and this one's cloud or sandbox deployed over it: whoever ran this deploys main again (runner.mjs, deploy.yml).
+// late), it stops: exit 0 ("superseded"), as the newer commit's deploy follows; but 3 when that's found after this
+// one's cloud or sandbox deployed: whoever ran this deploys main again (runner.mjs, deploy.yml).
 //
 // Each step has one deadline, 4 minutes (a hung wrangler or build fails it, its parts' process groups killed, as they
 // are when this is stopped), each part's
@@ -172,17 +172,15 @@ if (step === "deploy") {
     if (gh) console.log("::error::The dashboard's new version stays unpromoted: the live dashboard is unchanged.");
     finish({ parts: r.parts, errors: r.errors }, 1);
   }
-  // Last, right before the promote: main moved meanwhile, so its deploy follows (each Worker it changed it deploys
-  // again: deploy-worker.mjs compares with what's live), and this commit's dashboard isn't put live first.
+  // Last, right before the promote: a newer commit live, or main moved meanwhile, and this commit's dashboard isn't put
+  // live. Its cloud or sandbox, if either deployed, may now be over the newer commit's (whose deploy can have done them
+  // already): exit 3, and main deploys again (deploy-worker.mjs puts back each Worker that differs from main's).
   const [after, movedSince] = await Promise.all([newerLive(), mainMoved()]);
-  if (!after && movedSince) {
-    console.log(`main is ${movedSince} now: this commit's dashboard isn't put live; the newer one deploys.`);
-    finish({ parts: r.parts, superseded: true, main: movedSince });
-  }
-  if (after) {
+  if (after || movedSince) {
     const changed = Object.entries(r.parts).filter(([k, v]) => k !== "dashboard upload" && !v.skipped).map(([k]) => k);
-    console.log(`${after.sha} went live meanwhile, newer than this commit: its dashboard stays${changed.length ? `, but this commit's ${changed.join(" and ")} deployed over it until main deploys again` : ""}.`);
-    finish({ parts: r.parts, superseded: true, live: after.sha, ...(changed.length && { errors: [`${changed.join(", ")} of an older commit deployed under a newer dashboard`] }) }, changed.length ? 3 : 0);
+    const newer = after ? `${after.sha} went live meanwhile` : `main moved to ${movedSince} meanwhile`;
+    console.log(`${newer}: this commit's dashboard isn't put live${changed.length ? `, but its ${changed.join(" and ")} deployed: main deploys again` : ""}.`);
+    finish({ parts: r.parts, superseded: true, live: after?.sha, main: movedSince, ...(changed.length && { errors: [`${changed.join(", ")} of an older commit may be live under a newer dashboard`] }) }, changed.length ? 3 : 0);
   }
   const p = await parts([["dashboard promote", "pnpm", ["dashboard:promote", versions]]]);
   finish({ parts: { ...r.parts, ...p.parts }, errors: p.errors }, p.ok ? 0 : 1);

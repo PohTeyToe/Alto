@@ -265,24 +265,19 @@ async function deploy(reasons) {
     await step("build", {});
     const releaseKey = secret("appos_cli_release_key");
     if (releaseKey) await step("sign", { APPOS_CLI_RELEASE_KEY: releaseKey });
-    // A push heard while it built: the newer commit deploys next, this one not at all.
-    const pushed = pending.find((r) => r.after && r.after !== sha);
-    if (pushed) {
-      log(`main moved to ${pushed.after.slice(0, 8)} while ${sha.slice(0, 8)} built: deploying that instead`);
-      record.superseded = pushed.after;
-      return;
-    }
     const token = secret("cloudflare_api_token");
     if (!token) throw new Error(`no cloudflare_api_token in ${SECRETS}`);
     // deploy.mjs asks this runner for main's head (GET /main) before deploying and again right before the promote.
     const deployed = await step("deploy", { CLOUDFLARE_API_TOKEN: token, APPOS_DEPLOY_MAIN_URL: `http://127.0.0.1:${PORT}/main` });
     if (deployed.olderUnder) {
-      log(`${sha.slice(0, 8)}'s cloud or sandbox deployed under ${deployed.live?.slice(0, 8)}'s newer dashboard: deploying main again`);
-      record.superseded = deployed.live;
+      log(`${sha.slice(0, 8)}'s cloud or sandbox may be live under a newer dashboard (${(deployed.live ?? deployed.main)?.slice(0, 8)}): deploying main again`);
+      record.superseded = deployed.live ?? deployed.main;
       kick({ why: "older Worker under a newer dashboard", force: true });
       return;
     }
     if (deployed.superseded) {
+      // Main moved: its newest deploys next, push event or not.
+      if (deployed.main) dirty = true;
       log(`${sha.slice(0, 8)} not deployed: ${deployed.main ? `main moved to ${deployed.main.slice(0, 8)}` : `${deployed.live?.slice(0, 8)}, newer, is live`}`);
       record.superseded = deployed.main ?? deployed.live;
       return;
