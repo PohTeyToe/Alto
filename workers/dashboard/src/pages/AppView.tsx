@@ -2,16 +2,35 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import {
   getApp,
+  listApps,
   onAppsChanged,
   publisherLabel,
   sourceLabel,
+  type AppSummary,
   type InstalledApp,
   type VerifiedSummary,
 } from "../lib/apps";
 import { launch, launchLinks, sandboxOrigin, type AccessProblem, type OpenTiming } from "../lib/sandbox";
 import { runsOn } from "../lib/origins";
 import { loadAccount, signIn, useAccount, type Account } from "../lib/cloud";
-import { closeTab, getTabs, openTab, returnStartPath, setTabInfo, takeStartPath, useTabInfo, useTabs } from "../lib/tabs";
+import {
+  closeTab,
+  getTabInfo,
+  getTabPath,
+  getTabs,
+  holdAwake,
+  isAwake,
+  openTab,
+  returnStartPath,
+  setTabInfo,
+  setTabPath,
+  syncVisibleTabs,
+  takeStartPath,
+  useAwakeTabs,
+  useTabInfo,
+  useTabs,
+  type TabInfo,
+} from "../lib/tabs";
 import { closeSide, sideBack, sideForward, useWindows } from "../lib/windows";
 import { can } from "../lib/wm";
 import { updateApp } from "../lib/apps";
@@ -59,39 +78,107 @@ export function activeAppId(pathname: string): string | undefined {
   return /^\/apps\/([^/]+)(?:\/|$)/.exec(pathname)?.[1];
 }
 
+function tabInfoOf(
+  shown: AppSummary,
+  liveFile?: LiveFile,
+  extra?: { verified?: VerifiedSummary | null; timing?: OpenTiming | null; error?: string | null },
+): TabInfo {
+  const origin = sandboxOrigin(runsOn(shown));
+  const verified = extra?.verified ?? shown.sandbox?.identity;
+  const timing = extra?.timing;
+  const name = liveFile ? liveFileTitle(liveFile, shown) : shown.name;
+  const publisher = publisherLabel({ ...shown, verifiedId: verified?.id }).text;
+  return {
+    name,
+    icon: shown.icon,
+    appKey: shown.key,
+    origin,
+    publisher,
+    openMs: timing?.ms,
+    openPath: timing?.path,
+    error: extra?.error ?? undefined,
+    title: [
+      name,
+      publisher,
+      `DID: ${shown.bundleId}`,
+      `From: ${sourceLabel(shown)}`,
+      `Origin: ${origin}`,
+      verified?.keysChanged && "Keys changed since install",
+      timing && `Opened in ${timing.ms} ms (${timing.path})`,
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  };
+}
+
 /**
- * Every open tab's app, each in its own iframe that stays alive while other
- * tabs or pages show. Only the active tab is visible. Rendered by Layout, so
- * route changes never unmount the frames; closing a tab does. `side`: the
- * file the side window shows (src/lib/windows.ts), beside the active tab's.
+ * Open tabs' panes. Only active, side-window, built-in, and recently used
+ * ("awake", src/lib/tabs.ts) app tabs keep an iframe mounted; older or idle
+ * background app tabs hibernate with zero renderer processes and wake behind
+ * what shows when selected. Rendered by Layout so route changes never unmount
+ * awake frames.
  */
 export function AppHost({ side }: { side?: string }) {
   const tabs = useTabs();
-  // Files opening (src/lib/opening.ts): their panes load behind what shows, after the tabs, so a tab that takes one
-  // over keeps it where it is.
-  const openings = useOpenings().filter((id) => !tabs.includes(id));
+  const awake = useAwakeTabs();
+  const rawOpenings = useOpenings();
   const active = activeAppId(useLocation().pathname);
+  const awakeSet = new Set(awake);
+  // Files opening or hibernated tabs waking (src/lib/opening.ts): their panes load behind what shows.
+  const openings = rawOpenings.filter((id) => id !== active && id !== side && !awakeSet.has(id));
+  const openingSet = new Set(openings);
 
-  // Tabs of deleted live files close.
+  useLayoutEffect(() => {
+    syncVisibleTabs([active, side].filter((id): id is string => Boolean(id)), rawOpenings);
+  }, [active, side, rawOpenings]);
+
+  // Tabs of deleted live files close; sleeping tabs keep their header name, icon and tooltip fresh from IndexedDB.
   useEffect(() => {
-    const prune = () =>
-      void listLiveFiles().then((liveFiles) => {
-        const ids = new Set(liveFiles.map((g) => g.id));
-        for (const t of tabs) if (!ids.has(t) && !isBuiltinId(t)) closeTab(t);
+    const sync = () =>
+      void Promise.all([listLiveFiles(), listApps()]).then(([liveFiles, apps]) => {
+        const byFile = new Map(liveFiles.map((g) => [g.id, g]));
+        const byApp = new Map(apps.map((a) => [a.id, a]));
+        for (const t of tabs) {
+          if (isBuiltinId(t)) continue;
+          const g = byFile.get(t);
+          if (!g) {
+            closeTab(t);
+            continue;
+          }
+          if (!isAwake(t) || !getTabInfo(t)) {
+            const app = byApp.get(g.app);
+            if (app) {
+              const prev = getTabInfo(t);
+              setTabInfo(t, { ...tabInfoOf(app, g), openMs: prev?.openMs, openPath: prev?.openPath });
+            }
+          }
+        }
       });
-    prune();
-    const offApps = onAppsChanged(prune);
-    const offLiveFiles = onLiveFilesChanged(prune);
+    sync();
+    const offApps = onAppsChanged(sync);
+    const offLiveFiles = onLiveFilesChanged(sync);
     return () => {
       offApps();
       offLiveFiles();
     };
   }, [tabs]);
 
+  // Keep mounted panes in stable DOM insertion order so waking a middle tab from `openings` into `awake` (or dragging
+  // tabs to reorder them) never moves a connected <iframe> in the DOM, which would reload it.
+  const wanted = new Set<string>();
+  for (const id of tabs) {
+    if (isBuiltinId(id) || id === active || id === side || awakeSet.has(id) || openingSet.has(id)) wanted.add(id);
+  }
+  for (const id of openings) wanted.add(id);
+  const orderRef = useRef<string[]>([]);
+  const mounted = orderRef.current.filter((id) => wanted.has(id));
+  for (const id of wanted) if (!mounted.includes(id)) mounted.push(id);
+  orderRef.current = mounted;
+
   return (
     <div className={`app-host${active ? " active" : ""}`} aria-hidden={active ? undefined : true}>
-      {[...tabs, ...openings].map((id) => (
-        <TabPane key={id} id={id} active={id === active || id === side} side={id === side} behind={!tabs.includes(id) && id !== active} />
+      {mounted.map((id) => (
+        <TabPane key={id} id={id} active={id === active || id === side} side={id === side} behind={openingSet.has(id)} />
       ))}
       {openings.length > 0 && <div className="app-cover" />}
       {side && <SideWindow id={side} />}
@@ -269,9 +356,13 @@ function AppPane({ id, active, windowed, side, behind }: PaneProps) {
     setAccess(null);
     const run = takeover;
     setTakeover(false);
-    // A share link's landing, else the page the URL names (a reload, a copied link).
-    // After appos.restart(), the page the app was on.
-    const startPath = restartAt.current ?? takeStartPath(id) ?? (routed ? appPathIn(window.location.pathname, window.location.search, window.location.hash) : undefined);
+    // A share link's landing, else the page the URL names (a reload, a copied link), else the page this tab was last on
+    // before hibernating or reloading. After appos.restart(), the page the app was on.
+    const startPath =
+      restartAt.current ??
+      takeStartPath(id) ??
+      (routed ? appPathIn(window.location.pathname, window.location.search, window.location.hash) : undefined) ??
+      getTabPath(id);
     restartAt.current = undefined;
     at.current = undefined;
     let ran = false;
@@ -293,6 +384,7 @@ function AppPane({ id, active, windowed, side, behind }: PaneProps) {
         onAccess: setAccess,
         onLocation: (path) => {
           at.current = cleanAppPath(path);
+          setTabPath(id, at.current);
           showInUrl(id, at.current, navigateNow.current);
         },
         // The new frame's allow is read as it loads: the grants first, as they are now.
@@ -303,12 +395,13 @@ function AppPane({ id, active, windowed, side, behind }: PaneProps) {
             setGeneration((g) => g + 1);
           }),
       },
-      { takeover: run, startPath, liveFile, pinchToCanvas: !!windowed, early, paints: true },
+      { takeover: run, startPath, liveFile, pinchToCanvas: !!windowed, early, paints: true, hold: () => holdAwake(id) },
     );
     return () => {
-      stop();
+      // Remove the iframe first so its pagehide handler flushes pending writes before launch() drains its data ports.
       iframe.remove();
       frame.current = null;
+      stop();
       // Closed before the app ran (a share link reopening its tab): the next launch lands on the link instead.
       if (startPath && !ran) returnStartPath(id, startPath);
     };
@@ -340,6 +433,7 @@ function AppPane({ id, active, windowed, side, behind }: PaneProps) {
   // (appos:navigate); the file's URL alone shows where the app is.
   useEffect(() => {
     if (!routed || !app || at.current === undefined) return;
+    setTabPath(id, at.current);
     const wanted = appPathIn(location.pathname, location.search, location.hash);
     if (wanted === undefined) showInUrl(id, at.current, navigate);
     else if (wanted !== at.current) frame.current?.contentWindow?.postMessage({ type: "appos:navigate", path: wanted }, sandboxOrigin(runsOn(app)));
@@ -351,28 +445,7 @@ function AppPane({ id, active, windowed, side, behind }: PaneProps) {
   const verified = identity ?? shown?.sandbox?.identity;
   useEffect(() => {
     if (!shown) return;
-    const origin = sandboxOrigin(runsOn(shown));
-    setTabInfo(id, {
-      name: liveFile ? liveFileTitle(liveFile, shown) : shown.name,
-      icon: shown.icon,
-      appKey: shown.key,
-      origin,
-      publisher: publisherLabel({ ...shown, verifiedId: verified?.id }).text,
-      openMs: timing?.ms,
-      openPath: timing?.path,
-      error: error ?? undefined,
-      title: [
-        liveFile ? liveFileTitle(liveFile, shown) : shown.name,
-        publisherLabel({ ...shown, verifiedId: verified?.id }).text,
-        `DID: ${shown.bundleId}`,
-        `From: ${sourceLabel(shown)}`,
-        `Origin: ${origin}`,
-        verified?.keysChanged && "Keys changed since install",
-        timing && `Opened in ${timing.ms} ms (${timing.path})`,
-      ]
-        .filter(Boolean)
-        .join("\n"),
-    });
+    setTabInfo(id, tabInfoOf(shown, liveFile, { verified, timing, error }));
   }, [id, shown, liveFile, timing, verified, error]);
 
   return (

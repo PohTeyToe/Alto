@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { getLayoutMode } from "../canvas/layoutMode";
 import { isBuiltinId } from "../terminal/bridge";
 import { markOpenStart } from "./sandbox";
-import { getTabs } from "./tabs";
+import { isAwake } from "./tabs";
 
 // Opening an app (AUI-876). Its pane mounts behind what shows (AppHost), where its frame loads and paints out of
 // sight, and the open goes on (its tab, its route) once the app has painted: the click takes a moment instead of
@@ -44,9 +44,9 @@ export function useOpenings(): string[] {
   return useSyncExternalStore(subscribe, () => ids, () => ids);
 }
 
-/** Whether opening `id` waits for its app: an app's file, not open yet, in the tabs layout. */
+/** Whether opening `id` waits for its app: an app's file whose frame isn't awake yet, in the tabs layout. */
 function waits(id: string): boolean {
-  return getLayoutMode() === "tabs" && !isBuiltinId(id) && !getTabs().includes(id);
+  return getLayoutMode() === "tabs" && !isBuiltinId(id) && !isAwake(id);
 }
 
 function drop(id: string) {
@@ -72,8 +72,8 @@ export function cancelPreload(id: string) {
 
 /**
  * Opens file `id`: `go` (the navigation to its tab) runs once its app is ready, or SLOW_MS from now. A file that
- * doesn't wait (its tab is open, a built-in, the canvas) goes at once. One open at a time: an earlier one still
- * waiting is dropped.
+ * doesn't wait (its frame is already awake, a built-in, the canvas) goes at once. One open at a time: an earlier one
+ * still waiting is dropped.
  */
 export function openWhenReady(id: string, go: () => void) {
   for (const [other, o] of openings) if (other !== id && o.go) abandon(other);

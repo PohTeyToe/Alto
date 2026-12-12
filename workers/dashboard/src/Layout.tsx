@@ -5,7 +5,7 @@ import { AgentBridge } from "./components/AgentBridge";
 import { AppIcon } from "./components/AppIcon";
 import { DropToInstall } from "./components/DropToInstall";
 import { PwaPrompts } from "./components/PwaPrompts";
-import { closeTab, getTabs, lastUsedTab, openTab, reorderTabs, useTabInfo, useTabs } from "./lib/tabs";
+import { closeTab, getTabs, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabInfo, useTabs } from "./lib/tabs";
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { HomeTab } from "./components/HomeTab";
 import { OPEN_LIVE_FILE, OPEN_SETTINGS, OPEN_SHARE } from "./lib/sandbox";
@@ -16,8 +16,9 @@ import { FilePicker } from "./components/FilePicker";
 import { AppHost, activeAppId } from "./pages/AppView";
 import { Canvas } from "./canvas/Canvas";
 import { withParam } from "./lib/app-url";
-import { abandonOpenings, openWhenReady } from "./lib/opening";
+import { abandonOpenings, cancelPreload, openWhenReady, preload } from "./lib/opening";
 import { useLayoutMode } from "./canvas/layoutMode";
+import { isBuiltinId } from "./terminal/bridge";
 
 export function Layout() {
   const location = useLocation();
@@ -131,8 +132,10 @@ function AppTabs() {
   const reorder = useReorder<string>({
     items: tabs,
     getId: (id) => id,
-    onLift: () => {},
-    onDragStart: () => {},
+    onLift: (id) => cancelPreload(id),
+    onDragStart: () => {
+      for (const id of tabs) cancelPreload(id);
+    },
     onReorder: reorderTabs,
     axis: "x",
   });
@@ -153,6 +156,7 @@ function AppTabs() {
 
 function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder: Reorder }) {
   const info = useTabInfo(id);
+  const awake = useIsAwake(id);
   const navigate = useNavigate();
   const name = info?.name ?? "…";
   const ref = useRef<HTMLLIElement>(null);
@@ -178,7 +182,12 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
       aria-selected={active}
       data-id={id}
       data-tab-id={id}
-      onPointerDown={(e) => reorder.onPointerDown(id, e)}
+      data-hibernated={!active && !isBuiltinId(id) && !awake ? "" : undefined}
+      onPointerDown={(e) => {
+        if (e.button === 0 && !active) preload(id);
+        reorder.onPointerDown(id, e);
+      }}
+      onPointerCancel={() => cancelPreload(id)}
       onContextMenu={(e) => {
         // A touch hold lifts the tab for dragging; no native menu.
         if (reorder.touchActive()) e.preventDefault();
@@ -196,7 +205,15 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
         onDragStart={(e) => e.preventDefault()}
         onClick={(e) => {
           // The click that ends a drag doesn't select the tab.
-          if (reorder.consumeClick()) e.preventDefault();
+          if (reorder.consumeClick()) {
+            e.preventDefault();
+            return;
+          }
+          // Waking a sleeping tab paints its frame behind what shows first so switching never flashes a blank pane.
+          if (!active && !awake && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+            e.preventDefault();
+            openWhenReady(id, () => navigate(`/apps/${id}`));
+          }
         }}
         onAuxClick={(e) => e.button === 1 && close(e)}
       >

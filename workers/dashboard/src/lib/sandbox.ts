@@ -397,6 +397,8 @@ export interface LaunchOptions {
   pinchToCanvas?: boolean;
   /** The frame is a page another app shows (src/lib/embeds.ts): who, the selection there, and where its height goes. */
   embed?: EmbedOf;
+  /** Keeps the hosting tab awake while background work (AI stream, voice capture, prompts/pickers) runs. */
+  hold?: () => () => void;
 }
 
 /** Show the frame anyway if the app never reports back. */
@@ -405,6 +407,8 @@ const REVEAL_TIMEOUT_MS = 8000;
 const PAINT_WAIT_MS = 1500;
 /** After its page's load, how long holds the page took (appos.delayShow()) keep the frame from showing at most. */
 const HOLD_MAX_MS = 5000;
+/** Grace window after iframe removal so cross-process `pagehide` writes (`appos:backend`, `appos:live-file`) finish before ports close. */
+const PAGEHIDE_FLUSH_MS = 1500;
 
 let openStart: number | undefined;
 
@@ -425,7 +429,7 @@ function takeOpenStart() {
  * own with its grants, on the app's file the person opened last here (none: the page runs without one; never a new
  * one). A page that didn't show goes to `app`'s log.
  */
-function embedShell(app: InstalledApp): EmbedShell<InstalledApp> {
+function embedShell(app: InstalledApp, hold?: () => () => void): EmbedShell<InstalledApp> {
   return {
     async find(did) {
       const listed = (await listApps()).find((a) => a.bundleId === did);
@@ -439,7 +443,7 @@ function embedShell(app: InstalledApp): EmbedShell<InstalledApp> {
       // Without the clipboard: a shown page can't ask for it, and nothing restarts it.
       frame.allow = frameAllowFor(target.permissions, { ...grants, clipboard: undefined });
       box.append(frame);
-      return launch(frame, target, { onError: fail, onAppLoaded: () => loaded(true), onHide: () => loaded(false) }, { startPath: path, liveFile: files[0], embed });
+      return launch(frame, target, { onError: fail, onAppLoaded: () => loaded(true), onHide: () => loaded(false) }, { startPath: path, liveFile: files[0], embed, hold });
     },
     report: (text) => pushLog(app.id, { level: "error", text, time: Date.now() }),
   };
@@ -458,7 +462,7 @@ export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
   { onError, onAppLoaded, onHide, onLocation, onRestart, onIdentity, onAccess }: LaunchHandlers,
-  { startPath, persist = true, takeover = false, liveFile, pinchToCanvas = false, embed, early, paints = false }: LaunchOptions = {},
+  { startPath, persist = true, takeover = false, liveFile, pinchToCanvas = false, embed, early, paints = false, hold }: LaunchOptions = {},
 ): () => void {
   // Set once the app is placed (src/lib/origins.ts): an app opened for the first time since it got a salted origin
   // moves there, with its data, first. Until then no message is the app's.
@@ -484,9 +488,10 @@ export function launch(
     }
     return move;
   };
-  // Backend handle ports this frame opened, and the app record they use
-  // (re-read after an update replaces the bundle).
-  const backendPorts: (() => void)[] = [];
+  // Data ports (`appos:backend`, `appos:live-file`) drain briefly on unmount so cross-process `pagehide` flushes complete;
+  // capability ports (`appos:ai`, `appos:voice`) stop immediately.
+  const dataPorts: (() => void)[] = [];
+  const capPorts: (() => void)[] = [];
   // What the backend calls last found about the person's access (onAccess).
   let problem: AccessProblem | null = null;
   const found = (next: AccessProblem | null) => {
@@ -640,7 +645,7 @@ export function launch(
       trust = next;
       if (!revoked) return;
       frame.clear("about:blank");
-      for (const close of backendPorts.splice(0)) close();
+      for (const close of [...capPorts.splice(0), ...dataPorts.splice(0)]) close();
       boot(true);
     });
   };
@@ -755,7 +760,7 @@ export function launch(
         const port = event.ports[0];
         const id = (event.data as { id?: unknown }).id;
         if (!port || app.remote) break;
-        backendPorts.push(
+        dataPorts.push(
           serveBackend(
             port,
             async () => {
@@ -799,7 +804,7 @@ export function launch(
           reply({ error: "not-live", message: "This file is not a live file." });
           break;
         }
-        backendPorts.push(serveLiveFile(port, g.live));
+        dataPorts.push(serveLiveFile(port, g.live));
         reply({ url: liveFileUrl(location.origin, g.live.id, g.live.key) });
         break;
       }
@@ -810,14 +815,15 @@ export function launch(
         const port = event.ports[0];
         if (!port) break;
         const a = await currentApp();
-        backendPorts.push(
+        capPorts.push(
           data.type === "appos:ai"
             ? serveAi(port, a.bundleId, {
                 allowed: () => requestPermission(a, "ai"),
                 onNotConfigured: () => askToSetUpAi(a),
                 onOverLimit: () => askToRaiseLimit(a),
+                hold,
               })
-            : serveVoice(port, a.bundleId, () => requestPermission(a, "microphone")),
+            : serveVoice(port, a.bundleId, () => requestPermission(a, "microphone"), undefined, hold),
         );
         break;
       }
@@ -840,6 +846,7 @@ export function launch(
         const id = data.type === "appos:github" ? "github" : msg.connection;
         const provider = op === "fetch" && (id === "github" || id === "atproto") ? id : undefined;
         const words = provider && PROVIDER_WORDS[provider];
+        const releaseHold = hold?.();
         try {
           if (provider ? !declared?.[provider] : !declared) {
             throw new ConnectionError("not-declared", words ? words.undeclared : "This app doesn't declare appos.connections in its manifest, so appOS keeps no connections for it.");
@@ -894,6 +901,8 @@ export function launch(
           const err = e instanceof ConnectionError ? e : new ConnectionError("unavailable", e instanceof Error ? e.message : String(e));
           if (provider && (err.code === "not-connected" || err.code === "reconnect")) askToConnect(a, provider, (await loadAccount()).status !== "signed-in");
           reply({ error: err.code, message: err.message });
+        } finally {
+          releaseHold?.();
         }
         break;
       }
@@ -913,12 +922,17 @@ export function launch(
         const noClipboard = msg.cap === "clipboard" && (!a.permissions?.includes("clipboard-read") || !onRestart);
         // The local network only for an app whose manifest declares it, also asked about as it opens (AppView).
         const noNetwork = msg.cap === "local-network" && (!a.permissions?.includes("local-network") || !onRestart);
-        const state = noProvider || noClipboard || noNetwork
-          ? "denied"
-          : msg.request
-            ? (await requestPermission(a, msg.cap)) ? "granted" : "denied"
-            : ((await grantsOf(a.bundleId))[msg.cap] ?? "prompt");
-        reply({ state });
+        const releaseHold = msg.request ? hold?.() : undefined;
+        try {
+          const state = noProvider || noClipboard || noNetwork
+            ? "denied"
+            : msg.request
+              ? (await requestPermission(a, msg.cap)) ? "granted" : "denied"
+              : ((await grantsOf(a.bundleId))[msg.cap] ?? "prompt");
+          reply({ state });
+        } finally {
+          releaseHold?.();
+        }
         break;
       }
       case "appos:restart":
@@ -939,7 +953,7 @@ export function launch(
       case "appos:selection":
         // Another app's page shown in this one, and what is selected here (src/lib/embeds.ts). One level only.
         if (embed || app.remote) break;
-        (embeds ??= serveEmbeds(iframe, { did: app.bundleId, name: app.name }, post, embedShell(app))).handle(data as Record<string, unknown>);
+        (embeds ??= serveEmbeds(iframe, { did: app.bundleId, name: app.name }, post, embedShell(app, hold))).handle(data as Record<string, unknown>);
         break;
       case "appos:embed-size": {
         // A shown page's height (its body's), for the slot the app that shows it keeps.
@@ -1024,13 +1038,16 @@ export function launch(
         const msg = event.data as { type: string; id?: unknown } & Record<string, unknown>;
         const reply = (body: Record<string, unknown>) =>
           post({ type: `${msg.type}:reply`, id: typeof msg.id === "string" ? msg.id : "", ...body });
-        void cloudRequest(app, liveFile, msg, embed).then(reply, (e: unknown) =>
-          reply({
-            ...(e instanceof CloudError ? e.details : {}),
-            error: (e as { code?: string })?.code ?? "error",
-            message: e instanceof Error ? e.message : String(e),
-          }),
-        );
+        const releaseHold = hold?.();
+        void cloudRequest(app, liveFile, msg, embed)
+          .then(reply, (e: unknown) =>
+            reply({
+              ...(e instanceof CloudError ? e.details : {}),
+              error: (e as { code?: string })?.code ?? "error",
+              message: e instanceof Error ? e.message : String(e),
+            }),
+          )
+          .finally(() => releaseHold?.());
         break;
       }
     }
@@ -1116,9 +1133,15 @@ export function launch(
     offApps();
     offSelection?.();
     embeds?.dispose();
-    for (const close of backendPorts) close();
+    for (const close of capPorts.splice(0)) close();
     clearTimeout(timer);
     clearTimeout(wait);
     frame.dispose();
+    const flushing = dataPorts.splice(0);
+    if (flushing.length) {
+      setTimeout(() => {
+        for (const close of flushing) close();
+      }, PAGEHIDE_FLUSH_MS);
+    }
   };
 }
