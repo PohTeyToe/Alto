@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { shownName } from "../lib/shown-name";
 import { AppIcon } from "./AppIcon";
 import {
   CAPABILITIES,
@@ -21,8 +20,6 @@ import { gb } from "../../../cloud/blobs";
 import { DEFAULT_LIMIT, type SpendLimit } from "../lib/ai-spend";
 import { LimitNoticeBar, LimitPicker } from "./SpendLimit";
 
-// Names come shortened from their queues (src/lib/shown-name.ts); shown() again for any that didn't.
-const shown = shownName;
 
 /** How long a question's yes waits after it shows, so a click or key meant for the app can't answer it. */
 const YES_DELAY_MS = 600;
@@ -111,15 +108,15 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
       <div className="app-info-head">
         <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />
         <h2 id="connection-title">
-          Connect {shown(prompt.appName)} to {prompt.host}?
+          Connect {prompt.appName} to {prompt.host}?
         </h2>
       </div>
       <p className="notice">
-        appOS keeps the key or sign-in and sends it only to {prompt.host}. {shown(prompt.appName)} never sees it; it can send requests to {prompt.host} with it and read the answers.
+        appOS keeps the key or sign-in and sends it only to {prompt.host}. {prompt.appName} never sees it; it can send requests to {prompt.host} with it and read the answers.
       </p>
       {prompt.fileName && (
         <p className="notice">
-          It is for {prompt.fileName}: its owner and editors use this connection through {shown(prompt.appName)}.
+          It is for {prompt.fileName}: its owner and editors use this connection through {prompt.appName}.
         </p>
       )}
       <form
@@ -177,7 +174,7 @@ function SetupDialog({ notice }: { notice: SetupNotice }) {
       <div className="app-info-head">
         <AppIcon name={notice.appName} icon={notice.icon} appKey={notice.appKey} />
         <h2 id="ai-setup-title">
-          {shown(notice.appName)} wants to {provider ? provider.use : "use AI"}
+          {notice.appName} wants to {provider ? provider.use : "use AI"}
         </h2>
       </div>
       <p className="notice">
@@ -227,7 +224,7 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
       <div className="app-info-head">
         <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />
         <h2 id="permission-title">
-          {shown(prompt.appName)} {cap.ask}
+          {prompt.appName} {cap.ask}
         </h2>
       </div>
       <p className="notice">
@@ -278,19 +275,19 @@ function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
       <div className="app-info-head">
         <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />
         <h2 id="owner-prompt-title">
-          {room ? `Let ${shown(prompt.appName)} keep up to ${gb(room.bytes)} of files in ${prompt.fileName}?` : `Allow connections from the open web to ${prompt.fileName}?`}
+          {room ? `Let ${prompt.appName} keep up to ${gb(room.bytes)} of files in ${prompt.fileName}?` : `Allow connections from the open web to ${prompt.fileName}?`}
         </h2>
       </div>
       {room ? (
         <>
           <p className="notice">It has room for {gb(room.has)} now.</p>
-          <p className="notice">You can take it back in App info. Nothing is deleted then: {shown(prompt.appName)} can't add more until it is back under the limit.</p>
+          <p className="notice">You can take it back in App info. Nothing is deleted then: {prompt.appName} can't add more until it is back under the limit.</p>
         </>
       ) : (
         <>
           <p className="notice">
-            Anyone on the internet can then send requests to this file, at its address or at links {shown(prompt.appName)} makes for it.{" "}
-            {shown(prompt.appName)} decides who gets in, for example with access tokens it gives out. appOS doesn't check them.
+            Anyone on the internet can then send requests to this file, at its address or at links {prompt.appName} makes for it.{" "}
+            {prompt.appName} decides who gets in, for example with access tokens it gives out. appOS doesn't check them.
           </p>
           <p className="notice">You can close it again in App info or Files.</p>
         </>
@@ -334,22 +331,22 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
           {installed?.kind === "current"
             ? `${installed.name} is already on ${installed.to} or newer`
             : installed?.kind === "open"
-              ? `Open ${installed.name} from ${shown(prompt.appName)}?`
+              ? `Open ${installed.name} from ${prompt.appName}?`
               : installed
-                ? `Update ${installed.name} to ${installed.to}, from ${shown(prompt.appName)}?`
-                : `Install ${prompt.name} from ${shown(prompt.appName)}?`}
+                ? `Update ${installed.name} to ${installed.to}, from ${prompt.appName}?`
+                : `Install ${prompt.name} from ${prompt.appName}?`}
         </h2>
       </div>
       <p className="notice">
         {installed?.kind === "current" ? (
-          `${shown(prompt.appName)} offered ${installed.name} ${installed.to}; ${installed.from} is installed, so nothing changes.`
+          `${prompt.appName} offered ${installed.name} ${installed.to}; ${installed.from} is installed, so nothing changes.`
         ) : installed?.kind === "open" ? (
           `${installed.name} ${installed.from} is installed already, from this same bundle; nothing changes.`
         ) : (
           <>
             {installed
-              ? `${shown(prompt.appName)} holds this build, signed by ${installed.name}'s publisher; appOS hasn't checked what it does. It replaces ${installed.from}, keeping ${installed.name}'s data`
-              : `${shown(prompt.appName)} made or holds this app; appOS hasn't checked what it does. It runs in its own sandbox, apart from your other apps and their data`}
+              ? `${prompt.appName} holds this build, signed by ${installed.name}'s publisher; appOS hasn't checked what it does. It replaces ${installed.from}, keeping ${installed.name}'s data`
+              : `${prompt.appName} made or holds this app; appOS hasn't checked what it does. It runs in its own sandbox, apart from your other apps and their data`}
             {prompt.network === "none" ? ", and it can't reach the network." : ". It can reach the network."}
           </>
         )}
