@@ -8,14 +8,11 @@
 // copy on the keep origin (KEEP_LABEL), so an appOS that loses its own storage but not its apps' finds its apps' data
 // again. Salt secrecy is privacy only: what keeps an app from another's data is the boot page's parent check.
 //
-// An app installed before moves on its first open: its data is copied from its own origin to its salted one by the
-// sandbox (sandbox/src/move.ts), both sides digest what they hold, and the app moves only when the digests match. The
-// old origin keeps its data. An app whose data can't be copied stays on its own origin, with the reason recorded
-// (InstalledApp.originMove), and is tried again on a later open, at most MAX_TRIES times.
+// An app installed before that and not moved since stays on its own origin until the cut (AUI-856): nothing moves.
 //
 // Not salted, for now: apps from a URL (the sandbox's server checks their origin is their URL's hash), dev previews,
 // and every embed in a site (@assistant-ui/appos-host): a site's copy of an app is its own already.
-import { getApp, setOriginMove, type InstalledApp } from "./apps";
+import { type InstalledApp } from "./apps";
 import { db, META, req } from "./db";
 import { SALT_RE, toBase64url, writeFragment } from "./fragment";
 import { labelSalted } from "./swbn/identity";
@@ -26,15 +23,7 @@ const SALT_KEY = "origin-salt";
 const KEPT_KEY = "origin-salt-kept";
 /** The sandbox origin that keeps a copy of the salt (sandbox/src/config.ts). */
 export const KEEP_LABEL = "appos-keep";
-/** How often an app whose data couldn't be copied is tried again, one try per open. */
-export const MAX_TRIES = 3;
 const FRAME_TIMEOUT_MS = 15_000;
-/** A copy may take a while: big databases, many files. */
-/**
- * How long an open waits for its app's move. Past it the copy stops, and the app opens where it was, with its data, and
- * moves on a later open: an app is never kept waiting on a copy that hangs.
- */
-const COPY_TIMEOUT_MS = 20_000;
 
 /** What became of an app's move to its salted origin. */
 export type OriginMove =
@@ -134,6 +123,7 @@ export function bootFrame(
   const origin = sandboxOrigin(label);
   return new Promise<Record<string, unknown>>((resolve, reject) => {
     const iframe = document.createElement("iframe");
+    iframe.referrerPolicy = "no-referrer";
     iframe.setAttribute("sandbox", SANDBOX_FLAGS);
     iframe.setAttribute("aria-hidden", "true");
     iframe.tabIndex = -1;
@@ -159,81 +149,8 @@ export function bootFrame(
   });
 }
 
-// --- Moving an app
-
-type Summary = { digest: string; items: number; uncopyable: string[] };
-
-/** Copies `from`'s app data to `to`, both on this device; resolves once both sides hold the same. */
-export async function copyOrigin(from: string, to: string, replace: boolean): Promise<Summary> {
-  const channel = new MessageChannel();
-  // The new origin's boot page needs no salt to take data: it runs no app.
-  const exporting = bootFrame(from, undefined, (post) => post({ type: "appos:export-data" }, [channel.port1]), ["appos:exported"], COPY_TIMEOUT_MS);
-  const importing = bootFrame(to, undefined, (post) => post({ type: "appos:import-data", replace }, [channel.port2]), ["appos:imported"], COPY_TIMEOUT_MS);
-  const [out, into] = await Promise.all([exporting, importing]);
-  const sent = out as unknown as Summary;
-  const held = into as unknown as Summary;
-  if (sent.uncopyable?.length) throw new Error(`Some of its data can't be copied: ${sent.uncopyable.slice(0, 3).join("; ")}.`);
-  if (typeof sent.digest !== "string" || sent.digest !== held.digest || sent.items !== held.items) {
-    throw new Error("The copy doesn't match what the old origin holds.");
-  }
-  return sent;
-}
-
-const moving = new Map<string, Promise<InstalledApp>>();
-
-/**
- * `app`, placed: on its salted origin, moved there with its data first if it isn't yet. An app that can't move stays
- * where it is (its record says why). Several opens of one app wait for one move; so do other tabs (Web Locks).
- */
-export function placeApp(app: InstalledApp): Promise<InstalledApp> {
-  if (app.runsOn || !salts(app)) return Promise.resolve(app);
-  if (app.originMove?.state === "failed" && app.originMove.tries >= MAX_TRIES) return Promise.resolve(app);
-  let p = moving.get(app.id);
-  if (!p) {
-    const run = () => moveApp(app.id);
-    p = (navigator.locks ? navigator.locks.request(`appos:move:${app.id}`, run) : run()).finally(() => moving.delete(app.id));
-    moving.set(app.id, p);
-  }
-  return p;
-}
-
-async function moveApp(id: string): Promise<InstalledApp> {
-  // Read again under the lock: another tab may have moved it.
-  const app = await getApp(id);
-  if (!app) throw new Error("This app isn't installed.");
-  if (app.runsOn || !salts(app)) return app;
-  const salt = await getSalt();
-  const to = await labelSalted(app.bundleId, salt);
-  const previous = app.originMove;
-  const tries = (previous?.state === "copying" || previous?.state === "failed" ? previous.tries : 0) + 1;
-  // A copy here that started and didn't finish is done again from the start; data the salted origin holds otherwise
-  // is the app's own from before (the salt came back from the keep origin), and stays.
-  const replace = (previous?.state === "copying" || previous?.state === "failed") && previous.to === to;
-  if (sandboxOrigin(to) === sandboxOrigin(app.key)) {
-    // A sandbox with one origin for every app (a dev port without per-app hosts): nothing to move.
-    await setOriginMove(id, { to, state: "moved", from: app.key, at: Date.now(), items: 0 }, to);
-    return (await getApp(id)) ?? app;
-  }
-  await setOriginMove(id, { to, state: "copying", at: Date.now(), tries });
-  try {
-    const summary = await copyOrigin(app.key, to, replace);
-    await setOriginMove(id, { to, state: "moved", from: app.key, at: Date.now(), items: summary.items }, to);
-    console.info(`[appos] ${app.name} moved to its own origin for this appOS (${summary.items} items copied).`);
-  } catch (error) {
-    if ((error as { code?: string }).code === "not-empty") {
-      await setOriginMove(id, { to, state: "moved", from: app.key, at: Date.now(), items: 0 }, to);
-      console.info(`[appos] ${app.name} runs on its own origin for this appOS, which holds its data already.`);
-    } else {
-      const reason = error instanceof Error ? error.message : String(error);
-      await setOriginMove(id, { to, state: "failed", reason, at: Date.now(), tries });
-      console.warn(`[appos] ${app.name} stays where it was: ${reason}`);
-    }
-  }
-  return (await getApp(id)) ?? app;
-}
-
 /** The boot page's address for `app` (placed): with the salt in its fragment when the app runs on its salted origin. */
-export async function bootUrl(app: InstalledApp): Promise<string> {
+export async function bootUrl(app: Pick<InstalledApp, "key" | "runsOn">): Promise<string> {
   const base = `${sandboxOrigin(runsOn(app))}/__appos/boot.html`;
   return app.runsOn ? base + writeFragment({ s: await getSalt() }) : base;
 }

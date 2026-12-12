@@ -38,7 +38,7 @@ import { watchColorScheme } from "./color-scheme";
 import { forwardFramePinch } from "./frame-pinch";
 import { openExternal } from "./external-link";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
-import { bootUrl, KEEP_LABEL, placeApp, runsOn, salts } from "./origins";
+import { bootUrl, KEEP_LABEL, runsOn } from "./origins";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
 
 /**
@@ -322,25 +322,12 @@ function addOriginHint(origin: string, rel: "preconnect" | "dns-prefetch") {
 }
 
 /**
- * Warms one shared TLS/H2 connection to the sandbox's wildcard domain (so new app subdomains coalesce onto it with
- * zero TCP/TLS handshake) and prefetches DNS for installed apps' origins.
+ * Warms one shared TLS/H2 connection to the sandbox's wildcard domain, so new app subdomains coalesce onto it with no
+ * TCP/TLS handshake. Only the keep origin, which names no app: installed apps' origins aren't looked up ahead of an open,
+ * since each lookup would tell the sandbox zone's DNS a salted label the person isn't loading (AUI-856).
  */
 export function warmSandboxOrigins(): void {
   addOriginHint(sandboxOrigin(KEEP_LABEL), "preconnect");
-  const prefetchInstalled = () => {
-    void listApps()
-      .then((apps) => {
-        const recent = [...apps].sort((a, b) => (b.lastOpenedAt ?? b.addedAt) - (a.lastOpenedAt ?? a.addedAt)).slice(0, 64);
-        for (const app of recent) {
-          const label = runsOn(app);
-          const origin = sandboxOrigin(label);
-          if (isPrivateOrigin(origin, label)) addOriginHint(origin, "dns-prefetch");
-        }
-      })
-      .catch(() => {});
-  };
-  prefetchInstalled();
-  onAppsChanged(prefetchInstalled);
 }
 
 /**
@@ -348,11 +335,14 @@ export function warmSandboxOrigins(): void {
  * of the bundle), in a hidden boot page. For deleting an app's last local
  * live file. Resolves once the sandbox says it is done.
  */
-export function eraseOrigin(app: Pick<InstalledApp, "key" | "runsOn" | "sandbox">): Promise<void> {
-  // The origin the app runs on now. Its id's own origin, which it ran on before it moved, keeps what it held then.
+export async function eraseOrigin(app: Pick<InstalledApp, "key" | "runsOn" | "sandbox" | "bundleId">): Promise<void> {
+  // The origin the app runs on now, with the salt it was opened with: the sandbox erases only this appOS's copy of the
+  // app it names (sandbox/src/boot.ts).
   const origin = sandboxOrigin(runsOn(app));
+  const url = await bootUrl(app);
   return new Promise((resolve, reject) => {
     const iframe = document.createElement("iframe");
+    iframe.referrerPolicy = "no-referrer";
     iframe.setAttribute("sandbox", SANDBOX_FLAGS);
     iframe.setAttribute("aria-hidden", "true");
     iframe.tabIndex = -1;
@@ -368,18 +358,18 @@ export function eraseOrigin(app: Pick<InstalledApp, "key" | "runsOn" | "sandbox"
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== origin || event.source !== iframe.contentWindow) return;
       const type = (event.data as { type?: string } | null)?.type;
-      if (type === "appos:ready") iframe.contentWindow?.postMessage({ type: "appos:erase" }, origin);
+      if (type === "appos:ready") iframe.contentWindow?.postMessage({ type: "appos:erase", id: app.bundleId }, origin);
       else if (type === "appos:erased") finish();
       else if (type === "appos:error") finish(new Error((event.data as { message?: string }).message ?? "erase failed"));
     };
     window.addEventListener("message", onMessage);
-    iframe.src = `${origin}/__appos/boot.html`;
+    iframe.src = url;
     document.body.append(iframe);
   });
 }
 
 /** Erases an app origin's data, and forgets what the sandbox held and what the shell kept for it, for live-files.ts. */
-export async function eraseAppData(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "sandbox">): Promise<void> {
+export async function eraseAppData(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "sandbox" | "bundleId">): Promise<void> {
   await eraseOrigin(app);
   await forgetKept(app.id);
   await updateApp(app.id, { sandbox: undefined });
@@ -471,6 +461,7 @@ function embedShell(app: InstalledApp): EmbedShell<InstalledApp> {
     async mount(box, target, path, embed, { loaded, fail }) {
       const [grants, files] = await Promise.all([grantsOf(target.bundleId), liveFilesOf(target.id)]);
       const frame = document.createElement("iframe");
+      frame.referrerPolicy = "no-referrer";
       frame.title = target.name;
       // Without the clipboard: a shown page can't ask for it, and nothing restarts it.
       frame.allow = frameAllowFor(target.permissions, { ...grants, clipboard: undefined });
@@ -1042,15 +1033,8 @@ export function launch(
       boot();
     }
   };
-  // An app opened before placing (AppView places first, and tries again on each open): only one never tried here.
-  if (app.runsOn || !salts(app) || app.originMove) open(app);
-  else
-    void placeApp(app).then(open, (error: unknown) => {
-      if (disposed) return;
-      // Nothing moved: it opens where it was.
-      console.warn("[appos] could not place the app", error);
-      open(app);
-    });
+  // Nothing moves between origins (AUI-856): an app opens where it runs.
+  open(app);
 
   const unmark = markRunning(app.id);
   return () => {

@@ -398,6 +398,8 @@ function DevPreview({ app }: { app: DevApp }) {
         )}
         <iframe
           ref={frame}
+          // The app's page never learns this page's address from its referrer (AUI-856).
+          referrerPolicy="no-referrer"
           className={`app-frame${loaded && !problem ? " loaded" : ""}`}
           title={`${app.name} preview`}
         />

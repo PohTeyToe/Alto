@@ -256,6 +256,7 @@ async function stage(app: InstalledApp, bundle: ArrayBuffer, apply: boolean): Pr
   const url = await bootUrl(app);
   return new Promise((resolve, reject) => {
     const iframe = document.createElement("iframe");
+    iframe.referrerPolicy = "no-referrer";
     iframe.setAttribute("sandbox", SANDBOX_FLAGS);
     iframe.setAttribute("aria-hidden", "true");
     iframe.tabIndex = -1;
