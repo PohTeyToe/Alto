@@ -45,8 +45,6 @@ export { pathOfUrl, type WbnResponse } from "./wbn.ts";
 export const FILES_ATTRIBUTE = "apposFiles";
 /** The first read of a bundle: enough for the integrity block of most apps. */
 export const HEAD_READ = 64 * 1024;
-/** The first read when cold (nothing stored yet): brings the head and small apps in one round trip. */
-export const COLD_HEAD_READ = 1024 * 1024;
 /** The biggest integrity block accepted. */
 export const MAX_HEAD = 16 * 1024 * 1024;
 const MAX_FILES = 100_000;
@@ -291,15 +289,51 @@ export class KeptSource implements RangeSource {
   }
 }
 
-/**
- * A bundle at a URL, read with Range requests. A host that answers 200 (no
- * Range support) is read whole once, and every later read is a slice of
- * that. No cookies, no referrer.
- */
+/** The start of an ordinary GET. Offsets count bytes after the browser's HTTP decompression. */
+class Download {
+  readonly reader: ReadableStreamDefaultReader<Uint8Array>;
+  #left: Uint8Array = new Uint8Array();
+  #pending = Promise.resolve<Uint8Array>(this.#left);
+  #next = 0;
+
+  constructor(body: ReadableStream<Uint8Array>) {
+    this.reader = body.getReader();
+  }
+
+  /** Reserve consecutive reads in order. A gap means the next file is cheaper to seek to. */
+  read(start: number, end: number): Promise<Uint8Array> | undefined {
+    if (start !== this.#next || end - start > MAX_HEAD) return;
+    this.#next = end;
+    return (this.#pending = this.#pending.then(() => this.#take(end - start)));
+  }
+
+  async #take(length: number): Promise<Uint8Array> {
+    const bytes = new Uint8Array(length);
+    let at = 0;
+    while (at < length) {
+      if (!this.#left.length) {
+        const { done, value } = await this.reader.read();
+        if (done) return bytes.slice(0, at);
+        this.#left = value;
+      }
+      const take = Math.min(this.#left.length, length - at);
+      bytes.set(this.#left.subarray(0, take), at);
+      this.#left = this.#left.subarray(take);
+      at += take;
+    }
+    return bytes;
+  }
+
+  /** A parallel seek must leave the first span's in-flight read intact. */
+  stop() {
+    void this.#pending.then(() => this.reader.cancel()).catch(() => {});
+  }
+}
+
+/** Cold opens stream the start of a bundle. Head checks and seeks use Range. No cookies, no referrer. */
 export class HttpRangeSource implements RangeSource {
+  #download?: Download;
   #whole?: Promise<Uint8Array>;
-  /** False once the host answered a Range request with the whole file (200): it has no Range support. */
-  ranged = true;
 
   readonly url: string;
   private readonly fetcher: typeof fetch;
@@ -309,30 +343,50 @@ export class HttpRangeSource implements RangeSource {
     this.fetcher = fetcher;
   }
 
+  async #get(range?: string): Promise<Response> {
+    const res = await this.fetcher(this.url, {
+      headers: range ? { range } : undefined,
+      credentials: "omit",
+      // A cached encoded GET can give a later Range the wrong bytes. Cache only verified files and chunks (ByteCache).
+      cache: "no-store",
+      referrerPolicy: "no-referrer",
+    });
+    if (res.status === 200 || (range && (res.status === 206 || res.status === 416))) return res;
+    void res.body?.cancel().catch(() => {});
+    // "gone": the host no longer keeps this build (feeds prune old ones). The shell moves the app to its feed's newest.
+    throw new BundleRangeError(`${this.url} answered ${res.status}.`, res.status === 404 || res.status === 410 ? "gone" : "fetch");
+  }
+
+  /** Start a plain GET when the head and the files after it are both wanted. */
+  async start() {
+    const res = await this.#get();
+    if (!res.body) throw new BundleRangeError(`${this.url} answered with no body.`, "fetch");
+    this.#download = new Download(res.body);
+  }
+
+  stop() {
+    this.#download?.stop();
+    this.#download = undefined;
+  }
+
   async read(start: number, end: number): Promise<Uint8Array> {
     if (end <= start) return new Uint8Array(0);
     if (this.#whole) return (await this.#whole).slice(start, end);
-    const res = await this.fetcher(this.url, {
-      headers: { range: `bytes=${start}-${end - 1}` },
-      credentials: "omit",
-      // Revalidate: a new version may have replaced the file. Checked bytes are cached apart (ByteCache).
-      cache: "no-cache",
-      referrerPolicy: "no-referrer",
-    });
+    if (this.#download) {
+      const part = this.#download.read(start, end);
+      if (part) return part;
+      this.stop();
+    }
+    const res = await this.#get(`bytes=${start}-${end - 1}`);
     if (res.status === 206) {
       const bytes = new Uint8Array(await res.arrayBuffer());
       if (bytes.length > end - start) throw new BundleRangeError(`${this.url} answered more bytes than asked for.`);
       return bytes;
     }
-    if (res.status === 200) {
-      // No Range support: this one answer is the whole file.
-      this.ranged = false;
-      this.#whole ??= res.arrayBuffer().then((b) => new Uint8Array(b));
-      return (await this.#whole).slice(start, end);
-    }
     if (res.status === 416) return new Uint8Array(0);
-    // "gone": the host no longer keeps this build (feeds prune old ones). The shell moves the app to its feed's newest.
-    throw new BundleRangeError(`${this.url} answered ${res.status}.`, res.status === 404 || res.status === 410 ? "gone" : "fetch");
+    // No Range support: this one answer is the whole file.
+    this.#whole ??= res.arrayBuffer().then((b) => new Uint8Array(b));
+    return (await this.#whole).slice(start, end);
   }
 }
 

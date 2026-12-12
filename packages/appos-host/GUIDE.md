@@ -51,22 +51,21 @@ export async function POST(request: Request) {
 
 ### Serving a signed bundle: Range and CORS
 
-A signed `.swbn` at an https URL is never downloaded or stored whole. Your
-page reads its head (the signatures and the signed list of its files) and
-its small files by HTTP Range requests, and the app's sandbox reads the
-rest from the same URL, file by file, as the app asks for it, checking
-each read against the signed list. appOS opens the apps their host serves
-the same way. A 100 MB app starts after a few hundred KB, and a file the
-app never opens is never read. Checked files are cached on the app's
-origin, so a second visit reads only the head (64 KB), and an unchanged
-build opens with no read at all.
+A cold open starts one ordinary GET of the signed `.swbn` at its HTTPS URL.
+Your page reads the signatures and signed file list as the bytes arrive,
+then continues on the same stream for the files that follow. Small apps
+usually fit in that response. For a gap, the reader stops the stream and
+uses HTTP Range to skip ahead. The sandbox checks the bytes against the
+signed list and reads any missing files from the same URL as needed.
 
-What the bundle's host must answer:
+The sandbox caches verified files on the app's origin. A version check
+usually reads just the first 64 KiB by Range. A pinned, cached build can
+open without a network request.
 
-- **Range:** `206 Partial Content` to `Range: bytes=start-end`. Static
-  hosts, CDNs, R2 and S3 do. A host that ignores Range (answers `200` with
-  the whole file) still works, slowly: each reader gets the whole file,
-  and still nothing is stored whole.
+- **HTTP** — A full GET may use ordinary HTTP compression, including
+  Brotli. Serve `Range: bytes=start-end` with `206 Partial Content` and
+  the requested bytes of the original bundle. If your host returns the
+  whole file instead, each reader may have to download the whole bundle.
 - **CORS:** `Access-Control-Allow-Origin: *`. Two origins read the file:
   your page and the app's sandbox origin
   (`{key}.apps.auiusercontent.com`), so allowing only your own site isn't

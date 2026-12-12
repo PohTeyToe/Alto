@@ -1,5 +1,5 @@
-// What a shell reads of a signed bundle at a URL before it runs it (AUI-745): its head, manifest, name and icon, by
-// range requests, each checked against the bundle's signed file list, and the small files its sandbox reads first. The
+// What a shell reads of a signed bundle at a URL before it runs it (AUI-745): its head, manifest, name and icon,
+// each checked against the bundle's signed file list, and the small files its sandbox reads first. The
 // appOS shell (src/lib/hosted.ts) and @assistant-ui/appos-host's embeds read a bundle this one way, then hand what they
 // read to the app's sandbox (appos:load-range `seed`), which checks it all again and reads the rest itself.
 //
@@ -7,7 +7,7 @@
 import { readBundleMetaFrom, type BundleMetaEntry } from "./bundle-meta";
 import { isSigned } from "./swbn/integrity";
 import { manifestPaths, readManifestFrom, type ManifestInfo } from "./swbn/manifest";
-import { BundleRangeError, COLD_HEAD_READ, HEAD_READ, hex, HttpRangeSource, KeptSource, primaryHtml, RangeBundle, readHead, type KeptPart, type RangeHead } from "./swbn/range";
+import { BundleRangeError, hex, HttpRangeSource, KeptSource, primaryHtml, RangeBundle, readHead, type KeptPart, type RangeHead } from "./swbn/range";
 
 /** Icons bigger than this aren't read (bundle-meta.ts skips them too). */
 const MAX_ICON_BYTES = 256 * 1024;
@@ -35,13 +35,18 @@ export interface CachedBundleMeta {
 }
 
 /**
- * Reads the signed bundle at `url` without downloading it. Throws a BundleRangeError with code "unsigned" for a
+ * Streams the start of the signed bundle at `url`. Throws a BundleRangeError with code "unsigned" for a
  * bundle that isn't signed, and "no-list" for one signed without the file list (both can only be read whole).
  * When `cached` matches the signed head's DID and build hash, skips prefetching small files (the sandbox already holds them).
  */
-export async function readBundleAt(url: string, options?: { fetcher?: typeof fetch; cached?: CachedBundleMeta }): Promise<BundleAt> {
-  const source = new KeptSource(new HttpRangeSource(url, options?.fetcher));
-  const head = await readHead(source, options?.cached ? HEAD_READ : COLD_HEAD_READ).catch(async (e: Error) => {
+export async function readBundleAt(url: string, { fetcher, cached, onHead }: { fetcher?: typeof fetch; cached?: CachedBundleMeta; onHead?: (head: RangeHead) => void } = {}): Promise<BundleAt> {
+  const http = new HttpRangeSource(url, fetcher);
+  if (!cached) await http.start();
+  return readFrom(url, new KeptSource(http), cached, onHead).finally(() => http.stop());
+}
+
+async function readFrom(url: string, source: KeptSource, cached?: CachedBundleMeta, onHead?: (head: RangeHead) => void): Promise<BundleAt> {
+  const head = await readHead(source).catch(async (e: Error) => {
     if (e instanceof BundleRangeError && e.code === "no-list") throw e;
     // The first read is kept, so this costs nothing.
     const first = await source.read(0, 16).catch(() => undefined);
@@ -50,9 +55,10 @@ export async function readBundleAt(url: string, options?: { fetcher?: typeof fet
   });
   const did = head.signed.webBundleId;
   const hash = hex(head.list.wbn);
-  if (options?.cached && options.cached.did === did && options.cached.hash === hash) {
-    return { url, head, did, hash, manifest: options.cached.manifest, name: options.cached.name, icon: options.cached.icon, parts: [] };
+  if (cached && cached.did === did && cached.hash === hash) {
+    return { url, head, did, hash, manifest: cached.manifest, name: cached.name, icon: cached.icon, parts: [] };
   }
+  onHead?.(head);
   const bundle = new RangeBundle(source, head);
   // Start the sandbox's wider reads first. KeptSource shares in-flight ranges, so a manifest near the end of
   // one can use that request. Reading the manifest first would split the range into two requests.

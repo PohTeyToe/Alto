@@ -9,9 +9,9 @@
 //
 // A signed bundle at an https URL loads as appOS loads the apps their host
 // serves (workers/dashboard/src/lib/read-hosted.ts): this page reads its head and small files
-// by range requests, and the sandbox reads the rest from the bundle's URL,
-// file by file, each checked against its signed file list. Nothing is
-// downloaded or stored whole. A bundle given as bytes, an unsigned one, one
+// from one stream, seeking by Range when needed. The sandbox reads the rest
+// from the same URL, file by file, each checked against its signed file list.
+// A bundle given as bytes, an unsigned one, one
 // signed before file lists, or one whose host doesn't let the sandbox read
 // it (CORS) goes whole, as before. A host without Range answers the whole
 // file to each read: it works, slowly, and nothing is stored whole.
@@ -43,7 +43,7 @@ import { asTrust, bundleUrlId, labelForId, labelForUrl, parseDid, type Trust } f
 import { normalizeAppUrl } from "../../../workers/dashboard/src/lib/remote.ts";
 import { browserTrustStore, checkSalt, copyOf, eraseCopy, keepTrust, readTrust, stageBundle, EmbedError, type StageOptions, type TrustStore } from "./copies.ts";
 import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
-import { HEAD_READ, parseHead, verifyHead, type KeptPart } from "../../../workers/dashboard/src/lib/swbn/range.ts";
+import { verifyHead, type KeptPart } from "../../../workers/dashboard/src/lib/swbn/range.ts";
 import { checkUpdateUrl } from "../../../workers/dashboard/src/lib/swbn/updates.ts";
 import { readBundleAt, type BundleAt, type CachedBundleMeta } from "../../../workers/dashboard/src/lib/read-hosted.ts";
 import { readBundleMeta } from "../../../workers/dashboard/src/lib/bundle-meta.ts";
@@ -291,30 +291,6 @@ interface RangedBundle extends Omit<LoadedBundle, "bytes" | "hash"> {
   seed: KeptPart[];
 }
 
-/**
- * A cold embed can start its boot page while the first range is still arriving. Peek at up to 64 KiB of that
- * response without another request. A larger head or a failed check leaves everything to the normal read below.
- */
-async function earlyDid(response: Response): Promise<string> {
-  const reader = response.clone().body!.getReader();
-  const prefix = new Uint8Array(HEAD_READ);
-  let size = 0;
-  try {
-    while (size < prefix.length) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const bytes = value.subarray(0, prefix.length - size);
-      prefix.set(bytes, size);
-      size += bytes.length;
-    }
-  } finally {
-    void reader.cancel().catch(() => {});
-  }
-  const head = parseHead(prefix.subarray(0, size));
-  await verifyHead(head);
-  return head.signed.webBundleId;
-}
-
 const EMBED_CACHE_PREFIX = "appos:embed:v1:";
 
 interface EmbedCacheEntry extends CachedBundleMeta {
@@ -402,15 +378,14 @@ async function openBundle(
     // The sandbox reads only https URLs on public hosts (workers/sandbox/src/range.ts): others go whole.
     const url = checkUpdateUrl(new URL(src, location.href).href);
     if (typeof url !== "string") {
-      let first = true;
-      const fetcher: typeof fetch = async (input, init) => {
-        const peek = first && !cached && onHead;
-        first = false;
-        const res = await fetch(input, { ...init, signal });
-        if (peek && res.status === 206 && res.body) void earlyDid(res).then(peek).catch(() => {});
-        return res;
-      };
-      const read = await readBundleAt(url.href, { fetcher, cached }).catch(() => undefined);
+      // Warm the frame once the head checks out, while the same GET is still streaming the files.
+      const read = await readBundleAt(url.href, {
+        fetcher: (input, init) => fetch(input, { ...init, signal }),
+        cached,
+        onHead(head) {
+          if (!cached && onHead) void verifyHead(head).then(() => onHead(head.signed.webBundleId)).catch(() => {});
+        },
+      }).catch(() => undefined);
       if (read) {
         const bundle = await ranged(read);
         writeEmbedCache(url.href, read, cached?.did === read.did && cached.hash === read.hash ? cached.primaryPath : undefined);

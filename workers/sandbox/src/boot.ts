@@ -31,7 +31,7 @@ import {
 } from "./store";
 import { asRelease, maxRelease, releaseLabel, releaseLess, type Release } from "../../dashboard/src/lib/swbn/release";
 import { identitySummary, verifyRangeHead, verifyStoredHead, VerifyError } from "../../dashboard/src/lib/swbn/verify";
-import { bundleKey, COLD_HEAD_READ, FILES_ATTRIBUTE, HEAD_READ, hex, HttpRangeSource, KeptSource, RangeBundle, rangeManifest, readHead, sha256, wholeHead, BundleRangeError, type KeptPart, type RangeHead } from "../../dashboard/src/lib/swbn/range";
+import { bundleKey, FILES_ATTRIBUTE, hex, HttpRangeSource, KeptSource, RangeBundle, rangeManifest, readHead, sha256, wholeHead, BundleRangeError, type KeptPart, type RangeHead } from "../../dashboard/src/lib/swbn/range";
 import { bootManifestInfo } from "../../dashboard/src/lib/swbn/boot-manifest";
 import { bundleUrl, cacheStorageBytes } from "./range";
 
@@ -402,7 +402,8 @@ async function loadRange(
   workerReady().catch(() => {});
   // Bytes the shell read already, when it just added the app: checked like any read, never trusted for being handed over.
   const seeded = seedParts(seed);
-  const source = new KeptSource(new HttpRangeSource(url), seeded);
+  const http = new HttpRangeSource(url);
+  const source = new KeptSource(http, seeded);
   let db = await openStore();
   try {
     const [stored, savedParent, savedBound] = await Promise.all([readRange(db), readParent(db), readBound(db)]);
@@ -427,14 +428,15 @@ async function loadRange(
       if (done) return done;
     }
     say("Checking signature…");
-    // When cold (or switching to a new pinned build) with no seed, read 1 MiB up front so small apps arrive in one RTT,
-    // and start fetching the publisher's DID document from the parent's hint in parallel (verified against the signed head).
+    // Stream the bundle on a cold open without a seed. Otherwise we likely only need the head.
+    // Fetch the publisher's DID document from the parent's hint in parallel (verified against the signed head).
     const cold = !kept || (pin !== undefined && kept.bundleHash !== pin);
     const hint = cold ? didHint : undefined;
     const hinted = prefetchDid(hint);
     let head;
     try {
-      head = await readHead(source, cold && seeded.length === 0 ? COLD_HEAD_READ : HEAD_READ);
+      if (cold && seeded.length === 0) await http.start();
+      head = await readHead(source);
     } catch (error) {
       // Offline, or the host is down: the copy this origin checked last still opens. A bad bundle doesn't.
       if (error instanceof VerifyError || error instanceof BundleRangeError) throw error;
@@ -453,6 +455,7 @@ async function loadRange(
     // The app's small files in one go, checked and cached: the page then loads them from the cache, as from an install.
     await bundle.prefetch();
     const manifest = bootManifestInfo(await rangeManifest(bundle));
+    http.stop();
     const options = { previous, highest, fetcher };
     let verified;
     try {
@@ -485,6 +488,7 @@ async function loadRange(
     const loaded = { hash, primaryPath, cached: false, identity: identitySummary(verified.identity), ...release, bundleHash: verified.bundleHash };
     return { loaded: { ...loaded, ...(trust ? { trust: { identity: verified.identity, highest: verified.highest } } : {}) }, known };
   } finally {
+    http.stop();
     db.close();
   }
 }
