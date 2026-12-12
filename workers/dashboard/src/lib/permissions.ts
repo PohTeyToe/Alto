@@ -99,6 +99,8 @@ export async function setGrant(did: string, cap: Capability, grant: Grant | unde
   if (Object.keys(mine).length) all[did] = mine;
   else delete all[did];
   await req(s.put(all, KEY));
+  // A decision, or "Ask next time": the open-time prompt (askOnOpen) may ask again.
+  dismissedOnOpen.delete(`${did} ${cap}`);
   for (const fn of listeners) fn(did, cap);
 }
 
@@ -172,10 +174,27 @@ export function requestPermission(
   return p;
 }
 
+/** `${did} ${cap}` whose open-time prompt (askOnOpen) the user dismissed in this page: not asked again as the app opens. */
+const dismissedOnOpen = new Set<string>();
+
+/**
+ * Asks for `cap` as the app opens (the local network, for an app that declares it), unless it has an answer or the
+ * user dismissed this prompt already: a dismissal holds until they decide or pick "Ask next time" (setGrant), so other
+ * grant changes and later opens don't bring it back.
+ */
+export async function askOnOpen(app: Parameters<typeof requestPermission>[0], cap: Capability): Promise<void> {
+  const did = app.bundleId;
+  const k = `${did} ${cap}`;
+  if (dismissedOnOpen.has(k) || (await grantsOf(did))[cap]) return;
+  await requestPermission(app, cap);
+  if (!(await grantsOf(did))[cap]) dismissedOnOpen.add(k);
+}
+
 /**
  * The allow attribute for an app's frame: copying and the wake lock (BASE_FRAME_ALLOW), the mic once granted, and what
- * the app declared (appos.permissions), the clipboard only once granted. An iframe reads allow when it navigates, so a
- * grant applies from the app's next launch: a running app is reloaded for it only when it asks (appos.restart()).
+ * the app declared (appos.permissions), those appOS asks about (ASKED_FRAME_PERMISSIONS: the clipboard, the local
+ * network) only once granted. An iframe reads allow when it navigates, so a grant applies from the app's next launch: a
+ * running app is reloaded for it only when it asks (appos.restart()).
  */
 export function frameAllowFor(declared: readonly FramePermission[] | undefined, grants: Grants): string {
   const granted = (cap: Capability) => grants[cap] === "granted";

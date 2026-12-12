@@ -20,7 +20,7 @@ import { getLiveFile, liveFileTitle, listLiveFiles, onLiveFilesChanged, updateLi
 import { isBrowserId, isBuiltinId, isStartId, isStoreId, isTerminalId } from "../terminal/bridge";
 import { StorePane } from "../store/StorePane";
 import { StartPane } from "../start/StartPane";
-import { frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, type Grants } from "../lib/permissions";
+import { askOnOpen, frameAllowFor, grantsOf, onPermissionsChanged, type Grants } from "../lib/permissions";
 import { TerminalPane } from "../terminal/TerminalPane";
 import { appPathIn, appUrl, cleanAppPath } from "../lib/app-url";
 import { BrowserPane } from "../browser/BrowserPane";
@@ -192,19 +192,19 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
   navigateNow.current = navigate;
   // The mic, the clipboard and the local network go into the frame only once the app has the grant (frameAllowFor in
   // src/lib/permissions.ts); appos.voice needs no delegation. The app asks for the clipboard when it needs it; an app
-  // that declares the local network is asked about as it first opens, before it launches.
+  // that declares the local network is asked about as it opens, before it launches, and not again once dismissed (askOnOpen).
   // The frame launches once they're read: its allow counts only when it navigates.
   const [grants, setGrants] = useState<Grants>();
   const grantsRead = grants !== undefined;
   useEffect(() => {
     if (!app) return;
     const did = app.bundleId;
-    const load = () =>
-      void grantsOf(did)
-        .then(async (g) => (app.permissions?.includes("local-network") && !g["local-network"] && (await requestPermission(app, "local-network")) ? grantsOf(did) : g))
-        .then(setGrants);
-    load();
-    return onPermissionsChanged(load);
+    const read = () => void grantsOf(did).then(setGrants);
+    // Asked once, here, as the app opens; the listener only reads this app's grants again.
+    void (app.permissions?.includes("local-network") ? askOnOpen(app, "local-network") : Promise.resolve()).then(read);
+    return onPermissionsChanged((changed) => {
+      if (changed === did) read();
+    });
   }, [app]);
 
   useEffect(() => {
