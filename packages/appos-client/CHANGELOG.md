@@ -1,5 +1,13 @@
 # @assistant-ui/appos
 
+## 0.0.9
+
+### `"atproto"` is a connection: apps publish to the person's Atmosphere account (AUI-856)
+
+`Capability` gains `"atproto"`. An app declares `appos.connections.atproto { "scopes": ["repo:<collection>"] }`, asks with
+`appos.permissions.request("atproto")`, and publishes with `appos.connections.fetch("atproto", …)`: only creating,
+changing and deleting records of the declared collections in the person's own repo.
+
 ## 0.0.8
 
 ### `appos()` for Vite takes the app's server (AUI-844)
