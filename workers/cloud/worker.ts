@@ -507,6 +507,9 @@ const listedKey = (e: UpdateEntry) => `${e.build ?? ""}:${e.version}:${e.hash ??
 /** A feed's bundle that isn't what the feed says (unsigned, another build, another hash): not tried again. */
 class ListedBundleRefused extends Error {}
 
+/** A build's DID document could not be read: nothing was decided about it, and it is tried again later. */
+class IdentityOffline extends Error {}
+
 /** The running build's onUpgrade threw: nothing reaches that build until it succeeds (AppRunner #upgraded). */
 class UpgradeFailed extends Error {}
 
@@ -1827,10 +1830,6 @@ interface Pending {
   denied?: boolean;
 }
 
-type Gate =
-  | { ok: true }
-  | { ok: false; response: Response };
-
 export class AppRunner extends DurableObject<Env> {
   #facetHash?: string;
   #attached = false;
@@ -1925,7 +1924,7 @@ export class AppRunner extends DurableObject<Env> {
     const answer = call.open || call.signed ? res : withRole(res, call.agent ? null : this.#roleNow(call.user));
     log("request", {
       app: call.app,
-      kind: call.target.kind,
+      kind: call.open ? "open-web" : call.signed ? "signed" : call.target.kind,
       class: call.target.className,
       call: call.target.call ?? "fetch",
       status: res.status,
@@ -2032,8 +2031,8 @@ export class AppRunner extends DurableObject<Env> {
 
     // Any request (a CLI's too) that finds the LiveWorker behind its feed moves it first.
     await this.#followFeeds(call.app);
-    const gate = await this.#gate(call, meta, isOwner);
-    if (!gate.ok) return gate.response;
+    const refused = await this.#gate(call, meta, isOwner);
+    if (refused) return refused;
     if (!this.#running()!.backend?.classes.includes(meta.className)) {
       return fail("no-class", `This app's backend has no class ${meta.className}.`, 404);
     }
@@ -2260,71 +2259,62 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * Decides which backend version serves this client: the build that made the instance runs it (one that never ran starts on the first client's); a newer
    * client upgrades it only if the running version's own feed lists that
-   * version, or the owner approves (a user's own instance: implicitly).
+   * version, or the owner approves (a user's own instance: implicitly). Answers the refusal; nothing lets it through.
    */
-  async #gate(call: Call, meta: Meta, isOwner: boolean): Promise<Gate> {
+  async #gate(call: Call, meta: Meta, isOwner: boolean): Promise<Response | undefined> {
     const { version, build, hash } = call.client;
     const client: Release = { version, build };
     // A CLI carries no bundle: the build the LiveWorker runs serves it, and it never starts one (#followFeeds may have moved it to its feed's newest).
     if ((call.via === "cli" || call.agent) && !hash) {
-      if (this.#running()) return { ok: true };
-      return { ok: false, response: fail("not-started", "Open this file in appOS once; a CLI can't start its LiveWorker.", 409) };
+      if (this.#running()) return;
+      return fail("not-started", "Open this file in appOS once; a CLI can't start its LiveWorker.", 409);
     }
     if (!version || !hash) {
-      return { ok: false, response: fail("client-version", "Send x-appos-client-version and x-appos-client-hash.", 400) };
+      return fail("client-version", "Send x-appos-client-version and x-appos-client-hash.", 400);
     }
     let running = this.#running();
     const store = this.#store(call.app);
     if (!running) {
       const record: Deployed | null = await store.get(hash);
       if (!record) {
-        return { ok: false, response: fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash }) };
+        return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash });
       }
       this.#kv.put("running", record);
       log("instance-started", { app: call.app, version: record.version });
-      return { ok: true };
+      return;
     }
     if (hash !== running.bundleHash && releaseLess(releaseOf(running), client)) {
-      const pending = this.#pending();
       const upgraded =
         (await this.#upgradeFromFeed(running, client, hash).catch((e) => {
           log("feed-error", { app: call.app, message: e instanceof Error ? e.message : String(e) });
           return false;
         })) ||
-        // The owner's own newer client is the owner's approval.
-        (isOwner && (await this.#upgradeTo(hash, "owner")));
+        // The owner's own newer client is the owner's approval (a DID document that can't be read: asked again next time).
+        (isOwner && (await this.#upgradeTo(hash, "owner").catch((e) => {
+          if (e instanceof IdentityOffline) return false;
+          throw e;
+        })));
       // Another request may have upgraded the LiveWorker while this one waited: re-read before asking anyone.
       running = this.#running()!;
+      const pending = this.#pending();
       if (!upgraded && hash !== running.bundleHash && releaseLess(releaseOf(running), client)) {
         if (!pending || pending.hash !== hash) {
           if (!(await store.get(hash))) {
-            return { ok: false, response: fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash }) };
+            return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash });
           }
           this.#kv.put("pending", { hash, version, build, by: call.user, at: Date.now() } satisfies Pending);
         }
         const now = this.#kv.get<Pending>("pending")!;
         const runs = releaseLabel(releaseOf(running));
         const wants = releaseLabel(client);
-        return {
-          ok: false,
-          response: fail(
-            now.denied ? "upgrade-denied" : "upgrade-pending",
-            now.denied
-              ? `This live file runs ${runs}; its owner declined ${wants}.`
-              : `This live file runs ${runs}; its owner must approve ${wants}.`,
-            409,
-            {
-              running: running.version,
-              runningBuild: running.build,
-              requested: version,
-              requestedBuild: build,
-              canApprove: isOwner,
-            },
-          ),
-        };
+        return fail(
+          now.denied ? "upgrade-denied" : "upgrade-pending",
+          now.denied ? `This live file runs ${runs}; its owner declined ${wants}.` : `This live file runs ${runs}; its owner must approve ${wants}.`,
+          409,
+          { running: running.version, runningBuild: running.build, requested: version, requestedBuild: build, canApprove: isOwner },
+        );
       }
     }
-    return { ok: true };
   }
 
   /**
@@ -2452,7 +2442,8 @@ export class AppRunner extends DurableObject<Env> {
    * Switches the instance to a stored bundle: the DID's current keys must
    * include a signer the instance already trusts (pinned, or endorsed by a
    * pinned key), and the version must be higher. Its onUpgrade runs before
-   * the next call into the facet (#upgraded), whichever call that is.
+   * the next call into the facet (#upgraded), whichever call that is. False when refused; throws IdentityOffline when
+   * the DID document can't be read, so no caller counts that as a refusal.
    */
   async #upgradeTo(hash: string, reason: string): Promise<boolean> {
     const running = this.#running()!;
@@ -2464,7 +2455,7 @@ export class AppRunner extends DurableObject<Env> {
         previous: running.identity,
         fetcher: didFetcher(this.env, this.ctx.exports),
       });
-      if (identity.offline) return false;
+      if (identity.offline) throw new IdentityOffline(`The DID document of ${record.did} could not be read.`);
     } catch (e) {
       if (e instanceof KeysChangedError || e instanceof IdentityError) {
         log("upgrade-refused", { app: record.did, version: record.version, message: e.message });
@@ -2495,13 +2486,18 @@ export class AppRunner extends DurableObject<Env> {
 
   async #upgradeCall(request: Request, meta: Meta, isOwner: boolean): Promise<Response> {
     const pending = this.#pending();
-    if (request.method === "GET") return json((await this.#info(meta, meta.owner)).pending ?? null);
-    if (request.method !== "POST") return fail("method", "GET or POST.", 405);
+    if (request.method !== "POST") return fail("method", "POST.", 405);
     if (!isOwner) return fail("forbidden", "Only the live file's owner can approve updates.", 403);
     if (!pending) return fail("none", "No update is waiting.", 404);
     const body = (await jsonBody(request)) as { approve?: unknown } | null;
     if (body?.approve === true) {
-      const ok = await this.#upgradeTo(pending.hash, "approved");
+      let ok: boolean;
+      try {
+        ok = await this.#upgradeTo(pending.hash, "approved");
+      } catch (e) {
+        if (e instanceof IdentityOffline) return fail("identity-offline", "The app's identity couldn't be checked just now; try again.", 503);
+        throw e;
+      }
       if (!ok) return fail("upgrade-refused", "That version can't run here: its keys or version don't follow from the running one.", 409);
       return json({ upgraded: true, version: pending.version });
     }
@@ -2678,15 +2674,14 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * Measures the file every 25 writes, for the Files app and the owner's warning. The quota itself is the facet's
+   * Measures the file on the first write request of each wake and every 25th after (#writes is this instance's), for
+   * the Files app and the owner's warning. The quota itself is the facet's
    * (runtime.ts sealCtx): over it, only writes that grow the file are refused, so a full file can still be opened
    * and cleaned up (assistant-ui/appOS#69).
    */
   async #measure() {
-    const usage = this.#kv.get<{ size: number }>("usage");
-    if ((!usage || ++this.#writes % 25 === 0) && this.#running()) {
+    if (this.#writes++ % 25 === 0 && this.#running()) {
       const size = Number(await this.#withFacet((facet) => facet.__apposSize()));
-      this.#kv.put("usage", { size });
       // For the Files app: what each file holds (best effort).
       const meta = this.#meta();
       if (meta) await this.#store(meta.app).setSize(meta.className, meta.name, size).catch(() => {});
@@ -3043,6 +3038,15 @@ export class AppRunner extends DurableObject<Env> {
     await this.#withFacet(fn).catch((e) => log("socket-close-error", { app: meta.app, message: e instanceof Error ? e.message : String(e) }));
   }
 
+  /** Counts one more under `key` in this window of `ms` (a minute, an hour): true once past `limit`. */
+  #over(key: string, ms: number, limit: number): boolean {
+    const at = Math.floor(Date.now() / ms);
+    const rate = this.#kv.get<{ at: number; n: number }>(key);
+    const n = rate?.at === at ? rate.n + 1 : 1;
+    this.#kv.put(key, { at, n });
+    return n > limit;
+  }
+
   /** Queues an access event for the app's onAccess; #deliverAccess delivers it. */
   #queueAccess(e: AccessEvent) {
     const queue = this.#kv.get<AccessEvent[]>("access-queue") ?? [];
@@ -3179,11 +3183,7 @@ export class AppRunner extends DurableObject<Env> {
     if (!m || typeof m.title !== "string" || !m.title.trim()) throw new Error("notify({ title, body?, user? })");
     const user = typeof m.user === "string" ? m.user : meta.owner;
     if (user !== meta.owner && !this.#members().includes(user)) throw new Error("notify(): that user is not in this live file.");
-    const hour = Math.floor(Date.now() / 3600_000);
-    const rate = this.#kv.get<{ hour: number; n: number }>("notify-rate");
-    const n = rate?.hour === hour ? rate.n + 1 : 1;
-    if (n > LIMITS.notifyPerHour) throw new Error(`notify(): at most ${LIMITS.notifyPerHour} an hour.`);
-    this.#kv.put("notify-rate", { hour, n });
+    if (this.#over("notify-rate", 3600_000, LIMITS.notifyPerHour)) throw new Error(`notify(): at most ${LIMITS.notifyPerHour} an hour.`);
     await this.ctx.exports.Inbox.getByName(user).add({
       app: meta.app,
       instance: liveWorkerId({ host: "cloud", name: meta.className, key: meta.name }),
@@ -3456,12 +3456,7 @@ export class AppRunner extends DurableObject<Env> {
     const grant = await this.#openWebGrant();
     if (!grant || grant.at !== call.signed?.grant) return signedOut();
     if (request.method !== "GET" && request.method !== "HEAD") return signedOut();
-    const started = Date.now();
-    const minute = Math.floor(started / 60_000);
-    const rate = this.#kv.get<{ minute: number; n: number }>("signed-rate");
-    const n = rate?.minute === minute ? rate.n + 1 : 1;
-    this.#kv.put("signed-rate", { minute, n });
-    if (n > LIMITS.openWebPerMinute) return fail("rate-limited", "Too many requests to this file; try again in a minute.", 429);
+    if (this.#over("signed-rate", 60_000, LIMITS.openWebPerMinute)) return fail("rate-limited", "Too many requests to this file; try again in a minute.", 429);
     await this.#deliverAccess();
     const url = new URL(request.url);
     url.pathname = call.target.path;
@@ -3474,7 +3469,6 @@ export class AppRunner extends DurableObject<Env> {
     }
     headers.set("x-appos-signed", "1");
     const res = await this.#withFacet((facet) => facet.fetch(new Request(url, { method: request.method, headers, redirect: "manual" })));
-    log("request", { app: meta.app, kind: "signed", class: meta.className, status: res.status, ms: Date.now() - started });
     const out = new Response(res.body, res);
     out.headers.delete("set-cookie");
     for (const k of [...out.headers.keys()]) if (k.toLowerCase().startsWith("x-appos-")) out.headers.delete(k);
@@ -3493,11 +3487,7 @@ export class AppRunner extends DurableObject<Env> {
     const want = this.#kv.get<string>("hook");
     if (!meta || meta.deleted !== undefined || !want || !timingSafeEqual(key, want) || !this.#running()) return none();
     if (!(await this.#openWebGrant())) return none();
-    const minute = Math.floor(Date.now() / 60_000);
-    const rate = this.#kv.get<{ minute: number; n: number }>("hook-rate");
-    const n = rate?.minute === minute ? rate.n + 1 : 1;
-    this.#kv.put("hook-rate", { minute, n });
-    if (n > LIMITS.webhooksPerMinute) return fail("rate-limited", "Too many webhook deliveries; try again in a minute.", 429, {});
+    if (this.#over("hook-rate", 60_000, LIMITS.webhooksPerMinute)) return fail("rate-limited", "Too many webhook deliveries; try again in a minute.", 429, {});
     const body = await readRequestCapped(request, LIMITS.requestBytes);
     if (!body) return fail("too-big", "Webhook bodies are capped at 1 MB.", 413);
     const headers = new Headers();
@@ -3600,12 +3590,7 @@ export class AppRunner extends DurableObject<Env> {
       return signedOut();
     }
     if (!(await this.#openWebGrant())) return signedOut();
-    const started = Date.now();
-    const minute = Math.floor(started / 60_000);
-    const rate = this.#kv.get<{ minute: number; n: number }>("open-web-rate");
-    const n = rate?.minute === minute ? rate.n + 1 : 1;
-    this.#kv.put("open-web-rate", { minute, n });
-    if (n > LIMITS.openWebPerMinute) return fail("rate-limited", "Too many requests to this file; try again in a minute.", 429);
+    if (this.#over("open-web-rate", 60_000, LIMITS.openWebPerMinute)) return fail("rate-limited", "Too many requests to this file; try again in a minute.", 429);
     const tooBig = () => fail("too-big", `Requests to this file are capped at ${limit} bytes.`, 413);
     const write = request.method !== "GET" && request.method !== "HEAD";
     if (write) await this.#measure();
@@ -3640,7 +3625,6 @@ export class AppRunner extends DurableObject<Env> {
       return tooBig();
     }
     if (write) this.#noteChange();
-    log("request", { app: meta.app, kind: "open-web", class: meta.className, status: res.status, ms: Date.now() - started });
     const out = new Response(res.body, res);
     out.headers.delete("set-cookie");
     for (const k of [...out.headers.keys()]) if (k.toLowerCase().startsWith("x-appos-")) out.headers.delete(k);
