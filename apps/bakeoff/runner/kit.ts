@@ -26,6 +26,8 @@ const KIT_FILES = import.meta.glob(
     "./apps/static-app.vite.ts",
     "./scripts/appos.mjs",
     "./src/lib/pack.ts",
+    // The signing code scripts/appos.mjs and pack.ts import from source.
+    "./src/lib/swbn/*.ts",
     "./apps/bakeoff/runner/kit/README.md",
   ],
   { base: "../../../", query: "?raw", import: "default", eager: true },
