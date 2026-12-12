@@ -3,11 +3,11 @@
 // and its README (as docs/board-cli.md), each with the commit in its first line, and writes board.json: the commit and
 // each copy's SHA-256. Change them in the Board, then run this. Where the two CLIs differ, the code asks
 // src/edition.ts (in the Board). The Board's CI fails while the copy isn't its main's packages/cli (--check), and
-// this CLI's typecheck (CI, on every push here) while a copy was edited here (--verify).
+// appOS's pre-push hook refuses a push to main while a copy was edited here (--verify).
 //
 //   pnpm sync:board [<Board commit>]           (BOARD_REPO: a Board checkout, default ~/code/board; origin/main by default)
 //   node scripts/sync-board.mjs --check <dir>  exits 1 when the copy here isn't the packages/cli of the Board checkout at <dir>
-//   node scripts/sync-board.mjs --verify       exits 1 when a copy here isn't as this wrote it (board.json's SHA-256s)
+//   node scripts/sync-board.mjs --verify [<commit>]  exits 1 when a copy here (at <commit>) isn't as this wrote it (board.json's SHA-256s)
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -39,11 +39,16 @@ const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 const withoutHeader = (text) => text.slice(text.indexOf("\n") + 1);
 
 if (process.argv[2] === "--verify") {
-  const { files } = JSON.parse(readFileSync(MANIFEST, "utf8"));
-  const edited = Object.entries(files).filter(([place, hash]) => !existsSync(join(cli, place)) || sha256(readFileSync(join(cli, place), "utf8")) !== hash);
-  const stray = ["src", "docs"]
-    .flatMap((dir) => readdirSync(join(cli, dir), { recursive: true }).map((f) => join(dir, f)))
-    .filter((place) => /\.(ts|md)$/.test(place) && !(place in files) && readFileSync(join(cli, place), "utf8").split("\n", 1)[0].includes("A copy of assistant-ui/board packages/cli/"));
+  // The copy at a commit (the pre-push hook's), or in the working tree.
+  const at = process.argv[3];
+  // From the repo's root, as a hook's git (its GIT_DIR may be relative to the root) expects.
+  const inGit = (...args) => execFileSync("git", args, { cwd: resolve(cli, "../.."), encoding: "utf8", maxBuffer: 64 << 20 });
+  const read = (place) => (at ? inGit("show", `${at}:packages/appos-cli/${place}`) : readFileSync(join(cli, place), "utf8"));
+  const list = () => (at ? inGit("ls-tree", "-r", "--name-only", at, "--", "packages/appos-cli/src", "packages/appos-cli/docs").split("\n").filter(Boolean).map((p) => p.slice("packages/appos-cli/".length)) : ["src", "docs"].flatMap((dir) => readdirSync(join(cli, dir), { recursive: true }).map((f) => join(dir, f))));
+  const { files } = JSON.parse(read("board.json"));
+  const here = new Set(list());
+  const edited = Object.entries(files).filter(([place, hash]) => !here.has(place) || sha256(read(place)) !== hash);
+  const stray = [...here].filter((place) => /\.(ts|md)$/.test(place) && !(place in files) && read(place).split("\n", 1)[0].includes("A copy of assistant-ui/board packages/cli/"));
   if (edited.length || stray.length) {
     console.error(
       `The Board module was changed here: ${[...edited.map(([p]) => `${p} isn't as pnpm sync:board wrote it`), ...stray.map((p) => `${p} says it is a copy but board.json doesn't name it`)].join(", ")}. Change it in the Board (packages/cli), then pnpm sync:board.`,

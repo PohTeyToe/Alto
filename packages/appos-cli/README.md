@@ -98,8 +98,8 @@ Change that code in the Board (its tests run there, against the Board's engine, 
 pnpm -C packages/appos-cli sync:board     # BOARD_REPO: a Board checkout, default ~/code/board; or name a Board commit
 ```
 
-The Board's CI fails on its main while this copy isn't its `packages/cli` (`scripts/sync-board.mjs --check`), and this
-CLI's `typecheck` fails while a copied file was edited here (`--verify`, against `board.json`).
+The Board's CI fails on its main while this copy isn't its `packages/cli` (`scripts/sync-board.mjs --check`), and appOS's
+pre-push hook refuses a push to main while a copied file was edited here (`--verify`, against `board.json`).
 
 ## Develop
 
