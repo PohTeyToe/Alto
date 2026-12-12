@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/codex-wake.ts at 9fe9a4b93638dbb9e2363f49a0c75d957914fd18: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/codex-wake.ts at 5d5774d4c01345c360e3311a44191e9a03e179e5: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board codex`: Codex, with the board's events put into its thread, so an idle Codex agent hears the board the way a
  * Claude Code session hears it from the plugin's monitor. A prototype (AUI-256), beside the Codex plugin, which it

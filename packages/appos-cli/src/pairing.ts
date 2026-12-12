@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/pairing.ts at 9fe9a4b93638dbb9e2363f49a0c75d957914fd18: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/pairing.ts at 5d5774d4c01345c360e3311a44191e9a03e179e5: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * Pairing the owner's devices with this machine (AUI-465, AUI-738): `board pair <code>`, `board attach <url> --pair
  * <code>`, `board devices [remove <code>]`. A device's page registers its public key on the board (`device.register`)
@@ -105,9 +105,12 @@ function onPath(name: string, path: string | undefined): string | undefined {
  * over), else the first.
  */
 function nodeOf(path: string | undefined, owner: number): string | undefined {
-  const isNode = (file: string) => /^node(\.exe)?$/.test(basename(file)) && executable(file);
   const onIt = (path ?? "").split(delimiter).filter((dir) => isAbsolute(dir)).map((dir) => join(dir, "node"));
-  const found = [...onIt, process.execPath].filter(isNode).map((file) => realpathSync(file));
+  // Named node once links are followed: a version manager's link to its shim (volta-shim) is passed over.
+  const found = [...onIt, process.execPath]
+    .filter(executable)
+    .map((file) => realpathSync(file))
+    .filter((file) => /^node(\.exe)?$/.test(basename(file)));
   return found.find((file) => !notRootOnly(file, owner)) ?? found[0];
 }
 /**
@@ -133,12 +136,13 @@ function programOf(name: string, path: string | undefined, owner: number): strin
 function rootOnly(program: string[] | string, owner: number): string[] | string {
   if (typeof program === "string") return program;
   const why = program.map((file) => notRootOnly(file, owner)).find(Boolean);
-  return why ? `${why}, so what you or your agents put there would run as root. Install it, and the node it runs on, owned by root in folders only root can write to` : program;
+  return why ? `${why}, so what you or your agents put there would run as root` : program;
 }
 /** `name args…` as root, by absolute paths, or why it can't be said. */
 function asRoot(name: string, args: readonly string[], env: NodeJS.ProcessEnv, owner: number): RootCommand {
   const program = rootOnly(programOf(name, env.PATH, owner), owner);
-  if (typeof program === "string") return { why: `This CLI can't say the command that runs ${name} as root: ${program}. Or run ${name} ${args.map(shellWord).join(" ")} with sudo yourself, by the absolute paths of node and of ${name}'s script once you've checked them, never through sudo env PATH="$PATH".` };
+  // No command to paste instead: one by these paths would run as root what the check just refused.
+  if (typeof program === "string") return { why: `This CLI prints no command that runs ${name} as root: ${program}. Install ${name}, and the node it runs on, owned by root in folders only root can write to (not under your home or Homebrew's), then run this again and it prints the command.` };
   return { run: ["sudo", ...program, ...args].map(shellWord).join(" ") };
 }
 /** What a printed command says: the line, indented, or why there is none. */
@@ -161,7 +165,7 @@ export function unpairCommand(code: string, file = pairedFile(), env: NodeJS.Pro
 export function takeOutCommand(code: string, file: string, env: NodeJS.ProcessEnv = process.env, owner = 0): RootCommand {
   const found = nodeOf(env.PATH, owner);
   const node = rootOnly(found ? [found] : "node isn't on your PATH here", owner);
-  if (typeof node === "string") return { why: `This CLI can't say the command that unpairs ${code}: ${node}. Or take its entry (kid ${code.replace(/-/g, "")}) out of ${file} as root yourself.` };
+  if (typeof node === "string") return { why: `This CLI prints no command that unpairs ${code} (kid ${code.replace(/-/g, "")}, in ${file}): ${node}. Install node owned by root in folders only root can write to (not under your home or Homebrew's), then run this again and it prints the command.` };
   const script = `const fs=require("fs"),f=${JSON.stringify(file)},l=JSON.parse(fs.readFileSync(f,"utf8"));l.keys=l.keys.filter((k)=>k.kid!==${JSON.stringify(code.replace(/-/g, ""))});fs.writeFileSync(f,JSON.stringify(l,null,2)+"\\n")`;
   return { run: ["sudo", node[0]!, "-e", script].map(shellWord).join(" ") };
 }
