@@ -66,9 +66,8 @@ jobs:
         run: |
           logs=$(mktemp -d)
           declare -A part
-          # nice: the dashboard's upload, the longest part when cloud and sandbox are unchanged, gets the two cores first.
-          nice pnpm cloud:deploy > "$logs/cloud" 2>&1 & part[$!]=cloud
-          nice pnpm sandbox:deploy > "$logs/sandbox" 2>&1 & part[$!]=sandbox
+          pnpm cloud:deploy > "$logs/cloud" 2>&1 & part[$!]=cloud
+          pnpm sandbox:deploy > "$logs/sandbox" 2>&1 & part[$!]=sandbox
           pnpm dashboard:upload "$logs/versions" --cli "$RUNNER_TEMP/cli" > "$logs/dashboard-upload" 2>&1 & part[$!]=dashboard-upload
           status=0
           while [ ${#part[@]} -gt 0 ]; do
