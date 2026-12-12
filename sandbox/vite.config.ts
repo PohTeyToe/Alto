@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { resolve } from "node:path";
-import { defineConfig, type Connect, type Plugin } from "vite";
+import { build, defineConfig, type Connect, type Plugin } from "vite";
 import { apposUiFonts } from "appos-ui/vite";
 import { handleApi } from "./api.ts";
 import { devUpdateOrigins } from "../src/lib/swbn/updates.ts";
@@ -57,10 +58,73 @@ function sandboxApi(): Plugin {
   };
 }
 
+/**
+ * Builds `__appos/boot.html` as its own single-entry bundle with its module script
+ * inlined so a cold sandbox origin takes one round trip instead of two, and writes
+ * the script's CSP `'sha256-...'` hash to `__appos/boot-hash.txt` for `worker.ts`.
+ */
+function inlineBootPage(): Plugin {
+  let outDir = "";
+  return {
+    name: "appos-sandbox-inline-boot",
+    apply: "build",
+    configResolved: (config) => void (outDir = config.build.outDir),
+    async closeBundle() {
+      await build({
+        configFile: false,
+        root,
+        logLevel: "warn",
+        plugins: [
+          {
+            name: "appos-sandbox-inline-boot-script",
+            enforce: "post",
+            generateBundle(_, bundle) {
+              const page = bundle["__appos/boot.html"];
+              if (!page || page.type !== "asset" || typeof page.source !== "string") {
+                throw new Error("Expected __appos/boot.html in boot build.");
+              }
+              let hash: string | undefined;
+              page.source = page.source.replace(
+                /<script\b([^>]*\btype="module"[^>]*)\bsrc="\/([^"]+)"([^>]*)><\/script>/g,
+                (tag, _before, assetPath: string) => {
+                  const chunk = bundle[assetPath];
+                  if (!chunk || chunk.type !== "chunk") return tag;
+                  if (chunk.imports.length > 0 || chunk.dynamicImports.length > 0) {
+                    throw new Error(`Cannot inline ${assetPath} into __appos/boot.html: it imports other chunks (${[...chunk.imports, ...chunk.dynamicImports].join(", ")}).`);
+                  }
+                  const code = chunk.code.replace(/<\/(script)/gi, "<\\/$1");
+                  hash = `'sha256-${createHash("sha256").update(code, "utf8").digest("base64")}'`;
+                  delete bundle[assetPath];
+                  return `<script type="module">${code}</script>`;
+                },
+              );
+              if (!hash) throw new Error("Could not find module script to inline in __appos/boot.html.");
+              this.emitFile({ type: "asset", fileName: "__appos/boot-hash.txt", source: hash });
+            },
+          },
+        ],
+        build: {
+          outDir,
+          emptyOutDir: false,
+          modulePreload: false,
+          rollupOptions: {
+            input: { boot: resolve(root, "__appos/boot.html") },
+            output: {
+              entryFileNames: "__appos/assets/[name]-[hash].js",
+              chunkFileNames: "__appos/assets/[name]-[hash].js",
+              assetFileNames: "__appos/assets/[name]-[hash][extname]",
+            },
+          },
+        },
+      });
+    },
+  };
+}
+
 export default defineConfig({
   root,
   // appos-ui's fonts at /__appos/fonts/ on every app's origin (packages/appos-ui/vite.js).
-  plugins: [sandboxApi(), apposUiFonts()],
+  plugins: [sandboxApi(), apposUiFonts(), inlineBootPage()],
   // Unknown paths get index.html, the "no app here" page, which tells
   // appOS to boot the app when the service worker has nothing to serve.
   appType: "spa",
@@ -70,7 +134,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         index: resolve(root, "index.html"),
-        boot: resolve(root, "__appos/boot.html"),
       },
       output: {
         entryFileNames: "__appos/assets/[name]-[hash].js",

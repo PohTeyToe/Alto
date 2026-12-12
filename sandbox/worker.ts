@@ -21,22 +21,9 @@ const CLOUD_PREFIX = `${RESERVED_PREFIX}cloud/`;
 
 const SW_PATH = `${RESERVED_PREFIX}sw.js`;
 const BOOT_PATH = `${RESERVED_PREFIX}boot.html`;
+const BOOT_HASH_PATH = `${RESERVED_PREFIX}boot-hash.txt`;
 const ASSETS_PREFIX = `${RESERVED_PREFIX}assets/`;
 const FONTS_PREFIX = `${RESERVED_PREFIX}fonts/`;
-
-// For the sandbox's own pages (boot page and "no app here" page). App pages
-// come from the service worker and keep the headers in their bundle.
-const PAGE_CSP = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
-  "connect-src 'self'",
-  "worker-src 'self'",
-  "object-src 'none'",
-  "base-uri 'none'",
-  "form-action 'none'",
-].join("; ");
 
 /**
  * A sandbox page's CSP on `origin`. Its frame-ancestors are appOS shells, and any site or app embedding an app
@@ -45,15 +32,44 @@ const PAGE_CSP = [
  * opens only in frames of its app, so that app's origin is its one ancestor source besides the shells above it. The
  * boot page frames the app's companion origin to erase it with the app (boot.ts), and frames nothing else.
  */
-export function pageCsp(origin: string): string {
+export function pageCsp(origin: string, scriptHash?: string): string {
   const app = companionApp(origin);
   const ancestors = app ? [...ALLOWED_PARENTS, ...EMBEDDER_SOURCES, app] : [...ALLOWED_PARENTS, ...EMBEDDER_SOURCES];
-  return `${PAGE_CSP}; frame-ancestors ${ancestors.join(" ")}; frame-src ${companionOrigin(origin) ?? "'none'"}`;
+  return [
+    "default-src 'self'",
+    scriptHash ? `script-src 'self' ${scriptHash}` : "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "connect-src 'self'",
+    "worker-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    `frame-ancestors ${ancestors.join(" ")}`,
+    `frame-src ${companionOrigin(origin) ?? "'none'"}`,
+  ].join("; ");
+}
+
+let bootHash: Promise<string | undefined> | undefined;
+function loadBootHash(env: Env, url: string): Promise<string | undefined> {
+  bootHash ??= env.ASSETS.fetch(new Request(new URL(BOOT_HASH_PATH, url)))
+    .then((r) => {
+      if (!r.ok) throw new Error(`${BOOT_HASH_PATH}: ${r.status}`);
+      return r.text().then((t) => t.trim() || undefined);
+    })
+    .catch(() => {
+      bootHash = undefined;
+      return undefined;
+    });
+  return bootHash;
 }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
+    if (pathname === BOOT_HASH_PATH) {
+      return new Response("Not found.\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
+    }
     if (pathname.startsWith(CLOUD_PREFIX)) {
       return Response.json(
         {
@@ -88,7 +104,8 @@ export default {
     } else if ((pathname.startsWith(ASSETS_PREFIX) || pathname.startsWith(FONTS_PREFIX)) && res.ok) {
       h.set("Cache-Control", "public, max-age=31536000, immutable");
     } else if ((h.get("Content-Type") ?? "").startsWith("text/html")) {
-      h.set("Content-Security-Policy", pageCsp(new URL(request.url).origin));
+      const hash = pathname === BOOT_PATH ? await loadBootHash(env, request.url) : undefined;
+      h.set("Content-Security-Policy", pageCsp(new URL(request.url).origin, hash));
       h.set("Cache-Control", "no-cache");
     }
     return out;

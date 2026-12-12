@@ -25,6 +25,7 @@ function bootDigests(): Plugin {
     };
     walk(join(outDir, "__appos"));
     delete out["/__appos/sw.js"];
+    delete out["/__appos/boot-hash.txt"];
     return out;
   };
   return {

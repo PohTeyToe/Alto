@@ -543,28 +543,16 @@ const API_PATHS = new Set([
   `${RESERVED_PREFIX}remote-manifest`,
 ]);
 
-/** Fetches boot.html and everything it references, and drops stale assets. */
+/** Fetches boot.html (its script is inlined) and drops any stale boot assets. */
 async function refreshBoot(): Promise<void> {
   const cache = await caches.open(BOOT_CACHE);
   const page = await fetch(BOOT_PAGE, { cache: "no-cache" });
   if (!page.ok) return;
-  const html = await page.clone().text();
-  const assets = [
-    ...html.matchAll(/(?:src|href)="([^"]*\/__appos\/assets\/[^"]+)"/g),
-  ].map((m) => new URL(m[1], self.location.origin).pathname);
-  await Promise.all(
-    assets.map(async (path) => {
-      if (await cache.match(path)) return;
-      const res = await fetch(path, { cache: "no-cache" });
-      if (res.ok) await cache.put(path, res);
-    }),
-  );
   await cache.put(BOOT_PAGE, page);
-  const keep = new Set([BOOT_PAGE, ...assets]);
   for (const request of await cache.keys()) {
     const path = new URL(request.url).pathname;
     // appos-ui's fonts (sandbox/vite.config.ts) stay once a page has needed them: they never change under one name.
-    if (!keep.has(path) && !path.startsWith(FONTS_PREFIX)) await cache.delete(request);
+    if (path !== BOOT_PAGE && !path.startsWith(FONTS_PREFIX)) await cache.delete(request);
   }
 }
 
