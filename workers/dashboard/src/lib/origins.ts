@@ -46,13 +46,36 @@ export async function newPlacement(app: Pick<InstalledApp, "key" | "remote" | "b
   return { runsOn: to, originMove: { to, state: "moved", from: app.key, at: Date.now(), items: 0 } };
 }
 
+const placedLabels = new Map<string, string>();
+const copiedKeys = new Map<string, string>();
+
+async function saltedLabelFor(did: string, currentSalt: string): Promise<string> {
+  const cacheKey = `${currentSalt}\0${location.origin}\0${did}`;
+  let hit = placedLabels.get(cacheKey);
+  if (!hit) {
+    hit = await labelInSalted(did, location.origin, currentSalt);
+    placedLabels.set(cacheKey, hit);
+  }
+  return hit;
+}
+
+async function copyKeyFor(currentSalt: string, did: string): Promise<string> {
+  const cacheKey = `${currentSalt}\0${did}`;
+  let hit = copiedKeys.get(cacheKey);
+  if (!hit) {
+    hit = await copyKey(currentSalt, did);
+    copiedKeys.set(cacheKey, hit);
+  }
+  return hit;
+}
+
 /**
  * Whether `app` still names a label that no longer opens: from before AUI-856 (its id's own, or the salted one), or a
  * salted one from before AUI-874 (labelInSalted hashed the salt itself then).
  */
 async function onOldLabel(app: Placeable): Promise<boolean> {
   if (runsOn(app).length !== COPY_LABEL_CHARS) return true;
-  return salts(app) && app.runsOn !== (await labelInSalted(app.bundleId, location.origin, await getSalt()));
+  return salts(app) && app.runsOn !== (await saltedLabelFor(app.bundleId, await getSalt()));
 }
 
 /** What placing an app reads and writes. */
@@ -83,6 +106,13 @@ export function salts(app: Pick<InstalledApp, "remote" | "bundleId">): boolean {
 // --- The salt
 
 let salt: Promise<string> | undefined;
+
+/** Seeds the in-memory salt from an existing multi-store META read when both the salt and its kept marker exist. */
+export function primeSalt(stored: unknown, kept: unknown): void {
+  if (!salt && kept === true && typeof stored === "string" && SALT_RE.test(stored)) {
+    salt = Promise.resolve(stored);
+  }
+}
 
 /** This install's salt: kept, else recalled from the keep origin, else made (and kept there). */
 export function getSalt(): Promise<string> {
@@ -156,6 +186,6 @@ export function bootFrame(
 export async function bootTarget<T extends Placeable>(app: T): Promise<{ app: T; origin: string; url: string }> {
   const placed = await placeApp(app);
   const origin = sandboxOrigin(runsOn(placed));
-  const key = placed.runsOn && salts(placed) ? writeFragment({ k: await copyKey(await getSalt(), placed.bundleId) }) : "";
+  const key = placed.runsOn && salts(placed) ? writeFragment({ k: await copyKeyFor(await getSalt(), placed.bundleId) }) : "";
   return { app: placed, origin, url: `${origin}/__appos/boot.html${key}` };
 }

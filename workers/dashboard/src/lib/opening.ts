@@ -54,6 +54,7 @@ function drop(id: string) {
   if (!o || o.go) return;
   clearTimeout(o.timer);
   openings.delete(id);
+  if (hovered?.id === id) hovered = undefined;
   changed();
 }
 
@@ -115,6 +116,7 @@ function show(id: string) {
 
 /** File `id`'s tab is open (AppRoute): its pane is the tab's now. */
 export function opened(id: string) {
+  if (hovered?.id === id) hovered = undefined;
   const o = openings.get(id);
   if (!o) return;
   clearTimeout(o.timer);
@@ -151,4 +153,33 @@ export function press(key: string, find: () => Promise<string | undefined>) {
 export function unpress(key: string) {
   void pressed.get(key)?.then((f) => f && cancelPreload(f));
   pressed.delete(key);
+}
+
+/** How long a mouse pointer rests over an item before its frame starts preloading. */
+const HOVER_MS = 80;
+let hovered: { key: string; timer?: ReturnType<typeof setTimeout>; id?: string } | undefined;
+
+/** A mouse hover with intent over `key`: starts preloading after HOVER_MS if the pointer stays. */
+export function hover(key: string, find: () => string | undefined | Promise<string | undefined>) {
+  if (hovered?.key === key && (!hovered.id || openings.has(hovered.id))) return;
+  unhover();
+  const entry: { key: string; timer?: ReturnType<typeof setTimeout>; id?: string } = { key };
+  entry.timer = setTimeout(() => {
+    void Promise.resolve(find())
+      .catch(() => undefined)
+      .then((id) => {
+        if (hovered !== entry || !id) return;
+        entry.id = id;
+        preload(id);
+      });
+  }, HOVER_MS);
+  hovered = entry;
+}
+
+/** Cancels a hover-intent preload when the pointer leaves without pressing. */
+export function unhover(key?: string) {
+  if (!hovered || (key !== undefined && hovered.key !== key)) return;
+  clearTimeout(hovered.timer);
+  if (hovered.id) drop(hovered.id);
+  hovered = undefined;
 }

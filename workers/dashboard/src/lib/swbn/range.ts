@@ -526,8 +526,20 @@ const PREFETCH_GAP = 64 * 1024;
 
 /** A verified bundle at a URL: each file read on demand and checked before use. */
 export class RangeBundle {
-  /** Checked bytes of prefetched files, by offset. */
+  /** Checked bytes of prefetched and recently served small files, by offset (bounded by PREFETCH_BYTES). */
   #memo = new Map<number, Uint8Array>();
+  #memoBytes = 0;
+
+  #remember(offset: number, bytes: Uint8Array) {
+    if (this.#memo.has(offset) || bytes.byteLength > PREFETCH_BYTES) return;
+    while (this.#memoBytes + bytes.byteLength > PREFETCH_BYTES && this.#memo.size > 0) {
+      const oldest = this.#memo.keys().next().value!;
+      this.#memoBytes -= this.#memo.get(oldest)!.byteLength;
+      this.#memo.delete(oldest);
+    }
+    this.#memo.set(offset, bytes);
+    this.#memoBytes += bytes.byteLength;
+  }
 
   readonly source: RangeSource;
   readonly head: RangeHead;
@@ -574,7 +586,7 @@ export class RangeBundle {
             picked.map(async (e) => {
               const cached = await this.cache!.get(`${this.key}/f/${e.offset}`).catch(() => undefined);
               if (cached && cached.length === e.length && equal(await sha256(cached), e.sha256)) {
-                this.#memo.set(e.offset, cached);
+                this.#remember(e.offset, cached);
                 return undefined;
               }
               return e;
@@ -602,7 +614,7 @@ export class RangeBundle {
               if (required) throw new BundleRangeError(`${e.path} does not match the bundle's signed file list.`, "mismatch");
               return;
             }
-            this.#memo.set(e.offset, body);
+            this.#remember(e.offset, body);
             await this.cache?.put(`${this.key}/f/${e.offset}`, body).catch(() => {});
           }),
         );
@@ -644,10 +656,12 @@ export class RangeBundle {
   }
 
   /** A whole file, checked against its hash. */
-  file(entry: FileEntry): Promise<Uint8Array> {
+  async file(entry: FileEntry): Promise<Uint8Array> {
     const memo = this.#memo.get(entry.offset);
-    if (memo) return Promise.resolve(memo);
-    return this.#checked(`${this.key}/f/${entry.offset}`, entry.offset, entry.offset + entry.length, entry.sha256, entry.path);
+    if (memo) return memo;
+    const bytes = await this.#checked(`${this.key}/f/${entry.offset}`, entry.offset, entry.offset + entry.length, entry.sha256, entry.path);
+    this.#remember(entry.offset, bytes);
+    return bytes;
   }
 
   /** A big file's chunk hashes, from its checked table. */

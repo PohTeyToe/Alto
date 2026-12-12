@@ -34,6 +34,7 @@ self.addEventListener("activate", (event) => {
       for (const key of await caches.keys()) {
         if (key.startsWith("appos-shell-") && key !== CACHE) await caches.delete(key);
       }
+      await self.registration.navigationPreload?.enable();
       await self.clients.claim();
     })(),
   );
@@ -56,7 +57,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       (async () => {
         try {
-          return await fetch(request);
+          return (await event.preloadResponse) ?? (await fetch(request));
         } catch (error) {
           const cached = await caches.match(INDEX, { cacheName: CACHE, ignoreVary: true });
           if (cached) return cached;

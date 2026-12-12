@@ -10,6 +10,7 @@ import {
   openStore,
   parseBundle,
   readBound,
+  readOriginMeta,
   readParent,
   readRange,
   readRemote,
@@ -20,6 +21,7 @@ import {
   toResponse,
   writeIdentity,
   type CompanionBundle,
+  type OriginMeta,
   type RangeMeta,
   type RemoteMeta,
   type StoredResponse,
@@ -73,22 +75,30 @@ async function recordedParent(database: IDBDatabase): Promise<string | null> {
  * origin's is labelIn(id, the recorded parent), or when the boot page bound this salted origin to id (boot.ts's
  * labelFor; this worker has neither the salt nor the key); else none.
  */
-async function labelFor(database: IDBDatabase, id: string): Promise<string | undefined> {
+async function labelFor(database: IDBDatabase, id: string, snap?: Pick<OriginMeta, "parent" | "bound">): Promise<string | undefined> {
   const own = await labelIn(id).catch(() => undefined);
   if (!own || !LABEL) return undefined;
-  const parent = await recordedParent(database);
+  const parent = snap ? (snap.parent ?? null) : await recordedParent(database);
   if (parent && LABEL === (await labelIn(id, parent).catch(() => ""))) return own;
-  if ((await readBound(database)) === id) return own;
+  const bound = snap ? snap.bound : await readBound(database);
+  if (bound === id) return own;
   return undefined;
 }
+
+const COMPANION_ORIGIN = APP_ORIGIN ? undefined : companionOrigin(self.location.origin);
+let cachedAgent: { parent: string | null; script: string } | undefined;
 
 /**
  * The agent for this origin's pages (inject.ts): they run only in a frame the boot page put them in, one a page of
  * this origin made, or one the recorded parent opened directly. With it, the responder that hands the app's companion
  * origin its bundle.
  */
-async function agent(database: IDBDatabase): Promise<string> {
-  return agentScript(await recordedParent(database), APP_ORIGIN ? undefined : companionOrigin(self.location.origin));
+async function agent(database: IDBDatabase, knownParent?: string | null): Promise<string> {
+  const parent = knownParent !== undefined ? knownParent : await recordedParent(database);
+  if (cachedAgent?.parent !== parent) {
+    cachedAgent = { parent, script: agentScript(parent, COMPANION_ORIGIN) };
+  }
+  return cachedAgent.script;
 }
 
 /** The bundle this origin serves, checked: what each of its responses must be (bundleDigests), and its manifest's pages for a companion origin. */
@@ -124,7 +134,7 @@ let verifying: { bundleHash: string; result: Promise<Verified> } | undefined;
  * its URL is checked against. Checked once per bundle and worker, so nothing
  * unverified is ever served.
  */
-async function verifiedBundle(database: IDBDatabase): Promise<Verified | undefined> {
+async function verifiedBundle(database: IDBDatabase, snap?: OriginMeta): Promise<Verified | undefined> {
   let bundleHash: string | undefined;
   let check: () => Promise<Verified>;
   if (APP_ORIGIN) {
@@ -133,7 +143,7 @@ async function verifiedBundle(database: IDBDatabase): Promise<Verified | undefin
     const hash = bundleHash;
     check = hash.startsWith("range:")
       ? async () => {
-          const meta = await readRange(database);
+          const meta = snap ? snap.range : await readRange(database);
           if (!meta || `range:${hex(await sha256(meta.block))}` !== hash) throw new Error("The stored bundle head isn't the one the app sent.");
           const head = parseHead(meta.block);
           const range = new RangeBundle(sourceFor(bundleUrl(meta.url, DEV_BUNDLE_ORIGINS), meta.hash), head, cacheStorageBytes(bundleKey(head)));
@@ -148,14 +158,14 @@ async function verifiedBundle(database: IDBDatabase): Promise<Verified | undefin
           return { bundleHash: hash, primaryPath: parseBundle(bytes).primaryPath, digests: await bundleDigests(bytes), companion: wbnCompanionPages(bytes) };
         };
   } else {
-    const meta = await readUrlBundle(database);
+    const meta = snap ? snap.urlBundle : await readUrlBundle(database);
     const record: CompanionBundle | undefined = meta ? { kind: "url", meta } : undefined;
     if (!LABEL || !record) return undefined;
     bundleHash = record.meta.bundleHash;
     const hash = bundleHash;
     check = async () => {
       const bytes = await readSignedBundle(database, hash);
-      if (!bytes || (await labelFor(database, record.meta.url)) !== (await labelIn(record.meta.url)) || (await sha512Hex(bytes)) !== hash) {
+      if (!bytes || (await labelFor(database, record.meta.url, snap)) !== (await labelIn(record.meta.url)) || (await sha512Hex(bytes)) !== hash) {
         throw new Error("The stored bundle from a URL doesn't belong to this origin.");
       }
       return { bundleHash: hash, primaryPath: record.meta.primaryPath, digests: await bundleDigests(bytes), companion: wbnCompanionPages(bytes), record };
@@ -250,10 +260,10 @@ let remoteParent: string | undefined;
  * An app from a URL (workers/dashboard/src/lib/remote.ts), if this origin is one: its stored URL and the recorded parent must hash to this
  * origin's label (no salt: the sandbox's proxy checks it too). Read once per worker.
  */
-async function remoteApp(database: IDBDatabase): Promise<RemoteMeta | undefined> {
-  if (remote === undefined) {
-    const r = await readRemote(database);
-    const parent = await recordedParent(database);
+async function remoteApp(database: IDBDatabase, snap?: OriginMeta): Promise<RemoteMeta | undefined> {
+  if (remote === undefined || snap) {
+    const r = snap ? snap.remote : await readRemote(database);
+    const parent = snap ? (snap.parent ?? null) : await recordedParent(database);
     if (r && LABEL && parent && LABEL === (await labelIn(r.base, parent).catch(() => ""))) {
       remote = r;
       remoteParent = parent;
@@ -359,9 +369,14 @@ let ranged: { hash: string; bundle: RangeBundle } | null | undefined;
  * (signatures, label, identity). Read again on every navigation, so a new
  * version the boot page stored is picked up by the next page.
  */
-async function rangeApp(database: IDBDatabase, navigate: boolean, waitUntil?: (p: Promise<unknown>) => void): Promise<RangeBundle | undefined> {
+async function rangeApp(
+  database: IDBDatabase,
+  navigate: boolean,
+  waitUntil?: (p: Promise<unknown>) => void,
+  snap?: OriginMeta,
+): Promise<RangeBundle | undefined> {
   if (ranged !== undefined && !navigate) return ranged?.bundle;
-  const meta = await readRange(database);
+  const meta = snap ? snap.range : await readRange(database);
   if (!meta || !LABEL) {
     ranged = null;
     return undefined;
@@ -375,7 +390,7 @@ async function rangeApp(database: IDBDatabase, navigate: boolean, waitUntil?: (p
   try {
     // A bundle signed without a file list is kept whole: its list and its files come from that.
     const swbn = meta.url ? undefined : await readSignedBundle(database, meta.bundleHash);
-    const head = await verifyStoredHead(meta.block, await labelFor(database, meta.identity.id), meta.identity, swbn);
+    const head = await verifyStoredHead(meta.block, await labelFor(database, meta.identity.id, snap), meta.identity, swbn);
     const source = meta.url
       ? tellingGone(sourceFor(bundleUrl(meta.url, DEV_BUNDLE_ORIGINS), meta.hash))
       : swbn
@@ -393,14 +408,14 @@ async function rangeApp(database: IDBDatabase, navigate: boolean, waitUntil?: (p
 }
 
 /** Serves a file of a range-loaded bundle. HTML documents are checked whole, then get the log/location agent. */
-async function serveRange(bundle: RangeBundle, request: Request, url: URL): Promise<Response> {
+async function serveRange(bundle: RangeBundle, request: Request, url: URL, knownParent?: string | null): Promise<Response> {
   const navigate = request.mode === "navigate";
   const entry: FileEntry | undefined = bundle.find(url.pathname, navigate);
   if (!entry) return text(404, "Not found in bundle");
   const type = Object.entries(entry.headers).find(([k]) => k.toLowerCase() === "content-type")?.[1] ?? "";
   try {
     if (isDocument(type)) {
-      return await serve({ path: entry.path, status: entry.status, headers: entry.headers, body: await bundle.file(entry) });
+      return await serve({ path: entry.path, status: entry.status, headers: entry.headers, body: await bundle.file(entry) }, null, knownParent);
     }
     // The first bytes it needs, read (or found in the cache) before the answer starts: a file that can't be read now
     // fails here, with a status and a reason, not as a broken stream.
@@ -448,7 +463,7 @@ async function serveRemote(app: RemoteMeta, request: Request, url: URL): Promise
   const headers = { "content-type": type, "x-content-type-options": "nosniff" };
   if (NULL_BODY.has(status) || status < 200 || status > 599) return new Response(null, { status: status < 200 || status > 599 ? 502 : status, headers });
   if (isDocument(type)) {
-    return new Response(withAgent(await proxied.text(), type, await agent(await getDb())), { status, headers });
+    return new Response(withAgent(await proxied.text(), type, await agent(await getDb(), remoteParent ?? null)), { status, headers });
   }
   return new Response(proxied.body, { status, headers });
 }
@@ -471,7 +486,7 @@ function withAgent(html: string, type: string, script: string): string {
  * Serves a stored response. Pages (isDocument) get the log/location agent, or on a companion origin, which has no
  * shell, the relay that lets this worker ask the app for its pin again (inject.ts).
  */
-async function serve(record: StoredResponse, range: string | null = null): Promise<Response> {
+async function serve(record: StoredResponse, range: string | null = null, knownParent?: string | null): Promise<Response> {
   const type = Object.entries(record.headers).find(
     ([k]) => k.toLowerCase() === "content-type",
   )?.[1];
@@ -479,7 +494,7 @@ async function serve(record: StoredResponse, range: string | null = null): Promi
     return toResponse(record, range);
   }
   // An external script: the page's own CSP may refuse inline ones, but takes its own origin's.
-  const html = withAgent(new TextDecoder().decode(record.body), type, APP_ORIGIN ? `<script src="${COMPANION_RELAY}"></script>` : await agent(await getDb()));
+  const html = withAgent(new TextDecoder().decode(record.body), type, APP_ORIGIN ? `<script src="${COMPANION_RELAY}"></script>` : await agent(await getDb(), knownParent));
   const headers = Object.fromEntries(
     Object.entries(record.headers).filter(([k]) => k.toLowerCase() !== "content-length"),
   );
@@ -721,11 +736,23 @@ self.addEventListener("fetch", (event) => {
  * the app writes those, and could keep the build it is running when the parent has moved on, or another app's. Else
  * answer appos:empty here, even offline, so the parent boots the app with its own records (boot.ts).
  */
+/** Short-lived META snapshot from quickOpen, consumed once by the immediately following 302 target navigation. */
+let quickOpenSnap: { targetPath: string; at: number; snap: OriginMeta } | undefined;
+const QUICK_OPEN_SNAP_MS = 1500;
+
 async function quickOpen(url: URL): Promise<Response> {
   const path = appPath(url.searchParams.get("path"));
   const want = url.searchParams.get("bundle");
   try {
-    if (path && want && want === (await servedBuild(await getDb()))) return Response.redirect(new URL(path, self.location.origin).href, 302);
+    if (path && want) {
+      const database = await getDb();
+      const snap = await readOriginMeta(database);
+      if (want === (await servedBuild(database, snap))) {
+        const target = new URL(path, self.location.origin);
+        quickOpenSnap = { targetPath: target.pathname, at: Date.now(), snap };
+        return Response.redirect(target.href, 302);
+      }
+    }
   } catch {
     // Unreadable: the long way.
   }
@@ -735,12 +762,12 @@ async function quickOpen(url: URL): Promise<Response> {
 }
 
 /** The build this origin serves now (boot.ts's Loaded.bundleHash), checked as serveApp checks it before serving it. */
-async function servedBuild(database: IDBDatabase): Promise<string | undefined> {
-  const app = await remoteApp(database);
+async function servedBuild(database: IDBDatabase, snap: OriginMeta): Promise<string | undefined> {
+  const app = await remoteApp(database, snap);
   if (app) return `remote:${app.base}`;
-  const bundle = await rangeApp(database, true);
+  const bundle = await rangeApp(database, true, undefined, snap);
   if (bundle) return hex(bundle.head.list.wbn);
-  return (await verifiedBundle(database))?.bundleHash;
+  return (await verifiedBundle(database, snap))?.bundleHash;
 }
 
 /** An app file: the bundle's, or its remote server's. */
@@ -748,16 +775,25 @@ function serveApp(event: FetchEvent, url: URL): Promise<Response> {
   return (async () => {
     try {
       const database = await getDb();
-      // A companion origin's storage is open to the code it runs: it serves only the bundle the app sent (verifiedBundle).
-      const app = APP_ORIGIN ? undefined : await remoteApp(database);
-      if (app) return await serveRemote(app, event.request, url);
       const navigate = event.request.mode === "navigate";
-      const bundle = APP_ORIGIN ? (await verifiedBundle(database))?.range : await rangeApp(database, navigate, (p) => event.waitUntil(p));
-      if (bundle) return await serveRange(bundle, event.request, url);
+      let snap: OriginMeta | undefined;
+      if (navigate && !APP_ORIGIN) {
+        if (quickOpenSnap && quickOpenSnap.targetPath === url.pathname && Date.now() - quickOpenSnap.at < QUICK_OPEN_SNAP_MS) {
+          snap = quickOpenSnap.snap;
+        } else {
+          snap = await readOriginMeta(database);
+        }
+        quickOpenSnap = undefined;
+      }
+      // A companion origin's storage is open to the code it runs: it serves only the bundle the app sent (verifiedBundle).
+      const app = APP_ORIGIN ? undefined : await remoteApp(database, snap);
+      if (app) return await serveRemote(app, event.request, url);
+      const bundle = APP_ORIGIN ? (await verifiedBundle(database))?.range : await rangeApp(database, navigate, (p) => event.waitUntil(p), snap);
+      if (bundle) return await serveRange(bundle, event.request, url, snap ? (snap.parent ?? null) : undefined);
       // A companion's navigation is a page of the bundle by its own path, never the app's page in its place.
       const range = navigate ? null : event.request.headers.get("range");
       const record = await verifiedLookup(database, url.pathname, navigate && !APP_ORIGIN, range !== null);
-      if (record && record !== "tampered") return await serve(record, range);
+      if (record && record !== "tampered") return await serve(record, range, snap ? (snap.parent ?? null) : undefined);
       // Nothing stored for this origin, or a page that was changed and is now
       // dropped with the rest: let the server's "no app here" page answer,
       // which tells appOS to boot the app the long way (on a companion

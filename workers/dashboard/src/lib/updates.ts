@@ -564,8 +564,8 @@ export function holdBuild(id: string, signal: AbortSignal) {
 }
 
 /** Offline, or while an older dashboard's URL-only update is prepared, use the installed copy. */
-export async function appForLaunch(id: string): Promise<InstalledApp | undefined> {
-  const app = await getApp(id);
+export async function appForLaunch(id: string, preloaded?: InstalledApp): Promise<InstalledApp | undefined> {
+  const app = preloaded ?? (await getApp(id));
   if (!app?.updates?.pending || !navigator.onLine || runningApps().includes(id)) return app;
   if (app.updates.pending.src && !app.pendingBundle) {
     void applyPending(id, "prepare").catch(() => {});
@@ -674,8 +674,8 @@ export function startUpdateChecks(): () => void {
 export const OPEN_FRESH_MS = UPDATE_NOW_MIN_MS;
 
 /** Launch the installed build without waiting for the feed. A concurrent check only queues a future update. */
-export async function appForOpen(id: string): Promise<InstalledApp | undefined> {
-  const app = await appForLaunch(id);
+export async function appForOpen(id: string, preloaded?: InstalledApp): Promise<InstalledApp | undefined> {
+  const app = await appForLaunch(id, preloaded);
   if (!app) return app;
   const age = Date.now() - (app.updates?.lastCheck ?? 0);
   if (navigator.onLine && (age < 0 || age >= OPEN_FRESH_MS)) void checkForUpdate(id, { opening: true }).catch(() => {});

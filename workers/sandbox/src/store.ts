@@ -276,6 +276,42 @@ export async function readBound(db: IDBDatabase): Promise<string | undefined> {
   return typeof id === "string" && id ? id : undefined;
 }
 
+export interface OriginMeta {
+  range?: RangeMeta;
+  remote?: RemoteMeta;
+  urlBundle?: UrlBundleMeta;
+  parent?: string;
+  bound?: string;
+}
+
+/** Reads every origin-binding and bundle record in META in a single readonly transaction. */
+export function readOriginMeta(db: IDBDatabase): Promise<OriginMeta> {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(META, "readonly");
+    const store = tx.objectStore(META);
+    const rangeReq = store.get(RANGE_KEY);
+    const remoteReq = store.get(REMOTE_KEY);
+    const urlReq = store.get(URL_BUNDLE_KEY);
+    const parentReq = store.get(PARENT_KEY);
+    const boundReq = store.get(BOUND_KEY);
+    tx.onerror = () => reject(tx.error);
+    tx.oncomplete = () => {
+      const m = rangeReq.result as RangeMeta | undefined;
+      const r = remoteReq.result as RemoteMeta | undefined;
+      const u = urlReq.result as UrlBundleMeta | undefined;
+      const p = parentReq.result;
+      const b = boundReq.result;
+      resolve({
+        range: m && typeof m.url === "string" && m.block instanceof Uint8Array && m.identity ? m : undefined,
+        remote: r && typeof r.base === "string" && typeof r.start === "string" ? r : undefined,
+        urlBundle: u && typeof u.url === "string" && typeof u.bundleHash === "string" ? u : undefined,
+        parent: typeof p === "string" && p ? p : undefined,
+        bound: typeof b === "string" && b ? b : undefined,
+      });
+    };
+  });
+}
+
 export async function writeBound(db: IDBDatabase, id: string): Promise<void> {
   const tx = db.transaction(META, "readwrite");
   tx.objectStore(META).put(id, BOUND_KEY);

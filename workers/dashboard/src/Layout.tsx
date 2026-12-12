@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import { useReorder } from "./components/useReorder";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { AgentBridge } from "./components/AgentBridge";
@@ -9,16 +9,18 @@ import { closeTab, getTabs, lastUsedTab, openTab, reorderTabs, useIsAwake, useTa
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
 import { HomeTab } from "./components/HomeTab";
 import { OPEN_LIVE_FILE, OPEN_SETTINGS, OPEN_SHARE } from "./lib/sandbox";
-import { ShareSheet } from "./components/ShareSheet";
 import { PermissionPrompts } from "./components/PermissionPrompts";
 import { VoiceNotice } from "./components/VoiceNotice";
-import { FilePicker } from "./components/FilePicker";
+import { currentPick, onPicks } from "./lib/picker";
 import { AppHost, activeAppId } from "./pages/AppView";
-import { Canvas } from "./canvas/Canvas";
 import { withParam } from "./lib/app-url";
-import { abandonOpenings, cancelPreload, openWhenReady, preload } from "./lib/opening";
+import { abandonOpenings, cancelPreload, hover, openWhenReady, preload, unhover } from "./lib/opening";
 import { useLayoutMode } from "./canvas/layoutMode";
 import { isBuiltinId } from "./terminal/bridge";
+
+const Canvas = lazy(() => import("./canvas/Canvas").then((m) => ({ default: m.Canvas })));
+const FilePicker = lazy(() => import("./components/FilePicker").then((m) => ({ default: m.FilePicker })));
+const ShareSheet = lazy(() => import("./components/ShareSheet").then((m) => ({ default: m.ShareSheet })));
 
 export function Layout() {
   const location = useLocation();
@@ -90,6 +92,7 @@ export function Layout() {
     };
   }, [navigate]);
   const [share, setShare] = useState<{ appId: string; liveWorker: string; title?: string } | null>(null);
+  const picking = Boolean(useSyncExternalStore(onPicks, currentPick, currentPick));
   return (
     <div className="shell">
       {/* The canvas is full-window: its launcher (Cmd+K) is Home there. */}
@@ -103,7 +106,9 @@ export function Layout() {
         <main className={`main${onCanvas ? " in-app on-canvas" : ""}`}>
           {/* On "/" the canvas shows Home itself. */}
           {location.pathname !== "/" && <Outlet />}
-          <Canvas hidden={!onCanvas} />
+          <Suspense fallback={null}>
+            <Canvas hidden={!onCanvas} />
+          </Suspense>
         </main>
       ) : (
         <main className={`main${inApp ? " in-app" : ""}`}>
@@ -115,9 +120,17 @@ export function Layout() {
       <PwaPrompts />
       <PermissionPrompts />
       <VoiceNotice />
-      <FilePicker />
+      {picking && (
+        <Suspense fallback={null}>
+          <FilePicker />
+        </Suspense>
+      )}
       <AgentBridge />
-      {share && <ShareSheet key={share.liveWorker} appId={share.appId} liveWorker={share.liveWorker} title={share.title} onClose={() => setShare(null)} />}
+      {share && (
+        <Suspense fallback={null}>
+          <ShareSheet key={share.liveWorker} appId={share.appId} liveWorker={share.liveWorker} title={share.title} onClose={() => setShare(null)} />
+        </Suspense>
+      )}
     </div>
   );
 }
@@ -132,8 +145,12 @@ function AppTabs() {
   const reorder = useReorder<string>({
     items: tabs,
     getId: (id) => id,
-    onLift: (id) => cancelPreload(id),
+    onLift: (id) => {
+      unhover(id);
+      cancelPreload(id);
+    },
     onDragStart: () => {
+      unhover();
       for (const id of tabs) cancelPreload(id);
     },
     onReorder: reorderTabs,
@@ -183,11 +200,20 @@ function AppTab({ id, active, reorder }: { id: string; active: boolean; reorder:
       data-id={id}
       data-tab-id={id}
       data-hibernated={!active && !isBuiltinId(id) && !awake ? "" : undefined}
+      onPointerMove={(e) => {
+        if (e.pointerType === "mouse" && e.buttons === 0 && !active) hover(id, () => id);
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === "mouse" && e.buttons === 0) unhover(id);
+      }}
       onPointerDown={(e) => {
         if (e.button === 0 && !active) preload(id);
         reorder.onPointerDown(id, e);
       }}
-      onPointerCancel={() => cancelPreload(id)}
+      onPointerCancel={() => {
+        unhover(id);
+        cancelPreload(id);
+      }}
       onContextMenu={(e) => {
         // A touch hold lifts the tab for dragging; no native menu.
         if (reorder.touchActive()) e.preventDefault();

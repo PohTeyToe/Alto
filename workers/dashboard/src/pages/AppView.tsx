@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import {
   getApp,
@@ -11,7 +11,8 @@ import {
   type VerifiedSummary,
 } from "../lib/apps";
 import { launch, launchLinks, sandboxOrigin, type AccessProblem, type OpenTiming } from "../lib/sandbox";
-import { runsOn } from "../lib/origins";
+import { primeSalt, runsOn } from "../lib/origins";
+import { APPS, db, LIVE_FILES, META } from "../lib/db";
 import { loadAccount, signIn, useAccount, type Account } from "../lib/cloud";
 import {
   closeTab,
@@ -39,13 +40,59 @@ import { takeStoreBoot } from "../lib/store-boot";
 import { opened, ready, useOpenings } from "../lib/opening";
 import { getLiveFile, liveFileTitle, listLiveFiles, onLiveFilesChanged, updateLiveFile, type LiveFile } from "../lib/live-files";
 import { isBrowserId, isBuiltinId, isStartId, isStoreId, isTerminalId } from "../terminal/bridge";
-import { StorePane } from "../store/StorePane";
-import { StartPane } from "../start/StartPane";
 import { askOnOpen, frameAllowFor, grantsOf, onPermissionsChanged, type Grants } from "../lib/permissions";
-import { TerminalPane } from "../terminal/TerminalPane";
 import { appPathIn, appUrl, cleanAppPath } from "../lib/app-url";
-import { BrowserPane } from "../browser/BrowserPane";
 import { ErrorBoundary, errorText } from "../components/ErrorBoundary";
+
+const StorePane = lazy(() => import("../store/StorePane").then((m) => ({ default: m.StorePane })));
+const StartPane = lazy(() => import("../start/StartPane").then((m) => ({ default: m.StartPane })));
+const TerminalPane = lazy(() => import("../terminal/TerminalPane").then((m) => ({ default: m.TerminalPane })));
+const BrowserPane = lazy(() => import("../browser/BrowserPane").then((m) => ({ default: m.BrowserPane })));
+
+/** Reads a live file, its installed app, permissions and salt in one readonly IndexedDB transaction. */
+async function readPaneRecord(id: string): Promise<{
+  liveFile?: LiveFile;
+  installed?: InstalledApp;
+  grants: Grants;
+}> {
+  const database = await db();
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction([LIVE_FILES, APPS, META], "readonly");
+    let liveFile: LiveFile | undefined;
+    let installed: InstalledApp | undefined;
+    let allPerms: Record<string, Grants> | undefined;
+    let storedSalt: unknown;
+    let saltKept: unknown;
+    tx.onerror = () => reject(tx.error);
+    tx.oncomplete = () => {
+      primeSalt(storedSalt, saltKept);
+      const grants = (installed?.bundleId ? allPerms?.[installed.bundleId] : undefined) ?? {};
+      resolve({ liveFile, installed, grants });
+    };
+    const meta = tx.objectStore(META);
+    const permsReq = meta.get("permissions");
+    permsReq.onsuccess = () => {
+      allPerms = permsReq.result as Record<string, Grants> | undefined;
+    };
+    const saltReq = meta.get("origin-salt");
+    saltReq.onsuccess = () => {
+      storedSalt = saltReq.result;
+    };
+    const keptReq = meta.get("origin-salt-kept");
+    keptReq.onsuccess = () => {
+      saltKept = keptReq.result;
+    };
+    const fileReq = tx.objectStore(LIVE_FILES).get(id);
+    fileReq.onsuccess = () => {
+      liveFile = fileReq.result as LiveFile | undefined;
+      if (!liveFile) return;
+      const appReq = tx.objectStore(APPS).get(liveFile.app);
+      appReq.onsuccess = () => {
+        installed = appReq.result as InstalledApp | undefined;
+      };
+    };
+  });
+}
 
 /** The /apps/:id route: selects (or opens) that live file's tab. `id` is a
  * live file id; an app's first live file has the app's id, so links from before
@@ -243,7 +290,9 @@ export function TabPane(props: PaneProps) {
         </div>
       )}
     >
-      <Pane {...props} />
+      <Suspense fallback={null}>
+        <Pane {...props} />
+      </Suspense>
     </ErrorBoundary>
   );
 }
@@ -294,44 +343,64 @@ function AppPane({ id, active, windowed, side, behind }: PaneProps) {
   // The frame launches once they're read: its allow counts only when it navigates.
   const [grants, setGrants] = useState<Grants>();
   const grantsRead = grants !== undefined;
+  const bundleDid = app?.bundleId;
   useEffect(() => {
-    if (!app) return;
-    const did = app.bundleId;
-    const read = () => void grantsOf(did).then(setGrants);
-    // Asked once, here, as the app opens; the listener only reads this app's grants again.
-    void (app.permissions?.includes("local-network") ? askOnOpen(app, "local-network") : Promise.resolve()).then(read);
+    if (!bundleDid) return;
     return onPermissionsChanged((changed) => {
-      if (changed === did) read();
+      if (changed === bundleDid) void grantsOf(bundleDid).then(setGrants);
     });
-  }, [app]);
+  }, [bundleDid]);
 
   useEffect(() => {
+    let cancelled = false;
     let appId: string | undefined;
     const keep = (a: InstalledApp | undefined) =>
       setApp((current) => (current && a && current.hash === a.hash && current.runsOn === a.runsOn ? current : (a ?? null)));
     // Automatic updates are staged in the background. Only an activation or explicit install changes the hash.
     let opened = false;
     let changed = false;
-    const reread = () => void (appId && getApp(appId).then(keep));
-    void getLiveFile(id)
-      .then(async (g) => {
+    const reread = () => void (appId && getApp(appId).then((a) => !cancelled && keep(a)));
+    void readPaneRecord(id)
+      .then(async ({ liveFile: g, installed: raw, grants: initialGrants }) => {
+        if (cancelled) return;
         if (!g) return keep(undefined);
         appId = g.app;
+        // Pre-v3 unsigned rows (if any) migrate once via getApp.
+        const base = raw && !raw.bundleId ? await getApp(g.app) : raw;
+        if (cancelled) return;
+        if (base?.updates?.pending) {
+          setLiveFile(g);
+          setInstalled(base);
+        }
+        const readyApp = base ? await appForOpen(g.app, base) : undefined;
+        if (cancelled) return;
+        let finalGrants = initialGrants;
+        if (readyApp && readyApp.bundleId !== base?.bundleId) {
+          finalGrants = await grantsOf(readyApp.bundleId);
+        }
+        if (readyApp?.permissions?.includes("local-network")) {
+          await askOnOpen(readyApp, "local-network");
+          if (cancelled) return;
+          finalGrants = await grantsOf(readyApp.bundleId);
+          if (cancelled) return;
+        }
         setLiveFile(g);
-        void getApp(g.app).then((a) => a && setInstalled(a));
-        keep(await appForOpen(g.app));
+        if (base) setInstalled(base);
+        setGrants(finalGrants);
+        keep(readyApp);
         opened = true;
         if (changed) reread();
       })
-      .catch((e: Error) => setError(e.message));
+      .catch((e: Error) => !cancelled && setError(e.message));
     // A push or promote can replace the bundle while the app is open: reload.
     const offApps = onAppsChanged(() => {
       if (opened) reread();
       else changed = true;
     });
     // A renamed live file shows its new title.
-    const offLiveFiles = onLiveFilesChanged(() => void getLiveFile(id).then((g) => g && setLiveFile(g)));
+    const offLiveFiles = onLiveFilesChanged(() => void getLiveFile(id).then((g) => !cancelled && g && setLiveFile(g)));
     return () => {
+      cancelled = true;
       offApps();
       offLiveFiles();
     };

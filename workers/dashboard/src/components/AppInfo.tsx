@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { AppIcon } from "./AppIcon";
+import { ago } from "./HomeSheets";
+
+export { ago };
 import { appFileName, bundleless, downloadApp, publisherLabel, sourceLabel, type AppSummary } from "../lib/apps";
 import { fileLocation, type HomeFile } from "../lib/files";
 import { getApp } from "../lib/apps";
@@ -29,16 +32,6 @@ export function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
-/** How long ago, tersely: "now", "5m", "3h", "2d", or a date. */
-export function ago(t: number, now = Date.now()): string {
-  const s = Math.max(0, (now - t) / 1000);
-  if (s < 60) return "now";
-  if (s < 3600) return `${Math.floor(s / 60)}m`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h`;
-  if (s < 7 * 86400) return `${Math.floor(s / 86400)}d`;
-  return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
 /** A file's line under its name: where it is stored, its size when known, and when it was last opened. */

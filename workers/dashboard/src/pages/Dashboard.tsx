@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { AppIcon } from "../components/AppIcon";
-import { AppInfo, ago } from "../components/AppInfo";
 import {
+  ago,
   AppGrid,
   BuiltinSheet,
   ConfirmDialog,
@@ -40,7 +40,7 @@ import {
 } from "../lib/files";
 import { hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppWithFiles, separateWorkspace, type LiveFile } from "../lib/live-files";
 import { OPEN_SHARE, eraseAppData } from "../lib/sandbox";
-import { openWhenReady, press, unpress } from "../lib/opening";
+import { hover, openWhenReady, press, unhover, unpress } from "../lib/opening";
 import { CLOUD } from "../lib/live-workers/model";
 import { releaseLabel } from "../lib/swbn/release";
 import { useTabs } from "../lib/tabs";
@@ -87,6 +87,8 @@ function builtinApps(): Builtin[] {
  */
 export const HOME_VIEW: "apps" | "files" = "apps";
 /** The view Home was left on: until a reload, Home comes back to it. */
+const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
+
 let lastView: "apps" | "files" = HOME_VIEW;
 
 /**
@@ -156,15 +158,23 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
       if (e.pointerType === "touch" && (Math.abs(e.movementX) > 4 || Math.abs(e.movementY) > 4)) window.clearTimeout(timer.current);
     },
   });
-  /** A file row's press starts its file's frame (src/lib/opening.ts), with the long press's handlers. */
+  /** A file row's press or hover intent starts its file's frame (src/lib/opening.ts), with the long press's handlers. */
   const pressToOpen = (f: HomeFile, handlers: ReturnType<typeof longPress>) => ({
     ...handlers,
+    onPointerMove: (e: React.PointerEvent) => {
+      handlers.onPointerMove(e);
+      if (e.pointerType === "mouse" && e.buttons === 0 && f.liveFile) hover(f.key, () => f.liveFile?.id);
+    },
+    onPointerLeave: (e: React.PointerEvent) => {
+      if (e.pointerType === "mouse" && e.buttons === 0) unhover(f.key);
+    },
     onPointerDown: (e: React.PointerEvent) => {
       handlers.onPointerDown(e);
       if (e.button === 0 && f.liveFile) press(f.key, async () => f.liveFile?.id);
     },
     onPointerCancel: () => {
       handlers.onPointerCancel();
+      unhover(f.key);
       unpress(f.key);
     },
   });
@@ -382,6 +392,8 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
         open: () => void launch(a.id),
         press: () => press(a.id, () => findOpen(a.id)),
         unpress: () => unpress(a.id),
+        hover: () => hover(a.id, () => findOpen(a.id)),
+        unhover: () => unhover(a.id),
         menu: (x, y) => setMenu({ label: a.name, x, y, items: appMenuItems(a) }),
       }),
     ),
@@ -515,21 +527,23 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
 
       {menu && <Menu {...menu} onClose={closeMenu} />}
       {infoApp && (
-        <AppInfo
-          app={infoApp}
-          onClose={() => setSheet(null)}
-          files={{
-            files: files.filter((f) => f.app.id === infoApp.id),
-            onOpen: (f) => {
-              setSheet(null);
-              void openHomeFile(f).then(go, fail);
-            },
-            onNew: () => {
-              setSheet(null);
-              void makeNew(infoApp.id).catch(fail);
-            },
-          }}
-        />
+        <Suspense fallback={null}>
+          <AppInfo
+            app={infoApp}
+            onClose={() => setSheet(null)}
+            files={{
+              files: files.filter((f) => f.app.id === infoApp.id),
+              onOpen: (f) => {
+                setSheet(null);
+                void openHomeFile(f).then(go, fail);
+              },
+              onNew: () => {
+                setSheet(null);
+                void makeNew(infoApp.id).catch(fail);
+              },
+            }}
+          />
+        </Suspense>
       )}
       {sheet?.kind === "builtin" &&
         (() => {
