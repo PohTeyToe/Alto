@@ -7,4 +7,5 @@
 - Less is more correct; systems naturally accumulate unless there is pressure to cut.
 - Agents check correctness better than people can. People check that it's what they meant.
 - Push to main. A code-review bot runs on main and opens GitHub issues; severe issues get rolled back.
-- No unit tests. We test in prod: an automation watches production data and triggers an agent to fix forward or roll back when something goes wrong.
+- One-way doors (npm releases, public API, data people own) wait for a person. Everything else ships.
+- No tests in the repo. We test in prod: an automation watches production data and triggers an agent to fix forward or roll back when something goes wrong.
