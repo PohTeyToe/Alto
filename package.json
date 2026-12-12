@@ -24,7 +24,7 @@
     "host:build": "vite build -c packages/appos-host/vite.config.ts && tsc -p packages/appos-host/tsconfig.build.json && node scripts/prune-types.mjs packages/appos-host",
     "client:build": "vite build -c packages/appos-client/vite.config.ts && tsc -p packages/appos-client/tsconfig.build.json && node scripts/prune-types.mjs packages/appos-client",
     "typecheck": "tsc --noEmit && tsc -p apps/harvest/cli && tsc -p apps/bakeoff/runner && tsc -p apps/tracelake/cli && tsc -p apps/mint/cli",
-    "cloud:deploy": "node scripts/deploy-worker.mjs cloud/wrangler.jsonc",
+    "cloud:deploy": "node scripts/deploy-worker.mjs workers/cloud/wrangler.jsonc",
     "docs:serve": "node scripts/feed-server.mjs",
     "tracehub:sync": "node apps/tracehub/sync.mjs",
     "app": "node scripts/app.mjs",

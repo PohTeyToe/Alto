@@ -5,7 +5,7 @@
 // file: there are no shared folders. It also lists the agents (MCP clients,
 // CLIs, git) people let act as them in this file, each with Revoke (docs/oauth.md):
 // the owner sees and revokes all of them, anyone else their own. The cloud
-// enforces all of it (cloud/acl.ts, cloud/agents.ts); this only shows it. Menus are the sheet's own, inside the
+// enforces all of it (workers/cloud/acl.ts, workers/cloud/agents.ts); this only shows it. Menus are the sheet's own, inside the
 // dialog, so they sit above it and the keyboard reaches them.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { getApp } from "../lib/apps";
@@ -26,7 +26,7 @@ interface Person {
   handle?: string;
   image?: string;
 }
-/** An agent someone let in (cloud/agents.ts AgentView). */
+/** An agent someone let in (workers/cloud/agents.ts AgentView). */
 interface Agent {
   id: string;
   user: string;

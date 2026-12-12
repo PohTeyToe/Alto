@@ -1,7 +1,7 @@
 // Each app's AI spend limit, as the user set it (the permission prompt,
 // App info, Settings), and what the app spent today on this device when the
 // shell calls the provider itself (signed out). Signed in, the cloud meters
-// and enforces (cloud/ai-account.ts); src/lib/ai-account.ts keeps it in sync.
+// and enforces (workers/cloud/ai-account.ts); src/lib/ai-account.ts keeps it in sync.
 // Prices and formats: src/lib/ai-spend.ts.
 import { META, req, store } from "./db";
 import { DEFAULT_LIMIT, utcDay, type SpendLimit } from "./ai-spend";

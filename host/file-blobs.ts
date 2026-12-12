@@ -3,7 +3,7 @@
 // Node only: the host kit exports it; the cloud never loads it.
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
-import type { BlobObjects } from "../cloud/blobs";
+import type { BlobObjects } from "../workers/cloud/blobs";
 
 export function fileBlobObjects(dir: string): BlobObjects {
   const root = resolve(dir);

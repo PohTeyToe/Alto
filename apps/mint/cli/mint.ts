@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// mint: your own app store, from a terminal (apps/mint, cloud/mint.ts).
+// mint: your own app store, from a terminal (apps/mint, workers/cloud/mint.ts).
 //
 //   mint login                         sign in to appOS (a device login: a link and a code to approve)
 //   mint store [<name>]                your store; with a name, make it (one each; the name can't change later)

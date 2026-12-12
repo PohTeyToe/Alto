@@ -1,5 +1,5 @@
 // What an agent may do on a host itself, outside any app's files: one table, for the auth provider that grants them
-// (cloud/auth.ts, a host with one account), the hosts that check them, and the shell that shows them (Accounts).
+// (workers/cloud/auth.ts, a host with one account), the hosts that check them, and the shell that shows them (Accounts).
 // Pure, with no imports, so the browser takes it as it is.
 
 /**

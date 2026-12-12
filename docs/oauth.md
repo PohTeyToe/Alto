@@ -8,8 +8,8 @@ the request as it stamps the shell's (`x-appos-user`, `-roles`, `-via`; `env.app
 A person's workspace is a resource too: one URL, `<origin>/<handle>/mcp`, for the files they attach to an agent
 ("Workspace" below).
 
-Card: AUI-408 (Simon approved the design on 2026-11-26). Code: `cloud/oauth.ts` (pure rules), `cloud/agents.ts`
-(a file's grants), `cloud/oauth-routes.ts` (the endpoints), `cloud/oauth-clients.ts` (registrations and client
+Card: AUI-408 (Simon approved the design on 2026-11-26). Code: `workers/cloud/oauth.ts` (pure rules), `workers/cloud/agents.ts`
+(a file's grants), `workers/cloud/oauth-routes.ts` (the endpoints), `workers/cloud/oauth-clients.ts` (registrations and client
 documents), `src/pages/Authorize.tsx` (the consent page).
 
 ## Endpoints
@@ -33,7 +33,7 @@ the person's session.
 
 ## Clients
 
-- **appOS's own clients** are built in with fixed ids (`APPOS_CLIENTS` in `cloud/oauth.ts`): `appos-git`, the git
+- **appOS's own clients** are built in with fixed ids (`APPOS_CLIENTS` in `workers/cloud/oauth.ts`): `appos-git`, the git
   credential helper ("git" below), a native client on a loopback port. The consent page shows such a client as
   appOS's own, and Deny and errors go back to it. appOS's own tools never register themselves.
 - **Client ID Metadata Documents.** A `client_id` that is an https URL (port 443, a public host, a path, no
@@ -103,7 +103,7 @@ are refused (403 `browser`): pages never use tokens here.
   `<handle>/mcp` and `<handle>/agent`. Anything else that carries a JWT whose type starts with `appos-`, or whose
   issuer is this deployment, its app tokens' (`appos-cloud`) or accounts' (the `at+jwt` a device-login CLI holds), is
   `invalid_token`: in Authorization under any scheme, a tab for the space, two headers joined, `Bearer <token>` as a
-  Basic password, base64url; in the query (`?access_token=`); in any other header (`cloud/token.ts` `jwtsIn`). A
+  Basic password, base64url; in the query (`?access_token=`); in any other header (`workers/cloud/token.ts` `jwtsIn`). A
   Basic login of the app's own, CodeStorage's git tokens and other issuers' JWTs still reach an app open to the web.
 - **An appOS file token** (`Authorization: Bearer …`, or as git's Basic password or user) passes only when every one
   of these holds. If any fails, the answer is the same `401 … error="invalid_token"`:
@@ -141,8 +141,8 @@ are refused (403 `browser`): pages never use tokens here.
 
 A CLI with no browser on its machine, or an agent with no terminal at all, signs in to one file with the device grant
 (RFC 8628) (AUI-731). It needs nothing of the person but their approval, from any device they are signed in on, so an
-agent can ask for its owner while they are away. Code: `cloud/oauth-routes.ts` (`deviceAuthorization`,
-`deviceRequest`, `decideDevice`, the token endpoint's device grant), `cloud/oauth-clients.ts` (the `device` instance),
+agent can ask for its owner while they are away. Code: `workers/cloud/oauth-routes.ts` (`deviceAuthorization`,
+`deviceRequest`, `decideDevice`, the token endpoint's device grant), `workers/cloud/oauth-clients.ts` (the `device` instance),
 `src/pages/Authorize.tsx` (`/oauth/device`), `packages/appos-cli/src/file-grant.ts` (the CLI side).
 
 1. The CLI asks: `POST /oauth/device_authorization` with `client_id=appos-cli`, `resource` (the file's address, or a
@@ -200,8 +200,8 @@ the caller's own id, so the sheet can tell your agents from others'.
 
 One URL per person for agents: `<origin>/<handle>/mcp`, an MCP server over the files the person attached to that
 agent, each reached at its own `/mcp` as them (2026-11-28, AUI-497). Three layers: a file's MCP server → the workspace
-→ appOS. Code: `cloud/workspace.ts` (pure rules), `cloud/workspace-mcp.ts` (the server), the `Workspace` Durable
-Object and AppEntry `#asWorkspace` in `cloud/worker.ts`.
+→ appOS. Code: `workers/cloud/workspace.ts` (pure rules), `workers/cloud/workspace-mcp.ts` (the server), the `Workspace` Durable
+Object and AppEntry `#asWorkspace` in `workers/cloud/worker.ts`.
 
 - **Resource:** `<origin>/<handle>` (the workspace: its MCP server and `GET …/agent`) or `<origin>/<handle>/mcp` (the
   MCP server alone, as an MCP client names the URL it was given). Its metadata is at
@@ -210,7 +210,7 @@ Object and AppEntry `#asWorkspace` in `cloud/worker.ts`.
   file not shared with them. git can't (`invalid_target`). A file named "mcp" at the top of a Drive keeps every URL
   under it (`…/<handle>/mcp/mcp` is its MCP server), but its bare address as a resource is the workspace's.
 - **Grants and tokens:** a workspace grant lives in the person's `Workspace` (one per person), under the same rules as
-  a file's (`cloud/agents.ts`): codes once, refresh tokens rotating, a reused one revoking, at most 20 per person,
+  a file's (`workers/cloud/agents.ts`): codes once, refresh tokens rotating, a reused one revoking, at most 20 per person,
   RFC 7009. Its codes and refresh tokens name `workspace` and the person where a file's name the file. Access tokens
   are their own type, `appos-workspace+jwt` (`iss`, `sub`, `aud`, `client_id`, `via` `mcp` or `cli`, `gid`, `iat`,
   `exp`, `jti`), so a file token never passes as one, nor one as a file token.

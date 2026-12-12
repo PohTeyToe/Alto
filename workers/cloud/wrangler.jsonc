@@ -1,0 +1,50 @@
+// appOS cloud: runs the backends signed app bundles carry (docs/backend.md).
+// No routes and no workers.dev: only the sandbox worker (AppEntry) and the
+// dashboard worker (ShellEntry) reach it, over service bindings.
+// Deploy before the sandbox and the dashboard: pnpm cloud:deploy.
+{
+  "name": "appos-cloud",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "account_id": "5c52327048f352f85fb041947c406ab4",
+  "workers_dev": false,
+  "preview_urls": false,
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["AppRunner", "AppStore", "KeyStore", "Inbox"] },
+    { "tag": "v2", "new_sqlite_classes": ["ShareRoom"] },
+    { "tag": "v3", "new_sqlite_classes": ["LiveFile", "FileQuota"] },
+    { "tag": "v4", "new_sqlite_classes": ["AiAccount"] },
+    { "tag": "v5", "new_sqlite_classes": ["HookRelay"] },
+    { "tag": "v6", "new_sqlite_classes": ["SignInRenewals"] },
+    { "tag": "v7", "new_sqlite_classes": ["Drive", "Directory"] },
+    { "tag": "v8", "new_sqlite_classes": ["OAuthClients"] },
+    { "tag": "v9", "new_sqlite_classes": ["Workspace"] },
+    { "tag": "v10", "new_sqlite_classes": ["GithubAccount"] },
+    { "tag": "v11", "new_sqlite_classes": ["MintStore"] }
+  ],
+  "worker_loaders": [{ "binding": "LOADER" }],
+  // Blob storage for actors (env.appos.blobs, workers/cloud/blobs.ts): each actor's files under a prefix of its own.
+  "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "appos-blobs" }],
+  "vars": {
+    "APPOS_ENV": "production",
+    "AUI_ISSUER": "https://accounts.assistant-ui.com",
+    // The dashboard's origin client: its tokens name its origin as audience
+    // (docs/backend.md, "Sign-in").
+    "AUI_AUDIENCE": "https://appos.assistant-ui.workers.dev",
+    // The only page that may send app backend requests (an app's handle,
+    // relayed by the shell). App origins have no path to AppEntry.
+    // The first is the address the cloud writes into the URLs it makes (files' addresses, webhooks, CLI URLs).
+    "APPOS_SHELL_ORIGINS": "https://appos.assistant-ui.workers.dev",
+    // Store-only app folders, read through STORE_FILES, never publicly: on appos, or on app-os (a redirect to appos since
+    // AUI-853), which Riff 0.0.7+ and PR Summaries builds name as their feed.
+    "APPOS_STORE_ORIGIN": "https://appos.assistant-ui.workers.dev https://app-os.assistant-ui.workers.dev",
+    // Mint (workers/cloud/mint.ts): its public files and its apps' DIDs on the address programs fetch, the page its links
+    // open, and the one app that may call it from a LiveWorker.
+    "MINT_ORIGIN": "https://appos.assistant-ui.workers.dev",
+    "MINT_PAGE_ORIGIN": "https://appos.assistant-ui.workers.dev",
+    "MINT_APP": "did:web:appos.assistant-ui.workers.dev:apps:mint"
+  },
+  // Store-only app folders (feeds, bundles) are read through the dashboard's StoreFiles entrypoint.
+  "services": [{ "binding": "STORE_FILES", "service": "appos", "entrypoint": "StoreFiles" }],
+  "observability": { "enabled": true, "head_sampling_rate": 1 }
+}

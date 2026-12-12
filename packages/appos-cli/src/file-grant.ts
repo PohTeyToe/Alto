@@ -25,7 +25,7 @@ import { join } from "node:path";
 import { unstoppable } from "./auth.ts";
 import { configDir, readJson, writeJson } from "./config.ts";
 
-/** appOS's own client for CLIs (cloud/oauth.ts APPOS_CLIENTS). */
+/** appOS's own client for CLIs (workers/cloud/oauth.ts APPOS_CLIENTS). */
 export const CLI_CLIENT = "appos-cli";
 const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 const RENEW_BEFORE_MS = 5 * 60_000;

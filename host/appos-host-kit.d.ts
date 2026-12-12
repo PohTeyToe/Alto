@@ -7,7 +7,7 @@ export declare function didKeyFor(raw: Uint8Array): string;
 export declare function labelForId(id: string): Promise<string>;
 export declare function parseDid(id: unknown): { method: "key" | "web" | "plc"; id: string } | undefined;
 
-// --- Bundles (cloud/deploy.ts)
+// --- Bundles (workers/cloud/deploy.ts)
 export interface Release {
   version?: string;
   build?: number;
@@ -27,7 +27,7 @@ export interface VerifiedIdentity {
 export interface OpenWebInfo {
   maxBody: number;
 }
-/** What verifyDeploy makes of a bundle (cloud/deploy.ts Deployed; keep them matching). */
+/** What verifyDeploy makes of a bundle (workers/cloud/deploy.ts Deployed; keep them matching). */
 export interface Deployed {
   did: string;
   label: string;
@@ -85,7 +85,7 @@ export declare function verifyDeploy(
 export declare function releaseOf(d: { version: string; build?: number }): Release;
 export declare function releaseLess(a: Release | string | undefined, b: Release | string | undefined): boolean;
 
-// --- The actor wrapper (cloud/runtime.ts)
+// --- The actor wrapper (workers/cloud/runtime.ts)
 export declare const RUNTIME_VERSION: string;
 export declare const RESERVED_METHODS: string[];
 /**
@@ -255,7 +255,7 @@ export declare function innerBundle(bytes: Uint8Array): Uint8Array;
 export declare function sha512Hex(bytes: Uint8Array): Promise<string>;
 export declare function packFiles(files: { path: string; body: Uint8Array | string }[]): Uint8Array;
 
-// --- Schedules (cloud/schedules.ts): env.appos.schedule() and onSchedule(), the same on every host
+// --- Schedules (workers/cloud/schedules.ts): env.appos.schedule() and onSchedule(), the same on every host
 export type ScheduleExec = (sql: string, ...params: (string | number | null)[]) => Record<string, unknown>[];
 export interface ScheduleRuntime {
   /** The supervisor's own SQLite, never the app's. */
@@ -282,7 +282,7 @@ export declare class Schedules {
   clear(): void;
 }
 
-// --- Auth (cloud/auth.ts): the adapter a host plugs in
+// --- Auth (workers/cloud/auth.ts): the adapter a host plugs in
 export interface Person {
   id: string;
   name?: string;
@@ -305,7 +305,7 @@ export interface SingleUserOptions {
 }
 /** An agent's name, as the owner gives it on the approve page (`nom`). */
 export declare const AGENT_NAME: RegExp;
-/** What an agent may do on a host itself, outside any app's files: each scope, and how the approve page describes it (cloud/auth.ts). Kit 17. */
+/** What an agent may do on a host itself, outside any app's files: each scope, and how the approve page describes it (workers/cloud/auth.ts). Kit 17. */
 export declare const AGENT_SCOPES: {
   readonly "apps:list": string;
   readonly "files:create": string;
@@ -313,7 +313,7 @@ export declare const AGENT_SCOPES: {
 export type AgentScope = keyof typeof AGENT_SCOPES;
 /** The host actions a device grant's `scope` asks for; null when it names one this host doesn't know. */
 export declare function agentScopes(scope: string | null | undefined): AgentScope[] | null;
-/** A device login on a host with one account: one of its agents, for one app or for host actions (`scopes`), never both (cloud/auth.ts). */
+/** A device login on a host with one account: one of its agents, for one app or for host actions (`scopes`), never both (workers/cloud/auth.ts). */
 export interface Login {
   id: string;
   agent: string;
@@ -336,7 +336,7 @@ export interface SingleUserAuth extends AuthAdapter {
 export declare function accountsAuth(config: { issuer: string; audience: string }): AuthAdapter;
 export declare function singleUserAuth(options: SingleUserOptions): SingleUserAuth;
 
-// --- App tokens (cloud/token.ts) and the checks a request passes (cloud/routing.ts)
+// --- App tokens (workers/cloud/token.ts) and the checks a request passes (workers/cloud/routing.ts)
 export interface AppTokenClaims {
   iss: string;
   sub: string;
@@ -382,7 +382,7 @@ export declare function checkShell(request: Request, claims: { aud: string; lbl:
 /** The app DID in an actor's CLI URL, <host>/api/cloud/cli/app/<DID>/actor/<id>[/…]. */
 export declare function cliUrlApp(raw: string): string | undefined;
 
-// --- The webhook relay, a personal host's end (cloud/relay-client.ts)
+// --- The webhook relay, a personal host's end (workers/cloud/relay-client.ts)
 export interface RelayDelivery {
   seq: number;
   at: number;
@@ -398,7 +398,7 @@ export declare function relayClient(options: { cloud: string; token: () => Promi
   remove(relay: { id: string }): Promise<void>;
 };
 
-// --- Blobs (cloud/blobs.ts): env.appos.blobs, the same on every host
+// --- Blobs (workers/cloud/blobs.ts): env.appos.blobs, the same on every host
 export type BlobExec = (sql: string, ...params: (string | number | null)[]) => Record<string, unknown>[];
 /** Where the bytes go: named objects, written whole, scoped by the host to one actor. */
 export interface BlobObjects {

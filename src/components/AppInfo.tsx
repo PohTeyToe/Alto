@@ -5,7 +5,7 @@ import { fileLocation, type HomeFile } from "../lib/files";
 import { getApp } from "../lib/apps";
 import { setOpenWeb } from "../lib/open-web";
 import { setStorage } from "../lib/storage";
-import { gb } from "../../cloud/blobs";
+import { gb } from "../../workers/cloud/blobs";
 import { sandboxOrigin } from "../lib/sandbox";
 import { runsOn } from "../lib/origins";
 import { releaseLabel } from "../lib/swbn/release";
@@ -255,7 +255,7 @@ function AppPermissions({ did, name, declared, network }: { did: string; name: s
   );
 }
 
-/** appos.network as App info says it: what the app's backend may reach in the cloud (cloud/egress.ts). */
+/** appos.network as App info says it: what the app's backend may reach in the cloud (workers/cloud/egress.ts). */
 export function networkDetail(network: "public" | string[]): string {
   return network === "public"
     ? "Declared by the app. Its backend can reach any public website over https, never a private network or appOS itself."

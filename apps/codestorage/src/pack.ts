@@ -54,7 +54,7 @@ const MB = 1024 * 1024;
 
 /**
  * The most work taking in one pack may be (see the top). A LiveWorker has 5 s of CPU a request (LIMITS.cpuMs,
- * cloud/worker.ts). In workerd on an M-series Mac, the slowest pack taken in took 1.1 s (250k tiny objects), and packs
+ * workers/cloud/worker.ts). In workerd on an M-series Mac, the slowest pack taken in took 1.1 s (250k tiny objects), and packs
  * past it (deltas that each copy 1 or 16 MB, 16 MB blobs of zeros, a 16 MB blob of 65k dynamic blocks or behind 2 MB
  * of empty ones made again for each of 40 deltas, 500k tiny objects) were refused within 1 s; the slowest kind, one
  * block of 16 MB of 3-byte matches made again for each of 60 deltas, in 1.9 s. Honest pushes of 11 MB of real

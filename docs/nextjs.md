@@ -21,7 +21,7 @@ NEXT_ADAPTER_PATH=packages/appos-client/dist/next.js next build # writes .next/a
 - `withAppOS(nextConfig, { out?, manifest? })` sets next.config's `adapterPath` to the adapter. `next dev` stays as it is: the adapter only acts in `next build`. A `NEXT_ADAPTER_PATH` in the environment wins (a deploy platform's adapter, or `appos pack`'s), so withAppOS then leaves `adapterPath` alone.
 - After writing `.next/appos/`, the adapter packs it into an unsigned `.wbn`, as `appos()` packs a Vite build: `dist/app.wbn` in the app's folder (the only file there), or `out`, relative to that folder (`[hash]` works as in `pack()`). `manifest: false` is `appos()`'s option: no manifest is written or linked, and the build fails when the pages link none. `appos pack` packs into `.next/app.wbn` (it sets the internal `APPOS_OUT`, which wins over `out`).
 - The adapter bundles with esbuild-wasm, a dependency of `@assistant-ui/appos`: esbuild's WebAssembly build, which has no install script, so pnpm 10+ has nothing to approve (native esbuild's postinstall stops `pnpm add` until it is approved). A site that only embeds apps uses `@assistant-ui/appos-host`, which has neither.
-- Code: `packages/appos-client/src/next/` (`@assistant-ui/appos/next`), the sandbox's service worker (`workers/sandbox/src/sw.ts`), the cloud's `cloud/ai.ts` and `cloud/secrets.ts`. Example: `examples/next-hello`.
+- Code: `packages/appos-client/src/next/` (`@assistant-ui/appos/next`), the sandbox's service worker (`workers/sandbox/src/sw.ts`), the cloud's `workers/cloud/ai.ts` and `workers/cloud/secrets.ts`. Example: `examples/next-hello`.
 
 ## Adapter, not post-processing
 
@@ -78,7 +78,7 @@ const result = streamText({ model: "openai/gpt-5", messages });
 - **Routing.** `@ai-sdk/gateway` has no base-URL env var (only the `baseURL` option), so appOS answers its default host. The server module's `AI_GATEWAY_API_KEY` is `appos` (the runtime sets it unless the app sets its own). Requests to `ai-gateway.vercel.sh` with that key go to appOS:
   - in the cloud, the server Worker's outbound gateway (`Gateway` with `props.ai`) answers them itself, like a service binding;
   - in the page, the service worker hands them to the page shim, which serves them with `apposModel` (the shell's AI, or an embedding site's `aiGateway`).
-- **The cloud gateway** serves each call with the calling user's own AI key, which they save in Settings (kept encrypted in their account, `cloud/ai-account.ts`). There is no shared key. The binding is the capability: it knows the app and the user, and the app holds no key. One server Worker loads per build, secrets revision and user, so its gateway knows whose call it is.
+- **The cloud gateway** serves each call with the calling user's own AI key, which they save in Settings (kept encrypted in their account, `workers/cloud/ai-account.ts`). There is no shared key. The binding is the capability: it knows the app and the user, and the app holds no key. One server Worker loads per build, secrets revision and user, so its gateway knows whose call it is.
 - **Per user, per app:**
   - Never asked: the call is refused ("The user hasn't allowed AI for this app yet") and the shell shows "<App> wants to use AI" with a spend limit.
   - Turned off: refused.
@@ -104,7 +104,7 @@ appos secrets examples/my-app --key app.pem   # .env, .env.production, .env.loca
 - A value of letters and spaces only (`production`, `localhost`, `Next Hello`, a passphrase of words), a value under 8 characters (`PORT=3000`, `DEBUG=true`) and a bare URL origin, `scheme://host[:port]` with at most a trailing `/` and a host of letters, digits, dots and hyphens or a bracketed IPv6 address (`https://myshop.com`, `http://localhost:3000`, `http://[::1]:3000`), aren't looked for: such a secret ships unnamed. To keep a secret out, read it in a route handler that runs at request time.
 - Any other next.config `env` value a route reads ships in the public bundle, and the build names its key. To keep a secret out, a route reads its .env name and builds the value it needs from it there, not in next.config.
 - An inlined read keeps its build value: a cloud secret of the same name doesn't replace it.
-- The upload is signed with the key that signs the app (`POST /api/cloud/secrets/<did>`, `cloud/secrets.ts`). The cloud checks the DID allows that key now, as for bundles. Each upload replaces all secrets; an older one is refused. No sign-in, no cookies.
+- The upload is signed with the key that signs the app (`POST /api/cloud/secrets/<did>`, `workers/cloud/secrets.ts`). The cloud checks the DID allows that key now, as for bundles. Each upload replaces all secrets; an older one is refused. No sign-in, no cookies.
 - At most 64 names, 8 KB each. They are stored in the app's `AppStore`.
 
 ## Unsupported

@@ -223,7 +223,7 @@ async function cloudRequest(app: InstalledApp, liveFile: LiveFile | undefined, m
       // The app names the file it runs, as a document names itself.
       const title = typeof msg.title === "string" ? msg.title.replace(/\s+/g, " ").trim().slice(0, 120) : "";
       if (liveFile && title) await updateLiveFile(liveFile.id, { title });
-      // A cloud file its user owns: its name in their files too, until they rename it (cloud/drive.ts). Anyone else's: no-file.
+      // A cloud file its user owns: its name in their files too, until they rename it (workers/cloud/drive.ts). Anyone else's: no-file.
       if (liveFile?.actor && title && parseLiveWorkerId(liveFile.actor)?.host === "cloud") {
         await driveChange({ op: "rename", auto: true, app: did, id: liveFile.actor, name: title.replace(/[/\\]/g, "-") }).catch(() => {});
       }

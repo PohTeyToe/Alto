@@ -59,7 +59,7 @@ function gatewayError(status: number, type: string, message: string): Response {
   return Response.json({ error: { message, type } }, { status });
 }
 
-/** appOS's AI gateway in the page: the Vercel gateway protocol (cloud/ai.ts), served by the shell's AI. */
+/** appOS's AI gateway in the page: the Vercel gateway protocol (workers/cloud/ai.ts), served by the shell's AI. */
 async function gatewayFetch(request: Request): Promise<Response> {
   if (request.headers.get("authorization") !== "Bearer appos") {
     return gatewayError(401, "authentication_error", "appOS answers AI gateway calls made with its own key only.");

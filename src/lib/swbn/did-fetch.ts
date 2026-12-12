@@ -5,7 +5,7 @@
 // Two places run it. The sandbox's boot page, in the browser (browserDidFetch, the default in identity.ts): it reads
 // the document straight from the publisher, with no credentials, so the sandbox's server never learns which app runs
 // (AUI-856). The publisher must send Access-Control-Allow-Origin: * (plc.directory does); one that doesn't can't be
-// read, and the app doesn't install. And appOS's cloud (cloud/worker.ts), server side, for what it deploys.
+// read, and the app doesn't install. And appOS's cloud (workers/cloud/worker.ts), server side, for what it deploys.
 import { parseDid } from "./identity.ts";
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;

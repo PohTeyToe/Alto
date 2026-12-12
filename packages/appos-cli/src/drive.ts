@@ -142,7 +142,7 @@ export async function trashFile(host: string, which: string, deps: Deps = {}): P
   return file;
 }
 
-/** Takes one of the person's files out of Trash: its name back, or the next free one (cloud/drive.ts restore). */
+/** Takes one of the person's files out of Trash: its name back, or the next free one (workers/cloud/drive.ts restore). */
 export async function restoreFile(host: string, which: string, deps: Deps = {}): Promise<{ file: DriveFile; name: string }> {
   const file = findFile(await readDrive(host, deps), which, true);
   const answer = (await fileCall(host, file, "_restore", {}, deps)) as { title?: unknown } | null;
@@ -153,7 +153,7 @@ export async function renameFile(host: string, which: string, name: string, deps
   if (!name.trim()) throw new Usage("Give the new name: appos drive rename <file> <new name>.");
   const from = findFile(await readDrive(host, deps), which);
   try {
-    // The cloud answers { file } (cloud/worker.ts Drive.change).
+    // The cloud answers { file } (workers/cloud/worker.ts Drive.change).
     const answer = (await call(host, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "rename", app: from.app, id: from.id, name }) }, deps)) as { file?: DriveFile } | null;
     if (!answer?.file || typeof answer.file.name !== "string") throw new DriveRefused("bad-answer", `${host} renamed it but didn't say to what: appos drive ls shows it.`);
     return { from, to: answer.file };

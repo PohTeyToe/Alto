@@ -1,6 +1,6 @@
 // Mint's page: your own app store. Your apps, each one identity from its first deploy to production; every deploy with
 // a link that opens it in appOS; promote one to production, roll back to the one before. The store is the cloud's
-// (cloud/mint.ts), reached through this app's LiveWorker (backend/src/index.ts); nothing is kept here. Deploys come
+// (workers/cloud/mint.ts), reached through this app's LiveWorker (backend/src/index.ts); nothing is kept here. Deploys come
 // from the mint CLI, whose line the page shows. Drawn with appos-ui: quiet, no spinners, nothing moves.
 import "./styles.css";
 import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";

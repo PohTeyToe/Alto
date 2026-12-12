@@ -6,7 +6,7 @@ signed-in assistant-ui users: one instance per LiveWorker
 Each instance is sandboxed and has its own SQLite. Anonymous and local use of
 appOS stays as it is, without backends.
 
-The code lives in `cloud/` (the worker), `packages/appos-client` (the SDK
+The code lives in `workers/cloud/` (the worker), `packages/appos-client` (the SDK
 apps import), `packages/appos-statewire` (the recommended sync layer) and
 `apps/draw` (the demo). The shell's side is `src/lib/backend.ts`: it relays
 an app's handle to `/api/cloud/app/*` with the app's token. The Docs app's "Cloud backends" page
@@ -95,7 +95,7 @@ WebSockets from a facet. `wrangler dev` runs all of it locally (wrangler
   backend reaches https on those hosts only, or on any public host for
   `"public"` (an app that fetches URLs its user picks; App info says so).
   An app that reaches a server with the person's key or sign-in needs neither:
-  it uses a connection ("Connections" below). Either way the gateway (`cloud/egress.ts`) refuses IP
+  it uses a connection ("Connections" below). Either way the gateway (`workers/cloud/egress.ts`) refuses IP
   literals, private names and appOS's own hosts, and a host whose A or AAAA
   answer (DNS over HTTPS, asked for every request) holds a loopback,
   private, link-local, CGNAT/Tailscale, multicast or reserved address. It
@@ -238,7 +238,7 @@ export class Notes extends DurableObject {
 - RPC: `POST …/_rpc { method, args }` calls a method of the class. Names
   starting with `_`, `constructor`, `fetch`, `alarm`, `webSocket*`,
   `onSchedule`, `onUpgrade`, `onWebhook`, `onAccess` and `onMcp` can't be called
-  (`RESERVED_METHODS`, cloud/runtime.ts).
+  (`RESERVED_METHODS`, workers/cloud/runtime.ts).
 - The class has no bindings. `fetch()` goes through the gateway when the
   manifest lists hosts, and fails when it says `none`.
 
@@ -422,7 +422,7 @@ file (2026-11-28, AUI-496).
     `-via: mcp`, `-grant`), and the
     declaration. The first segment `mcp`, in any case or percent-encoding, and everything under it, is the
     platform's: only `/mcp` itself in a build that declares `appos.mcp` goes on, and the rest is 404 `no-mcp`;
-  - the runtime (cloud/runtime.ts): `/mcp` goes to `onMcp`, never `fetch()`, inside the caller's context
+  - the runtime (workers/cloud/runtime.ts): `/mcp` goes to `onMcp`, never `fetch()`, inside the caller's context
     (`env.appos.caller()`, `passport`); with no stamped user (the open web, a signed URL) it is 401, and a class
     without `onMcp` is 404 `no-mcp`.
 - **Discovery:** `GET <file address>/agent`, signed in to the file (a token for the file's address; one for
@@ -453,12 +453,12 @@ that agent) → appOS (sign-in, manifests, routing). Sign-in, grants and attachi
   a `"` in it can't close the quote. The server's instructions say each description speaks for its file alone. A file
   still writes what follows, so one attached file can try to steer the agent; the prefix keeps it from passing for
   another file or for the workspace.
-- **Wire:** `createMcpHandler` with a low-level `Server` (cloud/workspace-mcp.ts): 2026-07-28 per request and 2025's
+- **Wire:** `createMcpHandler` with a low-level `Server` (workers/cloud/workspace-mcp.ts): 2026-07-28 per request and 2025's
   stateless fallback, answered as JSON, so a file's progress and log notifications don't come through. The workspace
   reaches each file as an MCP client (the SDK's `Client`, its version negotiated) over the file's runner. The SDK
   loads with the workspace's first request in an isolate, not with every start.
 - **Merging by kind** (all boards as one `boards.*`, all mail accounts as one `mail.*`) is not built. Its seam is
-  `sourcesOf` in cloud/workspace-mcp.ts: one Source per file today, with its tools under the file's name; a kind
+  `sourcesOf` in workers/cloud/workspace-mcp.ts: one Source per file today, with its tools under the file's name; a kind
   would be one Source over several files (`kind` is the file's class, which `list_files` gives), and `tools/list`,
   `tools/call` and the meta tools stay as they are.
 - **CLI:** `GET <origin>/<handle>/agent`, with a token for the workspace (`<origin>/<handle>`), answers
@@ -471,23 +471,23 @@ A person's accounts at other services, held by appOS and used by apps that never
 Settings (GitHub, 01-spec/09-github.md; their Atmosphere account, 01-spec/11-atproto.md), and custom ones, to servers
 the person chooses.
 
-- **The one rule.** A token or key joins a request in one function, `withCredential` (cloud/connections.ts), which
+- **The one rule.** A token or key joins a request in one function, `withCredential` (workers/cloud/connections.ts), which
   refuses any URL that isn't https on port 443 at one of the connection's hosts, and drops whatever the caller put in
   `authorization`, `cookie` or `proxy-authorization`. Redirects are never followed. Nothing else in the cloud writes a
   connection's Authorization, no route returns a credential, and nothing logs one.
-- **The provider table** (cloud/providers.ts) has one row per service: its hosts, its scopes, which requests a scope
+- **The provider table** (workers/cloud/providers.ts) has one row per service: its hosts, its scopes, which requests a scope
   allows, which headers go out and come back, and its OAuth calls with appOS's own client, whose id and secret are
-  Worker secrets. Adding a provider is adding a row. GitHub's row is cloud/github.ts: read scope is GET,
+  Worker secrets. Adding a provider is adding a row. GitHub's row is workers/cloud/github.ts: read scope is GET,
   HEAD and GraphQL queries (a document that says `mutation` or `subscription` outside strings and comments is a
   write); the token and App endpoints and `/user/emails` are never sent; the app's headers are filtered both ways;
   bodies 1 MB out, 8 MB back.
 - **One shape for the account.** A row's `session(store, env, fetch)` is one person's sign-in (`ProviderSession`:
   start, finish, send, end) over the account's two sealed rows, and the account knows nothing else of how a provider
-  signs in. GitHub's is `clientSession` (cloud/connections.ts): appOS's registered client and bearer tokens.
-- **Atmosphere accounts** (cloud/atproto.ts) sign in their own way: each person's account is
+  signs in. GitHub's is `clientSession` (workers/cloud/connections.ts): appOS's registered client and bearer tokens.
+- **Atmosphere accounts** (workers/cloud/atproto.ts) sign in their own way: each person's account is
   on a server of their own, found from their handle, so there is no client to register and no secret. appOS is a
   public atproto OAuth client per shell origin, whose metadata the dashboard serves at `/atproto-client.json`
-  (cloud/atproto-client.ts); the sign-in asks for `atproto repo:*` and nothing else, so it can write records and
+  (workers/cloud/atproto-client.ts); the sign-in asks for `atproto repo:*` and nothing else, so it can write records and
   can't read a DM. @atcute/oauth-node-client runs it (PAR, PKCE, DPoP), keeping its session in the account's two
   sealed rows (`atproto:token`, `atproto:states`) and fetching under the egress rules custom connections have. Its
   calls go out through that session, not `withCredential`. An app's scopes are `repo:<collection>`; `checkRequest`
@@ -498,7 +498,7 @@ the person chooses.
   OAuth, which the account runs itself with the MCP SDK's calls: discovery (RFC 9728, RFC 8414), registering appOS as
   a public client for that one connection (RFC 7591), PKCE, the code exchange and refreshes. There is no client
   secret to register. A custom connection's token goes to the host of its address alone. Its requests, and its
-  sign-in's, pass the Gateway's rules for app code (cloud/egress.ts: public https hosts, never appOS's own or a
+  sign-in's, pass the Gateway's rules for app code (workers/cloud/egress.ts: public https hosts, never appOS's own or a
   private address). The app's headers go out except credentials and hop-by-hop ones; the answer's come back except
   `set-cookie`; the body is read whole as text (8 MB, two minutes).
 - **Who may use one.** A provider's connection is the person's: an app uses it under the decision they made for that
@@ -513,7 +513,7 @@ the person chooses.
   accounts (`#dropConnections`). The owner's account lists the ones other people added for their files (`shared`
   in `GET /connections`), and the owner's `DELETE /connections/custom/<id>` takes one off the file.
   Any other app, and any other file of the same app, gets `not-found`, with or without the id.
-- **Where it lives.** One `ConnectionsAccount` Durable Object per user (cloud/connections-account.ts): each
+- **Where it lives.** One `ConnectionsAccount` Durable Object per user (workers/cloud/connections-account.ts): each
   credential sealed with AES-GCM under `APPOS_AI_KEYS_SECRET`, bound to the connection and the user
   (`github:<user>`, `custom:<id>:<user>`), who a provider is connected as, each app's decision, the custom
   connections, and pending sign-in states (10 minutes, single use). Every call runs there. Expiring tokens are
@@ -578,7 +578,7 @@ didn't ask for one, and the URL reaches only `onWebhook`.
   as open in App info and Files until the owner closes it there. A build that doesn't declare `appos.openWeb` can't
   ask again after that.
 - A host that the internet can't reach (a Mac on a tailnet) gets its deliveries through this cloud's relay
-  (`cloud/relay.ts`; docs/host-contract.md, "Webhooks"): the sender gets 202, the host pulls and acknowledges.
+  (`workers/cloud/relay.ts`; docs/host-contract.md, "Webhooks"): the sender gets 202, the host pulls and acknowledges.
 
 ### Open to the web
 
@@ -700,7 +700,7 @@ Simon: "appOS apps should be able to prompt for more storage access on hosts tha
   `{ allowed: false, bytes }` with the room it still has. Refusals (CloudError codes): `host-limit` for more than the
   file's host gives one (`most` in the error, when the host gives any), before anyone is asked; `forbidden` for
   someone other than the owner when it would need the prompt; `not-declared` without `appos.storage`.
-- **The grant lives on the LiveWorker**, on its host, beside its blob index (`Blobs.setRoom`, cloud/blobs.ts): the
+- **The grant lives on the LiveWorker**, on its host, beside its blob index (`Blobs.setRoom`, workers/cloud/blobs.ts): the
   shell's `_storage { bytes }` call, owner only, refused for a CLI's token, never reachable from a frame (the shell's
   relay refuses it, like `_openweb`). More room needs a running build that declares `appos.storage`; less never
   does. Any amount up to 1 GB is the 1 GB every file has. `_info` answers `storage: { bytes, blobs, most }`: the room
@@ -740,7 +740,7 @@ be turned into calls to it.
   props, so app code can't name another instance). The gateway refuses
   appOS's own hosts (`*.auiusercontent.com`, `*.assistant-ui.workers.dev`)
   and private or special-use names even when `appos.network` lists them,
-  and any host that resolves to a private address (`cloud/egress.ts`).
+  and any host that resolves to a private address (`workers/cloud/egress.ts`).
   The cloud's own fetches (DID documents, feeds, bundles) are GETs to public
   https hosts on 443, without redirects or credentials, except the store-only
   app folders, which it reads through the dashboard's `StoreFiles`
@@ -870,7 +870,7 @@ call made (a schedule, a socket message) shows from the next one's time.
 ## Files and folders
 
 A file's name and folder belong to its host, next to its other records, not to a device. In the cloud each person has
-a **Drive** (`cloud/drive.ts`, one Durable Object per person): their folders `{ id, name, parent }` and, for each
+a **Drive** (`workers/cloud/drive.ts`, one Durable Object per person): their folders `{ id, name, parent }` and, for each
 file they own, `{ app, id, name, folder, named? }`. The app's AppStore stays the truth for which files exist, who
 holds a role and what is in Trash; the Drive only names and places them. (Simon, 2026-11-26: "make the files in
 appOS the actual files", "file names are unique", folders for organizing, sharing per file.)
@@ -947,7 +947,7 @@ of the same file, and back and forward move your page with the URL. Your app's r
 
 ## Handles
 
-Each person has a handle in the cloud (`cloud/handles.ts`, one `Directory`): unique, URL-safe (2 to 32 lowercase
+Each person has a handle in the cloud (`workers/cloud/handles.ts`, one `Directory`): unique, URL-safe (2 to 32 lowercase
 letters, digits or dashes), and changeable. People invite each other by it, and file paths start with it. The
 id stays what everything is keyed by; a handle only points at it.
 
@@ -986,7 +986,7 @@ https://appos.assistant-ui.workers.dev/f/<id>#k=<key>
 
 **Data.** One text value in the app's own format (Markdown, JSON, …) and a
 revision number, in one `LiveFile` Durable Object per file
-(`cloud/livefile.ts`), next to the app's DID and the creator's build hash
+(`workers/cloud/livefile.ts`), next to the app's DID and the creator's build hash
 (a hint for devices that don't have the app). A write replaces the text and
 the last one wins; the cloud sends it to everyone else who has the file
 open. No merging: two people typing in the same second overwrite each other.
@@ -1192,7 +1192,7 @@ const { state, commands } = useStatewire({ transport: cloudTransport(notes) }); 
 | | |
 |---|---|
 | Request body from a frame | 1 MB |
-| A body over its limit | read to its end and dropped before the 413 (up to 100 MB, 10 s), so the answer reaches the client rather than a reset (cloud/bodies.ts) |
+| A body over its limit | read to its end and dropped before the 413 (up to 100 MB, 10 s), so the answer reaches the client rather than a reset (workers/cloud/bodies.ts) |
 | CPU per invocation of app code | 5 s (`limits.cpuMs`). wrangler dev doesn't enforce or measure it |
 | Subrequests | 10,000 for a LiveWorker's facet. They are charged to a request the facet still has open, so a stream it holds (SSE) is charged every call made while it is open; the supervisor restarts the facet after 9,000 `env.appos` calls, or after one call failed on the cap, which ends its streams (clients reconnect) |
 | Instance storage (facet SQLite) | 256 MB. Above it, a write that leaves the file bigger (one call into `storage`, `storage.sql` or `storage.kv`, or a whole `storage.transaction()`) is rolled back and throws `storage-full: …` in the app's code (over `_rpc`, a 507 `storage-full`); reads, deletes and writes that keep or shrink it go through, so a full file still opens and can be cleaned up. The app decides what its people see. At 80% the owner gets one notice in their appOS Inbox and the log a `storage-warning` line (again after it drops under 70%) |
@@ -1246,7 +1246,7 @@ const { state, commands } = useStatewire({ transport: cloudTransport(notes) }); 
 
 ## Mint: your own app store
 
-Mint (AUI-844; `cloud/mint.ts`, `cloud/mint-core.ts`, the app in `apps/mint`) is a deployments cloud for appOS apps.
+Mint (AUI-844; `workers/cloud/mint.ts`, `workers/cloud/mint-core.ts`, the app in `apps/mint`) is a deployments cloud for appOS apps.
 A store (v1: one per account, its owner's) holds apps; each app is one identity from its first deploy to production.
 
 - **Identity and keys:** an app is `did:web:<MINT_ORIGIN's host>:mint:<store>:<app>`. Mint makes its Ed25519 key in
@@ -1306,4 +1306,4 @@ pnpm cloud:deploy        # before the dashboard (it binds to the cloud)
   polls never does), and what was in flight fails with "Durable Object reset
   because its code was updated." The edge sends a GET or HEAD once more on a
   new stub; anything else gets 503 `restarting` with `Retry-After: 1`
-  (`cloud/runner-reset.ts`), never 500.
+  (`workers/cloud/runner-reset.ts`), never 500.

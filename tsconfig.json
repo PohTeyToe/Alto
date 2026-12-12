@@ -16,7 +16,6 @@
     "src",
     "workers",
     "dashboard",
-    "cloud",
     "host",
     "packages/*/src",
     "examples/*/src",

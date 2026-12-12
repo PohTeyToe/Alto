@@ -19,24 +19,24 @@ import { csp } from "./csp";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath } from "./store";
 import { isProgramFile, refusal } from "./members-only";
-import { parseMintPath } from "../cloud/mint-core";
+import { parseMintPath } from "../workers/cloud/mint-core";
 import { appFileAt, bundleSrc, feedPath, uploadsFeed, type Upload } from "./store-uploads";
 import { Bundle } from "wbn";
-import { leaving } from "../cloud/bodies";
+import { leaving } from "../workers/cloud/bodies";
 import { innerBundle } from "../src/lib/swbn/integrity";
 import { BundleRangeError, HttpRangeSource, RangeBundle, readHead } from "../src/lib/swbn/range";
 import { renewOnce, type RenewalStore } from "./renewal";
 import { parseGitAddress } from "../src/lib/address";
-import { parseResourcePath } from "../cloud/oauth";
-import { OAUTH_FRONT, ipKey } from "../cloud/oauth-routes";
-import { MEMBERS_ONLY } from "../cloud/auth";
-import { atprotoClientMetadata } from "../cloud/atproto-client";
+import { parseResourcePath } from "../workers/cloud/oauth";
+import { OAUTH_FRONT, ipKey } from "../workers/cloud/oauth-routes";
+import { MEMBERS_ONLY } from "../workers/cloud/auth";
+import { atprotoClientMetadata } from "../workers/cloud/atproto-client";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   CLOUD?: {
     fetch(request: Request): Promise<Response>;
-    /** The record of sign-in renewals (cloud/renewals.ts, through ShellEntry): see dashboard/renewal.ts. */
+    /** The record of sign-in renewals (workers/cloud/renewals.ts, through ShellEntry): see dashboard/renewal.ts. */
     renewalGet?(id: string): Promise<string | null>;
     renewalPut?(id: string, value: string): Promise<void>;
     /** An app's builds uploaded to the App Store, newest first (dashboard/store-uploads.ts). */
@@ -57,7 +57,7 @@ interface Env {
 }
 
 const isFilesPath = (p: string) => p === "/api/cloud/files" || p.startsWith("/api/cloud/files/");
-/** An app server's secrets (cloud/secrets.ts): the publisher's signature is the credential, from the CLI. */
+/** An app server's secrets (workers/cloud/secrets.ts): the publisher's signature is the credential, from the CLI. */
 const isSecretsPath = (p: string) => p.startsWith("/api/cloud/secrets/");
 /** A webhook delivery to a LiveWorker: the path's key is the credential, from the sending service. */
 const isHookPath = (p: string) => p.startsWith("/api/cloud/hook/");
@@ -261,7 +261,7 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
 async function storeUpload(request: Request, env: Env): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   const url = new URL(request.url);
-  // A build over 32 MB comes in parts (cloud/worker.ts, "A bundle over 32 MB"): <DID>/parts, each part a PUT.
+  // A build over 32 MB comes in parts (workers/cloud/worker.ts, "A bundle over 32 MB"): <DID>/parts, each part a PUT.
   const [, rest, parts = ""] = /^(.*?)(\/parts)?$/.exec(url.pathname.slice("/api/cloud/store/".length))!;
   if (request.method !== "POST" && !(parts && request.method === "PUT")) return Response.json({ error: "method" }, { status: 405 });
   let did = "";
@@ -362,9 +362,9 @@ async function hook(request: Request, env: Env): Promise<Response> {
  *
  *   POST /api/cloud/cli/token { app | url }   the CLI's accounts access token
  *     (a bearer) for an app token marked via: "cli"; the cloud verifies it.
- *   /api/cloud/cli/relay[/<id>/pull|ack]       a personal host's side of the webhook relay (cloud/relay.ts)
- *   /api/cloud/cli/drive[/migrate]             the person's file tree (cloud/drive.ts), as /api/cloud/drive
- *   /api/cloud/cli/workspace[/files|/agents]   the person's workspace (cloud/workspace.ts), as /api/cloud/workspace
+ *   /api/cloud/cli/relay[/<id>/pull|ack]       a personal host's side of the webhook relay (workers/cloud/relay.ts)
+ *   /api/cloud/cli/drive[/migrate]             the person's file tree (workers/cloud/drive.ts), as /api/cloud/drive
+ *   /api/cloud/cli/workspace[/files|/agents]   the person's workspace (workers/cloud/workspace.ts), as /api/cloud/workspace
  *   GET /api/cloud/cli/path?p=<address>        the file a short address names, as /api/cloud/path
  *   /api/cloud/cli/app/<DID>/<rest>            the app's backend, as
  *     /api/cloud/app/v1/<rest> with that app token as the bearer. So one URL
@@ -376,11 +376,11 @@ async function hook(request: Request, env: Env): Promise<Response> {
  * With APPOS_MEMBERS_ONLY the cloud answers a sign-in that isn't a member's with 403 not-a-member, so no new app
  * token is made for one (an app token lasts an hour).
  */
-/** For the cloud, on a CLI's sign-in: with APPOS_MEMBERS_ONLY it lets only members through (cloud/auth.ts MEMBERS_ONLY). */
+/** For the cloud, on a CLI's sign-in: with APPOS_MEMBERS_ONLY it lets only members through (workers/cloud/auth.ts MEMBERS_ONLY). */
 const membersOnly = (env: Env): Record<string, string> => (env.APPOS_MEMBERS_ONLY ? { [MEMBERS_ONLY]: env.STORE_EXTRA_MEMBERS ?? "" } : {});
 
 /**
- * Mint's public files (cloud/mint.ts): its apps' DID documents and feeds, and its stores' catalogs, at
+ * Mint's public files (workers/cloud/mint.ts): its apps' DID documents and feeds, and its stores' catalogs, at
  * /mint/<store>[/<app>]/<file>. What programs fetch (the sandbox resolves the DIDs), so no sign-in and no members-only.
  */
 async function mintFile(request: Request, env: Env): Promise<Response> {
@@ -407,8 +407,8 @@ async function cli(request: Request, env: Env): Promise<Response> {
     return env.CLOUD_APP.fetch(new Request(target, { method: request.method, headers: new Headers(h), body: write ? request.body : undefined, redirect: "manual" }));
   }
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
-  // The webhook relay's host side (cloud/relay.ts), the person's file tree (cloud/drive.ts), a file's address
-  // ("File paths") and their workspace (cloud/workspace.ts): the owner's accounts token, as on the token route.
+  // The webhook relay's host side (workers/cloud/relay.ts), the person's file tree (workers/cloud/drive.ts), a file's address
+  // ("File paths") and their workspace (workers/cloud/workspace.ts): the owner's accounts token, as on the token route.
   if (/^\/api\/cloud\/cli\/(relay|drive|path|workspace|mint)(\/|$)/.test(url.pathname)) {
     if (!auth?.startsWith("Bearer ")) return Response.json({ error: "signed-out", message: "Send the device login's access token as a bearer." }, { status: 401, headers: noStore });
     const headers = new Headers({ Authorization: auth, ...membersOnly(env) });
@@ -465,7 +465,7 @@ async function address(request: Request, env: Env): Promise<Response> {
 }
 
 /**
- * /api/cloud/share/* (shared canvas frames, cloud/share.ts): like cloud(),
+ * /api/cloud/share/* (shared canvas frames, workers/cloud/share.ts): like cloud(),
  * plus WebSocket upgrades. Only this origin's page may connect, so another
  * site can't open the owner's socket with their cookies.
  */
@@ -499,7 +499,7 @@ function withSocketCookies(res: Response, cookies: string[]): Response {
 }
 
 /**
- * /api/cloud/files/* (live files, cloud/livefile.ts): no sign-in and no
+ * /api/cloud/files/* (live files, workers/cloud/livefile.ts): no sign-in and no
  * cookies. The link's key is the credential, so the person's session never
  * goes along. Only this origin's page may write or connect (another site
  * can't use the cloud as its storage); the client IP goes along for the
@@ -539,7 +539,7 @@ async function secrets(request: Request, env: Env): Promise<Response> {
   return env.CLOUD.fetch(new Request(request.url, { method: "POST", headers, body: request.body }));
 }
 
-/** appOS's OAuth endpoints for agents (cloud/oauth-routes.ts, docs/oauth.md), from their public paths. */
+/** appOS's OAuth endpoints for agents (workers/cloud/oauth-routes.ts, docs/oauth.md), from their public paths. */
 const OAUTH_PUBLIC: Record<string, string> = {
   "/.well-known/oauth-authorization-server": "/api/cloud/oauth/metadata",
   "/oauth/token": "/api/cloud/oauth/token",
@@ -569,7 +569,7 @@ async function oauth(request: Request, env: Env): Promise<Response> {
   }
   const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
   headers.set("x-appos-client-ip", ip);
-  // The cloud serves registration, tokens and revocation only with this (cloud/oauth-routes.ts OAUTH_FRONT).
+  // The cloud serves registration, tokens and revocation only with this (workers/cloud/oauth-routes.ts OAUTH_FRONT).
   headers.set(OAUTH_FRONT, "1");
   // Registration takes no sign-in: counted here, per address (an IPv6 /64), before it reaches the cloud's one store.
   // So does a device authorization (RFC 8628), which keeps a code for its person to approve.
@@ -624,7 +624,7 @@ export class StoreFiles extends WorkerEntrypoint<Env> {
 }
 
 export default {
-  /** Every answer leaves here: whatever of the request's body nothing read is read first (cloud/bodies.ts). */
+  /** Every answer leaves here: whatever of the request's body nothing read is read first (workers/cloud/bodies.ts). */
   fetch: (request: Request, env: Env, ctx: Ctx): Promise<Response> => leaving(request, () => answer(request, env, ctx)),
 };
 
@@ -636,7 +636,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   const needsSignIn =
     pathname.startsWith("/api/auth/") ||
     // Bundles by hash are public (share links open apps for anyone).
-    // So are live files: the link is the capability (cloud/livefile.ts).
+    // So are live files: the link is the capability (workers/cloud/livefile.ts).
     (pathname.startsWith("/api/cloud/") && !pathname.startsWith("/api/cloud/bundles/") && !isFilesPath(pathname) && !isSecretsPath(pathname) && !isStoreUploadPath(pathname));
   if (needsSignIn && !signInReady(env)) {
     // The dashboard shows no sign-in (and apps no cloud) until then.

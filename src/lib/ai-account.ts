@@ -1,4 +1,4 @@
-// The user's AI in their appOS account (cloud/ai-account.ts), when signed
+// The user's AI in their appOS account (workers/cloud/ai-account.ts), when signed
 // in: one AI key, saved in Settings and synced there encrypted, and each
 // app's grant and spend limit. Signed in, the shell's own AI calls go
 // through the cloud too (cloudModel), so both paths spend one key against

@@ -126,7 +126,7 @@ export interface ManifestInfo {
   /**
    * appos.network: the hosts the LiveWorkers may fetch (https only), "public" for any public host (an app that
    * fetches URLs its user gives it), or "none". Missing means "none": a LiveWorker reaches
-   * nothing it did not declare. The Gateway's rules: cloud/egress.ts.
+   * nothing it did not declare. The Gateway's rules: workers/cloud/egress.ts.
    */
   network?: "none" | "public" | string[];
 }
@@ -415,7 +415,7 @@ export function manifestPath(html: string, primary: string): string | undefined 
 /**
  * Where an app's manifest may be, in order: the page's link (manifestPath), then /manifest.webmanifest and
  * /manifest.json. Only for builds already installed that link none (Board 0.0.429 and before, and the did:key Board):
- * new builds are signed and minted only with the link (scripts/appos.mjs, cloud/mint-core.ts). It goes once no
+ * new builds are signed and minted only with the link (scripts/appos.mjs, workers/cloud/mint-core.ts). It goes once no
  * install runs such a build (AUI-843).
  */
 export function manifestPaths(html: string, primary: string): string[] {

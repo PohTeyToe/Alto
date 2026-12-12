@@ -54,7 +54,7 @@ export const MAX_CONNECTIONS = 50;
 /** A connection's slug: lowercase letters, digits and dashes, unique in the file. */
 export const SLUG_CHARS = 32;
 
-/** The slug for a connection's name, unique among `taken` (appOS's workspace rule: cloud/workspace.ts slugFor). */
+/** The slug for a connection's name, unique among `taken` (appOS's workspace rule: workers/cloud/workspace.ts slugFor). */
 export function slugFor(name: string, taken: ReadonlySet<string>): string {
   const base =
     name

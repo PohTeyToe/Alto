@@ -16,7 +16,7 @@ type RouteModule = Record<string, unknown>;
 
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
-/** The AI_GATEWAY_API_KEY that sends the gateway provider to appOS (cloud/ai.ts). */
+/** The AI_GATEWAY_API_KEY that sends the gateway provider to appOS (workers/cloud/ai.ts). */
 export const APPOS_GATEWAY_KEY = "appos";
 
 /**

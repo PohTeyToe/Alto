@@ -1,4 +1,4 @@
-// The person's connections in their appOS account (cloud/connections-account.ts, 01-spec/10-connections.md), as the
+// The person's connections in their appOS account (workers/cloud/connections-account.ts, 01-spec/10-connections.md), as the
 // shell reaches them. Every credential stays in the cloud; the shell starts a sign-in, finishes it with the code the
 // service sends back, takes a key in its own dialog, and relays an app frame's calls (POST
 // /api/cloud/connections/call) with what the app's signed manifest declares.
@@ -11,7 +11,7 @@
 import { loadAccount } from "./cloud";
 import { onPermissionsChanged, grantsOf, type Grant, type ProviderCapability } from "./permissions";
 import { listApps } from "./apps";
-import { parseCustomUrl, type ConnectionAnswer, type ConnectionInfo } from "../../cloud/connections";
+import { parseCustomUrl, type ConnectionAnswer, type ConnectionInfo } from "../../workers/cloud/connections";
 import { connectionsOf, type ConnectionsInfo } from "./swbn/manifest";
 
 export type { ConnectionAnswer, ConnectionInfo };

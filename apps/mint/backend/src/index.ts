@@ -1,5 +1,5 @@
 // Mint's LiveWorker (appos.actors.Mint): the page's door to the person's store. The store itself is the cloud's
-// (cloud/mint.ts): it holds each app's signing key, so no app code, Mint's included, ever has one. The cloud offers
+// (workers/cloud/mint.ts): it holds each app's signing key, so no app code, Mint's included, ever has one. The cloud offers
 // its one host service, "mint", to this app alone, and acts for whoever's request it is (env.appos.host.call).
 //
 // The page calls mint(op, input) over RPC: store, create-store, apps, app, promote, rollback. Deploys come from the

@@ -96,7 +96,7 @@ and add text (double-click). The owner switches access, sees who's there and
 stops sharing from the frame's badge. "Simulate guest" adds a pretend guest
 for demos (local to the owner's page, but guests see it too).
 
-The cloud's ShareRoom (`cloud/share.ts`, one Durable Object per share) keeps
+The cloud's ShareRoom (`workers/cloud/share.ts`, one Durable Object per share) keeps
 only the owner, a hash of the key and the access level, and relays messages;
 it refuses view-only guests' edits. The owner's page applies edits inside
 the frame only. Wire format and checks: `src/share/protocol.ts`. Creating a

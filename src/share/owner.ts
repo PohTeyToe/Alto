@@ -22,7 +22,7 @@ import {
 } from "./protocol";
 
 // The owner's side of shared frames: a frame (a rectangle note around
-// windows) shared through the cloud's ShareRoom (cloud/share.ts). This page
+// windows) shared through the cloud's ShareRoom (workers/cloud/share.ts). This page
 // publishes the frame's scene and window previews, shows guests' cursors,
 // and applies guests' edits (write access only, checked by the room) inside
 // the frame only. Shares are remembered in localStorage, by frame note id,

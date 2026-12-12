@@ -920,7 +920,7 @@ async function dev(target, opts) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// --- Server secrets (docs/nextjs.md, "Server secrets"; cloud/secrets.ts)
+// --- Server secrets (docs/nextjs.md, "Server secrets"; workers/cloud/secrets.ts)
 
 /**
  * The server env of a Next.js app's .env files (all but NEXT_PUBLIC_*), read with the app's own @next/env, the loader
@@ -1003,7 +1003,7 @@ const GIT_LOCK_REUSED_MS = 60 * 60_000;
 /** A lock with no pid yet (its helper died between creating it and writing it) is taken over past this. */
 const GIT_LOCK_BLANK_MS = 10_000;
 /**
- * The helper's client_id: appOS's own git client, built into its OAuth server (cloud/oauth.ts, APPOS_CLIENTS), whose
+ * The helper's client_id: appOS's own git client, built into its OAuth server (workers/cloud/oauth.ts, APPOS_CLIENTS), whose
  * redirect URI is http://127.0.0.1/callback at any port (RFC 8252 §7.3).
  */
 const GIT_CLIENT_ID = "appos-git";

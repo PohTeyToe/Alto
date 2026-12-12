@@ -5,7 +5,7 @@
 //   GET  /actors              the user's LiveWorkers on every host
 //   POST /actors/<Name>       a new LiveWorker, on the default host
 //   *    /actor/<id>/<rest>   one LiveWorker, on the host its id names
-// The appOS cloud is one host (Durable Objects, cloud/worker.ts, reached
+// The appOS cloud is one host (Durable Objects, workers/cloud/worker.ts, reached
 // through CloudSide). The others are backends the shell is signed in to
 // (host-client.ts); they plug in with registerLiveWorkerHost.
 import type { LazyBundle } from "../cloud";

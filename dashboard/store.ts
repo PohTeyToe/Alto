@@ -48,7 +48,7 @@ export function isStoreMember(session: Session, extraMembers = ""): boolean {
   return isMember({ staff: session.staff, email: session.user.email, emailVerified: session.principal.claims.email_verified === true }, extraMembers);
 }
 
-/** The same rule from a verified token's claims (the cloud checks a CLI's sign-in with it: cloud/auth.ts). */
+/** The same rule from a verified token's claims (the cloud checks a CLI's sign-in with it: workers/cloud/auth.ts). */
 export function isMember(who: { staff: boolean; email: string | null | undefined; emailVerified: boolean }, extraMembers = ""): boolean {
   if (who.staff) return true;
   if (!who.emailVerified) return false;

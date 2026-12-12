@@ -18,15 +18,15 @@ Two hosts exist:
 Everything below the table is the same. The shared parts are one implementation each, in this repository,
 and a host other than the cloud takes them from the host kit (`pnpm host:kit`, `host/kit.ts`):
 
-- the platform module that wraps an app's class and gives it `env.appos` (`cloud/runtime.ts`);
-- bundle verification (`cloud/deploy.ts`), whose record carries what a host reads of the manifest (`appos.mcp`,
+- the platform module that wraps an app's class and gives it `env.appos` (`workers/cloud/runtime.ts`);
+- bundle verification (`workers/cloud/deploy.ts`), whose record carries what a host reads of the manifest (`appos.mcp`,
   `appos.embeddable`, `appos.network`). The kit's `verifyDeploy` refuses an app whose `appos.network` is `"public"`
-  (`DeployError` `network-public`): only the cloud runs one, behind its Gateway (`cloud/egress.ts`), since a host
+  (`DeployError` `network-public`): only the cloud runs one, behind its Gateway (`workers/cloud/egress.ts`), since a host
   beside a LAN can't keep it off private addresses. A host enforces a listed `appos.network` itself;
-- schedules (`cloud/schedules.ts`);
-- blob storage (`cloud/blobs.ts`; `fileBlobObjects` for a host that keeps files on its own disk);
-- the auth adapter interface and the single-account provider (`cloud/auth.ts`);
-- app tokens (`cloud/token.ts`) and the request checks (`cloud/routing.ts`).
+- schedules (`workers/cloud/schedules.ts`);
+- blob storage (`workers/cloud/blobs.ts`; `fileBlobObjects` for a host that keeps files on its own disk);
+- the auth adapter interface and the single-account provider (`workers/cloud/auth.ts`);
+- app tokens (`workers/cloud/token.ts`) and the request checks (`workers/cloud/routing.ts`).
 
 A shell other than appOS's that shows one app's page inside another's (`appos:embed`) takes the embed host for the
 browser from the same command (`pnpm host:kit --web-out`, `src/lib/embeds.ts`), passing in how it finds an app, starts
@@ -289,7 +289,7 @@ its shape per host:
 
 - A host on the public internet (the cloud) serves it itself: `<host>/api/cloud/hook/<DID>/<actor id>/<key>`.
 - A host only its owner's devices reach (nomOS is on a tailnet: the shell reaches it from the owner's
-  browser, GitHub cannot) answers a **relay** URL on the cloud host (`cloud/relay.ts`; the host's end is
+  browser, GitHub cannot) answers a **relay** URL on the cloud host (`workers/cloud/relay.ts`; the host's end is
   `relayClient` in the host kit):
   - the personal host, signed in to the cloud as its owner (a device login, like a CLI), asks once per LiveWorker:
     `POST <cloud>/api/cloud/cli/relay` → `{ id, url, pull }`. `url` is public

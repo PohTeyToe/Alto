@@ -198,7 +198,7 @@ export async function installHosted(
   return summary;
 }
 
-/** The cloud's public copy of a build, by hash (cloud/worker.ts): it answers range requests. */
+/** The cloud's public copy of a build, by hash (workers/cloud/worker.ts): it answers range requests. */
 export function cloudBundleUrl(did: string, hash: string): string {
   return new URL(`/api/cloud/bundles/${encodeURIComponent(did)}/${hash}`, location.href).href;
 }

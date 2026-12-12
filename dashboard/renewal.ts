@@ -15,7 +15,7 @@
 // A request whose access token is fresh renews nothing and never reads the record. Tabs renewing at once present the
 // same token: accounts answers the second with the first's answer inside its grace, and both are written down alike.
 
-/** Where exchanges are written down: shared by every isolate (cloud/renewals.ts). */
+/** Where exchanges are written down: shared by every isolate (workers/cloud/renewals.ts). */
 export type RenewalStore = {
   get(id: string): Promise<string | null>;
   put(id: string, value: string): Promise<void>;
