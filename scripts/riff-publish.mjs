@@ -80,7 +80,7 @@ async function publishOnce() {
   const file = join(out, `riff-${version}-${build}.swbn`);
   if (release) {
     try {
-      await upload(DID, file);
+      await upload(DID, file, key);
     } finally {
       rmSync(out, { recursive: true, force: true });
     }

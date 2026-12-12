@@ -2,9 +2,10 @@
 // newest build the cloud holds of an app, which the next build goes above, and the upload that puts a signed build
 // live. The bundle's signature is the upload's only credential (dashboard/worker.ts storeUpload); the dashboard then
 // serves it at the app's feed and file paths (dashboard/store-uploads.ts), so installed copies update.
+import crypto from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
-import { uploadParts } from "../src/lib/swbn/parts.ts";
+import { partsProof, uploadParts } from "../src/lib/swbn/parts.ts";
 import { BUNDLE_MAX_BYTES } from "../src/lib/swbn/updates.ts";
 
 const CLOUD = "https://appos.assistant-ui.workers.dev/api/cloud";
@@ -33,9 +34,10 @@ export async function releasedBuild(did, first = false) {
 
 /**
  * Uploads a signed build (.swbn): live once it answers. Uploading the same file again answers the same. One over
- * 32 MB goes up in parts, read from the file a part at a time (src/lib/swbn/parts.ts).
+ * 32 MB goes up in parts, read from the file a part at a time (src/lib/swbn/parts.ts), which `key`, the file of the
+ * key that signed it, starts: the store opens an upload only for a holder of the app's key.
  */
-export async function upload(did, file) {
+export async function upload(did, file, key) {
   const url = `${CLOUD}/store/${encodeURIComponent(did)}`;
   const answer = async (res) => {
     const body = await res.json().catch(() => ({}));
@@ -50,7 +52,9 @@ export async function upload(did, file) {
       const { bytesRead, buffer } = await fd.read(Buffer.alloc(end - start), 0, end - start, start);
       return buffer.subarray(0, bytesRead);
     };
-    return await uploadParts(async (method, query, body) => answer(await fetch(`${url}/parts?${query}`, { method, body })), read, size);
+    const at = Date.now();
+    const sig = crypto.sign(null, Buffer.from(partsProof(did, size, at)), crypto.createPrivateKey(readFileSync(key))).toString("base64url");
+    return await uploadParts(async (method, query, body) => answer(await fetch(`${url}/parts?${query}`, { method, body })), read, size, `at=${at}&sig=${sig}`);
   } finally {
     await fd.close();
   }

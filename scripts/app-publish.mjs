@@ -79,7 +79,7 @@ try {
   node([join(repo, "scripts/appos.mjs"), "publish", app, "--key", key, "--out", out, "--feed", "updates.json", "--no-build"]);
   // The signed file is named for the manifest's name ("PR Summaries" → pr-summaries-…): the feed says which.
   const written = JSON.parse(readFileSync(join(out, "updates.json"), "utf8")).versions.find((v) => v.build === build).src;
-  await upload(did, join(out, written));
+  await upload(did, join(out, written), key);
 } finally {
   rmSync(out, { recursive: true, force: true });
 }

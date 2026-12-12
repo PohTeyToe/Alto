@@ -3,7 +3,8 @@
 // backend out of the verified bytes. Nothing reaches the Worker Loader that
 // did not pass here.
 import { checkIdentity, labelForId, type VerifiedIdentity } from "../src/lib/swbn/identity";
-import { parseSignedBundle } from "../src/lib/swbn/integrity";
+import { parseSignedBundle, verifyOne } from "../src/lib/swbn/integrity";
+import { parseKey } from "../src/lib/swbn/keys";
 import { readBundleFile, type BackendInfo, type ConnectionsInfo, type GithubInfo, type OpenWebInfo, type ServerInfo } from "../src/lib/swbn/manifest";
 import { BundleRangeError, hex, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../src/lib/swbn/range";
 import { asRelease, compareReleases, parseVersion, type Release } from "../src/lib/swbn/release";
@@ -194,13 +195,31 @@ export async function deployHead(source: RangeSource): Promise<{ head: RangeHead
  * What a store checks before it takes a bundle's parts, from its first bytes: the head is signed by a key its DID
  * lists now. That is the upload's credential: without it nobody starts one. Answers the DID, the .wbn's hash and
  * the build the signed list names.
+ *
+ * A signed head is public once its build is, so where no sign-in stands behind the upload the sender also proves it
+ * holds a key now: `proof`, a signature made for this upload (partsProof's text) by a key the DID lists. Anyone can
+ * add a signature of their own to a head, so the head's signers don't count here: only the DID's keys.
  */
-export async function verifyPartsHead(source: RangeSource, fetcher?: (url: string) => Promise<Response>): Promise<{ did: string; hash: string; build?: number }> {
+export async function verifyPartsHead(
+  source: RangeSource,
+  fetcher?: (url: string) => Promise<Response>,
+  proof?: { text: string; signature: Uint8Array },
+): Promise<{ did: string; hash: string; build?: number }> {
   const { head, did, label } = await deployHead(source);
+  let keys: string[];
   try {
-    await checkIdentity(did, await verifyHead(head), label, { fetcher });
+    ({ keys } = await checkIdentity(did, await verifyHead(head), label, { fetcher }));
   } catch (e) {
     throw new DeployError(e instanceof Error ? e.message : String(e), (e as { code?: string }).code ?? "verify");
+  }
+  if (proof) {
+    const data = new TextEncoder().encode(proof.text);
+    let held = false;
+    for (const k of keys) {
+      const key = parseKey(k);
+      if (key && (await verifyOne(key, proof.signature, data))) held = true;
+    }
+    if (!held) throw new DeployError(`Sign the upload with a key ${did} lists (pnpm app publish does).`, "no-proof", 403);
   }
   return { did, hash: hex(head.list.wbn), build: head.list.build };
 }

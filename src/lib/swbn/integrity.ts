@@ -249,7 +249,8 @@ function parseDer(sig: Uint8Array): Uint8Array {
   return out;
 }
 
-async function verifyOne(key: PublicKey, signature: Uint8Array, data: Uint8Array): Promise<boolean> {
+/** Whether `signature` is `key`'s over `data` (Ed25519, or ECDSA P-256 with SHA-256). */
+export async function verifyOne(key: PublicKey, signature: Uint8Array, data: Uint8Array): Promise<boolean> {
   try {
     if (key.type === "ed25519") {
       const k = await crypto.subtle.importKey("raw", key.raw as BufferSource, { name: "Ed25519" }, false, ["verify"]);

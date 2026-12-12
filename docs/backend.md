@@ -134,11 +134,16 @@ do so on their own above 32 MB):
    file list (`src/lib/swbn/range.ts`) and be signed by a key the DID lists
    now: nobody else starts an upload. The answer is `{ hash, upload,
    partBytes }`; no `upload` means the cloud holds this bundle already.
-   A signed head is public once its build is, so it opens little on its
-   own: into the App Store its build must be above the live one; an upload
-   stays open 30 minutes and takes only the parts its size has; a bundle
-   has one open upload (a new one ends the last) and an app two, of 2 GB in
-   all (`busy`). One that ends unfinished is aborted, and its parts dropped.
+   A signed head is public once its build is, so it alone opens nothing.
+   Into the App Store the sender also proves it holds the app's key now:
+   `at=<ms>&sig=<base64url>`, a signature by a key the DID lists over
+   `appos-parts:<DID>:<size>:<at>`, made in the last 5 minutes; and the
+   build must be above the live one. Anywhere else the upload is the
+   signed-in person's. Each opener has room of its own, so nobody holds the
+   publisher's: one open upload a bundle (a new one ends the last), two an
+   app, 2 GB in all (`busy`). An upload takes only the parts its size has,
+   stays open 30 minutes past its last part and 4 hours at most; one that
+   ends unfinished is aborted, and its parts dropped.
 2. `PUT …/parts?hash=&upload=&part=<n>` for each part, `partBytes` (16 MB)
    each but the last, in any order: an R2 multipart upload, which only its
    id opens. Each answers `{ etag }`.

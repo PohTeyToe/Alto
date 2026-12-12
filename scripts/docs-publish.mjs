@@ -161,7 +161,7 @@ async function publishOnce(opts) {
       copyFileSync(join(out, file), join(out, "docs.swbn"));
       console.log(`\nDocs ${version} (build ${build}) → ${relative(process.cwd(), out) || out}\nDev channel: ${devUpdate} (serve ${out} with pnpm docs:serve)`);
     } else {
-      await upload(did, join(out, file));
+      await upload(did, join(out, file), key.file);
       console.log(`\nDocs ${version} (build ${build}) is live in the App Store: ${RELEASE_UPDATE}`);
     }
   } finally {

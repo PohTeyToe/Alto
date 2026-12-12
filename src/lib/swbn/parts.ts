@@ -7,16 +7,27 @@ import { HEAD_READ, MAX_HEAD } from "./range.ts";
 /** One request to the store's parts route, with this query: answers its JSON, or throws an error with the answer's `code`. */
 export type PartsSend = (method: "POST" | "PUT", query: string, body: Uint8Array | string) => Promise<any>;
 
+/**
+ * What the publisher signs to start an upload into the App Store, where no sign-in stands behind it: the app, the
+ * bundle's size and the time (ms), with the key that signs its builds. Sent as `at` and `sig` (base64url) with the
+ * first bytes; the store takes one made within PROOF_MS.
+ */
+export const partsProof = (did: string, size: number, at: number) => `appos-parts:${did}:${size}:${at}`;
+export const PROOF_MS = 5 * 60_000;
+
 /** Parts sent at once. */
 const AT_ONCE = 4;
 
-/** Uploads the `size` bytes `read` answers ([start, end)) and resolves with the store's answer to the finished upload. */
-export async function uploadParts<T>(send: PartsSend, read: (start: number, end: number) => Promise<Uint8Array>, size: number): Promise<T> {
+/**
+ * Uploads the `size` bytes `read` answers ([start, end)) and resolves with the store's answer to the finished upload.
+ * `proof`: the query that proves the sender holds the app's key (`at=&sig=`, partsProof), for the App Store.
+ */
+export async function uploadParts<T>(send: PartsSend, read: (start: number, end: number) => Promise<Uint8Array>, size: number, proof = ""): Promise<T> {
   // The integrity block, whole: more of the bundle's start until the store can read it.
   let begun: { hash: string; upload?: string; partBytes: number };
   for (let want = Math.min(HEAD_READ, size); ; want = Math.min(want * 4, size, MAX_HEAD)) {
     try {
-      begun = await send("POST", `size=${size}`, await read(0, want));
+      begun = await send("POST", `size=${size}${proof && `&${proof}`}`, await read(0, want));
       break;
     } catch (e) {
       if ((e as { code?: string }).code !== "short-head" || want >= Math.min(size, MAX_HEAD)) throw e;
