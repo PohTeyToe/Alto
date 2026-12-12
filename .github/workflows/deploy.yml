@@ -30,9 +30,16 @@ jobs:
       # watcher can name the deploy behind a new error and the sha to roll back (docs/deploy.md, "Watching production").
       APPOS_DEPLOY_SHA: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      # This commit alone, by hand: actions/checkout spends 1-5 s around the same fetch. The token is the run's own,
+      # read-only (permissions above), passed to this one fetch and kept nowhere.
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic $auth" fetch -q --depth 1 --no-tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
       - uses: ./.github/actions/setup
         with:
           node-version: ${{ env.NODE_VERSION }}
