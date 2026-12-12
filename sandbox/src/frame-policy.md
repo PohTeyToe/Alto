@@ -56,7 +56,7 @@ An app's page may frame its own pages: a plain `<iframe src="/page.html">` on th
 
 ## What appOS's sandbox server learns
 
-The label, in the host name of every request for the sandbox's own files (boot page, service worker, assets), and the client's IP. The boot page reads DID documents from their publisher in the browser (a did:web host must send `Access-Control-Allow-Origin: *`), and a bundle at a URL from its own host; a bundle sent as bytes never reaches the server. With a salt, the label names neither the app nor the page. Not hidden: an app from a URL (never salted) goes through `/__appos/remote`, which fetches its server, and a page that asks `/__appos/fetch-update` or `/__appos/remote-manifest` names what it asks for.
+The label, in the host name of every request for the sandbox's own files (boot page, service worker, assets), and the client's IP. The boot page reads DID documents from their publisher in the browser (a did:web host must send `Access-Control-Allow-Origin: *`), and a bundle at a URL from its own host; a bundle sent as bytes never reaches the server. With a salt, the label names neither the app nor the page. Not hidden: an app from a URL (never salted) goes through `/__appos/remote`, which fetches its server, and a page that asks `/__appos/remote-manifest` names the app it asks about.
 
 ## Known limits
 

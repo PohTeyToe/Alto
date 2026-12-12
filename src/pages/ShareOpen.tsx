@@ -13,12 +13,12 @@ import {
 } from "../lib/cloud";
 import { findOrCreateLiveFile } from "../lib/live-files";
 import { parseLiveWorkerId } from "../lib/live-workers/model";
-import { launchLinks, sandboxOrigin } from "../lib/sandbox";
-import { labelForId, parseDid, updateFeedsFromDidDocument } from "../lib/swbn/identity";
+import { launchLinks } from "../lib/sandbox";
+import { parseDid, updateFeedsFromDidDocument } from "../lib/swbn/identity";
 import { browserDidFetch } from "../lib/swbn/did-fetch";
 import { parseSignedBundle } from "../lib/swbn/integrity";
 import { compareReleases } from "../lib/swbn/release";
-import { parseUpdateManifest, pickUpdate } from "../lib/swbn/updates";
+import { checkUpdateUrl, fetchPublished, parseUpdateManifest, pickUpdate } from "../lib/swbn/updates";
 import { closeTab, getTabs, setStartPath } from "../lib/tabs";
 import { installVerifiedUpdate } from "../lib/updates";
 import { appHash, cloudBundleUrl, installHosted, moveToCloudBuild, servedFrom } from "../lib/hosted";
@@ -39,20 +39,23 @@ import { appHash, cloudBundleUrl, installHosted, moveToCloudBuild, servedFrom } 
 
 /**
  * The DID document's AppOSUpdates feeds, and the highest build they list: read by range from its URL where it can be
- * (src/lib/hosted.ts), else downloaded through the sandbox.
+ * (src/lib/hosted.ts), else downloaded straight from its host (which must send CORS).
  */
-async function fromFeed(did: string, origin: string, link: string): Promise<AppSummary | ArrayBuffer | undefined> {
+async function fromFeed(did: string, link: string): Promise<AppSummary | ArrayBuffer | undefined> {
   const res = await browserDidFetch(`/__appos/did?id=${encodeURIComponent(did)}`).catch(() => undefined);
   if (!res?.ok) return undefined;
   for (const feed of updateFeedsFromDidDocument(await res.json(), did)) {
-    const m = await fetch(`${origin}/__appos/fetch-update?type=manifest&url=${encodeURIComponent(feed)}`).catch(() => undefined);
-    if (!m?.ok) continue;
+    const feedUrl = checkUpdateUrl(feed);
+    if (typeof feedUrl === "string") continue;
+    const m = await fetchPublished(feedUrl, "manifest").catch(() => undefined);
+    if (!m) continue;
     const best = pickUpdate(parseUpdateManifest(await m.json(), feed), undefined);
     if (!best) continue;
     const hosted = servedFrom(best.src) ? await installHosted(best.src, { kind: "url", value: link }, did).catch(() => null) : null;
     if (hosted) return hosted;
-    const b = await fetch(`${origin}/__appos/fetch-update?type=bundle&url=${encodeURIComponent(best.src)}`).catch(() => undefined);
-    if (b?.ok) return b.arrayBuffer();
+    const bundleUrl = checkUpdateUrl(best.src);
+    const b = typeof bundleUrl === "string" ? undefined : await fetchPublished(bundleUrl, "bundle").catch(() => undefined);
+    if (b) return b.arrayBuffer();
   }
   return undefined;
 }
@@ -63,7 +66,6 @@ async function fromFeed(did: string, origin: string, link: string): Promise<AppS
  * or the publisher's feed, cached out of sight (its file goes to Recent).
  */
 export async function appForLink(did: string, hint: string | undefined, link: string): Promise<Pick<AppSummary, "id" | "bundleId" | "name">> {
-  const origin = sandboxOrigin(await labelForId(did));
   let app: Pick<AppSummary, "id" | "bundleId" | "name"> | undefined = (await listApps()).find((a) => a.bundleId === did);
   // The newest build the cloud holds beats an older hint (links outlive builds).
   const latest = await latestCloudBundle(did);
@@ -95,7 +97,7 @@ export async function appForLink(did: string, hint: string | undefined, link: st
     if (best) bytes = await fetchCloudBundle(did, best).catch((e: Error) => ((hintError = e), undefined));
     if (hintError?.message.includes("does not match")) throw hintError;
     if (!bytes) {
-      const fed = await fromFeed(did, origin, link);
+      const fed = await fromFeed(did, link);
       if (fed && !(fed instanceof ArrayBuffer)) return fed;
       bytes = fed;
     }

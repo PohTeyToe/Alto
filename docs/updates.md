@@ -10,8 +10,9 @@ text; the integer `appos.build` orders updates and rollback checks
 (`src/lib/swbn/release.ts`; apps without builds order by dot-version, and
 any build is newer than those). Channels are more feeds in
 `appos.channels`, picked per app in App info. appOS checks on app open, every
-6 hours while open, and from App info; it fetches through the app's sandbox
-origin, `/__appos/fetch-update`, and the sandbox runs the install checks on
+6 hours while open, and from App info; it reads the feed and bundle straight
+from their host, which must send `Access-Control-Allow-Origin: *` (there is no
+proxy since AUI-856), and the sandbox runs the install checks on
 the bundle (`appos:stage` in `sandbox/src/boot.ts`) before appOS stores it; a
 build readable by range from its URL isn't downloaded at all (below).
 An update applies at once, open or not: an open app's frame relaunches with

@@ -64,21 +64,18 @@ pnpm sandbox:deploy   # builds sandbox/dist, then deploys it unless it is live a
 
 - `sandbox/wrangler.jsonc`: route `*.apps.auiusercontent.com/*` on the
   `auiusercontent.com` zone, static assets from `sandbox/dist`.
-- `sandbox/api.ts`: `/__appos/fetch-update?type=manifest|bundle&url=…`
-  (update manifests and bundles for any page that hosts apps (CORS), not
-  the sandbox's own origins: HTTPS on 443 to a public host, no redirects,
-  256 KB / 32 MB, 10 s / 60 s, served inert),
-  `/__appos/remote?base=…&url=…&parent=…` and `/__appos/remote-manifest?base=…`
+- `sandbox/api.ts`: `/__appos/remote?base=…&url=…&parent=…` and `/__appos/remote-manifest?base=…`
   (apps from a URL, `src/lib/remote.ts`: only on the origin whose label is
   `labelIn(base, parent)` (the manifest's parent is its request's Origin),
   only from that server, GET, no cookies, same-origin
   redirects, web app file types only (415), 10 MB, 20 s, served inert,
   rate limited per client IP + host (120/min) and per host (600/min) with
   the `REMOTE_CLIENT_LIMIT` / `REMOTE_HOST_LIMIT` bindings (429)) and
-  `/__appos/dns` (DoH for `_appos` TXT; unused for now). fetch-update and
-  remote-manifest also have a budget per client IP and endpoint
-  (`PROXY_CLIENT_LIMIT`, 120/min). There is no DID route: the boot page reads
-  DID documents from their publisher in the browser (`src/lib/swbn/did-fetch.ts`).
+  `/__appos/dns` (DoH for `_appos` TXT; unused for now). remote-manifest
+  also has a budget per client IP (`PROXY_CLIENT_LIMIT`, 120/min). There is
+  no DID route and no update proxy: pages read DID documents, update feeds
+  and bundles from their publisher in the browser, which needs CORS
+  (`src/lib/swbn/did-fetch.ts`, `fetchPublished` in `src/lib/swbn/updates.ts`).
   The service worker serves an app from a URL by fetching each path
   through `/__appos/remote`; the boot page (`appos:remote`) checks the
   origin's label is `labelIn(url, parent)` first.

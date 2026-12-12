@@ -113,7 +113,7 @@ A bundle signed by a key the app hasn't trusted before is refused. Automatic upd
 
 A build that can be read from its URL by Range requests isn't downloaded: the app moves to that URL, and its sandbox reads each file from there as the app asks for it, checked against the bundle's signed file list. That goes for an app whose bundle was stored here too: its stored copy goes, its data stays. The host then needs `Access-Control-Allow-Origin: *`.
 
-Other fetches go through the app's sandbox origin (`/__appos/fetch-update`), because update hosts rarely send CORS headers: a feed, and a build that can't be read by range (signed without a file list, or on a host without CORS), which is then downloaded and stored whole. It only answers appOS dashboards and only fetches public `https` URLs.
+**The feed and its builds must be served with `Access-Control-Allow-Origin: *`.** appOS reads them in the browser, straight from their host: the feed, and a build that can't be read by range (signed without a file list), which is then downloaded and stored whole. There is no proxy. Public `https` URLs only, no redirects, 256 KB for a feed and 32 MB for a build. A feed on a host without the header can't be read, and the app doesn't update.
 
 ## When it checks
 

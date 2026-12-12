@@ -19,13 +19,8 @@ export const sandboxServer = {
   headers: { "Service-Worker-Allowed": "/" },
 };
 
-/**
- * Serves the worker's /__appos/dns, /__appos/fetch-update
- * locally too. Locally, fetch-update also reaches the dev feeds in
- * VITE_APPOS_DEV_UPDATE_ORIGINS (the deployed worker never does).
- */
+/** Serves the worker's /__appos/ API (sandbox/api.ts) locally too. */
 function sandboxApi(): Plugin {
-  const devOrigins = devUpdateOrigins(process.env.VITE_APPOS_DEV_UPDATE_ORIGINS);
   // Local test servers apps from a URL may come from.
   const devRemoteOrigins = devUpdateOrigins(process.env.VITE_APPOS_DEV_REMOTE_ORIGINS ?? "");
   const middleware: Connect.NextHandleFunction = (req, res, next) => {
@@ -38,7 +33,7 @@ function sandboxApi(): Plugin {
         }),
       ),
     });
-    const answer = handleApi(request, undefined, { devUpdateOrigins: devOrigins, devRemoteOrigins });
+    const answer = handleApi(request, undefined, { devRemoteOrigins });
     if (!answer) return next();
     answer.then(
       async (r) => {

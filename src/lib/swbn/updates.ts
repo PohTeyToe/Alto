@@ -14,6 +14,7 @@
 // Channels are just more feeds: appos.channels { "beta": "…/updates-beta.json" }.
 // Promoting a build means listing the same signed entry in another feed.
 import { isPublicHost } from "./identity.ts";
+import { readCapped } from "./did-fetch.ts";
 import { DEFAULT_CHANNEL } from "./manifest.ts";
 import { compareReleases, parseBuild, releaseError, type Release } from "./release.ts";
 
@@ -61,6 +62,48 @@ export const MAX_ENTRIES = 1000;
 /** Size caps the fetch proxy enforces. */
 export const MANIFEST_MAX_BYTES = 256 * 1024;
 export const BUNDLE_MAX_BYTES = 32 * 1024 * 1024;
+
+/** The header an update feed's or bundle's host must send for a browser to read it (AUI-856: no proxy). */
+export const UPDATE_CORS_HEADER = "Access-Control-Allow-Origin: *";
+
+const PUBLISHED = {
+  manifest: { max: MANIFEST_MAX_BYTES, timeout: 10_000, label: "256 KB" },
+  bundle: { max: BUNDLE_MAX_BYTES, timeout: 60_000, label: "32 MB" },
+} as const;
+
+/**
+ * An update manifest or bundle read straight from its publisher, in the browser: no credentials, no referrer, no
+ * cache, no redirects, a size cap and a timeout. The host must send UPDATE_CORS_HEADER. There is no proxy (AUI-856):
+ * a proxy any page may use is one anyone may use. Rejects with a message that says what is wrong.
+ */
+export async function fetchPublished(url: URL, type: "manifest" | "bundle"): Promise<Response> {
+  const limit = PUBLISHED[type];
+  let res: Response;
+  try {
+    res = await fetch(url.href, {
+      redirect: "error",
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
+      cache: "no-store",
+      mode: "cors",
+      signal: AbortSignal.timeout(limit.timeout),
+      headers: { accept: type === "manifest" ? "application/json" : "application/webbundle, */*" },
+    });
+  } catch {
+    throw new Error(`Could not read ${url.href}. It must answer without a redirect and send ${UPDATE_CORS_HEADER}, since the browser reads it directly; or you're offline.`);
+  }
+  try {
+    if (res.status === 404 || res.status === 410) throw new Error(`Nothing at ${url.href}.`);
+    if (!res.ok) throw new Error(`${url.host} answered ${res.status}.`);
+    const bytes = await readCapped(res, limit.max).catch(() => {
+      throw new Error(`${url.href} timed out or broke off.`);
+    });
+    if (!bytes) throw new Error(`${type === "manifest" ? "The update manifest" : "The bundle"} is over ${limit.label}.`);
+    return new Response(bytes as BodyInit, { headers: { "Content-Type": type === "manifest" ? "application/json" : "application/octet-stream" } });
+  } finally {
+    await res.body?.cancel().catch(() => {});
+  }
+}
 
 /**
  * Checks a URL appOS may fetch for an update: https on the default port,

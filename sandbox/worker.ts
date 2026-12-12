@@ -11,7 +11,7 @@ interface Env {
   /** Apps from a URL: per client IP + app host, and per app host (wrangler.jsonc). */
   REMOTE_CLIENT_LIMIT?: RateLimiter;
   REMOTE_HOST_LIMIT?: RateLimiter;
-  /** The fetch-update and remote-manifest endpoints, per client IP and endpoint (wrangler.jsonc). */
+  /** The remote-manifest endpoint, per client IP and endpoint (wrangler.jsonc). */
   PROXY_CLIENT_LIMIT?: RateLimiter;
 }
 

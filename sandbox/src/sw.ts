@@ -555,8 +555,6 @@ const CLOUD_PREFIX = `${RESERVED_PREFIX}cloud/`;
 const FONTS_PREFIX = `${RESERVED_PREFIX}fonts/`;
 const API_PATHS = new Set([
   `${RESERVED_PREFIX}dns`,
-  `${RESERVED_PREFIX}did`,
-  `${RESERVED_PREFIX}fetch-update`,
   `${RESERVED_PREFIX}remote`,
   `${RESERVED_PREFIX}remote-manifest`,
 ]);

@@ -9,8 +9,8 @@
 // App info picks one per device, or a custom feed URL; the URL rules and
 // every install check stay the same whichever feed it is.
 //
-// Check: fetch the channel's updates.json through the app's own sandbox
-// origin (/__appos/fetch-update, see sandbox/api.ts), pick the highest
+// Check: fetch the channel's updates.json straight from its host, which
+// must send CORS (fetchPublished; no proxy since AUI-856), pick the highest
 // build above the installed one (swbn/release.ts). Then, by the app's setting:
 //   auto (default)  download it and apply it;
 //   ask             show "Update available" in App info and a badge;
@@ -53,6 +53,7 @@ import {
   channelFeed,
   checkUpdateUrl,
   devUpdateOrigins,
+  fetchPublished,
   parseUpdateManifest,
   pickUpdate,
   type UpdateEntry,
@@ -207,16 +208,21 @@ export function updateLocation(url: string): string {
   return `${location.origin}${u.pathname}${u.search}`;
 }
 
-async function proxyFetch(app: Pick<InstalledApp, "key">, type: "manifest" | "bundle", raw: string): Promise<Response> {
-  // A feed on this dashboard's own origin needs no CORS proxy, and goes with
-  // the sign-in: App Store apps' feeds are for signed-in members only
-  // (dashboard/store.ts). Everything else goes through the app's sandbox.
+async function publishedFetch(type: "manifest" | "bundle", raw: string): Promise<Response> {
+  // A feed on this dashboard's own origin goes with the sign-in: App Store apps' feeds are for signed-in members only
+  // (dashboard/store.ts). Everything else is read straight from its host, which must send CORS (no proxy: AUI-856).
   const url = updateLocation(raw);
   const own = new URL(url).origin === location.origin;
-  const endpoint = own ? url : `${sandboxOrigin(app.key)}/__appos/fetch-update?type=${type}&url=${encodeURIComponent(url)}`;
+  if (!own) {
+    const checked = checkUpdateUrl(url, DEV_ORIGINS);
+    if (typeof checked === "string") throw new UpdateError(`The update URL is not allowed: ${checked}.`);
+    return fetchPublished(checked, type).catch((error: unknown) => {
+      throw new UpdateError(message(error));
+    });
+  }
   let res: Response;
   try {
-    res = own ? await signedInFetch(endpoint, { cache: "no-store" }) : await fetch(endpoint, { credentials: "omit", cache: "no-store" });
+    res = await signedInFetch(url, { cache: "no-store" });
   } catch (error) {
     throw new UpdateError(`Could not reach the update server: ${message(error)}`);
   }
@@ -227,7 +233,7 @@ async function proxyFetch(app: Pick<InstalledApp, "key">, type: "manifest" | "bu
         typeof j?.message === "string" ? j.message : typeof j?.error === "string" ? j.error : undefined,
       )
       .catch(() => undefined);
-    throw new UpdateError(detail ?? `The update proxy answered ${res.status}.`);
+    throw new UpdateError(detail ?? `The update server answered ${res.status}.`);
   }
   return res;
 }
@@ -301,7 +307,7 @@ async function stage(app: InstalledApp, bundle: ArrayBuffer, apply: boolean): Pr
 
 /** Downloads `entry` and runs the checks that need no sandbox. */
 async function download(app: InstalledApp, entry: UpdateEntry): Promise<ArrayBuffer> {
-  const bundle = await (await proxyFetch(app, "bundle", entry.src)).arrayBuffer();
+  const bundle = await (await publishedFetch("bundle", entry.src)).arrayBuffer();
   const bytes = new Uint8Array(bundle);
   if (!isSigned(bytes)) throw new UpdateError(`${entry.src} is not a signed bundle (.swbn).`);
   const signed = parseSignedBundle(bytes);
@@ -449,7 +455,7 @@ export function checkForUpdate(
     try {
       const url = checkUpdateUrl(feed, DEV_ORIGINS);
       if (typeof url === "string") throw new UpdateError(`The app's update URL is not allowed: ${url}.`);
-      const res = await proxyFetch(app, "manifest", url.href);
+      const res = await publishedFetch("manifest", url.href);
       const entries = parseUpdateManifest(await res.json(), url.href, DEV_ORIGINS);
       await updateApp(id, { updates: { lastCheck: Date.now(), lastError: undefined } });
       const best = pickUpdate(entries, releaseOf(app));

@@ -7,10 +7,10 @@
 //   No DID documents: the boot page reads them itself, straight from the
 //   publisher, which must send Access-Control-Allow-Origin: * (AUI-856; the
 //   sandbox's server never learns which app runs). src/lib/swbn/did-fetch.ts.
-//   GET /__appos/fetch-update?type=manifest|bundle&url=<https URL>
-//       An app's update manifest (updates.json) or a newer .swbn, for any page
-//       that hosts apps (appOS's src/lib/updates.ts): CORS for every origin but
-//       the sandbox's own; the bytes are verified by the sandbox, not trusted.
+//   No update proxy: a page reads an app's update feed and bundle straight
+//   from their host, which must send Access-Control-Allow-Origin: * (AUI-856;
+//   src/lib/swbn/updates.ts fetchPublished). A proxy any page may use is one
+//   anyone may use.
 //   GET /__appos/remote?base=<app URL>&url=<URL>[&parent=<origin>]
 //       For an app from a URL, on its own origin, labelIn(base, parent): a path
 //       of its server, for its service worker to serve (inert; see fetchRemote).
@@ -18,17 +18,16 @@
 //       Its name, start path and icon, for the page that hosts it (CORS), on
 //       labelIn(base, that page's origin).
 //   Both remote endpoints are rate limited per client IP and app server
-//   (RemoteLimiters, Workers Rate Limiting bindings in wrangler.jsonc). The
-//   fetch-update and remote-manifest endpoints answer any page (AUI-856: no
-//   trusted shells), so each is also limited per client IP (overProxyLimit).
+//   (RemoteLimiters, Workers Rate Limiting bindings in wrangler.jsonc).
+//   remote-manifest answers any page (AUI-856: no trusted shells) but only
+//   for the app on that page's own origin, and is also limited per client IP
+//   (overProxyLimit).
 import { labelForUrl, labelIn } from "../src/lib/swbn/identity.ts";
 import { REMOTE_LIMITS, isAppContentType, normalizeAppUrl, onAppServer } from "../src/lib/remote.ts";
-import { BUNDLE_MAX_BYTES, MANIFEST_MAX_BYTES, checkUpdateUrl } from "../src/lib/swbn/updates.ts";
 import { RESERVED_PREFIX, originLabel } from "./src/config.ts";
 import { readCapped } from "../src/lib/swbn/did-fetch.ts";
 
 export const DNS_PATH = `${RESERVED_PREFIX}dns`;
-export const FETCH_UPDATE_PATH = `${RESERVED_PREFIX}fetch-update`;
 
 const DNS_NAME_RE = /^_appos\.([a-z0-9-]+\.)+[a-z]{2,63}$/;
 const TIMEOUT_MS = 5000;
@@ -74,11 +73,6 @@ export async function resolveDns(url: URL, fetcher: Fetch = fetch): Promise<Resp
   });
 }
 
-const UPDATE_LIMITS = {
-  manifest: { max: MANIFEST_MAX_BYTES, timeout: 10_000, label: "256 KB" },
-  bundle: { max: BUNDLE_MAX_BYTES, timeout: 60_000, label: "32 MB" },
-} as const;
-
 /**
  * Whether `origin` (a request's Origin) is a page that hosts apps: any origin but the sandbox's own, whose app pages
  * would otherwise use these proxies to reach what their CSP's connect-src keeps them from.
@@ -89,85 +83,6 @@ function hostingPage(origin: string): boolean {
     return url.origin === origin && originLabel(url.hostname) === undefined && !url.hostname.endsWith(".apps.auiusercontent.com");
   } catch {
     return false;
-  }
-}
-
-/**
- * Fetches an update manifest or bundle for a page that hosts apps. The same
- * rules as the DID proxy: https on 443 to a public host (no IP addresses,
- * localhost or special-use names), no redirects at all, a size cap
- * (256 KB for updates.json, 32 MB for a .swbn) and a timeout (10 s, 60 s).
- * Manifests must be JSON and are re-serialized. Answers are never
- * renderable on the app's origin: octet-stream or JSON, nosniff,
- * attachment, CSP sandbox. 403 for a request with no Origin or the
- * sandbox's own (apps: their same-origin requests carry none).
- */
-export async function fetchUpdate(
-  request: Request,
-  fetcher: Fetch = fetch,
-  devOrigins: readonly string[] = [],
-): Promise<Response> {
-  const url = new URL(request.url);
-  const origin = request.headers.get("origin") ?? "";
-  if (!hostingPage(origin)) return json({ error: "only a page that hosts apps may fetch updates" }, 403);
-  const cors = { "Access-Control-Allow-Origin": origin, Vary: "Origin" };
-  const fail = (error: string, status: number) => {
-    const res = json({ error }, status);
-    for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
-    return res;
-  };
-  const type = url.searchParams.get("type");
-  if (type !== "manifest" && type !== "bundle") return fail("type must be manifest or bundle", 400);
-  const target = checkUpdateUrl(url.searchParams.get("url"), devOrigins);
-  if (typeof target === "string") return fail(target, 400);
-  const limit = UPDATE_LIMITS[type];
-  let res: Response;
-  try {
-    res = await fetcher(target.href, {
-      redirect: "manual",
-      signal: AbortSignal.timeout(limit.timeout),
-      headers: { accept: type === "manifest" ? "application/json" : "application/webbundle, */*" },
-    });
-  } catch {
-    return fail(`could not fetch ${target.href} (redirects are not followed)`, 502);
-  }
-  try {
-    if (res.status >= 300 && res.status < 400) return fail(`${target.href} redirects; redirects are not followed`, 502);
-    if (res.status === 404 || res.status === 410) return fail(`nothing at ${target.href}`, 404);
-    if (!res.ok) return fail(`${target.host} answered ${res.status}`, 502);
-    let bytes: Uint8Array | undefined;
-    try {
-      bytes = await readCapped(res, limit.max);
-    } catch {
-      return fail(`${target.href} timed out or broke off`, 504);
-    }
-    if (!bytes) return fail(`${type === "manifest" ? "the update manifest" : "the bundle"} is over ${limit.label}`, 413);
-    let body: BodyInit;
-    let contentType: string;
-    if (type === "manifest") {
-      try {
-        body = JSON.stringify(JSON.parse(new TextDecoder().decode(bytes)));
-      } catch {
-        return fail("the update manifest is not valid JSON", 502);
-      }
-      contentType = "application/json";
-    } else {
-      body = bytes as BodyInit;
-      contentType = "application/octet-stream";
-    }
-    return new Response(body, {
-      status: 200,
-      headers: {
-        ...cors,
-        "Content-Type": contentType,
-        "Cache-Control": "no-store",
-        "X-Content-Type-Options": "nosniff",
-        "Content-Disposition": "attachment",
-        "Content-Security-Policy": "default-src 'none'; sandbox",
-      },
-    });
-  } finally {
-    await res.body?.cancel().catch(() => {});
   }
 }
 
@@ -201,7 +116,7 @@ export interface RemoteLimiters {
   perHost?: RateLimiter;
 }
 
-/** The fetch-update and remote-manifest endpoints' budget per client IP and endpoint (wrangler.jsonc's PROXY_CLIENT_LIMIT). */
+/** The remote-manifest endpoint's budget per client IP and endpoint (wrangler.jsonc's PROXY_CLIENT_LIMIT). */
 export async function overProxyLimit(request: Request, limiter: RateLimiter | undefined): Promise<Response | undefined> {
   if (!limiter) return undefined;
   const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
@@ -511,17 +426,16 @@ export function handleApi(
   request: Request,
   fetcher?: Fetch,
   {
-    devUpdateOrigins = [],
     devRemoteOrigins = [],
     remoteLimiters = {},
     proxyLimiter,
-  }: { devUpdateOrigins?: readonly string[]; devRemoteOrigins?: readonly string[]; remoteLimiters?: RemoteLimiters; proxyLimiter?: RateLimiter } = {},
+  }: { devRemoteOrigins?: readonly string[]; remoteLimiters?: RemoteLimiters; proxyLimiter?: RateLimiter } = {},
 ): Promise<Response> | undefined {
   const url = new URL(request.url);
   if (request.method !== "GET") return undefined;
   if (url.pathname === DNS_PATH) return cached(request, () => resolveDns(url, fetcher));
   if (url.pathname === REMOTE_PATH) return fetchRemote(request, fetcher, devRemoteOrigins, remoteLimiters);
-  if (url.pathname !== FETCH_UPDATE_PATH && url.pathname !== REMOTE_MANIFEST_PATH) return undefined;
+  if (url.pathname !== REMOTE_MANIFEST_PATH) return undefined;
   // Open to any page that hosts apps: each client IP has a budget first.
   return overProxyLimit(request, proxyLimiter).then((limited) => {
     if (limited) {
@@ -529,7 +443,6 @@ export function handleApi(
       if (origin && hostingPage(origin)) limited.headers.set("Access-Control-Allow-Origin", origin);
       return limited;
     }
-    if (url.pathname === FETCH_UPDATE_PATH) return fetchUpdate(request, fetcher, devUpdateOrigins);
     return fetchRemoteManifest(request, fetcher, devRemoteOrigins, remoteLimiters);
   });
 }
