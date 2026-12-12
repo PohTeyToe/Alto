@@ -11,9 +11,11 @@ import {
   clearBundle,
   openStore,
   parseBundle,
+  readBound,
   readHighest,
   readKeptSalt,
   readMeta,
+  readParent,
   readRange,
   readSignedBundle,
   storedId,
@@ -31,7 +33,7 @@ import {
 } from "./store";
 import { asRelease, type Release } from "../../dashboard/src/lib/swbn/release";
 import { identitySummary, verifyBundle, verifyRangeHead, verifyStored, verifyStoredHead, VerifyError } from "../../dashboard/src/lib/swbn/verify";
-import { bundleKey, hex, HttpRangeSource, KeptSource, RangeBundle, rangeManifest, readHead, sha256, BundleRangeError, type KeptPart } from "../../dashboard/src/lib/swbn/range";
+import { bundleKey, COLD_HEAD_READ, HEAD_READ, hex, HttpRangeSource, KeptSource, RangeBundle, rangeManifest, readHead, sha256, BundleRangeError, type KeptPart } from "../../dashboard/src/lib/swbn/range";
 import { bundleUrl, cacheStorageBytes } from "./range";
 
 // Protocol with the appOS parent:
@@ -167,13 +169,15 @@ interface Loaded {
  * drops it, so the frame would stay hidden and the launch would lose its
  * identity. A parent that doesn't ask for it gets no wait.
  */
-async function navigate(origin: string, loaded: Loaded, path: string | undefined, ack: boolean) {
-  {
+async function navigate(origin: string, loaded: Loaded, path: string | undefined, ack: boolean, known?: { parent?: string; bound?: string }) {
+  const needParent = known?.parent !== origin;
+  const needBound = !!(salt && boundId && known?.bound !== boundId);
+  if (needParent || needBound) {
     // The service worker serves this origin's files only for this parent (sw.ts), and its pages stop under others
     // (inject.ts). It has no salt: on a salted origin it serves the app this page checked (writeBound).
     const db = await openStore();
-    await writeParent(db, origin)
-      .then(() => (salt && boundId ? writeBound(db, boundId) : undefined))
+    await (needParent ? writeParent(db, origin) : Promise.resolve())
+      .then(() => (needBound ? writeBound(db, boundId!) : undefined))
       .finally(() => db.close());
   }
   await workerReady();
@@ -357,7 +361,13 @@ function seedParts(raw: unknown): KeptPart[] {
   return parts;
 }
 
-async function loadRange(raw: unknown, takeover: boolean, pinned?: string, seed?: unknown): Promise<Loaded> {
+async function loadRange(
+  raw: unknown,
+  takeover: boolean,
+  pinned?: string,
+  seed?: unknown,
+  didHint?: unknown,
+): Promise<{ loaded: Loaded; known: { parent?: string; bound?: string } }> {
   const url = bundleUrl(raw, DEV_REMOTE_ORIGINS);
   // `pinned`: the build the shell's record names (a host's bundle by hash, a feed's build). Another is refused.
   const pin = typeof pinned === "string" && /^[0-9a-f]{128}$/.test(pinned) ? pinned : undefined;
@@ -365,23 +375,38 @@ async function loadRange(raw: unknown, takeover: boolean, pinned?: string, seed?
   // navigate() awaits workerReady() before navigating to the app.
   workerReady().catch(() => {});
   // Bytes the shell read already, when it just added the app: checked like any read, never trusted for being handed over.
-  const source = new KeptSource(new HttpRangeSource(url), seedParts(seed));
+  const seeded = seedParts(seed);
+  const source = new KeptSource(new HttpRangeSource(url), seeded);
   const db = await openStore();
   try {
-    const [stored, meta, highest] = await Promise.all([readRange(db), readMeta(db), readHighest(db)]);
+    const [stored, meta, highest, savedParent, savedBound] = await Promise.all([
+      readRange(db),
+      readMeta(db),
+      readHighest(db),
+      readParent(db),
+      readBound(db),
+    ]);
+    const known = { parent: savedParent, bound: savedBound };
     const reopen = async (why?: unknown) => {
       if (!stored || stored.url !== url) throw why;
       await verifyStoredHead(stored.block, await labelFor(stored.identity.id), stored.identity);
       const identity = await recheck(db, stored.identity);
       const release = { version: stored.version, ...(stored.build !== undefined ? { build: stored.build } : {}) };
-      return { hash: stored.hash, primaryPath: stored.primaryPath, cached: true, identity: identitySummary(identity), ...release };
+      return { loaded: { hash: stored.hash, primaryPath: stored.primaryPath, cached: true, identity: identitySummary(identity), ...release }, known };
     };
     // The build this origin checked already, at the same URL: opened from what it keeps, with no read.
     if (pin && stored?.url === url && stored.bundleHash === pin) return await reopen();
     say("Checking signature…");
+    // When cold (or switching to a new pinned build) with no seed, read 1 MiB up front so small apps arrive in one RTT,
+    // and start fetching the publisher's DID document from the parent's hint in parallel (verified against the signed head).
+    const cold = !stored || (pin !== undefined && stored.bundleHash !== pin);
+    const hint = cold && typeof didHint === "string" ? parseDid(didHint) : undefined;
+    let pendingDidUrl = hint && hint.method !== "key" ? `/__appos/did?id=${encodeURIComponent(hint.id)}` : undefined;
+    let pendingDid = pendingDidUrl ? browserDidFetch(pendingDidUrl) : undefined;
+    pendingDid?.catch(() => {});
     let head;
     try {
-      head = await readHead(source);
+      head = await readHead(source, cold && seeded.length === 0 ? COLD_HEAD_READ : HEAD_READ);
     } catch (error) {
       // Offline, or the host is down: the copy this origin checked last still opens. A bad bundle doesn't.
       if (error instanceof VerifyError || error instanceof BundleRangeError) throw error;
@@ -391,14 +416,17 @@ async function loadRange(raw: unknown, takeover: boolean, pinned?: string, seed?
     const hash = `range:${hex(await sha256(head.block))}`;
     if (stored?.url === url && stored.hash === hash) return await reopen();
     const expectedLabel = await labelFor(head.signed.webBundleId);
-    // Start resolving did:web / did:plc keys right away so the DID lookup overlaps with bundle.prefetch().
+    // Start resolving did:web / did:plc keys right away (or reuse the speculative fetch if the hint matched) so it overlaps with bundle.prefetch().
     const did = parseDid(head.signed.webBundleId);
     const didUrl = did && did.method !== "key" ? `/__appos/did?id=${encodeURIComponent(did.id)}` : undefined;
-    // Read in the browser, straight from the publisher (did-fetch.ts): the sandbox's server never sees it.
-    let pendingDid = didUrl ? browserDidFetch(didUrl) : undefined;
-    pendingDid?.catch(() => {});
+    if (didUrl && didUrl !== pendingDidUrl) {
+      pendingDidUrl = didUrl;
+      // Read in the browser, straight from the publisher (did-fetch.ts): the sandbox's server never sees it.
+      pendingDid = browserDidFetch(didUrl);
+      pendingDid.catch(() => {});
+    }
     const fetcher = (u: string) => {
-      if (pendingDid && u === didUrl) {
+      if (pendingDid && u === pendingDidUrl) {
         const p = pendingDid;
         pendingDid = undefined;
         return p;
@@ -434,7 +462,7 @@ async function loadRange(raw: unknown, takeover: boolean, pinned?: string, seed?
       verified.highest,
     );
     const release = { version: verified.version, ...(verified.build !== undefined ? { build: verified.build } : {}) };
-    return { hash, primaryPath, cached: false, identity: identitySummary(verified.identity), ...release };
+    return { loaded: { hash, primaryPath, cached: false, identity: identitySummary(verified.identity), ...release }, known };
   } finally {
     db.close();
   }
@@ -547,8 +575,14 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
   if (data?.type === "appos:load-range") {
     busy = true;
     try {
-      const loaded = await loadRange((data as { url?: unknown }).url, data.takeover === true, (data as { hash?: unknown }).hash as string | undefined, (data as { seed?: unknown }).seed);
-      await navigate(event.origin, loaded, path, ack);
+      const { loaded, known } = await loadRange(
+        (data as { url?: unknown }).url,
+        data.takeover === true,
+        (data as { hash?: unknown }).hash as string | undefined,
+        (data as { seed?: unknown }).seed,
+        (data as { did?: unknown }).did,
+      );
+      await navigate(event.origin, loaded, path, ack, known);
     } catch (error) {
       fail(event.origin, error);
     }
@@ -559,21 +593,22 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
     busy = true;
     try {
       const db = await openStore();
-      const meta = await readMeta(db);
+      const [meta, savedParent, savedBound] = await Promise.all([readMeta(db), readParent(db), readBound(db)]);
+      const known = { parent: savedParent, bound: savedBound };
       if (meta?.hash === data.hash) {
         // Checked again from storage: signatures, hash, label.
         await verifyStored(await readSignedBundle(db, meta.bundleHash), meta.bundleHash, await labelFor(meta.identity.id), meta.identity);
         const identity = await recheck(db, meta.identity);
         db.close();
         const loaded = { hash: meta.hash, primaryPath: meta.primaryPath, cached: true, identity: identitySummary(identity) };
-        await navigate(event.origin, loaded, path, ack);
+        await navigate(event.origin, loaded, path, ack, known);
       } else {
         const unsigned = await readUrlBundle(db);
         db.close();
         if (unsigned?.hash === data.hash) {
           await urlBundleAllowed(unsigned.url, event.origin);
           const identity = { id: unsigned.url, method: "url" };
-          await navigate(event.origin, { hash: unsigned.hash, primaryPath: unsigned.primaryPath, cached: true, identity }, path, ack);
+          await navigate(event.origin, { hash: unsigned.hash, primaryPath: unsigned.primaryPath, cached: true, identity }, path, ack, known);
           return;
         }
         busy = false;

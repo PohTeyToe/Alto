@@ -605,7 +605,7 @@ export function launch(
           // What the shell read as it added the app: the sandbox starts from it rather than reading it again.
           const seed = takeSeed(app.bundleHash);
           post(
-            { type: "appos:load-range", url: app.bundleUrl, ...pin, ...(seed && { seed }), path: startPath, ...(takeover ? { takeover: true } : {}), ack: true },
+            { type: "appos:load-range", url: app.bundleUrl, did: app.bundleId, ...pin, ...(seed && { seed }), path: startPath, ...(takeover ? { takeover: true } : {}), ack: true },
             seed?.map((p) => p.bytes) ?? [],
           );
         } else if (takeover) {

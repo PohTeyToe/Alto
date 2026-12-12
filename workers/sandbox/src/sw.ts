@@ -356,10 +356,15 @@ async function serveRange(bundle: RangeBundle, request: Request, url: URL): Prom
     }
     // The first bytes it needs, read (or found in the cache) before the answer starts: a file that can't be read now
     // fails here, with a status and a reason, not as a broken stream.
-    const range = entry.status === 200 ? parseRangeHeader(request.headers.get("range"), entry.length) : undefined;
+    const rangeHeader = request.headers.get("range");
+    const range = entry.status === 200 ? parseRangeHeader(rangeHeader, entry.length) : undefined;
     const start = range && range !== "unsatisfiable" ? range.start : 0;
-    if (entry.length > 0) await (entry.table ? bundle.chunk(entry, await bundle.table(entry), Math.floor(start / CHUNK_SIZE)) : bundle.file(entry));
-    return bundle.respond(entry, request.headers.get("range"));
+    if (entry.table) {
+      if (entry.length > 0) await bundle.chunk(entry, await bundle.table(entry), Math.floor(start / CHUNK_SIZE));
+      return bundle.respond(entry, rangeHeader);
+    }
+    const bytes = entry.length > 0 ? await bundle.file(entry) : new Uint8Array(0);
+    return bundle.respond(entry, rangeHeader, bytes);
   } catch (error) {
     // A file this device hasn't read yet, with the bundle's host out of reach: offline, say that plainly.
     if (!(error instanceof BundleRangeError) && !self.navigator.onLine) {
@@ -622,8 +627,9 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // A GET goes to the app's server only when the bundle has no file at its path.
-  const toServer = async () => !(await inBundle(url.pathname)) && (await forServer(url));
+  // A GET goes to the app's server only when the app has server routes and the bundle has no file at its path.
+  // Range-loaded apps have no server routes, so skip whole-bundle IDB checks once ranged is loaded.
+  const toServer = async () => !ranged?.bundle && (await forServer(url)) && !(await inBundle(url.pathname));
   event.respondWith(maybeServer ? toServer().then((yes) => (yes ? relayToPage(event) : serveApp(event, url))) : serveApp(event, url));
 });
 

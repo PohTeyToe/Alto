@@ -43,7 +43,7 @@ import { checkSalt, copyOf, eraseCopy, stageBundle, EmbedError, SANDBOX_FLAGS, t
 import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { verifyHead, type KeptPart } from "../../../workers/dashboard/src/lib/swbn/range.ts";
 import { checkUpdateUrl } from "../../../workers/dashboard/src/lib/swbn/updates.ts";
-import { readBundleAt, type BundleAt } from "../../../workers/dashboard/src/lib/read-hosted.ts";
+import { readBundleAt, type BundleAt, type CachedBundleMeta } from "../../../workers/dashboard/src/lib/read-hosted.ts";
 import { readBundleMeta } from "../../../workers/dashboard/src/lib/bundle-meta.ts";
 import { frameAllow, readManifest, type FramePermission } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
 import { watchColorScheme, type ColorScheme, type ColorSchemePreference } from "../../../workers/dashboard/src/lib/color-scheme.ts";
@@ -294,6 +294,44 @@ function preconnectOrigin(origin: string) {
   document.head.append(link);
 }
 
+const EMBED_CACHE_PREFIX = "appos:embed:v1:";
+
+function readEmbedCache(url: string): CachedBundleMeta | undefined {
+  try {
+    const raw = localStorage.getItem(EMBED_CACHE_PREFIX + url);
+    if (!raw) return undefined;
+    const c = JSON.parse(raw) as Partial<CachedBundleMeta>;
+    if (typeof c.did !== "string" || typeof c.hash !== "string" || !/^[0-9a-f]{128}$/.test(c.hash) || !parseDid(c.did)) return undefined;
+    return {
+      did: c.did,
+      hash: c.hash,
+      manifest: c.manifest && typeof c.manifest === "object" ? c.manifest : {},
+      name: typeof c.name === "string" ? c.name : undefined,
+      icon: typeof c.icon === "string" ? c.icon : undefined,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+function writeEmbedCache(url: string, read: BundleAt) {
+  try {
+    const icon = read.icon && read.icon.length <= 32 * 1024 ? read.icon : undefined;
+    localStorage.setItem(
+      EMBED_CACHE_PREFIX + url,
+      JSON.stringify({ did: read.did, hash: read.hash, manifest: read.manifest, name: read.name, icon } satisfies CachedBundleMeta),
+    );
+  } catch {
+    // Storage blocked or full.
+  }
+}
+
+function samePermissions(a?: FramePermission[], b?: FramePermission[]): boolean {
+  const x = a ?? [];
+  const y = b ?? [];
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+}
+
 /**
  * The bundle at `src`, read by range when it can be (a signed bundle at a public https URL, with a file list), else
  * whole (loadBundle), which also says what is wrong with a bad one. A host without Range support answers each range
@@ -303,14 +341,18 @@ async function openBundle(
   src: EmbedOptions["src"],
   signal: AbortSignal,
   onHead?: (did: string) => void,
+  cached?: CachedBundleMeta,
 ): Promise<LoadedBundle | RangedBundle | RemoteApp> {
   if (isRemote(src)) return remoteApp(src);
   if (typeof src === "string" || src instanceof URL) {
     // The sandbox reads only https URLs on public hosts (workers/sandbox/src/range.ts): others go whole.
     const url = checkUpdateUrl(new URL(src, location.href).href);
     if (typeof url !== "string") {
-      const read = await readBundleAt(url.href, { onHead }).catch(() => undefined);
-      if (read) return ranged(read);
+      const read = await readBundleAt(url.href, { onHead, cached }).catch(() => undefined);
+      if (read) {
+        writeEmbedCache(url.href, read);
+        return ranged(read);
+      }
     }
   }
   return loadBundle(src, signal);
@@ -441,20 +483,60 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
 
   void (async () => {
     const nested = window.parent !== window;
-    // Warm the app's sandbox origin (DNS + TLS) as soon as the 64 KB head names its DID, overlapping with prefetch().
+    const ownAllow = iframe.allow;
+    const checkedSalt = isRemote(options.src) ? undefined : checkSalt(options.salt);
+    const srcUrl =
+      typeof options.src === "string" || options.src instanceof URL
+        ? checkUpdateUrl(new URL(options.src, location.href).href)
+        : undefined;
+    const cached = typeof srcUrl === "object" ? readEmbedCache(srcUrl.href) : undefined;
+
+    // On a repeat visit for a URL bundle, start booting the remembered sandbox origin in parallel with the 64 KB head check.
+    let earlyBoot: { origin: string; did: string; permissions?: FramePermission[]; ready: boolean; stop: () => void } | undefined;
+    if (cached) {
+      const early = await copyOf(cached.did, options.sandbox, checkedSalt).catch(() => undefined);
+      if (destroyed) return;
+      if (early) {
+        let ready = false;
+        const onEarlyReady = (e: MessageEvent) => {
+          if (e.origin === early.origin && e.source === iframe.contentWindow && (e.data as { type?: unknown } | null)?.type === "appos:ready") {
+            ready = true;
+          }
+        };
+        window.addEventListener("message", onEarlyReady);
+        const stop = () => window.removeEventListener("message", onEarlyReady);
+        cleanups.push(stop);
+        iframe.setAttribute("sandbox", SANDBOX_FLAGS);
+        iframe.referrerPolicy = "no-referrer";
+        const extra = frameAllow(cached.manifest.permissions, (cap) => cap === "clipboard" && !nested && state("clipboard") === "granted");
+        iframe.allow = [...new Set([...ownAllow.split(";").map((f) => f.trim()).filter(Boolean), ...extra])].join("; ");
+        iframe.src = early.boot;
+        earlyBoot = {
+          origin: early.origin,
+          did: cached.did,
+          permissions: cached.manifest.permissions,
+          get ready() {
+            return ready;
+          },
+          stop,
+        };
+      }
+    }
+
+    // Warm the app's sandbox origin (DNS + TLS) as soon as the head names its DID, overlapping with prefetch().
     const warmForDid = (did: string) => {
       if (!parseDid(did)) return;
-      void copyOf(did, options.sandbox, checkSalt(options.salt))
+      void copyOf(did, options.sandbox, checkedSalt)
         .then(({ origin }) => {
           if (!destroyed) preconnectOrigin(origin);
         })
         .catch(() => {});
     };
-    let bundle = await openBundle(options.src, abort.signal, warmForDid);
+    let bundle = await openBundle(options.src, abort.signal, warmForDid, cached);
     if (destroyed) return;
     // Inside other pages, the app's asks go up as this page's own (askUp).
     // An app from a URL takes no salt: the sandbox's proxy checks its origin, and has none.
-    const salt = "remote" in bundle ? undefined : checkSalt(options.salt);
+    const salt = "remote" in bundle ? undefined : checkedSalt;
     const { origin, boot } = await copyOf(bundle.id, options.sandbox, salt);
     copy = { id: bundle.id, salt };
     if (destroyed) return;
@@ -496,7 +578,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       }
       // As appOS opens an app its host serves (workers/dashboard/src/lib/sandbox.ts): pinned to the build this page read, from the bytes it read.
       const seed = bundle.seed.map((p) => ({ start: p.start, bytes: p.bytes.slice().buffer as ArrayBuffer }));
-      send({ type: "appos:load-range", url: bundle.url, hash: bundle.build, seed, ack: true, ...(takeover && { takeover }), ...landing() }, seed.map((p) => p.bytes));
+      send({ type: "appos:load-range", url: bundle.url, did: bundle.id, hash: bundle.build, seed, ack: true, ...(takeover && { takeover }), ...landing() }, seed.map((p) => p.bytes));
     };
 
     const onMessage = (event: MessageEvent) => {
@@ -649,13 +731,25 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     // What the app declared (appos.permissions) goes in before the frame loads: allow is read at navigation. Reading the
     // clipboard is the "clipboard" capability: in once granted, never asked here. The app asks when it needs it, then
     // restarts (appos:restart), which loads the frame again.
-    const ownAllow = iframe.allow;
     const start = () => {
       const extra = frameAllow(bundle.permissions, (cap) => cap === "clipboard" && !nested && state("clipboard") === "granted");
       iframe.allow = [...new Set([...ownAllow.split(";").map((f) => f.trim()).filter(Boolean), ...extra])].join("; ");
       iframe.src = boot;
     };
-    start();
+    const reusedEarly =
+      earlyBoot !== undefined &&
+      earlyBoot.origin === origin &&
+      earlyBoot.did === bundle.id &&
+      samePermissions(earlyBoot.permissions, bundle.permissions);
+    earlyBoot?.stop();
+    if (reusedEarly && earlyBoot) {
+      if (earlyBoot.ready) {
+        clearTimeout(silent);
+        open();
+      }
+    } else {
+      start();
+    }
   })().catch((e) => {
     if (!abort.signal.aborted) fail(e);
   });

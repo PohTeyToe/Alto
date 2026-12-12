@@ -7,7 +7,7 @@
 import { readBundleMeta } from "./bundle-meta";
 import { isSigned } from "./swbn/integrity";
 import { manifestPaths, readManifest, type ManifestInfo } from "./swbn/manifest";
-import { BundleRangeError, hex, HttpRangeSource, KeptSource, partialBundle, primaryHtml, RangeBundle, readHead, type KeptPart, type RangeHead } from "./swbn/range";
+import { BundleRangeError, COLD_HEAD_READ, HEAD_READ, hex, HttpRangeSource, KeptSource, partialBundle, primaryHtml, RangeBundle, readHead, type KeptPart, type RangeHead } from "./swbn/range";
 
 /** Icons bigger than this aren't read (bundle-meta.ts skips them too). */
 const MAX_ICON_BYTES = 256 * 1024;
@@ -26,13 +26,22 @@ export interface BundleAt {
   parts: KeptPart[];
 }
 
+export interface CachedBundleMeta {
+  did: string;
+  hash: string;
+  manifest: ManifestInfo;
+  name?: string;
+  icon?: string;
+}
+
 /**
  * Reads the signed bundle at `url` without downloading it. Throws a BundleRangeError with code "unsigned" for a
  * bundle that isn't signed, and "no-list" for one signed without the file list (both can only be read whole).
+ * When `cached` matches the signed head's DID and build hash, skips prefetching small files (the sandbox already holds them).
  */
-export async function readBundleAt(url: string, options?: { onHead?: (did: string) => void }): Promise<BundleAt> {
+export async function readBundleAt(url: string, options?: { onHead?: (did: string) => void; cached?: CachedBundleMeta }): Promise<BundleAt> {
   const source = new KeptSource(new HttpRangeSource(url));
-  const head = await readHead(source).catch(async (e: Error) => {
+  const head = await readHead(source, options?.cached ? HEAD_READ : COLD_HEAD_READ).catch(async (e: Error) => {
     if (e instanceof BundleRangeError && e.code === "no-list") throw e;
     // The first read is kept, so this costs nothing.
     const first = await source.read(0, 16).catch(() => undefined);
@@ -40,7 +49,11 @@ export async function readBundleAt(url: string, options?: { onHead?: (did: strin
     throw new Error(`Could not read ${url}: ${e.message}`);
   });
   const did = head.signed.webBundleId;
+  const hash = hex(head.list.wbn);
   options?.onHead?.(did);
+  if (options?.cached && options.cached.did === did && options.cached.hash === hash) {
+    return { url, head, did, hash, manifest: options.cached.manifest, name: options.cached.name, icon: options.cached.icon, parts: [] };
+  }
   const bundle = new RangeBundle(source, head);
   // At once: the page, its manifest and small images (what the name and icon come from), and the small files the
   // sandbox reads first when the app opens (its own prefetch, the same reads), which are handed to it.

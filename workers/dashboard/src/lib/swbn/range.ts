@@ -44,6 +44,8 @@ export { CHUNK_CUTOFF, CHUNK_SIZE, CHUNKS_PREFIX, chunkTable } from "./chunks.ts
 export const FILES_ATTRIBUTE = "apposFiles";
 /** The first read of a bundle: enough for the integrity block of most apps. */
 export const HEAD_READ = 64 * 1024;
+/** The first read when cold (nothing stored yet): brings the head and small apps in one round trip. */
+export const COLD_HEAD_READ = 1024 * 1024;
 /** The biggest integrity block accepted. */
 export const MAX_HEAD = 16 * 1024 * 1024;
 const MAX_FILES = 100_000;
@@ -399,9 +401,9 @@ export function parseHead(bytes: Uint8Array): RangeHead {
   return { signed, list, block: bytes.slice(0, signed.blockLength) };
 }
 
-/** Reads the head with as few reads as it takes: HEAD_READ bytes, then more if the block is bigger. */
-export async function readHead(source: RangeSource): Promise<RangeHead> {
-  let want = HEAD_READ;
+/** Reads the head with as few reads as it takes: `initialRead` bytes (HEAD_READ by default), then more if the block is bigger. */
+export async function readHead(source: RangeSource, initialRead = HEAD_READ): Promise<RangeHead> {
+  let want = Math.max(HEAD_READ, Math.min(initialRead, MAX_HEAD));
   for (;;) {
     const bytes = await source.read(0, want);
     try {
@@ -492,8 +494,23 @@ export class RangeBundle {
       total += e.length;
     }
     picked.sort((a, b) => a.offset - b.offset);
+    // Skip files already verified in cache (e.g. when a bundle moved URLs or a previous boot was cut off).
+    const missing = this.cache
+      ? (
+          await Promise.all(
+            picked.map(async (e) => {
+              const cached = await this.cache!.get(`${this.key}/f/${e.offset}`).catch(() => undefined);
+              if (cached && cached.length === e.length && equal(await sha256(cached), e.sha256)) {
+                this.#memo.set(e.offset, cached);
+                return undefined;
+              }
+              return e;
+            }),
+          )
+        ).filter((e): e is FileEntry => e !== undefined)
+      : picked;
     const spans: FileEntry[][] = [];
-    for (const e of picked) {
+    for (const e of missing) {
       const last = spans.at(-1)?.at(-1);
       if (last && e.offset - (last.offset + last.length) <= PREFETCH_GAP) spans.at(-1)!.push(e);
       else spans.push([e]);
@@ -603,8 +620,8 @@ export class RangeBundle {
     });
   }
 
-  /** The response for a request of `entry`, honoring a single Range. Headers come from the signed list. */
-  respond(entry: FileEntry, rangeHeader: string | null): Response {
+  /** The response for a request of `entry`, honoring a single Range. Headers come from the signed list. Pass `preloaded` (already checked) to skip re-reading. */
+  respond(entry: FileEntry, rangeHeader: string | null, preloaded?: Uint8Array): Response {
     const headers = new Headers(entry.headers);
     headers.set("accept-ranges", "bytes");
     if (NULL_BODY.has(entry.status)) return new Response(null, { status: entry.status, headers });
@@ -616,10 +633,13 @@ export class RangeBundle {
     if (range) {
       headers.set("content-range", `bytes ${range.start}-${range.end - 1}/${entry.length}`);
       headers.set("content-length", String(range.end - range.start));
-      return new Response(this.stream(entry, range), { status: 206, headers });
+      return new Response(
+        preloaded ? (preloaded.subarray(range.start, range.end) as BodyInit) : this.stream(entry, range),
+        { status: 206, headers },
+      );
     }
     headers.set("content-length", String(entry.length));
-    return new Response(this.stream(entry), { status: entry.status, headers });
+    return new Response(preloaded ? (preloaded as BodyInit) : this.stream(entry), { status: entry.status, headers });
   }
 }
 
