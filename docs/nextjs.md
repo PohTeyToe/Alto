@@ -11,6 +11,7 @@ export default withAppOS({ reactStrictMode: true }, { out: "dist/app.wbn" }); //
 ```
 
 ```sh
+pnpm -C examples/next-hello install      # its own workspace: Next stays out of the root install
 pnpm appos pack examples/next-hello      # or sign / push / dev / publish, for an app without withAppOS
 # what it runs:
 pnpm client:build                                                # the adapter, from its source

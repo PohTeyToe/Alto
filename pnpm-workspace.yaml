@@ -7,7 +7,8 @@ packages:
   - "apps/riff"
   # An app's backend, a package of its own so aui-build builds it (apps/static-app.vite.ts), as the baseline app's is.
   - "apps/*/backend"
-  - "examples/next-hello"
+# examples/next-hello is a workspace of its own (pnpm -C examples/next-hello install), as apps/desktop is: Next, its
+# compiler and sharp stay out of the dashboard's install and the Deploy workflow's.
 # wrangler works without these install scripts; skip them.
 allowBuilds:
   esbuild: false
