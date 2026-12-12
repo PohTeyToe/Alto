@@ -100,7 +100,7 @@ export async function readHosted(url: string, didHint?: string, { trust, manifes
   const read = await readBundleAt(url, { manifestOnly, fetcher: signal ? (input, init) => fetch(input, { ...init, signal }) : undefined });
   if (!parseDid(read.did)) throw new Error(`"${read.did}" is not a supported DID (did:key, did:web or did:plc).`);
   const label = await labelForId(read.did);
-  const verified = await verifyRangeHead(read.head, read.manifest, label, { fetcher, previous: trust?.identity, highest: trust?.highest });
+  const verified = await verifyRangeHead(read.head, read.manifest, label, { fetcher, previous: trust?.identity });
   if (verified.identity.offline) throw new Error("Connect to the publisher to verify this update.");
   if (!manifestOnly) keepSeed(read.hash, read.parts);
   return read;
@@ -193,7 +193,7 @@ export async function installHosted(
   url: string,
   source: AppSource = { kind: "url", value: url },
   did?: string,
-  { followsUrl = false }: { followsUrl?: boolean } = {},
+  { followsUrl = false, expectedHash }: { followsUrl?: boolean; expectedHash?: string } = {},
 ): Promise<AppSummary | null> {
   let read: HostedRead;
   try {
@@ -203,6 +203,7 @@ export async function installHosted(
     throw e;
   }
   if (did && read.did !== did) throw new Error(`${url} isn't ${did}.`);
+  if (expectedHash && expectedHash !== read.hash) throw new Error("The bundle does not match the published hash.");
   const { bundle: _, ...summary } = await saveHosted(read, source, { followsUrl });
   return summary;
 }

@@ -238,6 +238,9 @@ const BUNDLES_AFTER_PRUNE = 40;
 const BUNDLES_KEPT_NEWEST = 10;
 /** The App Store uploads an app's feed lists (AppStore.publish). */
 const STORE_FEED_KEPT = 5;
+// One AppStore instance reserved for the Store's derived index. App instances are named by DID.
+const STORE_CATALOG = "store-catalog";
+const CATALOG_MAX_AGE = 10 * 60 * 1000;
 export const LIMITS = {
   /** Request bodies from app frames. */
   requestBytes: 1024 * 1024,
@@ -1108,6 +1111,47 @@ export class AppStore extends DurableObject<Env> {
     return this.ctx.storage.kv.get<Upload[]>("store-feed") ?? [];
   }
 
+  // Only the catalog instance uses these. A cold index asks each listed store once. A publish/removal invalidates
+  // just its own row, including a read that was still in flight. A missed invalidation expires on its own.
+  #readingHeads = new Map<string, Promise<void>>();
+
+  async catalogHeads(dids: string[]): Promise<Record<string, Upload>> {
+    const kv = this.ctx.storage.kv;
+    const out: Record<string, Upload> = {};
+    await Promise.all(dids.map(async (did) => {
+      const key = "head:" + did;
+      const cached = kv.get<{ at: number; head?: Upload }>(key);
+      if (cached && Date.now() - cached.at < CATALOG_MAX_AGE) {
+        if (cached.head) out[did] = cached.head;
+        return;
+      }
+      let read = this.#readingHeads.get(did);
+      if (!read) {
+        const feed: Promise<Upload[]> = this.ctx.exports.AppStore.getByName(did).published();
+        read = feed.then((feed) => {
+          if (this.#readingHeads.get(did) === read) kv.put(key, { at: Date.now(), head: feed[0] });
+        }).finally(() => {
+          if (this.#readingHeads.get(did) === read) this.#readingHeads.delete(did);
+        });
+        this.#readingHeads.set(did, read);
+      }
+      // If an app is unavailable its Open can use its ordinary feed.
+      try { await read; } catch { return; }
+      const head = kv.get<{ head?: Upload }>(key)?.head;
+      if (head) out[did] = head;
+    }));
+    return out;
+  }
+
+  forgetHead(did: string) {
+    this.#readingHeads.delete(did);
+    this.ctx.storage.kv.delete("head:" + did);
+  }
+
+  #feedChanged(did: string) {
+    this.ctx.waitUntil(this.ctx.exports.AppStore.getByName(STORE_CATALOG).forgetHead(did));
+  }
+
   /**
    * An App Store upload: a signed bundle (put() checks it against the DID's keys) with a build above the last upload,
    * with a backend or without (every app is released this way: `pnpm app publish`). The same bundle as the last upload
@@ -1132,6 +1176,7 @@ export class AppStore extends DurableObject<Env> {
     const upload = { version: record.version, build: this.#listable({ build: record.build, hash: record.bundleHash }), hash: record.bundleHash };
     if (feed[0]?.hash === upload.hash) return feed[0];
     this.ctx.storage.kv.put("store-feed", [upload, ...feed].slice(0, STORE_FEED_KEPT));
+    this.#feedChanged(did);
     log("store-published", { app: did, build: upload.build, hash: upload.hash.slice(0, 16) });
     return upload;
   }
@@ -1166,6 +1211,7 @@ export class AppStore extends DurableObject<Env> {
     }
     if ((sql.exec(`SELECT count(*) AS n FROM rooms`).one().n as number) > 0) return { error: "in-use", message: "This app has files in the cloud, whose LiveWorkers run its builds.", status: 409 };
     this.ctx.storage.kv.delete("store-feed");
+    this.#feedChanged(did);
     for (const { bundleHash: hash } of records) {
       await this.env.BUNDLES?.delete(bundleObject(did, hash));
       sql.exec(`DELETE FROM chunks WHERE hash = ?`, hash);
@@ -4460,6 +4506,10 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   /** An app's builds uploaded to the App Store, newest first: the dashboard lists them in the app's feed. */
   storeFeed(did: string): Promise<Upload[]> {
     return this.ctx.exports.AppStore.getByName(did).published();
+  }
+
+  storeHeads(dids: string[]): Promise<Record<string, Upload>> {
+    return this.ctx.exports.AppStore.getByName(STORE_CATALOG).catalogHeads(dids);
   }
 
   /** The person a verified accounts token names, with the name and avatar it carries. */

@@ -20,7 +20,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath } from "./store";
 import { isProgramFile, refusal } from "./members-only";
 import { parseMintPath } from "../cloud/mint-core";
-import { appFileAt, feedPath, uploadsFeed, type Upload } from "./store-uploads";
+import { appFileAt, feedPath, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
 import { bundleUrl } from "./src/lib/bundle-url";
 import { readWbn } from "./src/lib/swbn/wbn";
 import { leaving } from "../cloud/bodies";
@@ -42,6 +42,7 @@ interface Env {
     renewalPut?(id: string, value: string): Promise<void>;
     /** An app's builds uploaded to the App Store, newest first (workers/dashboard/store-uploads.ts). */
     storeFeed?(did: string): Promise<Upload[]>;
+    storeHeads?(dids: string[]): Promise<Record<string, Upload>>;
   };
   /** The cloud's AppEntry: app backend requests from this page's handle bridge. */
   CLOUD_APP?: { fetch(request: Request): Promise<Response> };
@@ -172,6 +173,13 @@ async function storeFile(request: Request, env: Env, ctx: Ctx): Promise<Response
       { error: "not-a-member", message: "The App Store is for verified @assistant-ui.com emails and a few listed others." },
       { status: 403 },
     );
+  } else if (request.method === "GET" && new URL(request.url).pathname === "/apps/catalog.json" && env.CLOUD?.storeHeads) {
+    // The index is an optimization. An unavailable or slow cloud still leaves the ordinary catalog and feeds.
+    const cloud = env.CLOUD;
+    const latest = storeCatalog((dids) => cloud.storeHeads!(dids)).catch(() => undefined);
+    ctx.waitUntil(latest);
+    const snapshot = await Promise.race([latest, new Promise<undefined>((resolve) => setTimeout(resolve, 500))]);
+    res = snapshot ? Response.json(snapshot, { headers: { "Cache-Control": "private, no-store" } }) : await env.ASSETS.fetch(request);
   } else {
     res = await appFile(request, env);
   }
@@ -739,7 +747,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     h.set("Cache-Control", "no-cache");
   } else if (isStorePath(pathname)) {
     // Per person: never shared by a cache, never readable by other sites.
-    h.set("Cache-Control", "private, no-cache");
+    h.set("Cache-Control", pathname === "/apps/catalog.json" ? "private, no-store" : "private, no-cache");
     h.set("Vary", "Cookie");
     // Members' files: no other site reads them (the cloud opens bundles to every origin).
     for (const name of ["Access-Control-Allow-Origin", "Access-Control-Expose-Headers"]) h.delete(name);
