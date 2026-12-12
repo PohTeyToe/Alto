@@ -131,7 +131,7 @@ export async function labelForUrl(base: string): Promise<string> {
 }
 
 /**
- * The origin label of an app in the page right around its frame (sandbox/src/frame-policy.ts): `id` is its DID or,
+ * The origin label of an app in the page right around its frame (workers/sandbox/src/frame-policy.ts): `id` is its DID or,
  * unsigned, its URL; `parent` is that page's origin. The hash of [id, parent] as JSON, which starts with "[" where a
  * DID starts with "did:" and a URL with "http", so it never equals another app's own label. A parent that is itself an
  * app has such a label in its origin, so the whole chain is folded in, one step at a time, without being spelled out
@@ -146,7 +146,7 @@ export async function labelIn(id: string, parent?: string): Promise<string> {
 
 /**
  * The label a framed page's copy of an app ran on before AUI-856 (appos-host 0.0.13 and older, appOS before then): the
- * same hash as labelIn's, all 52 characters. Read only until the cut (OLD_LABELS_OPEN in sandbox/src/config.ts).
+ * same hash as labelIn's, all 52 characters. Read only until the cut (OLD_LABELS_OPEN in workers/sandbox/src/config.ts).
  */
 export async function labelInOld(id: string, parent: string): Promise<string> {
   await labelIn(id);
@@ -167,7 +167,7 @@ export async function labelInSalted(id: string, parent: string, salt: string): P
 
 /**
  * The label appOS's installs ran apps on from AUI-844 step 6 until every page's label was bound to it (AUI-856): a hash
- * of the id and the salt alone. Only a move out of it (sandbox/src/boot.ts) still reads it.
+ * of the id and the salt alone. Only a move out of it (workers/sandbox/src/boot.ts) still reads it.
  */
 export async function labelSalted(id: string, salt: string): Promise<string> {
   if (!id.startsWith("did:") && !/^https?:\/\//.test(id)) throw new Error(`Not an app id: ${id}`);

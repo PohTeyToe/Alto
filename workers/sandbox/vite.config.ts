@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { build, defineConfig, type Connect, type Plugin } from "vite";
 import { apposUiFonts } from "appos-ui/vite";
 import { handleApi } from "./api.ts";
-import { devUpdateOrigins } from "../src/lib/swbn/updates.ts";
+import { devUpdateOrigins } from "../../src/lib/swbn/updates.ts";
 
 // The sandbox origin. In dev it is served by `vite preview` on port 10032,
 // a stand-in for `<app-key>.<sandbox-domain>`. `<key>.localhost:10032`
@@ -19,7 +19,7 @@ export const sandboxServer = {
   headers: { "Service-Worker-Allowed": "/" },
 };
 
-/** Serves the worker's /__appos/ API (sandbox/api.ts) locally too. */
+/** Serves the worker's /__appos/ API (workers/sandbox/api.ts) locally too. */
 function sandboxApi(): Plugin {
   // Local test servers apps from a URL may come from.
   const devRemoteOrigins = devUpdateOrigins(process.env.VITE_APPOS_DEV_REMOTE_ORIGINS ?? "");

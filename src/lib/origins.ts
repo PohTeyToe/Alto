@@ -15,7 +15,7 @@
 // Not salted: apps from a URL, on labelIn(their URL, appOS's origin): the sandbox's server proxies their files and
 // checks that origin, and has no salt.
 import { getApp, setOriginMove, type InstalledApp } from "./apps";
-import { OLD_LABELS_OPEN } from "../../sandbox/src/config";
+import { OLD_LABELS_OPEN } from "../../workers/sandbox/src/config";
 import { COPY_LABEL_CHARS } from "./swbn/identity";
 import { db, META, req } from "./db";
 import { SALT_RE, toBase64url, writeFragment } from "./fragment";
@@ -25,7 +25,7 @@ import { SANDBOX_FLAGS, sandboxOrigin } from "./sandbox";
 const SALT_KEY = "origin-salt";
 /** Set once the keep origin holds this salt, so it isn't framed again on every start. */
 const KEPT_KEY = "origin-salt-kept";
-/** The sandbox origin that keeps a copy of the salt (sandbox/src/config.ts). */
+/** The sandbox origin that keeps a copy of the salt (workers/sandbox/src/config.ts). */
 export const KEEP_LABEL = "appos-keep";
 const FRAME_TIMEOUT_MS = 15_000;
 

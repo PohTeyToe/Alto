@@ -1,6 +1,6 @@
 import { Bundle } from "wbn";
-import type { VerifiedIdentity } from "../../src/lib/swbn/identity";
-import { parseRangeHeader } from "../../src/lib/swbn/range";
+import type { VerifiedIdentity } from "../../../src/lib/swbn/identity";
+import { parseRangeHeader } from "../../../src/lib/swbn/range";
 
 /** One HTTP response from a bundle, keyed by its URL path. */
 export interface StoredResponse {

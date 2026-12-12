@@ -1,6 +1,6 @@
 // Same-origin endpoints the sandbox uses to check who may sign an app.
-// Served by the Cloudflare Worker (sandbox/worker.ts) and, for local runs,
-// by the sandbox's Vite preview server (sandbox/vite.config.ts).
+// Served by the Cloudflare Worker (workers/sandbox/worker.ts) and, for local runs,
+// by the sandbox's Vite preview server (workers/sandbox/vite.config.ts).
 //
 //   GET /__appos/dns?name=_appos.<domain>&type=TXT
 //       DNS-over-HTTPS JSON from Cloudflare's resolver, with the AD flag.
@@ -22,10 +22,10 @@
 //   remote-manifest answers any page (AUI-856: no trusted shells) but only
 //   for the app on that page's own origin, and is also limited per client IP
 //   (overProxyLimit).
-import { labelForUrl, labelIn } from "../src/lib/swbn/identity.ts";
-import { REMOTE_LIMITS, isAppContentType, normalizeAppUrl, onAppServer } from "../src/lib/remote.ts";
+import { labelForUrl, labelIn } from "../../src/lib/swbn/identity.ts";
+import { REMOTE_LIMITS, isAppContentType, normalizeAppUrl, onAppServer } from "../../src/lib/remote.ts";
 import { RESERVED_PREFIX, originLabel } from "./src/config.ts";
-import { readCapped } from "../src/lib/swbn/did-fetch.ts";
+import { readCapped } from "../../src/lib/swbn/did-fetch.ts";
 
 export const DNS_PATH = `${RESERVED_PREFIX}dns`;
 
@@ -101,7 +101,7 @@ const INERT = {
   "Cache-Control": "no-store",
 };
 
-/** A Workers Rate Limiting binding (`ratelimits` in sandbox/wrangler.jsonc). */
+/** A Workers Rate Limiting binding (`ratelimits` in workers/sandbox/wrangler.jsonc). */
 export interface RateLimiter {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }

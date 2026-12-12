@@ -315,7 +315,7 @@ A report carries what failed, never what people wrote. Without
 ## Who may embed
 
 Any https page, or http on `localhost` or `127.0.0.1` while you build, in any browser, and any appOS app's page. There
-is no list to join, and no page is trusted more than another, appOS included (`sandbox/src/frame-policy.ts`): every page
+is no list to join, and no page is trusted more than another, appOS included (`workers/sandbox/src/frame-policy.ts`): every page
 may open, load, update (`stageApp`), erase and take over (`onKeysChanged`) an app, and run one from a URL, for its own
 copy only.
 
@@ -356,7 +356,7 @@ the app runs on `labelIn(id, the hosting app's origin)`, with its own storage. T
 `onPermissionRequest` answer none of its asks then: its AI calls and permission asks go up as the host page's own, to
 appOS (or the site on top), which asks the person and counts the spend. An app that sets its own
 Content-Security-Policy must allow the sandbox origins in `frame-src`. The threat model is
-`sandbox/src/frame-policy.md`.
+`workers/sandbox/src/frame-policy.md`.
 
 Why the page's identity doesn't need a list:
 
@@ -378,7 +378,7 @@ Limits:
 - Apps embedded before 0.0.14 ran on the app's own origin (`labelForId`). They start fresh on their new origin: nothing
   moves.
 
-Your own sandbox: deploy `sandbox/` on a wildcard domain you control, add
+Your own sandbox: deploy `workers/sandbox/` on a wildcard domain you control, add
 it to `APP_HOST_SUFFIXES`, and pass `sandbox="https://{key}.apps.example.com"`.
 `appos origin <did> --parent <your origin>` prints an app's origin for your page.
 Locally, `pnpm sandbox` in appOS serves `http://{key}.localhost:10032`.

@@ -23,14 +23,14 @@ import {
   type RemoteMeta,
   type StoredResponse,
 } from "./store";
-import { verifyStored, verifyStoredHead } from "../../src/lib/swbn/verify";
-import { BundleRangeError, bundleKey, CHUNK_SIZE, hex, HttpRangeSource, parseHead, parseRangeHeader, RangeBundle, sha256, type FileEntry, type RangeSource } from "../../src/lib/swbn/range";
+import { verifyStored, verifyStoredHead } from "../../../src/lib/swbn/verify";
+import { BundleRangeError, bundleKey, CHUNK_SIZE, hex, HttpRangeSource, parseHead, parseRangeHeader, RangeBundle, sha256, type FileEntry, type RangeSource } from "../../../src/lib/swbn/range";
 import { bundleUrl, cacheStorageBytes, pruneRangeCaches } from "./range";
-import { labelIn, labelInOld } from "../../src/lib/swbn/identity";
-import { isSigned, parseSignedBundle } from "../../src/lib/swbn/integrity";
-import { manifestPaths, parseCompanion, parseServer, readManifest } from "../../src/lib/swbn/manifest";
-import { asRelease, releaseLabel, releaseLess } from "../../src/lib/swbn/release";
-import { compile } from "../../packages/appos-client/src/next/routes";
+import { labelIn, labelInOld } from "../../../src/lib/swbn/identity";
+import { isSigned, parseSignedBundle } from "../../../src/lib/swbn/integrity";
+import { manifestPaths, parseCompanion, parseServer, readManifest } from "../../../src/lib/swbn/manifest";
+import { asRelease, releaseLabel, releaseLess } from "../../../src/lib/swbn/release";
+import { compile } from "../../../packages/appos-client/src/next/routes";
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -366,7 +366,7 @@ async function serveRange(bundle: RangeBundle, request: Request, url: URL): Prom
   }
 }
 
-// The boot page reads a bundle's URL through here: its CSP keeps it to its own origin (sandbox/src/range.ts).
+// The boot page reads a bundle's URL through here: its CSP keeps it to its own origin (workers/sandbox/src/range.ts).
 // Only the boot page: an app's pages keep to their own CSP's connect-src.
 self.addEventListener("message", (event) => {
   const data = event.data as { type?: string; url?: unknown; start?: unknown; end?: unknown; fresh?: unknown } | null;
@@ -567,7 +567,7 @@ async function refreshBoot(): Promise<void> {
   await cache.put(BOOT_PAGE, page);
   for (const request of await cache.keys()) {
     const path = new URL(request.url).pathname;
-    // appos-ui's fonts (sandbox/vite.config.ts) stay once a page has needed them: they never change under one name.
+    // appos-ui's fonts (workers/sandbox/vite.config.ts) stay once a page has needed them: they never change under one name.
     if (path !== BOOT_PAGE && !path.startsWith(FONTS_PREFIX)) await cache.delete(request);
   }
 }

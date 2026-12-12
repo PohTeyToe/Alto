@@ -5,9 +5,9 @@
 // salted or made for a parent, is what ties it to the app: only this origin's app can answer), lets the service worker serve this one navigation
 // with the bundle hash the app sent, and goes back to the URL it was opened with. When the app's boot page erases the
 // app (boot.ts), it answers with appos:companion-erase instead, and this origin's storage goes too.
-import { labelIn } from "../../src/lib/swbn/identity";
-import { hex, sha256 } from "../../src/lib/swbn/range";
-import { verifyStored, verifyStoredHead } from "../../src/lib/swbn/verify";
+import { labelIn } from "../../../src/lib/swbn/identity";
+import { hex, sha256 } from "../../../src/lib/swbn/range";
+import { verifyStored, verifyStoredHead } from "../../../src/lib/swbn/verify";
 import { COMPANION_PARAM, RESERVED_PREFIX, companionOrigin } from "./config";
 import { type CompanionBundle, companionPin, openStore, parseBundle, readMeta, readRange, readUrlBundle, sha512Hex, writeBundle, writeRange, writeUrlBundle } from "./store";
 

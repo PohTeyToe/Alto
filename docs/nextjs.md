@@ -21,7 +21,7 @@ NEXT_ADAPTER_PATH=packages/appos-client/dist/next.js next build # writes .next/a
 - `withAppOS(nextConfig, { out?, manifest? })` sets next.config's `adapterPath` to the adapter. `next dev` stays as it is: the adapter only acts in `next build`. A `NEXT_ADAPTER_PATH` in the environment wins (a deploy platform's adapter, or `appos pack`'s), so withAppOS then leaves `adapterPath` alone.
 - After writing `.next/appos/`, the adapter packs it into an unsigned `.wbn`, as `appos()` packs a Vite build: `dist/app.wbn` in the app's folder (the only file there), or `out`, relative to that folder (`[hash]` works as in `pack()`). `manifest: false` is `appos()`'s option: no manifest is written or linked, and the build fails when the pages link none. `appos pack` packs into `.next/app.wbn` (it sets the internal `APPOS_OUT`, which wins over `out`).
 - The adapter bundles with esbuild-wasm, a dependency of `@assistant-ui/appos`: esbuild's WebAssembly build, which has no install script, so pnpm 10+ has nothing to approve (native esbuild's postinstall stops `pnpm add` until it is approved). A site that only embeds apps uses `@assistant-ui/appos-host`, which has neither.
-- Code: `packages/appos-client/src/next/` (`@assistant-ui/appos/next`), the sandbox's service worker (`sandbox/src/sw.ts`), the cloud's `cloud/ai.ts` and `cloud/secrets.ts`. Example: `examples/next-hello`.
+- Code: `packages/appos-client/src/next/` (`@assistant-ui/appos/next`), the sandbox's service worker (`workers/sandbox/src/sw.ts`), the cloud's `cloud/ai.ts` and `cloud/secrets.ts`. Example: `examples/next-hello`.
 
 ## Adapter, not post-processing
 

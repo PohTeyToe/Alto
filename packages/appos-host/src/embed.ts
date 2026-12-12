@@ -17,11 +17,11 @@
 // file to each read: it works, slowly, and nothing is stored whole.
 //
 // A host page that is itself framed (an appOS app's page, or a site inside
-// another) runs the app the same way (sandbox/src/frame-policy.ts and
+// another) runs the app the same way (workers/sandbox/src/frame-policy.ts and
 // frame-policy.md), and answers none of its asks: appos:ai and appos:permission go up to this page's
 // own parent as this page's, so appOS asks the person and meters the spend.
 //
-// Wire (sandbox/src/boot.ts has the boot side, src/lib/sandbox.ts appOS's):
+// Wire (workers/sandbox/src/boot.ts has the boot side, src/lib/sandbox.ts appOS's):
 //   boot -> host  appos:ready
 //   host -> boot  appos:remote { url, start, ack }   an app from a URL (`src: { remote }`)
 //   host -> boot  appos:load-range { url, hash, seed, ack }   a signed bundle at a URL, read by range
@@ -133,7 +133,7 @@ export interface EmbedOptions {
    * The sandbox origin template, with `{key}` for the app's label. Default
    * DEFAULT_SANDBOX, or, in an app's own page, the sandbox that page runs in
    * (ownSandbox). Any https page (or http on localhost or 127.0.0.1) may frame
-   * it (sandbox/src/frame-policy.ts).
+   * it (workers/sandbox/src/frame-policy.ts).
    */
   sandbox?: string;
   /** Answers a "prompt" permission. Without it, "prompt" is a no. */
@@ -306,7 +306,7 @@ async function openBundle(
 ): Promise<LoadedBundle | RangedBundle | RemoteApp> {
   if (isRemote(src)) return remoteApp(src);
   if (typeof src === "string" || src instanceof URL) {
-    // The sandbox reads only https URLs on public hosts (sandbox/src/range.ts): others go whole.
+    // The sandbox reads only https URLs on public hosts (workers/sandbox/src/range.ts): others go whole.
     const url = checkUpdateUrl(new URL(src, location.href).href);
     if (typeof url !== "string") {
       const read = await readBundleAt(url.href, { onHead }).catch(() => undefined);

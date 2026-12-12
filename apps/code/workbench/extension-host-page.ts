@@ -1,11 +1,11 @@
 // patches/extension-host-own-origin.patch's extension host page as the app's build ships it (vite.config.ts). The page decides which parent it
-// runs extensions for by appOS's companion rule, which lives in the sandbox (sandbox/src/config.ts, companionPair): the
+// runs extensions for by appOS's companion rule, which lives in the sandbox (workers/sandbox/src/config.ts, companionPair): the
 // build writes that function into the page's placeholder, so the page and the sandbox can't disagree. For a local
 // sandbox (`<label>.localhost`), the page's CSP also takes the app's http origin, which 'self' and the patch's
 // http://localhost:* don't cover; a build for the deployed sandbox leaves it out. Either way the CSP's hash of the
 // page's inline script follows the script.
 import { createHash } from "node:crypto";
-import { APP_HOST_SUFFIXES, companionPair } from "../../../sandbox/src/config";
+import { APP_HOST_SUFFIXES, companionPair } from "../../../workers/sandbox/src/config";
 
 /** Where the page is in the bundle. */
 export const EXTENSION_HOST_PAGE = "vscode/out/vs/workbench/services/extensions/worker/webWorkerExtensionHostIframe.html";

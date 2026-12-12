@@ -14,7 +14,7 @@
   },
   "include": [
     "src",
-    "sandbox",
+    "workers",
     "dashboard",
     "cloud",
     "host",

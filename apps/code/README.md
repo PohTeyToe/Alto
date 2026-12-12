@@ -135,7 +135,7 @@ embed (`@assistant-ui/appos-host`) and the local dev relay (`appos push`,
 `appos dev`) take the bundle whole.
 
 Extensions, built-in ones too, run on the app's companion origin
-(`<label>-companion.<suffix>`, `sandbox/src/config.ts`), never the app's: the
+(`<label>-companion.<suffix>`, `workers/sandbox/src/config.ts`), never the app's: the
 workbench starts its extension host frame there
 (`webWorkerExtensionHostOrigin`, `src/options/extension-host.ts`). That origin's service
 worker serves the same verified bundle, at its own URLs and the app's, so the
@@ -147,7 +147,7 @@ port. The extension host page is the one page the manifest lets the
 companion origin open (`appos.companion`). Off appOS's per-app origins (`pnpm app dev code`) the extension
 host stays on the page's origin. The runner's Extension Development Host is a
 frame of the app's page on the app's origin, which the sandbox lets run
-(`sandbox/src/frame-policy.ts`); its extensions run on the companion origin
+(`workers/sandbox/src/frame-policy.ts`); its extensions run on the companion origin
 too.
 
 Embedded by a site (appos-host), the app opens a workspace the page sends

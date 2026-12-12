@@ -1,8 +1,8 @@
-import { bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelIn, labelForUrl, labelInOld, labelInSalted, labelSalted, parseDid, type VerifiedIdentity } from "../../src/lib/swbn/identity";
-import { readFragment, SALT_RE } from "../../src/lib/fragment";
-import { browserDidFetch } from "../../src/lib/swbn/did-fetch";
-import { isSigned, isWebBundle, parseSignedBundle } from "../../src/lib/swbn/integrity";
-import { normalizeAppUrl } from "../../src/lib/remote";
+import { bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelIn, labelForUrl, labelInOld, labelInSalted, labelSalted, parseDid, type VerifiedIdentity } from "../../../src/lib/swbn/identity";
+import { readFragment, SALT_RE } from "../../../src/lib/fragment";
+import { browserDidFetch } from "../../../src/lib/swbn/did-fetch";
+import { isSigned, isWebBundle, parseSignedBundle } from "../../../src/lib/swbn/integrity";
+import { normalizeAppUrl } from "../../../src/lib/remote";
 import { APP_HOST_SUFFIXES, KEEP_LABEL, OLD_LABELS_OPEN, originLabel } from "./config";
 import { frameParent, type FrameParent } from "./frame-policy";
 import { eraseCompanion } from "./companion";
@@ -29,9 +29,9 @@ import {
   writeRange,
   writeRemote,
 } from "./store";
-import { asRelease, type Release } from "../../src/lib/swbn/release";
-import { identitySummary, verifyBundle, verifyRangeHead, verifyStored, verifyStoredHead, VerifyError } from "../../src/lib/swbn/verify";
-import { bundleKey, hex, KeptSource, RangeBundle, rangeManifest, readHead, sha256, BundleRangeError, type KeptPart } from "../../src/lib/swbn/range";
+import { asRelease, type Release } from "../../../src/lib/swbn/release";
+import { identitySummary, verifyBundle, verifyRangeHead, verifyStored, verifyStoredHead, VerifyError } from "../../../src/lib/swbn/verify";
+import { bundleKey, hex, KeptSource, RangeBundle, rangeManifest, readHead, sha256, BundleRangeError, type KeptPart } from "../../../src/lib/swbn/range";
 import { bundleUrl, cacheStorageBytes, WorkerSource } from "./range";
 
 // Protocol with the appOS parent:

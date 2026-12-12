@@ -1,5 +1,5 @@
 // Cloudflare Worker for the sandbox origin, `<app-key>.apps.auiusercontent.com`.
-// Serves the built sandbox (sandbox/dist) from Workers static assets and adds
+// Serves the built sandbox (workers/sandbox/dist) from Workers static assets and adds
 // the headers the boot page and service worker need. Paths with no file get
 // index.html, the "no app here" page, which tells appOS to boot the app.
 // Once the service worker is installed it answers app paths itself.

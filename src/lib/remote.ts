@@ -3,10 +3,10 @@
 // <label>.apps.auiusercontent.com with label = labelForUrl(its normalized
 // URL); its identity is that URL, shown as "Hosted by <host>". There is no
 // signature: the sandbox serves whatever that server serves now, through
-// its /__appos/remote proxy (sandbox/api.ts), with the limits below.
+// its /__appos/remote proxy (workers/sandbox/api.ts), with the limits below.
 import { isPlatformHost, isPublicHost } from "./swbn/identity";
 
-/** Proxy limits (sandbox/api.ts). */
+/** Proxy limits (workers/sandbox/api.ts). */
 export const REMOTE_LIMITS = {
   /** One response. */
   maxBytes: 10 * 1024 * 1024,

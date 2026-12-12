@@ -1,7 +1,7 @@
 // Pinch from inside a canvas window. A trackpad pinch is a ctrl+wheel (Chrome,
 // Electron) or a gesture (Safari), and over a cross-origin app frame or a
 // Browser view it goes there, never to the canvas. In the canvas layout the
-// sandbox runtime (sandbox/src/inject.ts) and the Browser's preload
+// sandbox runtime (workers/sandbox/src/inject.ts) and the Browser's preload
 // (apps/desktop) catch it and hand it to the shell; the shell maps it into
 // page coordinates and dispatches CANVAS_PINCH, which the canvas zooms by.
 

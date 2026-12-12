@@ -60,7 +60,7 @@ export interface ManifestInfo {
   did?: string;
   /**
    * appos.companion: the pages (paths in the bundle) the app opens on its companion origin, for code it runs but doesn't
-   * trust (sandbox/src/config.ts). That origin's service worker opens no other page.
+   * trust (workers/sandbox/src/config.ts). That origin's service worker opens no other page.
    */
   companion?: string[];
   /** "version", if present (validated by verifyBundle, see release.ts). */

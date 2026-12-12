@@ -5,8 +5,8 @@
 // allows connect-src 'self' alone, so it asks the worker over a
 // MessageChannel (appos:range-read). The worker hands back raw bytes; the
 // boot page checks them, as the worker checks everything it serves.
-import { checkUpdateUrl } from "../../src/lib/swbn/updates";
-import { BundleRangeError, type ByteCache, type RangeSource } from "../../src/lib/swbn/range";
+import { checkUpdateUrl } from "../../../src/lib/swbn/updates";
+import { BundleRangeError, type ByteCache, type RangeSource } from "../../../src/lib/swbn/range";
 
 /** Caches of checked bytes are named for one bundle: this, then its hash. */
 export const RANGE_CACHE_PREFIX = "appos-range-";

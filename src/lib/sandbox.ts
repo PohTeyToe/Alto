@@ -337,7 +337,7 @@ export function warmSandboxOrigins(): void {
  */
 export async function eraseOrigin(app: Pick<InstalledApp, "key" | "runsOn" | "sandbox" | "bundleId">): Promise<void> {
   // The origin the app runs on now, with the salt it was opened with: the sandbox erases only this appOS's copy of the
-  // app it names (sandbox/src/boot.ts).
+  // app it names (workers/sandbox/src/boot.ts).
   const origin = sandboxOrigin(runsOn(app));
   const url = await bootUrl(app);
   return new Promise((resolve, reject) => {

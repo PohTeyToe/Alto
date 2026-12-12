@@ -10,7 +10,7 @@ const root = import.meta.dirname;
 /**
  * Bakes the SHA-256 of each file the boot page needs (boot.html, /__appos/assets/, /__appos/fonts/), as the main
  * sandbox build left them in the output folder, into the worker as __APPOS_BOOT_DIGESTS__: it serves a cached copy
- * only if it still matches (sw.ts, serveBootFile). Run after `vite build -c sandbox/vite.config.ts`.
+ * only if it still matches (sw.ts, serveBootFile). Run after `vite build -c workers/sandbox/vite.config.ts`.
  */
 function bootDigests(): Plugin {
   let outDir = "";
@@ -34,7 +34,7 @@ function bootDigests(): Plugin {
     transform(code, id) {
       if (!id.endsWith("/sandbox/src/sw.ts")) return undefined;
       const fallback = 'typeof __APPOS_BOOT_DIGESTS__ === "undefined" ? {} : __APPOS_BOOT_DIGESTS__';
-      if (!code.includes(fallback)) throw new Error(`sandbox/src/sw.ts no longer reads ${fallback}`);
+      if (!code.includes(fallback)) throw new Error(`workers/sandbox/src/sw.ts no longer reads ${fallback}`);
       return code.replace(fallback, JSON.stringify(digests()));
     },
   };

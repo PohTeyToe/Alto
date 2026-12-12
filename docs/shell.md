@@ -7,7 +7,7 @@ shared frames.
 
 A web home screen that runs signed app bundles (`.swbn`). Every app is a
 DID (`did:key`, `did:web` or `did:plc`) and runs on its own sandbox origin,
-`https://<base32(sha256(did))>.apps.auiusercontent.com`, which `sandbox/`
+`https://<base32(sha256(did))>.apps.auiusercontent.com`, which `workers/sandbox/`
 provides: a boot page at `/__appos/boot.html` that verifies the signature
 and identity before storing a bundle, and a service worker at
 `/__appos/sw.js` that serves only verified bundles from IndexedDB. The rules

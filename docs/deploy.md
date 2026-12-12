@@ -33,7 +33,7 @@ Roll back a bad deploy:
 export CLOUDFLARE_ACCOUNT_ID=5c52327048f352f85fb041947c406ab4
 pnpm exec wrangler deployments list -c wrangler.dashboard.jsonc
 pnpm exec wrangler rollback <version-id> -c wrangler.dashboard.jsonc
-pnpm exec wrangler rollback <version-id> -c sandbox/wrangler.jsonc  # sandbox
+pnpm exec wrangler rollback <version-id> -c workers/sandbox/wrangler.jsonc  # sandbox
 ```
 
 Then revert the commit on `main`, or the next push deploys it again.
@@ -59,12 +59,12 @@ at `https://<app-key>.apps.auiusercontent.com`.
 
 ```sh
 export CLOUDFLARE_ACCOUNT_ID=5c52327048f352f85fb041947c406ab4
-pnpm sandbox:deploy   # builds sandbox/dist, then deploys it unless it is live already
+pnpm sandbox:deploy   # builds workers/sandbox/dist, then deploys it unless it is live already
 ```
 
-- `sandbox/wrangler.jsonc`: route `*.apps.auiusercontent.com/*` on the
-  `auiusercontent.com` zone, static assets from `sandbox/dist`.
-- `sandbox/api.ts`: `/__appos/remote?base=…&url=…&parent=…` and `/__appos/remote-manifest?base=…`
+- `workers/sandbox/wrangler.jsonc`: route `*.apps.auiusercontent.com/*` on the
+  `auiusercontent.com` zone, static assets from `workers/sandbox/dist`.
+- `workers/sandbox/api.ts`: `/__appos/remote?base=…&url=…&parent=…` and `/__appos/remote-manifest?base=…`
   (apps from a URL, `src/lib/remote.ts`: only on the origin whose label is
   `labelIn(base, parent)` (the manifest's parent is its request's Origin),
   only from that server, GET, no cookies, same-origin
@@ -79,13 +79,13 @@ pnpm sandbox:deploy   # builds sandbox/dist, then deploys it unless it is live a
   The service worker serves an app from a URL by fetching each path
   through `/__appos/remote`; the boot page (`appos:remote`) checks the
   origin's label is `labelIn(url, parent)` first.
-- `sandbox/worker.ts`: adds `Service-Worker-Allowed: /` to `sw.js`,
+- `workers/sandbox/worker.ts`: adds `Service-Worker-Allowed: /` to `sw.js`,
   `Cache-Control: no-cache` to `sw.js` and the HTML pages, a CSP on the HTML
   pages, and long caching on the hashed assets. Paths with no file get
   `index.html`, the "no app here" page.
 - No page is trusted (AUI-856): the CSP `frame-ancestors` is `https:` and
   local http (`EMBEDDER_SOURCES`), and the boot page binds every copy of an
-  app to the page that framed it (`sandbox/src/frame-policy.md`). A new
+  app to the page that framed it (`workers/sandbox/src/frame-policy.md`). A new
   dashboard origin needs nothing here.
 
 Point a dashboard at the live sandbox with:

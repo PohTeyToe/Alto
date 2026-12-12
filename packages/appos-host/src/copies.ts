@@ -1,6 +1,6 @@
 // What a page does with its own copy of an app beyond running it, each in a hidden boot page of the sandbox
-// (sandbox/src/boot.ts): erase it, check or apply an update, and keep its salt. The sandbox
-// lets every page do these to its own copy, and only to its own (sandbox/src/frame-policy.ts): the copy on the origin
+// (workers/sandbox/src/boot.ts): erase it, check or apply an update, and keep its salt. The sandbox
+// lets every page do these to its own copy, and only to its own (workers/sandbox/src/frame-policy.ts): the copy on the origin
 // made for this page's origin, and its salt when it brings one.
 import { labelIn, labelInSalted } from "../../../src/lib/swbn/identity.ts";
 import { SALT_RE, toBase64url, writeFragment } from "../../../src/lib/fragment.ts";
@@ -11,7 +11,7 @@ export const SANDBOX_FLAGS = "allow-scripts allow-same-origin allow-forms allow-
 /** The hosted sandbox: one origin per app and page. */
 export const DEFAULT_SANDBOX = "https://{key}.apps.auiusercontent.com";
 
-/** The label of the sandbox origin that keeps each page's salt (sandbox/src/config.ts). */
+/** The label of the sandbox origin that keeps each page's salt (workers/sandbox/src/config.ts). */
 const KEEP_LABEL = "appos-keep";
 
 export class EmbedError extends Error {
