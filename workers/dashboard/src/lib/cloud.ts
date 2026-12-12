@@ -70,13 +70,32 @@ const userOf = (a: Account) => (a.status === "signed-in" ? a.user.id : a.status 
 
 /**
  * The other tabs of this origin hear who is signed in, as each tab reads it: a sign-out or a new sign-in in one leaves
- * the others' app tokens (minted for the person before) unused, and has them read the sign-in again.
+ * the others' app tokens (minted for the person before) unused, and has them read the sign-in again. A tab that starts
+ * signing out says so first ({ signingOut }): until a tab reads who is signed in after it (the signing-out tab's next
+ * page, once the logout cleared the cookies), the others mint no app token, since the old sign-in still works.
  */
 const accountChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("appos-account") : undefined;
+/** A sign-out under way in some tab: no app token is minted meanwhile (or for SIGN_OUT_MS at most). */
+let signingOut: ReturnType<typeof setTimeout> | undefined;
+const SIGN_OUT_MS = 60_000;
+function holdForSignOut() {
+  forgetTokens();
+  clearTimeout(signingOut);
+  // A logout that never came back (its tab closed): read the sign-in again, and mint as it says.
+  signingOut = setTimeout(() => {
+    signingOut = undefined;
+    void loadAccount(true);
+  }, SIGN_OUT_MS);
+}
 if (accountChannel) {
-  accountChannel.onmessage = (e: MessageEvent<{ user?: unknown }>) => {
+  accountChannel.onmessage = (e: MessageEvent<{ user?: unknown; signingOut?: unknown }>) => {
+    if (e.data?.signingOut === true) return holdForSignOut();
     const user = e.data?.user;
-    if ((typeof user === "string" || user === null) && user !== userOf(account)) {
+    if (typeof user !== "string" && user !== null) return;
+    // Who is signed in now, as read after any sign-out: minting may go on.
+    clearTimeout(signingOut);
+    signingOut = undefined;
+    if (user !== userOf(account)) {
       forgetTokens();
       void loadAccount(true);
     }
@@ -182,8 +201,9 @@ export function restoreReturnHash() {
  * POST, because link prefetching runs a GET; same-origin, which aui-auth checks.
  */
 export function signOut(doc: Pick<Document, "createElement" | "body"> = document) {
-  forgetTokens();
-  accountChannel?.postMessage({ user: null });
+  // The others hold their minting till this tab's next page reads the sign-in (signed out) and says so.
+  holdForSignOut();
+  accountChannel?.postMessage({ signingOut: true });
   // The apps' device keys go with the sign-in (kept.ts): one small IndexedDB clear, in long before the logout's answer
   // replaces this page. Each is kept by person besides, so a key never reaches someone else's sign-in either way.
   void forgetKeys();
@@ -344,13 +364,17 @@ interface AppToken {
 }
 const tokens = new Map<string, AppToken>();
 const pendingTokens = new Map<string, Promise<AppToken>>();
+/** Bumped as tokens are forgotten: a token minted across a bump is not kept. */
+let tokenEpoch = 0;
 function forgetTokens() {
+  tokenEpoch++;
   tokens.clear();
   pendingTokens.clear();
 }
 
 /** An app token for `did`, minted by the cloud for the signed-in person. */
 export async function appToken(did: string, fresh = false): Promise<AppToken> {
+  if (signingOut) throw new CloudError("signed-out", "Signing out of appOS.");
   const cached = tokens.get(did);
   if (!fresh && cached && cached.exp * 1000 - Date.now() > 120_000) return cached;
   if (!fresh) {
@@ -358,6 +382,7 @@ export async function appToken(did: string, fresh = false): Promise<AppToken> {
     if (inflight) return inflight;
   }
   let run: Promise<AppToken> | undefined;
+  const epoch = tokenEpoch;
   run = (async () => {
     try {
       // Goes with the sign-in, which it may renew; bounded like the sign-in read, since every backend call waits on it.
@@ -370,7 +395,8 @@ export async function appToken(did: string, fresh = false): Promise<AppToken> {
       });
       const t = await cloudAnswer<AppToken>(res);
       // Kept only while it is the signed-in person's (forgetTokens may have run while it was minted).
-      if (pendingTokens.get(did) === run && (account.status !== "signed-in" || account.user.id === t.user)) tokens.set(did, t);
+      if (epoch !== tokenEpoch || signingOut) throw new CloudError("signed-out", "The sign-in changed while this app's token was made.");
+      if (account.status !== "signed-in" || account.user.id === t.user) tokens.set(did, t);
       return t;
     } catch (e) {
       if (e instanceof CloudError && e.code === "signed-out") void loadAccount(true);
