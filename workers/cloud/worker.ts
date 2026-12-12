@@ -56,6 +56,7 @@ import {
   type DeployResult,
 } from "./deploy";
 import { MAX_HEAD } from "../dashboard/src/lib/swbn/range";
+import { bundleObject } from "../dashboard/src/lib/bundle-url";
 import { partsProof, PROOF_MS } from "../dashboard/src/lib/swbn/parts";
 import { compareReleases, isDisplayVersion, parseBuild, releaseLabel, sameRelease, type Release } from "../dashboard/src/lib/swbn/release";
 import {
@@ -209,7 +210,7 @@ interface R2UploadLike {
 const bundleKey = (did: string, hash: string) => `bundles/${did}/${hash}`;
 
 /**
- * How a bundle is kept in BUNDLES, under its hash, so its custom domain serves it as the cloud always has. The zone adds
+ * How a bundle is kept in BUNDLES (bundleObject), so its custom domain serves it as the cloud always has. The zone adds
  * what R2 can't keep: Content-Security-Policy and X-Content-Type-Options.
  */
 const BUNDLE_HTTP = { contentType: "application/octet-stream", contentDisposition: "attachment", cacheControl: "public, max-age=31536000, immutable" };
@@ -948,45 +949,46 @@ export class AppStore extends DurableObject<Env> {
     const bundles = this.env.BUNDLES;
     if (!bundles) return;
     if (typeof swbn !== "number") {
-      await bundles.put(hash, swbn, { httpMetadata: BUNDLE_HTTP });
+      await bundles.put(bundleObject(did, hash), swbn, { httpMetadata: BUNDLE_HTTP });
       return;
     }
     const staged = await this.env.BLOBS?.get(bundleKey(did, hash));
     if (!staged) throw new DeployError("This cloud lost the bundle's parts: send it again.", "bad-parts");
-    await bundles.put(hash, staged.body.pipeThrough(new (globalThis as any).FixedLengthStream(staged.size)), { httpMetadata: BUNDLE_HTTP });
+    await bundles.put(bundleObject(did, hash), staged.body.pipeThrough(new (globalThis as any).FixedLengthStream(staged.size)), { httpMetadata: BUNDLE_HTTP });
   }
 
   /**
    * Copies every bundle this store keeps into BUNDLES that isn't there yet (bundles kept before BUNDLES): from its
    * chunks, or from its object in BLOBS. Reads nothing else and deletes nothing. What it found, for the migration.
    */
-  async moveBundles(): Promise<{ bundles: number; copied: number; present: number; missing: string[]; bytes: number }> {
-    const out = { bundles: 0, copied: 0, present: 0, missing: [] as string[], bytes: 0 };
+  async moveBundles(): Promise<{ did?: string; bundles: number; copied: number; present: number; missing: { hash: string; why: string }[]; bytes: number }> {
+    const out = { did: this.ctx.storage.kv.get<string>("did"), bundles: 0, copied: 0, present: 0, missing: [] as { hash: string; why: string }[], bytes: 0 };
     const bundles = this.env.BUNDLES;
     if (!bundles) throw new Error("No BUNDLES bucket.");
     for (const row of this.ctx.storage.sql.exec(`SELECT hash, record FROM bundles`).toArray()) {
       const hash = row.hash as string;
       const did = (JSON.parse(row.record as string) as Deployed).did;
       out.bundles++;
-      if (await bundles.head(hash)) {
+      out.did ??= did;
+      if (await bundles.head(bundleObject(did, hash))) {
         out.present++;
         continue;
       }
       const big = this.#inR2(hash);
       if (big === undefined && this.#size(hash, "swbn") === undefined) {
-        out.missing.push(hash);
+        out.missing.push({ hash, why: "no bytes kept" });
         continue;
       }
       try {
         await this.#publish(did, hash, big ?? this.#read(hash, "swbn")!);
-      } catch {
-        out.missing.push(hash);
+      } catch (e) {
+        out.missing.push({ hash, why: `${big === undefined ? "chunks" : "parts"}: ${e instanceof Error ? e.message : String(e)}` });
         continue;
       }
       out.copied++;
       out.bytes += big ?? this.#size(hash, "swbn")!;
     }
-    log("bundles-moved", { app: this.ctx.storage.kv.get<string>("did") ?? "", ...out, missing: out.missing.length });
+    log("bundles-moved", { app: out.did ?? "", ...out, missing: out.missing.length });
     return out;
   }
 
@@ -1203,7 +1205,7 @@ export class AppStore extends DurableObject<Env> {
     const go = old.slice(0, Math.max(0, bundles.length - BUNDLES_AFTER_PRUNE));
     for (const b of go) {
       if (this.#inR2(b.hash) !== undefined) await this.env.BLOBS?.delete(bundleKey(did, b.hash));
-      await this.env.BUNDLES?.delete(b.hash);
+      await this.env.BUNDLES?.delete(bundleObject(did, b.hash));
       sql.exec(`DELETE FROM chunks WHERE hash = ?`, b.hash);
       sql.exec(`DELETE FROM bundles WHERE hash = ?`, b.hash);
     }
