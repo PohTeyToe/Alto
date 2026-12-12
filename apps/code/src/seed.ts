@@ -1,5 +1,5 @@
 // A workspace from the page that embeds the app (README, "Code"): framed by a site rather than appOS, the app posts
-// { type: "vscode:ready" } to its parent, which answers { type: "vscode:seed", version: 1, name, files, open?, run? }.
+// { type: "code:ready" } to its parent, which answers { type: "code:seed", version: 1, name, files, open?, run? }.
 // The files go into the workspace `name` on this device, replacing what's there only when the seed changed since it was
 // last written there, so a reader's edits to the same seed survive their next visit. `run` then starts the seed's
 // extension as F5 does and runs one of its commands there.
@@ -26,9 +26,9 @@ const CONTROL = /[\u0000-\u001f\u007f]/;
 /** A name for one folder: no separators, no control characters, not "." or "..". */
 const isSegment = (s: string) => s !== "" && s !== "." && s !== ".." && !s.includes("/") && !s.includes("\\") && !CONTROL.test(s);
 
-/** The seed in a vscode:seed message, { error } for one that doesn't check out, null for any other message. */
+/** The seed in a code:seed message, { error } for one that doesn't check out, null for any other message. */
 export function readSeed(data: unknown): Seed | { error: string } | null {
-  if (typeof data !== "object" || data === null || (data as { type?: unknown }).type !== "vscode:seed") return null;
+  if (typeof data !== "object" || data === null || (data as { type?: unknown }).type !== "code:seed") return null;
   const { version, name, files, open = [], run } = data as { version?: unknown; name?: unknown; files?: unknown; open?: unknown; run?: unknown };
   if (version !== 1) return { error: `Seed version ${String(version)} isn't supported; send version 1.` };
   if (typeof name !== "string" || name.length > MAX_NAME || !isSegment(name)) return { error: "The seed's name must be a folder name (no slashes), up to 128 characters." };
@@ -102,7 +102,7 @@ export interface EmbedHost {
 }
 
 /**
- * The embed's handshake: posts vscode:ready and opens the workspace of the seed the parent answers with. On `folder`
+ * The embed's handshake: posts code:ready and opens the workspace of the seed the parent answers with. On `folder`
  * (File > Open Recent reloads the page with ?folder=), that folder opens at once instead, and a seed applies only when
  * it's new to this device: it's written and the page reopens on it. The parent's seed is the same on every load.
  */
@@ -112,21 +112,21 @@ export async function serveEmbed(db: IDBDatabase, folder: string | null, host: E
     if (event.source !== window.parent) return;
     const seed = readSeed(event.data);
     if (!seed) return;
-    if ("error" in seed) return host.post({ type: "vscode:seed-failed", message: seed.error });
-    if (started) return host.post({ type: "vscode:seed-failed", message: "This editor has its workspace already. Reload the frame to send another." });
+    if ("error" in seed) return host.post({ type: "code:seed-failed", message: seed.error });
+    if (started) return host.post({ type: "code:seed-failed", message: "This editor has its workspace already. Reload the frame to send another." });
     started = true;
     try {
       const result = await applySeed(db, seed);
-      console.info(`[vscode] seed "${seed.name}": ${result}`);
+      console.info(`[code] seed "${seed.name}": ${result}`);
       if (folder && result === "written") return host.reopen();
       if (!folder) await host.start(seed.name, seed.open);
-      host.post({ type: "vscode:seeded" });
+      host.post({ type: "code:seeded" });
       if (seed.run) await host.run(seed.run);
     } catch (error) {
-      console.error("[vscode] seed failed", error);
-      host.post({ type: "vscode:seed-failed", message: error instanceof Error ? error.message : String(error) });
+      console.error("[code] seed failed", error);
+      host.post({ type: "code:seed-failed", message: error instanceof Error ? error.message : String(error) });
     }
   });
-  host.post({ type: "vscode:ready" });
+  host.post({ type: "code:ready" });
   if (folder) await host.start(folder);
 }

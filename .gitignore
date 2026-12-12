@@ -13,9 +13,9 @@ apps/docs/content/*notes/
 public/appos-cli.tgz
 public/appos-cli.json
 next-env.d.ts
-# The Code app's workbench, built from Code-OSS by `pnpm vscode:workbench` (apps/vscode/workbench/build.ts).
-apps/vscode/public/vscode/
-# The terminal's Linux source, assembled by `pnpm vscode:linux-source` to publish beside the bundle.
-apps/vscode/linux-source/
-# The terminal's distro image, built by `pnpm vscode:linux-image` (packages/appos-client/src/linux/image.ts).
-apps/vscode/public/linux/
+# The Code app's workbench, built from Code-OSS by `pnpm code:workbench` (apps/code/workbench/build.ts).
+apps/code/public/vscode/
+# The terminal's Linux source, assembled by `pnpm code:linux-source` to publish beside the bundle.
+apps/code/linux-source/
+# The terminal's distro image, built by `pnpm code:linux-image` (packages/appos-client/src/linux/image.ts).
+apps/code/public/linux/

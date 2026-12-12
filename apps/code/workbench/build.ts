@@ -1,9 +1,9 @@
-// Builds the workbench the Code app runs (apps/vscode): Code-OSS's web build (gulp vscode-web-min) from source at
+// Builds the workbench the Code app runs (apps/code): Code-OSS's web build (gulp vscode-web-min) from source at
 // the pinned tag, with our patches (patches/), trimmed (trim.ts) and copied into public/vscode/, which `vite build`
 // puts in the bundle. Code-OSS is MIT; Microsoft's own web build is licensed for development devices only.
 //
-//   pnpm vscode:workbench                     clones the tag into ~/.cache/appos/vscode-<version> (or reuses it)
-//   VSCODE_SRC=<dir> pnpm vscode:workbench    an existing checkout of the tag
+//   pnpm code:workbench                     clones the tag into ~/.cache/appos/vscode-<version> (or reuses it)
+//   VSCODE_SRC=<dir> pnpm code:workbench    an existing checkout of the tag
 //
 // The checkout is this build's own: the patches are applied to it in place (once; a patch already in is skipped).
 // Code-OSS installs and builds with the Node in its .nvmrc, run through fnm, and its pinned pnpm. The output of the

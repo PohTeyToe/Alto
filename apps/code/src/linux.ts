@@ -10,4 +10,4 @@ const MOUNT = "/workspace";
 
 /** Shells in Linux with the folder `root` of the store in `db` mounted; `changed` hears the guest's changes to it. */
 export const linuxShells = (db: IDBDatabase, root: string, changed: (type: ChangeType, path: string) => void): Spawn =>
-  shells({ name: "vscode", mounts: { [MOUNT]: { fs: storeFs(db, root, changed) } }, cwd: MOUNT });
+  shells({ name: "code", mounts: { [MOUNT]: { fs: storeFs(db, root, changed) } }, cwd: MOUNT });

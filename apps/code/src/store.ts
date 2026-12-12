@@ -47,7 +47,7 @@ const ROOT: Entry = { type: DIRECTORY, ctime: 0, mtime: 0, size: 0 };
 
 export function openStore(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open("vscode", 2);
+    const open = indexedDB.open("code", 2);
     open.onupgradeneeded = (event) => {
       if (event.oldVersion < 1) for (const name of [FILES, SEEDS, SECRETS]) open.result.createObjectStore(name);
       // v2: entries by type, so Quick Open lists files from keys alone (pathsUnder) rather than reading every file.

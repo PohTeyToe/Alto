@@ -8,7 +8,7 @@
 //                                       .mts so Node loads it as a module whatever the package.json says.
 //   extensions/<publisher>.<name>.json  one from Open VSX by its id: {} or { "preRelease": true }.
 //
-// The page gets the list as virtual:vscode-builtins (WorkbenchBuiltins) for the workbench's options (src/options/).
+// The page gets the list as virtual:code-builtins (WorkbenchBuiltins) for the workbench's options (src/options/).
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 
@@ -41,7 +41,7 @@ export interface Builtins {
 /** What an assets.mts exports as its default: each file's name in the extension's folder, and how to make it. */
 export type BuiltinAssets = Record<string, () => Uint8Array | string>;
 
-/** What the page needs (virtual:vscode-builtins): where each local one is served, the gallery's, and who gets proposed API. */
+/** What the page needs (virtual:code-builtins): where each local one is served, the gallery's, and who gets proposed API. */
 export interface WorkbenchBuiltins {
   readonly paths: readonly string[];
   readonly gallery: readonly GalleryBuiltin[];

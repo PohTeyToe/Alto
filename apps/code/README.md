@@ -1,14 +1,14 @@
 # Code
 
-`apps/vscode` (did:web:appos.assistant-ui.workers.dev:apps:vscode, DID
-document `public/apps/vscode/did.json`) is Code-OSS, the MIT core of VS Code,
+`apps/code` (did:web:appos.assistant-ui.workers.dev:apps:code, DID
+document `public/apps/code/did.json`) is Code-OSS, the MIT core of VS Code,
 built from source: Microsoft's own web build is licensed for development
-devices only. `pnpm vscode:workbench` (`apps/vscode/workbench/build.ts`)
+devices only. `pnpm code:workbench` (`apps/code/workbench/build.ts`)
 clones the pinned tag (1.148.0, pinned there) into
 `~/.cache/appos/vscode-<version>` (or uses `VSCODE_SRC`), applies
-`apps/vscode/workbench/patches/`, runs `gulp vscode-web-min` with the Node in
+`apps/code/workbench/patches/`, runs `gulp vscode-web-min` with the Node in
 its `.nvmrc` (through fnm) and copies the build, trimmed
-(`apps/vscode/workbench/trim.ts`), into `apps/vscode/public/vscode/`
+(`apps/code/workbench/trim.ts`), into `apps/code/public/vscode/`
 (gitignored), which `vite build` puts in the bundle. The signed bundle is
 106 MiB, under the 128 MiB the local relay takes (`scripts/relay.ts`), with
 TypeScript's language features, the extension runner's esbuild and the
@@ -39,7 +39,7 @@ none builds on another's lines:
   origin. Its page takes the workbench as its parent only on the app's
   companion origin (below), by the sandbox's rule, which the app's build
   writes into it (`workbench/extension-host-page.ts`); its CSP lets it fetch
-  data URLs. A local build (`APPOS_VSCODE_LOCAL=1`) also lets it reach the
+  data URLs. A local build (`APPOS_CODE_LOCAL=1`) also lets it reach the
   app's `http://<label>.localhost` origin.
 - `host-color-scheme.patch`: `hostColorScheme` in the workbench's
   options, so the theme follows appOS's light or dark (with
@@ -98,38 +98,38 @@ Linux and BusyBox; `LICENSE-MIT` for unkernel's SDK; `THIRD-PARTY.md`) and
 `SOURCE.md`, which names the complete corresponding source and carries the
 GPL-2.0 written offer (`@assistant-ui/appos/linux/vite` puts them there, from
 `linux.json`). The offer names
-`contact` from `linux.json` (contact@assistant-ui.com). `pnpm vscode:linux-source` downloads
-that source, checked, into `apps/vscode/linux-source/<unkernel version>/` (in
+`contact` from `linux.json` (contact@assistant-ui.com). `pnpm code:linux-source` downloads
+that source, checked, into `apps/code/linux-source/<unkernel version>/` (in
 parts under 24 MiB, gitignored): the copy the offer is answered from, and what
 to publish beside the bundle if `linux.json` names a `sourceUrl`. A copy of it
 for the published image is kept as one tar in appOS's R2 bucket (`appos-blobs`,
-`linux-source/vscode/<unkernel version>.tar`, put there with
+`linux-source/code/<unkernel version>.tar`, put there with
 `wrangler r2 object put`): keep one for every image that is published.
 Bumping unkernel fails the build until its pins are updated. It
 needs JSPI (Chrome and Edge 137 or later) and runs on one CPU, since the app's
 frame isn't cross-origin isolated. Files keep no modes, so `chmod +x` doesn't
 stick.
 
-The distro image is `linux/vscode.erofs` in the bundle: Alpine 3.24 aarch64
-with git, Node.js and npm, built by `pnpm vscode:linux-image`
+The distro image is `linux/code.erofs` in the bundle: Alpine 3.24 aarch64
+with git, Node.js and npm, built by `pnpm code:linux-image`
 (appos-client's `linux/image.ts`, Docker on an arm64 host) into `public/linux/`
 (gitignored) the way unkernel builds its own Alpine image. The kernel's worker
 reads it a 1 MiB Range request at a time, through the app's service worker,
 from either kind of bundle: a range-loaded one checks each read against its
 chunk table, and a whole one answers Range from the stored file. The build
 also writes `linux-packages.txt`, each package with its license and the
-aports commit it was built from, and `SOURCE.md` and `pnpm vscode:linux-source`
+aports commit it was built from, and `SOURCE.md` and `pnpm code:linux-source`
 take the GPL ones' source from it. What the guest changes outside `/workspace`
 (installed packages, its home, npm's cache) is kept on a data disk in the app
 origin's OPFS. One window holds it at a time; another boots without it and
 says so in its terminal.
 
-In the App Store, as "Code". Release: `pnpm app publish vscode`, signed with
-`~/.config/appos/keys/appos-vscode.pem` (nomOS secret `APPOS_VSCODE_KEY`).
-At 106 MiB the app goes to the App Store in parts (`pnpm app publish vscode`,
+In the App Store, as "Code". Release: `pnpm app publish code`, signed with
+`~/.config/appos/keys/appos-code.pem` (nomOS secret `APPOS_CODE_KEY`).
+At 106 MiB the app goes to the App Store in parts (`pnpm app publish code`,
 docs/backend.md "Bundles in parts") and opens read by Range: the image is
 never downloaded whole, only the 1 MiB chunks the guest reads. Build the
-workbench (`pnpm vscode:workbench`) and the image (`pnpm vscode:linux-image`)
+workbench (`pnpm code:workbench`) and the image (`pnpm code:linux-image`)
 first; both are gitignored, and the publish packs what is there. A site's
 embed (`@assistant-ui/appos-host`) and the local dev relay (`appos push`,
 `appos dev`) take the bundle whole.
@@ -144,7 +144,7 @@ did on the app's origin, but its storage is its own: extensions can't read
 the app origin's storage (the secrets, the sandbox's records) or change what
 the app's origin serves, and they reach the workspace only through the store
 port. The extension host page is the one page the manifest lets the
-companion origin open (`appos.companion`). Off appOS's per-app origins (`pnpm app dev vscode`) the extension
+companion origin open (`appos.companion`). Off appOS's per-app origins (`pnpm app dev code`) the extension
 host stays on the page's origin. The runner's Extension Development Host is a
 frame of the app's page on the app's origin, which the sandbox lets run
 (`sandbox/src/frame-policy.ts`); its extensions run on the companion origin
@@ -153,8 +153,8 @@ too.
 Embedded by a site (appos-host), the app opens a workspace the page sends
 (`src/seed.ts`):
 
-1. The app posts `{ type: "vscode:ready" }` to its parent.
-2. The parent answers `{ type: "vscode:seed", version: 1, name, files,
+1. The app posts `{ type: "code:ready" }` to its parent.
+2. The parent answers `{ type: "code:seed", version: 1, name, files,
    open?, run? }`: `name` a folder name, `files` an object of relative paths
    (`"src/index.ts"`) to contents (a string, UTF-8, or a `Uint8Array`), `open`
    paths from `files` to open, the first focused. Up to 5,000 files and
@@ -166,8 +166,8 @@ Embedded by a site (appos-host), the app opens a workspace the page sends
 3. The app writes the files into the workspace `name` on this device,
    replacing what's there only when the seed's files changed since they were
    last written there (so a reader's edits survive their next visit), opens
-   it, and posts `{ type: "vscode:seeded" }`; or `{ type:
-   "vscode:seed-failed", message }` for a seed it can't read or write, and
+   it, and posts `{ type: "code:seeded" }`; or `{ type:
+   "code:seed-failed", message }` for a seed it can't read or write, and
    for a second one (reload the frame to send another).
 
 Only `window.parent` is heard, and anything else is ignored. In appOS each
@@ -254,37 +254,37 @@ Paste that the browser refuses asks (`src/clipboard.ts`:
 (`appos.restart()`) so its frame gets `allow="clipboard-read"`; then the
 browser asks before the first read.
 
-Try it locally: `pnpm vscode:workbench`, then build for a local sandbox
-(`APPOS_VSCODE_LOCAL=1`) and sign with a local key, since a `did:web`
+Try it locally: `pnpm code:workbench`, then build for a local sandbox
+(`APPOS_CODE_LOCAL=1`) and sign with a local key, since a `did:web`
 resolves only once deployed:
 
 ```sh
-node scripts/appos.mjs keygen ~/.config/appos/keys/vscode-local.pem   # prints its did:key
-APPOS_VSCODE_LOCAL=1 APPOS_VSCODE_DID=<that did:key> pnpm exec vite build -c apps/vscode/vite.config.ts
-node scripts/appos.mjs sign apps/vscode --key ~/.config/appos/keys/vscode-local.pem --no-build
+node scripts/appos.mjs keygen ~/.config/appos/keys/code-local.pem   # prints its did:key
+APPOS_CODE_LOCAL=1 APPOS_CODE_DID=<that did:key> pnpm exec vite build -c apps/code/vite.config.ts
+node scripts/appos.mjs sign apps/code --key ~/.config/appos/keys/code-local.pem --no-build
 ```
 
-and drop `apps/vscode.swbn` on a dev dashboard (`pnpm dev`, `pnpm sandbox`).
+and drop `apps/code.swbn` on a dev dashboard (`pnpm dev`, `pnpm sandbox`).
 
 Adding to the app takes a new file each time, not a line in a shared list:
 
-- A built-in extension: a folder `apps/vscode/extensions/<name>/`, with a
+- A built-in extension: a folder `apps/code/extensions/<name>/`, with a
   `package.json` whose `name` is the folder's, a `publisher` and `"browser":
   "./extension.js"`, and `extension.ts`, which the build makes that file from.
   The folder's other files that aren't TypeScript (`package.nls.json`, media)
   ship as they are, and an optional `assets.mts` exports files the build
-  writes beside them (the runner's esbuild wasm). `apps/vscode/builtins.ts`
+  writes beside them (the runner's esbuild wasm). `apps/code/builtins.ts`
   collects the folders and fails the build on one that's malformed, and the
   workbench gets each at `/<name>`, with its `enabledApiProposals` enabled. An
-  extension from Open VSX is a file `apps/vscode/extensions/<publisher>.<name>.json`,
+  extension from Open VSX is a file `apps/code/extensions/<publisher>.<name>.json`,
   `{}` or `{ "preRelease": true }`.
-- A workbench option: a module `apps/vscode/src/options/<concern>.ts` whose
+- A workbench option: a module `apps/code/src/options/<concern>.ts` whose
   default export makes its part of the options from the window's
   `OptionContext` (`src/options.ts`). Every module's part is merged: arrays
   concatenate, Maps and plain objects join (so two modules can each add
   `commands`, `messagePorts` or `configurationDefaults`), and two setting the
   same value fail naming it. A change to one concern stays in its module.
-- A patch: `apps/vscode/workbench/patches/<topic>.patch`, named for what it
+- A patch: `apps/code/workbench/patches/<topic>.patch`, named for what it
   does, then a line for it in the list above. They apply in name order, so a
   patch that builds on another's lines needs a name that sorts after it.
-  Rerun `pnpm vscode:workbench` to rebuild `public/vscode/`.
+  Rerun `pnpm code:workbench` to rebuild `public/vscode/`.

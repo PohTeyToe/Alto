@@ -14,7 +14,7 @@ const PLACEHOLDER = "undefined/*appos:companion-app*/";
 const LOCAL_SOURCE = "http://*.localhost:*";
 
 export function extensionHostPage(html: string, { local }: { local: boolean }): string {
-  if (!html.includes(PLACEHOLDER)) throw new Error(`${EXTENSION_HOST_PAGE} has no ${PLACEHOLDER}: build the workbench again (pnpm vscode:workbench).`);
+  if (!html.includes(PLACEHOLDER)) throw new Error(`${EXTENSION_HOST_PAGE} has no ${PLACEHOLDER}: build the workbench again (pnpm code:workbench).`);
   let page = html.replace(PLACEHOLDER, `(${companionPair.toString()})(location.origin, ${JSON.stringify(APP_HOST_SUFFIXES)}, true)`);
   if (local) page = page.replace(/(script-src [^;]*) blob:;/, `$1 ${LOCAL_SOURCE} blob:;`).replace(/(connect-src [^;]*?http:\/\/localhost:\*)/, `$1 ${LOCAL_SOURCE}`);
   const script = /<script>([\s\S]*?)<\/script>/.exec(page)?.[1] ?? "";

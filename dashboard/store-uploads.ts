@@ -38,6 +38,16 @@ for (const app of LISTED) {
   dirs.set(`/apps/${app.feed}`.toLowerCase().replace(/\/[^/]*$/, ""), app.id);
 }
 
+/**
+ * Install links from before an app's id changed, each to the app's bundle now. Code was
+ * did:web:appos.assistant-ui.workers.dev:apps:vscode until it got its name; the old id has no feed any more, so a
+ * copy installed under it stays as it is.
+ */
+const MOVED: Record<string, string> = { "/apps/vscode/vscode.swbn": "/apps/code/code.swbn" };
+
+/** Where an old install link's bundle is now, if the path is one. */
+export const movedTo = (pathname: string): string | undefined => (Object.hasOwn(MOVED, normalize(pathname)) ? MOVED[normalize(pathname)] : undefined);
+
 /** The published app whose file is at this path, if any. */
 export function appFileAt(pathname: string): AppFile | undefined {
   const p = normalize(pathname);

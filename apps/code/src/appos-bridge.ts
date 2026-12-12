@@ -30,7 +30,7 @@ export function serveAppOSBridge(port: MessagePort): void {
       for await (const part of shellCall(data.options, controller.signal, data.model)) reply({ id: data.id, part });
       reply({ id: data.id, done: true });
     } catch (error) {
-      console.warn("[vscode] AI call failed", error);
+      console.warn("[code] AI call failed", error);
       reply({ id: data.id, error: bridgeError(error) });
     } finally {
       calls.delete(data.id);
