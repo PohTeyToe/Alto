@@ -34,6 +34,20 @@ pnpm exec wrangler rollback <version-id> -c sandbox/wrangler.jsonc  # sandbox
 
 Then revert the commit on `main`, or the next push deploys it again.
 
+## Watching production
+
+nomOS watches production and wakes nom when something breaks. Every 5
+minutes it reads the four Workers' error events from Workers Logs
+(exceptions, 5xx answers, error lines, and the `client-error` lines that
+the shell and appOS's own apps send) and their latest deployments, with a
+read-only token (Workers Observability Read, Workers Scripts Read). Each
+error becomes an error case with source `appos` (`nomos errors list
+--source appos`), tagged with the commit its Worker version was built
+from: deploys set each version's message to the commit's sha
+(`APPOS_DEPLOY_SHA` in deploy.yml). A new case, a fixed one that comes
+back, or one whose rate climbs within an hour after a deploy wakes nom
+at once, naming the sha, to fix forward or roll back.
+
 ## The sandbox
 
 The sandbox runs as the Cloudflare Worker `appos-sandbox`, one origin per app
