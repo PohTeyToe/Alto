@@ -833,11 +833,16 @@ async function keepCompanionCopy(cache: Cache, path: string, res: Response): Pro
   if ((await sha256Hex(bytes)) === expected) await cache.put(path, new Response(bytes, res));
 }
 
-/** As this worker starts on a companion origin: the first page there came from the network before it ran. */
+/**
+ * As this worker starts on a companion origin: the first page there came from the network before it ran. Once this
+ * build's copies are all kept, any other build's go (asset names change with each build, so nothing asks for them again).
+ */
 async function keepCompanionPages(): Promise<void> {
   const cache = await caches.open(COMPANION_CACHE);
-  const paths = [COMPANION_PAGE, ...Object.keys(BOOT_DIGESTS).filter((p) => p.startsWith(ASSETS_PREFIX))];
-  await Promise.all(paths.map(async (path) => keepCompanionCopy(cache, path, await fetch(path, { cache: "no-cache" }))));
+  const paths = new Set([COMPANION_PAGE, ...Object.keys(BOOT_DIGESTS).filter((p) => p.startsWith(ASSETS_PREFIX))]);
+  await Promise.all([...paths].map(async (path) => keepCompanionCopy(cache, path, await fetch(path, { cache: "no-cache" }))));
+  for (const path of paths) if (!(await cache.match(path))) return;
+  for (const request of await cache.keys()) if (!paths.has(new URL(request.url).pathname)) await cache.delete(request);
 }
 
 /** Navigations companion.ts let through, each once, by the nonce in their COMPANION_PARAM: the bundle hash the app sent. */
