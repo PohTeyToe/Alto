@@ -60,9 +60,10 @@ const LABEL = APP_ORIGIN ? undefined : originLabel(self.location.hostname);
 
 /**
  * META (the origin's bundle and binding records) as this worker serves it, one snapshot read in one transaction: read
- * again on each navigation (or handed over by the quick open that checked it, takeQuickOpen), and kept for the file
- * requests between, as the bundle they read is. A salted origin's recorded parent may change (two pages with the same
- * salt), so each page goes by the snapshot its navigation read.
+ * again on each navigation (or handed over by the quick open that checked it, takeQuickOpen). One per worker, not per
+ * page: a page's document goes by the snapshot its own navigation read (a salted origin's recorded parent may change,
+ * with two pages of the same salt), and file requests, any page's, by the newest, as they read the one bundle this
+ * origin keeps (ranged, verifying) and its stored rows.
  */
 let served: OriginMeta | undefined;
 async function servedMeta(database: IDBDatabase, navigate: boolean): Promise<OriginMeta> {
@@ -701,7 +702,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (url.pathname === OPEN_PATH && request.mode === "navigate") {
-    event.respondWith(quickOpen(url));
+    event.respondWith(quickOpen(event, url));
     return;
   }
   if (url.pathname.startsWith(RESERVED_PREFIX)) {
@@ -729,20 +730,21 @@ self.addEventListener("fetch", (event) => {
  * answer appos:empty here, even offline, so the parent boots the app with its own records (boot.ts).
  */
 /**
- * The META snapshot a quick open checked, for the navigation its redirect starts (takeQuickOpen): that page is served
- * from what was checked, so the app's code can't rewrite META between the check and the serve.
+ * The META snapshots quick opens checked, by navigation (resultingClientId, which a same-origin redirect keeps), for the
+ * page each redirect opens (takeQuickOpen): that page is served from what was checked, so the app's code can't rewrite
+ * META between the check and the serve, nor have another frame's navigation to the same path take the snapshot first.
  */
-let quickOpened: { targetPath: string; at: number; meta: OriginMeta } | undefined;
+const quickOpened = new Map<string, { targetPath: string; at: number; meta: OriginMeta }>();
 const QUICK_OPEN_MS = 1500;
 
-/** The snapshot quickOpen checked for this navigation, once, if it is the redirect's target. */
-function takeQuickOpen(url: URL): OriginMeta | undefined {
-  const handed = quickOpened;
-  quickOpened = undefined;
+/** The snapshot quickOpen checked for this navigation, once, if it is that quick open's redirect target. */
+function takeQuickOpen(event: FetchEvent, url: URL): OriginMeta | undefined {
+  const handed = event.resultingClientId ? quickOpened.get(event.resultingClientId) : undefined;
+  if (handed) quickOpened.delete(event.resultingClientId);
   return handed && handed.targetPath === url.pathname && Date.now() - handed.at < QUICK_OPEN_MS ? handed.meta : undefined;
 }
 
-async function quickOpen(url: URL): Promise<Response> {
+async function quickOpen(event: FetchEvent, url: URL): Promise<Response> {
   const path = appPath(url.searchParams.get("path"));
   const want = url.searchParams.get("bundle");
   try {
@@ -751,7 +753,9 @@ async function quickOpen(url: URL): Promise<Response> {
       const meta = await readOriginMeta(database);
       if (want === (await servedBuild(database, meta, url.searchParams.getAll("key")))) {
         const target = new URL(path, self.location.origin);
-        quickOpened = { targetPath: target.pathname, at: Date.now(), meta };
+        const now = Date.now();
+        for (const [id, q] of quickOpened) if (now - q.at >= QUICK_OPEN_MS) quickOpened.delete(id);
+        if (event.resultingClientId) quickOpened.set(event.resultingClientId, { targetPath: target.pathname, at: now, meta });
         return Response.redirect(target.href, 302);
       }
     }
@@ -782,7 +786,7 @@ function serveApp(event: FetchEvent, url: URL): Promise<Response> {
     try {
       const database = await getDb();
       const navigate = event.request.mode === "navigate";
-      const handed = navigate && !APP_ORIGIN ? takeQuickOpen(url) : undefined;
+      const handed = navigate && !APP_ORIGIN ? takeQuickOpen(event, url) : undefined;
       const meta = handed ? (served = handed) : await servedMeta(database, navigate);
       const parent = meta.parent ?? null;
       // A companion origin's storage is open to the code it runs: it serves only the bundle the app sent (verifiedBundle).
