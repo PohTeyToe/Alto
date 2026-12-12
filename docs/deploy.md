@@ -79,7 +79,7 @@ pnpm sandbox:deploy   # builds sandbox/dist, then wrangler deploy
   page checks it and the worker turns it, plus `https:` and local http for
   embedding sites (`EMBEDDER_SOURCES`), into CSP `frame-ancestors`. Add a
   new dashboard origin there and redeploy. The signature check, not this
-  list, is what protects each origin; test dashboards on :10071 are listed.
+  list, is what protects each origin.
 
 Point a dashboard at the live sandbox with:
 

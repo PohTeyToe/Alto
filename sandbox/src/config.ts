@@ -7,9 +7,7 @@
 // This list is not what keeps an app's origin safe. The boot page stores and
 // the service worker serves only bundles whose signature checks out for the
 // origin's own identity (see src/lib/swbn/identity.ts), so a parent can only
-// run what the app's key or publisher signed. That is why local test
-// dashboards (:10071) are on the list for the deployed sandbox too. What a
-// listed parent still gets is the app's console output (the log agent) and
+// run what the app's key or publisher signed. What a listed parent still gets is the app's console output (the log agent) and
 // the chance to frame it.
 export const ALLOWED_PARENTS = [
   "http://localhost:10031",
@@ -25,19 +23,6 @@ export const ALLOWED_PARENTS = [
   "https://home.simonfarshid.com",
   "http://localhost:3200",
   "http://127.0.0.1:3200",
-  // Test dashboards (APPOS_PORT=10071).
-  "http://localhost:10071",
-  "http://127.0.0.1:10071",
-  // Extra origins for local test runs on other ports, set at build time
-  // (and read from the environment by the local preview server's API):
-  // VITE_APPOS_TEST_PARENTS=http://localhost:10041 pnpm sandbox:build
-  ...((import.meta.env?.VITE_APPOS_TEST_PARENTS as string | undefined) ??
-    (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
-      ?.VITE_APPOS_TEST_PARENTS ??
-    "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean),
 ];
 
 // CSP sources for embedding sites (frame-policy.ts has the full rule).
