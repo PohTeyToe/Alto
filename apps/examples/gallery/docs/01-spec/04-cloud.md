@@ -12,14 +12,14 @@ An app can carry LiveWorkers in its signed bundle ([LiveWorkers](08-live-workers
     "did": "did:web:simonfarshid.com:apps:draw",
     "build": 5,
     "actors": { "Board": { "main": "backend.js" } },
-    "network": "none"
+    "network": ["api.example.com"]
   }
 }
 ```
 
 - `main` is one bundled ES module in the bundle. It may import only `cloudflare:workers` and `node:*`.
 - Each name in `actors` is a Durable Object class `main` exports.
-- `network` is `"none"` (the default), a list of hosts the LiveWorkers may reach over https, or `"public"` for any public host (App info tells the person). Private networks and addresses stay out of reach either way.
+- `network` is a list of hosts the LiveWorkers may reach over https, or `"public"` for any public host (App info tells the person). Without it they reach no host; an older manifest's `"none"` means the same. Private networks and addresses stay out of reach either way.
 
 ## Write it
 
