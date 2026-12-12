@@ -11,7 +11,7 @@
 // The Deploy workflow builds while the CLI packs, uploads with --cli while cloud and sandbox deploy, and promotes once
 // both have, since the dashboard calls them. A version upload doesn't apply workers_dev or routes: a change to those
 // goes out with a plain deploy.
-// Each version's message is APPOS_DEPLOY_SHA when set.
+// Each version's message is APPOS_DEPLOY_SHA when set, and its tag APPOS_DEPLOY_TIME.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -25,6 +25,9 @@ if (!["deploy", "upload", "promote"].includes(mode) || (mode !== "deploy" && !di
 const versionFile = dirArg && join(resolve(dirArg), "appos.json");
 const sha = process.env.APPOS_DEPLOY_SHA;
 const message = sha ? ["--message", sha] : [];
+// The version's tag is its commit's time (APPOS_DEPLOY_TIME, from scripts/deploy.mjs), which deploy.mjs reads back to
+// never put an older commit over a newer one.
+const tag = process.env.APPOS_DEPLOY_TIME ? ["--tag", process.env.APPOS_DEPLOY_TIME] : [];
 
 const run = (cmd, args, env = {}) => {
   const r = spawnSync(cmd, args, { stdio: "inherit", env: { ...process.env, ...env } });
@@ -73,9 +76,9 @@ if (mode === "promote") {
 } else {
   if (cliDir) for (const f of ["appos-cli.tgz", "appos-cli.json"]) copyFileSync(join(cliDir, f), join("workers/dashboard/dist", f));
   else run("pnpm", ["dashboard:build"]);
-  if (mode === "deploy") wrangler(["deploy", ...message]);
+  if (mode === "deploy") wrangler(["deploy", ...message, ...tag]);
   else {
     mkdirSync(resolve(dirArg), { recursive: true });
-    wrangler(["versions", "upload", ...message], { WRANGLER_OUTPUT_FILE_PATH: versionFile });
+    wrangler(["versions", "upload", ...message, ...tag], { WRANGLER_OUTPUT_FILE_PATH: versionFile });
   }
 }

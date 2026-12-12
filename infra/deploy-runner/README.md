@@ -4,8 +4,10 @@ Deploys appOS's main on every push from one warm machine, in seconds: the same d
 (`.github/workflows/deploy.yml`), without a runner to start, a cold install or a cold build. The workflow stays as the
 fallback: it waits up to 45 s for the runner to put its commit live, and deploys it itself only when the runner hasn't.
 
-- `runner.mjs`: the runner (it says how a deploy goes). One deploy at a time, at most one more queued, always of the
-  newest main; it installs only when the lockfile or a package.json moved.
+- `runner.mjs`: the runner: events, the warm checkout, the install (only when the lockfile, a package.json or pnpm
+  moved) and the secrets. One deploy at a time, at most one more queued, always of the newest main. The deploy's steps
+  are the commit's own `scripts/deploy.mjs` (build, sign, deploy), the workflow's too, so a changed step ships with its
+  commit to both; it deploys newest-wins. Every command has a time limit.
 - `relay/`: `appos-deploy-hook`, the Worker GitHub's push webhook calls, which hands each delivery to the runner over
   the WebSocket the runner keeps open to it, so the runner needs no public address. It holds no secret; the runner
   checks each delivery's signature. Deployed by hand (`relay/wrangler.jsonc` says how).

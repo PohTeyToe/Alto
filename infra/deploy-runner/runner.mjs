@@ -6,15 +6,14 @@
 // and pushes during a deploy are one more after it, of the newest main. A poll of main every minute (and each
 // reconnect to the relay) catches a push whose event was lost.
 //
-// A deploy is the Deploy workflow's (.github/workflows/deploy.yml) on a warm checkout: fetch main, install only when a
-// lockfile or package.json moved, pack the CLI and build the dashboard and sandbox side by side, sign the CLI, then
-// deploy cloud and sandbox (each only when its bundle differs from the live one: scripts/deploy-worker.mjs) while the
-// dashboard's new version uploads, and put that version live once both have.
+// A deploy: fetch main into a warm checkout, install only when a lockfile or package.json moved (or pnpm did), then
+// the commit's own scripts/deploy.mjs build, sign and deploy, the same steps the Deploy workflow runs. It deploys
+// newest-wins: main having moved meanwhile, or a newer commit being live, stops it. Every command has a time limit.
 //
 // Every git, install, build and deploy runs as the node user (uid 1000); this process runs as root only to read the
 // secrets, which stay root's alone in /run/secrets, and hands each step only the one it needs, as the workflow does:
 //   deploy_key             read-only SSH deploy key of assistant-ui/appOS
-//   webhook_secret         the GitHub webhook's secret (the relay's too)
+//   webhook_secret         the GitHub webhook's secret (the relay holds none: deliveries are checked here)
 //   cloudflare_api_token   deploys appos, appos-cloud and appos-sandbox
 //   appos_cli_release_key  signs the CLI's release (only the sign step has it)
 //
@@ -23,7 +22,7 @@
 // GET / is the runner's state and last runs; POST /kick checks main now.
 import { spawn } from "node:child_process";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { appendFileSync, chownSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chownSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 
@@ -42,7 +41,7 @@ const POLL_MS = 60_000;
 const MIRROR = join(DATA, "mirror.git"); // root's: the only place that holds the deploy key's fetches
 const TREE = join(DATA, "appos"); // node's: the warm checkout and its node_modules
 const STORE = join(DATA, "pnpm-store");
-const WORK = join(DATA, "work"); // node's: a run's CLI release and dashboard version file
+const WORK = join(DATA, "work"); // node's: scripts/deploy.mjs's folder (the CLI release, the dashboard version)
 const STATE_FILE = join(DATA, "state.json");
 const SSH_KEY = join(DATA, "ssh", "deploy_key");
 
@@ -76,8 +75,12 @@ const log = (line) => {
   } catch {}
 };
 
-/** Runs a command, its output appended to `out` (a run's log); resolves with its exit code. */
-function run(cmd, args, { cwd = TREE, env = {}, asRoot = false, out, quiet = false } = {}) {
+/**
+ * Runs a command, its output appended to `out` (a run's log); resolves with its exit code. Past `limit` (2 minutes
+ * unless said) its whole process group is killed and it fails, so a hung git or wrangler fails the deploy, is logged
+ * as one, and the next push runs.
+ */
+function run(cmd, args, { cwd = TREE, env = {}, asRoot = false, out, quiet = false, limit = 120_000 } = {}) {
   return new Promise((done) => {
     const child = spawn(cmd, args, {
       cwd,
@@ -94,6 +97,7 @@ function run(cmd, args, { cwd = TREE, env = {}, asRoot = false, out, quiet = fal
       },
       ...(asRoot ? {} : { uid: UID, gid: GID }),
       stdio: ["ignore", "pipe", "pipe"],
+      detached: true,
     });
     let text = "";
     const take = (d) => {
@@ -102,8 +106,18 @@ function run(cmd, args, { cwd = TREE, env = {}, asRoot = false, out, quiet = fal
     };
     child.stdout.on("data", take);
     child.stderr.on("data", take);
-    child.on("error", (e) => done({ code: 127, text: e.message }));
-    child.on("close", (code) => done({ code: code ?? 1, text }));
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch {}
+    }, limit);
+    child.on("error", (e) => (clearTimeout(timer), done({ code: 127, text: e.message })));
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      done(timedOut ? { code: 124, text: `${text}\ntimed out after ${limit / 1000}s: killed\n` } : { code: code ?? 1, text });
+    });
   });
 }
 const must = async (label, ...a) => {
@@ -112,9 +126,11 @@ const must = async (label, ...a) => {
   return r.text;
 };
 
-// One SSH connection to GitHub kept open (the minute's poll keeps it up): a fetch skips the handshake, ~0.3 s.
-const GIT_SSH = `ssh -i ${SSH_KEY} -o IdentitiesOnly=yes -o UserKnownHostsFile=/app/known_hosts -o StrictHostKeyChecking=yes -o ControlMaster=auto -o ControlPath=${join(DATA, "ssh", "github-%C")} -o ControlPersist=5m`;
-const rootGit = (args, out) => must(`git ${args[0]}`, "git", ["-C", MIRROR, ...args], { asRoot: true, cwd: DATA, env: { GIT_SSH_COMMAND: GIT_SSH }, out });
+// One SSH connection to GitHub kept open (the minute's poll keeps it up): a fetch skips the handshake, ~0.3 s. A
+// connection that died is noticed within 15 s (keepalives, 3 × 5 s unanswered) and its master exits, so the next git
+// makes a new one; and every git has run()'s time limit besides.
+const GIT_SSH = `ssh -i ${SSH_KEY} -o IdentitiesOnly=yes -o UserKnownHostsFile=/app/known_hosts -o StrictHostKeyChecking=yes -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o ControlMaster=auto -o ControlPath=${join(DATA, "ssh", "github-%C")} -o ControlPersist=5m`;
+const rootGit = (args, out) => must(`git ${args[0]}`, "git", ["-C", MIRROR, ...args], { asRoot: true, cwd: DATA, env: { GIT_SSH_COMMAND: GIT_SSH }, out, limit: 60_000 });
 
 function setup() {
   for (const d of [DATA, LOGS, join(LOGS, "runs"), join(DATA, "ssh")]) mkdirSync(d, { recursive: true });
@@ -210,50 +226,48 @@ async function deploy(reasons) {
     current.phase = "install";
     const key = await installKey();
     if (key !== state.installed || !existsSync(join(TREE, "node_modules", ".modules.yaml"))) {
-      await must("pnpm install", "pnpm", ["install", "--frozen-lockfile", "--ignore-scripts", "--prefer-offline", "--store-dir", STORE], { out });
+      // Forgotten first: an install that fails halfway leaves node_modules that match no key, so the next run installs.
+      state = { ...state, installed: undefined };
+      saveState(state);
+      await must("pnpm install", "pnpm", ["install", "--frozen-lockfile", "--ignore-scripts", "--prefer-offline", "--store-dir", STORE], { out, limit: 600_000 });
       state = { ...state, installed: key };
       saveState(state);
       record.installed = true;
     }
     lap("install");
 
-    // 3. Side by side, as the workflow's build step: no secret here. The CLI's release build is its commit's time,
-    // which only counts up along main (packages/appos-cli/scripts/site.mjs), whichever of runner and workflow packs it.
-    current.phase = "build";
-    const build = (await must("git log", "git", ["log", "-1", "--format=%ct"], { quiet: true })).trim();
-    const cli = join(WORK, "cli");
-    rmSync(WORK, { recursive: true, force: true });
-    mkdirSync(WORK, { recursive: true });
-    chownSync(WORK, UID, GID);
+    // 3-5. The deploy itself is the commit's own scripts/deploy.mjs, the workflow's too: build (no secret), sign (the
+    // release key alone), deploy (the Cloudflare token alone). Meanwhile main is looked at again: when it moved, this
+    // commit isn't deployed and the newest is next.
     const base = { APPOS_DEPLOY_SHA: sha, CLOUDFLARE_ACCOUNT_ID: ACCOUNT };
-    await all(out, [
-      ["cli pack", "node", ["packages/appos-cli/scripts/site.mjs", cli], { env: { ...base, APPOS_CLI_BUILD: build } }],
-      ["dashboard build", "pnpm", ["dashboard:build"], { env: base }],
-      ["sandbox build", "pnpm", ["sandbox:build"], { env: base }],
-    ]);
-    lap("build");
-
-    // 4. The sign step: only it has the release key, and it runs no installed package.
-    current.phase = "sign";
+    const step = async (name, env, limit = 360_000) => {
+      current.phase = name;
+      const r = await run("node", ["scripts/deploy.mjs", name, join(WORK, "run")], { env: { ...base, ...env }, out, limit });
+      const summary = JSON.parse(/^deploy\.mjs: (.*)$/m.exec(r.text)?.[1] ?? "{}");
+      Object.assign(record.parts, summary.parts ?? {});
+      if (r.code !== 0) throw new Error(`${name} failed (exit ${r.code}): ${(summary.errors ?? []).join("; ") || r.text.trim().split("\n").slice(-3).join(" | ").slice(0, 300)}`);
+      lap(name);
+      return summary;
+    };
+    const moved = remoteHead().then((head) => head !== sha && head, () => false);
+    await step("build", {});
     const releaseKey = secret("appos_cli_release_key");
-    if (releaseKey) await must("cli sign", "node", ["packages/appos-cli/scripts/site.mjs", "--sign", cli], { env: { ...base, APPOS_CLI_RELEASE_KEY: releaseKey }, out });
-    lap("sign");
-
-    // 5. Deploy: cloud and sandbox, and the dashboard's new version uploads meanwhile; it goes live once both have.
-    current.phase = "deploy";
+    if (releaseKey) await step("sign", { APPOS_CLI_RELEASE_KEY: releaseKey });
+    const newer = await moved;
+    if (newer) {
+      log(`main moved to ${newer.slice(0, 8)} while ${sha.slice(0, 8)} built: deploying that instead`);
+      dirty = true;
+      record.superseded = newer;
+      return;
+    }
     const token = secret("cloudflare_api_token");
     if (!token) throw new Error(`no cloudflare_api_token in ${SECRETS}`);
-    const withToken = { ...base, CLOUDFLARE_API_TOKEN: token };
-    const versions = join(WORK, "versions");
-    record.parts = await all(out, [
-      ["cloud", "pnpm", ["cloud:deploy"], { env: withToken }],
-      ["sandbox", "pnpm", ["sandbox:upload"], { env: withToken }],
-      ["dashboard upload", "pnpm", ["dashboard:upload", versions, "--cli", cli], { env: withToken }],
-    ]);
-    lap("deploy");
-    current.phase = "promote";
-    await must("dashboard promote", "pnpm", ["dashboard:promote", versions], { env: withToken, out });
-    lap("promote");
+    const deployed = await step("deploy", { CLOUDFLARE_API_TOKEN: token });
+    if (deployed.superseded) {
+      log(`${sha.slice(0, 8)} not deployed: ${deployed.live?.slice(0, 8)}, newer, is live`);
+      record.superseded = deployed.live;
+      return;
+    }
 
     state = { ...state, deployed: sha, failed: undefined };
     saveState(state);
@@ -278,24 +292,6 @@ async function deploy(reasons) {
 const secs = (ms) => `${(ms / 1000).toFixed(1)}s`;
 /** What each deploy did: deployed, or unchanged and skipped (deploy-worker.mjs's own line). */
 const summarize = (parts) => Object.entries(parts).map(([k, v]) => `${k} ${v.skipped ? "unchanged" : "deployed"} ${secs(v.ms)}`).join(", ");
-
-/** Runs these side by side, each one's output whole in the run's log as it ends; throws when any failed. */
-async function all(out, jobs) {
-  const results = {};
-  const failed = [];
-  await Promise.all(
-    jobs.map(async ([label, cmd, args, opts]) => {
-      const start = Date.now();
-      const r = await run(cmd, args, { ...opts, quiet: true });
-      const ms = Date.now() - start;
-      appendFileSync(out, `--- ${label}: exit ${r.code} in ${secs(ms)}\n${r.text}\n`);
-      results[label] = { ms, skipped: /is unchanged \(/.test(r.text) };
-      if (r.code !== 0) failed.push(`${label} (exit ${r.code}): ${r.text.trim().split("\n").slice(-3).join(" | ").slice(0, 300)}`);
-    }),
-  );
-  if (failed.length) throw new Error(failed.join("; "));
-  return results;
-}
 
 // ---- Events: GitHub's push webhook, straight or through the relay.
 function verified(body, signature) {

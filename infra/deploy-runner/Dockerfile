@@ -20,7 +20,7 @@ COPY known_hosts /app/known_hosts
 COPY runner.mjs /app/runner.mjs
 
 # The runner runs as root only to read /run/secrets (root's alone); every git, install, build and deploy runs as node.
-ENV DATA_DIR=/data LOG_DIR=/logs SECRETS_DIR=/run/secrets WRANGLER_SEND_METRICS=false
+ENV PNPM_VERSION=$PNPM_VERSION DATA_DIR=/data LOG_DIR=/logs SECRETS_DIR=/run/secrets WRANGLER_SEND_METRICS=false
 VOLUME /data
 EXPOSE 8787
 CMD ["node", "/app/runner.mjs"]

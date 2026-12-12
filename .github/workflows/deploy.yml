@@ -73,57 +73,32 @@ jobs:
             sleep 3
           done
           echo "::warning::The deploy runner hasn't put $GITHUB_SHA live in 45 s: deploying it from here."
-          echo deploy=true >> "$GITHUB_OUTPUT"
+          { echo deploy=true; echo missed=true; } >> "$GITHUB_OUTPUT"
       - if: steps.defer.outputs.deploy == 'true'
         uses: ./.github/actions/setup
         with:
           node-version: ${{ env.NODE_VERSION }}
           pnpm-version: ${{ env.PNPM_VERSION }}
-      # Side by side: the CLI packs into a folder of its own, the dashboard builds into workers/dashboard/dist/ (the CLI
-      # goes in after it is signed), then the sandbox. Any one failing fails the step.
-      # The CLI's release build is the commit's time, as the deploy runner's: the same commit packs as the same release
-      # whichever deploys it, and builds count up along main. (It was the run's number until Dec 12: never go back, or
-      # updated CLIs refuse every release as older.)
+      # The deploy's three steps are scripts/deploy.mjs's, the deploy runner's too, so the two can't drift: build (no
+      # secret), sign (the release key alone, no installed package) and deploy (the Cloudflare token). It deploys
+      # newest-wins: a newer commit already live stops it (deploy.mjs says how).
       - name: Pack the CLI (appos-cli) and build the dashboard and sandbox
         if: steps.defer.outputs.deploy == 'true'
-        run: |
-          APPOS_CLI_BUILD=$(git log -1 --format=%ct) node packages/appos-cli/scripts/site.mjs "$RUNNER_TEMP/cli" & pack=$!
-          build=0; pnpm dashboard:build || build=$?
-          [ "$build" = 0 ] && { pnpm sandbox:build || build=$?; }
-          wait $pack && [ "$build" = 0 ]
-      # Its own step: the only one with the release key, and it runs no installed package.
+        run: node scripts/deploy.mjs build "$RUNNER_TEMP/deploy"
       - name: Sign the CLI
         if: steps.defer.outputs.deploy == 'true'
         env:
           APPOS_CLI_RELEASE_KEY: ${{ secrets.APPOS_CLI_RELEASE_KEY }}
-        run: node packages/appos-cli/scripts/site.mjs --sign "$RUNNER_TEMP/cli"
-      # Side by side: the dashboard needs only the signed CLI, which upload copies into its dist/. Its Worker is
-      # uploaded as a new version meanwhile but goes live only once cloud and sandbox have deployed, since it calls them:
-      # a failed one leaves the live dashboard as it was (scripts/deploy-dashboard.mjs). Each part's output prints
-      # whole as it finishes; the step fails if any part does.
+        run: node scripts/deploy.mjs sign "$RUNNER_TEMP/deploy"
       - name: Deploy cloud, sandbox and dashboard (appos-cloud, appos-sandbox, appos)
         if: steps.defer.outputs.deploy == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/deploy.mjs deploy "$RUNNER_TEMP/deploy"
+      # The runner missed this push (down, failing or slow): this run deployed it, and fails here so it shows as red CI
+      # on main, which reaches nom.
+      - name: Say the deploy runner missed it
+        if: steps.defer.outputs.missed == 'true'
         run: |
-          logs=$(mktemp -d)
-          declare -A part
-          pnpm cloud:deploy > "$logs/cloud" 2>&1 & part[$!]=cloud
-          # Built in the step above, without the token: only its upload here.
-          pnpm sandbox:upload > "$logs/sandbox" 2>&1 & part[$!]=sandbox
-          pnpm dashboard:upload "$logs/versions" --cli "$RUNNER_TEMP/cli" > "$logs/dashboard-upload" 2>&1 & part[$!]=dashboard-upload
-          status=0
-          while [ ${#part[@]} -gt 0 ]; do
-            code=0; wait -n -p done "${!part[@]}" || code=$?
-            p=${part[$done]}; unset "part[$done]"
-            if [ "$code" = 0 ]; then
-              echo "::group::$p: done at ${SECONDS}s"; cat "$logs/$p"; echo "::endgroup::"
-            else
-              status=1; echo "::error::$p failed (exit $code) at ${SECONDS}s"; cat "$logs/$p"
-            fi
-          done
-          if [ "$status" != 0 ]; then
-            echo "::error::The dashboard's new versions stay unpromoted: the live dashboard is unchanged."
-            exit 1
-          fi
-          pnpm dashboard:promote "$logs/versions"
+          echo "::error::The deploy runner (infra/deploy-runner) didn't put $GITHUB_SHA live within 45 s; this workflow deployed it instead. Check the runner: curl -s localhost:47870 on the Mac mini, ~/.appos-deploy-runner/logs/runner.log."
+          exit 1
