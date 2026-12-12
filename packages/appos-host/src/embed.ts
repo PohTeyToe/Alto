@@ -683,7 +683,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
         // The boot page's origin is the app's, whose code can answer in its place: only what this page's own read of
         // the DID confirms is kept (confirmTrust).
         const keepAt = trustOrigin;
-        void confirmTrust(bundle.id, trust, answered).then((next) => {
+        void confirmTrust(bundle.id, trust, answered, takeover).then((next) => {
           if (!next || next === trust || destroyed) return;
           trust = next;
           void keepTrust(trustStore, keepAt, next);

@@ -1,5 +1,10 @@
 # @assistant-ui/appos-host
 
+## 0.0.31
+
+- Accepting a publisher's new keys (`onKeysChanged`) sticks again: 0.0.30 kept the old keys after the takeover, so the
+  next visit asked again and each yes erased the app's data on that device.
+
 ## 0.0.30
 
 - A running app can no longer answer in place of its boot page: the embed keeps the identity a boot answer names only

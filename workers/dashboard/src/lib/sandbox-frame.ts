@@ -501,7 +501,7 @@ const sameKeys = (a: VerifiedIdentity, b: VerifiedIdentity) =>
  * confirm, keeps what the parent had. The same keys as kept confirm nothing new: the kept read (and its time) stays,
  * and the parent's own checks (watchKeys) renew it. `takeover`: the person chose to accept the app's new keys.
  */
-export async function confirmTrust(did: string, kept: Trust | undefined, answered: Trust | undefined, takeover = false): Promise<Trust | undefined> {
+export async function confirmTrust(did: string, kept: Trust | undefined, answered: Trust | undefined, takeover: boolean): Promise<Trust | undefined> {
   const said = answered?.identity;
   const known = kept?.identity;
   if (!answered || !said || said.id !== did) return kept;

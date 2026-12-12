@@ -395,7 +395,7 @@ async function swapIn(app: InstalledApp, bundle: ArrayBuffer, staged: Staged) {
   await replaceBundle(app.id, bundle, app.source, staged.verified);
   const hash = await sha256Hex(bundle);
   const build = await bundleHash(bundle);
-  const trust = await confirmTrust(app.bundleId, (await getApp(app.id))?.trust ?? app.trust, asTrust(staged.trust));
+  const trust = await confirmTrust(app.bundleId, (await getApp(app.id))?.trust ?? app.trust, asTrust(staged.trust), false);
   const named = staged.hash === hash && staged.bundleHash === build && trust?.identity;
   await updateApp(
     app.id,
