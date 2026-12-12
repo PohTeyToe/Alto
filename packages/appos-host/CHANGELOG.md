@@ -1,5 +1,14 @@
 # @assistant-ui/appos-host
 
+## 0.0.15
+
+### A signed bundle at a URL opens faster (AUI-856)
+
+- Cold, the first read of the bundle is 1 MiB, so a small app arrives in one round trip, and the sandbox is handed
+  every byte after the head: it reads only the head again, never the app a second time.
+- On a repeat visit, the embed remembers the app at that URL (localStorage, `appos:embed:v1:<url>`) and starts booting
+  its sandbox while it checks the bundle's head; a build it already holds skips reading its small files.
+
 ## 0.0.14
 
 ### Every page gets its own copy of an app, and the whole protocol for it (AUI-856)
