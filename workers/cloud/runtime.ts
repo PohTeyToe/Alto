@@ -6,9 +6,6 @@
 // handed to anyone else).
 import { AGENT_NAME } from "./auth";
 
-// Bumping RUNTIME_VERSION changes every loader id, so warm isolates with an
-// older wrapper are not reused.
-export const RUNTIME_VERSION = "27";
 export const COMPATIBILITY_DATE = "2026-12-01";
 
 /** Lifecycle and platform names a client may never call over _rpc. */
@@ -733,6 +730,29 @@ export const PROMISE = Promise;
 export const REJECT = Promise.reject;
 export const ERROR = Error;
 `;
+
+/**
+ * The platform's modules, as a version: a hash of everything backendModules ships but the app (appos.js and
+ * appos-prims.js, and what it fills them with that is the same on every call). It is in every loader id, so a change to
+ * any of it starts new isolates, and a warm one with an older wrapper is never reused; nobody has to remember a bump.
+ */
+export const RUNTIME_VERSION = versionOf([RUNTIME, PRIMS, JSON.stringify(RESERVED_METHODS), String(AGENT_NAME), FACET_UNATTACHED]);
+
+/** FNV-1a, twice over (two offsets), as 16 hex digits: synchronous, so the version is a plain constant. */
+function versionOf(parts: string[]): string {
+  let a = 0x811c9dc5;
+  let b = 0x050c5d1f;
+  for (const part of parts) {
+    for (let i = 0; i < part.length; i++) {
+      const c = part.charCodeAt(i);
+      a = Math.imul(a ^ c, 0x01000193) >>> 0;
+      b = Math.imul(b ^ c, 0x01000193) >>> 0;
+    }
+    a = Math.imul(a ^ 0xff, 0x01000193) >>> 0;
+    b = Math.imul(b ^ 0xfe, 0x01000193) >>> 0;
+  }
+  return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
+}
 
 /**
  * The modules for one verified backend. `attachFirst`: the host attaches the facet (__apposAttach) before every call
