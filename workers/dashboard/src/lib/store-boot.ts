@@ -1,5 +1,5 @@
-// A first Store install knows the DID before it knows the build or live file. Boot can prepare its worker and
-// independent publisher lookup. It receives neither app bytes nor a connection to the shell until launch() takes it.
+// A first Store install knows the DID before it knows the build or live file. Boot can start the publisher
+// lookup (never the worker: this frame may still be dropped). It receives neither app bytes nor a connection to the shell until launch() takes it.
 import type { InstalledApp } from "./apps";
 import { writeFragment } from "./fragment";
 import { getSalt, runsOn } from "./origins";

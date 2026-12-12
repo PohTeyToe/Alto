@@ -142,8 +142,9 @@ function reply(origin: string, data: unknown) {
 
 /**
  * The service worker, registered once this page is asked to run an app. The hidden pages that only keep a salt, copy
- * an app's data or erase it never register one: they close as soon as they answer, and in Linux WebKit a registration
- * cut off by its frame's removal leaves the origin's next one never ready, so the app opened there next never ran.
+ * an app's data or erase it never register one, nor does appos:prepare: those frames can be removed at any moment, and
+ * in Linux WebKit a registration cut off by its frame's removal leaves the origin's next one never ready, so the app
+ * opened there next never ran.
  */
 let registration: Promise<ServiceWorkerRegistration> | undefined;
 const workerReady = () => (registration ??= navigator.serviceWorker.register("/__appos/sw.js", { scope: "/" }).then(() => navigator.serviceWorker.ready));
@@ -561,11 +562,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
     if (preparing || typeof did !== "string" || !did) return;
     preparing = true;
     if (!(await owns(did)) || busy) return;
-    const pending = workerReady();
-    pending.catch(() => {
-      // A speculative registration failure must not poison the real launch.
-      if (registration === pending) registration = undefined;
-    });
+    // Only the publisher lookup: the worker registers on appos:open/load, since the shell may still drop this frame.
     prepared = { did, at: performance.now(), fetcher: prefetchDid(did) };
     return;
   }
