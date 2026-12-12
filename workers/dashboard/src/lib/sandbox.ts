@@ -35,7 +35,8 @@ import { ConnectionError, connectionCall, connectionList, loadCloudProvider, pol
 import { connectionsOf } from "./swbn/manifest";
 import { serveAi } from "./capabilities/ai";
 import { serveVoice } from "./capabilities/voice";
-import { checkHostedHead, checkKeys, createSandboxFrame, directOpenUrl, hiddenBootFrame, laterRead, SANDBOX_FLAGS, type BootErrorData, type BootLoadedData } from "./sandbox-frame";
+import { checkHostedHead, checkKeys, createSandboxFrame, directOpenUrl, hiddenBootFrame, laterRead, SANDBOX_FLAGS, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
+import type { StoreBoot } from "./store-boot";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
 import { bootTarget, KEEP_LABEL, runsOn } from "./origins";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
@@ -389,6 +390,8 @@ export interface LaunchHandlers {
 export type AccessProblem = "signed-out" | "unreachable" | "not-member";
 
 export interface LaunchOptions {
+  /** A first Store install can already have boot.html loading in this iframe. */
+  early?: StoreBoot;
   /** Land on this path instead of the primary document. */
   startPath?: string;
   /** Remember what the sandbox holds (installed apps only). Default true. */
@@ -458,7 +461,7 @@ export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
   { onError, onAppLoaded, onHide, onLocation, onRestart, onIdentity, onAccess }: LaunchHandlers,
-  { startPath, persist = true, takeover = false, liveFile, pinchToCanvas = false, embed }: LaunchOptions = {},
+  { startPath, persist = true, takeover = false, liveFile, pinchToCanvas = false, embed, early }: LaunchOptions = {},
 ): () => void {
   // Set once the app is placed (src/lib/origins.ts): an app opened for the first time since it got a salted origin
   // moves there, with its data, first. Until then no message is the app's.
@@ -952,7 +955,7 @@ export function launch(
       }
     }
   };
-  const frame = createSandboxFrame(iframe, {
+  const handlers: SandboxFrameOptions = {
     colorScheme: "system",
     pinchBlocked: () => pinchToCanvas,
     onBootReady: () => {
@@ -981,12 +984,14 @@ export function launch(
     onDocumentLoad: () => embeds?.reset(),
     onAppLoad: reveal,
     onMessage: (type, data, event, post) => void onMessage(type, data, event, post),
-  });
+  };
+  const frame = early?.frame ?? createSandboxFrame(iframe, handlers);
 
   const open = (placed: InstalledApp) => {
     if (disposed) return;
     app = placed;
     origin = sandboxOrigin(runsOn(app));
+    const sameOrigin = frame.origin === origin;
     frame.setOrigin(origin);
     const known = app.sandbox;
     if (
@@ -1009,7 +1014,7 @@ export function launch(
           if (!disposed && res.status === "changed") void updateApp(id, { sandbox: undefined });
         });
       }
-    } else {
+    } else if (!early?.attach(handlers, sameOrigin)) {
       boot();
     }
     // Opened at once, from what the sandbox keeps; the app's DID is read again alongside when the shell's last read is

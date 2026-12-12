@@ -16,6 +16,7 @@ import { closeSide, sideBack, sideForward, useWindows } from "../lib/windows";
 import { can } from "../lib/wm";
 import { updateApp } from "../lib/apps";
 import { appForOpen } from "../lib/updates";
+import { takeStoreBoot } from "../lib/store-boot";
 import { getLiveFile, liveFileTitle, listLiveFiles, onLiveFilesChanged, updateLiveFile, type LiveFile } from "../lib/live-files";
 import { isBrowserId, isBuiltinId, isStartId, isStoreId, isTerminalId } from "../terminal/bridge";
 import { StorePane } from "../store/StorePane";
@@ -182,6 +183,7 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
   const navigate = useNavigate();
   const location = useLocation();
   const frame = useRef<HTMLIFrameElement>(null);
+  const slot = useRef<HTMLDivElement>(null);
   // The pane the route names (the main window, or the canvas's focused one) shows its app's page in the URL, and
   // follows the URL when back, forward or a link moves it (src/lib/app-url.ts). `at`: the page the app last said it
   // is on (appos:location), cleaned; undefined before it says, or when its path doesn't pass.
@@ -240,7 +242,16 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
   }, [id]);
 
   useEffect(() => {
-    if (!app || !frame.current || !grantsRead) return;
+    if (!app || !slot.current || !grantsRead) return;
+    const allow = frameAllowFor(app.permissions, grants);
+    const early = takeover ? undefined : takeStoreBoot(slot.current, app, allow);
+    const iframe = early?.iframe ?? document.createElement("iframe");
+    iframe.className = "app-frame";
+    iframe.title = app.name;
+    iframe.referrerPolicy = "no-referrer";
+    iframe.allow = allow;
+    if (!early) slot.current.append(iframe);
+    frame.current = iframe;
     setError(null);
     setErrorCode(undefined);
     setLoaded(false);
@@ -256,7 +267,7 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
     at.current = undefined;
     let ran = false;
     const stop = launch(
-      frame.current,
+      iframe,
       app,
       {
         onError: (message, code) => {
@@ -283,16 +294,27 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
             setGeneration((g) => g + 1);
           }),
       },
-      { takeover: run, startPath, liveFile: liveFile, pinchToCanvas: !!windowed },
+      { takeover: run, startPath, liveFile, pinchToCanvas: !!windowed, early },
     );
     return () => {
       stop();
+      iframe.remove();
+      frame.current = null;
       // Closed before the app ran (a share link reopening its tab): the next launch lands on the link instead.
       if (startPath && !ran) returnStartPath(id, startPath);
     };
     // `takeover` is read once per launch; a generation bump starts it. A changed grant waits for the next launch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app, generation, grantsRead]);
+
+  useEffect(() => {
+    frame.current?.classList.toggle("loaded", loaded && !error);
+  }, [loaded, error]);
+
+  // A grant change applies on the next navigation without restarting a running app.
+  useEffect(() => {
+    if (app && frame.current && grants) frame.current.allow = frameAllowFor(app.permissions, grants);
+  }, [app, grants]);
 
   // The URL moved (back or forward, a tab's link): a page it names goes to the app, which moves as for its own back
   // (appos:navigate); the file's URL alone shows where the app is.
@@ -380,17 +402,7 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
           onRetry={() => void loadAccount(true).then(() => setGeneration((g) => g + 1))}
         />
       )}
-      {app && (
-        <iframe
-          key={generation}
-          ref={frame}
-          // The app's page never learns this page's address from its referrer (AUI-856).
-          referrerPolicy="no-referrer"
-          className={`app-frame${loaded && !error ? " loaded" : ""}`}
-          title={app.name}
-          allow={frameAllowFor(app.permissions, grants ?? {})}
-        />
-      )}
+      <div ref={slot} style={{ display: "contents" }} />
     </div>
   );
 }

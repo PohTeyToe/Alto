@@ -5,6 +5,7 @@ import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { loadCatalog, storeApp, type CatalogApp } from "../lib/catalog";
 import { openApp } from "../lib/files";
 import { markOpenStart } from "../lib/sandbox";
+import { startStoreBoot } from "../lib/store-boot";
 import { setTabInfo } from "../lib/tabs";
 import { drawNextWindow } from "../canvas/Launcher";
 import "./store.css";
@@ -63,17 +64,20 @@ export function StorePane({ id, active, windowed, side }: { id: string; active: 
   }, []);
 
   async function open(c: CatalogApp, here: AppSummary | undefined) {
+    const cancelBoot = !here ? startStoreBoot(c.id) : undefined;
     setBusy((b) => ({ ...b, [c.id]: true }));
     setFailed((f) => omit(f, c.id));
     try {
       const app = here ?? (await storeApp(c));
       const id = await openApp(app.id);
+      if (!id || app.bundleId !== c.id) cancelBoot?.();
       markOpenStart();
       // On the canvas, the window opens where it is drawn.
       drawNextWindow();
       // Several files: Home lists them.
       navigate(id ? `/apps/${id}` : "/");
     } catch (e) {
+      cancelBoot?.();
       setFailed((f) => ({ ...f, [c.id]: e instanceof Error ? e.message : String(e) }));
     } finally {
       setBusy((b) => omit(b, c.id));

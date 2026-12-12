@@ -214,7 +214,7 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
       if (disposed || next === origin) return;
       origin = next;
       offPinch();
-      offPinch = origin ? forwardFramePinch(iframe, origin, options.pinchBlocked) : () => {};
+      offPinch = origin ? forwardFramePinch(iframe, origin, () => options.pinchBlocked?.() ?? false) : () => {};
     },
     setColorScheme(next) {
       if (disposed || next === preference) return;
