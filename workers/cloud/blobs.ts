@@ -70,20 +70,18 @@ export class Blobs {
   readonly #exec: BlobExec;
   readonly #objects: BlobObjects;
   readonly #now: () => number;
-  readonly #base: number;
   readonly #most: number;
 
   /**
    * `most`: the most room, in bytes, this host gives one LiveWorker when its owner allows it (the cloud: 20 GB; a host
    * that keeps files on its own disk: what its disk allows). Absent, the host gives none past the 1 GB every
-   * LiveWorker has. `base` is that 1 GB (tests make it smaller).
+   * LiveWorker has.
    */
-  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number; base?: number }) {
+  constructor(runtime: { exec: BlobExec; objects: BlobObjects; now?: () => number; most?: number }) {
     this.#exec = runtime.exec;
     this.#objects = runtime.objects;
     this.#now = runtime.now ?? Date.now;
-    this.#base = runtime.base ?? BLOB_LIMITS.totalBytes;
-    this.#most = Math.max(this.#base, runtime.most ?? 0);
+    this.#most = Math.max(BLOB_LIMITS.totalBytes, runtime.most ?? 0);
     runtime.exec(`CREATE TABLE IF NOT EXISTS blobs (key TEXT PRIMARY KEY, size INTEGER NOT NULL, type TEXT NOT NULL, parts INTEGER NOT NULL, at INTEGER NOT NULL)`);
     runtime.exec(`CREATE TABLE IF NOT EXISTS blob_room (id INTEGER PRIMARY KEY CHECK (id = 1), bytes INTEGER NOT NULL)`);
     // list() pages in this order.
@@ -109,8 +107,8 @@ export class Blobs {
   /** The room this LiveWorker has now: its owner's grant, within what the host gives today, or the base. */
   room(): BlobRoom {
     const granted = this.#exec(`SELECT bytes FROM blob_room WHERE id = 1`)[0]?.bytes as number | undefined;
-    const bytes = Math.max(this.#base, Math.min(granted ?? 0, this.#most));
-    return { bytes, blobs: Math.floor((BLOB_LIMITS.count * bytes) / this.#base), most: this.#most };
+    const bytes = Math.max(BLOB_LIMITS.totalBytes, Math.min(granted ?? 0, this.#most));
+    return { bytes, blobs: Math.floor((BLOB_LIMITS.count * bytes) / BLOB_LIMITS.totalBytes), most: this.#most };
   }
 
   /**
@@ -120,7 +118,7 @@ export class Blobs {
    */
   setRoom(bytes: number): BlobRoom {
     if (bytes > this.#most) throw new BlobError("host-limit", `This host gives a file at most ${gb(this.#most)} for its files.`);
-    if (bytes <= this.#base) this.#exec(`DELETE FROM blob_room`);
+    if (bytes <= BLOB_LIMITS.totalBytes) this.#exec(`DELETE FROM blob_room`);
     else this.#exec(`INSERT INTO blob_room (id, bytes) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET bytes = excluded.bytes`, bytes);
     return this.room();
   }

@@ -1786,18 +1786,20 @@ export class InstanceApi extends WorkerEntrypoint<Env> {
 
 // --- AppRunner: the supervisor of one instance
 
+/** What a file's grant store answers an agent's token request (AppRunner platformAgentRedeem, platformAgentRefresh). */
+type AgentTokens = { user: string; role: Role; via: OAuthVia; resource: string; refresh: string };
+
 /** What AppEntry tells the supervisor about a request it verified. */
-export interface Call {
+interface Call {
   app: string;
-  label: string;
   user: string;
   /** Its call may also be "_create": AppEntry's, never a client path. */
   target: InstanceTarget;
   client: { version?: string; build?: number; hash?: string };
   /** The caller's name and avatar, from their app token. */
   profile?: Profile;
-  /** "cli": the token was minted for a CLI (no bundle of its own; the running build serves it). An agent's file token says how it came. */
-  via?: OAuthVia;
+  /** "cli": the token was minted for a CLI (no bundle of its own; the running build serves it). */
+  via?: "cli";
   /** A request from the open web: no user, no token (AppEntry #atAddress). */
   open?: true;
   /**
@@ -1821,7 +1823,6 @@ interface Meta {
   /** The LiveWorker's key. */
   name: string;
   owner: string;
-  created: number;
   /** In Trash since then (the owner deleted it). */
   deleted?: number;
 }
@@ -1831,7 +1832,6 @@ interface Pending {
   version: string;
   build?: number;
   by: string;
-  at: number;
   denied?: boolean;
 }
 
@@ -1891,9 +1891,6 @@ export class AppRunner extends DurableObject<Env> {
   }
   #setGrants(g: Grants) {
     this.#kv.put("grants", g.grants);
-  }
-  #members() {
-    return Object.keys(this.#grants().grants);
   }
   #store(app: string) {
     return this.ctx.exports.AppStore.getByName(app);
@@ -1955,7 +1952,7 @@ export class AppRunner extends DurableObject<Env> {
       if (!record) return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash: call.client.hash ?? "" });
       const ok = await store.claimLiveWorker(target.className, target.name, user);
       if (!ok) return fail("quota", `You can own at most ${LIMITS.liveWorkersPerUser} live files in this app.`, 429);
-      meta = { app: call.app, className: target.className, name: target.name, owner: user, created: Date.now() };
+      meta = { app: call.app, className: target.className, name: target.name, owner: user };
       this.#kv.put("meta", meta);
       this.#kv.put("running", record);
       log("instance-started", { app: call.app, version: record.version });
@@ -1987,7 +1984,7 @@ export class AppRunner extends DurableObject<Env> {
     }
 
     if (target.call === "_create") {
-      return json({ id: liveWorkerId({ host: "cloud", name: meta.className, key: meta.name }), name: meta.className, role: "owner" }, 201);
+      return json({ id: this.#id(meta), name: meta.className, role: "owner" }, 201);
     }
     // In Trash: only its owner reaches it, to restore it or delete it now, or to delete it again when the first
     // _delete failed at AppStore or the Drive (#trashCall).
@@ -2191,6 +2188,14 @@ export class AppRunner extends DurableObject<Env> {
     return this.ctx.exports.Drive.getByName(meta.owner);
   }
 
+  /** The file's entry in its owner's Drive (its name and path); null when it has none or the Drive doesn't answer. */
+  async #named(meta: Meta): Promise<(DriveFile & { path?: string[] }) | null> {
+    const [named]: ((DriveFile & { path?: string[] }) | null)[] = await this.#drive(meta)
+      .names([{ app: meta.app, id: this.#id(meta) }])
+      .catch(() => [null]);
+    return named ?? null;
+  }
+
   #id(meta: Meta) {
     return liveWorkerId({ host: "cloud", name: meta.className, key: meta.name });
   }
@@ -2243,8 +2248,9 @@ export class AppRunner extends DurableObject<Env> {
     const pending = this.#pending();
     const isOwner = meta.owner === user;
     const g = this.#grants();
+    const address = await this.#addressOf(meta);
     return {
-      id: liveWorkerId({ host: "cloud", name: meta.className, key: meta.name }),
+      id: this.#id(meta),
       className: meta.className,
       owner: meta.owner,
       isOwner,
@@ -2253,9 +2259,9 @@ export class AppRunner extends DurableObject<Env> {
       roles: rolesOf(g, user),
       grants: isOwner ? g.grants : undefined,
       // Open to the web: its address, for the app to show its members.
-      openWeb: await this.#openWebState(meta),
+      openWeb: await this.#openWebState(meta, { address }),
       // Its address, for whoever may open it: what an agent or a CLI names it by. None while it has none.
-      ...(await this.#addressOf(meta).then((address) => (address ? { address } : {}))),
+      ...(address ? { address } : {}),
       // Room for its blobs, and the most this host gives (appOS's prompt asks for more within it).
       storage: await this.#storageState(),
       running: running && { version: running.version, build: running.build, hash: running.bundleHash },
@@ -2317,7 +2323,7 @@ export class AppRunner extends DurableObject<Env> {
           if (!(await store.get(hash))) {
             return fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash });
           }
-          this.#kv.put("pending", { hash, version, build, by: call.user, at: Date.now() } satisfies Pending);
+          this.#kv.put("pending", { hash, version, build, by: call.user } satisfies Pending);
         }
         const now = this.#kv.get<Pending>("pending")!;
         const runs = releaseLabel(releaseOf(running));
@@ -2435,16 +2441,16 @@ export class AppRunner extends DurableObject<Env> {
     }
   }
 
-  /**
-   * The app's store saw a new build in a feed (AppStore.#pollFeeds): moves
-   * to the newest one this LiveWorker's own trusted feeds list, if any. Throws
-   * when a feed can't be read (the store asks again).
-   */
   /** The bundles this LiveWorker runs or waits on its owner to approve: the app's store never prunes them (AppStore.#makeRoom). */
   platformBundlesInUse(): string[] {
     return [this.#running()?.bundleHash, this.#kv.get<Pending>("pending")?.hash].filter((h): h is string => !!h);
   }
 
+  /**
+   * The app's store saw a new build in a feed (AppStore.#pollFeeds): moves
+   * to the newest one this LiveWorker's own trusted feeds list, if any. Throws
+   * when a feed can't be read (the store asks again).
+   */
   async platformFeedCheck(): Promise<"upgraded" | "current" | "idle"> {
     const meta = this.#meta();
     const running = this.#running();
@@ -2719,7 +2725,7 @@ export class AppRunner extends DurableObject<Env> {
     log("storage-warning", { app: meta.app, className: meta.className, name: meta.name, size, limit: LIMITS.storageBytes });
     await this.ctx.exports.Inbox.getByName(meta.owner).add({
       app: meta.app,
-      instance: liveWorkerId({ host: "cloud", name: meta.className, key: meta.name }),
+      instance: this.#id(meta),
       title: `A live file is ${Math.round(share * 100)}% full`,
       body: `It holds ${mb(size)} MB of its ${mb(LIMITS.storageBytes)} MB. When it's full, it refuses whatever would add to it until something in it is removed.`,
       at: Date.now(),
@@ -2802,7 +2808,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** Writes one person's role (null: none), the index for "my files", and what the app is told. */
-  async #setRole(meta: Meta, user: string, role: GrantRole | null, how: { type?: AccessType; via?: string; by: string }) {
+  async #setRole(meta: Meta, user: string, role: GrantRole | null, how: { type?: AccessType; via?: string } = {}) {
     const g = this.#grants();
     const was = g.grants[user];
     const grants = { ...g.grants };
@@ -2811,7 +2817,7 @@ export class AppRunner extends DurableObject<Env> {
     this.#setGrants({ owner: g.owner, grants });
     const vias = this.#vias();
     if (role === null) delete vias[user];
-    else if (!was || how.via) vias[user] = { via: how.via ?? "direct", by: how.by, at: Date.now() };
+    else if (!was || how.via) vias[user] = { via: how.via ?? "direct" };
     this.#kv.put("grant-via", vias);
     if ((role !== null || was) && !this.#ever()[user]) this.#kv.put("ever", { ...this.#ever(), [user]: Date.now() });
     const rev = this.#bump();
@@ -2853,7 +2859,7 @@ export class AppRunner extends DurableObject<Env> {
     const body = (await jsonBody(request)) as { user?: unknown; role?: unknown } | null;
     // DELETE { user: <self> }: anyone but the owner leaves.
     if (request.method === "DELETE" && !isOwner && body?.user === user) {
-      await this.#setRole(meta, user, null, { type: "left", by: user });
+      await this.#setRole(meta, user, null, { type: "left" });
       return json({ left: true });
     }
     if (!isOwner) return fail("forbidden", "Only the live file's owner can change members.", 403);
@@ -2876,7 +2882,8 @@ export class AppRunner extends DurableObject<Env> {
     let rotated: { id: string; key: string; role: GrantRole } | undefined;
     if (role === null) {
       // The links they could rejoin by go with them: the one they came by, and the standing ones every member of their
-      // role reads (#invite). A live one is replaced, so the others it was sent to can still join.
+      // role reads (#invite). A live one is replaced, so there is still a link of that role to hand out (the old URL stops
+      // working for everyone).
       const links = await this.#links();
       const via = this.#vias()[who]?.via;
       const known = new Set<string>();
@@ -2893,7 +2900,7 @@ export class AppRunner extends DurableObject<Env> {
     if (role === "editor") delete caps[who];
     else if (role === null || g.grants[who] === "editor" || who in caps) caps[who] = role;
     this.#kv.put("join-cap", caps);
-    await this.#setRole(meta, who, role, { by: user, via: role !== null && !(who in g.grants) ? "direct" : undefined });
+    await this.#setRole(meta, who, role);
     return json({ ...view(), ...(rotated ? { rotated } : {}) });
   }
 
@@ -3003,7 +3010,7 @@ export class AppRunner extends DurableObject<Env> {
     const meta = this.#meta()!;
     const g = this.#grants();
     if (Object.keys(g.grants).length >= LIMITS.membersPerLiveWorker) return fail("quota", "This live file is full.", 429);
-    await this.#setRole(meta, user, role, { by: user, via: link.id });
+    await this.#setRole(meta, user, role, { via: link.id });
     log("joined", { app: meta.app, role });
     return json({ joined: true, role });
   }
@@ -3125,14 +3132,8 @@ export class AppRunner extends DurableObject<Env> {
       exec: (query, ...params) => this.ctx.storage.sql.exec(query, ...params).toArray() as Record<string, unknown>[],
       objects: r2Objects(bucket, prefix),
       most: LIMITS.blobRoomBytes,
-      base: this.#blobBase(),
     });
     return this.#blobStore;
-  }
-
-  /** The room every LiveWorker's blobs have before its owner gives more: 1 GB. */
-  #blobBase(): number {
-    return BLOB_LIMITS.totalBytes;
   }
 
   // --- More room for files
@@ -3165,7 +3166,7 @@ export class AppRunner extends DurableObject<Env> {
       if (e instanceof BlobError) return json({ error: e.code, message: e.message, most: blobs.room().most }, 409);
       throw e;
     }
-    await this.#store(meta.app).setStorage(meta.className, meta.name, room.bytes > this.#blobBase() ? room.bytes : null).catch(() => {});
+    await this.#store(meta.app).setStorage(meta.className, meta.name, room.bytes > BLOB_LIMITS.totalBytes ? room.bytes : null).catch(() => {});
     log("storage", { app: meta.app, class: meta.className, bytes: room.bytes });
     return json({ storage: room });
   }
@@ -3212,11 +3213,11 @@ export class AppRunner extends DurableObject<Env> {
     const m = (typeof message === "string" ? { title: message } : message) as { title?: unknown; body?: unknown; user?: unknown } | null;
     if (!m || typeof m.title !== "string" || !m.title.trim()) throw new Error("notify({ title, body?, user? })");
     const user = typeof m.user === "string" ? m.user : meta.owner;
-    if (user !== meta.owner && !this.#members().includes(user)) throw new Error("notify(): that user is not in this live file.");
+    if (user !== meta.owner && !Object.hasOwn(this.#grants().grants, user)) throw new Error("notify(): that user is not in this live file.");
     if (this.#over("notify-rate", 3600_000, LIMITS.notifyPerHour)) throw new Error(`notify(): at most ${LIMITS.notifyPerHour} an hour.`);
     await this.ctx.exports.Inbox.getByName(user).add({
       app: meta.app,
-      instance: liveWorkerId({ host: "cloud", name: meta.className, key: meta.name }),
+      instance: this.#id(meta),
       title: m.title.slice(0, 200),
       ...(typeof m.body === "string" ? { body: m.body.slice(0, 1000) } : {}),
       at: Date.now(),
@@ -3232,12 +3233,6 @@ export class AppRunner extends DurableObject<Env> {
     return { owner: meta.owner, members: Object.keys(g.grants), roles: g.grants };
   }
 
-  /**
-   * env.appos.webhookUrl(): <shell origin>/api/cloud/hook/<app DID>/<LiveWorker id>/<key>, only while the file's owner
-   * has it open to the web (#openWebGrant); otherwise it throws NOT_OPEN. The key is made on first use and lasts until
-   * the owner closes the file; it is in the path because a webhook sender can't carry a fragment or a header of ours,
-   * so it reaches request logs. It only says "deliver to this LiveWorker": onWebhook checks who sent it.
-   */
   /** A ticket for env.appos.connections in a request `user` makes as `role`, when the running build declares appos.connections. */
   #callerTicket(user: string, role: Role): string | undefined {
     const running = this.#running();
@@ -3415,6 +3410,12 @@ export class AppRunner extends DurableObject<Env> {
     }
   }
 
+  /**
+   * env.appos.webhookUrl(): <shell origin>/api/cloud/hook/<app DID>/<LiveWorker id>/<key>, only while the file's owner
+   * has it open to the web (#openWebGrant); otherwise it throws NOT_OPEN. The key is made on first use and lasts until
+   * the owner closes the file; it is in the path because a webhook sender can't carry a fragment or a header of ours,
+   * so it reaches request logs. It only says "deliver to this LiveWorker": onWebhook checks who sent it.
+   */
   async platformWebhookUrl(): Promise<string> {
     this.#budget.charge();
     const meta = this.#meta()!;
@@ -3426,7 +3427,7 @@ export class AppRunner extends DurableObject<Env> {
       log("webhook-url", { app: meta.app, class: meta.className });
     }
     const origin = shellOrigins(this.env)[0] ?? "";
-    return `${origin}/api/cloud/hook/${encodeURIComponent(meta.app)}/${liveWorkerId({ host: "cloud", name: meta.className, key: meta.name })}/${key}`;
+    return `${origin}/api/cloud/hook/${encodeURIComponent(meta.app)}/${this.#id(meta)}/${key}`;
   }
 
   /**
@@ -3434,13 +3435,11 @@ export class AppRunner extends DurableObject<Env> {
    * moves and the owner's handle). Undefined while it has none: its owner has no handle yet, or it isn't in their files.
    */
   async #addressOf(meta: Meta): Promise<string | undefined> {
-    const [handle, named]: [string | null, ({ path?: string[] } | null)[]] = await Promise.all([
+    const [handle, named]: [string | null, (DriveFile & { path?: string[] }) | null] = await Promise.all([
       this.ctx.exports.Directory.getByName("all").handleOf(meta.owner),
-      this.#drive(meta)
-        .names([{ app: meta.app, id: this.#id(meta) }])
-        .catch(() => [null]),
+      this.#named(meta),
     ]);
-    const path = named[0]?.path;
+    const path = named?.path;
     return handle && path ? `${shellOrigins(this.env)[0] ?? ""}${addressPath(handle, path)}` : undefined;
   }
 
@@ -3555,11 +3554,11 @@ export class AppRunner extends DurableObject<Env> {
    * (and Trash) deletes the URL's key, so a key with no grant is only ever one of those. A URL it signed names the
    * grant's `at`, so it is good under that grant alone.
    */
-  async #openWebGrant(): Promise<{ at: number; by: string } | undefined> {
-    const grant = this.#kv.get<{ at: number; by: string }>("open-web");
+  async #openWebGrant(): Promise<{ at: number } | undefined> {
+    const grant = this.#kv.get<{ at: number }>("open-web");
     const meta = this.#meta();
     if (grant || !meta || this.#kv.get<string>("hook") === undefined) return grant;
-    const made = { at: Date.now(), by: meta.owner };
+    const made = { at: Date.now() };
     this.#kv.put("open-web", made);
     await this.#store(meta.app).setOpenWeb(meta.className, meta.name, true).catch(() => {});
     log("open-web", { app: meta.app, class: meta.className, open: true, from: "webhook" });
@@ -3571,10 +3570,10 @@ export class AppRunner extends DurableObject<Env> {
    * url while the file has no address: its owner has no handle yet (claimed on their next Home visit) or it isn't
    * in their files. The address changes when the file is renamed or moved, or its owner's handle changes.
    */
-  async #openWebState(meta: Meta): Promise<{ url?: string; since: number } | null> {
+  async #openWebState(meta: Meta, known?: { address: string | undefined }): Promise<{ url?: string; since: number } | null> {
     const grant = await this.#openWebGrant();
     if (!grant) return null;
-    const address = await this.#addressOf(meta);
+    const address = known ? known.address : await this.#addressOf(meta);
     return { ...(address ? { url: `${address}.git` } : {}), since: grant.at };
   }
 
@@ -3593,7 +3592,7 @@ export class AppRunner extends DurableObject<Env> {
     if (typeof body?.open !== "boolean") return fail("bad-request", "Send { open: true } or { open: false }.", 400);
     if (body.open) {
       if (!this.#running()?.openWeb) return fail("not-declared", "This app's build doesn't declare appos.openWeb.", 409);
-      if (!(await this.#openWebGrant())) this.#kv.put("open-web", { at: Date.now(), by: call.user });
+      if (!(await this.#openWebGrant())) this.#kv.put("open-web", { at: Date.now() });
     } else {
       this.#kv.delete("open-web");
       this.#kv.delete("hook");
@@ -3703,20 +3702,21 @@ export class AppRunner extends DurableObject<Env> {
    * The token endpoint's authorization_code grant, against this file's grant. A file that is gone answers as a code
    * that isn't valid: nobody learns from it whether a file is there.
    */
-  async platformAgentRedeem(input: { app: string; className: string; grant: string; secret: string; client: string; redirect?: unknown; verifier?: unknown; device?: true; resource?: string }): Promise<{ user: string; role: Role; via: OAuthVia; resource: string; refresh: string } | AgentRefusal> {
-    if (!this.#agentFile(input.app, input.className)) return { error: "invalid_grant", description: "This authorization code is not valid." };
-    const r = await this.#agents().redeem({ ...input, roleOf: (u) => this.#roleNow(u) });
-    if (isRefusal(r)) {
-      if (r.revoked) await this.#agentGone(r.revoked);
-      return { error: r.error, description: r.description };
-    }
-    return { user: r.grant.user, role: r.role, via: r.grant.via, resource: r.grant.resource, refresh: r.refresh };
+  async platformAgentRedeem(input: { app: string; className: string; grant: string; secret: string; client: string; redirect?: unknown; verifier?: unknown; device?: true; resource?: string }): Promise<AgentTokens | AgentRefusal> {
+    return this.#agentTokens(input, "redeem", "This authorization code is not valid.");
   }
 
   /** The token endpoint's refresh_token grant, against this file's grant; a file that is gone as a token that isn't valid. */
-  async platformAgentRefresh(input: { app: string; className: string; grant: string; secret: string; client: string; resource?: string }): Promise<{ user: string; role: Role; via: OAuthVia; resource: string; refresh: string } | AgentRefusal> {
-    if (!this.#agentFile(input.app, input.className)) return { error: "invalid_grant", description: "This refresh token is not valid." };
-    const r = await this.#agents().refresh({ ...input, roleOf: (u) => this.#roleNow(u) });
+  async platformAgentRefresh(input: { app: string; className: string; grant: string; secret: string; client: string; resource?: string }): Promise<AgentTokens | AgentRefusal> {
+    return this.#agentTokens(input, "refresh", "This refresh token is not valid.");
+  }
+
+  /** Redeem or refresh at the grant store, with the person's role now; a grant it revoked on the way ends here. */
+  async #agentTokens(input: { app: string; className: string; grant: string; secret: string; client: string; redirect?: unknown; verifier?: unknown; device?: true; resource?: string }, op: "redeem" | "refresh", invalid: string): Promise<AgentTokens | AgentRefusal> {
+    if (!this.#agentFile(input.app, input.className)) return { error: "invalid_grant", description: invalid };
+    const agents = this.#agents();
+    const args = { ...input, roleOf: (u: string) => this.#roleNow(u) };
+    const r = op === "redeem" ? await agents.redeem(args) : await agents.refresh(args);
     if (isRefusal(r)) {
       if (r.revoked) await this.#agentGone(r.revoked);
       return { error: r.error, description: r.description };
@@ -3789,11 +3789,9 @@ export class AppRunner extends DurableObject<Env> {
     const { app: _a, className: _c, ...rest } = input;
     const { grant, evicted } = this.#agents().link({ ...rest, role });
     for (const g of evicted) await this.#agentGone(g);
-    const [named] = await this.#drive(meta)
-      .names([{ app: meta.app, id: this.#id(meta) }])
-      .catch(() => [null]);
+    const named = await this.#named(meta);
     log("agent-link", { app: input.app });
-    return { grant: grant.id, role, name: (named as DriveFile | null)?.name ?? meta.className };
+    return { grant: grant.id, role, name: named?.name ?? meta.className };
   }
 
   /**
@@ -3828,10 +3826,7 @@ export class AppRunner extends DurableObject<Env> {
     const meta = this.#agentFile(input.app, input.className);
     const g = meta && this.#agents().list().find((v) => v.id === input.grant && v.user === input.user);
     if (!meta || !g) return null;
-    const [named] = await this.#drive(meta)
-      .names([{ app: meta.app, id: this.#id(meta) }])
-      .catch(() => [null]);
-    return { ...g, file: (named as DriveFile | null)?.name ?? meta.className };
+    return { ...g, file: (await this.#named(meta))?.name ?? meta.className };
   }
 
   /** The person ends one of their own agents here from Settings, Accounts: as the Share sheet's Revoke. True when one went. */
@@ -3898,7 +3893,7 @@ export class AppRunner extends DurableObject<Env> {
   async #profiles(): Promise<{ id: string; role: Role; name?: string; image?: string }[]> {
     const meta = this.#meta()!;
     const g = this.#grants();
-    const ids = [meta.owner, ...Object.keys(g.grants).filter((u) => u !== meta.owner)];
+    const ids = [meta.owner, ...Object.keys(g.grants)];
     let known = this.#kv.get<Record<string, Profile>>("profiles") ?? {};
     const looked = this.#kv.get<Record<string, number>>("profile-lookups") ?? {};
     const now = Date.now();
@@ -4110,7 +4105,6 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     } else instance = target;
     const call: Call = {
       app: claims.aud,
-      label: claims.lbl,
       user: claims.sub,
       target: instance,
       client: {
@@ -4190,7 +4184,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const ref = hit ? parseLiveWorkerId(hit.id) : undefined;
     if (!hit || !ref || ref.host !== "cloud" || !parseDid(hit.app)) return nothing();
     const target: InstanceTarget = { kind: "actor", className: ref.name, name: ref.key, path: address.route };
-    const call: Call = { app: hit.app, label: "", user: "", target, client: {}, open: true };
+    const call: Call = { app: hit.app, user: "", target, client: {}, open: true };
     const headers = new Headers();
     for (const [k, v] of h) {
       const name = k.toLowerCase();
@@ -4244,7 +4238,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (!origin || !path || !(await checkSig(await urlKey(this.ctx.exports), sig, { origin, app: hit.app, liveWorker: hit.id, path }))) return nothing();
     const target: InstanceTarget = { kind: "actor", className: ref.name, name: ref.key, path };
     const { exp, grant } = parseSig(sig)!;
-    const call: Call = { app: hit.app, label: "", user: "", target, client: {}, signed: { exp, grant } };
+    const call: Call = { app: hit.app, user: "", target, client: {}, signed: { exp, grant } };
     const headers = forwardedHeaders(request);
     headers.set("x-appos-call", JSON.stringify(call));
     const res: Response = await toRunner(
@@ -4312,7 +4306,6 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     // How it came (via) is the grant's to say (AppRunner #handle), not the token's.
     const call: Call = {
       app: hit.app,
-      label: "",
       user: claims.sub,
       target,
       client: {},
@@ -4438,7 +4431,6 @@ export class AppEntry extends WorkerEntrypoint<Env> {
         const target: InstanceTarget = { kind: "actor", className: r.ref.name, name: r.ref.key, path: "/mcp" };
         const call: Call = {
           app: a.app,
-          label: "",
           user: claims.sub,
           target,
           client: {},
