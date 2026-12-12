@@ -1,4 +1,5 @@
-import { getApp, listApps, onAppsChanged, sha256Hex, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
+import { getApp, listApps, onAppsChanged, sandboxTrust, sha256Hex, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
+import { asTrust, checkIdentity, IdentityError, labelForId } from "./swbn/identity";
 import { backendApp, serveBackend } from "./backend";
 import { appHash, isHosted, moveToCloudBuild, takeSeed } from "./hosted";
 import {
@@ -353,7 +354,8 @@ export async function eraseOrigin(app: Pick<InstalledApp, "id" | "key" | "runsOn
       if (error) reject(error);
       else resolve();
     };
-    const timer = setTimeout(() => finish(new Error("The app's sandbox did not answer.")), 15_000);
+    // Its companion origin may take 10 s (workers/sandbox/src/companion.ts), a database held open 5 s more.
+    const timer = setTimeout(() => finish(new Error("The app's sandbox did not answer.")), 30_000);
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== origin || event.source !== iframe.contentWindow) return;
       const type = (event.data as { type?: string } | null)?.type;
@@ -372,6 +374,28 @@ export async function eraseAppData(app: Pick<InstalledApp, "id" | "key" | "runsO
   await eraseOrigin(app);
   await forgetKept(app.id);
   await updateApp(app.id, { sandbox: undefined });
+}
+
+/** How often the shell reads an app's DID again before a quick open, as the boot page does (workers/sandbox/src/boot.ts). */
+const KEYS_RECHECK_MS = 10 * 60 * 1000;
+
+/**
+ * Whether the keys the shell keeps for the app (InstalledApp.trust) still sign for it: its DID read again when the
+ * last read is older than KEYS_RECHECK_MS, and the record moved on. Offline, unreachable or never read: yes, as the
+ * boot page decides. No only when the DID no longer lists them.
+ */
+async function keysHold(app: InstalledApp): Promise<boolean> {
+  const trust = app.trust;
+  const identity = trust?.identity;
+  const age = identity ? Date.now() - identity.verifiedAt : 0;
+  if (!identity || identity.method === "key" || !navigator.onLine || (age >= 0 && age < KEYS_RECHECK_MS)) return true;
+  try {
+    const next = await checkIdentity(identity.id, identity.signers, await labelForId(identity.id), { previous: identity });
+    if (!next.offline) await updateApp(app.id, { trust: { ...trust, identity: next } });
+    return true;
+  } catch (error) {
+    return !(error instanceof IdentityError);
+  }
 }
 
 /** True when the origin belongs to this app alone, so what it holds is ours. */
@@ -607,15 +631,15 @@ export function launch(
       // What the shell read as it added the app: the sandbox starts from it rather than reading it again.
       const seed = takeSeed(app.bundleHash);
       post(
-        { type: "appos:load-range", url: app.bundleUrl, did: app.bundleId, ...pin, ...(seed && { seed }), path: startPath, ...(takeover ? { takeover: true } : {}), ack: true },
+        { type: "appos:load-range", url: app.bundleUrl, did: app.bundleId, ...pin, ...(seed && { seed }), path: startPath, ...(takeover ? { takeover: true } : {}), ack: true, trust: sandboxTrust(app) },
         seed?.map((p) => p.bytes) ?? [],
       );
     } else if (takeover) {
       path = "boot-transfer";
       const bundle = app.bundle.slice(0);
-      post({ type: "appos:load", bundle, hash, path: startPath, takeover: true, ack: true }, [bundle]);
+      post({ type: "appos:load", bundle, hash, path: startPath, takeover: true, ack: true, trust: sandboxTrust(app) }, [bundle]);
     } else {
-      post({ type: "appos:open", hash, path: startPath, ack: true });
+      post({ type: "appos:open", hash, path: startPath, ack: true, trust: sandboxTrust(app) });
     }
   };
   const onMessage = async (event: MessageEvent) => {
@@ -632,6 +656,8 @@ export function launch(
       identity?: VerifiedSummary;
       version?: unknown;
       build?: unknown;
+      bundleHash?: unknown;
+      trust?: unknown;
     };
     // The boot page's messages, from any other document (the app's own page, on the same origin and window): ignored.
     // Its appos:ready may come before its load (it waits for it), and so may an error (an origin that can't run apps).
@@ -652,7 +678,7 @@ export function launch(
         path = "boot-transfer";
         // Copy, so the stored bundle is not detached by the transfer.
         const bundle = app.bundle.slice(0);
-        post({ type: "appos:load", bundle, hash, path: startPath, ack: true }, [bundle]);
+        post({ type: "appos:load", bundle, hash, path: startPath, ack: true, trust: sandboxTrust(app) }, [bundle]);
         break;
       }
       case "appos:loaded":
@@ -662,9 +688,11 @@ export function launch(
         post({ type: "appos:loaded:reply" });
         if (data.identity) onIdentity?.(data.identity);
         if (persist && data.hash && data.primaryPath) {
+          const trust = asTrust(data.trust);
           void updateApp(app.id, {
             hash: data.hash,
             problem: undefined,
+            ...(trust ? { trust } : {}),
             // A bundle that follows its URL may have moved to a newer version there.
             ...(app.followsUrl && typeof data.version === "string"
               ? { version: data.version, build: typeof data.build === "number" ? data.build : undefined }
@@ -674,6 +702,7 @@ export function launch(
               hash: data.hash,
               primaryPath: data.primaryPath,
               identity: data.identity,
+              ...(typeof data.bundleHash === "string" ? { bundleHash: data.bundleHash } : {}),
             },
           });
         }
@@ -1054,16 +1083,29 @@ export function launch(
       !takeover &&
       // A bundle that follows its URL boots every time: its head is read fresh, so a newer version at the URL is picked up.
       !app.followsUrl &&
-      known &&
+      known?.bundleHash &&
       known.origin === origin &&
       known.hash === app.hash &&
       isPrivateOrigin(origin, runsOn(app))
     ) {
       path = "direct";
       expectAppLoad = true;
-      // The service worker answers a page the bundle doesn't hold with its primary document, as the boot page's landing.
-      // No salt here: the service worker serves the app the boot page bound this origin to, and the app never sees it.
-      iframe.src = `${origin}${startPath ?? known.primaryPath}`;
+      // The service worker opens the page only if it serves the build the boot page last checked (sw.ts quickOpen), and
+      // answers a page the bundle doesn't hold with its primary document, as the boot page's landing. No salt here: the
+      // service worker serves the app the boot page bound this origin to, and the app never sees it.
+      const page = startPath ?? known.primaryPath;
+      iframe.src = `${origin}/__appos/open?bundle=${encodeURIComponent(known.bundleHash)}&path=${encodeURIComponent(page)}`;
+      // No boot page here to read the app's DID again: the shell does, from its own record, and a DID that no longer
+      // lists the app's keys sends it the long way, where the sandbox refuses it and drops its copy.
+      void keysHold(app).then((hold) => {
+        if (hold || disposed) return;
+        if (revealed) {
+          revealed = false;
+          onHide();
+          timer = setTimeout(reveal, REVEAL_TIMEOUT_MS);
+        }
+        boot();
+      });
     } else {
       boot();
     }
