@@ -6,10 +6,8 @@
 export function tabMemo<T>(name: string, read: () => Promise<T[]>) {
   const event = `appos:${name}-changed`;
   let cached: Promise<T[]> | undefined;
-  // A read that started before a write may hold old records: it answers its callers but isn't kept.
-  let generation = 0;
+  // A read still running when a write lands may hold old records: it answers its callers but is no longer kept.
   const drop = () => {
-    generation++;
     cached = undefined;
   };
   const fire = () => {
@@ -23,17 +21,10 @@ export function tabMemo<T>(name: string, read: () => Promise<T[]>) {
   return {
     async get(): Promise<T[]> {
       if (!cached) {
-        const gen = generation;
-        const promise: Promise<T[]> = read().then(
-          (res) => {
-            if (generation !== gen && cached === promise) cached = undefined;
-            return res;
-          },
-          (error) => {
-            if (cached === promise) cached = undefined;
-            throw error;
-          },
-        );
+        const promise: Promise<T[]> = read().catch((error) => {
+          if (cached === promise) cached = undefined;
+          throw error;
+        });
         cached = promise;
       }
       return (await cached).slice();
