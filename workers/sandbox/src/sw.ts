@@ -20,13 +20,14 @@ import {
   toResponse,
   writeIdentity,
   type CompanionBundle,
+  type RangeMeta,
   type RemoteMeta,
   type StoredResponse,
 } from "./store";
 import { verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
 import { BundleRangeError, bundleKey, CHUNK_SIZE, hex, HttpRangeSource, KeptSource, parseHead, parseRangeHeader, RangeBundle, rangeManifest, sha256, type FileEntry, type RangeSource } from "../../dashboard/src/lib/swbn/range";
 import { bundleUrl, cacheStorageBytes, pruneRangeCaches } from "./range";
-import { checkIdentity, IdentityError, labelIn, type VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
+import { canOpenCached, checkIdentity, IdentityError, labelIn } from "../../dashboard/src/lib/swbn/identity";
 import { findManifestAsync, findWbnManifest, type ManifestJson } from "../../dashboard/src/lib/swbn/boot-manifest";
 import { parseCompanion, parseServer } from "../../dashboard/src/lib/swbn/manifest";
 import { compile } from "../../../packages/appos-client/src/next/routes";
@@ -322,7 +323,8 @@ let rechecking: Promise<void> | undefined;
  * did.json (both direct opens and boot.html opens). Offline or slow answers keep the cached copy; a DID document that
  * no longer lists the signing key drops the stored bundle for the next open.
  */
-function maybeRecheck(identity: VerifiedIdentity, waitUntil: (p: Promise<unknown>) => void) {
+function maybeRecheck(checked: RangeMeta, waitUntil: (p: Promise<unknown>) => void) {
+  const { identity } = checked;
   if (rechecking || identity.method === "key" || !self.navigator.onLine) return;
   const age = Date.now() - identity.verifiedAt;
   if (age >= 0 && age < RECHECK_MS) return;
@@ -332,11 +334,14 @@ function maybeRecheck(identity: VerifiedIdentity, waitUntil: (p: Promise<unknown
     if (!expected) return;
     try {
       const next = await checkIdentity(identity.id, identity.signers, expected, { previous: identity });
-      if (!next.offline) await writeIdentity(database, next);
+      if (!next.offline) await writeIdentity(database, checked, next);
     } catch (error) {
-      if (error instanceof IdentityError) {
-        await clearBundle(database);
+      if (error instanceof IdentityError && await clearBundle(database, checked)) {
         ranged = null;
+        // A confirmed removal also stops copies that are still on screen. Never interrupt a boot or a new build.
+        const pages = await self.clients.matchAll({ type: "window" });
+        if (await readRange(database)) return;
+        await Promise.allSettled(pages.filter((p) => !new URL(p.url).pathname.startsWith(RESERVED_PREFIX)).map((p) => p.navigate(OPEN_PATH)));
       }
     }
   })()
@@ -357,12 +362,12 @@ let ranged: { hash: string; bundle: RangeBundle } | null | undefined;
 async function rangeApp(database: IDBDatabase, navigate: boolean, waitUntil?: (p: Promise<unknown>) => void): Promise<RangeBundle | undefined> {
   if (ranged !== undefined && !navigate) return ranged?.bundle;
   const meta = await readRange(database);
-  if (!meta || !LABEL) {
+  if (!meta || !LABEL || !canOpenCached(meta.identity.id, meta.identity)) {
     ranged = null;
     return undefined;
   }
-  if (ranged?.hash === meta.hash) {
-    if (navigate && waitUntil) maybeRecheck(meta.identity, waitUntil);
+  if (ranged?.hash === meta.hash && ranged.bundle.head.signed.webBundleId === meta.identity.id) {
+    if (navigate && waitUntil) maybeRecheck(meta, waitUntil);
     return ranged.bundle;
   }
   try {
@@ -377,7 +382,7 @@ async function rangeApp(database: IDBDatabase, navigate: boolean, waitUntil?: (p
     const bundle = new RangeBundle(source, head, cacheStorageBytes(bundleKey(head)));
     ranged = { hash: meta.hash, bundle };
     void pruneRangeCaches(bundle.key).catch(() => {});
-    if (navigate && waitUntil) maybeRecheck(meta.identity, waitUntil);
+    if (navigate && waitUntil) maybeRecheck(meta, waitUntil);
   } catch (error) {
     console.error("[appos] stored range head failed verification", error);
     ranged = null;
@@ -687,7 +692,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (url.pathname === OPEN_PATH && request.mode === "navigate") {
-    event.respondWith(quickOpen(request, url));
+    event.respondWith(quickOpen(url));
     return;
   }
   if (url.pathname.startsWith(RESERVED_PREFIX)) {
@@ -712,9 +717,9 @@ self.addEventListener("fetch", (event) => {
  * boot page last told it this origin serves>&path=<a page>. The page opens only if this origin serves that build, as
  * its signed list says (or an unsigned bundle's bytes, or an app from a URL's address), never as a stored record says:
  * the app writes those, and could keep the build it is running when the parent has moved on, or another app's. Else
- * the server's "no app here" page answers, and the parent boots the app the long way, with its own records (boot.ts).
+ * answer appos:empty here, even offline, so the parent boots the app with its own records (boot.ts).
  */
-async function quickOpen(request: Request, url: URL): Promise<Response> {
+async function quickOpen(url: URL): Promise<Response> {
   const path = appPath(url.searchParams.get("path"));
   const want = url.searchParams.get("bundle");
   try {
@@ -722,7 +727,9 @@ async function quickOpen(request: Request, url: URL): Promise<Response> {
   } catch {
     // Unreadable: the long way.
   }
-  return fetch(request);
+  return new Response('<!doctype html><script>if(parent!==window)parent.postMessage({type:"appos:empty"},"*")</script>', {
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" },
+  });
 }
 
 /** The build this origin serves now (boot.ts's Loaded.bundleHash), checked as serveApp checks it before serving it. */

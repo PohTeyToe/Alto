@@ -302,12 +302,17 @@ export async function writeKeptSalt(db: IDBDatabase, owner: string, salt: string
   return done(tx);
 }
 
+/** A slow publisher's answer must not replace a newer read or apply to a different build. */
+function stillChecking(range: RangeMeta | undefined, checked: RangeMeta): range is RangeMeta {
+  return !!range && range.hash === checked.hash && range.bundleHash === checked.bundleHash && range.identity.verifiedAt === checked.identity.verifiedAt;
+}
+
 /** Updates the stored identity (after a re-check), keeping the stored range head. */
-export async function writeIdentity(db: IDBDatabase, identity: VerifiedIdentity): Promise<void> {
+export async function writeIdentity(db: IDBDatabase, checked: RangeMeta, identity: VerifiedIdentity): Promise<void> {
   const tx = db.transaction(META, "readwrite");
   const store = tx.objectStore(META);
   const range = (await req(store.get(RANGE_KEY))) as RangeMeta | undefined;
-  if (range) store.put({ ...range, identity } satisfies RangeMeta, RANGE_KEY);
+  if (stillChecking(range, checked)) store.put({ ...range, identity } satisfies RangeMeta, RANGE_KEY);
   return done(tx);
 }
 
@@ -328,15 +333,17 @@ export async function forgetRangeHash(db: IDBDatabase, hash: string): Promise<vo
  * Forgets the stored bundle, e.g. when its DID stops listing the key. The
  * builds it ran stay (HIGHEST_KEY), so a lower one can't come back. (Erasing takes the whole origin instead: erase.ts.)
  */
-export async function clearBundle(db: IDBDatabase): Promise<void> {
+export async function clearBundle(db: IDBDatabase, checked?: RangeMeta): Promise<boolean> {
   const tx = db.transaction([RESPONSES, META, BUNDLES], "readwrite");
+  if (checked && !stillChecking(await req(tx.objectStore(META).get(RANGE_KEY)), checked)) return false;
   tx.objectStore(RESPONSES).clear();
   tx.objectStore(META).delete(META_KEY);
   tx.objectStore(META).delete(REMOTE_KEY);
   tx.objectStore(META).delete(URL_BUNDLE_KEY);
   tx.objectStore(META).delete(RANGE_KEY);
   tx.objectStore(BUNDLES).clear();
-  return done(tx);
+  await done(tx);
+  return true;
 }
 
 /**

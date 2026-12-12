@@ -100,8 +100,7 @@ export async function readHosted(url: string, didHint?: string, { trust, manifes
   const read = await readBundleAt(url, { manifestOnly, fetcher: signal ? (input, init) => fetch(input, { ...init, signal }) : undefined });
   if (!parseDid(read.did)) throw new Error(`"${read.did}" is not a supported DID (did:key, did:web or did:plc).`);
   const label = await labelForId(read.did);
-  const verified = await verifyRangeHead(read.head, read.manifest, label, { fetcher, previous: trust?.identity });
-  if (verified.identity.offline) throw new Error("Connect to the publisher to verify this update.");
+  await verifyRangeHead(read.head, read.manifest, label, { fetcher, previous: trust?.identity });
   if (!manifestOnly) keepSeed(read.hash, read.parts);
   return read;
 }

@@ -375,12 +375,8 @@ export const KEYS_RECHECK_MS = 10 * 60 * 1000;
 export type KeysCheck = { revoked: true; message: string } | { revoked: false; identity?: VerifiedIdentity };
 
 /**
- * The one rule for a stored app whose DID may have dropped its keys, for every open, direct or by the boot page:
- * offline-first, the app opens at once from what its sandbox keeps, and when the parent's record (Trust) last read the
- * DID longer ago than KEYS_RECHECK_MS the parent reads it again alongside. Offline, unreachable, a did:key, never read,
- * or read lately: it holds, and `identity` is the read to keep, if one was made. Reachable and no longer listing the
- * keys the record pinned: revoked, and the parent takes the app down and boots it with `recheck: true`, where the boot
- * page refuses it and drops its copy (workers/sandbox/src/boot.ts).
+ * Refresh the parent's record alongside a cached open. Only a publisher that no longer lists a signer confirms
+ * revocation. An outage leaves the original timestamp in force. Boot and the service worker enforce its expiry.
  */
 export async function checkKeys(trust: Trust | undefined): Promise<KeysCheck> {
   const identity = trust?.identity;
@@ -396,6 +392,34 @@ export async function checkKeys(trust: Trust | undefined): Promise<KeysCheck> {
   }
 }
 
+/** Keep checking while the frame is alive, including when a device comes back online. */
+export function watchKeys(trust: Trust | undefined, changed: (next: Trust, revoked: boolean) => void): () => void {
+  if (!trust?.identity || trust.identity.method === "key") return () => {};
+  let current = trust;
+  let stopped = false;
+  let checking = false;
+  const read = async () => {
+    if (stopped || checking) return;
+    checking = true;
+    const result = await checkKeys(current);
+    checking = false;
+    if (stopped || (!result.revoked && !result.identity)) return;
+    // Keep the pins. An open after a confirmed revocation must check with the publisher even if now offline.
+    current = { ...current, identity: result.revoked ? { ...current.identity!, verifiedAt: 0 } : result.identity };
+    if (result.revoked) stop();
+    changed(current, result.revoked);
+  };
+  const timer = setInterval(read, KEYS_RECHECK_MS);
+  const stop = () => {
+    stopped = true;
+    clearInterval(timer);
+    window.removeEventListener("online", read);
+  };
+  window.addEventListener("online", read);
+  void read();
+  return stop;
+}
+
 /**
  * The record to keep from the boot page's answer: `answered`, but with the parent's own later read of the same DID
  * (checkKeys, alongside the open) when it pinned the same keys, so the answer doesn't put that read back.
@@ -403,6 +427,7 @@ export async function checkKeys(trust: Trust | undefined): Promise<KeysCheck> {
 export function laterRead(kept: Trust | undefined, answered: Trust): Trust {
   const k = kept?.identity;
   const a = answered.identity;
-  const same = k && a && k.id === a.id && k.pinnedKeys.length === a.pinnedKeys.length && k.pinnedKeys.every((key, i) => key === a.pinnedKeys[i]);
+  const same = k && a && k.id === a.id && k.signers.length === a.signers.length && k.signers.every((key, i) => key === a.signers[i]) &&
+    k.pinnedKeys.length === a.pinnedKeys.length && k.pinnedKeys.every((key, i) => key === a.pinnedKeys[i]);
   return same && k.verifiedAt > a.verifiedAt ? { ...answered, identity: k } : answered;
 }

@@ -1,5 +1,12 @@
 # @assistant-ui/appos-host
 
+## 0.0.26
+
+- Embeds open an already verified `did:web` or `did:plc` build offline for up to seven days after a successful
+  publisher check. They recheck after reconnecting and stop the app on confirmed key removal. A different build
+  requires a live check. A `did:key` still works offline without a time limit.
+- Read the signed startup boundary on new bundles. Lazy files can be fetched when the app requests them.
+
 ## 0.0.25
 
 - A file of 4 MiB or more is read four 1 MiB chunks ahead of the one being sent, so a cold read of it takes a few round

@@ -2409,6 +2409,7 @@ export class AppRunner extends DurableObject<Env> {
         previous: running.identity,
         fetcher: didFetcher(this.env, this.ctx.exports),
       });
+      if (identity.offline) return false;
     } catch (e) {
       if (e instanceof KeysChangedError || e instanceof IdentityError) {
         log("upgrade-refused", { app: record.did, version: record.version, message: e.message });

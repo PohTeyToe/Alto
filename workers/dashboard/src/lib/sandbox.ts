@@ -1,5 +1,5 @@
 import { getApp, listApps, onAppsChanged, sandboxTrust, sha256Hex, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
-import { asTrust } from "./swbn/identity";
+import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "./swbn/identity";
 import { backendApp, serveBackend } from "./backend";
 import { appHash, isHosted, moveToCloudBuild, takeSeed } from "./hosted";
 import {
@@ -35,7 +35,7 @@ import { ConnectionError, connectionCall, connectionList, loadCloudProvider, pol
 import { connectionsOf } from "./swbn/manifest";
 import { serveAi } from "./capabilities/ai";
 import { serveVoice } from "./capabilities/voice";
-import { checkHostedHead, checkKeys, createSandboxFrame, directOpenUrl, hiddenBootFrame, laterRead, SANDBOX_FLAGS, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
+import { checkHostedHead, watchKeys, createSandboxFrame, directOpenUrl, hiddenBootFrame, laterRead, SANDBOX_FLAGS, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
 import type { StoreBoot } from "./store-boot";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
 import { bootTarget, KEEP_LABEL, runsOn } from "./origins";
@@ -580,13 +580,37 @@ export function launch(
     }
   };
 
+  let stopChecking: (() => void) | undefined;
+  const observe = (trust: Trust | undefined, build: string | undefined) => {
+    stopChecking?.();
+    stopChecking = watchKeys(trust, (next, revoked) => {
+      app = { ...app, trust: next };
+      const checkedAt = trust?.identity?.verifiedAt;
+      if (persist) void updateApp(app.id, { trust: next, ...(revoked && { sandbox: undefined }) }, {
+        when: (saved) => saved.hash === build && saved.bundleId === app.bundleId && saved.trust?.identity?.verifiedAt === checkedAt,
+      });
+      trust = next;
+      if (!revoked) return;
+      frame.clear("about:blank");
+      for (const close of backendPorts.splice(0)) close();
+      if (revealed) {
+        revealed = false;
+        onHide();
+        timer = setTimeout(reveal, REVEAL_TIMEOUT_MS);
+      }
+      boot(true);
+    });
+  };
+
   const handleBootLoaded = (data: BootLoadedData) => {
     bootGen++;
     verifyKeys = false;
     const identity = data.identity as VerifiedSummary | undefined;
     if (identity) onIdentity?.(identity);
+    const answered = asTrust(data.trust);
+    if (answered) app = { ...app, trust: answered };
+    observe(answered, data.hash);
     if (persist && data.hash && data.primaryPath) {
-      const answered = asTrust(data.trust);
       const id = app.id;
       const patch = {
         hash: data.hash,
@@ -994,7 +1018,13 @@ export function launch(
     const sameOrigin = frame.origin === origin;
     frame.setOrigin(origin);
     const known = app.sandbox;
+    const fresh = !!app.remote || canOpenCached(app.bundleId, app.trust?.identity);
+    if (!fresh && app.trust?.identity && !navigator.onLine && !takeover) {
+      void handleBootError({ code: "publisher-unavailable", message: PUBLISHER_REQUIRED });
+      return;
+    }
     if (
+      fresh &&
       !takeover &&
       known?.bundleHash &&
       known.origin === origin &&
@@ -1006,6 +1036,7 @@ export function launch(
       // answers a page the bundle doesn't hold with its primary document, as the boot page's landing. No salt here: the
       // service worker serves the app the boot page bound this origin to, and the app never sees it.
       frame.openDirect(directOpenUrl(origin, known.bundleHash, startPath ?? known.primaryPath));
+      observe(app.trust, known.hash);
       if (app.followsUrl && app.bundleUrl && persist) {
         // Offline-first stale-while-revalidate: open immediately from cache, then check the URL's head in the background
         // so a newer build is picked up on the next open.
@@ -1016,26 +1047,6 @@ export function launch(
       }
     } else if (!early?.attach(handlers, sameOrigin)) {
       boot();
-    }
-    // Opened at once, from what the sandbox keeps; the app's DID is read again alongside when the shell's last read is
-    // old (checkKeys, the rule appos-host's embeds follow too), and one that no longer lists the app's keys takes it
-    // down and boots it with `recheck`, where the sandbox refuses it and drops its copy.
-    if (!takeover) {
-      const id = app.id;
-      void checkKeys(app.trust).then(async (keys) => {
-        if (disposed) return;
-        if (!keys.revoked) {
-          const kept = keys.identity && (await getApp(id))?.trust;
-          if (kept && keys.identity) await updateApp(id, { trust: { ...kept, identity: keys.identity } });
-          return;
-        }
-        if (revealed) {
-          revealed = false;
-          onHide();
-          timer = setTimeout(reveal, REVEAL_TIMEOUT_MS);
-        }
-        boot(true);
-      });
     }
   };
   // Placed first, as every boot of an installed app is (origins.ts bootTarget): after the cut, an app on an old label
@@ -1050,6 +1061,7 @@ export function launch(
   return () => {
     disposed = true;
     abort.abort();
+    stopChecking?.();
     unmark();
     offApps();
     offSelection?.();

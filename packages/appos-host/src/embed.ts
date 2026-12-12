@@ -39,7 +39,7 @@
 //   app  -> host  appos:error-report { report }   filed to `forwardErrors`, when set (workers/dashboard/src/lib/error-reports.ts)
 //   host -> frame appos:pinch-in { x, y, deltaY, deltaMode }  a trackpad pinch
 //                 Chrome gave this page instead of the app (workers/dashboard/src/lib/frame-pinch.ts)
-import { asTrust, bundleUrlId, labelForId, labelForUrl, parseDid, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
+import { asTrust, bundleUrlId, canOpenCached, PUBLISHER_REQUIRED, labelForId, labelForUrl, parseDid, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import { normalizeAppUrl } from "../../../workers/dashboard/src/lib/remote.ts";
 import { browserTrustStore, checkSalt, copyOf, eraseCopy, keepTrust, preconnectSandbox, readTrust, stageBundle, EmbedError, type StageOptions, type TrustStore } from "./copies.ts";
 import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
@@ -49,7 +49,7 @@ import { readBundleAt, type BundleAt, type CachedBundleMeta } from "../../../wor
 import { readBundleMeta } from "../../../workers/dashboard/src/lib/bundle-meta.ts";
 import { frameAllow, readManifest, type FramePermission } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
 import { type ColorSchemePreference } from "../../../workers/dashboard/src/lib/color-scheme.ts";
-import { checkHostedHead, checkKeys, createSandboxFrame, directOpenUrl, laterRead } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
+import { checkHostedHead, watchKeys, createSandboxFrame, directOpenUrl, laterRead } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
 import { aiBudget, browserSpendStore, serveAiPort, type AiService, type SpendStore } from "./ai.ts";
 import { DEFAULT_LIMIT, parseLimit, type SpendLimit } from "../../../workers/dashboard/src/lib/ai-spend.ts";
 import { errorFiler, type ErrorDest, type ErrorReport } from "../../../workers/dashboard/src/lib/error-reports.ts";
@@ -602,32 +602,29 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     }
   };
 
-  /**
-   * This page's record for the copy on `origin`, read once per copy; every open and load of a signed app waits for it,
-   * an early boot page's included, so none goes out without it (as a first install would). Once read: the DID is read
-   * again alongside when this page's last read is old (checkKeys, the rule appOS's shell follows too), and one that no
-   * longer lists the app's keys takes the app down and boots it with `recheck`, where the sandbox refuses it and drops
-   * its copy. Offline-first: the open never waits for that read.
-   */
+  /** Even direct opens wait for this page's local record, including asynchronous trust stores. */
   const trustFor = (origin: string): Promise<unknown> => {
     if (trustOrigin === origin) return trustRead;
     trustOrigin = origin;
+    stopChecking?.();
     trustRead = readTrust(trustStore, origin).then((kept) => {
-      if (trustOrigin !== origin) return;
-      trust = kept;
-      void checkKeys(kept).then(async (keys) => {
-        if (destroyed || trustOrigin !== origin) return;
-        if (!keys.revoked) {
-          if (keys.identity) void keepTrust(trustStore, origin, (trust = { ...trust, identity: keys.identity }));
-          return;
-        }
-        recheckKeys = true;
-        if (!bundle) return void bootFromSource().catch((e) => !abort.signal.aborted && fail(e));
-        const { boot } = bootUrl ? { boot: bootUrl } : await copyOf(bundle.id, options.sandbox, checkedSalt);
-        if (!destroyed && bundle) frame.openBoot(boot, { allow: allowFor(bundle.permissions) });
-      });
+      if (trustOrigin === origin) trust = kept;
     });
     return trustRead;
+  };
+  let stopChecking: (() => void) | undefined;
+  const observe = () => {
+    stopChecking?.();
+    stopChecking = watchKeys(trust, (next, revoked) => {
+      void keepTrust(trustStore, trustOrigin, (trust = next));
+      if (!revoked) return;
+      recheckKeys = true;
+      frame.clear("about:blank");
+      for (const close of cleanups.splice(0)) close();
+      if (cachedUrl) setEmbedPrimaryPath(cachedUrl, undefined);
+      if (bundle) frame.openBoot(bootUrl, { allow: allowFor(bundle.permissions) });
+      else void bootFromSource().catch((e) => !abort.signal.aborted && fail(e));
+    });
   };
   /** Waits for the record of the copy the frame talks to, for a signed app. */
   const trustReady = () => (bundle?.signed && frame.origin ? trustFor(frame.origin) : Promise.resolve());
@@ -672,7 +669,10 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       restartAt = undefined;
       recheckKeys = false;
       const answered = bundle?.signed ? asTrust(data.trust) : undefined;
-      if (answered && trustOrigin) void keepTrust(trustStore, trustOrigin, (trust = laterRead(trust, answered)));
+      if (answered && trustOrigin) {
+        void keepTrust(trustStore, trustOrigin, (trust = laterRead(trust, answered)));
+        observe();
+      }
       if (cachedUrl && data.primaryPath && bundle && !("bytes" in bundle) && !("remote" in bundle)) {
         directTarget = { bundleHash: data.bundleHash ?? bundle.build, primaryPath: data.primaryPath };
         setEmbedPrimaryPath(cachedUrl, data.primaryPath);
@@ -742,6 +742,10 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
           if (bundle) {
             frame.openBoot(bootUrl, { allow: allowFor(bundle.permissions) });
           } else if (directTarget && frame.origin) {
+            if (!canOpenCached(current.id, trust.identity)) {
+              void bootFromSource().catch((e) => !abort.signal.aborted && fail(e));
+              return;
+            }
             const path = typeof at === "string" && at.startsWith("/") ? at : directTarget.primaryPath;
             frame.openDirect(directOpenUrl(frame.origin, directTarget.bundleHash, path), { allow: allowFor(bootPermissions) });
           }
@@ -880,6 +884,12 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       // then check the bundle's 64 KiB head in the background so newer builds are picked up on the next open.
       const { origin, boot } = await copyOf(cached.did, options.sandbox, checkedSalt);
       if (destroyed) return;
+      await trustFor(origin);
+      if (destroyed) return;
+      if (!canOpenCached(cached.did, trust.identity)) {
+        if (!navigator.onLine && trust.identity) throw new EmbedError("publisher-unavailable", PUBLISHER_REQUIRED);
+        return bootFromSource();
+      }
       bootUrl = boot;
       directTarget = { bundleHash: cached.hash, primaryPath: cached.primaryPath };
       copy = { id: cached.did, salt: checkedSalt };
@@ -887,6 +897,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       setApp({ id: cached.did, signed: true, name: cached.name ?? "This app", icon: cached.icon, origin }, cached.manifest.permissions);
       armSilent(origin);
       frame.openDirect(directOpenUrl(origin, cached.hash, cached.primaryPath), { allow: allowFor(cached.manifest.permissions) });
+      observe();
       void checkHostedHead(url, { did: cached.did, hash: cached.hash }, { signal: abort.signal }).then((res) => {
         if (!destroyed && res.status === "changed") setEmbedPrimaryPath(url, undefined);
       });
@@ -910,6 +921,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     },
     destroy() {
       destroyed = true;
+      stopChecking?.();
       clearTimeout(silent);
       // What the app reported and this page still holds goes now: the app is gone.
       reports.flushNow();

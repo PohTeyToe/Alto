@@ -59,8 +59,16 @@ uses HTTP Range to skip ahead. The sandbox checks the bytes against the
 signed list and reads any missing files from the same URL as needed.
 
 The sandbox caches verified files on the app's origin. A version check
-usually reads just the first 64 KiB by Range. A pinned, cached build can
-open without a network request.
+usually reads just the first 64 KiB by Range. New bundles can mark the end
+of their startup files. A lazy file needs a connection the first time the
+app requests it.
+
+A cached `did:web` or `did:plc` build can open offline for seven days
+from the last successful publisher check. Both your page and the sandbox
+keep that deadline. After it expires, reconnect to open the app. Each new
+build needs a live publisher check. The page checks again in the background
+when the record is ten minutes old and on reconnect. A confirmed key removal
+stops the app and keeps its data. A `did:key` has no remote key list or expiry.
 
 - **HTTP** — A full GET may use ordinary HTTP compression, including
   Brotli. Serve `Range: bytes=start-end` with `206 Partial Content` and

@@ -1,7 +1,8 @@
-import { asTrust, bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelIn, labelForUrl, labelInKeyed, type Trust, type VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
+import { asTrust, bundleUrlId, canOpenCached, checkIdentity, PUBLISHER_REQUIRED, IdentityError, KeysChangedError, labelIn, labelForUrl, labelInKeyed, type Trust, type VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
 import { readFragment, SALT_RE } from "../../dashboard/src/lib/fragment";
 import { browserDidFetch, prefetchDid } from "../../dashboard/src/lib/swbn/did-fetch";
 import { isSigned, isWebBundle } from "../../dashboard/src/lib/swbn/integrity";
+import { formatKey } from "../../dashboard/src/lib/swbn/keys";
 import { normalizeAppUrl } from "../../dashboard/src/lib/remote";
 import { APP_HOST_SUFFIXES, KEEP_LABEL, originLabel } from "./config";
 import { frameParent, type FrameParent } from "./frame-policy";
@@ -118,8 +119,6 @@ if (sent) history.replaceState(history.state, "", `${location.pathname}${locatio
 /** The app's key from the parent's salt (copyKey), when the parent opened this origin as an app's salted copy. */
 const key = sent?.k;
 
-/** A forced revocation re-check never holds up an open for longer than this. */
-const RECHECK_WAIT_MS = 2000;
 const STORE_DB = "appos-sandbox";
 /** Local test servers apps from a URL may come from (set at build time; never in production). */
 const DEV_REMOTE_ORIGINS = location.hostname.endsWith(".localhost")
@@ -240,36 +239,22 @@ function fail(origin: string, error: unknown) {
 }
 
 /**
- * Re-checks a stored app against its DID document's current keys when the parent explicitly asks (`recheck`: its
- * checkKeys, workers/dashboard/src/lib/sandbox-frame.ts, the rule appOS's shell and appos-host's embeds follow, found a
- * revocation). Normal opens run DID re-checks off the critical path in sw.ts (maybeRecheck) so
- * warm opens never block on did.json.
+ * The page cannot renew the sandbox's clock, nor can the app renew the page's. Either expired record, or an
+ * explicit revocation check, requires a live publisher. Only a stored head with these same signers gets a grace period.
  */
-async function recheck(db: IDBDatabase, identity: VerifiedIdentity, force = false): Promise<VerifiedIdentity> {
-  if (!force || identity.method === "key" || !navigator.onLine) return identity;
-  const fresh = checkIdentity(identity.id, identity.signers, await labelFor(identity.id), { previous: identity });
-  const timeout = new Promise<undefined>((r) => setTimeout(() => r(undefined), RECHECK_WAIT_MS));
+async function recheck(db: IDBDatabase, stored: RangeMeta, head: RangeHead, previous: VerifiedIdentity, force: boolean): Promise<VerifiedIdentity> {
+  const id = head.signed.webBundleId;
+  const signers = head.signed.signatures.map((sig) => formatKey(sig.key));
+  const fresh = (identity: VerifiedIdentity) =>
+    canOpenCached(id, identity) && identity.signers.length === signers.length && signers.every((key, i) => key === identity.signers[i]);
+  if (!force && stored.bundleHash === hex(head.list.wbn) && fresh(previous) && fresh(stored.identity)) return previous;
   try {
-    const next = await Promise.race([fresh, timeout]);
-    if (!next) {
-      // Finish in the background if we can; open a fresh store since the caller closes `db` on return.
-      void fresh
-        .then(async (i) => {
-          if (i.offline) return;
-          const bg = await openStore();
-          try {
-            await writeIdentity(bg, i);
-          } finally {
-            bg.close();
-          }
-        })
-        .catch(() => {});
-      return identity;
-    }
-    if (!next.offline) await writeIdentity(db, next);
+    const next = await checkIdentity(id, signers, await labelFor(id), { previous });
+    if (next.offline) throw new VerifyError(PUBLISHER_REQUIRED, "publisher-unavailable");
+    await writeIdentity(db, stored, next);
     return next;
   } catch (error) {
-    if (error instanceof IdentityError) await clearBundle(db);
+    if (error instanceof IdentityError && !(error instanceof KeysChangedError)) await clearBundle(db, stored);
     throw error;
   }
 }
@@ -436,14 +421,17 @@ async function loadRange(
       if (!kept || !previous) throw why;
       const head = await verifyStoredHead(kept.block, await labelFor(previous.id), previous);
       const release = keptBuild(head, ran, pin);
-      const identity = await recheck(db, previous, forceRecheck);
+      const identity = await recheck(db, kept, head, previous, forceRecheck);
       const loaded = { hash: kept.hash, primaryPath: head.list.primary, cached: true, identity: identitySummary(identity), ...release, bundleHash: hex(head.list.wbn) };
       return { loaded: { ...loaded, ...(trust ? { trust: nextTrust(identity, release) } : {}) }, known };
     };
     // The build this origin checked already, at the same URL: opened from what it keeps, with no read. One the parent's
     // records don't open (its keys changed, an older release) is read and checked whole below, which says why, and
     // which a takeover can answer.
-    const reopened = () => reopen().catch(() => undefined);
+    const reopened = () => reopen().catch((error) => {
+      if (error instanceof IdentityError || (error instanceof VerifyError && error.code === "publisher-unavailable")) throw error;
+      return undefined;
+    });
     if (pin && kept?.bundleHash === pin) {
       const done = await reopened();
       if (done) return done;
@@ -658,8 +646,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
           : undefined;
       if (stored && kept && previous) {
         const { head, release } = kept;
-        const identity = await recheck(db, previous, forceRecheck);
-        db.close();
+        const identity = await recheck(db, stored, head, previous, forceRecheck).finally(() => db.close());
         const loaded = { hash: stored.hash, primaryPath: head.list.primary, cached: true, identity: identitySummary(identity), bundleHash: hex(head.list.wbn) };
         await navigate(event.origin, { ...loaded, ...(trust ? { trust: nextTrust(identity, release) } : {}) }, path, ack, known);
       } else {

@@ -330,6 +330,17 @@ export interface VerifiedIdentity {
   handle?: string;
 }
 
+/** Only an already verified copy may run while its publisher is unreachable. A did:key is self-contained. */
+export const OFFLINE_LIMIT_MS = 7 * 24 * 60 * 60 * 1000;
+export function canOpenCached(id: string, identity: VerifiedIdentity | undefined, now = Date.now()): boolean {
+  if (!identity || identity.id !== id) return false;
+  if (identity.method === "key") return id.startsWith("did:key:");
+  const age = now - identity.verifiedAt;
+  return identity.verifiedAt > 0 && age >= 0 && age < OFFLINE_LIMIT_MS;
+}
+
+export const PUBLISHER_REQUIRED = "Connect to the internet to verify this app with its publisher. Your app data is still here.";
+
 /**
  * What a parent keeps for its copy of an app, and hands the boot page with every open, load and update
  * (workers/sandbox/src/boot.ts): the identity it last verified there (the keys it pinned, and when the DID was last
