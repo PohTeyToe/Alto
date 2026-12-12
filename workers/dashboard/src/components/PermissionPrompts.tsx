@@ -20,6 +20,25 @@ import { gb } from "../../../cloud/blobs";
 import { DEFAULT_LIMIT, type SpendLimit } from "../lib/ai-spend";
 import { LimitNoticeBar, LimitPicker } from "./SpendLimit";
 
+/** An app's name as appOS's questions show it: its own words, on one line and at most 40 characters. */
+const shown = (name: string) => {
+  const one = name.replace(/[\s\p{Cc}\p{Cf}]+/gu, " ").trim();
+  return one.length > 40 ? `${one.slice(0, 39)}…` : one || "This app";
+};
+
+/** How long a question's yes waits after it shows, so a click or key meant for the app can't answer it. */
+const YES_DELAY_MS = 600;
+
+/** False until YES_DELAY_MS after the dialog shows. */
+function useArmed(): boolean {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setArmed(true), YES_DELAY_MS);
+    return () => clearTimeout(t);
+  }, []);
+  return armed;
+}
+
 /**
  * The shell's own permission prompt: "Riff wants to use your microphone". One
  * at a time. Then, if an app's AI call found no provider, "Set up AI". Then a
@@ -63,6 +82,7 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const armed = useArmed();
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -93,22 +113,22 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
       <div className="app-info-head">
         <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />
         <h2 id="connection-title">
-          Connect {prompt.appName} to {prompt.host}?
+          Connect {shown(prompt.appName)} to {prompt.host}?
         </h2>
       </div>
       <p className="notice">
-        appOS keeps the key or sign-in and sends it only to {prompt.host}. {prompt.appName} never sees it; it can send requests to {prompt.host} with it and read the answers.
+        appOS keeps the key or sign-in and sends it only to {prompt.host}. {shown(prompt.appName)} never sees it; it can send requests to {prompt.host} with it and read the answers.
       </p>
       {prompt.fileName && (
         <p className="notice">
-          It is for {prompt.fileName}: its owner and editors use this connection through {prompt.appName}.
+          It is for {prompt.fileName}: its owner and editors use this connection through {shown(prompt.appName)}.
         </p>
       )}
       <form
         className="connection-key"
         onSubmit={(e) => {
           e.preventDefault();
-          run(() => addWithKey(prompt.target, key.trim() || undefined));
+          if (armed) run(() => addWithKey(prompt.target, key.trim() || undefined));
         }}
       >
         <input type="password" autoComplete="off" aria-label={`Key for ${prompt.host}`} placeholder={prompt.oauth ? "Or a key" : "Key, if it needs one"} value={key} disabled={busy} onChange={(e) => setKey(e.target.value)} />
@@ -123,11 +143,11 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
             Cancel
           </button>
           {prompt.oauth && (
-            <button type="button" disabled={busy || !!key.trim()} onClick={signIn}>
+            <button type="button" disabled={!armed || busy || !!key.trim()} onClick={signIn}>
               Sign in at {prompt.host}
             </button>
           )}
-          <button type="submit" className={prompt.oauth ? "ghost" : undefined} disabled={busy || (prompt.oauth && !key.trim())}>
+          <button type="submit" className={prompt.oauth ? "ghost" : undefined} disabled={!armed || busy || (prompt.oauth && !key.trim())}>
             {key.trim() ? "Connect with key" : "Connect"}
           </button>
         </div>
@@ -159,7 +179,7 @@ function SetupDialog({ notice }: { notice: SetupNotice }) {
       <div className="app-info-head">
         <AppIcon name={notice.appName} icon={notice.icon} appKey={notice.appKey} />
         <h2 id="ai-setup-title">
-          {notice.appName} wants to {provider ? provider.use : "use AI"}
+          {shown(notice.appName)} wants to {provider ? provider.use : "use AI"}
         </h2>
       </div>
       <p className="notice">
@@ -188,6 +208,7 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
     ref.current?.showModal();
   }, []);
   const cap = CAPABILITIES[prompt.cap];
+  const armed = useArmed();
   // AI: the app's daily spend limit, $5/day unless the user picks another.
   const [limit, setLimit] = useState<SpendLimit | undefined>(DEFAULT_LIMIT);
   const ai = prompt.cap === "ai";
@@ -208,7 +229,7 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
       <div className="app-info-head">
         <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />
         <h2 id="permission-title">
-          {prompt.appName} {cap.ask}
+          {shown(prompt.appName)} {cap.ask}
         </h2>
       </div>
       <p className="notice">
@@ -217,10 +238,10 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
       {ai && <LimitPicker value={DEFAULT_LIMIT} onChange={setLimit} />}
       <p className="notice">You can change this in Settings.</p>
       <div className="app-info-actions permission-actions">
-        <button type="button" className="ghost" onClick={() => answer("denied")}>
+        <button type="button" className="ghost" autoFocus onClick={() => answer("denied")}>
           Don't allow
         </button>
-        <button type="button" autoFocus disabled={ai && limit === undefined} onClick={() => answer("granted")}>
+        <button type="button" disabled={!armed || (ai && limit === undefined)} onClick={() => answer("granted")}>
           Allow
         </button>
       </div>
@@ -241,6 +262,7 @@ function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
   useEffect(() => {
     ref.current?.showModal();
   }, []);
+  const armed = useArmed();
   const answer = (allow: boolean) => {
     if (answered.current) return;
     answered.current = true;
@@ -258,28 +280,28 @@ function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
       <div className="app-info-head">
         <AppIcon name={prompt.appName} icon={prompt.icon} appKey={prompt.appKey} />
         <h2 id="owner-prompt-title">
-          {room ? `Let ${prompt.appName} keep up to ${gb(room.bytes)} of files in ${prompt.fileName}?` : `Allow connections from the open web to ${prompt.fileName}?`}
+          {room ? `Let ${shown(prompt.appName)} keep up to ${gb(room.bytes)} of files in ${prompt.fileName}?` : `Allow connections from the open web to ${prompt.fileName}?`}
         </h2>
       </div>
       {room ? (
         <>
           <p className="notice">It has room for {gb(room.has)} now.</p>
-          <p className="notice">You can take it back in App info. Nothing is deleted then: {prompt.appName} can't add more until it is back under the limit.</p>
+          <p className="notice">You can take it back in App info. Nothing is deleted then: {shown(prompt.appName)} can't add more until it is back under the limit.</p>
         </>
       ) : (
         <>
           <p className="notice">
-            Anyone on the internet can then send requests to this file, at its address or at links {prompt.appName} makes for it.{" "}
-            {prompt.appName} decides who gets in, for example with access tokens it gives out. appOS doesn't check them.
+            Anyone on the internet can then send requests to this file, at its address or at links {shown(prompt.appName)} makes for it.{" "}
+            {shown(prompt.appName)} decides who gets in, for example with access tokens it gives out. appOS doesn't check them.
           </p>
           <p className="notice">You can close it again in App info or Files.</p>
         </>
       )}
       <div className="app-info-actions permission-actions">
-        <button type="button" className="ghost" onClick={() => answer(false)}>
+        <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
           Don't allow
         </button>
-        <button type="button" onClick={() => answer(true)}>
+        <button type="button" disabled={!armed} onClick={() => answer(true)}>
           Allow
         </button>
       </div>
@@ -300,6 +322,7 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
   useEffect(() => {
     ref.current?.showModal();
   }, []);
+  const armed = useArmed();
   const answer = (install: boolean) => {
     if (answered.current) return;
     answered.current = true;
@@ -313,22 +336,22 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
           {installed?.kind === "current"
             ? `${installed.name} is already on ${installed.to} or newer`
             : installed?.kind === "open"
-              ? `Open ${installed.name} from ${prompt.appName}?`
+              ? `Open ${installed.name} from ${shown(prompt.appName)}?`
               : installed
-                ? `Update ${installed.name} to ${installed.to}, from ${prompt.appName}?`
-                : `Install ${prompt.name} from ${prompt.appName}?`}
+                ? `Update ${installed.name} to ${installed.to}, from ${shown(prompt.appName)}?`
+                : `Install ${prompt.name} from ${shown(prompt.appName)}?`}
         </h2>
       </div>
       <p className="notice">
         {installed?.kind === "current" ? (
-          `${prompt.appName} offered ${installed.name} ${installed.to}; ${installed.from} is installed, so nothing changes.`
+          `${shown(prompt.appName)} offered ${installed.name} ${installed.to}; ${installed.from} is installed, so nothing changes.`
         ) : installed?.kind === "open" ? (
           `${installed.name} ${installed.from} is installed already, from this same bundle; nothing changes.`
         ) : (
           <>
             {installed
-              ? `${prompt.appName} holds this build, signed by ${installed.name}'s publisher; appOS hasn't checked what it does. It replaces ${installed.from}, keeping ${installed.name}'s data`
-              : `${prompt.appName} made or holds this app; appOS hasn't checked what it does. It runs in its own sandbox, apart from your other apps and their data`}
+              ? `${shown(prompt.appName)} holds this build, signed by ${installed.name}'s publisher; appOS hasn't checked what it does. It replaces ${installed.from}, keeping ${installed.name}'s data`
+              : `${shown(prompt.appName)} made or holds this app; appOS hasn't checked what it does. It runs in its own sandbox, apart from your other apps and their data`}
             {prompt.network === "none" ? ", and it can't reach the network." : ". It can reach the network."}
           </>
         )}
@@ -340,10 +363,10 @@ function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
           </button>
         ) : (
           <>
-            <button type="button" className="ghost" onClick={() => answer(false)}>
+            <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
               Cancel
             </button>
-            <button type="button" autoFocus onClick={() => answer(true)}>
+            <button type="button" disabled={!armed} onClick={() => answer(true)}>
               {installed?.kind === "open" ? "Open" : installed ? "Update and open" : "Install and open"}
             </button>
           </>

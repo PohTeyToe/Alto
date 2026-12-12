@@ -99,8 +99,9 @@ export async function setGrant(did: string, cap: Capability, grant: Grant | unde
   if (Object.keys(mine).length) all[did] = mine;
   else delete all[did];
   await req(s.put(all, KEY));
-  // A decision, or "Ask next time": the open-time prompt (askOnOpen) may ask again.
+  // A decision, or "Ask next time": the app may ask again.
   dismissedOnOpen.delete(`${did} ${cap}`);
+  dismissed.delete(`${did} ${cap}`);
   for (const fn of listeners) fn(did, cap);
 }
 
@@ -134,11 +135,15 @@ export function onPrompts(fn: () => void): () => void {
 
 const changed = () => promptListeners.forEach((fn) => fn());
 
+/** `${did} ${cap}` whose prompt the user dismissed (Escape) in this page: a no, not asked again till they decide. */
+const dismissed = new Set<string>();
+
 /**
  * Whether the app may use `cap`, asking the user if it never has. One
- * question per app and capability at a time; a dismissed prompt is a no for
- * now and asks again next time. `again` asks even after a yes (the app now
- * declares more than the person saw).
+ * question per app and capability at a time; a dismissed prompt is a no, and
+ * isn't asked again in this page until the user decides (setGrant: Settings,
+ * App info), so an app can't ask over and over. `again` asks even after a yes
+ * (the app now declares more than the person saw).
  */
 export function requestPermission(
   app: { bundleId: string; name: string; icon?: string; key: string; connections?: ConnectionsInfo; github?: GithubInfo },
@@ -152,6 +157,7 @@ export function requestPermission(
   const p = (async () => {
     const grant = (await grantsOf(did))[cap];
     if (grant && !(again && grant === "granted")) return grant === "granted";
+    if (dismissed.has(k)) return false;
     // A provider's decisions live in the account (src/lib/connections-account.ts): one made on another device holds here too.
     if ((cap === "github" || cap === "atproto") && !again) {
       const known = await (await import("./connections-account")).accountGrant(cap, did);
@@ -168,6 +174,7 @@ export function requestPermission(
     // AI's prompt also sets the app's daily spend limit (src/lib/ai-budget.ts), first, so the grant syncs with it.
     if (answer === "granted" && limit !== undefined) await setLimit(did, limit);
     if (answer) await setGrant(did, cap, answer);
+    else dismissed.add(k);
     return answer === "granted";
   })().finally(() => pending.delete(k));
   pending.set(k, p);
