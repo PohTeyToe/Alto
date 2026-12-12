@@ -20,6 +20,7 @@ import { compareReleases, releaseLabel } from "./swbn/release";
 import { BundleRangeError, hex, sha256, type KeptPart } from "./swbn/range";
 import { readBundleAt, type BundleAt } from "./read-hosted";
 import { verifyRangeHead } from "./swbn/verify";
+import { bundleUrl } from "./bundle-url";
 
 /**
  * Whether an app's sandbox can read a bundle at `url` itself: https on a public host (or a dev server's), and not in
@@ -200,17 +201,12 @@ export async function installHosted(
   return summary;
 }
 
-/** The cloud's public copy of a build, by hash (workers/cloud/worker.ts): it answers range requests. */
-export function cloudBundleUrl(did: string, hash: string): string {
-  return new URL(`/api/cloud/bundles/${encodeURIComponent(did)}/${hash}`, location.href).href;
-}
-
 /**
  * Moves an app its host serves to the cloud's build `hash` ("Update to join"), read by range from the cloud. Undefined
  * when that build has no signed file list: it installs whole, as before. Builds only go up.
  */
 export async function moveToCloudBuild(app: InstalledApp, hash: string): Promise<{ version?: string; build?: number } | undefined> {
-  const url = cloudBundleUrl(app.bundleId, hash);
+  const url = bundleUrl(app.bundleId, hash);
   let read: HostedRead;
   try {
     read = await readHosted(url, app.bundleId);

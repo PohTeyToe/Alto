@@ -38,7 +38,6 @@ import {
 } from "../dashboard/src/lib/swbn/identity";
 import { isStorePath } from "../dashboard/store";
 import type { Upload } from "../dashboard/store-uploads";
-import { parseRange, rangeAnswer, rangeHeaders } from "../dashboard/byte-range";
 import { BUNDLE_MAX_BYTES, MANIFEST_MAX_BYTES, checkUpdateUrl, parseUpdateManifest, type UpdateEntry } from "../dashboard/src/lib/swbn/updates";
 import {
   BUNDLE_PART_BYTES,
@@ -55,7 +54,7 @@ import {
   type DeployResult,
 } from "./deploy";
 import { MAX_HEAD } from "../dashboard/src/lib/swbn/range";
-import { bundleObject } from "../dashboard/src/lib/bundle-url";
+import { BUNDLES_ORIGIN, bundleObject, bundleUrl } from "../dashboard/src/lib/bundle-url";
 import { partsProof, PROOF_MS } from "../dashboard/src/lib/swbn/parts";
 import { compareReleases, isDisplayVersion, parseBuild, releaseLabel, sameRelease, type Release } from "../dashboard/src/lib/swbn/release";
 import {
@@ -406,17 +405,50 @@ async function getPublicWith(env: Env, raw: string, max: number, timeoutMs: numb
   const url = checkUpdateUrl(raw);
   if (typeof url === "string") throw new Error(url);
   const init: RequestInit = { redirect: "manual", signal: AbortSignal.timeout(timeoutMs) };
-  // The dashboard's store-only folders, and the builds it keeps by hash (which those apps' feeds list): through its
-  // internal entrypoint, never a public request.
-  const res =
-    internal && env.STORE_FILES && storeOrigins(env).includes(url.origin) && (isStorePath(url.pathname) || url.pathname.startsWith("/api/cloud/bundles/"))
-      ? await env.STORE_FILES.fetch(new Request(url.href, init))
-      : await fetch(url.href, init);
-  if (res.status >= 300 && res.status < 400) throw new Error(`${url.href} redirects; redirects are not followed`);
+  // A build the cloud keeps, at its address or the old one: from the bucket.
+  const kept = internal ? keptBundle(env, url) : undefined;
+  if (kept) return readKept(env, kept, url, max);
+  // The dashboard's store-only folders: through its internal entrypoint, never a public request.
+  const store = internal && env.STORE_FILES && storeOrigins(env).includes(url.origin) && isStorePath(url.pathname);
+  const res = store ? await env.STORE_FILES!.fetch(new Request(url.href, init)) : await fetch(url.href, init);
+  if (res.status >= 300 && res.status < 400) {
+    // A store app's bundle (/apps/<app>/<app>.swbn) is its newest build's address.
+    const to = store ? keptBundle(env, new URL(res.headers.get("location") ?? "", url)) : undefined;
+    await res.body?.cancel();
+    if (to) return readKept(env, to, url, max);
+    throw new Error(`${url.href} redirects; redirects are not followed`);
+  }
   if (!res.ok) throw new Error(`${url.host} answered ${res.status}`);
   const bytes = await readCapped(res.body, max, res.headers.get("content-length"));
   if (!bytes) throw new Error(`${url.href} is too big`);
   return { bytes, cacheControl: res.headers.get("cache-control") };
+}
+
+/**
+ * The BUNDLES object a URL names: a build's address (bundleUrl), or its old one on a store origin
+ * (/api/cloud/bundles/<DID>/<hash>, which redirects there).
+ */
+function keptBundle(env: Env, url: URL): string | undefined {
+  const m =
+    url.origin === BUNDLES_ORIGIN
+      ? /^\/([^/]+)\/([0-9a-f]{128})$/.exec(url.pathname)
+      : storeOrigins(env).includes(url.origin)
+        ? /^\/api\/cloud\/bundles\/([^/]+)\/([0-9a-f]{128})$/.exec(url.pathname)
+        : null;
+  if (!m) return undefined;
+  try {
+    return bundleObject(decodeURIComponent(m[1]!), m[2]!);
+  } catch {
+    return undefined;
+  }
+}
+
+async function readKept(env: Env, key: string, url: URL, max: number): Promise<{ bytes: Uint8Array; cacheControl: string | null }> {
+  const o = await env.BUNDLES?.get(key);
+  if (!o) throw new Error(`${url.host} answered 404`);
+  const bytes = await readCapped(o.body, max, String(o.size));
+  if (!bytes) throw new Error(`${url.href} is too big`);
+  return { bytes, cacheControl: BUNDLE_HTTP.cacheControl };
 }
 
 // --- Following the feeds
@@ -829,31 +861,6 @@ export class AppStore extends DurableObject<Env> {
     return out;
   }
 
-  /** A stored blob's size, from its row count and last row: no other row is read. */
-  #size(hash: string, kind: string): number | undefined {
-    const sql = this.ctx.storage.sql;
-    const last = sql.exec(`SELECT idx, length(data) AS n FROM chunks WHERE hash = ? AND kind = ? ORDER BY idx DESC LIMIT 1`, hash, kind).toArray()[0];
-    return last ? (last.idx as number) * CHUNK + (last.n as number) : undefined;
-  }
-
-  /** Bytes [start, end) of a stored blob: only the rows that cover them are read. */
-  #readRange(hash: string, kind: string, start: number, end: number): Uint8Array {
-    const first = Math.floor(start / CHUNK);
-    const rows = this.ctx.storage.sql
-      .exec(`SELECT data FROM chunks WHERE hash = ? AND kind = ? AND idx BETWEEN ? AND ? ORDER BY idx`, hash, kind, first, Math.floor((end - 1) / CHUNK))
-      .toArray();
-    const out = new Uint8Array(end - start);
-    let at = first * CHUNK;
-    for (const r of rows) {
-      const part = new Uint8Array(r.data as ArrayBuffer);
-      const from = Math.max(start, at);
-      const to = Math.min(end, at + part.length);
-      if (to > from) out.set(part.subarray(from - at, to - at), from - start);
-      at += part.length;
-    }
-    return out;
-  }
-
   /** The record of a stored bundle (no code), or null. */
   get(hash: string): Deployed | null {
     const row = this.ctx.storage.sql.exec(`SELECT record FROM bundles WHERE hash = ?`, hash).toArray()[0];
@@ -910,8 +917,8 @@ export class AppStore extends DurableObject<Env> {
   }
 
   /**
-   * Stores a verified bundle: its bytes in chunks, or, for one sent in parts, the size of its object in R2. Either way
-   * it goes to BUNDLES first, so a recorded bundle is always served there.
+   * Stores a verified bundle: into BUNDLES, where it is served, before it is recorded, so a recorded bundle is always
+   * there. Kept here: its backend's code, and, for one sent in parts, the size of its object in BLOBS.
    */
   async #keep(result: Omit<DeployResult, "swbn">, did: string, swbn: Uint8Array | number): Promise<Deployed> {
     if (result.record.did !== did) throw new DeployError(`This bundle is ${result.record.did}, not ${did}.`, "wrong-app");
@@ -930,7 +937,6 @@ export class AppStore extends DurableObject<Env> {
     this.#write(record.bundleHash, "code", new TextEncoder().encode(result.code));
     if (result.serverCode !== undefined) this.#write(record.bundleHash, "server", new TextEncoder().encode(result.serverCode));
     if (typeof swbn === "number") this.ctx.storage.sql.exec(`INSERT OR REPLACE INTO chunks (hash, kind, idx, data) VALUES (?, 'r2', 0, ?)`, record.bundleHash, swbn);
-    else this.#write(record.bundleHash, "swbn", swbn);
     this.ctx.storage.sql.exec(
       `INSERT INTO bundles (hash, version, record, created) VALUES (?, ?, ?, ?)`,
       record.bundleHash,
@@ -945,7 +951,7 @@ export class AppStore extends DurableObject<Env> {
   /** Puts a verified bundle in BUNDLES: its bytes, or, for one sent in parts, its object in BLOBS as a stream. */
   async #publish(did: string, hash: string, swbn: Uint8Array | number) {
     const bundles = this.env.BUNDLES;
-    if (!bundles) return;
+    if (!bundles) throw new DeployError("This host keeps no bundles.", "host-limit", 409);
     if (typeof swbn !== "number") {
       await bundles.put(bundleObject(did, hash), swbn, { httpMetadata: BUNDLE_HTTP });
       return;
@@ -953,41 +959,6 @@ export class AppStore extends DurableObject<Env> {
     const staged = await this.env.BLOBS?.get(bundleKey(did, hash));
     if (!staged) throw new DeployError("This cloud lost the bundle's parts: send it again.", "bad-parts");
     await bundles.put(bundleObject(did, hash), staged.body.pipeThrough(new (globalThis as any).FixedLengthStream(staged.size)), { httpMetadata: BUNDLE_HTTP });
-  }
-
-  /**
-   * Copies every bundle this store keeps into BUNDLES that isn't there yet (bundles kept before BUNDLES): from its
-   * chunks, or from its object in BLOBS. Reads nothing else and deletes nothing. What it found, for the migration.
-   */
-  async moveBundles(): Promise<{ did?: string; bundles: number; copied: number; present: number; missing: { hash: string; why: string }[]; bytes: number }> {
-    const out = { did: this.ctx.storage.kv.get<string>("did"), bundles: 0, copied: 0, present: 0, missing: [] as { hash: string; why: string }[], bytes: 0 };
-    const bundles = this.env.BUNDLES;
-    if (!bundles) throw new Error("No BUNDLES bucket.");
-    for (const row of this.ctx.storage.sql.exec(`SELECT hash, record FROM bundles`).toArray()) {
-      const hash = row.hash as string;
-      const did = (JSON.parse(row.record as string) as Deployed).did;
-      out.bundles++;
-      out.did ??= did;
-      if (await bundles.head(bundleObject(did, hash))) {
-        out.present++;
-        continue;
-      }
-      const big = this.#inR2(hash);
-      if (big === undefined && this.#size(hash, "swbn") === undefined) {
-        out.missing.push({ hash, why: "no bytes kept" });
-        continue;
-      }
-      try {
-        await this.#publish(did, hash, big ?? this.#read(hash, "swbn")!);
-      } catch (e) {
-        out.missing.push({ hash, why: `${big === undefined ? "chunks" : "parts"}: ${e instanceof Error ? e.message : String(e)}` });
-        continue;
-      }
-      out.copied++;
-      out.bytes += big ?? this.#size(hash, "swbn")!;
-    }
-    log("bundles-moved", { app: out.did ?? "", ...out, missing: out.missing.length });
-    return out;
   }
 
   /** The size of a bundle whose bytes are in R2 (one sent in parts); undefined for one in chunks. */
@@ -1244,32 +1215,6 @@ export class AppStore extends DurableObject<Env> {
         if (e instanceof DeployError) return fail(e.code, e.message, e.status);
         return fail("deploy", e instanceof Error ? e.message : String(e), 400);
       }
-    }
-    if (request.method === "GET" && url.pathname === "/swbn") {
-      const hash = url.searchParams.get("hash") ?? "";
-      const record = this.get(hash);
-      const big = record ? this.#inR2(hash) : undefined;
-      const size = record ? (big ?? this.#size(hash, "swbn")) : undefined;
-      if (size === undefined) return fail("not-found", "This cloud has no bundle with that hash.", 404);
-      // Public and by ranges, to any origin: the shell's sandbox opens an app by reading its bundle a range at a
-      // time (workers/dashboard/src/lib/swbn/range.ts), and checks every byte against the bundle's signature.
-      const headers = rangeHeaders(
-        new Headers({
-          "Content-Type": "application/octet-stream",
-          "Content-Disposition": "attachment",
-          "Content-Security-Policy": "default-src 'none'; sandbox",
-          // Content-addressed: the same hash is always the same bytes.
-          "Cache-Control": "public, max-age=31536000, immutable",
-          "X-Content-Type-Options": "nosniff",
-        }),
-      );
-      const range = parseRange(request.headers.get("range"), size);
-      // One sent in parts is in R2: its range, or all of it, as a stream. Never held whole.
-      const object = big !== undefined && range !== "unsatisfiable" ? await this.env.BLOBS?.get(bundleKey(record!.did, hash), range && { range: { offset: range.start, length: range.end - range.start } }) : undefined;
-      if (big !== undefined && range !== "unsatisfiable" && !object) return fail("not-found", "This cloud lost that bundle's bytes.", 404);
-      if (range) return rangeAnswer(range, size, headers, () => (range === "unsatisfiable" ? null : object ? object.body : (this.#readRange(hash, "swbn", range.start, range.end) as BodyInit)));
-      headers.set("Content-Length", String(size));
-      return new Response(object ? object.body : (this.#read(hash, "swbn") as BodyInit), { headers });
     }
     return fail("not-found", "Not found", 404);
   }
@@ -4742,9 +4687,9 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
           ? json({ version: r.version, build: r.build, hash: r.bundleHash, did: r.did })
           : fail("not-found", "Unknown bundle.", 404);
       }
-      if (request.method === "GET" && m[2]) {
-        const range = request.headers.get("range");
-        return store.fetch(new Request(`https://store/swbn?hash=${m[2]}`, range ? { headers: { range } } : {}));
+      // Served from BUNDLES, on its own domain (AUI-868): where links and feeds made before point.
+      if ((request.method === "GET" || request.method === "HEAD") && m[2]) {
+        return new Response(null, { status: 301, headers: { Location: bundleUrl(did, m[2]), "Cache-Control": "public, max-age=31536000, immutable", "Access-Control-Allow-Origin": "*" } });
       }
       if (request.method === "POST" && !m[2]) {
         if (!(await this.#user(request))) return fail("signed-out", "Sign in to upload app backends.", 401);
@@ -4919,7 +4864,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
           const store = this.ctx.exports.AppStore.getByName(did);
           const [liveWorkers, latest]: [ReturnType<AppStore["liveWorkersOf"]>, Deployed | null] = await Promise.all([store.liveWorkersOf(user), store.latest()]);
           if (!latest) return [];
-          const src = `/api/cloud/bundles/${encodeURIComponent(did)}/${latest.bundleHash}`;
+          const src = bundleUrl(did, latest.bundleHash);
           return liveWorkers.map(({ owner, ...a }) => ({ ...a, owner: owner ?? user, app: { did, src } }));
         }),
       );

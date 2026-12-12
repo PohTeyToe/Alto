@@ -10,6 +10,7 @@ import { innerBundle } from "./swbn/integrity";
 import { uploadParts } from "./swbn/parts";
 import { HttpRangeSource } from "./swbn/range";
 import { BUNDLE_MAX_BYTES } from "./swbn/updates";
+import { bundleUrl } from "./bundle-url";
 import type { HostFile } from "./live-workers/hosts";
 import { FILE_KEY_HEADER } from "../livefile/protocol";
 import { forgetKeys } from "./kept";
@@ -269,7 +270,7 @@ export async function ensureUploaded(did: string, swbn: ArrayBuffer | LazyBundle
 
 /** A bundle the cloud stores, by hash; checked against the hash before it is used. */
 export async function fetchCloudBundle(did: string, hash: string): Promise<ArrayBuffer> {
-  const res = await fetch(`/api/cloud/bundles/${encodeURIComponent(did)}/${hash}`, { credentials: "omit" });
+  const res = await fetch(bundleUrl(did, hash), { credentials: "omit" });
   if (!res.ok) throw new CloudError("not-found", "The appOS cloud has no build with that hash.");
   const bytes = await res.arrayBuffer();
   if ((await bundleHash(bytes)) !== hash) throw new CloudError("bad-hash", "The bundle does not match its hash.");

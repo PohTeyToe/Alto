@@ -57,8 +57,6 @@ export function mintUrls(origin: string, store: string, app: string) {
 /** The store's catalog, the App Store's format (workers/dashboard/src/lib/catalog.ts): its apps in production. */
 export const catalogUrl = (origin: string, store: string) => `${origin}/mint/${store}/catalog.json`;
 
-/** A build's public address by hash: the cloud's bundle route (workers/cloud/worker.ts ShellEntry). */
-export const bundleUrl = (origin: string, did: string, hash: string) => `${origin}/api/cloud/bundles/${encodeURIComponent(did)}/${hash}`;
 
 /** The link that opens a build in appOS: an install link (workers/dashboard/src/pages/Dashboard.tsx, ?install=). */
 export const openLink = (page: string, bundle: string) => `${page}/?install=${encodeURIComponent(bundle)}`;

@@ -20,7 +20,8 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath } from "./store";
 import { isProgramFile, refusal } from "./members-only";
 import { parseMintPath } from "../cloud/mint-core";
-import { appFileAt, bundleSrc, feedPath, uploadsFeed, type Upload } from "./store-uploads";
+import { appFileAt, feedPath, uploadsFeed, type Upload } from "./store-uploads";
+import { bundleUrl } from "./src/lib/bundle-url";
 import { readWbn } from "./src/lib/swbn/wbn";
 import { leaving } from "../cloud/bodies";
 import { innerBundle } from "./src/lib/swbn/integrity";
@@ -147,75 +148,17 @@ async function authRoute(request: Request, env: Env, ctx: Ctx): Promise<Response
 // update feeds predate the store, and anyone's installed copy updates from
 // them. Install links (/?install=<url>) don't go through the store.
 
-/** Content-addressed bundle path: 128-hex SHA-512 hash, public and immutable. */
-const BUNDLE_BY_HASH = /^\/api\/cloud\/bundles\/[^/]+\/[0-9a-f]{128}$/;
-/** Simple single byte-range header (prevents arbitrary headers from fragmenting the cache). */
-const SIMPLE_RANGE = /^bytes=\d*-\d*$/;
-/** Cache entries up to 4 MiB (covers every 64 KB head and 4 MiB prefetch without buffering huge streams). */
-const MAX_BUNDLE_CACHE_ENTRY = 4 * 1024 * 1024;
-/** Total in-isolate LRU budget for immutable bundle ranges (caches.default is a no-op on *.workers.dev, where this Worker lives). */
-const MAX_BUNDLE_CACHE_BYTES = 16 * 1024 * 1024;
-
-type CachedBundleEntry = { status: number; headers: [string, string][]; bytes: Uint8Array };
-const bundleCache = new Map<string, CachedBundleEntry>();
-let bundleCacheBytes = 0;
+/** A build's old address (/api/cloud/bundles/<DID>/<hash>): it redirects to its address in the bucket (bundleUrl). */
+const BUNDLE_BY_HASH = /^\/api\/cloud\/bundles\/([^/]+)\/([0-9a-f]{128})$/;
 /** Immutable build-number → hash map for /apps/<app>/<app>-<build>.swbn (capped at 256 entries). */
 const buildHashes = new Map<string, string>();
 
-function cacheBundleMem(key: string, entry: CachedBundleEntry) {
-  const prev = bundleCache.get(key);
-  if (prev) {
-    bundleCacheBytes -= prev.bytes.byteLength;
-    bundleCache.delete(key);
-  }
-  while (bundleCacheBytes + entry.bytes.byteLength > MAX_BUNDLE_CACHE_BYTES && bundleCache.size > 0) {
-    const oldestKey = bundleCache.keys().next().value!;
-    bundleCacheBytes -= bundleCache.get(oldestKey)!.bytes.byteLength;
-    bundleCache.delete(oldestKey);
-  }
-  bundleCache.set(key, entry);
-  bundleCacheBytes += entry.bytes.byteLength;
-}
-
-/**
- * Fetches a content-addressed bundle (/api/cloud/bundles/<did>/<hash>, optionally by single Range) through:
- *   1. an in-isolate 16 MiB LRU cache,
- *   2. env.CLOUD (AppStore DO / R2) on a miss.
- */
-async function cachedBundle(bundleUrl: string, rawRange: string | null, env: Env): Promise<Response> {
-  if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
-  const range = rawRange?.trim() ?? "";
-  const cacheable = range === "" || SIMPLE_RANGE.test(range);
-  const { pathname } = new URL(bundleUrl);
-  const memKey = `${pathname}\0${range}`;
-
-  if (cacheable) {
-    const mem = bundleCache.get(memKey);
-    if (mem) {
-      bundleCache.delete(memKey);
-      bundleCache.set(memKey, mem);
-      return new Response(mem.bytes as BodyInit, { status: mem.status, headers: new Headers(mem.headers) });
-    }
-  }
-
-  let res: Response;
-  try {
-    res = await env.CLOUD.fetch(new Request(bundleUrl, range ? { headers: { range } } : {}));
-  } catch (e) {
-    console.error("cloud", pathname, e instanceof Error ? e.message : String(e));
-    return Response.json({ error: "cloud-error", message: "The appOS cloud didn't answer. Try again." }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "2" } });
-  }
-
-  if (!cacheable || (res.status !== 200 && res.status !== 206)) return res;
-  const len = Number(res.headers.get("content-length"));
-  if (!Number.isFinite(len) || len <= 0 || len > MAX_BUNDLE_CACHE_ENTRY) return res;
-
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  const headers = new Headers(res.headers);
-  if (bytes.byteLength <= MAX_BUNDLE_CACHE_ENTRY) {
-    cacheBundleMem(memKey, { status: res.status, headers: [...headers.entries()], bytes });
-  }
-  return new Response(bytes as BodyInit, { status: res.status, headers });
+/** Where a build is served (AUI-868): a permanent move for an address by hash, a temporary one for a name. */
+function toBundle(did: string, hash: string, permanent: boolean): Response {
+  return new Response(null, {
+    status: permanent ? 301 : 302,
+    headers: { Location: bundleUrl(did, hash), "Cache-Control": permanent ? "public, max-age=31536000, immutable" : "no-cache", "Access-Control-Allow-Origin": "*" },
+  });
 }
 
 /** A store path's answer: the file for a member, else 401 or 403. */
@@ -266,22 +209,14 @@ async function appFile(request: Request, env: Env): Promise<Response> {
     const upload = file.kind === "build" ? uploads.find((u) => u.build === file.build) : uploads[0];
     if (!upload) return NOT_FOUND();
     // A build from before CLIs went into builds has none: the committed file, until the app's next publish.
-    if (file.kind === "cli") return (await cliFile(env, file.did, upload.hash, file.file, request.url)) ?? env.ASSETS.fetch(request);
+    if (file.kind === "cli") return (await cliFile(file.did, upload.hash, file.file)) ?? env.ASSETS.fetch(request);
     hash = upload.hash;
     if (file.kind === "build") {
       if (buildHashes.size >= 256) buildHashes.delete(buildHashes.keys().next().value!);
       buildHashes.set(`${file.did}#${file.build}`, hash);
     }
   }
-  const range = request.headers.get("range");
-  const res = await cachedBundle(new URL(bundleSrc(file.did, hash), request.url).href, range, env);
-  if (!res.ok) return res.status === 503 ? res : NOT_FOUND();
-  const h = new Headers({ "Content-Type": "application/webbundle" });
-  for (const name of ["content-length", "content-range", "accept-ranges", "access-control-allow-origin", "access-control-expose-headers"]) {
-    const v = res.headers.get(name);
-    if (v) h.set(name, v);
-  }
-  return new Response(res.body, { status: res.status, headers: h });
+  return toBundle(file.did, hash, false);
 }
 
 /** Whether public/ has this file: a missing one falls back to the SPA's index.html. */
@@ -297,18 +232,18 @@ const NOT_FOUND = () => new Response("Not found\n", { status: 404, headers: { "C
  * Read by range from the build's signed file list, so a big build is never loaded for it; a build signed before file
  * lists is read whole (those are at most 32 MB).
  */
-async function cliFile(env: Env, did: string, hash: string, path: string, base: string): Promise<Response | undefined> {
-  const src = new URL(bundleSrc(did, hash), base);
+async function cliFile(did: string, hash: string, path: string): Promise<Response | undefined> {
+  const src = bundleUrl(did, hash);
   const js = (body: Uint8Array) => new Response(body as BodyInit, { headers: { "Content-Type": "text/javascript; charset=utf-8" } });
   try {
-    const source = new HttpRangeSource(src.href, (input, init) => env.CLOUD!.fetch(new Request(input as string, { headers: (init as RequestInit).headers })));
+    const source = new HttpRangeSource(src);
     const bundle = new RangeBundle(source, await readHead(source));
     const entry = bundle.head.list.files.get(path);
     return entry?.status === 200 ? js(await bundle.file(entry)) : undefined;
   } catch (e) {
     if (!(e instanceof BundleRangeError) || e.code !== "no-list") return undefined;
   }
-  const res = await env.CLOUD!.fetch(new Request(src));
+  const res = await fetch(src);
   if (!res.ok) return undefined;
   const file = readWbn(innerBundle(new Uint8Array(await res.arrayBuffer()))).byPath.get(path);
   if (!file || file.status !== 200) return undefined;
@@ -385,9 +320,14 @@ async function appBackend(request: Request, env: Env): Promise<Response> {
 async function cloud(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   const url = new URL(request.url);
-  // Public, content-addressed bundle by SHA-512 hash: skip session/cookies and serve from cache when warm.
-  if (request.method === "GET" && BUNDLE_BY_HASH.test(url.pathname)) {
-    return cachedBundle(url.href, request.headers.get("range"), env);
+  // A build by hash: public, no session or cookies, served from the bucket.
+  const byHash = (request.method === "GET" || request.method === "HEAD") && BUNDLE_BY_HASH.exec(url.pathname);
+  if (byHash) {
+    try {
+      return toBundle(decodeURIComponent(byHash[1]!), byHash[2]!, true);
+    } catch {
+      return Response.json({ error: "bad-did" }, { status: 400 });
+    }
   }
   const write = !["GET", "HEAD"].includes(request.method);
   // Writes from other origins never act as the person.
@@ -399,8 +339,7 @@ async function cloud(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   const no = env.APPOS_MEMBERS_ONLY && !url.pathname.startsWith("/api/cloud/bundles/") ? refusal(request, session, env.STORE_EXTRA_MEMBERS, false) : null;
   if (no) return withCookies(no, setCookies);
   const headers = new Headers();
-  // A bundle by hash is read by ranges too (workers/dashboard/byte-range.ts).
-  for (const name of ["content-type", "content-length", ...(url.pathname.startsWith("/api/cloud/bundles/") ? ["range"] : [])]) {
+  for (const name of ["content-type", "content-length"]) {
     const v = request.headers.get(name);
     if (v) headers.set(name, v);
   }
@@ -687,21 +626,17 @@ function clientMetadata(origin: string) {
 /**
  * The cloud worker's way to read store-only app folders (update feeds and
  * bundles), which answer 401 to the public. Only a service binding reaches a
- * named entrypoint, so this is never a public route. GET of store paths, and of builds by hash (the cloud's own), only.
+ * named entrypoint, so this is never a public route. GET of store paths only; a bundle there is its build's address
+ * (a redirect), which the cloud reads from the bucket.
  */
 export class StoreFiles extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
-    if (request.method === "GET" && BUNDLE_BY_HASH.test(url.pathname) && this.env.CLOUD) {
-      return cachedBundle(url.href, request.headers.get("range"), this.env);
-    }
-    if (request.method === "GET" && url.pathname.startsWith("/api/cloud/bundles/") && this.env.CLOUD) {
-      return this.env.CLOUD.fetch(new Request(url.href, { headers: request.headers }));
-    }
     if (request.method !== "GET" || !isStorePath(url.pathname) || url.pathname.toLowerCase() === "/apps/catalog.json") {
       return new Response("Not found\n", { status: 404 });
     }
     const res = await appFile(new Request(url.href), this.env);
+    if (res.status === 302) return res;
     // A missing file falls back to the SPA's index.html: that is not a feed or a bundle.
     if (!res.ok || (res.headers.get("Content-Type") ?? "").startsWith("text/html")) return new Response("Not found\n", { status: 404 });
     return res;

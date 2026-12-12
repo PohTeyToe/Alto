@@ -5,6 +5,7 @@
 // catalog (most icons are the apps' own, copied in by scripts/app-icons.ts).
 import catalog from "./public/apps/catalog.json";
 import { normalize } from "./store";
+import { bundleUrl } from "./src/lib/bundle-url";
 
 /** An uploaded build, as the cloud lists them: newest first. */
 export interface Upload {
@@ -70,8 +71,6 @@ export function feedPath(did: string): string | undefined {
   return own && `/apps/${own}/updates.json`;
 }
 
-/** A build's public address, by hash: the cloud's bundle route. */
-export const bundleSrc = (did: string, hash: string) => `/api/cloud/bundles/${encodeURIComponent(did)}/${hash}`;
 
 /**
  * The app's feed: its uploads, each at its public address by hash, so an app's sandbox, which can't send a sign-in,
@@ -79,5 +78,5 @@ export const bundleSrc = (did: string, hash: string) => `/api/cloud/bundles/${en
  * feed and the catalog, which are members-only; the bytes are for anyone who has the hash.
  */
 export function uploadsFeed(uploads: Upload[], did: string) {
-  return { versions: uploads.map((u) => ({ version: u.version, build: u.build, src: bundleSrc(did, u.hash), hash: u.hash })) };
+  return { versions: uploads.map((u) => ({ version: u.version, build: u.build, src: bundleUrl(did, u.hash), hash: u.hash })) };
 }
