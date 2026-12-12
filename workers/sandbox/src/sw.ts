@@ -362,10 +362,12 @@ let ranged: { hash: string; bundle: RangeBundle } | null | undefined;
 async function rangeApp(database: IDBDatabase, navigate: boolean, waitUntil?: (p: Promise<unknown>) => void): Promise<RangeBundle | undefined> {
   if (ranged !== undefined && !navigate) return ranged?.bundle;
   const meta = await readRange(database);
-  if (!meta || !LABEL || !canOpenCached(meta.identity.id, meta.identity)) {
+  if (!meta || !LABEL) {
     ranged = null;
     return undefined;
   }
+  // The deadline gates opens. A page already running can still read its verified files after this worker restarts.
+  if (navigate && !canOpenCached(meta.identity.id, meta.identity)) return undefined;
   if (ranged?.hash === meta.hash && ranged.bundle.head.signed.webBundleId === meta.identity.id) {
     if (navigate && waitUntil) maybeRecheck(meta, waitUntil);
     return ranged.bundle;
