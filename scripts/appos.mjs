@@ -231,22 +231,31 @@ function build(dir) {
   if (config && existsSync(vite)) run(process.execPath, [vite, "build", "--config", config, "--logLevel", "warn"], dir);
 }
 
-/**
- * Where a build writes the app, but for the folder a Next build names (nextBuilt): Next's adapter before it named one
- * (a build only for appOS, then withAppOS's, under the default distDir), the appos() Vite plugin (which packs it into
- * dist/), or the usual folders.
- */
-const BUILT = [".next/cache/appos/appos", ".next/appos", "node_modules/.appos/dist", "dist", "build", "out"];
+/** Where a Next app's build for appOS was before builds named it (nextBuilt): a build only for appOS's, then withAppOS's, under the default distDir. */
+const NEXT_BUILT = [".next/cache/appos/appos", ".next/appos"];
+/** Where a build writes the app otherwise: the appos() Vite plugin (which packs it into dist/), or the usual folders. */
+const BUILT = ["node_modules/.appos/dist", "dist", "build", "out"];
 
-/** The built app in `dir`: the folder the last Next build for appOS named, else the first of BUILT with an index.html. */
-function appRoot(dir) {
-  const named = nextBuilt(dir);
-  if (named) return named;
-  for (const sub of BUILT) {
-    if (existsSync(join(dir, sub, "index.html"))) return join(dir, sub);
+/**
+ * The built app in `dir`, or undefined: for a Next app, the folder its last build for appOS named, else NEXT_BUILT's;
+ * then the first of BUILT with an index.html. The one place a command finds a build (appRoot, secrets).
+ */
+function findBuilt(dir) {
+  const pkgPath = join(dir, "package.json");
+  const pkg = existsSync(pkgPath) ? JSON.parse(readFileSync(pkgPath, "utf8")) : undefined;
+  if (isNext(dir, pkg)) {
+    const named = nextBuilt(dir) ?? NEXT_BUILT.map((d) => join(dir, d)).find((d) => existsSync(join(d, "index.html")));
+    if (named) return named;
   }
+  return BUILT.map((d) => join(dir, d)).find((d) => existsSync(join(d, "index.html")));
+}
+
+/** The built app in `dir`: findBuilt's, else `dir` itself with an index.html. */
+function appRoot(dir) {
+  const built = findBuilt(dir);
+  if (built) return built;
   if (existsSync(join(dir, "index.html"))) return dir;
-  die(`No index.html in ${dir} (or its ${BUILT.map((d) => `${d}/`).join(", ")}).`);
+  die(`No index.html in ${dir} (or its ${[...NEXT_BUILT, ...BUILT].map((d) => `${d}/`).join(", ")}, or the folder a Next build named in node_modules/.appos/next.json).`);
 }
 
 /** The web app manifest a built folder's index.html links, parsed, if it links one. */
@@ -1116,7 +1125,9 @@ async function secrets(target, opts) {
   const dir = resolve(process.env.INIT_CWD ?? process.cwd(), target);
   const values = serverEnv(dir, opts.env && resolve(dir, opts.env));
   const key = readKey(resolve(opts.key));
-  const built = BUILT.map((d) => join(dir, d)).find((d) => existsSync(join(d, "index.html")));
+  // The secrets are for the app's DID, its manifest's: never the key's by default when there is no build to read it from.
+  const built = findBuilt(dir);
+  if (!built && !(opts.did ?? opts.id)) die(`appos secrets found no build of ${dir} to read the app's DID from its manifest: build it (appos pack ${target}), or name the DID with --did.`);
   const did = resolveDid(opts.did ?? opts.id, key, built ? manifestDid(built) : undefined);
   const payload = Buffer.from(JSON.stringify({ type: "appos-secrets", did, iat: Date.now(), secrets: values }));
   const b64 = (b) => Buffer.from(b).toString("base64url");
