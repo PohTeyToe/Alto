@@ -39,8 +39,8 @@ export interface CachedBundleMeta {
  * bundle that isn't signed, and "no-list" for one signed without the file list (both can only be read whole).
  * When `cached` matches the signed head's DID and build hash, skips prefetching small files (the sandbox already holds them).
  */
-export async function readBundleAt(url: string, options?: { onHead?: (did: string) => void; cached?: CachedBundleMeta }): Promise<BundleAt> {
-  const source = new KeptSource(new HttpRangeSource(url));
+export async function readBundleAt(url: string, options?: { fetcher?: typeof fetch; cached?: CachedBundleMeta }): Promise<BundleAt> {
+  const source = new KeptSource(new HttpRangeSource(url, options?.fetcher));
   const head = await readHead(source, options?.cached ? HEAD_READ : COLD_HEAD_READ).catch(async (e: Error) => {
     if (e instanceof BundleRangeError && e.code === "no-list") throw e;
     // The first read is kept, so this costs nothing.
@@ -50,7 +50,6 @@ export async function readBundleAt(url: string, options?: { onHead?: (did: strin
   });
   const did = head.signed.webBundleId;
   const hash = hex(head.list.wbn);
-  options?.onHead?.(did);
   if (options?.cached && options.cached.did === did && options.cached.hash === hash) {
     return { url, head, did, hash, manifest: options.cached.manifest, name: options.cached.name, icon: options.cached.icon, parts: [] };
   }
