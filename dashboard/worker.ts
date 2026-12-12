@@ -22,6 +22,7 @@ import { isProgramFile, refusal } from "./members-only";
 import { parseMintPath } from "../cloud/mint-core";
 import { appFileAt, bundleSrc, feedPath, uploadsFeed, type Upload } from "./store-uploads";
 import { Bundle } from "wbn";
+import { drainRequest } from "../cloud/bodies";
 import { innerBundle } from "../src/lib/swbn/integrity";
 import { BundleRangeError, HttpRangeSource, RangeBundle, readHead } from "../src/lib/swbn/range";
 import { renewOnce, type RenewalStore } from "./renewal";
@@ -262,14 +263,21 @@ async function storeUpload(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   // A build over 32 MB comes in parts (cloud/worker.ts, "A bundle over 32 MB"): <DID>/parts, each part a PUT.
   const [, rest, parts = ""] = /^(.*?)(\/parts)?$/.exec(url.pathname.slice("/api/cloud/store/".length))!;
-  if (request.method !== "POST" && !(parts && request.method === "PUT")) return Response.json({ error: "method" }, { status: 405 });
+  // A refusal reads the body to its end first (cloud/bodies.ts): answered under a body still coming, the sender sees a reset.
+  if (request.method !== "POST" && !(parts && request.method === "PUT")) {
+    await drainRequest(request);
+    return Response.json({ error: "method" }, { status: 405 });
+  }
   let did = "";
   try {
     did = decodeURIComponent(rest!);
   } catch {
     /* not a DID */
   }
-  if (!feedPath(did)) return Response.json({ error: "not-in-store", message: "The App Store doesn't list this app." }, { status: 404 });
+  if (!feedPath(did)) {
+    await drainRequest(request);
+    return Response.json({ error: "not-in-store", message: "The App Store doesn't list this app." }, { status: 404 });
+  }
   const headers = new Headers();
   const length = request.headers.get("content-length");
   if (length) headers.set("content-length", length);
