@@ -291,15 +291,18 @@ export async function finishSignIn(query: URLSearchParams): Promise<{ ok: boolea
 }
 
 // A provider's grant changed here (the prompt, App info, Settings): the account follows, with the scopes the app
-// declares, one change after another.
+// declares, one change after another. A grant copied from the account is already there: sent back, it would carry
+// this device's build's scopes (or none, for an app not installed here) in place of the ones the person allowed.
 let following: Promise<void> = Promise.resolve();
-onPermissionsChanged((did, cap) => {
-  if (cap !== "github" && cap !== "atproto") return;
+onPermissionsChanged((did, cap, fromAccount) => {
+  if (fromAccount || (cap !== "github" && cap !== "atproto")) return;
   following = following.then(async () => {
     const grant = (await grantsOf(did))[cap];
     if (!grant) return pushPolicy(cap, did, null);
+    // An app not installed here declares nothing here: the account keeps the scopes the person allowed before.
     const app = (await listApps()).find((a) => a.bundleId === did);
-    await pushPolicy(cap, did, { allowed: grant === "granted", scopes: connectionsOf(app)?.[cap]?.scopes ?? (cap === "github" ? ["read"] : []) });
+    const scopes = connectionsOf(app)?.[cap]?.scopes ?? (await loadCloudProvider(cap))?.apps[did]?.scopes ?? (cap === "github" ? ["read"] : []);
+    await pushPolicy(cap, did, { allowed: grant === "granted", scopes });
   }).catch(() => {});
 });
 
