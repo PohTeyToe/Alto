@@ -3,7 +3,9 @@
 // orders it, the slug is its route (#/what-is-appos), and its first "# " line is its title. A link to another page is to
 // its file, relative to this one ([Signing](02-signing.md#keys), [What is appOS](../01-what-is-appos.md)), and a link to
 // a heading of this page is #<its id>; a link to a file that is no page fails the build. `<!-- diagram:<name> -->` puts
-// gallery/docs/<name>.svg there. A heading's route is #/<slug>/<its id>.
+// gallery/docs/<name>.svg there. A ```dock block is a row of app icons, like the macOS Dock: the words after `dock` are
+// its label, each line an app, its icon gallery/icons/apps/<name in kebab case>.svg (or .png, .webp), or a lettermark
+// when there's none. A heading's route is #/<slug>/<its id>.
 import { Marked } from "marked";
 import { useEffect, type ComponentType } from "react";
 import { examples } from "./examples.ts";
@@ -23,6 +25,7 @@ export const DOCS_AREA = "Docs";
 
 const sources = import.meta.glob<string>("./docs/**/*.md", { query: "?raw", import: "default", eager: true });
 const diagrams = import.meta.glob<string>("./docs/*.svg", { query: "?raw", import: "default", eager: true });
+const icons = import.meta.glob<string>("./icons/apps/*", { query: "?url", import: "default", eager: true });
 
 const PAGE_FILE = /^(?:([\w-]+)\/)?\d+-([\w-]+)\.md$/;
 const LINK = /^((?:\.\.\/)?(?:[\w-]+\/)?\d+-[\w-]+\.md)(?:#([\w-]+))?$/;
@@ -38,6 +41,30 @@ const headingId = (text: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
+/** An app's icon: `VS Code` is icons/apps/vs-code.svg (or .png, .webp). */
+function appIcon(name: string): string | undefined {
+  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return ["svg", "png", "webp"].map((ext) => icons[`./icons/apps/${base}.${ext}`]).find(Boolean);
+}
+
+/** A ```dock block. On a phone it wraps into even rows of at most 5: 6 apps are 3 + 3, 9 are 5 + 4. */
+function dock(label: string, text: string): string {
+  const apps = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const cols = Math.ceil(apps.length / Math.ceil(apps.length / 5));
+  const items = apps.map((name) => {
+    const src = appIcon(name);
+    const tile = src
+      ? `<img src="${escape(src)}" alt="" draggable="false">`
+      : `<span class="dock-letter" aria-hidden="true">${escape(name.charAt(0).toUpperCase())}</span>`;
+    return `<li>${tile}<span>${escape(name)}</span></li>`;
+  });
+  return (
+    `<figure class="dock">` +
+    (label ? `<figcaption>${escape(label)}</figcaption>` : "") +
+    `<ul style="--cols:${cols}">${items.join("")}</ul></figure>\n`
+  );
+}
+
 /** A path in docs/ ("01-spec/02-signing.md") from a link in the page at `file`. */
 function resolvePath(file: string, href: string): string {
   const parts = [...file.split("/").slice(0, -1), ...href.split("/")];
@@ -46,7 +73,7 @@ function resolvePath(file: string, href: string): string {
   return out.join("/");
 }
 
-/** One Markdown page's HTML. `slugs`: each page's docs/ path to its slug. Code blocks are plain. */
+/** One Markdown page's HTML. `slugs`: each page's docs/ path to its slug. Code blocks are plain, but for ```dock. */
 export function render(source: string, slugs: ReadonlyMap<string, string>, file: string): string {
   const self = slugs.get(file)!;
   const md = new Marked({
@@ -64,7 +91,9 @@ export function render(source: string, slugs: ReadonlyMap<string, string>, file:
       token.href = `#/${slug}${m[2] ? `/${m[2]}` : ""}`;
     },
     renderer: {
-      code({ text }) {
+      code({ text, lang }) {
+        const m = /^dock(?:\s+(.*))?$/.exec(lang?.trim() ?? "");
+        if (m) return dock(m[1]?.trim() ?? "", text);
         return `<pre class="doc-code"><code>${escape(text)}</code></pre>\n`;
       },
       heading({ tokens, depth }) {

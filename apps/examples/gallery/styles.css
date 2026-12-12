@@ -182,6 +182,79 @@ code {
   padding: 0;
   font: inherit;
 }
+/* A ```dock block: app icons in a translucent bar, like the macOS Dock; on a phone, even rows of --cols. */
+.dock {
+  margin: 20px 0 28px;
+}
+.dock figcaption {
+  margin: 0 0 8px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.dock ul {
+  list-style: none;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 10px 8px 8px;
+  display: flex;
+  gap: 2px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.18);
+}
+.dock li {
+  margin: 0;
+  flex: 0 1 76px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 11.5px;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--muted);
+}
+.dock img,
+.dock-letter {
+  display: block;
+  width: 100%;
+  max-width: 60px;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.22));
+  user-select: none;
+}
+.dock-letter {
+  display: grid;
+  place-items: center;
+  border: 5px solid transparent;
+  border-radius: 28%;
+  background: linear-gradient(#8a8a94, #5f5f68) padding-box;
+  color: #fff;
+  font-size: 22px;
+  font-weight: 600;
+}
+@media (prefers-color-scheme: dark) {
+  .dock ul {
+    box-shadow: 0 8px 24px -8px rgb(0 0 0 / 0.6);
+  }
+}
+@media (max-width: 560px) {
+  .dock ul {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), minmax(0, 64px));
+    gap: 8px 2px;
+    padding: 12px 6px 10px;
+  }
+  .dock img,
+  .dock-letter {
+    max-width: 54px;
+  }
+}
 .bytes {
   margin: 16px 0 20px;
   display: flex;

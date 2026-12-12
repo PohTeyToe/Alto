@@ -85,6 +85,7 @@ examples/
 gallery/             the gallery site (Vite + React), its dev server routes and its Worker
   docs/              the Docs pages, after the examples in the sidebar: <nn>-<slug>.md each, then File format, then
                      each <nn>-<folder>/ as a folder of its own (01-spec/, 02-essays/)
+  icons/apps/        the app icons a Docs page's ```dock block shows, named for the app (vs-code.png)
 scripts/             build-apps, coverage, shots
 tests/               every example in a real embed (Playwright)
 ```
