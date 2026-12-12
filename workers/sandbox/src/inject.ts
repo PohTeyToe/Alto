@@ -175,15 +175,52 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath) {
   window.addEventListener("hashchange", where);
   // The page's first contentful paint: the shell shows the frame then rather than at its load, when a page that builds
   // itself in script is still blank (workers/dashboard/src/lib/sandbox.ts launch).
-  try {
-    const paints = new PerformanceObserver((list) => {
-      if (!list.getEntries().some((e) => e.name === "first-contentful-paint")) return;
-      paints.disconnect();
-      post({ type: "appos:painted" });
-    });
-    paints.observe({ type: "paint", buffered: true });
-  } catch {
-    // No paint timing here: the shell shows the frame a moment after its load.
+  const painted = () => post({ type: "appos:painted" });
+  if (globalThis.PerformanceObserver?.supportedEntryTypes?.includes("paint")) {
+    try {
+      const paints = new PerformanceObserver((list) => {
+        if (!list.getEntries().some((e) => e.name === "first-contentful-paint")) return;
+        paints.disconnect();
+        painted();
+      });
+      paints.observe({ type: "paint", buffered: true });
+    } catch {
+      // The shell has a timeout if observation fails.
+    }
+  } else if (typeof Element.prototype.checkVisibility === "function") {
+    // WebKit exposes paint timing on the top page but not in the app frame. After load, let visible text or a
+    // loaded image go through a rendering frame. Empty pages still get the shell's timeout and holds still apply.
+    window.addEventListener("load", () => {
+      let frame: number | undefined;
+      const schedule = () => { frame ??= requestAnimationFrame(check); };
+      const changes = new MutationObserver(schedule);
+      const stop = () => {
+        changes.disconnect();
+        document.removeEventListener("load", schedule, true);
+        clearTimeout(timeout);
+        if (frame !== undefined) cancelAnimationFrame(frame);
+      };
+      const check = () => {
+        frame = undefined;
+        if (!document.body) return;
+        const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+        for (let n = nodes.nextNode(); n; n = nodes.nextNode()) {
+          const el = n instanceof Text && /\S/.test(n.data) ? n.parentElement
+            : n instanceof HTMLImageElement && n.naturalWidth ? n : null;
+          if (!el?.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width && r.height && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth) {
+            stop();
+            requestAnimationFrame(painted);
+            return;
+          }
+        }
+      };
+      const timeout = setTimeout(stop, 1500);
+      changes.observe(document, { subtree: true, childList: true, characterData: true, attributeFilter: ["class", "style", "hidden"] });
+      document.addEventListener("load", schedule, true);
+      schedule();
+    }, { once: true });
   }
   // The service worker found this build gone from its host (sw.ts tellingGone): the shell moves the app to its newest.
   navigator.serviceWorker?.addEventListener("message", (e) => {

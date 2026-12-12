@@ -176,20 +176,20 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
    * A new browsing context for what loads next, before it loads (AUI-888): the document there now (the app's) is
    * gone at once, so it can't answer as the boot page, win the boot page's navigation, rewrite its own URL to look
    * like it, or hold a takedown with beforeunload, and what it already posted comes from a window that is no longer
-   * the frame's. The element stays where it is (its owner's, React's): out and back in, with no src between.
+   * the frame's. Set src while detached so the new frame goes straight to it without an intervening about:blank
+   * load. Reading contentDocument to distinguish those loads reports a cross-origin error in WebKit.
    */
-  const renew = () => {
+  const renew = (src: string | null) => {
     const parent = iframe.parentNode;
-    if (!parent) return;
     const next = iframe.nextSibling;
-    iframe.removeAttribute("src");
     iframe.remove();
-    parent.insertBefore(iframe, next);
+    if (src === null) iframe.removeAttribute("src");
+    else iframe.src = src;
+    parent?.insertBefore(iframe, next);
   };
 
   const onLoad = () => {
-    // A renewed frame's own about:blank (renew), on this page's origin: not the boot page.
-    if (disposed || (doc === "navigating" && iframe.contentDocument)) return;
+    if (disposed) return;
     options.onDocumentLoad?.();
     if (doc === "navigating") {
       doc = "boot";
@@ -302,22 +302,20 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
     },
     openBoot(bootUrl, opts) {
       if (disposed) return;
-      renew();
       doc = "navigating";
       readyWaits = false;
       expectAppLoad = false;
       applyFlags();
       iframe.referrerPolicy = "no-referrer";
       applyAllow(opts?.allow);
-      iframe.src = bootUrl;
+      renew(bootUrl);
     },
     clear(src) {
       if (disposed) return;
       doc = "app";
       readyWaits = false;
       expectAppLoad = false;
-      if (src !== undefined) renew();
-      if (src !== null && src !== undefined) iframe.src = src;
+      if (src !== undefined) renew(src);
     },
     post,
     dispose() {
