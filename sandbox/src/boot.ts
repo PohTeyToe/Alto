@@ -403,8 +403,11 @@ async function loadRange(raw: unknown, takeover: boolean, pinned?: string, seed?
   }
 }
 
-/** What an embedding site may ask: open or load a bundle. Takeover, updates, URL apps and erase are appOS's. */
-const EMBED_MESSAGES = new Set(["appos:open", "appos:load", "appos:load-url", "appos:loaded:reply"]);
+/**
+ * What an embedding site may ask: open or load a bundle, whole or by range from its URL. Takeover (which loadRange
+ * takes only from a trusted parent), updates, URL apps and erase are appOS's.
+ */
+const EMBED_MESSAGES = new Set(["appos:open", "appos:load", "appos:load-url", "appos:load-range", "appos:loaded:reply"]);
 
 window.addEventListener("message", (event) => {
   if (event.source !== window.parent) return;

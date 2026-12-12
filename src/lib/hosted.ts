@@ -7,7 +7,6 @@
 // the same URL and checked like an install (appBytes). A bundle signed before file lists existed can't be read by
 // range: it installs as before (installHosted answers null).
 import { didFetcher, listApps, notifyAppsChanged, type AppSource, type AppSummary, type InstalledApp } from "./apps";
-import { readBundleMeta } from "./bundle-meta";
 import { bundleHash, sha512Hex } from "./cloud";
 import { req, store } from "./db";
 import { isStorePath } from "../../dashboard/store";
@@ -15,9 +14,10 @@ import { DEV_REMOTE_ORIGINS } from "./remote-apps";
 import { labelForId, parseDid } from "./swbn/identity";
 import { checkUpdateUrl } from "./swbn/updates";
 import { innerBundle, isSigned, parseSignedBundle, verifySignatures } from "./swbn/integrity";
-import { manifestPaths, readManifest, type ManifestInfo } from "./swbn/manifest";
+import { readManifest, type ManifestInfo } from "./swbn/manifest";
 import { compareReleases, releaseLabel } from "./swbn/release";
-import { BundleRangeError, hex, HttpRangeSource, KeptSource, sha256, type KeptPart, partialBundle, primaryHtml, RangeBundle, readHead, type RangeHead } from "./swbn/range";
+import { BundleRangeError, hex, sha256, type KeptPart } from "./swbn/range";
+import { readBundleAt, type BundleAt } from "./read-hosted";
 import { verifyRangeHead } from "./swbn/verify";
 
 /**
@@ -29,9 +29,6 @@ export function servedFrom(url: string): boolean {
   const u = checkUpdateUrl(url, DEV_REMOTE_ORIGINS);
   return typeof u !== "string" && !isStorePath(u.pathname);
 }
-
-/** Icons bigger than this aren't read (bundle-meta.ts skips them too). */
-const MAX_ICON_BYTES = 256 * 1024;
 
 /** The app's signed manifest: kept on the record for an app its host serves, else read from its bundle. */
 export function appManifest(app: Pick<InstalledApp, "manifest" | "bundle">): ManifestInfo {
@@ -83,56 +80,22 @@ export function appBytes(app: Pick<InstalledApp, "bundleId" | "bundleUrl" | "bun
   return pending;
 }
 
-/** What the shell reads of a bundle at a URL before it makes the app's record: its head, manifest, name and icon. */
-export interface HostedRead {
-  url: string;
-  head: RangeHead;
-  did: string;
-  hash: string;
-  manifest: ManifestInfo;
-  name?: string;
-  icon?: string;
-}
+/** What the shell reads of a bundle at a URL before it makes the app's record (src/lib/read-hosted.ts). */
+export type HostedRead = BundleAt;
 
 /**
- * Reads the signed bundle at `url` without downloading it: its head, primary document, manifest and icon, by range
- * requests, each checked against its signed file list, then the head as its sandbox checks it (verifyRangeHead): every
- * signature, appos.did, and a signer among the keys its DID lists. The sandbox checks it all again (keys it pinned,
- * rollback) before anything runs. Throws a BundleRangeError with code "no-list" for a bundle signed without the list.
+ * Reads the signed bundle at `url` without downloading it (readBundleAt), then checks the head as its sandbox checks
+ * it (verifyRangeHead): every signature, appos.did, and a signer among the keys its DID lists. The sandbox checks it
+ * all again (keys it pinned, rollback) before anything runs. Throws a BundleRangeError with code "no-list" for a
+ * bundle signed without the list.
  */
 export async function readHosted(url: string): Promise<HostedRead> {
-  const source = new KeptSource(new HttpRangeSource(url));
-  const head = await readHead(source).catch((e: Error) => {
-    if (e instanceof BundleRangeError && e.code === "no-list") throw e;
-    throw new Error(`Could not read ${url}: ${e.message}`);
-  });
-  const did = head.signed.webBundleId;
-  if (!parseDid(did)) throw new Error(`"${did}" is not a supported DID (did:key, did:web or did:plc).`);
-  const bundle = new RangeBundle(source, head);
-  // At once: the page, its manifest and small images (what the name and icon come from), and the small files the
-  // sandbox reads first when the app opens (its own prefetch, the same reads), which are handed to it (takeSeed).
-  await Promise.all([
-    bundle.prefetch({ want: (e) => e.length <= MAX_ICON_BYTES && /^(text\/html|application\/(manifest\+)?json|image\/)/.test(e.headers["content-type"] ?? ""), maxBytes: 1024 * 1024 }),
-    bundle.prefetch(),
-  ]);
-  const { primary } = head.list;
-  const html = await primaryHtml(bundle);
-  const paths = [primary, "/index.html", ...manifestPaths(html, primary)];
-  const texts = [html, ...(await Promise.all(paths.slice(2).filter((p) => head.list.files.has(p)).map(async (p) => new TextDecoder().decode(await bundle.file(head.list.files.get(p)!)))))];
-  // The icon: small images the page or manifest names, or a favicon. readBundleMeta picks among them.
-  const icons = [...head.list.files.values()]
-    .filter((e) => /^image\//.test(e.headers["content-type"] ?? "") && e.length <= MAX_ICON_BYTES)
-    .filter((e) => e.path.startsWith("/favicon.") || texts.some((t) => t.includes(e.path.slice(e.path.lastIndexOf("/") + 1))))
-    .slice(0, 12)
-    .map((e) => e.path);
-  const partial = await partialBundle(bundle, [...paths, ...icons]);
-  const manifest = readManifest(partial);
-  const label = await labelForId(did);
-  await verifyRangeHead(head, manifest, label, { fetcher: didFetcher(label) });
-  const meta = readBundleMeta(partial);
-  const hash = hex(head.list.wbn);
-  keepSeed(hash, source);
-  return { url, head, did, hash, manifest, name: meta.name, icon: meta.icon };
+  const read = await readBundleAt(url);
+  if (!parseDid(read.did)) throw new Error(`"${read.did}" is not a supported DID (did:key, did:web or did:plc).`);
+  const label = await labelForId(read.did);
+  await verifyRangeHead(read.head, read.manifest, label, { fetcher: didFetcher(label) });
+  keepSeed(read.hash, read.parts);
+  return read;
 }
 
 /** At most this much is kept for a sandbox to start from, and for this long. */
@@ -140,12 +103,12 @@ const SEED_BYTES = 8 * 1024 * 1024;
 const SEED_MS = 120_000;
 const seeds = new Map<string, { parts: KeptPart[]; at: number }>();
 
-function keepSeed(hash: string, source: KeptSource) {
-  if (source.size > SEED_BYTES) return;
+function keepSeed(hash: string, parts: KeptPart[]) {
+  if (parts.reduce((n, p) => n + p.bytes.length, 0) > SEED_BYTES) return;
   for (const [k, v] of seeds) if (Date.now() - v.at > SEED_MS) seeds.delete(k);
   seeds.delete(hash);
   if (seeds.size >= 2) seeds.delete(seeds.keys().next().value!);
-  seeds.set(hash, { parts: source.parts, at: Date.now() });
+  seeds.set(hash, { parts, at: Date.now() });
 }
 
 /**
