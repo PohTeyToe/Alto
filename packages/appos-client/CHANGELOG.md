@@ -1,5 +1,14 @@
 # @assistant-ui/appos
 
+## 0.0.14
+
+### `appos.delayShow()`: the app says when it's ready to show (AUI-876)
+
+appOS now shows an app's frame once its page has first painted, not at its load, so an app that builds itself in
+script no longer shows blank first. An app that paints before it looks ready (a skeleton, a page that waits on data)
+calls `appos.delayShow()` as it starts and the function it returns once it is ready: appOS shows the app once every
+hold is released, and after a few seconds at most. Outside appOS it does nothing.
+
 ## 0.0.13
 
 ### Pack startup assets together

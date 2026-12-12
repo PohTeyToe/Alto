@@ -1719,6 +1719,23 @@ export const appos = {
     return ask<never>("appos:restart", {}, 10_000);
   },
   /**
+   * Holds the app off the screen while it gets ready: appOS shows the app's frame once its page has painted, and, after
+   * a call to this, not before every hold is released (call what it returns once the app looks ready). Call it before
+   * the page first paints, as the app starts; a hold taken after appOS showed the app does nothing. A hold appOS hears
+   * no release for lasts a few seconds at most. Outside appOS, nothing.
+   */
+  delayShow(): () => void {
+    if (window.parent === window) return () => {};
+    const hold = `${Date.now()}-${++seq}`;
+    tell("appos:hold", { hold });
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      tell("appos:release", { hold });
+    };
+  },
+  /**
    * Opens a web page (https) as a new top-level page with no opener: sign-in pages, docs, anything outside the
    * app. Call it from the tap or click itself. A popup the app's sandboxed frame opens inherits the sandbox,
    * and browsers won't show pages that send Cross-Origin-Opener-Policy there; the shell opens it instead.

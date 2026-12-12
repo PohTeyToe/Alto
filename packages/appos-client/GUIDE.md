@@ -14,6 +14,10 @@ console.log(await model.prompt("Hello"));
 `apposModel()` from `@assistant-ui/appos/ai-sdk` is the same model for the AI
 SDK. The spec says what each capability does (https://appos-examples.assistant-ui.workers.dev/#/ai-and-voice).
 
+appOS shows an app once its page has first painted. An app that paints before
+it looks ready holds it off: `const show = appos.delayShow()` as it starts,
+then `show()` once it's ready (appOS waits a few seconds at most).
+
 ## Making the bundle
 
 Pack a built app (an unsigned `.wbn`, which a site embeds from its own URL):
