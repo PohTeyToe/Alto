@@ -17,7 +17,7 @@ import { createAuth, resolveEnvironment, type AuiJson } from "aui-auth";
 import aui from "./aui.json";
 import { csp } from "./csp";
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { isStoreMember, isStorePath } from "./store";
+import { isStoreMember, isStorePath, normalize } from "./store";
 import { isProgramFile, refusal } from "./members-only";
 import { parseMintPath } from "../cloud/mint-core";
 import { appFileAt, feedPath, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
@@ -252,7 +252,7 @@ const NOT_FOUND = () => new Response("Not found\n", { status: 404, headers: { "C
  */
 async function cliFile(did: string, hash: string, path: string): Promise<Response | undefined> {
   const src = bundleUrl(did, hash);
-  const js = (body: Uint8Array) => new Response(body as BodyInit, { headers: { "Content-Type": "text/javascript; charset=utf-8" } });
+  const js = (body: Uint8Array) => new Response(body as BodyInit, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
   const source = new HttpRangeSource(src);
   try {
     const bundle = new RangeBundle(source, await readHead(source));
@@ -676,7 +676,8 @@ export default {
 async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   const { pathname } = new URL(request.url);
   let res: Response;
-  // An answer from a file's address: the app's (or the cloud's 401), never the shell's page.
+  // An answer app code wrote (a file's address, an app backend, a file, a hook, a CLI call), or the cloud's refusal of
+  // one: never the shell's page. A browser that sends no Sec-Fetch-Site passes the routes' browser checks.
   let addressed = false;
   const needsSignIn =
     pathname.startsWith("/api/auth/") ||
@@ -690,6 +691,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     // App code's answer: never a cookie at this origin (the cloud drops them too), a WebSocket's 101 included.
     res = withoutCookies(await appBackend(request, env));
     if (res.status === 101) return res;
+    addressed = true;
   } else if (pathname.startsWith("/api/auth/")) {
     res = (await authRoute(request, env, ctx)) ?? new Response("Not found\n", { status: 404 });
   } else if (pathname === "/api/cloud/share" || pathname.startsWith("/api/cloud/share/")) {
@@ -698,8 +700,10 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   } else if (pathname === "/api/cloud/cli" || pathname.startsWith("/api/cloud/cli/")) {
     res = withoutCookies(await cli(request, env));
     if (res.status === 101) return res;
+    addressed = true;
   } else if (isHookPath(pathname)) {
     res = withoutCookies(await hook(request, env));
+    addressed = true;
   } else if (isSecretsPath(pathname)) {
     res = await secrets(request, env);
   } else if (isStoreUploadPath(pathname)) {
@@ -707,6 +711,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   } else if (isFilesPath(pathname)) {
     res = await files(request, env);
     if (res.status === 101) return res;
+    addressed = true;
   } else if (pathname.startsWith("/api/cloud/")) {
     res = await cloud(request, env, ctx);
   } else if (pathname.startsWith("/api/")) {
@@ -755,6 +760,8 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     h.set("Content-Security-Policy", "sandbox; default-src 'none'");
   } else if ((h.get("Content-Type") ?? "").startsWith("text/html")) {
     h.set("Content-Security-Policy", csp(APPS_SRC, issuerOf(env)));
+    // No other site's window keeps a handle on the shell's; the popups it opens itself (a connection's sign-in) keep theirs.
+    h.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
     h.set("Cache-Control", "no-cache");
   } else if (pathname === "/sw.js" || pathname === "/manifest.webmanifest") {
     // The PWA's service worker and manifest: always checked for updates.
@@ -776,5 +783,8 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   } else if (pathname.startsWith("/assets/") && res.ok) {
     h.set("Cache-Control", "public, max-age=31536000, immutable");
   }
+  // A publisher's CLI (any script under /apps/) is a file to download and run on Node, never one this origin runs: its
+  // script-src 'self' would take it.
+  if (/^\/apps\/.*\.[cm]?js$/.test(normalize(pathname))) h.set("Content-Type", "text/plain; charset=utf-8");
   return out;
 }
