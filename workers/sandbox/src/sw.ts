@@ -4,6 +4,7 @@ import { agentScript, companionRelayScript, injectIntoHtml } from "./inject";
 import {
   bundleDigests,
   clearBundle,
+  forgetRangeHash,
   lookup,
   matchesBundle,
   openStore,
@@ -325,10 +326,16 @@ function tellingGone(source: RangeSource): RangeSource {
   };
 }
 
-/** RangeSource for signed bundles installed whole (url === "") with a signed list: every file is in ByteCache; a cache miss asks to reopen. */
-const localOnlySource: RangeSource = {
-  read: () => Promise.reject(new BundleRangeError("This app's cached files are missing. Open it again to reinstall.", "missing")),
-};
+/**
+ * RangeSource for signed bundles installed whole (url === "") with a signed list: every file is in ByteCache. A miss
+ * (the app cleared its caches) makes the next open ask the parent for the bundle again (forgetRangeHash).
+ */
+const localOnlySource = (hash: string): RangeSource => ({
+  read: async () => {
+    await forgetRangeHash(await getDb(), hash).catch(() => {});
+    throw new BundleRangeError("This app's cached files are missing. Open it again to reinstall.", "missing");
+  },
+});
 
 let ranged: { hash: string; bundle: RangeBundle } | null | undefined;
 /**
@@ -352,7 +359,7 @@ async function rangeApp(database: IDBDatabase, navigate: boolean): Promise<Range
       ? tellingGone(sourceFor(bundleUrl(meta.url, DEV_BUNDLE_ORIGINS), meta.hash))
       : swbn
         ? new KeptSource(undefined, [{ start: 0, bytes: swbn }])
-        : localOnlySource;
+        : localOnlySource(meta.hash);
     const bundle = new RangeBundle(source, head, cacheStorageBytes(bundleKey(head)));
     ranged = { hash: meta.hash, bundle };
     void pruneRangeCaches(bundle.key).catch(() => {});
@@ -385,6 +392,9 @@ async function serveRange(bundle: RangeBundle, request: Request, url: URL): Prom
     const bytes = entry.length > 0 ? await bundle.file(entry) : new Uint8Array(0);
     return bundle.respond(entry, rangeHeader, bytes);
   } catch (error) {
+    // A page whose files went from the cache (localOnlySource): the server's "no app here" page, so appOS boots it the
+    // long way and sends the bundle again.
+    if (navigate && error instanceof BundleRangeError && error.code === "missing") return fetch(request);
     // A file this device hasn't read yet, with the bundle's host out of reach: offline, say that plainly.
     if (!(error instanceof BundleRangeError) && !self.navigator.onLine) {
       return text(503, `You're offline. This app reads its files from where it is published, and this part of ${entry.path} hasn't been read on this device yet.`);

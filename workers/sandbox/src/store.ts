@@ -329,6 +329,19 @@ export async function writeIdentity(db: IDBDatabase, identity: VerifiedIdentity)
 }
 
 /**
+ * Makes the stored signed bundle `hash` match no open (appos:open), so the next one asks the parent for the bundle
+ * again (appos:need-bundle): for one installed whole whose files went from Cache Storage. Its identity and the highest
+ * release stay, so the bundle sent again is checked against them.
+ */
+export async function forgetRangeHash(db: IDBDatabase, hash: string): Promise<void> {
+  const tx = db.transaction(META, "readwrite");
+  const store = tx.objectStore(META);
+  const range = (await req(store.get(RANGE_KEY))) as RangeMeta | undefined;
+  if (range?.hash === hash) store.put({ ...range, hash: "" } satisfies RangeMeta, RANGE_KEY);
+  return done(tx);
+}
+
+/**
  * Forgets the stored bundle, e.g. when its DID stops listing the key. The
  * highest version seen stays, so an older bundle can't come back.
  */
