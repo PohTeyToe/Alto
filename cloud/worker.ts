@@ -313,9 +313,16 @@ const streamedOn = new WeakSet<Request>();
  * stream after response has been sent") and the sender sees a reset in place of the answer (cloud/bodies.ts). A body
  * a route read or handed on is taken already; one streamed on to a runner is the runner's to read.
  */
-async function leaving(request: Request, res: Response): Promise<Response> {
-  if (res.status !== 101 && !streamedOn.has(request)) await drainRequest(request);
-  return res;
+async function leaving(request: Request, answer: () => Promise<Response>): Promise<Response> {
+  let upgrade = false;
+  try {
+    const res = await answer();
+    upgrade = res.status === 101;
+    return res;
+  } finally {
+    // On a throw too: the runtime's 500 goes out under the same body.
+    if (!upgrade && !streamedOn.has(request)) await drainRequest(request);
+  }
 }
 /**
  * A grant a workspace linked on a file is this old before the file's Share sheet may sweep it as hanging on nothing
@@ -3864,7 +3871,7 @@ function safeDecode(s: string): string {
 
 export class AppEntry extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
-    return leaving(request, await this.#answer(request));
+    return leaving(request, () => this.#answer(request));
   }
 
   async #answer(request: Request): Promise<Response> {
@@ -4602,7 +4609,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   async fetch(request: Request): Promise<Response> {
-    return leaving(request, await this.#answer(request));
+    return leaving(request, () => this.#answer(request));
   }
 
   async #answer(request: Request): Promise<Response> {

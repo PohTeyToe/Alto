@@ -630,9 +630,15 @@ export default {
    * read or relayed is taken already.
    */
   async fetch(request: Request, env: Env, ctx: Ctx): Promise<Response> {
-    const res = await answer(request, env, ctx);
-    if (res.status !== 101) await drainRequest(request);
-    return res;
+    let upgrade = false;
+    try {
+      const res = await answer(request, env, ctx);
+      upgrade = res.status === 101;
+      return res;
+    } finally {
+      // On a throw too: the runtime's 500 goes out under the same body.
+      if (!upgrade) await drainRequest(request);
+    }
   },
 };
 
