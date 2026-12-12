@@ -1,5 +1,13 @@
 # @assistant-ui/appos-host
 
+## 0.0.30
+
+- A running app can no longer answer in place of its boot page: the embed keeps the identity a boot answer names only
+  when its own read of the DID confirms it, and a quick open names the keys that DID lists, so the service worker opens
+  a stored build only if one of them signed it.
+- With `did` set, a cached or early-read bundle signed as another DID is never opened, and `<AppOSApp>` reloads when
+  `did` changes.
+
 ## 0.0.29
 
 - The built-in permission dialog answers no to a question a newer one replaces, so the app's earlier request settles
