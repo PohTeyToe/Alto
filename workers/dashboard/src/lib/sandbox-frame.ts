@@ -11,6 +11,11 @@ import { checkIdentity, IdentityError, labelForId, type Trust, type VerifiedIden
 
 /** The iframe's sandbox flags: shared by appOS app frames, hidden boot frames, and @assistant-ui/appos-host embeds. */
 export const SANDBOX_FLAGS = "allow-scripts allow-same-origin allow-forms allow-popups allow-downloads";
+/**
+ * An app that declares no network (appos.network "none") gets no popups either: a popup is a window off appOS that
+ * the app names the URL of. Its frame can't navigate off appOS for the shell's frame-src (workers/dashboard/csp.ts).
+ */
+export const NO_NETWORK_FLAGS = "allow-scripts allow-same-origin allow-forms allow-downloads";
 
 export type FramePost = (msg: unknown, transfer?: Transferable[]) => void;
 
@@ -107,8 +112,11 @@ export interface SandboxFrameOptions {
   onDocumentLoad?: () => void;
   /** Fired when the app's own document finishes loading (direct open or after appos:loaded). */
   onAppLoad?: () => void;
-  /** Why this app may open no link off appOS (appos:open-external), or undefined when it may. Read on each ask. */
-  refuseExternal?: () => string | undefined;
+  /**
+   * Whether the app declares no network (appos.network "none"): it opens no link off appOS (appos:open-external) and
+   * its frame gets NO_NETWORK_FLAGS. Read on each ask and before each navigation into the app.
+   */
+  noNetwork?: () => boolean;
   /** All app-level messages from this frame's origin (after boot messages and appos:open-external). */
   onMessage?: (type: string, data: Record<string, unknown>, event: MessageEvent, post: FramePost) => void;
 }
@@ -143,7 +151,9 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
   let disposed = false;
 
   const ownAllow = iframe.allow;
-  iframe.setAttribute("sandbox", SANDBOX_FLAGS);
+  // Read when the frame next navigates, whoever starts it: set before each navigation into the app.
+  const applyFlags = () => iframe.setAttribute("sandbox", options.noNetwork?.() ? NO_NETWORK_FLAGS : SANDBOX_FLAGS);
+  applyFlags();
   iframe.referrerPolicy = "no-referrer";
 
   let preference: ColorSchemePreference = options.colorScheme ?? "system";
@@ -215,6 +225,7 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
           // The boot page navigates to the app once it hears back: from here on the frame is the app's.
           doc = "app";
           expectAppLoad = true;
+          applyFlags();
           post({ type: "appos:loaded:reply" });
           options.onBootLoaded(
             {
@@ -251,8 +262,7 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
     if (type === "appos:open-external") {
       // Synchronous, so the tap that sent it still counts as a gesture (external-link.ts).
       const id = typeof data.id === "string" ? data.id : "";
-      const refused = options.refuseExternal?.();
-      if (refused) post({ type: "appos:open-external:reply", id, error: "denied", message: refused });
+      if (options.noNetwork?.()) post({ type: "appos:open-external:reply", id, error: "denied", message: "This app declares no network (appos.network), so it opens no links off appOS." });
       else if (openExternal(data.url)) post({ type: "appos:open-external:reply", id });
       else post({ type: "appos:open-external:reply", id, error: "bad-request", message: "Only https links off appOS's own origin can be opened." });
       return;
@@ -285,7 +295,7 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
       doc = "app";
       readyWaits = false;
       expectAppLoad = true;
-      iframe.setAttribute("sandbox", SANDBOX_FLAGS);
+      applyFlags();
       iframe.referrerPolicy = "no-referrer";
       applyAllow(opts?.allow);
       iframe.src = url;
@@ -296,7 +306,7 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
       doc = "navigating";
       readyWaits = false;
       expectAppLoad = false;
-      iframe.setAttribute("sandbox", SANDBOX_FLAGS);
+      applyFlags();
       iframe.referrerPolicy = "no-referrer";
       applyAllow(opts?.allow);
       iframe.src = bootUrl;
