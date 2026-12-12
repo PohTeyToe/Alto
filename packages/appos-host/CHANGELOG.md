@@ -1,5 +1,11 @@
 # @assistant-ui/appos-host
 
+## 0.0.20
+
+- A cold open of a signed bundle starts one ordinary GET. The host can start the sandbox as soon as the signed
+  head checks out and keep reading files from the same response. Hosts can use standard HTTP compression.
+  Version checks and reads that skip over unused files still use Range.
+
 ## 0.0.19
 
 - Your page keeps what the sandbox checks its copy of a signed app against: the keys it pinned, when it last read the

@@ -66,13 +66,13 @@ open without a network request.
   Brotli. Serve `Range: bytes=start-end` with `206 Partial Content` and
   the requested bytes of the original bundle. If your host returns the
   whole file instead, each reader may have to download the whole bundle.
-- **CORS:** `Access-Control-Allow-Origin: *`. Two origins read the file:
+- **CORS** — Allow both origins to read the file with
+  `Access-Control-Allow-Origin: *`. The readers are
   your page and the app's sandbox origin
   (`{key}.apps.auiusercontent.com`), so allowing only your own site isn't
-  enough. A single `Range` header is CORS-safelisted, so there is no
-  preflight in current browsers; a host that preflights anyway must allow
-  the `range` header. No exposed headers are needed.
-- **https on port 443, a public host.** The sandbox reads nothing else.
+  enough. A single `Range` header with a start offset is CORS-safelisted.
+  No custom headers or preflight are needed.
+- **HTTPS** — The sandbox reads only from public hosts on port 443.
 
 Falls back to the whole bundle, downloaded by your page and stored in the
 sandbox as before (fine for small apps; browsers may refuse to store a

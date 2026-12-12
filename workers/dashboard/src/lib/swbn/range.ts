@@ -291,20 +291,21 @@ export class KeptSource implements RangeSource {
 
 /** The start of an ordinary GET. Offsets count bytes after the browser's HTTP decompression. */
 class Download {
-  readonly reader: ReadableStreamDefaultReader<Uint8Array>;
+  readonly #reader: ReadableStreamDefaultReader<Uint8Array>;
   #left: Uint8Array = new Uint8Array();
   #pending = Promise.resolve<Uint8Array>(this.#left);
   #next = 0;
 
   constructor(body: ReadableStream<Uint8Array>) {
-    this.reader = body.getReader();
+    this.#reader = body.getReader();
   }
 
-  /** Reserve consecutive reads in order. A gap means the next file is cheaper to seek to. */
+  /** Reserve consecutive reads in order. Leave gaps and unbounded reads to HTTP Range. */
   read(start: number, end: number): Promise<Uint8Array> | undefined {
     if (start !== this.#next || end - start > MAX_HEAD) return;
     this.#next = end;
-    return (this.#pending = this.#pending.then(() => this.#take(end - start)));
+    this.#pending = this.#pending.then(() => this.#take(end - start));
+    return this.#pending;
   }
 
   async #take(length: number): Promise<Uint8Array> {
@@ -312,7 +313,7 @@ class Download {
     let at = 0;
     while (at < length) {
       if (!this.#left.length) {
-        const { done, value } = await this.reader.read();
+        const { done, value } = await this.#reader.read();
         if (done) return bytes.slice(0, at);
         this.#left = value;
       }
@@ -326,7 +327,11 @@ class Download {
 
   /** A parallel seek must leave the first span's in-flight read intact. */
   stop() {
-    void this.#pending.then(() => this.reader.cancel()).catch(() => {});
+    void this.#pending.then(() => {
+      // Give a completed response a chance to report EOF before cancelling the unused tail.
+      void this.#reader.read().catch(() => {});
+      return this.#reader.cancel();
+    }).catch(() => {});
   }
 }
 
@@ -383,9 +388,13 @@ export class HttpRangeSource implements RangeSource {
       if (bytes.length > end - start) throw new BundleRangeError(`${this.url} answered more bytes than asked for.`);
       return bytes;
     }
-    if (res.status === 416) return new Uint8Array(0);
-    // No Range support: this one answer is the whole file.
-    this.#whole ??= res.arrayBuffer().then((b) => new Uint8Array(b));
+    if (res.status === 416) {
+      void res.body?.cancel().catch(() => {});
+      return new Uint8Array(0);
+    }
+    // No Range support: keep one whole answer even if several seeks were in flight.
+    if (this.#whole) void res.body?.cancel().catch(() => {});
+    else this.#whole = res.arrayBuffer().then((b) => new Uint8Array(b));
     return (await this.#whole).slice(start, end);
   }
 }
