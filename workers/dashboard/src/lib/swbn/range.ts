@@ -554,6 +554,27 @@ export function seedParts(raw: unknown): KeptPart[] {
 
 export type WaitUntil = (promise: Promise<unknown>) => void;
 
+/**
+ * A response body outlives its fetch event: once respondWith settles, a waitUntil from a later read throws (and failed
+ * that read, AUI-900). So a stream takes one waitUntil as it is made, while the event is live, and hands its reads a
+ * `keep` that adds to it and never throws; it lets go when the body ends or is cancelled, after the writes it kept.
+ */
+function bodyLifetime(waitUntil: WaitUntil): { keep: WaitUntil; release: () => void } {
+  const kept: Promise<unknown>[] = [];
+  let release!: () => void;
+  const ended = new Promise<void>((resolve) => (release = resolve));
+  waitUntil(
+    ended.then(async () => {
+      for (let n = 0; n < kept.length; ) {
+        const batch = kept.slice(n);
+        n = kept.length;
+        await Promise.allSettled(batch);
+      }
+    }),
+  );
+  return { keep: (p) => void kept.push(p), release };
+}
+
 /** A verified bundle at a URL: each file read on demand and checked before use. */
 export class RangeBundle {
   /** Checked bytes of prefetched and recently served small files, by offset (bounded by PREFETCH_BYTES). */
@@ -731,12 +752,27 @@ export class RangeBundle {
    * stream.
    */
   stream(entry: FileEntry, { start, end }: ByteRange = { start: 0, end: entry.length }, checked?: CheckedChunk, waitUntil?: WaitUntil): ReadableStream<Uint8Array> {
+    const life = waitUntil && bodyLifetime(waitUntil);
+    const keep = life?.keep;
+    const until = async (c: ReadableStreamDefaultController<Uint8Array>, pull: () => Promise<boolean>) => {
+      try {
+        if (await pull()) {
+          c.close();
+          life?.release();
+        }
+      } catch (error) {
+        life?.release();
+        throw error;
+      }
+    };
     if (!entry.table) {
       return new ReadableStream({
-        pull: async (c) => {
-          c.enqueue((await this.file(entry, waitUntil)).slice(start, end));
-          c.close();
-        },
+        pull: (c) =>
+          until(c, async () => {
+            c.enqueue((await this.file(entry, keep)).slice(start, end));
+            return true;
+          }),
+        cancel: () => life?.release(),
       });
     }
     let table = checked?.table;
@@ -749,7 +785,7 @@ export class RangeBundle {
     const read = (t: Uint8Array) => {
       for (let j = i; j <= Math.min(last, i + READ_AHEAD); j++) {
         if (ahead.has(j)) continue;
-        const bytes = this.chunk(entry, t, j, waitUntil);
+        const bytes = this.chunk(entry, t, j, keep);
         bytes.catch(() => {});
         ahead.set(j, bytes);
       }
@@ -758,17 +794,16 @@ export class RangeBundle {
       return next;
     };
     return new ReadableStream({
-      pull: async (c) => {
-        if (end <= start || i > last) {
-          c.close();
-          return;
-        }
-        table ??= await this.table(entry, waitUntil);
-        const bytes = await read(table);
-        const from = i * CHUNK_SIZE;
-        c.enqueue(bytes.slice(Math.max(0, start - from), Math.min(bytes.length, end - from)));
-        if (++i > last) c.close();
-      },
+      pull: (c) =>
+        until(c, async () => {
+          if (end <= start || i > last) return true;
+          table ??= await this.table(entry, keep);
+          const bytes = await read(table);
+          const from = i * CHUNK_SIZE;
+          c.enqueue(bytes.slice(Math.max(0, start - from), Math.min(bytes.length, end - from)));
+          return ++i > last;
+        }),
+      cancel: () => life?.release(),
     });
   }
 

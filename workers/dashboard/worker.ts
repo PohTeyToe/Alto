@@ -262,11 +262,23 @@ async function loadShellHtml(env: Env, url: string): Promise<CachedShellHtml | u
   }
 }
 
+/**
+ * If-None-Match compared weakly (RFC 9110 13.1.2), as the assets worker does: Cloudflare weakens the ETag it compresses
+ * under, so the browser sends back W/"…" for the strong tag stored here. A list and * count too (AUI-900).
+ */
+function etagMatches(ifNoneMatch: string | null, etag: string): boolean {
+  if (!ifNoneMatch) return false;
+  if (ifNoneMatch.trim() === "*") return true;
+  const opaque = (tag: string) => tag.trim().replace(/^W\//, "");
+  const want = opaque(etag);
+  return ifNoneMatch.split(",").some((tag) => opaque(tag) === want);
+}
+
 function shellHtmlResponse(shell: CachedShellHtml, request: Request): Response {
   const headers = new Headers({ "Content-Type": shell.contentType });
   if (shell.etag) headers.set("ETag", shell.etag);
   if (shell.linkHeader) headers.set("Link", shell.linkHeader);
-  if (shell.etag && request.headers.get("If-None-Match") === shell.etag) return new Response(null, { status: 304, headers });
+  if (shell.etag && etagMatches(request.headers.get("If-None-Match"), shell.etag)) return new Response(null, { status: 304, headers });
   headers.set("Content-Length", String(shell.body.byteLength));
   return new Response(request.method === "HEAD" ? null : shell.body, { status: 200, headers });
 }

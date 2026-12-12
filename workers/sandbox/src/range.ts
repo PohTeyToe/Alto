@@ -11,7 +11,8 @@ export function cacheStorageBytes(bundleKey: string): ByteCache {
   const name = RANGE_CACHE_PREFIX + bundleKey;
   const url = (key: string) => `${location.origin}/__appos/range-cache/${key}`;
   let opened: Promise<Cache> | undefined;
-  let present: Promise<boolean> | boolean | undefined;
+  // Only "it exists" is kept: the boot page or a reinstall can create the cache after a miss (AUI-900).
+  let present: Promise<boolean> | true | undefined;
   const open = () =>
     (opened ??= caches.open(name).then(
       (c) => {
@@ -26,7 +27,17 @@ export function cacheStorageBytes(bundleKey: string): ByteCache {
   return {
     async get(key) {
       if (!opened && present !== true) {
-        present ??= caches.has(name).catch(() => false);
+        present ??= caches.has(name).then(
+          (yes) => {
+            if (yes) present = true;
+            else if (present !== true) present = undefined;
+            return yes;
+          },
+          () => {
+            if (present !== true) present = undefined;
+            return false;
+          },
+        );
         if (!(await present)) return undefined;
       }
       const hit = await (await open()).match(url(key));

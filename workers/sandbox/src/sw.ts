@@ -822,7 +822,13 @@ function serveApp(event: FetchEvent, url: URL): Promise<Response> {
       // A companion origin's storage is open to the code it runs: it serves only the bundle the app sent (verifiedBundle).
       const app = APP_ORIGIN ? undefined : await remoteApp(meta);
       if (app) return await serveRemote(app, event.request, url, parent);
-      const waitUntil: WaitUntil = (p) => event.waitUntil(p);
+      // Keeping the worker alive must never fail a read: past the event's end waitUntil throws (a stream's body takes its
+      // own while the event is live, RangeBundle.stream), and the work runs on regardless.
+      const waitUntil: WaitUntil = (p) => {
+        try {
+          event.waitUntil(p);
+        } catch {}
+      };
       const bundle = APP_ORIGIN ? (await verifiedBundle(database, meta))?.range : await rangeApp(database, navigate, meta, waitUntil);
       if (navigate && !APP_ORIGIN) waitUntil(routesOf(database).catch(() => {}));
       if (bundle) return await serveRange(bundle, event.request, url, parent, waitUntil);

@@ -56,11 +56,6 @@ export async function readRange(db: IDBDatabase): Promise<RangeMeta | undefined>
   return m && typeof m.url === "string" && m.block instanceof Uint8Array && m.identity ? m : undefined;
 }
 
-/** The builds this copy ran (HIGHEST_KEY), if it keeps any yet. */
-export async function readRan(db: IDBDatabase): Promise<RanBuilds | undefined> {
-  return asRanBuilds(await req(db.transaction(META).objectStore(META).get(HIGHEST_KEY)));
-}
-
 export interface OriginBinding {
   parent?: string;
   bound?: string;
@@ -274,22 +269,11 @@ export async function readSignedBundle(db: IDBDatabase, bundleHash: string): Pro
 /**
  * The origin of the page that opened the app here (frame-policy.ts), recorded by the boot page as it opens it. On an
  * origin labelIn(the app's id, parent), a changed record only makes the app's files unservable (sw.ts); on a salted one
- * the service worker serves the app the boot page bound it to (readBound), and the record only says which page may open
+ * the service worker serves the app the boot page bound it to (BOUND_KEY), and the record only says which page may open
  * the app's pages directly (inject.ts). The app learns nothing from it: every message its parent sends carries the same
  * origin. Kept under its old name, from when only nested origins had one.
  */
 const PARENT_KEY = "nested";
-
-export async function readParent(db: IDBDatabase): Promise<string | undefined> {
-  const parent = await req(db.transaction(META).objectStore(META).get(PARENT_KEY));
-  return typeof parent === "string" && parent ? parent : undefined;
-}
-
-export async function writeParent(db: IDBDatabase, parent: string): Promise<void> {
-  const tx = db.transaction(META, "readwrite");
-  tx.objectStore(META).put(parent, PARENT_KEY);
-  return done(tx);
-}
 
 /**
  * On a salted origin (labelInSalted, identity.ts), the app id the boot page checked this origin's label against with
@@ -298,11 +282,6 @@ export async function writeParent(db: IDBDatabase, parent: string): Promise<void
  * changes what its own origin serves.
  */
 const BOUND_KEY = "bound";
-
-export async function readBound(db: IDBDatabase): Promise<string | undefined> {
-  const id = await req(db.transaction(META).objectStore(META).get(BOUND_KEY));
-  return typeof id === "string" && id ? id : undefined;
-}
 
 export interface OriginMeta {
   range?: RangeMeta;
@@ -348,12 +327,6 @@ export async function writeBinding(db: IDBDatabase, binding: OriginBinding): Pro
   if (!binding.parent && !binding.bound) return;
   const tx = db.transaction(META, "readwrite");
   putBinding(tx.objectStore(META), binding);
-  return done(tx);
-}
-
-export async function writeBound(db: IDBDatabase, id: string): Promise<void> {
-  const tx = db.transaction(META, "readwrite");
-  tx.objectStore(META).put(id, BOUND_KEY);
   return done(tx);
 }
 
