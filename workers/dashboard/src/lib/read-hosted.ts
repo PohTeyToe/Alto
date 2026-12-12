@@ -6,8 +6,8 @@
 // Shared by appOS's shell and @assistant-ui/appos-host, so it imports only from swbn/ and bundle-meta.
 import { readBundleMetaFrom, type BundleMetaEntry } from "./bundle-meta";
 import { isSigned } from "./swbn/integrity";
-import { manifestInfo, manifestPaths, readManifestFrom, type ManifestInfo } from "./swbn/manifest";
-import { BundleRangeError, hex, HttpRangeSource, KeptSource, primaryHtml, rangeManifest, RangeBundle, readHead, type KeptPart, type RangeHead } from "./swbn/range";
+import { manifestPaths, readManifestFrom, type ManifestInfo } from "./swbn/manifest";
+import { BundleRangeError, hex, HttpRangeSource, KeptSource, primaryHtml, RangeBundle, readHead, type KeptPart, type RangeHead } from "./swbn/range";
 
 /** Icons bigger than this aren't read (bundle-meta.ts skips them too). */
 const MAX_ICON_BYTES = 256 * 1024;
@@ -34,21 +34,28 @@ export interface CachedBundleMeta {
   icon?: string;
 }
 
+type ReadOptions = {
+  fetcher?: typeof fetch;
+  cached?: CachedBundleMeta;
+  onHead?: (head: RangeHead) => void;
+  parts?: KeptPart[];
+  verifyStartup?: boolean;
+};
+
 /**
  * Streams the start of the signed bundle at `url`. Throws a BundleRangeError with code "unsigned" for a
  * bundle that isn't signed, and "no-list" for one signed without the file list (both can only be read whole).
  * When `cached` matches the signed head's DID and build hash, skips prefetching small files (the sandbox already holds them).
  */
-export async function readBundleAt(
-  url: string,
-  { fetcher, cached, onHead, manifestOnly }: { fetcher?: typeof fetch; cached?: CachedBundleMeta; onHead?: (head: RangeHead) => void; manifestOnly?: boolean } = {},
-): Promise<BundleAt> {
-  const http = new HttpRangeSource(url, fetcher);
-  if (!cached && !manifestOnly) await http.start();
-  return readFrom(url, new KeptSource(http), cached, onHead, manifestOnly).finally(() => http.stop());
+export async function readBundleAt(url: string, options: ReadOptions = {}): Promise<BundleAt> {
+  // Replaying a queued update must never wait for a missing range on the network.
+  if (options.parts) return readFrom(url, new KeptSource(undefined, options.parts), options);
+  const http = new HttpRangeSource(url, options.fetcher);
+  if (!options.cached) await http.start();
+  return readFrom(url, new KeptSource(http), options).finally(() => http.stop());
 }
 
-async function readFrom(url: string, source: KeptSource, cached?: CachedBundleMeta, onHead?: (head: RangeHead) => void, manifestOnly?: boolean): Promise<BundleAt> {
+async function readFrom(url: string, source: KeptSource, { cached, onHead, verifyStartup }: ReadOptions): Promise<BundleAt> {
   const head = await readHead(source).catch(async (e: Error) => {
     if (e instanceof BundleRangeError && e.code === "no-list") throw e;
     // The first read is kept, so this costs nothing.
@@ -63,14 +70,10 @@ async function readFrom(url: string, source: KeptSource, cached?: CachedBundleMe
   }
   onHead?.(head);
   const bundle = new RangeBundle(source, head);
-  if (manifestOnly) {
-    // Checking for an update in the background. The installed build is still in use.
-    return { url, head, did, hash, manifest: manifestInfo(await rangeManifest(bundle)), parts: [] };
-  }
   // Start the sandbox's wider reads first. KeptSource shares in-flight ranges, so a manifest near the end of
   // one can use that request. Reading the manifest first would split the range into two requests.
   await Promise.all([
-    bundle.prefetch(),
+    bundle.prefetch({ required: verifyStartup }),
     head.list.startupEnd === undefined && bundle.prefetch({ want: (e) => e.length <= MAX_ICON_BYTES && /^(text\/html|application\/(manifest\+)?json|image\/)/.test(e.headers["content-type"] ?? ""), maxBytes: 1024 * 1024 }),
   ]);
   const { primary } = head.list;

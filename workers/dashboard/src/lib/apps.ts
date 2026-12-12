@@ -6,11 +6,11 @@ import { isSigned, isWebBundle, parseSignedBundle } from "./swbn/integrity";
 import { manifestDid, type ConnectionsInfo, type FramePermission, type GithubInfo, type ManifestInfo } from "./swbn/manifest";
 import { compareReleases, releaseLabel } from "./swbn/release";
 import { verifyBundle, type VerifiedBundle } from "./swbn/verify";
-import type { UpdateMode } from "./swbn/updates";
+import type { UpdateEntry, UpdateMode } from "./swbn/updates";
 import { createLiveFile, liveFilesOf } from "./live-files";
 import { hostedBy } from "./remote";
 import type { OriginMove } from "./origins";
-import { appBytes, installHosted, servedFrom } from "./hosted";
+import { appBytes, installHosted, servedFrom, type StoredRanges } from "./hosted";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
 export interface InstalledApp {
@@ -69,8 +69,8 @@ export interface InstalledApp {
   channels?: Record<string, string>;
   /** OS updates for this app (src/lib/updates.ts). */
   updates?: UpdateState;
-  /** A verified update waiting for the app to close (see updates.pending). */
-  pendingBundle?: ArrayBuffer;
+  /** A whole update or just its startup ranges. Blobs keep listApps from copying the ranges on every read. */
+  pendingBundle?: ArrayBuffer | StoredRanges;
   /** When the app was last opened. */
   lastOpenedAt?: number;
   /**
@@ -140,9 +140,9 @@ export interface UpdateState {
   channel?: string;
   /** A feed URL typed in App info ("Custom feed URL…"); wins over `channel`. */
   customFeed?: string;
-  /** A newer build found but not installed ("ask", or a manual check). */
-  available?: { version: string; build?: number; src: string };
-  /** A verified update. Hosted builds keep their URL and inner hash, downloaded ones have pendingBundle. */
+  /** An offered build. A startup set too large for the sandbox handoff needs an explicit install. */
+  available?: UpdateEntry & { oversized?: boolean };
+  /** A verified update. Hosted builds also keep their URL for the files outside pendingBundle. */
   pending?: { version: string; build?: number; hash: string; src?: string };
   /** The last update that was applied. */
   updated?: { from?: string; fromBuild?: number; version: string; build?: number; at: number };

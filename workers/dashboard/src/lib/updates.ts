@@ -16,7 +16,7 @@
 //   ask             show "Update available" in App info and a badge;
 //   off             never check (a manual check still offers it).
 // Automatic checks never replace a running frontend or backend. Hosted
-// updates keep a verified URL and hash, other updates keep their bytes.
+// updates keep the verified startup ranges, other updates keep the whole bundle.
 // Recheck at activation, once no other pane or tab is running the app.
 // Explicit installs and "Update to join" still switch builds immediately.
 //
@@ -36,10 +36,10 @@ import {
 } from "./apps";
 import { runningApps } from "./logs";
 import { signedInFetch } from "./cloud";
-import { isHosted, readHosted, saveHosted, servedFrom } from "./hosted";
+import { isHosted, readHosted, saveHosted, servedFrom, storeRanges, type StoredRanges } from "./hosted";
 import { BundleRangeError } from "./swbn/range";
-import { asTrust } from "./swbn/identity";
-import { sha512Hex, type VerifiedBundle } from "./swbn/verify";
+import { asTrust, PublisherUnavailableError } from "./swbn/identity";
+import { sha512Hex, VerifyError, type VerifiedBundle } from "./swbn/verify";
 import { hiddenBootFrame } from "./sandbox-frame";
 import { bootTarget } from "./origins";
 import { isSigned, parseSignedBundle } from "./swbn/integrity";
@@ -320,13 +320,16 @@ function checkNewer(got: Release, app: InstalledApp) {
 }
 
 /** A late feed answer must never undo a channel change, manual install, or newer queued build. */
-async function queueUpdate(app: InstalledApp, pending: NonNullable<UpdateState["pending"]>, pendingBundle?: ArrayBuffer): Promise<CheckResult> {
-  await updateApp(app.id, { pendingBundle, updates: { pending, available: undefined, lastError: undefined } }, {
+async function queueUpdate(app: InstalledApp, pending: NonNullable<UpdateState["pending"]>, pendingBundle: InstalledApp["pendingBundle"]): Promise<CheckResult> {
+  // A build too large to stage can still be installed explicitly.
+  const available = pending.src && !pendingBundle ? { ...pending, src: pending.src, oversized: true } : undefined;
+  await updateApp(app.id, { pendingBundle, updates: { pending: available ? undefined : pending, available, lastError: undefined } }, {
     notify: true,
     when: (fresh) => fresh.hash === app.hash && fresh.bundleId === app.bundleId && feedUrl(fresh) === feedUrl(app) &&
-      updateMode(fresh) === "auto" && (!fresh.updates?.pending || compareReleases(fresh.updates.pending, pending) < 0),
+      updateMode(fresh) === "auto" && (!fresh.updates?.pending || compareReleases(fresh.updates.pending, pending) < 0 ||
+        (!fresh.pendingBundle && fresh.updates.pending.hash === pending.hash)),
   });
-  return { status: "ready", version: pending.version, build: pending.build };
+  return { status: available ? "available" : "ready", version: pending.version, build: pending.build };
 }
 
 /** Verify now. Only an explicit install or a launch without a running copy may swap the active build. */
@@ -348,17 +351,16 @@ async function apply(app: InstalledApp, entry: UpdateEntry, defer = false): Prom
 }
 
 /**
- * An app takes an update by moving to the new build's URL: its head and manifest are read by range
- * and checked here, and its sandbox checks it all again at launch. Nothing is downloaded. Undefined when the new build
- * has no signed file list: it installs whole, as before.
+ * Check the startup ranges now, again from storage at activation and independently in the sandbox.
+ * A new download without a signed file list still installs whole.
  */
-async function moveHosted(app: InstalledApp, entry: UpdateEntry, defer: boolean): Promise<CheckResult | undefined> {
+async function moveHosted(app: InstalledApp, entry: UpdateEntry, defer: boolean, stored?: StoredRanges): Promise<CheckResult | undefined> {
   let read;
   try {
-    read = await readHosted(entry.src, app.bundleId, { trust: sandboxTrust(app), manifestOnly: defer });
+    read = await readHosted(entry.src, app.bundleId, { trust: sandboxTrust(app), defer, stored });
   } catch (error) {
-    if (error instanceof BundleRangeError && error.code === "no-list") return undefined;
-    throw new UpdateError(message(error));
+    if (!stored && error instanceof BundleRangeError && error.code === "no-list") return undefined;
+    throw error;
   }
   if (read.did !== app.bundleId) throw new UpdateError(`The update is signed as ${read.did}, not ${app.bundleId}.`);
   if (entry.hash && entry.hash !== read.hash) throw new UpdateError("The update does not match the published hash.");
@@ -367,20 +369,8 @@ async function moveHosted(app: InstalledApp, entry: UpdateEntry, defer: boolean)
     throw new UpdateError(`The update manifest says ${releaseLabel(entry)}, but the bundle is ${releaseLabel(got)}.`);
   }
   checkNewer(got, app);
-  if (defer) return queueUpdate(app, { ...got, src: entry.src, hash: read.hash });
-  await saveHosted(read, app.source ?? { kind: "url", value: entry.src });
-  await updateApp(
-    app.id,
-    {
-      updates: {
-        updated: { from: app.version, fromBuild: app.build, version: got.version, build: got.build, at: Date.now() },
-        lastError: undefined,
-        available: undefined,
-        pending: undefined,
-      },
-    },
-    { notify: true },
-  );
+  if (defer) return queueUpdate(app, { ...got, src: entry.src, hash: read.hash }, storeRanges(read.parts));
+  await saveHosted(read, app.source ?? { kind: "url", value: entry.src }, { updating: app });
   return { status: "updated", version: got.version, build: got.build };
 }
 
@@ -494,6 +484,10 @@ export function checkForUpdate(id: string, { manual = false, opening = false } =
       if (pending && compareReleases(pending, best) >= 0) {
         return { status: "ready", version: pending.version, build: pending.build };
       }
+      const offered = app.updates?.available;
+      if (offered?.oversized && offered.src === best.src && (!best.hash || offered.hash === best.hash) && compareReleases(offered, best) === 0) {
+        return { status: "available", version: best.version, build: best.build };
+      }
       if (mode !== "auto") {
         await updateApp(id, { updates: { available: best } }, { notify: true });
         return { status: "available", version: best.version, build: best.build };
@@ -559,14 +553,18 @@ export function holdBuild(id: string, signal: AbortSignal) {
   }).catch(() => {});
 }
 
-/** Only a queued update can put a launch on the network. An offline launch uses the installed copy. */
+/** Offline, or while an older dashboard's URL-only update is prepared, use the installed copy. */
 export async function appForLaunch(id: string): Promise<InstalledApp | undefined> {
   const app = await getApp(id);
   if (!app?.updates?.pending || !navigator.onLine || runningApps().includes(id)) return app;
+  if (app.updates.pending.src && !app.pendingBundle) {
+    void applyPending(id, "prepare").catch(() => {});
+    return app;
+  }
   const activate = async () => {
     // A feed check can be slow. Leave this update queued if a check is already using it.
     if (running.has(id)) return app;
-    await applyPending(id);
+    await applyPending(id, "launch");
     return getApp(id);
   };
   if (!navigator.locks) return activate();
@@ -577,23 +575,35 @@ export async function appForLaunch(id: string): Promise<InstalledApp | undefined
 }
 
 /** The URL is only a hint. Check the signed release and pinned hash again before moving to it. */
-function applyPending(id: string): Promise<CheckResult> {
+function applyPending(id: string, action: "prepare" | "launch" | "explicit" = "explicit"): Promise<CheckResult> {
   return once(id, async () => {
     const fresh = await getApp(id);
     const pending = fresh?.updates?.pending;
     if (!fresh || !pending) return { status: "none" };
     try {
-      if (pending.src) return await apply(fresh, { ...pending, src: pending.src });
       const bundle = fresh.pendingBundle;
-      if (!bundle) throw new UpdateError("Missing update.");
+      if (action === "prepare" && (bundle || !pending.src)) return { status: "skipped" };
+      if (pending.src) {
+        const entry = { ...pending, src: pending.src };
+        if (!bundle && action !== "launch") return await apply(fresh, entry, action === "prepare");
+        if (!Array.isArray(bundle) || !servedFrom(entry.src)) throw new UpdateError("Invalid hosted update.");
+        const moved = await moveHosted(fresh, entry, false, bundle);
+        if (!moved) throw new UpdateError("Missing update.");
+        return moved;
+      }
+      if (!(bundle instanceof ArrayBuffer)) throw new UpdateError("Missing update.");
       const staged = await stage(fresh, bundle, true);
       await swapIn(fresh, bundle, staged);
       return { status: "updated", version: staged.version, build: staged.build };
     } catch (error) {
-      await updateApp(id, { pendingBundle: undefined, updates: { pending: undefined } }, {
-        when: (current) => current.updates?.pending?.hash === pending.hash,
-      });
-      return recordFailure(id, error);
+      // A temporarily unreachable publisher can be retried. Never run the candidate on cached authority.
+      const retry = error instanceof PublisherUnavailableError || (error instanceof VerifyError && error.code === "publisher-unavailable");
+      const text = message(error);
+      await updateApp(id, {
+        ...(!retry && { pendingBundle: undefined }),
+        updates: { ...(!retry && { pending: undefined }), lastError: text, lastCheck: Date.now() },
+      }, { notify: true, when: (current) => current.updates?.pending?.hash === pending.hash });
+      return { status: "failed", error: text };
     }
   });
 }

@@ -540,7 +540,12 @@ export class RangeBundle {
    * other read and kept (in the cache, and here) for the reads that follow.
    * So a first open costs about one round trip, not one per file.
    */
-  async prefetch({ want, maxBytes = PREFETCH_BYTES }: { want?: (e: FileEntry) => boolean; maxBytes?: number } = {}): Promise<void> {
+  async prefetch({ want, maxBytes = PREFETCH_BYTES, required }: {
+    want?: (e: FileEntry) => boolean;
+    maxBytes?: number;
+    /** A queued update must be usable before it replaces the installed build. */
+    required?: boolean;
+  } = {}): Promise<void> {
     const { startupEnd } = this.head.list;
     want ??= (e) => !e.table && (startupEnd === undefined || e.offset + e.length <= startupEnd);
     const picked: FileEntry[] = [];
@@ -586,8 +591,11 @@ export class RangeBundle {
         await Promise.all(
           span.map(async (e) => {
             const body = bytes.slice(e.offset - start, e.offset - start + e.length);
-            // A file that doesn't check out is left for its own read, which reports it.
-            if (body.length !== e.length || !equal(await sha256(body), e.sha256)) return;
+            // Optional prefetch leaves a mismatch for the file's own read, which reports it.
+            if (body.length !== e.length || !equal(await sha256(body), e.sha256)) {
+              if (required) throw new BundleRangeError(`${e.path} does not match the bundle's signed file list.`, "mismatch");
+              return;
+            }
             this.#memo.set(e.offset, body);
             await this.cache?.put(`${this.key}/f/${e.offset}`, body).catch(() => {});
           }),
