@@ -12,6 +12,6 @@
     "@assistant-ui/appos": "workspace:*"
   },
   "peerDependencies": {
-    "statewire": "0.33.1"
+    "statewire": "0.34.2"
   }
 }
