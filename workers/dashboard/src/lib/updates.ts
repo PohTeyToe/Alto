@@ -363,7 +363,7 @@ async function apply(app: InstalledApp, entry: UpdateEntry): Promise<CheckResult
 async function moveHosted(app: InstalledApp, entry: UpdateEntry): Promise<CheckResult | undefined> {
   let read;
   try {
-    read = await readHosted(entry.src);
+    read = await readHosted(entry.src, app.bundleId);
   } catch (error) {
     if (error instanceof BundleRangeError && error.code === "no-list") return undefined;
     throw new UpdateError(message(error));

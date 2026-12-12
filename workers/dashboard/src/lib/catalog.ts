@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import { fetchBundle, installBundle, type AppSummary } from "./apps";
 import { useAccount } from "./cloud";
 import { installHosted, servedFrom } from "./hosted";
+import { getSalt } from "./origins";
 import { DEV_REMOTE_ORIGINS } from "./remote-apps";
 import { parseDid } from "./swbn/identity";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
@@ -110,6 +111,8 @@ async function newestBuild(c: CatalogApp): Promise<string | undefined> {
  * uploadsFeed), so it opens the same way. Downloaded and installed whole only where the build has no signed file list.
  */
 export async function storeApp(c: CatalogApp): Promise<AppSummary> {
+  // A first install can recover its origin salt while the feed and bundle load. newPlacement awaits the same read.
+  void getSalt().catch(() => {});
   const build = await newestBuild(c);
   const src = build ?? c.bundle;
   const hosted = servedFrom(src) ? await installHosted(src, { kind: "url", value: src }, c.id, { followsUrl: !build }) : null;

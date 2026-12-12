@@ -1,6 +1,6 @@
-import { bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelIn, labelForUrl, labelInSalted, parseDid, type VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
+import { bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelIn, labelForUrl, labelInSalted, type VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
 import { readFragment, SALT_RE } from "../../dashboard/src/lib/fragment";
-import { browserDidFetch } from "../../dashboard/src/lib/swbn/did-fetch";
+import { browserDidFetch, prefetchDid } from "../../dashboard/src/lib/swbn/did-fetch";
 import { isSigned, isWebBundle } from "../../dashboard/src/lib/swbn/integrity";
 import { normalizeAppUrl } from "../../dashboard/src/lib/remote";
 import { APP_HOST_SUFFIXES, KEEP_LABEL, originLabel } from "./config";
@@ -403,10 +403,8 @@ async function loadRange(
     // When cold (or switching to a new pinned build) with no seed, read 1 MiB up front so small apps arrive in one RTT,
     // and start fetching the publisher's DID document from the parent's hint in parallel (verified against the signed head).
     const cold = !stored || (pin !== undefined && stored.bundleHash !== pin);
-    const hint = cold && typeof didHint === "string" ? parseDid(didHint) : undefined;
-    let pendingDidUrl = hint && hint.method !== "key" ? `/__appos/did?id=${encodeURIComponent(hint.id)}` : undefined;
-    let pendingDid = pendingDidUrl ? browserDidFetch(pendingDidUrl) : undefined;
-    pendingDid?.catch(() => {});
+    const hint = cold ? didHint : undefined;
+    const hinted = prefetchDid(hint);
     let head;
     try {
       head = await readHead(source, cold && seeded.length === 0 ? COLD_HEAD_READ : HEAD_READ);
@@ -419,23 +417,8 @@ async function loadRange(
     const hash = `range:${hex(await sha256(head.block))}`;
     if (stored?.url === url && stored.hash === hash) return await reopen();
     const expectedLabel = await labelFor(head.signed.webBundleId);
-    // Start resolving did:web / did:plc keys right away (or reuse the speculative fetch if the hint matched) so it overlaps with bundle.prefetch().
-    const did = parseDid(head.signed.webBundleId);
-    const didUrl = did && did.method !== "key" ? `/__appos/did?id=${encodeURIComponent(did.id)}` : undefined;
-    if (didUrl && didUrl !== pendingDidUrl) {
-      pendingDidUrl = didUrl;
-      // Read in the browser, straight from the publisher (did-fetch.ts): the sandbox's server never sees it.
-      pendingDid = browserDidFetch(didUrl);
-      pendingDid.catch(() => {});
-    }
-    const fetcher = (u: string) => {
-      if (pendingDid && u === pendingDidUrl) {
-        const p = pendingDid;
-        pendingDid = undefined;
-        return p;
-      }
-      return browserDidFetch(u);
-    };
+    // On a missing or wrong hint, resolve the actual publisher alongside the file reads.
+    const fetcher = head.signed.webBundleId === hint ? hinted : prefetchDid(head.signed.webBundleId);
     const bundle = new RangeBundle(source, head, cacheStorageBytes(bundleKey(head)));
     // The app's small files in one go, checked and cached: the page then loads them from the cache, as from an install.
     await bundle.prefetch();
