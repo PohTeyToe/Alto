@@ -546,15 +546,26 @@ export async function openFile(file: File): Promise<string> {
 }
 
 let migration: Promise<void> | undefined;
+
+async function readApps(): Promise<InstalledApp[]> {
+  return req((await store("readonly")).getAll());
+}
+
 /**
  * Apps installed before signing hold unsigned bundles on random origins.
  * Each is signed once with a new key and moves to its did:key origin; data on
  * the old origin is left behind.
+ * Only the first caller can reuse the scan, and only if nothing needed migrating.
+ * The shared promise keeps no bundle bytes and later callers read fresh records.
  */
-function migrated(): Promise<void> {
-  migration ??= (async () => {
-    const all = (await req((await store("readonly")).getAll())) as InstalledApp[];
-    for (const app of all.filter((a) => !a.bundleId)) {
+async function migrated(): Promise<InstalledApp[] | void> {
+  if (migration) return migration;
+  let current: InstalledApp[] | undefined;
+  migration = (async () => {
+    const all = await readApps();
+    const unsigned = all.filter((a) => !a.bundleId);
+    if (!unsigned.length) current = all;
+    for (const app of unsigned) {
       try {
         const { bundle, did } = await signWithNewKey(new Uint8Array(app.bundle));
         const buf = toBuffer(bundle);
@@ -578,7 +589,8 @@ function migrated(): Promise<void> {
     migration = undefined;
     throw error;
   });
-  return migration;
+  await migration;
+  return current;
 }
 
 const APPS_CHANGED = "appos:apps-changed";
@@ -594,8 +606,7 @@ export function onAppsChanged(fn: () => void): () => void {
 }
 
 export async function listApps(): Promise<AppSummary[]> {
-  await migrated();
-  const all = (await req((await store("readonly")).getAll())) as InstalledApp[];
+  const all = await migrated() ?? await readApps();
   return sortApps(all.map(summarize), await getAppOrder());
 }
 
@@ -624,7 +635,8 @@ export async function getAppOrder(): Promise<string[]> {
 }
 
 export async function getApp(id: string): Promise<InstalledApp | undefined> {
-  await migrated();
+  const first = await migrated();
+  if (first) return first.find((app) => app.id === id);
   return req((await store("readonly")).get(id));
 }
 
