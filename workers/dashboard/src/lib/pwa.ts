@@ -3,8 +3,8 @@
 // else when the page is hidden and its work done),
 // and the install affordances (beforeinstallprompt on Chromium, a Share-sheet hint on iOS Safari).
 import { useSyncExternalStore } from "react";
-import { uploadsInFlight } from "./cloud";
-import { appsInUse, appWorkInFlight } from "./tabs";
+import { appsInUse } from "./tabs";
+import { onWorkStart, workInFlight } from "./work";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -121,8 +121,8 @@ let watchingVisibility = false;
 
 /** A reload now would land on someone mid-action: an app open or opening, or a click or key press just now. */
 const inUse = () => opening || appsInUse() || Date.now() - lastInput < INPUT_QUIET_MS;
-/** A reload now would cut off work still running: an app's AI call, voice or dialog, or a bundle upload. */
-const working = () => appWorkInFlight() || uploadsInFlight();
+/** A reload now would cut off work still running: an app's AI call, voice or dialog, or a bundle upload (work.ts). */
+const working = workInFlight;
 
 /**
  * Agrees to the waiting version at once when nothing is in use or running, and else each time the page is hidden
@@ -136,6 +136,14 @@ function applyWhenQuiet() {
   if (watchingVisibility) return;
   watchingVisibility = true;
   document.addEventListener("visibilitychange", () => (document.visibilityState === "visible" ? withdraw() : whenIdle()));
+  // Work that starts after this tab agreed takes the agreement back; hidden, it agrees again once the work is done.
+  onWorkStart(() => {
+    withdraw();
+    whenIdle();
+  });
+  // Only an agreeing tab moves to the new version. One that took its agreement back, in the moment another tab
+  // activated it, stays as it is and moves at its next agreement or Reload (activate).
+  navigator.serviceWorker.addEventListener("controllerchange", () => agreed && location.reload());
 }
 
 function whenIdle() {
@@ -145,46 +153,63 @@ function whenIdle() {
 }
 
 // The new version's worker deletes the old version's caches as it activates, and a tab still running the old version
-// loads its lazy files from them. So every tab holds "appos-shell" shared while it runs, and the update activates only
-// once each has let go (agreed): the tab that then gets the lock whole posts SKIP_WAITING, and every tab reloads into
-// the new version. Without Web Locks, a tab agrees for itself alone, as before.
+// loads its lazy files from them. So a tab holds "appos-shell" shared while it runs and hasn't agreed, and the update
+// activates only when no tab holds it. An agreeing tab never queues for the lock, where a tab taking its agreement
+// back would wait behind it: it only takes it whole if no one holds it now (ifAvailable), checks it still agrees, and
+// then posts SKIP_WAITING; else it tries again in a second. Each agreeing tab then reloads into the new version.
+// Without Web Locks, a tab agrees for itself alone.
 const SHELL_LOCK = "appos-shell";
 let shellHeld = false;
 let releaseShell = () => {};
+/** Resolves once this tab's shared hold has gone. */
+let shellGone: Promise<unknown> = Promise.resolve();
 function holdShell() {
   if (shellHeld || !navigator.locks) return;
   shellHeld = true;
   const held = new Promise<void>((resolve) => (releaseShell = resolve));
-  void navigator.locks.request(SHELL_LOCK, { mode: "shared" }, () => held);
+  shellGone = navigator.locks.request(SHELL_LOCK, { mode: "shared" }, () => held);
 }
 
-let agreeing: AbortController | undefined;
-let granted = false;
-let reloading = false;
+let agreed = false;
+let activating = false;
+let retry: ReturnType<typeof setTimeout> | undefined;
 
 function agree() {
-  if (!waiting || agreeing || granted) return;
-  if (!reloading) navigator.serviceWorker.addEventListener("controllerchange", () => location.reload(), { once: true });
-  reloading = true;
-  if (!navigator.locks) return activate();
-  const ctl = (agreeing = new AbortController());
+  if (!waiting || agreed || activating) return;
+  agreed = true;
+  if (!navigator.locks) return void ((activating = true), activate());
   shellHeld = false;
   releaseShell();
-  navigator.locks
-    .request(SHELL_LOCK, { signal: ctl.signal }, () => {
-      granted = true;
-      activate();
-      // Held until this page goes: the reload into the new version.
-      return new Promise<void>(() => {});
-    })
-    .catch(() => {});
+  void shellGone.then(tryActivate);
 }
 
-/** Takes the agreement back, unless the update is already activating. */
+function tryActivate() {
+  clearTimeout(retry);
+  if (!agreed || activating) return;
+  void navigator.locks.request(SHELL_LOCK, { ifAvailable: true }, (lock) => {
+    if (!lock) {
+      if (agreed) retry = setTimeout(tryActivate, 1000);
+      return;
+    }
+    // Checked again here: input, coming back or work since the last try took the agreement back.
+    if (!agreed || inUseNow()) return;
+    activating = true;
+    activate();
+    // Held until this page goes: the reload into the new version.
+    return new Promise<void>(() => {});
+  });
+}
+
+/** Reload on the banner: the person asked for the update here, so this tab's own use doesn't hold it back. */
+let asked = false;
+/** Still agreeing at the moment of activation: hidden, or visible and quiet; with no work in flight either way. */
+const inUseNow = () => !asked && (working() || (document.visibilityState === "visible" && inUse()));
+
+/** Takes the agreement back, unless the update is already activating: this tab holds "appos-shell" again. */
 function withdraw() {
-  if (!agreeing || granted) return;
-  agreeing.abort();
-  agreeing = undefined;
+  if (!agreed || activating || asked) return;
+  agreed = false;
+  clearTimeout(retry);
   holdShell();
 }
 
@@ -200,8 +225,9 @@ function activate() {
  */
 export function applyUpdate() {
   if (!waiting) return location.reload();
+  asked = true;
   agree();
-  setTimeout(() => granted || location.reload(), 1000);
+  setTimeout(() => activating || location.reload(), 1000);
 }
 
 /** Shows Chromium's install dialog. */

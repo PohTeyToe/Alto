@@ -8,6 +8,7 @@
 // server has neither, so a dev dashboard shows the cloud as unavailable.
 import { innerBundle } from "./swbn/integrity";
 import { uploadParts } from "./swbn/parts";
+import { startWork } from "./work";
 import { HttpRangeSource } from "./swbn/range";
 import { BUNDLE_MAX_BYTES } from "./swbn/updates";
 import { bundleUrl } from "./bundle-url";
@@ -219,8 +220,6 @@ async function cloudAnswer<T>(res: Response): Promise<T> {
 const uploaded = new Set<string>();
 // A redial while the bundle is still going up waits on that upload instead of sending it again.
 const uploading = new Map<string, Promise<void>>();
-/** A bundle is going up to the cloud: a page reload now would cut it off (src/lib/pwa.ts waits). */
-export const uploadsInFlight = () => uploading.size > 0;
 
 /** A bundle the shell doesn't keep (an app its host serves): its hash, and its bytes when a host must be sent them. */
 export interface LazyBundle {
@@ -259,6 +258,8 @@ export async function ensureUploaded(did: string, swbn: ArrayBuffer | LazyBundle
   let pending = uploading.get(key);
   if (!pending) {
     const base = `/bundles/${encodeURIComponent(did)}`;
+    // A page reload would cut it off (work.ts).
+    const endWork = startWork();
     pending = (async () => {
       try {
         await cloudJson(`${base}/${hash}/info`);
@@ -270,7 +271,10 @@ export async function ensureUploaded(did: string, swbn: ArrayBuffer | LazyBundle
         }
       }
       uploaded.add(hash);
-    })().finally(() => uploading.delete(key));
+    })().finally(() => {
+      uploading.delete(key);
+      endWork();
+    });
     uploading.set(key, pending);
   }
   await pending;

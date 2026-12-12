@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { isBuiltinId } from "../terminal/bridge";
+import { startWork } from "./work";
 
 // Open app tabs, in the order they were opened. Kept in localStorage so the
 // tabs (and the in-app page each was on) come back after a reload. Because
@@ -199,11 +200,6 @@ export function appsInUse(): boolean {
   return awake.size > 0 || openingPinned.size > 0;
 }
 
-/** Whether an app has work in flight that a page reload would cut off (holdAwake: AI, voice, dialogs). */
-export function appWorkInFlight(): boolean {
-  return awakeHolds.size > 0;
-}
-
 /** Explicitly hibernates a background tab (no-op if currently visible or held by active work). */
 export function hibernateTab(id: string): boolean {
   if (!awake.has(id) || isProtected(id)) return false;
@@ -220,10 +216,12 @@ export function hibernateTab(id: string): boolean {
 export function holdAwake(id: string): () => void {
   if (!id || isBuiltinId(id)) return () => {};
   awakeHolds.set(id, (awakeHolds.get(id) ?? 0) + 1);
+  const endWork = startWork();
   let released = false;
   return () => {
     if (released) return;
     released = true;
+    endWork();
     const next = (awakeHolds.get(id) ?? 1) - 1;
     if (next <= 0) awakeHolds.delete(id);
     else awakeHolds.set(id, next);
