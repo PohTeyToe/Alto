@@ -8,7 +8,7 @@
  * origins hold stays on the device, unopened. appOS reads this flag too (placeApp, workers/dashboard/src/lib/origins.ts): turning it off
  * also places every app still on an old label on its new origin as it opens, in the same deploy.
  */
-export const OLD_LABELS_OPEN = true;
+export const OLD_LABELS_OPEN = false;
 
 // CSP sources for embedding sites (frame-policy.ts has the full rule).
 export const EMBEDDER_SOURCES = ["https:", "http://localhost:*", "http://127.0.0.1:*"];
