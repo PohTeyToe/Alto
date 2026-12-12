@@ -54,3 +54,19 @@ export function hostedBy(base: string): string {
 export function onAppServer(base: string, target: URL): boolean {
   return new URL(base).origin === target.origin;
 }
+
+/**
+ * A GET of `url` on the app's server at `base`, in the browser: CORS, no cookies, no referrer, and not off that server
+ * (a redirect elsewhere is refused). appOS reads the app's manifest with it (remote-apps.ts), and the app's service
+ * worker each of its files (workers/sandbox/src/sw.ts). Rejects with a message that says what is wrong.
+ */
+export async function fetchOnAppServer(base: string, url: URL, accept?: string): Promise<Response> {
+  const res = await fetch(url.href, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer", ...(accept ? { headers: { accept } } : {}) }).catch(() => {
+    throw new Error(`Could not read ${url.href}. The app's server must send ${REMOTE_CORS_HEADER}, since the browser reads it directly; or you're offline.`);
+  });
+  if (!onAppServer(base, new URL(res.url || url.href))) {
+    await res.body?.cancel().catch(() => {});
+    throw new Error(`${url.href} redirects off the app's server.`);
+  }
+  return res;
+}

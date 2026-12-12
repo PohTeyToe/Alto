@@ -26,6 +26,7 @@ import { formatKey } from "../../dashboard/src/lib/swbn/keys";
 import { BundleRangeError, bundleKey, CHUNK_SIZE, hex, HttpRangeSource, KeptSource, parseHead, parseRangeHeader, RangeBundle, rangeManifest, sha256, type FileEntry, type RangeSource } from "../../dashboard/src/lib/swbn/range";
 import { bundleUrl, cacheStorageBytes, pruneRangeCaches } from "./range";
 import { canOpenCached, checkIdentity, IdentityError, labelIn } from "../../dashboard/src/lib/swbn/identity";
+import { fetchOnAppServer } from "../../dashboard/src/lib/remote";
 import { findManifestAsync, findWbnManifest, type ManifestJson } from "../../dashboard/src/lib/swbn/boot-manifest";
 import { parseCompanion, parseServer } from "../../dashboard/src/lib/swbn/manifest";
 import { compile } from "../../../packages/appos-client/src/next/routes";
@@ -435,9 +436,8 @@ async function serveRange(bundle: RangeBundle, request: Request, url: URL, paren
 }
 
 /**
- * Serves a path of an app from a URL: the same path on its server, read straight from it with CORS (no cookies, no
- * referrer), so the server must send Access-Control-Allow-Origin: * (AUI-889: no proxy). Only that server answers: a
- * redirect off it is refused. HTML documents get the log/location agent.
+ * Serves a path of an app from a URL: the same path on its server, read straight from it (fetchOnAppServer: CORS, so
+ * the server must send Access-Control-Allow-Origin: *; AUI-889, no proxy). HTML documents get the log/location agent.
  */
 async function serveRemote(app: RemoteMeta, request: Request, url: URL, parent: string | null): Promise<Response> {
   if (request.method !== "GET" && request.method !== "HEAD") {
@@ -446,13 +446,9 @@ async function serveRemote(app: RemoteMeta, request: Request, url: URL, parent: 
   const upstream = new URL(url.pathname + url.search, app.base);
   let res: Response;
   try {
-    res = await fetch(upstream.href, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" });
-  } catch {
-    return text(502, `appOS could not load ${upstream.href}. The app's server must send Access-Control-Allow-Origin: *, since the browser reads it directly; or you're offline.`);
-  }
-  if (new URL(res.url || upstream.href).origin !== new URL(app.base).origin) {
-    await res.body?.cancel().catch(() => {});
-    return text(502, `appOS could not load ${upstream.href}: it redirects off the app's server.`);
+    res = await fetchOnAppServer(app.base, upstream);
+  } catch (error) {
+    return text(502, `appOS: ${error instanceof Error ? error.message : String(error)}`);
   }
   const status = res.status;
   const type = res.headers.get("content-type") ?? "application/octet-stream";

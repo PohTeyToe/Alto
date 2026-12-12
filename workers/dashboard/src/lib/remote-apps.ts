@@ -10,7 +10,7 @@
 import { listApps, notifyAppsChanged, type InstalledApp } from "./apps";
 import { req, store } from "./db";
 import { createLiveFile, liveFilesOf, type LiveFile } from "./live-files";
-import { REMOTE_CORS_HEADER, normalizeAppUrl, onAppServer } from "./remote";
+import { fetchOnAppServer, normalizeAppUrl, onAppServer } from "./remote";
 import { checkUpdateUrl, devUpdateOrigins } from "./swbn/updates";
 import { labelForUrl, labelIn } from "./swbn/identity";
 import { readHosted, saveHosted } from "./hosted";
@@ -82,15 +82,6 @@ export async function openRemoteApp(raw: string): Promise<LiveFile> {
   return (await liveFilesOf(app.id))[0] ?? (await createLiveFile(app, { from: "link" }));
 }
 
-/** A GET of `url` on the app's server at `base`, in the browser: CORS, no cookies, no referrer, not off that server. */
-async function getOnServer(base: string, url: URL, accept: string): Promise<Response> {
-  const res = await fetch(url.href, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer", headers: { accept } }).catch(() => {
-    throw new Error(`Could not read ${url.href}. The app's server must send ${REMOTE_CORS_HEADER}, since the browser reads it directly; or you're offline.`);
-  });
-  if (!onAppServer(base, new URL(res.url || url.href))) throw new Error(`${url.href} redirects off the app's server.`);
-  return res;
-}
-
 /** The first `<link rel="manifest" href>` of an HTML page. */
 function manifestHref(html: string): string | undefined {
   for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
@@ -127,13 +118,13 @@ function pickIcon(icons: unknown): string | undefined {
  * from its server (AUI-889: no proxy). Throws, saying why, when the page links no manifest or it has no name.
  */
 export async function readRemoteManifest(base: string): Promise<{ name: string; start: string; icon?: string }> {
-  const page = await getOnServer(base, new URL(base), "text/html");
+  const page = await fetchOnAppServer(base, new URL(base), "text/html");
   if (!page.ok) throw new Error(`${base} answered ${page.status}.`);
   const href = manifestHref(await page.text());
   if (!href) throw new Error(`${base} links no web app manifest (<link rel="manifest">).`);
   const manifestUrl = new URL(href, page.url || base);
   if (!onAppServer(base, manifestUrl)) throw new Error("The manifest is not on the app's server.");
-  const m = await getOnServer(base, manifestUrl, "application/manifest+json, application/json");
+  const m = await fetchOnAppServer(base, manifestUrl, "application/manifest+json, application/json");
   const manifest = (await m.json().catch(() => undefined)) as Record<string, unknown> | undefined;
   if (!m.ok || !manifest || typeof manifest !== "object" || Array.isArray(manifest)) throw new Error("The manifest is not JSON.");
   const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice(0, 80) : undefined);
@@ -151,7 +142,7 @@ export async function readRemoteManifest(base: string): Promise<{ name: string; 
     const src = pickIcon(manifest.icons);
     const iconUrl = src ? new URL(src, m.url || manifestUrl) : undefined;
     if (iconUrl && onAppServer(base, iconUrl)) {
-      const got = await getOnServer(base, iconUrl, "image/*");
+      const got = await fetchOnAppServer(base, iconUrl, "image/*");
       const type = (got.headers.get("content-type") ?? "").split(";")[0].trim();
       const bytes = got.ok && /^image\/(png|jpeg|webp|gif|svg\+xml|x-icon|vnd\.microsoft\.icon)$/.test(type) ? await readCapped(got, MAX_ICON_BYTES) : undefined;
       if (bytes) icon = iconDataUrl(type, bytes);
