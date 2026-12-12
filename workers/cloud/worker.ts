@@ -52,6 +52,7 @@ import {
   verifyDeployRange,
   verifyPartsHead,
   type Deployed,
+  storedDeployed,
   type DeployResult,
 } from "./deploy";
 import { MAX_HEAD } from "../dashboard/src/lib/swbn/range";
@@ -870,7 +871,7 @@ export class AppStore extends DurableObject<Env> {
   /** The record of a stored bundle (no code), or null. */
   get(hash: string): Deployed | null {
     const row = this.ctx.storage.sql.exec(`SELECT record FROM bundles WHERE hash = ?`, hash).toArray()[0];
-    return row ? (JSON.parse(row.record as string) as Deployed) : null;
+    return row ? storedDeployed(JSON.parse(row.record as string) as Deployed) : null;
   }
 
   /** The stored bundle with the highest release, or null. */
@@ -880,7 +881,7 @@ export class AppStore extends DurableObject<Env> {
       const r = JSON.parse(row.record as string) as Deployed;
       if (!best || releaseLess(releaseOf(best), releaseOf(r))) best = r;
     }
-    return best;
+    return best && storedDeployed(best);
   }
 
   /** A stored bundle's backend code and record. */
@@ -1858,7 +1859,8 @@ export class AppRunner extends DurableObject<Env> {
     return this.#kv.get<Meta>("meta");
   }
   #running() {
-    return this.#kv.get<Deployed>("running");
+    const running = this.#kv.get<Deployed>("running");
+    return running && storedDeployed(running);
   }
   /** The owner and every grant. */
   #grants(): Grants {

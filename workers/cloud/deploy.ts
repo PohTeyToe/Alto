@@ -299,6 +299,10 @@ async function deployed(
   };
 }
 
+/** A stored record as read: one kept before appos.network lost "none" may hold it, which lists no host. */
+export const storedDeployed = (record: Deployed): Deployed =>
+  (record.network as unknown) === "none" ? { ...record, network: [] } : record;
+
 /** A deployed record's own release. */
 export const releaseOf = (d: Pick<Deployed, "version" | "build">): Release => ({ version: d.version, build: d.build });
 

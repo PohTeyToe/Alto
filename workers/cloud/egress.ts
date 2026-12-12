@@ -126,8 +126,7 @@ export async function checkEgress(
 ): Promise<EgressVerdict> {
   const host = url.hostname;
   if (url.protocol !== "https:" || url.port !== "") return { ok: false, status: 403, reason: "not-https", message: `appOS: backends fetch https on port 443 only, not ${url.protocol}//${url.host}.` };
-  // A record deployed before holds "none" for an app that listed no host: not a list, so it lists none.
-  if (network !== "public" && !(Array.isArray(network) && network.includes(host))) {
+  if (network !== "public" && !network.includes(host)) {
     return { ok: false, status: 403, reason: "not-listed", message: `appOS: ${url.host} is not in this app's appos.network.` };
   }
   if (isIpLiteral(host) || !deps.isPublicHost(host) || deps.isPlatformHost(host)) {

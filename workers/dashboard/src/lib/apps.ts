@@ -547,8 +547,11 @@ export async function openFile(file: File): Promise<string> {
 
 let migration: Promise<void> | undefined;
 
+/** A stored app as read: one installed before appos.network lost "none" may hold it, which lists no host. */
+const stored = (app: InstalledApp): InstalledApp => ((app.network as unknown) === "none" ? { ...app, network: [] } : app);
+
 async function readApps(): Promise<InstalledApp[]> {
-  return req((await store("readonly")).getAll());
+  return ((await req((await store("readonly")).getAll())) as InstalledApp[]).map(stored);
 }
 
 /**
@@ -637,7 +640,8 @@ export async function getAppOrder(): Promise<string[]> {
 export async function getApp(id: string): Promise<InstalledApp | undefined> {
   const first = await migrated();
   if (first) return first.find((app) => app.id === id);
-  return req((await store("readonly")).get(id));
+  const app = (await req((await store("readonly")).get(id))) as InstalledApp | undefined;
+  return app && stored(app);
 }
 
 export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {

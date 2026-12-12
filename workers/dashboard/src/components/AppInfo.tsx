@@ -218,8 +218,7 @@ function AppFiles({ app, files, onOpen, onNew }: { app: AppSummary } & AppFilesP
 /** What the app may use beyond its sandbox (src/lib/permissions.ts), when it ever asked. */
 function AppPermissions({ did, name, declared, network }: { did: string; name: string; declared?: FramePermission[]; network?: AppSummary["network"] }) {
   const grants = useGrants()[did];
-  // An app installed before may hold "none" here: it lists no host.
-  const reaches = network === "public" || (Array.isArray(network) && network.length > 0);
+  const reaches = network === "public" || !!network?.length;
   if (!grants && !declared?.length && !reaches) return null;
   return (
     <section className="app-updates" aria-label="Permissions">
