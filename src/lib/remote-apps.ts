@@ -12,7 +12,7 @@ import { createLiveFile, liveFilesOf, type LiveFile } from "./live-files";
 import { normalizeAppUrl } from "./remote";
 import { sandboxOrigin } from "./sandbox";
 import { checkUpdateUrl, devUpdateOrigins } from "./swbn/updates";
-import { labelForUrl } from "./swbn/identity";
+import { labelForUrl, labelIn } from "./swbn/identity";
 import { readHosted, saveHosted } from "./hosted";
 
 /** A URL whose path ends in .swbn: a signed bundle to read by ranges, not a server. */
@@ -54,7 +54,14 @@ export async function openRemoteApp(raw: string): Promise<LiveFile> {
   const base = normalizeAppUrl(raw, DEV_REMOTE_ORIGINS);
   if (typeof base !== "string") throw new Error(base.error);
   const label = await labelForUrl(base);
-  const res = await fetch(`${sandboxOrigin(label)}/__appos/remote-manifest?base=${encodeURIComponent(base)}`).catch(() => undefined);
+  const existing = (await listApps()).find((a) => a.bundleId === base);
+  const prev = existing ? ((await req((await store("readonly")).get(existing.id))) as InstalledApp | undefined) : undefined;
+  // A new one runs on its origin for this appOS (AUI-856); one opened before stays where it ran until the cut.
+  const runsOn = prev ? prev.runsOn : await labelIn(base, location.origin);
+  const res = await fetch(`${sandboxOrigin(runsOn ?? label)}/__appos/remote-manifest?base=${encodeURIComponent(base)}`, {
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+  }).catch(() => undefined);
   if (!res) throw new Error("appOS's sandbox did not answer.");
   const info = (await res.json().catch(() => ({ error: `The sandbox answered ${res.status}.` }))) as {
     name?: string;
@@ -63,8 +70,6 @@ export async function openRemoteApp(raw: string): Promise<LiveFile> {
     error?: string;
   };
   if (!res.ok || !info.name || !info.start) throw new Error(info.error ?? `Could not read ${base}.`);
-  const existing = (await listApps()).find((a) => a.bundleId === base);
-  const prev = existing ? ((await req((await store("readonly")).get(existing.id))) as InstalledApp | undefined) : undefined;
   const app: InstalledApp = {
     ...(prev ?? {
       id: crypto.randomUUID(),
@@ -73,6 +78,7 @@ export async function openRemoteApp(raw: string): Promise<LiveFile> {
       size: 0,
     }),
     key: label,
+    runsOn,
     bundleId: base,
     name: info.name,
     icon: info.icon?.startsWith("data:image/") ? info.icon : undefined,

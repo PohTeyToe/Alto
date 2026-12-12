@@ -1,21 +1,23 @@
-// Where an installed app runs (AUI-844 step 6). An app used to run on its id's own origin, labelForId(its DID), the
-// same in every appOS and every site, so the origin named the app to anyone who saw it (an app it hosts sees its
-// ancestors' origins). Now each appOS install keeps a random salt, and an app runs on labelSalted(its id, salt): the
-// same app gets another origin on each install, and only this appOS can tell which app an origin is.
+// Where an installed app runs. An app used to run on its id's own origin, labelForId(its DID), the same in every appOS
+// and every site, so the origin named the app to anyone who saw it; then (AUI-844 step 6) on labelSalted(its id, salt).
+// Now (AUI-856) every page that frames an app gets its own copy, bound to that page's origin, and appOS is one such
+// page: an app it installs runs on labelInSalted(its id, appOS's origin, this install's salt). The same app gets
+// another origin on each install, and only this appOS can tell which app an origin is.
 //
 // The salt goes to the sandbox only in the boot page's fragment (src/lib/fragment.ts), which the boot page reads and
 // removes before anything else runs there; an app never sees it. It is kept in this appOS's IndexedDB ("meta"), and a
 // copy on the keep origin (KEEP_LABEL), so an appOS that loses its own storage but not its apps' finds its apps' data
 // again. Salt secrecy is privacy only: what keeps an app from another's data is the boot page's parent check.
 //
-// An app installed before that and not moved since stays on its own origin until the cut (AUI-856): nothing moves.
+// An app installed before stays on the origin it ran on (its own, or labelSalted) until the cut: nothing moves, and at
+// the cut it starts fresh on its new origin.
 //
-// Not salted, for now: apps from a URL (the sandbox's server checks their origin is their URL's hash), dev previews,
-// and every embed in a site (@assistant-ui/appos-host): a site's copy of an app is its own already.
+// Not salted: apps from a URL, on labelIn(their URL, appOS's origin): the sandbox's server proxies their files and
+// checks that origin, and has no salt.
 import { type InstalledApp } from "./apps";
 import { db, META, req } from "./db";
 import { SALT_RE, toBase64url, writeFragment } from "./fragment";
-import { labelSalted } from "./swbn/identity";
+import { labelIn, labelInSalted } from "./swbn/identity";
 import { SANDBOX_FLAGS, sandboxOrigin } from "./sandbox";
 
 const SALT_KEY = "origin-salt";
@@ -32,21 +34,12 @@ export type OriginMove =
   | { to: string; state: "failed"; reason: string; at: number; tries: number };
 
 /**
- * Where a newly installed app runs: straight on its salted origin. It never ran on its id's own (removing an app erases
- * that origin), so nothing moves and its first open frames nothing more. Nothing, for an app that doesn't salt, or
- * before this appOS has its salt: an install never waits on the keep origin's frame, so the first app installed moves
- * on its first open (an empty copy), as an app installed before.
+ * Where a newly installed app runs: on its origin for this appOS (labelInSalted, with this install's salt, which the
+ * first install makes), or for an app that doesn't salt, labelIn(its id, this origin). Never its id's own.
  */
 export async function newPlacement(app: Pick<InstalledApp, "key" | "remote" | "bundleId">): Promise<Pick<InstalledApp, "runsOn" | "originMove">> {
-  if (!salts(app)) return {};
-  try {
-    const salt = await storedSalt();
-    if (!salt) return {};
-    const to = await labelSalted(app.bundleId, salt);
-    return { runsOn: to, originMove: { to, state: "moved", from: app.key, at: Date.now(), items: 0 } };
-  } catch {
-    return {};
-  }
+  const to = salts(app) ? await labelInSalted(app.bundleId, location.origin, await getSalt()) : await labelIn(app.bundleId, location.origin);
+  return { runsOn: to, originMove: { to, state: "moved", from: app.key, at: Date.now(), items: 0 } };
 }
 
 /** The label of the origin `app` runs on: its salted one once it moved there, else its id's own. */
@@ -149,8 +142,8 @@ export function bootFrame(
   });
 }
 
-/** The boot page's address for `app` (placed): with the salt in its fragment when the app runs on its salted origin. */
-export async function bootUrl(app: Pick<InstalledApp, "key" | "runsOn">): Promise<string> {
+/** The boot page's address for `app` (placed): with the salt in its fragment when the app runs on a salted origin. */
+export async function bootUrl(app: Pick<InstalledApp, "key" | "runsOn" | "remote" | "bundleId">): Promise<string> {
   const base = `${sandboxOrigin(runsOn(app))}/__appos/boot.html`;
-  return app.runsOn ? base + writeFragment({ s: await getSalt() }) : base;
+  return app.runsOn && salts(app) ? base + writeFragment({ s: await getSalt() }) : base;
 }

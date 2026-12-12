@@ -416,7 +416,7 @@ export async function replaceBundle(
   }
   const app: InstalledApp = {
     ...existing,
-    // Another id is another app: its salted origin is another, made on its first open.
+    // Another id is another app, on another origin (placed below).
     ...(ready.bundleId !== existing.bundleId ? { runsOn: undefined, originMove: undefined } : {}),
     key: ready.label,
     bundleId: ready.bundleId,
@@ -459,6 +459,7 @@ export async function replaceBundle(
     followsUrl: undefined,
     manifest: undefined,
   };
+  if (ready.bundleId !== existing.bundleId) Object.assign(app, await (await import("./origins")).newPlacement(app));
   await req((await store("readwrite")).put(app));
   notifyAppsChanged();
   return summarize(app);
