@@ -208,9 +208,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
       get: async (name) => {
         const sealed = this.#kv.get<Sealed>(this.#key(p.id, name));
         if (typeof sealed?.iv !== "string" || typeof sealed.ct !== "string" || !this.#kv.get<string>("user")) return undefined;
-        // A sign-in kept Dec 11-12, 2026, when rows were bound "<provider>:<name>", still opens: its next write binds
-        // it as above. A PDS ends those within two weeks, so this line can go after Dec 26.
-        return this.#open(bound(name), sealed).catch(() => this.#open(`${p.id}:${name}`, sealed));
+        return this.#open(bound(name), sealed);
       },
       put: async (name, plain) => this.#kv.put(this.#key(p.id, name), await this.#seal(bound(name), plain)),
       delete: (name) => void this.#kv.delete(this.#key(p.id, name)),
