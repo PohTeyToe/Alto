@@ -358,6 +358,19 @@ export function parseHead(bytes: Uint8Array): RangeHead {
   return { signed, list, block: bytes.slice(0, signed.blockLength) };
 }
 
+/**
+ * The head of a whole .swbn in memory. One signed without a file list (before AUI-745) gets the list its .wbn would
+ * have been signed with: it carries the .wbn's SHA-512, which the signatures cover, so verifyHead proves it the same
+ * way. Only from the whole bundle: kept, it must be kept whole (the sandbox's stored .swbn).
+ */
+export async function wholeHead(swbn: Uint8Array): Promise<RangeHead> {
+  const signed = parseSignedBundle(swbn);
+  const list =
+    decodeFileList(signed.blockAttributes) ??
+    decodeFileList(new Map([[FILES_ATTRIBUTE, await buildFileList(swbn.subarray(signed.blockLength))]]))!;
+  return { signed, list, block: swbn.slice(0, signed.blockLength) };
+}
+
 /** Reads the head with as few reads as it takes: `initialRead` bytes (HEAD_READ by default), then more if the block is bigger. */
 export async function readHead(source: RangeSource, initialRead = HEAD_READ): Promise<RangeHead> {
   let want = Math.max(HEAD_READ, Math.min(initialRead, MAX_HEAD));

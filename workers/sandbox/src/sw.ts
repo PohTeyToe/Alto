@@ -22,7 +22,7 @@ import {
   type StoredResponse,
 } from "./store";
 import { verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
-import { BundleRangeError, bundleKey, CHUNK_SIZE, hex, HttpRangeSource, parseHead, parseRangeHeader, RangeBundle, sha256, type FileEntry, type RangeSource } from "../../dashboard/src/lib/swbn/range";
+import { BundleRangeError, bundleKey, CHUNK_SIZE, hex, HttpRangeSource, KeptSource, parseHead, parseRangeHeader, RangeBundle, sha256, type FileEntry, type RangeSource } from "../../dashboard/src/lib/swbn/range";
 import { bundleUrl, cacheStorageBytes, pruneRangeCaches } from "./range";
 import { labelIn } from "../../dashboard/src/lib/swbn/identity";
 import { manifestPaths } from "../../dashboard/src/lib/swbn/boot-manifest";
@@ -325,7 +325,7 @@ function tellingGone(source: RangeSource): RangeSource {
   };
 }
 
-/** RangeSource for signed bundles installed whole (url === ""): every file is in ByteCache; a cache miss asks to reopen. */
+/** RangeSource for signed bundles installed whole (url === "") with a signed list: every file is in ByteCache; a cache miss asks to reopen. */
 const localOnlySource: RangeSource = {
   read: () => Promise.reject(new BundleRangeError("This app's cached files are missing. Open it again to reinstall.", "missing")),
 };
@@ -345,8 +345,14 @@ async function rangeApp(database: IDBDatabase, navigate: boolean): Promise<Range
   }
   if (ranged?.hash === meta.hash) return ranged.bundle;
   try {
-    const head = await verifyStoredHead(meta.block, await labelFor(database, meta.identity.id), meta.identity);
-    const source = meta.url ? tellingGone(sourceFor(bundleUrl(meta.url, DEV_BUNDLE_ORIGINS), meta.hash)) : localOnlySource;
+    // A bundle signed without a file list is kept whole: its list and its files come from that.
+    const swbn = meta.url ? undefined : await readSignedBundle(database, meta.bundleHash);
+    const head = await verifyStoredHead(meta.block, await labelFor(database, meta.identity.id), meta.identity, swbn);
+    const source = meta.url
+      ? tellingGone(sourceFor(bundleUrl(meta.url, DEV_BUNDLE_ORIGINS), meta.hash))
+      : swbn
+        ? new KeptSource(undefined, [{ start: 0, bytes: swbn }])
+        : localOnlySource;
     const bundle = new RangeBundle(source, head, cacheStorageBytes(bundleKey(head)));
     ranged = { hash: meta.hash, bundle };
     void pruneRangeCaches(bundle.key).catch(() => {});

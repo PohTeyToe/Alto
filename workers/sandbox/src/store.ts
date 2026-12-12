@@ -60,11 +60,15 @@ export async function readRange(db: IDBDatabase): Promise<RangeMeta | undefined>
   return m && typeof m.url === "string" && m.block instanceof Uint8Array && m.identity ? m : undefined;
 }
 
-/** Makes this origin a range-loaded bundle: whatever it held goes; the highest release stays and rises. */
-export async function writeRange(db: IDBDatabase, meta: RangeMeta, highest: Highest): Promise<void> {
+/**
+ * Makes this origin a range-loaded bundle: whatever it held goes; the highest release stays and rises. `swbn`: the
+ * whole bundle, kept (under meta.bundleHash) for one signed without a file list, whose list comes from it (wholeHead).
+ */
+export async function writeRange(db: IDBDatabase, meta: RangeMeta, highest: Highest, swbn?: Uint8Array): Promise<void> {
   const tx = db.transaction([RESPONSES, META, BUNDLES], "readwrite");
   tx.objectStore(RESPONSES).clear();
   tx.objectStore(BUNDLES).clear();
+  if (swbn) tx.objectStore(BUNDLES).put(swbn, meta.bundleHash);
   tx.objectStore(META).delete(META_KEY);
   tx.objectStore(META).delete(URL_BUNDLE_KEY);
   tx.objectStore(META).delete(REMOTE_KEY);
@@ -240,7 +244,7 @@ export async function sha512Hex(bytes: Uint8Array): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** The stored unsigned .wbn for the current URL bundle. */
+/** The stored unsigned .wbn for the current URL bundle, or the .swbn of a signed one kept whole (writeRange). */
 export async function readSignedBundle(db: IDBDatabase, bundleHash: string): Promise<Uint8Array | undefined> {
   const value = await req(db.transaction(BUNDLES).objectStore(BUNDLES).get(bundleHash));
   return value instanceof Uint8Array ? value : undefined;

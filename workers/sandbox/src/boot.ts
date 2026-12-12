@@ -16,6 +16,7 @@ import {
   readKeptSalt,
   readParent,
   readRange,
+  readSignedBundle,
   storedId,
   readUrlBundle,
   sha256Hex,
@@ -30,7 +31,7 @@ import {
 } from "./store";
 import { asRelease, type Release } from "../../dashboard/src/lib/swbn/release";
 import { identitySummary, verifyRangeHead, verifyStoredHead, VerifyError } from "../../dashboard/src/lib/swbn/verify";
-import { bundleKey, COLD_HEAD_READ, HEAD_READ, hex, HttpRangeSource, KeptSource, parseHead, RangeBundle, rangeBootManifest, readHead, sha256, BundleRangeError, type KeptPart } from "../../dashboard/src/lib/swbn/range";
+import { bundleKey, COLD_HEAD_READ, FILES_ATTRIBUTE, HEAD_READ, hex, HttpRangeSource, KeptSource, RangeBundle, rangeBootManifest, readHead, sha256, wholeHead, BundleRangeError, type KeptPart } from "../../dashboard/src/lib/swbn/range";
 import { bundleUrl, cacheStorageBytes } from "./range";
 
 // Protocol with the appOS parent:
@@ -322,8 +323,9 @@ async function owns(id: unknown): Promise<boolean> {
 let boundId: string | undefined;
 
 /**
- * Verifies a whole signed .swbn in memory using the unified range/integrity-block path (apposFiles + ByteCache).
- * Throws VerifyError for unsigned/non-bundle bytes, or BundleRangeError("no-list") if signed without apposFiles.
+ * Verifies a whole signed .swbn in memory using the unified range/integrity-block path (apposFiles + ByteCache). One
+ * signed without a file list gets it from its bytes (wholeHead), and `swbn` is the bundle to keep for it (writeRange).
+ * Throws VerifyError for unsigned/non-bundle bytes.
  */
 async function verifyWholeSigned(
   bytes: Uint8Array,
@@ -334,13 +336,13 @@ async function verifyWholeSigned(
       isWebBundle(bytes) ? "This app is not signed. appOS runs only signed bundles (.swbn)." : "This is not an app bundle.",
     );
   }
-  const head = parseHead(bytes);
+  const head = await wholeHead(bytes);
   const expectedLabel = await labelFor(head.signed.webBundleId);
   const source = new KeptSource(undefined, [{ start: 0, bytes }]);
   const bundle = new RangeBundle(source, head, cacheStorageBytes(bundleKey(head)));
   const manifest = await rangeBootManifest(bundle);
   const verified = await verifyRangeHead(head, manifest, expectedLabel, { ...options, fetcher: browserDidFetch });
-  return { head, bundle, verified };
+  return { head, bundle, verified, swbn: head.signed.blockAttributes.has(FILES_ATTRIBUTE) ? undefined : bytes };
 }
 /**
  * Loads the signed bundle at `raw` by range reads (appos:load-range). Returns
@@ -594,7 +596,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
       const known = { parent: savedParent, bound: savedBound };
       if (stored?.hash === data.hash) {
         // Checked again from storage: signatures, label, identity.
-        await verifyStoredHead(stored.block, await labelFor(stored.identity.id), stored.identity);
+        await verifyStoredHead(stored.block, await labelFor(stored.identity.id), stored.identity, await readSignedBundle(db, stored.bundleHash));
         const identity = await recheck(db, stored.identity);
         db.close();
         const loaded = { hash: stored.hash, primaryPath: stored.primaryPath, cached: true, identity: identitySummary(identity) };
@@ -633,7 +635,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
         : data.current === undefined
           ? undefined
           : asRelease(data.current as Release | string);
-      const { head, bundle, verified } = await verifyWholeSigned(bytes, { previous: stored?.identity, highest, newerThan: current });
+      const { head, bundle, verified, swbn } = await verifyWholeSigned(bytes, { previous: stored?.identity, highest, newerThan: current });
       if (data.apply === true) {
         await bundle.storeAll(bytes);
         await writeRange(
@@ -649,6 +651,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
             identity: verified.identity,
           },
           verified.highest,
+          swbn,
         );
       }
       db.close();
@@ -734,6 +737,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
         identity: res.verified.identity,
       },
       res.verified.highest,
+      res.swbn,
     );
     db.close();
     const loaded = { hash, primaryPath: res.head.list.primary, cached: stored?.hash === hash, identity: identitySummary(res.verified.identity) };
