@@ -550,16 +550,16 @@ export function launch(
 
   // Which document the frame holds, as far as the boot page's messages go. The boot page and the app share the origin
   // and the window, so its messages are heard only while it is the frame's document: from the load after the shell sent
-  // the frame to it ("boot") until it says the app loaded ("app"). "starting": a boot is on its way (the old document
-  // is still there); "navigating": the frame is going to the boot page and hasn't loaded it. The boot page's
-  // appos:ready can come before its load, so one heard while navigating waits for it (`readyWaits`), and every
-  // answer the boot page gives comes after the load.
-  let doc: "app" | "starting" | "navigating" | "boot" = "app";
+  // the frame to it ("boot") until it says the app loaded ("app"). A boot on its way leaves the old document there, so
+  // it is "app" until the frame is sent; "navigating": the frame is going to the boot page and hasn't loaded it. The
+  // boot page's appos:ready can come before its load, so one heard while navigating waits for it (`readyWaits`), and
+  // every answer the boot page gives comes after the load.
+  let doc: "app" | "navigating" | "boot" = "app";
   let readyWaits = false;
 
   const boot = () => {
     expectAppLoad = false;
-    doc = "starting";
+    doc = "app";
     readyWaits = false;
     path = "boot-cached";
     // With the salt in its fragment when the app runs on its salted origin (src/lib/origins.ts).
