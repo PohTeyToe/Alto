@@ -104,6 +104,14 @@ async function register() {
     check();
     sw.addEventListener("statechange", check);
   };
+  // The new version taking over this page (controllerchange). The first install's clients.claim() takes over from no
+  // worker: not an update.
+  let controller = navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    const was = controller;
+    controller = navigator.serviceWorker.controller;
+    if (was && controller) claimed(controller);
+  });
   watch(reg.waiting);
   watch(reg.installing);
   reg.addEventListener("updatefound", () => watch(reg.installing));
@@ -134,6 +142,10 @@ function applyWhenQuiet() {
   if (!inUse() && !working()) agree();
   // Already hidden: no visibilitychange comes to wait on.
   else if (document.visibilityState === "hidden") whenIdle();
+  watchQuiet();
+}
+
+function watchQuiet() {
   if (watchingVisibility) return;
   watchingVisibility = true;
   document.addEventListener("visibilitychange", () => (document.visibilityState === "visible" ? withdraw() : whenIdle()));
@@ -143,9 +155,28 @@ function applyWhenQuiet() {
     withdraw();
     whenIdle();
   });
-  // Only a tab that agrees now moves to the new version: decided from its state at this moment, not only the flag. One
-  // that doesn't, in the moment another tab activated it, stays as it is and moves at its next agreement or Reload.
-  navigator.serviceWorker.addEventListener("controllerchange", () => agreed && !inUseNow() && location.reload());
+}
+
+/** The new version's worker controls this page now: from here on, nothing needs the lock and every move is a reload. */
+let moved = false;
+
+/**
+ * The new version took over this page. A tab that agrees now (decided from its state at this moment) reloads into it.
+ * One in use, whether it activated the update, took its agreement back, or never saw the update arrive, stays as it
+ * is with "Update available · Reload", and reloads on Reload or once it is hidden and its work done (agree).
+ */
+function claimed(sw: ServiceWorker) {
+  const reload = (agreed || activating) && !inUseNow();
+  waiting = sw;
+  moved = true;
+  activating = false;
+  agreed = false;
+  clearTimeout(retry);
+  releaseActivation();
+  if (reload) return location.reload();
+  set({ updateReady: true });
+  watchQuiet();
+  if (document.visibilityState === "hidden") whenIdle();
 }
 
 function whenIdle() {
@@ -177,6 +208,7 @@ let activating = false;
 let retry: ReturnType<typeof setTimeout> | undefined;
 
 function agree() {
+  if (moved) return location.reload();
   if (!waiting || agreed || activating) return;
   agreed = true;
   if (!navigator.locks) return void ((activating = true), activate());
@@ -198,10 +230,11 @@ function tryActivate() {
     if (inUseNow()) return void withdraw();
     activating = true;
     activate();
-    // Held until this page goes: the reload into the new version.
-    return new Promise<void>(() => {});
+    // Held until the new version takes over this page (claimed).
+    return new Promise<void>((resolve) => (releaseActivation = resolve));
   });
 }
+let releaseActivation = () => {};
 
 /** Reload on the banner: the person asked for the update here, so this tab's own use doesn't hold it back. */
 let asked = false;
@@ -227,7 +260,7 @@ function activate() {
  * waiting, this one reloads anyway, into the newest page from the network, still under the old worker.
  */
 export function applyUpdate() {
-  if (!waiting) return location.reload();
+  if (!waiting || moved) return location.reload();
   asked = true;
   agree();
   setTimeout(() => activating || location.reload(), 1000);
