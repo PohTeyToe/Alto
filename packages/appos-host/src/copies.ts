@@ -42,6 +42,26 @@ export function sandboxOrigin(template: string, key: string): string {
 /** The template this page uses: `sandbox`, else the one an app's own page runs in, else the hosted one. */
 export const templateOf = (sandbox?: string) => sandbox ?? ownSandbox() ?? DEFAULT_SANDBOX;
 
+const preconnected = new Set<string>();
+/**
+ * Warms a shared TLS/H2 connection to the sandbox's wildcard domain using the non-app keep origin, so a cold embed's
+ * boot.html coalesces onto it once the bundle's head reveals the app's DID.
+ */
+export function preconnectSandbox(sandbox?: string) {
+  if (typeof document === "undefined" || !document.head) return;
+  try {
+    const origin = sandboxOrigin(templateOf(sandbox), KEEP_LABEL);
+    if (preconnected.has(origin)) return;
+    preconnected.add(origin);
+    const link = document.createElement("link");
+    link.rel = "preconnect";
+    link.href = origin;
+    document.head.append(link);
+  } catch {
+    // Bad template: reported when copyOf validates it.
+  }
+}
+
 export function checkSalt(salt: string | undefined): string | undefined {
   if (salt === undefined) return undefined;
   if (!SALT_RE.test(salt)) throw new EmbedError("bad-salt", "A salt is 32 random bytes in base64url (43 characters): keepSalt() makes and keeps one.");

@@ -41,7 +41,7 @@
 //                 Chrome gave this page instead of the app (workers/dashboard/src/lib/frame-pinch.ts)
 import { asTrust, bundleUrlId, labelForId, labelForUrl, parseDid, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import { normalizeAppUrl } from "../../../workers/dashboard/src/lib/remote.ts";
-import { browserTrustStore, checkSalt, copyOf, eraseCopy, keepTrust, readTrust, stageBundle, EmbedError, type StageOptions, type TrustStore } from "./copies.ts";
+import { browserTrustStore, checkSalt, copyOf, eraseCopy, keepTrust, preconnectSandbox, readTrust, stageBundle, EmbedError, type StageOptions, type TrustStore } from "./copies.ts";
 import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { verifyHead, type KeptPart } from "../../../workers/dashboard/src/lib/swbn/range.ts";
 import { checkUpdateUrl } from "../../../workers/dashboard/src/lib/swbn/updates.ts";
@@ -104,6 +104,11 @@ export interface EmbedOptions {
    * a URL on this page's own origin, https or http on localhost, *.localhost or 127.0.0.1.
    */
   src: string | URL | ArrayBuffer | Uint8Array | RemoteSrc;
+  /**
+   * Optional hint of the signed bundle's DID: starts the sandbox boot page immediately in parallel with fetching the
+   * bundle on a cold visit. Ignored if the verified bundle's DID differs.
+   */
+  did?: string;
   /**
    * A secret of this page (keepSalt makes and keeps one): the app then runs on labelInSalted(its id, this page's
    * origin, salt), an origin that names neither the app nor this page to anyone without the salt, the app included,
@@ -172,7 +177,7 @@ export interface EmbedOptions {
 }
 
 /** What embedApp's handle can change without reloading the app. */
-export type LiveOptions = Omit<EmbedOptions, "src" | "sandbox" | "spendStore" | "trustStore" | "salt">;
+export type LiveOptions = Omit<EmbedOptions, "src" | "did" | "sandbox" | "spendStore" | "trustStore" | "salt">;
 
 export interface Embed {
   /** Swaps services, permissions or callbacks; the app keeps running. */
@@ -813,14 +818,20 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       let reading = true;
       earlyState = undefined;
       const startEarly = async (did: string, permissions?: FramePermission[]) => {
-        if (!reading || destroyed || !parseDid(did)) return;
+        if (!reading || destroyed || !parseDid(did) || earlyState?.did === did) return;
         const early = await copyOf(did, options.sandbox, checkedSalt).catch(() => undefined);
-        if (!reading || destroyed || !early) return;
+        if (!reading || destroyed || !early || earlyState?.did === did) return;
         earlyState = { origin: early.origin, did, permissions, ready: false };
         frame.setOrigin(early.origin);
         frame.openBoot(early.boot, { allow: allowFor(permissions) });
       };
-      if (cached) await startEarly(cached.did, cached.manifest.permissions);
+      if (cached) {
+        void startEarly(cached.did, cached.manifest.permissions);
+      } else if (options.did && parseDid(options.did)) {
+        void startEarly(options.did);
+      } else if (!isRemote(options.src)) {
+        preconnectSandbox(options.sandbox);
+      }
       if (destroyed) return;
       bundle = await openBundle(options.src, abort.signal, startEarly, cached).finally(() => {
         reading = false;
