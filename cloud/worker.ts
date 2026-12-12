@@ -885,11 +885,12 @@ export class AppStore extends DurableObject<Env> {
   }
 
   /**
-   * An App Store upload: a signed bundle (put() checks it against the DID's keys) with a build above the last upload.
-   * The same bundle as the last upload again is a retry and answers the same. The feed keeps the newest STORE_FEED_KEPT.
+   * An App Store upload: a signed bundle (put() checks it against the DID's keys) with a build above the last upload,
+   * with a backend or without (every app is released this way: `pnpm app publish`). The same bundle as the last upload
+   * again is a retry and answers the same. The feed keeps the newest STORE_FEED_KEPT.
    */
   async publish(bytes: Uint8Array, did: string): Promise<Upload> {
-    const record = await this.put(bytes, did);
+    const record = await this.put(bytes, did, { frontendOnly: true });
     if (record.build === undefined) throw new DeployError("An App Store build needs appos.build in its manifest.", "no-build");
     const feed = this.published();
     const upload = { version: record.version, build: record.build, hash: record.bundleHash };
