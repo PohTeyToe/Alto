@@ -307,6 +307,17 @@ const AGENT_REFUSED = "x-appos-agent-refused";
 /** Requests at an address whose body AppEntry streamed on to a runner, which reads it (cloud/bodies.ts). */
 const streamedOn = new WeakSet<Request>();
 /**
+ * Where every answer of an entrypoint the dashboard relays bodies to (AppEntry, ShellEntry) leaves: a request's body
+ * nothing read (a refusal before it was looked at, a Content-Length over a limit, a thrown one) is read to its end
+ * first. Answered under a body still coming, the dashboard that relays it fails on the rest ("Can't read from request
+ * stream after response has been sent") and the sender sees a reset in place of the answer (cloud/bodies.ts). A body
+ * a route read or handed on is taken already; one streamed on to a runner is the runner's to read.
+ */
+async function leaving(request: Request, res: Response): Promise<Response> {
+  if (res.status !== 101 && !streamedOn.has(request)) await drainRequest(request);
+  return res;
+}
+/**
  * A grant a workspace linked on a file is this old before the file's Share sheet may sweep it as hanging on nothing
  * (AppRunner #withoutDeadLinks): an attach links the file first, then notes it in the workspace.
  */
@@ -3853,6 +3864,10 @@ function safeDecode(s: string): string {
 
 export class AppEntry extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
+    return leaving(request, await this.#answer(request));
+  }
+
+  async #answer(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (!url.pathname.startsWith(API_PREFIX)) return fail("not-found", "Not found", 404);
     if (url.pathname === `${API_PREFIX}health`) return json({ ok: true });
@@ -3970,15 +3985,6 @@ export class AppEntry extends WorkerEntrypoint<Env> {
    * Nothing a client sent as x-appos-* goes on.
    */
   async #atAddress(request: Request, url: URL): Promise<Response> {
-    const res = await this.#atAddressFor(request, url);
-    // Answered here before its body was looked at (a refusal, a Content-Length over the limit): the body is read
-    // first, so the answer reaches the client on a connection that is still whole (cloud/bodies.ts). A body streamed
-    // on to a file's runner is the runner's to read.
-    if (!streamedOn.has(request)) await drainRequest(request);
-    return res;
-  }
-
-  async #atAddressFor(request: Request, url: URL): Promise<Response> {
     const h = request.headers;
     const origin = shellOrigins(this.env)[0] ?? "";
     const pathname = url.pathname.slice(`${API_PREFIX}at`.length);
@@ -4595,16 +4601,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return json({ file: made });
   }
 
-  /**
-   * Every answer of the dashboard's entrypoint leaves here, and a request's body nothing read (a refusal before it was
-   * looked at, a thrown one) is read to its end first: answered under a body still coming, the dashboard that relays
-   * it fails on the rest ("Can't read from request stream after response has been sent"), and the sender sees a
-   * reset in place of the answer (cloud/bodies.ts). A body a route read or handed on is taken already.
-   */
   async fetch(request: Request): Promise<Response> {
-    const res = await this.#answer(request);
-    if (res.status !== 101) await drainRequest(request);
-    return res;
+    return leaving(request, await this.#answer(request));
   }
 
   async #answer(request: Request): Promise<Response> {
