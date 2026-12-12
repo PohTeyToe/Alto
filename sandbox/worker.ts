@@ -105,6 +105,14 @@ export default {
       h.set("Cache-Control", "public, max-age=31536000, immutable");
     } else if ((h.get("Content-Type") ?? "").startsWith("text/html")) {
       const hash = pathname === BOOT_PATH ? await loadBootHash(env, request.url) : undefined;
+      // The boot page's one script is inline: without its hash in the CSP it can't run. A 503 the service worker
+      // doesn't cache (refreshBoot keeps only ok answers), never a dead page it would serve again.
+      if (pathname === BOOT_PATH && res.ok && !hash) {
+        return new Response("The sandbox couldn't read its boot page's script hash. Try again.\n", {
+          status: 503,
+          headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Retry-After": "5" },
+        });
+      }
       h.set("Content-Security-Policy", pageCsp(new URL(request.url).origin, hash));
       h.set("Cache-Control", "no-cache");
     }
