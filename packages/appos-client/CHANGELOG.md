@@ -1,5 +1,12 @@
 # @assistant-ui/appos
 
+## 0.0.20
+
+### The appos() Vite plugin names the app folder it wrote
+
+Each `vite build` with `appos()` writes `node_modules/.appos/vite.json`, `{ "app": "<folder>" }`, as a Next build writes
+`next.json`: the appos CLI finds the build from it, however the config loads the plugin.
+
 ## 0.0.19
 
 ### A Next build names the app folder it wrote

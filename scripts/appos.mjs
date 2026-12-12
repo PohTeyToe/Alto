@@ -189,15 +189,20 @@ function nextAdapter(dir) {
   }
 }
 
-/** The app folder the last Next build for appOS in `dir` wrote, as it named it (node_modules/.appos/next.json), if any. */
-function nextBuilt(dir) {
+/**
+ * The app folder the last build for appOS in `dir` named in its note (node_modules/.appos/<kind>.json: "next", the
+ * Next adapter's; "vite", the appos() plugin's), and when it named it; undefined when there is none or the folder is gone.
+ */
+function noted(dir, kind) {
+  const note = join(dir, `node_modules/.appos/${kind}.json`);
   try {
-    const { app } = JSON.parse(readFileSync(join(dir, "node_modules/.appos/next.json"), "utf8"));
-    return typeof app === "string" && existsSync(join(dir, app, "index.html")) ? join(dir, app) : undefined;
+    const { app } = JSON.parse(readFileSync(note, "utf8"));
+    return typeof app === "string" && existsSync(join(dir, app, "index.html")) ? { path: join(dir, app), at: statSync(note).mtimeMs } : undefined;
   } catch {
     return undefined;
   }
 }
+const nextBuilt = (dir) => noted(dir, "next")?.path;
 
 /** Builds the app in `dir`; a Next app's build returns the folder its adapter wrote. */
 function build(dir) {
@@ -231,28 +236,22 @@ function build(dir) {
   if (config && existsSync(vite)) run(process.execPath, [vite, "build", "--config", config, "--logLevel", "warn"], dir);
 }
 
-/** Where a build writes the app otherwise: the usual folders. */
+/** Where a plain build writes the app: the usual folders. */
 const BUILT = ["dist", "build", "out"];
-/** Where the appos() Vite plugin writes the app (it packs it into dist/), for an app whose Vite config still uses it. */
-const VITE_BUILT = "node_modules/.appos/dist";
-
-/** Whether the app in `dir` builds with the appos() Vite plugin: a Vite config that imports it (the package's, or this repo's source). */
-function usesApposVite(dir) {
-  return ["vite.config.ts", "vite.config.js", "vite.config.mjs", "vite.config.mts"].some((f) => existsSync(join(dir, f)) && /@assistant-ui\/appos\/vite\b|appos-client\/src\/vite(\.ts)?\b/.test(readFileSync(join(dir, f), "utf8")));
-}
 
 /**
- * The built app in `dir`, or undefined: for a Next app, only the folder its last build for appOS named (every build
- * since @assistant-ui/appos 0.0.19 names it); for an app on the appos() Vite plugin, the folder it writes; then the
- * first of BUILT with an index.html. A folder another kind of build left behind is never read. The one place a command
- * finds a build (appRoot, secrets).
+ * The built app in `dir`, or undefined, from the builds' notes: for a Next app, only the folder its last build for appOS
+ * named; else the folder the appos() Vite plugin's last build named, unless a plain build wrote one of BUILT since (an
+ * app that dropped the plugin); else the first of BUILT with an index.html. The one place a command finds a build
+ * (appRoot, secrets).
  */
 function findBuilt(dir) {
   const pkgPath = join(dir, "package.json");
   const pkg = existsSync(pkgPath) ? JSON.parse(readFileSync(pkgPath, "utf8")) : undefined;
   if (isNext(dir, pkg)) return nextBuilt(dir);
-  if (usesApposVite(dir) && existsSync(join(dir, VITE_BUILT, "index.html"))) return join(dir, VITE_BUILT);
-  return BUILT.map((d) => join(dir, d)).find((d) => existsSync(join(d, "index.html")));
+  const plain = BUILT.map((d) => join(dir, d)).find((d) => existsSync(join(d, "index.html")));
+  const vite = noted(dir, "vite");
+  return vite && (!plain || statSync(join(plain, "index.html")).mtimeMs <= vite.at) ? vite.path : plain;
 }
 
 /** The built app in `dir`: findBuilt's, else `dir` itself with an index.html. */
@@ -260,7 +259,7 @@ function appRoot(dir) {
   const built = findBuilt(dir);
   if (built) return built;
   if (existsSync(join(dir, "index.html"))) return dir;
-  die(`No index.html in ${dir} (or its ${BUILT.map((d) => `${d}/`).join(", ")}; a Next app's build names its folder in node_modules/.appos/next.json, and the appos() Vite plugin writes ${VITE_BUILT}/).`);
+  die(`No index.html in ${dir} (or its ${BUILT.map((d) => `${d}/`).join(", ")}; a build for appOS names its folder in node_modules/.appos/next.json or vite.json).`);
 }
 
 /** The web app manifest a built folder's index.html links, parsed, if it links one. */
