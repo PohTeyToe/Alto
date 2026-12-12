@@ -56,14 +56,14 @@ export async function drainRequest(request: Request): Promise<void> {
  * read or handed on is taken already; `others`: this one is someone else's to read (streamed on). Not on a WebSocket
  * upgrade.
  */
-export async function leaving(request: Request, answer: () => Promise<Response>, others = false as boolean | (() => boolean)): Promise<Response> {
+export async function leaving(request: Request, answer: () => Promise<Response>, others?: () => boolean): Promise<Response> {
   let upgrade = false;
   try {
     const res = await answer();
     upgrade = res.status === 101;
     return res;
   } finally {
-    if (!upgrade && !(typeof others === "function" ? others() : others)) await drainRequest(request);
+    if (!upgrade && !others?.()) await drainRequest(request);
   }
 }
 
