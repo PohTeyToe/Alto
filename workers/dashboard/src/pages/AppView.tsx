@@ -340,15 +340,30 @@ function AppPane({ id, active, windowed, side, behind }: PaneProps) {
   // The mic, the clipboard and the local network go into the frame only once the app has the grant (frameAllowFor in
   // src/lib/permissions.ts); appos.voice needs no delegation. The app asks for the clipboard when it needs it; an app
   // that declares the local network is asked about as it opens, before it launches, and not again once dismissed (askOnOpen).
-  // The frame launches once they're read: its allow counts only when it navigates.
-  const [grants, setGrants] = useState<Grants>();
-  const grantsRead = grants !== undefined;
+  // The frame launches once they're read: its allow counts only when it navigates. Grants belong to the signer (`did`),
+  // so the frame launches only with the grants of the bundle it runs: an update signed by another key reads (and asks)
+  // them afresh, and its frame never gets the old signer's.
+  const [held, setHeld] = useState<{ did: string; grants: Grants }>();
   const bundleDid = app?.bundleId;
+  const grants = held && held.did === bundleDid ? held.grants : undefined;
+  const grantsRead = grants !== undefined;
+  const heldDid = held?.did;
   useEffect(() => {
-    if (!bundleDid) return;
-    return onPermissionsChanged((changed) => {
-      if (changed === bundleDid) void grantsOf(bundleDid).then(setGrants);
+    if (!app || !bundleDid) return;
+    let cancelled = false;
+    const read = () => void grantsOf(bundleDid).then((g) => !cancelled && setHeld({ did: bundleDid, grants: g }));
+    // The open read this signer's grants already; another signer (an update) is asked about the local network here.
+    if (heldDid !== bundleDid)
+      void (app.permissions?.includes("local-network") ? askOnOpen(app, "local-network") : Promise.resolve()).then(read);
+    const off = onPermissionsChanged((changed) => {
+      if (changed === bundleDid) read();
     });
+    return () => {
+      cancelled = true;
+      off();
+    };
+    // Runs per signer: a new hash under the same key keeps its grants.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bundleDid]);
 
   useEffect(() => {
@@ -386,7 +401,7 @@ function AppPane({ id, active, windowed, side, behind }: PaneProps) {
         }
         setLiveFile(g);
         if (base) setInstalled(base);
-        setGrants(finalGrants);
+        if (readyApp) setHeld({ did: readyApp.bundleId, grants: finalGrants });
         keep(readyApp);
         opened = true;
         if (changed) reread();
@@ -460,7 +475,7 @@ function AppPane({ id, active, windowed, side, behind }: PaneProps) {
         onRestart: () =>
           void grantsOf(app.bundleId).then((now) => {
             restartAt.current = at.current;
-            setGrants(now);
+            setHeld({ did: app.bundleId, grants: now });
             setGeneration((g) => g + 1);
           }),
       },
