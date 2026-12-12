@@ -18,7 +18,7 @@ and wrangler's version, store it as the version's tag, and deploy whenever
 the live tag differs or can't be read (no `CLOUDFLARE_API_TOKEN`, a split
 deployment, an API error).
 
-There are no test suites (PHILOSOPHY.md, "How we build"): production is the test.
+There are no test suites (AGENTS.md, "How we build"): production is the test.
 
 Repo settings:
 
