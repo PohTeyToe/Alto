@@ -825,6 +825,8 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     },
   });
 
+  const matchesDid = (did: string) => !options.did || did === options.did;
+
   async function bootFromSource() {
     bootingSource = true;
     try {
@@ -832,14 +834,14 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       let reading = true;
       earlyState = undefined;
       const startEarly = async (did: string, permissions?: FramePermission[]) => {
-        if (!reading || destroyed || !parseDid(did) || earlyState?.did === did) return;
+        if (!reading || destroyed || !matchesDid(did) || !parseDid(did) || earlyState?.did === did) return;
         const early = await copyOf(did, options.sandbox, checkedSalt).catch(() => undefined);
         if (!reading || destroyed || !early || earlyState?.did === did) return;
         earlyState = { origin: early.origin, did, permissions, ready: false };
         frame.setOrigin(early.origin);
         frame.openBoot(early.boot, { allow: allowFor(permissions) });
       };
-      if (cached) {
+      if (cached && matchesDid(cached.did)) {
         void startEarly(cached.did, cached.manifest.permissions);
       } else if (options.did && parseDid(options.did)) {
         void startEarly(options.did);
@@ -847,22 +849,23 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
         preconnectSandbox(options.sandbox);
       }
       if (destroyed) return;
-      bundle = await openBundle(options.src, abort.signal, startEarly, cached).finally(() => {
+      // A late appos:ready opens whatever is in bundle. Keep the candidate private until its DID and origin are checked.
+      const candidate = await openBundle(options.src, abort.signal, startEarly, cached).finally(() => {
         reading = false;
       });
       if (destroyed) return;
-      if (options.did && bundle.id !== options.did) throw new EmbedError("wrong-app", `This bundle is ${bundle.id}, not ${options.did}.`);
+      if (!matchesDid(candidate.id)) throw new EmbedError("wrong-app", `This bundle is ${candidate.id}, not ${options.did}.`);
       // An app from a URL takes no salt: the sandbox's proxy checks its origin, and has none.
-      const salt = "remote" in bundle ? undefined : checkedSalt;
-      const { origin, boot } = await copyOf(bundle.id, options.sandbox, salt);
+      const salt = "remote" in candidate ? undefined : checkedSalt;
+      const { origin, boot } = await copyOf(candidate.id, options.sandbox, salt);
       if (destroyed) return;
+      bundle = candidate;
       bootUrl = boot;
       copy = { id: bundle.id, salt };
       frame.setOrigin(origin);
       setApp({ id: bundle.id, signed: bundle.signed, name: bundle.name, icon: bundle.icon, origin }, bundle.permissions);
       armSilent(origin);
       const early = earlyState as EarlyBootState | undefined;
-      earlyState = undefined;
       const reusedEarly =
         early !== undefined &&
         early.origin === origin &&
@@ -877,6 +880,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
         frame.openBoot(boot, { allow: allowFor(bundle.permissions) });
       }
     } finally {
+      earlyState = undefined;
       bootingSource = false;
     }
   }
@@ -889,7 +893,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
         : undefined;
     cachedUrl = typeof srcUrl === "object" ? srcUrl.href : undefined;
     const cached = cachedUrl ? readEmbedCache(cachedUrl) : undefined;
-    if (cachedUrl && cached?.primaryPath && (!options.did || cached.did === options.did)) {
+    if (cachedUrl && cached?.primaryPath && matchesDid(cached.did)) {
       const url = cachedUrl;
       // Offline-first direct open: launch immediately from the sandbox's verified local copy (0 network requests),
       // then check the bundle's 64 KiB head in the background so newer builds are picked up on the next open.
