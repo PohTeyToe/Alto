@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/text.ts at 4543891f00e94c7eefde7cf27de4e68dd41761a0: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/text.ts at 68e81599c94a41fff23ee25b99977cb351f69bf4: change it there, then pnpm -C packages/appos-cli sync:board.
 /** How the CLI prints a board: one line per task, a task with its steps, an event as one short sentence. */
 // ".ts", as in every file here but the tests (node-loads.test.ts): the board app loads this file as it is under Node
 // too (apps/board/src/actor/cli.ts, `board dev-server`); tsc writes ".js" (tsconfig rewriteRelativeImportExtensions).

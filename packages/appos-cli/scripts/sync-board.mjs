@@ -5,7 +5,7 @@
 // src/edition.ts (in the Board). The Board's CI fails while the copy isn't its main's packages/cli (--check), and
 // appOS's pre-push hook refuses a push to main while a copy was edited here (--verify).
 //
-//   pnpm sync:board [<Board commit>]           (BOARD_REPO: a Board checkout, default ~/code/board; origin/main by default)
+//   pnpm -C packages/appos-cli sync:board [<Board commit>]   (BOARD_REPO: a Board checkout, default ~/code/board; origin/main by default)
 //   node scripts/sync-board.mjs --check <dir>  exits 1 when the copy here isn't the packages/cli of the Board checkout at <dir>
 //   node scripts/sync-board.mjs --verify [<commit>]  exits 1 when a copy at <commit> (HEAD) isn't as this wrote it (board.json's SHA-256s)
 import { execFileSync } from "node:child_process";
@@ -33,8 +33,8 @@ function placeOf(path) {
 
 const header = (place, path, commit) =>
   place.endsWith(".md")
-    ? `<!-- A copy of assistant-ui/board packages/cli/${path} at ${commit}: change it there, then pnpm sync:board. -->\n`
-    : `// A copy of assistant-ui/board packages/cli/${path} at ${commit}: change it there, then pnpm sync:board.\n`;
+    ? `<!-- A copy of assistant-ui/board packages/cli/${path} at ${commit}: change it there, then pnpm -C packages/appos-cli sync:board. -->\n`
+    : `// A copy of assistant-ui/board packages/cli/${path} at ${commit}: change it there, then pnpm -C packages/appos-cli sync:board.\n`;
 const sha256 = (text) => createHash("sha256").update(text).digest("hex");
 const withoutHeader = (text) => text.slice(text.indexOf("\n") + 1);
 
@@ -50,7 +50,7 @@ if (process.argv[2] === "--verify") {
   const stray = [...here].filter((place) => /\.(ts|md)$/.test(place) && !(place in files) && read(place).split("\n", 1)[0].includes("A copy of assistant-ui/board packages/cli/"));
   if (edited.length || stray.length) {
     console.error(
-      `The Board module was changed here: ${[...edited.map(([p]) => `${p} isn't as pnpm sync:board wrote it`), ...stray.map((p) => `${p} says it is a copy but board.json doesn't name it`)].join(", ")}. Change it in the Board (packages/cli), then pnpm sync:board.`,
+      `The Board module was changed here: ${[...edited.map(([p]) => `${p} isn't as sync:board wrote it`), ...stray.map((p) => `${p} says it is a copy but board.json doesn't name it`)].join(", ")}. Change it in the Board (packages/cli), then pnpm -C packages/appos-cli sync:board.`,
     );
     process.exit(1);
   }
@@ -80,7 +80,7 @@ if (process.argv[2] === "--check") {
   const gone = Object.keys(files).filter((place) => !want.has(place));
   if (differ.length || gone.length) {
     console.error(
-      `The appOS CLI's copy of packages/cli isn't this Board's: ${[...differ.map((p) => `${p} differs`), ...gone.map((p) => `${p} is gone here`)].join(", ")}. Run pnpm sync:board in an appOS checkout once this lands, and push it (assistant-ui/appOS packages/appos-cli/scripts/sync-board.mjs).`,
+      `The appOS CLI's copy of packages/cli isn't this Board's: ${[...differ.map((p) => `${p} differs`), ...gone.map((p) => `${p} is gone here`)].join(", ")}. Run pnpm -C packages/appos-cli sync:board in an appOS checkout once this lands, and push it (assistant-ui/appOS packages/appos-cli/scripts/sync-board.mjs).`,
     );
     process.exit(1);
   }
