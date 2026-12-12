@@ -455,10 +455,18 @@ export function launch(
   // The build this frame runs is gone from its host (its feed keeps only its newest builds): the app moves to the
   // feed's newest whatever its update setting (an app set to ask or off kept a build that no longer exists, so there is
   // nothing left to ask: its setting holds for the next update), with every check an update makes (updates.ts
-  // updateNow), and its frame relaunches there. True once it moved.
-  let movingOn: Promise<boolean> | undefined;
-  const moveOn = () =>
-    (movingOn ??= isHosted(app) && !app.followsUrl ? updateNow(app.id).then((r) => r.status === "updated", () => false) : Promise.resolve(false));
+  // updateNow), and its frame relaunches there. One move per build: a build moved to that is gone too, or a feed with
+  // nothing newer, shows the error instead of booting again. True once it moved.
+  const moves = new Map<string | undefined, Promise<boolean>>();
+  const moveOn = () => {
+    const from = app.bundleHash;
+    let move = moves.get(from);
+    if (!move) {
+      move = isHosted(app) && !app.followsUrl ? updateNow(app.id).then(async (r) => r.status === "updated" && (await getApp(app.id))?.bundleHash !== from, () => false) : Promise.resolve(false);
+      moves.set(from, move);
+    }
+    return move;
+  };
   // Backend handle ports this frame opened, and the app record they use
   // (re-read after an update replaces the bundle).
   const backendPorts: (() => void)[] = [];
