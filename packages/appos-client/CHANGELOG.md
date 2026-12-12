@@ -1,5 +1,13 @@
 # @assistant-ui/appos
 
+## 0.0.19
+
+### A Next build names the app folder it wrote
+
+Each `next build` with the adapter writes `node_modules/.appos/next.json`, `{ "app": "<folder>" }`, the app folder it
+wrote relative to the app's: the appos CLI reads it to find the build under any distDir, with or without `--no-build`,
+instead of loading next.config itself.
+
 ## 0.0.18
 
 ### A build only for appOS reads the app's tsconfig as Next does

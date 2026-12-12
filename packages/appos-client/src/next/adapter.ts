@@ -7,7 +7,8 @@
 //
 // `next dev` is untouched: the adapter only acts in `next build`. `appos
 // pack|sign|push|dev <dir>` set it for one build with NEXT_ADAPTER_PATH, and
-// name where the bundle goes with APPOS_OUT, which wins over `out`. Such a
+// name where the bundle goes with APPOS_OUT, which wins over `out`. Each build
+// names the folder it wrote in node_modules/.appos/next.json, for that CLI. Such a
 // build is only for appOS, so its distDir is <distDir>/cache/appos/, not the
 // app's own: the app's `next build` can run beside it, and `next start` still
 // serves the app's own build.
@@ -571,6 +572,9 @@ export function withAppOS<C extends object>(nextConfig: C, appOS: AppOSNextOptio
   return { ...nextConfig, adapterPath: fileURLToPath(import.meta.url) };
 }
 
+/** The file a build names the app folder it wrote in, relative to the app's folder: `{ "app": "<folder>" }`. */
+const NEXT_BUILT = "node_modules/.appos/next.json";
+
 // Next's include for an app's sources, when its tsconfig names none of its own.
 const NEXT_INCLUDE = ["next-env.d.ts", "**/*.mts", "**/*.ts", "**/*.tsx"];
 
@@ -620,6 +624,9 @@ const adapter = {
     for (const w of warnings) console.warn(`appOS: ${w}`);
     const where = (path: string) => relative(process.cwd(), path) || path;
     console.log(`appOS: wrote ${where(out)}${routes.length ? ` with route handlers ${routes.join(", ")}` : ""}`);
+    // Where the app is, for the appos CLI (`appos pack|sign|push|dev`), which can't tell the distDir Next used.
+    mkdirSync(join(ctx.projectDir, "node_modules/.appos"), { recursive: true });
+    writeFileSync(join(ctx.projectDir, NEXT_BUILT), `${JSON.stringify({ app: relative(ctx.projectDir, out).split(sep).join("/") })}\n`);
     const packed = await pack({ dir: out, out: resolve(ctx.projectDir, process.env.APPOS_OUT || appOut || "dist/app.wbn") });
     console.log(`appOS: packed ${where(out)} into ${where(packed.out)} (${packed.files} files, ${Math.round(packed.size / 1024)} KB)`);
   },
