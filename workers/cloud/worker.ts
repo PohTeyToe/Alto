@@ -4826,7 +4826,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (latest && request.method === "GET") {
       // The newest build anyone ran with this cloud. Public, but the dashboard keeps the hash of a store-only app's for
       // members (workers/dashboard/worker.ts storeOnlyLatest): the hash is what opens a build.
-      const did = decodeURIComponent(latest[1]);
+      // A broken escape stays as sent, which no DID is: 400, not a throw.
+      const did = safeDecode(latest[1]);
       if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
       const r: Deployed | null = await this.ctx.exports.AppStore.getByName(did).latest();
       return r
@@ -4848,7 +4849,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // /bundles/<DID>/parts from a signed-in person, /store/<DID>/parts into the App Store, on the signature alone.
     const parts = /^\/(bundles|store)\/([^/]+)\/parts$/.exec(path);
     if (parts && (request.method === "POST" || request.method === "PUT")) {
-      const did = decodeURIComponent(parts[2]);
+      // A broken escape stays as sent, which no DID is: 400, not a throw.
+      const did = safeDecode(parts[2]);
       if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
       const by = parts[1] === "bundles" ? await this.#user(request) : "";
       if (by === undefined) return fail("signed-out", "Sign in to upload app backends.", 401);
@@ -4877,7 +4879,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     }
     const m =/^\/bundles\/([^/]+)(?:\/([0-9a-f]{128}))?(\/info)?$/.exec(path);
     if (m) {
-      const did = decodeURIComponent(m[1]);
+      // A broken escape stays as sent, which no DID is: 400, not a throw.
+      const did = safeDecode(m[1]);
       if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
       const store = this.ctx.exports.AppStore.getByName(did);
       // Read-only and public, for every app, members-only store apps' too: the hash is the capability. Anyone with a
@@ -4907,7 +4910,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // An App Store upload, from the dashboard: the publisher's signature over this upload is the credential.
     const upload = /^\/store\/([^/]+)$/.exec(path);
     if (upload && request.method === "POST") {
-      const did = decodeURIComponent(upload[1]);
+      // A broken escape stays as sent, which no DID is: 400, not a throw.
+      const did = safeDecode(upload[1]);
       if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
       const to = new URL("https://store/publish");
       for (const name of ["at", "sig"]) if (url.searchParams.has(name)) to.searchParams.set(name, url.searchParams.get(name)!);
@@ -4922,7 +4926,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     }
     // An app out of the App Store (AppStore.remove): its publisher's signature is the credential.
     if (upload && request.method === "DELETE") {
-      const did = decodeURIComponent(upload[1]);
+      // A broken escape stays as sent, which no DID is: 400, not a throw.
+      const did = safeDecode(upload[1]);
       if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
       const q = url.searchParams;
       let signature: Uint8Array;
@@ -4937,7 +4942,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // An app server's secrets: the publisher's signature is the credential (workers/cloud/secrets.ts).
     const sec = /^\/secrets\/([^/]+)$/.exec(path);
     if (sec && request.method === "POST") {
-      const did = decodeURIComponent(sec[1]);
+      // A broken escape stays as sent, which no DID is: 400, not a throw.
+      const did = safeDecode(sec[1]);
       if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
       const raw = await readRequestCapped(request, MAX_UPLOAD_BYTES);
       if (!raw) return fail("too-big", SECRETS_TOO_BIG, 413);
@@ -5165,13 +5171,20 @@ function driveOp(body: Record<string, unknown> | null): DriveOp | undefined {
  * /ai/refused (an app server's call refused since a time), and POST
  * /ai/call, the shell's own model calls for an app.
  */
+class BodyTooBig extends Error {}
+
+/** A JSON object body of at most `max` bytes: throws BodyTooBig past it, SyntaxError for anything not an object. */
+async function objectBody(request: Request, max: number): Promise<Record<string, unknown>> {
+  const raw = await readRequestCapped(request, max);
+  if (!raw) throw new BodyTooBig();
+  const v: unknown = JSON.parse(new TextDecoder().decode(raw));
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new SyntaxError("Not a JSON object.");
+  return v as Record<string, unknown>;
+}
+
 async function aiRoute(request: Request, path: string, user: string, env: Env, exports: any, waitUntil: (p: Promise<unknown>) => void): Promise<Response> {
   const account = exports.AiAccount.getByName(user);
-  const body = async () => {
-    const raw = await readRequestCapped(request, 4 * 1024 * 1024);
-    if (!raw) throw new SyntaxError("too big");
-    return JSON.parse(new TextDecoder().decode(raw)) as Record<string, unknown>;
-  };
+  const body = () => objectBody(request, 4 * 1024 * 1024);
   try {
     if (path === "/ai" && request.method === "GET") return json(await account.summary());
     if (path === "/ai/refused" && request.method === "GET") {
@@ -5216,7 +5229,8 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
       return res;
     }
   } catch (e) {
-    if (e instanceof SyntaxError) return fail("bad-request", "Send JSON, under 4 MB.", 400);
+    if (e instanceof BodyTooBig) return fail("too-big", "Send JSON, under 4 MB.", 413);
+    if (e instanceof SyntaxError) return fail("bad-request", "Send a JSON object.", 400);
     throw e;
   }
   return fail("not-found", "Not found", 404);
@@ -5256,11 +5270,7 @@ const REFUSAL_STATUS: Record<RefusalCode, number> = {
  */
 async function connectionsRoute(request: Request, path: string, user: string, env: Env, exports: any): Promise<Response> {
   const account = exports.GithubAccount.getByName(user);
-  const body = async () => {
-    const raw = await readRequestCapped(request, 2 * 1024 * 1024);
-    if (!raw) throw new SyntaxError("too big");
-    return JSON.parse(new TextDecoder().decode(raw)) as Record<string, unknown>;
-  };
+  const body = () => objectBody(request, 2 * 1024 * 1024);
   const refused = (r: { refused: RefusalCode; message: string }) => fail(r.refused, r.message, REFUSAL_STATUS[r.refused] ?? 403);
   // A provider's sign-in and a custom server's both send the browser back to the page that asked: one of the shell's
   // own origins (the dashboard forwards the request at its own URL, and only writes from that origin).
@@ -5391,7 +5401,8 @@ async function connectionsRoute(request: Request, path: string, user: string, en
       return json({ ok: true });
     }
   } catch (e) {
-    if (e instanceof SyntaxError) return fail("bad-request", "Send JSON, under 2 MB.", 400);
+    if (e instanceof BodyTooBig) return fail("too-big", "Send JSON, under 2 MB.", 413);
+    if (e instanceof SyntaxError) return fail("bad-request", "Send a JSON object.", 400);
     throw e;
   }
   return fail("not-found", "Not found", 404);

@@ -83,7 +83,13 @@ export async function pushPolicies(dids?: string[]): Promise<void> {
   const list = dids ?? [...new Set([...Object.keys(await allGrants()), ...Object.keys(await allLimits())])];
   if (!list.length) return;
   const body: Record<string, CloudPolicy | null> = {};
-  for (const did of list) body[did] = await localPolicy(did);
+  for (const did of list) {
+    const policy = await localPolicy(did);
+    // Every app's push sends only the answers this device holds: a null there would make the account forget what
+    // another device decided. A push for named apps (a grant changed, or was reset) sends null as "forget".
+    if (policy || dids) body[did] = policy;
+  }
+  if (!Object.keys(body).length) return;
   const res = await call("/apps", { method: "PUT", body: JSON.stringify(body) }).catch(() => undefined);
   if (res?.ok) await loadCloudAi(true);
 }

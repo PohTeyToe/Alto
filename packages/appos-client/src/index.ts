@@ -1241,29 +1241,52 @@ export type StreamPart = { type: string; [k: string]: unknown };
  */
 export function aiCall(options: Record<string, unknown>, model?: string, signal?: AbortSignal): ReadableStream<StreamPart> {
   const port = shellPort("appos:ai");
-  const abort = () => {
+  let ended = false;
+  const stop = () => {
+    if (ended) return;
+    ended = true;
+    signal?.removeEventListener("abort", onAbort);
     postPlain(port, { op: "abort" });
     port.close();
   };
-  signal?.addEventListener("abort", abort, { once: true });
+  let onAbort = () => {};
   return new ReadableStream<StreamPart>({
     start(controller) {
+      // An abort ends the stream with the signal's reason, so a reader that doesn't cancel itself isn't left waiting.
+      onAbort = () => {
+        if (ended) return;
+        stop();
+        controller.error(signal?.reason);
+      };
+      if (signal?.aborted) {
+        ended = true;
+        port.close();
+        controller.error(signal.reason);
+        return;
+      }
+      signal?.addEventListener("abort", onAbort, { once: true });
+      const finish = () => {
+        ended = true;
+        signal?.removeEventListener("abort", onAbort);
+        port.close();
+      };
       port.onmessage = (e: MessageEvent) => {
+        if (ended) return;
         const d = e.data as { part?: StreamPart; done?: boolean; error?: { code?: string; message?: string } };
         if (d.part) {
           const p = d.part;
           controller.enqueue(p.type === "error" ? { type: "error", error: capError(p.error as { code?: string; message?: string }) } : p);
         } else if (d.done) {
+          finish();
           controller.close();
-          port.close();
         } else if (d.error) {
+          finish();
           controller.error(capError(d.error));
-          port.close();
         }
       };
       postPlain(port, { op: "stream", model, options });
     },
-    cancel: abort,
+    cancel: stop,
   });
 }
 

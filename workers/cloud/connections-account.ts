@@ -617,7 +617,11 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
     // A sign-in's token the server no longer takes: one refresh, then the person signs in again.
     if (res.status === 401 && row.auth === "oauth") {
       await res.body?.cancel().catch(() => {});
-      res = await send(await this.#customAccess(row, true));
+      // Read again: another call may have refreshed meanwhile, spending the refresh token this row holds. Then its new
+      // token is tried as it is; only a row still the same is refreshed.
+      const now = this.#custom()[id];
+      if (!now) throw customRefusal("not-found");
+      res = await send(await this.#customAccess(now, now.secret === row.secret));
       if (res.status === 401) {
         await res.body?.cancel().catch(() => {});
         throw customRefusal("reconnect");
