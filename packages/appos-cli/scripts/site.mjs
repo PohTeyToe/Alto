@@ -10,9 +10,10 @@
 // The release build is APPOS_CLI_BUILD (the Deploy run's number: one per release, counting up). With no build or no
 // key the release is unsigned, and an installed CLI won't update itself to it.
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
+import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { RELEASE_KEYS, fingerprint, sha256Of, signRelease, verifyRelease, releaseKeyOf } from "../src/release.ts";
 import { cliStamp } from "./stamp.mjs";
@@ -23,12 +24,47 @@ const cli = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /** What goes in the package beside the compiled src. */
 const PACKAGE_FILES = ["bin/appos.js", "plugin", "monitor-plugin", "channel-plugin", ".claude-plugin", "README.md", "LICENSE"];
 
+/**
+ * The folder as npm pack writes it, without starting npm: each file under package/, 0755 when executable and 0644
+ * otherwise, owner 0 and npm's fixed time (1985-10-26), gzipped. The folder holds only what the package ships.
+ */
+function tgz(dir) {
+  const blocks = [];
+  const field = (h, at, len, value) => h.write(value, at, len, "latin1");
+  const octal = (n, len) => `${n.toString(8).padStart(len - 1, "0")}\0`;
+  const files = readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile())
+    .map((e) => relative(dir, join(e.parentPath, e.name)).split("\\").join("/"))
+    .sort();
+  for (const path of files) {
+    const data = readFileSync(join(dir, path));
+    const name = `package/${path}`;
+    if (Buffer.byteLength(name) > 100) throw new Error(`${name}: longer than a tar name holds`);
+    const h = Buffer.alloc(512);
+    field(h, 0, 100, name);
+    field(h, 100, 8, octal(statSync(join(dir, path)).mode & 0o111 ? 0o755 : 0o644, 8));
+    field(h, 108, 8, octal(0, 8));
+    field(h, 116, 8, octal(0, 8));
+    field(h, 124, 12, octal(data.length, 12));
+    field(h, 136, 12, octal(Date.UTC(1985, 9, 26, 8, 15) / 1000, 12));
+    field(h, 148, 8, " ".repeat(8));
+    field(h, 156, 1, "0");
+    field(h, 257, 8, "ustar\x0000");
+    let sum = 0;
+    for (const b of h) sum += b;
+    field(h, 148, 8, `${sum.toString(8).padStart(6, "0")}\0 `);
+    blocks.push(h, data, Buffer.alloc((512 - (data.length % 512)) % 512));
+  }
+  blocks.push(Buffer.alloc(1024));
+  return gzipSync(Buffer.concat(blocks), { level: 9 });
+}
+
 /** The package's bytes and which CLI it is: built in a folder of its own, its package.json without scripts or devDependencies. */
 async function pack() {
   const work = mkdtempSync(join(tmpdir(), "appos-cli-pack-"));
   try {
     const dir = join(work, "package");
-    execFileSync("pnpm", ["exec", "tsc", "-p", "tsconfig.json", "--outDir", join(dir, "dist")], { cwd: cli, stdio: ["ignore", "inherit", "inherit"] });
+    execFileSync(join(cli, "node_modules/.bin/tsc"), ["-p", "tsconfig.json", "--outDir", join(dir, "dist")], { cwd: cli, stdio: ["ignore", "inherit", "inherit"] });
     const stamp = cliStamp();
     writeFileSync(join(dir, "dist/stamp.json"), `${JSON.stringify(stamp === undefined ? {} : { stamp })}\n`);
     for (const name of PACKAGE_FILES) cpSync(join(cli, name), join(dir, name), { recursive: true });
@@ -37,8 +73,7 @@ async function pack() {
     writeFileSync(join(dir, "dev-tool/appos.mjs"), await bundleCli(), { mode: 0o755 });
     const { name, version, description, license, type, bin, files, dependencies, engines, repository } = JSON.parse(readFileSync(join(cli, "package.json"), "utf8"));
     writeFileSync(join(dir, "package.json"), `${JSON.stringify({ name, version, description, license, type, bin, files, dependencies, engines, repository }, null, 2)}\n`);
-    const [packed] = JSON.parse(execFileSync("npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", work], { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }));
-    return { bytes: readFileSync(join(work, packed.filename)), release: { name, version, ...(stamp !== undefined && { stamp }) } };
+    return { bytes: tgz(dir), release: { name, version, ...(stamp !== undefined && { stamp }) } };
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
