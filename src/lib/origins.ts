@@ -44,13 +44,16 @@ export type OriginMove =
 
 /**
  * Where a newly installed app runs: straight on its salted origin. It never ran on its id's own (removing an app erases
- * that origin), so nothing moves and its first open frames nothing more. Nothing, for an app that doesn't salt, or when
- * the salt can't be had now: then it moves on its first open, as an app installed before.
+ * that origin), so nothing moves and its first open frames nothing more. Nothing, for an app that doesn't salt, or
+ * before this appOS has its salt: an install never waits on the keep origin's frame, so the first app installed moves
+ * on its first open (an empty copy), as an app installed before.
  */
 export async function newPlacement(app: Pick<InstalledApp, "key" | "remote" | "bundleId">): Promise<Pick<InstalledApp, "runsOn" | "originMove">> {
   if (!salts(app)) return {};
   try {
-    const to = await labelSalted(app.bundleId, await getSalt());
+    const salt = await storedSalt();
+    if (!salt) return {};
+    const to = await labelSalted(app.bundleId, salt);
     return { runsOn: to, originMove: { to, state: "moved", from: app.key, at: Date.now(), items: 0 } };
   } catch {
     return {};
@@ -74,10 +77,9 @@ let salt: Promise<string> | undefined;
 /** This install's salt: kept, else recalled from the keep origin, else made (and kept there). */
 export function getSalt(): Promise<string> {
   salt ??= (async () => {
-    const d = await db();
-    const stored = (await req(d.transaction(META).objectStore(META).get(SALT_KEY))) as unknown;
-    if (typeof stored === "string" && SALT_RE.test(stored)) {
-      if (!(await req(d.transaction(META).objectStore(META).get(KEPT_KEY)))) void keepSalt(stored).then(() => markKept(), () => {});
+    const stored = await storedSalt();
+    if (stored) {
+      if (!(await req((await db()).transaction(META).objectStore(META).get(KEPT_KEY)))) void keepSalt(stored).then(() => markKept(), () => {});
       return stored;
     }
     // appOS's storage was cleared, or this is a new install: the keep origin may still hold the salt its apps use.
@@ -97,6 +99,12 @@ export function getSalt(): Promise<string> {
     throw error;
   });
   return salt;
+}
+
+/** The salt this appOS's IndexedDB holds, if any. */
+async function storedSalt(): Promise<string | undefined> {
+  const stored = (await req((await db()).transaction(META).objectStore(META).get(SALT_KEY))) as unknown;
+  return typeof stored === "string" && SALT_RE.test(stored) ? stored : undefined;
 }
 
 async function markKept() {
