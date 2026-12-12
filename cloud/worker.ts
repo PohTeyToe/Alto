@@ -235,7 +235,7 @@ export const LIMITS = {
   bundlesPerApp: 50,
   /** Apps ShellEntry GET /actors lists one user's LiveWorkers of (the most recent). */
   appsPerUser: 200,
-  /** A facet's SQLite; writes are refused above it. */
+  /** A facet's SQLite; above it, writes that grow it are refused (runtime.ts capStorage). */
   storageBytes: 256 * 1024 * 1024,
   /** Per invocation of app code. */
   cpuMs: 5000,
@@ -1908,9 +1908,7 @@ export class AppRunner extends DurableObject<Env> {
     // What changed in who may come in reaches the app before this request does.
     await this.#deliverAccess();
     const via = agent ? agent.via : call.via;
-    if (request.method !== "GET" && request.method !== "HEAD" && (await this.#overQuota())) {
-      return fail("storage-full", `This live file is over its ${LIMITS.storageBytes >> 20} MB storage quota.`, 507);
-    }
+    if (request.method !== "GET" && request.method !== "HEAD") await this.#measure();
     if (target.call === "_rpc") {
       const body = (await request.json().catch(() => null)) as { method?: unknown; args?: unknown } | null;
       if (!body || typeof body.method !== "string") return fail("bad-rpc", "Send { method, args }.", 400);
@@ -1924,7 +1922,10 @@ export class AppRunner extends DurableObject<Env> {
         return json({ result: result === undefined ? null : result });
       } catch (e) {
         if (e instanceof UpgradeFailed || isCodeReset(e)) throw e;
-        return fail("rpc-error", e instanceof Error ? e.message : String(e), 400);
+        const message = e instanceof Error ? e.message : String(e);
+        // A write over the storage quota (runtime.ts capStorage) keeps the platform's code.
+        if (message.startsWith("storage-full: ")) return fail("storage-full", message.slice("storage-full: ".length), 507);
+        return fail("rpc-error", message, 400);
       }
     }
     const url = new URL(request.url);
@@ -2384,7 +2385,7 @@ export class AppRunner extends DurableObject<Env> {
           compatibilityDate: COMPATIBILITY_DATE,
           compatibilityFlags: ["nodejs_als"],
           mainModule: "appos.js",
-          modules: backendModules(stored.code, running.backend?.classes ?? [], { attachFirst: true }),
+          modules: backendModules(stored.code, running.backend?.classes ?? [], { attachFirst: true, storageBytes: LIMITS.storageBytes }),
           env: {},
           globalOutbound:
             running.network === "none"
@@ -2527,19 +2528,21 @@ export class AppRunner extends DurableObject<Env> {
       .catch(() => {});
   }
 
-  async #overQuota(): Promise<boolean> {
-    const usage = this.#kv.get<{ size: number; at: number }>("usage");
-    const stale = !usage || (usage.size > LIMITS.storageBytes ? Date.now() - usage.at > 10_000 : ++this.#writes % 25 === 0);
-    if (stale && this.#running()) {
+  /**
+   * Measures the file every 25 writes, for the Files app and the owner's warning. The quota itself is the facet's
+   * (runtime.ts capStorage): over it, only writes that grow the file are refused, so a full file can still be opened
+   * and cleaned up (assistant-ui/appOS#69).
+   */
+  async #measure() {
+    const usage = this.#kv.get<{ size: number }>("usage");
+    if ((!usage || ++this.#writes % 25 === 0) && this.#running()) {
       const size = Number(await this.#withFacet((facet) => facet.__apposSize()));
-      this.#kv.put("usage", { size, at: Date.now() });
+      this.#kv.put("usage", { size });
       // For the Files app: what each file holds (best effort).
       const meta = this.#meta();
       if (meta) await this.#store(meta.app).setSize(meta.className, meta.name, size).catch(() => {});
       if (meta) await this.#storageWarning(meta, size).catch(() => {});
-      return size > LIMITS.storageBytes;
     }
-    return (usage?.size ?? 0) > LIMITS.storageBytes;
   }
 
   /**
@@ -2559,7 +2562,7 @@ export class AppRunner extends DurableObject<Env> {
       app: meta.app,
       instance: liveWorkerId({ host: "cloud", name: meta.className, key: meta.name }),
       title: `A live file is ${Math.round(share * 100)}% full`,
-      body: `It holds ${mb(size)} MB of its ${mb(LIMITS.storageBytes)} MB. When it's full it refuses every change until something in it is removed.`,
+      body: `It holds ${mb(size)} MB of its ${mb(LIMITS.storageBytes)} MB. When it's full, it refuses whatever would add to it until something in it is removed.`,
       at: Date.now(),
     } satisfies Notice);
   }
@@ -3423,7 +3426,7 @@ export class AppRunner extends DurableObject<Env> {
     if (n > LIMITS.openWebPerMinute) return fail("rate-limited", "Too many requests to this file; try again in a minute.", 429);
     const tooBig = () => fail("too-big", `Requests to this file are capped at ${limit} bytes.`, 413);
     const write = request.method !== "GET" && request.method !== "HEAD";
-    if (write && (await this.#overQuota())) return fail("storage-full", `This live file is over its ${LIMITS.storageBytes >> 20} MB storage quota.`, 507);
+    if (write) await this.#measure();
     if (Number(request.headers.get("content-length")) > limit) return tooBig();
     // Streamed, cut at the build's limit: past it, the rest is read before the 413 (cloud/bodies.ts).
     const capped = write && request.body ? cappedStream(request.body, limit) : undefined;

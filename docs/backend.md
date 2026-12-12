@@ -635,7 +635,7 @@ an address answers nobody without access differently from one that names nothing
   app checks who it is, for example tokens it gave its members, checked against `env.appos.members()`.
 - **Bodies** stream through to the build's `maxBody` (a larger `Content-Length` is 413 before the app runs; a
   chunked body is cut off there for the app and answered 413 once the rest has come). The facet is attached before a streamed body goes, so the
-  supervisor's one retry never needs it again. Writes count against the storage quota (507).
+  supervisor's one retry never needs it again. Writes count against the storage quota.
 - **Answers** stream back with the app's status and headers, minus `Set-Cookie` and `x-appos-*`, with
   `Cache-Control: no-store` and `nosniff`.
 - **Limits:** 600 requests a minute per LiveWorker (the 429 is the 401 above at an address). No WebSockets. Anyone who
@@ -1193,7 +1193,7 @@ const { state, commands } = useStatewire({ transport: cloudTransport(notes) }); 
 | A body over its limit | read to its end and dropped before the 413 (up to 100 MB, 10 s), so the answer reaches the client rather than a reset (cloud/bodies.ts) |
 | CPU per invocation of app code | 5 s (`limits.cpuMs`). wrangler dev doesn't enforce or measure it |
 | Subrequests | 10,000 for a LiveWorker's facet. They are charged to a request the facet still has open, so a stream it holds (SSE) is charged every call made while it is open; the supervisor restarts the facet after 9,000 `env.appos` calls, or after one call failed on the cap, which ends its streams (clients reconnect) |
-| Instance storage (facet SQLite) | 256 MB; above it, writes get 507 (checked every 25 writes). At 80% the owner gets one notice in their appOS Inbox and the log a `storage-warning` line (again after it drops under 70%) |
+| Instance storage (facet SQLite) | 256 MB. Above it, a write that makes the file bigger (`sql.exec`, `storage.put`, `storage.kv.put`) is rolled back and throws `storage-full: …` in the app's code (over `_rpc`, a 507 `storage-full`); reads, deletes and writes that keep or shrink it go through, so a full file still opens and can be cleaned up. The app decides what its people see. At 80% the owner gets one notice in their appOS Inbox and the log a `storage-warning` line (again after it drops under 70%) |
 | LiveWorkers a user owns per app | 50 |
 | Members per LiveWorker | 100 |
 | Bundles kept per app | 50; a new build past it prunes the lowest builds no LiveWorker runs or waits to approve, down to 40 (the newest 10 always stay) |

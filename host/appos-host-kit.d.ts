@@ -88,8 +88,11 @@ export declare function releaseLess(a: Release | string | undefined, b: Release 
 // --- The actor wrapper (cloud/runtime.ts)
 export declare const RUNTIME_VERSION: string;
 export declare const RESERVED_METHODS: string[];
-/** "appos.js" (the wrapper, exporting each class) and "app.js" (the app's module). */
-export declare function backendModules(code: string, classes: string[]): Record<string, { js: string }>;
+/**
+ * "appos.js" (the wrapper, exporting each class) and "app.js" (the app's module). `storageBytes`: the storage limit
+ * (docs/host-contract.md, "Limits"), past which a write that grows the facet's SQLite throws storage-full.
+ */
+export declare function backendModules(code: string, classes: string[], options?: { storageBytes?: number }): Record<string, { js: string }>;
 
 // --- Actors (src/lib/actors/model.ts, hosts.ts)
 export declare const ROLES: readonly ["owner", "editor", "viewer"];

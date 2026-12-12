@@ -8,7 +8,7 @@ import { AGENT_NAME } from "./auth";
 
 // Bumping RUNTIME_VERSION changes every loader id, so warm isolates with an
 // older wrapper are not reused.
-export const RUNTIME_VERSION = "21";
+export const RUNTIME_VERSION = "22";
 export const COMPATIBILITY_DATE = "2026-10-01";
 
 /** Lifecycle and platform names a client may never call over _rpc. */
@@ -47,6 +47,35 @@ const UNATTACHED = __UNATTACHED__;
 const attached = (self) => {
   if (ATTACH_FIRST && !self.__apposState.platform) throw new Error(UNATTACHED);
 };
+
+// The storage quota (docs/backend.md, "Quotas and limits"), or null on a host without one. Over it, a write that
+// makes the SQLite file bigger is rolled back and throws storage-full; a write that keeps or shrinks it (a delete, a
+// shorter value) goes through, so a full file can be opened and cleaned up. Every write path of a facet's storage
+// goes through here: sql.exec, and the KV API's put (storage.put, storage.kv.put).
+const STORAGE_BYTES = __STORAGE_BYTES__;
+const STORAGE_FULL = "storage-full: This live file is over its " + (STORAGE_BYTES >> 20) + " MB storage quota. Remove something from it first.";
+function capStorage(storage) {
+  const sql = storage.sql;
+  const capped = (fn) => (...args) => {
+    if (sql.databaseSize <= STORAGE_BYTES) return fn(...args);
+    return storage.transactionSync(() => {
+      const before = sql.databaseSize;
+      const out = fn(...args);
+      if (sql.databaseSize > before) throw new Error(STORAGE_FULL);
+      return out;
+    });
+  };
+  sql.exec = capped(sql.exec.bind(sql));
+  if (storage.kv) storage.kv.put = capped(storage.kv.put.bind(storage.kv));
+  const put = capped(storage.put.bind(storage));
+  storage.put = (...args) => {
+    try {
+      return put(...args);
+    } catch (e) {
+      return Promise.reject(e);
+    }
+  };
+}
 
 // How a request reached the app, as the supervisor stamps it in x-appos-via: a CLI's app token, or an agent's file
 // token (docs/oauth.md) for MCP, a CLI or git.
@@ -402,6 +431,7 @@ function wrap(Base, name) {
       } catch {
         // A state that can't be wrapped: its sockets end when the app ends them.
       }
+      if (STORAGE_BYTES !== null && ctx.storage?.sql) capStorage(ctx.storage);
     }
     /**
      * Someone's access changed ({ type: "granted" | "role" | "revoked" | "left", user, role?, was?, rev, at }).
@@ -523,8 +553,9 @@ __EXPORTS__
  * The modules for one verified backend. `attachFirst`: the host attaches the facet (__apposAttach) before every call
  * into it, so a call that finds nothing attached is refused with FACET_UNATTACHED before the app's code runs, for the
  * host to attach it and call again; without it (a host that may call before attaching), such a call runs as it is.
+ * `storageBytes`: the facet's storage quota, past which writes that grow it throw storage-full; none without it.
  */
-export function backendModules(code: string, classes: string[], options: { attachFirst?: boolean } = {}): Record<string, { js: string }> {
+export function backendModules(code: string, classes: string[], options: { attachFirst?: boolean; storageBytes?: number } = {}): Record<string, { js: string }> {
   const exports = classes
     .map((c) => `export const ${c} = wrap(app[${JSON.stringify(c)}], ${JSON.stringify(c)});`)
     .join("\n");
@@ -534,6 +565,7 @@ export function backendModules(code: string, classes: string[], options: { attac
         .replace("__AGENT_NAME__", String(AGENT_NAME))
         .replace("__ATTACH_FIRST__", JSON.stringify(!!options.attachFirst))
         .replace("__UNATTACHED__", JSON.stringify(FACET_UNATTACHED))
+        .replace("__STORAGE_BYTES__", JSON.stringify(options.storageBytes ?? null))
         .replace("__EXPORTS__", exports),
     },
     "app.js": { js: code },
