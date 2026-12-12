@@ -43,21 +43,26 @@ export type ManifestJson = Record<string, unknown> & { appos?: unknown; version?
 
 /**
  * The app's manifest, found as the web finds it: through its primary document's link, then at the usual paths
- * (manifestPaths). The first of those files that is a JSON object; undefined if none is.
+ * (manifestPaths). The first of those files that is a JSON object, and its path; undefined if none is.
  */
-export function findManifest(read: (path: string) => string | undefined, primary: string): ManifestJson | undefined {
+export function findManifestAt(read: (path: string) => string | undefined, primary: string): { path: string; manifest: ManifestJson } | undefined {
   const html = read(primary) ?? read("/index.html") ?? "";
   for (const path of manifestPaths(html, primary)) {
     const json = read(path);
     if (json === undefined) continue;
     try {
       const m: unknown = JSON.parse(json);
-      if (m && typeof m === "object" && !Array.isArray(m)) return m as ManifestJson;
+      if (m && typeof m === "object" && !Array.isArray(m)) return { path, manifest: m as ManifestJson };
     } catch {
       // Not JSON: the next path.
     }
   }
   return undefined;
+}
+
+/** findManifestAt's manifest. */
+export function findManifest(read: (path: string) => string | undefined, primary: string): ManifestJson | undefined {
+  return findManifestAt(read, primary)?.manifest;
 }
 
 /** findManifest over reads that wait (a range-loaded bundle's files): each file it asks for is read once, then it looks again. */

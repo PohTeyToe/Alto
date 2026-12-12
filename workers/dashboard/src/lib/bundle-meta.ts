@@ -1,3 +1,4 @@
+import { findManifestAt } from "./swbn/boot-manifest.ts";
 import { pathOfUrl, readWbn } from "./swbn/wbn.ts";
 
 export interface BundleMeta {
@@ -64,25 +65,10 @@ export function readBundleMetaFrom(lookup: (path: string) => BundleMetaEntry | u
       ?.querySelector(`link[rel~="${rel}"][href]`)
       ?.getAttribute("href") ?? undefined;
 
-  // Manifest: declared in the HTML, else a conventional path.
-  let manifest: { name?: string; short_name?: string; icons?: ManifestIcon[] } | undefined;
-  let manifestPath: string | undefined;
-  for (const candidate of [
-    linkHref("manifest") && pathOfUrl(linkHref("manifest")!, primaryPath),
-    "/manifest.webmanifest",
-    "/manifest.json",
-  ]) {
-    if (!candidate) continue;
-    const json = text(candidate);
-    if (!json) continue;
-    try {
-      manifest = JSON.parse(json);
-      manifestPath = candidate;
-      break;
-    } catch {
-      // Not JSON; try the next one.
-    }
-  }
+  // The manifest boot and deploy read (findManifestAt); its path resolves its icons' srcs.
+  const found = findManifestAt(text, primaryPath);
+  const manifest = found?.manifest as { name?: string; short_name?: string; icons?: ManifestIcon[] } | undefined;
+  const manifestPath = found?.path;
 
   const iconPaths: string[] = [];
   const manifestIcons = (manifest?.icons ?? [])
