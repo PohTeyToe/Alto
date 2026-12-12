@@ -16,7 +16,7 @@ import { loadAiSettings } from "./settings";
 import { loadAccount } from "../cloud";
 import { cloudModel } from "../ai-account";
 import { addLocalSpend, limitOf, localSpent } from "../ai-budget";
-import { callMeter, limitMicros, overLimitMessage, withCost } from "../ai-spend";
+import { callMeter, holdSpend, limitMicros, overLimitMessage, withCost } from "../ai-spend";
 // The same option rules as every @assistant-ui/appos-host shell.
 import { AiError, sanitizeAiOptions } from "../../../../../packages/appos-host/src/ai-call";
 
@@ -88,9 +88,6 @@ export interface AiHooks {
   onOverLimit?: () => void;
 }
 
-/** What each app's running calls hold against its limit, signed out (callMeter). */
-const holds = new Map<string, number>();
-
 /**
  * A model for this app's call: the account's when signed in, else this device's key, with the call's end, which
  * charges what it cost (`answered`: the provider may have billed it). Signed out, a call starts only while the app is
@@ -106,10 +103,10 @@ async function modelFor(
   const model = await (await pickProvider()).model(hint);
   const id = model.modelId ?? DEFAULT_MODEL;
   const spent = await localSpent(did);
-  // From the read to the hold, nothing awaits: two calls can't both pass on the same total.
-  if (spent + (holds.get(did) ?? 0) >= limitMicros(limit)) throw new CapabilityError("over-limit", overLimitMessage(limit));
-  const held = meter.held(id);
-  holds.set(did, (holds.get(did) ?? 0) + held);
+  // From the read to the hold, nothing awaits: two calls can't both pass on the same total. The hold is priced at the
+  // model the shell calls (id), whatever the app hinted.
+  const release = holdSpend(did, spent, limitMicros(limit), meter.held(id));
+  if (!release) throw new CapabilityError("over-limit", overLimitMessage(limit));
   let ended = false;
   return {
     model,
@@ -117,7 +114,6 @@ async function modelFor(
       if (ended) return;
       ended = true;
       // The hold goes once the spend is written, so a call starting between sees one or the other.
-      const release = () => void holds.set(did, (holds.get(did) ?? 0) - held);
       if (answered) void addLocalSpend(did, meter.cost(id)).then(release, release);
       else release();
     },

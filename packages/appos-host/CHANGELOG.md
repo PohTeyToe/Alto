@@ -1,5 +1,10 @@
 # @assistant-ui/appos-host
 
+## 0.0.17
+
+- A running AI call holds its spend against the app's limit at the dearest model's price: the site's service picks
+  the model, so an app's hint of a cheap one no longer lets more calls start at once (AUI-874).
+
 ## 0.0.16
 
 ### An app's AI spend and frame features stay within what the site gave it (AUI-874)
