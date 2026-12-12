@@ -161,6 +161,20 @@ async function authRoute(request: Request, env: Env, ctx: Ctx): Promise<Response
 
 /** A build's old address (/api/cloud/bundles/<DID>/<hash>): it redirects to its address in the bucket (bundleUrl). */
 const BUNDLE_BY_HASH = /^\/api\/cloud\/bundles\/([^/]+)\/([0-9a-f]{128})$/;
+/**
+ * Whether the path asks the cloud for the newest build (/api/cloud/bundles/<DID>/latest) of an app only the store lists.
+ * Its hash opens the build, so it is for members, as its feed is; its number is for anyone (a publish script builds
+ * above it).
+ */
+function storeOnlyLatest(pathname: string): boolean {
+  const did = /^\/api\/cloud\/bundles\/([^/]+)\/latest$/.exec(pathname)?.[1];
+  try {
+    const feed = did && feedPath(decodeURIComponent(did));
+    return !!feed && isStorePath(feed);
+  } catch {
+    return false;
+  }
+}
 /** Immutable build-number → hash map for /apps/<app>/<app>-<build>.swbn (capped at 256 entries). */
 const buildHashes = new Map<string, string>();
 
@@ -358,7 +372,7 @@ async function cloud(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     return Response.json({ error: "cross-origin" }, { status: 403 });
   }
   const { session, setCookies } = await sessionOf(request, env, ctx);
-  // Bundles stay public (share links, hosts and publish scripts read them).
+  // Bundles stay public (share links, hosts and publish scripts read them), but for the hash of a store-only app's newest build.
   const no = env.APPOS_MEMBERS_ONLY && !url.pathname.startsWith("/api/cloud/bundles/") ? refusal(request, session, env.STORE_EXTRA_MEMBERS, false) : null;
   if (no) return withCookies(no, setCookies);
   const headers = new Headers();
@@ -376,6 +390,10 @@ async function cloud(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     // The cloud worker threw: say so as JSON the shell can read and retry, never a bare 500.
     console.error("cloud", url.pathname, e instanceof Error ? e.message : String(e));
     res = Response.json({ error: "cloud-error", message: "The appOS cloud didn't answer. Try again." }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "2" } });
+  }
+  if (res.ok && storeOnlyLatest(url.pathname) && !(session && isStoreMember(session, env.STORE_EXTRA_MEMBERS))) {
+    const { version, build, did } = (await res.json()) as { version: string; build?: number; did: string };
+    res = Response.json({ version, build, did }, { headers: { "Cache-Control": "no-store" } });
   }
   return withCookies(new Response(res.body, res), setCookies);
 }

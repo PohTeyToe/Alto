@@ -4750,7 +4750,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     const path = url.pathname.replace(/^\/api\/cloud/, "");
     const latest =/^\/bundles\/([^/]+)\/latest$/.exec(path);
     if (latest && request.method === "GET") {
-      // Public like bundles by hash: the newest build anyone ran with this cloud.
+      // The newest build anyone ran with this cloud. Public, but the dashboard keeps the hash of a store-only app's for
+      // members (workers/dashboard/worker.ts storeOnlyLatest): the hash is what opens a build.
       const did = decodeURIComponent(latest[1]);
       if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
       const r: Deployed | null = await this.ctx.exports.AppStore.getByName(did).latest();

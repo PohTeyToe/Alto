@@ -13,15 +13,24 @@ import { BUNDLE_MAX_BYTES } from "../workers/dashboard/src/lib/swbn/updates.ts";
 
 const CLOUD = "https://appos.assistant-ui.workers.dev/api/cloud";
 
-/** The newest build of the app the cloud holds, as { version, build, hash } (hash: the SHA-512 of its .wbn); undefined for none. */
+/**
+ * The newest build of the app the cloud holds, as { version, build }; undefined for none. Its hash isn't asked for: the
+ * cloud names a members-only app's to members alone (workers/dashboard/store.ts), and nobody signs in here.
+ */
 export async function newestBuild(did) {
   const res = await fetch(`${CLOUD}/bundles/${encodeURIComponent(did)}/latest`);
   if (res.status === 404) return undefined;
   if (!res.ok) throw new Error(`The appOS cloud's newest build of ${did} answered ${res.status}.`);
-  const { version, build, hash } = await res.json();
+  const { version, build } = await res.json();
   if (!Number.isInteger(build)) throw new Error(`The appOS cloud's newest build of ${did} has no build number.`);
-  if (typeof hash !== "string" || !/^[0-9a-f]{128}$/.test(hash)) throw new Error(`The appOS cloud's newest build of ${did} has no hash.`);
-  return { version, build, hash };
+  return { version, build };
+}
+
+/** Whether the cloud holds a build of the app with this hash (the SHA-512 of its .wbn): a build is public by its hash. */
+async function holds(did, hash) {
+  const res = await fetch(`${CLOUD}/bundles/${encodeURIComponent(did)}/${hash}/info`);
+  if (res.status !== 404 && !res.ok) throw new Error(`The appOS cloud's build ${hash.slice(0, 16)}… of ${did} answered ${res.status}.`);
+  return res.ok;
 }
 
 /**
@@ -38,8 +47,9 @@ export async function releasedBuild(did, first = false) {
 
 /**
  * Whether the app at `app` differs from the Store's newest build of `did`: `buildAs(version, build)` builds it into its
- * dist/ as that build, and the packed .wbn's SHA-512 is compared with the hash the cloud lists. Says which; undefined
- * when the Store has no build of it (nothing to compare: its first release is a person's call).
+ * dist/ as that build, and the cloud is asked for a build with the packed .wbn's SHA-512. One it holds is the newest
+ * build itself (the hash covers the manifest's build number); one it doesn't is a change. Says which; undefined when the
+ * Store has no build of it (nothing to compare: its first release is a person's call).
  */
 export async function changedSinceNewest(did, app, title, buildAs) {
   const newest = await newestBuild(did);
@@ -48,14 +58,14 @@ export async function changedSinceNewest(did, app, title, buildAs) {
     return undefined;
   }
   buildAs(newest.version, newest.build);
-  const changed = packedHash(app) !== newest.hash;
+  const changed = !(await holds(did, packedHash(app)));
   console.log(`${title}: ${changed ? "changed since" : "the same as"} ${newest.version} (build ${newest.build}), the App Store's newest.`);
   return changed;
 }
 
 /**
  * The SHA-512 of the .wbn `appos publish <app> --no-build` would sign from the app's dist/ (`appos pack` packs it the same
- * way): what the cloud lists as a build's `hash`, so an app built as its newest build compares with it.
+ * way): what the cloud knows a build by, so an app built as its newest build is found there by it.
  */
 export function packedHash(app) {
   const dir = mkdtempSync(join(tmpdir(), "app-pack-"));

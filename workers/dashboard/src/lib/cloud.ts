@@ -291,10 +291,14 @@ export async function cloudBundleInfo(did: string, hash: string): Promise<{ vers
   }
 }
 
-/** The newest build of an app the cloud holds (anyone who ran it uploaded it), if any. */
+/**
+ * The newest build of an app the cloud holds (anyone who ran it uploaded it), if any. None for a store-only app asked
+ * about by someone who isn't a member: the answer has no hash (workers/dashboard/worker.ts storeOnlyLatest).
+ */
 export async function latestCloudBundle(did: string): Promise<{ version: string; build?: number; hash: string } | undefined> {
   try {
-    return await cloudJson<{ version: string; build?: number; hash: string }>(`/bundles/${encodeURIComponent(did)}/latest`);
+    const latest = await cloudJson<{ version: string; build?: number; hash?: string }>(`/bundles/${encodeURIComponent(did)}/latest`);
+    return latest.hash ? { ...latest, hash: latest.hash } : undefined;
   } catch {
     return undefined;
   }

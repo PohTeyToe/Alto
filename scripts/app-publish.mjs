@@ -12,8 +12,8 @@
 //   pnpm app publish <app> --first  the app's first release, build 1: refused without it when the cloud has none
 //   pnpm app publish <app> --if-changed
 //                                   only when the build differs from the App Store's newest: it builds the app as that
-//                                   build (its version and build number) and compares the packed .wbn's SHA-512 with the
-//                                   hash the cloud lists, so a commit that changes nothing in the app releases nothing.
+//                                   build (its version and build number) and asks the cloud whether it holds a build
+//                                   with the packed .wbn's SHA-512, so a commit that changes nothing in the app releases nothing.
 //                                   An app the cloud has no build of isn't released (its first release is --first).
 //   pnpm app publish <app> --check  only says whether it differs (exit 0 either way), releasing nothing
 //
