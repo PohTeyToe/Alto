@@ -25,7 +25,6 @@ import { requestStorage } from "./storage";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
 import { compareReleases, type Release } from "./swbn/release";
-import { HEAD_READ } from "./swbn/range";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, installVerifiedUpdate, updateNow } from "./updates";
 import { forwardPinch, pinchInPage, readInnerPinch } from "../canvas/pinch";
@@ -332,32 +331,6 @@ export function warmSandboxOrigins(): void {
 }
 
 /**
- * Reads just the first HEAD_READ bytes (64 KB) of a range-hosted bundle in parallel with `boot.html` loading,
- * so the sandbox gets the head immediately on `appos:ready` without waiting on a serial RTT. Non-206 answers
- * (hosts without Range support, errors, offline) are cancelled right away so boot.ts handles them itself.
- */
-async function prefetchHead(url: string, signal: AbortSignal): Promise<{ start: number; bytes: ArrayBuffer }[] | undefined> {
-  try {
-    const res = await fetch(url, {
-      headers: { range: `bytes=0-${HEAD_READ - 1}` },
-      credentials: "omit",
-      cache: "no-cache",
-      referrerPolicy: "no-referrer",
-      signal,
-    });
-    if (res.status !== 206) {
-      void res.body?.cancel().catch(() => {});
-      return undefined;
-    }
-    const bytes = await res.arrayBuffer();
-    if (bytes.byteLength === 0 || bytes.byteLength > HEAD_READ) return undefined;
-    return [{ start: 0, bytes }];
-  } catch {
-    return undefined;
-  }
-}
-
-/**
  * Erases what an app's origin stores (its local data and the sandbox's copy
  * of the bundle), in a hidden boot page. For deleting an app's last local
  * live file. Resolves once the sandbox says it is done.
@@ -576,24 +549,9 @@ export function launch(
   };
   let timer = setTimeout(reveal, REVEAL_TIMEOUT_MS);
 
-  let headAbort: AbortController | undefined;
-  let pendingSeed: Promise<{ start: number; bytes: ArrayBuffer }[] | undefined> | undefined;
-
   const boot = () => {
     expectAppLoad = false;
     path = "boot-cached";
-    headAbort?.abort();
-    headAbort = undefined;
-    pendingSeed = undefined;
-    if (app.bundleUrl) {
-      const existing = takeSeed(app.bundleHash);
-      if (existing) {
-        pendingSeed = Promise.resolve(existing);
-      } else if (app.followsUrl || !app.sandbox) {
-        headAbort = new AbortController();
-        pendingSeed = prefetchHead(app.bundleUrl, headAbort.signal);
-      }
-    }
     // With the salt in its fragment when the app runs on its salted origin (src/lib/origins.ts).
     void bootUrl(app).then(
       (url) => {
@@ -644,11 +602,8 @@ export function launch(
           // and the service worker serves the rest. Pinned to its build (`hash`) unless it follows its URL.
           path = "boot-range";
           const pin = !app.followsUrl && app.bundleHash ? { hash: app.bundleHash } : {};
-          // What the shell read as it added the app, or the head fetched in parallel with boot.html.
-          const nextSeed = pendingSeed;
-          pendingSeed = undefined;
-          const seed = (await nextSeed) ?? takeSeed(app.bundleHash);
-          if (disposed) return;
+          // What the shell read as it added the app: the sandbox starts from it rather than reading it again.
+          const seed = takeSeed(app.bundleHash);
           post(
             { type: "appos:load-range", url: app.bundleUrl, ...pin, ...(seed && { seed }), path: startPath, ...(takeover ? { takeover: true } : {}), ack: true },
             seed?.map((p) => p.bytes) ?? [],
@@ -1090,7 +1045,6 @@ export function launch(
   const unmark = markRunning(app.id);
   return () => {
     disposed = true;
-    headAbort?.abort();
     unmark();
     offApps();
     offScheme();
