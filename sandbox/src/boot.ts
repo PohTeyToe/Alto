@@ -524,9 +524,6 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
     return;
   }
 
-  // Every message from here runs an app: its worker registers while the app loads.
-  workerReady().catch(() => {});
-
   if (data?.type === "appos:remote") {
     // An app from a URL: this origin's label must be the hash of its URL.
     busy = true;
@@ -634,6 +631,10 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
     }
     return;
   }
+
+  // Every message from here runs an app: its worker registers while the app loads. (Those above register it as they
+  // run one; appos:stage, the hidden update page, runs none and closes as soon as it answers, so it never does.)
+  workerReady().catch(() => {});
 
   if (data?.type === "appos:load-url") {
     if (!(data.bundle instanceof ArrayBuffer)) {
