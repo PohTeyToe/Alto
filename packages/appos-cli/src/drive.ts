@@ -215,8 +215,7 @@ export async function driveCommand(given: string[], io: Out, deps: Deps = {}): P
       io.out(json ? JSON.stringify(to) : to.name === from.name ? `${to.id} is called ${JSON.stringify(to.name)} already.` : `Renamed ${JSON.stringify(from.name)} to ${JSON.stringify(to.name)} (${to.id}).`);
       return 0;
     }
-    case "rm":
-    case "trash": {
+    case "rm": {
       const which = rest.join(" ");
       if (!which.trim()) throw new Usage("Usage: appos drive rm <file> (<file>: its id, its path or its name; appos drive ls lists them).");
       const file = await trashFile(host, which, deps);
