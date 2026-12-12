@@ -9,6 +9,7 @@ import {
   type PermissionRequest,
 } from "./embed.ts";
 import { BASE_FRAME_ALLOW } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
+import { shownName } from "../../../workers/dashboard/src/lib/shown-name.ts";
 
 export interface AppOSAppProps extends Omit<EmbedOptions, "src"> {
   /** The bundle: a signed .swbn (URL or bytes) or an unsigned .wbn URL on this site. A new value reloads the app. */
@@ -135,7 +136,7 @@ export function AppOSApp({ src, did, sandbox, salt, className, style, title, ...
         <div role="dialog" aria-label="Permission" style={{ ...overlay, background: "rgba(0,0,0,0.35)" }}>
           <div style={card}>
             <p style={{ margin: "0 0 12px" }}>
-              <strong>{prompt.request.app.name}</strong> wants to {LABELS[prompt.request.capability]}.
+              <strong>{shownName(prompt.request.app.name)}</strong> wants to {LABELS[prompt.request.capability]}.
             </p>
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
               <button type="button" onClick={() => answer(false)}>

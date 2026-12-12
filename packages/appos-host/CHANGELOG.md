@@ -1,5 +1,10 @@
 # @assistant-ui/appos-host
 
+## 0.0.32
+
+- The built-in permission dialog shows the app's name as appOS's own questions do: on one line, at most 40
+  characters.
+
 ## 0.0.31
 
 - Accepting a publisher's new keys (`onKeysChanged`) sticks again: 0.0.30 kept the old keys after the takeover, so the
