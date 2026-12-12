@@ -664,8 +664,9 @@ self.addEventListener("install", () => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
   // Populate the boot cache in the background without blocking install or activate on a cold origin.
-  // A companion origin has no boot page to keep: its pages come from companion.ts on the network (companionFetch).
+  // A companion origin has no boot page; it keeps companion.ts's page for offline opens (companionPage).
   if (!APP_ORIGIN) void refreshBoot().catch(() => {});
+  else void keepCompanionPages().catch(() => {});
 });
 
 self.addEventListener("fetch", (event) => {
@@ -800,6 +801,45 @@ async function companionBundle(url: URL): Promise<Response> {
   }
 }
 
+const COMPANION_CACHE = "appos-companion";
+/** The sandbox's page (the server's "no app here" page, which runs companion.ts on a companion origin). */
+const COMPANION_PAGE = "/index.html";
+const ASSETS_PREFIX = `${RESERVED_PREFIX}assets/`;
+
+/**
+ * On a companion origin, companion.ts's page and its scripts: from the network, and offline from the copy kept here,
+ * only while it is still what this sandbox build shipped (cachedBootFile; this origin's code can write the cache). So
+ * an app opened offline (its own origin serves it from what it keeps) still gets its companion pages.
+ */
+async function companionPage(event: FetchEvent, path: string): Promise<Response> {
+  const cache = await caches.open(COMPANION_CACHE);
+  let res: Response;
+  try {
+    res = await fetch(event.request);
+  } catch (error) {
+    const hit = await cachedBootFile(cache, path);
+    if (hit) return hit;
+    throw error;
+  }
+  event.waitUntil(keepCompanionCopy(cache, path, res.clone()).catch(() => {}));
+  return res;
+}
+
+/** Keeps `res` as the copy of `path` if it is what this build shipped (BOOT_DIGESTS). */
+async function keepCompanionCopy(cache: Cache, path: string, res: Response): Promise<void> {
+  const expected = BOOT_DIGESTS[path];
+  if (res.status !== 200 || !expected) return;
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if ((await sha256Hex(bytes)) === expected) await cache.put(path, new Response(bytes, res));
+}
+
+/** As this worker starts on a companion origin: the first page there came from the network before it ran. */
+async function keepCompanionPages(): Promise<void> {
+  const cache = await caches.open(COMPANION_CACHE);
+  const paths = [COMPANION_PAGE, ...Object.keys(BOOT_DIGESTS).filter((p) => p.startsWith(ASSETS_PREFIX))];
+  await Promise.all(paths.map(async (path) => keepCompanionCopy(cache, path, await fetch(path, { cache: "no-cache" }))));
+}
+
 /** Navigations companion.ts let through, each once, by the nonce in their COMPANION_PARAM: the bundle hash the app sent. */
 const allowed = new Map<string, string>();
 
@@ -818,9 +858,10 @@ self.addEventListener("message", (event) => {
  * companion.ts let it through, which it does in a frame of the app, and only
  * to a page the app's manifest names (appos.companion); it pins the bundle
  * hash the app sent. Any other navigation gets companion.ts, from the
- * network. The sandbox's own paths go to the network too, except this
- * worker's relay script: nothing here comes from a cache this origin's code
- * could write.
+ * network, or offline from a copy that still hashes to this build's
+ * (companionPage). The sandbox's other paths go to the network, except this
+ * worker's relay script: nothing else here comes from a cache this origin's
+ * code could write.
  */
 function companionFetch(event: FetchEvent, app: string): void {
   const request = event.request;
@@ -830,11 +871,14 @@ function companionFetch(event: FetchEvent, app: string): void {
     event.respondWith(new Response(companionRelayScript(app), { headers: { "content-type": "text/javascript" } }));
     return;
   }
-  if ((url.origin !== self.location.origin && url.origin !== app) || url.pathname.startsWith(RESERVED_PREFIX)) return;
+  const own = url.origin === self.location.origin;
+  if (own && url.pathname.startsWith(ASSETS_PREFIX)) return event.respondWith(companionPage(event, url.pathname));
+  if ((!own && url.origin !== app) || url.pathname.startsWith(RESERVED_PREFIX)) return;
   if (request.mode !== "navigate") return event.respondWith(serveApp(event, url));
   const nonce = url.searchParams.get(COMPANION_PARAM);
   const bundleHash = nonce ? allowed.get(nonce) : undefined;
-  if (url.origin !== self.location.origin || !nonce || !bundleHash) return;
+  if (own && (!nonce || !bundleHash)) return event.respondWith(companionPage(event, COMPANION_PAGE));
+  if (!own || !nonce || !bundleHash) return;
   allowed.delete(nonce);
   pinned = bundleHash;
   event.respondWith(
