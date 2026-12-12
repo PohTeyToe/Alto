@@ -576,19 +576,26 @@ export function launch(
   };
 
   let verifyKeys = false;
-  let coldSeed: Promise<{ start: number; bytes: ArrayBuffer }[] | undefined> | undefined;
+  let coldSeed: { done?: { start: number; bytes: ArrayBuffer }[]; abort: AbortController } | undefined;
   // Every boot starts hidden: a reboot (a gone build, revoked keys, a direct open with nothing stored) hides a frame
   // that showed.
   const boot = (recheck = false) => {
     hide();
     verifyKeys = recheck;
+    coldSeed?.abort.abort();
+    coldSeed = undefined;
     frame.clear();
     path = "boot-cached";
     // On a cold hosted open with no existing Store seed, stream the bundle's startup bytes in parallel with boot.html.
-    coldSeed =
-      app.bundleUrl && !app.sandbox && !hasSeed(app.bundleHash)
-        ? prefetchColdSeed(app.bundleUrl, abort.signal)
-        : undefined;
+    // Used on appos:ready only if already settled; otherwise aborted so boot.html starts sw.js immediately in parallel.
+    if (app.bundleUrl && !app.sandbox && !hasSeed(app.bundleHash)) {
+      const seedAbort = new AbortController();
+      const entry: { done?: { start: number; bytes: ArrayBuffer }[]; abort: AbortController } = { abort: seedAbort };
+      coldSeed = entry;
+      void prefetchColdSeed(app.bundleUrl, seedAbort.signal).then((parts) => {
+        if (!seedAbort.signal.aborted && coldSeed === entry) entry.done = parts;
+      });
+    }
     // With the app's key from the salt in its fragment when the app runs on its salted origin (src/lib/origins.ts).
     void bootTarget(app).then(
       ({ url }) => {
@@ -618,15 +625,13 @@ export function launch(
       // and the service worker serves the rest. Pinned to its build (`hash`) unless it follows its URL.
       path = "boot-range";
       const pin = !app.followsUrl && app.bundleHash ? { hash: app.bundleHash } : {};
-      // What the shell read as it added the app (or streamed in parallel with boot.html): the sandbox starts from it.
+      // What the shell read as it added the app (or finished streaming while boot.html loaded): the sandbox starts from it.
       let seed = takeSeed(app.bundleHash);
-      if (!seed && coldSeed) {
-        const pending = coldSeed;
+      if (coldSeed) {
+        const current = coldSeed;
         coldSeed = undefined;
-        // Start the publisher DID lookup in boot.html while the parallel bundle download finishes (the worker registers on appos:open/load).
-        frame.post({ type: "appos:prepare", did: app.bundleId });
-        seed = await pending;
-        if (disposed || gen !== bootGen) return;
+        if (!seed && current.done) seed = current.done;
+        else current.abort.abort();
       }
       frame.post(
         {
@@ -1152,6 +1157,8 @@ export function launch(
     disposed = true;
     mine.delete(iframe);
     if (!mine.size && appFrames.get(app.id) === mine) appFrames.delete(app.id);
+    coldSeed?.abort.abort();
+    coldSeed = undefined;
     abort.abort();
     stopChecking?.();
     unmark();
