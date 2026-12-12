@@ -137,7 +137,7 @@ async function verifiedBundle(database: IDBDatabase): Promise<Verified | undefin
           const meta = await readRange(database);
           if (!meta || `range:${hex(await sha256(meta.block))}` !== hash) throw new Error("The stored bundle head isn't the one the app sent.");
           const head = parseHead(meta.block);
-          const range = new RangeBundle(sourceFor(bundleUrl(meta.url, DEV_BUNDLE_ORIGINS)), head, cacheStorageBytes(bundleKey(head)));
+          const range = new RangeBundle(sourceFor(bundleUrl(meta.url, DEV_BUNDLE_ORIGINS), meta.hash), head, cacheStorageBytes(bundleKey(head)));
           return { bundleHash: hash, primaryPath: meta.primaryPath, digests: new Map(), companion: await rangeCompanionPages(range, meta.primaryPath), range };
         }
       : async () => {
@@ -291,12 +291,15 @@ const DEV_BUNDLE_ORIGINS = self.location.hostname.endsWith(".localhost")
       .filter(Boolean)
   : [];
 
-/** One reader per bundle URL, so a host without Range support is read whole once. */
-const sources = new Map<string, HttpRangeSource>();
-function sourceFor(url: string): HttpRangeSource {
-  let source = sources.get(url);
-  if (!source) sources.set(url, (source = new HttpRangeSource(url)));
-  return source;
+/**
+ * One reader per bundle URL and head, so a host without Range support is read whole once. The reader must not
+ * outlive its head: it keeps such a host's whole file, and a new version published at the same URL has other bytes.
+ */
+const sources = new Map<string, { hash: string; source: HttpRangeSource }>();
+function sourceFor(url: string, hash: string): HttpRangeSource {
+  let held = sources.get(url);
+  if (held?.hash !== hash) sources.set(url, (held = { hash, source: new HttpRangeSource(url) }));
+  return held.source;
 }
 
 /**
@@ -331,7 +334,7 @@ async function rangeApp(database: IDBDatabase, navigate: boolean): Promise<Range
   if (ranged?.hash === meta.hash) return ranged.bundle;
   try {
     const head = await verifyStoredHead(meta.block, await labelFor(database, meta.identity.id), meta.identity);
-    const bundle = new RangeBundle(tellingGone(sourceFor(bundleUrl(meta.url, DEV_BUNDLE_ORIGINS))), head, cacheStorageBytes(bundleKey(head)));
+    const bundle = new RangeBundle(tellingGone(sourceFor(bundleUrl(meta.url, DEV_BUNDLE_ORIGINS), meta.hash)), head, cacheStorageBytes(bundleKey(head)));
     ranged = { hash: meta.hash, bundle };
     void pruneRangeCaches(bundle.key).catch(() => {});
   } catch (error) {
