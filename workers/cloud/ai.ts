@@ -16,6 +16,7 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { sanitizeAiOptions } from "../../packages/appos-host/src/ai-call";
 import { callMeter, costMicros, type AiUsage } from "../dashboard/src/lib/ai-spend";
+import { readRequestCapped } from "./bodies";
 
 /** The host @ai-sdk/gateway calls by default (https://ai-gateway.vercel.sh/v4/ai). */
 export const VERCEL_GATEWAY_HOST = "ai-gateway.vercel.sh";
@@ -89,10 +90,12 @@ export async function gatewayResponse(request: Request, opts: GatewayOptions): P
     return gatewayError(404, "not_found", `appOS's AI gateway serves language models only, not ${url.pathname}.`);
   }
   if (request.method !== "POST") return gatewayError(404, "not_found", "POST a language model call.");
-  if (Number(request.headers.get("content-length")) > MAX_BODY) return gatewayError(413, "invalid_request_error", "The AI request is over 4 MB.");
+  // Read only up to the cap, declared length or not.
+  const bytes = await readRequestCapped(request, MAX_BODY);
+  if (!bytes) return gatewayError(413, "invalid_request_error", "The AI request is over 4 MB.");
   let raw: unknown;
   try {
-    raw = JSON.parse(await request.text());
+    raw = JSON.parse(new TextDecoder().decode(bytes));
   } catch (e) {
     return gatewayError(400, "invalid_request_error", plain(e).message);
   }
