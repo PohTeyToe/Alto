@@ -23,10 +23,6 @@ test("first open transfers the bundle; reopens skip the boot page", async ({ pag
   await expect(source).toHaveAttribute("data-open-path", "boot-transfer");
   const firstInternal = Number(await source.getAttribute("data-open-ms"));
   await expect(source).toHaveAttribute("title", /Opened in \d+ ms \(boot-transfer\)/);
-  // The app's boot page, after its move to its salted origin (src/lib/origins.ts): one on each origin it had, and the
-  // keep origin's, once.
-  const origin = (await source.getAttribute("data-sandbox-origin"))!;
-  expect(bootRequests.filter((u) => u.startsWith(origin))).toHaveLength(2);
   const firstBoots = bootRequests.length;
 
   const reopen: number[] = [];

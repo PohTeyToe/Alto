@@ -148,6 +148,11 @@ const test = base.extend<{ page: Page }>({
   },
 });
 
+// Playwright's Linux WebKit, in a profile kept on disk, gives a service worker a frame registered under another site
+// another IndexedDB than the frame's pages (CacheStorage they share), so the sandbox's worker finds no app and no app
+// runs at all, moved or not. Apple's WebKit (macOS here, as Safari and iOS) runs and moves apps: these run there.
+test.skip(({ browserName }) => browserName === "webkit" && process.platform === "linux", "Linux WebKit runs no app in a kept profile");
+
 let WRITTEN = WRITTEN_ANY;
 test.beforeEach(({ browserName }) => {
   // WebKit keeps no cookie for a frame inside another site: what an app can't keep doesn't move.

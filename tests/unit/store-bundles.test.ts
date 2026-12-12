@@ -12,7 +12,8 @@ const catalog = (JSON.parse(readFileSync(join(ROOT, "public/apps/catalog.json"),
 describe("App Store builds", () => {
   it("lists the apps", () => expect(catalog.length).toBeGreaterThan(10));
 
-  for (const app of catalog) {
+  // A Mint app's feed and builds are its store's, not committed here (tests/unit/catalog.test.ts).
+  for (const app of catalog.filter((a) => !/^https?:/.test(a.feed))) {
     it(`${app.bundle}: its newest build is signed with its file list`, async () => {
       const feed = JSON.parse(readFileSync(join(ROOT, "public/apps", app.feed), "utf8")) as { versions: { build?: number; src: string; hash?: string }[] };
       const newest = [...feed.versions].sort((a, b) => (b.build ?? 0) - (a.build ?? 0))[0]!;
