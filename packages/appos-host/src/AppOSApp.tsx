@@ -20,6 +20,8 @@ export interface AppOSAppProps extends Omit<EmbedOptions, "src"> {
 }
 
 const LABELS: Record<Capability, string> = { ai: "use AI", clipboard: "read your clipboard" };
+/** How long Allow waits after the question shows, so a click meant for the app can't land on it. */
+const ALLOW_DELAY_MS = 600;
 
 /**
  * An appOS app in a sandboxed frame, with this page as its shell. `services`
@@ -41,6 +43,13 @@ export function AppOSApp({ src, sandbox, salt, className, style, title, ...live 
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<EmbedError>();
   const [prompt, setPrompt] = useState<{ request: PermissionRequest; answer: (yes: boolean) => void }>();
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    setArmed(false);
+    if (!prompt) return;
+    const t = setTimeout(() => setArmed(true), ALLOW_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [prompt]);
 
   const liveOptions = {
     ...live,
@@ -124,7 +133,7 @@ export function AppOSApp({ src, sandbox, salt, className, style, title, ...live 
               <button type="button" onClick={() => answer(false)}>
                 Don't allow
               </button>
-              <button type="button" onClick={() => answer(true)}>
+              <button type="button" disabled={!armed} onClick={() => armed && answer(true)}>
                 Allow
               </button>
             </div>

@@ -137,7 +137,7 @@ in git holds it.
 | prop | |
 | --- | --- |
 | `src` | a `.swbn` (URL or bytes), a `.wbn` URL on this site, or `{ remote: url, start? }`: an app served from a URL |
-| `did` | optional hint of the signed bundle's DID: a cold embed starts the app's boot page at once, beside the bundle read; ignored if the bundle's DID differs |
+| `did` | the signed bundle's DID, if you know it: only a bundle signed as it runs (another fails with `wrong-app`), and a cold embed starts the app's boot page at once, beside the bundle read |
 | `salt` | a secret of this page (`keepSalt()` makes one): the app's origin then names neither the app nor this page; see [Who may embed](#who-may-embed) |
 | `onKeysChanged` | `(app) => boolean \| Promise<boolean>`: the app's DID now lists keys that never signed this page's copy; yes erases the copy and runs the new one |
 | `services` | `{ ai?: AiService }` |

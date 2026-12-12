@@ -1,5 +1,18 @@
 # @assistant-ui/appos-host
 
+## 0.0.27
+
+- `did` (EmbedOptions) pins the app: only a bundle signed as that DID runs, and another fails with `wrong-app`. It was a
+  hint that a different bundle ignored.
+- An embed forwards an app's AI calls and permission asks to the page above only when its own page is an appOS app's
+  (on a sandbox origin). A site framed by another site serves them itself, as it does unframed.
+- The built-in permission dialog's Allow takes a click only 600 ms after it shows, so a click meant for the app can't
+  land on it.
+- AI calls: a prompt's messages and parts keep only caching and replay options (cacheControl, thinking signatures,
+  citations, compaction). A system message's `toolChanges` no longer adds tools the provider runs, nor can a part upload
+  to a container, name a code-execution caller or an MCP server; custom parts (a server-side fallback) are dropped, and
+  a file by URL or provider reference is refused (`bad-request`): files go inline.
+
 ## 0.0.26
 
 - Embeds open an already verified `did:web` or `did:plc` build offline for up to seven days after a successful

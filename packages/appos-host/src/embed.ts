@@ -41,7 +41,7 @@
 //                 Chrome gave this page instead of the app (workers/dashboard/src/lib/frame-pinch.ts)
 import { asTrust, bundleUrlId, canOpenCached, PUBLISHER_REQUIRED, labelForId, labelForUrl, parseDid, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import { normalizeAppUrl } from "../../../workers/dashboard/src/lib/remote.ts";
-import { browserTrustStore, checkSalt, copyOf, eraseCopy, keepTrust, preconnectSandbox, readTrust, stageBundle, EmbedError, type StageOptions, type TrustStore } from "./copies.ts";
+import { browserTrustStore, checkSalt, copyOf, eraseCopy, keepTrust, ownSandbox, preconnectSandbox, readTrust, stageBundle, EmbedError, type StageOptions, type TrustStore } from "./copies.ts";
 import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { verifyHead, type KeptPart } from "../../../workers/dashboard/src/lib/swbn/range.ts";
 import { checkUpdateUrl } from "../../../workers/dashboard/src/lib/swbn/updates.ts";
@@ -106,8 +106,8 @@ export interface EmbedOptions {
    */
   src: string | URL | ArrayBuffer | Uint8Array | RemoteSrc;
   /**
-   * Optional hint of the signed bundle's DID: starts the sandbox boot page immediately in parallel with fetching the
-   * bundle on a cold visit. Ignored if the verified bundle's DID differs.
+   * The signed bundle's DID, if you know it: only a bundle signed as this DID runs (one that isn't fails with
+   * "wrong-app"), and a cold visit starts the sandbox boot page at once, beside the bundle read.
    */
   did?: string;
   /**
@@ -473,7 +473,9 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
   const ownAllow = iframe.allow;
   /** This page's copy of the app, once its bundle checked out: what erase() erases. */
   let copy: { id: string; salt?: string } | undefined;
-  const nested = window.parent !== window;
+  // Nested: this page is an app's own, in a sandbox, so the page above is its shell (appOS, or a site that embeds it).
+  // Any other page framed by a site keeps its calls: the site above it is nobody it trusts.
+  const nested = window.parent !== window && ownSandbox() !== undefined;
   let cachedUrl: string | undefined;
   let checkedSalt: string | undefined;
 
@@ -849,6 +851,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
         reading = false;
       });
       if (destroyed) return;
+      if (options.did && bundle.id !== options.did) throw new EmbedError("wrong-app", `This bundle is ${bundle.id}, not ${options.did}.`);
       // An app from a URL takes no salt: the sandbox's proxy checks its origin, and has none.
       const salt = "remote" in bundle ? undefined : checkedSalt;
       const { origin, boot } = await copyOf(bundle.id, options.sandbox, salt);
@@ -886,7 +889,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
         : undefined;
     cachedUrl = typeof srcUrl === "object" ? srcUrl.href : undefined;
     const cached = cachedUrl ? readEmbedCache(cachedUrl) : undefined;
-    if (cachedUrl && cached?.primaryPath) {
+    if (cachedUrl && cached?.primaryPath && (!options.did || cached.did === options.did)) {
       const url = cachedUrl;
       // Offline-first direct open: launch immediately from the sandbox's verified local copy (0 network requests),
       // then check the bundle's 64 KiB head in the background so newer builds are picked up on the next open.
