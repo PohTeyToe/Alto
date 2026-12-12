@@ -739,6 +739,8 @@ export class Repo<F extends GitFs = GitFs> {
   }
 
   async createBranch(name: string, from: string) {
+    // As git: no branch inside another's name (a/b beside a), which the store would keep but never list.
+    if ((await this.branches()).some((b) => b.startsWith(`${name}/`) || name.startsWith(`${b}/`))) throw new Error(`${name} clashes with another branch's name.`);
     await git.branch({ fs: this.fs, gitdir: GITDIR, ref: name, object: from });
     await this.fs.flush();
   }

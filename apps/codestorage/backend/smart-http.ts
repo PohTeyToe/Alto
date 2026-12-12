@@ -451,6 +451,23 @@ function readRef(fs: SqlFs, ref: string): string | undefined {
   return undefined;
 }
 
+/**
+ * Whether `ref` can't be stored beside the refs there are, as git refuses: one of its folders is a ref (refs/heads/a
+ * for refs/heads/a/b), or refs live under it. `going` are refs this push deletes.
+ */
+function refClash(fs: SqlFs, ref: string, going: Set<string>): boolean {
+  const parts = ref.split("/");
+  for (let i = 3; i < parts.length; i++) {
+    const up = parts.slice(0, i).join("/");
+    if (!going.has(up) && readRef(fs, up) !== undefined) return true;
+  }
+  const under = (name: string) => name.startsWith(`${ref}/`) && !going.has(name);
+  const loose = (dir: string): boolean => fs.listSync(`${GITDIR}/${dir}`).some((n) => (fs.sizeSync(`${GITDIR}/${dir}/${n}`) !== undefined ? under(`${dir}/${n}`) : loose(`${dir}/${n}`)));
+  if (loose(ref)) return true;
+  const packed = fs.readSync(`${GITDIR}/packed-refs`);
+  return !!packed && dec.decode(packed).split("\n").some((line) => under(line.split(" ")[1] ?? ""));
+}
+
 function writeRef(fs: SqlFs, ref: string, oid: string | null) {
   if (oid) return fs.writeSync(`${GITDIR}/${ref}`, `${oid}\n`);
   fs.deleteSync(`${GITDIR}/${ref}`);
@@ -497,10 +514,13 @@ export async function receivePack(s: Server, body: PushBody): Promise<Response> 
   }
   const atomic = caps.includes("atomic");
   s.transaction(() => {
-    // Compare and swap: each ref must still be what the client saw.
+    // Compare and swap: each ref must still be what the client saw. A new ref can't sit above or below another.
+    const going = new Set(commands.filter((c) => c.new === ZERO_OID).map((c) => c.ref));
     for (const c of commands) {
       if (results.has(c.ref)) continue;
-      if ((readRef(s.fs, c.ref) ?? ZERO_OID) !== c.old) results.set(c.ref, "stale info: the ref moved since you fetched");
+      const now = readRef(s.fs, c.ref);
+      if ((now ?? ZERO_OID) !== c.old) results.set(c.ref, "stale info: the ref moved since you fetched");
+      else if (now === undefined && c.new !== ZERO_OID && refClash(s.fs, c.ref, going)) results.set(c.ref, "conflicts with an existing ref above or below it");
     }
     if (atomic && commands.some((c) => results.has(c.ref))) {
       for (const c of commands) if (!results.has(c.ref)) results.set(c.ref, "atomic push failed");

@@ -368,14 +368,11 @@ async function deviceAuthorization(request: Request, deps: OAuthDeps): Promise<R
   const { origin, exports } = deps;
   const f = await form(request);
   if (!f) return oauthError("invalid_request", "Send a form (application/x-www-form-urlencoded), each parameter once.");
-  let client: ClientInfo;
-  try {
-    client = await clientOf(f.get("client_id"), deps);
-  } catch (e) {
-    if (e instanceof OAuthError) return oauthError(e.error, e.message, e.error === "invalid_client" ? 401 : 400);
-    throw e;
-  }
-  if (!takesDeviceGrant(client)) return oauthError("unauthorized_client", "This client doesn't use the device grant.");
+  // Only appOS's own clients can take the device grant (a registered or URL client never does), so the lookup goes no
+  // further: no fetch of a client's document, no row, for a request that would be refused anyway.
+  const id = f.get("client_id") ?? "";
+  const client: ClientInfo | undefined = Object.hasOwn(APPOS_CLIENTS, id) ? APPOS_CLIENTS[id] : undefined;
+  if (!client || !takesDeviceGrant(client)) return oauthError("unauthorized_client", "This client doesn't use the device grant.");
   const resource = parseResource(f.get("resource"), origin);
   if (!resource) return oauthError("invalid_target", "Name the file as resource: its address on appOS (https://…/<handle>/<folders>/<name>), or a URL under it.");
   const deviceCode = `dc.${newSecret()}`;
