@@ -617,7 +617,8 @@ const openChecks = new Map<string, Promise<void>>();
  * relaunched with the newer one a few seconds in (a Board that ships every merge did it on most opens). The wait is
  * bounded: a feed that doesn't answer in OPEN_FEED_MS, or a newer build not installed in OPEN_UPDATE_MS, leaves the
  * installed build to open, and the update applies when it lands (the frame relaunches, as before). Tabs of the same
- * app share one wait.
+ * app share one wait. It comes back placed (src/lib/origins.ts bootTarget), so an app not opened since AUI-856's cut
+ * launches once, on its new origin, rather than being placed by its launch and relaunched.
  */
 export async function appForOpen(id: string): Promise<InstalledApp | undefined> {
   const app = await appForLaunch(id);
@@ -628,7 +629,8 @@ export async function appForOpen(id: string): Promise<InstalledApp | undefined> 
     openChecks.set(id, wait);
   }
   await wait;
-  return getApp(id);
+  const ready = await getApp(id);
+  return ready && (await bootTarget(ready).then((t) => t.app, () => ready));
 }
 
 async function checkBeforeOpen(id: string) {

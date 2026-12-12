@@ -9,7 +9,7 @@ import {
   type VerifiedSummary,
 } from "../lib/apps";
 import { launch, launchLinks, sandboxOrigin, type AccessProblem, type OpenTiming } from "../lib/sandbox";
-import { bootTarget, runsOn } from "../lib/origins";
+import { runsOn } from "../lib/origins";
 import { loadAccount, signIn, useAccount, type Account } from "../lib/cloud";
 import { closeTab, getTabs, openTab, returnStartPath, setTabInfo, takeStartPath, useTabInfo, useTabs } from "../lib/tabs";
 import { closeSide, sideBack, sideForward, useWindows } from "../lib/windows";
@@ -193,10 +193,7 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
         appId = g.app;
         setLiveFile(g);
         void getApp(g.app).then((a) => a && setInstalled(a));
-        // Placed before it launches (src/lib/origins.ts bootTarget), so an app not opened since the cut boots once, on
-        // its new origin, rather than launching, being placed, and relaunching.
-        const ready = await appForOpen(g.app);
-        keep(ready && (await bootTarget(ready).then((t) => t.app, () => ready)));
+        keep(await appForOpen(g.app));
         opened = true;
         if (changed) reread();
       })
