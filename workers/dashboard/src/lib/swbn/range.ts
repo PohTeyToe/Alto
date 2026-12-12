@@ -463,6 +463,13 @@ export interface ByteCache {
   put(key: string, bytes: Uint8Array): Promise<void>;
 }
 
+/** A chunked file's checked table, and its chunk `index`, checked against it. */
+export interface CheckedChunk {
+  table: Uint8Array;
+  index: number;
+  bytes: Uint8Array;
+}
+
 export interface ByteRange {
   start: number;
   /** Exclusive. */
@@ -628,7 +635,7 @@ export class RangeBundle {
    * any other file is read whole and checked first. A mismatch errors the
    * stream.
    */
-  stream(entry: FileEntry, { start, end }: ByteRange = { start: 0, end: entry.length }): ReadableStream<Uint8Array> {
+  stream(entry: FileEntry, { start, end }: ByteRange = { start: 0, end: entry.length }, checked?: CheckedChunk): ReadableStream<Uint8Array> {
     if (!entry.table) {
       return new ReadableStream({
         pull: async (c) => {
@@ -637,7 +644,8 @@ export class RangeBundle {
         },
       });
     }
-    let table: Uint8Array | undefined;
+    let table = checked?.table;
+    let first = checked;
     let i = Math.floor(start / CHUNK_SIZE);
     const last = Math.floor((end - 1) / CHUNK_SIZE);
     return new ReadableStream({
@@ -647,7 +655,8 @@ export class RangeBundle {
           return;
         }
         table ??= await this.table(entry);
-        const bytes = await this.chunk(entry, table, i);
+        const bytes = first?.index === i ? first.bytes : await this.chunk(entry, table, i);
+        first = undefined;
         const from = i * CHUNK_SIZE;
         c.enqueue(bytes.slice(Math.max(0, start - from), Math.min(bytes.length, end - from)));
         if (++i > last) c.close();
@@ -699,8 +708,12 @@ export class RangeBundle {
     );
   }
 
-  /** The response for a request of `entry`, honoring a single Range. Headers come from the signed list. Pass `preloaded` (already checked) to skip re-reading. */
-  respond(entry: FileEntry, rangeHeader: string | null, preloaded?: Uint8Array): Response {
+  /**
+   * The response for a request of `entry`, honoring a single Range. Headers come from the signed list. Pass `preloaded`
+   * (the whole file, already checked) or, for a chunked file, `checked` (its table and the chunk the answer starts in)
+   * to skip reading them again.
+   */
+  respond(entry: FileEntry, rangeHeader: string | null, preloaded?: Uint8Array, checked?: CheckedChunk): Response {
     const headers = new Headers(entry.headers);
     headers.set("accept-ranges", "bytes");
     if (NULL_BODY.has(entry.status)) return new Response(null, { status: entry.status, headers });
@@ -713,12 +726,12 @@ export class RangeBundle {
       headers.set("content-range", `bytes ${range.start}-${range.end - 1}/${entry.length}`);
       headers.set("content-length", String(range.end - range.start));
       return new Response(
-        preloaded ? (preloaded.subarray(range.start, range.end) as BodyInit) : this.stream(entry, range),
+        preloaded ? (preloaded.subarray(range.start, range.end) as BodyInit) : this.stream(entry, range, checked),
         { status: 206, headers },
       );
     }
     headers.set("content-length", String(entry.length));
-    return new Response(preloaded ? (preloaded as BodyInit) : this.stream(entry), { status: entry.status, headers });
+    return new Response(preloaded ? (preloaded as BodyInit) : this.stream(entry, undefined, checked), { status: entry.status, headers });
   }
 }
 

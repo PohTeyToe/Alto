@@ -401,8 +401,11 @@ async function serveRange(bundle: RangeBundle, request: Request, url: URL): Prom
     const range = entry.status === 200 ? parseRangeHeader(rangeHeader, entry.length) : undefined;
     const start = range && range !== "unsatisfiable" ? range.start : 0;
     if (entry.table) {
-      if (entry.length > 0) await bundle.chunk(entry, await bundle.table(entry), Math.floor(start / CHUNK_SIZE));
-      return bundle.respond(entry, rangeHeader);
+      if (entry.length === 0) return bundle.respond(entry, rangeHeader);
+      // The table and the first chunk go into the answer as checked here: each is read and hashed once.
+      const table = await bundle.table(entry);
+      const index = Math.floor(start / CHUNK_SIZE);
+      return bundle.respond(entry, rangeHeader, undefined, { table, index, bytes: await bundle.chunk(entry, table, index) });
     }
     const bytes = entry.length > 0 ? await bundle.file(entry) : new Uint8Array(0);
     return bundle.respond(entry, rangeHeader, bytes);
