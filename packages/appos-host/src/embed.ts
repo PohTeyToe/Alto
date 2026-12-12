@@ -492,6 +492,17 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
         ? checkUpdateUrl(new URL(options.src, location.href).href)
         : undefined;
     const cached = typeof srcUrl === "object" ? readEmbedCache(srcUrl.href) : undefined;
+    // The app's first page needs no referrer: the boot page learns this page from its messages. (Browsers still
+    // list the ancestors in the app's location.ancestorOrigins: frame-policy.md.) What the app declared
+    // (appos.permissions) goes in before the frame loads: allow is read at navigation. Reading the clipboard is the
+    // "clipboard" capability: in once granted, never asked here.
+    const loadFrame = (boot: string, permissions?: FramePermission[]) => {
+      iframe.setAttribute("sandbox", SANDBOX_FLAGS);
+      iframe.referrerPolicy = "no-referrer";
+      const extra = frameAllow(permissions, (cap) => cap === "clipboard" && !nested && state("clipboard") === "granted");
+      iframe.allow = [...new Set([...ownAllow.split(";").map((f) => f.trim()).filter(Boolean), ...extra])].join("; ");
+      iframe.src = boot;
+    };
 
     // On a repeat visit for a URL bundle, start booting the remembered sandbox origin in parallel with the 64 KB head check.
     let earlyBoot: { origin: string; did: string; permissions?: FramePermission[]; ready: boolean; stop: () => void } | undefined;
@@ -508,11 +519,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
         window.addEventListener("message", onEarlyReady);
         const stop = () => window.removeEventListener("message", onEarlyReady);
         cleanups.push(stop);
-        iframe.setAttribute("sandbox", SANDBOX_FLAGS);
-        iframe.referrerPolicy = "no-referrer";
-        const extra = frameAllow(cached.manifest.permissions, (cap) => cap === "clipboard" && !nested && state("clipboard") === "granted");
-        iframe.allow = [...new Set([...ownAllow.split(";").map((f) => f.trim()).filter(Boolean), ...extra])].join("; ");
-        iframe.src = early.boot;
+        loadFrame(early.boot, cached.manifest.permissions);
         earlyBoot = {
           origin: early.origin,
           did: cached.did,
@@ -726,18 +733,8 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       iframe.removeEventListener("load", onLoad);
       offPinch();
     });
-    iframe.setAttribute("sandbox", SANDBOX_FLAGS);
-    // The app's first page needs no referrer: the boot page learns this page from its messages. (Browsers still
-    // list the ancestors in the app's location.ancestorOrigins: frame-policy.md.)
-    iframe.referrerPolicy = "no-referrer";
-    // What the app declared (appos.permissions) goes in before the frame loads: allow is read at navigation. Reading the
-    // clipboard is the "clipboard" capability: in once granted, never asked here. The app asks when it needs it, then
-    // restarts (appos:restart), which loads the frame again.
-    const start = () => {
-      const extra = frameAllow(bundle.permissions, (cap) => cap === "clipboard" && !nested && state("clipboard") === "granted");
-      iframe.allow = [...new Set([...ownAllow.split(";").map((f) => f.trim()).filter(Boolean), ...extra])].join("; ");
-      iframe.src = boot;
-    };
+    // The app asks for the clipboard when it needs it, then restarts (appos:restart), which loads the frame again.
+    const start = () => loadFrame(boot, bundle.permissions);
     const reusedEarly =
       earlyBoot !== undefined &&
       earlyBoot.origin === origin &&
