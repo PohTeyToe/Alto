@@ -118,9 +118,7 @@ export default {
         });
       }
       h.set("Content-Security-Policy", pageCsp(new URL(request.url).origin, hash, pathname === BOOT_PATH));
-      // no-transform: Cloudflare injects nothing into it (Web Analytics' beacon, AUI-856). The sandbox's pages carry
-      // no third-party script, and an app's label is nobody's to count.
-      h.set("Cache-Control", "no-cache, no-transform");
+      h.set("Cache-Control", "no-cache");
     }
     return out;
   },
