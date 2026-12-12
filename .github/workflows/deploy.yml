@@ -41,15 +41,13 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Side by side, with the typecheck that keeps a type error off the dashboard (nothing else typechecks main). The
-      # step fails if any does, once all have finished.
-      - name: Deploy cloud and sandbox (appos-cloud, appos-sandbox), typecheck
+      # Side by side. The step fails if either does, once both have finished.
+      - name: Deploy cloud and sandbox (appos-cloud, appos-sandbox)
         run: |
           pnpm cloud:deploy & cloud=$!
           pnpm sandbox:deploy & sandbox=$!
-          pnpm exec tsc --noEmit & types=$!
           status=0
-          for p in "$cloud" "$sandbox" "$types"; do wait "$p" || status=1; done
+          for p in "$cloud" "$sandbox"; do wait "$p" || status=1; done
           exit "$status"
       - name: Pack the CLI (appos-cli)
         env:

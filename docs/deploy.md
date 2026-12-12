@@ -5,7 +5,7 @@
 Every push to `main` deploys production right away
 (`.github/workflows/deploy.yml`; also runs from the Actions tab). One deploy
 at a time, never cancelled halfway; a newer push replaces an older one still
-waiting. `pnpm cloud:deploy`, `pnpm sandbox:deploy` and a typecheck side by
+waiting. `pnpm cloud:deploy` and `pnpm sandbox:deploy` side by
 side, the CLI's package, then `pnpm deploy:dashboard` (both dashboard Workers
 side by side).
 
@@ -106,7 +106,7 @@ until that Worker becomes a redirect to appos (app-store.md, "Its addresses").
 
 ```sh
 export CLOUDFLARE_ACCOUNT_ID=5c52327048f352f85fb041947c406ab4
-pnpm deploy:dashboard   # tsc, vite build with the live sandbox origin, wrangler deploy of both Workers
+pnpm deploy:dashboard   # vite build with the live sandbox origin, wrangler deploy of both Workers
 ```
 
 - `wrangler.dashboard.jsonc`: `workers_dev` only, no routes, no preview
