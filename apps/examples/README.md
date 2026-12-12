@@ -160,4 +160,5 @@ An app alone: `pnpm build` in `app/` writes its bundle, `dist/app.wbn`, for any 
 
 The gallery is a Cloudflare Worker with static assets (`wrangler.jsonc`): `pnpm build && pnpm build:worker`, then
 `wrangler deploy`. The Worker answers each example's `/api/` routes (`gallery/worker.ts`); everything else is
-`dist/`. Optionally `wrangler secret put ANTHROPIC_API_KEY` for real AI answers.
+`dist/`, which also serves the Docs pages' Markdown as it is at `/docs/<path>`, listed in `/docs/index.json` (Bakeoff's
+runner copies them into its agents' kit). Optionally `wrangler secret put ANTHROPIC_API_KEY` for real AI answers.
