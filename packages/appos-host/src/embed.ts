@@ -589,27 +589,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     // Not a limit (missing, NaN, over MAX_LIMIT): the default, never none.
     const limit = () => parseLimit(live.spendLimit) ?? DEFAULT_LIMIT;
     budget = aiBudget(next.id, limit, options.spendStore ?? browserSpendStore());
-    if (next.signed && trustOrigin !== next.origin) {
-      trustOrigin = next.origin;
-      const origin = next.origin;
-      trustRead = readTrust(trustStore, origin).then((kept) => {
-        if (trustOrigin !== origin) return;
-        trust = kept;
-        // Opened at once, from what the sandbox keeps; the DID is read again alongside when this page's last read is
-        // old (checkKeys, the rule appOS's shell follows too), and one that no longer lists the app's keys takes the
-        // app down and boots it with `recheck`, where the sandbox refuses it and drops its copy.
-        void checkKeys(kept).then((keys) => {
-          if (destroyed || trustOrigin !== origin) return;
-          if (!keys.revoked) {
-            if (keys.identity) void keepTrust(trustStore, origin, (trust = { ...trust, identity: keys.identity }));
-            return;
-          }
-          recheckKeys = true;
-          if (bundle) frame.openBoot(bootUrl, { allow: allowFor(bundle.permissions) });
-          else void bootFromSource().catch((e) => !abort.signal.aborted && fail(e));
-        });
-      });
-    }
+    if (next.signed) void trustFor(next.origin);
     const key = `${next.id}@${next.origin}`;
     if (verifiedKey !== key) {
       verifiedKey = key;
@@ -617,7 +597,36 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     }
   };
 
-  const sendBundle = () => void trustRead.then(sendBundleNow);
+  /**
+   * This page's record for the copy on `origin`, read once per copy; every open and load of a signed app waits for it,
+   * an early boot page's included, so none goes out without it (as a first install would). Once read: the DID is read
+   * again alongside when this page's last read is old (checkKeys, the rule appOS's shell follows too), and one that no
+   * longer lists the app's keys takes the app down and boots it with `recheck`, where the sandbox refuses it and drops
+   * its copy. Offline-first: the open never waits for that read.
+   */
+  const trustFor = (origin: string): Promise<unknown> => {
+    if (trustOrigin === origin) return trustRead;
+    trustOrigin = origin;
+    trustRead = readTrust(trustStore, origin).then((kept) => {
+      if (trustOrigin !== origin) return;
+      trust = kept;
+      void checkKeys(kept).then(async (keys) => {
+        if (destroyed || trustOrigin !== origin) return;
+        if (!keys.revoked) {
+          if (keys.identity) void keepTrust(trustStore, origin, (trust = { ...trust, identity: keys.identity }));
+          return;
+        }
+        recheckKeys = true;
+        if (!bundle) return void bootFromSource().catch((e) => !abort.signal.aborted && fail(e));
+        const { boot } = bootUrl ? { boot: bootUrl } : await copyOf(bundle.id, options.sandbox, checkedSalt);
+        if (!destroyed && bundle) frame.openBoot(boot, { allow: allowFor(bundle.permissions) });
+      });
+    });
+    return trustRead;
+  };
+  /** Waits for the record of the copy the frame talks to, for a signed app. */
+  const trustReady = () => (bundle?.signed && frame.origin ? trustFor(frame.origin) : Promise.resolve());
+  const sendBundle = () => void trustReady().then(sendBundleNow);
   const sendBundleNow = () => {
     if (!bundle || !("bytes" in bundle)) return;
     const bytes = bundle.bytes.slice(0);
@@ -625,7 +634,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     else frame.post({ type: "appos:load-url", bundle: bytes, url: bundle.id, hash: bundle.hash, ack: true, ...landing() }, [bytes]);
   };
 
-  const openInBoot = () => void trustRead.then(openInBootNow);
+  const openInBoot = () => void trustReady().then(openInBootNow);
   const openInBootNow = () => {
     if (!bundle) return;
     if ("remote" in bundle) {

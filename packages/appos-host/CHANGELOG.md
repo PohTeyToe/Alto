@@ -1,5 +1,13 @@
 # @assistant-ui/appos-host
 
+## 0.0.21
+
+- An embed's first open or load always carries its page's record of the copy (AUI-874): an early boot page that was
+  ready before the record was read waits for it, an async `trustStore` too, rather than opening the copy as a first
+  install (no pinned keys, no highest release).
+- `checkKeys` and `KeysCheck`: the rule appOS and its embeds follow for an app whose DID may have dropped its keys,
+  for other shells that frame the sandbox themselves (nomOS's do).
+
 ## 0.0.20
 
 - A cold open of a signed bundle starts one ordinary GET. The host can start the sandbox as soon as the signed

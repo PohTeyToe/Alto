@@ -358,7 +358,7 @@ export type OpenPath =
   | "direct" // iframe pointed straight at the app; no boot page
   | "boot-cached" // boot page, bundle already in the sandbox
   | "boot-transfer" // boot page, bundle sent over postMessage
-  | "boot-range"; // boot page, signed bundle read from its URL by range requests
+  | "boot-range"; // boot page, signed bundle read from its URL (streamed when cold, by range for gaps)
 
 export interface OpenTiming {
   ms: number;
@@ -547,7 +547,7 @@ export function launch(
       // An app from a URL: the boot page checks the origin is its URL's.
       frame.post({ type: "appos:remote", url: app.remote.url, start: app.remote.start, path: startPath, ack: true });
     } else if (app.bundleUrl) {
-      // An app its host serves (src/lib/hosted.ts): the boot page reads its head by range, checks it like an install,
+      // An app its host serves (src/lib/hosted.ts): the boot page reads its head (streamed when cold), checks it like an install,
       // and the service worker serves the rest. Pinned to its build (`hash`) unless it follows its URL.
       path = "boot-range";
       const pin = !app.followsUrl && app.bundleHash ? { hash: app.bundleHash } : {};

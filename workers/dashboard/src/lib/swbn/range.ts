@@ -1,6 +1,8 @@
-// Range-loaded bundles: a signed .swbn on any static host that answers HTTP
-// Range requests, served file by file without downloading it whole, and
-// without trusting that host (AUI-745).
+// Range-loaded bundles: a signed .swbn on any static host that answers GET
+// and HTTP Range requests, served file by file without keeping it whole,
+// and without trusting that host (AUI-745). A cold read streams one GET from
+// the start and reads only the gaps it skips by range; a warm one reads by
+// range.
 //
 // The signer adds one attribute to the bundle's integrity block, next to
 // webBundleId:

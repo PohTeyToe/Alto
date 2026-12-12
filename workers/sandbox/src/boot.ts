@@ -238,8 +238,9 @@ function fail(origin: string, error: unknown) {
 }
 
 /**
- * Re-checks a stored app against its DID document's current keys when the parent explicitly asks (after its background
- * keysHold check found a revocation). Normal opens run DID re-checks off the critical path in sw.ts (maybeRecheck) so
+ * Re-checks a stored app against its DID document's current keys when the parent explicitly asks (`recheck`: its
+ * checkKeys, workers/dashboard/src/lib/sandbox-frame.ts, the rule appOS's shell and appos-host's embeds follow, found a
+ * revocation). Normal opens run DID re-checks off the critical path in sw.ts (maybeRecheck) so
  * warm opens never block on did.json.
  */
 async function recheck(db: IDBDatabase, identity: VerifiedIdentity, force = false): Promise<VerifiedIdentity> {

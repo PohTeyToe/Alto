@@ -4,8 +4,9 @@
 // serves the URL's server through its proxy.
 //
 // A URL that ends in .swbn is a signed bundle on a static host instead
-// (src/lib/swbn/range.ts): read by range requests, never downloaded whole,
-// and trusted for its signature, not its host.
+// (src/lib/swbn/range.ts): streamed by one GET when cold, then read by
+// range for the gaps, never kept whole, and trusted for its signature, not
+// its host.
 import { listApps, notifyAppsChanged, type InstalledApp } from "./apps";
 import { req, store } from "./db";
 import { createLiveFile, liveFilesOf, type LiveFile } from "./live-files";
@@ -26,7 +27,7 @@ export function isBundleUrl(raw: string): boolean {
 
 /**
  * Opens the signed bundle at `raw` without downloading it (src/lib/hosted.ts): its head, primary document, manifest
- * and icon are read by range requests and checked against its signed file list. The sandbox checks it all again, as
+ * and icon are streamed by one GET (by range for what it skips) and checked against its signed file list. The sandbox checks it all again, as
  * for an install, before anything runs. It follows the URL: each launch reads what the URL serves now. Returns the
  * live file.
  */

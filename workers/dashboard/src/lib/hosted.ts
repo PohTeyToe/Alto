@@ -1,7 +1,8 @@
 // Apps their host serves (AUI-745): the App Store, the appOS cloud and personal hosts keep signed bundles and answer
-// range requests for them, so the shell opens an app there without downloading it. Its record keeps the bundle's URL,
-// hash and signed manifest, and no bytes; the app's sandbox reads each file by range and checks it against the
-// bundle's signed file list (src/lib/swbn/range.ts), caching what it checked, so the app opens offline once it has run.
+// GET and Range for them, so the shell opens an app there without keeping it whole. Its record keeps the bundle's URL,
+// hash and signed manifest, and no bytes; on a cold open the app's sandbox streams the bundle by one GET, reads the
+// gaps by range, and checks each file against the bundle's signed file list (src/lib/swbn/range.ts), caching what it
+// checked, so the app opens offline once it has run.
 //
 // What needs the whole bundle (a host that runs the app's LiveWorkers and lacks this build) gets it once, fetched from
 // the same URL and checked like an install (appBytes). A bundle signed before file lists existed can't be read by
@@ -86,7 +87,8 @@ export function appBytes(app: Pick<InstalledApp, "bundleId" | "bundleUrl" | "bun
 export type HostedRead = BundleAt;
 
 /**
- * Reads the signed bundle at `url` without downloading it (readBundleAt), then checks the head as its sandbox checks
+ * Reads the signed bundle at `url` without keeping it whole (readBundleAt: one streamed GET when cold, by range for
+ * the gaps), then checks the head as its sandbox checks
  * it (verifyRangeHead): every signature, appos.did, and a signer among the keys its DID lists. The sandbox checks it
  * all again (keys it pinned, rollback) before anything runs. Throws a BundleRangeError with code "no-list" for a
  * bundle signed without the list.

@@ -80,10 +80,10 @@ export interface InstalledApp {
    */
   remote?: { url: string; start: string };
   /**
-   * An app its host serves (src/lib/hosted.ts): a signed bundle read from this URL by range requests and checked
-   * against its signed file list (src/lib/swbn/range.ts). `bundle` is empty: the code stays on its host, and the
-   * sandbox caches each file it checks, so the app opens offline once it has run. Its identity is the DID that signed
-   * it, as for any bundle, and its backend, LiveWorkers and updates work as for an installed app.
+   * An app its host serves (src/lib/hosted.ts): a signed bundle read from this URL (one streamed GET when cold, by range
+   * for the gaps) and checked against its signed file list (src/lib/swbn/range.ts). `bundle` is empty: the code stays
+   * on its host, and the sandbox caches each file it checks, so the app opens offline once it has run. Its identity is
+   * the DID that signed it, as for any bundle, and its backend, LiveWorkers and updates work as for an installed app.
    */
   bundleUrl?: string;
   /** An app its host serves: SHA-512 of its inner .wbn (its signed file list's), what hosts and share links call its hash. */
