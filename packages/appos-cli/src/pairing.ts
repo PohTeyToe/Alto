@@ -1,18 +1,19 @@
-// A copy of assistant-ui/board packages/cli/src/pairing.ts at 68e81599c94a41fff23ee25b99977cb351f69bf4: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/pairing.ts at b5d2c12bd504a74f27adb00d4268b4107dff24f0: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * Pairing the owner's devices with this machine (AUI-465, AUI-738): `board pair <code>`, `board attach <url> --pair
  * <code>`, `board devices [remove <code>]`. A device's page registers its public key on the board (`device.register`)
- * and shows its pairing code. The trust is harnessd's (`/etc/harnessd/paired-keys.json`, root's alone), so this CLI
- * pairs nothing itself: it reads the keys the attached boards list for its person (`GET devices`), hashes each one
- * itself, keeps only the key whose hash gives the code typed (a board can list any key it likes, and none of them is
- * trusted for being listed) and prints the command its owner runs: `sudo harnessd pair <code> --key <key> --name
- * <name>`. harnessd checks the key against the code again, and asks its owner yes or no at their terminal.
+ * and shows its pairing code. The trust is harness-launcher's (`/etc/harness-launcher/paired-keys.json`, root's alone;
+ * AUI-869, harnessd's before it), so this CLI pairs nothing itself: it reads the keys the attached boards list for its
+ * person (`GET devices`), hashes each one itself, keeps only the key whose hash gives the code typed (a board can list
+ * any key it likes, and none of them is trusted for being listed) and prints the command its owner runs: `sudo env
+ * PATH="$PATH" harness-launcher run pair <code> --key <key> --name <name>`. harness-launcher checks the key against the
+ * code again, and asks its owner yes or no at their terminal.
  */
 import { Usage } from "./args.ts";
 import type { Attached } from "./boards.ts";
 import { printable } from "./remote.ts";
 import { KEY_ALGORITHM, fromB64url, normalCode, pairingCode } from "./signing.ts";
-import { pairedKeys, pairedProblem, type PairedKey } from "./trust.ts";
+import { pairedFile, pairedKeys, pairedProblem, type PairedKey } from "./trust.ts";
 import { when } from "./when.ts";
 
 /**
@@ -53,10 +54,16 @@ export const CODE_USAGE = "A pairing code is 12 characters, like K7Q2-9MXP-3RTW:
 /** A device a board lists for this person whose key gives the code typed. */
 export type Found = { code: string; key: string; name: string; at?: string; boards: string[]; paired: boolean };
 
-/** The command that pairs a device on this machine: harnessd's, with sudo. */
-export const pairCommand = (d: Pick<Found, "code" | "key" | "name">) => `sudo harnessd pair ${d.code} --key ${d.key} --name '${d.name}'`;
+/**
+ * harness-launcher with sudo, as a line its owner pastes into their shell. sudo runs it on its own PATH (macOS's
+ * secure_path), which has neither ~/.local/bin, where harness-launcher's installer puts it, nor /opt/homebrew/bin, where
+ * the node it runs on is: `env PATH="$PATH"` hands it the owner's PATH, which their shell fills in.
+ */
+const sudoLauncher = 'sudo env PATH="$PATH" harness-launcher run';
+/** The command that pairs a device on this machine: harness-launcher's, with sudo. */
+export const pairCommand = (d: Pick<Found, "code" | "key" | "name">) => `${sudoLauncher} pair ${d.code} --key ${d.key} --name '${d.name}'`;
 /** The command that unpairs one. */
-export const unpairCommand = (code: string) => `sudo harnessd unpair ${code}`;
+export const unpairCommand = (code: string) => `${sudoLauncher} unpair ${code}`;
 
 /**
  * The device whose code is `typed`, from the boards that list it for this person. Refuses a code no board lists (the
@@ -84,17 +91,17 @@ export function pairText(d: Found): string {
   const registered = d.at ? `registered ${when(d.at)}` : "registered at a time the board doesn't say";
   if (d.paired) return `${d.name} (${d.code}, ${registered}) is paired on this machine already: what it signs reaches your agent as yours.`;
   return [
-    `${d.name} (${d.code}, ${registered} on ${d.boards.join(", ")}). Check that this is the code that device shows (the Board's menu, This device), then pair it with harnessd, yourself, in a terminal:`,
+    `${d.name} (${d.code}, ${registered} on ${d.boards.join(", ")}). Check that this is the code that device shows (the Board's menu, This device), then pair it with harness-launcher, yourself, in a terminal:`,
     "",
     `  ${pairCommand(d)}`,
     "",
-    "harnessd checks the key gives the code and asks you before it pairs it. From then on, your messages and answers signed on it reach your agent as yours; any other is marked unverified. Run board pair with this code again afterwards: the device's page then shows it paired.",
+    "harness-launcher checks the key gives the code and asks you before it pairs it. From then on, your messages and answers signed on it reach your agent as yours; any other is marked unverified. Run board pair with this code again afterwards: the device's page then shows it paired.",
   ].join("\n");
 }
 
 /**
- * The devices the boards list that harnessd paired here, told to those boards (`device.paired`), only so each device's
- * page can say it is paired; the trust itself is harnessd's list.
+ * The devices the boards list that are paired here, told to those boards (`device.paired`), only so each device's
+ * page can say it is paired; the trust itself is the paired list.
  */
 export async function tellPaired(boards: readonly Attached[], keys: readonly PairedKey[] = pairedKeys()): Promise<void> {
   await Promise.all(
@@ -105,12 +112,12 @@ export async function tellPaired(boards: readonly Attached[], keys: readonly Pai
   );
 }
 
-/** `board devices`: each key harnessd paired here, its code and name, and when. */
-export function devicesText(list: readonly PairedKey[], problem = pairedProblem()): string {
-  if (problem) return `harnessd's list of paired devices can't be trusted, so no message is marked signed: ${problem}. Fix it with sudo harnessd pair, or remove the file.`;
-  if (!list.length) return "No device is paired here. Find one by the code its Board page shows (the menu, This device): board pair <code> prints the sudo harnessd pair command to run.";
+/** `board devices`: each key paired here, its code and name, and when. */
+export function devicesText(list: readonly PairedKey[], problem = pairedProblem(), file = pairedFile()): string {
+  if (problem) return `The list of paired devices here can't be trusted, so no message is marked signed: ${problem}. Fix it with ${sudoLauncher} pair, or remove the file.`;
+  if (!list.length) return "No device is paired here. Find one by the code its Board page shows (the menu, This device): board pair <code> prints the harness-launcher command to run, with sudo.";
   return [
-    `Paired here by harnessd (${list.length}): your messages and answers signed on ${list.length === 1 ? "it" : "these"} reach your agent as yours; any other is marked unverified.`,
+    `Paired here${file ? ` (${file})` : ""} (${list.length}): your messages and answers signed on ${list.length === 1 ? "it" : "these"} reach your agent as yours; any other is marked unverified.`,
     ...list.map((d) => `  ${d.kid.match(/.{1,4}/g)!.join("-")}  ${d.name}${d.pairedAt ? `  paired ${when(d.pairedAt)}` : ""}`),
     `Unpair one with: ${unpairCommand("<code>")}`,
   ].join("\n");

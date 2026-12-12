@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/signing.ts at 68e81599c94a41fff23ee25b99977cb351f69bf4: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/signing.ts at b5d2c12bd504a74f27adb00d4268b4107dff24f0: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * Signed owner words (AUI-465, AUI-738): what a device signs and how a signature is read. Pure WebCrypto, no Node: the
  * board's page signs with it (apps/board/src/ui/device-key.ts) and this CLI checks with it (trust.ts), so both read the
@@ -7,7 +7,7 @@
  *
  * A device is a browser the owner writes from: an ECDSA P-384 key pair it made itself, its private key not extractable.
  * Its pairing code is the first 60 bits of the SHA-256 of its public key (raw, uncompressed) in Crockford base32,
- * `XXXX-XXXX-XXXX`, what its owner pairs on the agent's machine (`sudo harnessd pair <code>`). Sixty bits so a board
+ * `XXXX-XXXX-XXXX`, what its owner pairs on the agent's machine (`sudo env PATH="$PATH" harness-launcher run pair <code>`). Sixty bits so a board
  * that wanted its own key paired in place of the device's can't make one with the same code.
  *
  * A signature is statewire's signed event (@statewire/signature): `{ data, signature }`, `data` the words as signed and
