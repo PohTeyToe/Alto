@@ -25,8 +25,8 @@ import { build, defineConfig, type Plugin } from "vite";
 /**
  * Builds the backend package at `dir` with aui-build and returns the folder it built in; the caller removes it.
  * aui-build writes dist/ in the folder it runs in and empties it first, so it runs in a fresh copy of the package
- * inside `dir` (where its imports and tsconfig's `extends` resolve as they do for the package): two builds at once,
- * as the cloud suites start, never share one dist/.
+ * inside `dir` (where its imports and tsconfig's `extends` resolve as they do for the package): two builds at once
+ * never share one dist/.
  */
 function auiBuild(dir: string) {
   const work = mkdtempSync(join(dir, ".aui-build-"));

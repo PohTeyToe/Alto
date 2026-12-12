@@ -17,7 +17,7 @@ import { setOpenWeb } from "./open-web";
 
 export const FILES_APP_DID = "did:web:appos.assistant-ui.workers.dev:apps:files";
 
-/** Dev builds only (the e2e suite signs its own copy with a did:key): a DID that passes as the Files app. */
+/** Dev builds only: a DID that passes as the Files app. */
 export const DEV_FILES_DID = "appos:dev-files-did";
 
 /** Whether the app with this DID may list every file (appos.files.all) and open one in its app. */

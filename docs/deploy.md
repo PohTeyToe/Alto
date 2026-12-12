@@ -10,11 +10,7 @@ waiting. `pnpm cloud:deploy`, `pnpm sandbox:deploy`, the CLI's package, then
 since the last successful deploy skips the cloud and the sandbox (deploying
 the cloud restarts every actor); a manual run deploys everything.
 
-Tests do not run on push. Run them on demand with `gh workflow run test.yml`
-(`.github/workflows/test.yml`): `pnpm typecheck`, `pnpm test`, `pnpm test:e2e`
-and `pnpm test:cloud` in headless Chromium (and WebKit for the iPhone layout)
-against local servers and a production preview on :10091 (retries 2). Tests
-that need the deployed sandbox skip. Failures upload `test-results/`.
+There are no test suites (PHILOSOPHY.md, "How we build"): production is the test.
 
 Repo settings:
 

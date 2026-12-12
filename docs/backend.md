@@ -387,9 +387,7 @@ file (2026-11-28, AUI-496).
 - **Discovery:** `GET <file address>/agent`, signed in to the file (a token for the file's address; one for
   `…/mcp` covers only that), answers `{ "surface": "mcp", "mcp": "<file address>/mcp" }` for a build that declares
   it, from the supervisor without waking the LiveWorker. Without the declaration `/agent` is the app's own path.
-- Every app made from the baseline has one (apps/baseline/backend/src/host.ts), as Harvest and Blueprints do;
-  tests/cloud/mcp-app is one on the MCP SDK's server. Tests: tests/cloud/mcp.spec.ts,
-  tests/cloud/harvest-mcp.spec.ts.
+- Every app made from the baseline has one (apps/baseline/backend/src/host.ts), as Harvest and Blueprints do.
 
 ### Workspace MCP
 
@@ -424,7 +422,6 @@ that agent) → appOS (sign-in, manifests, routing). Sign-in, grants and attachi
   `tools/call` and the meta tools stay as they are.
 - **CLI:** `GET <origin>/<handle>/agent`, with a token for the workspace (`<origin>/<handle>`), answers
   `{ "surface": "mcp", "mcp": "<origin>/<handle>/mcp" }`, as a file's `/agent` does.
-- Tests: tests/cloud/workspace-mcp.spec.ts.
 
 ### Connections
 
@@ -497,18 +494,7 @@ chooses.
   the `"github"` connection. A LiveWorker can't add a connection: one is added only in appOS's dialog.
 - **Config.** Worker secrets `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` on appos-cloud (nomOS secrets
   `APPOS_GITHUB_CLIENT_ID`, `APPOS_GITHUB_CLIENT_SECRET`), var `GITHUB_APP_SLUG` for Settings' install link. Without
-  them `GET /connections` says `configured: false` for GitHub and its calls fail `not-configured`. Tests point
-  `APPOS_TEST_GITHUB` at the mock (tests/cloud/mock-github.ts) and `APPOS_TEST_CONNECTIONS` at the custom servers'
-  (tests/cloud/mock-connections.ts); both are refused in production.
-- Tests: tests/cloud/connections.spec.ts
-  (no app code reads a key, a key goes to its own host only, one app's connection is no other app's, file's or
-  person's, a removed one stops at once, an editor's stops when they stop being an editor in each way that happens
-  and the owner sees and removes it, a removed sign-in's tokens are revoked at the server and one with no
-  revocation endpoint is removed all the same, a viewer's request through the file is refused, no caller, MCP's OAuth end to end with a refresh); tests/cloud/connections-ui.spec.ts (appOS's dialog with a key and with the
-  server's sign-in, Settings' list and Remove);
-  tests/cloud/github.spec.ts and github-ui.spec.ts (GitHub as apps built before connections use it: Settings' connect
-  and disconnect, a page's calls by scope, a LiveWorker's write-access check as TraceHub makes it, no-caller in
-  onSchedule, an undeclared app).
+  them `GET /connections` says `configured: false` for GitHub and its calls fail `not-configured`.
 
 ### Webhooks
 
@@ -540,8 +526,6 @@ didn't ask for one, and the URL reaches only `onWebhook`.
   ask again after that.
 - A host that the internet can't reach (a Mac on a tailnet) gets its deliveries through this cloud's relay
   (`cloud/relay.ts`; docs/host-contract.md, "Webhooks"): the sender gets 202, the host pulls and acknowledges.
-- Tests: tests/cloud/platform.spec.ts ("webhooks": closed by default, the delivery, closing and opening again, a URL
-  from before the grant), tests/cloud/open-web-ui.spec.ts (the prompt gives the URL, App info's Close ends it).
 
 ### Open to the web
 
@@ -605,9 +589,6 @@ an address answers nobody without access differently from one that names nothing
   guesses an address can spend that minute's budget, since the count comes before the app's check.
 - Closing it (App info, Files) takes effect on the next request, and ends the webhook URL and every URL it signed too;
   a build without `appos.openWeb` closes the git route while it runs (the grant stays). Trash closes it too.
-- Tests: tests/cloud/open-web.spec.ts (closed by default, undeclared refused, owner only and no CLI, headers, one
-  answer for nothing, bearer and browser refused, git's routes only, rename, move and handle change, body limit,
-  revoke, delete), tests/cloud/open-web-ui.spec.ts (the prompt, the webhook URL it allows, App info's Close).
 
 ### Signed URLs
 
@@ -650,8 +631,6 @@ load at an address opens the file in appOS. Like every public URL, only while it
   anyway, for as short a time as it can.
 - The URL shows the file's address (its owner's handle, its folders and its name) to whoever gets it, and what keeps
   it keeps that too (`npm i <url>` writes it into package-lock.json).
-- Tests: tests/cloud/signed-url.spec.ts (the edge: GET and HEAD as nobody, one spelling, every refusal the same as nothing,
-  the answer's headers, expiry, an event stream ended, any address of the file, Trash, only while open to the web).
 
 ### More room for files
 
@@ -682,8 +661,6 @@ Simon: "appOS apps should be able to prompt for more storage access on hosts tha
   good drops its room with its blobs. A host that later gives less (its disk policy) caps the grant there, and gives
   it back when it gives more again.
 - **Only blobs.** The LiveWorker's SQLite keeps its own 256 MB ("Quotas and limits").
-- Tests: tests/cloud/storage.spec.ts
-  (the grant and its limits, owner only and no CLI, the blobs using it, taking it back, the prompt and App info).
 
 ## No fetch path to a backend
 
@@ -1161,7 +1138,7 @@ const { state, commands } = useStatewire({ transport: cloudTransport(notes) }); 
 |---|---|
 | Request body from a frame | 1 MB |
 | A body over its limit | read to its end and dropped before the 413 (up to 100 MB, 10 s), so the answer reaches the client rather than a reset (cloud/bodies.ts) |
-| CPU per invocation of app code | 5 s (`limits.cpuMs`). wrangler dev doesn't enforce or measure it, so in the cloud suites `_info`'s `test.longestCallMs` gives a LiveWorker's longest call in wall time, an upper bound on its CPU for a call that waits on nothing (a push, a parse): a spec checks it against `test.cpuMs` |
+| CPU per invocation of app code | 5 s (`limits.cpuMs`). wrangler dev doesn't enforce or measure it |
 | Subrequests | 10,000 for a LiveWorker's facet. They are charged to a request the facet still has open, so a stream it holds (SSE) is charged every call made while it is open; the supervisor restarts the facet after 9,000 `env.appos` calls, or after one call failed on the cap, which ends its streams (clients reconnect) |
 | Instance storage (facet SQLite) | 256 MB; above it, writes get 507 (checked every 25 writes). At 80% the owner gets one notice in their appOS Inbox and the log a `storage-warning` line (again after it drops under 70%) |
 | LiveWorkers a user owns per app | 50 |
@@ -1182,10 +1159,7 @@ const { state, commands } = useStatewire({ transport: cloudTransport(notes) }); 
 - App `console.*` output and exceptions reach Workers Logs through a tail
   (`Tail`).
 
-## Security tests
-
-These run in CI under `wrangler dev`, against a mock accounts issuer.
-`tests/cloud/api.spec.ts` covers:
+## Security properties
 
 - no path on an app's origin reaches a backend, even with a valid token
   (404 `no-fetch-path`);
@@ -1204,9 +1178,9 @@ These run in CI under `wrangler dev`, against a mock accounts issuer.
 - network `none` can't fetch, and an allowlist blocks other hosts and plain
   http;
 - RPC can't call platform or lifecycle methods;
-- (`tests/cloud/connections.spec.ts`) no app code reads a connection's key or token; a key goes to its own
+- no app code reads a connection's key or token; a key goes to its own
   connection's host only; one app's connection is no other app's, file's or person's; a removed one stops at once;
-- (`tests/cloud/platform.spec.ts`) profiles carry names and avatars and
+- profiles carry names and avatars and
   never an email; a CLI gets an app token only for a valid accounts token
   of this audience, a browser gets none and can't use one; a schedule
   whose handler throws runs again with the same id;
@@ -1214,19 +1188,6 @@ These run in CI under `wrangler dev`, against a mock accounts issuer.
   old version; approve upgrades; a listed version upgrades itself; a feed
   the client brings is ignored; a new key the instance doesn't trust is
   refused.
-
-`tests/cloud/draw.spec.ts` (browser, three contexts):
-
-- sign-in;
-- Draw installed and drawn on, through the backend handle;
-- inside Draw's frame, a plain `fetch` of `/__appos/cloud/…` gets 404 and
-  one to the shell's `/api/cloud/app/…` is blocked;
-- a second tab in sync;
-- a share link opened signed out and without installing, then sign-in,
-  join and live strokes both ways;
-- the link opens as a file on Home, without a sheet;
-- "New board" makes a new file and tab, with a new cloud LiveWorker;
-- a wrong `#k`, and a bad or unknown build hash.
 
 ## Mint: your own app store
 
@@ -1251,33 +1212,6 @@ A store (v1: one per account, its owner's) holds apps; each app is one identity 
   LiveWorker: `env.appos.host.call("mint", { op, input })`, the cloud's one host call, offered only to `MINT_APP` and
   acting for the caller of the request (its ticket), never the file's owner. The public files at `/mint/…`, which the
   dashboard passes to ShellEntry (`mint` is a reserved handle, so no file's address is there).
-- **Tests:** tests/cloud/mint.spec.ts (deploy, promote, rollback, the store's owner, the CLI), tests/cloud/mint-ui.spec.ts (the
-  page, a deploy's link opening in appOS, Mint from the App Store).
-
-## Testing locally
-
-`pnpm test:cloud` runs the dashboard, sandbox and cloud under wrangler dev,
-with mock accounts. It starts its own stack: the dashboard on :10071, the sandbox
-and cloud on :10072 and mock accounts on :10125 (`tests/cloud/ports.ts`).
-When those ports are busy, for example because another worktree is running
-the suite, the run takes the next free base (10171, 10271, …) and prints it.
-Each base gets its own wrangler dev registry and test configs under
-`.wrangler/test-<base>/`, so parallel runs never reach each other's workers.
-A run that starts its stack starts it on fresh storage there.
-`APPOS_TEST_PORT_BASE` pins the base, and only then does the run reuse
-servers already listening on those ports (and their storage):
-
-```sh
-APPOS_TEST_PORT_BASE=10471 pnpm test:cloud   # :10471, :10472 and :10525
-pnpm test:cloud tests/cloud/harvest-api.spec.ts --project=api   # one file
-pnpm cloud:mcp harvest list '{"status":"new"}'   # call an app's MCP tool by hand
-```
-
-Name a project with `=`: Playwright 1.64 reads every word after `--project `
-as another project name. `pnpm cloud:mcp <app> <tool> [<json>] …` builds
-`apps/<app>`, opens a file of it as a new person, signs an MCP client in to
-its `/mcp` through appOS's OAuth and calls each tool in turn, printing the
-answers (`tests/cloud/try-mcp.spec.ts`).
 
 ## The example app
 
@@ -1303,12 +1237,8 @@ The example is `examples/draw` (signed:
 ```sh
 export CLOUDFLARE_ACCOUNT_ID=5c52327048f352f85fb041947c406ab4
 pnpm cloud:deploy        # before the dashboard (it binds to the cloud)
-pnpm test:cloud          # the cloud suites, local
 ```
 
-- `pnpm test:cloud` runs side by side from several worktrees: each run
-  takes free ports and its own wrangler dev registry, and
-  `APPOS_TEST_PORT_BASE` pins the ports ("Testing locally" below).
 - CI deploys the cloud, then the sandbox, then the dashboard.
 - The CI token (Workers Scripts Edit, Workers Routes Edit) covers the cloud
   worker, its Durable Objects, the Worker Loader binding and secrets. No new
@@ -1324,4 +1254,3 @@ pnpm test:cloud          # the cloud suites, local
   because its code was updated." The edge sends a GET or HEAD once more on a
   new stub; anything else gets 503 `restarting` with `Retry-After: 1`
   (`cloud/runner-reset.ts`), never 500.
-- Live checks after a deploy: `APPOS_LIVE=1 pnpm exec playwright test -c playwright.cloud.config.ts --project=live`.

@@ -7,7 +7,7 @@
 //
 // The TypeScript checker lists the files each entry loads; every other .d.ts goes, so the package ships no declaration a consumer can't reach. Then the
 // declarations left are checked as a NodeNext consumer reads them, the strictest resolution: an import with no file
-// extension (TS2834, the 0.0.2 break) or a declaration the trim dropped fails the build, and test.yml runs the build.
+// extension (TS2834, the 0.0.2 break) or a declaration the trim dropped fails the build, and npm-publish.yml runs the build.
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";

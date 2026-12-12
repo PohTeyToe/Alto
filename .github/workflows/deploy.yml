@@ -1,4 +1,4 @@
-# Every push to main deploys; tests run separately (test.yml).
+# Every push to main deploys.
 name: Deploy
 
 on:

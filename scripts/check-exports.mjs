@@ -12,7 +12,7 @@
 // each entry's declaration file (its `types` condition) is traced back to the source tsc emits it from
 // (tsconfig.build.json's rootDir and outDir), and that source's export statements are read, `export *` followed.
 //
-//   node scripts/check-exports.mjs [<commit>]              every difference fails (test.yml, pre-push)
+//   node scripts/check-exports.mjs [<commit>]              every difference fails (pre-push)
 //   node scripts/check-exports.mjs [<commit>] --publish    a pending name fails too (npm-publish.yml)
 import { execFileSync } from "node:child_process";
 import { posix, resolve } from "node:path";

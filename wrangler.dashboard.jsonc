@@ -48,8 +48,7 @@
         { "binding": "CLOUD_APP", "service": "appos-cloud", "entrypoint": "AppEntry" }
       ]
     },
-    // Local e2e runs against a mock accounts issuer (tests/cloud/). Its ports are
-    // the defaults; playwright.cloud.config.ts runs a copy with the run's ports.
+    // A local stack against a mock accounts issuer.
     "test": {
       "name": "appos-test",
       "workers_dev": false,

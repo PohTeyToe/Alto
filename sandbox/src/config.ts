@@ -25,7 +25,7 @@ export const ALLOWED_PARENTS = [
   "https://home.simonfarshid.com",
   "http://localhost:3200",
   "http://127.0.0.1:3200",
-  // Test dashboards (APPOS_PORT=10071 pnpm test:e2e).
+  // Test dashboards (APPOS_PORT=10071).
   "http://localhost:10071",
   "http://127.0.0.1:10071",
   // Extra origins for local test runs on other ports, set at build time

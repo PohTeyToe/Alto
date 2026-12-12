@@ -338,11 +338,8 @@ entry stays as it is.
 
 ## 8. Proving it
 
-A host passes when these run unchanged against it, given only its origin and a way to sign a test person in:
-
-1. `tests/cloud/platform.spec.ts`: profiles, CLI sign-in, a schedule that fails and is retried, webhooks.
-2. An app's own end-to-end run (the Board's `apps/board/scripts/e2e-cloud.mjs` in assistant-ui/board, and its
-   CLI's `cloud-check.sh`).
+A host passes when an app's own end-to-end run passes unchanged against it, given only its origin and a way to sign a
+test person in (the Board's `apps/board/scripts/e2e-cloud.mjs` in assistant-ui/board, and its CLI's `cloud-check.sh`).
 
 ## 9. The shell and an app's page
 
