@@ -497,6 +497,18 @@ async function platformKeys(exports: any): Promise<{ signing: SigningKey; verify
 // --- AppStore: verified bundles of one app, by hash
 
 const CHUNK = 1024 * 1024;
+/** How long an upload in parts stays open (AppStore.beginParts). */
+const UPLOAD_MS = 30 * 60_000;
+/** The uploads in parts one app may have open at once. */
+const UPLOADS_OPEN = 2;
+/** An open upload in parts: the app and bundle it is for, R2's upload id, the size it declared, when it began. */
+interface OpenUpload {
+  did: string;
+  hash: string;
+  upload: string;
+  size: number;
+  at: number;
+}
 
 export class AppStore extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -580,7 +592,8 @@ export class AppStore extends DurableObject<Env> {
   async #arm() {
     const first = this.ctx.storage.sql.exec(`SELECT min(deleted) AS at FROM rooms WHERE deleted IS NOT NULL`).one().at as number | null;
     const feed = this.ctx.storage.kv.get<number>("feed-next");
-    const at = [first === null ? undefined : purgeAt(first), feed].filter((t): t is number => t !== undefined);
+    const uploads = this.#uploads().map((u) => u.at + UPLOAD_MS);
+    const at = [first === null ? undefined : purgeAt(first), feed, ...uploads].filter((t): t is number => t !== undefined);
     if (at.length === 0) await this.ctx.storage.deleteAlarm();
     else await this.ctx.storage.setAlarm(Math.min(...at));
   }
@@ -589,6 +602,7 @@ export class AppStore extends DurableObject<Env> {
     const now = Date.now();
     const feed = this.ctx.storage.kv.get<number>("feed-next");
     if (feed !== undefined && feed <= now) await this.#pollFeeds(now);
+    await this.#endUploads((u) => u.at + UPLOAD_MS <= now);
     await this.purge(now);
   }
 
@@ -914,8 +928,14 @@ export class AppStore extends DurableObject<Env> {
    * parts"). This starts one, from the bundle's first bytes: its integrity block, which must be signed by a key the
    * DID lists now. So only the publisher's signature starts an upload, as it is the only credential of a whole one.
    * No `upload` in the answer: the store holds this bundle already.
+   *
+   * A signed head is public once its build is, so it alone must not open room without end. Into the App Store
+   * (`publish`, no sign-in) the head's build must be above the live one, as the publish itself demands: a head read
+   * off a published build opens nothing. An upload is open for UPLOAD_MS, takes only the parts its declared size has,
+   * and is one per bundle (a new one for the same bundle ends the last); an app has at most UPLOADS_OPEN open, of
+   * MAX_PARTS_BUNDLE_BYTES in all. One that ends unfinished is aborted, which drops its parts (#endUploads).
    */
-  async beginParts(head: Uint8Array, size: number, did: string): Promise<{ hash: string; upload?: string; partBytes: number }> {
+  async beginParts(head: Uint8Array, size: number, did: string, publish = false): Promise<{ hash: string; upload?: string; partBytes: number }> {
     const bucket = this.env.BLOBS;
     if (!bucket) throw new DeployError("This host takes bundles of at most 32 MB.", "host-limit", 409);
     if (!Number.isSafeInteger(size) || size < head.length) throw new DeployError("Say the bundle's size: ?size=<bytes>.", "bad-request");
@@ -923,8 +943,47 @@ export class AppStore extends DurableObject<Env> {
     const checked = await verifyPartsHead({ read: async (start, end) => head.subarray(start, end) }, didFetcher(this.env, this.ctx.exports));
     if (checked.did !== did) throw new DeployError(`This bundle is ${checked.did}, not ${did}.`, "wrong-app");
     if (this.get(checked.hash)) return { hash: checked.hash, partBytes: BUNDLE_PART_BYTES };
+    const live = this.published()[0]?.build ?? 0;
+    if (publish && !(checked.build !== undefined && checked.build > live)) {
+      throw new DeployError(checked.build === undefined ? "An App Store build needs appos.build in its manifest." : `Build ${checked.build} isn't newer than build ${live}, the live one.`, "not-newer", 409);
+    }
+    const now = Date.now();
+    await this.#endUploads((u) => u.hash === checked.hash || u.at + UPLOAD_MS <= now);
+    // Nothing awaits between this check and the session's write below but the create, which the count re-checks.
+    const room = () => {
+      const open = this.#uploads();
+      return open.length < UPLOADS_OPEN && open.reduce((n, u) => n + u.size, size) <= MAX_PARTS_BUNDLE_BYTES;
+    };
+    const busy = () => new DeployError("Other uploads of this app are open. Try again in a few minutes.", "busy", 409);
+    if (!room()) throw busy();
     const upload = await bucket.createMultipartUpload(bundleKey(did, checked.hash));
+    if (!room() || this.#uploads().some((u) => u.hash === checked.hash)) {
+      await upload.abort().catch(() => {});
+      throw busy();
+    }
+    this.ctx.storage.kv.put("uploads", [...this.#uploads(), { did, hash: checked.hash, upload: upload.uploadId, size, at: now }]);
+    await this.#arm();
     return { hash: checked.hash, upload: upload.uploadId, partBytes: BUNDLE_PART_BYTES };
+  }
+
+  /** The uploads in parts that are open (beginParts). */
+  #uploads(): OpenUpload[] {
+    return this.ctx.storage.kv.get<OpenUpload[]>("uploads") ?? [];
+  }
+
+  /** Ends the open uploads `which` picks: forgotten first, so no part or finish is taken for them, then aborted in R2, which drops their parts. */
+  async #endUploads(which: (u: OpenUpload) => boolean) {
+    const open = this.#uploads();
+    const gone = open.filter(which);
+    if (!gone.length) return;
+    this.ctx.storage.kv.put("uploads", open.filter((u) => !gone.includes(u)));
+    for (const u of gone) await this.env.BLOBS?.resumeMultipartUpload(bundleKey(u.did, u.hash), u.upload).abort().catch(() => {});
+  }
+
+  /** Whether part `n` belongs to an open upload: the one begun for this bundle, in time, and within its declared size. */
+  partOpen(hash: string, upload: string, n: number): boolean {
+    const u = this.#uploads().find((x) => x.hash === hash && x.upload === upload);
+    return !!u && u.at + UPLOAD_MS > Date.now() && n >= 1 && n <= Math.ceil(u.size / BUNDLE_PART_BYTES);
   }
 
   /** The bundles being checked now (putParts), by hash: one at a time, so a check never reads another upload's object. */
@@ -946,14 +1005,17 @@ export class AppStore extends DurableObject<Env> {
       if (uploadId) await bucket.resumeMultipartUpload(key, uploadId).abort().catch(() => {});
       return existing;
     }
-    if (!uploadId) throw new DeployError("Name the upload: ?upload=<id>.", "bad-request");
+    if (!uploadId || !this.partOpen(hash, uploadId, etags.length)) throw new DeployError("That upload isn't open: start it again.", "no-upload", 404);
     if (this.#checking.has(hash)) throw new DeployError("This bundle is being checked already. Try again in a moment.", "busy", 409);
     this.#checking.add(hash);
+    // Finishing ends the upload either way: R2 completes it, or it is aborted with its parts.
+    this.ctx.storage.kv.put("uploads", this.#uploads().filter((u) => u.upload !== uploadId));
     try {
       let size: number;
       try {
         ({ size } = await bucket.resumeMultipartUpload(key, uploadId).complete(etags.map((etag, i) => ({ partNumber: i + 1, etag }))));
       } catch (e) {
+        await bucket.resumeMultipartUpload(key, uploadId).abort().catch(() => {});
         throw new DeployError(`These parts don't make a bundle: ${e instanceof Error ? e.message : String(e)}`, "bad-parts");
       }
       try {
@@ -1070,7 +1132,7 @@ export class AppStore extends DurableObject<Env> {
       const body = parts && hash ? undefined : await readRequestCapped(request, parts ? MAX_HEAD : MAX_BUNDLE_BYTES);
       if (body === undefined && !(parts && hash)) return fail("too-big", parts ? "Send only the bundle's first bytes: its integrity block." : "The bundle is over 32 MB: send it in parts.", 413);
       try {
-        if (parts && !hash) return json(await this.beginParts(body!, Number(url.searchParams.get("size")), did));
+        if (parts && !hash) return json(await this.beginParts(body!, Number(url.searchParams.get("size")), did, publish));
         let record: Deployed;
         if (parts) {
           const etags = (await request.json().catch(() => null)) as unknown;
@@ -4549,6 +4611,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         if (!this.env.BLOBS || !HASH.test(hash) || !upload || !Number.isInteger(n) || n < 1 || n > MAX_PARTS_BUNDLE_BYTES / BUNDLE_PART_BYTES) {
           return fail("bad-request", "Name the upload and the part: ?hash=&upload=&part=.", 400);
         }
+        if (!(await this.ctx.exports.AppStore.getByName(did).partOpen(hash, upload, n))) return fail("no-upload", "That upload isn't open: start it again.", 404);
         const bytes = await readRequestCapped(request, BUNDLE_PART_BYTES);
         if (!bytes) return fail("too-big", `A part is at most ${BUNDLE_PART_BYTES >> 20} MB.`, 413);
         try {

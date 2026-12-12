@@ -192,16 +192,17 @@ export async function deployHead(source: RangeSource): Promise<{ head: RangeHead
 
 /**
  * What a store checks before it takes a bundle's parts, from its first bytes: the head is signed by a key its DID
- * lists now. That is the upload's credential: without it nobody starts one. Answers the DID and the .wbn's hash.
+ * lists now. That is the upload's credential: without it nobody starts one. Answers the DID, the .wbn's hash and
+ * the build the signed list names.
  */
-export async function verifyPartsHead(source: RangeSource, fetcher?: (url: string) => Promise<Response>): Promise<{ did: string; hash: string }> {
+export async function verifyPartsHead(source: RangeSource, fetcher?: (url: string) => Promise<Response>): Promise<{ did: string; hash: string; build?: number }> {
   const { head, did, label } = await deployHead(source);
   try {
     await checkIdentity(did, await verifyHead(head), label, { fetcher });
   } catch (e) {
     throw new DeployError(e instanceof Error ? e.message : String(e), (e as { code?: string }).code ?? "verify");
   }
-  return { did, hash: hex(head.list.wbn) };
+  return { did, hash: hex(head.list.wbn), build: head.list.build };
 }
 
 /** The record and modules of a verified bundle: `size` and `read` answer for a module by its path in the bundle. */
