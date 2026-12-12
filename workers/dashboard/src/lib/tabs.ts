@@ -199,6 +199,11 @@ export function appsInUse(): boolean {
   return awake.size > 0 || openingPinned.size > 0;
 }
 
+/** Whether an app has work in flight that a page reload would cut off (holdAwake: AI, voice, dialogs). */
+export function appWorkInFlight(): boolean {
+  return awakeHolds.size > 0;
+}
+
 /** Explicitly hibernates a background tab (no-op if currently visible or held by active work). */
 export function hibernateTab(id: string): boolean {
   if (!awake.has(id) || isProtected(id)) return false;

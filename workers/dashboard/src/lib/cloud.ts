@@ -219,6 +219,8 @@ async function cloudAnswer<T>(res: Response): Promise<T> {
 const uploaded = new Set<string>();
 // A redial while the bundle is still going up waits on that upload instead of sending it again.
 const uploading = new Map<string, Promise<void>>();
+/** A bundle is going up to the cloud: a page reload now would cut it off (src/lib/pwa.ts waits). */
+export const uploadsInFlight = () => uploading.size > 0;
 
 /** A bundle the shell doesn't keep (an app its host serves): its hash, and its bytes when a host must be sent them. */
 export interface LazyBundle {

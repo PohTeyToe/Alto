@@ -9,11 +9,12 @@
 // - /assets/* (hashed, immutable): cache first.
 // - /__appos/* and other origins: never touched.
 //
-// Updates: a new build installs in the background. Then each page posts
-// SKIP_WAITING and reloads into it (src/lib/pwa.ts): at once when no app is open
-// or opening and nothing was just clicked, else when the page is next hidden,
-// showing "Update available" meanwhile. Otherwise it takes over once every
-// appOS window has closed.
+// Updates: a new build installs in the background and waits until every
+// open page agrees (src/lib/pwa.ts, a shared Web Lock): at once where no app is
+// open or opening and nothing was just clicked, else once the page is hidden
+// and its work done, showing "Update available" meanwhile. Then one posts
+// SKIP_WAITING and each reloads into it, so activate deletes caches no tab
+// still runs on. Otherwise it takes over once every appOS window has closed.
 
 const VERSION = self.__APPOS_VERSION__;
 const PRECACHE = self.__APPOS_PRECACHE__;
@@ -47,8 +48,8 @@ async function fill(cache) {
   }
 }
 
-// The end of an upgrade's install is what makes each open tab reload into it (src/lib/pwa.ts), so only a first
-// install, which reloads nothing, gives the Store's first click its head start.
+// The end of an upgrade's install is what lets each open tab move to it (src/lib/pwa.ts), so only a first install,
+// which reloads nothing, gives the Store's first click its head start.
 self.addEventListener("install", (event) => {
   if (!self.registration.active) defer(2500);
   event.waitUntil((async () => {
