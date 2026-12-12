@@ -107,7 +107,6 @@ export function parseDid(id: unknown): AppIdentity | undefined {
 
 /** Characters of base32 in a label: all 256 bits of SHA-256. */
 export const LABEL_CHARS = 52;
-const APP_LABEL = new RegExp(`^[a-z2-7]{${LABEL_CHARS}}$`);
 
 /** The origin label a DID runs on. */
 export async function labelForId(id: string): Promise<string> {
@@ -179,11 +178,6 @@ export function isPlatformHost(host: string): boolean {
   return /(^|\.)(auiusercontent\.com|assistant-ui\.workers\.dev)$/.test(host);
 }
 
-/** True if a label can belong to an app identity (no hyphen, 52 base32). */
-export function isAppLabel(label: string): boolean {
-  return APP_LABEL.test(label);
-}
-
 // --- DID documents
 
 /**
@@ -233,13 +227,6 @@ export function updateFeedsFromDidDocument(doc: unknown, did: string): string[] 
     if (typeof e?.serviceEndpoint === "string" && e.serviceEndpoint.startsWith("https://")) out.push(e.serviceEndpoint);
   }
   return [...new Set(out)].slice(0, 4);
-}
-
-/** The atproto handle a did:plc document claims (not verified). */
-export function claimedHandle(doc: unknown): string | undefined {
-  const aka = (doc as { alsoKnownAs?: unknown } | null)?.alsoKnownAs;
-  const first = Array.isArray(aka) ? aka.find((a) => typeof a === "string" && a.startsWith("at://")) : undefined;
-  return first?.slice(5);
 }
 
 export interface PublisherKeys {

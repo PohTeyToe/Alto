@@ -62,9 +62,6 @@ export interface Links {
   open: string;
 }
 
-/** The ops the store's owner calls (CLI and the Mint app alike). */
-export type MintOp = "store" | "create-store" | "apps" | "app" | "promote" | "rollback";
-
 const storeName = (slug: string) => `s:${slug}`;
 
 interface AppRow {
