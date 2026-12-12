@@ -498,6 +498,9 @@ export function parseRangeHeader(value: string | null, size: number): ByteRange 
 /** What a bundle's cached bytes are filed under: its hash. */
 export const bundleKey = (head: RangeHead): string => hex(head.list.wbn).slice(0, 32);
 
+/** How many chunks a stream reads beyond the one it is sending. */
+const READ_AHEAD = 4;
+
 /** What a first open reads in one go (prefetch): the app's small files, up to this many bytes. */
 export const PREFETCH_BYTES = 4 * 1024 * 1024;
 /** Files closer than this in the bundle are read in one range, gap and all. */
@@ -631,7 +634,7 @@ export class RangeBundle {
 
   /**
    * Bytes [start, end) of a file as a stream that never carries an unchecked
-   * byte: a chunked file is read chunk by chunk, each checked, then trimmed;
+   * byte: a chunked file is read chunk by chunk (a few ahead), each checked, then trimmed;
    * any other file is read whole and checked first. A mismatch errors the
    * stream.
    */
@@ -645,9 +648,23 @@ export class RangeBundle {
       });
     }
     let table = checked?.table;
-    let first = checked;
     let i = Math.floor(start / CHUNK_SIZE);
     const last = Math.floor((end - 1) / CHUNK_SIZE);
+    // The chunks after the one being sent are read meanwhile (READ_AHEAD of them): a cold read of a big file is then
+    // a few round trips, not one per chunk. Each is still checked before it is sent.
+    const ahead = new Map<number, Promise<Uint8Array>>();
+    if (checked) ahead.set(checked.index, Promise.resolve(checked.bytes));
+    const read = (t: Uint8Array) => {
+      for (let j = i; j <= Math.min(last, i + READ_AHEAD); j++) {
+        if (ahead.has(j)) continue;
+        const bytes = this.chunk(entry, t, j);
+        bytes.catch(() => {});
+        ahead.set(j, bytes);
+      }
+      const next = ahead.get(i)!;
+      ahead.delete(i);
+      return next;
+    };
     return new ReadableStream({
       pull: async (c) => {
         if (end <= start || i > last) {
@@ -655,8 +672,7 @@ export class RangeBundle {
           return;
         }
         table ??= await this.table(entry);
-        const bytes = first?.index === i ? first.bytes : await this.chunk(entry, table, i);
-        first = undefined;
+        const bytes = await read(table);
         const from = i * CHUNK_SIZE;
         c.enqueue(bytes.slice(Math.max(0, start - from), Math.min(bytes.length, end - from)));
         if (++i > last) c.close();
