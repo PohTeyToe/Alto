@@ -2,6 +2,14 @@
 
 ## 0.0.17
 
+### A build only for appOS reads the app's tsconfig as Next does
+
+The include of the tsconfig a build only for appOS checks with is read with Next's own tsconfig parser, so a comment
+after a trailing comma no longer drops the app's include for Next's default. The docs say where the build goes as it
+is: `<distDir>/cache/appos/`, `.next/cache/appos/` by default.
+
+## 0.0.17
+
 ### Pipeline the backend handle's first call
 
 `backend.fetch()` and `backend.connect()` now queue their first request onto the `MessagePort` in the same step that

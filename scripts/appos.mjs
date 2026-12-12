@@ -164,7 +164,7 @@ function run(cmd, args, cwd, env) {
   execFileSync(cmd, args, { cwd, stdio: ["ignore", "inherit", "inherit"], env: env ? { ...process.env, ...env } : undefined });
 }
 
-/** A Next.js app: its build runs with appOS's adapter, which writes .next/cache/appos/appos/. */
+/** A Next.js app: its build runs with appOS's adapter, which writes <distDir>/cache/appos/appos/. */
 function isNext(dir, pkg) {
   return ["next.config.js", "next.config.mjs", "next.config.ts", "next.config.cjs"].some((f) => existsSync(join(dir, f))) || !!(pkg?.dependencies?.next ?? pkg?.devDependencies?.next);
 }
@@ -175,6 +175,11 @@ function nextAdapter() {
   return resolve(here, "../packages/appos-client/dist/next.js");
 }
 
+/** Prints the distDir of the Next app in the working folder, as `next build` loads its config (with NEXT_ADAPTER_PATH's modifyConfig). */
+const NEXT_DIST_DIR = `const m = require(require.resolve("next/dist/server/config", { paths: [process.cwd()] }));
+(m.default ?? m)("phase-production-build", process.cwd(), { silent: true }).then((c) => process.stdout.write(c.distDir));`;
+
+/** Builds the app in `dir`; a Next app's build returns the folder its adapter wrote. */
 function build(dir) {
   const pkgPath = join(dir, "package.json");
   if (existsSync(pkgPath)) {
@@ -182,9 +187,12 @@ function build(dir) {
     if (isNext(dir, pkg)) {
       const bin = join(dir, "node_modules/.bin/next");
       const [cmd, ...args] = existsSync(bin) ? [bin, "build"] : ["npx", "next", "build"];
-      // The adapter also packs the build; this CLI packs .next/cache/appos/appos/ itself, so that copy goes beside it.
-      run(cmd, args, dir, { NEXT_ADAPTER_PATH: nextAdapter(), APPOS_OUT: join(dir, ".next/cache/appos.wbn") });
-      return;
+      const env = { NEXT_ADAPTER_PATH: nextAdapter() };
+      // Where the adapter writes: the distDir Next's own config load gives, the adapter's modifyConfig applied.
+      const distDir = resolve(dir, execFileSync(process.execPath, ["-e", NEXT_DIST_DIR], { cwd: dir, env: { ...process.env, ...env }, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }));
+      // The adapter also packs the build; this CLI packs <distDir>/appos/ itself, so that copy goes beside it.
+      run(cmd, args, dir, { ...env, APPOS_OUT: `${distDir}.wbn` });
+      return join(distDir, "appos");
     }
     if (pkg.scripts?.build) {
       const pm = existsSync(join(dir, "pnpm-lock.yaml"))
@@ -443,8 +451,7 @@ async function load(target, opts) {
     if (!/\.s?wbn$/i.test(path)) usage();
     return { path, bytes: readFileSync(path), slot: basename(path).replace(/\.s?wbn$/i, "") };
   }
-  if (opts.build) build(path);
-  const root = appRoot(path);
+  const root = (opts.build && build(path)) || appRoot(path);
   return {
     path,
     // A build's output: appRoot's dist/ (or the like), or a folder without a package.json (`appos sign app/dist`).

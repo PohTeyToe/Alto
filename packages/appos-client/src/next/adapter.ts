@@ -8,7 +8,7 @@
 // `next dev` is untouched: the adapter only acts in `next build`. `appos
 // pack|sign|push|dev <dir>` set it for one build with NEXT_ADAPTER_PATH, and
 // name where the bundle goes with APPOS_OUT, which wins over `out`. Such a
-// build is only for appOS, so its distDir is .next/cache/appos/, not the
+// build is only for appOS, so its distDir is <distDir>/cache/appos/, not the
 // app's own: the app's `next build` can run beside it, and `next start` still
 // serves the app's own build.
 //
@@ -577,16 +577,12 @@ const NEXT_INCLUDE = ["next-env.d.ts", "**/*.mts", "**/*.ts", "**/*.tsx"];
 /**
  * The tsconfig a build only for appOS checks with (`file`): it extends the app's (`tsconfig`) and includes
  * what the app's includes, but for the app's own distDir's types, and the build's own instead. Next writes no include
- * into a tsconfig that extends another, so it is written here. A tsconfig that inherits its include, or can't be read,
- * gets Next's.
+ * into a tsconfig that extends another, so it is written here. A tsconfig that inherits its include gets Next's.
  */
 function writeAppOSTsconfig(projectDir: string, tsconfig: string, appDistDir: string, distDir: string, file: string) {
-  let include: unknown;
-  try {
-    // JSON with comments and trailing commas, as tsconfig.json is: each dropped outside a string.
-    const json = readFileSync(tsconfig, "utf8").replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\/|,(?=\s*[}\]])/g, (_, str?: string) => str ?? "");
-    include = (JSON.parse(json) as { include?: unknown }).include;
-  } catch {}
+  // Read with the parser Next reads a tsconfig with (comments, trailing commas): Next is the app's, as this build is.
+  const json = createRequire(join(projectDir, "package.json"))("next/dist/compiled/comment-json") as { parse(text: string): { include?: unknown } };
+  const include = json.parse(readFileSync(tsconfig, "utf8")).include;
   const from = dirname(tsconfig);
   const app = Array.isArray(include) && include.every((p) => typeof p === "string") ? (include as string[]) : NEXT_INCLUDE.map((p) => relative(from, join(projectDir, p)));
   const own = relative(from, join(projectDir, appDistDir)).split(sep).join("/");
