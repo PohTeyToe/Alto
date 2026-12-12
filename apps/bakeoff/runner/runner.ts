@@ -736,7 +736,7 @@ export const script = (args: string[], input: string, mounts: string[]) =>
  * manifest's) redacted. Answers the app's name and did.
  */
 export async function signApp(file: Pick<Bakeoff, "call">, id: number, dir: string, args: string[], redact: (text: string) => string): Promise<{ name: string; did: string }> {
-  const app = JSON.parse(await script([sign, ...args], "", ["-v", `${dir}:/work:ro`, "-v", `${await ensureKit()}:/appos:ro`])) as { name: string; did: string; bundle: string };
+  const app = JSON.parse(await script([sign, ...args], "", ["-v", `${dir}:/work:ro`, "-v", `${await ensureKit({ docs: false })}:/appos:ro`])) as { name: string; did: string; bundle: string };
   const bytes = (app.bundle.length * 3) / 4;
   if (bytes > LIMITS.app) throw new Error(`The app is ${Math.round(bytes / 1e6)} MB; Bakeoff keeps apps up to ${LIMITS.app / 1024 / 1024} MB.`);
   for (let part = 0; part * LIMITS.appPart < app.bundle.length; part++) {
