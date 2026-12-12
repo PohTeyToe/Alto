@@ -621,7 +621,9 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
       // token is tried as it is; only a row still the same is refreshed.
       const now = this.#custom()[id];
       if (!now) throw customRefusal("not-found");
-      res = await send(await this.#customAccess(now, now.secret === row.secret));
+      // By value: each read parses a new object. A seal takes a fresh iv, so iv and ct change with every refresh.
+      const same = now.secret?.iv === row.secret?.iv && now.secret?.ct === row.secret?.ct;
+      res = await send(await this.#customAccess(now, same));
       if (res.status === 401) {
         await res.body?.cancel().catch(() => {});
         throw customRefusal("reconnect");

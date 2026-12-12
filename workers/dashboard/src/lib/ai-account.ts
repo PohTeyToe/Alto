@@ -77,16 +77,18 @@ async function localPolicy(did: string): Promise<CloudPolicy | null> {
   return { allowed: grant === "granted", limit: await limitOf(did) };
 }
 
-/** Sends these apps' grants and limits (or every app's) to the account. */
-export async function pushPolicies(dids?: string[]): Promise<void> {
+/**
+ * Sends these apps' grants and limits to the account, as they change here (null: forget, after a Reset). With no
+ * list (`known`: the account's apps), the page-load sync: only answers this device holds for apps the account has
+ * none for. Loading a page changes nothing, so it neither erases (null) nor overwrites what another device decided.
+ */
+export async function pushPolicies(dids?: string[], known?: CloudAi["apps"]): Promise<void> {
   if (!(await signedIn())) return;
-  const list = dids ?? [...new Set([...Object.keys(await allGrants()), ...Object.keys(await allLimits())])];
+  const list = dids ?? [...new Set([...Object.keys(await allGrants()), ...Object.keys(await allLimits())])].filter((did) => !known?.[did]?.policy);
   if (!list.length) return;
   const body: Record<string, CloudPolicy | null> = {};
   for (const did of list) {
     const policy = await localPolicy(did);
-    // Every app's push sends only the answers this device holds: a null there would make the account forget what
-    // another device decided. A push for named apps (a grant changed, or was reset) sends null as "forget".
     if (policy || dids) body[did] = policy;
   }
   if (!Object.keys(body).length) return;
@@ -96,7 +98,7 @@ export async function pushPolicies(dids?: string[]): Promise<void> {
 
 /**
  * Once per page, signed in: the key on this device goes to the account if
- * the account has none, and every app's grant and limit go there.
+ * the account has none, and each app's grant and limit go there if the account has none for it.
  */
 let synced: Promise<void> | undefined;
 export function syncAi(): Promise<void> {
@@ -105,7 +107,7 @@ export function syncAi(): Promise<void> {
     if (!cloud) return;
     const local = (await loadAiSettings()).anthropicKey;
     if (local && !cloud.key.saved) await saveCloudKey(local).catch(() => {});
-    await pushPolicies();
+    await pushPolicies(undefined, cloud.apps);
   })().catch(() => {});
   return synced;
 }
