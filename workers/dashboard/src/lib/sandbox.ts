@@ -95,12 +95,11 @@ async function updateFromCloud(appId: string, did: string, name: string, hash: s
   return { version: result.version, ...(result.build !== undefined ? { build: result.build } : {}) };
 }
 
-/** What the appos-client SDK in an app's frame asks its shell. `embed`: the frame is a page another app shows. */
 /**
  * Requests that act on the shell where the person sees it: a tab, a dialog, a prompt, a page or a sign-in. An app gets
  * SHELL_ACTIONS_MAX of them in any SHELL_ACTION_WINDOW_MS, across all its frames; more are refused ("rate-limited"),
  * so an app can't bury the person in them. appos:open-settings and appos:open-external (sandbox-frame.ts) count too;
- * reads and quiet requests don't.
+ * reads, quiet requests and the Files app's own (files-open-in, files-do) don't.
  */
 const SHELL_ACTIONS = new Set([
   "appos:new-grain",
@@ -108,7 +107,6 @@ const SHELL_ACTIONS = new Set([
   "appos:files-open",
   "appos:files-new",
   "appos:files-open-address",
-  "appos:files-open-in",
   "appos:open-web",
   "appos:install",
   "appos:storage",
@@ -130,6 +128,7 @@ function mayAct(appId: string, now = Date.now()): boolean {
 
 const RATE_LIMITED = `Too many requests to appOS at once: at most ${SHELL_ACTIONS_MAX} every ${SHELL_ACTION_WINDOW_MS / 1000} seconds.`;
 
+/** What the appos-client SDK in an app's frame asks its shell. `embed`: the frame is a page another app shows. */
 async function cloudRequest(app: InstalledApp, liveFile: LiveFile | undefined, msg: Record<string, unknown>, embed?: EmbedOf): Promise<Record<string, unknown>> {
   if (SHELL_ACTIONS.has(String(msg.type)) && !mayAct(app.id)) throw new CloudError("rate-limited", RATE_LIMITED);
   // The newest copy: an update may have replaced the bundle since launch.
