@@ -925,7 +925,7 @@ export class AppStore extends DurableObject<Env> {
    */
   async #keep(result: Omit<DeployResult, "swbn">, did: string, swbn: Uint8Array | number, list = false): Promise<Deployed> {
     if (result.record.did !== did) throw new DeployError(`This bundle is ${result.record.did}, not ${did}.`, "wrong-app");
-    if (list) this.#listable(result.record);
+    if (list) this.#listable({ build: result.record.build, hash: result.record.bundleHash });
     const existing = this.get(result.record.bundleHash);
     if (existing) return existing;
     if (this.#full()) await this.#makeRoom(did);
@@ -991,10 +991,7 @@ export class AppStore extends DurableObject<Env> {
     );
     if (checked.did !== did) throw new DeployError(`This bundle is ${checked.did}, not ${did}.`, "wrong-app");
     if (this.get(checked.hash)) return { hash: checked.hash, partBytes: BUNDLE_PART_BYTES };
-    const live = this.published()[0]?.build ?? 0;
-    if (!by && !(checked.build !== undefined && checked.build > live)) {
-      throw new DeployError(checked.build === undefined ? "An App Store build needs appos.build in its manifest." : `Build ${checked.build} isn't newer than build ${live}, the live one.`, "not-newer", 409);
-    }
+    if (!by) this.#listable(checked);
     const mine = (u: OpenUpload) => u.by === by;
     await this.#endUploads((u) => (mine(u) && u.hash === checked.hash) || uploadEnds(u) <= now);
     // Nothing awaits between this check and the upload's write below but the create, after which it is checked again.
@@ -1121,18 +1118,18 @@ export class AppStore extends DurableObject<Env> {
   }
 
   /** Throws unless the feed takes this build: it has one, above the live build's, or it is the live build again (a retry). */
-  #listable(record: Deployed): number {
-    if (record.build === undefined) throw new DeployError("An App Store build needs appos.build in its manifest.", "no-build");
+  #listable({ build, hash }: { build?: number; hash: string }): number {
+    if (build === undefined) throw new DeployError("An App Store build needs appos.build in its manifest.", "no-build");
     const head = this.published()[0];
     const live = head?.build ?? 0;
-    if (head?.hash !== record.bundleHash && record.build <= live) throw new DeployError(`Build ${record.build} isn't newer than build ${live}, the live one.`, "not-newer", 409);
-    return record.build;
+    if (head?.hash !== hash && build <= live) throw new DeployError(`Build ${build} isn't newer than build ${live}, the live one.`, "not-newer", 409);
+    return build;
   }
 
   /** Puts a stored build at the head of the App Store's feed. */
   #list(record: Deployed, did: string): Upload {
     const feed = this.published();
-    const upload = { version: record.version, build: this.#listable(record), hash: record.bundleHash };
+    const upload = { version: record.version, build: this.#listable({ build: record.build, hash: record.bundleHash }), hash: record.bundleHash };
     if (feed[0]?.hash === upload.hash) return feed[0];
     this.ctx.storage.kv.put("store-feed", [upload, ...feed].slice(0, STORE_FEED_KEPT));
     log("store-published", { app: did, build: upload.build, hash: upload.hash.slice(0, 16) });
