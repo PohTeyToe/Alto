@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/channel-check.ts at 78fa00dd358778dc316576500eb86c4738432211: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/channel-check.ts at 4543891f00e94c7eefde7cf27de4e68dd41761a0: change it there, then pnpm sync:board.
 /**
  * Whether a `board agent --channels` session hears its boards (AUI-474). Two ways it silently didn't, in the trial
  * (AUI-455), with the session looking healthy:

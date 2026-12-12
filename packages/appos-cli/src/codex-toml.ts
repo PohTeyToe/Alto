@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/codex-toml.ts at 78fa00dd358778dc316576500eb86c4738432211: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/codex-toml.ts at 4543891f00e94c7eefde7cf27de4e68dd41761a0: change it there, then pnpm sync:board.
 /**
  * The edit `board install codex` makes to Codex's `config.toml`: a `trusted_hash` under `hooks.state."<key>"` for each
  * of the board plugin's hooks, which is what Codex's `/hooks` screen writes when a person trusts one. Everything else in

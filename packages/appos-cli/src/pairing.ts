@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/pairing.ts at 78fa00dd358778dc316576500eb86c4738432211: change it there, then pnpm sync:board.
+// A copy of assistant-ui/board packages/cli/src/pairing.ts at 4543891f00e94c7eefde7cf27de4e68dd41761a0: change it there, then pnpm sync:board.
 /**
  * Pairing the owner's devices with this machine (AUI-465, AUI-738): `board pair <code>`, `board attach <url> --pair
  * <code>`, `board devices [remove <code>]`. A device's page registers its public key on the board (`device.register`)

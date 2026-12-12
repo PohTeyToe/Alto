@@ -1,4 +1,4 @@
-<!-- A copy of assistant-ui/board packages/cli/docs/codex-smoke.md at 78fa00dd358778dc316576500eb86c4738432211: change it there, then pnpm sync:board. -->
+<!-- A copy of assistant-ui/board packages/cli/docs/codex-smoke.md at 4543891f00e94c7eefde7cf27de4e68dd41761a0: change it there, then pnpm sync:board. -->
 # Codex smoke test
 
 The Codex plugin (`plugin/.codex-plugin/plugin.json`, `plugin/hooks/codex-hooks.json`, `plugin/.mcp.json`) was written from Codex's documentation and has never run: Codex was not installed on the machine that built it. This is the first run, about 15 minutes, on a machine with Codex. Each step says what to expect and what to change if it differs.
