@@ -557,8 +557,11 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
 
   async fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response> {
     if (ref.host !== this.id) return jsonError(404, "bad-actor", "Not a live file on this host.");
+    const at = `/actor/${hostLiveWorkerId(ref)}`;
+    // Only this LiveWorker's own paths: one that resolves anywhere else on the host (its files, sign-ins, token) is refused.
+    if (!within(`${this.#origin}${HOST_API}${at}${req.path}`, `${HOST_API}${at}`)) return jsonError(400, "bad-path", "Not a path of this live file.");
     try {
-      const res = await this.#withBundle(app, req.method, `/actor/${hostLiveWorkerId(ref)}${req.path}`, req);
+      const res = await this.#withBundle(app, req.method, `${at}${req.path}`, req);
       if (req.path.split("?")[0] !== "/_info" || !res.ok) return res;
       // _info names the LiveWorker by its whole id, as the app knows it.
       const info = (await res.json()) as Record<string, unknown>;
@@ -620,6 +623,17 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
       dial.answered();
     }
   }
+}
+
+/** Whether `url`, as fetch resolves it, is `prefix` or under it, with no backslash a server might read as a slash. */
+function within(url: string, prefix: string): boolean {
+  let pathname: string;
+  try {
+    pathname = new URL(url).pathname;
+  } catch {
+    return false;
+  }
+  return !/\\|%5c/i.test(pathname) && (pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
 /** An http(s) URL, resolved against `base`; undefined for anything else. */

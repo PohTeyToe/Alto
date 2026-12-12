@@ -58,6 +58,9 @@ export function backendUrl(path: unknown, origin = location.origin): URL | undef
   return url;
 }
 
+/** A backend path as the URL resolves it (dot segments gone): what is checked, and what goes on. */
+const pathOf = (url: URL) => url.pathname.slice(BASE.length) + url.search;
+
 type Message =
   | { op: "fetch"; id: number; method: string; path: string; headers: [string, string][]; body?: ArrayBuffer }
   | { op: "abort"; id: number }
@@ -320,11 +323,12 @@ export function serveBackend(
     aborts.set(m.id, abort);
     try {
       const url = backendUrl(m.path);
+      const path = url ? pathOf(url) : "";
       const method = typeof m.method === "string" ? m.method.toUpperCase() : "";
       let res: Response;
       if (!url) res = jsonError(400, "bad-path", "Not a backend path.");
       else if (!METHODS.has(method)) res = jsonError(405, "method", `${m.method} is not allowed.`);
-      else if (shellOnly(url.pathname.slice(BASE.length))) res = jsonError(403, "shell-only", "Only appOS itself deletes, restores, opens files to the web and manages their agents.");
+      else if (shellOnly(path)) res = jsonError(403, "shell-only", "Only appOS itself deletes, restores, opens files to the web and manages their agents.");
       else if (m.body !== undefined && (!(m.body instanceof ArrayBuffer) || m.body.byteLength > MAX_BODY)) {
         res = jsonError(413, "too-big", "Request bodies are capped at 1 MB.");
       } else {
@@ -335,14 +339,14 @@ export function serveBackend(
         }
         const body = method === "GET" || method === "HEAD" ? undefined : m.body;
         res =
-          (await routeLiveWorker(app, { method, path: m.path, headers, body, signal: abort.signal }, cloudSide(app))) ??
+          (await routeLiveWorker(app, { method, path, headers, body, signal: abort.signal }, cloudSide(app))) ??
           (await sendToCloud(app, url, method, headers, body, abort.signal));
       }
       // workers/cloud/worker.ts AI_REFUSED_HEADER and AI_SINCE_HEADER: for the shell, not the app.
       const refused = res.headers.get("x-appos-ai-refused");
       const since = res.headers.get("x-appos-ai-since");
       if (refused) onAiRefused?.(refused);
-      const access = await accessOf(res, m.path);
+      const access = await accessOf(res, path);
       if (access) onAccess?.(access);
       // For the shell, not the app: the page hears its role through appos.onAccess.
       const headers = [...res.headers].filter(([k]) => !/^x-appos-(ai-|role$)/i.test(k));
@@ -369,10 +373,11 @@ export function serveBackend(
   }
 
   async function doSocket(m: Extract<Message, { op: "ws" }>) {
+    const url = backendUrl(m.path);
+    const path = url ? pathOf(url) : "";
     try {
-      const url = backendUrl(m.path);
       if (!url) throw new CloudError("bad-path", "Not a backend path.");
-      const liveWorker = /^\/actor\/([^/?]+)/.exec(m.path);
+      const liveWorker = /^\/actor\/([^/?]+)/.exec(path);
       if (liveWorker && parseLiveWorkerId(liveWorker[1])?.host !== "cloud") {
         throw new CloudError("unsupported", "Live connections reach only live files in the cloud for now.");
       }
@@ -389,7 +394,7 @@ export function serveBackend(
       ws.binaryType = "arraybuffer";
       sockets.set(m.id, ws);
       ws.onopen = () => {
-        const liveWorker = liveWorkerOf(m.path);
+        const liveWorker = liveWorkerOf(path);
         onAccess?.({ state: "ok", ...(liveWorker && { liveWorker }) });
         send({ op: "ws-open", id: m.id, protocol: ws.protocol === "appos" ? "" : ws.protocol });
       };
@@ -400,7 +405,7 @@ export function serveBackend(
       };
     } catch (e) {
       const code = (e as { code?: string })?.code;
-      const liveWorker = liveWorkerOf(m.path);
+      const liveWorker = liveWorkerOf(path);
       if (code === "signed-out" || code === "unreachable") onAccess?.({ state: code, ...(liveWorker && { liveWorker }) });
       send({ op: "error", id: m.id, code: code ?? "network", message: e instanceof Error ? e.message : String(e) });
     }
