@@ -342,7 +342,7 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource): Prom
   const input = new Uint8Array(bytes);
   if (isSigned(input)) {
     const id = parseSignedBundle(input).webBundleId;
-    const existing = (await listApps()).find((a) => a.bundleId === id);
+    const existing = await appWithBundleId(id);
     if (existing) {
       return replaceBundle(existing.id, bytes, source);
     }
@@ -499,7 +499,7 @@ export async function installOrUpdate(
   bundle: ArrayBuffer,
   source: AppSource,
 ): Promise<{ app: AppSummary; updated: boolean }> {
-  const apps = await listApps();
+  const apps = await readApps();
   const bytes = new Uint8Array(bundle);
   const id = isSigned(bytes) ? parseSignedBundle(bytes).webBundleId : undefined;
   const match =
@@ -550,8 +550,14 @@ let migration: Promise<void> | undefined;
 /** A stored app as read: one installed before appos.network lost "none" may hold it, which lists no host. */
 const stored = (app: InstalledApp): InstalledApp => ((app.network as unknown) === "none" ? { ...app, network: [] } : app);
 
-async function readApps(): Promise<InstalledApp[]> {
-  return ((await req((await store("readonly")).getAll())) as InstalledApp[]).map(stored);
+/** Every app, as stored() reads it: the one read path. In `apps` when given (a store of a transaction already open). */
+async function readApps(apps?: IDBObjectStore): Promise<InstalledApp[]> {
+  return ((await req((apps ?? (await store("readonly"))).getAll())) as InstalledApp[]).map(stored);
+}
+
+/** The app here with this bundle id (its DID), from a fresh read: install decides replace or add by it, never by a memo. */
+export async function appWithBundleId(bundleId: string): Promise<InstalledApp | undefined> {
+  return (await readApps()).find((a) => a.bundleId === bundleId);
 }
 
 /**
@@ -601,13 +607,27 @@ const APPS_CHANGED = "appos:apps-changed";
 let cachedApps: Promise<AppSummary[]> | undefined;
 let appsGeneration = 0;
 
-function invalidateAppsCache() {
+function dropAppsCache() {
   appsGeneration++;
   cachedApps = undefined;
 }
 
+// A write clears this tab's memo directly and other tabs' over a BroadcastChannel (people run the shell in several
+// tabs); a notifying write also fires their APPS_CHANGED.
+const appsChannel = typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel("appos-apps");
+appsChannel?.addEventListener("message", (e: MessageEvent<{ notify: boolean }>) => {
+  dropAppsCache();
+  if (e.data.notify) window.dispatchEvent(new Event(APPS_CHANGED));
+});
+
+function invalidateAppsCache() {
+  dropAppsCache();
+  appsChannel?.postMessage({ notify: false });
+}
+
 export function notifyAppsChanged() {
-  invalidateAppsCache();
+  dropAppsCache();
+  appsChannel?.postMessage({ notify: true });
   window.dispatchEvent(new Event(APPS_CHANGED));
 }
 
@@ -624,19 +644,9 @@ export async function listApps(): Promise<AppSummary[]> {
     const promise: Promise<AppSummary[]> = (async () => {
       const first = await migrated();
       if (first) return sortApps(first.map(summarize), await getAppOrder());
-      const database = await db();
-      const { all, order } = await new Promise<{ all: InstalledApp[]; order: string[] }>((resolve, reject) => {
-        const tx = database.transaction([APPS, META], "readonly");
-        const appsReq = tx.objectStore(APPS).getAll();
-        const orderReq = tx.objectStore(META).get(ORDER_KEY);
-        tx.onerror = () => reject(tx.error);
-        tx.oncomplete = () =>
-          resolve({
-            all: (appsReq.result as InstalledApp[]) ?? [],
-            order: Array.isArray(orderReq.result) ? (orderReq.result as string[]) : [],
-          });
-      });
-      return sortApps(all.map(summarize), order);
+      const tx = (await db()).transaction([APPS, META], "readonly");
+      const [all, order] = await Promise.all([readApps(tx.objectStore(APPS)), req(tx.objectStore(META).get(ORDER_KEY))]);
+      return sortApps(all.map(summarize), Array.isArray(order) ? (order as string[]) : []);
     })().then(
       (res) => {
         if (appsGeneration !== gen && cachedApps === promise) cachedApps = undefined;

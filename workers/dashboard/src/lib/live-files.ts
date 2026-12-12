@@ -47,13 +47,27 @@ const CHANGED = "appos:live-files-changed";
 let cachedLiveFiles: Promise<LiveFile[]> | undefined;
 let liveFilesGeneration = 0;
 
-function invalidateLiveFilesCache() {
+function dropLiveFilesCache() {
   liveFilesGeneration++;
   cachedLiveFiles = undefined;
 }
 
+// A write clears this tab's memo directly and other tabs' over a BroadcastChannel (people run the shell in several
+// tabs); a notifying write also fires their CHANGED.
+const channel = typeof BroadcastChannel === "undefined" ? undefined : new BroadcastChannel("appos-live-files");
+channel?.addEventListener("message", (e: MessageEvent<{ notify: boolean }>) => {
+  dropLiveFilesCache();
+  if (e.data.notify && typeof window !== "undefined") window.dispatchEvent(new Event(CHANGED));
+});
+
+function invalidateLiveFilesCache() {
+  dropLiveFilesCache();
+  channel?.postMessage({ notify: false });
+}
+
 export function notifyLiveFilesChanged() {
-  invalidateLiveFilesCache();
+  dropLiveFilesCache();
+  channel?.postMessage({ notify: true });
   if (typeof window !== "undefined") window.dispatchEvent(new Event(CHANGED));
 }
 

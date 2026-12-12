@@ -7,7 +7,7 @@
 // (src/lib/swbn/range.ts): streamed by one GET when cold, then read by
 // range for the gaps, never kept whole, and trusted for its signature, not
 // its host.
-import { listApps, notifyAppsChanged, type InstalledApp } from "./apps";
+import { appWithBundleId, notifyAppsChanged, type InstalledApp } from "./apps";
 import { req, store } from "./db";
 import { createLiveFile, liveFilesOf, type LiveFile } from "./live-files";
 import { fetchOnAppServer, normalizeAppUrl, onAppServer } from "./remote";
@@ -56,8 +56,7 @@ export async function openRemoteApp(raw: string): Promise<LiveFile> {
   const base = normalizeAppUrl(raw, DEV_REMOTE_ORIGINS);
   if (typeof base !== "string") throw new Error(base.error);
   const label = await labelForUrl(base);
-  const existing = (await listApps()).find((a) => a.bundleId === base);
-  const prev = existing ? ((await req((await store("readonly")).get(existing.id))) as InstalledApp | undefined) : undefined;
+  const prev = await appWithBundleId(base);
   // It runs on its origin for this appOS (AUI-856), where bootTarget (src/lib/origins.ts) places one opened before the cut.
   const runsOn = await labelIn(base, location.origin);
   const info = await readRemoteManifest(base);

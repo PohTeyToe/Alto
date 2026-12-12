@@ -7,7 +7,7 @@
 // What needs the whole bundle (a host that runs the app's LiveWorkers and lacks this build) gets it once, fetched from
 // the same URL and checked like an install (appBytes). A bundle signed before file lists existed can't be read by
 // range: it installs as before (installHosted answers null).
-import { listApps, notifyAppsChanged, type AppSource, type AppSummary, type InstalledApp } from "./apps";
+import { appWithBundleId, notifyAppsChanged, type AppSource, type AppSummary, type InstalledApp } from "./apps";
 import { bundleHash, sha512Hex } from "./cloud";
 import { req, store } from "./db";
 import { isStorePath } from "../../store";
@@ -189,7 +189,7 @@ export async function saveHosted(
   source: AppSource,
   { followsUrl = false, updating }: { followsUrl?: boolean; updating?: InstalledApp } = {},
 ): Promise<InstalledApp> {
-  const existing = updating ?? (await listApps()).find((a) => a.bundleId === read.did);
+  const existing = updating ?? (await appWithBundleId(read.did));
   const key = await labelForId(read.did);
   const hash = `range:${hex(await sha256(read.head.block))}`;
   // Re-read and commit in one transaction. A publisher check may have outlived a channel switch or uninstall.
