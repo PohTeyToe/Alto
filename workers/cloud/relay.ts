@@ -16,7 +16,6 @@ import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { RELAY_LIMITS } from "./relay-client";
 import { readRequestCapped } from "./bodies";
 
-export { RELAY_LIMITS };
 
 /** Headers of the sender that reach the LiveWorker: its own, never credentials or anything the platform sets. */
 const DROPPED = /^(authorization|cookie|host|content-length|connection|cf-.*|x-appos-.*|x-forwarded-.*|x-real-ip)$/i;
@@ -37,7 +36,7 @@ function equal(a: string, b: string) {
 }
 const rand = (n: number) => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
-export const RELAY_ID = /^[A-Za-z0-9_-]{16,32}$/;
+const RELAY_ID = /^[A-Za-z0-9_-]{16,32}$/;
 
 /** One relay: its owner, its key, and the deliveries waiting for the owner's host. */
 export class HookRelay extends DurableObject {

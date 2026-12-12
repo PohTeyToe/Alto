@@ -106,7 +106,7 @@ import { cappedStream, leaving, readRequestCapped } from "./bodies";
 import { BLOB_LIMITS, BlobError, Blobs, type BlobObjects, type BlobRoom } from "./blobs";
 import { APPOS_GATEWAY_KEY, gatewayError, gatewayResponse, isApposGatewayCall, modelCall, type CallBudget, type Refusal } from "./ai";
 import { AiAccount, parsePolicy, type AppPolicy } from "./ai-account";
-import { MintStore, mintCall, mintDeploy, mintPublic } from "./mint";
+import { MintStore, mintCall, mintDeploy, mintOrigin, mintPublic } from "./mint";
 import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./mint-core";
 import { isAiKey } from "./ai-keys";
 import { ConnectionsAccount, parseConnectionPolicy, type ConnectionPolicy, type ConnectionsSummary, type CustomInput, type CustomSummary } from "./connections-account";
@@ -114,7 +114,7 @@ import { CUSTOM_ID, CUSTOM_REFUSALS, MAX_CUSTOM_PER_FILE, type ConnectionInfo, t
 import { providerOf } from "./providers";
 import { connectionsOf, parseConnections } from "../dashboard/src/lib/swbn/manifest";
 import { NO_KEY_MESSAGE, overLimitMessage } from "../dashboard/src/lib/ai-spend";
-import { SecretsError, verifySecrets } from "./secrets";
+import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG, SecretsError, verifySecrets } from "./secrets";
 import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
 import { DriveError, ROOT, Tree, baseName, type Assignment, type DriveFile, type Folder, type Unnamed } from "./drive";
 import { Directory as HandleDirectory, HandleError, cleanHandle } from "./handles";
@@ -183,8 +183,6 @@ export interface Env {
   STORE_FILES?: { fetch(request: Request): Promise<Response> };
   /** Mint (workers/cloud/mint.ts): where its public files live and the host its apps' DIDs name. */
   MINT_ORIGIN?: string;
-  /** Mint: appOS's page, which a deployment's link opens. */
-  MINT_PAGE_ORIGIN?: string;
   /** Mint: the Mint app's DID, the one app whose LiveWorkers may call env.appos.host.call("mint", …). */
   MINT_APP?: string;
 }
@@ -349,7 +347,7 @@ function log(event: string, fields: Record<string, unknown>) {
  */
 function didFetcher(env: Env, exports?: any) {
   const pf = (url: string, init?: RequestInit) => fetch(url, init);
-  const origin = env.MINT_ORIGIN ? new URL(env.MINT_ORIGIN).origin : undefined;
+  const origin = mintOrigin(env);
   const fetcher: typeof pf = async (url, init) => {
     const u = new URL(url);
     const m = exports && u.origin === origin ? parseMintPath(u.pathname) : undefined;
@@ -1668,7 +1666,7 @@ function aiBudget(exports: any, user: string, app: string, waitUntil: (p: Promis
   const account = exports.AiAccount.getByName(user);
   let hold = 0;
   return {
-    async authorize(_model, held) {
+    async authorize(held) {
       const r: { apiKey: string } | { refused: string; limit?: number | null } = await account.begin(app, held);
       if (!("apiKey" in r)) return REFUSALS[r.refused](r.limit);
       hold = held;
@@ -4817,7 +4815,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         : fail("not-found", "The cloud has no build of this app.", 404);
     }
     // Mint's public files (workers/cloud/mint.ts): its apps' DID documents and feeds, and each store's catalog. Public like
-    // bundles by hash: the sandbox resolves the DIDs, appOS reads the feeds, the App Store reads catalogs.
+    // bundles by hash: the sandbox resolves the DIDs, appOS reads the feeds; a store's catalog is
+    // there for whoever is given its link (Mint's page and CLI print it), and nothing in appOS reads it.
     const mintFile = request.method === "GET" || request.method === "HEAD" ? parseMintPath(path) : undefined;
     if (mintFile) {
       const doc = await mintPublic(this.ctx.exports, mintFile.store, mintFile.app, mintFile.file);
@@ -4921,8 +4920,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (sec && request.method === "POST") {
       const did = decodeURIComponent(sec[1]);
       if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
-      const raw = await readRequestCapped(request, 256 * 1024);
-      if (!raw) return fail("too-big", "Secrets are capped at 64 KB.", 413);
+      const raw = await readRequestCapped(request, MAX_UPLOAD_BYTES);
+      if (!raw) return fail("too-big", SECRETS_TOO_BIG, 413);
       try {
         const { secrets, iat } = await verifySecrets(JSON.parse(new TextDecoder().decode(raw)), did, { fetcher: didFetcher(this.env) });
         const rev: number | null = await this.ctx.exports.AppStore.getByName(did).setSecrets(secrets, iat);

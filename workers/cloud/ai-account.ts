@@ -10,7 +10,7 @@ import { DurableObject } from "cloudflare:workers";
 import { keyHint, keysKey, openKey, sealKey } from "./ai-keys";
 import { DEFAULT_LIMIT, limitMicros, parseLimit, utcDay, type SpendLimit } from "../dashboard/src/lib/ai-spend";
 
-export interface AiKeyEnv {
+interface AiKeyEnv {
   /** Secret: 32 random bytes, base64. Without it no key can be saved or used. */
   APPOS_AI_KEYS_SECRET?: string;
 }
@@ -24,7 +24,7 @@ export interface AppPolicy {
 /** The longest a call's hold counts without its end(): past any call the gateway serves. */
 const HOLD_MS = 30 * 60_000;
 
-export type AiRefusal = "ask" | "denied" | "no-key" | "over-limit";
+type AiRefusal = "ask" | "denied" | "no-key" | "over-limit";
 
 interface StoredKey {
   iv: string;
@@ -33,7 +33,7 @@ interface StoredKey {
   at: number;
 }
 
-export interface AiSummary {
+interface AiSummary {
   key: { saved: boolean; hint?: string };
   /** Per app DID: the policy (null: never asked) and today's spend in micro-dollars. */
   apps: Record<string, { policy: AppPolicy | null; spent: number }>;
