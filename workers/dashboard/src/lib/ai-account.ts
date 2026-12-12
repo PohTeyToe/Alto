@@ -77,15 +77,59 @@ async function localPolicy(did: string): Promise<CloudPolicy | null> {
   return { allowed: grant === "granted", limit: await limitOf(did) };
 }
 
+// Apps whose change here hasn't reached the account yet: kept on this device (a reload or another tab sends them),
+// and sent again with backoff until the account takes them. Each send reads the answer as it is then.
+const PENDING = "appos-ai-pending";
+const RETRY_MS = [5_000, 15_000, 60_000, 300_000];
+let retries = 0;
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+/** Each app's latest send in this page: an older send that lands doesn't clear a newer one that may not. */
+const sends = new Map<string, number>();
+
+function pending(): string[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(PENDING) ?? "[]");
+    return Array.isArray(v) ? v.filter((d): d is string => typeof d === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function setPending(dids: string[]) {
+  try {
+    if (dids.length) localStorage.setItem(PENDING, JSON.stringify(dids));
+    else localStorage.removeItem(PENDING);
+  } catch {
+    // No storage here: the retries below still run while the page is open.
+  }
+}
+
+function retryLater() {
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(() => void pushPending(), RETRY_MS[Math.min(retries++, RETRY_MS.length - 1)]);
+}
+
+/** Sends the changes still pending (after a failed send, at page load, back online). */
+function pushPending(): Promise<void> {
+  const dids = pending();
+  return dids.length ? pushPolicies(dids) : Promise.resolve();
+}
+
+if (typeof window !== "undefined") window.addEventListener("online", () => void pushPending());
+
 /**
- * Sends these apps' grants and limits to the account, as they change here (null: forget, after a Reset). With no
- * list (`known`: the account's apps), the page-load sync: only answers this device holds for apps the account has
- * none for. Loading a page changes nothing, so it neither erases (null) nor overwrites what another device decided.
+ * Sends these apps' grants and limits to the account, as they change here (null: forget, after a Reset). A send that
+ * fails stays pending and is sent again until it lands. With no list (`known`: the account's apps), the page-load
+ * sync: only answers this device holds for apps the account has none for. Loading a page changes nothing, so it
+ * neither erases (null) nor overwrites what another device decided.
  */
 export async function pushPolicies(dids?: string[], known?: CloudAi["apps"]): Promise<void> {
   if (!(await signedIn())) return;
   const list = dids ?? [...new Set([...Object.keys(await allGrants()), ...Object.keys(await allLimits())])].filter((did) => !known?.[did]?.policy);
   if (!list.length) return;
+  const mine = new Map((dids ?? []).map((d) => [d, (sends.get(d) ?? 0) + 1]));
+  for (const [d, n] of mine) sends.set(d, n);
+  if (dids) setPending([...new Set([...pending(), ...dids])]);
   const body: Record<string, CloudPolicy | null> = {};
   for (const did of list) {
     const policy = await localPolicy(did);
@@ -93,7 +137,14 @@ export async function pushPolicies(dids?: string[], known?: CloudAi["apps"]): Pr
   }
   if (!Object.keys(body).length) return;
   const res = await call("/apps", { method: "PUT", body: JSON.stringify(body) }).catch(() => undefined);
-  if (res?.ok) await loadCloudAi(true);
+  if (!res?.ok) {
+    if (dids) retryLater();
+    return;
+  }
+  // Landed: what was sent is no longer pending, unless a newer send for the app went out meanwhile.
+  if (dids) setPending(pending().filter((d) => sends.get(d) !== mine.get(d)));
+  retries = 0;
+  await loadCloudAi(true);
 }
 
 /**
@@ -107,7 +158,9 @@ export function syncAi(): Promise<void> {
     if (!cloud) return;
     const local = (await loadAiSettings()).anthropicKey;
     if (local && !cloud.key.saved) await saveCloudKey(local).catch(() => {});
-    await pushPolicies(undefined, cloud.apps);
+    // Changes from here that never landed go first, as changes (they may overwrite); then the answers the account lacks.
+    await pushPending();
+    await pushPolicies(undefined, (await loadCloudAi())?.apps ?? cloud.apps);
   })().catch(() => {});
   return synced;
 }
