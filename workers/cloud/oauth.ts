@@ -6,10 +6,10 @@
 // The issuer is the dashboard's origin (the first shell origin). A token is for one file: its `resource` is a URL at
 // the file's address or under it (…/<name>/mcp), and the token stays bound to that file and to the grant the person
 // consented to, so a rename, a revoke or losing access ends it.
-import { cleanHandle } from "../../src/lib/handles";
-import { isPublicHost } from "../../src/lib/swbn/identity";
-import { fromBase64, toBase64Url } from "../../src/lib/swbn/keys";
-import type { Role } from "../../src/lib/live-workers/model";
+import { cleanHandle } from "../dashboard/src/lib/handles";
+import { isPublicHost } from "../dashboard/src/lib/swbn/identity";
+import { fromBase64, toBase64Url } from "../dashboard/src/lib/swbn/keys";
+import type { Role } from "../dashboard/src/lib/live-workers/model";
 
 export const OAUTH = {
   /** Access tokens: as long as an app token. */

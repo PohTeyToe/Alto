@@ -8,7 +8,7 @@
 // default permissions.
 //
 // A signed bundle at an https URL loads as appOS loads the apps their host
-// serves (src/lib/read-hosted.ts): this page reads its head and small files
+// serves (workers/dashboard/src/lib/read-hosted.ts): this page reads its head and small files
 // by range requests, and the sandbox reads the rest from the bundle's URL,
 // file by file, each checked against its signed file list. Nothing is
 // downloaded or stored whole. A bundle given as bytes, an unsigned one, one
@@ -21,7 +21,7 @@
 // frame-policy.md), and answers none of its asks: appos:ai and appos:permission go up to this page's
 // own parent as this page's, so appOS asks the person and meters the spend.
 //
-// Wire (workers/sandbox/src/boot.ts has the boot side, src/lib/sandbox.ts appOS's):
+// Wire (workers/sandbox/src/boot.ts has the boot side, workers/dashboard/src/lib/sandbox.ts appOS's):
 //   boot -> host  appos:ready
 //   host -> boot  appos:remote { url, start, ack }   an app from a URL (`src: { remote }`)
 //   host -> boot  appos:load-range { url, hash, seed, ack }   a signed bundle at a URL, read by range
@@ -34,25 +34,25 @@
 //                 `takeover`, which erases this page's copy first
 //   host -> boot  appos:loaded:reply         `ack`: the boot page waits for it, then navigates to the app
 //   app  -> host  appos:ai [port], appos:permission { id, cap, request? }, appos:log …
-//   app  -> host  appos:error-report { report }   filed to `forwardErrors`, when set (src/lib/error-reports.ts)
+//   app  -> host  appos:error-report { report }   filed to `forwardErrors`, when set (workers/dashboard/src/lib/error-reports.ts)
 //   host -> frame appos:pinch-in { x, y, deltaY, deltaMode }  a trackpad pinch
-//                 Chrome gave this page instead of the app (src/lib/frame-pinch.ts)
-import { bundleUrlId, labelForId, labelForUrl, parseDid } from "../../../src/lib/swbn/identity.ts";
-import { normalizeAppUrl } from "../../../src/lib/remote.ts";
+//                 Chrome gave this page instead of the app (workers/dashboard/src/lib/frame-pinch.ts)
+import { bundleUrlId, labelForId, labelForUrl, parseDid } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
+import { normalizeAppUrl } from "../../../workers/dashboard/src/lib/remote.ts";
 import { checkSalt, copyOf, eraseCopy, stageBundle, EmbedError, SANDBOX_FLAGS, type StageOptions } from "./copies.ts";
-import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../src/lib/swbn/integrity.ts";
-import { verifyHead, type KeptPart } from "../../../src/lib/swbn/range.ts";
-import { checkUpdateUrl } from "../../../src/lib/swbn/updates.ts";
-import { readBundleAt, type BundleAt } from "../../../src/lib/read-hosted.ts";
-import { readBundleMeta } from "../../../src/lib/bundle-meta.ts";
-import { frameAllow, readManifest, type FramePermission } from "../../../src/lib/swbn/manifest.ts";
-import { watchColorScheme, type ColorScheme, type ColorSchemePreference } from "../../../src/lib/color-scheme.ts";
-import { forwardFramePinch } from "../../../src/lib/frame-pinch.ts";
-import { openExternal } from "../../../src/lib/external-link.ts";
+import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
+import { verifyHead, type KeptPart } from "../../../workers/dashboard/src/lib/swbn/range.ts";
+import { checkUpdateUrl } from "../../../workers/dashboard/src/lib/swbn/updates.ts";
+import { readBundleAt, type BundleAt } from "../../../workers/dashboard/src/lib/read-hosted.ts";
+import { readBundleMeta } from "../../../workers/dashboard/src/lib/bundle-meta.ts";
+import { frameAllow, readManifest, type FramePermission } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
+import { watchColorScheme, type ColorScheme, type ColorSchemePreference } from "../../../workers/dashboard/src/lib/color-scheme.ts";
+import { forwardFramePinch } from "../../../workers/dashboard/src/lib/frame-pinch.ts";
+import { openExternal } from "../../../workers/dashboard/src/lib/external-link.ts";
 import { aiBudget, browserSpendStore, serveAiPort, type AiService, type SpendStore } from "./ai.ts";
-import { DEFAULT_LIMIT, parseLimit, type SpendLimit } from "../../../src/lib/ai-spend.ts";
-import { errorFiler, type ErrorDest, type ErrorReport } from "../../../src/lib/error-reports.ts";
-import { withKeepalive } from "../../../src/lib/keepalive.ts";
+import { DEFAULT_LIMIT, parseLimit, type SpendLimit } from "../../../workers/dashboard/src/lib/ai-spend.ts";
+import { errorFiler, type ErrorDest, type ErrorReport } from "../../../workers/dashboard/src/lib/error-reports.ts";
+import { withKeepalive } from "../../../workers/dashboard/src/lib/keepalive.ts";
 
 export { DEFAULT_SANDBOX, EmbedError, keepSalt, ownSandbox, sandboxOrigin, SANDBOX_FLAGS, type KeepSaltOptions, type StageOptions } from "./copies.ts";
 
@@ -246,7 +246,7 @@ const isRemote = (src: EmbedOptions["src"]): src is RemoteSrc => typeof src === 
 /** An app from a URL (`src: { remote }`): what appos:remote sends. */
 interface RemoteApp {
   remote: true;
-  /** Its normalized URL: its id, and what its origin's label hashes (src/lib/remote.ts). */
+  /** Its normalized URL: its id, and what its origin's label hashes (workers/dashboard/src/lib/remote.ts). */
   id: string;
   start: string;
   signed: false;
@@ -370,7 +370,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
   const setScheme = (next: ColorScheme) => (iframe.style.colorScheme = next);
   let unwatch = watchColorScheme(preference, setScheme);
 
-  // The app's error reports, held and sent as appOS's shell sends its own (src/lib/error-filing.ts); `host` is the
+  // The app's error reports, held and sent as appOS's shell sends its own (workers/dashboard/src/lib/error-filing.ts); `host` is the
   // URL each was filed for. The site's own sendBeacon and keepalive fetches share the page's keepalive budget, which
   // withKeepalive can't count, so a keepalive request that fails goes once more as a plain one. That may send a batch
   // twice: a request that reached the site's server but whose answer was lost fails too.
@@ -494,7 +494,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
         else send({ type: "appos:open", hash: bundle.hash, ack: true, ...landing() });
         return;
       }
-      // As appOS opens an app its host serves (src/lib/sandbox.ts): pinned to the build this page read, from the bytes it read.
+      // As appOS opens an app its host serves (workers/dashboard/src/lib/sandbox.ts): pinned to the build this page read, from the bytes it read.
       const seed = bundle.seed.map((p) => ({ start: p.start, bytes: p.bytes.slice().buffer as ArrayBuffer }));
       send({ type: "appos:load-range", url: bundle.url, hash: bundle.build, seed, ack: true, ...(takeover && { takeover }), ...landing() }, seed.map((p) => p.bytes));
     };
@@ -602,7 +602,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
           send({ type: "appos:open-settings:reply", id });
           return;
         case "appos:open-external":
-          // Synchronous, so the tap that sent it still counts as a gesture (src/lib/external-link.ts).
+          // Synchronous, so the tap that sent it still counts as a gesture (workers/dashboard/src/lib/external-link.ts).
           if (openExternal(data?.url)) send({ type: "appos:open-external:reply", id });
           else send({ type: "appos:open-external:reply", id, error: "bad-request", message: "Only https links can be opened." });
           return;

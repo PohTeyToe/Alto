@@ -32,13 +32,13 @@ label  = base32(SHA-256(UTF-8 JSON [id, parent origin]))   lowercase, no padding
 origin = https://<label>.apps.auiusercontent.com
 ```
 
-A page that brings a secret salt (32 random bytes; appOS keeps one per install, `src/lib/origins.ts`, and any site may) runs it on:
+A page that brings a secret salt (32 random bytes; appOS keeps one per install, `workers/dashboard/src/lib/origins.ts`, and any site may) runs it on:
 
 ```
 label  = base32(SHA-256(UTF-8 JSON ["appos:salted", id, parent origin, salt]))   26 characters
 ```
 
-The sandbox checks the label against the page's origin either way, so every page has its own copy of every app, with its own data, and can open, update, erase or take over only that one. The salt only keeps the label from naming the app, or the page, to anyone without it. It reaches the sandbox only in the boot page's fragment (`#appos=`, `src/lib/fragment.ts`), which the boot page removes before anything else runs on the origin, and is never stored there. App info shows the origin in appOS; `appos origin <did> --parent <origin>` prints an unsalted one. Labels that don't belong to an app always contain a hyphen, so they can never match one.
+The sandbox checks the label against the page's origin either way, so every page has its own copy of every app, with its own data, and can open, update, erase or take over only that one. The salt only keeps the label from naming the app, or the page, to anyone without it. It reaches the sandbox only in the boot page's fragment (`#appos=`, `workers/dashboard/src/lib/fragment.ts`), which the boot page removes before anything else runs on the origin, and is never stored there. App info shows the origin in appOS; `appos origin <did> --parent <origin>` prints an unsalted one. Labels that don't belong to an app always contain a hyphen, so they can never match one.
 
 Before AUI-856 an app ran on its id's own label, `base32(SHA-256(UTF-8 DID))` (52 characters), or appOS's `["appos:salted", DID, salt]`. Those still open under a top page until the cut; nothing moves from them, and apps start fresh on their new origins.
 
@@ -103,7 +103,7 @@ The did.json lists the public key:
 }
 ```
 
-Keys are written with mode 600. `appos sign` takes a folder (built first if it has a build script) or a `.wbn`, and signs it with appOS's own signer (`src/lib/swbn/integrity.ts`), which also signs the bundle's file list so it loads from any static host that answers Range requests. To ship new versions to installed copies, see [Updates](03-updates.md).
+Keys are written with mode 600. `appos sign` takes a folder (built first if it has a build script) or a `.wbn`, and signs it with appOS's own signer (`workers/dashboard/src/lib/swbn/integrity.ts`), which also signs the bundle's file list so it loads from any static host that answers Range requests. To ship new versions to installed copies, see [Updates](03-updates.md).
 
 ## Apps of your own
 

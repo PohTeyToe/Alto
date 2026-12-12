@@ -10,7 +10,7 @@ A person's workspace is a resource too: one URL, `<origin>/<handle>/mcp`, for th
 
 Card: AUI-408 (Simon approved the design on 2026-11-26). Code: `workers/cloud/oauth.ts` (pure rules), `workers/cloud/agents.ts`
 (a file's grants), `workers/cloud/oauth-routes.ts` (the endpoints), `workers/cloud/oauth-clients.ts` (registrations and client
-documents), `src/pages/Authorize.tsx` (the consent page).
+documents), `workers/dashboard/src/pages/Authorize.tsx` (the consent page).
 
 ## Endpoints
 
@@ -143,7 +143,7 @@ A CLI with no browser on its machine, or an agent with no terminal at all, signs
 (RFC 8628) (AUI-731). It needs nothing of the person but their approval, from any device they are signed in on, so an
 agent can ask for its owner while they are away. Code: `workers/cloud/oauth-routes.ts` (`deviceAuthorization`,
 `deviceRequest`, `decideDevice`, the token endpoint's device grant), `workers/cloud/oauth-clients.ts` (the `device` instance),
-`src/pages/Authorize.tsx` (`/oauth/device`), `packages/appos-cli/src/file-grant.ts` (the CLI side).
+`workers/dashboard/src/pages/Authorize.tsx` (`/oauth/device`), `packages/appos-cli/src/file-grant.ts` (the CLI side).
 
 1. The CLI asks: `POST /oauth/device_authorization` with `client_id=appos-cli`, `resource` (the file's address, or a
    URL under it: Tracelake asks for `…/<name>/api`), and `device_name`, what it is and where it runs ("tracelake on
@@ -193,7 +193,7 @@ registered itself is marked unverified. The sheet reads and revokes them through
 | `DELETE …/actor/<id>/_agents { id }` | Revokes one: the owner can revoke any, a member only their own (403 otherwise). It ends the grant's tokens and closes its WebSockets (4403) and streams. |
 
 Only appOS's own sheet calls it. A CLI's or an agent's token is refused (403), and an app frame never reaches it,
-because the shell's relay refuses it like `_delete` (`shellOnly`, src/lib/backend.ts). `_info` now also says `me`,
+because the shell's relay refuses it like `_delete` (`shellOnly`, workers/dashboard/src/lib/backend.ts). `_info` now also says `me`,
 the caller's own id, so the sheet can tell your agents from others'.
 
 ## Workspace

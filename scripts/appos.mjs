@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // appos: sign apps and send them to a running appOS. In a checkout it runs
-// from source, with the app's own signing code (src/lib/swbn). Machines
+// from source, with the app's own signing code (workers/dashboard/src/lib/swbn). Machines
 // without this repo get it as one file with that code built in and no
 // dependencies (Node 20+; scripts/cli-bundle.ts):
 //   curl -fsSL "$APPOS_URL/__appos/cli.mjs" -o appos.mjs && node appos.mjs push .
@@ -44,12 +44,12 @@ import { ReadStream, isatty } from "node:tty";
 import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { packFiles } from "../src/lib/pack.ts";
-import { didKeyFor, labelIn, parseDid } from "../src/lib/swbn/identity.ts";
-import { isSigned, isWebBundle, parseSignedBundle, signBundle as signSwbn } from "../src/lib/swbn/integrity.ts";
-import { toMultikey } from "../src/lib/swbn/keys.ts";
-import { CHANNEL_NAME } from "../src/lib/swbn/manifest.ts";
-import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, parseBuild, parseVersion, releaseLabel, sameRelease } from "../src/lib/swbn/release.ts";
+import { packFiles } from "../workers/dashboard/src/lib/pack.ts";
+import { didKeyFor, labelIn, parseDid } from "../workers/dashboard/src/lib/swbn/identity.ts";
+import { isSigned, isWebBundle, parseSignedBundle, signBundle as signSwbn } from "../workers/dashboard/src/lib/swbn/integrity.ts";
+import { toMultikey } from "../workers/dashboard/src/lib/swbn/keys.ts";
+import { CHANNEL_NAME } from "../workers/dashboard/src/lib/swbn/manifest.ts";
+import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, parseBuild, parseVersion, releaseLabel, sameRelease } from "../workers/dashboard/src/lib/swbn/release.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** This CLI's version (appOS's own, as in package.json). */
@@ -232,7 +232,7 @@ function slotFor(dir, root) {
   return m?.short_name || m?.name ? String(m.short_name || m.name) : basename(dir);
 }
 
-// --- Signed Web Bundles: src/lib/swbn/integrity.ts writes and reads them, identity.ts and keys.ts name their DIDs
+// --- Signed Web Bundles: workers/dashboard/src/lib/swbn/integrity.ts writes and reads them, identity.ts and keys.ts name their DIDs
 // (imported above)
 
 /** Ed25519 Multikey ("z6Mk…") of a raw public key. */
@@ -257,7 +257,7 @@ function writeKey(file) {
 }
 
 /**
- * Signs a .wbn into a .swbn as `id` with the app's signBundle (src/lib/swbn/integrity.ts), so it carries the signed file
+ * Signs a .wbn into a .swbn as `id` with the app's signBundle (workers/dashboard/src/lib/swbn/integrity.ts), so it carries the signed file
  * list (range.ts) and also loads from any static host that answers Range requests. APPOS_NO_FILE_LIST leaves the list
  * out: the same bytes as wbn-sign.
  */
@@ -304,7 +304,7 @@ function devKey(path, variant) {
 
 // --- Packing folders into .wbn
 
-/** Packs a folder into a .wbn with the app's own packer (src/lib/pack.ts). `built`: `root` is a build's output (appRoot). */
+/** Packs a folder into a .wbn with the app's own packer (workers/dashboard/src/lib/pack.ts). `built`: `root` is a build's output (appRoot). */
 function pack(root, built) {
   const files = walk(root, built).map((f) => ({
     path: "/" + relative(root, f).split(sep).join("/"),
@@ -393,9 +393,9 @@ async function packCmd(target, opts) {
   console.log(`Packed → ${relative(process.cwd(), out) || out} (${bytes.length} bytes, unsigned)`);
 }
 
-// --- Publishing updates (see src/lib/swbn/updates.ts for the format)
+// --- Publishing updates (see workers/dashboard/src/lib/swbn/updates.ts for the format)
 
-// src/lib/swbn/release.ts orders builds (imported above): "version" is display text and the integer appos.build
+// workers/dashboard/src/lib/swbn/release.ts orders builds (imported above): "version" is display text and the integer appos.build
 // orders them; apps without a build order by a dot-number version, and any build is newer than any of those.
 
 const isBuild = (v) => parseBuild(v) !== undefined;
@@ -526,7 +526,7 @@ function keepCount(value) {
  * feed in the same folder still lists them (promote shares bundles across
  * channels). Only bundles in the feed's own folder are deleted. Clients only
  * ever take a build above the one they run, but an app its host serves
- * (src/lib/hosted.ts) reads its build's file by range: a session open as a
+ * (workers/dashboard/src/lib/hosted.ts) reads its build's file by range: a session open as a
  * new build lands, or an app whose updates are ask or off, can't read what it
  * hadn't cached once its build's file is gone. The publish scripts keep 2.
  */
@@ -691,7 +691,7 @@ function keygen(target, opts) {
 
 /**
  * A did:web or did:plc document must be readable from a browser: the app's sandbox reads it there, straight from its
- * host, so no server of appOS's learns which app runs (src/lib/swbn/did-fetch.ts). Refuses a host that doesn't send
+ * host, so no server of appOS's learns which app runs (workers/dashboard/src/lib/swbn/did-fetch.ts). Refuses a host that doesn't send
  * the header; warns when nothing is served there yet.
  */
 async function checkDidCors(did) {

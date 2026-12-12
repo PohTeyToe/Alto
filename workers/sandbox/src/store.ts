@@ -1,6 +1,6 @@
 import { Bundle } from "wbn";
-import type { VerifiedIdentity } from "../../../src/lib/swbn/identity";
-import { parseRangeHeader } from "../../../src/lib/swbn/range";
+import type { VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
+import { parseRangeHeader } from "../../dashboard/src/lib/swbn/range";
 
 /** One HTTP response from a bundle, keyed by its URL path. */
 export interface StoredResponse {
@@ -26,7 +26,7 @@ export interface BundleMeta {
 
 /**
  * The highest release this origin has run, kept across updates (see
- * src/lib/swbn/release.ts). Stores from before builds have only a version.
+ * workers/dashboard/src/lib/swbn/release.ts). Stores from before builds have only a version.
  */
 export interface Highest {
   version?: string;
@@ -45,7 +45,7 @@ const META = "meta";
 const BUNDLES = "bundles";
 const META_KEY = "current";
 const HIGHEST_KEY = "highest";
-/** An app from a URL: { base } (src/lib/remote.ts). Never alongside a bundle. */
+/** An app from a URL: { base } (workers/dashboard/src/lib/remote.ts). Never alongside a bundle. */
 const REMOTE_KEY = "remote";
 
 /** An unsigned bundle from the parent's own URL (appos:load-url). Never alongside a signed one. */

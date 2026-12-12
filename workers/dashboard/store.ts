@@ -1,4 +1,4 @@
-// Who sees the App Store (dashboard/worker.ts): people signed in with a
+// Who sees the App Store (workers/dashboard/worker.ts): people signed in with a
 // verified @assistant-ui.com email or one the worker's STORE_EXTRA_MEMBERS
 // lists, and accounts' staff.
 // The catalog and the apps only the store lists answer 401 signed out and 403

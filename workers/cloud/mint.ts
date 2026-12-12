@@ -12,7 +12,7 @@
 // LiveWorker (env.appos.host.call("mint", …), only for the Mint app), and the public files (/mint/<store>/…: DID
 // documents, feeds, the store's catalog), which the dashboard worker passes on.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
-import { signBundle, webCryptoSigner, innerBundle } from "../../src/lib/swbn/integrity";
+import { signBundle, webCryptoSigner, innerBundle } from "../dashboard/src/lib/swbn/integrity";
 import {
   bundleUrl,
   catalogUrl,

@@ -5,7 +5,7 @@
 //
 // The path comes from the app's page (appos:location) or from a URL anyone can write, so both ways it goes through the
 // sandbox's one check (workers/sandbox/src/app-path.ts), and appOS's own launch fragments stay out of the address bar.
-import { appPath } from "../../workers/sandbox/src/app-path";
+import { appPath } from "../../../sandbox/src/app-path";
 
 const BASE = "https://app.invalid";
 

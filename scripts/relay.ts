@@ -20,8 +20,8 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import type { Plugin } from "vite";
-import { packFiles } from "../src/lib/pack.ts";
-import { DOCUMENT_TOOL_DEFS, TOOL_DEFS } from "../src/lib/tool-defs.ts";
+import { packFiles } from "../workers/dashboard/src/lib/pack.ts";
+import { DOCUMENT_TOOL_DEFS, TOOL_DEFS } from "../workers/dashboard/src/lib/tool-defs.ts";
 import { bundleCli } from "./cli-bundle.ts";
 import { createDocuments, DocError, type Documents } from "./documents.ts";
 
@@ -413,8 +413,8 @@ export function apposRelay(): Plugin {
     name: "appos-relay",
     apply: "serve",
     configureServer(server) {
-      const root = server.config.root;
-      const token = loadToken(join(root, ".appos-token"));
+      // At the repo's root, where `pnpm appos` looks for it, whichever folder the dev server serves.
+      const token = loadToken(join(import.meta.dirname, "../.appos-token"));
       const relay = createRelay(token, {
         cli: bundleCli,
         documents: createDocuments({

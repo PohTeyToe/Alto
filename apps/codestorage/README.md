@@ -1,7 +1,7 @@
 # CodeStorage
 
 `apps/codestorage` (did:web:appos.assistant-ui.workers.dev:apps:codestorage,
-DID document `public/apps/codestorage/did.json`) is git in appOS: each file
+DID document `workers/dashboard/public/apps/codestorage/did.json`) is git in appOS: each file
 is one repository, and the file's LiveWorker (`appos.actors.Repo`,
 `apps/codestorage/backend/`) is its git server. The repository is a bare git
 repo whose files (refs, objects, packs) live in the LiveWorker's own SQLite

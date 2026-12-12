@@ -9,7 +9,7 @@
 import { listApps, notifyAppsChanged, type AppSource, type AppSummary, type InstalledApp } from "./apps";
 import { bundleHash, sha512Hex } from "./cloud";
 import { req, store } from "./db";
-import { isStorePath } from "../../dashboard/store";
+import { isStorePath } from "../../store";
 import { DEV_REMOTE_ORIGINS } from "./remote-apps";
 import { labelForId, parseDid } from "./swbn/identity";
 import { checkUpdateUrl } from "./swbn/updates";

@@ -2,7 +2,7 @@
 // apposModel() from appos-client/ai-sdk) exactly as inside appOS; each call
 // reaches the host as one AiService invocation.
 import { AiError, plainAiError, plainPart, sanitizeAiOptions, type AiErrorData, type AiStreamPart } from "./ai-call.ts";
-import { costMicros, formatLimit, limitMicros, utcDay, withCost, type SpendLimit } from "../../../src/lib/ai-spend.ts";
+import { costMicros, formatLimit, limitMicros, utcDay, withCost, type SpendLimit } from "../../../workers/dashboard/src/lib/ai-spend.ts";
 
 export type { AiStreamPart };
 
@@ -129,8 +129,8 @@ export function browserSpendStore(): SpendStore {
 
 /**
  * One app's daily AI spend limit in an embed, metered like appOS's signed-out
- * shell (src/lib/ai-budget.ts): each call's token usage times the model's list
- * price (src/lib/ai-spend.ts), per UTC day. A call starts only while the app
+ * shell (workers/dashboard/src/lib/ai-budget.ts): each call's token usage times the model's list
+ * price (workers/dashboard/src/lib/ai-spend.ts), per UTC day. A call starts only while the app
  * is under its limit.
  */
 export interface AiBudget {
@@ -172,7 +172,7 @@ export function aiBudget(app: string, limit: () => SpendLimit, store: SpendStore
 
 /**
  * Serves one call on the app's port, as appOS's shell does
- * (src/lib/capabilities/ai.ts): { op: "stream", options, model? } in;
+ * (workers/dashboard/src/lib/capabilities/ai.ts): { op: "stream", options, model? } in;
  * { part } messages, then { done } or { error }, out. { op: "abort" } stops
  * it. `allowed` runs the permission check (and prompt) first, then `budget`
  * the app's spend limit. Returns a cleanup that aborts the call.

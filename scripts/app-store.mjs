@@ -1,12 +1,12 @@
 // The App Store, as `pnpm app publish` uses it (scripts/app-publish.mjs, apps/docs/publish.mjs, apps/riff/publish.mjs): the
 // newest build the cloud holds of an app, which the next build goes above, and the upload that puts a signed build
-// live. The bundle's signature is the upload's only credential (dashboard/worker.ts storeUpload); the dashboard then
-// serves it at the app's feed and file paths (dashboard/store-uploads.ts), so installed copies update.
+// live. The bundle's signature is the upload's only credential (workers/dashboard/worker.ts storeUpload); the dashboard then
+// serves it at the app's feed and file paths (workers/dashboard/store-uploads.ts), so installed copies update.
 import crypto from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
-import { partsProof, uploadParts } from "../src/lib/swbn/parts.ts";
-import { BUNDLE_MAX_BYTES } from "../src/lib/swbn/updates.ts";
+import { partsProof, uploadParts } from "../workers/dashboard/src/lib/swbn/parts.ts";
+import { BUNDLE_MAX_BYTES } from "../workers/dashboard/src/lib/swbn/updates.ts";
 
 const CLOUD = "https://appos.assistant-ui.workers.dev/api/cloud";
 
@@ -34,7 +34,7 @@ export async function releasedBuild(did, first = false) {
 
 /**
  * Uploads a signed build (.swbn): live once it answers. Uploading the same file again answers the same. One over
- * 32 MB goes up in parts, read from the file a part at a time (src/lib/swbn/parts.ts), which `key`, the file of the
+ * 32 MB goes up in parts, read from the file a part at a time (workers/dashboard/src/lib/swbn/parts.ts), which `key`, the file of the
  * key that signed it, starts: the store opens an upload only for a holder of the app's key.
  */
 export async function upload(did, file, key) {

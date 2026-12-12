@@ -18,7 +18,7 @@ import { cloudModel } from "../ai-account";
 import { addLocalSpend, limitOf, localSpent } from "../ai-budget";
 import { costMicros, limitMicros, overLimitMessage, withCost } from "../ai-spend";
 // The same option rules as every @assistant-ui/appos-host shell.
-import { AiError, sanitizeAiOptions } from "../../../packages/appos-host/src/ai-call";
+import { AiError, sanitizeAiOptions } from "../../../../../packages/appos-host/src/ai-call";
 
 /** A model the shell can call: the AI SDK's LanguageModelV4, loosely typed. */
 export interface ShellModel {

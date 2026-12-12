@@ -5,9 +5,9 @@
 // A person's first sign-in claims one from their email's local part ("simon@…" → "simon", then "simon-2", …).
 // The auth adapter derives it (handleFrom); the email itself never gets past it. Pure over a Durable Object's SQL (one Directory for the host, worker.ts).
 import type { Sql } from "./drive";
-import { HANDLE_RE, HandleError, RESERVED, cleanHandle } from "../../src/lib/handles";
+import { HANDLE_RE, HandleError, RESERVED, cleanHandle } from "../dashboard/src/lib/handles";
 
-export { HANDLE_RE, HandleError, cleanHandle, handleFrom } from "../../src/lib/handles";
+export { HANDLE_RE, HandleError, cleanHandle, handleFrom } from "../dashboard/src/lib/handles";
 
 export class Directory {
   constructor(private readonly sql: Sql) {

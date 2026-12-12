@@ -3,11 +3,11 @@
 ## Updates
 
 Apps whose signed manifest has `"appos": { "update": "https://…/updates.json" }`
-are updated by appOS itself (`src/lib/updates.ts`, the Docs app's
+are updated by appOS itself (`workers/dashboard/src/lib/updates.ts`, the Docs app's
 "Updates" page). `updates.json` is `{ "versions": [{ "version", "build", "src" }] }`
 (Chrome IWA style plus builds; `src` may be relative). `version` is display
 text; the integer `appos.build` orders updates and rollback checks
-(`src/lib/swbn/release.ts`; apps without builds order by dot-version, and
+(`workers/dashboard/src/lib/swbn/release.ts`; apps without builds order by dot-version, and
 any build is newer than those). Channels are more feeds in
 `appos.channels`, picked per app in App info. appOS checks on app open, every
 6 hours while open, and from App info; it reads the feed and bundle straight
@@ -26,7 +26,7 @@ build it kept no longer exists.
 
 A signed `.swbn` can run straight from any host that answers HTTP Range
 requests (R2, S3, a CDN, GitHub releases, a plain static server) with no
-appOS server and without being downloaded whole (`src/lib/swbn/range.ts`).
+appOS server and without being downloaded whole (`workers/dashboard/src/lib/swbn/range.ts`).
 Open by URL with the `.swbn`'s URL. The host is never trusted: every signer
 (`appos sign`/`publish`/`push`/`dev`, and appOS for its own apps) puts a
 signed list of each file's place, SHA-256, status and headers in the bundle's
@@ -41,7 +41,7 @@ head again, so a newer version at the URL is picked up, and an older one is
 refused. The host only needs CORS (`Access-Control-Allow-Origin`) on GETs.
 
 Every appOS host serves the bundles it keeps this way, so the shell opens apps
-from their host instead of downloading them (`src/lib/hosted.ts`): the App
+from their host instead of downloading them (`workers/dashboard/src/lib/hosted.ts`): the App
 Store (`/apps/<app>/*.swbn`; its Open is the primary action), the appOS cloud
 (`/api/cloud/bundles/<did>/<hash>`) and personal hosts
 (`/appos-host/v1/bundles/<did>/<hash>`, docs/host-contract.md). Install links

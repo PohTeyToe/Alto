@@ -2,7 +2,7 @@
 // assistant-ui sign-in, app tokens for app frames, bundle upload and
 // download by hash, and share links.
 //
-// Everything goes through the dashboard's own worker (dashboard/worker.ts):
+// Everything goes through the dashboard's own worker (workers/dashboard/worker.ts):
 // /api/auth/* (aui-auth, host-only cookies the page never reads) and
 // /api/cloud/* (forwarded to the cloud with the access token). The Vite dev
 // server has neither, so a dev dashboard shows the cloud as unavailable.

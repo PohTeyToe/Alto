@@ -13,9 +13,7 @@
     "types": ["vite/client", "node"]
   },
   "include": [
-    "src",
     "workers",
-    "dashboard",
     "host",
     "packages/*/src",
     "examples/*/src",
@@ -25,8 +23,7 @@
     "apps/*/extensions",
     "apps/*/backend",
     "apps/*/vite.config.ts",
-    "scripts",
-    "vite.config.ts"
+    "scripts"
   ],
   "exclude": ["apps/riff", "packages/appos-cli"]
 }

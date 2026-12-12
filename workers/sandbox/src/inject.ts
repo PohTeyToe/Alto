@@ -8,7 +8,7 @@ import { checkAppPath, type appPath } from "./app-path";
 // so a dev reload can come back to the same page, moves the page to a
 // route the shell names (appos:navigate), tells the shell of ⌘/Ctrl keys the
 // app didn't take (appos:key). Light or dark isn't its: the frame's CSS
-// color-scheme is the page's prefers-color-scheme (src/lib/color-scheme.ts).
+// color-scheme is the page's prefers-color-scheme (workers/dashboard/src/lib/color-scheme.ts).
 // A second one hands the app's companion origin its bundle
 // (companionResponder).
 
@@ -105,7 +105,7 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath) {
     };
   }
   // Each uncaught error, rejection and resource that failed to load is also an appos:error-report for the shell to
-  // file (src/lib/error-reports.ts): a code, the error's first line clipped, the page's path. Once per code and
+  // file (workers/dashboard/src/lib/error-reports.ts): a code, the error's first line clipped, the page's path. Once per code and
   // message per page, and 20 at most.
   const reported = new Set<string>();
   const report = (code: string, message: string) => {
@@ -220,7 +220,7 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath) {
     if (e.source !== window.parent || e.origin !== target) return;
     const d = e.data as { type?: unknown; forward?: unknown; x?: unknown; y?: unknown; deltaY?: unknown; deltaMode?: unknown } | null;
     if (d && d.type === "appos:pinch-mode") pinch = d.forward === true;
-    // A pinch over this frame that the browser gave the shell instead (src/lib/frame-pinch.ts):
+    // A pinch over this frame that the browser gave the shell instead (workers/dashboard/src/lib/frame-pinch.ts):
     // the app gets it as the ctrl+wheel it would have had, at the same point.
     if (d && d.type === "appos:pinch-in" && !pinch) {
       const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);

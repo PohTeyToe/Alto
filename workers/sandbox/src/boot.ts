@@ -1,8 +1,8 @@
-import { bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelIn, labelForUrl, labelInOld, labelInSalted, labelSalted, parseDid, type VerifiedIdentity } from "../../../src/lib/swbn/identity";
-import { readFragment, SALT_RE } from "../../../src/lib/fragment";
-import { browserDidFetch } from "../../../src/lib/swbn/did-fetch";
-import { isSigned, isWebBundle, parseSignedBundle } from "../../../src/lib/swbn/integrity";
-import { normalizeAppUrl } from "../../../src/lib/remote";
+import { bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelIn, labelForUrl, labelInOld, labelInSalted, labelSalted, parseDid, type VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
+import { readFragment, SALT_RE } from "../../dashboard/src/lib/fragment";
+import { browserDidFetch } from "../../dashboard/src/lib/swbn/did-fetch";
+import { isSigned, isWebBundle, parseSignedBundle } from "../../dashboard/src/lib/swbn/integrity";
+import { normalizeAppUrl } from "../../dashboard/src/lib/remote";
 import { APP_HOST_SUFFIXES, KEEP_LABEL, OLD_LABELS_OPEN, originLabel } from "./config";
 import { frameParent, type FrameParent } from "./frame-policy";
 import { eraseCompanion } from "./companion";
@@ -29,9 +29,9 @@ import {
   writeRange,
   writeRemote,
 } from "./store";
-import { asRelease, type Release } from "../../../src/lib/swbn/release";
-import { identitySummary, verifyBundle, verifyRangeHead, verifyStored, verifyStoredHead, VerifyError } from "../../../src/lib/swbn/verify";
-import { bundleKey, hex, HttpRangeSource, KeptSource, RangeBundle, rangeManifest, readHead, sha256, BundleRangeError, type KeptPart } from "../../../src/lib/swbn/range";
+import { asRelease, type Release } from "../../dashboard/src/lib/swbn/release";
+import { identitySummary, verifyBundle, verifyRangeHead, verifyStored, verifyStoredHead, VerifyError } from "../../dashboard/src/lib/swbn/verify";
+import { bundleKey, hex, HttpRangeSource, KeptSource, RangeBundle, rangeManifest, readHead, sha256, BundleRangeError, type KeptPart } from "../../dashboard/src/lib/swbn/range";
 import { bundleUrl, cacheStorageBytes } from "./range";
 
 // Protocol with the appOS parent:
@@ -56,14 +56,14 @@ import { bundleUrl, cacheStorageBytes } from "./range";
 //   boot   -> parent  appos:error { message, code }   code "keys-changed" can be
 //                     retried with takeover
 //   parent -> boot    appos:stage { bundle, hash, apply, current? }  an update
-//                     (src/lib/updates.ts): the same checks as appos:load, and
+//                     (workers/dashboard/src/lib/updates.ts): the same checks as appos:load, and
 //                     the build must be higher than the stored one (or
 //                     `current` { version, build } or a version string, if no
 //                     bundle is stored). With `apply` it is stored; without,
 //                     only checked (the app is running). No takeover, no
 //                     navigation.
 //   boot   -> parent  appos:staged { hash, primaryPath, version, build?, identity, applied }
-//   parent -> boot    appos:remote { url, start, path? }  an app from a URL (src/lib/remote.ts):
+//   parent -> boot    appos:remote { url, start, path? }  an app from a URL (workers/dashboard/src/lib/remote.ts):
 //                     this origin's label must be labelForUrl(url); then the
 //                     service worker serves that server's paths
 //   parent -> boot    appos:load-url { bundle, url, hash, path? }  an unsigned
@@ -73,7 +73,7 @@ import { bundleUrl, cacheStorageBytes } from "./range";
 //                     URL controls the app. appos:open finds it again by hash.
 //   parent -> boot    appos:load-range { url, hash?, path?, takeover?, ack? }
 //                     a signed .swbn at `url`, on any host that answers Range
-//                     requests (src/lib/swbn/range.ts): its head is read fresh and
+//                     requests (workers/dashboard/src/lib/swbn/range.ts): its head is read fresh and
 //                     checked like appos:load (signatures over its signed file
 //                     list, appos.did, label, no older release than ran here,
 //                     the DID's keys), then the service worker serves each file
@@ -99,7 +99,7 @@ const status = document.getElementById("status")!;
 const label = originLabel(location.hostname);
 
 /**
- * What appOS put in this page's fragment (src/lib/fragment.ts): the salt, and the app's own fragment.
+ * What appOS put in this page's fragment (workers/dashboard/src/lib/fragment.ts): the salt, and the app's own fragment.
  * Read first, and the address goes back to the app's own fragment at once, so nothing that runs on this origin later
  * (the app, from its history) sees the salt.
  */
@@ -478,7 +478,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
   if (busy) return;
 
   if (data?.type === "appos:keep-salt" || data?.type === "appos:recall-salt") {
-    // The keep origin holds each page's salt, by the page's origin, in case it loses its own (src/lib/origins.ts). No
+    // The keep origin holds each page's salt, by the page's origin, in case it loses its own (workers/dashboard/src/lib/origins.ts). No
     // app runs here.
     try {
       if (label !== KEEP_LABEL) throw new Error("Only the keep origin keeps a salt.");

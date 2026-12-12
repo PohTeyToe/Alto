@@ -27,7 +27,7 @@
 // When: as an app's frame opens (it waits a moment for the check, so it
 // opens on a newer build instead of relaunching with it: appForOpen), every
 // CHECK_INTERVAL_MS while appOS is open, and "Check for updates" in App info.
-import { isStorePath } from "../../dashboard/store";
+import { isStorePath } from "../../store";
 import {
   getApp,
   listApps,
@@ -187,7 +187,7 @@ async function withManifest(app: InstalledApp): Promise<InstalledApp> {
 
 /**
  * appOS's two addresses (AUI-602, AUI-853): the page lived on app-os for a while and is back on appos, where
- * app-os redirects. An App Store app's folder answers only a member's sign-in (dashboard/store.ts), which the page has on
+ * app-os redirects. An App Store app's folder answers only a member's sign-in (workers/dashboard/store.ts), which the page has on
  * its own address only. Riff, Indexical and Board builds name their feed on appos in their signed manifests, Riff 0.0.7+
  * and PR Summaries on app-os, so the shell reads those files (the feed, and the builds it lists there) from itself,
  * signed in (AUI-697). The feed URL the app names is still the one checked and the one its builds resolve against;
@@ -210,7 +210,7 @@ export function updateLocation(url: string): string {
 
 async function publishedFetch(type: "manifest" | "bundle", raw: string): Promise<Response> {
   // A feed on this dashboard's own origin goes with the sign-in: App Store apps' feeds are for signed-in members only
-  // (dashboard/store.ts). Everything else is read straight from its host, which must send CORS (no proxy: AUI-856).
+  // (workers/dashboard/store.ts). Everything else is read straight from its host, which must send CORS (no proxy: AUI-856).
   const url = updateLocation(raw);
   const own = new URL(url).origin === location.origin;
   if (!own) {

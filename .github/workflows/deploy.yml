@@ -44,8 +44,8 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           pnpm-version: ${{ env.PNPM_VERSION }}
-      # Side by side: the CLI packs into a folder of its own, the dashboard builds into dist/ (the CLI goes in after
-      # it is signed). Either one failing fails the step.
+      # Side by side: the CLI packs into a folder of its own, the dashboard builds into workers/dashboard/dist/ (the CLI
+      # goes in after it is signed). Either one failing fails the step.
       - name: Pack the CLI (appos-cli) and build the dashboard
         env:
           APPOS_CLI_BUILD: ${{ github.run_number }}

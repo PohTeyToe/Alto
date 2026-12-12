@@ -1,4 +1,4 @@
-// The react dev template's own copy of React (src/lib/dev-apps.ts): `virtual:react-template` is React and
+// The react dev template's own copy of React (workers/dashboard/src/lib/dev-apps.ts): `virtual:react-template` is React and
 // react-dom/client as ES modules, built from this repo's node_modules (so the lockfile pins them), for the template
 // to put in the app's files. The app's signed bundle then holds the React that runs, and needs no CDN
 // (assistant-ui/appOS#6).

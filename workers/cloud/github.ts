@@ -7,7 +7,7 @@
 // This file is the rules, with no Workers imports: which requests a scope allows, which headers
 // go out and come back, and GitHub's OAuth calls (sign-in, refresh, revoke). `github` at the end is its row of the
 // provider table.
-import { parseGithub, type GithubScope } from "../../src/lib/swbn/manifest";
+import { parseGithub, type GithubScope } from "../dashboard/src/lib/swbn/manifest";
 import { MAX_ANSWER, MAX_REQUEST_BODY, Refusal, withCredential, clientSession, type Bases, type ClientSpec, type OAuthApp, type Provider, type RefusalCode, type Tokens } from "./connections";
 
 export const GITHUB_API = "https://api.github.com";

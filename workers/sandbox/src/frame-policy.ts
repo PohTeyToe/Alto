@@ -1,7 +1,7 @@
 // Which pages may frame an app, and on which origin it runs there. There are no trusted shells (AUI-856): appOS,
 // nomOS, any https site (or http on localhost or 127.0.0.1, for dev) and other apps' pages all get the same protocol
 // (boot.ts), for their own copy of the app. The one rule: an app runs on labelIn(its id, the origin of the page right
-// around its frame) (src/lib/swbn/identity.ts), or labelInSalted(id, that origin, salt) when the page brings a secret
+// around its frame) (workers/dashboard/src/lib/swbn/identity.ts), or labelInSalted(id, that origin, salt) when the page brings a secret
 // salt. Either way the origin is bound to the page, as the browser names it (event.origin), so a page can only open,
 // load, update, erase or take over its own copy, and two pages, same-site ones included (two localhost ports, or a
 // site's subdomains), never share one. A page that is itself an app has such a label, so a chain of apps is folded in

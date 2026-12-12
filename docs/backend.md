@@ -8,7 +8,7 @@ appOS stays as it is, without backends.
 
 The code lives in `workers/cloud/` (the worker), `packages/appos-client` (the SDK
 apps import), `packages/appos-statewire` (the recommended sync layer) and
-`apps/draw` (the demo). The shell's side is `src/lib/backend.ts`: it relays
+`apps/draw` (the demo). The shell's side is `workers/dashboard/src/lib/backend.ts`: it relays
 an app's handle to `/api/cloud/app/*` with the app's token. The Docs app's "Cloud backends" page
 (`apps/docs/content/01-spec/04-cloud.md`) is the short version for app authors.
 
@@ -112,7 +112,7 @@ WebSockets from a facet. `wrangler dev` runs all of it locally (wrangler
 
 The dashboard uploads an app's bundle the first time the app asks for its
 cloud. It checks the hash first and uploads only when the bundle is unknown.
-The cloud runs the sandbox's own checks (`src/lib/swbn/verify.ts`, now shared):
+The cloud runs the sandbox's own checks (`workers/dashboard/src/lib/swbn/verify.ts`, now shared):
 
 1. a valid integrity block, every signature valid;
 2. `appos.did` equals the `webBundleId`;
@@ -126,12 +126,12 @@ The cloud runs the sandbox's own checks (`src/lib/swbn/verify.ts`, now shared):
 A bundle sent whole, in one request, is at most 32 MB: the cloud holds it in
 memory to check it, and keeps it in the app's Durable Object. A bigger one,
 up to 2 GB, goes up in parts and is never held whole, by the sender or the
-cloud (`src/lib/swbn/parts.ts` sends it; `pnpm app publish` and the dashboard
+cloud (`workers/dashboard/src/lib/swbn/parts.ts` sends it; `pnpm app publish` and the dashboard
 do so on their own above 32 MB):
 
 1. `POST …/parts?size=<bytes>` with the bundle's first bytes, its integrity
    block (`short-head`: send more of them). The block must carry the signed
-   file list (`src/lib/swbn/range.ts`) and be signed by a key the DID lists
+   file list (`workers/dashboard/src/lib/swbn/range.ts`) and be signed by a key the DID lists
    now: nobody else starts an upload. The answer is `{ hash, upload,
    partBytes }`; no `upload` means the cloud holds this bundle already.
    A signed head is public once its build is, so it alone opens nothing.
@@ -310,7 +310,7 @@ Cloud backends need an assistant-ui account.
 - **Cookies:** the access and refresh tokens are host-only cookies
   (`__Host-aui.at`, `__Host-aui.rt`), which page scripts never see.
 - **Sign out** signs out of assistant-ui too. It is a top-level POST form to
-  `/api/auth/logout` (`signOut` in `src/lib/cloud.ts`), never a fetch:
+  `/api/auth/logout` (`signOut` in `workers/dashboard/src/lib/cloud.ts`), never a fetch:
   aui-auth revokes the refresh token at accounts (RFC 7009), clears the
   cookies, and redirects the browser to accounts' end-session with the
   access token's `logout_hint` proof. Accounts ends its session, and every
@@ -347,7 +347,7 @@ Cloud backends need an assistant-ui account.
 
 A CLI acts as its user without a browser (the `board` CLI is the first).
 
-1. **Device login.** `aui.json` sets `"deviceLogin": true`, so aui-auth
+1. **Device login.** `workers/dashboard/aui.json` sets `"deviceLogin": true`, so aui-auth
    serves `POST /api/auth/device/{code,token,revoke}` on the dashboard and
    adds the origin's proof to each (assistant-internal
    `docs/first-party-auth.md`, "Device login"). The CLI uses
@@ -536,7 +536,7 @@ the person chooses.
   and `POST /connections/list`. The shell names what the app declares from the bundle it verified, as it names the
   app for AI.
 - **The page.** `appos.connections` (`add`, `list`, `fetch`, `remove`) posts `appos:connections` to the shell
-  (src/lib/sandbox.ts). `appos.github` is the `"github"` connection; the shell still answers the `appos:github`
+  (workers/dashboard/src/lib/sandbox.ts). `appos.github` is the `"github"` connection; the shell still answers the `appos:github`
   message that apps built before connections send. Asking for a provider stays `appos.permissions.request("github")`.
 - **LiveWorkers.** For a build that declares `appos.connections` (or `appos.github`, its older spelling for GitHub),
   the supervisor gives each request and RPC into the facet a random ticket (`x-appos-ticket`, or the RPC's caller),
@@ -596,8 +596,8 @@ an address answers nobody without access differently from one that names nothing
 
 - **Manifest:** `"appos": { "openWeb": { "maxBody": <bytes> } }` (or `true`, `{}`: 1 MB). The app may ask, for any of
   its public URLs (an app that only wants a webhook URL declares `true`); declaring it opens nothing. `maxBody` is capped at 100 MB (the Workers runtime's own request limit). Only apps with
-  `appos.actors` declare it (`parseOpenWeb`, src/lib/swbn/manifest.ts).
-- **The ask:** `appos.requestOpenWeb()` in a frame running a cloud LiveWorker. The shell (src/lib/open-web.ts)
+  `appos.actors` declare it (`parseOpenWeb`, workers/dashboard/src/lib/swbn/manifest.ts).
+- **The ask:** `appos.requestOpenWeb()` in a frame running a cloud LiveWorker. The shell (workers/dashboard/src/lib/open-web.ts)
   answers at once when it is open; otherwise it shows its own prompt to the file's owner, "Allow connections from
   the open web to <file>? Don't allow / Allow" (PermissionPrompts). Only the owner opens a file.
 - **The grant lives on the LiveWorker**, never with the app: the runner's `open-web` record, set by the shell's
@@ -607,7 +607,7 @@ an address answers nobody without access differently from one that names nothing
   and the Files app (`appos.files.all()`, `appos.files.closeOpenWeb(key)`) show it and close it. Default: closed.
 - **The route:** git's smart HTTP at the file's address ("File paths") plus `.git`:
   `<dashboard>/<handle>/<folders>/<name>.git/info/refs`, `…/git-upload-pack` and `…/git-receive-pack`
-  (`parseGitAddress`, src/lib/address.ts). `.git` comes off the last segment only; the resolver then tries the name
+  (`parseGitAddress`, workers/dashboard/src/lib/address.ts). `.git` comes off the last segment only; the resolver then tries the name
   as it is and without its display extension, as for any address, so `…/plan.repo.git` names `plan` too, and a file
   named `old.git` is at `…/old.git.git`. Any other path at an address is the shell's page for a browser's page load; for anything else it is the agents'
   edge (docs/oauth.md, "At a file's address"), never anonymous. The dashboard
@@ -692,10 +692,10 @@ person's agent traces, several GB) asks its owner for it, the way it asks to ope
 Simon: "appOS apps should be able to prompt for more storage access on hosts that support it").
 
 - **Manifest:** `"appos": { "storage": true }`: the app may ask. Declaring it gives nothing. Only apps with
-  `appos.actors` declare it (`parseBackend`, src/lib/swbn/manifest.ts).
+  `appos.actors` declare it (`parseBackend`, workers/dashboard/src/lib/swbn/manifest.ts).
 - **The ask:** `appos.requestStorage(bytes)` in a frame running a LiveWorker, `bytes` being the room the app wants in
   all. Room enough already: `{ allowed: true, bytes }` at once (`bytes` the room it has), for anyone in the file.
-  Otherwise the shell (src/lib/storage.ts) shows its own prompt to the file's owner, "Let <app> keep up to <amount>
+  Otherwise the shell (workers/dashboard/src/lib/storage.ts) shows its own prompt to the file's owner, "Let <app> keep up to <amount>
   of files in <file>?" (PermissionPrompts): Allow answers `{ allowed: true, bytes }` with the new room, Don't allow
   `{ allowed: false, bytes }` with the room it still has. Refusals (CloudError codes): `host-limit` for more than the
   file's host gives one (`most` in the error, when the host gives any), before anyone is asked; `forbidden` for
@@ -728,7 +728,7 @@ be turned into calls to it.
 - **Frontends:** the backend has no URL. `backend.fetch(path, init)` and
   `backend.connect(path, protocols)` in `appos-client` post to a
   MessagePort the frame hands the shell (`appos:backend`). The shell
-  (`src/lib/backend.ts`) resolves the path under `/api/cloud/app/v1/`
+  (`workers/dashboard/src/lib/backend.ts`) resolves the path under `/api/cloud/app/v1/`
   (dot segments and `%2e` resolved first; anything outside is refused),
   drops credential, identity, fetch-metadata and hop-by-hop headers the frame
   set, adds the token and the build it knows the frame runs, and relays
@@ -823,8 +823,8 @@ A live file is this device's record of a file: one instance of an app, local
 to the device, or a LiveWorker on any host. It references the app's code, the
 verified bundle the dashboard caches. Home shows apps; Recent files lists
 every file: the LiveWorkers each host lists for each app (`appos.liveWorkers.list`
-across hosts) and the live files, newest first (`src/lib/files.ts`,
-`src/pages/Dashboard.tsx`). Opening a LiveWorker makes its live file the first
+across hosts) and the live files, newest first (`workers/dashboard/src/lib/files.ts`,
+`workers/dashboard/src/pages/Dashboard.tsx`). Opening a LiveWorker makes its live file the first
 time. Opening an app opens its last-used live file (`openedAt`, set when its tab
 opens or is selected), or a new one. The cloud's LiveWorker list carries each
 LiveWorker's `size` (bytes, as its runner last measured it, in AppStore's
@@ -917,7 +917,7 @@ https://appos.assistant-ui.workers.dev/simon/Work/Q4%20plan.board
   members; to anyone else, and for a path that names nothing, a file in Trash or a folder, the same 404
   `not-found`. Signed out: 401. A CLI on its device login asks `GET /api/cloud/cli/path?p=<path>` with its access
   token as the bearer and gets the same answers (the Board CLI's `board attach <address>`); a browser there is 403.
-- **Opening one** (`src/pages/PathOpen.tsx`, the SPA's `/:handle/*`) resolves it, then opens it as a share link
+- **Opening one** (`workers/dashboard/src/pages/PathOpen.tsx`, the SPA's `/:handle/*`) resolves it, then opens it as a share link
   without a key, `/a/<DID>/<id>?h=<build>`. A path whose first segment can't be a handle goes Home, as before.
 - **Paths are addresses, not ids.** Renaming or moving a file changes its address; the old one names nothing (no
   redirects in v1). `GET /api/cloud/actors` carries each file's `path` (its owner's, also for files shared with the
@@ -1006,11 +1006,11 @@ data }` for others' writes, `ack { rev }` for yours and `peers { peers }`.
 Clients send `put { data }`. Only the dashboard's own page may create or
 connect (`Origin`); other sites get 403.
 
-**Opening** `/f/<id>#k=<key>` (`src/pages/FileOpen.tsx`): the shell reads
+**Opening** `/f/<id>#k=<key>` (`workers/dashboard/src/pages/FileOpen.tsx`): the shell reads
 the file's app, gets the app like a share link does (this device's copy,
 the cloud's newest build, or the publisher's feed; always verified), keeps
 one live file for the file in Recent and opens it. The shell holds the socket
-(`src/livefile/serve.ts`) and relays it to the frame over a port, with
+(`workers/dashboard/src/livefile/serve.ts`) and relays it to the frame over a port, with
 reconnects.
 
 **SDK:**
@@ -1024,7 +1024,7 @@ file.save(text);                              // resent after a reconnect until 
 file.onStatus((s) => …);                      // connecting, live (peers), offline
 ```
 
-**Limits** (`src/livefile/protocol.ts`):
+**Limits** (`workers/dashboard/src/livefile/protocol.ts`):
 
 | | |
 |---|---|
@@ -1036,7 +1036,7 @@ file.onStatus((s) => …);                      // connecting, live (peers), off
 ## Versions
 
 "Newer" means a higher `appos.build` everywhere below
-(`src/lib/swbn/release.ts`). Apps without builds compare dot-versions, and
+(`workers/dashboard/src/lib/swbn/release.ts`). Apps without builds compare dot-versions, and
 any build is newer than any of those. `version` is display text.
 
 **One origin, one active version per device.** The sandbox already refuses
@@ -1129,7 +1129,7 @@ app already installed updates it, asking "Update <name> to <release>, from <app>
 one that isn't newer appOS tells the person "<name> is already on <release> or newer", and the app gets "declined"
 once they close it, as after a no. The bytes come
 from the frame because nothing in a file has a URL a browser can fetch ("No fetch path to a backend"), so an install
-link can't name it. The app it installs is any other app, with its own origin and data (src/lib/app-install.ts).
+link can't name it. The app it installs is any other app, with its own origin and data (workers/dashboard/src/lib/app-install.ts).
 
 The SDK asks the shell over postMessage (`appos:hello`,
 `appos:backend` with the handle's port, `appos:share-link`, `appos:sign-in`,

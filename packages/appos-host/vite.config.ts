@@ -1,5 +1,5 @@
 // Builds dist/ (`pnpm host:build`): @assistant-ui/appos-host imports appOS's
-// own src/lib (bundle verification, identity), so the published package
+// own workers/dashboard/src/lib (bundle verification, identity), so the published package
 // carries a bundle of it. dist/ is a build output: npm Publish builds it
 // before it packs.
 import { fileURLToPath } from "node:url";

@@ -46,7 +46,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { createRequire } from "node:module";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { manifestPath } from "../../../../src/lib/swbn/manifest.ts";
+import { manifestPath } from "../../../../workers/dashboard/src/lib/swbn/manifest.ts";
 import { defaultManifest, linksManifest } from "../default-manifest.ts";
 import { pack } from "../pack.ts";
 import { definedValues, skippedTransforms, type NextConfig } from "./config.ts";

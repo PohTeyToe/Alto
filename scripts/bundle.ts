@@ -3,7 +3,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
-import { packFiles } from "../src/lib/pack.ts";
+import { packFiles } from "../workers/dashboard/src/lib/pack.ts";
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

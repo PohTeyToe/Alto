@@ -31,8 +31,8 @@ Roll back a bad deploy:
 
 ```sh
 export CLOUDFLARE_ACCOUNT_ID=5c52327048f352f85fb041947c406ab4
-pnpm exec wrangler deployments list -c wrangler.dashboard.jsonc
-pnpm exec wrangler rollback <version-id> -c wrangler.dashboard.jsonc
+pnpm exec wrangler deployments list -c workers/dashboard/wrangler.jsonc
+pnpm exec wrangler rollback <version-id> -c workers/dashboard/wrangler.jsonc
 pnpm exec wrangler rollback <version-id> -c workers/sandbox/wrangler.jsonc  # sandbox
 ```
 
@@ -65,7 +65,7 @@ pnpm sandbox:deploy   # builds workers/sandbox/dist, then deploys it unless it i
 - `workers/sandbox/wrangler.jsonc`: route `*.apps.auiusercontent.com/*` on the
   `auiusercontent.com` zone, static assets from `workers/sandbox/dist`.
 - `workers/sandbox/api.ts`: `/__appos/remote?base=…&url=…&parent=…` and `/__appos/remote-manifest?base=…`
-  (apps from a URL, `src/lib/remote.ts`: only on the origin whose label is
+  (apps from a URL, `workers/dashboard/src/lib/remote.ts`: only on the origin whose label is
   `labelIn(base, parent)` (the manifest's parent is its request's Origin),
   only from that server, GET, no cookies, same-origin
   redirects, web app file types only (415), 10 MB, 20 s, served inert,
@@ -75,7 +75,7 @@ pnpm sandbox:deploy   # builds workers/sandbox/dist, then deploys it unless it i
   also has a budget per client IP (`PROXY_CLIENT_LIMIT`, 120/min). There is
   no DID route and no update proxy: pages read DID documents, update feeds
   and bundles from their publisher in the browser, which needs CORS
-  (`src/lib/swbn/did-fetch.ts`, `fetchPublished` in `src/lib/swbn/updates.ts`).
+  (`workers/dashboard/src/lib/swbn/did-fetch.ts`, `fetchPublished` in `workers/dashboard/src/lib/swbn/updates.ts`).
   The service worker serves an app from a URL by fetching each path
   through `/__appos/remote`; the boot page (`appos:remote`) checks the
   origin's label is `labelIn(url, parent)` first.
@@ -120,9 +120,9 @@ export CLOUDFLARE_ACCOUNT_ID=5c52327048f352f85fb041947c406ab4
 pnpm dashboard:deploy   # vite build with the live sandbox origin, wrangler deploy of appos (scripts/deploy-dashboard.mjs)
 ```
 
-- `wrangler.dashboard.jsonc`: `workers_dev` only, no routes, no preview
-  URLs. Static assets from `dist/`, unknown paths get `index.html`.
-- `dashboard/worker.ts`: CSP (frames only from
+- `workers/dashboard/wrangler.jsonc`: `workers_dev` only, no routes, no preview
+  URLs. Static assets from `workers/dashboard/dist/`, unknown paths get `index.html`.
+- `workers/dashboard/worker.ts`: CSP (frames only from
   `https://*.apps.auiusercontent.com`, no framing of the dashboard),
   `nosniff`, `Referrer-Policy`, and a 404 for every `/__appos/` path.
 - The sandbox trusts no dashboard origin over another: a new one needs nothing there.

@@ -1,9 +1,9 @@
-// App Store builds uploaded to the cloud (POST /api/cloud/store/<DID>, dashboard/worker.ts) by `pnpm app publish`
+// App Store builds uploaded to the cloud (POST /api/cloud/store/<DID>, workers/dashboard/worker.ts) by `pnpm app publish`
 // (scripts/app-store.mjs). The bundle's signature is the credential, and the cloud keeps the newest few
 // (AppStore.publish in workers/cloud/worker.ts). The dashboard serves them as the app's feed and at its file paths: the
 // stable bundle path, each build's own file name and its CLI. public/apps/ keeps only the DID documents, icons and
 // catalog (most icons are the apps' own, copied in by scripts/app-icons.ts).
-import catalog from "../public/apps/catalog.json";
+import catalog from "./public/apps/catalog.json";
 import { normalize } from "./store";
 
 /** An uploaded build, as the cloud lists them: newest first. */
@@ -75,7 +75,7 @@ export const bundleSrc = (did: string, hash: string) => `/api/cloud/bundles/${en
 
 /**
  * The app's feed: its uploads, each at its public address by hash, so an app's sandbox, which can't send a sign-in,
- * opens a members-only app's build (dashboard/store.ts) by range like any other. Who may see the app stays with the
+ * opens a members-only app's build (workers/dashboard/store.ts) by range like any other. Who may see the app stays with the
  * feed and the catalog, which are members-only; the bytes are for anyone who has the hash.
  */
 export function uploadsFeed(uploads: Upload[], did: string) {

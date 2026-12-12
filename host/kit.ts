@@ -12,12 +12,12 @@
 // It also carries the shell's side (the host client with its PKCE and
 // DPoP, and the LiveWorker router) and test helpers (signing bundles), so a host
 // can test against the real client.
-export { didKeyFor, labelForId, parseDid } from "../src/lib/swbn/identity";
+export { didKeyFor, labelForId, parseDid } from "../workers/dashboard/src/lib/swbn/identity";
 import { DeployError, verifyDeploy as verifyCloudDeploy } from "../workers/cloud/deploy";
 export { DeployError, MAX_BUNDLE_BYTES, releaseLess, releaseOf, type Deployed } from "../workers/cloud/deploy";
 export { RESERVED_METHODS, RUNTIME_VERSION, backendModules } from "../workers/cloud/runtime";
-export { CLOUD, ROLES, liveWorkerId, hostLiveWorkerId, isRole, parseLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef, type Claims, type Role } from "../src/lib/live-workers/model";
-export { createLiveWorker, registerLiveWorkerHost, routeLiveWorker, setDefaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type CloudSide } from "../src/lib/live-workers/hosts";
+export { CLOUD, ROLES, liveWorkerId, hostLiveWorkerId, isRole, parseLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef, type Claims, type Role } from "../workers/dashboard/src/lib/live-workers/model";
+export { createLiveWorker, registerLiveWorkerHost, routeLiveWorker, setDefaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type CloudSide } from "../workers/dashboard/src/lib/live-workers/hosts";
 export {
   APP_HEADER,
   DISCOVERY_PATH,
@@ -35,9 +35,9 @@ export {
   parseHostInput,
   redeemCode,
   revokeHostToken,
-} from "../src/lib/live-workers/host-client";
-export { innerBundle, signBundle, webCryptoSigner, type Signer } from "../src/lib/swbn/integrity";
-import { parseSignedBundle } from "../src/lib/swbn/integrity";
+} from "../workers/dashboard/src/lib/live-workers/host-client";
+export { innerBundle, signBundle, webCryptoSigner, type Signer } from "../workers/dashboard/src/lib/swbn/integrity";
+import { parseSignedBundle } from "../workers/dashboard/src/lib/swbn/integrity";
 
 /**
  * The DID a signed bundle says it is (its webBundleId), not yet verified: what a host looks up the app's newest kept build
@@ -45,8 +45,8 @@ import { parseSignedBundle } from "../src/lib/swbn/integrity";
  * Throws for bytes that aren't a signed bundle.
  */
 export const signedBundleId = (bytes: Uint8Array): string => parseSignedBundle(bytes).webBundleId;
-export { sha512Hex } from "../src/lib/swbn/verify";
-export { packFiles } from "../src/lib/pack";
+export { sha512Hex } from "../workers/dashboard/src/lib/swbn/verify";
+export { packFiles } from "../workers/dashboard/src/lib/pack";
 
 // What every appOS host gives a LiveWorker, from one source (docs/host-contract.md): schedules delivered at
 // least once over the runtime's one wake primitive, the auth adapter (accounts, or a host's single account),
@@ -106,5 +106,5 @@ type _KitTypesMatch = [
   Holds<Same<keyof Declared, keyof Kit>>,
   Holds<AllSame<import("./appos-host-kit").Deployed, import("../workers/cloud/deploy").Deployed>>,
   Holds<AllSame<Awaited<ReturnType<Declared["verifyDeploy"]>>, import("../workers/cloud/deploy").DeployResult>>,
-  Holds<AllSame<import("./appos-host-kit").HostSignIn, import("../src/lib/live-workers/host-client").HostSignIn>>,
+  Holds<AllSame<import("./appos-host-kit").HostSignIn, import("../workers/dashboard/src/lib/live-workers/host-client").HostSignIn>>,
 ];

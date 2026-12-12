@@ -206,7 +206,7 @@ but Node. Tracelake's `tracelake` is the first; any app with a did:web DID does 
 - **Publishing** (`pnpm app publish <app>`, scripts/app-publish.mjs) builds it into the app's signed build at
   `/<command>.mjs`, and the dashboard serves the newest build's beside the app's DID document,
   `https://<did:web host>/<path>/<command>.mjs` (`https://appos.assistant-ui.workers.dev/apps/tracelake/tracelake.mjs`;
-  dashboard/store-uploads.ts), so the CLI on the web is always the newest build's. No npm package.
+  workers/dashboard/store-uploads.ts), so the CLI on the web is always the newest build's. No npm package.
 - **The page** shows the line: `appos.cliLine(command, args)` (appos-client; packages/appos-client/src/cli-line.ts
   builds it) answers `mkdir -p ~/.local/bin && curl -fsSL <url> -o ~/.local/bin/<command> && chmod +x … && ~/.local/bin/<command> <args>`,
   each argument quoted for the shell, and appos-ui's `CommandLine` shows it with Copy. Running the line again updates

@@ -1,5 +1,5 @@
 // One AiAccount Durable Object per signed-in user: their AI key, encrypted,
-// and what each app may spend of it (src/lib/ai-spend.ts). The cloud's AI
+// and what each app may spend of it (workers/dashboard/src/lib/ai-spend.ts). The cloud's AI
 // gateway (workers/cloud/ai.ts) serves a user's calls with their key, never a shared
 // one, and only within the app's daily limit.
 //
@@ -8,7 +8,7 @@
 // apiKey of a model call; no route returns it and nothing logs it.
 import { DurableObject } from "cloudflare:workers";
 import { keyHint, keysKey, openKey, sealKey } from "./ai-keys";
-import { DEFAULT_LIMIT, limitMicros, parseLimit, utcDay, type SpendLimit } from "../../src/lib/ai-spend";
+import { DEFAULT_LIMIT, limitMicros, parseLimit, utcDay, type SpendLimit } from "../dashboard/src/lib/ai-spend";
 
 export interface AiKeyEnv {
   /** Secret: 32 random bytes, base64. Without it no key can be saved or used. */

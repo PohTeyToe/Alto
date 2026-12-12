@@ -1,11 +1,11 @@
-// Draws the appOS icon and renders the PWA icons into public/icons/:
+// Draws the appOS icon and renders the PWA icons into workers/dashboard/public/icons/:
 //   node scripts/icons.ts
 // The mark: four app tiles on a dark square, one in the accent blue.
 import { chromium } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const OUT = join(import.meta.dirname, "../public/icons");
+const OUT = join(import.meta.dirname, "../workers/dashboard/public/icons");
 const BG = "#0a0a0a";
 const TILE = "#ededed";
 const ACCENT = "#3b8eff";

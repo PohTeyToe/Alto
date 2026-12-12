@@ -46,8 +46,8 @@ import {
 } from "./connections";
 import { checkEgress, dohResolver } from "./egress";
 import { PROVIDERS, providerOf } from "./providers";
-import { isPlatformHost, isPublicHost } from "../../src/lib/swbn/identity";
-import type { ConnectionsInfo } from "../../src/lib/swbn/manifest";
+import { isPlatformHost, isPublicHost } from "../dashboard/src/lib/swbn/identity";
+import type { ConnectionsInfo } from "../dashboard/src/lib/swbn/manifest";
 
 export interface ConnectionsEnv {
   APPOS_AI_KEYS_SECRET?: string;

@@ -7,7 +7,7 @@
 //                                                                             the device grant (RFC 8628)
 //   POST /oauth/device_authorization                  → /oauth/device_authorization  RFC 8628: a CLI asks for one file
 //   POST /oauth/revoke                                → /oauth/revoke         RFC 7009
-// and the consent page (/oauth/authorize and /oauth/device, the SPA's src/pages/Authorize.tsx) calls, as the
+// and the consent page (/oauth/authorize and /oauth/device, the SPA's workers/dashboard/src/pages/Authorize.tsx) calls, as the
 // signed-in person:
 //   POST /api/cloud/oauth/request { query }            checks the authorization request; what the page shows
 //   POST /api/cloud/oauth/device { user_code }         the same for a device authorization's code
@@ -19,7 +19,7 @@
 // A resource is a file's address (or a URL under it), or a person's workspace, <handle> or <handle>/mcp
 // (workers/cloud/workspace.ts): its grants live in that person's Workspace rather than on a file's runner, and its tokens are
 // workspace tokens (WORKSPACE_TOKEN_TYPE). Only the workspace's own person may allow an agent there.
-import { liveWorkerId, parseLiveWorkerId, type Role } from "../../src/lib/live-workers/model";
+import { liveWorkerId, parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
 import {
   APPOS_CLIENTS,
   DEVICE_GRANT,
@@ -79,7 +79,7 @@ export interface OAuthDeps {
 }
 
 /**
- * The header the dashboard's public OAuth route (dashboard/worker.ts oauth()) sets on what it forwards, after its rate
+ * The header the dashboard's public OAuth route (workers/dashboard/worker.ts oauth()) sets on what it forwards, after its rate
  * limit. Its /api/cloud proxy builds every request's headers itself and never sets it, so registration, tokens and
  * revocation are served only through that route.
  */

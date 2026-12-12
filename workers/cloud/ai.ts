@@ -15,7 +15,7 @@
 // Embedding, image and the other model kinds answer not_found.
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { sanitizeAiOptions } from "../../packages/appos-host/src/ai-call";
-import type { AiUsage } from "../../src/lib/ai-spend";
+import type { AiUsage } from "../dashboard/src/lib/ai-spend";
 
 /** The host @ai-sdk/gateway calls by default (https://ai-gateway.vercel.sh/v4/ai). */
 export const VERCEL_GATEWAY_HOST = "ai-gateway.vercel.sh";
@@ -70,7 +70,7 @@ export interface Refusal {
 export interface CallBudget {
   /** Runs once the request parses: the provider key to call with, or why not. */
   authorize(model: string): Promise<{ apiKey: string } | Refusal>;
-  /** What a call used, once it finishes (src/lib/ai-spend.ts prices it). */
+  /** What a call used, once it finishes (workers/dashboard/src/lib/ai-spend.ts prices it). */
   spend(model: string, usage: AiUsage | undefined): Promise<void>;
 }
 

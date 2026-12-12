@@ -1,7 +1,7 @@
-// The sandbox's side of range-loaded bundles (src/lib/swbn/range.ts): where
+// The sandbox's side of range-loaded bundles (workers/dashboard/src/lib/swbn/range.ts): where
 // checked bytes are kept, and which bundle URLs the sandbox may read.
-import { checkUpdateUrl } from "../../../src/lib/swbn/updates";
-import { type ByteCache } from "../../../src/lib/swbn/range";
+import { checkUpdateUrl } from "../../dashboard/src/lib/swbn/updates";
+import { type ByteCache } from "../../dashboard/src/lib/swbn/range";
 
 /** Caches of checked bytes are named for one bundle: this, then its hash. */
 export const RANGE_CACHE_PREFIX = "appos-range-";

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Deploys appOS's dashboard Worker, appos (wrangler.dashboard.jsonc; app-os is a redirect, redirect/app-os/).
+// Deploys appOS's dashboard Worker, appos (workers/dashboard/wrangler.jsonc; app-os is a redirect, redirect/app-os/).
 //   node scripts/deploy-dashboard.mjs                 builds, then wrangler deploy (pnpm dashboard:deploy)
 //   node scripts/deploy-dashboard.mjs upload <dir>    builds, then uploads a new version, not live, its id in <dir>
 //     ... upload <dir> --cli <cli dir>                  the same on a dist/ built already: copies the CLI's release
@@ -26,7 +26,7 @@ const run = (cmd, args, env = {}) => {
   const r = spawnSync(cmd, args, { stdio: "inherit", env: { ...process.env, ...env } });
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
-const wrangler = (args, env) => run("wrangler", [...args, "-c", "wrangler.dashboard.jsonc", "--env="], env);
+const wrangler = (args, env) => run("wrangler", [...args, "-c", "workers/dashboard/wrangler.jsonc", "--env="], env);
 
 /** The version id `wrangler versions upload` wrote to its output file. */
 function uploadedVersion() {
@@ -42,7 +42,7 @@ function uploadedVersion() {
 if (mode === "promote") {
   wrangler(["versions", "deploy", `${uploadedVersion()}@100`, "-y", ...message]);
 } else {
-  if (cliDir) for (const f of ["appos-cli.tgz", "appos-cli.json"]) copyFileSync(join(cliDir, f), join("dist", f));
+  if (cliDir) for (const f of ["appos-cli.tgz", "appos-cli.json"]) copyFileSync(join(cliDir, f), join("workers/dashboard/dist", f));
   else run("pnpm", ["dashboard:build"]);
   if (mode === "deploy") wrangler(["deploy", ...message]);
   else {

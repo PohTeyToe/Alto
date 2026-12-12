@@ -10,7 +10,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { FILE_ID_RE, FILE_KEY_HEADER, FILE_KEY_RE } from "../src/livefile/protocol.ts";
+import { FILE_ID_RE, FILE_KEY_HEADER, FILE_KEY_RE } from "../workers/dashboard/src/livefile/protocol.ts";
 
 export const MARKDOWN_DID = "did:web:appos.assistant-ui.workers.dev:apps:markdown";
 export const DEFAULT_CLOUD = "https://appos.assistant-ui.workers.dev";

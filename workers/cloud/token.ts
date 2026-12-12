@@ -14,7 +14,7 @@
 //
 // A token is good only for its app's own origin: the cloud checks lbl
 // against the label of the host the request arrived on (routing.ts).
-import { toBase64Url, fromBase64 } from "../../src/lib/swbn/keys";
+import { toBase64Url, fromBase64 } from "../dashboard/src/lib/swbn/keys";
 
 export const TOKEN_ISSUER = "appos-cloud";
 export const TOKEN_TYPE = "appos-app+jwt";

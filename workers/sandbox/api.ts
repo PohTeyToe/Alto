@@ -6,10 +6,10 @@
 //       DNS-over-HTTPS JSON from Cloudflare's resolver, with the AD flag.
 //   No DID documents: the boot page reads them itself, straight from the
 //   publisher, which must send Access-Control-Allow-Origin: * (AUI-856; the
-//   sandbox's server never learns which app runs). src/lib/swbn/did-fetch.ts.
+//   sandbox's server never learns which app runs). workers/dashboard/src/lib/swbn/did-fetch.ts.
 //   No update proxy: a page reads an app's update feed and bundle straight
 //   from their host, which must send Access-Control-Allow-Origin: * (AUI-856;
-//   src/lib/swbn/updates.ts fetchPublished). A proxy any page may use is one
+//   workers/dashboard/src/lib/swbn/updates.ts fetchPublished). A proxy any page may use is one
 //   anyone may use.
 //   GET /__appos/remote?base=<app URL>&url=<URL>[&parent=<origin>]
 //       For an app from a URL, on its own origin, labelIn(base, parent): a path
@@ -22,10 +22,10 @@
 //   remote-manifest answers any page (AUI-856: no trusted shells) but only
 //   for the app on that page's own origin, and is also limited per client IP
 //   (overProxyLimit).
-import { labelForUrl, labelIn } from "../../src/lib/swbn/identity.ts";
-import { REMOTE_LIMITS, isAppContentType, normalizeAppUrl, onAppServer } from "../../src/lib/remote.ts";
+import { labelForUrl, labelIn } from "../dashboard/src/lib/swbn/identity.ts";
+import { REMOTE_LIMITS, isAppContentType, normalizeAppUrl, onAppServer } from "../dashboard/src/lib/remote.ts";
 import { RESERVED_PREFIX, originLabel } from "./src/config.ts";
-import { readCapped } from "../../src/lib/swbn/did-fetch.ts";
+import { readCapped } from "../dashboard/src/lib/swbn/did-fetch.ts";
 
 export const DNS_PATH = `${RESERVED_PREFIX}dns`;
 
@@ -86,7 +86,7 @@ function hostingPage(origin: string): boolean {
   }
 }
 
-// --- Apps from a URL (src/lib/remote.ts, decision 17)
+// --- Apps from a URL (workers/dashboard/src/lib/remote.ts, decision 17)
 
 export const REMOTE_PATH = `${RESERVED_PREFIX}remote`;
 export const REMOTE_MANIFEST_PATH = `${RESERVED_PREFIX}remote-manifest`;

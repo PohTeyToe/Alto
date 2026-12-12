@@ -5,7 +5,7 @@
 import type { InstalledApp } from "./apps";
 import { backendApp, shareCall } from "./backend";
 import { CloudError } from "./cloud";
-import { gb } from "../../workers/cloud/blobs";
+import { gb } from "../../../cloud/blobs";
 import { appManifest } from "./hosted";
 import { askOwner } from "./owner-prompts";
 

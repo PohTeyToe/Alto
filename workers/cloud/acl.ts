@@ -8,7 +8,7 @@
 // The two keys from before links (one per role, kv invite:<role>) became
 // links of their own, with no expiry, and keep working until revoked or
 // rotated.
-import type { GrantRole } from "../../src/lib/live-workers/model";
+import type { GrantRole } from "../dashboard/src/lib/live-workers/model";
 
 export const LINK_TTL_MS = 7 * 86400_000;
 export const LIMITS_ACL = {

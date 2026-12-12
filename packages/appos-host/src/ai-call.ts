@@ -1,5 +1,5 @@
 // The "ai" capability's call, as an app sends it: AI SDK LanguageModelV4
-// call options. Shared by appOS's own shell (src/lib/capabilities/ai.ts) and
+// call options. Shared by appOS's own shell (workers/dashboard/src/lib/capabilities/ai.ts) and
 // @assistant-ui/appos (the embed's port and the gateway helper in ./server), so every
 // shell lets through the same options. No imports: Node runs this file as is.
 

@@ -22,7 +22,7 @@
 // (sourcesOf and sourceFor below). Today each file is a source of its own.
 import { Client, StreamableHTTPClientTransport, type CallToolResult, type FetchLike, type Tool } from "@modelcontextprotocol/client";
 import { Server, createMcpHandler } from "@modelcontextprotocol/server";
-import type { Role } from "../../src/lib/live-workers/model";
+import type { Role } from "../dashboard/src/lib/live-workers/model";
 import { TooLarge, Unreachable, WORKSPACE_LIMITS, mapLimit, splitToolName, toolName } from "./workspace";
 
 export { TooLarge, Unreachable };

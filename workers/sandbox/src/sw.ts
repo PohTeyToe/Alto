@@ -23,13 +23,13 @@ import {
   type RemoteMeta,
   type StoredResponse,
 } from "./store";
-import { verifyStored, verifyStoredHead } from "../../../src/lib/swbn/verify";
-import { BundleRangeError, bundleKey, CHUNK_SIZE, hex, HttpRangeSource, parseHead, parseRangeHeader, RangeBundle, sha256, type FileEntry, type RangeSource } from "../../../src/lib/swbn/range";
+import { verifyStored, verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
+import { BundleRangeError, bundleKey, CHUNK_SIZE, hex, HttpRangeSource, parseHead, parseRangeHeader, RangeBundle, sha256, type FileEntry, type RangeSource } from "../../dashboard/src/lib/swbn/range";
 import { bundleUrl, cacheStorageBytes, pruneRangeCaches } from "./range";
-import { labelIn, labelInOld } from "../../../src/lib/swbn/identity";
-import { isSigned, parseSignedBundle } from "../../../src/lib/swbn/integrity";
-import { manifestPaths, parseCompanion, parseServer, readManifest } from "../../../src/lib/swbn/manifest";
-import { asRelease, releaseLabel, releaseLess } from "../../../src/lib/swbn/release";
+import { labelIn, labelInOld } from "../../dashboard/src/lib/swbn/identity";
+import { isSigned, parseSignedBundle } from "../../dashboard/src/lib/swbn/integrity";
+import { manifestPaths, parseCompanion, parseServer, readManifest } from "../../dashboard/src/lib/swbn/manifest";
+import { asRelease, releaseLabel, releaseLess } from "../../dashboard/src/lib/swbn/release";
 import { compile } from "../../../packages/appos-client/src/next/routes";
 
 declare const self: ServiceWorkerGlobalScope;
@@ -260,7 +260,7 @@ let remote: RemoteMeta | null | undefined;
 /** The parent an app from a URL's origin is labelIn(base, parent) for, sent to the proxy (api.ts); none on its old label. */
 let remoteParent: string | undefined;
 /**
- * An app from a URL (src/lib/remote.ts), if this origin is one: its stored URL and the recorded parent must hash to this
+ * An app from a URL (workers/dashboard/src/lib/remote.ts), if this origin is one: its stored URL and the recorded parent must hash to this
  * origin's label (no salt: the sandbox's proxy checks it too), or, until OLD_LABELS_OPEN goes, the URL alone. Read once
  * per worker.
  */
@@ -278,7 +278,7 @@ async function remoteApp(database: IDBDatabase): Promise<RemoteMeta | undefined>
 
 const NULL_BODY = new Set([101, 204, 205, 304]);
 
-// --- Range-loaded bundles (src/lib/swbn/range.ts): a signed .swbn at a URL,
+// --- Range-loaded bundles (workers/dashboard/src/lib/swbn/range.ts): a signed .swbn at a URL,
 // read a file at a time. The host is never trusted: the head was verified
 // like an install (boot.ts), its signatures are checked again here, and every
 // byte is checked against the signed list before the page gets it.
@@ -304,7 +304,7 @@ function sourceFor(url: string, hash: string): HttpRangeSource {
 
 /**
  * A bundle's reads, telling this origin's pages (inject.ts, then the shell) when its host no longer has the build: the
- * shell moves the app to its feed's newest (src/lib/sandbox.ts), as an open session two builds behind needs.
+ * shell moves the app to its feed's newest (workers/dashboard/src/lib/sandbox.ts), as an open session two builds behind needs.
  */
 function tellingGone(source: RangeSource): RangeSource {
   return {

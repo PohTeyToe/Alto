@@ -19,7 +19,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin, ResolvedConfig } from "vite";
-import { manifestPath } from "../../../src/lib/swbn/manifest.ts";
+import { manifestPath } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
 import { defaultManifest, linksManifest } from "./default-manifest.ts";
 import { pack } from "./pack.ts";
 

@@ -96,7 +96,7 @@ pnpm add @assistant-ui/appos-host
 ```
 
 It ships built: the bundle verification code it shares with appOS
-(`src/lib`) is bundled into `dist/`. `pnpm host:build` writes it, and nothing
+(`workers/dashboard/src/lib`) is bundled into `dist/`. `pnpm host:build` writes it, and nothing
 in git holds it.
 
 ## Why this name and shape
@@ -210,7 +210,7 @@ page sets it: `spendLimit` (dollars per UTC day, `5` when you leave it out,
 
 - **Metered in the page, per visitor.** Each finished call's token usage
   times the model's list price (appOS's one price table,
-  `src/lib/ai-spend.ts`), priced by the model the stream's
+  `workers/dashboard/src/lib/ai-spend.ts`), priced by the model the stream's
   `response-metadata` names, else the app's hint. A model the table doesn't
   know costs as much as the dearest one.
 - **Kept in `localStorage`** on your site, per app id, so it holds across

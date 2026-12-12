@@ -7,7 +7,7 @@
 // Only accounts staff or a verified email, @assistant-ui.com or one the
 // worker's STORE_EXTRA_MEMBERS lists (organization membership doesn't count),
 // sees the store: the hosted dashboard's worker answers the catalog with 401
-// signed out and 403 to anyone else (dashboard/store.ts), and Home shows the
+// signed out and 403 to anyone else (workers/dashboard/store.ts), and Home shows the
 // store only while the catalog loads (useStoreAccess).
 
 import { useEffect, useState } from "react";
@@ -106,7 +106,7 @@ async function newestBuild(c: CatalogApp): Promise<string | undefined> {
 /**
  * The App Store's Open: the app, served by the store's host (src/lib/hosted.ts), so nothing is downloaded. It is the
  * newest build the app's feed lists, which then updates it like any app; with no feed, the catalog's bundle, followed
- * as it changes. A members-only app's feed lists its builds at their public address by hash (dashboard/store-uploads.ts
+ * as it changes. A members-only app's feed lists its builds at their public address by hash (workers/dashboard/store-uploads.ts
  * uploadsFeed), so it opens the same way. Downloaded and installed whole only where the build has no signed file list.
  */
 export async function storeApp(c: CatalogApp): Promise<AppSummary> {

@@ -1,9 +1,9 @@
 # Code
 
 `apps/code` (did:web:appos.assistant-ui.workers.dev:apps:code, DID
-document `public/apps/code/did.json`) is Code-OSS, the MIT core of VS Code,
+document `workers/dashboard/public/apps/code/did.json`) is Code-OSS, the MIT core of VS Code,
 built from source: Microsoft's own web build is licensed for development
-devices only. `node apps/code/workbench/build.ts` (`apps/code/workbench/build.ts`)
+devices only. `node apps/code/workbench/build.ts`
 clones the pinned tag (1.148.0, pinned there) into
 `~/.cache/appos/vscode-<version>` (or uses `VSCODE_SRC`), applies
 `apps/code/workbench/patches/`, runs `gulp vscode-web-min` with the Node in

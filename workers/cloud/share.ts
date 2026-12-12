@@ -1,4 +1,4 @@
-// Shared frames (src/share/protocol.ts): one ShareRoom Durable Object per
+// Shared frames (workers/dashboard/src/share/protocol.ts): one ShareRoom Durable Object per
 // share. It keeps only the share's metadata (owner, key hash, access level)
 // and relays messages between the owner's canvas and guests' viewers over
 // hibernatable WebSockets. No canvas content is stored: a guest sees
@@ -25,7 +25,7 @@ import {
   type Access,
   type Peer,
   type RoomMessage,
-} from "../../src/share/protocol";
+} from "../dashboard/src/share/protocol";
 
 interface Meta {
   owner: string;

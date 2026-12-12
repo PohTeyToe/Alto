@@ -1,7 +1,7 @@
 # TraceHub
 
 `apps/tracehub` (did:web:appos.assistant-ui.workers.dev:apps:tracehub, DID document
-`public/apps/tracehub/did.json`) is a TraceHub host of your own: each file is one host, and a person's home file,
+`workers/dashboard/public/apps/tracehub/did.json`) is a TraceHub host of your own: each file is one host, and a person's home file,
 `…/<handle>/TraceHub`, is the address `tracehub setup` asks for. The tracehub CLI signs in to that file through
 appOS's OAuth (its client document is `https://tracehub.aui.dev/cli/appos-client.json`) and uploads, retracts and
 reads at the file's address with the hosted API's own routes (`backend/index.ts`): `PUT

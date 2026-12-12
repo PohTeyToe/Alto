@@ -26,7 +26,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
 import { deviceToken, signIn, SignedOut } from "../../../packages/appos-cli/src/auth.ts";
-import { packFiles } from "../../../src/lib/pack.ts";
+import { packFiles } from "../../../workers/dashboard/src/lib/pack.ts";
 
 const HOST = process.env.MINT_HOST || "https://appos.assistant-ui.workers.dev";
 const USAGE = `usage:

@@ -117,7 +117,7 @@ export const isIpLiteral = (host: string) => v4(host) !== undefined || v6(host) 
 
 /**
  * Whether app code may send this request. `host` checks come first and need no network; the resolver runs only for
- * a host the rules allow. `isPublicHost` and `isPlatformHost` are appOS's name rules (src/lib/swbn/identity.ts).
+ * a host the rules allow. `isPublicHost` and `isPlatformHost` are appOS's name rules (workers/dashboard/src/lib/swbn/identity.ts).
  */
 export async function checkEgress(
   url: URL,

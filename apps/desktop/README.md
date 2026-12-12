@@ -122,7 +122,7 @@ reach it:
 - Apps run in sandboxed iframes on their own origins (`*.localhost:10032`,
   `*.apps.auiusercontent.com`). They cannot read the parent's globals, and the
   dashboard never forwards app messages to the bridge. The Terminal is shell
-  UI (`src/terminal`), not an app bundle, so no app code ever holds a pty.
+  UI (`workers/dashboard/src/terminal`), not an app bundle, so no app code ever holds a pty.
 - Browser pages have no preload (never the bridge), run with
   `contextIsolation` and the sandbox on in their own partition, may only
   navigate to http(s), and get no permissions but fullscreen. Only the shell

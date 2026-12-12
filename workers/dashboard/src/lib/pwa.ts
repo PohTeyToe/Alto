@@ -1,4 +1,4 @@
-// appOS as an installed app: the dashboard's service worker (pwa/sw.js,
+// appOS as an installed app: the dashboard's service worker (workers/dashboard/src/sw.js,
 // production builds only), its updates (applied at once), and the install affordances
 // (beforeinstallprompt on Chromium, a Share-sheet hint on iOS Safari).
 import { useSyncExternalStore } from "react";

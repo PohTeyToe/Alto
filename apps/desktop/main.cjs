@@ -608,7 +608,7 @@ function createWindow() {
   return win;
 }
 
-// View → Tabs / Canvas. The page keeps the choice (src/canvas/layoutMode.ts)
+// View → Tabs / Canvas. The page keeps the choice (workers/dashboard/src/canvas/layoutMode.ts)
 // and reports it, so the checkmark follows the focused window.
 const layouts = new Map(); // webContents id → "tabs" | "canvas"
 
@@ -904,7 +904,7 @@ app.whenReady().then(() => {
     if (shellOnly.includes(permission)) return cb(origin === SHELL_ORIGIN && ours.has(wc.id));
     // The microphone, never the camera: the shell's voice capability, or an
     // app frame the shell delegated it to (allow="microphone", only after
-    // the user granted it in appOS's own prompt; src/lib/permissions.ts).
+    // the user granted it in appOS's own prompt; workers/dashboard/src/lib/permissions.ts).
     if (permission === "media") {
       const types = details.mediaTypes ?? [];
       return cb(ours.has(wc.id) && types.length > 0 && types.every((t) => t === "audio"));

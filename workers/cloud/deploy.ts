@@ -1,14 +1,14 @@
 // Deploying an app's backend: the cloud runs the same checks the sandbox
-// runs before it stores a bundle (src/lib/swbn/verify.ts), then reads the
+// runs before it stores a bundle (workers/dashboard/src/lib/swbn/verify.ts), then reads the
 // backend out of the verified bytes. Nothing reaches the Worker Loader that
 // did not pass here.
-import { checkIdentity, labelForId, type VerifiedIdentity } from "../../src/lib/swbn/identity";
-import { parseSignedBundle, verifyOne } from "../../src/lib/swbn/integrity";
-import { parseKey } from "../../src/lib/swbn/keys";
-import { readBundleFile, type BackendInfo, type ConnectionsInfo, type GithubInfo, type OpenWebInfo, type ServerInfo } from "../../src/lib/swbn/manifest";
-import { BundleRangeError, hex, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../../src/lib/swbn/range";
-import { asRelease, compareReleases, parseVersion, type Release } from "../../src/lib/swbn/release";
-import { verifyBundle, verifyRangeHead, VerifyError, type VerifiedBundle } from "../../src/lib/swbn/verify";
+import { checkIdentity, labelForId, type VerifiedIdentity } from "../dashboard/src/lib/swbn/identity";
+import { parseSignedBundle, verifyOne } from "../dashboard/src/lib/swbn/integrity";
+import { parseKey } from "../dashboard/src/lib/swbn/keys";
+import { readBundleFile, type BackendInfo, type ConnectionsInfo, type GithubInfo, type OpenWebInfo, type ServerInfo } from "../dashboard/src/lib/swbn/manifest";
+import { BundleRangeError, hex, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../dashboard/src/lib/swbn/range";
+import { asRelease, compareReleases, parseVersion, type Release } from "../dashboard/src/lib/swbn/release";
+import { verifyBundle, verifyRangeHead, VerifyError, type VerifiedBundle } from "../dashboard/src/lib/swbn/verify";
 
 /** A backend module is one bundled ES module; this is its cap. */
 export const MAX_BACKEND_BYTES = 4 * 1024 * 1024;
@@ -30,7 +30,7 @@ export interface Deployed {
   bundleHash: string;
   /** Display version ("0" if none). */
   version: string;
-  /** appos.build: what orders this app's bundles (src/lib/swbn/release.ts). */
+  /** appos.build: what orders this app's bundles (workers/dashboard/src/lib/swbn/release.ts). */
   build?: number;
   /**
    * The highest release this instance ever ran (never goes down). Records
@@ -54,7 +54,7 @@ export interface Deployed {
   storage?: true;
   /** appos.home: the app has a home file (01-spec/01-app-files.md, "Home files"), its first class's. Kit 17; a build kept before reads as none. */
   home?: true;
-  /** appos.embeddable: the pages of the app other apps may show inside theirs (appos.embed), by path (src/lib/embeds.ts). */
+  /** appos.embeddable: the pages of the app other apps may show inside theirs (appos.embed), by path (workers/dashboard/src/lib/embeds.ts). */
   embeddable?: string[];
   /** appos.connections: what the build uses through env.appos.connections (workers/cloud/connections.ts, 01-spec/10-connections.md). */
   connections?: ConnectionsInfo;
@@ -146,7 +146,7 @@ export type HashFrom = (from: number) => Promise<Uint8Array>;
 
 /**
  * verifyDeploy for a bundle a store holds but never reads whole (one sent in parts): the same checks, by ranges. Its
- * integrity block must carry the signed file list (src/lib/swbn/range.ts), whose signatures cover the .wbn's SHA-512:
+ * integrity block must carry the signed file list (workers/dashboard/src/lib/swbn/range.ts), whose signatures cover the .wbn's SHA-512:
  * `hash` reads the stored bytes after the block once, as a stream, and they must hash to it, so what is stored is
  * byte for byte what was signed. The manifest and the backend's modules are then read by range, each checked against
  * the list.

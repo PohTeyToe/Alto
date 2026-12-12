@@ -1,4 +1,4 @@
-// Cloudflare Worker for the public appOS demo (wrangler.dashboard.jsonc).
+// Cloudflare Worker for the public appOS demo (workers/dashboard/wrangler.jsonc).
 // Serves the built dashboard (dist/) from Workers static assets, with SPA
 // fallback, and adds security headers. The dev-only endpoints under
 // /__appos/ (relay, MCP, push, pack, token) don't exist here: they answer 404
@@ -14,32 +14,32 @@
 // itself (docs/backend.md, "Sign-in"). /api/cloud/app/* goes to the cloud's
 // AppEntry: app backend requests the shell relays from an app's handle.
 import { createAuth, resolveEnvironment, type AuiJson } from "aui-auth";
-import aui from "../aui.json";
+import aui from "./aui.json";
 import { csp } from "./csp";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath } from "./store";
 import { isProgramFile, refusal } from "./members-only";
-import { parseMintPath } from "../workers/cloud/mint-core";
+import { parseMintPath } from "../cloud/mint-core";
 import { appFileAt, bundleSrc, feedPath, uploadsFeed, type Upload } from "./store-uploads";
 import { Bundle } from "wbn";
-import { leaving } from "../workers/cloud/bodies";
-import { innerBundle } from "../src/lib/swbn/integrity";
-import { BundleRangeError, HttpRangeSource, RangeBundle, readHead } from "../src/lib/swbn/range";
+import { leaving } from "../cloud/bodies";
+import { innerBundle } from "./src/lib/swbn/integrity";
+import { BundleRangeError, HttpRangeSource, RangeBundle, readHead } from "./src/lib/swbn/range";
 import { renewOnce, type RenewalStore } from "./renewal";
-import { parseGitAddress } from "../src/lib/address";
-import { parseResourcePath } from "../workers/cloud/oauth";
-import { OAUTH_FRONT, ipKey } from "../workers/cloud/oauth-routes";
-import { MEMBERS_ONLY } from "../workers/cloud/auth";
-import { atprotoClientMetadata } from "../workers/cloud/atproto-client";
+import { parseGitAddress } from "./src/lib/address";
+import { parseResourcePath } from "../cloud/oauth";
+import { OAUTH_FRONT, ipKey } from "../cloud/oauth-routes";
+import { MEMBERS_ONLY } from "../cloud/auth";
+import { atprotoClientMetadata } from "../cloud/atproto-client";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   CLOUD?: {
     fetch(request: Request): Promise<Response>;
-    /** The record of sign-in renewals (workers/cloud/renewals.ts, through ShellEntry): see dashboard/renewal.ts. */
+    /** The record of sign-in renewals (workers/cloud/renewals.ts, through ShellEntry): see workers/dashboard/renewal.ts. */
     renewalGet?(id: string): Promise<string | null>;
     renewalPut?(id: string, value: string): Promise<void>;
-    /** An app's builds uploaded to the App Store, newest first (dashboard/store-uploads.ts). */
+    /** An app's builds uploaded to the App Store, newest first (workers/dashboard/store-uploads.ts). */
     storeFeed?(did: string): Promise<Upload[]>;
   };
   /** The cloud's AppEntry: app backend requests from this page's handle bridge. */
@@ -48,9 +48,9 @@ interface Env {
   AUI_ISSUER?: string;
   /** The origin client's key (a secret the worker-key job writes). */
   AUI_ORIGIN_CLIENT_KEY?: string;
-  /** More emails that see the App Store once verified, comma separated (a secret; dashboard/store.ts). */
+  /** More emails that see the App Store once verified, comma separated (a secret; workers/dashboard/store.ts). */
   STORE_EXTRA_MEMBERS?: string;
-  /** Set: only App Store members load the shell or use the signed-in cloud routes (dashboard/members-only.ts). */
+  /** Set: only App Store members load the shell or use the signed-in cloud routes (workers/dashboard/members-only.ts). */
   APPOS_MEMBERS_ONLY?: string;
   /** Dynamic client registrations (POST /oauth/register) per client IP (an IPv6 /64) per minute, before the cloud. */
   REGISTER_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
@@ -61,7 +61,7 @@ const isFilesPath = (p: string) => p === "/api/cloud/files" || p.startsWith("/ap
 const isSecretsPath = (p: string) => p.startsWith("/api/cloud/secrets/");
 /** A webhook delivery to a LiveWorker: the path's key is the credential, from the sending service. */
 const isHookPath = (p: string) => p.startsWith("/api/cloud/hook/");
-/** A build uploaded to the App Store (dashboard/store-uploads.ts): its signature is the credential. */
+/** A build uploaded to the App Store (workers/dashboard/store-uploads.ts): its signature is the credential. */
 const isStoreUploadPath = (p: string) => p.startsWith("/api/cloud/store/");
 
 /** Production signs in only once the origin client's key is in place. */
@@ -112,7 +112,7 @@ function sessionOf(request: Request, env: Env, ctx: Ctx) {
   return resolving;
 }
 
-/** Where sign-in renewals are written down (dashboard/renewal.ts): the cloud's record, else nowhere. */
+/** Where sign-in renewals are written down (workers/dashboard/renewal.ts): the cloud's record, else nowhere. */
 function renewals(env: Env): RenewalStore {
   const cloud = env.CLOUD;
   return {
@@ -143,7 +143,7 @@ async function authRoute(request: Request, env: Env, ctx: Ctx): Promise<Response
 // (/apps/<dir>/ for STORE_ONLY_DIRS) answer 401 signed out and 403 to anyone
 // whose account email isn't a verified one, at @assistant-ui.com or listed in
 // STORE_EXTRA_MEMBERS (accounts' staff flag also lets in;
-// dashboard/store.ts). Docs and Draw stay public: their install links and
+// workers/dashboard/store.ts). Docs and Draw stay public: their install links and
 // update feeds predate the store, and anyone's installed copy updates from
 // them. Install links (/?install=<url>) don't go through the store.
 
@@ -172,7 +172,7 @@ function withCookies(res: Response, cookies: string[]): Response {
 }
 
 /**
- * An app's files under /apps/ from the App Store's uploads (dashboard/store-uploads.ts): its feed, its stable bundle
+ * An app's files under /apps/ from the App Store's uploads (workers/dashboard/store-uploads.ts): its feed, its stable bundle
  * (the newest build), each build's own file name, and its CLI from the newest build. Every other path is a static
  * file (DID documents, icons, the catalog).
  */
@@ -238,7 +238,7 @@ async function cliFile(env: Env, did: string, hash: string, path: string, base: 
 }
 
 /**
- * The shell's page and files. With APPOS_MEMBERS_ONLY they are for members (dashboard/members-only.ts): a file
+ * The shell's page and files. With APPOS_MEMBERS_ONLY they are for members (workers/dashboard/members-only.ts): a file
  * programs fetch is served to anyone, unless the path named no file and fell back to the shell's page.
  */
 async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response> {
@@ -317,7 +317,7 @@ async function cloud(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   const no = env.APPOS_MEMBERS_ONLY && !url.pathname.startsWith("/api/cloud/bundles/") ? refusal(request, session, env.STORE_EXTRA_MEMBERS, false) : null;
   if (no) return withCookies(no, setCookies);
   const headers = new Headers();
-  // A bundle by hash is read by ranges too (dashboard/byte-range.ts).
+  // A bundle by hash is read by ranges too (workers/dashboard/byte-range.ts).
   for (const name of ["content-type", "content-length", ...(url.pathname.startsWith("/api/cloud/bundles/") ? ["range"] : [])]) {
     const v = request.headers.get(name);
     if (v) headers.set(name, v);

@@ -6,7 +6,7 @@
 //   - Copies apps/baseline to apps/<name>, with Baseline and baseline, as whole words, renamed to <Title> and <name>,
 //     and a dev port of its own.
 //   - Makes its signing key, ~/.config/appos/keys/appos-<name>.pem (or --key <file>), with `appos keygen`, and its
-//     identity, public/apps/<name>/did.json: did:web:appos.assistant-ui.workers.dev:apps:<name>, which lists its feed.
+//     identity, workers/dashboard/public/apps/<name>/did.json: did:web:appos.assistant-ui.workers.dev:apps:<name>, which lists its feed.
 //   - `--single`: an app that isn't about files (Mint): each person has its one home file, and opening the app goes
 //     straight there. The copy drops the baseline's appos.extension, which makes an app file-based, opening on a
 //     start page with New file.
@@ -30,7 +30,7 @@ export function newApp({ repo, name, title = name[0].toUpperCase() + name.slice(
   if (!NAME.test(name ?? "")) throw new Error(`app:new: a name is 1 to 16 lowercase letters or digits, starting with a letter (notes, todo2), not ${JSON.stringify(name)}.`);
   if (!/^[A-Z][A-Za-z0-9 ]{0,39}$/.test(title)) throw new Error(`app:new: a title is up to 40 letters, digits or spaces, starting with a capital (Notes, Todo List), not ${JSON.stringify(title)}.`);
   const app = join(repo, "apps", name);
-  const feed = join(repo, "public/apps", name);
+  const feed = join(repo, "workers/dashboard/public/apps", name);
   for (const taken of [app, feed]) if (existsSync(taken)) throw new Error(`app:new: ${taken} exists already.`);
   if (existsSync(key)) throw new Error(`app:new: a key exists at ${key} already; pick another name, or another --key.`);
 

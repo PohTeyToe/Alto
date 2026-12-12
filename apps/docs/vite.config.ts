@@ -9,7 +9,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { Marked } from "marked";
 import { defineConfig, type Plugin } from "vite";
-import { DOCUMENT_TOOL_DEFS, TOOL_DEFS } from "../../src/lib/tool-defs.ts";
+import { DOCUMENT_TOOL_DEFS, TOOL_DEFS } from "../../workers/dashboard/src/lib/tool-defs.ts";
 
 const root = import.meta.dirname;
 const contentDir = resolve(root, "content");

@@ -10,7 +10,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { packFiles } from "../../../src/lib/pack.ts";
+import { packFiles } from "../../../workers/dashboard/src/lib/pack.ts";
 
 export interface PackOptions {
   /** The built app: index.html at its root, plus its assets and manifest. */

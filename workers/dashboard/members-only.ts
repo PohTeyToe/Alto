@@ -1,5 +1,5 @@
-// appOS for members only (wrangler.dashboard.jsonc APPOS_MEMBERS_ONLY, set in production for now; AUI-602): the
-// shell's page, its code and the signed-in cloud routes answer only App Store members (dashboard/store.ts). Anyone
+// appOS for members only (workers/dashboard/wrangler.jsonc APPOS_MEMBERS_ONLY, set in production for now; AUI-602): the
+// shell's page, its code and the signed-in cloud routes answer only App Store members (workers/dashboard/store.ts). Anyone
 // else gets a page that offers sign-in, or 401 or 403 for a file. A CLI's sign-in is checked by the cloud, which the
 // dashboard asks to (worker.ts membersOnly): 403 not-a-member.
 //

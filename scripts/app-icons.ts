@@ -1,8 +1,8 @@
 // The App Store's icons at /apps/<app>/icon.svg, from each app's own (apps/<app>/public/icon.svg) rather than a second
-// copy in public/apps/: for each app the catalog (public/apps/catalog.json) shows with that icon, or whose DID
-// document is public/apps/<app>/did.json. Copied into production builds, and served by the dev server.
+// copy in the dashboard's public/apps/: for each app its catalog (public/apps/catalog.json) shows with that icon, or
+// whose DID document is public/apps/<app>/did.json. Copied into production builds, and served by the dev server.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import type { Plugin } from "vite";
 
 const APPS = join(import.meta.dirname, "../apps");
@@ -29,7 +29,7 @@ export function apposAppIcons(): Plugin {
     name: "appos-app-icons",
     configResolved(config) {
       publicDir = config.publicDir;
-      outDir = config.build.outDir;
+      outDir = resolve(config.root, config.build.outDir);
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
@@ -40,7 +40,7 @@ export function apposAppIcons(): Plugin {
       });
     },
     // After the bundle is written, so the service worker (scripts/pwa.ts) neither precaches them nor changes with them,
-    // as with the rest of public/apps/.
+    // as with the rest of workers/dashboard/public/apps/.
     writeBundle() {
       for (const [path, icon] of appIcons(publicDir)) {
         const to = join(outDir, path);

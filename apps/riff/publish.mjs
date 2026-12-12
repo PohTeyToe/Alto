@@ -5,12 +5,12 @@
 //                                    (scripts/app-store.mjs), live once it answers; the
 //                                    dashboard Worker serves it at
 //                                    https://appos.assistant-ui.workers.dev/apps/riff/,
-//                                    to App Store members only (dashboard/store.ts). Its
+//                                    to App Store members only (workers/dashboard/store.ts). Its
 //                                    manifest's update feed is that folder's
 //                                    updates.json, where the page and its sign-in
 //                                    are (builds 0.0.7 to this one name app-os,
 //                                    which the shell reads from its own address:
-//                                    src/lib/updates.ts updateLocation), and its dev
+//                                    workers/dashboard/src/lib/updates.ts updateLocation), and its dev
 //                                    channel the local feed.
 //   pnpm app publish riff            a dev build to the local feed. Nothing public:
 //                                    ~/.appos/docs-feed/riff, which `pnpm docs:serve`

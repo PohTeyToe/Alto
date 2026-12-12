@@ -5,7 +5,7 @@
 /**
  * Until the cut (AUI-856), a top page still opens an app on its old label: labelForId, labelForUrl, or appOS's
  * labelSalted(id, salt). Nothing moves from there: at the cut, apps start fresh on their new labels, and what the old
- * origins hold stays on the device, unopened. appOS reads this flag too (placeApp, src/lib/origins.ts): turning it off
+ * origins hold stays on the device, unopened. appOS reads this flag too (placeApp, workers/dashboard/src/lib/origins.ts): turning it off
  * also places every app still on an old label on its new origin as it opens, in the same deploy.
  */
 export const OLD_LABELS_OPEN = true;
@@ -23,7 +23,7 @@ export const RESERVED_PREFIX = "/__appos/";
 export const APP_HOST_SUFFIXES = ["apps.auiusercontent.com", "localhost"];
 
 /**
- * The label of the origin where an appOS install keeps a copy of its salt (src/lib/origins.ts). Never an app's: app
+ * The label of the origin where an appOS install keeps a copy of its salt (workers/dashboard/src/lib/origins.ts). Never an app's: app
  * labels are 26 or 52 base32 characters, with no hyphen.
  */
 export const KEEP_LABEL = "appos-keep";

@@ -5,7 +5,7 @@ import { fileLocation, type HomeFile } from "../lib/files";
 import { getApp } from "../lib/apps";
 import { setOpenWeb } from "../lib/open-web";
 import { setStorage } from "../lib/storage";
-import { gb } from "../../workers/cloud/blobs";
+import { gb } from "../../../cloud/blobs";
 import { sandboxOrigin } from "../lib/sandbox";
 import { runsOn } from "../lib/origins";
 import { releaseLabel } from "../lib/swbn/release";

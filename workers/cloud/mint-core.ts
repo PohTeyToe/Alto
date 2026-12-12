@@ -13,9 +13,9 @@
 //   rollback  promoting an older build: appOS never installs a lower build than one it ran, so Mint restamps the older
 //             build's contents as a new, higher build ("rollback of …") and promotes that.
 import { BundleBuilder, Bundle } from "wbn";
-import { chunkTable, CHUNKS_PREFIX } from "../../src/lib/swbn/chunks";
-import { toMultikey } from "../../src/lib/swbn/keys";
-import { manifestPath } from "../../src/lib/swbn/manifest";
+import { chunkTable, CHUNKS_PREFIX } from "../dashboard/src/lib/swbn/chunks";
+import { toMultikey } from "../dashboard/src/lib/swbn/keys";
+import { manifestPath } from "../dashboard/src/lib/swbn/manifest";
 
 /** A store's or an app's name: what its DID and its URLs carry. */
 export const SLUG = /^[a-z][a-z0-9-]{0,30}[a-z0-9]$|^[a-z]$/;
@@ -54,13 +54,13 @@ export function mintUrls(origin: string, store: string, app: string) {
   };
 }
 
-/** The store's catalog, the App Store's format (src/lib/catalog.ts): its apps in production. */
+/** The store's catalog, the App Store's format (workers/dashboard/src/lib/catalog.ts): its apps in production. */
 export const catalogUrl = (origin: string, store: string) => `${origin}/mint/${store}/catalog.json`;
 
 /** A build's public address by hash: the cloud's bundle route (workers/cloud/worker.ts ShellEntry). */
 export const bundleUrl = (origin: string, did: string, hash: string) => `${origin}/api/cloud/bundles/${encodeURIComponent(did)}/${hash}`;
 
-/** The link that opens a build in appOS: an install link (src/pages/Dashboard.tsx, ?install=). */
+/** The link that opens a build in appOS: an install link (workers/dashboard/src/pages/Dashboard.tsx, ?install=). */
 export const openLink = (page: string, bundle: string) => `${page}/?install=${encodeURIComponent(bundle)}`;
 
 /** A Mint path on its origin: /mint/<store>/<app>/did.json and the rest. */

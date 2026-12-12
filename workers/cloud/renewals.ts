@@ -1,4 +1,4 @@
-// The record of sign-in renewals the dashboard Worker keeps (dashboard/renewal.ts): for each refresh token it has
+// The record of sign-in renewals the dashboard Worker keeps (workers/dashboard/renewal.ts): for each refresh token it has
 // exchanged at accounts, the token it got (sealed with a key only the spent token derives) under the spent token's
 // hash. One object for the whole host, so every isolate and every location reads the same record; a row lasts a day,
 // longer than any request a sleeping tab holds back.

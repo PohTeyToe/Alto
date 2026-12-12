@@ -1,6 +1,6 @@
-// Emits the dashboard's service worker (pwa/sw.js) into production builds,
+// Emits the dashboard's service worker (workers/dashboard/src/sw.js) into production builds,
 // with the build's precache list and a version derived from it. Dev builds
-// get no sw.js, and src/lib/pwa.ts only registers it in production.
+// get no sw.js, and workers/dashboard/src/lib/pwa.ts only registers it in production.
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -8,7 +8,7 @@ import type { Plugin } from "vite";
 
 type OutputBundle = Record<string, { type: string; source?: string | Uint8Array }>;
 
-const SW_SOURCE = join(import.meta.dirname, "../pwa/sw.js");
+const SW_SOURCE = join(import.meta.dirname, "../workers/dashboard/src/sw.js");
 
 function walk(dir: string): string[] {
   if (!existsSync(dir)) return [];
@@ -22,7 +22,7 @@ function walk(dir: string): string[] {
 
 /** The service worker's source for a build: its precache list and version. */
 export function serviceWorker(bundle: OutputBundle, publicDir: string): string {
-  // public/apps/ holds the published apps' DID documents and icons and the
+  // workers/dashboard/public/apps/ holds the published apps' DID documents and icons and the
   // catalog: served, never precached, and no reason for a shell update.
   const publicFiles = walk(publicDir)
     .map((f) => relative(publicDir, f).split(sep).join("/"))

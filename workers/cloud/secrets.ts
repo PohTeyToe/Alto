@@ -9,8 +9,8 @@
 //
 // The key must be one the DID allows now (checkIdentity, as for bundles).
 // Each upload replaces every secret, and its iat must be newer than the last.
-import { checkIdentity, labelForId } from "../../src/lib/swbn/identity";
-import { formatKey, fromBase64 } from "../../src/lib/swbn/keys";
+import { checkIdentity, labelForId } from "../dashboard/src/lib/swbn/identity";
+import { formatKey, fromBase64 } from "../dashboard/src/lib/swbn/keys";
 
 export const SECRETS_TYPE = "appos-secrets";
 export const MAX_SECRETS = 64;

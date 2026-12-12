@@ -9,8 +9,8 @@
 //
 // An attachment names a file and the grant linked on that file for this agent (AgentGrant.workspace): the file keeps
 // the truth about access, as for any agent. The workspace only says where to look.
-import { cleanHandle } from "../../src/lib/handles";
-import type { Role } from "../../src/lib/live-workers/model";
+import { cleanHandle } from "../dashboard/src/lib/handles";
+import type { Role } from "../dashboard/src/lib/live-workers/model";
 import { OAUTH } from "./oauth";
 import type { Kv } from "./agents";
 

@@ -1,4 +1,4 @@
-// Live files (src/livefile/protocol.ts): one LiveFile Durable Object per file.
+// Live files (workers/dashboard/src/livefile/protocol.ts): one LiveFile Durable Object per file.
 // No owner and no account: the link's key is the only credential, and the
 // cloud keeps only its hash. The object stores the app's DID, a build hint,
 // the file's text and its revision, and relays every write to everyone else
@@ -16,7 +16,7 @@
 //
 // Files nobody opened for GC_DAYS are deleted by their own alarm.
 import { DurableObject } from "cloudflare:workers";
-import { parseDid } from "../../src/lib/swbn/identity";
+import { parseDid } from "../dashboard/src/lib/swbn/identity";
 import {
   FILE_ID_BYTES,
   FILE_KEY_BYTES,
@@ -35,7 +35,7 @@ import {
   randomToken,
   sameHash,
   type FileMessage,
-} from "../../src/livefile/protocol";
+} from "../dashboard/src/livefile/protocol";
 
 interface Meta {
   app: string;

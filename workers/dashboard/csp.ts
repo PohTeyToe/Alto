@@ -1,4 +1,4 @@
-// The dashboard page's Content-Security-Policy (dashboard/worker.ts).
+// The dashboard page's Content-Security-Policy (workers/dashboard/worker.ts).
 
 /**
  * `apps`: the app origins frames may load from. `issuer`: the accounts issuer

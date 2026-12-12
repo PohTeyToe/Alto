@@ -2,8 +2,8 @@
 // (workers/sandbox/src/boot.ts): erase it, check or apply an update, and keep its salt. The sandbox
 // lets every page do these to its own copy, and only to its own (workers/sandbox/src/frame-policy.ts): the copy on the origin
 // made for this page's origin, and its salt when it brings one.
-import { labelIn, labelInSalted } from "../../../src/lib/swbn/identity.ts";
-import { SALT_RE, toBase64url, writeFragment } from "../../../src/lib/fragment.ts";
+import { labelIn, labelInSalted } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
+import { SALT_RE, toBase64url, writeFragment } from "../../../workers/dashboard/src/lib/fragment.ts";
 
 /** The iframe's sandbox flags: the same as appOS's app frames. */
 export const SANDBOX_FLAGS = "allow-scripts allow-same-origin allow-forms allow-popups allow-downloads";

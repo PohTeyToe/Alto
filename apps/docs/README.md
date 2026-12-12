@@ -16,7 +16,7 @@ like any app.
   moved page. Link pages relative to the file, as `[Updates](03-updates.md)`
   or `[Signing](../01-spec/02-signing.md)`; a link to a missing page fails
   the build. `<!-- appos:tools -->` lists the agent tools
-  from `src/lib/tool-defs.ts`.
+  from `workers/dashboard/src/lib/tool-defs.ts`.
 - Preview: `pnpm app dev docs` (http://127.0.0.1:10062, reloads on save).
 - Release: `pnpm app publish docs` (`--minor`, `--major` or `--version 0.1.0`;
   patch by default) builds, signs with

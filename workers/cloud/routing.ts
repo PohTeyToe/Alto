@@ -16,11 +16,11 @@
 // <rest> is one of the platform's own calls (_members, _profiles, _people, _links, _invite, _join, _rpc,
 // _info, _upgrade; the shell's _delete, _restore, _purge, _openweb, _agents, _storage; a CLI's _delete and _restore) or anything else, which goes to the app's fetch() as /<rest>.
 //   /v1/at/<handle>/<folders>/<name>.git/<git's route>  git at a file's address, from the open web: no token, only if
-//                                      its owner opened it (src/lib/address.ts)
-import { labelForId } from "../../src/lib/swbn/identity";
-import { parseLiveWorkerId } from "../../src/lib/live-workers/model";
+//                                      its owner opened it (workers/dashboard/src/lib/address.ts)
+import { labelForId } from "../dashboard/src/lib/swbn/identity";
+import { parseLiveWorkerId } from "../dashboard/src/lib/live-workers/model";
 /** appOS's own hosts: backends never fetch these by URL, even when listed. */
-export { isPlatformHost } from "../../src/lib/swbn/identity";
+export { isPlatformHost } from "../dashboard/src/lib/swbn/identity";
 
 export const API_PREFIX = "/v1/";
 const CLASS_RE = /^[A-Z][A-Za-z0-9_]{0,63}$/;

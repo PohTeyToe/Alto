@@ -25,7 +25,7 @@ An app picks up a change to them on its next publish.
 signs it there and uploads it to the App Store (`scripts/app-store.mjs`); it is live once the command ends, with no
 commit. The build number is one above the newest the cloud holds. The dashboard serves the uploads at the app's old
 addresses (`/apps/<app>/updates.json`, `<app>.swbn`, each build's own file name and the app's CLI;
-`dashboard/store-uploads.ts`), so installed copies update as before. Nothing releases on a push.
+`workers/dashboard/store-uploads.ts`), so installed copies update as before. Nothing releases on a push.
 
 ## Build apps with agents
 

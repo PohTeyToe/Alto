@@ -42,7 +42,7 @@ export function pageCsp(origin: string, scriptHash?: string, boot = false): stri
     scriptHash ? `script-src 'self' ${scriptHash}` : "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
-    // The boot page reads the app's DID document from its publisher (src/lib/swbn/did-fetch.ts): no server of ours sees it.
+    // The boot page reads the app's DID document from its publisher (workers/dashboard/src/lib/swbn/did-fetch.ts): no server of ours sees it.
     boot ? "connect-src 'self' https:" : "connect-src 'self'",
     "worker-src 'self'",
     "object-src 'none'",

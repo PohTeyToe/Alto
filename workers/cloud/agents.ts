@@ -11,7 +11,7 @@
 // token. No token is ever issued for it; only the workspace's own forward, which names the workspace grant, may use it
 // (check), and it lives until the workspace, the Share sheet or the person losing their role ends it. The same class
 // keeps the workspace's own grants, in the person's Workspace.
-import type { Role } from "../../src/lib/live-workers/model";
+import type { Role } from "../dashboard/src/lib/live-workers/model";
 import { OAUTH, capRole, newGrantId, newSecret, sha256B64, timingSafeEqual, type ClientKind, type Via } from "./oauth";
 
 export interface AgentGrant {

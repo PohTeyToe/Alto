@@ -11,7 +11,7 @@
 import { loadAccount } from "./cloud";
 import { onPermissionsChanged, grantsOf, type Grant, type ProviderCapability } from "./permissions";
 import { listApps } from "./apps";
-import { parseCustomUrl, type ConnectionAnswer, type ConnectionInfo } from "../../workers/cloud/connections";
+import { parseCustomUrl, type ConnectionAnswer, type ConnectionInfo } from "../../../cloud/connections";
 import { connectionsOf, type ConnectionsInfo } from "./swbn/manifest";
 
 export type { ConnectionAnswer, ConnectionInfo };

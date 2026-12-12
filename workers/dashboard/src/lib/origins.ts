@@ -15,7 +15,7 @@
 // Not salted: apps from a URL, on labelIn(their URL, appOS's origin): the sandbox's server proxies their files and
 // checks that origin, and has no salt.
 import { getApp, setOriginMove, type InstalledApp } from "./apps";
-import { OLD_LABELS_OPEN } from "../../workers/sandbox/src/config";
+import { OLD_LABELS_OPEN } from "../../../sandbox/src/config";
 import { COPY_LABEL_CHARS } from "./swbn/identity";
 import { db, META, req } from "./db";
 import { SALT_RE, toBase64url, writeFragment } from "./fragment";

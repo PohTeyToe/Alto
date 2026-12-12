@@ -1,7 +1,7 @@
 # Markdown
 
 `apps/markdown` (did:web:appos.assistant-ui.workers.dev:apps:markdown, DID
-document `public/apps/markdown/did.json`) is a Markdown viewer and editor:
+document `workers/dashboard/public/apps/markdown/did.json`) is a Markdown viewer and editor:
 each file is one document, kept in the app origin's IndexedDB under the
 live file id, titled by its first H1. New makes a file; Import or a dropped .md
 fills an empty one, else opens as a new file; Copy link moves the document

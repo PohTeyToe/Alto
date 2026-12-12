@@ -4,7 +4,7 @@ The sandbox is a public utility (AUI-856): there are no trusted shells. appOS, n
 
 ## Where an app runs
 
-- **One rule**: on `labelIn(id, the origin of the page right around its frame)` (`src/lib/swbn/identity.ts`), base32 of SHA-256 of `[id, parent]` as JSON, 26 characters (128 bits). Or, when that page brings a secret salt, `labelInSalted(id, parent, salt)`: the same, with the salt hashed in. appOS brings one (`src/lib/origins.ts`); any site may (`@assistant-ui/appos-host`'s `salt`).
+- **One rule**: on `labelIn(id, the origin of the page right around its frame)` (`workers/dashboard/src/lib/swbn/identity.ts`), base32 of SHA-256 of `[id, parent]` as JSON, 26 characters (128 bits). Or, when that page brings a secret salt, `labelInSalted(id, parent, salt)`: the same, with the salt hashed in. appOS brings one (`workers/dashboard/src/lib/origins.ts`); any site may (`@assistant-ui/appos-host`'s `salt`).
 - The page around it may be the top page or itself framed; it may be an app, whose own origin is such a label, so a chain of apps is folded in one step at a time and spelled out nowhere.
 - That origin holds that page's copy of the app: its IndexedDB, cookies, caches and service worker, which start empty. Two pages never share one, same-site pages included (two `localhost` ports, two subdomains of a site), and browsers also partition it by the top-level site.
 - **Old labels**, until the cut: a top page still opens an app on its own label (`labelForId`, `labelForUrl`) or appOS's old `labelSalted(id, salt)` (`OLD_LABELS_OPEN` in `config.ts`). Nothing moves from them: at the cut, apps start fresh on their new labels.

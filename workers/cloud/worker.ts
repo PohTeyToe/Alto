@@ -27,7 +27,7 @@
 //   FileQuota   one per client IP: how many live files it made lately (livefile.ts)
 import { DurableObject, WorkerEntrypoint, type DurableObjectState, type FacetStub } from "cloudflare:workers";
 import { MEMBERS_ONLY, NotAMember, SignInUnavailable, accountsAuth, sharedVerify } from "./auth";
-import { fetchDidDocument } from "../../src/lib/swbn/did-fetch";
+import { fetchDidDocument } from "../dashboard/src/lib/swbn/did-fetch";
 import {
   checkIdentity,
   IdentityError,
@@ -36,11 +36,11 @@ import {
   labelForId,
   parseDid,
   updateFeedsFromDidDocument,
-} from "../../src/lib/swbn/identity";
-import { isStorePath } from "../../dashboard/store";
-import type { Upload } from "../../dashboard/store-uploads";
-import { parseRange, rangeAnswer, rangeHeaders } from "../../dashboard/byte-range";
-import { BUNDLE_MAX_BYTES, MANIFEST_MAX_BYTES, checkUpdateUrl, parseUpdateManifest, type UpdateEntry } from "../../src/lib/swbn/updates";
+} from "../dashboard/src/lib/swbn/identity";
+import { isStorePath } from "../dashboard/store";
+import type { Upload } from "../dashboard/store-uploads";
+import { parseRange, rangeAnswer, rangeHeaders } from "../dashboard/byte-range";
+import { BUNDLE_MAX_BYTES, MANIFEST_MAX_BYTES, checkUpdateUrl, parseUpdateManifest, type UpdateEntry } from "../dashboard/src/lib/swbn/updates";
 import {
   BUNDLE_PART_BYTES,
   DeployError,
@@ -55,9 +55,9 @@ import {
   type Deployed,
   type DeployResult,
 } from "./deploy";
-import { MAX_HEAD } from "../../src/lib/swbn/range";
-import { partsProof, PROOF_MS } from "../../src/lib/swbn/parts";
-import { compareReleases, isDisplayVersion, parseBuild, releaseLabel, sameRelease, type Release } from "../../src/lib/swbn/release";
+import { MAX_HEAD } from "../dashboard/src/lib/swbn/range";
+import { partsProof, PROOF_MS } from "../dashboard/src/lib/swbn/parts";
+import { compareReleases, isDisplayVersion, parseBuild, releaseLabel, sameRelease, type Release } from "../dashboard/src/lib/swbn/release";
 import {
   APP_PROTOCOL,
   API_PREFIX,
@@ -85,7 +85,7 @@ import {
   type GrantRole,
   type Grants,
   type Role,
-} from "../../src/lib/live-workers/model";
+} from "../dashboard/src/lib/live-workers/model";
 import { ShareRoom, shareRoute } from "./share";
 import { AgentGrants, isRefusal, type AgentGrant, type AgentView, type Refusal as AgentRefusal } from "./agents";
 import { OAuthClients } from "./oauth-clients";
@@ -111,13 +111,13 @@ import { isAiKey } from "./ai-keys";
 import { ConnectionsAccount, parseConnectionPolicy, type ConnectionPolicy, type ConnectionsSummary, type CustomInput, type CustomSummary } from "./connections-account";
 import { CUSTOM_ID, CUSTOM_REFUSALS, MAX_CUSTOM_PER_FILE, type ConnectionInfo, type ConnectionResult, type RefusalCode } from "./connections";
 import { providerOf } from "./providers";
-import { connectionsOf, parseConnections } from "../../src/lib/swbn/manifest";
-import { NO_KEY_MESSAGE, costMicros, overLimitMessage } from "../../src/lib/ai-spend";
+import { connectionsOf, parseConnections } from "../dashboard/src/lib/swbn/manifest";
+import { NO_KEY_MESSAGE, costMicros, overLimitMessage } from "../dashboard/src/lib/ai-spend";
 import { SecretsError, verifySecrets } from "./secrets";
 import { DriveError, ROOT, Tree, baseName, type Assignment, type DriveFile, type Folder, type Unnamed } from "./drive";
 import { Directory as HandleDirectory, HandleError, cleanHandle } from "./handles";
-import { addressPath, parseGitAddress } from "../../src/lib/address";
-import { MAX_REPORTS, MAX_REPORTS_BYTES, SHELL_APP, isReportApp, readErrorReports } from "../../src/lib/error-reports";
+import { addressPath, parseGitAddress } from "../dashboard/src/lib/address";
+import { MAX_REPORTS, MAX_REPORTS_BYTES, SHELL_APP, isReportApp, readErrorReports } from "../dashboard/src/lib/error-reports";
 import { Unreachable, WorkspaceFiles, parseWorkspaceResource, workspaceCovers, workspacePath, type Attachment } from "./workspace";
 // The MCP SDK comes in with the workspace's first request (#asWorkspace), not with every isolate's start.
 import type { ReadBudget, WorkspaceFile } from "./workspace-mcp";
@@ -168,7 +168,7 @@ export interface Env {
   GITHUB_APP_SLUG?: string;
   /**
    * The hosted dashboard's origins, space separated (appos, and app-os, whose folders builds still name). Their
-   * store-only app folders (dashboard/store.ts) answer 401 to the public, so feeds and bundles there, and the builds
+   * store-only app folders (workers/dashboard/store.ts) answer 401 to the public, so feeds and bundles there, and the builds
    * those feeds list by hash, are read through STORE_FILES, the dashboard's StoreFiles entrypoint.
    */
   APPOS_STORE_ORIGIN?: string;
@@ -1074,7 +1074,7 @@ export class AppStore extends DurableObject<Env> {
     return (this.ctx.storage.sql.exec(`SELECT count(*) AS n FROM bundles`).one().n as number) >= LIMITS.bundlesPerApp;
   }
 
-  /** The App Store's uploaded builds of this app, newest first (dashboard/store-uploads.ts). */
+  /** The App Store's uploaded builds of this app, newest first (workers/dashboard/store-uploads.ts). */
   published(): Upload[] {
     return this.ctx.storage.kv.get<Upload[]>("store-feed") ?? [];
   }
@@ -1188,7 +1188,7 @@ export class AppStore extends DurableObject<Env> {
       const size = record ? (big ?? this.#size(hash, "swbn")) : undefined;
       if (size === undefined) return fail("not-found", "This cloud has no bundle with that hash.", 404);
       // Public and by ranges, to any origin: the shell's sandbox opens an app by reading its bundle a range at a
-      // time (src/lib/swbn/range.ts), and checks every byte against the bundle's signature.
+      // time (workers/dashboard/src/lib/swbn/range.ts), and checks every byte against the bundle's signature.
       const headers = rangeHeaders(
         new Headers({
           "Content-Type": "application/octet-stream",
@@ -2941,7 +2941,7 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * The shell's _storage { bytes }: appOS's prompt gave this file room for that many bytes of blobs, or App info took
    * it back (any amount up to 1 GB is the 1 GB every file has). Only its owner, never with a CLI's token, and never from
-   * a frame (the shell's relay refuses it, src/lib/backend.ts shellOnly). More room needs a build that declares
+   * a frame (the shell's relay refuses it, workers/dashboard/src/lib/backend.ts shellOnly). More room needs a build that declares
    * appos.storage; less never does. Taking it back deletes nothing: puts over the room fail `full`.
    */
   async #storageCall(request: Request, meta: Meta, call: Call, isOwner: boolean): Promise<Response> {
@@ -3385,7 +3385,7 @@ export class AppRunner extends DurableObject<Env> {
   /**
    * The shell's _openweb { open }: appOS's prompt opened this file to the web, or App info or Files closed it. Only its
    * owner, and never with a CLI's token (an agent on the person's account doesn't open their file to the internet).
-   * App frames never reach it: the shell's relay refuses it, as it does Delete (src/lib/backend.ts, shellOnly).
+   * App frames never reach it: the shell's relay refuses it, as it does Delete (workers/dashboard/src/lib/backend.ts, shellOnly).
    * Closing ends the webhook URL for good: opening again makes a new one.
    */
   async #openWebCall(request: Request, meta: Meta, call: Call, isOwner: boolean): Promise<Response> {
@@ -3534,7 +3534,7 @@ export class AppRunner extends DurableObject<Env> {
    * The Share sheet's agents (docs/oauth.md): GET lists the grants that can still be used, all of them for the owner
    * and a member's own for a member; DELETE { id } revokes one (the owner any, a member their own), which refuses its
    * tokens and closes what it has open. Only appOS's own sheet: never a CLI's or an agent's token, and never a frame
-   * (the shell's relay refuses it, src/lib/backend.ts shellOnly).
+   * (the shell's relay refuses it, workers/dashboard/src/lib/backend.ts shellOnly).
    */
   async #agentsCall(request: Request, call: Call, user: string, isOwner: boolean): Promise<Response> {
     if (call.via || call.agent) return fail("forbidden", "Agents are managed in appOS's Share sheet.", 403);
@@ -4401,7 +4401,7 @@ const AI_REFUSED_HEADER = "x-appos-ai-refused";
 const AI_SINCE_HEADER = "x-appos-ai-since";
 
 export class ShellEntry extends WorkerEntrypoint<Env> {
-  /** The dashboard's record of sign-in renewals (dashboard/renewal.ts, workers/cloud/renewals.ts). */
+  /** The dashboard's record of sign-in renewals (workers/dashboard/renewal.ts, workers/cloud/renewals.ts). */
   renewalGet(id: string): Promise<string | null> {
     return this.ctx.exports.SignInRenewals.getByName("host").get(id);
   }
@@ -4423,7 +4423,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // Shared between requests, safely (workers/cloud/auth.ts, sharedVerify): this request is kept alive until its verify is done.
     verifyShared ??= sharedVerify(() => accountsAuth({ issuer: this.env.AUI_ISSUER, audience: this.env.AUI_AUDIENCE.split(/\s+/).filter(Boolean) }), (error) => log("verify-retry", { error }));
     const p = await verifyShared(auth.slice(7), (promise) => this.ctx.waitUntil(promise));
-    // Members only (dashboard/members-only.ts): the dashboard names the extra members on a CLI's requests, whose
+    // Members only (workers/dashboard/members-only.ts): the dashboard names the extra members on a CLI's requests, whose
     // sign-in only the cloud verifies. Only the dashboard's binding reaches this entrypoint, with headers it wrote.
     const members = request.headers.get(MEMBERS_ONLY);
     if (p && members !== null && !p.member?.(members)) throw new NotAMember();
@@ -4454,7 +4454,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * Errors in the signed-in person's shell and its apps' pages (src/lib/error-reports.ts): { app, reports }, `app` a
+   * Errors in the signed-in person's shell and its apps' pages (workers/dashboard/src/lib/error-reports.ts): { app, reports }, `app` a
    * DID, an app from a URL's urlAppReportId or "appos-shell", each report one client-error line in Workers Logs. Who
    * sent it isn't logged.
    */

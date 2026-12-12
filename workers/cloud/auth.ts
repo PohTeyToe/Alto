@@ -7,12 +7,12 @@
 //   - a personal host (a Mac): its one account (singleUserAuth below), with no accounts service at all.
 // Nothing above this file knows which one it is.
 import { createVerifier } from "aui-auth/verify";
-import { parseDid } from "../../src/lib/swbn/identity";
-import { fromBase64, toBase64Url } from "../../src/lib/swbn/keys";
+import { parseDid } from "../dashboard/src/lib/swbn/identity";
+import { fromBase64, toBase64Url } from "../dashboard/src/lib/swbn/keys";
 import { cleanImage, cleanName } from "./token";
 import { handleFrom } from "./handles";
-import { isMember } from "../../dashboard/store";
-import { AGENT_SCOPES, agentScopes, type AgentScope } from "../../src/lib/agent-scopes";
+import { isMember } from "../dashboard/store";
+import { AGENT_SCOPES, agentScopes, type AgentScope } from "../dashboard/src/lib/agent-scopes";
 
 /** A person as a host knows them: an opaque id, and what to show. Never an email. */
 export interface Person {
@@ -22,7 +22,7 @@ export interface Person {
   /** The handle to claim on their first sign-in (workers/cloud/handles.ts): the email's local part made URL-safe, never the email. */
   handle?: string;
   /**
-   * Whether they are an App Store member (dashboard/store.ts), given the extra members' emails. Only accounts'
+   * Whether they are an App Store member (workers/dashboard/store.ts), given the extra members' emails. Only accounts'
    * sign-ins say; the email stays in here.
    */
   member?(extraMembers: string): boolean;
@@ -31,7 +31,7 @@ export interface Person {
 /** On a CLI's request while appOS is for members only: the extra members' emails (the dashboard's STORE_EXTRA_MEMBERS). */
 export const MEMBERS_ONLY = "x-appos-members-only";
 
-/** The sign-in is good, but appOS is for members only and this person isn't one (dashboard/members-only.ts): a 403. */
+/** The sign-in is good, but appOS is for members only and this person isn't one (workers/dashboard/members-only.ts): a 403. */
 export class NotAMember extends Error {}
 
 export interface AuthAdapter {

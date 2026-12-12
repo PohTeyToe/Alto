@@ -2,7 +2,7 @@
 // Kept by hand next to the source (TypeScript 7 can't emit one file); the end
 // of host/kit.ts holds it to the module at `pnpm typecheck`.
 
-// --- Identity (src/lib/swbn/identity.ts)
+// --- Identity (workers/dashboard/src/lib/swbn/identity.ts)
 export declare function didKeyFor(raw: Uint8Array): string;
 export declare function labelForId(id: string): Promise<string>;
 export declare function parseDid(id: unknown): { method: "key" | "web" | "plc"; id: string } | undefined;
@@ -145,7 +145,7 @@ export interface LiveWorkerHost {
   endLogin(id: string): Promise<void>;
   fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response>;
 }
-/** One of the person's agents signed in to a host (src/lib/live-workers/host-client.ts). */
+/** One of the person's agents signed in to a host (workers/dashboard/src/lib/live-workers/host-client.ts). */
 export interface HostLogin {
   id: string;
   agent: string;
@@ -180,7 +180,7 @@ export declare function createLiveWorker(
   opts?: { home?: boolean; host?: string; headers?: Headers; signal?: AbortSignal },
 ): Promise<Response>;
 
-// --- The shell's host client (src/lib/live-workers/host-client.ts)
+// --- The shell's host client (workers/dashboard/src/lib/live-workers/host-client.ts)
 export declare const HOST_API: "/appos-host/v1";
 export declare const DISCOVERY_PATH: "/.well-known/oauth-authorization-server";
 export declare const APP_HEADER: "x-appos-app";
@@ -232,7 +232,7 @@ export declare class LiveWorkerHostClient implements LiveWorkerHost {
   endLogin(id: string): Promise<void>;
   fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response>;
 }
-/** One of the person's agents signed in to a host (src/lib/live-workers/host-client.ts). */
+/** One of the person's agents signed in to a host (workers/dashboard/src/lib/live-workers/host-client.ts). */
 export interface HostLogin {
   id: string;
   agent: string;

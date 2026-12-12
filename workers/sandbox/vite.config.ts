@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { build, defineConfig, type Connect, type Plugin } from "vite";
 import { apposUiFonts } from "appos-ui/vite";
 import { handleApi } from "./api.ts";
-import { devUpdateOrigins } from "../../src/lib/swbn/updates.ts";
+import { devUpdateOrigins } from "../dashboard/src/lib/swbn/updates.ts";
 
 // The sandbox origin. In dev it is served by `vite preview` on port 10032,
 // a stand-in for `<app-key>.<sandbox-domain>`. `<key>.localhost:10032`
