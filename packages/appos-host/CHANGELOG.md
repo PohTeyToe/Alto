@@ -1,5 +1,10 @@
 # @assistant-ui/appos-host
 
+## 0.0.28
+
+- The built-in permission dialog's 600 ms Allow delay starts over for each question: one that replaces another (a
+  second capability's) no longer finds Allow already armed.
+
 ## 0.0.27
 
 - `did` (EmbedOptions) pins the app: only a bundle signed as that DID runs, and another fails with `wrong-app`. It was a

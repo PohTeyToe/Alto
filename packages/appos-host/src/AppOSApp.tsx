@@ -43,11 +43,12 @@ export function AppOSApp({ src, sandbox, salt, className, style, title, ...live 
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<EmbedError>();
   const [prompt, setPrompt] = useState<{ request: PermissionRequest; answer: (yes: boolean) => void }>();
-  const [armed, setArmed] = useState(false);
+  // Armed for one prompt: a prompt that replaces another starts its own delay, from its first render.
+  const [armedFor, setArmedFor] = useState<typeof prompt>();
+  const armed = !!prompt && armedFor === prompt;
   useEffect(() => {
-    setArmed(false);
     if (!prompt) return;
-    const t = setTimeout(() => setArmed(true), ALLOW_DELAY_MS);
+    const t = setTimeout(() => setArmedFor(prompt), ALLOW_DELAY_MS);
     return () => clearTimeout(t);
   }, [prompt]);
 
