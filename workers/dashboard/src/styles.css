@@ -1219,6 +1219,13 @@ input.sharing-manual {
   visibility: hidden !important;
 }
 
+/* A pane's frame paints as it loads, under the pane's loading state rather
+   than hidden: a hidden frame doesn't paint, and the app shows at its first
+   paint (src/lib/sandbox.ts launch, paints). */
+.app-pane .app-frame {
+  visibility: visible;
+}
+
 /* The side window's bar (src/pages/AppView.tsx SideWindow), over its pane. */
 .side-bar {
   position: absolute;
@@ -1278,8 +1285,17 @@ input.sharing-manual {
   color: var(--danger);
 }
 
+/* Over the frame until the app has painted. Its words fade in late, so an
+   open that shows them only for a moment doesn't flash them. */
 .app-message.app-loading {
-  background: transparent;
+  color: transparent;
+  animation: app-loading-words 0.3s ease 0.4s forwards;
+}
+
+@keyframes app-loading-words {
+  to {
+    color: var(--muted);
+  }
 }
 
 /* What's wrong with the person's access to the frame's file (AppView AccessBar): above the frame, over "Opening…". */

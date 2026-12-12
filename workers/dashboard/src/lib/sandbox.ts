@@ -390,6 +390,11 @@ export interface LaunchHandlers {
 export type AccessProblem = "signed-out" | "unreachable" | "not-member";
 
 export interface LaunchOptions {
+  /**
+   * The frame is covered while it loads, not hidden, so it paints (AppView's panes): it shows once its page has painted
+   * and released its holds (appos.delayShow()). Otherwise at its page's load, as a hidden frame doesn't paint.
+   */
+  paints?: boolean;
   /** A first Store install can already have boot.html loading in this iframe. */
   early?: StoreBoot;
   /** Land on this path instead of the primary document. */
@@ -408,6 +413,10 @@ export interface LaunchOptions {
 
 /** Show the frame anyway if the app never reports back. */
 const REVEAL_TIMEOUT_MS = 8000;
+/** After its page's load, how long the frame waits for the page's first paint (appos:painted) before it shows anyway. */
+const PAINT_WAIT_MS = 1500;
+/** After its page's load, how long holds the page took (appos.delayShow()) keep the frame from showing at most. */
+const HOLD_MAX_MS = 5000;
 
 let openStart: number | undefined;
 
@@ -461,7 +470,7 @@ export function launch(
   iframe: HTMLIFrameElement,
   app: InstalledApp,
   { onError, onAppLoaded, onHide, onLocation, onRestart, onIdentity, onAccess }: LaunchHandlers,
-  { startPath, persist = true, takeover = false, liveFile, pinchToCanvas = false, embed, early }: LaunchOptions = {},
+  { startPath, persist = true, takeover = false, liveFile, pinchToCanvas = false, embed, early, paints = false }: LaunchOptions = {},
 ): () => void {
   // Set once the app is placed (src/lib/origins.ts): an app opened for the first time since it got a salted origin
   // moves there, with its data, first. Until then no message is the app's.
@@ -513,12 +522,36 @@ export function launch(
     if (revealed || disposed) return;
     revealed = true;
     clearTimeout(timer);
+    clearTimeout(wait);
     const ms = Math.round(performance.now() - start);
     performance.measure("appos:open", { start, end: performance.now() });
     console.info(`[appos] ${app.name} ready in ${ms} ms (${path})`);
     onAppLoaded({ ms, path });
   };
   let timer = setTimeout(reveal, REVEAL_TIMEOUT_MS);
+  // With `paints`, the app's page shows once it has loaded and painted (appos:painted, inject.ts) and every hold it
+  // took (appos.delayShow()) is released: at its load a page that builds itself in script is still blank. A page with
+  // no paint to report shows PAINT_WAIT_MS after its load; holds last HOLD_MAX_MS from it. A frame out of sight (an
+  // inactive tab) doesn't paint, and shows by those waits.
+  let appLoaded = false;
+  let painted = false;
+  let held = false;
+  const holds = new Set<string>();
+  let wait: ReturnType<typeof setTimeout> | undefined;
+  const settle = () => {
+    if (appLoaded && (!paints || (!holds.size && (painted || held)))) reveal();
+  };
+  const onAppLoad = () => {
+    appLoaded = true;
+    settle();
+    if (revealed) return;
+    const at = performance.now();
+    clearTimeout(wait);
+    wait = setTimeout(() => {
+      if (!holds.size) return reveal();
+      wait = setTimeout(reveal, HOLD_MAX_MS - (performance.now() - at));
+    }, PAINT_WAIT_MS);
+  };
 
   let verifyKeys = false;
   const boot = (recheck = false) => {
@@ -672,6 +705,19 @@ export function launch(
 
   const onMessage = async (type: string, data: Record<string, unknown>, event: MessageEvent, post: (msg: unknown, transfer?: Transferable[]) => void) => {
     switch (type) {
+      case "appos:painted":
+        painted = true;
+        settle();
+        break;
+      case "appos:hold":
+        if (!revealed && typeof data.hold === "string") {
+          holds.add(data.hold);
+          held = true;
+        }
+        break;
+      case "appos:release":
+        if (typeof data.hold === "string" && holds.delete(data.hold)) settle();
+        break;
       case "appos:gone":
         // From the app's page (inject.ts): a file of its build is gone. An app may say it falsely; it could already ask
         // for its newest build (appos:check-update), which is all this does.
@@ -1002,11 +1048,14 @@ export function launch(
         onHide();
         timer = setTimeout(reveal, REVEAL_TIMEOUT_MS);
       }
+      appLoaded = painted = held = false;
+      holds.clear();
+      clearTimeout(wait);
       if (persist) void updateApp(app.id, { sandbox: undefined });
       boot();
     },
     onDocumentLoad: () => embeds?.reset(),
-    onAppLoad: reveal,
+    onAppLoad,
     onMessage: (type, data, event, post) => void onMessage(type, data, event, post),
   };
   const frame = early?.frame ?? createSandboxFrame(iframe, handlers);
@@ -1068,6 +1117,7 @@ export function launch(
     embeds?.dispose();
     for (const close of backendPorts) close();
     clearTimeout(timer);
+    clearTimeout(wait);
     frame.dispose();
   };
 }

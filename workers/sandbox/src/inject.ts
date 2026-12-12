@@ -7,7 +7,8 @@ import { checkAppPath, type appPath } from "./app-path";
 // the shell to file (appos:error-report), reports the current path,
 // so a dev reload can come back to the same page, moves the page to a
 // route the shell names (appos:navigate), tells the shell of ⌘/Ctrl keys the
-// app didn't take (appos:key). Light or dark isn't its: the frame's CSS
+// app didn't take (appos:key), and says when the page first paints content
+// (appos:painted). Light or dark isn't its: the frame's CSS
 // color-scheme is the page's prefers-color-scheme (workers/dashboard/src/lib/color-scheme.ts).
 // A second one hands the app's companion origin its bundle
 // (companionResponder).
@@ -172,6 +173,18 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath) {
   }
   window.addEventListener("popstate", where);
   window.addEventListener("hashchange", where);
+  // The page's first contentful paint: the shell shows the frame then rather than at its load, when a page that builds
+  // itself in script is still blank (workers/dashboard/src/lib/sandbox.ts launch).
+  try {
+    const paints = new PerformanceObserver((list) => {
+      if (!list.getEntries().some((e) => e.name === "first-contentful-paint")) return;
+      paints.disconnect();
+      post({ type: "appos:painted" });
+    });
+    paints.observe({ type: "paint", buffered: true });
+  } catch {
+    // No paint timing here: the shell shows the frame a moment after its load.
+  }
   // The service worker found this build gone from its host (sw.ts tellingGone): the shell moves the app to its newest.
   navigator.serviceWorker?.addEventListener("message", (e) => {
     if ((e.data as { type?: unknown } | null)?.type === "appos:gone") post({ type: "appos:gone" });

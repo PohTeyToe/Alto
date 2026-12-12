@@ -294,7 +294,7 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
             setGeneration((g) => g + 1);
           }),
       },
-      { takeover: run, startPath, liveFile, pinchToCanvas: !!windowed, early },
+      { takeover: run, startPath, liveFile, pinchToCanvas: !!windowed, early, paints: true },
     );
     return () => {
       stop();
@@ -310,6 +310,11 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
   useEffect(() => {
     frame.current?.classList.toggle("loaded", loaded && !error);
   }, [loaded, error]);
+
+  // The app the route shows takes the keyboard once it's there.
+  useEffect(() => {
+    if (routed && loaded && !error) frame.current?.focus({ preventScroll: true });
+  }, [routed, loaded, error]);
 
   // A grant change applies on the next navigation without restarting a running app.
   useEffect(() => {
