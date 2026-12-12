@@ -253,7 +253,7 @@ export const LIMITS = {
   bundlesPerApp: 50,
   /** Apps ShellEntry GET /actors lists one user's LiveWorkers of (the most recent). */
   appsPerUser: 200,
-  /** A facet's SQLite; above it, writes that grow it are refused (runtime.ts capStorage). */
+  /** A facet's SQLite; above it, writes that grow it are refused (runtime.ts sealCtx). */
   storageBytes: 256 * 1024 * 1024,
   /** Per invocation of app code. */
   cpuMs: 5000,
@@ -2066,7 +2066,7 @@ export class AppRunner extends DurableObject<Env> {
       } catch (e) {
         if (e instanceof UpgradeFailed || isCodeReset(e)) throw e;
         const message = e instanceof Error ? e.message : String(e);
-        // A write over the storage quota (runtime.ts capStorage) keeps the platform's code.
+        // A write over the storage quota (runtime.ts sealCtx) keeps the platform's code.
         if (message.startsWith("storage-full: ")) return fail("storage-full", message.slice("storage-full: ".length), 507);
         return fail("rpc-error", message, 400);
       }
@@ -2672,7 +2672,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * Measures the file every 25 writes, for the Files app and the owner's warning. The quota itself is the facet's
-   * (runtime.ts capStorage): over it, only writes that grow the file are refused, so a full file can still be opened
+   * (runtime.ts sealCtx): over it, only writes that grow the file are refused, so a full file can still be opened
    * and cleaned up (assistant-ui/appOS#69).
    */
   async #measure() {
