@@ -2,8 +2,8 @@
 # printing versions, pnpm/action-setup installs pnpm with npm and then switches it to the wanted version, and the pnpm
 # store cache restores no faster than pnpm downloads the packages (Dec 11 timings, AUI-853), so: the runner image's
 # own Node when it has this major (setup-node when it doesn't), pnpm's binary straight from npm, and the installed
-# node_modules themselves cached (Simon, Dec 11: "can cache node_modules"): on a hit the install only checks; a miss
-# installs, and the job saves them at its end.
+# node_modules themselves cached (Simon, Dec 11: "can cache node_modules"): a hit skips the install; a miss installs,
+# and the job saves them at its end.
 name: Node and pnpm
 description: Puts Node and pnpm on PATH and installs the workspace.
 inputs:
@@ -31,25 +31,22 @@ runs:
       with:
         node-version: ${{ inputs.node-version }}
     # Every node_modules the root workspace installs: its own and each package's, from pnpm-workspace.yaml's packages
-    # (folders or globs), so a new package is in without editing this.
-    - id: paths
+    # (folders or globs), so a new package is in without editing this. The key is the lockfile, the workspace file and
+    # every package's package.json: a hit is a set an earlier run installed with --frozen-lockfile, which is the
+    # lockfile check, so a hit skips the install. In bash: a node or pnpm start here costs ~2 s on a cold runner.
+    - id: workspace
       shell: bash
       run: |
-        node --input-type=module >> "$GITHUB_OUTPUT" <<'JS'
-        import { existsSync, globSync, readFileSync } from "node:fs";
-        const yaml = readFileSync("pnpm-workspace.yaml", "utf8");
-        const list = yaml.slice(yaml.indexOf("\npackages:") + 1).split("\n").slice(1);
-        const globs = list.slice(0, list.findIndex((l) => !/^\s*(-|#|$)/.test(l))).flatMap((l) => l.match(/^\s*-\s*"?([^"#]+?)"?\s*$/)?.[1] ?? []);
-        const dirs = globs.flatMap((g) => (g === "." ? ["."] : globSync(g))).filter((d) => existsSync(`${d}/package.json`));
-        console.log(`paths<<EOF\n${dirs.map((d) => (d === "." ? "node_modules" : `${d}/node_modules`)).join("\n")}\nEOF`);
-        JS
-    # Keyed on what decides them; the install below still runs on a hit, where it only checks the lockfile against
-    # each package.json (--frozen-lockfile) and finds node_modules up to date, in about 0.1 s.
+        dirs=$(sed -n '/^packages:/,/^[^ #-]/s/^ *- *"\{0,1\}\([^"#]*[^"# ]\)"\{0,1\} *$/\1/p' pnpm-workspace.yaml |
+          while read -r glob; do for d in $glob; do if [ -f "$d/package.json" ]; then echo "$d"; fi; done; done)
+        echo "hash=$({ cat pnpm-lock.yaml pnpm-workspace.yaml; for d in $dirs; do echo "$d"; cat "$d/package.json"; done; } | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+        { echo 'paths<<EOF'; for d in $dirs; do [ "$d" = . ] && echo node_modules || echo "$d/node_modules"; done; echo EOF; } >> "$GITHUB_OUTPUT"
     - id: modules
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ steps.paths.outputs.paths }}
-        key: node-modules-${{ runner.os }}-${{ runner.arch }}-node${{ inputs.node-version }}-pnpm${{ inputs.pnpm-version }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
-    - shell: bash
+        path: ${{ steps.workspace.outputs.paths }}
+        key: node-modules-${{ runner.os }}-${{ runner.arch }}-node${{ inputs.node-version }}-pnpm${{ inputs.pnpm-version }}-${{ steps.workspace.outputs.hash }}
+    - if: steps.modules.outputs.cache-hit != 'true'
+      shell: bash
       # --ignore-scripts: the only install script is the root's prepare, which writes a local git hook.
       run: node -v && pnpm install --frozen-lockfile --ignore-scripts
