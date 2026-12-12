@@ -41,13 +41,27 @@ jobs:
           pnpm-version: ${{ env.PNPM_VERSION }}
       - run: node scripts/check-exports.mjs --publish
       - run: pnpm ${{ matrix.package == 'appos-client' && 'client' || 'host' }}:build
-      - name: Is this version on npm yet?
+      # A version publishes only when this push changed it (a push that edits only other fields of package.json, such
+      # as a devDependency, has nothing to publish) and npm doesn't have it released. A version npm has staged but
+      # not yet released is invisible to npm view; the publish step skips it on npm's 409.
+      - name: Is this version new?
         working-directory: packages/${{ matrix.package }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
+          PACKAGE: ${{ matrix.package }}
         run: |
           name=$(node -p 'require("./package.json").name')
           version=$(node -p 'require("./package.json").version')
           mkdir -p "$RUNNER_TEMP/pack"
-          if npm view "$name@$version" version >/dev/null 2>&1; then
+          before=
+          case $BEFORE in *[!0]*)
+            before=$(gh api -H 'Accept: application/vnd.github.raw' "repos/$GITHUB_REPOSITORY/contents/packages/$PACKAGE/package.json?ref=$BEFORE" | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version') || before= ;;
+          esac
+          if [ "$before" = "$version" ]; then
+            echo "This push leaves $name at $version; nothing to publish."
+            echo false > "$RUNNER_TEMP/pack/publish"
+          elif npm view "$name@$version" version >/dev/null 2>&1; then
             echo "$name@$version is already on npm; nothing to publish."
             echo false > "$RUNNER_TEMP/pack/publish"
           else
@@ -94,9 +108,13 @@ jobs:
           path: ${{ runner.temp }}/pack
       # Verbose: only then does npm say why the OIDC exchange failed (otherwise just ENEEDAUTH).
       - name: Publish to npm
+        shell: bash
         run: |
-          if [ "$(cat "$RUNNER_TEMP/pack/publish")" = true ]; then
-            npm publish --access public --loglevel verbose "$RUNNER_TEMP"/pack/*.tgz
-          else
-            echo "Nothing new to publish."
+          if [ "$(cat "$RUNNER_TEMP/pack/publish")" != true ]; then echo "Nothing new to publish."; exit 0; fi
+          status=0
+          npm publish --access public --loglevel verbose "$RUNNER_TEMP"/pack/*.tgz 2>&1 | tee "$RUNNER_TEMP/publish.log" || status=$?
+          if [ "$status" != 0 ] && grep -q 'Cannot publish over previously staged version' "$RUNNER_TEMP/publish.log"; then
+            echo "npm already has this version staged, waiting for its release; nothing to publish."
+            exit 0
           fi
+          exit "$status"
