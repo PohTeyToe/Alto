@@ -39,7 +39,7 @@ createRoot(document.getElementById("root")!).render(
       <Routes>
         {/* A shared canvas frame, in any browser: no shell around it. */}
         <Route path="share/:id" element={<ShareViewer />} />
-        {/* appOS's consent page for agents (docs/oauth.md): no shell around it either. */}
+        {/* appOS's consent page for agents: no shell around it either. */}
         <Route path="oauth/authorize" element={<Authorize />} />
         <Route path="oauth/device" element={<Authorize device />} />
         {/* Where a custom connection's server sends its sign-in window back (src/lib/connections-account.ts): no shell around it. */}

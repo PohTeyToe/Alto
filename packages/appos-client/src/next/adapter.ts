@@ -8,7 +8,6 @@
 // `next dev` is untouched: the adapter only acts in `next build`. `appos
 // pack|sign|push|dev <dir>` set it for one build with NEXT_ADAPTER_PATH, and
 // name where the bundle goes with APPOS_OUT, which wins over `out`.
-// Design and limits: docs/nextjs.md.
 //
 // - Prerendered pages, their RSC payloads, static files and static metadata
 //   routes become bundle files, and so does public/, as is.

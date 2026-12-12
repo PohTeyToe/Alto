@@ -122,8 +122,8 @@ export class Bakeoff {
   /**
    * Waits for `queued` after `cursor`, up to `ms`, and answers the cursor to pass next. Over the file's event stream
    * (statewire's events/stream), not wait_for_events: a stream's answer starts at once, where wait_for_events answers
-   * only when an event comes or 50 s pass, and a host may stop a call that hasn't answered in 30 s (docs/host-contract.md,
-   * "Limits"; a personal host does, and stops the whole LiveWorker with it).
+   * only when an event comes or 50 s pass, and a host may stop a call that hasn't answered in 30 s (a personal host
+   * does, and stops the whole LiveWorker with it).
    */
   async queued(cursor: string | undefined, ms: number): Promise<string | undefined> {
     const client = (this.#client ??= await this.open());

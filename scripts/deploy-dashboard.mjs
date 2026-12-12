@@ -8,7 +8,7 @@
 // The Deploy workflow builds while the CLI packs, uploads with --cli while cloud and sandbox deploy, and promotes once
 // both have, since the dashboard calls them. A version upload doesn't apply workers_dev or routes: a change to those
 // goes out with a plain deploy.
-// Each version's message is APPOS_DEPLOY_SHA when set (docs/deploy.md, "Watching production").
+// Each version's message is APPOS_DEPLOY_SHA when set.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";

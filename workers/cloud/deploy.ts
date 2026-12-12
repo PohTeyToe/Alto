@@ -46,11 +46,11 @@ export interface Deployed {
   update?: string;
   /** appos.network: "none", the hosts listed, or "public" (any public host): workers/cloud/egress.ts. */
   network: "none" | "public" | string[];
-  /** appos.openWeb: its files' owners may open one to the open web, with this largest body (docs/backend.md, "Open to the web"). */
+  /** appos.openWeb: its files' owners may open one to the open web, with this largest body. */
   openWeb?: OpenWebInfo;
-  /** appos.mcp: each file serves MCP at its address + /mcp, the LiveWorker's onMcp (docs/backend.md, "MCP"). */
+  /** appos.mcp: each file serves MCP at its address + /mcp, the LiveWorker's onMcp. */
   mcp?: true;
-  /** appos.storage: its files' owners may give a file more room for blobs (docs/backend.md, "More room for files"). */
+  /** appos.storage: its files' owners may give a file more room for blobs. */
   storage?: true;
   /** appos.home: the app has a home file (01-spec/01-app-files.md, "Home files"), its first class's. Kit 17; a build kept before reads as none. */
   home?: true;

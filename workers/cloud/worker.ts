@@ -1,12 +1,11 @@
 // appOS cloud: runs app backends that signed bundles carry, one supervised
 // instance per LiveWorker, each with its own SQLite.
-// Design and rules: docs/backend.md.
 //
 // The worker has no public route. Two callers reach it over service bindings:
 //   AppEntry    the dashboard worker, for /api/cloud/app/* on the dashboard:
 //               requests an app made through its backend handle, which the
 //               shell page sends with the app's token. No app origin has a
-//               path to it (docs/backend.md, "No fetch path to a backend").
+//               path to it.
 //   ShellEntry  the dashboard worker, for /api/cloud/* on the dashboard
 //               (token minting, bundle upload and download, notifications),
 //               with the person's assistant-ui access token when signed in
@@ -232,7 +231,7 @@ function r2Objects(bucket: R2BucketLike, prefix: string): BlobObjects {
 const shellOrigins = (env: Env) => (env.APPOS_SHELL_ORIGINS ?? "").split(/\s+/).filter(Boolean);
 const storeOrigins = (env: Env) => (env.APPOS_STORE_ORIGIN ?? "").split(/\s+/).filter(Boolean);
 
-// --- Limits (docs/backend.md, "Quotas")
+// --- Limits
 /** A full store (LIMITS.bundlesPerApp) prunes down to this many bundles, so it doesn't prune on every new build. */
 const BUNDLES_AFTER_PRUNE = 40;
 /** The newest builds a store never prunes: pages a few builds behind still find theirs. */
@@ -264,11 +263,10 @@ export const LIMITS = {
   accessQueue: 200,
   /** Webhook deliveries per LiveWorker per minute. */
   webhooksPerMinute: 120,
-  /** Requests from the open web to one LiveWorker its owner opened (docs/backend.md, "Open to the web"). */
+  /** Requests from the open web to one LiveWorker its owner opened. */
   openWebPerMinute: 600,
   /**
-   * The most room for blobs the cloud gives one LiveWorker when its owner allows it (docs/backend.md, "More room for
-   * files"); every one has BLOB_LIMITS.totalBytes (1 GB) without asking.
+   * The most room for blobs the cloud gives one LiveWorker when its owner allows it; every one has BLOB_LIMITS.totalBytes (1 GB) without asking.
    */
   blobRoomBytes: 20 * 1024 ** 3,
   /** Members whose profile a LiveWorker has never seen are looked up at most this often. */
@@ -299,7 +297,7 @@ const NOT_OPEN =
 /**
  * A file's address, refused (AppEntry #atAddress): the one answer for an address that names nothing and for every
  * refusal of one that does, so nobody learns a file is there. Its challenge names the resource's metadata (RFC 9728),
- * from the path alone: appOS's OAuth server for an agent (docs/oauth.md). At git's routes the resource is the
+ * from the path alone: appOS's OAuth server for an agent. At git's routes the resource is the
  * repository (…/<name>.git), and a Basic challenge follows, so git asks for a password: an appOS token, or one from
  * the file's app for a file its owner opened to the web. `invalid` says a token came and wasn't good here.
  */
@@ -421,7 +419,7 @@ async function getPublicWith(env: Env, raw: string, max: number, timeoutMs: numb
   return { bytes, cacheControl: res.headers.get("cache-control") };
 }
 
-// --- Following the feeds (docs/backend.md, "Versions")
+// --- Following the feeds
 
 /** How often an app's store reads its feeds while it has LiveWorkers. */
 const FEED_POLL_MS = 60_000;
@@ -999,8 +997,7 @@ export class AppStore extends DurableObject<Env> {
   }
 
   /**
-   * A bundle over 32 MB comes in parts, an R2 multipart upload, and is never held whole (docs/backend.md, "Bundles in
-   * parts"). This starts one, from the bundle's first bytes: its integrity block, which must be signed by a key the
+   * A bundle over 32 MB comes in parts, an R2 multipart upload, and is never held whole. This starts one, from the bundle's first bytes: its integrity block, which must be signed by a key the
    * DID lists now. So only the publisher's signature starts an upload, as it is the only credential of a whole one.
    * No `upload` in the answer: the store holds this bundle already.
    *
@@ -1429,7 +1426,7 @@ export class Directory extends DurableObject<Env> {
   }
 }
 
-// --- Workspace: one person's workspace MCP server (workspace.ts; docs/oauth.md, "Workspace")
+// --- Workspace: one person's workspace MCP server (workspace.ts)
 
 /** A workspace agent as the person's own pages list it: the grant (no secrets) and the files attached to it. */
 export type WorkspaceAgent = ReturnType<AgentGrants["list"]>[number] & { files: Attachment[] };
@@ -1717,15 +1714,15 @@ export interface Call {
   profile?: Profile;
   /** "cli": the token was minted for a CLI (no bundle of its own; the running build serves it). An agent's file token says how it came. */
   via?: OAuthVia;
-  /** A request from the open web: no user, no token (AppEntry #atAddress; docs/backend.md, "Open to the web"). */
+  /** A request from the open web: no user, no token (AppEntry #atAddress). */
   open?: true;
   /**
-   * A GET or HEAD at a signed URL (AppEntry #atAddress; docs/backend.md, "Signed URLs"): no user, no token; the
+   * A GET or HEAD at a signed URL (AppEntry #atAddress): no user, no token; the
    * signature the LiveWorker asked for lets it in. `exp` is its expiry (epoch seconds), when an event stream ends.
    */
   signed?: { exp: number };
   /**
-   * An agent's file token at the file's address (AppEntry #atAddress, docs/oauth.md): the grant it came from, and its
+   * An agent's file token at the file's address (AppEntry #atAddress): the grant it came from, and its
    * aud. `gitPush`: git's push at the repository (POST …/<name>.git/git-receive-pack), whose body may be as large as
    * the build declares for git. `workspace`: the workspace's forward for that workspace grant (AppEntry #asWorkspace),
    * through the grant it linked here; `resource` is then the workspace's.
@@ -1885,7 +1882,7 @@ export class AppRunner extends DurableObject<Env> {
     const isOwner = meta.owner === user;
     let roles = rolesOf(this.#grants(), user);
     const isMember = roles.length > 0;
-    // An agent's file token (docs/oauth.md): its grant must still live here, for its person and client, for the very
+    // An agent's file token: its grant must still live here, for its person and client, for the very
     // resource the token names, and its person must still hold a role (no role: the grant is revoked, and what it has
     // open closes). It reaches the app's fetch() only, with the lowest of the grant's role, the person's role now and
     // the token's, and as the grant says it came (via), never as a header or the token says.
@@ -1961,7 +1958,7 @@ export class AppRunner extends DurableObject<Env> {
     if (!this.#running()!.backend?.classes.includes(meta.className)) {
       return fail("no-class", `This app's backend has no class ${meta.className}.`, 404);
     }
-    // The file's MCP server (appos.mcp; docs/backend.md, "MCP"): /mcp is the platform's. The runtime hands it to the
+    // The file's MCP server (appos.mcp): /mcp is the platform's. The runtime hands it to the
     // class's onMcp(request), and only for a build that declares it; GET /agent says where it is.
     // Every spelling of that first segment, and what is under it, is the platform's too: only /mcp itself, in a
     // build that declares it, goes on; nothing reaches fetch() there.
@@ -2010,7 +2007,7 @@ export class AppRunner extends DurableObject<Env> {
     // An agent's grant: its WebSockets are tagged with it, so revoking it closes them (runtime.ts).
     if (agent) headers.set("x-appos-grant", agent.id);
     else headers.delete("x-appos-grant");
-    // Only a personal host's sign-in names an agent (x-appos-agent, docs/host-contract.md "People"); the cloud's never does.
+    // Only a personal host's sign-in names an agent (x-appos-agent); the cloud's never does.
     headers.delete("x-appos-agent");
     // env.appos.connections' ticket for this request (#callerTicket), for a build that declares appos.connections.
     const ticket = this.#callerTicket(user);
@@ -2054,7 +2051,7 @@ export class AppRunner extends DurableObject<Env> {
       return tooBig(pushLimit!);
     }
     if (write) this.#noteChange();
-    // An agent's event stream ends when its token does (its WebSockets: docs/oauth.md, "At a file's address").
+    // An agent's event stream ends when its token does (its WebSockets too).
     return this.#track(agent ? [user, `grant:${agent.id}`] : [user], res, agent && call.agent ? call.agent.exp * 1000 : undefined);
   }
 
@@ -2158,7 +2155,7 @@ export class AppRunner extends DurableObject<Env> {
       grants: isOwner ? g.grants : undefined,
       // Open to the web: its address, for the app to show its members.
       openWeb: await this.#openWebState(meta),
-      // Its address, for whoever may open it: what an agent or a CLI names it by (docs/oauth.md). None while it has none.
+      // Its address, for whoever may open it: what an agent or a CLI names it by. None while it has none.
       ...(await this.#addressOf(meta).then((address) => (address ? { address } : {}))),
       // Room for its blobs, and the most this host gives (appOS's prompt asks for more within it).
       storage: await this.#storageState(),
@@ -2176,8 +2173,7 @@ export class AppRunner extends DurableObject<Env> {
   // --- Version gate and upgrades
 
   /**
-   * Decides which backend version serves this client (docs/backend.md,
-   * "Versions"): the build that made the instance runs it (one that never ran starts on the first client's); a newer
+   * Decides which backend version serves this client: the build that made the instance runs it (one that never ran starts on the first client's); a newer
    * client upgrades it only if the running version's own feed lists that
    * version, or the owner approves (a user's own instance: implicitly).
    */
@@ -2727,7 +2723,7 @@ export class AppRunner extends DurableObject<Env> {
     const rev = this.#bump();
     const type: AccessType = how.type ?? (role === null ? "revoked" : was ? "role" : "granted");
     if (role === was && type !== "revoked" && type !== "left") return;
-    // Out: the agents they let in go with them (docs/oauth.md).
+    // Out: the agents they let in go with them.
     if (role === null) this.#agents().revokeUser(user);
     // Out or a new role: their open connections end now, since each was let in under the old one. The page's next
     // request, a stream's redial too, finds the new role (x-appos-role), and the shell tells the page (appos.onAccess).
@@ -2998,7 +2994,7 @@ export class AppRunner extends DurableObject<Env> {
     return BLOB_LIMITS.totalBytes;
   }
 
-  // --- More room for files (docs/backend.md, "More room for files")
+  // --- More room for files
 
   /** The room this LiveWorker's blobs have, and the most the cloud gives one: `_info`'s `storage`. None without R2. */
   async #storageState(): Promise<BlobRoom | null> {
@@ -3375,7 +3371,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * A delivery to the LiveWorker's webhook URL (ShellEntry, POST /hook/…; docs/backend.md, "Webhooks"). Only a
+   * A delivery to the LiveWorker's webhook URL (ShellEntry, POST /hook/…). Only a
    * LiveWorker open to the web that asked for its URL has one; a wrong key, a LiveWorker that never asked or was
    * closed, a deleted one and an unknown one all answer the same 404. The app's onWebhook runs with no caller.
    */
@@ -3418,7 +3414,7 @@ export class AppRunner extends DurableObject<Env> {
     return out;
   }
 
-  // --- Open to the web (docs/backend.md, "Open to the web")
+  // --- Open to the web
 
   /**
    * The owner's grant, which every way a plain URL reaches this LiveWorker needs (its address, its webhook URL, a URL it
@@ -3535,7 +3531,7 @@ export class AppRunner extends DurableObject<Env> {
     return this.#track([], out);
   }
 
-  // --- Agents: OAuth grants on this file (workers/cloud/agents.ts, docs/oauth.md)
+  // --- Agents: OAuth grants on this file (workers/cloud/agents.ts)
 
   #agents() {
     return new AgentGrants(this.#kv);
@@ -3598,7 +3594,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * The Share sheet's agents (docs/oauth.md): GET lists the grants that can still be used, all of them for the owner
+   * The Share sheet's agents: GET lists the grants that can still be used, all of them for the owner
    * and a member's own for a member; DELETE { id } revokes one (the owner any, a member their own), which refuses its
    * tokens and closes what it has open. Only appOS's own sheet: never a CLI's or an agent's token, and never a frame
    * (the shell's relay refuses it, workers/dashboard/src/lib/backend.ts shellOnly).
@@ -4032,7 +4028,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * A file's address and what is under it (docs/oauth.md, docs/backend.md "Open to the web"): the dashboard sends
+   * A file's address and what is under it: the dashboard sends
    * /<handle>/<folders>/<name>[/<path>] here as /v1/at/<that path>, for any request that isn't a page load. Three
    * ways in, never from a page (an Origin, fetch metadata or a cookie is refused before anything is looked up):
    *   - an agent's appOS file token (Bearer, or the password of git's Basic): checked here (#asAgent), then the
@@ -4052,7 +4048,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     // None of appOS's tokens (nor an accounts one) reaches app code in what it sees: the query, or a header.
     const issuers = platformIssuers(this.env);
     if (carriesPlatformElsewhere(request, url, issuers)) return nothing(true);
-    // A signed URL (docs/backend.md, "Signed URLs"): GET or HEAD of the one path it names, nothing else with it.
+    // A signed URL: GET or HEAD of the one path it names, nothing else with it.
     if (url.searchParams.has(SIG_PARAM)) return this.#signed(request, url, pathname, origin);
     const credential = credentialOf(h.get("authorization"), issuers);
     if (credential?.kind === "appos") return this.#asAgent(request, url, pathname, credential.token, origin);
@@ -4091,7 +4087,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * A signed URL at an address (docs/backend.md, "Signed URLs"). It passes only when every one of these holds; any
+   * A signed URL at an address. It passes only when every one of these holds; any
    * that doesn't is the address's one answer for nothing, so a probe learns nothing of the file:
    *   - GET or HEAD, no Authorization, no WebSocket, and `appos-sig` the query's one parameter, once;
    *   - the address reaches a file now, and the path under it is one (canonicalPath: no empty or dot segments, none
@@ -4134,7 +4130,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * An agent's file token at an address (docs/oauth.md). It passes only when every one of these holds; any that
+   * An agent's file token at an address. It passes only when every one of these holds; any that
    * doesn't is the same 401 (invalid_token), so a token for one file says nothing about another:
    *   - it is a platform file token (signature, type, an hour at most), issued by this deployment (iss);
    *   - its resource (aud) is on this deployment's origin, and the request is that resource or under it, segment by
@@ -4165,7 +4161,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (hit.rest[0]?.startsWith("_")) return refused();
     const raw = pathname.split("/").slice(2 + hit.at + 1);
     // A token for the file's MCP server (…/<name>/mcp, in any spelling) reaches that server alone: the path /mcp as the
-    // platform routes it, never fetch() under or beside it (docs/backend.md, "MCP").
+    // platform routes it, never fetch() under or beside it.
     const sub = aud.segments.slice(hit.at + 1);
     if (sub.length === 1 && sub[0]!.toLowerCase() === "mcp" && !(raw.length === 1 && raw[0] === "mcp")) return refused();
     const target: InstanceTarget = { kind: "actor", className: ref.name, name: ref.key, path: `/${raw.join("/")}` };
@@ -4217,7 +4213,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * An agent's workspace token at its person's workspace (docs/oauth.md, "Workspace"): /<handle>/mcp, the workspace's
+   * An agent's workspace token at its person's workspace: /<handle>/mcp, the workspace's
    * MCP server (workers/cloud/workspace-mcp.ts), and GET /<handle>/agent, which says where it is. It passes only when every one
    * of these holds; any that doesn't is the same 401 (invalid_token):
    *   - it is a platform workspace token (signature, type, an hour at most), issued by this deployment (iss);
@@ -4543,7 +4539,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * A file's address, /<owner's handle>/<folders>/<name>[.<extension>] (docs/backend.md, "File paths"): the file
+   * A file's address, /<owner's handle>/<folders>/<name>[.<extension>]: the file
    * it names, for someone who may open it. Anyone else gets the same 404 as for a path that names nothing.
    */
   async #resolvePath(p: string, user: string): Promise<Response> {
@@ -4606,7 +4602,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   /**
-   * The person's workspace (workers/cloud/workspace.ts; docs/oauth.md, "Workspace"), as they manage it:
+   * The person's workspace (workers/cloud/workspace.ts), as they manage it:
    *   GET    /workspace                          { address, mcp, agents: [{ id, client, name, kind, via, resource, at, used?, files }] }
    *   POST   /workspace/files { agent, app, id }  attaches one of their files to an agent: its runner links a grant
    *                                              for that agent, with their role there now (none, no MCP: refused)
@@ -4821,7 +4817,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
         () => new Request("https://runner.invalid/_hook", { method: "POST", headers, body: request.body }),
       );
     }
-    // appOS as the OAuth server for agents (workers/cloud/oauth-routes.ts, docs/oauth.md): the public endpoints need no
+    // appOS as the OAuth server for agents (workers/cloud/oauth-routes.ts): the public endpoints need no
     // sign-in; the consent page's calls check it themselves.
     const oauth = await oauthRoute(request, path, {
       origin: shellOrigins(this.env)[0] ?? "",
@@ -4887,7 +4883,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // The person's file tree (workers/cloud/drive.ts): the page's, or a CLI's on their device login.
     const drive = path === "/drive" || path.startsWith("/drive/") ? path : path === "/cli/drive" || path.startsWith("/cli/drive/") ? path.slice(4) : undefined;
     if (drive) return this.#drive(request, drive, user);
-    // The person's workspace (docs/oauth.md, "Workspace"): their page's, or a CLI's on their device login.
+    // The person's workspace: their page's, or a CLI's on their device login.
     const workspace = path === "/workspace" || path.startsWith("/workspace/") ? path : path === "/cli/workspace" || path.startsWith("/cli/workspace/") ? path.slice(4) : undefined;
     if (workspace) return this.#workspace(request, workspace, user);
     // /token: the shell's, per app. /cli/token: the same for a CLI signed in by

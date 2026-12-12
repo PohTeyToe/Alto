@@ -27,7 +27,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       WRANGLER_SEND_METRICS: "false"
       # Each Worker version's message is the commit it was built from (package.json's deploy scripts), so nomOS's prod
-      # watcher can name the deploy behind a new error and the sha to roll back (docs/deploy.md, "Watching production").
+      # watcher can name the deploy behind a new error and the sha to roll back.
       APPOS_DEPLOY_SHA: ${{ github.sha }}
     steps:
       # This commit alone, by hand: actions/checkout spends 1-5 s around the same fetch. The token is the run's own,

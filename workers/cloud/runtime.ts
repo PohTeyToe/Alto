@@ -48,7 +48,7 @@ const attached = (self) => {
   if (ATTACH_FIRST && !self.__apposState.platform) throw new Error(UNATTACHED);
 };
 
-// The storage quota (docs/backend.md, "Quotas and limits"), or null on a host without one. Over it, a unit of writing
+// The storage quota, or null on a host without one. Over it, a unit of writing
 // that leaves the SQLite file bigger is rolled back and throws storage-full; one that keeps or shrinks it (a delete, a
 // shorter value) goes through, so a full file can be opened and cleaned up. A unit is one call into the facet's storage
 // (every method of storage, storage.sql and storage.kv), or a whole storage.transaction(), checked as it ends.
@@ -105,7 +105,7 @@ function capStorage(storage) {
 }
 
 // How a request reached the app, as the supervisor stamps it in x-appos-via: a CLI's app token, or an agent's file
-// token (docs/oauth.md) for MCP, a CLI or git.
+// token for MCP, a CLI or git.
 const VIAS = new Set(["cli", "mcp", "git"]);
 // An agent's grant on this file (x-appos-grant): its WebSockets carry it, so revoking it closes them.
 const GRANT_RE = /^[A-Za-z0-9_-]{16}$/;
@@ -410,7 +410,7 @@ function makeAppos(state) {
     },
     /**
      * A URL of path under this file's address ("/pkg.tgz") that GET and HEAD reach with no sign-in until it expires:
-     * { ttlSeconds } from 1 to 3600, 900 by default (docs/backend.md, "Signed URLs"). The request arrives as nobody:
+     * { ttlSeconds } from 1 to 3600, 900 by default. The request arrives as nobody:
      * caller() { roles: [], signed: true }. Undefined while the file has no address, and on a host without addresses.
      */
     async signUrl(path, options) {
@@ -477,7 +477,7 @@ function wrap(Base, name) {
       if (typeof this.onAccess === "function") await als.run({ user: undefined, roles: [], access: true }, () => this.onAccess(event));
       return true;
     }
-    /** An agent's grant was revoked (docs/oauth.md): the WebSockets it opened close (4403). Its person's others stay. */
+    /** An agent's grant was revoked: the WebSockets it opened close (4403). Its person's others stay. */
     __apposCloseGrant(grant) {
       attached(this);
       if (typeof grant !== "string" || !GRANT_RE.test(grant) || typeof this.ctx.getWebSockets !== "function") return 0;
@@ -511,7 +511,7 @@ function wrap(Base, name) {
         headers.delete("x-appos-ticket");
         request = new Request(request, { headers });
       }
-      // The file's MCP server (appos.mcp; docs/backend.md, "MCP"): the platform's /mcp reaches onMcp(request), never
+      // The file's MCP server (appos.mcp): the platform's /mcp reaches onMcp(request), never
       // fetch(), and only with a caller the platform verified. The supervisor refuses it for a build that doesn't
       // declare appos.mcp, and every other spelling of the segment (/MCP, /mcp/x) before it gets here.
       if (new URL(request.url).pathname === "/mcp") {
@@ -528,7 +528,7 @@ function wrap(Base, name) {
         return als.run({ user: undefined, roles: [], signed: true }, () => handler.call(this, new Request(request, { headers })));
       }
       // No x-appos-user (the supervisor strips every x-appos-* a client sent): a request from the open web, to a file
-      // its owner opened (docs/backend.md, "Open to the web"). Nobody the platform vouches for: the app checks it.
+      // its owner opened. Nobody the platform vouches for: the app checks it.
       return als.run(stamp ?? { user: undefined, roles: [], web: true }, () => handler.call(this, request));
     }
     async __apposRpc(method, args, caller) {

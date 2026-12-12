@@ -1676,7 +1676,7 @@ export const appos = {
    * page's uncaught errors on its own: appOS files it where the app's errors go (the host of the file it has open, or
    * appOS's log), once per code and message, repeats as a count. `code` names what failed, steadily
    * ("runs-didnt-load"); `error` is what was thrown or shown, of which only its first line goes. Never put what people
-   * wrote in either. Nothing comes back; outside a shell it does nothing (appos:error-report, docs/host-contract.md).
+   * wrote in either. Nothing comes back; outside a shell it does nothing (appos:error-report).
    */
   reportError(code: string, error?: unknown): void {
     const message = error === undefined ? "" : error instanceof Error ? `${error.name}: ${error.message}` : String(error);

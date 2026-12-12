@@ -2,7 +2,7 @@
 // page used one, dropped after a day if none did), and Client ID Metadata Documents fetched lately (kept as their
 // Cache-Control says, within bounds). One for the host ("all").
 //
-// The instance "device" keeps device authorizations instead (RFC 8628, docs/oauth.md "Device sign-in"): what a CLI
+// The instance "device" keeps device authorizations instead (RFC 8628): what a CLI
 // asked for, by its device code's hash and by its user code, until the person decides on appOS's page and the CLI
 // collects its tokens, or it expires.
 import { DurableObject } from "cloudflare:workers";

@@ -2958,7 +2958,7 @@ button.host-choice small {
   gap: 8px;
 }
 
-/* --- The consent page for agents (src/pages/Authorize.tsx, docs/oauth.md) */
+/* --- The consent page for agents (src/pages/Authorize.tsx) */
 
 .consent {
   position: fixed;
@@ -3096,7 +3096,7 @@ button.consent-secondary:hover {
   }
 }
 
-/* The Share sheet's connected agents (docs/oauth.md): a person's row, with Revoke where the role menu goes. */
+/* The Share sheet's connected agents: a person's row, with Revoke where the role menu goes. */
 .sharing-agents button.sharing-secondary {
   height: 30px;
   padding: 0 12px;

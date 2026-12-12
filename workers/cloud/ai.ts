@@ -3,7 +3,7 @@
 // SDK's stock gateway provider (`streamText({ model: "openai/gpt-5" })`, as
 // on Vercel); its runtime sets AI_GATEWAY_API_KEY to APPOS_GATEWAY_KEY, and
 // the app's outbound gateway (worker.ts, Gateway) answers requests to the
-// Vercel gateway host that carry it here. docs/nextjs.md, "AI".
+// Vercel gateway host that carry it here.
 //
 // What @ai-sdk/gateway (4.x) sends, and what this answers:
 //   POST <base>/language-model   ai-language-model-id: <provider/model>

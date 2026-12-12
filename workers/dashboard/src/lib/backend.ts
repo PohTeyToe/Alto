@@ -3,8 +3,7 @@
 // MessagePort; requests on it go to /api/cloud/app/v1/<path> on this origin
 // with the app's token and its running build, which the shell adds itself.
 // The frame never sees the token, and no URL an app fetches reaches a
-// backend: the sandbox has no cloud path (docs/backend.md, "No fetch path
-// to a backend").
+// backend: the sandbox has no cloud path.
 //
 // LiveWorker paths (/actors, /actor/<id>/…) go through the LiveWorker router first
 // (src/lib/live-workers/hosts.ts): it picks a new LiveWorker's host and sends requests
@@ -209,8 +208,8 @@ export async function shareCall<T>(app: BackendApp, id: string, call: "_info" | 
 }
 
 /**
- * A file's name as the file itself gives it: its LiveWorker's title() method, through the host's RPC route
- * (docs/host-contract.md). Undefined when the class has none, the host refuses, or it takes over 5 s. The shell
+ * A file's name as the file itself gives it: its LiveWorker's title() method, through the host's RPC route.
+ * Undefined when the class has none, the host refuses, or it takes over 5 s. The shell
  * shows it and keeps no copy.
  */
 export async function fileTitle(app: BackendApp, id: string): Promise<string | undefined> {

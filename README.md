@@ -17,8 +17,7 @@ packages/   the libraries: appos-client (@assistant-ui/appos), appos-host (@assi
 workers/    the Cloudflare Workers: dashboard (appos, the page and its API), cloud (appos-cloud),
             sandbox (appos-sandbox, the apps' origins) and app-os (a redirect to appos)
 examples/   example apps: todo, next-hello
-docs/       how appOS works
 scripts/    the repo's tooling: the appos signing CLI, app tooling, deploys
 ```
 
-Everything else is in [docs/](docs/README.md).
+Each app and package says more in its own README or GUIDE.md.

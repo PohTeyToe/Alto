@@ -17,7 +17,7 @@ interface Env {
 
 /**
  * The old same-origin cloud path. Nothing serves it: a URL an app fetches
- * never reaches a backend (docs/backend.md, "No fetch path to a backend").
+ * never reaches a backend.
  */
 const CLOUD_PREFIX = `${RESERVED_PREFIX}cloud/`;
 

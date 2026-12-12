@@ -46,7 +46,7 @@ export function fileMeta(f: Pick<HomeFile, "host" | "role" | "liveFile" | "works
   return [fileLocation(f), f.size !== undefined && formatSize(f.size), f.at !== undefined && ago(f.at)].filter(Boolean).join(" · ");
 }
 
-/** A file open to the web: says so, and its owner closes it here (docs/backend.md, "Open to the web"). */
+/** A file open to the web: says so, and its owner closes it here. */
 function OpenWebRow({ app, file }: { app: AppSummary; file: HomeFile }) {
   const [state, setState] = useState<"open" | "closing" | "closed" | string>("open");
   if (state === "closed") return null;
@@ -72,8 +72,7 @@ function OpenWebRow({ app, file }: { app: AppSummary; file: HomeFile }) {
 }
 
 /**
- * A file its owner gave more room for its files: says how much, and its owner takes it back here (docs/backend.md,
- * "More room for files"). Nothing is deleted; the app can't add more until it is under 1 GB again.
+ * A file its owner gave more room for its files: says how much, and its owner takes it back here. Nothing is deleted; the app can't add more until it is under 1 GB again.
  */
 function StorageRow({ app, file, bytes }: { app: AppSummary; file: HomeFile; bytes: number }) {
   const [state, setState] = useState<"given" | "taking" | "taken" | string>("given");

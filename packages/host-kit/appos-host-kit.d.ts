@@ -89,8 +89,8 @@ export declare function releaseLess(a: Release | string | undefined, b: Release 
 export declare const RUNTIME_VERSION: string;
 export declare const RESERVED_METHODS: string[];
 /**
- * "appos.js" (the wrapper, exporting each class) and "app.js" (the app's module). `storageBytes`: the storage limit
- * (docs/host-contract.md, "Limits"), past which a write that grows the facet's SQLite throws storage-full.
+ * "appos.js" (the wrapper, exporting each class) and "app.js" (the app's module). `storageBytes`: the storage limit,
+ * past which a write that grows the facet's SQLite throws storage-full.
  */
 export declare function backendModules(code: string, classes: string[], options?: { storageBytes?: number }): Record<string, { js: string }>;
 

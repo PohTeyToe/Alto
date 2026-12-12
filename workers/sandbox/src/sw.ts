@@ -431,7 +431,7 @@ function text(status: number, body: string) {
 
 // --- appos.server: requests for the app's server go to its page
 
-/** The host @ai-sdk/gateway calls; an app server's model calls go to appOS instead (docs/nextjs.md, "AI"). */
+/** The host @ai-sdk/gateway calls; an app server's model calls go to appOS instead. */
 const AI_GATEWAY_HOST = "ai-gateway.vercel.sh";
 
 let serverRoutes: { hash: string; match: ((path: string) => unknown)[] } | undefined;

@@ -1,4 +1,4 @@
-// The dashboard's side of the appOS cloud (docs/backend.md): the person's
+// The dashboard's side of the appOS cloud: the person's
 // assistant-ui sign-in, app tokens for app frames, bundle upload and
 // download by hash, and share links.
 //
@@ -333,7 +333,7 @@ export interface CloudFolder {
 
 /**
  * The signed-in person's cloud LiveWorkers of every app, each with its app (src: its newest build here), its name
- * and folder, and their folders (docs/backend.md, "Files and folders").
+ * and folder, and their folders.
  */
 export async function cloudTree(): Promise<{ files: HostFile[]; folders: CloudFolder[] }> {
   const { files, folders } = await cloudJson<{ files: HostFile[]; folders?: CloudFolder[] }>("/actors");
@@ -364,7 +364,7 @@ export function personByHandle(handle: string): Promise<{ id: string; handle: st
   return cloudJson(`/people/${encodeURIComponent(handle.trim().replace(/^@/, ""))}`);
 }
 
-/** One of the person's agents in a file (docs/oauth.md, "Device sign-in"): what it is, where, and the file it reaches. */
+/** One of the person's agents in a file: what it is, where, and the file it reaches. */
 export interface FileAgent {
   id: string;
   app: string;

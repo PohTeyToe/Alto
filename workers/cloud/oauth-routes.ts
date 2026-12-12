@@ -1,4 +1,4 @@
-// appOS's OAuth endpoints (docs/oauth.md), as ShellEntry serves them under /api/cloud/oauth/*. The dashboard maps
+// appOS's OAuth endpoints, as ShellEntry serves them under /api/cloud/oauth/*. The dashboard maps
 // the public ones from their RFC paths, with no session and no cookie:
 //   GET  /.well-known/oauth-authorization-server      → /oauth/metadata       RFC 8414
 //   GET  /.well-known/oauth-protected-resource/<path> → /oauth/resource?path=  RFC 9728, for any address

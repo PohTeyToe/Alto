@@ -69,7 +69,7 @@
 //   GET  /logins                  (no x-appos-app) the user's agents signed in to
 //                                 this host by device login, each with what it
 //                                 may do and what it did → { logins }
-//   DELETE /logins/<id>           ends one at once (docs/host-contract.md)
+//   DELETE /logins/<id>           ends one at once
 //   PUT  /bundles/<hash>          the signed bundle (.swbn); the host checks it
 //   POST /actor/<id>/_delete      the shell's Delete: gone with its data, or 403
 //                                 for a user who doesn't own it
@@ -377,7 +377,7 @@ async function hashOf(bundle: ArrayBuffer): Promise<string> {
   return h;
 }
 
-/** One of the person's agents signed in to a host by device login (docs/host-contract.md, "The person's sign-ins"). */
+/** One of the person's agents signed in to a host by device login. */
 export interface HostLogin {
   id: string;
   agent: string;

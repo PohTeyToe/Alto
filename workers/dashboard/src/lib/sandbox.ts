@@ -174,7 +174,7 @@ async function cloudRequest(app: InstalledApp, liveFile: LiveFile | undefined, m
       return {};
     }
     case "appos:open-web": {
-      // appos.requestOpenWeb(): appOS's own prompt opens this frame's file to the open web (docs/backend.md, "Open to the web").
+      // appos.requestOpenWeb(): appOS's own prompt opens this frame's file to the open web.
       const actor = liveFile?.actor;
       if (!actor || parseLiveWorkerId(actor)?.host !== "cloud") throw new CloudError("bad-request", "Only files in the appOS cloud open to the web.");
       const title = (await getLiveFile(liveFile.id))?.title || current.name;
@@ -188,7 +188,7 @@ async function cloudRequest(app: InstalledApp, liveFile: LiveFile | undefined, m
     }
     case "appos:storage": {
       // appos.requestStorage(bytes): more room for this frame's file's blobs, within what its host gives, once its owner
-      // allows it in appOS's own prompt (docs/backend.md, "More room for files").
+      // allows it in appOS's own prompt.
       const actor = liveFile?.actor;
       if (!actor) throw new CloudError("no-file", "This page runs no file to give room to.");
       const title = (await getLiveFile(liveFile.id))?.title || current.name;
@@ -896,7 +896,7 @@ export function launch(
         break;
       }
       case "appos:error-report":
-        // An error the app's page reports (docs/host-contract.md, "The shell and an app's page"), filed with the host
+        // An error the app's page reports, filed with the host
         // of the file it has open, or the cloud's log (src/lib/error-filing.ts).
         fileAppErrorReport(app, liveFile?.actor, (data as { report?: unknown }).report);
         break;
@@ -915,7 +915,7 @@ export function launch(
       }
       case "appos:badge":
         // appos.setBadge(count): a shell may show it on the app's tile or tab. appOS doesn't yet; it
-        // takes it and answers nothing (docs/host-contract.md, "The shell and an app's page").
+        // takes it and answers nothing.
         break;
       case "appos:key":
         // A ⌘/Ctrl key the app didn't take (the sandbox's script): a shell may act on it as its own

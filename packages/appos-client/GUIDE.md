@@ -77,8 +77,7 @@ wrap next.config in `withAppOS`, and `next build` writes the app as an appOS app
 `out` names (relative to that folder, `[hash]` as above). `manifest: false` works as
 in `appos()`: the build then fails when no page links a manifest. `next dev` is
 untouched. Nothing else to install: the adapter bundles route handlers with
-`esbuild-wasm`, a dependency with no install script. Details: docs/nextjs.md in the
-appOS repo.
+`esbuild-wasm`, a dependency with no install script.
 
 ```ts
 // next.config.ts

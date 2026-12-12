@@ -4,7 +4,7 @@
 // the other app's frame (it can't navigate it, read it or cover it), and the other app sees nothing of the showing
 // app's but the selection it hands over (appos.setSelection), stamped with who it came from.
 //
-// The showing app's side (its frame, `host`), over postMessage (docs/host-contract.md, "The shell and an app's page"):
+// The showing app's side (its frame, `host`), over postMessage:
 //
 //   appos:embed { id, app, path, rect }   show the page at `path` of the app with DID `app` over `rect` (CSS px of
 //                                         the frame's viewport), or move it there; another app or path starts again

@@ -42,7 +42,7 @@ export interface BackendInfo {
 
 /**
  * appos.server: one fetch handler (`export default { fetch }`) for the paths
- * it serves, such as a Next.js app's route handlers (docs/nextjs.md). The
+ * it serves, such as a Next.js app's route handlers. The
  * cloud runs it as the app's server Worker; without a cloud the page runs it.
  */
 export interface ServerInfo {
@@ -78,7 +78,7 @@ export interface ManifestInfo {
   multiple?: true;
   /**
    * appos.extension: what the app's files show after their name ("md", "board"), for show only: a file's app (its
-   * DID) is its type, and its path is the same with or without it (docs/backend.md, "File paths").
+   * DID) is its type, and its path is the same with or without it.
    */
   extension?: string;
   /**
@@ -104,18 +104,17 @@ export interface ManifestInfo {
   /** appos.server, when well formed. */
   server?: ServerInfo;
   /**
-   * appos.openWeb: the app may ask its files' owners to open a file to the open web (docs/backend.md, "Open to the
-   * web"), with the largest request body such a request may carry. Declaring it opens nothing.
+   * appos.openWeb: the app may ask its files' owners to open a file to the open web, with the largest request body such a request may carry. Declaring it opens nothing.
    */
   openWeb?: OpenWebInfo;
   /**
    * appos.mcp: true when each of the app's files serves an MCP server for agents at its address + /mcp, the
-   * LiveWorker's onMcp(request) (docs/backend.md, "MCP"). The manifest is the registration.
+   * LiveWorker's onMcp(request). The manifest is the registration.
    */
   mcp?: true;
   /**
    * appos.storage: true when the app may ask its files' owners for more room for a file's blobs than the 1 GB every
-   * file has (docs/backend.md, "More room for files"). Declaring it gives nothing.
+   * file has. Declaring it gives nothing.
    */
   storage?: true;
   /** Why appos.actors, appos.server, appos.network, appos.openWeb, appos.mcp or appos.storage was refused. */

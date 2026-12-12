@@ -1,4 +1,4 @@
-// The webhook relay (docs/host-contract.md, "Webhooks"): how a service on the internet delivers a webhook to an
+// The webhook relay: how a service on the internet delivers a webhook to an
 // LiveWorker on a host only its owner's devices reach (a Mac on a tailnet).
 //
 // The personal host, signed in to this cloud as its owner, registers a relay per LiveWorker and answers

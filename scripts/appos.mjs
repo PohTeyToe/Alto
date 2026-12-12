@@ -25,7 +25,7 @@
 //                 makes git sign in to appOS's files through `appos git-credential` (below)
 //   appos git-credential --origin <appOS origin> <get|store|erase>
 //                 git's credential helper for files' repositories: `git clone <appOS>/<handle>/<name>.git`
-//                 signs in to that one file through appOS's OAuth server (docs/oauth.md, "git")
+//                 signs in to that one file through appOS's OAuth server
 //
 // A folder is built first if it has a package.json "build" script (or a
 // vite.config.* when run from the appOS repo), then dist/ (or build/, out/,
@@ -144,7 +144,7 @@ function run(cmd, args, cwd, env) {
   execFileSync(cmd, args, { cwd, stdio: ["ignore", "inherit", "inherit"], env: env ? { ...process.env, ...env } : undefined });
 }
 
-/** A Next.js app: its build runs with appOS's adapter, which writes .next/appos/ (docs/nextjs.md). */
+/** A Next.js app: its build runs with appOS's adapter, which writes .next/appos/. */
 function isNext(dir, pkg) {
   return ["next.config.js", "next.config.mjs", "next.config.ts", "next.config.cjs"].some((f) => existsSync(join(dir, f))) || !!(pkg?.dependencies?.next ?? pkg?.devDependencies?.next);
 }
@@ -920,7 +920,7 @@ async function dev(target, opts) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// --- Server secrets (docs/nextjs.md, "Server secrets"; workers/cloud/secrets.ts)
+// --- Server secrets (workers/cloud/secrets.ts)
 
 /**
  * The server env of a Next.js app's .env files (all but NEXT_PUBLIC_*), read with the app's own @next/env, the loader
@@ -973,7 +973,7 @@ async function secrets(target, opts) {
   console.log(`${did}: ${names.length ? names.join(", ") : "no secrets"} set (revision ${body.rev}).`);
 }
 
-// --- git's credential helper (docs/oauth.md, "git")
+// --- git's credential helper
 //
 // `git clone <appOS>/<handle>/<folders>/<name>.git` for a file shared with you: appOS answers 401, git asks this
 // helper, and the helper signs in to that one file through appOS's OAuth server: the person allows it on appOS's own

@@ -1,4 +1,4 @@
-// Range requests on the bundles appOS hosts keep (docs/host-contract.md, "Bundles by hash"): the shell's sandbox
+// Range requests on the bundles appOS hosts keep: the shell's sandbox
 // opens an app by reading its .swbn a range at a time from another origin (src/lib/swbn/range.ts), so these answers
 // are public and readable cross-origin. A single range only (`bytes=a-b`, `a-`, `-n`): what the sandbox sends, and a
 // CORS-safelisted header, so its reads need no preflight.

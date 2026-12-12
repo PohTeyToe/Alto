@@ -1,4 +1,4 @@
-// Blob storage for LiveWorkers: env.appos.blobs, the same on every host (docs/host-contract.md, "Blobs").
+// Blob storage for LiveWorkers: env.appos.blobs, the same on every host.
 //
 // For what doesn't belong in a LiveWorker's SQLite: files people attach. One implementation of the rules, used by the
 // cloud's supervisor (worker.ts) and, through the host kit, by any other host. A host gives it two things:
@@ -10,7 +10,7 @@
 // one LiveWorker: its key is the LiveWorker's own name for it, and no other LiveWorker can name it.
 //
 // Room: every LiveWorker has 1 GB and 10,000 blobs. Its owner can give it more, up to what its host offers (`most`),
-// through appOS's own prompt (docs/backend.md, "More room for files"); the grant is kept here, beside the index.
+// through appOS's own prompt; the grant is kept here, beside the index.
 // Taking it back deletes nothing: puts past the room fail `full` until the app deletes enough.
 
 /** Runs one statement and returns its rows (empty for a write). */

@@ -11,8 +11,7 @@
 //                                   (scripts/app.mjs runs this)
 //   pnpm app publish <app> --first  the app's first release, build 1: refused without it when the cloud has none
 //
-// An app with a command-line tool names it in its manifest (`appos.cli`: ["<command>"], docs/appos-cli.md "An app's
-// own CLI"): its apps/<app>/cli/vite.config.ts builds it to cli/dist/<command>.mjs, one file that runs on Node, which
+// An app with a command-line tool names it in its manifest (`appos.cli`: ["<command>"]): its apps/<app>/cli/vite.config.ts builds it to cli/dist/<command>.mjs, one file that runs on Node, which
 // goes into the build at /<command>.mjs; the dashboard serves the newest build's at <feed>/<command>.mjs, where
 // appos.cliLine's one line fetches it.
 //

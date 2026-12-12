@@ -11,7 +11,7 @@
 // step registers and writes. Tokens live in host-only cookies page scripts
 // never see. /api/cloud/* goes to the cloud worker's ShellEntry with the
 // person's access token as a bearer, so the cloud verifies who they are
-// itself (docs/backend.md, "Sign-in"). /api/cloud/app/* goes to the cloud's
+// itself. /api/cloud/app/* goes to the cloud's
 // AppEntry: app backend requests the shell relays from an app's handle.
 import { createAuth, resolveEnvironment, type AuiJson } from "aui-auth";
 import aui from "./aui.json";
@@ -293,7 +293,7 @@ async function isAsset(env: Env, path: string, base: string): Promise<boolean> {
 const NOT_FOUND = () => new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
 /**
- * An app's CLI (docs/appos-cli.md "An app's own CLI"): the file at `path` in its newest uploaded build, if it has one.
+ * An app's CLI: the file at `path` in its newest uploaded build, if it has one.
  * Read by range from the build's signed file list, so a big build is never loaded for it; a build signed before file
  * lists is read whole (those are at most 32 MB).
  */
@@ -418,7 +418,7 @@ async function cloud(request: Request, env: Env, ctx: Ctx): Promise<Response> {
 
 /**
  * POST /api/cloud/hook/<DID>/<LiveWorker id>/<key>: a webhook delivery to a LiveWorker that asked for its URL
- * (env.appos.webhookUrl(); docs/backend.md, "Webhooks"). No session, no cookies, and never from a page: a
+ * (env.appos.webhookUrl()). No session, no cookies, and never from a page: a
  * request with an Origin or fetch metadata is refused, so a site can't post to it through someone's browser.
  * The sender's own headers go along (its signature); the LiveWorker checks them.
  */
@@ -526,7 +526,7 @@ function isPageLoad(request: Request): boolean {
 }
 
 /**
- * A file's address and what is under it, for programs (docs/oauth.md; docs/backend.md, "Open to the web"):
+ * A file's address and what is under it, for programs:
  * /<handle>/<folders>/<name>[/<path>], to the cloud's AppEntry as /v1/at/<that path>. An agent with an appOS token
  * for it reaches the file's fetch() as its person; git's routes reach a file its owner opened to the web; anything
  * else gets the 401 that names appOS's OAuth server. No session and no cookie go along, and never from a page: an
@@ -621,7 +621,7 @@ async function secrets(request: Request, env: Env): Promise<Response> {
   return env.CLOUD.fetch(new Request(request.url, { method: "POST", headers, body: request.body }));
 }
 
-/** appOS's OAuth endpoints for agents (workers/cloud/oauth-routes.ts, docs/oauth.md), from their public paths. */
+/** appOS's OAuth endpoints for agents (workers/cloud/oauth-routes.ts), from their public paths. */
 const OAUTH_PUBLIC: Record<string, string> = {
   "/.well-known/oauth-authorization-server": "/api/cloud/oauth/metadata",
   "/oauth/token": "/api/cloud/oauth/token",

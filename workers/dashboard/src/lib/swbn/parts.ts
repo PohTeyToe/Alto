@@ -1,5 +1,4 @@
-// Sending a bundle over 32 MB to the cloud in parts (workers/cloud/worker.ts, "A bundle over 32 MB"; docs/backend.md,
-// "Bundles in parts"): its first bytes start the upload, each part goes up on its own, and the parts' etags end it.
+// Sending a bundle over 32 MB to the cloud in parts (workers/cloud/worker.ts, "A bundle over 32 MB"): its first bytes start the upload, each part goes up on its own, and the parts' etags end it.
 // The sender never holds the bundle whole: `read` answers one part at a time, from a file or by range from a URL.
 // The same in Node (scripts/app-store.mjs) and the shell (src/lib/cloud.ts).
 import { HEAD_READ, MAX_HEAD } from "./range.ts";
