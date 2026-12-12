@@ -432,32 +432,18 @@ async function fetchPack(s: Server, args: string[]): Promise<Response> {
 
 // --- Push
 
-/** A ref as stored: its loose file, else packed-refs. */
+/** A ref as stored: its file (nothing here writes packed-refs, and isomorphic-git only edits one that exists). */
 function readRef(fs: SqlFs, ref: string): string | undefined {
   const loose = fs.readSync(`${GITDIR}/${ref}`);
-  if (loose) return dec.decode(loose).trim();
-  const packed = fs.readSync(`${GITDIR}/packed-refs`);
-  if (!packed) return undefined;
-  for (const line of dec.decode(packed).split("\n")) {
-    const [oid, name] = line.split(" ");
-    if (name === ref && OID.test(oid)) return oid;
-  }
-  return undefined;
+  return loose ? dec.decode(loose).trim() : undefined;
 }
 
 /** An atomic push met a ref it can't store: its transaction rolls back. */
 class AtomicRefused extends Error {}
 
 function writeRef(fs: SqlFs, ref: string, oid: string | null) {
-  if (oid) return fs.writeSync(`${GITDIR}/${ref}`, `${oid}\n`);
-  fs.deleteSync(`${GITDIR}/${ref}`);
-  const packed = fs.readSync(`${GITDIR}/packed-refs`);
-  if (packed) {
-    const lines = dec.decode(packed).split("\n");
-    // A ref's packed line, and the peeled ^ line under an annotated tag.
-    const kept = lines.filter((l, i) => l.split(" ")[1] !== ref && !(l.startsWith("^") && lines[i - 1]?.split(" ")[1] === ref));
-    fs.writeSync(`${GITDIR}/packed-refs`, kept.join("\n"));
-  }
+  if (oid) fs.writeSync(`${GITDIR}/${ref}`, `${oid}\n`);
+  else fs.deleteSync(`${GITDIR}/${ref}`);
 }
 
 /** POST git-receive-pack: the commands, the pack (stored as it came), and the report. */

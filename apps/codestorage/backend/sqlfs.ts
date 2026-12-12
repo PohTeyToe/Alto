@@ -17,9 +17,9 @@
 // object and lists the packs), and asking SQLite each time made every call
 // cost as much as the repository has files.
 
-/** The slice of a Durable Object's SQLite this needs. */
 import { checkNewRef } from "../src/refs";
 
+/** The slice of a Durable Object's SQLite this needs. */
 export interface Sql {
   exec(query: string, ...bindings: unknown[]): { toArray(): Record<string, unknown>[] };
 }
