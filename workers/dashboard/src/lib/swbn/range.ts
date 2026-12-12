@@ -32,14 +32,15 @@
 //
 // WebCrypto only: the sandbox's boot page and service worker, the dashboard,
 // Node and the tests share this file.
-import { CborError, decodeCbor, readCbor, type CborItem, type CborValue } from "./cbor.ts";
+import { CborError, type CborValue } from "./cbor.ts";
 import { parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
-import { BundleBuilder } from "wbn";
-import { manifestPaths, readManifest, type ManifestInfo } from "./manifest.ts";
+import { manifestPaths, readBootManifest, readBootManifestFrom, type BootManifestInfo } from "./boot-manifest.ts";
 import { releaseError } from "./release.ts";
 import { CHUNK_CUTOFF, CHUNK_SIZE, CHUNKS_PREFIX, chunkTable } from "./chunks.ts";
+import { pathOfUrl, readWbn, type WbnResponse } from "./wbn.ts";
 
 export { CHUNK_CUTOFF, CHUNK_SIZE, CHUNKS_PREFIX, chunkTable } from "./chunks.ts";
+export { pathOfUrl, type WbnResponse } from "./wbn.ts";
 
 export const FILES_ATTRIBUTE = "apposFiles";
 /** The first read of a bundle: enough for the integrity block of most apps. */
@@ -95,60 +96,16 @@ export function hex(bytes: Uint8Array): string {
   return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** A bundle URL's path: what a file is listed and served under. */
-export function pathOfUrl(url: string): string {
-  return new URL(url, "https://bundle.invalid/").pathname;
-}
-
 // --- Where each response sits in a .wbn (version b2)
-
-export interface WbnResponse {
-  path: string;
-  status: number;
-  headers: Record<string, string>;
-  /** Payload position, from the start of the .wbn. */
-  offset: number;
-  length: number;
-}
 
 /** Every response of a b2 .wbn with its payload's position, and the primary path. */
 export function wbnResponses(wbn: Uint8Array): { primary?: string; responses: WbnResponse[] } {
-  const top = readCbor(wbn);
-  const parts = top.items ?? [];
-  if (!Array.isArray(top.value) || parts.length !== 5) throw new BundleRangeError("Only version b2 Web Bundles are supported.");
-  const names = decodeCbor(parts[2].value as Uint8Array);
-  const sections = parts[3].items ?? [];
-  if (!Array.isArray(names) || names.length !== sections.length * 2) throw new BundleRangeError("The bundle's sections don't match their lengths.");
-  const section = (name: string): CborItem | undefined => {
-    const i = names.indexOf(name);
-    return i >= 0 && i % 2 === 0 ? sections[i / 2] : undefined;
-  };
-  const index = section("index");
-  const responses = section("responses");
-  if (!(index?.value instanceof Map) || !responses?.items) throw new BundleRangeError("The bundle has no index or responses.");
-  const byOffset = new Map<number, CborItem>(responses.items.map((r) => [r.start - responses.start, r]));
-  const out: WbnResponse[] = [];
-  for (const [url, at] of index.value) {
-    if (typeof url !== "string" || !Array.isArray(at) || typeof at[0] !== "number") throw new BundleRangeError("Bad index entry.");
-    const r = byOffset.get(at[0]);
-    const [head, body] = r?.items ?? [];
-    if (!head || !body || !(head.value instanceof Uint8Array) || !(body.value instanceof Uint8Array)) {
-      throw new BundleRangeError(`No response for ${url}.`);
-    }
-    const fields = decodeCbor(head.value);
-    if (!(fields instanceof Map)) throw new BundleRangeError(`Bad headers for ${url}.`);
-    const text = new TextDecoder();
-    const headers: Record<string, string> = {};
-    let status = 200;
-    for (const [k, v] of fields) {
-      if (!(k instanceof Uint8Array) || !(v instanceof Uint8Array)) throw new BundleRangeError(`Bad headers for ${url}.`);
-      if (text.decode(k) === ":status") status = Number(text.decode(v));
-      else headers[text.decode(k)] = text.decode(v);
-    }
-    out.push({ path: pathOfUrl(url), status, headers, offset: body.end - body.value.length, length: body.value.length });
+  try {
+    const { primary, responses } = readWbn(wbn);
+    return { primary, responses };
+  } catch (e) {
+    throw new BundleRangeError(e instanceof Error ? e.message : String(e));
   }
-  const primary = section("primary")?.value;
-  return { primary: typeof primary === "string" ? pathOfUrl(primary) : undefined, responses: out };
 }
 
 // --- Building the list (sign time)
@@ -161,7 +118,7 @@ export function wbnResponses(wbn: Uint8Array): { primary?: string; responses: Wb
  */
 export async function buildFileList(wbn: Uint8Array): Promise<Map<string, CborValue>> {
   const { primary, responses } = wbnResponses(wbn);
-  const manifest = readManifest(wbn);
+  const manifest = readBootManifest(wbn);
   const version = manifest.version ?? "0";
   const byPath = new Map(responses.map((r) => [r.path, r]));
   const files = new Map<CborValue, CborValue>();
@@ -620,6 +577,50 @@ export class RangeBundle {
     });
   }
 
+  /**
+   * Checks and caches every file (and chunked file's table and chunks) from a complete .swbn buffer in memory.
+   * Used when a signed bundle is installed whole (appos:load / appos:stage) so the service worker serves it from ByteCache.
+   */
+  async storeAll(swbn: Uint8Array): Promise<void> {
+    if (!this.cache) return;
+    const base = this.#base();
+    const seen = new Set<number>();
+    const entries = [...this.head.list.files.values()].filter((e) => {
+      if (seen.has(e.offset)) return false;
+      seen.add(e.offset);
+      return true;
+    });
+    await Promise.all(
+      entries.map(async (e) => {
+        if (e.table) {
+          const t = e.table;
+          const tableBytes = swbn.subarray(base + t.offset, base + t.offset + t.length);
+          if (tableBytes.length !== t.length || !equal(await sha256(tableBytes), t.sha256)) {
+            throw new BundleRangeError(`The chunk table of ${e.path} does not match the bundle's signed file list.`, "mismatch");
+          }
+          await this.cache!.put(`${this.key}/t/${t.offset}`, tableBytes);
+          const count = Math.ceil(e.length / CHUNK_SIZE);
+          for (let i = 0; i < count; i++) {
+            const start = e.offset + i * CHUNK_SIZE;
+            const end = Math.min(e.offset + e.length, start + CHUNK_SIZE);
+            const chunk = swbn.subarray(base + start, base + end);
+            if (chunk.length !== end - start || !equal(await sha256(chunk), tableBytes.subarray(i * 32, i * 32 + 32))) {
+              throw new BundleRangeError(`${e.path} (chunk ${i}) does not match the bundle's signed file list.`, "mismatch");
+            }
+            await this.cache!.put(`${this.key}/c/${e.offset}/${i}`, chunk);
+          }
+          return;
+        }
+        const body = swbn.subarray(base + e.offset, base + e.offset + e.length);
+        if (body.length !== e.length || !equal(await sha256(body), e.sha256)) {
+          throw new BundleRangeError(`${e.path} does not match the bundle's signed file list.`, "mismatch");
+        }
+        this.#memo.set(e.offset, body);
+        await this.cache!.put(`${this.key}/f/${e.offset}`, body);
+      }),
+    );
+  }
+
   /** The response for a request of `entry`, honoring a single Range. Headers come from the signed list. Pass `preloaded` (already checked) to skip re-reading. */
   respond(entry: FileEntry, rangeHeader: string | null, preloaded?: Uint8Array): Response {
     const headers = new Headers(entry.headers);
@@ -645,36 +646,28 @@ export class RangeBundle {
 
 const NULL_BODY = new Set([101, 103, 204, 205, 304]);
 
-/**
- * A small .wbn of just these files of a range-loaded bundle (those it has),
- * each checked against the list: what readManifest and readBundleMeta read,
- * without the rest of the bundle.
- */
-export async function partialBundle(bundle: RangeBundle, paths: Iterable<string>): Promise<Uint8Array> {
-  const builder = new BundleBuilder("b2");
-  const seen = new Set<string>();
-  const entries = [...paths].flatMap((p) => {
-    const e = bundle.head.list.files.get(p);
-    if (!e || seen.has(p)) return [];
-    seen.add(p);
-    return [e];
-  });
-  for (const [e, body] of await Promise.all(entries.map(async (e) => [e, await bundle.file(e)] as const))) {
-    builder.addExchange(e.path, e.status, e.headers, body);
-  }
-  builder.setPrimaryURL(bundle.head.list.primary);
-  return builder.createBundle();
-}
-
 /** The primary document's text, checked (or "" if it has none). */
 export async function primaryHtml(bundle: RangeBundle): Promise<string> {
   const e = bundle.find(bundle.head.list.primary, true);
   return e ? new TextDecoder().decode(await bundle.file(e)) : "";
 }
 
-/** The manifest of a range-loaded bundle, read from its checked files as readManifest reads a whole one. */
-export async function rangeManifest(bundle: RangeBundle): Promise<ManifestInfo> {
+/** Reads the primary document and any candidate manifest files from `bundle` into a map. */
+export async function rangeManifestFiles(bundle: RangeBundle): Promise<{ primary: string; files: Map<string, string> }> {
   const { primary } = bundle.head.list;
   const html = await primaryHtml(bundle);
-  return readManifest(await partialBundle(bundle, [primary, "/index.html", ...manifestPaths(html, primary)]));
+  const files = new Map<string, string>([[primary, html]]);
+  await Promise.all(
+    manifestPaths(html, primary).map(async (p) => {
+      const e = bundle.head.list.files.get(p);
+      if (e && e.status === 200) files.set(p, new TextDecoder().decode(await bundle.file(e)));
+    }),
+  );
+  return { primary, files };
+}
+
+/** Reads the boot-relevant manifest fields (did, version, build) directly from a range-loaded bundle's checked files. */
+export async function rangeBootManifest(bundle: RangeBundle): Promise<BootManifestInfo> {
+  const { primary, files } = await rangeManifestFiles(bundle);
+  return readBootManifestFrom((p) => files.get(p), primary);
 }

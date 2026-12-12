@@ -1,0 +1,85 @@
+// Minimal manifest parser for sandbox boot verification (did, version, build).
+// Kept separate from manifest.ts so boot.html doesn't bundle dashboard/server/permission schema parsers.
+import { parseBuild } from "./release.ts";
+import { pathOfUrl, readWbn } from "./wbn.ts";
+
+export interface BootManifestInfo {
+  /** appos.did; non-strings are stringified so they never match a DID. */
+  did?: string;
+  /** "version", if present (validated by verify.ts, see release.ts). */
+  version?: string;
+  /** appos.build, if present and a positive integer. */
+  build?: number;
+  /** Why appos.build was refused, when it is present but malformed. */
+  buildError?: string;
+}
+
+/**
+ * Where an app's manifest is, as the web finds it: the first `<link rel="manifest" href>` of its primary document.
+ * undefined when the page links none.
+ */
+export function manifestPath(html: string, primary: string): string | undefined {
+  for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
+    const rel = /\brel\s*=\s*["']?([^"'>]+)/i.exec(tag)?.[1] ?? "";
+    const href = /\bhref\s*=\s*["']?([^"'\s>]+)/i.exec(tag)?.[1];
+    if (href && rel.toLowerCase().split(/\s+/).includes("manifest")) return pathOfUrl(href.replace(/&amp;/g, "&"), primary);
+  }
+  return undefined;
+}
+
+/**
+ * Where an app's manifest may be, in order: the page's link (manifestPath), then /manifest.webmanifest and
+ * /manifest.json. Only for builds already installed that link none (Board 0.0.429 and before, and the did:key Board):
+ * new builds are signed and minted only with the link (scripts/appos.mjs, workers/cloud/mint-core.ts). It goes once no
+ * install runs such a build (AUI-843).
+ */
+export function manifestPaths(html: string, primary: string): string[] {
+  const linked = manifestPath(html, primary);
+  return [...(linked ? [linked] : []), "/manifest.webmanifest", "/manifest.json"];
+}
+
+/** Parses just the identity and release fields the sandbox checks on boot. */
+export function parseBootManifestJson(json: string): BootManifestInfo | undefined {
+  let m: { appos?: Record<string, unknown>; version?: unknown };
+  try {
+    m = JSON.parse(json);
+  } catch {
+    return undefined;
+  }
+  if (!m || typeof m !== "object") return undefined;
+  const out: BootManifestInfo = {};
+  if (m.appos && typeof m.appos === "object" && "did" in m.appos) {
+    out.did = typeof m.appos.did === "string" ? m.appos.did : JSON.stringify(m.appos.did);
+  }
+  if (m.version !== undefined) {
+    out.version = typeof m.version === "string" ? m.version : JSON.stringify(m.version);
+  }
+  if (m.appos && typeof m.appos === "object" && "build" in m.appos) {
+    const build = parseBuild(m.appos.build);
+    if (build === undefined) out.buildError = "appos.build must be a whole number from 1 to 2147483647.";
+    else out.build = build;
+  }
+  return out;
+}
+
+/** Reads the boot-relevant manifest fields from a file lookup function. */
+export function readBootManifestFrom(readText: (path: string) => string | undefined, primary: string): BootManifestInfo {
+  const html = readText(primary) ?? readText("/index.html") ?? "";
+  for (const path of manifestPaths(html, primary)) {
+    const json = readText(path);
+    if (json === undefined) continue;
+    const parsed = parseBootManifestJson(json);
+    if (parsed) return parsed;
+  }
+  return {};
+}
+
+/** Reads the boot-relevant manifest fields from a .wbn buffer. */
+export function readBootManifest(wbn: Uint8Array): BootManifestInfo {
+  const { primary, byPath } = readWbn(wbn);
+  const text = (path: string) => {
+    const res = byPath.get(path);
+    return res?.status === 200 ? new TextDecoder().decode(res.body) : undefined;
+  };
+  return readBootManifestFrom(text, primary ?? "/");
+}

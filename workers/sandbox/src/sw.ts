@@ -9,8 +9,6 @@ import {
   openStore,
   parseBundle,
   readBound,
-  readHighest,
-  readMeta,
   readParent,
   readRange,
   readRemote,
@@ -23,13 +21,13 @@ import {
   type RemoteMeta,
   type StoredResponse,
 } from "./store";
-import { verifyStored, verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
+import { verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
 import { BundleRangeError, bundleKey, CHUNK_SIZE, hex, HttpRangeSource, parseHead, parseRangeHeader, RangeBundle, sha256, type FileEntry, type RangeSource } from "../../dashboard/src/lib/swbn/range";
 import { bundleUrl, cacheStorageBytes, pruneRangeCaches } from "./range";
 import { labelIn } from "../../dashboard/src/lib/swbn/identity";
-import { isSigned, parseSignedBundle } from "../../dashboard/src/lib/swbn/integrity";
-import { manifestPaths, parseCompanion, parseServer, readManifest } from "../../dashboard/src/lib/swbn/manifest";
-import { asRelease, releaseLabel, releaseLess } from "../../dashboard/src/lib/swbn/release";
+import { manifestPaths } from "../../dashboard/src/lib/swbn/boot-manifest";
+import { parseCompanion, parseServer } from "../../dashboard/src/lib/swbn/manifest";
+import { readWbn } from "../../dashboard/src/lib/swbn/wbn";
 import { compile } from "../../../packages/appos-client/src/next/routes";
 
 declare const self: ServiceWorkerGlobalScope;
@@ -140,32 +138,24 @@ async function verifiedBundle(database: IDBDatabase): Promise<Verified | undefin
         }
       : async () => {
           const bytes = await readSignedBundle(database, hash);
-          const inner = bytes && isSigned(bytes) ? parseSignedBundle(bytes).bundle : bytes;
-          if (!inner || (await sha512Hex(inner)) !== hash) {
+          if (!bytes || (await sha512Hex(bytes)) !== hash) {
             await clearBundle(database);
             throw new Error("The stored bundle isn't the one the app sent.");
           }
-          return { bundleHash: hash, primaryPath: parseBundle(inner).primaryPath, digests: await bundleDigests(inner), companion: readManifest(inner).companion ?? [] };
+          return { bundleHash: hash, primaryPath: parseBundle(bytes).primaryPath, digests: await bundleDigests(bytes), companion: wbnCompanionPages(bytes) };
         };
   } else {
-    const meta = await readMeta(database);
-    const record: CompanionBundle | undefined = meta ? { kind: "signed", meta } : await readUrlBundle(database).then((m) => m && { kind: "url", meta: m });
+    const meta = await readUrlBundle(database);
+    const record: CompanionBundle | undefined = meta ? { kind: "url", meta } : undefined;
     if (!LABEL || !record) return undefined;
     bundleHash = record.meta.bundleHash;
     const hash = bundleHash;
     check = async () => {
       const bytes = await readSignedBundle(database, hash);
-      let inner: Uint8Array;
-      if (record.kind === "signed") inner = await verifyStored(bytes, hash, await labelFor(database, record.meta.identity.id), record.meta.identity);
-      else if (bytes && (await labelFor(database, record.meta.url)) === (await labelIn(record.meta.url)) && (await sha512Hex(bytes)) === hash) inner = bytes;
-      else throw new Error("The stored bundle from a URL doesn't belong to this origin.");
-      const manifest = readManifest(inner);
-      const release = { version: manifest.version ?? "0", ...(manifest.build !== undefined ? { build: manifest.build } : {}) };
-      const highest = await readHighest(database);
-      if (highest && releaseLess(release, asRelease(highest))) {
-        throw new Error(`The stored app is ${releaseLabel(release)}, older than ${releaseLabel(asRelease(highest))}, which already ran here.`);
+      if (!bytes || (await labelFor(database, record.meta.url)) !== (await labelIn(record.meta.url)) || (await sha512Hex(bytes)) !== hash) {
+        throw new Error("The stored bundle from a URL doesn't belong to this origin.");
       }
-      return { bundleHash: hash, primaryPath: record.meta.primaryPath, digests: await bundleDigests(inner), companion: manifest.companion ?? [], record };
+      return { bundleHash: hash, primaryPath: record.meta.primaryPath, digests: await bundleDigests(bytes), companion: wbnCompanionPages(bytes), record };
     };
   }
   if (verifying?.bundleHash !== bundleHash) {
@@ -203,6 +193,26 @@ function repin(): Promise<string | undefined> {
 
 /** A companionPin: a bundle's SHA-512, hex, or "range:" and a head's SHA-256, hex. */
 const PIN = /^(?:[0-9a-f]{128}|range:[0-9a-f]{64})$/;
+
+/** appos.companion from an unsigned .wbn's manifest. */
+function wbnCompanionPages(wbn: Uint8Array): string[] {
+  const { primary, byPath } = readWbn(wbn);
+  const read = (path: string) => {
+    const res = byPath.get(path);
+    return res?.status === 200 ? new TextDecoder().decode(res.body) : undefined;
+  };
+  const p = primary ?? "/";
+  for (const path of manifestPaths(read(p) ?? read("/index.html") ?? "", p)) {
+    const json = read(path);
+    if (json === undefined) continue;
+    try {
+      return parseCompanion(JSON.parse(json)?.appos?.companion) ?? [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
 
 /** appos.companion from a range-loaded bundle's manifest, found as readManifest finds it. */
 async function rangeCompanionPages(bundle: RangeBundle, primaryPath: string): Promise<string[]> {
@@ -315,9 +325,14 @@ function tellingGone(source: RangeSource): RangeSource {
   };
 }
 
+/** RangeSource for signed bundles installed whole (url === ""): every file is in ByteCache; a cache miss asks to reopen. */
+const localOnlySource: RangeSource = {
+  read: () => Promise.reject(new BundleRangeError("This app's cached files are missing. Open it again to reinstall.", "missing")),
+};
+
 let ranged: { hash: string; bundle: RangeBundle } | null | undefined;
 /**
- * The range-loaded bundle this origin holds, its stored head checked again
+ * The signed bundle this origin holds (URL-hosted or installed whole), its stored head checked again
  * (signatures, label, identity). Read again on every navigation, so a new
  * version the boot page stored is picked up by the next page.
  */
@@ -331,7 +346,8 @@ async function rangeApp(database: IDBDatabase, navigate: boolean): Promise<Range
   if (ranged?.hash === meta.hash) return ranged.bundle;
   try {
     const head = await verifyStoredHead(meta.block, await labelFor(database, meta.identity.id), meta.identity);
-    const bundle = new RangeBundle(tellingGone(sourceFor(bundleUrl(meta.url, DEV_BUNDLE_ORIGINS), meta.hash)), head, cacheStorageBytes(bundleKey(head)));
+    const source = meta.url ? tellingGone(sourceFor(bundleUrl(meta.url, DEV_BUNDLE_ORIGINS), meta.hash)) : localOnlySource;
+    const bundle = new RangeBundle(source, head, cacheStorageBytes(bundleKey(head)));
     ranged = { hash: meta.hash, bundle };
     void pruneRangeCaches(bundle.key).catch(() => {});
   } catch (error) {
@@ -430,6 +446,29 @@ const AI_GATEWAY_HOST = "ai-gateway.vercel.sh";
 let serverRoutes: { hash: string; match: ((path: string) => unknown)[] } | undefined;
 /** The verified bundle's appos.server routes, as matchers ([] without a server). */
 async function routesOf(database: IDBDatabase): Promise<((path: string) => unknown)[]> {
+  const bundle = await rangeApp(database, false);
+  if (bundle && ranged) {
+    if (serverRoutes?.hash === ranged.hash) return serverRoutes.match;
+    let match: ((path: string) => unknown)[] = [];
+    const primary = bundle.head.list.primary;
+    const read = async (path: string) => {
+      const entry = bundle.find(path, false);
+      return entry ? new TextDecoder().decode(await bundle.file(entry)) : undefined;
+    };
+    for (const path of manifestPaths((await read(primary)) ?? "", primary)) {
+      const json = await read(path);
+      if (json === undefined) continue;
+      try {
+        const server = parseServer(JSON.parse(json)?.appos?.server);
+        if (!("error" in server)) match = server.routes.map(compile);
+      } catch {
+        // Not JSON: no server.
+      }
+      break;
+    }
+    serverRoutes = { hash: ranged.hash, match };
+    return match;
+  }
   const verified = await verifiedBundle(database);
   if (!verified) return [];
   if (serverRoutes?.hash === verified.bundleHash) return serverRoutes.match;
@@ -468,8 +507,10 @@ async function forServer(url: URL): Promise<boolean> {
  */
 async function inBundle(path: string): Promise<boolean> {
   try {
-    // Only whether a file is there: serveApp checks the row itself, and refuses one changed since the bundle was verified.
     const database = await getDb();
+    const bundle = await rangeApp(database, false);
+    if (bundle) return !!bundle.find(path, false);
+    // Only whether a file is there: serveApp checks the row itself, and refuses one changed since the bundle was verified.
     if (!(await verifiedBundle(database))) return false;
     return !!(await lookup(database, path, { navigate: false }));
   } catch {
@@ -625,8 +666,8 @@ self.addEventListener("fetch", (event) => {
   }
 
   // A GET goes to the app's server only when the app has server routes and the bundle has no file at its path.
-  // Range-loaded apps have no server routes, so skip whole-bundle IDB checks once ranged is loaded.
-  const toServer = async () => !ranged?.bundle && (await forServer(url)) && !(await inBundle(url.pathname));
+  // Checking forServer() first caches an empty route list in memory, avoiding per-asset IDB lookups.
+  const toServer = async () => (await forServer(url)) && !(await inBundle(url.pathname));
   event.respondWith(maybeServer ? toServer().then((yes) => (yes ? relayToPage(event) : serveApp(event, url))) : serveApp(event, url));
 });
 
@@ -676,6 +717,7 @@ async function companionBundle(url: URL): Promise<Response> {
     const ranged = range && (await rangeApp(database, false));
     if (range && ranged) {
       if (!(await rangeCompanionPages(ranged, range.primaryPath)).length) return none();
+      if (!range.url) return text(404, "appOS: companion pages require a URL-served bundle.");
       const { block, ...meta } = range;
       const record: CompanionBundle = { kind: "range", meta };
       const headers = { "x-appos-companion": encodeURIComponent(JSON.stringify(record)), "cache-control": "no-store" };

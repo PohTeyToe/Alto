@@ -7,9 +7,9 @@
 // app (boot.ts), it answers with appos:companion-erase instead, and this origin's storage goes too.
 import { labelIn } from "../../dashboard/src/lib/swbn/identity";
 import { hex, sha256 } from "../../dashboard/src/lib/swbn/range";
-import { verifyStored, verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
+import { verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
 import { COMPANION_PARAM, RESERVED_PREFIX, companionOrigin } from "./config";
-import { type CompanionBundle, companionPin, openStore, parseBundle, readMeta, readRange, readUrlBundle, sha512Hex, writeBundle, writeRange, writeUrlBundle } from "./store";
+import { type CompanionBundle, companionPin, openStore, parseBundle, readRange, readUrlBundle, sha512Hex, writeRange, writeUrlBundle } from "./store";
 
 interface Answer {
   type: "appos:companion-bundle" | "appos:companion-erase";
@@ -44,12 +44,6 @@ async function install(db: IDBDatabase, { kind, meta }: CompanionBundle, bytes: 
     await writeRange(db, { ...meta, block: bytes }, { version, build });
     return;
   }
-  if (kind === "signed") {
-    const inner = await verifyStored(bytes, meta.bundleHash, await labelIn(meta.identity.id), meta.identity);
-    const { version, build } = meta;
-    await writeBundle(db, parseBundle(inner), meta.hash, meta.identity, { swbn: bytes, bundleHash: meta.bundleHash, version, build, highest: { version, build } });
-    return;
-  }
   if ((await sha512Hex(bytes)) !== meta.bundleHash) throw new Error("The app's bundle from a URL doesn't check out.");
   await writeUrlBundle(db, parseBundle(bytes), meta, bytes);
 }
@@ -59,7 +53,7 @@ export async function startCompanion(app: string, say: (text: string) => void): 
   if (window.parent === window) return;
   const registration = navigator.serviceWorker.register(`${RESERVED_PREFIX}sw.js`, { scope: "/" }).then(() => navigator.serviceWorker.ready);
   const db = await openStore();
-  const have = (await readRange(db))?.hash ?? ((await readMeta(db)) ?? (await readUrlBundle(db)))?.bundleHash;
+  const have = (await readRange(db))?.hash ?? (await readUrlBundle(db))?.bundleHash;
   const answer = await new Promise<Answer>((resolve) => {
     window.addEventListener("message", (e) => {
       if (e.source === window.parent && e.origin === app && (e.data?.type === "appos:companion-bundle" || e.data?.type === "appos:companion-erase")) resolve(e.data as Answer);

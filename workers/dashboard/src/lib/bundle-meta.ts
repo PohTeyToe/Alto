@@ -1,4 +1,4 @@
-import { Bundle } from "wbn";
+import { pathOfUrl, readWbn } from "./swbn/wbn.ts";
 
 export interface BundleMeta {
   /** Manifest name, else the primary document's <title>. */
@@ -27,9 +27,7 @@ interface ManifestIcon {
   purpose?: string;
 }
 
-function pathOf(url: string, base = "/"): string {
-  return new URL(url, new URL(base, "https://bundle.invalid/")).pathname;
-}
+const pathOf = pathOfUrl;
 
 /** Biggest declared size of an icon; `any` (SVG) wins. */
 function iconSize(icon: ManifestIcon): number {
@@ -41,27 +39,23 @@ function iconSize(icon: ManifestIcon): number {
   );
 }
 
-/**
- * Reads the app's name and icon from a Web Bundle. The icon comes from, in
- * order: the web app manifest, `<link rel="apple-touch-icon">` or
- * `<link rel="icon">` in the primary document, then `/favicon.*`.
- * Throws if the bytes are not a Web Bundle.
- */
-export function readBundleMeta(bytes: Uint8Array): BundleMeta {
-  const bundle = new Bundle(bytes);
-  const byPath = new Map(bundle.urls.map((u) => [pathOf(u), u]));
+export interface BundleMetaEntry {
+  status: number;
+  headers: Record<string, string>;
+  body: Uint8Array;
+}
+
+/** Reads the app's name and icon from a file lookup function (used by readBundleMeta and range-loaded bundles). */
+export function readBundleMetaFrom(lookup: (path: string) => BundleMetaEntry | undefined, primaryPath = "/"): BundleMeta {
   const get = (path: string) => {
-    const url = byPath.get(path);
-    if (!url) return undefined;
-    const res = bundle.getResponse(url);
-    return res.status === 200 ? res : undefined;
+    const res = lookup(path);
+    return res?.status === 200 ? res : undefined;
   };
   const text = (path: string) => {
     const res = get(path);
     return res ? new TextDecoder().decode(res.body) : undefined;
   };
 
-  const primaryPath = pathOf(bundle.primaryURL ?? "/");
   const html = text(primaryPath) ?? text("/index.html");
   const doc = html
     ? new DOMParser().parseFromString(html, "text/html")
@@ -121,6 +115,17 @@ export function readBundleMeta(bytes: Uint8Array): BundleMeta {
     doc?.title.trim() ||
     undefined;
   return { name, icon };
+}
+
+/**
+ * Reads the app's name and icon from a Web Bundle. The icon comes from, in
+ * order: the web app manifest, `<link rel="apple-touch-icon">` or
+ * `<link rel="icon">` in the primary document, then `/favicon.*`.
+ * Throws if the bytes are not a Web Bundle.
+ */
+export function readBundleMeta(bytes: Uint8Array): BundleMeta {
+  const { primary, byPath } = readWbn(bytes);
+  return readBundleMetaFrom((path) => byPath.get(path), primary ?? "/");
 }
 
 function toBase64(bytes: Uint8Array): string {

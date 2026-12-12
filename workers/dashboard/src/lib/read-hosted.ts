@@ -4,10 +4,10 @@
 // read to the app's sandbox (appos:load-range `seed`), which checks it all again and reads the rest itself.
 //
 // Shared by appOS's shell and @assistant-ui/appos-host, so it imports only from swbn/ and bundle-meta.
-import { readBundleMeta } from "./bundle-meta";
+import { readBundleMetaFrom, type BundleMetaEntry } from "./bundle-meta";
 import { isSigned } from "./swbn/integrity";
-import { manifestPaths, readManifest, type ManifestInfo } from "./swbn/manifest";
-import { BundleRangeError, COLD_HEAD_READ, HEAD_READ, hex, HttpRangeSource, KeptSource, partialBundle, primaryHtml, RangeBundle, readHead, type KeptPart, type RangeHead } from "./swbn/range";
+import { manifestPaths, readManifestFrom, type ManifestInfo } from "./swbn/manifest";
+import { BundleRangeError, COLD_HEAD_READ, HEAD_READ, hex, HttpRangeSource, KeptSource, primaryHtml, RangeBundle, readHead, type KeptPart, type RangeHead } from "./swbn/range";
 
 /** Icons bigger than this aren't read (bundle-meta.ts skips them too). */
 const MAX_ICON_BYTES = 256 * 1024;
@@ -71,7 +71,19 @@ export async function readBundleAt(url: string, options?: { onHead?: (did: strin
     .filter((e) => e.path.startsWith("/favicon.") || texts.some((t) => t.includes(e.path.slice(e.path.lastIndexOf("/") + 1))))
     .slice(0, 12)
     .map((e) => e.path);
-  const partial = await partialBundle(bundle, [...paths, ...icons]);
-  const meta = readBundleMeta(partial);
-  return { url, head, did, hash: hex(head.list.wbn), manifest: readManifest(partial), name: meta.name, icon: meta.icon, parts: source.parts };
+  const byPath = new Map<string, BundleMetaEntry>();
+  const want = new Set([...paths, ...icons]);
+  await Promise.all(
+    [...want].map(async (p) => {
+      const e = head.list.files.get(p);
+      if (!e) return;
+      byPath.set(p, { status: e.status, headers: e.headers, body: await bundle.file(e) });
+    }),
+  );
+  const textOf = (p: string) => {
+    const r = byPath.get(p);
+    return r?.status === 200 ? new TextDecoder().decode(r.body) : undefined;
+  };
+  const meta = readBundleMetaFrom((p) => byPath.get(p), primary);
+  return { url, head, did, hash, manifest: readManifestFrom(textOf, primary), name: meta.name, icon: meta.icon, parts: source.parts };
 }

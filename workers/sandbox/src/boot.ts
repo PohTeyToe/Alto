@@ -1,7 +1,7 @@
 import { bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelIn, labelForUrl, labelInSalted, parseDid, type VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
 import { readFragment, SALT_RE } from "../../dashboard/src/lib/fragment";
 import { browserDidFetch } from "../../dashboard/src/lib/swbn/did-fetch";
-import { isSigned, isWebBundle, parseSignedBundle } from "../../dashboard/src/lib/swbn/integrity";
+import { isSigned, isWebBundle } from "../../dashboard/src/lib/swbn/integrity";
 import { normalizeAppUrl } from "../../dashboard/src/lib/remote";
 import { APP_HOST_SUFFIXES, KEEP_LABEL, originLabel } from "./config";
 import { frameParent, type FrameParent } from "./frame-policy";
@@ -14,16 +14,13 @@ import {
   readBound,
   readHighest,
   readKeptSalt,
-  readMeta,
   readParent,
   readRange,
-  readSignedBundle,
   storedId,
   readUrlBundle,
   sha256Hex,
   sha512Hex,
   writeBound,
-  writeBundle,
   writeUrlBundle,
   writeIdentity,
   writeKeptSalt,
@@ -32,8 +29,8 @@ import {
   writeRemote,
 } from "./store";
 import { asRelease, type Release } from "../../dashboard/src/lib/swbn/release";
-import { identitySummary, verifyBundle, verifyRangeHead, verifyStored, verifyStoredHead, VerifyError } from "../../dashboard/src/lib/swbn/verify";
-import { bundleKey, COLD_HEAD_READ, HEAD_READ, hex, HttpRangeSource, KeptSource, RangeBundle, rangeManifest, readHead, sha256, BundleRangeError, type KeptPart } from "../../dashboard/src/lib/swbn/range";
+import { identitySummary, verifyRangeHead, verifyStoredHead, VerifyError } from "../../dashboard/src/lib/swbn/verify";
+import { bundleKey, COLD_HEAD_READ, HEAD_READ, hex, HttpRangeSource, KeptSource, parseHead, RangeBundle, rangeBootManifest, readHead, sha256, BundleRangeError, type KeptPart } from "../../dashboard/src/lib/swbn/range";
 import { bundleUrl, cacheStorageBytes } from "./range";
 
 // Protocol with the appOS parent:
@@ -323,13 +320,27 @@ async function owns(id: unknown): Promise<boolean> {
 
 /** The app id this origin's label matched with the salt, recorded for the service worker as the app opens. */
 let boundId: string | undefined;
-/** The id a bundle says it is signed as, or "" for one that isn't signed (verifyBundle then says why it is refused). */
-function signedId(bytes: Uint8Array): string {
-  try {
-    return parseSignedBundle(bytes).webBundleId;
-  } catch {
-    return "";
+
+/**
+ * Verifies a whole signed .swbn in memory using the unified range/integrity-block path (apposFiles + ByteCache).
+ * Throws VerifyError for unsigned/non-bundle bytes, or BundleRangeError("no-list") if signed without apposFiles.
+ */
+async function verifyWholeSigned(
+  bytes: Uint8Array,
+  options: { previous?: VerifiedIdentity; highest?: { version?: string; build?: number }; newerThan?: Release; takeover?: boolean },
+) {
+  if (!isSigned(bytes)) {
+    throw new VerifyError(
+      isWebBundle(bytes) ? "This app is not signed. appOS runs only signed bundles (.swbn)." : "This is not an app bundle.",
+    );
   }
+  const head = parseHead(bytes);
+  const expectedLabel = await labelFor(head.signed.webBundleId);
+  const source = new KeptSource(undefined, [{ start: 0, bytes }]);
+  const bundle = new RangeBundle(source, head, cacheStorageBytes(bundleKey(head)));
+  const manifest = await rangeBootManifest(bundle);
+  const verified = await verifyRangeHead(head, manifest, expectedLabel, { ...options, fetcher: browserDidFetch });
+  return { head, bundle, verified };
 }
 /**
  * Loads the signed bundle at `raw` by range reads (appos:load-range). Returns
@@ -369,9 +380,8 @@ async function loadRange(
   const source = new KeptSource(new HttpRangeSource(url), seeded);
   const db = await openStore();
   try {
-    const [stored, meta, highest, savedParent, savedBound] = await Promise.all([
+    const [stored, highest, savedParent, savedBound] = await Promise.all([
       readRange(db),
-      readMeta(db),
       readHighest(db),
       readParent(db),
       readBound(db),
@@ -426,8 +436,8 @@ async function loadRange(
     const bundle = new RangeBundle(source, head, cacheStorageBytes(bundleKey(head)));
     // The app's small files in one go, checked and cached: the page then loads them from the cache, as from an install.
     await bundle.prefetch();
-    const manifest = await rangeManifest(bundle);
-    const options = { previous: stored?.identity ?? meta?.identity, highest, fetcher };
+    const manifest = await rangeBootManifest(bundle);
+    const options = { previous: stored?.identity, highest, fetcher };
     let verified;
     try {
       verified = await verifyRangeHead(head, manifest, expectedLabel, options);
@@ -580,14 +590,14 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
     busy = true;
     try {
       const db = await openStore();
-      const [meta, savedParent, savedBound] = await Promise.all([readMeta(db), readParent(db), readBound(db)]);
+      const [stored, savedParent, savedBound] = await Promise.all([readRange(db), readParent(db), readBound(db)]);
       const known = { parent: savedParent, bound: savedBound };
-      if (meta?.hash === data.hash) {
-        // Checked again from storage: signatures, hash, label.
-        await verifyStored(await readSignedBundle(db, meta.bundleHash), meta.bundleHash, await labelFor(meta.identity.id), meta.identity);
-        const identity = await recheck(db, meta.identity);
+      if (stored?.hash === data.hash) {
+        // Checked again from storage: signatures, label, identity.
+        await verifyStoredHead(stored.block, await labelFor(stored.identity.id), stored.identity);
+        const identity = await recheck(db, stored.identity);
         db.close();
-        const loaded = { hash: meta.hash, primaryPath: meta.primaryPath, cached: true, identity: identitySummary(identity) };
+        const loaded = { hash: stored.hash, primaryPath: stored.primaryPath, cached: true, identity: identitySummary(identity) };
         await navigate(event.origin, loaded, path, ack, known);
       } else {
         const unsigned = await readUrlBundle(db);
@@ -617,23 +627,29 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
       say("Checking update…");
       const bytes = new Uint8Array(data.bundle);
       const [hash, db] = await Promise.all([sha256Hex(bytes), openStore()]);
-      const meta = await readMeta(db);
-      const highest = await readHighest(db);
-      const current: Release | undefined = meta
-        ? { version: meta.version, build: meta.build }
+      const [stored, highest] = await Promise.all([readRange(db), readHighest(db)]);
+      const current: Release | undefined = stored
+        ? { version: stored.version, build: stored.build }
         : data.current === undefined
           ? undefined
           : asRelease(data.current as Release | string);
-      const verified = await verifyBundle(bytes, await labelFor(signedId(bytes)), { previous: meta?.identity, highest, newerThan: current });
-      const parsed = parseBundle(verified.inner);
+      const { head, bundle, verified } = await verifyWholeSigned(bytes, { previous: stored?.identity, highest, newerThan: current });
       if (data.apply === true) {
-        await writeBundle(db, parsed, hash, verified.identity, {
-          swbn: bytes,
-          bundleHash: verified.bundleHash,
-          version: verified.version,
-          build: verified.build,
-          highest: verified.highest,
-        });
+        await bundle.storeAll(bytes);
+        await writeRange(
+          db,
+          {
+            url: "",
+            block: head.block,
+            hash,
+            bundleHash: verified.bundleHash,
+            primaryPath: head.list.primary,
+            version: verified.version,
+            ...(verified.build !== undefined ? { build: verified.build } : {}),
+            identity: verified.identity,
+          },
+          verified.highest,
+        );
       }
       db.close();
       busy = false;
@@ -641,7 +657,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
       reply(event.origin, {
         type: "appos:staged",
         hash,
-        primaryPath: parsed.primaryPath,
+        primaryPath: head.list.primary,
         version: verified.version,
         ...(verified.build !== undefined ? { build: verified.build } : {}),
         identity: identitySummary(verified.identity),
@@ -691,31 +707,37 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
     const bytes = new Uint8Array(data.bundle);
     const takeover = data.takeover === true;
     const [hash, db] = await Promise.all([sha256Hex(bytes), openStore()]);
-    const meta = await readMeta(db);
-    const highest = await readHighest(db);
+    const [stored, highest, savedParent, savedBound] = await Promise.all([readRange(db), readHighest(db), readParent(db), readBound(db)]);
     // Verified every time, even when the bytes match what is stored: the
     // DID's keys may have changed. A takeover only applies when the keys
     // really changed, so a parent can't use it to erase data for nothing.
-    let verified;
+    let res;
     try {
-      verified = await verifyBundle(bytes, await labelFor(signedId(bytes)), { previous: meta?.identity, highest });
+      res = await verifyWholeSigned(bytes, { previous: stored?.identity, highest });
     } catch (error) {
       if (!(takeover && error instanceof KeysChangedError)) throw error;
-      verified = await verifyBundle(bytes, await labelFor(signedId(bytes)), { previous: meta?.identity, highest, takeover });
+      res = await verifyWholeSigned(bytes, { previous: stored?.identity, highest, takeover });
       await eraseAppData();
     }
     say("Installing…");
-    const parsed = parseBundle(verified.inner);
-    await writeBundle(db, parsed, hash, verified.identity, {
-      swbn: bytes,
-      bundleHash: verified.bundleHash,
-      version: verified.version,
-      build: verified.build,
-      highest: verified.highest,
-    });
+    await res.bundle.storeAll(bytes);
+    await writeRange(
+      db,
+      {
+        url: "",
+        block: res.head.block,
+        hash,
+        bundleHash: res.verified.bundleHash,
+        primaryPath: res.head.list.primary,
+        version: res.verified.version,
+        ...(res.verified.build !== undefined ? { build: res.verified.build } : {}),
+        identity: res.verified.identity,
+      },
+      res.verified.highest,
+    );
     db.close();
-    const loaded = { hash, primaryPath: parsed.primaryPath, cached: meta?.hash === hash, identity: identitySummary(verified.identity) };
-    await navigate(event.origin, loaded, path, ack);
+    const loaded = { hash, primaryPath: res.head.list.primary, cached: stored?.hash === hash, identity: identitySummary(res.verified.identity) };
+    await navigate(event.origin, loaded, path, ack, { parent: savedParent, bound: savedBound });
   } catch (error) {
     fail(event.origin, error);
   }

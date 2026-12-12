@@ -1,27 +1,13 @@
-import { Bundle } from "wbn";
 import type { VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
 import { parseRangeHeader } from "../../dashboard/src/lib/swbn/range";
+import { pathOfUrl, readWbn } from "../../dashboard/src/lib/swbn/wbn";
 
-/** One HTTP response from a bundle, keyed by its URL path. */
+/** One HTTP response from an unsigned bundle, keyed by its URL path. */
 export interface StoredResponse {
   path: string;
   status: number;
   headers: Record<string, string>;
   body: Uint8Array;
-}
-
-export interface BundleMeta {
-  /** SHA-256 of the .swbn the parent sent (the parent's cache key). */
-  hash: string;
-  /** SHA-512 of the inner .wbn, hex: the key of the stored .swbn in BUNDLES. */
-  bundleHash: string;
-  primaryPath: string;
-  /** The manifest version, "0" if none. */
-  version: string;
-  /** appos.build, if the bundle has one. */
-  build?: number;
-  /** Who signed the stored bundle, checked against this origin's label. */
-  identity: VerifiedIdentity;
 }
 
 /**
@@ -41,8 +27,9 @@ export interface ParsedBundle {
 const DB_NAME = "appos-sandbox";
 const RESPONSES = "responses";
 const META = "meta";
-/** Signed bundles (.swbn bytes) keyed by the SHA-512 of their inner .wbn. */
+/** Stored unsigned .wbn bytes keyed by their SHA-512. */
 const BUNDLES = "bundles";
+/** Legacy key from before signed bundles unified onto RANGE_KEY; still cleared on write/erase. */
 const META_KEY = "current";
 const HIGHEST_KEY = "highest";
 /** An app from a URL: { base } (workers/dashboard/src/lib/remote.ts). Never alongside a bundle. */
@@ -127,13 +114,12 @@ export async function writeUrlBundle(db: IDBDatabase, parsed: ParsedBundle, meta
  * with the bundle: the app's own record of it, stored there as it is here.
  */
 export type CompanionBundle =
-  | { kind: "signed"; meta: BundleMeta }
   | { kind: "url"; meta: UrlBundleMeta }
-  // A range-loaded app (RangeMeta): its integrity block travels as the message's bytes, not in the record.
+  // A signed bundle (RangeMeta): its integrity block travels as the message's bytes, not in the record.
   | { kind: "range"; meta: Omit<RangeMeta, "block"> };
 
 /**
- * What the app vouches for when it hands its companion origin a bundle: a whole bundle's SHA-512, or for a range-loaded
+ * What the app vouches for when it hands its companion origin a bundle: an unsigned bundle's SHA-512, or for a signed
  * one its RangeMeta hash ("range:" + SHA-256 of the integrity block). The block is the head the files are checked
  * against, so pinning it pins every byte the companion serves.
  */
@@ -164,28 +150,20 @@ export async function writeRemote(db: IDBDatabase, remote: RemoteMeta): Promise<
 }
 
 /** Maps a bundle URL (relative or absolute) to the path it is served at. */
-export function urlToPath(url: string): string {
-  return new URL(url, "https://bundle.invalid/").pathname;
-}
+export const urlToPath = (url: string) => pathOfUrl(url);
 
 export function parseBundle(bytes: Uint8Array): ParsedBundle {
-  const bundle = new Bundle(bytes);
-  const records: StoredResponse[] = bundle.urls.map((url) => {
-    const res = bundle.getResponse(url);
-    return {
-      path: urlToPath(url),
-      status: res.status,
-      headers: { ...res.headers },
-      // wbn returns views into the whole bundle. Copy, or IndexedDB would
-      // store the entire bundle once per response.
-      body: res.body.slice(),
-    };
-  });
-  const primaryPath = bundle.primaryURL
-    ? urlToPath(bundle.primaryURL)
-    : records.some((r) => r.path === "/")
-      ? "/"
-      : "/index.html";
+  const { primary, responses } = readWbn(bytes);
+  const records: StoredResponse[] = responses.map((res) => ({
+    path: res.path,
+    status: res.status,
+    headers: { ...res.headers },
+    // Copy out of the whole bundle buffer so IndexedDB doesn't retain the full buffer per response.
+    body: res.body.slice(),
+  }));
+  const primaryPath =
+    primary ??
+    (records.some((r) => r.path === "/") ? "/" : "/index.html");
   return { primaryPath, records };
 }
 
@@ -199,15 +177,13 @@ export async function recordDigest(record: Pick<StoredResponse, "status" | "head
 }
 
 /**
- * Each path's recordDigest in a bundle (its inner .wbn) that was just
- * verified. The service worker keeps them and checks every stored row
- * against them before serving it (matchesBundle), so a row changed in
- * IndexedDB after the bundle was checked is never served.
+ * Each path's recordDigest in a bundle (.wbn) that was just verified. The service worker keeps them and checks every
+ * stored row against them before serving it (matchesBundle).
  */
 export async function bundleDigests(wbn: Uint8Array): Promise<Map<string, string>> {
-  const bundle = new Bundle(wbn);
+  const { responses } = readWbn(wbn);
   const digests = new Map<string, string>();
-  for (const url of bundle.urls) digests.set(urlToPath(url), await recordDigest(bundle.getResponse(url)));
+  for (const r of responses) digests.set(r.path, await recordDigest(r));
   return digests;
 }
 
@@ -264,7 +240,7 @@ export async function sha512Hex(bytes: Uint8Array): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** The stored .swbn for the current bundle (or the .wbn of an unsigned one). */
+/** The stored unsigned .wbn for the current URL bundle. */
 export async function readSignedBundle(db: IDBDatabase, bundleHash: string): Promise<Uint8Array | undefined> {
   const value = await req(db.transaction(BUNDLES).objectStore(BUNDLES).get(bundleHash));
   return value instanceof Uint8Array ? value : undefined;
@@ -272,15 +248,6 @@ export async function readSignedBundle(db: IDBDatabase, bundleHash: string): Pro
 
 export async function readHighest(db: IDBDatabase): Promise<Highest | undefined> {
   return req(db.transaction(META).objectStore(META).get(HIGHEST_KEY));
-}
-
-export async function readMeta(
-  db: IDBDatabase,
-): Promise<BundleMeta | undefined> {
-  const meta = (await req(db.transaction(META).objectStore(META).get(META_KEY))) as
-    | BundleMeta
-    | undefined;
-  return meta?.identity && meta.bundleHash ? meta : undefined;
 }
 
 /**
@@ -324,8 +291,8 @@ export async function writeBound(db: IDBDatabase, id: string): Promise<void> {
 
 /** The id of the app this origin holds: its bound id, its signed bundle's DID, or its URL (unsigned, or an app from a URL). */
 export async function storedId(db: IDBDatabase): Promise<string | undefined> {
-  const [bound, meta, range, url, remote] = await Promise.all([readBound(db), readMeta(db), readRange(db), readUrlBundle(db), readRemote(db)]);
-  return bound ?? meta?.identity.id ?? range?.identity.id ?? url?.url ?? remote?.base;
+  const [bound, range, url, remote] = await Promise.all([readBound(db), readRange(db), readUrlBundle(db), readRemote(db)]);
+  return bound ?? range?.identity.id ?? url?.url ?? remote?.base;
 }
 
 /**
@@ -348,12 +315,10 @@ export async function writeKeptSalt(db: IDBDatabase, owner: string, salt: string
   return done(tx);
 }
 
-/** Updates the stored identity (after a re-check), keeping the bundle (or range head). */
+/** Updates the stored identity (after a re-check), keeping the stored range head. */
 export async function writeIdentity(db: IDBDatabase, identity: VerifiedIdentity): Promise<void> {
   const tx = db.transaction(META, "readwrite");
   const store = tx.objectStore(META);
-  const meta = (await req(store.get(META_KEY))) as BundleMeta | undefined;
-  if (meta) store.put({ ...meta, identity } satisfies BundleMeta, META_KEY);
   const range = (await req(store.get(RANGE_KEY))) as RangeMeta | undefined;
   if (range) store.put({ ...range, identity } satisfies RangeMeta, RANGE_KEY);
   return done(tx);
@@ -371,40 +336,6 @@ export async function clearBundle(db: IDBDatabase): Promise<void> {
   tx.objectStore(META).delete(URL_BUNDLE_KEY);
   tx.objectStore(META).delete(RANGE_KEY);
   tx.objectStore(BUNDLES).clear();
-  return done(tx);
-}
-
-/** Replaces whatever bundle is stored with this one, atomically. */
-export async function writeBundle(
-  db: IDBDatabase,
-  parsed: ParsedBundle,
-  hash: string,
-  identity: VerifiedIdentity,
-  signed: { swbn: Uint8Array; bundleHash: string; version: string; build?: number; highest: Highest },
-): Promise<void> {
-  const tx = db.transaction([RESPONSES, META, BUNDLES], "readwrite");
-  const responses = tx.objectStore(RESPONSES);
-  responses.clear();
-  for (const record of parsed.records) responses.put(record);
-  const bundles = tx.objectStore(BUNDLES);
-  bundles.clear();
-  bundles.put(signed.swbn, signed.bundleHash);
-  const meta: BundleMeta = {
-    hash,
-    bundleHash: signed.bundleHash,
-    primaryPath: parsed.primaryPath,
-    version: signed.version,
-    ...(signed.build !== undefined ? { build: signed.build } : {}),
-    identity,
-  };
-  tx.objectStore(META).delete(URL_BUNDLE_KEY);
-  tx.objectStore(META).delete(RANGE_KEY);
-  tx.objectStore(META).put(meta, META_KEY);
-  const highest: Highest = {
-    ...(signed.highest.version !== undefined ? { version: signed.highest.version } : {}),
-    ...(signed.highest.build !== undefined ? { build: signed.highest.build } : {}),
-  };
-  tx.objectStore(META).put(highest, HIGHEST_KEY);
   return done(tx);
 }
 
@@ -433,7 +364,7 @@ export async function lookup(
   }
   if (!opts.navigate) return undefined;
 
-  const meta = (await readMeta(db)) ?? (await readUrlBundle(db));
+  const meta = await readUrlBundle(db);
   for (const p of [meta?.primaryPath, "/", "/index.html"]) {
     if (!p) continue;
     const hit = await get(p);

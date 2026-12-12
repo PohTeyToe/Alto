@@ -15,6 +15,7 @@
 // backend. WebCrypto only, no IndexedDB.
 import { checkIdentity, labelForId, type VerifiedIdentity } from "./identity.ts";
 import { isSigned, isWebBundle, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
+import { type BootManifestInfo } from "./boot-manifest.ts";
 import { readManifest, type ManifestInfo } from "./manifest.ts";
 import { hex, parseHead, verifyHead, type RangeHead } from "./range.ts";
 import {
@@ -73,7 +74,7 @@ async function checkBytes(bytes: Uint8Array, label: string | undefined) {
 }
 
 /** Checks 2 and 4: appos.did matches, and the bundle belongs on this origin. */
-async function checkOrigin(signed: SignedBundle, manifest: ManifestInfo, label: string | undefined) {
+async function checkOrigin(signed: SignedBundle, manifest: BootManifestInfo, label: string | undefined) {
   if (manifest.did !== undefined && manifest.did !== signed.webBundleId) {
     throw new VerifyError(`The app's manifest says it is ${manifest.did}, but it is signed as ${signed.webBundleId}.`);
   }
@@ -104,10 +105,10 @@ export async function verifyBundle(bytes: Uint8Array, label: string | undefined,
 }
 
 /** Checks 3 and 5: the release may run here, and the DID's keys include a signer. */
-async function checkRelease(
+async function checkRelease<M extends BootManifestInfo>(
   signed: SignedBundle,
   signers: string[],
-  manifest: ManifestInfo,
+  manifest: M,
   label: string | undefined,
   { previous, highest, takeover, newerThan, fetcher }: VerifyOptions,
 ) {
@@ -163,8 +164,9 @@ export async function verifyStored(
 }
 
 /** A bundle loaded from its URL by range reads (range.ts), checked like an install. */
-export interface VerifiedRange extends Omit<VerifiedBundle, "inner"> {
+export interface VerifiedRange<M extends BootManifestInfo = BootManifestInfo> extends Omit<VerifiedBundle, "inner" | "manifest"> {
   head: RangeHead;
+  manifest: M;
 }
 
 /**
@@ -175,7 +177,7 @@ export interface VerifiedRange extends Omit<VerifiedBundle, "inner"> {
  * own release must be the manifest's, so the version that orders updates is
  * the one that was signed.
  */
-export async function verifyRangeHead(head: RangeHead, manifest: ManifestInfo, label: string | undefined, options: VerifyOptions = {}): Promise<VerifiedRange> {
+export async function verifyRangeHead<M extends BootManifestInfo>(head: RangeHead, manifest: M, label: string | undefined, options: VerifyOptions = {}): Promise<VerifiedRange<M>> {
   const signers = await verifyHead(head);
   await checkOrigin(head.signed, manifest, label);
   const { list } = head;

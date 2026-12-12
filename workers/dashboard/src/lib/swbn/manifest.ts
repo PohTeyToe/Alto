@@ -23,14 +23,14 @@
 // "clipboard" permission); the browser still asks the user on the first
 // such request.
 // No DOMParser: this runs in the sandbox's boot page, workers and Node.
-import { Bundle } from "wbn";
+import { manifestPath, manifestPaths, type BootManifestInfo } from "./boot-manifest.ts";
 import { parseBuild } from "./release.ts";
+import { pathOfUrl, readWbn } from "./wbn.ts";
 
 export { compareVersions, parseVersion } from "./release.ts";
+export { manifestPath, manifestPaths, type BootManifestInfo } from "./boot-manifest.ts";
 
-function pathOf(url: string, base = "/"): string {
-  return new URL(url, new URL(base, "https://bundle.invalid/")).pathname;
-}
+const pathOf = pathOfUrl;
 
 /** appos.actors: { Name: { main } }, the app's LiveWorkers (01-spec/08-live-workers.md). */
 export type LiveWorkersInfo = Record<string, { main: string }>;
@@ -399,42 +399,8 @@ export function parseChannels(v: unknown): Record<string, string> | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
-/**
- * Where an app's manifest is, as the web finds it: the first `<link rel="manifest" href>` of its primary document.
- * undefined when the page links none.
- */
-export function manifestPath(html: string, primary: string): string | undefined {
-  for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
-    const rel = /\brel\s*=\s*["']?([^"'>]+)/i.exec(tag)?.[1] ?? "";
-    const href = /\bhref\s*=\s*["']?([^"'\s>]+)/i.exec(tag)?.[1];
-    if (href && rel.toLowerCase().split(/\s+/).includes("manifest")) return pathOf(href.replace(/&amp;/g, "&"), primary);
-  }
-  return undefined;
-}
-
-/**
- * Where an app's manifest may be, in order: the page's link (manifestPath), then /manifest.webmanifest and
- * /manifest.json. Only for builds already installed that link none (Board 0.0.429 and before, and the did:key Board):
- * new builds are signed and minted only with the link (scripts/appos.mjs, workers/cloud/mint-core.ts). It goes once no
- * install runs such a build (AUI-843).
- */
-export function manifestPaths(html: string, primary: string): string[] {
-  const linked = manifestPath(html, primary);
-  return [...(linked ? [linked] : []), "/manifest.webmanifest", "/manifest.json"];
-}
-
-/** Reads the app's manifest from a .wbn: the <link rel=manifest>, else
- * /manifest.webmanifest or /manifest.json. */
-export function readManifest(wbn: Uint8Array): ManifestInfo {
-  const bundle = new Bundle(wbn);
-  const byPath = new Map(bundle.urls.map((u) => [pathOf(u), u]));
-  const text = (path: string) => {
-    const url = byPath.get(path);
-    if (!url) return undefined;
-    const res = bundle.getResponse(url);
-    return res.status === 200 ? new TextDecoder().decode(res.body) : undefined;
-  };
-  const primary = pathOf(bundle.primaryURL ?? "/");
+/** Reads the app's manifest from a file lookup function: the <link rel=manifest>, else /manifest.webmanifest or /manifest.json. */
+export function readManifestFrom(text: (path: string) => string | undefined, primary: string): ManifestInfo {
   const html = text(primary) ?? text("/index.html") ?? "";
   for (const path of manifestPaths(html, primary)) {
     const json = text(path);
@@ -489,14 +455,21 @@ export function readManifest(wbn: Uint8Array): ManifestInfo {
   return {};
 }
 
+/** Reads the app's manifest from a .wbn: the <link rel=manifest>, else
+ * /manifest.webmanifest or /manifest.json. */
+export function readManifest(wbn: Uint8Array): ManifestInfo {
+  const { primary, byPath } = readWbn(wbn);
+  const text = (path: string) => {
+    const res = byPath.get(path);
+    return res?.status === 200 ? new TextDecoder().decode(res.body) : undefined;
+  };
+  return readManifestFrom(text, primary ?? "/");
+}
+
 /** One file of a .wbn by path ("/backend.js"), or undefined if it has none. */
 export function readBundleFile(wbn: Uint8Array, path: string): Uint8Array | undefined {
-  const bundle = new Bundle(wbn);
-  const want = pathOf(path);
-  const url = bundle.urls.find((u) => pathOf(u) === want);
-  if (!url) return undefined;
-  const res = bundle.getResponse(url);
-  return res.status === 200 ? res.body : undefined;
+  const res = readWbn(wbn).byPath.get(pathOf(path));
+  return res?.status === 200 ? res.body : undefined;
 }
 
 /** The manifest's appos.did, read from a .wbn. */

@@ -21,7 +21,7 @@ import { isStoreMember, isStorePath } from "./store";
 import { isProgramFile, refusal } from "./members-only";
 import { parseMintPath } from "../cloud/mint-core";
 import { appFileAt, bundleSrc, feedPath, uploadsFeed, type Upload } from "./store-uploads";
-import { Bundle } from "wbn";
+import { readWbn } from "./src/lib/swbn/wbn";
 import { leaving } from "../cloud/bodies";
 import { innerBundle } from "./src/lib/swbn/integrity";
 import { BundleRangeError, HttpRangeSource, RangeBundle, readHead } from "./src/lib/swbn/range";
@@ -310,11 +310,9 @@ async function cliFile(env: Env, did: string, hash: string, path: string, base: 
   }
   const res = await env.CLOUD!.fetch(new Request(src));
   if (!res.ok) return undefined;
-  const bundle = new Bundle(innerBundle(new Uint8Array(await res.arrayBuffer())));
-  const url = bundle.urls.find((u) => new URL(u, "https://bundle.invalid/").pathname === path);
-  const file = url && bundle.getResponse(url);
+  const file = readWbn(innerBundle(new Uint8Array(await res.arrayBuffer()))).byPath.get(path);
   if (!file || file.status !== 200) return undefined;
-  return js(new Uint8Array(file.body));
+  return js(file.body.slice());
 }
 
 /**

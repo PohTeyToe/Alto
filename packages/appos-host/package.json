@@ -26,9 +26,6 @@
       "default": "./dist/server.js"
     }
   },
-  "dependencies": {
-    "wbn": "0.0.10"
-  },
   "peerDependencies": {
     "react": "^19.0.0"
   },
