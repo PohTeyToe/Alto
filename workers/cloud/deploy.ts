@@ -32,6 +32,8 @@ export interface Deployed {
   version: string;
   /** appos.build: what orders this app's bundles (workers/dashboard/src/lib/swbn/release.ts). */
   build?: number;
+  /** appos.minimumBuild: no server below it runs once this build is stored (AppStore.serverCode). */
+  minimumBuild?: number;
   /**
    * The highest release this instance ever ran (never goes down). Records
    * from before builds hold a bare version string; read with asRelease.
@@ -276,6 +278,7 @@ async function deployed(
       bundleHash: verified.bundleHash,
       version: verified.version,
       ...(verified.build !== undefined ? { build: verified.build } : {}),
+      ...(manifest.minimumBuild !== undefined ? { minimumBuild: manifest.minimumBuild } : {}),
       highest: verified.highest,
       identity: verified.identity,
       ...(manifest.backend ? { backend: manifest.backend } : {}),

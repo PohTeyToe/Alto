@@ -890,11 +890,19 @@ export class AppStore extends DurableObject<Env> {
     return record && code ? { record, code: new TextDecoder().decode(code) } : null;
   }
 
-  /** A stored bundle's appos.server module and record. */
-  serverCode(hash: string): { record: Deployed; code: string } | null {
+  /**
+   * A stored bundle's appos.server module and record, or `retired`: its build is below the highest appos.minimumBuild a
+   * stored build declares. The client names the build it runs, and anyone may store an old signed build, so the
+   * publisher's floor is what keeps an old server from running with today's secrets.
+   */
+  serverCode(hash: string): { record: Deployed; code: string } | { retired: number } | null {
     const record = this.get(hash);
     const code = record?.server && this.#read(hash, "server");
-    return record && code ? { record, code: new TextDecoder().decode(code) } : null;
+    if (!record || !code) return null;
+    let floor = 0;
+    for (const row of this.ctx.storage.sql.exec(`SELECT record FROM bundles`).toArray()) floor = Math.max(floor, (JSON.parse(row.record as string) as Deployed).minimumBuild ?? 0);
+    if (floor && !((record.build ?? 0) >= floor)) return { retired: floor };
+    return { record, code: new TextDecoder().decode(code) };
   }
 
   /** The app server's secrets (workers/cloud/secrets.ts) and their revision, which names the loaded code. */
@@ -4415,7 +4423,8 @@ export class AppEntry extends WorkerEntrypoint<Env> {
   async #server(request: Request, url: URL, claims: { aud: string; lbl: string; sub: string }, hash: string, path: string): Promise<Response> {
     const started = Date.now();
     const store = this.ctx.exports.AppStore.getByName(claims.aud);
-    const stored: { record: Deployed; code: string } | null = HASH.test(hash) ? await store.serverCode(hash) : null;
+    const stored: { record: Deployed; code: string } | { retired: number } | null = HASH.test(hash) ? await store.serverCode(hash) : null;
+    if (stored && "retired" in stored) return fail("build-retired", `The publisher retired this build's server: update the app to build ${stored.retired} or later.`, 409);
     if (!stored) {
       const known = HASH.test(hash) && (await store.get(hash));
       return known ? fail("no-server", "This app declares no appos.server.", 404) : fail("bundle-unknown", "Upload this bundle to the cloud first.", 409, { hash });

@@ -35,6 +35,8 @@ export interface Deployed {
   bundleHash: string;
   version: string;
   build?: number;
+  /** appos.minimumBuild: no server below it runs once this build is stored. */
+  minimumBuild?: number;
   highest: Release | string;
   identity: VerifiedIdentity;
   /** appos.actors, if the app has LiveWorkers. */
