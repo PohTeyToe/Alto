@@ -189,17 +189,15 @@ function nextAdapter(dir) {
   }
 }
 
-/** The app folder the last Next build for appOS in `dir` named (node_modules/.appos/<kind>.json), if it is still there. */
-function noted(dir, kind) {
-  const note = join(dir, `node_modules/.appos/${kind}.json`);
+/** The app folder the last Next build for appOS in `dir` named (node_modules/.appos/next.json), if it is still there. */
+function nextBuilt(dir) {
   try {
-    const { app } = JSON.parse(readFileSync(note, "utf8"));
-    return typeof app === "string" && existsSync(join(dir, app, "index.html")) ? { path: join(dir, app), at: statSync(note).mtimeMs } : undefined;
+    const { app } = JSON.parse(readFileSync(join(dir, "node_modules/.appos/next.json"), "utf8"));
+    return typeof app === "string" && existsSync(join(dir, app, "index.html")) ? join(dir, app) : undefined;
   } catch {
     return undefined;
   }
 }
-const nextBuilt = (dir) => noted(dir, "next")?.path;
 
 /** Builds the app in `dir`; a Next app's build returns the folder its adapter wrote. */
 function build(dir) {
