@@ -623,6 +623,8 @@ export function startUpdateChecks(): () => void {
 export const OPEN_FEED_MS = 1500;
 /** Once the feed lists a newer build, how long the frame waits for it to download and install. */
 export const OPEN_UPDATE_MS = 8000;
+/** A feed read this recently (by any tab, the scan, or an open a moment ago) stands: the frame launches without reading it again. */
+export const OPEN_FRESH_MS = UPDATE_NOW_MIN_MS;
 const openChecks = new Map<string, Promise<void>>();
 
 /**
@@ -632,12 +634,15 @@ const openChecks = new Map<string, Promise<void>>();
  * bounded: a feed that doesn't answer in OPEN_FEED_MS, or a newer build not installed in OPEN_UPDATE_MS, leaves the
  * installed build to open, and the update applies when it lands (the frame relaunches, as before). Tabs of the same
  * app share one wait. It comes back placed (src/lib/origins.ts bootTarget), so an app not opened since AUI-856's cut
- * launches once, on its new origin, rather than being placed by its launch and relaunched.
+ * launches once, on its new origin, rather than being placed by its launch and relaunched. A feed read in the last
+ * OPEN_FRESH_MS isn't read again: a reload or a tab reopened a moment later launches at once.
  */
 export async function appForOpen(id: string): Promise<InstalledApp | undefined> {
   const app = await appForLaunch(id);
   if (!app) return app;
   let wait = openChecks.get(id);
+  const age = Date.now() - (app.updates?.lastCheck ?? 0);
+  if (!wait && !running.has(id) && age >= 0 && age < OPEN_FRESH_MS) return bootTarget(app).then((t) => t.app, () => app);
   if (!wait) {
     wait = checkBeforeOpen(id).finally(() => openChecks.delete(id));
     openChecks.set(id, wait);
