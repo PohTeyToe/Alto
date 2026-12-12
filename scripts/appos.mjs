@@ -517,9 +517,11 @@ function keepCount(value) {
  * `"pinned": true` (set by hand, for a build something still needs from
  * this folder), and deletes the bundles of the entries it drops, unless a
  * feed in the same folder still lists them (promote shares bundles across
- * channels). Only bundles in the feed's own folder are deleted; installed
- * copies and the appOS cloud hold their own copies by hash, and clients only
- * ever take a build above the one they run.
+ * channels). Only bundles in the feed's own folder are deleted. Clients only
+ * ever take a build above the one they run, but an app its host serves
+ * (src/lib/hosted.ts) reads its build's file by range: one that checks its
+ * feed as it opens moves to the newest first, while one whose updates are off
+ * or ask can't read what it hadn't cached until it updates.
  */
 function pruneFeeds(files, keep) {
   const removed = [];

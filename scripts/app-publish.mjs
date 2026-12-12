@@ -20,8 +20,8 @@
 // is published beside the DID document, <feed>/<command>.mjs, where appos.cliLine's one line fetches it.
 //
 // Signed with ~/.config/appos/keys/appos-<app>.pem (also the nomOS secret
-// APPOS_<APP>_KEY), or --key <file>. Commit and push; CI deploys it. Refuses
-// when origin/main already has this build number or a higher one: rebase first.
+// APPOS_<APP>_KEY), or --key <file>. The feed keeps only the new build: the one before is deleted (appos prune).
+// Commit and push; CI deploys it. Refuses when origin/main already has this build number or a higher one: rebase first.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -96,7 +96,7 @@ const version = `0.0.${build}`;
 const env = { ...process.env, INIT_CWD: repo, [`${ENV}_VERSION`]: version, [`${ENV}_BUILD`]: String(build) };
 const node = (a) => execFileSync(process.execPath, a, { cwd: repo, env, stdio: ["ignore", "inherit", "inherit"] });
 node([join(repo, "node_modules/vite/bin/vite.js"), "build", "--config", join(app, "vite.config.ts"), "--logLevel", "warn"]);
-node([join(repo, "scripts/appos.mjs"), "publish", app, "--key", key, "--out", out, "--feed", "updates.json", "--no-build"]);
+node([join(repo, "scripts/appos.mjs"), "publish", app, "--key", key, "--out", out, "--feed", "updates.json", "--no-build", "--keep", "1"]);
 // The app's CLI, beside its DID document: the build's own, published with it.
 if (clis.length) {
   node([join(repo, "node_modules/vite/bin/vite.js"), "build", "--config", join(app, "cli/vite.config.ts"), "--logLevel", "warn"]);

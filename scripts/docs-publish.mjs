@@ -187,6 +187,8 @@ function publishOnce(opts) {
       "updates.json",
       ...(opts.local ? ["--channel", "dev"] : []),
       "--no-build",
+      "--keep",
+      "1",
     ]);
   } finally {
     key.done();
