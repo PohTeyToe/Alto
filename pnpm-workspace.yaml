@@ -20,11 +20,6 @@ allowBuilds:
 # hijacked release has time to be caught first. A version needed sooner goes in
 # minimumReleaseAgeExclude as name@version.
 minimumReleaseAge: 4320
-# statewire 0.33.1 (Dec 4: a dial with no answer redials after 6 s) and toolport 0.3.0 (Dec 3) can go after Dec 7.
 minimumReleaseAgeExclude:
-  # cmdfold 0.1.0 (Dec 7), assistant-ui's own: Bakeoff lays out shell commands with it. Can go after Dec 10.
-  - cmdfold@0.1.0
   # @statewire/signature 0.2.0 (Dec 10), assistant-ui's own: the Board module checks signed owner words with it (AUI-738). Can go after Dec 13.
   - "@statewire/signature@0.2.0"
-  - statewire@0.33.1
-  - toolport@0.3.0
