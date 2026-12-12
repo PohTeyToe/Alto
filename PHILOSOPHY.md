@@ -4,8 +4,6 @@
 
 ## How we build
 
-- These are overrides of a coding agent's defaults. If a line is already a default, it doesn't belong here.
-- People own the PHILOSOPHY.md files. Agents own everything else, and may change it.
 - Less is more correct; systems naturally accumulate unless there is pressure to cut.
 - Agents check correctness better than people can. People check that it's what they meant.
 - Push to main. A code-review bot runs on main and opens GitHub issues; severe issues get rolled back.
