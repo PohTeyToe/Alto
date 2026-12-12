@@ -64,30 +64,32 @@ pnpm sandbox:deploy   # builds sandbox/dist, then deploys it unless it is live a
 
 - `sandbox/wrangler.jsonc`: route `*.apps.auiusercontent.com/*` on the
   `auiusercontent.com` zone, static assets from `sandbox/dist`.
-- `sandbox/api.ts`: same-origin `/__appos/did?id=<did>` (fetches did:web
-  and did:plc documents: HTTPS, no redirects, JSON, 64 KB, 5 s, never
-  cached), `/__appos/fetch-update?type=manifest|bundle&url=…` (update
-  manifests and bundles for allowed dashboards only: HTTPS on 443 to a
-  public host, no redirects, 256 KB / 32 MB, 10 s / 60 s, served inert),
-  `/__appos/remote?base=…&url=…` and `/__appos/remote-manifest?base=…`
+- `sandbox/api.ts`: `/__appos/fetch-update?type=manifest|bundle&url=…`
+  (update manifests and bundles for any page that hosts apps (CORS), not
+  the sandbox's own origins: HTTPS on 443 to a public host, no redirects,
+  256 KB / 32 MB, 10 s / 60 s, served inert),
+  `/__appos/remote?base=…&url=…&parent=…` and `/__appos/remote-manifest?base=…`
   (apps from a URL, `src/lib/remote.ts`: only on the origin whose label is
-  the hash of `base`, only from that server, GET, no cookies, same-origin
+  `labelIn(base, parent)` (the manifest's parent is its request's Origin),
+  only from that server, GET, no cookies, same-origin
   redirects, web app file types only (415), 10 MB, 20 s, served inert,
   rate limited per client IP + host (120/min) and per host (600/min) with
-  the `REMOTE_CLIENT_LIMIT` / `REMOTE_HOST_LIMIT` bindings (429); the
-  manifest one for allowed dashboards) and `/__appos/dns` (DoH for `_appos` TXT; unused for now).
+  the `REMOTE_CLIENT_LIMIT` / `REMOTE_HOST_LIMIT` bindings (429)) and
+  `/__appos/dns` (DoH for `_appos` TXT; unused for now). fetch-update and
+  remote-manifest also have a budget per client IP and endpoint
+  (`PROXY_CLIENT_LIMIT`, 120/min). There is no DID route: the boot page reads
+  DID documents from their publisher in the browser (`src/lib/swbn/did-fetch.ts`).
   The service worker serves an app from a URL by fetching each path
   through `/__appos/remote`; the boot page (`appos:remote`) checks the
-  origin's label is the hash of that URL first.
+  origin's label is `labelIn(url, parent)` first.
 - `sandbox/worker.ts`: adds `Service-Worker-Allowed: /` to `sw.js`,
   `Cache-Control: no-cache` to `sw.js` and the HTML pages, a CSP on the HTML
   pages, and long caching on the hashed assets. Paths with no file get
   `index.html`, the "no app here" page.
-- Allowed dashboards: `ALLOWED_PARENTS` in `sandbox/src/config.ts`. The boot
-  page checks it and the worker turns it, plus `https:` and local http for
-  embedding sites (`EMBEDDER_SOURCES`), into CSP `frame-ancestors`. Add a
-  new dashboard origin there and redeploy. The signature check, not this
-  list, is what protects each origin.
+- No page is trusted (AUI-856): the CSP `frame-ancestors` is `https:` and
+  local http (`EMBEDDER_SOURCES`), and the boot page binds every copy of an
+  app to the page that framed it (`sandbox/src/frame-policy.md`). A new
+  dashboard origin needs nothing here.
 
 Point a dashboard at the live sandbox with:
 
@@ -126,8 +128,7 @@ pnpm deploy:dashboard   # vite build with the live sandbox origin, wrangler depl
 - `dashboard/worker.ts`: CSP (frames only from
   `https://*.apps.auiusercontent.com`, no framing of the dashboard),
   `nosniff`, `Referrer-Policy`, and a 404 for every `/__appos/` path.
-- Both origins are in `ALLOWED_PARENTS`. A new dashboard origin needs adding
-  there and `pnpm sandbox:deploy`.
+- The sandbox trusts no dashboard origin over another: a new one needs nothing there.
 - The dev relay lives in the Vite dev server, so the deployed dashboard has no MCP
   server, `appos push` or token. The relay client never runs in a
   production build. WebMCP and

@@ -15,6 +15,7 @@ import { findOrCreateLiveFile } from "../lib/live-files";
 import { parseLiveWorkerId } from "../lib/live-workers/model";
 import { launchLinks, sandboxOrigin } from "../lib/sandbox";
 import { labelForId, parseDid, updateFeedsFromDidDocument } from "../lib/swbn/identity";
+import { browserDidFetch } from "../lib/swbn/did-fetch";
 import { parseSignedBundle } from "../lib/swbn/integrity";
 import { compareReleases } from "../lib/swbn/release";
 import { parseUpdateManifest, pickUpdate } from "../lib/swbn/updates";
@@ -41,7 +42,7 @@ import { appHash, cloudBundleUrl, installHosted, moveToCloudBuild, servedFrom } 
  * (src/lib/hosted.ts), else downloaded through the sandbox.
  */
 async function fromFeed(did: string, origin: string, link: string): Promise<AppSummary | ArrayBuffer | undefined> {
-  const res = await fetch(`${origin}/__appos/did?id=${encodeURIComponent(did)}`).catch(() => undefined);
+  const res = await browserDidFetch(`/__appos/did?id=${encodeURIComponent(did)}`).catch(() => undefined);
   if (!res?.ok) return undefined;
   for (const feed of updateFeedsFromDidDocument(await res.json(), did)) {
     const m = await fetch(`${origin}/__appos/fetch-update?type=manifest&url=${encodeURIComponent(feed)}`).catch(() => undefined);

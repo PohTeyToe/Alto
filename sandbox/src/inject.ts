@@ -1,4 +1,4 @@
-import { ALLOWED_PARENTS, COMPANION_PATH, RESERVED_PREFIX } from "./config";
+import { COMPANION_PATH, RESERVED_PREFIX } from "./config";
 import { checkAppPath, type appPath } from "./app-path";
 
 // A small script the service worker puts at the top of every HTML document
@@ -17,8 +17,11 @@ import { checkAppPath, type appPath } from "./app-path";
  * `cleanPath` (its checkAppPath, as source, with the reserved prefix). The page runs in a frame only where appOS put it, before the app's own scripts:
  *   - a frame the boot page named (boot.ts markFrame) with this origin's token, kept in its sessionStorage, and the
  *     parent the boot page checked (frame-policy.ts);
- *   - or a frame an appOS shell, the top page, opened right at the app's page (the shell's quick open, without the
- *     boot page): it is the referrer, and only the top page makes its own frames.
+ *   - or a frame the page this origin was opened for (`parent`, the boot page's record, store.ts readParent) opened
+ *     right at the app's page (a shell's quick open, without the boot page): the browser names that page as the
+ *     frame's parent in location.ancestorOrigins (Chromium, WebKit). Never document.referrer, which the page's
+ *     referrer policy empties (shells frame apps with no-referrer). Firefox has no ancestorOrigins: there a quick open
+ *     says appos:empty, and the shell boots the long way.
  * Anything else (an app framing another app's page, on its own origin or on a copy made for another parent) stops,
  * and says only appos:empty, so a shell that meant it boots the app the long way. It never reads the ancestors.
  *
@@ -27,7 +30,7 @@ import { checkAppPath, type appPath } from "./app-path";
  * as this one. That parent is this app's own running page, never a shell, so the agent does nothing there: no logs,
  * no path, no keys, nothing from above. Only the app's top page talks to appOS.
  */
-function apposAgent(shells: string[], cleanPath: typeof appPath) {
+function apposAgent(parent: string | null, cleanPath: typeof appPath) {
   if (window.parent === window) return;
   try {
     // Throws for a parent on any other origin. Checked before the frame's name, which the parent chooses.
@@ -43,14 +46,14 @@ function apposAgent(shells: string[], cleanPath: typeof appPath) {
   } catch {
     target = undefined;
   }
-  if (!target && window.parent === window.top) {
+  if (!target && parent) {
     try {
-      const from = new URL(document.referrer).origin;
-      if (shells.includes(from)) target = from;
+      const above = (location as Location & { ancestorOrigins?: DOMStringList }).ancestorOrigins;
+      if (above && above.length > 0 && above[0] === parent) target = parent;
     } catch {
-      // No referrer.
+      // No ancestors' list.
     }
-    // Name the frame as the boot page would, so the app's own links and reloads, whose referrer is the app, run too.
+    // Name the frame as the boot page would, so the app's own links and reloads run too.
     if (target) {
       try {
         let token = sessionStorage.getItem("appos:frame-token");
@@ -316,9 +319,12 @@ function companionRelay(app: string) {
 /** The companion relay for the app at `app`, as a script. */
 export const companionRelayScript = (app: string) => `(${companionRelay.toString()})(${JSON.stringify(app)});`;
 
-/** The agent, and with `companion` (the app's companion origin) the companionResponder, as one inline script. */
-export function agentScript(shells: string[] = ALLOWED_PARENTS, companion?: string): string {
-  const agent = `(${apposAgent.toString()})(${JSON.stringify(shells)}, (raw) => (${checkAppPath.toString()})(raw, ${JSON.stringify(RESERVED_PREFIX)}));`;
+/**
+ * The agent, for an origin opened for `parent` (none recorded: null), and with `companion` (the app's companion origin)
+ * the companionResponder, as one inline script.
+ */
+export function agentScript(parent: string | null, companion?: string): string {
+  const agent = `(${apposAgent.toString()})(${JSON.stringify(parent)}, (raw) => (${checkAppPath.toString()})(raw, ${JSON.stringify(RESERVED_PREFIX)}));`;
   // After the agent, which throws on a page it stops: that page answers nobody.
   const responder = companion ? `(${companionResponder.toString()})(${JSON.stringify(companion)}, ${JSON.stringify(COMPANION_PATH)});` : "";
   return `<script>${agent}${responder}</script>`;

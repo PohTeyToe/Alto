@@ -41,6 +41,7 @@ import {
   toMultikey,
   type PublicKey,
 } from "./keys.ts";
+import { browserDidFetch, DID_CORS_HEADER } from "./did-fetch.ts";
 
 export type DidMethod = "key" | "web" | "plc";
 
@@ -105,8 +106,13 @@ export function parseDid(id: unknown): AppIdentity | undefined {
   return undefined;
 }
 
-/** Characters of base32 in a label: all 256 bits of SHA-256. */
+/** Characters of base32 in an app's own label (labelForId, labelForUrl): all 256 bits of SHA-256. */
 export const LABEL_CHARS = 52;
+/**
+ * Characters of base32 in the label of a page's copy of an app (labelIn with a parent, labelInSalted): the first 128
+ * bits of SHA-256 (AUI-856). Shorter than an own label, so the two kinds never meet.
+ */
+export const COPY_LABEL_CHARS = 26;
 
 /** The origin label a DID runs on. */
 export async function labelForId(id: string): Promise<string> {
@@ -125,24 +131,43 @@ export async function labelForUrl(base: string): Promise<string> {
 }
 
 /**
- * The origin label of an app framed inside another page (sandbox/src/frame-policy.ts, "nested"): `id` is its DID or,
- * unsigned, its URL; `parent` is the origin of the page right around its frame. Without one, its own label
- * (labelForId, or labelForUrl). With one, the same hash of [id, parent] as JSON, which starts with "[" where a DID
- * starts with "did:" and a URL with "http", so it never equals another app's own label. A parent that is itself a
- * nested app has such a label in its origin, so the whole chain is folded in, one step at a time, without being
- * spelled out anywhere: 52 characters at any depth.
+ * The origin label of an app in the page right around its frame (sandbox/src/frame-policy.ts): `id` is its DID or,
+ * unsigned, its URL; `parent` is that page's origin. The hash of [id, parent] as JSON, which starts with "[" where a
+ * DID starts with "did:" and a URL with "http", so it never equals another app's own label. A parent that is itself an
+ * app has such a label in its origin, so the whole chain is folded in, one step at a time, without being spelled out
+ * anywhere: 26 characters (COPY_LABEL_CHARS) at any depth. Without a parent, its own label (labelForId, or labelForUrl): where every app
+ * ran at the top before AUI-856, which only a move out of it still reads.
  */
 export async function labelIn(id: string, parent?: string): Promise<string> {
   const own = await (id.startsWith("did:") ? labelForId(id) : labelForUrl(id));
   if (parent === undefined) return own;
+  return base32(await sha256(new TextEncoder().encode(JSON.stringify([id, parent])))).slice(0, COPY_LABEL_CHARS);
+}
+
+/**
+ * The label a framed page's copy of an app ran on before AUI-856 (appos-host 0.0.13 and older, appOS before then): the
+ * same hash as labelIn's, all 52 characters. Read only until the cut (OLD_LABELS_OPEN in sandbox/src/config.ts).
+ */
+export async function labelInOld(id: string, parent: string): Promise<string> {
+  await labelIn(id);
   return base32(await sha256(new TextEncoder().encode(JSON.stringify([id, parent])))).slice(0, LABEL_CHARS);
 }
 
 /**
- * The origin label of an app opened in appOS (AUI-844 step 6): a hash of its id and a random salt this appOS install
- * keeps (src/lib/origins.ts), so the origin says nothing to anyone without the salt about which app it is, and differs
- * on every install. The JSON starts with "[\"appos:salted\"", which neither an own label's input (a DID or a URL) nor
- * labelIn's ("[" and the id) does, so it never equals another app's label of another kind.
+ * The origin label of an app whose page brings a secret salt (appOS's per-install salt, src/lib/origins.ts; any site's
+ * `salt`, @assistant-ui/appos-host): a hash of its id, the page's origin and the salt. Still bound to the page around
+ * it, which the sandbox checks against the origin the browser reports; the salt only keeps the origin from naming the
+ * app, or the page, to anyone without it. The JSON starts with "[\"appos:salted\"" and has four entries, so it never
+ * equals a label of another kind.
+ */
+export async function labelInSalted(id: string, parent: string, salt: string): Promise<string> {
+  if (!id.startsWith("did:") && !/^https?:\/\//.test(id)) throw new Error(`Not an app id: ${id}`);
+  return base32(await sha256(new TextEncoder().encode(JSON.stringify(["appos:salted", id, parent, salt])))).slice(0, COPY_LABEL_CHARS);
+}
+
+/**
+ * The label appOS's installs ran apps on from AUI-844 step 6 until every page's label was bound to it (AUI-856): a hash
+ * of the id and the salt alone. Only a move out of it (sandbox/src/boot.ts) still reads it.
  */
 export async function labelSalted(id: string, salt: string): Promise<string> {
   if (!id.startsWith("did:") && !/^https?:\/\//.test(id)) throw new Error(`Not an app id: ${id}`);
@@ -246,11 +271,12 @@ export interface KeyResolver {
 }
 
 /**
- * Resolves did:web and did:plc documents through the sandbox's same-origin
- * proxy, GET /__appos/did?id=<did> (see sandbox/api.ts).
+ * Resolves did:web and did:plc documents for a `/__appos/did?id=<did>` request: by default straight from the publisher,
+ * in the browser (did-fetch.ts browserDidFetch), so no server of appOS's learns which app runs; the cloud passes its
+ * own.
  */
 export const didDocumentResolver: KeyResolver = {
-  async resolveAllowedKeys(identity, fetcher = (u) => fetch(u)) {
+  async resolveAllowedKeys(identity, fetcher = browserDidFetch) {
     const source = identity.method === "key" ? identity.id : identity.url;
     try {
       const res = await fetcher(`/__appos/did?id=${encodeURIComponent(identity.id)}`);
@@ -353,7 +379,9 @@ export async function checkIdentity(
   let offline = false;
   if (!found.reached) {
     if (!prev) {
-      throw new IdentityError(`Could not resolve ${id} to check who may sign it. Try again when online.`);
+      throw new IdentityError(
+        `Could not read ${did.method === "key" ? id : did.url} to check who may sign ${id}. It must be reachable and answer with ${DID_CORS_HEADER}, since the browser reads it directly; or you're offline.`,
+      );
     }
     ({ keys, sources } = prev);
     offline = true;

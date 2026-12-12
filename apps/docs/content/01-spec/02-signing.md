@@ -16,8 +16,8 @@ A signature only counts if its key is one the DID lists. A key that merely sits 
 ## DIDs
 
 - **`did:key:z6Mk…`**: an Ed25519 key. Only that key can sign the app. Needs no network. Apps you make here, push from a folder or install unsigned are `did:key` apps.
-- **`did:web:<host>[:path…]`**: keys come from `https://<host>/.well-known/did.json`, or `https://<host>/<path…>/did.json` with a path. HTTPS on port 443 only, no redirects, served as JSON, 64 KB at most, 5 seconds.
-- **`did:plc:…`**: keys come from `https://plc.directory/<did>`. The usual atproto key is secp256k1, which bundles can't be signed with, so add an Ed25519 or P-256 key for appOS.
+- **`did:web:<host>[:path…]`**: keys come from `https://<host>/.well-known/did.json`, or `https://<host>/<path…>/did.json` with a path. HTTPS on port 443 only, no redirects, served as JSON, 64 KB at most, 5 seconds. **It must send `Access-Control-Allow-Origin: *`**: the app's sandbox reads it in the browser, straight from your host, so no server of appOS's learns which app runs. Without the header the app doesn't install; `appos publish` and `appos dev` refuse until it is there.
+- **`did:plc:…`**: keys come from `https://plc.directory/<did>`, read in the browser too (it sends the header). The usual atproto key is secp256k1, which bundles can't be signed with, so add an Ed25519 or P-256 key for appOS.
 
 Only canonical DIDs are accepted, checked before anything is hashed: a lowercase public host, no port, no `localhost`, `.local` or other special-use names, no IP addresses, `%XX` escapes in uppercase and only where needed, no query or fragment.
 
@@ -25,22 +25,22 @@ The keys allowed to sign are the Ed25519 and P-256 keys in the document's `asser
 
 ## Origins
 
-Each DID gets its own origin. The label is the hash of the DID:
+An app runs on an origin made for the page right around its frame: appOS, a site that embeds it, or another app. The label is a hash of the app's id (its DID, or an unsigned bundle's or URL app's URL) and that page's origin, as the browser names it:
 
 ```
-label  = base32(SHA-256(UTF-8 DID))   lowercase, no padding, 52 characters
+label  = base32(SHA-256(UTF-8 JSON [id, parent origin]))   lowercase, no padding, first 26 characters (128 bits)
 origin = https://<label>.apps.auiusercontent.com
 ```
 
-The rule is the same for every DID method and uses all 256 bits. Labels that don't belong to an app always contain a hyphen, so they can never match one. That is the app's origin in a site that embeds it, and `appos origin <did>` prints it.
-
-appOS itself runs each app on an origin of its own per install, so the origin doesn't name the app to anyone but that appOS (`src/lib/origins.ts`). Each install keeps a random salt, and:
+A page that brings a secret salt (32 random bytes; appOS keeps one per install, `src/lib/origins.ts`, and any site may) runs it on:
 
 ```
-label  = base32(SHA-256(UTF-8 JSON ["appos:salted", DID, salt]))   52 characters
+label  = base32(SHA-256(UTF-8 JSON ["appos:salted", id, parent origin, salt]))   26 characters
 ```
 
-The salt reaches the sandbox only in the boot page's fragment (`#appos=`, `src/lib/fragment.ts`), which the boot page removes before anything else runs on the origin, and is never stored there. An app installed before this moves on its first open: the sandbox copies its data to the new origin, both sides compare a digest of what they hold, and the old origin keeps its copy. App info shows the origin; nothing outside that appOS can compute it.
+The sandbox checks the label against the page's origin either way, so every page has its own copy of every app, with its own data, and can open, update, erase or take over only that one. The salt only keeps the label from naming the app, or the page, to anyone without it. It reaches the sandbox only in the boot page's fragment (`#appos=`, `src/lib/fragment.ts`), which the boot page removes before anything else runs on the origin, and is never stored there. App info shows the origin in appOS; `appos origin <did> --parent <origin>` prints an unsalted one. Labels that don't belong to an app always contain a hyphen, so they can never match one.
+
+Before AUI-856 an app ran on its id's own label, `base32(SHA-256(UTF-8 DID))` (52 characters), or appOS's `["appos:salted", DID, salt]`. Those still open under a top page until the cut; nothing moves from them, and apps start fresh on their new origins.
 
 ## The manifest
 

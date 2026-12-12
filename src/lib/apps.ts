@@ -6,7 +6,6 @@ import { isSigned, isWebBundle, parseSignedBundle } from "./swbn/integrity";
 import { manifestDid, type ConnectionsInfo, type FramePermission, type GithubInfo, type ManifestInfo } from "./swbn/manifest";
 import { compareReleases, releaseLabel } from "./swbn/release";
 import { verifyBundle, type VerifiedBundle } from "./swbn/verify";
-import { sandboxOrigin } from "./sandbox";
 import type { UpdateMode } from "./swbn/updates";
 import { createLiveFile, liveFilesOf } from "./live-files";
 import { hostedBy } from "./remote";
@@ -248,10 +247,6 @@ function readMetaOrThrow(bundle: Uint8Array) {
   }
 }
 
-/** The sandbox's DID resolver (/__appos/did, sandbox/api.ts), reached from the shell on the app's sandbox origin. */
-export function didFetcher(label: string): (url: string) => Promise<Response> {
-  return (u) => fetch(`${sandboxOrigin(label)}${u}`, { credentials: "omit" });
-}
 
 /**
  * The sandbox's install checks (verifyBundle, swbn/verify.ts), run by the shell on a signed bundle before it is stored
@@ -263,7 +258,7 @@ export async function verifySigned(bytes: Uint8Array): Promise<VerifiedBundle> {
   const did = parseSignedBundle(bytes).webBundleId;
   if (!parseDid(did)) throw new Error(`"${did}" is not a supported DID (did:key, did:web or did:plc).`);
   const label = await labelForId(did);
-  return verifyBundle(bytes, label, { fetcher: didFetcher(label) });
+  return verifyBundle(bytes, label);
 }
 
 /**

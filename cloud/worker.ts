@@ -27,7 +27,7 @@
 //   FileQuota   one per client IP: how many live files it made lately (livefile.ts)
 import { DurableObject, WorkerEntrypoint, type DurableObjectState, type FacetStub } from "cloudflare:workers";
 import { MEMBERS_ONLY, NotAMember, SignInUnavailable, accountsAuth, sharedVerify } from "./auth";
-import { fetchDidDocument } from "../sandbox/api";
+import { fetchDidDocument } from "../src/lib/swbn/did-fetch";
 import {
   checkIdentity,
   IdentityError,

@@ -284,26 +284,28 @@ export async function readMeta(
 }
 
 /**
- * On a nested origin (frame-policy.ts), the origin of the parent it was made for: its label is labelIn(the app's id,
- * this parent), so a changed record only makes the app's files unservable (sw.ts). The app learns nothing from it:
- * every message its parent sends it carries the same origin.
+ * The origin of the page that opened the app here (frame-policy.ts), recorded by the boot page as it opens it. On an
+ * origin labelIn(the app's id, parent), a changed record only makes the app's files unservable (sw.ts); on a salted one
+ * the service worker serves the app the boot page bound it to (readBound), and the record only says which page may open
+ * the app's pages directly (inject.ts). The app learns nothing from it: every message its parent sends carries the same
+ * origin. Kept under its old name, from when only nested origins had one.
  */
-const NESTED_KEY = "nested";
+const PARENT_KEY = "nested";
 
-export async function readNested(db: IDBDatabase): Promise<string | undefined> {
-  const parent = await req(db.transaction(META).objectStore(META).get(NESTED_KEY));
+export async function readParent(db: IDBDatabase): Promise<string | undefined> {
+  const parent = await req(db.transaction(META).objectStore(META).get(PARENT_KEY));
   return typeof parent === "string" && parent ? parent : undefined;
 }
 
-export async function writeNested(db: IDBDatabase, parent: string): Promise<void> {
+export async function writeParent(db: IDBDatabase, parent: string): Promise<void> {
   const tx = db.transaction(META, "readwrite");
-  tx.objectStore(META).put(parent, NESTED_KEY);
+  tx.objectStore(META).put(parent, PARENT_KEY);
   return done(tx);
 }
 
 /**
- * On a salted origin (labelSalted, src/lib/origins.ts), the app id the boot page checked this origin's label against
- * with the salt in its fragment. The salt itself is never kept on an app's origin, where the app could read it: the
+ * On a salted origin (labelInSalted, identity.ts), the app id the boot page checked this origin's label against with
+ * the salt in its fragment. The salt itself is never kept on an app's origin, where the app could read it: the
  * service worker serves the stored app only when its id is this one (sw.ts). An app that changes the record only
  * changes what its own origin serves.
  */
@@ -320,17 +322,29 @@ export async function writeBound(db: IDBDatabase, id: string): Promise<void> {
   return done(tx);
 }
 
-/** On the shell's keep origin (KEEP_LABEL in config.ts): the salt of the appOS install that framed it, kept in case appOS loses its own copy. */
+/** The id of the app this origin holds: its bound id, its signed bundle's DID, or its URL (unsigned, or an app from a URL). */
+export async function storedId(db: IDBDatabase): Promise<string | undefined> {
+  const [bound, meta, range, url, remote] = await Promise.all([readBound(db), readMeta(db), readRange(db), readUrlBundle(db), readRemote(db)]);
+  return bound ?? meta?.identity.id ?? range?.identity.id ?? url?.url ?? remote?.base;
+}
+
+/**
+ * On the keep origin (KEEP_LABEL in config.ts): a salt for each page that keeps one there, by that page's origin, in
+ * case it loses its own copy. Under the old key, with no page named: the one salt kept before salts had owners, which
+ * only a page that sends that same salt claims.
+ */
 const SALT_KEY = "salt";
 
-export async function readKeptSalt(db: IDBDatabase): Promise<string | undefined> {
-  const salt = await req(db.transaction(META).objectStore(META).get(SALT_KEY));
+export async function readKeptSalt(db: IDBDatabase, owner?: string): Promise<string | undefined> {
+  const salt = await req(db.transaction(META).objectStore(META).get(owner === undefined ? SALT_KEY : `${SALT_KEY}:${owner}`));
   return typeof salt === "string" && salt ? salt : undefined;
 }
 
-export async function writeKeptSalt(db: IDBDatabase, salt: string): Promise<void> {
+/** Keeps `salt` for `owner`; claiming the ownerless one (`claimed`) drops it. */
+export async function writeKeptSalt(db: IDBDatabase, owner: string, salt: string, claimed = false): Promise<void> {
   const tx = db.transaction(META, "readwrite");
-  tx.objectStore(META).put(salt, SALT_KEY);
+  tx.objectStore(META).put(salt, `${SALT_KEY}:${owner}`);
+  if (claimed) tx.objectStore(META).delete(SALT_KEY);
   return done(tx);
 }
 

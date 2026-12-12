@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { COMPANION_PARAM, COMPANION_PATH, COMPANION_RELAY, RESERVED_PREFIX, companionApp, companionOrigin, originLabel } from "./config";
+import { COMPANION_PARAM, COMPANION_PATH, COMPANION_RELAY, OLD_LABELS_OPEN, RESERVED_PREFIX, companionApp, companionOrigin, originLabel } from "./config";
 import { agentScript, companionRelayScript, injectIntoHtml } from "./inject";
 import {
   bundleDigests,
@@ -11,7 +11,7 @@ import {
   readBound,
   readHighest,
   readMeta,
-  readNested,
+  readParent,
   readRange,
   readRemote,
   readSignedBundle,
@@ -26,7 +26,7 @@ import {
 import { verifyStored, verifyStoredHead } from "../../src/lib/swbn/verify";
 import { BundleRangeError, bundleKey, CHUNK_SIZE, hex, HttpRangeSource, parseHead, parseRangeHeader, RangeBundle, sha256, type FileEntry, type RangeSource } from "../../src/lib/swbn/range";
 import { bundleUrl, cacheStorageBytes, pruneRangeCaches } from "./range";
-import { labelIn } from "../../src/lib/swbn/identity";
+import { labelIn, labelInOld } from "../../src/lib/swbn/identity";
 import { isSigned, parseSignedBundle } from "../../src/lib/swbn/integrity";
 import { manifestPaths, parseCompanion, parseServer, readManifest } from "../../src/lib/swbn/manifest";
 import { asRelease, releaseLabel, releaseLess } from "../../src/lib/swbn/release";
@@ -59,35 +59,38 @@ const APP_ORIGIN = companionApp(self.location.origin);
 const LABEL = APP_ORIGIN ? undefined : originLabel(self.location.hostname);
 
 /**
- * The parent this origin was made for, on a nested origin (frame-policy.ts); null on an app's own origin. Read until
- * the boot page records it at the first install; a record that doesn't hash to this origin's label serves nothing.
+ * The page this origin was opened for (frame-policy.ts), as the boot page recorded it; null before it opened an app.
+ * Read again each time: a salted origin's parent may change (two pages with the same salt), and a record that doesn't
+ * hash to this origin's label serves nothing.
  */
-let nested: string | null = null;
-async function nestedParent(database: IDBDatabase): Promise<string | null> {
-  nested ??= (await readNested(database)) ?? null;
-  return nested;
+async function recordedParent(database: IDBDatabase): Promise<string | null> {
+  return (await readParent(database)) ?? null;
 }
 
 /**
- * The label the stored app `id` (a DID, or an unsigned bundle's URL) is checked against: this origin's; on a nested
- * origin id's own label when this origin's is labelIn(id, parent); on a salted one id's own label when the boot page
- * bound this origin to id (boot.ts's labelFor); else none.
+ * The label the stored app `id` (a DID, or an unsigned bundle's URL) is checked against: id's own label when this
+ * origin's is labelIn(id, the recorded parent), or when the boot page bound this salted origin to id (boot.ts's
+ * labelFor; this worker never has the salt); until OLD_LABELS_OPEN goes, this origin's when it is id's own; else none.
  */
 async function labelFor(database: IDBDatabase, id: string): Promise<string | undefined> {
-  const parent = await nestedParent(database);
-  if (parent) return LABEL && LABEL === (await labelIn(id, parent).catch(() => "")) ? labelIn(id) : undefined;
-  // A salted origin (labelSalted): the app its boot page checked with the salt, which this worker never has. An own
-  // origin (labelForId): this origin's label, checked against the app's as before.
   const own = await labelIn(id).catch(() => undefined);
-  if (own === LABEL) return LABEL;
-  return (await readBound(database)) === id ? own : undefined;
+  if (!own || !LABEL) return undefined;
+  const parent = await recordedParent(database);
+  if (parent && LABEL === (await labelIn(id, parent).catch(() => ""))) return own;
+  if (OLD_LABELS_OPEN && parent && LABEL === (await labelInOld(id, parent).catch(() => ""))) return own;
+  if ((await readBound(database)) === id) return own;
+  if (OLD_LABELS_OPEN && own === LABEL) return LABEL;
+  return undefined;
 }
 
 /**
- * The agent for this origin's pages (inject.ts): they run only in a frame the boot page put them in, or one a page of
- * this origin made. With it, the responder that hands the app's companion origin its bundle.
+ * The agent for this origin's pages (inject.ts): they run only in a frame the boot page put them in, one a page of
+ * this origin made, or one the recorded parent opened directly. With it, the responder that hands the app's companion
+ * origin its bundle.
  */
-const AGENT = agentScript(undefined, APP_ORIGIN ? undefined : companionOrigin(self.location.origin));
+async function agent(database: IDBDatabase): Promise<string> {
+  return agentScript(await recordedParent(database), APP_ORIGIN ? undefined : companionOrigin(self.location.origin));
+}
 
 /** The bundle this origin serves, checked: what each of its responses must be (bundleDigests), and its manifest's pages for a companion origin. */
 interface Verified {
@@ -254,15 +257,21 @@ async function verifiedLookup(database: IDBDatabase, path: string, navigate: boo
 }
 
 let remote: RemoteMeta | null | undefined;
+/** The parent an app from a URL's origin is labelIn(base, parent) for, sent to the proxy (api.ts); none on its old label. */
+let remoteParent: string | undefined;
 /**
- * An app from a URL (src/lib/remote.ts), if this origin is one: its stored
- * URL must hash to this origin's label. Read once per worker.
+ * An app from a URL (src/lib/remote.ts), if this origin is one: its stored URL and the recorded parent must hash to this
+ * origin's label (no salt: the sandbox's proxy checks it too), or, until OLD_LABELS_OPEN goes, the URL alone. Read once
+ * per worker.
  */
 async function remoteApp(database: IDBDatabase): Promise<RemoteMeta | undefined> {
   if (remote === undefined) {
     const r = await readRemote(database);
-    // Only appOS opens apps from a URL, so never on a nested origin.
-    remote = r && LABEL && !(await nestedParent(database)) && LABEL === (await labelIn(r.base).catch(() => "")) ? r : null;
+    const parent = await recordedParent(database);
+    if (r && LABEL && parent && LABEL === (await labelIn(r.base, parent).catch(() => ""))) {
+      remote = r;
+      remoteParent = parent;
+    } else remote = r && LABEL && OLD_LABELS_OPEN && LABEL === (await labelIn(r.base).catch(() => "")) ? r : null;
   }
   return remote ?? undefined;
 }
@@ -340,7 +349,7 @@ async function serveRange(bundle: RangeBundle, request: Request, url: URL): Prom
   const type = Object.entries(entry.headers).find(([k]) => k.toLowerCase() === "content-type")?.[1] ?? "";
   try {
     if (entry.status === 200 && type.toLowerCase().startsWith("text/html")) {
-      return serve({ path: entry.path, status: 200, headers: entry.headers, body: await bundle.file(entry) });
+      return await serve({ path: entry.path, status: 200, headers: entry.headers, body: await bundle.file(entry) });
     }
     // The first bytes it needs, read (or found in the cache) before the answer starts: a file that can't be read now
     // fails here, with a status and a reason, not as a broken stream.
@@ -391,7 +400,7 @@ async function serveRemote(app: RemoteMeta, request: Request, url: URL): Promise
   }
   const upstream = new URL(url.pathname + url.search, app.base);
   const proxied = await fetch(
-    `${RESERVED_PREFIX}remote?base=${encodeURIComponent(app.base)}&url=${encodeURIComponent(upstream.href)}`,
+    `${RESERVED_PREFIX}remote?base=${encodeURIComponent(app.base)}&url=${encodeURIComponent(upstream.href)}${remoteParent ? `&parent=${encodeURIComponent(remoteParent)}` : ""}`,
     { headers: { accept: request.headers.get("accept") ?? "*/*" }, cache: "no-store" },
   );
   if (!proxied.ok) return text(proxied.status, `appOS could not load ${upstream.href}: ${await proxied.text()}`);
@@ -400,7 +409,7 @@ async function serveRemote(app: RemoteMeta, request: Request, url: URL): Promise
   const headers = { "content-type": type, "x-content-type-options": "nosniff" };
   if (NULL_BODY.has(status) || status < 200 || status > 599) return new Response(null, { status: status < 200 || status > 599 ? 502 : status, headers });
   if (status === 200 && type.toLowerCase().startsWith("text/html")) {
-    return new Response(injectIntoHtml(await proxied.text(), AGENT), { status, headers });
+    return new Response(injectIntoHtml(await proxied.text(), await agent(await getDb())), { status, headers });
   }
   return new Response(proxied.body, { status, headers });
 }
@@ -409,7 +418,7 @@ async function serveRemote(app: RemoteMeta, request: Request, url: URL): Promise
  * Serves a stored response. HTML documents get the log/location agent, or on a companion origin, which has no shell,
  * the relay that lets this worker ask the app for its pin again (inject.ts).
  */
-function serve(record: StoredResponse, range: string | null = null): Response {
+async function serve(record: StoredResponse, range: string | null = null): Promise<Response> {
   const type = Object.entries(record.headers).find(
     ([k]) => k.toLowerCase() === "content-type",
   )?.[1];
@@ -417,7 +426,7 @@ function serve(record: StoredResponse, range: string | null = null): Response {
     return toResponse(record, range);
   }
   // An external script: the page's own CSP may refuse inline ones, but takes its own origin's.
-  const html = injectIntoHtml(new TextDecoder().decode(record.body), APP_ORIGIN ? `<script src="${COMPANION_RELAY}"></script>` : AGENT);
+  const html = injectIntoHtml(new TextDecoder().decode(record.body), APP_ORIGIN ? `<script src="${COMPANION_RELAY}"></script>` : await agent(await getDb()));
   const headers = Object.fromEntries(
     Object.entries(record.headers).filter(([k]) => k.toLowerCase() !== "content-length"),
   );
@@ -654,7 +663,7 @@ function serveApp(event: FetchEvent, url: URL): Promise<Response> {
       // A companion's navigation is a page of the bundle by its own path, never the app's page in its place.
       const range = navigate ? null : event.request.headers.get("range");
       const record = await verifiedLookup(database, url.pathname, navigate && !APP_ORIGIN, range !== null);
-      if (record && record !== "tampered") return serve(record, range);
+      if (record && record !== "tampered") return await serve(record, range);
       // Nothing stored for this origin, or a page that was changed and is now
       // dropped with the rest: let the server's "no app here" page answer,
       // which tells appOS to boot the app the long way (on a companion

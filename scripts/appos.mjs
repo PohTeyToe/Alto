@@ -16,8 +16,8 @@
 //   appos prune <dir|feed.json> --keep <n>
 //   appos promote <dir> --from <channel|feed.json> --to <channel|feed.json> [--build <n>]
 //   appos keygen [<keyfile>] [--did did:web:<host>[:path]]
-//   appos origin <did> [--sandbox <origin template>]
-//                 the app's origin in a site that embeds it (appOS salts its own: App info shows it)
+//   appos origin <did> --parent <origin> [--sandbox <origin template>]
+//                 the app's origin in the page at <origin> that embeds it (a page with a salt: only it knows)
 //   appos secrets <dir> --key <keyfile> [--did <did>] [--env <file>] [--cloud <dashboard url>]
 //                 the server env (not NEXT_PUBLIC_*) of a Next.js app's .env files, for
 //                 its server Worker in the appOS cloud; signed with the app's key, never bundled
@@ -45,7 +45,7 @@ import { basename, delimiter, dirname, join, relative, resolve, sep } from "node
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { packFiles } from "../src/lib/pack.ts";
-import { didKeyFor, labelForId, parseDid } from "../src/lib/swbn/identity.ts";
+import { didKeyFor, labelIn, parseDid } from "../src/lib/swbn/identity.ts";
 import { isSigned, isWebBundle, parseSignedBundle, signBundle as signSwbn } from "../src/lib/swbn/integrity.ts";
 import { toMultikey } from "../src/lib/swbn/keys.ts";
 import { CHANNEL_NAME } from "../src/lib/swbn/manifest.ts";
@@ -73,8 +73,8 @@ function usage(code = 1) {
       "             a feed keeps its newest n builds and those marked \"pinned\": true; the others' bundles go\n" +
       "  appos promote <dir> --from <channel|feed.json> --to <channel|feed.json> [--build <n>]\n" +
       "  appos keygen [<keyfile>] [--did did:web:<host>[:path]]\n" +
-      "  appos origin <did>\n" +
-      "             the app's origin in a site that embeds it; in appOS, App info shows the app's origin there\n" +
+      "  appos origin <did> --parent <origin>\n" +
+      "             the app's origin in the page at <origin> that embeds it; in appOS, App info shows it\n" +
       "  appos secrets <dir> --key <keyfile> [--did <did>] [--env <file>] [--cloud <dashboard-url>]\n" +
       "             the app server's env (not NEXT_PUBLIC_*), for its server Worker in the appOS cloud\n" +
       "  appos git-setup [<appOS origin>]\n" +
@@ -469,6 +469,7 @@ async function publish(target, opts) {
   }
   const key = readKey(resolve(base, opts.key));
   const did = resolveDid(opts.did ?? opts.id, key, declared);
+  await checkDidCors(did);
   const name = String(slot).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "app";
   const outDir = resolve(base, opts.out);
   mkdirSync(outDir, { recursive: true });
@@ -688,12 +689,47 @@ function keygen(target, opts) {
   console.log(`\nThen: appos sign <dir> --key ${relative(process.cwd(), file) || file} --did ${did}`);
 }
 
+/**
+ * A did:web or did:plc document must be readable from a browser: the app's sandbox reads it there, straight from its
+ * host, so no server of appOS's learns which app runs (src/lib/swbn/did-fetch.ts). Refuses a host that doesn't send
+ * the header; warns when nothing is served there yet.
+ */
+async function checkDidCors(did) {
+  const parsed = parseDid(did);
+  if (!parsed || parsed.method === "key") return;
+  const header = "Access-Control-Allow-Origin: *";
+  let res;
+  try {
+    res = await fetch(parsed.url, {
+      headers: { origin: "https://check.apps.auiusercontent.com", accept: "application/did+json, application/json" },
+      redirect: "error",
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (e) {
+    die(`Could not read ${parsed.url} (${e instanceof Error ? e.message : e}). appOS reads it from the browser: it must be reachable over https, with no redirects, and send\n\n  ${header}\n`);
+  }
+  await res.body?.cancel().catch(() => {});
+  if (res.status === 404) {
+    console.error(`Warning: nothing is served at ${parsed.url} yet. Serve ${did}'s DID document there, with the header\n\n  ${header}\n`);
+    return;
+  }
+  if (res.headers.get("access-control-allow-origin") !== "*") {
+    die(`${parsed.url} must send the header\n\n  ${header}\n\nThe app's sandbox reads it from the browser to check who may sign ${did}: without it, the app doesn't install.`);
+  }
+}
+
 async function origin(did, opts) {
   if (!parseDid(did)) die(`"${did}" is not a supported DID (did:key, did:web or did:plc).`);
   const template = opts.sandbox ?? process.env.VITE_APPOS_SANDBOX_ORIGIN ?? "https://{key}.apps.auiusercontent.com";
-  console.log(template.replace("{key}", await labelForId(did)));
-  // appOS opens each app on its own salted origin per install (src/lib/origins.ts): only that appOS knows it.
-  console.error("That is the app's origin in a site that embeds it. In appOS, each install runs it on an origin of its own: App info shows it.");
+  let parent;
+  try {
+    parent = new URL(opts.parent).origin;
+  } catch {
+    die("appos origin needs --parent <origin>: an app runs on an origin made for the page around it (https://example.com).");
+  }
+  console.log(template.replace("{key}", await labelIn(did, parent)));
+  // A page that brings a salt (appOS does) runs it on labelInSalted(did, parent, salt): only that page knows it.
+  console.error(`That is the app's origin inside ${parent}. A page with a salt (appOS) runs it on an origin only it knows: App info shows it.`);
 }
 
 /** Uploads a bundle to appOS's relay. Returns the HTTP status and its JSON. */
@@ -719,9 +755,15 @@ async function signFor(path, bytes, declared, opts, variant) {
   if (isSigned(bytes)) return bytes;
   const key = opts.key ? readKey(resolve(opts.key)) : devKey(path, variant);
   const did = resolveDid(opts.did ?? opts.id, key, declared);
+  if (!corsChecked.has(did)) {
+    await checkDidCors(did);
+    corsChecked.add(did);
+  }
   console.error(`Signed as ${did}`);
   return signBundle(bytes, key, did);
 }
+/** DIDs whose document's host checkDidCors found readable (appos dev signs on every change). */
+const corsChecked = new Set();
 
 async function push(target, opts) {
   const url = appUrl(opts);

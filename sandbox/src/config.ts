@@ -1,27 +1,13 @@
-// appOS shells: parent origins that get the whole protocol (updates, apps
-// from a URL, erase, takeover). Any other https site (or http on
-// localhost or 127.0.0.1) may still embed apps with @assistant-ui/appos-host,
-// with less: see frame-policy.ts. Add the production dashboard origin here, then run
-// `pnpm sandbox:deploy`.
-//
-// This list is not what keeps an app's origin safe. The boot page stores and
-// the service worker serves only bundles whose signature checks out for the
-// origin's own identity (see src/lib/swbn/identity.ts), so a parent can only
-// run what the app's key or publisher signed. What a listed parent still gets is the app's console output (the log agent) and
-// the chance to frame it.
-export const ALLOWED_PARENTS = [
-  "http://localhost:10031",
-  "http://127.0.0.1:10031",
-  "https://mac-mini.taile68139.ts.net:10031",
-  // The public demo (wrangler.dashboard.jsonc, pnpm deploy:dashboard).
-  "https://appos.assistant-ui.workers.dev",
-  // nomOS, which runs its Life Board as an appOS bundle (life-hub
-  // docs/board-actor.md, Phase 3): the web app, also what nomOS.app and the
-  // iPhone app load, and its dev server (pnpm dev).
-  "https://home.simonfarshid.com",
-  "http://localhost:3200",
-  "http://127.0.0.1:3200",
-];
+// No page is trusted (AUI-856): every page that frames an app (appOS, nomOS, any https site, http on localhost or
+// 127.0.0.1, another app) gets the same protocol for its own copy of the app, on the origin made for it
+// (frame-policy.ts).
+
+/**
+ * Until the cut (AUI-856), a top page still opens an app on its old label: labelForId, labelForUrl, or appOS's
+ * labelSalted(id, salt). Nothing moves from there: at the cut, apps start fresh on their new labels, and what the old
+ * origins hold stays on the device, unopened.
+ */
+export const OLD_LABELS_OPEN = true;
 
 // CSP sources for embedding sites (frame-policy.ts has the full rule).
 export const EMBEDDER_SOURCES = ["https:", "http://localhost:*", "http://127.0.0.1:*"];
@@ -37,7 +23,7 @@ export const APP_HOST_SUFFIXES = ["apps.auiusercontent.com", "localhost"];
 
 /**
  * The label of the origin where an appOS install keeps a copy of its salt (src/lib/origins.ts). Never an app's: app
- * labels are 52 base32 characters, with no hyphen.
+ * labels are 26 or 52 base32 characters, with no hyphen.
  */
 export const KEEP_LABEL = "appos-keep";
 
@@ -70,12 +56,12 @@ export const COMPANION_PARAM = "appos-companion";
 
 /**
  * The companion origin of an app's origin, or the app origin of a companion origin (`toApp`), or undefined: a label of
- * 52 base32 characters (an app identity's, identity.ts), then `-companion` for a companion, under one of `suffixes`.
+ * 26 base32 characters (a page's copy of an app, identity.ts) or 52 (an app's own old label), then `-companion` for a companion, under one of `suffixes`.
  * Self-contained (no imports, no outer names): the Code app's extension host page runs a copy
  * (apps/vscode/vite.config.ts).
  */
 export function companionPair(origin: string, suffixes: readonly string[], toApp: boolean): string | undefined {
-  const m = /^(https?:\/\/)([a-z2-7]{52})(-companion)?\.([a-z0-9.-]+?)(:\d+)?$/.exec(origin);
+  const m = /^(https?:\/\/)([a-z2-7]{26}|[a-z2-7]{52})(-companion)?\.([a-z0-9.-]+?)(:\d+)?$/.exec(origin);
   if (!m || !suffixes.includes(m[4]) || toApp !== !!m[3]) return undefined;
   return `${m[1]}${m[2]}${toApp ? "" : "-companion"}.${m[4]}${m[5] ?? ""}`;
 }

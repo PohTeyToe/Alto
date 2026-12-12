@@ -1,33 +1,32 @@
-# Apps inside apps: the threat model
+# Who may frame an app: the threat model
 
-An appOS app may host other appOS apps (`@assistant-ui/appos-host` in its page), at any depth. `frame-policy.ts` says who may drive an app's frame and on which origin it runs; this note says what that protects.
+The sandbox is a public utility (AUI-856): there are no trusted shells. appOS, nomOS, any https site (or http on `localhost` or `127.0.0.1`) and any appOS app's page frame apps the same way, with the same protocol (`boot.ts`), for their own copy of the app. `frame-policy.ts` says which pages may frame apps; this note says what keeps each page to its own copy.
 
 ## Where an app runs
 
-- **Its own origin** only when its parent is the top page: in appOS (a shell in `ALLOWED_PARENTS`), `labelSalted(did, this install's salt)` (`src/lib/origins.ts`); in a site, `labelForId(did)`. That origin holds the person's copy of the app.
-- **Under a parent that is itself framed** (an app's page in appOS, a site inside appOS, a site in a site): an origin of its own for that parent, `labelIn(id, parent's origin)` (`src/lib/swbn/identity.ts`): base32 of SHA-256 of `[id, parent]` as JSON, 52 characters. A parent that is a nested app has such a label in its own origin, so the whole chain is folded in, one step at a time, and never spelled out.
-
-So A's copy of B has its own IndexedDB, cookies, caches and service worker, and starts empty, like a website's embed of B. Nothing is shared with the person's own B in v1. The copy belongs to its direct parent: a site S that embeds B gets one copy of B under any top page that frames S (and browsers still split it by top-level site).
+- **One rule**: on `labelIn(id, the origin of the page right around its frame)` (`src/lib/swbn/identity.ts`), base32 of SHA-256 of `[id, parent]` as JSON, 26 characters (128 bits). Or, when that page brings a secret salt, `labelInSalted(id, parent, salt)`: the same, with the salt hashed in. appOS brings one (`src/lib/origins.ts`); any site may (`@assistant-ui/appos-host`'s `salt`).
+- The page around it may be the top page or itself framed; it may be an app, whose own origin is such a label, so a chain of apps is folded in one step at a time and spelled out nowhere.
+- That origin holds that page's copy of the app: its IndexedDB, cookies, caches and service worker, which start empty. Two pages never share one, same-site pages included (two `localhost` ports, two subdomains of a site), and browsers also partition it by the top-level site.
+- **Old labels**, until the cut: a top page still opens an app on its own label (`labelForId`, `labelForUrl`) or appOS's old `labelSalted(id, salt)` (`OLD_LABELS_OPEN` in `config.ts`). Nothing moves from them: at the cut, apps start fresh on their new labels.
 
 ## What the checks are
 
-- **Boot** (`boot.ts`): says `appos:ready` to whatever frames it, with nothing in it. The parent's first message names the parent (`event.origin`, set by the browser), and `window.parent === window.top` says whether it is the top page; it reads nothing else above it. Under a framed parent, a bundle runs only if this origin's label is `labelIn(its id, that parent)`; every other check (signatures, `appos.did`, keys, releases) then runs as on the app's own origin. On success it records the parent, and names its frame with a random token kept in the origin's sessionStorage, and the parent's origin.
-- **Trust by induction.** A parent at a nested origin is that app's own code, which its own boot page placed under its own parent; at the top, appOS or a site. Nothing else can serve a page on an app's origin.
-- **Service worker** (`sw.ts`): serves the stored app only if the recorded parent hashes, with the app's id, to the origin's label. A record the app itself changes serves nothing.
-- **The page's agent** (`inject.ts`), first in every document the service worker serves: the page runs only in the frame its boot page named with the token, or where a shell that is the top page opened it directly (the shell's quick open; the shell is its referrer, and only the top page makes its own frames). Anywhere else it stops before the app's scripts and tells its parent only `appos:empty`. This covers a hosting app that frames an app's page directly instead of the boot page, in every browser, Firefox included.
+- **Boot** (`boot.ts`): says `appos:ready` to whatever frames it, with nothing in it. The parent's first message names the parent (`event.origin`, set by the browser), and `window.parent === window.top` says whether it is the top page; it reads nothing else above it, never `document.referrer` or `location.ancestorOrigins`. A bundle signed as `id` (or an unsigned one's URL) runs only if this origin's label is `labelIn(id, parent)`, or `labelInSalted(id, parent, salt)` with the salt in the boot page's fragment; every other check (signatures, `appos.did`, keys, releases) then runs as on the app's own label. The same check gates every message: open, load, update (`appos:stage`), erase (the parent names the app, and the label must be its for this parent), takeover (only when the DID really lists new keys; the copy is erased first), and an app from a URL (`labelIn(url, parent)`, never salted: the sandbox's proxy checks it too). On success it records the parent (and, salted, the app it bound the origin to), and names its frame with a random token kept in the origin's sessionStorage, and the parent's origin.
+- **The salt** reaches the sandbox only in the boot page's fragment, which the boot page removes before anything runs there, and is never kept on an app's origin. The keep origin (`appos-keep`) keeps each page's salt by that page's origin, for a page that loses its own; a page gets back only its own.
+- **Service worker** (`sw.ts`): serves the stored app only if the recorded parent hashes, with the app's id, to the origin's label, or the boot page bound this salted origin to that id. A record the app itself changes serves nothing, or only its own copy.
+- **The page's agent** (`inject.ts`), first in every document the service worker serves: the page runs only in the frame its boot page named with the token, or where the recorded parent framed it directly (a shell's quick open: `location.ancestorOrigins[0]` is that parent, in Chromium and WebKit; Firefox has none and boots the long way). Anywhere else it stops before the app's scripts and tells its parent only `appos:empty`.
 
-## What a hosting app can do
+## What a page can do
 
-- Open and load a signed bundle, or an unsigned one from its own origin, in its own copy, as any website embedder can. It sees that copy's capability calls, console output and what it renders.
-- Pick the bundle: it may run another app's signed bundle in its copy, which is that app's code on an origin only this parent uses.
+- Open and load a signed bundle, or an unsigned one from its own origin, in its own copy; check and apply updates; erase its copy; take it over when the app's keys changed; run an app from a URL in it. It sees that copy's capability calls, console output and what it renders.
+- Pick the bundle: it may run another app's signed bundle in its copy, which is that app's code on an origin only this page uses.
 
 ## What it can't do
 
-- **Reach the person's own copy of an app.** B's own origin inside A refuses to boot, and its pages stop before they run (nested.spec.ts).
-- **Reach another parent's copy.** The origin of B inside A refuses to run inside C, booted or loaded directly (nested.spec.ts).
-- **Read or write the nested app's storage, or the other way round.** They are different origins (nested.spec.ts).
-- **Use a shell's powers.** A nested parent is never trusted: no updates, apps from a URL, erase or takeover. appOS framed inside any page gets nothing.
-- **Answer the nested app's asks.** `appos-host` in a framed page never uses its own `permissions`, `services` or `onPermissionRequest`: B's `appos:permission` and `appos:ai` go up as A's own to A's parent, and on up to appOS, which asks the person in its own UI and meters the spend against A's limit (nested.spec.ts). A hosting app that skips appos-host and answers B itself can only hand B what it has itself, which it could use directly anyway.
+- **Reach another page's copy.** The label is bound to the page's origin as the browser names it: a page on another origin, same-site or not, is refused at boot, can't erase it, and the app's pages stop under it.
+- **Reach a salted copy without the salt**, or with it from another origin.
+- **Read or write the app's storage, or the other way round.** They are different origins.
+- **Answer a nested app's asks.** `appos-host` in a framed page never uses its own `permissions`, `services` or `onPermissionRequest`: B's `appos:permission` and `appos:ai` go up as A's own to A's parent, and on up to appOS, which asks the person in its own UI and meters the spend against A's limit. A hosting app that skips appos-host and answers B itself can only hand B what it has itself, which it could use directly anyway.
 
 ## An app's own frames
 
@@ -36,7 +35,7 @@ An app's page may frame its own pages: a plain `<iframe src="/page.html">` on th
 - **The check** (`inject.ts`, before anything else in a framed page): `window.parent.location.origin === location.origin`. The browser lets a page read its parent's origin only when it is the same origin, so nothing an outer page writes (the URL, the frame's name, a message) can pass it. The agent never reads the ancestors' list for it.
 - **Why it's safe.** The parent is a page that is already running on this origin, which only this app's verified bundle serves, where appOS put it. The inner page is the same app on the same storage: it gets nothing it didn't have. A page some other origin frames still stops, at any depth, so an app between the two (A → X → A) is refused as before.
 - **The inner page has no shell.** The agent does nothing in it: no logs, path or keys go up, nothing from above is acted on, and it is no entry in appOS (no window, no file, no permissions of its own). Only the app's top page talks to appOS: an `appos.*` call from the inner page goes to its parent, the app's own page, and no further, so it gets no answer unless that page chooses to answer it. An app that needs a capability in an inner frame calls it from its top page and passes the result down, as it would between any two of its own windows.
-- **The boot page is not part of this.** `/__appos/boot.html` framed by the app's own page names an app's origin as its parent, which makes it nested: the app would have to be on the origin made for that parent, and this isn't it. So an app's page can't act as a shell or an embedder for its own origin: no load, update, erase or takeover of its own copy.
+- **The boot page is not part of this.** `/__appos/boot.html` framed by the app's own page names an app's origin as its parent: the app would have to be on `labelIn(id, its own origin)`, and this isn't it. So an app's page can't act as a shell or an embedder for its own origin: no load, update, erase or takeover of its own copy.
 
 ## The companion origin
 
@@ -48,17 +47,22 @@ An app's page may frame its own pages: a plain `<iframe src="/page.html">` on th
 - **What can frame it:** its app only. Under any other parent the companion page waits for an answer that never comes, since it posts to and listens for the app's origin alone.
 - **Erasing the app erases it:** the boot page frames it and answers its hello with an erase. That is all the boot page's CSP lets it frame (`worker.ts`).
 
-## What a nested app can learn about the pages around it
+## What an app can learn about the pages around it
 
-- **Its direct parent's origin**: every message from the parent carries it, so appOS gives nothing away by naming it in the frame's name or the stored record.
-- **Every ancestor's origin, from the browser**: Chromium (156, and Chrome 159) and WebKit list them all in `location.ancestorOrigins`, even when each frame has `referrerpolicy="no-referrer"`, which appos-host sets; that only empties `document.referrer`. Firefox (Playwright's, in CI) lists each one as `"null"` under that policy. nested.spec.ts checks this in each engine, so a browser that changes shows up.
-- **Who those ancestors are**: in appOS, an app's own label is salted per install, so a parent app's origin names nothing outside that appOS, and a nested parent's label folds that salted label in. The salt reaches the sandbox only in the boot page's fragment, which the boot page removes before anything runs, and is never kept on an app's origin. In a site, an app's label is `labelForId(its DID)`, which anyone can compute for a known app; a site's apps are that site's to show anyway.
+- **Its direct parent's origin**: every message from the parent carries it.
+- **Every ancestor's origin, from the browser**: Chromium and WebKit list them all in `location.ancestorOrigins`, with a salt and with every frame's `referrerpolicy="no-referrer"` (checked in Chromium 156 and WebKit 26, AUI-856). That policy only empties `document.referrer`, which for an app's page is its own boot page anyway. Firefox has no `ancestorOrigins`. So a salt hides the parent from the label, not from the app's code in Chromium or WebKit.
+- **Who those ancestors are**: a salted parent's origin names nothing without its salt; an unsalted one is computable by anyone who knows the app and the page.
 - Also what any frame sees: its size, focus and timing.
+
+## What appOS's sandbox server learns
+
+The label, in the host name of every request for the sandbox's own files (boot page, service worker, assets), and the client's IP. The boot page reads DID documents from their publisher in the browser (a did:web host must send `Access-Control-Allow-Origin: *`), and a bundle at a URL from its own host; a bundle sent as bytes never reaches the server. With a salt, the label names neither the app nor the page. Not hidden: an app from a URL (never salted) goes through `/__appos/remote`, which fetches its server, and a page that asks `/__appos/fetch-update` or `/__appos/remote-manifest` names what it asks for.
 
 ## Known limits
 
 - A page of an app that isn't HTML (an SVG document with a script) gets no agent, so it runs wherever it is framed, and the app's own pages inside it then run too. It is still only the app's signed code on the copy that parent may open anyway; it never takes anything from the pages around it.
 - appOS's prompt names the app the person opened (A), not B: B's calls are A's. Asking about B by name needs appOS to know the chain; not built.
+- At the cut, every copy on an old label is left behind unopened: apps that keep their data only in the browser start empty.
 - The frame token stays in the frame's name for the app's own reloads and links, so a page the app sends its own frame to, on another origin, could read it. Using it still takes an app that frames this app's page in the same tab.
 - Voice, connections and backends aren't passed up: a nested app gets "unavailable" for them, as on a website.
 - An app's own Content-Security-Policy, if it sets one, must allow the sandbox origins in `frame-src` for it to host apps. Bundles have none by default, and the sandbox's `frame-ancestors` already allows https pages.

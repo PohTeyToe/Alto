@@ -6,7 +6,7 @@
 // What needs the whole bundle (a host that runs the app's LiveWorkers and lacks this build) gets it once, fetched from
 // the same URL and checked like an install (appBytes). A bundle signed before file lists existed can't be read by
 // range: it installs as before (installHosted answers null).
-import { didFetcher, listApps, notifyAppsChanged, type AppSource, type AppSummary, type InstalledApp } from "./apps";
+import { listApps, notifyAppsChanged, type AppSource, type AppSummary, type InstalledApp } from "./apps";
 import { bundleHash, sha512Hex } from "./cloud";
 import { req, store } from "./db";
 import { isStorePath } from "../../dashboard/store";
@@ -93,7 +93,7 @@ export async function readHosted(url: string): Promise<HostedRead> {
   const read = await readBundleAt(url);
   if (!parseDid(read.did)) throw new Error(`"${read.did}" is not a supported DID (did:key, did:web or did:plc).`);
   const label = await labelForId(read.did);
-  await verifyRangeHead(read.head, read.manifest, label, { fetcher: didFetcher(label) });
+  await verifyRangeHead(read.head, read.manifest, label);
   keepSeed(read.hash, read.parts);
   return read;
 }

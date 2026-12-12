@@ -20,7 +20,7 @@ export const sandboxServer = {
 };
 
 /**
- * Serves the worker's /__appos/dns, /__appos/did and /__appos/fetch-update
+ * Serves the worker's /__appos/dns, /__appos/fetch-update
  * locally too. Locally, fetch-update also reaches the dev feeds in
  * VITE_APPOS_DEV_UPDATE_ORIGINS (the deployed worker never does).
  */

@@ -4,13 +4,15 @@
 // index.html, the "no app here" page, which tells appOS to boot the app.
 // Once the service worker is installed it answers app paths itself.
 import { handleApi, type RateLimiter } from "./api";
-import { ALLOWED_PARENTS, EMBEDDER_SOURCES, RESERVED_PREFIX, companionApp, companionOrigin } from "./src/config";
+import { EMBEDDER_SOURCES, RESERVED_PREFIX, companionApp, companionOrigin } from "./src/config";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
   /** Apps from a URL: per client IP + app host, and per app host (wrangler.jsonc). */
   REMOTE_CLIENT_LIMIT?: RateLimiter;
   REMOTE_HOST_LIMIT?: RateLimiter;
+  /** The fetch-update and remote-manifest endpoints, per client IP and endpoint (wrangler.jsonc). */
+  PROXY_CLIENT_LIMIT?: RateLimiter;
 }
 
 /**
@@ -26,21 +28,22 @@ const ASSETS_PREFIX = `${RESERVED_PREFIX}assets/`;
 const FONTS_PREFIX = `${RESERVED_PREFIX}fonts/`;
 
 /**
- * A sandbox page's CSP on `origin`. Its frame-ancestors are appOS shells, and any site or app embedding an app
- * (@assistant-ui/appos-host; app origins are https). The boot page checks the rest itself (src/frame-policy.ts): under
- * a framed parent, an app runs only on the origin made for that parent. A companion origin's page (src/companion.ts)
+ * A sandbox page's CSP on `origin`. Its frame-ancestors are any page that may embed an app (appOS, sites and apps,
+ * @assistant-ui/appos-host; app origins are https). The boot page checks the rest itself (src/frame-policy.ts): an app
+ * runs only on the origin made for its parent. A companion origin's page (src/companion.ts)
  * opens only in frames of its app, so that app's origin is its one ancestor source besides the shells above it. The
  * boot page frames the app's companion origin to erase it with the app (boot.ts), and frames nothing else.
  */
-export function pageCsp(origin: string, scriptHash?: string): string {
+export function pageCsp(origin: string, scriptHash?: string, boot = false): string {
   const app = companionApp(origin);
-  const ancestors = app ? [...ALLOWED_PARENTS, ...EMBEDDER_SOURCES, app] : [...ALLOWED_PARENTS, ...EMBEDDER_SOURCES];
+  const ancestors = app ? [...EMBEDDER_SOURCES, app] : EMBEDDER_SOURCES;
   return [
     "default-src 'self'",
     scriptHash ? `script-src 'self' ${scriptHash}` : "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
-    "connect-src 'self'",
+    // The boot page reads the app's DID document from its publisher (src/lib/swbn/did-fetch.ts): no server of ours sees it.
+    boot ? "connect-src 'self' https:" : "connect-src 'self'",
     "worker-src 'self'",
     "object-src 'none'",
     "base-uri 'none'",
@@ -85,6 +88,7 @@ export default {
     }
     const api = handleApi(request, undefined, {
       remoteLimiters: { perClient: env.REMOTE_CLIENT_LIMIT, perHost: env.REMOTE_HOST_LIMIT },
+      proxyLimiter: env.PROXY_CLIENT_LIMIT,
     });
     if (api) return api;
     const res = await env.ASSETS.fetch(request);
@@ -113,7 +117,7 @@ export default {
           headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Retry-After": "5" },
         });
       }
-      h.set("Content-Security-Policy", pageCsp(new URL(request.url).origin, hash));
+      h.set("Content-Security-Policy", pageCsp(new URL(request.url).origin, hash, pathname === BOOT_PATH));
       h.set("Cache-Control", "no-cache");
     }
     return out;

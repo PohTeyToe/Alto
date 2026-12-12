@@ -1,9 +1,9 @@
-import { bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelIn, labelForUrl, labelSalted, parseDid, type VerifiedIdentity } from "../../src/lib/swbn/identity";
-import { readFragment } from "../../src/lib/fragment";
-import { exportData, hasData, importData } from "./move";
+import { bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelIn, labelForUrl, labelInOld, labelInSalted, labelSalted, parseDid, type VerifiedIdentity } from "../../src/lib/swbn/identity";
+import { readFragment, SALT_RE } from "../../src/lib/fragment";
+import { browserDidFetch } from "../../src/lib/swbn/did-fetch";
 import { isSigned, isWebBundle, parseSignedBundle } from "../../src/lib/swbn/integrity";
 import { normalizeAppUrl } from "../../src/lib/remote";
-import { ALLOWED_PARENTS, APP_HOST_SUFFIXES, KEEP_LABEL, originLabel } from "./config";
+import { APP_HOST_SUFFIXES, KEEP_LABEL, OLD_LABELS_OPEN, originLabel } from "./config";
 import { frameParent, type FrameParent } from "./frame-policy";
 import { eraseCompanion } from "./companion";
 import { appPath } from "./app-path";
@@ -16,6 +16,7 @@ import {
   readMeta,
   readRange,
   readSignedBundle,
+  storedId,
   readUrlBundle,
   sha256Hex,
   sha512Hex,
@@ -24,7 +25,7 @@ import {
   writeUrlBundle,
   writeIdentity,
   writeKeptSalt,
-  writeNested,
+  writeParent,
   writeRange,
   writeRemote,
 } from "./store";
@@ -35,7 +36,10 @@ import { bundleUrl, cacheStorageBytes, WorkerSource } from "./range";
 
 // Protocol with the appOS parent:
 //   boot   -> parent  appos:ready   to any page around it: it says nothing else. The parent's first message
-//                     names the parent (its event.origin), and frame-policy.ts decides what it may do.
+//                     names the parent (its event.origin), and frame-policy.ts says whether it may frame apps.
+//   Every parent may send every message below (AUI-856: no trusted shells). Each acts on the parent's own copy only:
+//   an app runs here only when this origin's label is labelIn(its id, the parent's origin), or
+//   labelInSalted(id, parent's origin, salt) with the salt in this page's fragment (labelFor).
 //   parent -> boot    appos:open { hash, path?, ack? }  (or appos:load { bundle })
 //   boot   -> parent  appos:need-bundle           if the stored hash differs
 //   parent -> boot    appos:load { bundle, hash, path?, takeover?, ack? }
@@ -80,16 +84,18 @@ import { bundleUrl, cacheStorageBytes, WorkerSource } from "./range";
 //                     no read at all. `seed` ([{ start, bytes }]) is what the
 //                     shell read of it as it added the app: reads it holds are
 //                     answered from it, and checked all the same.
-//   parent -> boot    appos:erase                 the user deleted the app's last
-//                     local file: erases the origin's data and stored bundle
+//   parent -> boot    appos:erase { id }          erases the parent's copy of `id` (its DID, or URL): the origin's
+//                     data and stored bundle
 //   boot   -> parent  appos:erased
+//   parent -> boot    appos:keep-salt { salt } | appos:recall-salt, on the keep origin (KEEP_LABEL): the salt kept for
+//                     the parent's origin (the first it gave), or `salt` kept now; boot -> parent appos:salt { salt? }
 //
 // `bundle` is a Signed Web Bundle (.swbn). It is stored only after its
 // signatures and identity check out for this origin (verify.ts), and
 // checked again from storage on every open.
 
 const status = document.getElementById("status")!;
-/** This origin's label: the hash of the only DID it may run (labelForId), or of it and a salt (labelSalted), or of it and a parent (labelIn). */
+/** This origin's label: the hash of the app it may run and its parent (labelIn), with the parent's salt (labelInSalted), or an old label (OLD_LABELS_OPEN). */
 const label = originLabel(location.hostname);
 
 /**
@@ -99,7 +105,7 @@ const label = originLabel(location.hostname);
  */
 const sent = readFragment(location.hash);
 if (sent) history.replaceState(history.state, "", `${location.pathname}${location.search}${sent.h ?? ""}`);
-/** This appOS install's salt, when appOS opened this origin as an app's salted origin. Never stored here. */
+/** The parent page's salt, when it opened this origin as an app's salted origin (labelInSalted). Never stored here. */
 const salt = sent?.s;
 
 /** How often a cached did:web/did:plc app's keys are re-checked, when online. */
@@ -162,14 +168,13 @@ interface Loaded {
  * identity. A parent that doesn't ask for it gets no wait.
  */
 async function navigate(origin: string, loaded: Loaded, path: string | undefined, ack: boolean) {
-  if (nested) {
-    // The service worker serves this origin's files only for these pages (sw.ts), and its pages stop under others (inject.ts).
+  {
+    // The service worker serves this origin's files only for this parent (sw.ts), and its pages stop under others
+    // (inject.ts). It has no salt: on a salted origin it serves the app this page checked (writeBound).
     const db = await openStore();
-    await writeNested(db, nested).finally(() => db.close());
-  } else if (salt && boundId) {
-    // The service worker has no salt: it serves the app this page checked (sw.ts).
-    const db = await openStore();
-    await writeBound(db, boundId).finally(() => db.close());
+    await writeParent(db, origin)
+      .then(() => (salt && boundId ? writeBound(db, boundId) : undefined))
+      .finally(() => db.close());
   }
   await workerReady();
   // The parent treats the next iframe load event as the app's, so this
@@ -208,7 +213,7 @@ async function urlBundleAllowed(url: unknown, parent: string): Promise<string> {
   if (!id || id !== url) throw new Error("An unsigned bundle needs an https URL (or http on localhost, *.localhost or 127.0.0.1), with no query.");
   const from = new URL(id).origin;
   if (from !== parent) throw new Error(`An unsigned bundle must come from the embedding site's own origin (${parent}), not ${from}.`);
-  if ((await labelFor(id).catch(() => undefined)) !== (await labelForUrl(id))) throw new Error(`${location.host} is not the origin of ${id}${nested ? ` inside ${nested}` : ""}.`);
+  if ((await labelFor(id).catch(() => undefined)) !== (await labelForUrl(id))) throw new Error(`${location.host} is not the origin of ${id} for ${parentOrigin()}.`);
   return id;
 }
 
@@ -278,34 +283,50 @@ async function eraseAppData() {
 }
 
 /**
- * Who drives this page: an appOS shell, or an embedding site or app (frame-policy.ts), named by its first message.
- * It stays that one: a later message from another origin is ignored.
+ * Who drives this page: any page that may frame apps (frame-policy.ts), named by its first message. It stays that one:
+ * a later message from another origin is ignored.
  */
 let parent: FrameParent | undefined;
-/** The parent's origin, when the app runs on an origin of its own for that parent (labelIn, frame-policy.ts). */
-let nested: string | undefined;
+const parentOrigin = () => (parent && "top" in parent ? parent.origin : "");
 
 /**
- * The label a bundle signed as `id` (or an unsigned one's URL) is checked against here. On an app's own origin, this
- * origin's. Nested, this origin's label must be labelIn(id, nested), so only `id` and only inside these very pages;
- * the bundle is then checked against id's own label, so every check after it (signatures, appos.did, keys, release)
- * runs as it does anywhere and accepts nothing but `id`.
+ * The label a bundle signed as `id` (or an unsigned one's URL) is checked against here: id's own label, once this
+ * origin's is id's for this parent, labelIn(id, parent) or, with a salt, labelInSalted(id, parent, salt). Every check
+ * after it (signatures, appos.did, keys, release) then runs as anywhere and accepts nothing but `id`. Until
+ * OLD_LABELS_OPEN goes, a top page also still opens an app on its old label: id's own, or appOS's labelSalted(id, salt).
  */
 async function labelFor(id: string): Promise<string | undefined> {
   if (!id) return label;
-  if (nested) {
-    if (!label || label !== (await labelIn(id, nested).catch(() => ""))) {
-      throw new Error(`${id} doesn't run on this origin inside ${nested}: an app inside another page gets an origin of its own for that page.`);
-    }
-    return labelIn(id);
-  }
-  if (salt && label && label === (await labelSalted(id, salt).catch(() => ""))) {
+  const p = parentOrigin();
+  if (label && salt && label === (await labelInSalted(id, p, salt).catch(() => ""))) {
     boundId = id;
     return labelIn(id);
   }
-  // An app's own origin (labelForId), the only other origin it runs on outside other pages: checked as before.
-  return label;
+  if (label && label === (await labelIn(id, p).catch(() => ""))) return labelIn(id);
+  // A framed page's copy on its old, 52-character label (appos-host 0.0.13 and older), under any parent.
+  if (OLD_LABELS_OPEN && label && label === (await labelInOld(id, p).catch(() => ""))) return labelIn(id);
+  if (OLD_LABELS_OPEN && parent && "top" in parent && parent.top && label) {
+    if (label === (await labelIn(id).catch(() => ""))) return label;
+    if (salt && label === (await labelSalted(id, salt).catch(() => ""))) {
+      boundId = id;
+      return labelIn(id);
+    }
+  }
+  throw new Error(`${id} doesn't run on this origin for ${p}: a page's copy of an app runs on the origin made for that page${salt ? " and its salt" : ""}.`);
 }
+
+/**
+ * Whether this origin is the parent's copy of `id` (the parent names it: what this origin stores can't say, since
+ * browsers split some storage more finely than others, so a same-site page may see none of it here), and holds no
+ * other app.
+ */
+async function owns(id: unknown): Promise<boolean> {
+  if (typeof id !== "string" || !(await labelFor(id).catch(() => undefined))) return false;
+  const db = await openStore();
+  const stored = await storedId(db).finally(() => db.close());
+  return !stored || stored === id;
+}
+
 /** The app id this origin's label matched with the salt, recorded for the service worker as the app opens. */
 let boundId: string | undefined;
 /** The id a bundle says it is signed as, or "" for one that isn't signed (verifyBundle then says why it is refused). */
@@ -377,7 +398,8 @@ async function loadRange(raw: unknown, takeover: boolean, pinned?: string, seed?
     // Start resolving did:web / did:plc keys right away so the DID lookup overlaps with bundle.prefetch().
     const did = parseDid(head.signed.webBundleId);
     const didUrl = did && did.method !== "key" ? `/__appos/did?id=${encodeURIComponent(did.id)}` : undefined;
-    let pendingDid = didUrl ? fetch(didUrl) : undefined;
+    // Read in the browser, straight from the publisher (did-fetch.ts): the sandbox's server never sees it.
+    let pendingDid = didUrl ? browserDidFetch(didUrl) : undefined;
     pendingDid?.catch(() => {});
     const fetcher = (u: string) => {
       if (pendingDid && u === didUrl) {
@@ -385,7 +407,7 @@ async function loadRange(raw: unknown, takeover: boolean, pinned?: string, seed?
         pendingDid = undefined;
         return p;
       }
-      return fetch(u);
+      return browserDidFetch(u);
     };
     const bundle = new RangeBundle(source, head, cacheStorageBytes(bundleKey(head)));
     // The app's small files in one go, checked and cached: the page then loads them from the cache, as from an install.
@@ -422,34 +444,25 @@ async function loadRange(raw: unknown, takeover: boolean, pinned?: string, seed?
   }
 }
 
-/**
- * What an embedding site may ask: open or load a bundle, whole or by range from its URL. Takeover (which loadRange
- * takes only from a trusted parent), updates, URL apps and erase are appOS's.
- */
-const EMBED_MESSAGES = new Set(["appos:open", "appos:load", "appos:load-url", "appos:load-range", "appos:loaded:reply"]);
-
 window.addEventListener("message", (event) => {
   if (event.source !== window.parent) return;
   if (!parent) {
     // The browser sets event.origin: the parent's own. Whether it is the top page is all this page learns above it.
-    parent = frameParent(event.origin, window.parent === window.top, ALLOWED_PARENTS, APP_HOST_SUFFIXES);
-    if (!("trusted" in parent)) {
+    parent = frameParent(event.origin, window.parent === window.top, APP_HOST_SUFFIXES);
+    if ("refused" in parent) {
       say(parent.refused);
       // Tell the page why, so it can show it (@assistant-ui/appos-host does).
       reply(event.origin, { type: "appos:error", message: parent.refused, code: "refused-parent" });
       return;
     }
-    if (parent.nested) nested = parent.origin;
   }
-  if (!("trusted" in parent) || event.origin !== parent.origin) return;
-  if (!parent.trusted && !EMBED_MESSAGES.has((event.data as { type?: string } | null)?.type ?? "")) return;
+  if (!("top" in parent) || event.origin !== parent.origin) return;
   void handle(event.origin, event.data, [...event.ports]);
 });
 
 /** One message from the parent, `origin`, already checked: from the frame's parent, which may send it. */
 async function handle(origin: string, message: unknown, ports: MessagePort[]) {
   const event = { origin };
-  const trusted = !!parent && "trusted" in parent && parent.trusted;
   if ((message as { type?: unknown } | null)?.type === "appos:loaded:reply") {
     loadedTaken?.();
     return;
@@ -468,17 +481,23 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
   const ack = data?.ack === true;
   if (busy) return;
 
-  if (trusted && (data?.type === "appos:keep-salt" || data?.type === "appos:recall-salt")) {
-    // The keep origin holds the shell's salt, in case the shell loses its own (src/lib/origins.ts). No app runs here.
+  if (data?.type === "appos:keep-salt" || data?.type === "appos:recall-salt") {
+    // The keep origin holds each page's salt, by the page's origin, in case it loses its own (src/lib/origins.ts). No
+    // app runs here.
     try {
       if (label !== KEEP_LABEL) throw new Error("Only the keep origin keeps a salt.");
+      const given = (data as { salt?: unknown }).salt;
+      const fresh = data.type === "appos:keep-salt" && typeof given === "string" && SALT_RE.test(given) ? given : undefined;
       const db = await openStore();
       try {
-        const kept = await readKeptSalt(db);
-        const given = (data as { salt?: unknown }).salt;
-        // The first salt stays: a shell that lost its own gets it back rather than replacing it.
-        if (data.type === "appos:keep-salt" && !kept && typeof given === "string") await writeKeptSalt(db, given);
-        reply(event.origin, { type: "appos:salt", salt: kept ?? (data.type === "appos:keep-salt" ? given : undefined) });
+        let kept = await readKeptSalt(db, origin);
+        if (!kept && fresh) {
+          // The first salt stays: a page that lost its own gets it back rather than replacing it. The one salt kept
+          // before salts had owners goes to the page that sends that same salt, and to no other.
+          await writeKeptSalt(db, origin, fresh, (await readKeptSalt(db)) === fresh);
+          kept = fresh;
+        }
+        reply(event.origin, { type: "appos:salt", salt: kept });
       } finally {
         db.close();
       }
@@ -488,54 +507,11 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
     return;
   }
 
-  if (trusted && (data?.type === "appos:export-data" || data?.type === "appos:import-data")) {
-    // Copying an app's data to its salted origin (move.ts): this origin's side, on the port the shell hands over.
-    const port = ports[0];
-    if (!port) {
-      reply(event.origin, { type: "appos:error", message: "port missing" });
-      return;
-    }
-    busy = true;
-    try {
-      if (data.type === "appos:export-data") {
-        say("Copying…");
-        const summary = await exportData(port);
-        reply(event.origin, { type: "appos:exported", ...summary });
-      } else {
-        if (await hasData()) {
-          // Never over data: unless the shell says a copy here started and didn't finish, this origin keeps its own.
-          if ((data as { replace?: unknown }).replace !== true) {
-            port.close();
-            reply(event.origin, { type: "appos:error", message: "This origin holds data already.", code: "not-empty" });
-            busy = false;
-            return;
-          }
-          await eraseAppData();
-        }
-        say("Copying…");
-        let summary;
-        try {
-          summary = await importData(port);
-        } catch (error) {
-          // Half a copy is nobody's data: it goes, so the next try starts clean. (The old origin is never touched.)
-          await eraseAppData().catch(() => {});
-          throw error;
-        }
-        reply(event.origin, { type: "appos:imported", ...summary });
-      }
-      say("");
-    } catch (error) {
-      fail(event.origin, error);
-    }
-    busy = false;
-    return;
-  }
-
   if (data?.type === "appos:erase") {
-    // The user deleted the app's last local file in appOS: its data goes,
-    // and so does the stored bundle (appOS sends it again if it is opened).
+    // The parent erases its copy: its data goes, and so does the stored bundle (it sends it again if it opens it).
     busy = true;
     try {
+      if (!(await owns((data as { id?: unknown }).id))) throw Object.assign(new Error(`This origin isn't ${origin}'s copy of that app.`), { code: "not-yours" });
       await eraseAppData();
       const db = await openStore();
       await clearBundle(db);
@@ -555,9 +531,12 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
       const { url, start } = data as { url?: unknown; start?: unknown };
       const base = normalizeAppUrl(url, DEV_REMOTE_ORIGINS);
       if (typeof base !== "string") throw new Error(base.error);
-      if (base !== url || !label || label !== (await labelForUrl(base))) {
-        throw new Error(`${location.host} is not the origin of ${String(url)}.`);
-      }
+      // An app from a URL takes no salt: the sandbox's proxy checks its label too (api.ts), and has no salt.
+      const ok =
+        base === url &&
+        !!label &&
+        (label === (await labelIn(base, origin)) || (OLD_LABELS_OPEN && !!parent && "top" in parent && parent.top && label === (await labelForUrl(base))));
+      if (!ok) throw new Error(`${location.host} is not the origin of ${String(url)} for ${origin}.`);
       const startPath = appPath(start) ?? new URL(base).pathname;
       const db = await openStore();
       await writeRemote(db, { base, start: startPath });
@@ -572,7 +551,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
   if (data?.type === "appos:load-range") {
     busy = true;
     try {
-      const loaded = await loadRange((data as { url?: unknown }).url, data.takeover === true && trusted, (data as { hash?: unknown }).hash as string | undefined, (data as { seed?: unknown }).seed);
+      const loaded = await loadRange((data as { url?: unknown }).url, data.takeover === true, (data as { hash?: unknown }).hash as string | undefined, (data as { seed?: unknown }).seed);
       await navigate(event.origin, loaded, path, ack);
     } catch (error) {
       fail(event.origin, error);
@@ -692,7 +671,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
   try {
     say("Checking signature…");
     const bytes = new Uint8Array(data.bundle);
-    const takeover = data.takeover === true && trusted;
+    const takeover = data.takeover === true;
     const [hash, db] = await Promise.all([sha256Hex(bytes), openStore()]);
     const meta = await readMeta(db);
     const highest = await readHighest(db);
