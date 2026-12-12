@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { getApp, installBundle, listApps, type AppSummary } from "../lib/apps";
 import {
-  bundleHash,
   cloudBundleInfo,
   dataStartPath,
   fetchCloudBundle,
@@ -21,6 +20,7 @@ import { compareReleases } from "../lib/swbn/release";
 import { parseUpdateManifest, pickUpdate } from "../lib/swbn/updates";
 import { closeTab, getTabs, setStartPath } from "../lib/tabs";
 import { installVerifiedUpdate } from "../lib/updates";
+import { appHash, cloudBundleUrl, installHosted, moveToCloudBuild, servedFrom } from "../lib/hosted";
 
 // A share link: /a/<app DID>/<LiveWorker id>?h=<bundle hash>#k=<invite key>
 //
@@ -36,8 +36,11 @@ import { installVerifiedUpdate } from "../lib/updates";
 // LiveWorker: this device's file for <name> (made on first open, in Recent), and
 // the app gets <data> at launch to fill it (appos.launchData()).
 
-/** The DID document's AppOSUpdates feeds, and the highest build they list. */
-async function fromFeed(did: string, origin: string): Promise<ArrayBuffer | undefined> {
+/**
+ * The DID document's AppOSUpdates feeds, and the highest build they list: read by range from its URL where it can be
+ * (src/lib/hosted.ts), else downloaded through the sandbox.
+ */
+async function fromFeed(did: string, origin: string, link: string): Promise<AppSummary | ArrayBuffer | undefined> {
   const res = await fetch(`${origin}/__appos/did?id=${encodeURIComponent(did)}`).catch(() => undefined);
   if (!res?.ok) return undefined;
   for (const feed of updateFeedsFromDidDocument(await res.json(), did)) {
@@ -45,6 +48,8 @@ async function fromFeed(did: string, origin: string): Promise<ArrayBuffer | unde
     if (!m?.ok) continue;
     const best = pickUpdate(parseUpdateManifest(await m.json(), feed), undefined);
     if (!best) continue;
+    const hosted = servedFrom(best.src) ? await installHosted(best.src, { kind: "url", value: link }, did).catch(() => null) : null;
+    if (hosted) return hosted;
     const b = await fetch(`${origin}/__appos/fetch-update?type=bundle&url=${encodeURIComponent(best.src)}`).catch(() => undefined);
     if (b?.ok) return b.arrayBuffer();
   }
@@ -66,10 +71,11 @@ export async function appForLink(did: string, hint: string | undefined, link: st
     const installed = (await getApp(app.id))!;
     const have = { version: installed.version ?? "0", build: installed.build };
     for (const h of [latest?.hash, hint]) {
-      if (!h || h === (await bundleHash(installed.bundle))) continue;
+      if (!h || h === (await appHash(installed))) continue;
       const info = h === latest?.hash ? latest : await cloudBundleInfo(did, h);
       if (info && compareReleases(info, have) > 0) {
-        await installVerifiedUpdate(installed.id, await fetchCloudBundle(did, h));
+        // Read by range from the cloud's copy, stored copy or not; downloaded only for a build without a file list.
+        if (!(await moveToCloudBuild(installed, h))) await installVerifiedUpdate(installed.id, await fetchCloudBundle(did, h));
         break;
       }
     }
@@ -82,9 +88,16 @@ export async function appForLink(did: string, hint: string | undefined, link: st
           ? latest.hash
           : hint
         : (hint ?? latest?.hash);
+    // The cloud's copy, read by range: nothing downloaded. Downloaded whole for a build without a file list.
+    const hosted = best ? await installHosted(cloudBundleUrl(did, best), { kind: "url", value: link }, did).catch(() => null) : null;
+    if (hosted) return hosted;
     if (best) bytes = await fetchCloudBundle(did, best).catch((e: Error) => ((hintError = e), undefined));
     if (hintError?.message.includes("does not match")) throw hintError;
-    bytes ??= await fromFeed(did, origin);
+    if (!bytes) {
+      const fed = await fromFeed(did, origin, link);
+      if (fed && !(fed instanceof ArrayBuffer)) return fed;
+      bytes = fed;
+    }
     if (!bytes) throw new Error("This app could not be found: the link's build is not in the appOS cloud and its publisher lists none.");
     const got = parseSignedBundle(new Uint8Array(bytes)).webBundleId;
     if (got !== did) throw new Error(`The link names ${did}, but the bundle is ${got}.`);
@@ -161,5 +174,5 @@ export function ShareOpen() {
 
 async function installedHash(id: string): Promise<string | undefined> {
   const app = await getApp(id);
-  return app ? bundleHash(app.bundle) : undefined;
+  return app ? appHash(app) : undefined;
 }

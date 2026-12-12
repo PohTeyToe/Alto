@@ -344,6 +344,10 @@ async function serveRange(bundle: RangeBundle, request: Request, url: URL): Prom
     }
     return bundle.respond(entry, request.headers.get("range"));
   } catch (error) {
+    // A file this device hasn't read yet, with the bundle's host out of reach: offline, say that plainly.
+    if (!(error instanceof BundleRangeError) && !self.navigator.onLine) {
+      return text(503, `You're offline. This app reads its files from where it is published, and ${entry.path} hasn't been read on this device yet.`);
+    }
     return text(502, `appOS: ${error instanceof Error ? error.message : String(error)}`);
   }
 }

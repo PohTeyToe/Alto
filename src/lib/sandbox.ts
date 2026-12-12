@@ -83,8 +83,9 @@ const isNewer = (latest: Release, current: InstalledApp) =>
 /** Installs the cloud's build `hash` of this app (verified like any update). */
 async function updateFromCloud(appId: string, did: string, name: string, hash: string): Promise<Record<string, unknown>> {
   const app = await getApp(appId);
-  // An app its host serves moves to the cloud's copy, read by range there: nothing is downloaded.
-  const hosted = app && isHosted(app) ? await moveToCloudBuild(app, hash) : undefined;
+  // The app moves to the cloud's copy, read by range there: nothing is downloaded, and a bundle stored here goes (its
+  // data stays). Downloaded only for a build signed without a file list.
+  const hosted = app ? await moveToCloudBuild(app, hash) : undefined;
   if (hosted) return hosted;
   const result = await installVerifiedUpdate(appId, await fetchCloudBundle(did, hash));
   if (result.status !== "updated") {
@@ -645,9 +646,18 @@ export function launch(
           boot();
           break;
         }
-        pushLog(app.id, { level: "error", text: data.message ?? "Unknown error", time: Date.now() });
-        if (persist) void updateApp(app.id, { problem: data.message ?? "Unknown error", sandbox: undefined });
-        onError(data.message ?? "Unknown error", data.code);
+        let problem = data.message ?? "Unknown error";
+        // An app read from its URL that couldn't be read (no code: not a bad bundle) and that this device has no copy
+        // of yet: say so plainly, offline above all.
+        if (app.bundleUrl && data.code === undefined) {
+          const host = new URL(app.bundleUrl).host;
+          problem = navigator.onLine
+            ? `${app.name} loads from ${host}, which didn't answer (${problem}). Try again in a moment.`
+            : `You're offline. ${app.name} loads from ${host}, and opens offline only once it has run on this device.`;
+        }
+        pushLog(app.id, { level: "error", text: problem, time: Date.now() });
+        if (persist) void updateApp(app.id, { problem, sandbox: undefined });
+        onError(problem, data.code);
         reveal();
         break;
       }
