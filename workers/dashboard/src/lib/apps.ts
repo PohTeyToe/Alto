@@ -1,6 +1,6 @@
 import { readBundleMeta } from "./bundle-meta";
 import { META, req, store } from "./db";
-import { hasKey, signWithKey, signWithNewKey } from "./signing";
+import { createSigningKey, hasKey, signBuild, signWithNewKey } from "./signing";
 import { labelForId, parseDid, type Trust } from "./swbn/identity";
 import { isSigned, isWebBundle, parseSignedBundle } from "./swbn/integrity";
 import { manifestDid, type ConnectionsInfo, type FramePermission, type GithubInfo, type ManifestInfo } from "./swbn/manifest";
@@ -300,14 +300,9 @@ async function prepare(bytes: Uint8Array, reuseKey?: string, verified?: Verified
       );
     }
     if (declared) reuseKey = declared;
-    if (reuseKey) {
-      bundle = await signWithKey(bytes, reuseKey);
-      signedHere = reuseKey;
-    } else {
-      const made = await signWithNewKey(bytes);
-      bundle = made.bundle;
-      signedHere = made.did;
-    }
+    // Each bundle signed here is the next build of its key (signBuild), as `appos dev` does.
+    signedHere = reuseKey ?? (await createSigningKey());
+    bundle = await signBuild(bytes, signedHere);
   }
   const { inner, identity, manifest } = verified ?? (await verifySigned(bundle));
   // A did:key app whose key this device holds (a promoted dev app).
@@ -407,9 +402,10 @@ export function followChannel(
 /**
  * Replaces an installed app's bundle, keeping its id and place on the home
  * screen. An unsigned bundle is signed with the app's own key, so a key app
- * keeps its origin and data. Open copies of the app reload. A release of the
- * same DID older than the installed one is refused: its sandbox would refuse
- * to run it (no release older than ran here), so it would only break the app.
+ * keeps its origin and data. Open copies of the app reload. A build of the
+ * same DID no newer than the installed one goes in only when the app's copy
+ * would run it (updates.ts copyTakes: its floor, appos.minimumBuild): else it
+ * would only break the app.
  * `verified`: verifySigned's answer for `bytes`, when the caller has it (prepare).
  */
 export async function replaceBundle(
@@ -427,10 +423,19 @@ export async function replaceBundle(
     );
   }
   const ready = await prepare(input, existing.signedHere, verified);
-  if (ready.bundleId === existing.bundleId && compareReleases(ready.manifest, existing) < 0) {
-    throw new Error(
-      `This is ${existing.name} ${releaseLabel(ready.manifest)}, older than ${releaseLabel(existing)}, which is installed. Downgrades are refused.`,
-    );
+  if (ready.bundleId === existing.bundleId && (await sha256Hex(ready.bundle)) !== existing.hash) {
+    // Another build of the app: only one its copy may run (its floor, from appos.minimumBuild, and one bundle per build
+    // number that ran there), which the copy says; `appos dev`'s saves, each a new build, go in without asking. Apps
+    // without builds keep the old rule: never back.
+    if (ready.manifest.build === undefined || existing.build === undefined) {
+      if (compareReleases(ready.manifest, existing) < 0) {
+        throw new Error(`This is ${existing.name} ${releaseLabel(ready.manifest)}, older than ${releaseLabel(existing)}, which is installed. Downgrades are refused.`);
+      }
+    } else if (source?.kind !== "dev") {
+      await (await import("./updates")).copyTakes(existing, ready.bundle).catch((error: unknown) => {
+        throw new Error(`${existing.name} ${releaseLabel(ready.manifest)} can't replace ${releaseLabel(existing)}: ${error instanceof Error ? error.message : String(error)}`);
+      });
+    }
   }
   const app: InstalledApp = {
     ...existing,

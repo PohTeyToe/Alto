@@ -1,5 +1,7 @@
 import { BundleBuilder } from "wbn";
 import { CHUNK_CUTOFF, CHUNKS_PREFIX, chunkTable } from "./swbn/chunks.ts";
+import { findManifestAt, readBootManifest } from "./swbn/boot-manifest.ts";
+import { readWbn } from "./swbn/wbn.ts";
 
 // Packs a set of files into a Web Bundle. Shared by the browser (dev apps,
 // promote), scripts/bundle.ts and the dev relay.
@@ -103,4 +105,39 @@ export function packFiles(files: PackFile[]): Uint8Array {
   }
   builder.setPrimaryURL("/");
   return builder.createBundle();
+}
+
+/**
+ * The .wbn `wbn` with its manifest's appos.build set to `build`, for a signer that gives each bundle it signs a build
+ * (scripts/appos.mjs, the Dev page, an unsigned bundle signed here; swbn/release.ts). Only a bundle packFiles wrote
+ * (every file, its chunk table, its directory alias) is rewritten, so nothing else in it changes. undefined for any
+ * other, or one without a manifest.
+ */
+export function withBuild(wbn: Uint8Array, build: number): Uint8Array | undefined {
+  const { primary, responses, byPath } = readWbn(wbn);
+  const read = (path: string) => {
+    const res = byPath.get(path);
+    return res?.status === 200 ? new TextDecoder().decode(res.body) : undefined;
+  };
+  const found = findManifestAt(read, primary ?? "/");
+  if (!found) return undefined;
+  const alias = (path: string) => path === "/" || byPath.has(`${path}/index.html`);
+  const files = responses
+    .filter((r) => r.status === 200 && !r.path.startsWith(`${CHUNKS_PREFIX}/`) && !alias(r.path))
+    .map((r) => ({ path: r.path, body: r.body }));
+  if (!sameBytes(packFiles(files), wbn)) return undefined;
+  const appos = found.manifest.appos && typeof found.manifest.appos === "object" ? found.manifest.appos : {};
+  const body = `${JSON.stringify({ ...found.manifest, appos: { ...appos, build } }, null, 2)}\n`;
+  return packFiles(files.map((f) => (f.path === found.path ? { path: f.path, body } : f)));
+}
+
+/** The manifest's appos.build in a .wbn, when it has a manifest with one. */
+export function ownBuild(wbn: Uint8Array): number | undefined {
+  return readBootManifest(wbn).build;
+}
+
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
 }

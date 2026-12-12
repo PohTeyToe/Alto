@@ -282,6 +282,20 @@ async function stage(app: InstalledApp, bundle: ArrayBuffer, apply: boolean): Pr
   return { ...(answer as unknown as Omit<Staged, "verified" | "origin">), verified, origin };
 }
 
+/**
+ * Whether the app's copy may run `bundle`, a signed build of it, asked of the copy's own origin in a hidden boot page
+ * (appos:stage, not stored, newer than nothing): the copy keeps which builds it may run (its floor, from each build's
+ * appos.minimumBuild, and the build that ran under each number), not the shell. Rejects with the copy's reason.
+ */
+export async function copyTakes(app: InstalledApp, bundle: ArrayBuffer): Promise<void> {
+  const { url } = await bootTarget(app);
+  const copy = bundle.slice(0);
+  await hiddenBootFrame(url, (post) => post({ type: "appos:stage", bundle: copy, apply: false, trust: sandboxTrust(app) }, [copy]), ["appos:staged"], {
+    timeoutMs: STAGE_TIMEOUT_MS,
+    makeError: (code, message) => new UpdateError(code === "no-sandbox" ? "The app's sandbox did not answer." : message),
+  }).done;
+}
+
 /** Downloads `entry` and runs the checks that need no sandbox. */
 async function download(app: InstalledApp, entry: UpdateEntry): Promise<ArrayBuffer> {
   const bundle = await (await publishedFetch("bundle", entry.src)).arrayBuffer();

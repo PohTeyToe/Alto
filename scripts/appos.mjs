@@ -49,9 +49,8 @@ import { ReadStream, isatty } from "node:tty";
 import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { packFiles } from "../workers/dashboard/src/lib/pack.ts";
+import { packFiles, withBuild } from "../workers/dashboard/src/lib/pack.ts";
 import { findManifestAt } from "../workers/dashboard/src/lib/swbn/boot-manifest.ts";
-import { CHUNKS_PREFIX } from "../workers/dashboard/src/lib/swbn/chunks.ts";
 import { readWbn } from "../workers/dashboard/src/lib/swbn/wbn.ts";
 import { didKeyFor, labelIn, parseDid } from "../workers/dashboard/src/lib/swbn/identity.ts";
 import { isSigned, isWebBundle, parseSignedBundle, signBundle as signSwbn } from "../workers/dashboard/src/lib/swbn/integrity.ts";
@@ -343,25 +342,14 @@ function checkBuilds(json, where) {
   if (problem) die(`${where}: ${problem}`);
 }
 
-/**
- * The .wbn `wbn` with its manifest's appos.build set to `build`. Only a bundle appos's packer wrote (packFiles: every
- * file, its chunk table, its directory alias) is rewritten, so nothing else in it changes; another is refused.
- */
-function withBuild(wbn, build) {
-  const found = wbnManifest(wbn);
-  if (!found) die("The app has no web app manifest (the file its index.html links), so it can't take a build.");
-  const { responses, byPath } = readWbn(wbn);
-  const alias = (path) => path === "/" || byPath.has(`${path}/index.html`);
-  const files = responses
-    .filter((r) => r.status === 200 && !r.path.startsWith(`${CHUNKS_PREFIX}/`) && !alias(r.path))
-    .map((r) => ({ path: r.path, body: r.body }));
-  if (!Buffer.from(packFiles(files)).equals(Buffer.from(wbn))) {
-    die("This .wbn wasn't packed by appos, so its manifest can't be given a build here. Put appos.build in its manifest, or sign its folder.");
-  }
-  const json = { ...found.json, appos: { ...(found.json.appos ?? {}), build } };
-  checkBuilds(json, found.path);
-  const body = new TextEncoder().encode(`${JSON.stringify(json, null, 2)}\n`);
-  return Buffer.from(packFiles(files.map((f) => (f.path === found.path ? { path: f.path, body } : f))));
+/** The .wbn `wbn` with its manifest's appos.build set to `build` (pack.ts withBuild); dies for one appos didn't pack. */
+function stamped(wbn, build) {
+  if (!wbnManifest(wbn)) die("The app has no web app manifest (the file its index.html links), so it can't take a build.");
+  const out = withBuild(wbn, build);
+  if (!out) die("This .wbn wasn't packed by appos, so its manifest can't be given a build here. Put appos.build in its manifest, or sign its folder.");
+  const found = wbnManifest(out);
+  checkBuilds(found.json, found.path);
+  return Buffer.from(out);
 }
 
 /** The highest build a feed at `url` lists; 0 when nothing is served there yet (404). Dies when it can't be read. */
@@ -479,7 +467,7 @@ async function sign(target, opts) {
     // The manifest's own build stays; one without takes --build, else 1 + what its feeds list.
     const build = given ?? (await nextFromFeeds(manifest?.json));
     if (build === undefined) die(`${target} has no appos.build and names no update feed: pass --build <n>, a whole number above every build of it before.`);
-    bytes = withBuild(bytes, build);
+    bytes = stamped(bytes, build);
     console.error(`Build ${build}`);
   }
   const out = resolve(opts.out ?? `${path.replace(/\.wbn$/i, "").replace(/\/+$/, "")}.swbn`);
@@ -610,7 +598,7 @@ async function publish(target, opts) {
     const local = Math.max(0, ...feedsIn(outDir).flatMap((f) => f.list.versions.map((v) => (isBuild(v?.build) ? v.build : 0))), ...list.versions.map((v) => (isBuild(v?.build) ? v.build : 0)));
     build = await nextFromFeeds(manifest.json, local);
     if (build === undefined) build = 1;
-    bytes = withBuild(bytes, build);
+    bytes = stamped(bytes, build);
     console.error(`Build ${build} (1 + the highest build its feeds list)`);
   }
   const top = sortEntries(list.versions.filter((v) => isBuild(v?.build)))[0];
@@ -893,7 +881,7 @@ async function signFor(path, bytes, declared, opts, variant) {
   // would share the manifest's own otherwise, and a copy refuses a second bundle under a build it ran).
   if (manifest && (own === undefined || !opts.key)) {
     const build = counterBuild(did, own);
-    bytes = withBuild(bytes, build);
+    bytes = stamped(bytes, build);
     console.error(`Signed as ${did}, build ${build}`);
   } else console.error(`Signed as ${did}`);
   return signBundle(bytes, key, did);
