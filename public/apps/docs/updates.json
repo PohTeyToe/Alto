@@ -5,6 +5,12 @@
       "build": 11,
       "src": "docs-0.0.3-11.swbn",
       "hash": "052e80b12cb5ea67f6981a0f460ee432d865792d65ef27752c3a639da8e698bfee145aee52f94ad7548a5682c2a42bc4ff74b3dbc7a3bf1a6eb26496a5c0c2ee"
+    },
+    {
+      "version": "0.0.2",
+      "build": 10,
+      "src": "docs-0.0.2-10.swbn",
+      "hash": "6e2b1fc7bee00fe78a6aaea8ab6a29041718f3966c36fb7cd4e0bdf4d489be02e74170d3785293a602a35123d1be7152e7e379125b1c7919b030a16e14d5da5c"
     }
   ]
 }

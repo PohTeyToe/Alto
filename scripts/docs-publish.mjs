@@ -188,7 +188,7 @@ function publishOnce(opts) {
       ...(opts.local ? ["--channel", "dev"] : []),
       "--no-build",
       "--keep",
-      "1",
+      "2",
     ]);
   } finally {
     key.done();

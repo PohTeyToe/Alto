@@ -75,7 +75,7 @@ function publishOnce() {
   };
   const node = (a) => execFileSync(process.execPath, a, { cwd: repo, env, stdio: ["ignore", "inherit", "inherit"] });
   node([join(app, "node_modules/vite/bin/vite.js"), "build", "--config", join(app, "vite.config.ts"), "--logLevel", "warn"]);
-  node([join(repo, "scripts/appos.mjs"), "publish", app, "--key", key, "--out", out, "--feed", "updates.json", "--no-build", "--keep", "1"]);
+  node([join(repo, "scripts/appos.mjs"), "publish", app, "--key", key, "--out", out, "--feed", "updates.json", "--no-build", "--keep", "2"]);
   // A stable name for install links and dropping on appOS.
   copyFileSync(join(out, `riff-${version}-${build}.swbn`), join(out, "riff.swbn"));
   console.log(`\nRiff ${version} (build ${build}) → ${out}\nInstall: https://app-os.assistant-ui.workers.dev/?install=${feedUrl.replace("updates.json", "riff.swbn")}`);
