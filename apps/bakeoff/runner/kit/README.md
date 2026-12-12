@@ -1,6 +1,6 @@
 # appOS, for an agent making an app
 
-This folder is a read-only copy of what you need from appOS to make an app: its SDK with its guide, and two example apps.
+This folder is a read-only copy of what you need from appOS to make an app: its docs, its SDK with its guide, and two example apps.
 appOS itself can't be reached from here; the npm registry can. Copy what you use into your repository.
 
 ## What an appOS app is
@@ -16,7 +16,8 @@ class, one instance per file of the app). There is no other server.
   `actors` names the LiveWorker classes and their module, `network` the hosts the backend may fetch. `examples/draw/public/manifest.webmanifest`
   and `examples/baseline/manifest.json` are two.
 - The LiveWorker's module is one bundled ES module (`backend.js`) that may import only `cloudflare:workers` and
-  `node:*`. It keeps its data in its own SQLite (`this.ctx.storage.sql`). `examples/draw/backend/` is one.
+  `node:*`. It keeps its data in its own SQLite (`this.ctx.storage.sql`). Read `docs/01-spec/04-cloud.md` and
+  `docs/01-spec/08-live-workers.md`; `examples/draw/backend/` is one.
 - Statewire is how appOS apps sync state between the page and the LiveWorker: `appos-statewire/server`'s
   `statewireFile` serves a Statewire host from the LiveWorker, and `appos-statewire/client`'s `cloudTransport` is the
   page's transport to it.
@@ -25,6 +26,7 @@ class, one instance per file of the app). There is no other server.
 
 | | |
 |---|---|
+| `docs/` | appOS's docs for app authors: `01-spec/` (app files, signing, updates, cloud backends, LiveWorkers, AI, connections, hosting, agents) and the guides beside it (`01-what-is-appos.md`, `03-embed-an-app.md`) |
 | `packages/appos-client/` | the SDK the page uses (`appos`, `LiveWorker`, `backend`), TypeScript source; `GUIDE.md` says how an app uses it and makes its bundle |
 | `packages/appos-statewire/` | Statewire for appOS: `./server` (`statewireFile`, `fileEvents`) and `./client` (`cloudTransport`), TypeScript source |
 | `examples/baseline/` | an appOS app built in appOS's own repository: a Statewire host on a LiveWorker (`backend/src/`) and its page (`src/main.tsx`). Its build (`apps/static-app.vite.ts`) and its `workspace:` dependencies are that repository's |

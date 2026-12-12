@@ -13,7 +13,7 @@
 //                                    workers/dashboard/src/lib/updates.ts updateLocation), and its dev
 //                                    channel the local feed.
 //   pnpm app publish riff            a dev build to the local feed. Nothing public:
-//                                    ~/.appos/docs-feed/riff, which `pnpm docs:serve`
+//                                    ~/.appos/docs-feed/riff, which `pnpm feed:serve`
 //                                    (the Mac mini's feed server on 127.0.0.1:10061,
 //                                    tailnet :10061) serves at
 //                                    https://mac-mini.taile68139.ts.net:10061/riff/updates.json.
