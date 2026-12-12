@@ -56,9 +56,9 @@ export async function openRemoteApp(raw: string): Promise<LiveFile> {
   const label = await labelForUrl(base);
   const existing = (await listApps()).find((a) => a.bundleId === base);
   const prev = existing ? ((await req((await store("readonly")).get(existing.id))) as InstalledApp | undefined) : undefined;
-  // A new one runs on its origin for this appOS (AUI-856); one opened before stays where it ran until the cut.
-  const runsOn = prev ? prev.runsOn : await labelIn(base, location.origin);
-  const res = await fetch(`${sandboxOrigin(runsOn ?? label)}/__appos/remote-manifest?base=${encodeURIComponent(base)}`, {
+  // It runs on its origin for this appOS (AUI-856), where bootTarget (src/lib/origins.ts) places one opened before the cut.
+  const runsOn = await labelIn(base, location.origin);
+  const res = await fetch(`${sandboxOrigin(runsOn)}/__appos/remote-manifest?base=${encodeURIComponent(base)}`, {
     credentials: "omit",
     referrerPolicy: "no-referrer",
   }).catch(() => undefined);

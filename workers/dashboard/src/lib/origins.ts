@@ -14,7 +14,7 @@
 //
 // Not salted: apps from a URL, on labelIn(their URL, appOS's origin): the sandbox's server proxies their files and
 // checks that origin, and has no salt.
-import { getApp, setOriginMove, type InstalledApp } from "./apps";
+import { setOriginMove, type InstalledApp } from "./apps";
 import { OLD_LABELS_OPEN } from "../../../sandbox/src/config";
 import { COPY_LABEL_CHARS } from "./swbn/identity";
 import { db, META, req } from "./db";
@@ -51,17 +51,20 @@ export function onOldLabel(app: Pick<InstalledApp, "key" | "runsOn">): boolean {
   return runsOn(app).length !== COPY_LABEL_CHARS;
 }
 
+/** What placing an app reads and writes. */
+type Placeable = Pick<InstalledApp, "id" | "key" | "runsOn" | "remote" | "bundleId">;
+
 /**
  * `app`, placed. Until the cut, as it is. After it (OLD_LABELS_OPEN off, the same flag that stops the sandbox opening
  * old labels, so both change in one deploy), an app still on an old label is placed on its new origin and starts fresh
- * there. Nothing moves; its old origin's data is left behind.
+ * there. Nothing moves; its old origin's data is left behind. Only bootTarget calls it.
  */
-export async function placeApp(app: InstalledApp): Promise<InstalledApp> {
+async function placeApp<T extends Placeable>(app: T): Promise<T> {
   if (OLD_LABELS_OPEN || !onOldLabel(app)) return app;
   const placed = await newPlacement(app);
   if (!placed.runsOn || !placed.originMove) return app;
   await setOriginMove(app.id, placed.originMove, placed.runsOn);
-  return (await getApp(app.id)) ?? { ...app, ...placed, sandbox: undefined };
+  return { ...app, ...placed, sandbox: undefined };
 }
 
 /** The label of the origin `app` runs on: its salted one once it moved there, else its id's own. */
@@ -164,8 +167,15 @@ export function bootFrame(
   });
 }
 
-/** The boot page's address for `app` (placed): with the salt in its fragment when the app runs on a salted origin. */
-export async function bootUrl(app: Pick<InstalledApp, "key" | "runsOn" | "remote" | "bundleId">): Promise<string> {
-  const base = `${sandboxOrigin(runsOn(app))}/__appos/boot.html`;
-  return app.runsOn && salts(app) ? base + writeFragment({ s: await getSalt() }) : base;
+/**
+ * Where `app` boots, the one way there: placed first (placeApp), then its origin and its boot page's address, with the
+ * salt in its fragment when it runs on a salted origin. Every boot of an installed app goes through here: opening it
+ * (sandbox.ts launch), staging an update (updates.ts stage) and erasing its origin (sandbox.ts eraseOrigin), so an app
+ * not opened since the cut boots on its new origin whichever comes first.
+ */
+export async function bootTarget<T extends Placeable>(app: T): Promise<{ app: T; origin: string; url: string }> {
+  const placed = await placeApp(app);
+  const origin = sandboxOrigin(runsOn(placed));
+  const salt = placed.runsOn && salts(placed) ? writeFragment({ s: await getSalt() }) : "";
+  return { app: placed, origin, url: `${origin}/__appos/boot.html${salt}` };
 }

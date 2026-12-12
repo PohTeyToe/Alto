@@ -38,7 +38,7 @@ import { watchColorScheme } from "./color-scheme";
 import { forwardFramePinch } from "./frame-pinch";
 import { openExternal } from "./external-link";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
-import { bootUrl, KEEP_LABEL, onOldLabel, placeApp, runsOn } from "./origins";
+import { bootTarget, KEEP_LABEL, runsOn } from "./origins";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
 
 /**
@@ -335,11 +335,10 @@ export function warmSandboxOrigins(): void {
  * of the bundle), in a hidden boot page. For deleting an app's last local
  * live file. Resolves once the sandbox says it is done.
  */
-export async function eraseOrigin(app: Pick<InstalledApp, "key" | "runsOn" | "sandbox" | "bundleId">): Promise<void> {
+export async function eraseOrigin(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "remote" | "bundleId">): Promise<void> {
   // The origin the app runs on now, with the salt it was opened with: the sandbox erases only this appOS's copy of the
   // app it names (workers/sandbox/src/boot.ts).
-  const origin = sandboxOrigin(runsOn(app));
-  const url = await bootUrl(app);
+  const { origin, url } = await bootTarget(app);
   return new Promise((resolve, reject) => {
     const iframe = document.createElement("iframe");
     iframe.referrerPolicy = "no-referrer";
@@ -369,7 +368,7 @@ export async function eraseOrigin(app: Pick<InstalledApp, "key" | "runsOn" | "sa
 }
 
 /** Erases an app origin's data, and forgets what the sandbox held and what the shell kept for it, for live-files.ts. */
-export async function eraseAppData(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "sandbox" | "bundleId">): Promise<void> {
+export async function eraseAppData(app: Pick<InstalledApp, "id" | "key" | "runsOn" | "remote" | "bundleId">): Promise<void> {
   await eraseOrigin(app);
   await forgetKept(app.id);
   await updateApp(app.id, { sandbox: undefined });
@@ -553,8 +552,8 @@ export function launch(
     expectAppLoad = false;
     path = "boot-cached";
     // With the salt in its fragment when the app runs on its salted origin (src/lib/origins.ts).
-    void bootUrl(app).then(
-      (url) => {
+    void bootTarget(app).then(
+      ({ url }) => {
         if (!disposed) iframe.src = url;
       },
       (error: unknown) => onError(error instanceof Error ? error.message : String(error)),
@@ -1033,14 +1032,12 @@ export function launch(
       boot();
     }
   };
-  // After the cut an app on an old label is placed on its new origin first (origins.ts); nothing moves.
-  if (!onOldLabel(app)) open(app);
-  else
-    void placeApp(app).then(open, (error: unknown) => {
-      if (disposed) return;
-      console.warn("[appos] could not place the app", error);
-      open(app);
-    });
+  // Placed first, as every boot of an installed app is (origins.ts bootTarget): after the cut, an app on an old label
+  // opens on its new origin.
+  void bootTarget(app).then(
+    ({ app: placed }) => open(placed),
+    (error: unknown) => !disposed && onError(error instanceof Error ? error.message : String(error)),
+  );
 
   const unmark = markRunning(app.id);
   return () => {

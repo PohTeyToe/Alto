@@ -43,8 +43,8 @@ import { signedInFetch } from "./cloud";
 import { isHosted, readHosted, saveHosted, servedFrom } from "./hosted";
 import { BundleRangeError } from "./swbn/range";
 import type { VerifiedBundle } from "./swbn/verify";
-import { SANDBOX_FLAGS, sandboxOrigin } from "./sandbox";
-import { bootUrl, runsOn } from "./origins";
+import { SANDBOX_FLAGS } from "./sandbox";
+import { bootTarget } from "./origins";
 import { isSigned, parseSignedBundle } from "./swbn/integrity";
 import { DEFAULT_CHANNEL, readManifest } from "./swbn/manifest";
 import { compareReleases, releaseLabel, type Release } from "./swbn/release";
@@ -247,6 +247,8 @@ interface Staged {
   applied: boolean;
   /** The shell's own install checks of the bundle (verifySigned), which the store takes as they are. */
   verified: VerifiedBundle;
+  /** The origin that staged it: the app's, placed (src/lib/origins.ts bootTarget). */
+  origin: string;
 }
 
 /**
@@ -257,9 +259,8 @@ interface Staged {
  */
 async function stage(app: InstalledApp, bundle: ArrayBuffer, apply: boolean): Promise<Staged> {
   const verified = await verifySigned(new Uint8Array(bundle));
-  // The origin the app runs on now, with the salt it needs there (src/lib/origins.ts).
-  const origin = sandboxOrigin(runsOn(app));
-  const url = await bootUrl(app);
+  // The origin the app runs on now (placed first), with the salt it needs there (src/lib/origins.ts).
+  const { origin, url } = await bootTarget(app);
   return new Promise((resolve, reject) => {
     const iframe = document.createElement("iframe");
     iframe.referrerPolicy = "no-referrer";
@@ -290,7 +291,7 @@ async function stage(app: InstalledApp, bundle: ArrayBuffer, apply: boolean): Pr
           [copy],
         );
       } else if (data?.type === "appos:staged") {
-        finish(undefined, { ...(data as Staged), verified });
+        finish(undefined, { ...(data as Staged), verified, origin });
       } else if (data?.type === "appos:error") {
         const error = new UpdateError(data.message ?? "The sandbox refused the update.");
         if (data.code === "keys-changed") {
@@ -397,7 +398,7 @@ async function swapIn(app: InstalledApp, bundle: ArrayBuffer, staged: Staged) {
     {
       hash: staged.hash,
       sandbox: {
-        origin: sandboxOrigin(runsOn(app)),
+        origin: staged.origin,
         hash: staged.hash,
         primaryPath: staged.primaryPath,
         identity: staged.identity,
