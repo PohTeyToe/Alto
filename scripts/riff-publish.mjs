@@ -26,7 +26,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, watch } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { nextBuild, upload } from "./app-store.mjs";
+import { releasedBuild, upload } from "./app-store.mjs";
 
 const repo = resolve(import.meta.dirname, "..");
 const app = join(repo, "apps/riff");
@@ -54,7 +54,7 @@ if (!existsSync(key)) {
 }
 
 async function highestBuild() {
-  let max = (await nextBuild(DID)).build - 1;
+  let max = (await releasedBuild(DID)).build;
   for (const dir of new Set([out, FEED_DIR])) {
     const file = join(dir, "updates.json");
     if (!existsSync(file)) continue;

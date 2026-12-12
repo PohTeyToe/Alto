@@ -21,7 +21,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { nextBuild, upload } from "./app-store.mjs";
+import { releasedBuild, upload } from "./app-store.mjs";
 
 const repo = resolve(import.meta.dirname, "..");
 /** The apps it publishes: each folder in apps/ whose Vite config is staticApp's. */
@@ -60,7 +60,7 @@ if (!existsSync(key)) {
   process.exit(1);
 }
 
-const { build } = await nextBuild(did, args.includes("--first"));
+const build = (await releasedBuild(did, args.includes("--first"))).build + 1;
 const version = `0.0.${build}`;
 const env = { ...process.env, INIT_CWD: repo, [`${ENV}_VERSION`]: version, [`${ENV}_BUILD`]: String(build) };
 const node = (a) => execFileSync(process.execPath, a, { cwd: repo, env, stdio: ["ignore", "inherit", "inherit"] });
