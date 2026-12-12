@@ -404,7 +404,7 @@ async function loadRange(
   try {
     const [stored, savedParent, savedBound] = await Promise.all([readRange(db), readParent(db), readBound(db)]);
     const { previous, highest } = await records(db, trust, stored);
-    const known = { parent: savedParent, bound: savedBound };
+    let known: { parent?: string; bound?: string } = { parent: savedParent, bound: savedBound };
     // What this origin holds from the same URL, if `previous` (the parent's, when it sent its own) signs it.
     const kept = stored?.url === url && previous ? stored : undefined;
     const reopen = async (why?: unknown) => {
@@ -415,8 +415,14 @@ async function loadRange(
       const loaded = { hash: kept.hash, primaryPath: head.list.primary, cached: true, identity: identitySummary(identity), ...release, bundleHash: hex(head.list.wbn) };
       return { loaded: { ...loaded, ...(trust ? { trust: nextTrust(identity, highest, release) } : {}) }, known };
     };
-    // The build this origin checked already, at the same URL: opened from what it keeps, with no read.
-    if (pin && kept?.bundleHash === pin) return await reopen();
+    // The build this origin checked already, at the same URL: opened from what it keeps, with no read. One the parent's
+    // records don't open (its keys changed, an older release) is read and checked whole below, which says why, and
+    // which a takeover can answer.
+    const reopened = () => reopen().catch(() => undefined);
+    if (pin && kept?.bundleHash === pin) {
+      const done = await reopened();
+      if (done) return done;
+    }
     say("Checking signature…");
     // When cold (or switching to a new pinned build) with no seed, read 1 MiB up front so small apps arrive in one RTT,
     // and start fetching the publisher's DID document from the parent's hint in parallel (verified against the signed head).
@@ -433,7 +439,10 @@ async function loadRange(
     }
     if (pin && hex(head.list.wbn) !== pin) throw new BundleRangeError(`${new URL(url).host} served another build than the one this app runs.`, "mismatch");
     const hash = `range:${hex(await sha256(head.block))}`;
-    if (kept?.hash === hash) return await reopen();
+    if (kept?.hash === hash) {
+      const done = await reopened();
+      if (done) return done;
+    }
     const expectedLabel = await labelFor(head.signed.webBundleId);
     // On a missing or wrong hint, resolve the actual publisher alongside the file reads.
     const fetcher = head.signed.webBundleId === hint ? hinted : prefetchDid(head.signed.webBundleId);
@@ -451,6 +460,8 @@ async function loadRange(
       // Whole: this page's own connection goes first, or the store couldn't be deleted.
       db.close();
       await eraseAppData();
+      // The records the service worker serves by went with it: navigate() writes them again.
+      known = {};
       db = await openStore();
     }
     const primaryPath = head.list.primary;
@@ -601,10 +612,18 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
       const [stored, savedParent, savedBound] = await Promise.all([readRange(db), readParent(db), readBound(db)]);
       const known = { parent: savedParent, bound: savedBound };
       const { previous, highest } = await records(db, trust, stored);
-      if (stored?.hash === data.hash && previous) {
-        // Checked again from storage: signatures, label, identity, and its release against the highest that ran.
-        const head = await verifyStoredHead(stored.block, await labelFor(previous.id), previous, await readSignedBundle(db, stored.bundleHash));
-        const release = keptBuild(head, highest);
+      // Checked again from storage: signatures, label, identity, and its release against the highest that ran. One the
+      // parent's records don't open (its keys changed, an older release) is asked for whole, and checked as an install,
+      // which says why, and which a takeover can answer.
+      const kept =
+        stored?.hash === data.hash && previous
+          ? await (async () => {
+              const head = await verifyStoredHead(stored.block, await labelFor(previous.id), previous, await readSignedBundle(db, stored.bundleHash));
+              return { head, release: keptBuild(head, highest) };
+            })().catch(() => undefined)
+          : undefined;
+      if (stored && kept && previous) {
+        const { head, release } = kept;
         const identity = await recheck(db, previous);
         db.close();
         const loaded = { hash: stored.hash, primaryPath: head.list.primary, cached: true, identity: identitySummary(identity), bundleHash: hex(head.list.wbn) };
@@ -725,6 +744,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
     const [hash, opened] = await Promise.all([sha256Hex(bytes), openStore()]);
     let db = opened;
     const [stored, savedParent, savedBound] = await Promise.all([readRange(db), readParent(db), readBound(db)]);
+    let known: { parent?: string; bound?: string } = { parent: savedParent, bound: savedBound };
     const { previous, highest } = await records(db, trust, stored);
     // Verified every time, even when the bytes match what is stored: the
     // DID's keys may have changed. A takeover only applies when the keys
@@ -739,6 +759,8 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
       db.close();
       await eraseAppData();
       db = await openStore();
+      // The records the service worker serves by went with it: navigate() writes them again.
+      known = {};
     }
     say("Installing…");
     await res.bundle.storeAll(bytes);
@@ -766,7 +788,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
       bundleHash: res.verified.bundleHash,
       ...(trust ? { trust: { identity: res.verified.identity, highest: res.verified.highest } } : {}),
     };
-    await navigate(event.origin, loaded, path, ack, { parent: savedParent, bound: savedBound });
+    await navigate(event.origin, loaded, path, ack, known);
   } catch (error) {
     fail(event.origin, error);
   }
