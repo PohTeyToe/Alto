@@ -18,7 +18,7 @@ import { checkUpdateUrl } from "./swbn/updates";
 import { innerBundle, isSigned, parseSignedBundle, verifySignatures } from "./swbn/integrity";
 import { readManifest, type ManifestInfo } from "./swbn/manifest";
 import { compareReleases, releaseLabel } from "./swbn/release";
-import { BundleRangeError, hex, sha256, type KeptPart } from "./swbn/range";
+import { BundleRangeError, hex, HttpRangeSource, KeptSource, RangeBundle, readHead, sha256, type KeptPart } from "./swbn/range";
 import { readBundleAt, type BundleAt } from "./read-hosted";
 import { verifyRangeHead } from "./swbn/verify";
 import { bundleUrl } from "./bundle-url";
@@ -116,6 +116,32 @@ function keepSeed(hash: string, parts: KeptPart[]) {
   seeds.delete(hash);
   if (seeds.size >= 2) seeds.delete(seeds.keys().next().value!);
   seeds.set(hash, { parts, at: Date.now() });
+}
+
+export function hasSeed(hash: string | undefined): boolean {
+  const seed = hash ? seeds.get(hash) : undefined;
+  return !!seed && Date.now() - seed.at <= SEED_MS;
+}
+
+/**
+ * Streams a hosted bundle's head and small startup files in parallel with boot.html on a cold dashboard open.
+ * Unverified here: the sandbox checks signatures, identity, and every file digest itself before storing or serving.
+ */
+export async function prefetchColdSeed(url: string, signal?: AbortSignal): Promise<{ start: number; bytes: ArrayBuffer }[] | undefined> {
+  const http = new HttpRangeSource(url, signal ? (input, init) => fetch(input, { ...init, signal }) : undefined);
+  const source = new KeptSource(http);
+  try {
+    await http.start();
+    const head = await readHead(source);
+    await new RangeBundle(source, head).prefetch();
+    if (signal?.aborted) return undefined;
+    if (source.parts.reduce((n, p) => n + p.bytes.length, 0) > SEED_BYTES) return undefined;
+    return source.parts.map((p) => ({ start: p.start, bytes: p.bytes.slice().buffer as ArrayBuffer }));
+  } catch {
+    return undefined;
+  } finally {
+    http.stop();
+  }
 }
 
 /**

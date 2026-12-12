@@ -45,6 +45,7 @@ import { browserTrustStore, checkSalt, copyOf, eraseCopy, keepTrust, preconnectS
 import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { verifyHead, type KeptPart } from "../../../workers/dashboard/src/lib/swbn/range.ts";
 import { checkUpdateUrl } from "../../../workers/dashboard/src/lib/swbn/updates.ts";
+import { BUNDLES_ORIGIN } from "../../../workers/dashboard/src/lib/bundle-url.ts";
 import { readBundleAt, type BundleAt, type CachedBundleMeta } from "../../../workers/dashboard/src/lib/read-hosted.ts";
 import { readBundleMeta } from "../../../workers/dashboard/src/lib/bundle-meta.ts";
 import { frameAllow, readManifest, type FramePermission } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
@@ -422,15 +423,18 @@ async function ranged(read: BundleAt): Promise<RangedBundle> {
     throw new EmbedError("bad-signature", `The bundle's signature does not check out: ${(e as Error).message}`);
   }
   if (!parseDid(read.did)) throw new EmbedError("bad-identity", `"${read.did}" is not a DID appOS runs (did:key, did:web, did:plc).`);
-  // The head is left out of the seed: the sandbox reads it itself, which proves it can read the URL (CORS) before
-  // it commits to reading from there. The bytes after it stay, cut from the first read, which starts at 0.
+  // For third-party hosts, leave the head out of the seed so the sandbox reads it itself and proves CORS before
+  // committing to range reads. Our own public bundle CDN always allows cross-origin reads, so skip that extra RTT.
+  const keepHead = new URL(read.url).origin === BUNDLES_ORIGIN;
   const headEnd = read.head.block.length;
   return {
     url: read.url,
     build: read.hash,
-    seed: read.parts.flatMap((p) =>
-      p.start >= headEnd ? [p] : p.start + p.bytes.length > headEnd ? [{ start: headEnd, bytes: p.bytes.subarray(headEnd - p.start) }] : [],
-    ),
+    seed: keepHead
+      ? read.parts
+      : read.parts.flatMap((p) =>
+          p.start >= headEnd ? [p] : p.start + p.bytes.length > headEnd ? [{ start: headEnd, bytes: p.bytes.subarray(headEnd - p.start) }] : [],
+        ),
     id: read.did,
     signed: true,
     key: await labelForId(read.did),
@@ -662,7 +666,11 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     onBootReady: () => {
       clearTimeout(silent);
       if (bundle) openInBoot();
-      else if (earlyState) earlyState.ready = true;
+      else if (earlyState) {
+        earlyState.ready = true;
+        // Start SW registration and publisher DID lookup in parallel while openBundle finishes streaming.
+        frame.post({ type: "appos:prepare", did: earlyState.did });
+      }
     },
     onNeedBundle: () => sendBundle(),
     onBootLoaded: (data) => {

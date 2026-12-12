@@ -1,7 +1,8 @@
 import { getApp, listApps, onAppsChanged, sandboxTrust, sha256Hex, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "./swbn/identity";
 import { backendApp, serveBackend } from "./backend";
-import { appHash, isHosted, moveToCloudBuild, takeSeed } from "./hosted";
+import { appHash, hasSeed, isHosted, moveToCloudBuild, prefetchColdSeed, takeSeed } from "./hosted";
+import { BUNDLES_ORIGIN } from "./bundle-url";
 import {
   CloudError,
   createLiveText,
@@ -309,24 +310,27 @@ export function sandboxOrigin(key: string): string {
 }
 
 const warmedHints = new Set<string>();
-function addOriginHint(origin: string, rel: "preconnect" | "dns-prefetch") {
+function addOriginHint(origin: string, rel: "preconnect" | "dns-prefetch", crossOrigin = false) {
   if (typeof document === "undefined" || !document.head) return;
-  const key = `${rel}:${origin}`;
+  const key = `${rel}:${crossOrigin ? "anon:" : ""}${origin}`;
   if (warmedHints.has(key)) return;
   warmedHints.add(key);
   const link = document.createElement("link");
   link.rel = rel;
   link.href = origin;
+  if (crossOrigin) link.crossOrigin = "anonymous";
   document.head.append(link);
 }
 
 /**
- * Warms one shared TLS/H2 connection to the sandbox's wildcard domain, so new app subdomains coalesce onto it with no
- * TCP/TLS handshake. Only the keep origin, which names no app: installed apps' origins aren't looked up ahead of an open,
- * since each lookup would tell the sandbox zone's DNS a salted label the person isn't loading (AUI-856).
+ * Warms one shared TLS/H2 connection to the sandbox's wildcard domain (so new app subdomains coalesce onto it with no
+ * TCP/TLS handshake) and an anonymous connection to the bundle CDN (matching HttpRangeSource's credentials: "omit").
+ * Only the keep origin, which names no app: installed apps' origins aren't looked up ahead of an open, since each
+ * lookup would tell the sandbox zone's DNS a salted label the person isn't loading (AUI-856).
  */
 export function warmSandboxOrigins(): void {
   addOriginHint(sandboxOrigin(KEEP_LABEL), "preconnect");
+  addOriginHint(BUNDLES_ORIGIN, "preconnect", true);
 }
 
 /**
@@ -564,6 +568,7 @@ export function launch(
   };
 
   let verifyKeys = false;
+  let coldSeed: Promise<{ start: number; bytes: ArrayBuffer }[] | undefined> | undefined;
   // Every boot starts hidden: a reboot (a gone build, revoked keys, a direct open with nothing stored) hides a frame
   // that showed.
   const boot = (recheck = false) => {
@@ -571,6 +576,11 @@ export function launch(
     verifyKeys = recheck;
     frame.clear();
     path = "boot-cached";
+    // On a cold hosted open with no existing Store seed, stream the bundle's startup bytes in parallel with boot.html.
+    coldSeed =
+      app.bundleUrl && !app.sandbox && !hasSeed(app.bundleHash)
+        ? prefetchColdSeed(app.bundleUrl, abort.signal)
+        : undefined;
     // With the app's key from the salt in its fragment when the app runs on its salted origin (src/lib/origins.ts).
     void bootTarget(app).then(
       ({ url }) => {
@@ -600,8 +610,16 @@ export function launch(
       // and the service worker serves the rest. Pinned to its build (`hash`) unless it follows its URL.
       path = "boot-range";
       const pin = !app.followsUrl && app.bundleHash ? { hash: app.bundleHash } : {};
-      // What the shell read as it added the app: the sandbox starts from it rather than reading it again.
-      const seed = takeSeed(app.bundleHash);
+      // What the shell read as it added the app (or streamed in parallel with boot.html): the sandbox starts from it.
+      let seed = takeSeed(app.bundleHash);
+      if (!seed && coldSeed) {
+        const pending = coldSeed;
+        coldSeed = undefined;
+        // Start SW registration and publisher DID lookup in boot.html immediately while the parallel bundle download finishes.
+        frame.post({ type: "appos:prepare", did: app.bundleId });
+        seed = await pending;
+        if (disposed || gen !== bootGen) return;
+      }
       frame.post(
         {
           type: "appos:load-range",

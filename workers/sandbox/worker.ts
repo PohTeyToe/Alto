@@ -53,6 +53,38 @@ export function pageCsp(origin: string, scriptHash?: string, boot = false): stri
   ].join("; ");
 }
 
+interface CachedAsset {
+  body: ArrayBuffer;
+  contentType: string;
+  etag?: string;
+}
+
+const cachedAssets = new Map<string, Promise<CachedAsset | undefined>>();
+/**
+ * Reads a static sandbox asset once per isolate (`boot.html`, `sw.js`), skipping `env.ASSETS.fetch()` on warm hits.
+ * Safe across deploys because each deployment starts fresh isolates.
+ */
+function loadCachedAsset(env: Env, pathname: string, url: string): Promise<CachedAsset | undefined> {
+  let pending = cachedAssets.get(pathname);
+  if (!pending) {
+    pending = env.ASSETS.fetch(new Request(new URL(pathname, url)))
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`${pathname}: ${r.status}`);
+        return {
+          body: await r.arrayBuffer(),
+          contentType: r.headers.get("Content-Type") ?? "application/octet-stream",
+          etag: r.headers.get("ETag") ?? undefined,
+        };
+      })
+      .catch(() => {
+        cachedAssets.delete(pathname);
+        return undefined;
+      });
+    cachedAssets.set(pathname, pending);
+  }
+  return pending;
+}
+
 let bootHash: Promise<string | undefined> | undefined;
 function loadBootHash(env: Env, url: string): Promise<string | undefined> {
   bootHash ??= env.ASSETS.fetch(new Request(new URL(BOOT_HASH_PATH, url)))
@@ -91,6 +123,39 @@ export default {
       proxyLimiter: env.PROXY_CLIENT_LIMIT,
     });
     if (api) return api;
+    // Serve boot.html and sw.js from isolate memory on warm hits to avoid the per-request env.ASSETS.fetch() subrequest.
+    if ((request.method === "GET" || request.method === "HEAD") && (pathname === BOOT_PATH || pathname === SW_PATH)) {
+      const [asset, hash] = await Promise.all([
+        loadCachedAsset(env, pathname, request.url),
+        pathname === BOOT_PATH ? loadBootHash(env, request.url) : Promise.resolve(undefined),
+      ]);
+      if (asset) {
+        if (pathname === BOOT_PATH && !hash) {
+          return new Response("The sandbox couldn't read its boot page's script hash. Try again.\n", {
+            status: 503,
+            headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Retry-After": "5" },
+          });
+        }
+        const headers = new Headers({
+          "Content-Type": asset.contentType,
+          "Cache-Control": "no-cache",
+          "X-Content-Type-Options": "nosniff",
+          "Referrer-Policy": "no-referrer",
+        });
+        if (asset.etag) headers.set("ETag", asset.etag);
+        if (pathname === SW_PATH) {
+          // sw.js lives under /__appos/ but controls the whole origin.
+          headers.set("Service-Worker-Allowed", "/");
+        } else {
+          headers.set("Content-Security-Policy", pageCsp(new URL(request.url).origin, hash, true));
+        }
+        if (asset.etag && request.headers.get("If-None-Match") === asset.etag) {
+          return new Response(null, { status: 304, headers });
+        }
+        headers.set("Content-Length", String(asset.body.byteLength));
+        return new Response(request.method === "HEAD" ? null : asset.body, { status: 200, headers });
+      }
+    }
     const res = await env.ASSETS.fetch(request);
     // appos-ui's fonts (vite.config.ts): a name that isn't one is a 404, never the "no app here" page in its place.
     if (pathname.startsWith(FONTS_PREFIX) && (res.headers.get("Content-Type") ?? "").startsWith("text/html")) {

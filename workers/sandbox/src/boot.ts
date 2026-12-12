@@ -418,11 +418,26 @@ async function loadRange(
   const seeded = seedParts(seed);
   const http = new HttpRangeSource(url);
   const source = new KeptSource(http, seeded);
-  let db = await openStore();
+  const { previous } = records(trust);
+  // First-ever open on this origin (no parent trust): start the bundle stream and publisher DID lookup immediately so
+  // they overlap with creating/opening IndexedDB below.
+  let earlyHinted: typeof browserDidFetch | undefined;
+  let earlyStart: Promise<void> | undefined;
+  if (!previous) {
+    earlyHinted = prepared && prepared.did === didHint && performance.now() - prepared.at < 5000 ? prepared.fetcher : prefetchDid(didHint);
+    prepared = undefined;
+    if (seeded.length === 0) {
+      earlyStart = http.start();
+      earlyStart.catch(() => {});
+    }
+  }
+  let db = await openStore().catch((error) => {
+    http.stop();
+    throw error;
+  });
   try {
     const [stored, savedParent, savedBound, ranBefore] = await Promise.all([readRange(db), readParent(db), readBound(db), ranHere(db)]);
     let ran = ranBefore;
-    const { previous } = records(trust);
     let known: { parent?: string; bound?: string } = { parent: savedParent, bound: savedBound };
     // What this origin holds from the same URL, if `previous` (the parent's, when it sent its own) signs it.
     const kept = stored?.url === url && previous ? stored : undefined;
@@ -450,11 +465,14 @@ async function loadRange(
     // Fetch the publisher's DID document from the parent's hint in parallel (verified against the signed head).
     const cold = !kept || (pin !== undefined && kept.bundleHash !== pin);
     const hint = cold ? didHint : undefined;
-    const hinted = prepared && prepared.did === hint && performance.now() - prepared.at < 5000 ? prepared.fetcher : prefetchDid(hint);
+    const hinted =
+      earlyHinted ??
+      (prepared && prepared.did === hint && performance.now() - prepared.at < 5000 ? prepared.fetcher : prefetchDid(hint));
     prepared = undefined;
     let head;
     try {
-      if (cold && seeded.length === 0) await http.start();
+      if (earlyStart) await earlyStart;
+      else if (cold && seeded.length === 0) await http.start();
       head = await readHead(source);
     } catch (error) {
       // Offline, or the host is down: the copy this origin checked last still opens. A bad bundle doesn't.
