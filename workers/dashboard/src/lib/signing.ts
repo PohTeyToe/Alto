@@ -4,7 +4,6 @@
 // keeps its origin and its data.
 import { KEYS, req, store } from "./db";
 import { didKeyFor } from "./swbn/identity";
-import { ownBuild, withBuild } from "./pack";
 import { signBundle, webCryptoSigner, type Signer } from "./swbn/integrity";
 import { MAX_BUILD } from "./swbn/release";
 
@@ -87,6 +86,7 @@ async function nextBuild(did: string, own: number | undefined): Promise<number> 
  * this can't rewrite (no manifest, or not packed by appOS's packer) is signed as it is.
  */
 export async function signBuild(bytes: Uint8Array, did: string): Promise<Uint8Array> {
+  const { ownBuild, withBuild } = await import("./pack");
   if (!withBuild(bytes, 1)) return signWithKey(bytes, did);
   return signWithKey(withBuild(bytes, await nextBuild(did, ownBuild(bytes)))!, did);
 }

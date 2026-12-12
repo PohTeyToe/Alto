@@ -217,6 +217,62 @@ function withCookies(res: Response, cookies: string[]): Response {
   return out;
 }
 
+interface CachedShellHtml {
+  body: ArrayBuffer;
+  contentType: string;
+  etag?: string;
+  linkHeader?: string;
+}
+
+// Settled shell index.html per isolate, skipping env.ASSETS.fetch() on warm SPA navigations (each deploy starts fresh isolates).
+let cachedShell: CachedShellHtml | undefined;
+
+function extractShellLinks(html: string): string | undefined {
+  const links: string[] = [];
+  const seen = new Set<string>();
+  for (const m of html.matchAll(/\b(?:href|src)="(\/assets\/[^"]+\.(?:css|js))"/g)) {
+    const asset = m[1]!;
+    if (seen.has(asset)) continue;
+    seen.add(asset);
+    links.push(
+      asset.endsWith(".css")
+        ? `<${asset}>; rel=preload; as=style; crossorigin`
+        : `<${asset}>; rel=modulepreload; crossorigin`,
+    );
+  }
+  return links.length ? links.join(", ") : undefined;
+}
+
+async function loadShellHtml(env: Env, url: string): Promise<CachedShellHtml | undefined> {
+  if (cachedShell) return cachedShell;
+  try {
+    const r = await env.ASSETS.fetch(new Request(new URL("/", url)));
+    if (!r.ok || !(r.headers.get("Content-Type") ?? "").startsWith("text/html")) return undefined;
+    const body = await r.arrayBuffer();
+    const html = new TextDecoder().decode(body);
+    cachedShell = {
+      body,
+      contentType: r.headers.get("Content-Type") ?? "text/html; charset=utf-8",
+      etag: r.headers.get("ETag") ?? undefined,
+      linkHeader: extractShellLinks(html),
+    };
+    return cachedShell;
+  } catch {
+    return undefined;
+  }
+}
+
+function shellHtmlResponse(shell: CachedShellHtml, request: Request): Response {
+  const headers = new Headers({ "Content-Type": shell.contentType });
+  if (shell.etag) headers.set("ETag", shell.etag);
+  if (shell.linkHeader) headers.set("Link", shell.linkHeader);
+  if (shell.etag && request.headers.get("If-None-Match") === shell.etag) return new Response(null, { status: 304, headers });
+  headers.set("Content-Length", String(shell.body.byteLength));
+  return new Response(request.method === "HEAD" ? null : shell.body, { status: 200, headers });
+}
+
+const KNOWN_SPA_ROUTE = /^\/(?:a|f|dev|settings|accounts|share|oauth)(?:\/|$)/;
+
 /**
  * An app's files under /apps/ from the App Store's uploads (workers/dashboard/store-uploads.ts): its feed, its stable bundle
  * (the newest build), each build's own file name, and its CLI from the newest build. Every other path is a static
@@ -224,6 +280,11 @@ function withCookies(res: Response, cookies: string[]): Response {
  */
 async function appFile(request: Request, env: Env): Promise<Response> {
   const { pathname } = new URL(request.url);
+  const clean = new URL(normalize(pathname), "https://appos.local").pathname;
+  if ((request.method === "GET" || request.method === "HEAD") && (clean === "/" || KNOWN_SPA_ROUTE.test(clean))) {
+    const shell = await loadShellHtml(env, request.url);
+    if (shell) return shellHtmlResponse(shell, request);
+  }
   const file = request.method === "GET" ? appFileAt(pathname) : undefined;
   if (!file || (file.own && !(await isAsset(env, `/apps/${file.own}/did.json`, request.url)))) return env.ASSETS.fetch(request);
   if (!env.CLOUD?.storeFeed) return NOT_FOUND();
@@ -781,6 +842,10 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     // No other site's window keeps a handle on the shell's; the popups it opens itself (a connection's sign-in) keep theirs.
     h.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
     h.set("Cache-Control", "no-cache");
+    if ((out.status === 200 || out.status === 304) && !h.has("Link")) {
+      const linkHeader = (cachedShell ?? (await loadShellHtml(env, request.url)))?.linkHeader;
+      if (linkHeader) h.set("Link", linkHeader);
+    }
   } else if (pathname === "/sw.js" || pathname === "/manifest.webmanifest") {
     // The PWA's service worker and manifest: always checked for updates.
     h.set("Cache-Control", "no-cache");

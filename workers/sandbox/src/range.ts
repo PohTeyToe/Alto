@@ -11,13 +11,24 @@ export function cacheStorageBytes(bundleKey: string): ByteCache {
   const name = RANGE_CACHE_PREFIX + bundleKey;
   const url = (key: string) => `${location.origin}/__appos/range-cache/${key}`;
   let opened: Promise<Cache> | undefined;
+  let present: Promise<boolean> | boolean | undefined;
   const open = () =>
-    (opened ??= caches.open(name).catch((error) => {
-      opened = undefined;
-      throw error;
-    }));
+    (opened ??= caches.open(name).then(
+      (c) => {
+        present = true;
+        return c;
+      },
+      (error) => {
+        opened = undefined;
+        throw error;
+      },
+    ));
   return {
     async get(key) {
+      if (!opened && present !== true) {
+        present ??= caches.has(name).catch(() => false);
+        if (!(await present)) return undefined;
+      }
       const hit = await (await open()).match(url(key));
       return hit ? new Uint8Array(await hit.arrayBuffer()) : undefined;
     },
