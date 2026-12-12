@@ -1226,6 +1226,27 @@ input.sharing-manual {
   visibility: visible;
 }
 
+/* A file opening (src/lib/opening.ts): its pane is laid out and painting
+   behind what shows, under .app-cover, until its tab takes it. */
+.app-host .app-pane.behind {
+  visibility: visible;
+  z-index: -2;
+  pointer-events: none;
+}
+
+.app-host .app-pane.behind .app-frame {
+  visibility: visible !important;
+}
+
+.app-cover {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  visibility: visible;
+  background: var(--bg);
+  pointer-events: none;
+}
+
 /* The side window's bar (src/pages/AppView.tsx SideWindow), over its pane. */
 .side-bar {
   position: absolute;

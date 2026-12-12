@@ -28,6 +28,7 @@ import {
   listAllLiveWorkers,
   newFile,
   openApp,
+  findOpen,
   openHomeFile,
   purgeFile,
   restoreFile,
@@ -38,7 +39,8 @@ import {
   type TrashFile,
 } from "../lib/files";
 import { hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppWithFiles, separateWorkspace, type LiveFile } from "../lib/live-files";
-import { OPEN_SHARE, eraseAppData, markOpenStart } from "../lib/sandbox";
+import { OPEN_SHARE, eraseAppData } from "../lib/sandbox";
+import { openWhenReady, press, unpress } from "../lib/opening";
 import { CLOUD } from "../lib/live-workers/model";
 import { releaseLabel } from "../lib/swbn/release";
 import { useTabs } from "../lib/tabs";
@@ -135,6 +137,18 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
       if (e.pointerType === "touch" && (Math.abs(e.movementX) > 4 || Math.abs(e.movementY) > 4)) window.clearTimeout(timer.current);
     },
   });
+  /** A file row's press starts its file's frame (src/lib/opening.ts), with the long press's handlers. */
+  const pressToOpen = (f: HomeFile, handlers: ReturnType<typeof longPress>) => ({
+    ...handlers,
+    onPointerDown: (e: React.PointerEvent) => {
+      handlers.onPointerDown(e);
+      if (e.button === 0 && f.liveFile) press(f.key, async () => f.liveFile?.id);
+    },
+    onPointerCancel: () => {
+      handlers.onPointerCancel();
+      unpress(f.key);
+    },
+  });
   const builtins = builtinApps();
   const tabs = useTabs();
   // The App Store: only for its members (workers/dashboard/store.ts).
@@ -194,10 +208,7 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
   );
 
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
-  const go = (liveFileId: string) => {
-    markOpenStart();
-    navigate(`/apps/${liveFileId}`);
-  };
+  const go = (liveFileId: string) => openWhenReady(liveFileId, () => navigate(`/apps/${liveFileId}`));
 
   /** An app opened without a file: a file-based app's open tab or start page; any other's home file, else its last-used file, or a new one. */
   const launch = (appId: string) => openApp(appId).then(go, fail);
@@ -349,6 +360,8 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
         appKey: a.key,
         update: a.updates?.available && releaseLabel(a.updates.available),
         open: () => void launch(a.id),
+        press: () => press(a.id, () => findOpen(a.id)),
+        unpress: () => unpress(a.id),
         menu: (x, y) => setMenu({ label: a.name, x, y, items: appMenuItems(a) }),
       }),
     ),
@@ -446,7 +459,7 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
                     void confirmDelete(f);
                   }
                 }}
-                {...longPress((x, y) => fileMenu(f, x, y))}
+                {...pressToOpen(f, longPress((x, y) => fileMenu(f, x, y)))}
               >
                 <AppIcon name={f.app.name} icon={f.app.icon} appKey={f.app.key} />
                 <span className="file-row-text">

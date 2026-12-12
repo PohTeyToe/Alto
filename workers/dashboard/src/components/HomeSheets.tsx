@@ -96,6 +96,10 @@ export interface AppsItem {
   /** "Update available", with a badge. */
   update?: string;
   open: () => void;
+  /** A press that may become a click: starts what opening takes (src/lib/opening.ts). */
+  press?: () => void;
+  /** The press ended without a click. */
+  unpress?: () => void;
   menu?: (x: number, y: number) => void;
 }
 
@@ -131,6 +135,7 @@ export function AppGrid({ items, label = "Apps", className = "" }: { items: Apps
             }}
             onPointerDown={(e) => {
               pressed.current = false;
+              if (e.button === 0) a.press?.();
               if (e.pointerType !== "touch" || !a.menu) return;
               const { clientX: x, clientY: y } = e;
               window.clearTimeout(timer.current);
@@ -140,7 +145,10 @@ export function AppGrid({ items, label = "Apps", className = "" }: { items: Apps
               }, 500);
             }}
             onPointerUp={() => window.clearTimeout(timer.current)}
-            onPointerCancel={() => window.clearTimeout(timer.current)}
+            onPointerCancel={() => {
+              window.clearTimeout(timer.current);
+              a.unpress?.();
+            }}
           >
             <AppIcon name={a.name} icon={a.icon} appKey={a.appKey} />
             {a.update && <span className="update-badge" aria-hidden="true" title={`Update available: ${a.update}`} />}

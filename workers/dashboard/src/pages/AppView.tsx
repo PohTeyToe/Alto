@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import {
   getApp,
@@ -17,6 +17,7 @@ import { can } from "../lib/wm";
 import { updateApp } from "../lib/apps";
 import { appForOpen } from "../lib/updates";
 import { takeStoreBoot } from "../lib/store-boot";
+import { opened, ready, useOpenings } from "../lib/opening";
 import { getLiveFile, liveFileTitle, listLiveFiles, onLiveFilesChanged, updateLiveFile, type LiveFile } from "../lib/live-files";
 import { isBrowserId, isBuiltinId, isStartId, isStoreId, isTerminalId } from "../terminal/bridge";
 import { StorePane } from "../store/StorePane";
@@ -32,10 +33,13 @@ import { ErrorBoundary, errorText } from "../components/ErrorBoundary";
  * live files still open. The app itself runs in AppHost, outside the routes. */
 export function AppRoute() {
   const { id } = useParams();
-  useEffect(() => {
+  // Before the route paints: its tab shows in the same frame as its pane.
+  useLayoutEffect(() => {
     if (!id) return;
     const opening = !getTabs().includes(id);
     openTab(id);
+    // Its pane, if it opened behind what showed (src/lib/opening.ts), is the tab's now.
+    opened(id);
     // Built-in terminals and browsers (desktop shell) are not live files.
     if (isBuiltinId(id)) return;
     void getLiveFile(id).then((g) => {
@@ -63,6 +67,9 @@ export function activeAppId(pathname: string): string | undefined {
  */
 export function AppHost({ side }: { side?: string }) {
   const tabs = useTabs();
+  // Files opening (src/lib/opening.ts): their panes load behind what shows, after the tabs, so a tab that takes one
+  // over keeps it where it is.
+  const openings = useOpenings().filter((id) => !tabs.includes(id));
   const active = activeAppId(useLocation().pathname);
 
   // Tabs of deleted live files close.
@@ -83,9 +90,10 @@ export function AppHost({ side }: { side?: string }) {
 
   return (
     <div className={`app-host${active ? " active" : ""}`} aria-hidden={active ? undefined : true}>
-      {tabs.map((id) => (
-        <TabPane key={id} id={id} active={id === active || id === side} side={id === side} />
+      {[...tabs, ...openings].map((id) => (
+        <TabPane key={id} id={id} active={id === active || id === side} side={id === side} behind={!tabs.includes(id) && id !== active} />
       ))}
+      {openings.length > 0 && <div className="app-cover" />}
       {side && <SideWindow id={side} />}
     </div>
   );
@@ -126,8 +134,9 @@ function SideWindow({ id }: { id: string }) {
 
 /** One open tab's content: an app's frame, or a built-in terminal, browser, the App Store or an app's start page.
  * `windowed`: shown as a canvas window (src/canvas), always visible. `side`: shown
- * in the side window (src/lib/windows.ts), beside the active tab. */
-type PaneProps = { id: string; active: boolean; windowed?: boolean; side?: boolean };
+ * in the side window (src/lib/windows.ts), beside the active tab. `behind`: a file opening (src/lib/opening.ts), its
+ * pane laid out and painting under what shows. */
+type PaneProps = { id: string; active: boolean; windowed?: boolean; side?: boolean; behind?: boolean };
 
 /** One tab's pane; one that fails to render says so in its place, and the rest of the shell runs on. */
 export function TabPane(props: PaneProps) {
@@ -152,7 +161,7 @@ export function TabPane(props: PaneProps) {
   );
 }
 
-function Pane({ id, active, windowed, side }: PaneProps) {
+function Pane({ id, active, windowed, side, behind }: PaneProps) {
   return isTerminalId(id) ? (
     <TerminalPane id={id} active={active} windowed={windowed} side={side} />
   ) : isBrowserId(id) ? (
@@ -162,11 +171,11 @@ function Pane({ id, active, windowed, side }: PaneProps) {
   ) : isStartId(id) ? (
     <StartPane id={id} active={active} windowed={windowed} side={side} />
   ) : (
-    <AppPane id={id} active={active} windowed={windowed} side={side} />
+    <AppPane id={id} active={active} windowed={windowed} side={side} behind={behind} />
   );
 }
 
-function AppPane({ id, active, windowed, side }: { id: string; active: boolean; windowed?: boolean; side?: boolean }) {
+function AppPane({ id, active, windowed, side, behind }: PaneProps) {
   const [app, setApp] = useState<InstalledApp | null | undefined>(undefined);
   /** The installed app as the open found it: its name and icon while a queued update activates. */
   const [installed, setInstalled] = useState<InstalledApp | undefined>(undefined);
@@ -311,6 +320,12 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
     frame.current?.classList.toggle("loaded", loaded && !error);
   }, [loaded, error]);
 
+  // Opening behind what shows (src/lib/opening.ts): the open goes on once the app has painted, or has something to say.
+  const settled = loaded || !!error || app === null;
+  useEffect(() => {
+    if (settled) ready(id);
+  }, [id, settled]);
+
   // The app the route shows takes the keyboard once it's there.
   useEffect(() => {
     if (routed && loaded && !error) frame.current?.focus({ preventScroll: true });
@@ -362,7 +377,7 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
 
   return (
     <div
-      className={`app-pane${active ? " active" : ""}${windowed ? " windowed" : ""}${side ? " side" : ""}`}
+      className={`app-pane${active ? " active" : ""}${windowed ? " windowed" : ""}${side ? " side" : ""}${behind ? " behind" : ""}`}
       data-app-id={id}
       inert={!active && !windowed}
     >

@@ -16,6 +16,7 @@ import { FilePicker } from "./components/FilePicker";
 import { AppHost, activeAppId } from "./pages/AppView";
 import { Canvas } from "./canvas/Canvas";
 import { withParam } from "./lib/app-url";
+import { abandonOpenings, openWhenReady } from "./lib/opening";
 import { useLayoutMode } from "./canvas/layoutMode";
 
 export function Layout() {
@@ -47,6 +48,9 @@ export function Layout() {
     if (linked) openTab(linked);
   }, []);
   useEffect(() => setMain(location.pathname), [location.pathname]);
+  // The person went elsewhere (another tab, a page) while a file was opening behind: it doesn't open over them.
+  const where = active ?? location.pathname;
+  useEffect(() => abandonOpenings(), [where]);
   // The side window's file opened in the main window: it moved there.
   useEffect(() => {
     if (kept && kept === active) closeSide();
@@ -69,7 +73,7 @@ export function Layout() {
       const id = (e as CustomEvent<string>).detail;
       const from = activeAppId(window.location.pathname);
       if (!canvasNow.current && openFromApp(id, { wide: isWide(), from })) return void openTab(id);
-      navigate(`/apps/${id}`);
+      openWhenReady(id, () => navigate(`/apps/${id}`));
     };
     window.addEventListener(OPEN_LIVE_FILE, open);
     // The shell's "Set up AI" prompt, or an app's appos.openSettings().
