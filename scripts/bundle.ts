@@ -1,5 +1,5 @@
 // Builds an example app with Vite and packs its dist/ into a Web Bundle.
-// Usage: pnpm bundle examples/todo  ->  examples/todo.wbn
+// Usage: pnpm bundle ./my-app  ->  ./my-app.wbn
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";

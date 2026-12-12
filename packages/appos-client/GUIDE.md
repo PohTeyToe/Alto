@@ -21,7 +21,7 @@ Pack a built app (an unsigned `.wbn`, which a site embeds from its own URL):
 ```ts
 import { pack } from "@assistant-ui/appos/pack";
 
-const { out, hash } = await pack({ dir: "examples/assistant/dist", out: "public/apps/assistant.wbn" });
+const { out, hash } = await pack({ dir: "assistant/dist", out: "public/apps/assistant.wbn" });
 // "[hash]" in `out` becomes the first 12 hex digits of the SHA-256: assistant.[hash].wbn
 ```
 
@@ -34,7 +34,7 @@ appos-pack site --out dist/app.wbn
 # appos: packed site into dist/app.wbn (3 files, 2 KB)
 ```
 
-In the appOS repo, `appos pack examples/assistant --out public/apps/assistant.wbn`
+In the appOS repo, `pnpm appos pack ./assistant --out public/apps/assistant.wbn`
 does the same after running the folder's `build` script (`--no-build` skips it). A content-hashed name gives the app a new identity, and new
 storage, on every change; use a stable name if the app keeps data.
 
@@ -52,7 +52,7 @@ build writes and `vite` dev serves. With no icon in it, appOS uses the page's
 `appos({ manifest: false })` adds nothing.
 
 ```ts
-// examples/assistant/vite.config.ts
+// assistant/vite.config.ts
 import react from "@vitejs/plugin-react";
 import { appos } from "@assistant-ui/appos/vite";
 import { defineConfig } from "vite";
