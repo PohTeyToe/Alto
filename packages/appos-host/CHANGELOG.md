@@ -1,5 +1,13 @@
 # @assistant-ui/appos-host
 
+## 0.0.12
+
+### A bundle only the page may read opens from the sandbox's verified copy (AUI-865)
+
+When the bundle's host lets only the page read it (its CORS doesn't admit the sandbox's origin), the page sends the
+bundle whole, as before 0.0.11, but asks the sandbox first whether it holds that build: a later visit opens the copy
+it verified and stored, instead of checking and storing the whole bundle again.
+
 ## 0.0.11
 
 ### A signed bundle at a URL loads by range, never downloaded or stored whole (AUI-865)

@@ -23,7 +23,7 @@
 // Wire (sandbox/src/boot.ts has the boot side, src/lib/sandbox.ts appOS's):
 //   boot -> host  appos:ready
 //   host -> boot  appos:load-range { url, hash, seed, ack }   a signed bundle at a URL, read by range
-//                 on appos:error with no code (the sandbox couldn't read the URL): the whole bundle, as below
+//                 on appos:error with no code (the sandbox couldn't read the URL): appos:open, then the whole bundle, as below
 //   host -> boot  appos:open { hash, ack }   the origin may hold it already
 //   boot -> host  appos:need-bundle
 //   host -> boot  appos:load { bundle, hash, ack }   (unsigned: appos:load-url { bundle, url, hash, ack })
@@ -447,7 +447,8 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
               if (destroyed) return;
               if (whole.id !== from.id) throw new EmbedError("bad-identity", `${from.url} is no longer ${from.id}.`);
               bundle = whole;
-              sendBundle();
+              // appos:open first: the copy the sandbox verified and stored on an earlier visit opens as it is.
+              open();
             }).catch((e) => {
               if (!abort.signal.aborted) fail(e);
             });
