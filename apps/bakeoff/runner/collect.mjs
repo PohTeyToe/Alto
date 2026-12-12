@@ -1,6 +1,8 @@
 // What a run has built, and its trace, read inside a container of its own (runner.ts starts it as `node`, with no
 // network and no token, in the run's folder, with the trace's folder read-only at /trace). argv[1] is JSON: { files,
-// fileText, runText, traceText } (the limits), `final`, and `traceDir` (a test's; /trace unless given). stdin is
+// fileText, runText, traceText } (the limits), `final`, `start` and `traceDir` (a test's; /trace unless given). With
+// `start`, a folder that isn't a repository yet (a craft run's app/: Craft Anything keeps no git there) becomes one
+// with one empty commit, so everything in it is what came after. stdin is
 // JSON: { tree, trace }, what the run's file holds now: the tree, { <path>: [<blob id>, <characters kept>] }, and of
 // each trace file, { <path>: [<bytes read>, <its sha1, or "" for a log>] }. It prints one JSON line:
 //
@@ -43,7 +45,7 @@ process.on("exit", () => rmSync(scratch, { recursive: true, force: true }));
 const excludes = join(scratch, "ignore");
 writeFileSync(excludes, `${IGNORED.join("\n")}\n`);
 
-const { final, traceDir = "/trace", ...limits } = JSON.parse(process.argv[1]);
+const { final, start, traceDir = "/trace", ...limits } = JSON.parse(process.argv[1]);
 const input = JSON.parse(readFileSync(0, "utf8") || "{}");
 const known = new Map(Object.entries(input.tree ?? {}));
 const git = (args, options = {}) =>
@@ -79,6 +81,10 @@ const blobReader = (wanted) => {
   };
 };
 
+if (start && !existsSync(".git")) {
+  git(["init", "-q"]);
+  git(["-c", "user.name=Bakeoff runner", "-c", "user.email=runner@bakeoff.invalid", "commit", "-q", "--allow-empty", "--no-verify", "--no-gpg-sign", "-m", "Empty start"]);
+}
 let tree = "HEAD";
 let commits = [];
 if (final) {
