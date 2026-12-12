@@ -28,6 +28,7 @@ import { serveLiveFile } from "../livefile/serve";
 import { compareReleases, type Release } from "./swbn/release";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, holdBuild, installVerifiedUpdate, updateNow } from "./updates";
+import { prioritizeApp } from "./pwa";
 import { forwardPinch, pinchInPage, readInnerPinch } from "../canvas/pinch";
 import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, requestPermission } from "./permissions";
 import { pushPolicies } from "./ai-account";
@@ -571,6 +572,7 @@ export function launch(
     clearTimeout(wait);
     const ms = Math.round(performance.now() - start);
     performance.measure("appos:open", { start, end: performance.now() });
+    prioritizeApp(false);
     console.info(`[appos] ${app.name} ready in ${ms} ms (${path})`);
     onAppLoaded({ ms, path });
   };
