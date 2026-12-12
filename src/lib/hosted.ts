@@ -123,14 +123,24 @@ export function takeSeed(hash: string | undefined): { start: number; bytes: Arra
   return seed.parts.map((p) => ({ start: p.start, bytes: p.bytes.slice().buffer as ArrayBuffer }));
 }
 
-/** The record of an app its host serves, made or moved to the build `read` names. */
+/**
+ * The record of an app its host serves, made or moved to the build `read` names. Never to a release below the one here
+ * (its sandbox refuses that too).
+ */
 export async function saveHosted(read: HostedRead, source: AppSource, { followsUrl = false }: { followsUrl?: boolean } = {}): Promise<InstalledApp> {
   const existing = (await listApps()).find((a) => a.bundleId === read.did);
   const prev = existing ? ((await req((await store("readonly")).get(existing.id))) as InstalledApp | undefined) : undefined;
   const m = read.manifest;
+  const got = { version: m.version ?? "0", build: m.build };
+  if (prev && compareReleases(got, { version: prev.version ?? "0", build: prev.build }) < 0) {
+    throw new Error(`${read.url} is an older release (${releaseLabel(got)}) than the ${prev.name} here (${releaseLabel({ version: prev.version ?? "0", build: prev.build })}).`);
+  }
   const app: InstalledApp = {
     ...(prev ?? { id: crypto.randomUUID(), addedAt: Date.now(), size: 0 }),
+    // Nothing stored: an app installed here from its bundle gives its copy up (its sandbox drops its own as it
+    // loads this build by range, and keeps the app's data).
     bundle: new ArrayBuffer(0),
+    pendingBundle: undefined,
     key: await labelForId(read.did),
     bundleId: read.did,
     name: read.name ?? new URL(read.url).pathname.split("/").pop()!.replace(/\.swbn$/i, ""),
@@ -166,8 +176,9 @@ export async function saveHosted(read: HostedRead, source: AppSource, { followsU
 
 /**
  * Adds the app whose signed bundle is at `url` as an app its host serves, without downloading it, or moves the one
- * here to that build. Null when it can't be: a bundle signed without a file list, or an app here already installed
- * from its bundle (that copy stays, and updates as before). A build below the one here is refused.
+ * here to that build: an app installed here from its bundle too, whose stored copy then goes (its data stays, on the
+ * same origin). Null for a bundle signed without a file list, which installs whole. A build below the one here is
+ * refused.
  */
 export async function installHosted(
   url: string,
@@ -175,10 +186,6 @@ export async function installHosted(
   did?: string,
   { followsUrl = false }: { followsUrl?: boolean } = {},
 ): Promise<AppSummary | null> {
-  if (did) {
-    const here = (await listApps()).find((a) => a.bundleId === did);
-    if (here && !here.bundleUrl) return null;
-  }
   let read: HostedRead;
   try {
     read = await readHosted(url);
@@ -187,11 +194,6 @@ export async function installHosted(
     throw e;
   }
   if (did && read.did !== did) throw new Error(`${url} isn't ${did}.`);
-  const here = (await listApps()).find((a) => a.bundleId === read.did);
-  if (here && !here.bundleUrl) return null;
-  if (here?.build !== undefined && read.manifest.build !== undefined && read.manifest.build < here.build) {
-    throw new Error(`${url} is an older build (${read.manifest.build}) than the one here (${here.build}).`);
-  }
   const { bundle: _, ...summary } = await saveHosted(read, source, { followsUrl });
   return summary;
 }

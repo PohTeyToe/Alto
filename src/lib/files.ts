@@ -194,7 +194,7 @@ const bundlePath = (url: string) => /(\.swbn|\/bundles\/[^/]+\/[0-9a-f]{128})$/i
  */
 export async function installRef(ref: AppRef): Promise<AppSummary> {
   const source = (value: string) => ({ kind: "url" as const, value });
-  const hosted = (url: string) => (servedFrom(url) ? installHosted(url, source(url), ref.did).catch(() => null) : Promise.resolve(null));
+  const hosted = (url: string) => (servedFrom(url) ? installHosted(url, source(url), ref.did) : Promise.resolve(null));
   const kept = ref.bundle && (await hosted(ref.bundle));
   if (kept) return kept;
   let src = ref.src;

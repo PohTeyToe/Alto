@@ -34,8 +34,6 @@ export async function openBundleUrl(raw: string): Promise<LiveFile> {
   const url = checkUpdateUrl(raw.trim(), DEV_REMOTE_ORIGINS);
   if (typeof url === "string") throw new Error(`Can't open ${raw}: ${url}.`);
   const read = await readHosted(url.href);
-  const existing = (await listApps()).find((a) => a.bundleId === read.did);
-  if (existing && !existing.bundleUrl) throw new Error(`${existing.name} is installed already, from its bundle. Remove it to open it from ${url.host} instead.`);
   const app = await saveHosted(read, { kind: "url", value: url.href }, { followsUrl: true });
   return (await liveFilesOf(app.id))[0] ?? (await createLiveFile(app, { from: "link" }));
 }

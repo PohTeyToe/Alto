@@ -107,12 +107,12 @@ async function newestBuild(c: CatalogApp): Promise<string | undefined> {
  * The App Store's Open: the app, served by the store's host (src/lib/hosted.ts), so nothing is downloaded. It is the
  * newest build the app's feed lists, which then updates it like any app; with no feed, the catalog's bundle, followed
  * as it changes. A members-only app's feed lists its builds at their public address by hash (dashboard/store-uploads.ts
- * uploadsFeed), so it opens the same way. Downloaded and installed as before where the build has no signed file list. An app here already opens as it is.
+ * uploadsFeed), so it opens the same way. Downloaded and installed whole only where the build has no signed file list.
  */
 export async function storeApp(c: CatalogApp): Promise<AppSummary> {
   const build = await newestBuild(c);
   const src = build ?? c.bundle;
-  const hosted = servedFrom(src) ? await installHosted(src, { kind: "url", value: src }, c.id, { followsUrl: !build }).catch(() => null) : null;
+  const hosted = servedFrom(src) ? await installHosted(src, { kind: "url", value: src }, c.id, { followsUrl: !build }) : null;
   return hosted ?? installBundle(await fetchBundle(src), { kind: "url", value: src });
 }
 

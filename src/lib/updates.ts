@@ -40,7 +40,7 @@ import {
   type VerifiedSummary,
 } from "./apps";
 import { signedInFetch } from "./cloud";
-import { isHosted, readHosted, saveHosted } from "./hosted";
+import { isHosted, readHosted, saveHosted, servedFrom } from "./hosted";
 import { BundleRangeError } from "./swbn/range";
 import type { VerifiedBundle } from "./swbn/verify";
 import { SANDBOX_FLAGS, sandboxOrigin } from "./sandbox";
@@ -324,13 +324,21 @@ function checkNewer(got: Release, app: InstalledApp) {
 }
 
 /**
- * Downloads, verifies and applies one update, at once: an open app's frame
- * relaunches with it (AppView reloads a bundle that changed while open), so
- * no one keeps running an old build until they close the app.
+ * Verifies and applies one update, at once: an open app's frame relaunches
+ * with it (AppView reloads a bundle that changed while open), so no one keeps
+ * running an old build until they close the app. A build its sandbox can read
+ * from its URL is loaded from there by range, even for an app whose bundle is
+ * stored here (its stored copy then goes, its data stays); only a build signed
+ * without a file list, or at a URL the sandbox can't read, is downloaded.
  */
 async function apply(app: InstalledApp, entry: UpdateEntry): Promise<CheckResult> {
-  if (isHosted(app)) {
-    const moved = await moveHosted(app, entry);
+  if (servedFrom(entry.src)) {
+    // An app whose bundle is stored here keeps updating as before where this page can't read the build by range
+    // (a host whose CORS admits only the sandbox): it is downloaded through the sandbox, below.
+    const moved = await moveHosted(app, entry).catch((error: unknown) => {
+      if (isHosted(app)) throw error;
+      return undefined;
+    });
     if (moved) return moved;
   }
   const bundle = await download(app, entry);
@@ -340,7 +348,7 @@ async function apply(app: InstalledApp, entry: UpdateEntry): Promise<CheckResult
 }
 
 /**
- * An app its host serves takes an update by moving to the new build's URL: its head and manifest are read by range
+ * An app takes an update by moving to the new build's URL: its head and manifest are read by range
  * and checked here, and its sandbox checks it all again at launch. Nothing is downloaded. Undefined when the new build
  * has no signed file list: it installs whole, as before.
  */

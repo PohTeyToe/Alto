@@ -494,12 +494,12 @@ export async function installOrUpdate(
 
 /**
  * Adds the app whose bundle is at a URL (the App Store, install links, an agent's install). Its host serves it: read by
- * range, nothing downloaded (src/lib/hosted.ts). Downloaded and installed as before: a bundle signed without a file
- * list, one its sandbox can't read from there (servedFrom), and an app installed here from its bundle.
+ * range, nothing downloaded (src/lib/hosted.ts). Downloaded and installed whole only when it can't be read from there:
+ * a bundle signed without a file list, or a URL its sandbox can't read (servedFrom).
  */
 export async function installFromUrl(url: string): Promise<AppSummary> {
   const href = new URL(url, location.href).href;
-  const hosted = servedFrom(href) ? await installHosted(href).catch(() => null) : null;
+  const hosted = servedFrom(href) ? await installHosted(href) : null;
   return hosted ?? installBundle(await fetchBundle(href), { kind: "url", value: href });
 }
 
