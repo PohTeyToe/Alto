@@ -85,6 +85,15 @@ function loadCachedAsset(env: Env, pathname: string, url: string): Promise<Cache
   return pending;
 }
 
+/** A cached asset answered as env.ASSETS would: 304 when If-None-Match matches its ETag. */
+function cachedResponse(asset: CachedAsset, request: Request): Response {
+  const headers = new Headers({ "Content-Type": asset.contentType });
+  if (asset.etag) headers.set("ETag", asset.etag);
+  if (asset.etag && request.headers.get("If-None-Match") === asset.etag) return new Response(null, { status: 304, headers });
+  headers.set("Content-Length", String(asset.body.byteLength));
+  return new Response(request.method === "HEAD" ? null : asset.body, { status: 200, headers });
+}
+
 let bootHash: Promise<string | undefined> | undefined;
 function loadBootHash(env: Env, url: string): Promise<string | undefined> {
   bootHash ??= env.ASSETS.fetch(new Request(new URL(BOOT_HASH_PATH, url)))
@@ -123,40 +132,14 @@ export default {
       proxyLimiter: env.PROXY_CLIENT_LIMIT,
     });
     if (api) return api;
-    // Serve boot.html and sw.js from isolate memory on warm hits to avoid the per-request env.ASSETS.fetch() subrequest.
-    if ((request.method === "GET" || request.method === "HEAD") && (pathname === BOOT_PATH || pathname === SW_PATH)) {
-      const [asset, hash] = await Promise.all([
-        loadCachedAsset(env, pathname, request.url),
-        pathname === BOOT_PATH ? loadBootHash(env, request.url) : Promise.resolve(undefined),
-      ]);
-      if (asset) {
-        if (pathname === BOOT_PATH && !hash) {
-          return new Response("The sandbox couldn't read its boot page's script hash. Try again.\n", {
-            status: 503,
-            headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Retry-After": "5" },
-          });
-        }
-        const headers = new Headers({
-          "Content-Type": asset.contentType,
-          "Cache-Control": "no-cache",
-          "X-Content-Type-Options": "nosniff",
-          "Referrer-Policy": "no-referrer",
-        });
-        if (asset.etag) headers.set("ETag", asset.etag);
-        if (pathname === SW_PATH) {
-          // sw.js lives under /__appos/ but controls the whole origin.
-          headers.set("Service-Worker-Allowed", "/");
-        } else {
-          headers.set("Content-Security-Policy", pageCsp(new URL(request.url).origin, hash, true));
-        }
-        if (asset.etag && request.headers.get("If-None-Match") === asset.etag) {
-          return new Response(null, { status: 304, headers });
-        }
-        headers.set("Content-Length", String(asset.body.byteLength));
-        return new Response(request.method === "HEAD" ? null : asset.body, { status: 200, headers });
-      }
-    }
-    const res = await env.ASSETS.fetch(request);
+    // boot.html and sw.js come from isolate memory on warm hits, skipping the per-request env.ASSETS.fetch() subrequest.
+    // Only the source differs: the headers below are the same either way.
+    const cached =
+      (request.method === "GET" || request.method === "HEAD") && (pathname === BOOT_PATH || pathname === SW_PATH)
+        ? // The boot page's hash, read below, loads alongside it.
+          (await Promise.all([loadCachedAsset(env, pathname, request.url), pathname === BOOT_PATH && loadBootHash(env, request.url)]))[0]
+        : undefined;
+    const res = cached ? cachedResponse(cached, request) : await env.ASSETS.fetch(request);
     // appos-ui's fonts (vite.config.ts): a name that isn't one is a 404, never the "no app here" page in its place.
     if (pathname.startsWith(FONTS_PREFIX) && (res.headers.get("Content-Type") ?? "").startsWith("text/html")) {
       return new Response("Not found.\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
@@ -176,7 +159,7 @@ export default {
       const hash = pathname === BOOT_PATH ? await loadBootHash(env, request.url) : undefined;
       // The boot page's one script is inline: without its hash in the CSP it can't run. A 503 the service worker
       // doesn't cache (refreshBoot keeps only ok answers), never a dead page it would serve again.
-      if (pathname === BOOT_PATH && res.ok && !hash) {
+      if (pathname === BOOT_PATH && (res.ok || res.status === 304) && !hash) {
         return new Response("The sandbox couldn't read its boot page's script hash. Try again.\n", {
           status: 503,
           headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Retry-After": "5" },
