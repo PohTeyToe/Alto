@@ -47,6 +47,7 @@ import {
   releaseLess,
   releaseOf,
   sha256Hex,
+  signedByDid,
   verifyDeploy,
   verifyDeployRange,
   verifyPartsHead,
@@ -1053,13 +1054,15 @@ export class AppStore extends DurableObject<Env> {
    * recorded bundle is served; one that fails is deleted. An object is written only here, under #checking and with no
    * record, so a stored bundle is never replaced.
    */
-  async putParts(did: string, hash: string, uploadId: string | undefined, etags: string[], { frontendOnly = false, list = false }: { frontendOnly?: boolean; list?: boolean } = {}): Promise<Deployed> {
+  async putParts(did: string, hash: string, uploadId: string | undefined, etags: string[], { frontendOnly = false, list = false, proven }: { frontendOnly?: boolean; list?: boolean; proven?: () => Promise<boolean> } = {}): Promise<Deployed> {
     const bucket = this.env.BLOBS;
     if (!bucket) throw new DeployError("This host takes bundles of at most 32 MB.", "host-limit", 409);
     const key = bundleKey(did, hash);
     const existing = this.get(hash);
     if (existing) {
       if (uploadId) await bucket.resumeMultipartUpload(key, uploadId).abort().catch(() => {});
+      // A stored build is listed only by its publisher: any signed build is stored by hash, and public once it is.
+      if (list && !(await proven?.())) throw new DeployError("Sign the upload with the app's key, now (pnpm app publish does).", "no-proof", 403);
       return existing;
     }
     if (!uploadId || !this.partOpen(hash, uploadId, etags.length)) throw new DeployError("That upload isn't open: start it again.", "no-upload", 404);
@@ -1162,11 +1165,14 @@ export class AppStore extends DurableObject<Env> {
     return this.#list(await this.put(bytes, did, { frontendOnly: true, list: true }), did);
   }
 
-  /** Throws unless the feed takes this build: it has one, above the live build's, or it is the live build again (a retry). */
+  /**
+   * Throws unless the feed takes this build: it has one, above the live build's, or it is the live build again (a retry).
+   * After a removal, above the last build it listed: installed copies never go down a build.
+   */
   #listable({ build, hash }: { build?: number; hash: string }): number {
     if (build === undefined) throw new DeployError("An App Store build needs appos.build in its manifest.", "no-build");
     const head = this.published()[0];
-    const live = head?.build ?? 0;
+    const live = Math.max(head?.build ?? 0, this.ctx.storage.kv.get<number>("store-floor") ?? 0);
     if (head?.hash !== hash && build <= live) throw new DeployError(`Build ${build} isn't newer than build ${live}, the live one.`, "not-newer", 409);
     return build;
   }
@@ -1211,6 +1217,8 @@ export class AppStore extends DurableObject<Env> {
       return { error: "no-proof", message: e instanceof Error ? e.message : String(e), status: 403 };
     }
     if ((sql.exec(`SELECT count(*) AS n FROM rooms`).one().n as number) > 0) return { error: "in-use", message: "This app has files in the cloud, whose LiveWorkers run its builds.", status: 409 };
+    const head = this.published()[0];
+    if (head?.build !== undefined) this.ctx.storage.kv.put("store-floor", Math.max(head.build, this.ctx.storage.kv.get<number>("store-floor") ?? 0));
     this.ctx.storage.kv.delete("store-feed");
     this.#feedChanged(did);
     for (const { bundleHash: hash } of records) {
@@ -1277,24 +1285,28 @@ export class AppStore extends DurableObject<Env> {
       const parts = url.pathname === "/parts";
       const body = parts && hash ? undefined : await readRequestCapped(request, parts ? MAX_HEAD : MAX_BUNDLE_BYTES);
       if (body === undefined && !(parts && hash)) return fail("too-big", parts ? "Send only the bundle's first bytes: its integrity block." : "The bundle is over 32 MB: send it in parts.", 413);
+      const q = url.searchParams;
+      let signature: Uint8Array | undefined;
       try {
-        if (parts && !hash) {
-          const q = url.searchParams;
-          let signature: Uint8Array | undefined;
-          try {
-            signature = Uint8Array.from(atob((q.get("sig") ?? "").replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-          } catch {
-            /* no proof */
-          }
-          const proof = signature?.length ? { at: Number(q.get("at")), signature } : undefined;
-          return json(await this.beginParts(body!, Number(q.get("size")), did, publish ? "" : (q.get("by") ?? ""), proof));
-        }
+        signature = Uint8Array.from(atob((q.get("sig") ?? "").replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+      } catch {
+        /* no proof */
+      }
+      const proof = signature?.length ? { at: Number(q.get("at")), signature } : undefined;
+      // Into the App Store, the sender holds a key the DID lists now (partsProof over the bundle's size, within PROOF_MS).
+      const proven = async (size: number) =>
+        !!proof && Math.abs(Date.now() - proof.at) <= PROOF_MS && (await signedByDid(did, partsProof(did, size, proof.at), proof.signature, didFetcher(this.env, this.ctx.exports)));
+      try {
+        if (parts && !hash) return json(await this.beginParts(body!, Number(q.get("size")), did, publish ? "" : (q.get("by") ?? ""), proof));
         let record: Deployed;
         if (parts) {
           const etags = (await request.json().catch(() => null)) as unknown;
           if (!HASH.test(hash!) || !Array.isArray(etags) || etags.some((e) => typeof e !== "string")) return fail("bad-request", "Send the parts' etags, in order.", 400);
-          record = await this.putParts(did, hash!, url.searchParams.get("upload") ?? undefined, etags as string[], { frontendOnly: publish, list: publish });
-        } else record = await this.put(body!, did, { frontendOnly: publish, list: publish });
+          record = await this.putParts(did, hash!, q.get("upload") ?? undefined, etags as string[], { frontendOnly: publish, list: publish, proven: () => proven(Number(q.get("size"))) });
+        } else {
+          if (publish && !(await proven(body!.length))) return fail("no-proof", "Sign the upload with the app's key, now (pnpm app publish does).", 403);
+          record = await this.put(body!, did, { frontendOnly: publish, list: publish });
+        }
         if (publish) return json(this.#list(record, did));
         return json({ hash: record.bundleHash, version: record.version, build: record.build });
       } catch (e) {
@@ -4795,13 +4807,16 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       }
       return fail("method", "Not allowed.", 405);
     }
-    // An App Store upload, from the dashboard: the signature is the credential.
+    // An App Store upload, from the dashboard: the publisher's signature over this upload is the credential.
     const upload = /^\/store\/([^/]+)$/.exec(path);
     if (upload && request.method === "POST") {
       const did = decodeURIComponent(upload[1]);
       if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
+      const to = new URL("https://store/publish");
+      for (const name of ["at", "sig"]) if (url.searchParams.has(name)) to.searchParams.set(name, url.searchParams.get(name)!);
+      to.searchParams.set("did", did);
       return this.ctx.exports.AppStore.getByName(did).fetch(
-        new Request(`https://store/publish?did=${encodeURIComponent(did)}`, {
+        new Request(to, {
           method: "POST",
           body: request.body,
           headers: { "content-length": request.headers.get("content-length") ?? "" },

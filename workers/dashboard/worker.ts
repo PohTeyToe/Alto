@@ -285,9 +285,9 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
 }
 
 /**
- * POST /api/cloud/store/<DID>: a build for a catalog app (`curl --data-binary @<app>.swbn`), or one over 32 MB in
- * parts (<DID>/parts). No session and no cookies go along: the cloud checks the bundle's signature against the app's
- * DID, and takes it only above the last upload. DELETE /api/cloud/store/<DID>?key=&at=&sig= takes the app out of the
+ * POST /api/cloud/store/<DID>?at=&sig=: a build for a catalog app, or one over 32 MB in parts (<DID>/parts). No
+ * session and no cookies go along: the cloud takes it only signed by a key the app's DID lists, with the upload signed
+ * by one too (partsProof: a signed build is public), and only above the last upload. DELETE /api/cloud/store/<DID>?key=&at=&sig= takes the app out of the
  * store, signed by its publisher (AppStore.remove).
  */
 async function storeUpload(request: Request, env: Env): Promise<Response> {

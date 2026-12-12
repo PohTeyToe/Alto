@@ -2,7 +2,7 @@
 // runs before it stores a bundle (workers/dashboard/src/lib/swbn/verify.ts), then reads the
 // backend out of the verified bytes. Nothing reaches the Worker Loader that
 // did not pass here.
-import { checkIdentity, labelForId, type VerifiedIdentity } from "../dashboard/src/lib/swbn/identity";
+import { RESOLVERS, checkIdentity, labelForId, parseDid, type VerifiedIdentity } from "../dashboard/src/lib/swbn/identity";
 import { parseSignedBundle, verifyOne } from "../dashboard/src/lib/swbn/integrity";
 import { parseKey } from "../dashboard/src/lib/swbn/keys";
 import { manifestInfo, readBundleFile, type BackendInfo, type ConnectionsInfo, type GithubInfo, type OpenWebInfo, type ServerInfo } from "../dashboard/src/lib/swbn/manifest";
@@ -222,6 +222,24 @@ export async function verifyPartsHead(
     if (!held) throw new DeployError(`Sign the upload with a key ${did} lists (pnpm app publish does).`, "no-proof", 403);
   }
   return { did, hash: hex(head.list.wbn), build: head.list.build };
+}
+
+/**
+ * Whether `signature` over `text` is by a key the DID's document lists now: asked of the publisher, never a cached
+ * list. The App Store's credential where no sign-in stands behind a request (partsProof): a signed bundle is public
+ * once its build is, so holding one proves nothing.
+ */
+export async function signedByDid(did: string, text: string, signature: Uint8Array, fetcher?: (url: string) => Promise<Response>): Promise<boolean> {
+  const id = parseDid(did);
+  if (!id || !signature.length) return false;
+  const { keys, reached } = await RESOLVERS[id.method].resolveAllowedKeys(id, fetcher);
+  if (!reached) return false;
+  const data = new TextEncoder().encode(text);
+  for (const k of keys) {
+    const key = parseKey(k);
+    if (key && (await verifyOne(key, signature, data))) return true;
+  }
+  return false;
 }
 
 /** The record and modules of a verified bundle: `size` and `read` answer for a module by its path in the bundle. */
