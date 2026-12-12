@@ -1215,8 +1215,8 @@ A store (v1: one per account, its owner's) holds apps; each app is one identity 
 
 ## The example app
 
-The example is `examples/draw` (signed: `examples/draw.swbn`; its builds are in
-the App Store, `/apps/draw/updates.json` on the demo).
+The example is `examples/draw` (its builds are in the App Store,
+`/apps/draw/updates.json` on the demo).
 
 ## Out of scope in v0
 
