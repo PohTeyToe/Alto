@@ -208,16 +208,20 @@ An embedded app gets the same daily AI spend limit as in appOS, and your
 page sets it: `spendLimit` (dollars per UTC day, `5` when you leave it out,
 `null` for none, whole cents up to `10000`). It can change live.
 
-- **Metered in the page, per visitor.** Each finished call's token usage
-  times the model's list price (appOS's one price table,
-  `workers/dashboard/src/lib/ai-spend.ts`), priced by the model the stream's
-  `response-metadata` names, else the app's hint. A model the table doesn't
-  know costs as much as the dearest one.
+- **Metered in the page, per visitor.** Each call's token usage times the
+  model's list price (appOS's one price table,
+  `workers/dashboard/src/lib/ai-spend.ts`), priced by the model your
+  service's stream names in `response-metadata` (`modelId`; `aiGateway`
+  passes on the AI SDK's). A stream that names none, or a model the table
+  doesn't know, costs as much as the dearest one: the app's hint never
+  prices a call. A call that stops before its finish part is charged for its
+  prompt and what it streamed.
 - **Kept in `localStorage`** on your site, per app id, so it holds across
   reloads in that browser. Where storage is blocked it lasts the page load.
   `spendStore` (`{ get(), set(value) }`, set once) keeps it elsewhere.
-- **A call starts only while the app is under its limit**, so the last one
-  can go over by what one call costs. Over it, the app gets `over-limit`:
+- **A call starts only while the app is under its limit**, counting what
+  the calls still running may cost (their prompt and output limit, at the
+  dearest price), so the last one can go over by what one call costs. Over it, the app gets `over-limit`:
   "This app reached its AI spend limit for today on this site ($5/day)."
 - **Why the host's limit, not the visitor's appOS account:** an embed has
   no appOS sign-in, and your backend pays for the calls, so the limit is
