@@ -936,7 +936,9 @@ export function launch(
         const noProvider = (msg.cap === "github" || msg.cap === "atproto") && (!connectionsOf(a)?.[msg.cap] || a.remote || (await loadAccount()).status !== "signed-in");
         // The clipboard only for an app whose manifest declares it, in a frame appOS can relaunch for it.
         const noClipboard = msg.cap === "clipboard" && (!a.permissions?.includes("clipboard-read") || !onRestart);
-        const state = noProvider || noClipboard
+        // The local network only for an app whose manifest declares it, also asked about as it opens (AppView).
+        const noNetwork = msg.cap === "local-network" && (!a.permissions?.includes("local-network") || !onRestart);
+        const state = noProvider || noClipboard || noNetwork
           ? "denied"
           : msg.request
             ? (await requestPermission(a, msg.cap)) ? "granted" : "denied"
