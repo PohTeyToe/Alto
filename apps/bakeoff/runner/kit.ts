@@ -21,7 +21,7 @@ const KIT_FILES = import.meta.glob(
     "./packages/appos-statewire/package.json",
     "./packages/appos-statewire/src/**/*",
     "./apps/baseline/**/*",
-    "./examples/draw/**/*",
+    "./apps/draw/**/*",
     "!**/node_modules/**",
     "!**/dist/**",
     "./apps/static-app.vite.ts",
@@ -39,6 +39,7 @@ export function kitFiles(): Record<string, string> {
     [/^\.\/apps\/bakeoff\/runner\/kit\//, ""],
     [/^\.\/apps\/docs\/content\/01-spec\//, "docs/spec/"],
     [/^\.\/apps\/baseline\//, "examples/baseline/"],
+    [/^\.\/apps\/draw\//, "examples/draw/"],
     [/^\.\//, ""],
   ];
   return Object.fromEntries(

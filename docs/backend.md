@@ -8,7 +8,7 @@ appOS stays as it is, without backends.
 
 The code lives in `cloud/` (the worker), `packages/appos-client` (the SDK
 apps import), `packages/appos-statewire` (the recommended sync layer) and
-`examples/draw` (the demo). The shell's side is `src/lib/backend.ts`: it relays
+`apps/draw` (the demo). The shell's side is `src/lib/backend.ts`: it relays
 an app's handle to `/api/cloud/app/*` with the app's token. The Docs app's "Cloud backends" page
 (`apps/docs/content/01-spec/04-cloud.md`) is the short version for app authors.
 
@@ -88,7 +88,7 @@ WebSockets from a facet. `wrangler dev` runs all of it locally (wrangler
 
 - `actors.<Name>.main`: one bundled ES module inside the bundle, at most 4 MB,
   the same for every LiveWorker. It may import only `cloudflare:workers` and
-  `node:*`; bundle everything else in (`examples/draw/vite.config.ts` shows how).
+  `node:*`; bundle everything else in (`apps/draw/vite.config.ts` shows how).
 - 1 to 16 LiveWorker names, each a `DurableObject` class `main` exports. A LiveWorker
   is one instance of a class (`appos.liveWorkers.create("Board")`).
 - `network`: `"none"` (the default), up to 32 host names, or `"public"`. A
@@ -1270,7 +1270,7 @@ A store (v1: one per account, its owner's) holds apps; each app is one identity 
 
 ## The example app
 
-The example is `examples/draw` (its builds are in the App Store,
+The example is `apps/draw` (its builds are in the App Store,
 `/apps/draw/updates.json` on the demo).
 
 ## Out of scope in v0
