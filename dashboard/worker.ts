@@ -263,21 +263,14 @@ async function storeUpload(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   // A build over 32 MB comes in parts (cloud/worker.ts, "A bundle over 32 MB"): <DID>/parts, each part a PUT.
   const [, rest, parts = ""] = /^(.*?)(\/parts)?$/.exec(url.pathname.slice("/api/cloud/store/".length))!;
-  // A refusal reads the body to its end first (cloud/bodies.ts): answered under a body still coming, the sender sees a reset.
-  if (request.method !== "POST" && !(parts && request.method === "PUT")) {
-    await drainRequest(request);
-    return Response.json({ error: "method" }, { status: 405 });
-  }
+  if (request.method !== "POST" && !(parts && request.method === "PUT")) return Response.json({ error: "method" }, { status: 405 });
   let did = "";
   try {
     did = decodeURIComponent(rest!);
   } catch {
     /* not a DID */
   }
-  if (!feedPath(did)) {
-    await drainRequest(request);
-    return Response.json({ error: "not-in-store", message: "The App Store doesn't list this app." }, { status: 404 });
-  }
+  if (!feedPath(did)) return Response.json({ error: "not-in-store", message: "The App Store doesn't list this app." }, { status: 404 });
   const headers = new Headers();
   const length = request.headers.get("content-length");
   if (length) headers.set("content-length", length);
@@ -631,109 +624,120 @@ export class StoreFiles extends WorkerEntrypoint<Env> {
 }
 
 export default {
+  /**
+   * Every answer leaves here, and a request's body nothing read (a refusal before it was looked at) is read to its end
+   * first, so the answer reaches the sender on a connection that is still whole (cloud/bodies.ts). A body a route
+   * read or relayed is taken already.
+   */
   async fetch(request: Request, env: Env, ctx: Ctx): Promise<Response> {
-    const { pathname } = new URL(request.url);
-    let res: Response;
-    // An answer from a file's address: the app's (or the cloud's 401), never the shell's page.
-    let addressed = false;
-    const needsSignIn =
-      pathname.startsWith("/api/auth/") ||
-      // Bundles by hash are public (share links open apps for anyone).
-      // So are live files: the link is the capability (cloud/livefile.ts).
-      (pathname.startsWith("/api/cloud/") && !pathname.startsWith("/api/cloud/bundles/") && !isFilesPath(pathname) && !isSecretsPath(pathname) && !isStoreUploadPath(pathname));
-    if (needsSignIn && !signInReady(env)) {
-      // The dashboard shows no sign-in (and apps no cloud) until then.
-      res = Response.json({ error: "sign-in-not-configured" }, { status: 503 });
-    } else if (pathname.startsWith("/api/cloud/app/")) {
-      res = await appBackend(request, env);
-      // WebSocket upgrades pass through untouched.
-      if (res.status === 101) return res;
-    } else if (pathname.startsWith("/api/auth/")) {
-      res = (await authRoute(request, env, ctx)) ?? new Response("Not found\n", { status: 404 });
-    } else if (pathname === "/api/cloud/share" || pathname.startsWith("/api/cloud/share/")) {
-      res = await share(request, env, ctx);
-      if (res.status === 101) return res;
-    } else if (pathname === "/api/cloud/cli" || pathname.startsWith("/api/cloud/cli/")) {
-      res = await cli(request, env);
-      if (res.status === 101) return res;
-    } else if (isHookPath(pathname)) {
-      res = await hook(request, env);
-    } else if (isSecretsPath(pathname)) {
-      res = await secrets(request, env);
-    } else if (isStoreUploadPath(pathname)) {
-      res = await storeUpload(request, env);
-    } else if (isFilesPath(pathname)) {
-      res = await files(request, env);
-      if (res.status === 101) return res;
-    } else if (pathname.startsWith("/api/cloud/")) {
-      res = await cloud(request, env, ctx);
-    } else if (pathname.startsWith("/api/")) {
-      res = new Response("Not found\n", { status: 404 });
-    } else if (Object.hasOwn(OAUTH_PUBLIC, pathname) || (pathname.startsWith(RESOURCE_METADATA) && pathname.length > RESOURCE_METADATA.length)) {
-      res = signInReady(env) ? await oauth(request, env) : Response.json({ error: "sign-in-not-configured" }, { status: 503 });
-    } else if (pathname === "/.well-known/oauth-protected-resource") {
-      // Protected resource metadata (RFC 9728): who signs people in for this origin's APIs. A CLI given a URL here
-      // (a LiveWorker's CLI URL) reads the issuer from it, as it takes a personal host, which names none, for its own.
-      const iss = issuerOf(env);
-      res = iss
-        ? Response.json({ resource: new URL(request.url).origin, authorization_servers: [new URL(iss).origin] }, { headers: { "Cache-Control": "public, max-age=300" } })
-        : Response.json({ error: "sign-in-not-configured" }, { status: 503 });
-    } else if (pathname === "/atproto-client.json") {
-      // This shell as an atproto OAuth client: a person's server reads it when they connect their Atmosphere account.
-      res = Response.json(atprotoClientMetadata(new URL(request.url).origin), { headers: { "Cache-Control": "public, max-age=300" } });
-    } else if (pathname === "/oauth-client.json") {
-      res = Response.json(clientMetadata(new URL(request.url).origin), { headers: { "Cache-Control": "public, max-age=300" } });
-    } else if (isStorePath(pathname)) {
-      res = signInReady(env)
-        ? await storeFile(request, env, ctx)
-        : Response.json({ error: "sign-in-not-configured" }, { status: 503 });
-    } else if (parseMintPath(pathname)) {
-      // Before files' addresses: "mint" is a reserved handle (src/lib/handles.ts), so no file is at these paths.
-      res = await mintFile(request, env);
-    } else if (parseGitAddress(pathname) || (parseResourcePath(pathname, "") && !isPageLoad(request))) {
-      res = await address(request, env);
-      if (res.status === 101) return res;
-      addressed = true;
-    } else if (pathname.startsWith("/__appos/")) {
-      res = new Response("Not found: this is a hosted build without the dev server.\n", {
-        status: 404,
-        headers: { "Content-Type": "text/plain; charset=utf-8" },
-      });
-    } else {
-      res = await shellFile(request, env, ctx);
-    }
-    const out = new Response(res.body, res);
-    const h = out.headers;
-    h.set("X-Content-Type-Options", "nosniff");
-    h.set("Referrer-Policy", "strict-origin-when-cross-origin");
-    h.set("X-Frame-Options", "DENY");
-    if (addressed) {
-      // Served at appOS's own origin but written by an app: nothing in it runs, whatever its type says (the cloud sets
-      // the same on an agent's answers; the shell's page CSP would let scripts from 'self' run).
-      h.set("Content-Security-Policy", "sandbox; default-src 'none'");
-    } else if ((h.get("Content-Type") ?? "").startsWith("text/html")) {
-      h.set("Content-Security-Policy", csp(APPS_SRC, issuerOf(env)));
-      h.set("Cache-Control", "no-cache");
-    } else if (pathname === "/sw.js" || pathname === "/manifest.webmanifest") {
-      // The PWA's service worker and manifest: always checked for updates.
-      h.set("Cache-Control", "no-cache");
-    } else if (isStorePath(pathname)) {
-      // Per person: never shared by a cache, never readable by other sites.
-      h.set("Cache-Control", "private, no-cache");
-      h.set("Vary", "Cookie");
-      // Members' files: no other site reads them (the cloud opens bundles to every origin).
-      for (const name of ["Access-Control-Allow-Origin", "Access-Control-Expose-Headers"]) h.delete(name);
-      if (pathname.endsWith(".swbn") && res.ok) h.set("Content-Type", "application/webbundle");
-    } else if (pathname.startsWith("/apps/")) {
-      // Published apps' feeds, builds and DID documents (appFile). Signed
-      // files, so any dashboard may fetch them; always revalidated, so an
-      // upload is the release.
-      h.set("Cache-Control", "no-cache");
-      h.set("Access-Control-Allow-Origin", "*");
-      if (pathname.endsWith(".swbn")) h.set("Content-Type", "application/webbundle");
-    } else if (pathname.startsWith("/assets/") && res.ok) {
-      h.set("Cache-Control", "public, max-age=31536000, immutable");
-    }
-    return out;
+    const res = await answer(request, env, ctx);
+    if (res.status !== 101) await drainRequest(request);
+    return res;
   },
 };
+
+async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
+  const { pathname } = new URL(request.url);
+  let res: Response;
+  // An answer from a file's address: the app's (or the cloud's 401), never the shell's page.
+  let addressed = false;
+  const needsSignIn =
+    pathname.startsWith("/api/auth/") ||
+    // Bundles by hash are public (share links open apps for anyone).
+    // So are live files: the link is the capability (cloud/livefile.ts).
+    (pathname.startsWith("/api/cloud/") && !pathname.startsWith("/api/cloud/bundles/") && !isFilesPath(pathname) && !isSecretsPath(pathname) && !isStoreUploadPath(pathname));
+  if (needsSignIn && !signInReady(env)) {
+    // The dashboard shows no sign-in (and apps no cloud) until then.
+    res = Response.json({ error: "sign-in-not-configured" }, { status: 503 });
+  } else if (pathname.startsWith("/api/cloud/app/")) {
+    res = await appBackend(request, env);
+    // WebSocket upgrades pass through untouched.
+    if (res.status === 101) return res;
+  } else if (pathname.startsWith("/api/auth/")) {
+    res = (await authRoute(request, env, ctx)) ?? new Response("Not found\n", { status: 404 });
+  } else if (pathname === "/api/cloud/share" || pathname.startsWith("/api/cloud/share/")) {
+    res = await share(request, env, ctx);
+    if (res.status === 101) return res;
+  } else if (pathname === "/api/cloud/cli" || pathname.startsWith("/api/cloud/cli/")) {
+    res = await cli(request, env);
+    if (res.status === 101) return res;
+  } else if (isHookPath(pathname)) {
+    res = await hook(request, env);
+  } else if (isSecretsPath(pathname)) {
+    res = await secrets(request, env);
+  } else if (isStoreUploadPath(pathname)) {
+    res = await storeUpload(request, env);
+  } else if (isFilesPath(pathname)) {
+    res = await files(request, env);
+    if (res.status === 101) return res;
+  } else if (pathname.startsWith("/api/cloud/")) {
+    res = await cloud(request, env, ctx);
+  } else if (pathname.startsWith("/api/")) {
+    res = new Response("Not found\n", { status: 404 });
+  } else if (Object.hasOwn(OAUTH_PUBLIC, pathname) || (pathname.startsWith(RESOURCE_METADATA) && pathname.length > RESOURCE_METADATA.length)) {
+    res = signInReady(env) ? await oauth(request, env) : Response.json({ error: "sign-in-not-configured" }, { status: 503 });
+  } else if (pathname === "/.well-known/oauth-protected-resource") {
+    // Protected resource metadata (RFC 9728): who signs people in for this origin's APIs. A CLI given a URL here
+    // (a LiveWorker's CLI URL) reads the issuer from it, as it takes a personal host, which names none, for its own.
+    const iss = issuerOf(env);
+    res = iss
+      ? Response.json({ resource: new URL(request.url).origin, authorization_servers: [new URL(iss).origin] }, { headers: { "Cache-Control": "public, max-age=300" } })
+      : Response.json({ error: "sign-in-not-configured" }, { status: 503 });
+  } else if (pathname === "/atproto-client.json") {
+    // This shell as an atproto OAuth client: a person's server reads it when they connect their Atmosphere account.
+    res = Response.json(atprotoClientMetadata(new URL(request.url).origin), { headers: { "Cache-Control": "public, max-age=300" } });
+  } else if (pathname === "/oauth-client.json") {
+    res = Response.json(clientMetadata(new URL(request.url).origin), { headers: { "Cache-Control": "public, max-age=300" } });
+  } else if (isStorePath(pathname)) {
+    res = signInReady(env)
+      ? await storeFile(request, env, ctx)
+      : Response.json({ error: "sign-in-not-configured" }, { status: 503 });
+  } else if (parseMintPath(pathname)) {
+    // Before files' addresses: "mint" is a reserved handle (src/lib/handles.ts), so no file is at these paths.
+    res = await mintFile(request, env);
+  } else if (parseGitAddress(pathname) || (parseResourcePath(pathname, "") && !isPageLoad(request))) {
+    res = await address(request, env);
+    if (res.status === 101) return res;
+    addressed = true;
+  } else if (pathname.startsWith("/__appos/")) {
+    res = new Response("Not found: this is a hosted build without the dev server.\n", {
+      status: 404,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
+  } else {
+    res = await shellFile(request, env, ctx);
+  }
+  const out = new Response(res.body, res);
+  const h = out.headers;
+  h.set("X-Content-Type-Options", "nosniff");
+  h.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  h.set("X-Frame-Options", "DENY");
+  if (addressed) {
+    // Served at appOS's own origin but written by an app: nothing in it runs, whatever its type says (the cloud sets
+    // the same on an agent's answers; the shell's page CSP would let scripts from 'self' run).
+    h.set("Content-Security-Policy", "sandbox; default-src 'none'");
+  } else if ((h.get("Content-Type") ?? "").startsWith("text/html")) {
+    h.set("Content-Security-Policy", csp(APPS_SRC, issuerOf(env)));
+    h.set("Cache-Control", "no-cache");
+  } else if (pathname === "/sw.js" || pathname === "/manifest.webmanifest") {
+    // The PWA's service worker and manifest: always checked for updates.
+    h.set("Cache-Control", "no-cache");
+  } else if (isStorePath(pathname)) {
+    // Per person: never shared by a cache, never readable by other sites.
+    h.set("Cache-Control", "private, no-cache");
+    h.set("Vary", "Cookie");
+    // Members' files: no other site reads them (the cloud opens bundles to every origin).
+    for (const name of ["Access-Control-Allow-Origin", "Access-Control-Expose-Headers"]) h.delete(name);
+    if (pathname.endsWith(".swbn") && res.ok) h.set("Content-Type", "application/webbundle");
+  } else if (pathname.startsWith("/apps/")) {
+    // Published apps' feeds, builds and DID documents (appFile). Signed
+    // files, so any dashboard may fetch them; always revalidated, so an
+    // upload is the release.
+    h.set("Cache-Control", "no-cache");
+    h.set("Access-Control-Allow-Origin", "*");
+    if (pathname.endsWith(".swbn")) h.set("Content-Type", "application/webbundle");
+  } else if (pathname.startsWith("/assets/") && res.ok) {
+    h.set("Cache-Control", "public, max-age=31536000, immutable");
+  }
+  return out;
+}

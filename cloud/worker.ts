@@ -4595,7 +4595,19 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return json({ file: made });
   }
 
+  /**
+   * Every answer of the dashboard's entrypoint leaves here, and a request's body nothing read (a refusal before it was
+   * looked at, a thrown one) is read to its end first: answered under a body still coming, the dashboard that relays
+   * it fails on the rest ("Can't read from request stream after response has been sent"), and the sender sees a
+   * reset in place of the answer (cloud/bodies.ts). A body a route read or handed on is taken already.
+   */
   async fetch(request: Request): Promise<Response> {
+    const res = await this.#answer(request);
+    if (res.status !== 101) await drainRequest(request);
+    return res;
+  }
+
+  async #answer(request: Request): Promise<Response> {
     try {
       return await this.#route(request);
     } catch (e) {
@@ -4637,23 +4649,17 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // /bundles/<DID>/parts from a signed-in person, /store/<DID>/parts into the App Store, on the signature alone.
     const parts = /^\/(bundles|store)\/([^/]+)\/parts$/.exec(path);
     if (parts && (request.method === "POST" || request.method === "PUT")) {
-      // An answer given before the body was read loses it under whoever relays the request (cloud/bodies.ts): a
-      // refusal here reads the body to its end first.
-      const refuse = async (error: string, message: string, status: number) => {
-        await drainRequest(request);
-        return fail(error, message, status);
-      };
       const did = decodeURIComponent(parts[2]);
-      if (!parseDid(did)) return refuse("bad-did", "Not a supported DID.", 400);
+      if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
       const by = parts[1] === "bundles" ? await this.#user(request) : "";
-      if (by === undefined) return refuse("signed-out", "Sign in to upload app backends.", 401);
+      if (by === undefined) return fail("signed-out", "Sign in to upload app backends.", 401);
       const q = url.searchParams;
       if (request.method === "PUT") {
         const [hash, upload, n] = [q.get("hash") ?? "", q.get("upload") ?? "", Number(q.get("part"))];
         if (!this.env.BLOBS || !HASH.test(hash) || !upload || !Number.isInteger(n) || n < 1 || n > MAX_PARTS_BUNDLE_BYTES / BUNDLE_PART_BYTES) {
-          return refuse("bad-request", "Name the upload and the part: ?hash=&upload=&part=.", 400);
+          return fail("bad-request", "Name the upload and the part: ?hash=&upload=&part=.", 400);
         }
-        if (!(await this.ctx.exports.AppStore.getByName(did).partOpen(hash, upload, n))) return refuse("no-upload", "That upload isn't open: start it again.", 404);
+        if (!(await this.ctx.exports.AppStore.getByName(did).partOpen(hash, upload, n))) return fail("no-upload", "That upload isn't open: start it again.", 404);
         const bytes = await readRequestCapped(request, BUNDLE_PART_BYTES);
         if (!bytes) return fail("too-big", `A part is at most ${BUNDLE_PART_BYTES >> 20} MB.`, 413);
         try {
