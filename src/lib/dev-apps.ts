@@ -86,11 +86,14 @@ function summarize({ files, ...rest }: DevApp): DevAppSummary {
   return { ...rest, fileCount: Object.keys(files).length };
 }
 
-export function templateFiles(name: string, template: Template): Record<string, string> {
+export async function templateFiles(name: string, template: Template): Promise<Record<string, string>> {
   const title = name.replace(/[<>&"]/g, "");
   if (template === "empty") return {};
   if (template === "react") {
+    // React itself, in the app's own files (scripts/react-template.ts): the signed bundle pins the code that runs.
+    const react = (await import("virtual:react-template")).default;
     return {
+      ...Object.fromEntries(Object.entries(react).map(([file, code]) => [`/react/${file}`, code])),
       "/index.html": `<!doctype html>
 <html lang="en">
   <head>
@@ -102,9 +105,8 @@ export function templateFiles(name: string, template: Template): Record<string, 
     <script type="importmap">
       {
         "imports": {
-          "react": "https://esm.sh/react@19.3.1",
-          "react/": "https://esm.sh/react@19.3.1/",
-          "react-dom/client": "https://esm.sh/react-dom@19.3.1/client?deps=react@19.3.1"
+          "react": "/react/react.js",
+          "react-dom/client": "/react/react-dom-client.js"
         }
       }
     </script>
@@ -183,7 +185,7 @@ export async function createDevApp(
     name: clean,
     createdAt: now,
     updatedAt: now,
-    files: templateFiles(clean, template),
+    files: await templateFiles(clean, template),
   };
   await req((await store("readwrite")).put(app));
   notify({ id: app.id, kind: "created" });
