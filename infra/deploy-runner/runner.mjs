@@ -112,7 +112,8 @@ const must = async (label, ...a) => {
   return r.text;
 };
 
-const GIT_SSH = `ssh -i ${SSH_KEY} -o IdentitiesOnly=yes -o UserKnownHostsFile=/app/known_hosts -o StrictHostKeyChecking=yes`;
+// One SSH connection to GitHub kept open (the minute's poll keeps it up): a fetch skips the handshake, ~0.3 s.
+const GIT_SSH = `ssh -i ${SSH_KEY} -o IdentitiesOnly=yes -o UserKnownHostsFile=/app/known_hosts -o StrictHostKeyChecking=yes -o ControlMaster=auto -o ControlPath=${join(DATA, "ssh", "github-%C")} -o ControlPersist=5m`;
 const rootGit = (args, out) => must(`git ${args[0]}`, "git", ["-C", MIRROR, ...args], { asRoot: true, cwd: DATA, env: { GIT_SSH_COMMAND: GIT_SSH }, out });
 
 function setup() {

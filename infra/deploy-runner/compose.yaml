@@ -13,7 +13,7 @@ services:
     environment:
       RELAY_URL: wss://appos-deploy-hook.assistant-ui.workers.dev/runner
     ports:
-      - "127.0.0.1:8787:8787"
+      - "127.0.0.1:47870:8787"
     volumes:
       # A volume, not a folder on the Mac: node_modules on a bind mount is many times slower.
       - data:/data

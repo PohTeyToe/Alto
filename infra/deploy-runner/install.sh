@@ -48,4 +48,4 @@ cat > "$plist" <<PLIST
 PLIST
 launchctl bootout "gui/$(id -u)/com.yonom.appos-deploy-runner" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$plist"
-echo "running: curl -s localhost:8787; logs in ~/.appos-deploy-runner/logs"
+echo "running: curl -s localhost:47870; logs in ~/.appos-deploy-runner/logs"

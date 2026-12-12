@@ -27,8 +27,8 @@ Elsewhere: put the four files in a volume mounted at `/run/secrets` (mode 0600, 
 
 ## Running it
 
-- State, the running deploy and the last runs: `curl -s localhost:8787`
-- Deploy main now (a commit that failed is tried again only this way or by its push): `curl -X POST localhost:8787/kick`
+- State, the running deploy and the last runs: `curl -s localhost:47870`
+- Deploy main now (a commit that failed is tried again only this way or by its push): `curl -X POST localhost:47870/kick`
 - Each run: `~/.appos-deploy-runner/logs/runs.jsonl` (phase times, push to live), `runner.log` (a line each; a failure
   says `deploy failed`), `runs/<sha>.log` (all its output).
 - Restart: `docker restart appos-deploy-runner`. After changing the runner or a secret: `sh infra/deploy-runner/install.sh`.
