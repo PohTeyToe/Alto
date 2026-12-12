@@ -100,6 +100,8 @@ export class HookRelay extends DurableObject {
         const timer = setTimeout(done, Math.min(waitS, RELAY_LIMITS.waitS) * 1000);
         this.#waiters.add(done);
       });
+      // Removed while it waited (remove() wakes it): its rows are gone with it.
+      if (!this.#owned(user)) return { status: 404 };
       found = read();
     }
     return { status: 200, deliveries: found };
@@ -115,6 +117,8 @@ export class HookRelay extends DurableObject {
   async remove(user: string): Promise<{ status: number }> {
     if (!this.#owned(user)) return { status: 404 };
     await this.ctx.storage.deleteAll();
+    // A pull waiting here answers 404 now, not later on a table that is gone.
+    for (const wake of this.#waiters) wake();
     return { status: 204 };
   }
 }
