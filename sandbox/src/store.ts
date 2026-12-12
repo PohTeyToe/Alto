@@ -432,7 +432,7 @@ const NULL_BODY_STATUS = new Set([101, 103, 204, 205, 304]);
 
 /**
  * A stored response as the page gets it. With a request's Range header, a 200 answers with just those bytes (206), as
- * a range-loaded bundle's do (swbn/range.ts): code that reads a big file a piece at a time (the VS Code app's Linux
+ * a range-loaded bundle's do (swbn/range.ts): code that reads a big file a piece at a time (the Code app's Linux
  * disk image) needs it from either kind of bundle.
  */
 export function toResponse(record: StoredResponse, range: string | null = null): Response {

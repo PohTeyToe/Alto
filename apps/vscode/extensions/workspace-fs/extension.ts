@@ -22,7 +22,7 @@ export function activate(context: vscode.ExtensionContext) {
   const terminals = port && terminalsOverPort(port);
   /** Runs a store call, with its errors as the FileSystemErrors the workbench understands. */
   const run = async <T>(uri: vscode.Uri, fn: (s: NonNullable<typeof store>) => Promise<T>): Promise<T> => {
-    // A workbench started without the page's port (README, "VS Code") can't reach the workspace.
+    // A workbench started without the page's port (README, "Code") can't reach the workspace.
     if (!store) throw vscode.FileSystemError.Unavailable(uri);
     try {
       return await fn(store);

@@ -1,4 +1,4 @@
-// The VS Code app's built-in extensions, collected from extensions/ (README, "VS Code"), so adding one adds a folder or
+// The Code app's built-in extensions, collected from extensions/ (README, "Code"), so adding one adds a folder or
 // a file there and no line in a shared list:
 //
 //   extensions/<name>/                  one the app builds (vite.config.ts): its package.json, with `name` the folder's

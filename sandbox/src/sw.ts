@@ -223,7 +223,7 @@ async function rangeCompanionPages(bundle: RangeBundle, primaryPath: string): Pr
 
 /**
  * The last response a Range request read, already checked against the verified bundle, kept in this worker's memory:
- * code that reads one big file a piece at a time (the VS Code app's Linux image, 1 MiB a read) gets each piece from
+ * code that reads one big file a piece at a time (the Code app's Linux image, 1 MiB a read) gets each piece from
  * this copy, without the row being read and hashed whole again. One file at a time, so memory holds one. It is the
  * bytes that were checked, so a row changed since is never served from here either.
  */

@@ -71,7 +71,7 @@ export const COMPANION_PARAM = "appos-companion";
 /**
  * The companion origin of an app's origin, or the app origin of a companion origin (`toApp`), or undefined: a label of
  * 52 base32 characters (an app identity's, identity.ts), then `-companion` for a companion, under one of `suffixes`.
- * Self-contained (no imports, no outer names): the VS Code app's extension host page runs a copy
+ * Self-contained (no imports, no outer names): the Code app's extension host page runs a copy
  * (apps/vscode/vite.config.ts).
  */
 export function companionPair(origin: string, suffixes: readonly string[], toApp: boolean): string | undefined {

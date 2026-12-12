@@ -1,4 +1,4 @@
-// Builds the workbench the VS Code app runs (apps/vscode): Code-OSS's web build (gulp vscode-web-min) from source at
+// Builds the workbench the Code app runs (apps/vscode): Code-OSS's web build (gulp vscode-web-min) from source at
 // the pinned tag, with our patches (patches/), trimmed (trim.ts) and copied into public/vscode/, which `vite build`
 // puts in the bundle. Code-OSS is MIT; Microsoft's own web build is licensed for development devices only.
 //

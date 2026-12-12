@@ -1,4 +1,4 @@
-// VS Code on appOS: Code-OSS's workbench on files kept on this device. In appOS each of the app's files is a workspace
+// Code on appOS: Code-OSS's workbench on files kept on this device. In appOS each of the app's files is a workspace
 // of its own, "Workspace" in a folder named by the file's id; a tab of its own opens "Workspace"; either opens the
 // folder in ?folder= instead (File > Open Recent sets it). Framed by another site (appos-host), it first asks that page
 // for its workspace (seed.ts) and opens that, or the folder in ?folder=. In a frame of its own page with ?devhost=, it's the runner's Extension

@@ -1,4 +1,4 @@
-// A workspace from the page that embeds the app (README, "VS Code"): framed by a site rather than appOS, the app posts
+// A workspace from the page that embeds the app (README, "Code"): framed by a site rather than appOS, the app posts
 // { type: "vscode:ready" } to its parent, which answers { type: "vscode:seed", version: 1, name, files, open?, run? }.
 // The files go into the workspace `name` on this device, replacing what's there only when the seed changed since it was
 // last written there, so a reader's edits to the same seed survive their next visit. `run` then starts the seed's

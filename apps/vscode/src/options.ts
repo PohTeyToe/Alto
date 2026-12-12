@@ -1,7 +1,7 @@
 // The options the page starts the workbench with (create() in workbench.web.main.internal.js, options as in
 // src/vs/workbench/browser/web.api.ts). Each concern is a module of its own in options/, whose default export makes its
 // part of them from the window's OptionContext; they're collected here and merged, so a change to one concern, or a
-// new one, touches one file (README, "VS Code").
+// new one, touches one file (README, "Code").
 import type { DevHost } from "./devhost";
 
 /** The parts of the embedder API the page uses. */

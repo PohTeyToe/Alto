@@ -1,4 +1,4 @@
-// F5 for a web extension in the workspace (README, "VS Code"): a built-in extension that gives the workbench what
+// F5 for a web extension in the workspace (README, "Code"): a built-in extension that gives the workbench what
 // desktop VS Code gets from js-debug and npm, which have no browser builds. It contributes the `extensionHost` debug
 // type with an inline debug adapter that runs the workspace's extension in an Extension Development Host (a second
 // workbench in a frame of the page, src/devhost.ts), and provides `npm: build` as a task that runs the build script in

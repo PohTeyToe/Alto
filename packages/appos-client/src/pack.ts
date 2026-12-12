@@ -33,7 +33,7 @@ const SKIP = new Set([".DS_Store", ".git"]);
 /**
  * The files under `dir`. A symlink is neither file nor folder here (readdir describes the link, not its target), so
  * none leads out of `dir` (a pnpm install is all links). A node_modules is an install and stays out, except below the
- * top of a build's output (`built`), where it is a library the app serves as files (the VS Code app's workbench). In
+ * top of a build's output (`built`), where it is a library the app serves as files (the Code app's workbench). In
  * a project folder packed as it is, any node_modules is an install, a subproject's too.
  */
 function walk(dir: string, built: boolean, top = true): string[] {

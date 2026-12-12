@@ -1,4 +1,4 @@
-// The integrated terminal (README, "VS Code"). Its shells run in Linux on the page (linux.ts), apart from the
+// The integrated terminal (README, "Code"). Its shells run in Linux on the page (linux.ts), apart from the
 // extension host, and the built-in extension's terminal profile (extension.ts) relays each terminal's keys, output,
 // size and close over the extension's port, beside the store calls (store-bridge.ts). The guest sees the window's
 // folder only, so any extension that took the port could reach nothing more through it than through the store calls.

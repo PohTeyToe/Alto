@@ -1,4 +1,4 @@
-# VS Code
+# Code
 
 `apps/vscode` (did:web:appos.assistant-ui.workers.dev:apps:vscode, DID
 document `public/apps/vscode/did.json`) is Code-OSS, the MIT core of VS Code,
@@ -124,7 +124,7 @@ take the GPL ones' source from it. What the guest changes outside `/workspace`
 origin's OPFS. One window holds it at a time; another boots without it and
 says so in its terminal.
 
-In the App Store (0.0.1). Release: `pnpm app publish vscode`, signed with
+In the App Store, as "Code". Release: `pnpm app publish vscode`, signed with
 `~/.config/appos/keys/appos-vscode.pem` (nomOS secret `APPOS_VSCODE_KEY`).
 At 106 MiB the app goes to the App Store in parts (`pnpm app publish vscode`,
 docs/backend.md "Bundles in parts") and opens read by Range: the image is

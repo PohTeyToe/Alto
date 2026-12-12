@@ -28,7 +28,7 @@ if ((await appos.permissions.query("clipboard")) !== "granted" &&
     (await appos.permissions.request("clipboard")) === "granted") await appos.restart();
 ```
 
-- appOS asks "VS Code wants to read your clipboard", once per app. Why appOS asks at all: the browser keys its own grant on appOS's origin, so after one yes there, any frame allowed to read would read silently.
+- appOS asks "Code wants to read your clipboard", once per app. Why appOS asks at all: the browser keys its own grant on appOS's origin, so after one yes there, any frame allowed to read would read silently.
 - The frame gets `allow="clipboard-read"` only as it loads, so a grant counts from the app's next launch. `appos.restart()` brings that on: appOS starts the app again in a fresh frame, on the page it was on. The app saves what must survive first; nothing is handed across. After it, `query("clipboard")` is `"granted"` and `navigator.clipboard.readText()` works; the browser still asks before the first read.
 - `appos.restart()` is for any app that needs a fresh start. Its promise never resolves; it rejects where nothing can restart the app. Outside appOS it reloads the page.
 - `"denied"`: for an app that doesn't declare it, after a no (changed in App info or Settings), and in a page another app shows.

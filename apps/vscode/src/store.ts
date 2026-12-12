@@ -1,4 +1,4 @@
-// The VS Code app's files on this device: one IndexedDB database on the app's origin. The workspace's file system
+// The Code app's files on this device: one IndexedDB database on the app's origin. The workspace's file system
 // (extensions/workspace-fs/extension.ts, in the extension host's worker) reads and writes it, and so does the page: seed.ts fills seeded
 // workspaces before the workbench starts, and options/secrets.ts keeps the workbench's secrets here. A path is the path of
 // an `appos-device:` URI: "/" is the root, each folder in it a workspace ("/Workspace/src/index.ts").

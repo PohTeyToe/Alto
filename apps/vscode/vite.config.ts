@@ -1,4 +1,4 @@
-// VS Code: Code-OSS's web workbench as an appOS app (did:web:appos.assistant-ui.workers.dev:apps:vscode). The
+// Code: Code-OSS's web workbench as an appOS app (did:web:appos.assistant-ui.workers.dev:apps:vscode). The
 // workbench is built from source by `pnpm vscode:workbench` (workbench/build.ts) into public/vscode/; this config
 // builds the page that starts it and its built-in extensions (extensions/, collected by builtins.ts), each into
 // <name>/ next to the page: extension.ts as extension.js, CommonJS, which is how the extension host loads a web
@@ -60,7 +60,7 @@ function builtinExtensions(): Plugin {
         await build(extension(builtin, true));
         for (const [file, make] of Object.entries(await assetsOf(builtin))) await writeFile(join(out, file), make());
       }
-      // APPOS_VSCODE_LOCAL=1: a bundle for a local sandbox (README, "VS Code").
+      // APPOS_VSCODE_LOCAL=1: a bundle for a local sandbox (README, "Code").
       const page = resolve(dist, EXTENSION_HOST_PAGE);
       writeFileSync(page, extensionHostPage(readFileSync(page, "utf8"), { local: process.env.APPOS_VSCODE_LOCAL === "1" }));
     },

@@ -1,4 +1,4 @@
-// The workspace on this device for the extension host (README, "VS Code"). The extension host's worker runs on the
+// The workspace on this device for the extension host (README, "Code"). The extension host's worker runs on the
 // app's companion origin, apart from the app's storage, so the built-in extension's file system and search
 // (extensions/workspace-fs/extension.ts) make their store.ts calls on this page, over the extension's port
 // (options/store-port.ts, `messagePorts`):

@@ -66,7 +66,7 @@ export function normalizePath(input: string): string {
  * TypeScript declarations and their maps, which a library build (aui-build)
  * writes beside its JavaScript. An app has no use for them, so a pack skips them.
  * TypeScript's own standard library (lib.dom.d.ts, lib.es2022.d.ts, …) is the
- * exception: an editor in the app reads it as data (the VS Code app's tsserver).
+ * exception: an editor in the app reads it as data (the Code app's tsserver).
  */
 const DECLARATION = /\.d\.[cm]?ts(\.map)?$/;
 const TS_LIB = /\/lib(\.[\w.-]+)?\.d\.ts$/;

@@ -1,6 +1,6 @@
 {
-  "name": "VS Code",
-  "short_name": "VS Code",
+  "name": "Code",
+  "short_name": "Code",
   "description": "Code-OSS, the open source core of VS Code, on files kept on this device.",
   "start_url": "/",
   "display": "standalone",
