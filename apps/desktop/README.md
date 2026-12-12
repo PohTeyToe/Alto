@@ -6,22 +6,22 @@ prototype.
 ## Run
 
 ```sh
-pnpm desktop:install          # once: Electron, node-pty (own workspace, not the dashboard's)
+pnpm -C apps/desktop install # once: Electron, node-pty (own workspace, not the dashboard's)
 pnpm dev & pnpm sandbox       # the dashboard (:10031) and the sandbox (:10032)
-pnpm desktop:dev              # Electron on http://localhost:10031
-pnpm desktop:demo             # Electron on the deployed demo instead
-APPOS_URL=http://localhost:10141 pnpm desktop:dev   # any dashboard
+pnpm -C apps/desktop dev     # Electron on http://localhost:10031
+pnpm -C apps/desktop demo    # Electron on the deployed demo instead
+APPOS_URL=http://localhost:10141 pnpm -C apps/desktop dev   # any dashboard
 ```
 
-`pnpm desktop:build` packages an unsigned macOS app at
+`pnpm -C apps/desktop build` packages an unsigned macOS app at
 `apps/desktop/dist/mac-arm64/appOS Desktop.app`. The packaged app opens the
 deployed demo (`https://appos.assistant-ui.workers.dev`); `--url=<origin>` or
-`APPOS_URL` overrides it. `pnpm desktop:smoke` starts it hidden, opens a
+`APPOS_URL` overrides it. `pnpm -C apps/desktop smoke` starts it hidden, opens a
 terminal through the real bridge, checks the shell answers, and quits.
 
 ## Releases and updates
 
-`pnpm desktop:release` builds the next build number (the feed's + 1),
+`pnpm -C apps/desktop release` builds the next build number (the feed's + 1),
 ad-hoc signs it, zips it, and writes `appOS-Desktop-0.0.1-b<N>.zip`,
 `appOS-Desktop.zip` (latest, for first installs) and `latest.json` into
 `~/.appos/desktop-dl`, which the Mac mini serves at
@@ -104,7 +104,7 @@ wheel in the shell, every few seconds while live).
 Otherwise (another tab, an unfocused window, one pushed up under the header,
 under 25% zoom, a menu or dialog open) the view hides and the pane shows a still taken
 as it hid. Closing the tab or window ends the page; a reload reattaches.
-`pnpm desktop:smoke` also loads example.com in a view, checks the page
+`pnpm -C apps/desktop smoke` also loads example.com in a view, checks the page
 can't see the bridge, and times a snapshot (on a locked or headless Mac,
 which can't capture, only the encode).
 

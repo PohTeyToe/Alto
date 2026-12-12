@@ -39,7 +39,7 @@
 // Mac: the runner says which agents it runs at each claim, and the file's page offers those. Docker (OrbStack on the
 // Mac) runs the containers.
 //
-// Built into one file with `pnpm bakeoff:runner` (vite.config.ts): dist/bakeoff-runner.mjs, which runs from anywhere.
+// Built into one file with `pnpm exec vite build -c apps/bakeoff/runner/vite.config.ts`: dist/bakeoff-runner.mjs, which runs from anywhere.
 // It runs for good, so run it under a supervisor that restarts it, with the token from a secret store. On Simon's Mac
 // mini it is the launchd job com.yonom.bakeoff-runner (~/Library/LaunchAgents), which runs
 // `nomos secret run CLAUDE_TOKEN_ACCOUNT3:CLAUDE_CODE_OAUTH_TOKEN -- node ~/.bakeoff/bakeoff-runner.mjs <link>` and

@@ -117,7 +117,7 @@ redeploying; deploy it by hand only if its own files change:
 
 ```sh
 export CLOUDFLARE_ACCOUNT_ID=5c52327048f352f85fb041947c406ab4
-pnpm deploy:dashboard   # vite build with the live sandbox origin, wrangler deploy of appos (scripts/deploy-dashboard.mjs)
+pnpm dashboard:deploy   # vite build with the live sandbox origin, wrangler deploy of appos (scripts/deploy-dashboard.mjs)
 ```
 
 - `wrangler.dashboard.jsonc`: `workers_dev` only, no routes, no preview

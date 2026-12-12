@@ -5,7 +5,7 @@ Code, Antigravity CLI) as the agents wrote them, byte for byte, and reads each o
 Agent Trajectory Interchange Format, the RFC 0004 draft). The raw files are the record; ATIF is made from them each time
 a session is read, so a better converter needs no re-import.
 
-- **The CLI** (`cli/tracelake.ts`, `pnpm tracelake:cli` builds it into one file): the app carries it (manifest
+- **The CLI** (`cli/tracelake.ts`, `pnpm exec vite build -c apps/tracelake/cli/vite.config.ts` builds it into one file): the app carries it (manifest
   `appos.cli`), published beside its DID document at `https://appos.assistant-ui.workers.dev/apps/tracelake/tracelake.mjs`.
   The page's Import (top bar, and the empty list) shows one line to paste into a terminal, with nothing installed but
   Node: it puts `tracelake` in `~/.local/bin` and runs `tracelake login <this file's address>`. That signs in to this

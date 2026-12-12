@@ -26,9 +26,9 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, watch } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { releasedBuild, upload } from "./app-store.mjs";
+import { releasedBuild, upload } from "../../scripts/app-store.mjs";
 
-const repo = resolve(import.meta.dirname, "..");
+const repo = resolve(import.meta.dirname, "../..");
 const app = join(repo, "apps/riff");
 const FEED_DIR = join(homedir(), ".appos/docs-feed/riff");
 const FEED_URL = "https://mac-mini.taile68139.ts.net:10061/riff/updates.json";

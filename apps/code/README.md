@@ -3,7 +3,7 @@
 `apps/code` (did:web:appos.assistant-ui.workers.dev:apps:code, DID
 document `public/apps/code/did.json`) is Code-OSS, the MIT core of VS Code,
 built from source: Microsoft's own web build is licensed for development
-devices only. `pnpm code:workbench` (`apps/code/workbench/build.ts`)
+devices only. `node apps/code/workbench/build.ts` (`apps/code/workbench/build.ts`)
 clones the pinned tag (1.148.0, pinned there) into
 `~/.cache/appos/vscode-<version>` (or uses `VSCODE_SRC`), applies
 `apps/code/workbench/patches/`, runs `gulp vscode-web-min` with the Node in
@@ -98,7 +98,7 @@ Linux and BusyBox; `LICENSE-MIT` for unkernel's SDK; `THIRD-PARTY.md`) and
 `SOURCE.md`, which names the complete corresponding source and carries the
 GPL-2.0 written offer (`@assistant-ui/appos/linux/vite` puts them there, from
 `linux.json`). The offer names
-`contact` from `linux.json` (contact@assistant-ui.com). `pnpm code:linux-source` downloads
+`contact` from `linux.json` (contact@assistant-ui.com). `node packages/appos-client/src/linux/source.ts apps/code/linux.json` downloads
 that source, checked, into `apps/code/linux-source/<unkernel version>/` (in
 parts under 24 MiB, gitignored): the copy the offer is answered from, and what
 to publish beside the bundle if `linux.json` names a `sourceUrl`. A copy of it
@@ -111,14 +111,14 @@ frame isn't cross-origin isolated. Files keep no modes, so `chmod +x` doesn't
 stick.
 
 The distro image is `linux/code.erofs` in the bundle: Alpine 3.24 aarch64
-with git, Node.js and npm, built by `pnpm code:linux-image`
+with git, Node.js and npm, built by `node packages/appos-client/src/linux/image.ts apps/code/linux.json`
 (appos-client's `linux/image.ts`, Docker on an arm64 host) into `public/linux/`
 (gitignored) the way unkernel builds its own Alpine image. The kernel's worker
 reads it a 1 MiB Range request at a time, through the app's service worker,
 from either kind of bundle: a range-loaded one checks each read against its
 chunk table, and a whole one answers Range from the stored file. The build
 also writes `linux-packages.txt`, each package with its license and the
-aports commit it was built from, and `SOURCE.md` and `pnpm code:linux-source`
+aports commit it was built from, and `SOURCE.md` and `node packages/appos-client/src/linux/source.ts apps/code/linux.json`
 take the GPL ones' source from it. What the guest changes outside `/workspace`
 (installed packages, its home, npm's cache) is kept on a data disk in the app
 origin's OPFS. One window holds it at a time; another boots without it and
@@ -129,7 +129,7 @@ In the App Store, as "Code". Release: `pnpm app publish code`, signed with
 At 106 MiB the app goes to the App Store in parts (`pnpm app publish code`,
 docs/backend.md "Bundles in parts") and opens read by Range: the image is
 never downloaded whole, only the 1 MiB chunks the guest reads. Build the
-workbench (`pnpm code:workbench`) and the image (`pnpm code:linux-image`)
+workbench (`node apps/code/workbench/build.ts`) and the image (`node packages/appos-client/src/linux/image.ts apps/code/linux.json`)
 first; both are gitignored, and the publish packs what is there. A site's
 embed (`@assistant-ui/appos-host`) and the local dev relay (`appos push`,
 `appos dev`) take the bundle whole.
@@ -254,7 +254,7 @@ Paste that the browser refuses asks (`src/clipboard.ts`:
 (`appos.restart()`) so its frame gets `allow="clipboard-read"`; then the
 browser asks before the first read.
 
-Try it locally: `pnpm code:workbench`, then build for a local sandbox
+Try it locally: `node apps/code/workbench/build.ts`, then build for a local sandbox
 (`APPOS_CODE_LOCAL=1`) and sign with a local key, since a `did:web`
 resolves only once deployed:
 
@@ -287,4 +287,4 @@ Adding to the app takes a new file each time, not a line in a shared list:
 - A patch: `apps/code/workbench/patches/<topic>.patch`, named for what it
   does, then a line for it in the list above. They apply in name order, so a
   patch that builds on another's lines needs a name that sorts after it.
-  Rerun `pnpm code:workbench` to rebuild `public/vscode/`.
+  Rerun `node apps/code/workbench/build.ts` to rebuild `public/vscode/`.

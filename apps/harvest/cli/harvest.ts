@@ -21,7 +21,7 @@
 // is refused, not posted; after `--` everything is text. --since, --changed-since and --until go to Harvest as typed
 // (30m, 2h, 3d, 1w or a date), and Harvest's own checks and words answer them.
 //
-// Installed as one file: `pnpm harvest:cli` builds dist/harvest.mjs (vite.config.ts), then
+// Installed as one file: `pnpm exec vite build -c apps/harvest/cli/vite.config.ts` builds dist/harvest.mjs (vite.config.ts), then
 // `npm i -g "$(npm pack ./apps/harvest/cli | tail -1)"`.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";

@@ -21,7 +21,7 @@
 // signing key: it holds each app's and signs every build itself. MINT_HOST points it at another appOS (tests); MINT_TOKEN, an accounts access token for it,
 // stands in for the sign-in (a CI job's).
 //
-// Built into one file with `pnpm mint:cli` (vite.config.ts): dist/mint.mjs. The app publishes it beside its DID
+// Built into one file with `pnpm exec vite build -c apps/mint/cli/vite.config.ts`: dist/mint.mjs. The app publishes it beside its DID
 // document (manifest appos.cli, scripts/app-publish.mjs), and its page shows the line that installs it.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";

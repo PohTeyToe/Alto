@@ -27,9 +27,9 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
-import { releasedBuild, upload } from "./app-store.mjs";
+import { releasedBuild, upload } from "../../scripts/app-store.mjs";
 
-const repo = resolve(import.meta.dirname, "..");
+const repo = resolve(import.meta.dirname, "../..");
 const app = join(repo, "apps/docs");
 const RELEASE_UPDATE = "https://appos.assistant-ui.workers.dev/apps/docs/updates.json";
 const LOCAL_BASE = "https://mac-mini.taile68139.ts.net:10061";

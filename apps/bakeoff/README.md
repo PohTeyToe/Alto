@@ -12,7 +12,7 @@ agent said in Markdown, and each tool call with its result.
   files and commits are a keyed Statewire document the page asks for when it opens the run (`open(id)`). Runners and
   agents use its MCP tools: `start`, `list`, `get`, and a runner's `claim`, `log`, `add_files` and `finish`, waking on
   `queued` with `wait_for_events`.
-- **The runner** (`runner/runner.ts`, `pnpm bakeoff:runner` builds it into one file): an agent on the file signed in
+- **The runner** (`runner/runner.ts`, `pnpm exec vite build -c apps/bakeoff/runner/vite.config.ts` builds it into one file): an agent on the file signed in
   as the appOS CLI is, which runs each run in a Docker container that sees only the run's folder and the internet. A
   firewall set before the agent starts (`runner/firewall.sh`) refuses this machine, its LAN, its tailnet and
   host.docker.internal, and the agent runs as an unprivileged user with every capability dropped, so it can't undo it.

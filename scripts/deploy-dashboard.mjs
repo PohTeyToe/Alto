@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Deploys appOS's dashboard Worker, appos (wrangler.dashboard.jsonc; app-os is a redirect, redirect/app-os/).
-//   node scripts/deploy-dashboard.mjs                 builds, then wrangler deploy (pnpm deploy:dashboard)
+//   node scripts/deploy-dashboard.mjs                 builds, then wrangler deploy (pnpm dashboard:deploy)
 //   node scripts/deploy-dashboard.mjs upload <dir>    builds, then uploads a new version, not live, its id in <dir>
 //     ... upload <dir> --cli <cli dir>                  the same on a dist/ built already: copies the CLI's release
 //                                                       (appos-cli.tgz and .json, from site.mjs) into it instead

@@ -6,7 +6,7 @@
 // after it restarts, and for one more commit on top.
 //
 //   git clone https://github.com/assistant-ui/assistant-ui /tmp/aui
-//   pnpm codestorage:bench /tmp/aui [--pushes 4] [--no-tags] [--skip-upload]
+//   node apps/codestorage/bench/run.mjs /tmp/aui [--pushes 4] [--no-tags] [--skip-upload]
 //
 // The history goes up in --pushes parts (a push brings at most GIT_PUSH_MAX,
 // backend/body.ts), then its tags, as `git push --tags` sends them.
@@ -112,7 +112,7 @@ interface Optional {
 
 async function main(argv: string[], optional: Optional = {}) {
   const src = argv.find((a, i) => !a.startsWith("--") && argv[i - 1] !== "--pushes");
-  if (!src) throw new Error("Name a git repository: pnpm codestorage:bench <dir>.");
+  if (!src) throw new Error("Name a git repository: node apps/codestorage/bench/run.mjs <dir>.");
   const flag = (name: string) => argv[argv.indexOf(name) + 1];
   const pushes = Number(argv.includes("--pushes") ? flag("--pushes") : 4);
   const tip = text(src, "rev-parse", "HEAD");

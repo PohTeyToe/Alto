@@ -1,4 +1,4 @@
-// pnpm desktop:release: build the app with the next build number, ad-hoc
+// pnpm -C apps/desktop release: build the app with the next build number, ad-hoc
 // sign it, zip it, and publish it to the update feed directory:
 //   <out>/appOS-Desktop-<version>-b<build>.zip   this build
 //   <out>/appOS-Desktop.zip                      the latest (first installs)

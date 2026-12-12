@@ -26,7 +26,7 @@
 // CLI URL ({ file }). Either way only `tracelake login` starts a sign-in; `tracelake import` never waits on a person.
 // The routes are the LiveWorker's (backend/src/index.ts).
 //
-// Built into one file with `pnpm tracelake:cli` (vite.config.ts): dist/tracelake.mjs, which runs from anywhere. The app
+// Built into one file with `pnpm exec vite build -c apps/tracelake/cli/vite.config.ts`: dist/tracelake.mjs, which runs from anywhere. The app
 // publishes it beside its DID document (manifest appos.cli, scripts/app-publish.mjs), and its page shows the one line
 // that installs it and signs in (appos.cliLine).
 import { createHash } from "node:crypto";

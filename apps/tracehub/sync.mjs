@@ -36,7 +36,7 @@ const repo = process.env.TRACEHUB_REPO ?? join(homedir(), "code/tracehub");
 const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "buffer", maxBuffer: 64 << 20 });
 if (!process.argv[2]) git("fetch", "-q", "origin", "main");
 const commit = git("rev-parse", "--verify", `${process.argv[2] ?? "origin/main"}^{commit}`).toString().trim();
-const out = resolve(import.meta.dirname, "../apps/tracehub/upstream");
+const out = resolve(import.meta.dirname, "upstream");
 
 rmSync(out, { recursive: true, force: true });
 for (const file of FILES) {

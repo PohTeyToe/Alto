@@ -1,5 +1,5 @@
 // Riff as an appOS app: a static bundle, signed and published with
-// scripts/riff-publish.mjs. Everything runs in the app's frame; AI and
+// publish.mjs. Everything runs in the app's frame; AI and
 // transcription come from the shell (apposModel, appos.voice).
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -9,7 +9,7 @@ import { defineConfig, type Plugin } from "vite";
 
 const root = import.meta.dirname;
 
-/** manifest.webmanifest from manifest.json, with the version, build and feeds riff-publish sets. */
+/** manifest.webmanifest from manifest.json, with the version, build and feeds publish.mjs sets. */
 function manifest(): Plugin {
   const make = () => {
     const m = JSON.parse(readFileSync(path.resolve(root, "manifest.json"), "utf8"));

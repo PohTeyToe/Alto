@@ -1,5 +1,5 @@
 // The mint CLI as one file, dist/mint.mjs, with the appOS CLI's sign-in and appOS's packer in it, so it runs on its
-// own (`pnpm mint:cli`; mint.ts says how). Node's own modules stay imports.
+// own (`pnpm exec vite build -c apps/mint/cli/vite.config.ts`; mint.ts says how). Node's own modules stay imports.
 import { defineConfig } from "vite";
 
 export default defineConfig({

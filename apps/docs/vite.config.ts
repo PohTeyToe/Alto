@@ -2,7 +2,7 @@
 // Pages are the Markdown files in content/ (a folder there is a sidebar
 // section: content/01-spec/02-signing.md is #/spec/signing), rendered to HTML at build time,
 // so the bundle carries no Markdown parser. Edit them, then publish with
-// `pnpm app publish docs` (scripts/docs-publish.mjs).
+// `pnpm app publish docs` (publish.mjs).
 import { readdirSync, readFileSync } from "node:fs";
 import { posix, resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
@@ -156,14 +156,14 @@ export function redirectsFor(pages: DocPage[]): Record<string, string> {
 
 /**
  * virtual:docs-pages (the rendered pages) and manifest.webmanifest, made
- * from manifest.json here. scripts/docs-publish.mjs sets the version
+ * from manifest.json here. publish.mjs sets the version
  * (APPOS_DOCS_VERSION) and, for the local feed or tests, the update URL and
  * DID (APPOS_DOCS_UPDATE, APPOS_DOCS_DID).
  */
 function docs(): Plugin {
   const manifest = () => {
     const m = JSON.parse(readFileSync(resolve(root, "manifest.json"), "utf8"));
-    // Version and build come from the publish (scripts/docs-publish.mjs);
+    // Version and build come from the publish (publish.mjs);
     // `pnpm app dev docs` serves "0" with no build.
     m.version = process.env.APPOS_DOCS_VERSION || "0";
     if (process.env.APPOS_DOCS_BUILD) m.appos.build = Number(process.env.APPOS_DOCS_BUILD);

@@ -1,4 +1,4 @@
-// The App Store, as `pnpm app publish` uses it (scripts/app-publish.mjs, docs-publish.mjs, riff-publish.mjs): the
+// The App Store, as `pnpm app publish` uses it (scripts/app-publish.mjs, apps/docs/publish.mjs, apps/riff/publish.mjs): the
 // newest build the cloud holds of an app, which the next build goes above, and the upload that puts a signed build
 // live. The bundle's signature is the upload's only credential (dashboard/worker.ts storeUpload); the dashboard then
 // serves it at the app's feed and file paths (dashboard/store-uploads.ts), so installed copies update.
