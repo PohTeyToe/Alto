@@ -3,7 +3,6 @@ import { CHUNK_CUTOFF, CHUNKS_PREFIX, STARTUP_MARKER, chunkTable } from "./swbn/
 import { findManifestAt, manifestPaths, readBootManifest } from "./swbn/boot-manifest.ts";
 import { readWbn } from "./swbn/wbn.ts";
 
-
 // Packs a set of files into a Web Bundle. Shared by the browser (dev apps,
 // promote), scripts/bundle.ts and the dev relay.
 
@@ -109,6 +108,11 @@ function startupOrder(index: PackFile, hint?: PackFile) {
  * which chunks it needs to start. Other files remain independently readable.
  */
 export function packFiles(files: PackFile[]): Uint8Array {
+  return pack(files, false);
+}
+
+/** Alphabetical order is only for re-signing a .wbn made before startup ordering. */
+function pack(files: PackFile[], alphabetical: boolean): Uint8Array {
   const sorted = files
     .map((f) => ({ ...f, path: normalizePath(f.path) }))
     .filter((f) => !DECLARATION.test(f.path) || TS_LIB.test(f.path))
@@ -116,7 +120,7 @@ export function packFiles(files: PackFile[]): Uint8Array {
   const index = sorted.find((f) => f.path === "/index.html");
   if (!index) throw new Error("An app needs an index.html at its root");
   const hint = sorted.find((f) => f.path === STARTUP_INPUT);
-  const order = startupOrder(index, hint);
+  const order = alphabetical ? new Map<string, number>() : startupOrder(index, hint);
   // Stable within a group, with the path order above as tie breaker.
   sorted.sort((a, b) => (order.get(a.path) ?? 4) - (order.get(b.path) ?? 4));
   const builder = new BundleBuilder("b2");
@@ -159,13 +163,20 @@ export function withBuild(wbn: Uint8Array, build: number): Uint8Array | undefine
   const found = findManifestAt(read, primary ?? "/");
   if (!found) return undefined;
   const alias = (path: string) => path === "/" || byPath.has(`${path}/index.html`);
-  const files = responses
-    .filter((r) => r.status === 200 && !r.path.startsWith(`${CHUNKS_PREFIX}/`) && !alias(r.path))
+  const files: PackFile[] = responses
+    .filter((r) => r.status === 200 && r.path !== STARTUP_MARKER && !r.path.startsWith(`${CHUNKS_PREFIX}/`) && !alias(r.path))
     .map((r) => ({ path: r.path, body: r.body }));
-  if (!sameBytes(packFiles(files), wbn)) return undefined;
+  // The Vite hint is a build input only. Recover its file set from the original packing boundary.
+  const marker = byPath.get(STARTUP_MARKER);
+  if (marker) {
+    const startup = files.filter((f) => byPath.get(f.path)!.offset < marker.offset).map((f) => f.path.slice(1));
+    files.push({ path: STARTUP_INPUT, body: JSON.stringify(startup) });
+  }
+  const alphabetical = !sameBytes(packFiles(files), wbn);
+  if (alphabetical && (marker || !sameBytes(pack(files, true), wbn))) return undefined;
   const appos = found.manifest.appos && typeof found.manifest.appos === "object" ? found.manifest.appos : {};
   const body = `${JSON.stringify({ ...found.manifest, appos: { ...appos, build } }, null, 2)}\n`;
-  return packFiles(files.map((f) => (f.path === found.path ? { path: f.path, body } : f)));
+  return pack(files.map((f) => (f.path === found.path ? { path: f.path, body } : f)), alphabetical);
 }
 
 /** The manifest's appos.build in a .wbn, when it has a manifest with one. */
