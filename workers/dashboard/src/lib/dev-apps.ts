@@ -1,4 +1,5 @@
 import { normalizePath, packFiles } from "./pack";
+import { reactSource } from "./react-runtime";
 import { createSigningKey, signBuild } from "./signing";
 import { labelForId } from "./swbn/identity";
 
@@ -90,8 +91,9 @@ export async function templateFiles(name: string, template: Template): Promise<R
   const title = name.replace(/[<>&"]/g, "");
   if (template === "empty") return {};
   if (template === "react") {
-    // React itself, in the app's own files (scripts/react-template.ts): the signed bundle pins the code that runs.
-    const react = (await import("virtual:react-template")).default;
+    // The signed project stays self-contained, even after the dashboard upgrades React.
+    const react = { ...(await import("virtual:react-template")).default };
+    react["runtime.js"] ??= await reactSource();
     return {
       ...Object.fromEntries(Object.entries(react).map(([file, code]) => [`/react/${file}`, code])),
       "/index.html": `<!doctype html>

@@ -22,6 +22,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { build, defineConfig, type Plugin } from "vite";
 import { startupAssets } from "../packages/appos-client/src/startup.ts";
+import { reactRuntime } from "../scripts/react-runtime.ts";
 
 /**
  * Builds the backend package at `dir` with aui-build and returns the folder it built in; the caller removes it.
@@ -146,7 +147,7 @@ export function staticApp(root: string, name: string, port: number, { backend }:
   return defineConfig({
     root,
     base: "/",
-    plugins: [react(), tailwindcss(), manifest(), startupAssets(), ...(backend ? [backendModule(backend)] : [])],
+    plugins: [react(), reactRuntime(), tailwindcss(), manifest(), startupAssets(), ...(backend ? [backendModule(backend)] : [])],
     server: { port, strictPort: true, host: "127.0.0.1" },
     build: { outDir, emptyOutDir: true },
   });

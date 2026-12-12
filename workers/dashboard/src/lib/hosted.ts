@@ -19,6 +19,7 @@ import { innerBundle, isSigned, parseSignedBundle, verifySignatures } from "./sw
 import { readManifest, type ManifestInfo } from "./swbn/manifest";
 import { compareReleases, releaseLabel } from "./swbn/release";
 import { BundleRangeError, hex, HttpRangeSource, KeptSource, RangeBundle, readHead, sha256, type KeptPart } from "./swbn/range";
+import { supplyReact } from "./react-runtime";
 import { readBundleAt, type BundleAt } from "./read-hosted";
 import { verifyRangeHead } from "./swbn/verify";
 import { bundleUrl } from "./bundle-url";
@@ -107,6 +108,7 @@ export async function readHosted(
   const signal = trust && !parts ? AbortSignal.timeout(15_000) : undefined;
   const read = await readBundleAt(url, {
     parts, verifyStartup: defer || !!stored,
+    supply: parts ? undefined : supplyReact,
     fetcher: signal ? (input, init) => fetch(input, { ...init, signal }) : undefined,
   });
   if (!parseDid(read.did)) throw new Error(`"${read.did}" is not a supported DID (did:key, did:web or did:plc).`);
@@ -157,6 +159,7 @@ export async function prefetchColdSeed(url: string, signal?: AbortSignal): Promi
   try {
     await http.start();
     const head = await readHead(source);
+    await supplyReact(head, source);
     await new RangeBundle(source, head).prefetch();
     if (signal?.aborted) return undefined;
     if (!fitsSeed(source.parts)) return undefined;

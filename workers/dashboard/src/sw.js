@@ -18,6 +18,7 @@
 const VERSION = self.__APPOS_VERSION__;
 const PRECACHE = self.__APPOS_PRECACHE__;
 const LAZY = self.__APPOS_LAZY__;
+const RUNTIME = self.__APPOS_RUNTIME__;
 const CACHE = `appos-shell-${VERSION}`;
 // "/" rather than "/index.html": Workers static assets redirect the latter.
 const INDEX = "/";
@@ -55,6 +56,7 @@ self.addEventListener("install", (event) => {
     // Hashed paths reuse the HTTP cache. Always refresh the page and public files.
     await cache.addAll(PRECACHE.map((url) => new Request(url, {
       cache: url.startsWith("/assets/") ? "default" : "reload",
+      integrity: url === RUNTIME?.path ? RUNTIME.integrity : "",
       priority: "low",
     })));
     if (self.registration.active) await fill(cache);
@@ -84,6 +86,13 @@ self.addEventListener("message", (event) => {
     event.waitUntil(filling.catch(() => {}));
   }
 });
+
+// A damaged local copy is a cache miss for app installs. Repair it on the
+// dashboard's next load too, before it can break the shell's own module graph.
+async function intact(response) {
+  const hash = await crypto.subtle.digest("SHA-256", await response.clone().arrayBuffer());
+  return "sha256-" + btoa(String.fromCharCode(...new Uint8Array(hash))) === RUNTIME.integrity;
+}
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
@@ -116,9 +125,13 @@ self.addEventListener("fetch", (event) => {
       // ignoreVary: servers may send Vary: Origin (vite preview does), and module scripts carry an
       // Origin header the precache requests did not.
       const hit = await cache.match(request, { ignoreSearch: precached, ignoreVary: true });
-      if (hit) return hit;
-      const res = await fetch(request);
-      if (res.ok && url.pathname.startsWith("/assets/")) await cache.put(request, res.clone());
+      const runtime = url.pathname === RUNTIME?.path;
+      if (hit && (!runtime || await intact(hit).catch(() => false))) return hit;
+      // The HTTP cache can still hold an intact copy when offline.
+      const res = runtime
+        ? await fetch(request, { integrity: RUNTIME.integrity, cache: "force-cache" })
+        : await fetch(request);
+      if (res.ok && url.pathname.startsWith("/assets/")) await cache.put(precached ? url.pathname : request, res.clone());
       return res;
     })(),
   );

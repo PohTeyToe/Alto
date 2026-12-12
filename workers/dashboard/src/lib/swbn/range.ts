@@ -244,7 +244,12 @@ export class KeptSource implements RangeSource {
 
   constructor(inner?: RangeSource, parts: KeptPart[] = []) {
     this.inner = inner;
-    for (const p of parts) this.#parts.push({ start: p.start, end: p.start + p.bytes.length, bytes: Promise.resolve(p.bytes), got: p.bytes });
+    for (const p of parts) this.keep(p);
+  }
+
+  /** A local copy of a part. RangeBundle still checks the file against its signed digest. */
+  keep({ start, bytes }: KeptPart) {
+    this.#parts.push({ start, end: start + bytes.length, bytes: Promise.resolve(bytes), got: bytes });
   }
 
   /** The bytes it holds. */

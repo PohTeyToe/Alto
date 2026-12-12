@@ -87,7 +87,10 @@ function startupOrder(index: PackFile, hint?: PackFile) {
     if (!url) continue;
     try {
       const resolved = new URL(url, "https://bundle.invalid/");
-      if (resolved.origin === "https://bundle.invalid") order.set(resolved.pathname, 2);
+      if (resolved.origin !== "https://bundle.invalid") continue;
+      // Put the dashboard's reusable React file last in the startup group.
+      // A hit can stop the GET here. A miss keeps reading the same stream.
+      order.set(resolved.pathname, /^\/assets\/appos-react-[0-9a-f]{64}\.js$/.test(resolved.pathname) ? 4 : 2);
     } catch { /* An invalid URL has no effect on packing. */ }
   }
   if (hint) {
@@ -122,7 +125,7 @@ function pack(files: PackFile[], alphabetical: boolean): Uint8Array {
   const hint = sorted.find((f) => f.path === STARTUP_INPUT);
   const order = alphabetical ? new Map<string, number>() : startupOrder(index, hint);
   // Stable within a group, with the path order above as tie breaker.
-  sorted.sort((a, b) => (order.get(a.path) ?? 4) - (order.get(b.path) ?? 4));
+  sorted.sort((a, b) => (order.get(a.path) ?? 5) - (order.get(b.path) ?? 5));
   const builder = new BundleBuilder("b2");
   let marked = false;
   for (const file of sorted) {

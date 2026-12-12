@@ -35,6 +35,8 @@ type ReadOptions = {
   fetcher?: typeof fetch;
   cached?: CachedBundleMeta;
   onHead?: (head: RangeHead) => void;
+  /** The dashboard may already have a copy of a startup file. */
+  supply?: (head: RangeHead, source: KeptSource) => Promise<void>;
   parts?: KeptPart[];
   verifyStartup?: boolean;
 };
@@ -52,7 +54,7 @@ export async function readBundleAt(url: string, options: ReadOptions = {}): Prom
   return readFrom(url, new KeptSource(http), options).finally(() => http.stop());
 }
 
-async function readFrom(url: string, source: KeptSource, { cached, onHead, verifyStartup }: ReadOptions): Promise<BundleAt> {
+async function readFrom(url: string, source: KeptSource, { cached, onHead, supply, verifyStartup }: ReadOptions): Promise<BundleAt> {
   const head = await readHead(source).catch(async (e: Error) => {
     if (e instanceof BundleRangeError && e.code === "no-list") throw e;
     // The first read is kept, so this costs nothing.
@@ -66,6 +68,7 @@ async function readFrom(url: string, source: KeptSource, { cached, onHead, verif
     return { url, head, did, hash, manifest: cached.manifest, name: cached.name, icon: cached.icon, parts: [] };
   }
   onHead?.(head);
+  if (supply) await supply(head, source);
   const bundle = new RangeBundle(source, head);
   // Start the sandbox's wider reads first. KeptSource shares in-flight ranges, so a manifest near the end of
   // one can use that request. Reading the manifest first would split the range into two requests.
