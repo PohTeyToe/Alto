@@ -11,11 +11,13 @@
 // APPOS_DEPLOY_SHA is the commit (each Worker version's message, which nomOS's prod watcher reads).
 //
 // Newest wins: the CLI's release build and the dashboard version's tag are the commit's time, and before deploying
-// and again before its promote, deploy looks at the live dashboard's tag. When a newer commit is live (the runner and
-// the workflow both deploy, and either can be late), it stops: before anything deployed it exits 0 ("superseded");
-// after cloud or sandbox deployed, 3, so it's seen (the next deploy of main puts them right).
+// and again right before its promote, deploy looks at the live dashboard's tag and at main's head (APPOS_DEPLOY_MAIN_URL,
+// below). When main moved on, or a newer commit is live (the runner and the workflow both deploy, and either can be
+// late), it stops: exit 0 ("superseded"), as the newer commit's deploy follows; but 3 when a newer commit is live
+// already and this one's cloud or sandbox deployed over it: whoever ran this deploys main again (runner.mjs, deploy.yml).
 //
-// Every command has a time limit (a hung wrangler or build fails the step, its process group killed), each part's
+// Each step has one deadline, 4 minutes (a hung wrangler or build fails it, its parts' process groups killed, as they
+// are when this is stopped), each part's
 // output prints whole as it ends (grouped on GitHub Actions), and the last line is a JSON summary:
 //   deploy.mjs: {"step":"deploy","ms":…,"parts":{"cloud":{"ms":…,"skipped":true},…},"superseded":false}
 import { spawn, execFileSync } from "node:child_process";
@@ -31,18 +33,31 @@ if (!["build", "sign", "deploy"].includes(step) || !dirArg) {
 const dir = resolve(dirArg);
 const cli = join(dir, "cli");
 const versions = join(dir, "versions");
-const LIMIT_MS = Number(process.env.APPOS_DEPLOY_STEP_LIMIT_MS ?? 5 * 60_000);
+/** One deadline for the whole step: past it every part still running is killed. The runner allows a step longer. */
+const DEADLINE = Date.now() + 4 * 60_000;
 const gh = process.env.GITHUB_ACTIONS === "true";
 const started = Date.now();
 /** The commit's time: the CLI's release build and the dashboard version's tag. */
 const time = execFileSync("git", ["log", "-1", "--format=%ct"], { encoding: "utf8" }).trim();
 const env = { ...process.env, APPOS_CLI_BUILD: time, APPOS_DEPLOY_TIME: time };
 
-/** One part: its output kept and printed whole when it ends; killed with its process group past the limit. */
+/** Each running part's process group: killed at the deadline, and when this is told to stop (the runner's limit). */
+const running = new Set();
+const killAll = () => {
+  for (const pid of running) {
+    try {
+      process.kill(-pid, "SIGKILL");
+    } catch {}
+  }
+};
+for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => (killAll(), process.exit(143)));
+
+/** One part: its output kept and printed whole when it ends; killed with its process group at the step's deadline. */
 function part(label, cmd, args) {
   return new Promise((done) => {
     const start = Date.now();
     const child = spawn(cmd, args, { env, stdio: ["ignore", "pipe", "pipe"], detached: true });
+    running.add(child.pid);
     let out = "";
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (out += d));
@@ -52,12 +67,13 @@ function part(label, cmd, args) {
       try {
         process.kill(-child.pid, "SIGKILL");
       } catch {}
-    }, LIMIT_MS);
+    }, Math.max(0, DEADLINE - Date.now()));
     const end = (code) => {
       clearTimeout(timer);
+      running.delete(child.pid);
       const ms = Date.now() - start;
       const ok = code === 0 && !timedOut;
-      const head = `${label}: ${ok ? "done" : timedOut ? `timed out after ${LIMIT_MS / 1000}s` : `failed (exit ${code})`} in ${(ms / 1000).toFixed(1)}s`;
+      const head = `${label}: ${ok ? "done" : timedOut ? "killed at the step's deadline (4 min)" : `failed (exit ${code})`} in ${(ms / 1000).toFixed(1)}s`;
       if (gh) console.log(ok ? `::group::${head}` : `::error::${head}`);
       else console.log(`--- ${head}`);
       process.stdout.write(out.endsWith("\n") || !out ? out : `${out}\n`);
@@ -101,6 +117,24 @@ async function newerLive() {
   }
 }
 
+/**
+ * main's head on GitHub, when the caller says where to ask (APPOS_DEPLOY_MAIN_URL, answering with the sha, with
+ * APPOS_DEPLOY_MAIN_TOKEN as its bearer): GitHub's API for the workflow, the runner's own /main for the runner.
+ */
+async function mainMoved() {
+  const url = process.env.APPOS_DEPLOY_MAIN_URL;
+  if (!url) return undefined;
+  try {
+    const token = process.env.APPOS_DEPLOY_MAIN_TOKEN;
+    const res = await fetch(url, { headers: { accept: "application/vnd.github.sha", ...(token && { authorization: `Bearer ${token}` }) }, signal: AbortSignal.timeout(10_000) });
+    const head = (await res.text()).trim();
+    if (!res.ok || !/^[0-9a-f]{40}$/.test(head)) throw new Error(`${res.status} ${head.slice(0, 100)}`);
+    return head !== process.env.APPOS_DEPLOY_SHA ? head : undefined;
+  } catch (e) {
+    console.log(`${gh ? "::warning::" : ""}Couldn't read main's head (${e.message}): deploying without that check.`);
+  }
+}
+
 const finish = (summary, code = 0) => {
   console.log(`deploy.mjs: ${JSON.stringify({ step, ms: Date.now() - started, ...summary })}`);
   process.exit(code);
@@ -124,10 +158,10 @@ if (step === "sign") {
 
 if (step === "deploy") {
   if (!process.env.CLOUDFLARE_API_TOKEN) finish({ errors: ["no CLOUDFLARE_API_TOKEN"] }, 1);
-  const before = await newerLive();
-  if (before) {
-    console.log(`${before.sha} (from ${new Date(before.time * 1000).toISOString()}) is live, newer than this commit: not deploying it.`);
-    finish({ superseded: true, live: before.sha });
+  const [before, moved] = await Promise.all([newerLive(), mainMoved()]);
+  if (before || moved) {
+    console.log(before ? `${before.sha} (from ${new Date(before.time * 1000).toISOString()}) is live, newer than this commit: not deploying it.` : `main is ${moved} now: not deploying this commit, the newer one deploys.`);
+    finish({ superseded: true, live: before?.sha, main: moved });
   }
   const r = await parts([
     ["cloud", "pnpm", ["cloud:deploy"]],
@@ -138,7 +172,13 @@ if (step === "deploy") {
     if (gh) console.log("::error::The dashboard's new version stays unpromoted: the live dashboard is unchanged.");
     finish({ parts: r.parts, errors: r.errors }, 1);
   }
-  const after = await newerLive();
+  // Last, right before the promote: main moved meanwhile, so its deploy follows (each Worker it changed it deploys
+  // again: deploy-worker.mjs compares with what's live), and this commit's dashboard isn't put live first.
+  const [after, movedSince] = await Promise.all([newerLive(), mainMoved()]);
+  if (!after && movedSince) {
+    console.log(`main is ${movedSince} now: this commit's dashboard isn't put live; the newer one deploys.`);
+    finish({ parts: r.parts, superseded: true, main: movedSince });
+  }
   if (after) {
     const changed = Object.entries(r.parts).filter(([k, v]) => k !== "dashboard upload" && !v.skipped).map(([k]) => k);
     console.log(`${after.sha} went live meanwhile, newer than this commit: its dashboard stays${changed.length ? `, but this commit's ${changed.join(" and ")} deployed over it until main deploys again` : ""}.`);

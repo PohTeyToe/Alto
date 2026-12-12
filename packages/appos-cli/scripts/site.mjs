@@ -18,7 +18,6 @@ import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { RELEASE_KEYS, fingerprint, sha256Of, signRelease, verifyRelease, releaseKeyOf } from "../src/release.ts";
 import { cliStamp } from "./stamp.mjs";
-import { bundleCli } from "../../../scripts/cli-bundle.ts";
 import { createPrivateKey } from "node:crypto";
 
 const cli = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -71,6 +70,9 @@ async function pack() {
     for (const name of PACKAGE_FILES) cpSync(join(cli, name), join(dir, name), { recursive: true });
     // The developer commands' script (src/dev-tool.ts) as one file, as appOS serves it at /__appos/cli.mjs.
     mkdirSync(join(dir, "dev-tool"), { recursive: true });
+    // Imported here, not at the top: it loads vite, and --sign (which holds the release key) must load only node's own
+    // modules and src/release.ts.
+    const { bundleCli } = await import("../../../scripts/cli-bundle.ts");
     writeFileSync(join(dir, "dev-tool/appos.mjs"), await bundleCli(), { mode: 0o755 });
     const { name, version, description, license, type, bin, files, dependencies, engines, repository } = JSON.parse(readFileSync(join(cli, "package.json"), "utf8"));
     writeFileSync(join(dir, "package.json"), `${JSON.stringify({ name, version, description, license, type, bin, files, dependencies, engines, repository }, null, 2)}\n`);

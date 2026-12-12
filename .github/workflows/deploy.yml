@@ -9,6 +9,8 @@ on:
 
 permissions:
   contents: read
+  # Only to run this workflow again on main when a deploy found an older commit's Worker under a newer dashboard.
+  actions: write
 
 env:
   NODE_VERSION: "26"
@@ -90,11 +92,24 @@ jobs:
         env:
           APPOS_CLI_RELEASE_KEY: ${{ secrets.APPOS_CLI_RELEASE_KEY }}
         run: node scripts/deploy.mjs sign "$RUNNER_TEMP/deploy"
+      # deploy.mjs looks at main's head (GitHub's API, this run's read token) before deploying and right before the
+      # promote. Exit 3: this commit's cloud or sandbox went out under a newer commit's dashboard, so main deploys again.
       - name: Deploy cloud, sandbox and dashboard (appos-cloud, appos-sandbox, appos)
+        id: deploy
         if: steps.defer.outputs.deploy == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: node scripts/deploy.mjs deploy "$RUNNER_TEMP/deploy"
+          APPOS_DEPLOY_MAIN_URL: ${{ github.api_url }}/repos/${{ github.repository }}/commits/main
+          APPOS_DEPLOY_MAIN_TOKEN: ${{ github.token }}
+        run: |
+          code=0; node scripts/deploy.mjs deploy "$RUNNER_TEMP/deploy" || code=$?
+          if [ "$code" = 3 ]; then echo redeploy=true >> "$GITHUB_OUTPUT"; fi
+          exit "$code"
+      - name: Deploy main again
+        if: failure() && steps.deploy.outputs.redeploy == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main
       # The runner missed this push (down, failing or slow): this run deployed it, and fails here so it shows as red CI
       # on main, which reaches nom.
       - name: Say the deploy runner missed it

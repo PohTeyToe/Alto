@@ -19,7 +19,8 @@
 //
 // Each run is a line of logs/runs.jsonl (its phases' times) and a line of logs/runner.log; its whole output is
 // logs/runs/<sha>.log. A failed deploy's line says "deploy failed", which nomOS's error sources read from the Mac.
-// GET / is the runner's state and last runs; POST /kick checks main now.
+// GET / is the runner's state and last runs; POST /kick deploys main now (even when deployed already); GET /main is
+// main's head on GitHub (scripts/deploy.mjs asks it).
 import { spawn } from "node:child_process";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { appendFileSync, chownSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
@@ -77,7 +78,7 @@ const log = (line) => {
 
 /**
  * Runs a command, its output appended to `out` (a run's log); resolves with its exit code. Past `limit` (2 minutes
- * unless said) its whole process group is killed and it fails, so a hung git or wrangler fails the deploy, is logged
+ * unless said) its whole process group is stopped (SIGTERM, then SIGKILL 5 s on) and it fails, so a hung git or wrangler fails the deploy, is logged
  * as one, and the next push runs.
  */
 function run(cmd, args, { cwd = TREE, env = {}, asRoot = false, out, quiet = false, limit = 120_000 } = {}) {
@@ -107,15 +108,22 @@ function run(cmd, args, { cwd = TREE, env = {}, asRoot = false, out, quiet = fal
     child.stdout.on("data", take);
     child.stderr.on("data", take);
     let timedOut = false;
+    // SIGTERM first: scripts/deploy.mjs kills its parts (each in a process group of its own) on it; then SIGKILL.
+    const kill = (signal) => {
+      try {
+        process.kill(-child.pid, signal);
+      } catch {}
+    };
+    let hard;
     const timer = setTimeout(() => {
       timedOut = true;
-      try {
-        process.kill(-child.pid, "SIGKILL");
-      } catch {}
+      kill("SIGTERM");
+      hard = setTimeout(() => kill("SIGKILL"), 5000);
     }, limit);
     child.on("error", (e) => (clearTimeout(timer), done({ code: 127, text: e.message })));
     child.on("close", (code) => {
       clearTimeout(timer);
+      clearTimeout(hard);
       done(timedOut ? { code: 124, text: `${text}\ntimed out after ${limit / 1000}s: killed\n` } : { code: code ?? 1, text });
     });
   });
@@ -204,12 +212,15 @@ async function deploy(reasons) {
   // 1. The newest main: fetched into root's mirror with the deploy key, then into node's checkout from there.
   await rootGit(["fetch", "-q", "--depth=1", "--no-tags", "origin", `+refs/heads/${BRANCH}:refs/heads/${BRANCH}`]);
   const sha = (await rootGit(["rev-parse", BRANCH])).trim();
-  if (sha === state.deployed) {
+  // A kick, or a deploy that found an older commit's Worker under a newer dashboard, deploys main even when it's
+  // deployed already (each Worker unchanged from what's live is skipped).
+  const force = reasons.some((r) => r.force);
+  if (sha === state.deployed && !force) {
     log(`main ${sha.slice(0, 8)} is deployed already (${reasons.map((r) => r.why).join(", ")})`);
     return;
   }
   // A commit that failed is tried again only when asked (its push, or POST /kick), not on every poll or reconnect.
-  if (sha === state.failed && !reasons.some((r) => r.after === sha || r.why === "kick")) return;
+  if (sha === state.failed && !reasons.some((r) => r.after === sha || r.force)) return;
   const out = join(LOGS, "runs", `${sha}.log`);
   writeFileSync(out, `${new Date().toISOString()} deploying ${sha} for ${JSON.stringify(reasons)}\n`);
   current = { sha, startedAt: new Date(t0).toISOString(), phase: "fetch" };
@@ -240,32 +251,40 @@ async function deploy(reasons) {
     // release key alone), deploy (the Cloudflare token alone). Meanwhile main is looked at again: when it moved, this
     // commit isn't deployed and the newest is next.
     const base = { APPOS_DEPLOY_SHA: sha, CLOUDFLARE_ACCOUNT_ID: ACCOUNT };
-    const step = async (name, env, limit = 360_000) => {
+    const step = async (name, env) => {
       current.phase = name;
-      const r = await run("node", ["scripts/deploy.mjs", name, join(WORK, "run")], { env: { ...base, ...env }, out, limit });
+      // Longer than deploy.mjs's own deadline (4 min), which kills its parts first.
+      const r = await run("node", ["scripts/deploy.mjs", name, join(WORK, "run")], { env: { ...base, ...env }, out, limit: 300_000 });
       const summary = JSON.parse(/^deploy\.mjs: (.*)$/m.exec(r.text)?.[1] ?? "{}");
       Object.assign(record.parts, summary.parts ?? {});
+      if (r.code === 3) return { ...summary, olderUnder: true };
       if (r.code !== 0) throw new Error(`${name} failed (exit ${r.code}): ${(summary.errors ?? []).join("; ") || r.text.trim().split("\n").slice(-3).join(" | ").slice(0, 300)}`);
       lap(name);
       return summary;
     };
-    const moved = remoteHead().then((head) => head !== sha && head, () => false);
     await step("build", {});
     const releaseKey = secret("appos_cli_release_key");
     if (releaseKey) await step("sign", { APPOS_CLI_RELEASE_KEY: releaseKey });
-    const newer = await moved;
-    if (newer) {
-      log(`main moved to ${newer.slice(0, 8)} while ${sha.slice(0, 8)} built: deploying that instead`);
-      dirty = true;
-      record.superseded = newer;
+    // A push heard while it built: the newer commit deploys next, this one not at all.
+    const pushed = pending.find((r) => r.after && r.after !== sha);
+    if (pushed) {
+      log(`main moved to ${pushed.after.slice(0, 8)} while ${sha.slice(0, 8)} built: deploying that instead`);
+      record.superseded = pushed.after;
       return;
     }
     const token = secret("cloudflare_api_token");
     if (!token) throw new Error(`no cloudflare_api_token in ${SECRETS}`);
-    const deployed = await step("deploy", { CLOUDFLARE_API_TOKEN: token });
-    if (deployed.superseded) {
-      log(`${sha.slice(0, 8)} not deployed: ${deployed.live?.slice(0, 8)}, newer, is live`);
+    // deploy.mjs asks this runner for main's head (GET /main) before deploying and again right before the promote.
+    const deployed = await step("deploy", { CLOUDFLARE_API_TOKEN: token, APPOS_DEPLOY_MAIN_URL: `http://127.0.0.1:${PORT}/main` });
+    if (deployed.olderUnder) {
+      log(`${sha.slice(0, 8)}'s cloud or sandbox deployed under ${deployed.live?.slice(0, 8)}'s newer dashboard: deploying main again`);
       record.superseded = deployed.live;
+      kick({ why: "older Worker under a newer dashboard", force: true });
+      return;
+    }
+    if (deployed.superseded) {
+      log(`${sha.slice(0, 8)} not deployed: ${deployed.main ? `main moved to ${deployed.main.slice(0, 8)}` : `${deployed.live?.slice(0, 8)}, newer, is live`}`);
+      record.superseded = deployed.main ?? deployed.live;
       return;
     }
 
@@ -365,8 +384,15 @@ const server = createServer((req, res) => {
     res.end(body === undefined ? "" : JSON.stringify(body, null, 2));
   };
   if (req.method === "GET" && req.url === "/") return reply(200, { deployed: state.deployed, running: current ?? false, queued: dirty, relay: RELAY ?? null, recent });
+  if (req.method === "GET" && req.url === "/main") {
+    remoteHead().then(
+      (sha) => (res.writeHead(200, { "content-type": "text/plain" }), res.end(sha)),
+      (e) => (res.writeHead(502), res.end(e.message)),
+    );
+    return;
+  }
   if (req.method === "POST" && req.url === "/kick") {
-    kick({ why: "kick" });
+    kick({ why: "kick", force: true });
     return reply(202, { queued: true });
   }
   if (req.method === "POST" && req.url === "/github") {
