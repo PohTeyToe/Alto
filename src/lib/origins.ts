@@ -14,7 +14,9 @@
 //
 // Not salted: apps from a URL, on labelIn(their URL, appOS's origin): the sandbox's server proxies their files and
 // checks that origin, and has no salt.
-import { type InstalledApp } from "./apps";
+import { getApp, setOriginMove, type InstalledApp } from "./apps";
+import { OLD_LABELS_OPEN } from "../../sandbox/src/config";
+import { COPY_LABEL_CHARS } from "./swbn/identity";
 import { db, META, req } from "./db";
 import { SALT_RE, toBase64url, writeFragment } from "./fragment";
 import { labelIn, labelInSalted } from "./swbn/identity";
@@ -40,6 +42,26 @@ export type OriginMove =
 export async function newPlacement(app: Pick<InstalledApp, "key" | "remote" | "bundleId">): Promise<Pick<InstalledApp, "runsOn" | "originMove">> {
   const to = salts(app) ? await labelInSalted(app.bundleId, location.origin, await getSalt()) : await labelIn(app.bundleId, location.origin);
   return { runsOn: to, originMove: { to, state: "moved", from: app.key, at: Date.now(), items: 0 } };
+}
+
+/**
+ * Whether `app` still runs on a label from before AUI-856: its id's own, or labelSalted. Those open only until the cut.
+ */
+export function onOldLabel(app: Pick<InstalledApp, "key" | "runsOn">): boolean {
+  return runsOn(app).length !== COPY_LABEL_CHARS;
+}
+
+/**
+ * `app`, placed. Until the cut, as it is. After it (OLD_LABELS_OPEN off, the same flag that stops the sandbox opening
+ * old labels, so both change in one deploy), an app still on an old label is placed on its new origin and starts fresh
+ * there. Nothing moves; its old origin's data is left behind.
+ */
+export async function placeApp(app: InstalledApp): Promise<InstalledApp> {
+  if (OLD_LABELS_OPEN || !onOldLabel(app)) return app;
+  const placed = await newPlacement(app);
+  if (!placed.runsOn || !placed.originMove) return app;
+  await setOriginMove(app.id, placed.originMove, placed.runsOn);
+  return (await getApp(app.id)) ?? { ...app, ...placed, sandbox: undefined };
 }
 
 /** The label of the origin `app` runs on: its salted one once it moved there, else its id's own. */

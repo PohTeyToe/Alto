@@ -5,7 +5,8 @@
 /**
  * Until the cut (AUI-856), a top page still opens an app on its old label: labelForId, labelForUrl, or appOS's
  * labelSalted(id, salt). Nothing moves from there: at the cut, apps start fresh on their new labels, and what the old
- * origins hold stays on the device, unopened.
+ * origins hold stays on the device, unopened. appOS reads this flag too (placeApp, src/lib/origins.ts): turning it off
+ * also places every app still on an old label on its new origin as it opens, in the same deploy.
  */
 export const OLD_LABELS_OPEN = true;
 

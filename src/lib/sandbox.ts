@@ -38,7 +38,7 @@ import { watchColorScheme } from "./color-scheme";
 import { forwardFramePinch } from "./frame-pinch";
 import { openExternal } from "./external-link";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
-import { bootUrl, KEEP_LABEL, runsOn } from "./origins";
+import { bootUrl, KEEP_LABEL, onOldLabel, placeApp, runsOn } from "./origins";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
 
 /**
@@ -1033,8 +1033,14 @@ export function launch(
       boot();
     }
   };
-  // Nothing moves between origins (AUI-856): an app opens where it runs.
-  open(app);
+  // After the cut an app on an old label is placed on its new origin first (origins.ts); nothing moves.
+  if (!onOldLabel(app)) open(app);
+  else
+    void placeApp(app).then(open, (error: unknown) => {
+      if (disposed) return;
+      console.warn("[appos] could not place the app", error);
+      open(app);
+    });
 
   const unmark = markRunning(app.id);
   return () => {

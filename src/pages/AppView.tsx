@@ -9,7 +9,7 @@ import {
   type VerifiedSummary,
 } from "../lib/apps";
 import { launch, launchLinks, sandboxOrigin, type AccessProblem, type OpenTiming } from "../lib/sandbox";
-import { runsOn } from "../lib/origins";
+import { placeApp, runsOn } from "../lib/origins";
 import { loadAccount, signIn, useAccount, type Account } from "../lib/cloud";
 import { closeTab, getTabs, openTab, returnStartPath, setTabInfo, takeStartPath, useTabInfo, useTabs } from "../lib/tabs";
 import { closeSide, sideBack, sideForward, useWindows } from "../lib/windows";
@@ -193,7 +193,9 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
         appId = g.app;
         setLiveFile(g);
         void getApp(g.app).then((a) => a && setInstalled(a));
-        keep(await appForOpen(g.app));
+        // Placed first (src/lib/origins.ts): after the cut, an app on an old label opens on its new origin.
+        const ready = await appForOpen(g.app);
+        keep(ready && (await placeApp(ready).catch(() => ready)));
         opened = true;
         if (changed) reread();
       })
