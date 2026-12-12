@@ -32,6 +32,41 @@ export function directOpenUrl(origin: string, bundleHash: string, path: string):
   return `${origin}/__appos/open?bundle=${encodeURIComponent(bundleHash)}&path=${encodeURIComponent(path)}`;
 }
 
+const warmedOrigins = new Set<string>();
+
+/**
+ * Warms a shared TLS/H2 connection to the sandbox's wildcard domain in the browser's subframe socket partition.
+ * Because `*.auiusercontent.com` is on the Public Suffix List, each `<label>.apps.auiusercontent.com` is its own site,
+ * cross-site to the host page: a top-level `<link rel="preconnect">` lands in the top-frame socket partition
+ * (`is_cross_site = false`) and misses iframe navigations (`is_cross_site = true`). Navigating a hidden subframe to
+ * `/__appos/warm` (workers/sandbox/api.ts: 204 No Content, so no document commits and no renderer process spawns)
+ * warms the exact H2 pool app frames coalesce onto.
+ */
+export function warmSandboxOrigin(keepOrigin: string): void {
+  if (typeof document === "undefined" || !keepOrigin.startsWith("https://") || warmedOrigins.has(keepOrigin)) return;
+  const root = document.body ?? document.documentElement;
+  if (!root) return;
+  warmedOrigins.add(keepOrigin);
+  const iframe = document.createElement("iframe");
+  iframe.setAttribute("sandbox", "allow-same-origin");
+  iframe.setAttribute("aria-hidden", "true");
+  iframe.referrerPolicy = "no-referrer";
+  iframe.tabIndex = -1;
+  iframe.hidden = true;
+  iframe.style.cssText = "position:fixed;width:0;height:0;border:0;visibility:hidden";
+  const cleanup = () => {
+    clearTimeout(timer);
+    iframe.removeEventListener("load", cleanup);
+    iframe.removeEventListener("error", cleanup);
+    iframe.remove();
+  };
+  const timer = setTimeout(cleanup, 5_000);
+  iframe.addEventListener("load", cleanup, { once: true });
+  iframe.addEventListener("error", cleanup, { once: true });
+  iframe.src = `${keepOrigin}/__appos/warm`;
+  root.append(iframe);
+}
+
 export interface BootErrorData {
   message?: string;
   code?: string;

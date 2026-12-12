@@ -4,7 +4,7 @@
 // made for this page's origin, and its salt when it brings one.
 import { asTrust, copyKey, labelIn, labelInKeyed, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import { SALT_RE, toBase64url, writeFragment } from "../../../workers/dashboard/src/lib/fragment.ts";
-import { hiddenBootFrame, SANDBOX_FLAGS } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
+import { hiddenBootFrame, SANDBOX_FLAGS, warmSandboxOrigin } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
 
 /** The iframe's sandbox flags: the same as appOS's app frames. */
 export { SANDBOX_FLAGS };
@@ -42,21 +42,13 @@ export function sandboxOrigin(template: string, key: string): string {
 /** The template this page uses: `sandbox`, else the one an app's own page runs in, else the hosted one. */
 export const templateOf = (sandbox?: string) => sandbox ?? ownSandbox() ?? DEFAULT_SANDBOX;
 
-const preconnected = new Set<string>();
 /**
- * Warms a shared TLS/H2 connection to the sandbox's wildcard domain using the non-app keep origin, so a cold embed's
- * boot.html coalesces onto it once the bundle's head reveals the app's DID.
+ * Warms a shared TLS/H2 connection to the sandbox's wildcard domain in the subframe socket partition using the non-app
+ * keep origin, so a cold embed's boot.html coalesces onto it once the bundle's head reveals the app's DID.
  */
 export function preconnectSandbox(sandbox?: string) {
-  if (typeof document === "undefined" || !document.head) return;
   try {
-    const origin = sandboxOrigin(templateOf(sandbox), KEEP_LABEL);
-    if (preconnected.has(origin)) return;
-    preconnected.add(origin);
-    const link = document.createElement("link");
-    link.rel = "preconnect";
-    link.href = origin;
-    document.head.append(link);
+    warmSandboxOrigin(sandboxOrigin(templateOf(sandbox), KEEP_LABEL));
   } catch {
     // Bad template: reported when copyOf validates it.
   }

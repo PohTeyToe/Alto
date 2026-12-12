@@ -36,7 +36,7 @@ import { ConnectionError, connectionCall, connectionList, loadCloudProvider, pol
 import { connectionsOf } from "./swbn/manifest";
 import { serveAi } from "./capabilities/ai";
 import { serveVoice } from "./capabilities/voice";
-import { checkHostedHead, watchKeys, createSandboxFrame, directOpenUrl, hiddenBootFrame, laterRead, SANDBOX_FLAGS, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
+import { checkHostedHead, watchKeys, createSandboxFrame, directOpenUrl, hiddenBootFrame, laterRead, SANDBOX_FLAGS, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
 import type { StoreBoot } from "./store-boot";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
 import { bootTarget, KEEP_LABEL, runsOn } from "./origins";
@@ -323,13 +323,14 @@ function addOriginHint(origin: string, rel: "preconnect" | "dns-prefetch", cross
 }
 
 /**
- * Warms one shared TLS/H2 connection to the sandbox's wildcard domain (so new app subdomains coalesce onto it with no
- * TCP/TLS handshake) and an anonymous connection to the bundle CDN (matching HttpRangeSource's credentials: "omit").
- * Only the keep origin, which names no app: installed apps' origins aren't looked up ahead of an open, since each
- * lookup would tell the sandbox zone's DNS a salted label the person isn't loading (AUI-856).
+ * Warms one shared TLS/H2 connection to the sandbox's wildcard domain in the subframe socket partition (so cross-site
+ * app iframes coalesce onto it with no TCP/TLS handshake) and a top-level anonymous connection to the bundle CDN
+ * (matching HttpRangeSource's credentials: "omit"). Only the keep origin, which names no app: installed apps' origins
+ * aren't looked up ahead of an open, since each lookup would tell the sandbox zone's DNS a salted label the person
+ * isn't loading (AUI-856).
  */
 export function warmSandboxOrigins(): void {
-  addOriginHint(sandboxOrigin(KEEP_LABEL), "preconnect");
+  warmSandboxOrigin(sandboxOrigin(KEEP_LABEL));
   addOriginHint(BUNDLES_ORIGIN, "preconnect", true);
 }
 

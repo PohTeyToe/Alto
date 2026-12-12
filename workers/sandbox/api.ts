@@ -19,6 +19,9 @@
 //       labelIn(base, that page's origin).
 //   POST /__appos/clear
 //       Clear-Site-Data for the origin, to its own pages only (src/erase.ts): erasing an app, or its companion, whole.
+//   GET /__appos/warm
+//       204 No Content (no document commit, no renderer process): warms the browser's subframe HTTP/2 socket pool on
+//       appos-keep so cross-site app frames coalesce onto it.
 //   Both remote endpoints are rate limited per client IP and app server
 //   (RemoteLimiters, Workers Rate Limiting bindings in wrangler.jsonc).
 //   remote-manifest answers any page (AUI-856: no trusted shells) but only
@@ -26,7 +29,7 @@
 //   (overProxyLimit).
 import { labelIn } from "../dashboard/src/lib/swbn/identity.ts";
 import { REMOTE_LIMITS, isAppContentType, normalizeAppUrl, onAppServer } from "../dashboard/src/lib/remote.ts";
-import { CLEAR_PATH, RESERVED_PREFIX, originLabel } from "./src/config.ts";
+import { CLEAR_PATH, EMBEDDER_SOURCES, RESERVED_PREFIX, WARM_PATH, originLabel } from "./src/config.ts";
 import { readCapped } from "../dashboard/src/lib/swbn/did-fetch.ts";
 
 export const DNS_PATH = `${RESERVED_PREFIX}dns`;
@@ -448,6 +451,18 @@ export function handleApi(
 ): Promise<Response> | undefined {
   const url = new URL(request.url);
   if (url.pathname === CLEAR_PATH && request.method === "POST") return Promise.resolve(clearSite(request));
+  if (url.pathname === WARM_PATH && (request.method === "GET" || request.method === "HEAD")) {
+    return Promise.resolve(
+      new Response(null, {
+        status: 204,
+        headers: {
+          "Cache-Control": "no-store",
+          "Content-Security-Policy": `default-src 'none'; sandbox; frame-ancestors ${EMBEDDER_SOURCES.join(" ")}`,
+          "X-Content-Type-Options": "nosniff",
+        },
+      }),
+    );
+  }
   if (request.method !== "GET") return undefined;
   if (url.pathname === DNS_PATH) return cached(request, () => resolveDns(url, fetcher));
   if (url.pathname === REMOTE_PATH) return fetchRemote(request, fetcher, devRemoteOrigins, remoteLimiters);
