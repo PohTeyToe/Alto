@@ -4,6 +4,8 @@
 // writes it in one IndexedDB transaction), so a commit lands whole or not
 // at all. Directories aren't stored: a file's parents exist while it does.
 
+import { checkNewRef } from "./refs";
+
 export type Save = (puts: Map<string, Uint8Array>, dels: Set<string>) => Promise<void>;
 
 const fail = (code: string, path: string) => Object.assign(new Error(`${code}: ${path}`), { code });
@@ -94,6 +96,7 @@ export class RepoFs {
     writeFile: async (p: string, data: Uint8Array | string) => {
       const path = clean(p);
       if (this.dirs.has(path)) throw fail("EISDIR", path);
+      if (!this.files.has(path)) checkNewRef(path, { isFile: (f) => this.files.has(f), isDir: (d) => [...this.files.keys()].some((f) => f.startsWith(`${d}/`)), read: (f) => this.files.get(f) });
       // A copy: isomorphic-git may reuse its buffers, and IndexedDB stores plain bytes.
       const bytes = typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(data);
       this.put(path, bytes);
