@@ -10,6 +10,7 @@
 // another is refused for the ref that moved. Git checks fast-forward itself
 // and asks for a non-fast-forward update only with --force.
 import { GITDIR, OID, RefClash, ZERO_OID, type Repo } from "../src/git";
+import { validRef } from "../src/refs";
 import { objectsToSend, packOf, TooManyObjects } from "./fetch";
 import { PackIntake } from "./intake";
 import { ReadTooMuch, type PackObjects } from "./objects";
@@ -228,13 +229,6 @@ export function sideband(data: Uint8Array, band = 1): Uint8Array[] {
 }
 
 export class GitError extends Error {}
-
-/** git check-ref-format, for the refs a push may write: refs/heads/* and refs/tags/*. */
-export function validRef(ref: string): boolean {
-  if (!/^refs\/(heads|tags)\/./.test(ref) || ref.length > 255) return false;
-  if (/[\x00-\x20\x7f~^:?*[\\]|\.\.|@\{|\/\/|\/\.|\.lock(\/|$)|^\/|\/$|\.$/.test(ref)) return false;
-  return ref !== "@";
-}
 
 export interface Server {
   repo: Repo<SqlFs>;

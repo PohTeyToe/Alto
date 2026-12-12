@@ -4049,6 +4049,12 @@ function platformIssuers(env: Env): ReadonlySet<string> {
   return new Set([TOKEN_ISSUER, ...shellOrigins(env), ...(env.AUI_ISSUER ? [env.AUI_ISSUER] : [])].map((i) => i.replace(/\/+$/, "")));
 }
 
+/** A path segment's DID, or undefined when it isn't one (a broken escape included: a 400, not a throw). */
+function didIn(segment: string): string | undefined {
+  const did = safeDecode(segment);
+  return parseDid(did) ? did : undefined;
+}
+
 function safeDecode(s: string): string {
   try {
     return decodeURIComponent(s);
@@ -4826,9 +4832,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (latest && request.method === "GET") {
       // The newest build anyone ran with this cloud. Public, but the dashboard keeps the hash of a store-only app's for
       // members (workers/dashboard/worker.ts storeOnlyLatest): the hash is what opens a build.
-      // A broken escape stays as sent, which no DID is: 400, not a throw.
-      const did = safeDecode(latest[1]);
-      if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
+      const did = didIn(latest[1]);
+      if (!did) return fail("bad-did", "Not a supported DID.", 400);
       const r: Deployed | null = await this.ctx.exports.AppStore.getByName(did).latest();
       return r
         ? json({ version: r.version, build: r.build, hash: r.bundleHash, did: r.did })
@@ -4849,9 +4854,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // /bundles/<DID>/parts from a signed-in person, /store/<DID>/parts into the App Store, on the signature alone.
     const parts = /^\/(bundles|store)\/([^/]+)\/parts$/.exec(path);
     if (parts && (request.method === "POST" || request.method === "PUT")) {
-      // A broken escape stays as sent, which no DID is: 400, not a throw.
-      const did = safeDecode(parts[2]);
-      if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
+      const did = didIn(parts[2]);
+      if (!did) return fail("bad-did", "Not a supported DID.", 400);
       const by = parts[1] === "bundles" ? await this.#user(request) : "";
       if (by === undefined) return fail("signed-out", "Sign in to upload app backends.", 401);
       const q = url.searchParams;
@@ -4879,9 +4883,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     }
     const m =/^\/bundles\/([^/]+)(?:\/([0-9a-f]{128}))?(\/info)?$/.exec(path);
     if (m) {
-      // A broken escape stays as sent, which no DID is: 400, not a throw.
-      const did = safeDecode(m[1]);
-      if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
+      const did = didIn(m[1]);
+      if (!did) return fail("bad-did", "Not a supported DID.", 400);
       const store = this.ctx.exports.AppStore.getByName(did);
       // Read-only and public, for every app, members-only store apps' too: the hash is the capability. Anyone with a
       // share link, or a feed that lists the build, fetches it.
@@ -4910,9 +4913,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // An App Store upload, from the dashboard: the publisher's signature over this upload is the credential.
     const upload = /^\/store\/([^/]+)$/.exec(path);
     if (upload && request.method === "POST") {
-      // A broken escape stays as sent, which no DID is: 400, not a throw.
-      const did = safeDecode(upload[1]);
-      if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
+      const did = didIn(upload[1]);
+      if (!did) return fail("bad-did", "Not a supported DID.", 400);
       const to = new URL("https://store/publish");
       for (const name of ["at", "sig"]) if (url.searchParams.has(name)) to.searchParams.set(name, url.searchParams.get(name)!);
       to.searchParams.set("did", did);
@@ -4926,9 +4928,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     }
     // An app out of the App Store (AppStore.remove): its publisher's signature is the credential.
     if (upload && request.method === "DELETE") {
-      // A broken escape stays as sent, which no DID is: 400, not a throw.
-      const did = safeDecode(upload[1]);
-      if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
+      const did = didIn(upload[1]);
+      if (!did) return fail("bad-did", "Not a supported DID.", 400);
       const q = url.searchParams;
       let signature: Uint8Array;
       try {
@@ -4942,9 +4943,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // An app server's secrets: the publisher's signature is the credential (workers/cloud/secrets.ts).
     const sec = /^\/secrets\/([^/]+)$/.exec(path);
     if (sec && request.method === "POST") {
-      // A broken escape stays as sent, which no DID is: 400, not a throw.
-      const did = safeDecode(sec[1]);
-      if (!parseDid(did)) return fail("bad-did", "Not a supported DID.", 400);
+      const did = didIn(sec[1]);
+      if (!did) return fail("bad-did", "Not a supported DID.", 400);
       const raw = await readRequestCapped(request, MAX_UPLOAD_BYTES);
       if (!raw) return fail("too-big", SECRETS_TOO_BIG, 413);
       try {
@@ -5165,12 +5165,6 @@ function driveOp(body: Record<string, unknown> | null): DriveOp | undefined {
   return undefined;
 }
 
-/**
- * Settings' AI (the user's own): GET /ai (key saved?, each app's policy and
- * spend today), PUT|DELETE /ai/key, PUT /ai/apps (policies by DID), GET
- * /ai/refused (an app server's call refused since a time), and POST
- * /ai/call, the shell's own model calls for an app.
- */
 class BodyTooBig extends Error {}
 
 /** A JSON object body of at most `max` bytes: throws BodyTooBig past it, SyntaxError for anything not an object. */
@@ -5182,6 +5176,12 @@ async function objectBody(request: Request, max: number): Promise<Record<string,
   return v as Record<string, unknown>;
 }
 
+/**
+ * Settings' AI (the user's own): GET /ai (key saved?, each app's policy and
+ * spend today), PUT|DELETE /ai/key, PUT /ai/apps (policies by DID), GET
+ * /ai/refused (an app server's call refused since a time), and POST
+ * /ai/call, the shell's own model calls for an app.
+ */
 async function aiRoute(request: Request, path: string, user: string, env: Env, exports: any, waitUntil: (p: Promise<unknown>) => void): Promise<Response> {
   const account = exports.AiAccount.getByName(user);
   const body = () => objectBody(request, 4 * 1024 * 1024);

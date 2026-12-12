@@ -6,6 +6,13 @@
 /** The repository's git folder in both stores. */
 export const GITDIR = "/git";
 
+/** git check-ref-format, for the refs a push or a bundle may write: refs/heads/* and refs/tags/*. */
+export function validRef(ref: string): boolean {
+  if (!/^refs\/(heads|tags)\/./.test(ref) || ref.length > 255) return false;
+  if (/[\x00-\x20\x7f~^:?*[\\]|\.\.|@\{|\/\/|\/\.|\.lock(\/|$)|^\/|\/$|\.$/.test(ref)) return false;
+  return ref !== "@";
+}
+
 export class RefClash extends Error {
   constructor(readonly ref: string) {
     super(`${ref.replace(/^refs\/(heads|tags)\//, "")} can't be made: a branch or tag sits above or below it (as a/b beside a).`);

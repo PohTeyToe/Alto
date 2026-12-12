@@ -21,7 +21,7 @@ export interface GitFs {
   flush(): Promise<void>;
 }
 
-import { GITDIR } from "./refs";
+import { GITDIR, RefClash, validRef } from "./refs";
 export { GITDIR, RefClash } from "./refs";
 export const DEFAULT_BRANCH = "main";
 
@@ -866,10 +866,16 @@ export class Repo<F extends GitFs = GitFs> {
     if ((await this.branches()).length) throw new Error("Bundles go into a new, empty repository.");
     const branches = refs.filter(([, r]) => r.startsWith("refs/heads/")).map(([oid, r]) => [oid, r.slice(11)] as const);
     if (!branches.length) throw new Error("This bundle has no branches.");
-    await store();
-    for (const [oid, ref] of refs) {
-      if (ref.startsWith("refs/heads/") || ref.startsWith("refs/tags/")) await git.writeRef({ fs: this.fs, gitdir: GITDIR, ref, value: oid, force: true });
+    // Every ref checked before any is written, so a bad bundle leaves no refs (a ref git refuses, one above or below
+    // another, or one naming an object its pack lacks): only its pack, which nothing reaches.
+    const kept = refs.filter(([, r]) => r.startsWith("refs/heads/") || r.startsWith("refs/tags/"));
+    for (const [, ref] of kept) {
+      if (!validRef(ref)) throw new Error(`The bundle names a ref git refuses: ${ref}.`);
+      if (kept.some(([, other]) => other.startsWith(`${ref}/`))) throw new RefClash(ref);
     }
+    await store();
+    for (const [oid, ref] of kept) if (!(await this.typeOf(oid))) throw new Error(`The bundle's ${ref} names ${oid.slice(0, 7)}, which its pack lacks.`);
+    for (const [oid, ref] of kept) await git.writeRef({ fs: this.fs, gitdir: GITDIR, ref, value: oid, force: true });
     const head = refs.find(([, r]) => r === "HEAD")?.[0];
     const pick =
       branches.find(([oid, b]) => oid === head && (b === "main" || b === "master")) ??
