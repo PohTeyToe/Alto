@@ -17,6 +17,7 @@
       "EmbedOptions",
       "EmbeddedApp",
       "KeepSaltOptions",
+      "KeysCheck",
       "LiveOptions",
       "PermissionRequest",
       "PermissionState",
@@ -28,6 +29,7 @@
       "StageOptions",
       "TrustStore",
       "aiGateway",
+      "checkKeys",
       "embedApp",
       "keepSalt",
       "loadBundle",
@@ -48,10 +50,5 @@
       "readErrorReports"
     ]
   },
-  "pending": {
-    ".": {
-      "checkKeys": "AUI-874: Simon decides whether it is public (shipped in 0.0.21 for nomOS)",
-      "KeysCheck": "AUI-874: Simon decides whether it is public (the type checkKeys answers)"
-    }
-  }
+  "pending": {}
 }

@@ -6,16 +6,15 @@
 // and the changes Simon approved since. A name added to or removed from an entry fails the check until the export is
 // undone or Simon approves the change to that file: changing `approved` is the approval. A name waiting on a decision
 // of his is listed under `pending`, by entry, with where he decides it: the check passes on it and lists it, and
-// --publish (npm-publish.yml) refuses while any name is pending; `--publish=<package dir>` refuses only that package's
-// (each publish job checks its own). A pending name nothing exports fails.
+// `--publish=<package dir>` (npm-publish.yml, one per package) refuses while that package has a pending name, and
+// fails for a dir that is no published package. A pending name nothing exports fails.
 //
 // Names are read from a commit's files (git), not the working tree, so pre-push checks what the push sends:
 // each entry's declaration file (its `types` condition) is traced back to the source tsc emits it from
 // (tsconfig.build.json's rootDir and outDir), and that source's export statements are read, `export *` followed.
 //
 //   node scripts/check-exports.mjs [<commit>]              every difference fails (pre-push)
-//   node scripts/check-exports.mjs [<commit>] --publish    a pending name fails too
-//   node scripts/check-exports.mjs [<commit>] --publish=packages/appos-host   only that package's pending names fail
+//   node scripts/check-exports.mjs [<commit>] --publish=packages/appos-host   that package's pending names fail too
 //                                                          (npm-publish.yml, per package)
 import { execFileSync } from "node:child_process";
 import { posix, resolve } from "node:path";
@@ -151,14 +150,20 @@ export function gitReader(cwd, commit) {
 }
 
 /**
- * The check: each published package's differences at `commit` from the names in its file there. With `publish` (true,
- * or a package's dir: that package only), a pending name fails too. Returns the lines to print and whether it failed.
+ * The check: each published package's differences at `commit` from the names in its file there. With `publish`, a
+ * published package's dir, that package's pending names fail too, and a dir that is none fails. Returns the lines to
+ * print and whether it failed.
  */
-export function check(cwd, commit, { publish = false } = {}) {
+export function check(cwd, commit, { publish } = {}) {
   const at = gitReader(cwd, commit);
   const lines = [];
   let failed = false;
-  for (const { dir, name, entries } of publishedExports(at.read, at.packageDirs)) {
+  const packages = publishedExports(at.read, at.packageDirs);
+  if (publish !== undefined && !packages.some((p) => p.dir === publish)) {
+    failed = true;
+    lines.push(`check-exports: --publish=${publish} names no published package (${packages.map((p) => p.dir).join(", ")}).`);
+  }
+  for (const { dir, name, entries } of packages) {
     const file = `${dir}/${APPROVED}`;
     const text = at.read(file);
     if (text === undefined) {
@@ -169,7 +174,7 @@ export function check(cwd, commit, { publish = false } = {}) {
     const names = JSON.parse(text);
     const diff = differences(entries, names);
     const pending = pendingNames(names);
-    const publishing = publish === true || publish === dir;
+    const publishing = publish === dir;
     if (!diff.length) lines.push(`check-exports: ${name}'s exported names match ${file}${pending.length ? "'s approved and pending names" : ""}.`);
     if (pending.length) {
       if (publishing) failed = true;
@@ -192,8 +197,9 @@ export function check(cwd, commit, { publish = false } = {}) {
 const main = process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
 if (main) {
   const args = process.argv.slice(2);
-  const flag = args.find((a) => a === "--publish" || a.startsWith("--publish="));
-  const publish = flag === "--publish" ? true : flag ? flag.slice("--publish=".length).replace(/\/$/, "") : false;
+  const flag = args.find((a) => a.startsWith("--publish"));
+  if (flag && !flag.startsWith("--publish=")) throw new Error("--publish takes the package's dir: --publish=packages/<name>.");
+  const publish = flag?.slice("--publish=".length).replace(/\/$/, "");
   const commit = args.find((a) => !a.startsWith("--publish")) ?? "HEAD";
   const { lines, failed } = check(process.cwd(), commit, { publish });
   (failed ? console.error : console.log)(lines.join("\n"));
