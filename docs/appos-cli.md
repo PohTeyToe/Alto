@@ -23,7 +23,8 @@ in a session. Named always-on agents are a later part (section 4). Section 11 li
   host's page and ends in appOS Settings, Accounts. Then `appos host apps <host>` and `appos host new <host> <app>`
   (an app the host keeps, or its signed bundle, which goes first) make a file there (src/host.ts).
 - **Your files in the cloud:** `appos drive ls` lists your folders and the files you own (each by its path and
-  id), and `appos drive rename <file> <new name>` renames one (by its id, path or name), on the CLI's own sign-in
+  id), `appos drive rename <file> <new name>` renames one (by its id, path or name), `appos drive rm <file>` moves one
+  to Trash (deleted for good after 30 days) and `appos drive restore <file>` takes it back, on the CLI's own sign-in
   (`appos login <host>`) at `/api/cloud/cli/drive` (docs/backend.md, "Files and folders"; src/drive.ts). The cloud
   is `https://appos.assistant-ui.workers.dev` unless `--host` or `APPOS_CLOUD_URL` names another.
 

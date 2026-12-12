@@ -14,7 +14,7 @@
 //   /v1/actor/cloud-<Class>-<key>/<rest>  one LiveWorker
 //   /v1/server/<rest>                  the app's appos.server module (its server Worker), as /<rest>
 // <rest> is one of the platform's own calls (_members, _profiles, _people, _links, _invite, _join, _rpc,
-// _info, _upgrade; the shell's _delete, _restore, _purge, _openweb, _agents, _storage) or anything else, which goes to the app's fetch() as /<rest>.
+// _info, _upgrade; the shell's _delete, _restore, _purge, _openweb, _agents, _storage; a CLI's _delete and _restore) or anything else, which goes to the app's fetch() as /<rest>.
 //   /v1/at/<handle>/<folders>/<name>.git/<git's route>  git at a file's address, from the open web: no token, only if
 //                                      its owner opened it (src/lib/address.ts)
 import { labelForId } from "../src/lib/swbn/identity";

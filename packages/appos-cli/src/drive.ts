@@ -5,12 +5,18 @@
  *
  *   appos drive [ls] [--all] [--json]           their folders and the files they own, each file by its path and id
  *   appos drive rename <file> <new name>         renames one of their files: <file> is its id, its path or its name
+ *   appos drive rm <file>                        moves one of their files to Trash (30 days, then gone for good)
+ *   appos drive restore <file>                   takes one back out of Trash
  *
- * Both take `--host <host>`: the cloud at https://appos.assistant-ui.workers.dev by default (APPOS_CLOUD_URL: another).
+ * Trash and restore are the file's own calls (`_delete`, `_restore` at its CLI URL, on an app token for its app), the
+ * ones appOS's Files app makes, so only the file's owner may. Deleting for good (`_purge`) stays a person's act in
+ * appOS: the cloud refuses it from a CLI.
+ *
+ * All take `--host <host>`: the cloud at https://appos.assistant-ui.workers.dev by default (APPOS_CLOUD_URL: another).
  * Renaming onto a name taken in the file's folder is refused (`name-taken`), as in appOS; the file's address changes.
  */
 import { Usage } from "./args.ts";
-import { SignedOut, deviceToken } from "./auth.ts";
+import { SignedOut, bearer, deviceToken, forgetToken } from "./auth.ts";
 import { hostOrigin } from "./host.ts";
 
 export const DEFAULT_CLOUD = "https://appos.assistant-ui.workers.dev";
@@ -80,9 +86,12 @@ const key = (path: string) =>
     .join("/")
     .toLowerCase();
 
-/** The file <which> names among those not in Trash: its id, else its path, else its name when only one file has it. */
-export function findFile(drive: Drive, which: string): DriveFile {
-  const live = drive.files.filter((f) => f.trashed === undefined);
+/**
+ * The file <which> names among those not in Trash (`inTrash`: among those in it): its id, else its path, else its name
+ * when only one file has it.
+ */
+export function findFile(drive: Drive, which: string, inTrash = false): DriveFile {
+  const live = drive.files.filter((f) => (f.trashed !== undefined) === inTrash);
   const byId = live.find((f) => f.id === which);
   if (byId) return byId;
   const byPath = live.filter((f) => key(filePath(drive, f)) === key(which));
@@ -90,7 +99,54 @@ export function findFile(drive: Drive, which: string): DriveFile {
   const byName = live.filter((f) => f.name.toLowerCase() === which.trim().toLowerCase());
   if (byName.length === 1) return byName[0]!;
   if (byName.length > 1) throw new Usage(`${byName.length} of your files are called ${JSON.stringify(which)}: name one by its path or id (${byName.map((f) => f.id).join(", ")}).`);
-  throw new Usage(`None of your files is ${JSON.stringify(which).slice(0, 120)} (appos drive ls lists them, each by its path and id).`);
+  throw new Usage(
+    inTrash
+      ? `None of your files in Trash is ${JSON.stringify(which).slice(0, 120)} (appos drive ls --all lists them).`
+      : `None of your files is ${JSON.stringify(which).slice(0, 120)} (appos drive ls lists them, each by its path and id).`,
+  );
+}
+
+/** One of the file's own calls (`_delete`, `_restore`) at its CLI URL, on an app token for its app. */
+async function fileCall(host: string, file: DriveFile, op: "_delete" | "_restore", body: unknown, deps: Deps): Promise<unknown> {
+  const fetcher = deps.fetch ?? fetch;
+  const entry = { url: `${host}/api/cloud/cli/app/${encodeURIComponent(file.app)}/actor/${file.id}`, name: file.name };
+  const send = async () => {
+    let token: string;
+    try {
+      token = await bearer(entry, fetcher, deps.sleep);
+    } catch (error) {
+      if (error instanceof SignedOut) throw new SignedOut(host, `Not signed in to ${host}. Run: appos login ${host}`);
+      throw error;
+    }
+    return fetcher(`${entry.url}/${op}`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body) });
+  };
+  let res = await send();
+  // An app token cached here that the cloud no longer takes: once more with a new one.
+  if (res.status === 401) {
+    forgetToken(entry);
+    res = await send();
+  }
+  const answer = (await res.json().catch(() => null)) as { error?: unknown; message?: unknown } | null;
+  if (res.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: appos login ${host}`);
+  if (!res.ok) {
+    const code = typeof answer?.error === "string" ? answer.error : `http-${res.status}`;
+    throw new DriveRefused(code, typeof answer?.message === "string" ? answer.message : `${host} answered ${res.status} (${code}).`);
+  }
+  return answer;
+}
+
+/** Moves one of the person's files to Trash, where it stays 30 days. */
+export async function trashFile(host: string, which: string, deps: Deps = {}): Promise<DriveFile> {
+  const file = findFile(await readDrive(host, deps), which);
+  await fileCall(host, file, "_delete", { title: file.name }, deps);
+  return file;
+}
+
+/** Takes one of the person's files out of Trash: its name back, or the next free one (cloud/drive.ts restore). */
+export async function restoreFile(host: string, which: string, deps: Deps = {}): Promise<{ file: DriveFile; name: string }> {
+  const file = findFile(await readDrive(host, deps), which, true);
+  const answer = (await fileCall(host, file, "_restore", {}, deps)) as { title?: unknown } | null;
+  return { file, name: typeof answer?.title === "string" ? answer.title : file.name };
 }
 
 export async function renameFile(host: string, which: string, name: string, deps: Deps = {}): Promise<{ from: DriveFile; to: DriveFile }> {
@@ -113,7 +169,10 @@ export const DRIVE_HELP = `  appos drive [ls] [--all] [--json]
   appos drive rename <file> <new name>
                                   Rename one of your files: <file> is its id, its path or its name. Refused when the
                                   name is taken in its folder.
-                                  Both take --host <host> (default: APPOS_CLOUD_URL, else ${DEFAULT_CLOUD}), on
+  appos drive rm <file>           Move one of your files to Trash; it is deleted for good after 30 days there. Only
+                                  appOS itself deletes a file at once.
+  appos drive restore <file>      Take one of your files back out of Trash (appos drive ls --all lists them).
+                                  All take --host <host> (default: APPOS_CLOUD_URL, else ${DEFAULT_CLOUD}), on
                                   your sign-in there (appos login <host>).`;
 
 const option = (argv: string[], name: string) => {
@@ -154,6 +213,22 @@ export async function driveCommand(given: string[], io: Out, deps: Deps = {}): P
       if (!which || !words.length) throw new Usage("Usage: appos drive rename <file> <new name> (<file>: its id, its path or its name; appos drive ls lists them).");
       const { from, to } = await renameFile(host, which, words.join(" "), deps);
       io.out(json ? JSON.stringify(to) : to.name === from.name ? `${to.id} is called ${JSON.stringify(to.name)} already.` : `Renamed ${JSON.stringify(from.name)} to ${JSON.stringify(to.name)} (${to.id}).`);
+      return 0;
+    }
+    case "rm":
+    case "trash": {
+      const which = rest.join(" ");
+      if (!which.trim()) throw new Usage("Usage: appos drive rm <file> (<file>: its id, its path or its name; appos drive ls lists them).");
+      const file = await trashFile(host, which, deps);
+      io.out(json ? JSON.stringify({ ...file, trashed: true }) : `Moved ${JSON.stringify(file.name)} to Trash (${file.id}): appos drive restore ${file.id} brings it back within 30 days.`);
+      return 0;
+    }
+    case "restore": {
+      const which = rest.join(" ");
+      if (!which.trim()) throw new Usage("Usage: appos drive restore <file> (<file>: its id, its path or its name; appos drive ls --all lists those in Trash).");
+      const { file, name } = await restoreFile(host, which, deps);
+      const { trashed: _, ...back } = file;
+      io.out(json ? JSON.stringify({ ...back, name }) : `Restored ${JSON.stringify(name)} (${file.id}).`);
       return 0;
     }
     case "help":

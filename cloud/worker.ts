@@ -1845,6 +1845,9 @@ export class AppRunner extends DurableObject<Env> {
     }
     // In Trash: only its owner reaches it, to restore it or delete it now.
     const trashCall = target.call === "_delete" || target.call === "_restore" || target.call === "_purge";
+    // A CLI (an agent on its person's device login) moves a file to Trash and back; deleting it for good is the
+    // person's own act, in appOS (Simon, 2026-12-11: "deletions should go through after, say, 30 days in trash").
+    if (target.call === "_purge" && call.via === "cli") return fail("shell-only", "Only appOS itself deletes a file for good. Trash keeps it 30 days, then deletes it.", 403);
     if (meta.deleted !== undefined && !(isOwner && trashCall && target.call !== "_delete")) {
       return fail("no-actor", "This file was deleted.", 404);
     }
@@ -1988,7 +1991,7 @@ export class AppRunner extends DurableObject<Env> {
     return this.#track(agent ? [user, `grant:${agent.id}`] : [user], res, agent && call.agent ? call.agent.exp * 1000 : undefined);
   }
 
-  /** The shell's Delete, Restore and Delete now. Only the owner; shared people remove it from their Home instead. */
+  /** The shell's Delete, Restore and Delete now, and a CLI's Delete and Restore (appos drive rm, restore). Only the owner; shared people remove it from their Home instead. */
   async #trashCall(request: Request, meta: Meta, call: string, isOwner: boolean): Promise<Response> {
     if (request.method !== "POST") return fail("method", "POST.", 405);
     if (!isOwner) return fail("forbidden", "Only the file's owner can delete it.", 403);

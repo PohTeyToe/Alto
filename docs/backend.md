@@ -863,7 +863,7 @@ call made (a schedule, a socket message) shows from the next one's time.
   and session storage, IndexedDB, caches, OPFS, cookies, and the sandbox's
   copy of the bundle). One of several is reported to the app at its next
   launch (`appos.onLiveFileRemoved`). A cloud LiveWorker its owner deletes goes
-  to Trash (`_delete`; 30 days, then for good); anyone else's leaves only
+  to Trash (`_delete`; 30 days, then for good: the app's AppStore alarm purges it); anyone else's leaves only
   their view on this device, and stays for its owner and members.
 - **Remove** (an app, in Apps): its live files, their data and its code.
 
@@ -885,7 +885,9 @@ appOS the actual files", "file names are unique", folders for organizing, sharin
 - **An app's title** (`appos.setTitle`) renames its file, to the next free name, until a person renames it; then
   the person's name sticks (`named`).
 - **Trash** frees a name. Restoring takes the name back, or the next free one, in its folder, or at the top when the
-  folder is gone. Delete now (`_purge`) and the 30-day purge forget it.
+  folder is gone. Delete now (`_purge`) and the 30-day purge forget it. A CLI on its person's device login moves
+  their file to Trash and back at its CLI URL (`…/cli/app/<DID>/actor/<id>/_delete`, `/_restore`; `appos drive rm`,
+  `appos drive restore`); the cloud refuses it `_purge` (403 `shell-only`): deleting for good is the person's, in appOS.
 - **Someone else's file**, shared with you, shows its owner's name at your top level. Its folder is the owner's.
 - **Routes** (ShellEntry, the signed-in page; `/api/cloud/cli/drive…` takes a CLI's device login the same way, as `appos drive` does):
 
