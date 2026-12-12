@@ -25,7 +25,7 @@ import {
 } from "@atcute/identity-resolver";
 import { parseAtproto } from "../src/lib/swbn/manifest";
 import { atprotoClientMetadata } from "./atproto-client";
-import { CONNECT_TTL_MS, MAX_ANSWER, MAX_REQUEST_BODY, Refusal, type CheckedRequest, type ProviderSession, type RefusalCode, type SessionProvider, type SessionStore, type Who } from "./connections";
+import { CONNECT_TTL_MS, MAX_ANSWER, MAX_REQUEST_BODY, Refusal, type CheckedRequest, type ProviderSession, type Provider, type RefusalCode, type SessionStore, type Who } from "./connections";
 
 const REFUSALS: Record<RefusalCode, string> = {
   "bad-request": "That isn't a request appOS sends to an Atmosphere account.",
@@ -195,12 +195,12 @@ function session(store: SessionStore, f: typeof fetch): ProviderSession {
 }
 
 /** The Atmosphere account's row of the provider table (cloud/providers.ts). */
-export const atproto: SessionProvider = {
+export const atproto: Provider = {
   id: "atproto",
   label: "Atmosphere account",
   scopesOf: (list) => parseAtproto({ scopes: list })?.scopes ?? [],
   refusals: REFUSALS,
   check: checkRequest,
   answerHeader: (name) => ANSWER_HEADERS.includes(name),
-  session,
+  session: (store, _env, f) => session(store, f),
 };

@@ -8,7 +8,7 @@
 // go out and come back, and GitHub's OAuth calls (sign-in, refresh, revoke). `github` at the end is its row of the
 // provider table.
 import { parseGithub, type GithubScope } from "../src/lib/swbn/manifest";
-import { MAX_ANSWER, MAX_REQUEST_BODY, Refusal, withCredential, type Bases, type ClientProvider, type OAuthApp, type RefusalCode, type Tokens } from "./connections";
+import { MAX_ANSWER, MAX_REQUEST_BODY, Refusal, withCredential, clientSession, type Bases, type ClientSpec, type OAuthApp, type Provider, type RefusalCode, type Tokens } from "./connections";
 
 export const GITHUB_API = "https://api.github.com";
 export const GITHUB_WEB = "https://github.com";
@@ -207,14 +207,15 @@ export function githubApp(env: { GITHUB_CLIENT_ID?: unknown; GITHUB_CLIENT_SECRE
   return { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET, bases: BASES, ...(f ? { fetch: f } : {}) };
 }
 
+/** How appOS signs people in to its GitHub App. */
+const CLIENT: ClientSpec = { label: "GitHub", hosts: HOSTS, refusals: REFUSAL_MESSAGES, app: githubApp, authorizeUrl, exchangeCode, refreshTokens, revoke: revokeGrant, whoIs };
+
 /** GitHub's row of the provider table (cloud/providers.ts). */
-export const github: ClientProvider = {
+export const github: Provider = {
   id: "github",
   label: "GitHub",
-  hosts: HOSTS,
   scopesOf: (list) => parseGithub({ scopes: list })?.scopes ?? [],
   refusals: REFUSAL_MESSAGES,
-  app: githubApp,
   check(request, scopes) {
     // An app names GitHub's API by path, or by its full URL (connections.fetch, GitHub's Link headers): the same thing.
     const r = request as { url?: unknown; path?: unknown } | null;
@@ -223,11 +224,7 @@ export const github: ClientProvider = {
     return { method: c.method, url: new URL(`${GITHUB_API}${c.path}`), headers: outgoingHeaders(c.headers), body: c.body };
   },
   answerHeader: (name) => ANSWER_HEADERS.includes(name),
-  authorizeUrl,
-  exchangeCode,
-  refreshTokens,
-  revoke: revokeGrant,
-  whoIs,
+  session: (store, env) => clientSession(CLIENT, store, env),
   extras(env) {
     const slug = env.GITHUB_APP_SLUG;
     const extras: Record<string, string> = {};

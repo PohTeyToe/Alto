@@ -440,7 +440,10 @@ the person chooses.
   HEAD and GraphQL queries (a document that says `mutation` or `subscription` outside strings and comments is a
   write); the token and App endpoints and `/user/emails` are never sent; the app's headers are filtered both ways;
   bodies 1 MB out, 8 MB back.
-- **Atmosphere accounts** (cloud/atproto.ts) are the other kind of row, a `SessionProvider`: each person's account is
+- **One shape for the account.** A row's `session(store, env, fetch)` is one person's sign-in (`ProviderSession`:
+  start, finish, send, end) over the account's two sealed rows, and the account knows nothing else of how a provider
+  signs in. GitHub's is `clientSession` (cloud/connections.ts): appOS's registered client and bearer tokens.
+- **Atmosphere accounts** (cloud/atproto.ts) sign in their own way: each person's account is
   on a server of their own, found from their handle, so there is no client to register and no secret. appOS is a
   public atproto OAuth client per shell origin, whose metadata the dashboard serves at `/atproto-client.json`
   (cloud/atproto-client.ts); the sign-in asks for `atproto repo:*` and nothing else, so it can write records and

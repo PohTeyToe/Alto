@@ -2,8 +2,8 @@
 // and used by apps that never see a credential. There are two kinds:
 //
 // - a provider's (cloud/providers.ts): connected once in Settings, with scopes an app declares and the person allows.
-//   GitHub (cloud/github.ts) is one OAuth client registered appOS-wide; an Atmosphere account (cloud/atproto.ts) is
-//   on a server of the person's own.
+//   GitHub (cloud/github.ts) is one OAuth client registered appOS-wide (clientSession); an Atmosphere account
+//   (cloud/atproto.ts) is on a server of the person's own. The account sees one shape for both: ProviderSession.
 // - a custom one: a server the person chose (an MCP server, an API), with a key they typed into appOS's own dialog or
 //   a sign-in appOS ran there itself (MCP's OAuth: a public PKCE client, so there is no secret to register).
 //
@@ -254,8 +254,34 @@ export interface CheckedRequest {
   body: string | null;
 }
 
-/** What every row of the provider table has (cloud/providers.ts): the account, the shell's routes and env.appos.connections are the same for all of them. */
-interface ProviderBase {
+/** The two sealed rows the account keeps for a provider: the sign-in, and the sign-ins under way. */
+export interface SessionStore {
+  get(name: "token" | "states"): Promise<string | undefined>;
+  put(name: "token" | "states", plain: string): Promise<void>;
+  delete(name: "token" | "states"): void;
+}
+
+/** One person's sign-in at a provider: all the account (cloud/connections-account.ts) knows of how it signs in and sends. */
+export interface ProviderSession {
+  /**
+   * The sign-in page, which sends the browser back to `redirectUri` with a state only finish() takes, once, for 10
+   * minutes. `account` is who to sign in as, where the provider must be told (atproto: the person's handle).
+   */
+  start(redirectUri: string, account: string): Promise<string>;
+  /** Finishes with the query the provider sent the browser back with (code, state, iss): who signed in. */
+  finish(query: URLSearchParams): Promise<Who>;
+  /** One checked request, sent as the person. Throws "reconnect" when the provider no longer takes the sign-in. */
+  send(request: CheckedRequest): Promise<Response>;
+  /** Ends the sign-in at the provider. Best effort. */
+  end(): Promise<boolean>;
+}
+
+/**
+ * One row of the provider table (cloud/providers.ts): what an app may ask a service for, and how a person signs in
+ * there. Adding a provider is adding a row; the account, the shell's routes and env.appos.connections are the same
+ * for all of them.
+ */
+export interface Provider {
   id: string;
   /** Its name for people: "GitHub". */
   label: string;
@@ -267,19 +293,24 @@ interface ProviderBase {
   check(request: unknown, scopes: readonly string[], who: Who): CheckedRequest;
   /** Which of the answer's headers an app gets back. */
   answerHeader(name: string): boolean;
+  /**
+   * One person's sign-in, over their account's rows, or undefined while this cloud can't sign people in there (its
+   * OAuth client's secrets aren't set). `f` is the account's fetch (public https hosts only), for a provider whose
+   * servers are the person's own choice.
+   */
+  session(store: SessionStore, env: ProviderEnv, f: typeof fetch): ProviderSession | undefined;
   /** More for Settings: a link the person may need (GitHub: where to install the App). */
   extras?(env: ProviderEnv): Record<string, string>;
 }
 
-/**
- * A service appOS connects people to with its own registered OAuth client and bearer tokens it keeps: GitHub. Adding
- * one is adding a row.
- */
-export interface ClientProvider extends ProviderBase {
+/** A service where appOS has its own registered OAuth client and keeps bearer tokens: what clientSession signs in with. */
+export interface ClientSpec {
+  label: string;
   /** Where its token may go: the hosts of its API. Nothing else ever gets it (withCredential). */
   hosts: readonly string[];
+  refusals: Record<RefusalCode, string>;
   /** appOS's OAuth client there, or undefined while this cloud has none. */
-  app(env: ProviderEnv, f?: typeof fetch): OAuthApp | undefined;
+  app(env: ProviderEnv): OAuthApp | undefined;
   authorizeUrl(app: OAuthApp, redirectUri: string, state: string): string;
   exchangeCode(app: OAuthApp, code: string, redirectUri: string): Promise<Tokens>;
   refreshTokens(app: OAuthApp, refresh: string): Promise<Tokens>;
@@ -289,36 +320,81 @@ export interface ClientProvider extends ProviderBase {
   whoIs(app: OAuthApp, access: string): Promise<Who>;
 }
 
-/** The two sealed rows the account keeps for a SessionProvider: the sign-in, and the sign-ins under way. */
-export interface SessionStore {
-  get(name: "token" | "states"): Promise<string | undefined>;
-  put(name: "token" | "states", plain: string): Promise<void>;
-  delete(name: "token" | "states"): void;
-}
-
-/** One person's sign-in at a SessionProvider. */
-export interface ProviderSession {
-  /** The sign-in page for `account` (what the person typed: their handle), which sends the browser back to `redirectUri`. */
-  start(redirectUri: string, account: string): Promise<string>;
-  /** Finishes with the query the server sent the browser back with: who signed in. */
-  finish(query: URLSearchParams): Promise<Who>;
-  /** One checked request, sent as the person. Throws "reconnect" when the server no longer takes the sign-in. */
-  send(request: CheckedRequest): Promise<Response>;
-  /** Ends the sign-in at the server. Best effort. */
-  end(): Promise<boolean>;
-}
+export const randomId = (bytes: number) =>
+  btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(bytes))))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
 
 /**
- * A service where each person's account is on a server of their own and no client is registered ahead: atproto
- * (cloud/atproto.ts). Its sign-in is a session the provider's own code keeps, in the account's sealed rows, and its
- * calls go out through that session, not withCredential.
+ * A person's sign-in at a service appOS has its own OAuth client at (GitHub): the tokens in the "token" row, renewed
+ * near their end, one renewal at a time, and joined to a request in withCredential alone.
  */
-export interface SessionProvider extends ProviderBase {
-  /** One person's sign-in, over their account's rows and the account's fetch (public https hosts only). */
-  session(store: SessionStore, f: typeof fetch): ProviderSession;
+export function clientSession(c: ClientSpec, store: SessionStore, env: ProviderEnv): ProviderSession | undefined {
+  const app = c.app(env);
+  if (!app) return undefined;
+  const refuse = (code: RefusalCode) => new Refusal(code, c.refusals[code]);
+  const pending = async () => {
+    const now = Date.now();
+    const all = JSON.parse((await store.get("states")) ?? "{}") as Record<string, { at: number; redirectUri: string }>;
+    return Object.fromEntries(Object.entries(all).filter(([, s]) => now - s.at < CONNECT_TTL_MS));
+  };
+  let refreshing: Promise<Tokens> | undefined;
+  /** A token to call with now, refreshed first when it is near its end. */
+  const access = async () => {
+    const t = JSON.parse((await store.get("token")) ?? "null") as Tokens | null;
+    if (!t) throw refuse("not-connected");
+    if (!needsRefresh(t)) return t.access;
+    if (!t.refresh || (t.refreshExpiresAt !== undefined && t.refreshExpiresAt < Date.now())) throw refuse("reconnect");
+    refreshing ??= c
+      .refreshTokens(app, t.refresh)
+      .then(async (next) => {
+        await store.put("token", JSON.stringify(next));
+        return next;
+      })
+      .finally(() => (refreshing = undefined));
+    return (await refreshing).access;
+  };
+  return {
+    async start(redirectUri) {
+      const state = randomId(24);
+      await store.put("states", JSON.stringify({ ...(await pending()), [state]: { at: Date.now(), redirectUri } }));
+      return c.authorizeUrl(app, redirectUri, state);
+    },
+    async finish(query) {
+      const states = await pending();
+      const s = states[query.get("state") ?? ""];
+      delete states[query.get("state") ?? ""];
+      await store.put("states", JSON.stringify(states));
+      if (!s) throw new Refusal("bad-request", `That ${c.label} sign-in expired or isn't this account's. Connect again.`);
+      const tokens = await c.exchangeCode(app, query.get("code") ?? "", s.redirectUri);
+      const who = await c.whoIs(app, tokens.access);
+      // A sign-in as someone else replaces the last one; its authorization stays at the provider until they revoke it there.
+      await store.put("token", JSON.stringify(tokens));
+      return { login: who.login, id: who.id, ...(who.avatar ? { avatar: who.avatar } : {}) };
+    },
+    async send(req) {
+      const headers = withCredential(req.url, c.hosts, req.headers, await access());
+      let res: Response;
+      try {
+        // The request's own URL, or the same path on a test's mock.
+        res = await fetch(`${app.bases.api}${req.url.pathname}${req.url.search}`, { method: req.method, headers, body: req.body, redirect: "manual" });
+      } catch {
+        throw refuse("unavailable");
+      }
+      // The provider's 401 means the sign-in is gone: the user connects again.
+      if (res.status === 401) {
+        await res.body?.cancel().catch(() => {});
+        throw refuse("reconnect");
+      }
+      return res;
+    },
+    async end() {
+      const t = JSON.parse((await store.get("token").catch(() => undefined)) ?? "null") as Tokens | null;
+      return t ? c.revoke(app, t.access) : false;
+    },
+  };
 }
-
-export type Provider = ClientProvider | SessionProvider;
 
 /** The scopes a call runs with: what the app declares and the person allowed it, both. */
 export function grantedScopes(declared: readonly string[] | undefined, allowed: readonly string[] | undefined): string[] {
