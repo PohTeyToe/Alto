@@ -49,8 +49,6 @@ interface Env {
   STORE_EXTRA_MEMBERS?: string;
   /** Set: only App Store members load the shell or use the signed-in cloud routes (dashboard/members-only.ts). */
   APPOS_MEMBERS_ONLY?: string;
-  /** This Worker's own origin, when it isn't aui.json's: the origin client it signs in as (the app-os Worker). */
-  APPOS_ORIGIN?: string;
   /** Dynamic client registrations (POST /oauth/register) per client IP (an IPv6 /64) per minute, before the cloud. */
   REGISTER_LIMIT?: { limit(options: { key: string }): Promise<{ success: boolean }> };
 }
@@ -75,7 +73,7 @@ let auth: ReturnType<typeof createAuth> | undefined;
 let issuer: string | undefined;
 function authFor(env: Env) {
   if (!auth) {
-    const where = resolveEnvironment({ ...(aui as AuiJson), ...(env.APPOS_ORIGIN ? { origin: env.APPOS_ORIGIN } : {}) }, {
+    const where = resolveEnvironment(aui as AuiJson, {
       AUI_ENV: env.AUI_ENV,
       AUI_ISSUER: env.AUI_ISSUER,
       AUI_ORIGIN_CLIENT_KEY: env.AUI_ORIGIN_CLIENT_KEY,

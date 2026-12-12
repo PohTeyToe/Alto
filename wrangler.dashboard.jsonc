@@ -29,21 +29,5 @@
   ],
   // OAuth dynamic client registration (POST /oauth/register), per client IP: before the cloud's own per-hour count.
   "ratelimits": [{ "name": "REGISTER_LIMIT", "namespace_id": "4170201", "simple": { "limit": 20, "period": 60 } }],
-  "observability": { "enabled": true },
-  "env": {
-    // app-os.<subdomain>.workers.dev, where the page lived Dec 2-11 (AUI-602): the same build until it becomes a redirect
-    // to appos (AUI-853). It signs in as its own origin client (APPOS_ORIGIN; its key from the worker-key job), with its
-    // own STORE_EXTRA_MEMBERS secret.
-    "app-os": {
-      "name": "app-os",
-      "workers_dev": true,
-      "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true, "not_found_handling": "single-page-application" },
-      "vars": { "AUI_ENV": "production", "APPOS_MEMBERS_ONLY": "1", "APPOS_ORIGIN": "https://app-os.assistant-ui.workers.dev" },
-      "ratelimits": [{ "name": "REGISTER_LIMIT", "namespace_id": "4170202", "simple": { "limit": 20, "period": 60 } }],
-      "services": [
-        { "binding": "CLOUD", "service": "appos-cloud", "entrypoint": "ShellEntry" },
-        { "binding": "CLOUD_APP", "service": "appos-cloud", "entrypoint": "AppEntry" }
-      ]
-    }
-  }
+  "observability": { "enabled": true }
 }

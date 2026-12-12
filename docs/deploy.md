@@ -7,8 +7,8 @@ Every push to `main` deploys production right away
 at a time, never cancelled halfway; a newer push replaces an older one still
 waiting. The CLI's package is packed and signed,
 then `pnpm cloud:deploy`, `pnpm sandbox:deploy` and the dashboard's build and
-upload (both dashboard Workers, as new versions) run side by side. The
-dashboard's versions go live only once cloud and sandbox have deployed, since
+upload (as a new version) run side by side. The
+dashboard's version goes live only once cloud and sandbox have deployed, since
 it calls them.
 
 `pnpm cloud:deploy` and `pnpm sandbox:deploy` skip a Worker whose upload
@@ -110,12 +110,15 @@ One-time zone setup (already done):
 The dashboard is one production build, pointed at the deployed sandbox. It
 deploys to the Cloudflare Worker `appos`, at
 https://appos.assistant-ui.workers.dev: appOS's page and everything programs
-fetch. The same build also deploys to `app-os`, where the page lived Dec 2-11,
-until that Worker becomes a redirect to appos (app-store.md, "Its addresses").
+fetch. The Worker `app-os`, where the page lived Dec 2-11, redirects every
+request to the same path on appos (`redirect/app-os/`, 301, or 308 for
+anything but GET and HEAD). It is not part of Deploy and never needs
+redeploying; deploy it by hand only if its own files change:
+`pnpm exec wrangler deploy -c redirect/app-os/wrangler.jsonc`.
 
 ```sh
 export CLOUDFLARE_ACCOUNT_ID=5c52327048f352f85fb041947c406ab4
-pnpm deploy:dashboard   # vite build with the live sandbox origin, wrangler deploy of both Workers (scripts/deploy-dashboard.mjs)
+pnpm deploy:dashboard   # vite build with the live sandbox origin, wrangler deploy of appos (scripts/deploy-dashboard.mjs)
 ```
 
 - `wrangler.dashboard.jsonc`: `workers_dev` only, no routes, no preview

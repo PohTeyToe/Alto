@@ -16,8 +16,8 @@ package, and the manifest and icons. Remove the variable to open appOS up.
 appOS lives at `https://appos.assistant-ui.workers.dev`: the page and
 everything programs fetch, and the host in app IDs, update feeds and the
 URLs the cloud makes. From Dec 2 to Dec 11 the page lived on
-`https://app-os.assistant-ui.workers.dev` (AUI-602); that Worker still
-serves the same build until it becomes a redirect to appos (AUI-853).
+`https://app-os.assistant-ui.workers.dev` (AUI-602), which now redirects
+to the same path on appos (AUI-853, docs/deploy.md).
 
 ## The App Store
 

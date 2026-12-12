@@ -1,4 +1,4 @@
-# Rotates the dashboard Workers' (appos, app-os) accounts origin-client key monthly (scripts/worker-key.mjs).
+# Rotates the dashboard Worker's (appos) accounts origin-client key monthly (scripts/worker-key.mjs).
 name: Worker key
 
 on:
@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        worker: [appos, app-os]
+        worker: [appos]
     runs-on: ubuntu-latest
     # accounts accepts the key only from this workflow in this environment.
     environment: production

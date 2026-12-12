@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Deploys appOS's dashboard Workers, side by side: WORKERS below, the envs of wrangler.dashboard.jsonc.
+// Deploys appOS's dashboard Workers (WORKERS below, the envs of wrangler.dashboard.jsonc; now only appos), side by side.
 //   node scripts/deploy-dashboard.mjs                 builds, then wrangler deploy of each (pnpm deploy:dashboard)
 //   node scripts/deploy-dashboard.mjs upload <dir>    builds, then uploads each as a new version, not live, its id in <dir>
 //     ... upload <dir> --cli <cli dir>                  the same on a dist/ built already: copies the CLI's release
@@ -13,11 +13,8 @@ import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-/** wrangler.dashboard.jsonc's envs ("" is its top level), each one Worker: appos and app-os. */
-const WORKERS = [
-  { env: "", name: "appos" },
-  { env: "app-os", name: "app-os" },
-];
+/** wrangler.dashboard.jsonc's envs ("" is its top level), each one Worker: appos (app-os is a redirect, redirect/app-os/). */
+const WORKERS = [{ env: "", name: "appos" }];
 
 const [mode = "deploy", dirArg, cliFlag, cliDir] = process.argv.slice(2);
 if (!["deploy", "upload", "promote"].includes(mode) || (mode !== "deploy" && !dirArg) || (cliFlag && (mode !== "upload" || cliFlag !== "--cli" || !cliDir))) {

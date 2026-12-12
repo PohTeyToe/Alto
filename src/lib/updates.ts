@@ -185,8 +185,8 @@ async function withManifest(app: InstalledApp): Promise<InstalledApp> {
 }
 
 /**
- * appOS's two addresses (AUI-602, AUI-853): the page lived on app-os for a while and is back on appos, whose folders
- * app-os mirrors. An App Store app's folder answers only a member's sign-in (dashboard/store.ts), which the page has on
+ * appOS's two addresses (AUI-602, AUI-853): the page lived on app-os for a while and is back on appos, where
+ * app-os redirects. An App Store app's folder answers only a member's sign-in (dashboard/store.ts), which the page has on
  * its own address only. Riff, Indexical and Board builds name their feed on appos in their signed manifests, Riff 0.0.7+
  * and PR Summaries on app-os, so the shell reads those files (the feed, and the builds it lists there) from itself,
  * signed in (AUI-697). The feed URL the app names is still the one checked and the one its builds resolve against;

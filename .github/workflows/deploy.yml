@@ -58,11 +58,11 @@ jobs:
         env:
           APPOS_CLI_RELEASE_KEY: ${{ secrets.APPOS_CLI_RELEASE_KEY }}
         run: node packages/appos-cli/scripts/site.mjs --sign "$RUNNER_TEMP/cli"
-      # Side by side: the dashboard needs only the signed CLI, which upload copies into its dist/. Its Workers are
-      # uploaded as new versions meanwhile but go live only once cloud and sandbox have deployed, since it calls them:
+      # Side by side: the dashboard needs only the signed CLI, which upload copies into its dist/. Its Worker is
+      # uploaded as a new version meanwhile but goes live only once cloud and sandbox have deployed, since it calls them:
       # a failed one leaves the live dashboard as it was (scripts/deploy-dashboard.mjs). Each part's output prints
       # whole as it finishes; the step fails if any part does.
-      - name: Deploy cloud, sandbox and dashboard (appos-cloud, appos-sandbox, appos, app-os)
+      - name: Deploy cloud, sandbox and dashboard (appos-cloud, appos-sandbox, appos)
         run: |
           logs=$(mktemp -d)
           declare -A part
