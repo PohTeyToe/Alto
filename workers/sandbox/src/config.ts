@@ -2,14 +2,6 @@
 // 127.0.0.1, another app) gets the same protocol for its own copy of the app, on the origin made for it
 // (frame-policy.ts).
 
-/**
- * Until the cut (AUI-856), a top page still opens an app on its old label: labelForId, labelForUrl, or appOS's
- * labelSalted(id, salt). Nothing moves from there: at the cut, apps start fresh on their new labels, and what the old
- * origins hold stays on the device, unopened. appOS reads this flag too (placeApp, workers/dashboard/src/lib/origins.ts): turning it off
- * also places every app still on an old label on its new origin as it opens, in the same deploy.
- */
-export const OLD_LABELS_OPEN = false;
-
 // CSP sources for embedding sites (frame-policy.ts has the full rule).
 export const EMBEDDER_SOURCES = ["https:", "http://localhost:*", "http://127.0.0.1:*"];
 
@@ -24,7 +16,7 @@ export const APP_HOST_SUFFIXES = ["apps.auiusercontent.com", "localhost"];
 
 /**
  * The label of the origin where an appOS install keeps a copy of its salt (workers/dashboard/src/lib/origins.ts). Never an app's: app
- * labels are 26 or 52 base32 characters, with no hyphen.
+ * labels are 26 base32 characters, with no hyphen.
  */
 export const KEEP_LABEL = "appos-keep";
 
@@ -57,12 +49,12 @@ export const COMPANION_PARAM = "appos-companion";
 
 /**
  * The companion origin of an app's origin, or the app origin of a companion origin (`toApp`), or undefined: a label of
- * 26 base32 characters (a page's copy of an app, identity.ts) or 52 (an app's own old label), then `-companion` for a companion, under one of `suffixes`.
+ * 26 base32 characters (a page's copy of an app, identity.ts), then `-companion` for a companion, under one of `suffixes`.
  * Self-contained (no imports, no outer names): the Code app's extension host page runs a copy
  * (apps/code/vite.config.ts).
  */
 export function companionPair(origin: string, suffixes: readonly string[], toApp: boolean): string | undefined {
-  const m = /^(https?:\/\/)([a-z2-7]{26}|[a-z2-7]{52})(-companion)?\.([a-z0-9.-]+?)(:\d+)?$/.exec(origin);
+  const m = /^(https?:\/\/)([a-z2-7]{26})(-companion)?\.([a-z0-9.-]+?)(:\d+)?$/.exec(origin);
   if (!m || !suffixes.includes(m[4]) || toApp !== !!m[3]) return undefined;
   return `${m[1]}${m[2]}${toApp ? "" : "-companion"}.${m[4]}${m[5] ?? ""}`;
 }

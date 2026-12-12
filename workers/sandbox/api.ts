@@ -22,7 +22,7 @@
 //   remote-manifest answers any page (AUI-856: no trusted shells) but only
 //   for the app on that page's own origin, and is also limited per client IP
 //   (overProxyLimit).
-import { labelForUrl, labelIn } from "../dashboard/src/lib/swbn/identity.ts";
+import { labelIn } from "../dashboard/src/lib/swbn/identity.ts";
 import { REMOTE_LIMITS, isAppContentType, normalizeAppUrl, onAppServer } from "../dashboard/src/lib/remote.ts";
 import { RESERVED_PREFIX, originLabel } from "./src/config.ts";
 import { readCapped } from "../dashboard/src/lib/swbn/did-fetch.ts";
@@ -172,8 +172,8 @@ const TYPE_RE = /^[\w.+-]+\/[\w.+-]+(\s*;\s*[\w-]+=("[^"\r\n]*"|[\w.+-]+))*$/;
 
 /**
  * The app's base URL from `?base=`, normalized, and only on the origin whose
- * label is its hash for `parent` (labelIn), or its own (labelForUrl, the old
- * label): an app origin fetches its own server and nothing else.
+ * label is its hash for `parent` (labelIn): an app origin fetches its own
+ * server and nothing else.
  */
 async function remoteBase(url: URL, devOrigins: readonly string[], parent: string | null): Promise<string | Response> {
   const raw = url.searchParams.get("base");
@@ -181,7 +181,7 @@ async function remoteBase(url: URL, devOrigins: readonly string[], parent: strin
   if (typeof base !== "string") return json({ error: base.error }, 400);
   if (base !== raw) return json({ error: "base must be a normalized app URL" }, 400);
   const label = originLabel(url.hostname);
-  const ok = !!label && (label === (await labelForUrl(base)) || (!!parent && label === (await labelIn(base, parent))));
+  const ok = !!label && !!parent && label === (await labelIn(base, parent));
   if (!ok) return json({ error: "this origin is not that app's" }, 403);
   return base;
 }

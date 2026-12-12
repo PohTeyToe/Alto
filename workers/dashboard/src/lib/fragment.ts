@@ -2,8 +2,8 @@
 //
 //   { v: 1, s?: salt, h?: the app's own fragment }
 //
-// `s` is this install's salt (src/lib/origins.ts): the boot page checks its origin's label is labelSalted(the bundle's
-// id, s). The boot page reads the fragment and puts its address back to the app's own fragment (`h`) before anything
+// `s` is this install's salt (src/lib/origins.ts): the boot page checks its origin's label is labelInSalted(the bundle's
+// id, appOS's origin, s). The boot page reads the fragment and puts its address back to the app's own fragment (`h`) before anything
 // else runs on the origin, so the app never sees the salt. Later fields (a nonce, a message) fit in the same object.
 //
 // The opening message itself still goes by postMessage after appos:ready: carried here (with the shell's seed of the

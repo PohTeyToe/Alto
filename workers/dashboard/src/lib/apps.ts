@@ -96,8 +96,9 @@ export interface InstalledApp {
   /** An app its host serves: its signed manifest as read when it was opened (there are no bytes here to read it from). */
   manifest?: ManifestInfo;
   /**
-   * The label of the origin the app runs on in this appOS, labelSalted(bundleId, this install's salt), once it moved
-   * there (src/lib/origins.ts). Missing: it runs on `key`, its id's own (an app not opened since, or not salted).
+   * The label of the origin the app runs on in this appOS: labelInSalted(bundleId, appOS's origin, this install's salt),
+   * or labelIn(bundleId, appOS's origin) for an app that doesn't salt (src/lib/origins.ts). Missing or 52 characters: an
+   * old label, from before AUI-856, which bootTarget places anew before the app boots.
    */
   runsOn?: string;
   /** How its move to `runsOn` went: moved, or why it couldn't (src/lib/origins.ts). */

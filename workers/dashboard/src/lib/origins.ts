@@ -1,5 +1,5 @@
 // Where an installed app runs. An app used to run on its id's own origin, labelForId(its DID), the same in every appOS
-// and every site, so the origin named the app to anyone who saw it; then (AUI-844 step 6) on labelSalted(its id, salt).
+// and every site, so the origin named the app to anyone who saw it; then (AUI-844 step 6) on a hash of its id and salt.
 // Now (AUI-856) every page that frames an app gets its own copy, bound to that page's origin, and appOS is one such
 // page: an app it installs runs on labelInSalted(its id, appOS's origin, this install's salt). The same app gets
 // another origin on each install, and only this appOS can tell which app an origin is.
@@ -9,13 +9,13 @@
 // copy on the keep origin (KEEP_LABEL), so an appOS that loses its own storage but not its apps' finds its apps' data
 // again. Salt secrecy is privacy only: what keeps an app from another's data is the boot page's parent check.
 //
-// An app installed before stays on the origin it ran on (its own, or labelSalted) until the cut: nothing moves, and at
-// the cut it starts fresh on its new origin.
+// The sandbox opens neither of those old labels any more (AUI-856's cut). An app installed before and not opened since
+// still names one (runsOn missing, or 52 characters); bootTarget places it on its new origin before it boots, and it
+// starts fresh there: nothing moves. placeApp and onOldLabel are the only readers of old labels, until no install has one.
 //
 // Not salted: apps from a URL, on labelIn(their URL, appOS's origin): the sandbox's server proxies their files and
 // checks that origin, and has no salt.
 import { setOriginMove, type InstalledApp } from "./apps";
-import { OLD_LABELS_OPEN } from "../../../sandbox/src/config";
 import { COPY_LABEL_CHARS } from "./swbn/identity";
 import { db, META, req } from "./db";
 import { SALT_RE, toBase64url, writeFragment } from "./fragment";
@@ -44,10 +44,8 @@ export async function newPlacement(app: Pick<InstalledApp, "key" | "remote" | "b
   return { runsOn: to, originMove: { to, state: "moved", from: app.key, at: Date.now(), items: 0 } };
 }
 
-/**
- * Whether `app` still runs on a label from before AUI-856: its id's own, or labelSalted. Those open only until the cut.
- */
-export function onOldLabel(app: Pick<InstalledApp, "key" | "runsOn">): boolean {
+/** Whether `app` still names a label from before AUI-856 (its id's own, or the salted one), which no longer opens. */
+function onOldLabel(app: Pick<InstalledApp, "key" | "runsOn">): boolean {
   return runsOn(app).length !== COPY_LABEL_CHARS;
 }
 
@@ -55,19 +53,18 @@ export function onOldLabel(app: Pick<InstalledApp, "key" | "runsOn">): boolean {
 type Placeable = Pick<InstalledApp, "id" | "key" | "runsOn" | "remote" | "bundleId">;
 
 /**
- * `app`, placed. Until the cut, as it is. After it (OLD_LABELS_OPEN off, the same flag that stops the sandbox opening
- * old labels, so both change in one deploy), an app still on an old label is placed on its new origin and starts fresh
- * there. Nothing moves; its old origin's data is left behind. Only bootTarget calls it.
+ * `app`, placed: one still on an old label goes to its new origin and starts fresh there. Nothing moves; its old
+ * origin's data is left behind. Only bootTarget calls it.
  */
 async function placeApp<T extends Placeable>(app: T): Promise<T> {
-  if (OLD_LABELS_OPEN || !onOldLabel(app)) return app;
+  if (!onOldLabel(app)) return app;
   const placed = await newPlacement(app);
   if (!placed.runsOn || !placed.originMove) return app;
   await setOriginMove(app.id, placed.originMove, placed.runsOn);
   return { ...app, ...placed, sandbox: undefined };
 }
 
-/** The label of the origin `app` runs on: its salted one once it moved there, else its id's own. */
+/** The label of the origin `app` runs on: its placed one, else (not placed yet: bootTarget places it) its id's own. */
 export function runsOn(app: Pick<InstalledApp, "key" | "runsOn">): string {
   return app.runsOn ?? app.key;
 }

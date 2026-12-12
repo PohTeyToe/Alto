@@ -24,11 +24,11 @@ export class EmbedError extends Error {
 }
 
 /**
- * In an app's own page (an origin `<label>.<sandbox host>`, its label 26 or 52 base32 characters), the sandbox it runs in, as a template: its
+ * In an app's own page (an origin `<label>.<sandbox host>`, its label 26 base32 characters), the sandbox it runs in, as a template: its
  * apps run beside it, in a local or test sandbox too, not in the hosted one.
  */
 export function ownSandbox(at: Pick<Location, "protocol" | "hostname" | "port"> = location): string | undefined {
-  const m = /^(?:[a-z2-7]{26}|[a-z2-7]{52})\.(.+)$/.exec(at.hostname);
+  const m = /^[a-z2-7]{26}\.(.+)$/.exec(at.hostname);
   return m ? `${at.protocol}//{key}.${m[1]}${at.port ? `:${at.port}` : ""}` : undefined;
 }
 

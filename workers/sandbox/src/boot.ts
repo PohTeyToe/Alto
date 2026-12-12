@@ -1,9 +1,9 @@
-import { bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelIn, labelForUrl, labelInOld, labelInSalted, labelSalted, parseDid, type VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
+import { bundleUrlId, checkIdentity, IdentityError, KeysChangedError, labelIn, labelForUrl, labelInSalted, parseDid, type VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
 import { readFragment, SALT_RE } from "../../dashboard/src/lib/fragment";
 import { browserDidFetch } from "../../dashboard/src/lib/swbn/did-fetch";
 import { isSigned, isWebBundle, parseSignedBundle } from "../../dashboard/src/lib/swbn/integrity";
 import { normalizeAppUrl } from "../../dashboard/src/lib/remote";
-import { APP_HOST_SUFFIXES, KEEP_LABEL, OLD_LABELS_OPEN, originLabel } from "./config";
+import { APP_HOST_SUFFIXES, KEEP_LABEL, originLabel } from "./config";
 import { frameParent, type FrameParent } from "./frame-policy";
 import { eraseCompanion } from "./companion";
 import { appPath } from "./app-path";
@@ -66,12 +66,12 @@ import { bundleUrl, cacheStorageBytes } from "./range";
 //                     navigation.
 //   boot   -> parent  appos:staged { hash, primaryPath, version, build?, identity, applied }
 //   parent -> boot    appos:remote { url, start, path? }  an app from a URL (workers/dashboard/src/lib/remote.ts):
-//                     this origin's label must be labelForUrl(url); then the
+//                     this origin's label must be labelIn(url, parent); then the
 //                     service worker serves that server's paths
 //   parent -> boot    appos:load-url { bundle, url, hash, path? }  an unsigned
 //                     .wbn (@assistant-ui/appos-host embeds): `url` must be on the parent's
 //                     own origin, https (or http on localhost or 127.0.0.1), and this
-//                     origin's label labelForUrl(url). Whoever controls that
+//                     origin's label labelIn(url, parent). Whoever controls that
 //                     URL controls the app. appos:open finds it again by hash.
 //   parent -> boot    appos:load-range { url, hash?, path?, takeover?, ack? }
 //                     a signed .swbn at `url`, on any host that answers Range
@@ -97,7 +97,7 @@ import { bundleUrl, cacheStorageBytes } from "./range";
 // checked again from storage on every open.
 
 const status = document.getElementById("status")!;
-/** This origin's label: the hash of the app it may run and its parent (labelIn), with the parent's salt (labelInSalted), or an old label (OLD_LABELS_OPEN). */
+/** This origin's label: the hash of the app it may run and its parent (labelIn), with the parent's salt (labelInSalted). */
 const label = originLabel(location.hostname);
 
 /**
@@ -291,13 +291,12 @@ async function eraseAppData() {
  * a later message from another origin is ignored.
  */
 let parent: FrameParent | undefined;
-const parentOrigin = () => (parent && "top" in parent ? parent.origin : "");
+const parentOrigin = () => (parent && !("refused" in parent) ? parent.origin : "");
 
 /**
  * The label a bundle signed as `id` (or an unsigned one's URL) is checked against here: id's own label, once this
  * origin's is id's for this parent, labelIn(id, parent) or, with a salt, labelInSalted(id, parent, salt). Every check
- * after it (signatures, appos.did, keys, release) then runs as anywhere and accepts nothing but `id`. Until
- * OLD_LABELS_OPEN goes, a top page also still opens an app on its old label: id's own, or appOS's labelSalted(id, salt).
+ * after it (signatures, appos.did, keys, release) then runs as anywhere and accepts nothing but `id`.
  */
 async function labelFor(id: string): Promise<string | undefined> {
   if (!id) return label;
@@ -307,15 +306,6 @@ async function labelFor(id: string): Promise<string | undefined> {
     return labelIn(id);
   }
   if (label && label === (await labelIn(id, p).catch(() => ""))) return labelIn(id);
-  // A framed page's copy on its old, 52-character label (appos-host 0.0.13 and older), under any parent.
-  if (OLD_LABELS_OPEN && label && label === (await labelInOld(id, p).catch(() => ""))) return labelIn(id);
-  if (OLD_LABELS_OPEN && parent && "top" in parent && parent.top && label) {
-    if (label === (await labelIn(id).catch(() => ""))) return label;
-    if (salt && label === (await labelSalted(id, salt).catch(() => ""))) {
-      boundId = id;
-      return labelIn(id);
-    }
-  }
   throw new Error(`${id} doesn't run on this origin for ${p}: a page's copy of an app runs on the origin made for that page${salt ? " and its salt" : ""}.`);
 }
 
@@ -480,7 +470,7 @@ window.addEventListener("message", (event) => {
       return;
     }
   }
-  if (!("top" in parent) || event.origin !== parent.origin) return;
+  if ("refused" in parent || event.origin !== parent.origin) return;
   void handle(event.origin, event.data, [...event.ports]);
 });
 
@@ -556,10 +546,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
       const base = normalizeAppUrl(url, DEV_REMOTE_ORIGINS);
       if (typeof base !== "string") throw new Error(base.error);
       // An app from a URL takes no salt: the sandbox's proxy checks its label too (api.ts), and has no salt.
-      const ok =
-        base === url &&
-        !!label &&
-        (label === (await labelIn(base, origin)) || (OLD_LABELS_OPEN && !!parent && "top" in parent && parent.top && label === (await labelForUrl(base))));
+      const ok = base === url && !!label && label === (await labelIn(base, origin));
       if (!ok) throw new Error(`${location.host} is not the origin of ${String(url)} for ${origin}.`);
       const startPath = appPath(start) ?? new URL(base).pathname;
       const db = await openStore();

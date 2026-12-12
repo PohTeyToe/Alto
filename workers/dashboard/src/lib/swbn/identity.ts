@@ -135,22 +135,13 @@ export async function labelForUrl(base: string): Promise<string> {
  * unsigned, its URL; `parent` is that page's origin. The hash of [id, parent] as JSON, which starts with "[" where a
  * DID starts with "did:" and a URL with "http", so it never equals another app's own label. A parent that is itself an
  * app has such a label in its origin, so the whole chain is folded in, one step at a time, without being spelled out
- * anywhere: 26 characters (COPY_LABEL_CHARS) at any depth. Without a parent, its own label (labelForId, or labelForUrl): where every app
- * ran at the top before AUI-856, which only a move out of it still reads.
+ * anywhere: 26 characters (COPY_LABEL_CHARS) at any depth. Without a parent, its own label (labelForId, or labelForUrl):
+ * no origin's since AUI-856, the name the sandbox checks a bundle's signatures and appOS keys an app by.
  */
 export async function labelIn(id: string, parent?: string): Promise<string> {
   const own = await (id.startsWith("did:") ? labelForId(id) : labelForUrl(id));
   if (parent === undefined) return own;
   return base32(await sha256(new TextEncoder().encode(JSON.stringify([id, parent])))).slice(0, COPY_LABEL_CHARS);
-}
-
-/**
- * The label a framed page's copy of an app ran on before AUI-856 (appos-host 0.0.13 and older, appOS before then): the
- * same hash as labelIn's, all 52 characters. Read only until the cut (OLD_LABELS_OPEN in workers/sandbox/src/config.ts).
- */
-export async function labelInOld(id: string, parent: string): Promise<string> {
-  await labelIn(id);
-  return base32(await sha256(new TextEncoder().encode(JSON.stringify([id, parent])))).slice(0, LABEL_CHARS);
 }
 
 /**
@@ -163,15 +154,6 @@ export async function labelInOld(id: string, parent: string): Promise<string> {
 export async function labelInSalted(id: string, parent: string, salt: string): Promise<string> {
   if (!id.startsWith("did:") && !/^https?:\/\//.test(id)) throw new Error(`Not an app id: ${id}`);
   return base32(await sha256(new TextEncoder().encode(JSON.stringify(["appos:salted", id, parent, salt])))).slice(0, COPY_LABEL_CHARS);
-}
-
-/**
- * The label appOS's installs ran apps on from AUI-844 step 6 until every page's label was bound to it (AUI-856): a hash
- * of the id and the salt alone. Only a move out of it (workers/sandbox/src/boot.ts) still reads it.
- */
-export async function labelSalted(id: string, salt: string): Promise<string> {
-  if (!id.startsWith("did:") && !/^https?:\/\//.test(id)) throw new Error(`Not an app id: ${id}`);
-  return base32(await sha256(new TextEncoder().encode(JSON.stringify(["appos:salted", id, salt])))).slice(0, LABEL_CHARS);
 }
 
 /**

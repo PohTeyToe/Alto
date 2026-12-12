@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { COMPANION_PARAM, COMPANION_PATH, COMPANION_RELAY, OLD_LABELS_OPEN, RESERVED_PREFIX, companionApp, companionOrigin, originLabel } from "./config";
+import { COMPANION_PARAM, COMPANION_PATH, COMPANION_RELAY, RESERVED_PREFIX, companionApp, companionOrigin, originLabel } from "./config";
 import { agentScript, companionRelayScript, injectIntoHtml } from "./inject";
 import {
   bundleDigests,
@@ -26,7 +26,7 @@ import {
 import { verifyStored, verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
 import { BundleRangeError, bundleKey, CHUNK_SIZE, hex, HttpRangeSource, parseHead, parseRangeHeader, RangeBundle, sha256, type FileEntry, type RangeSource } from "../../dashboard/src/lib/swbn/range";
 import { bundleUrl, cacheStorageBytes, pruneRangeCaches } from "./range";
-import { labelIn, labelInOld } from "../../dashboard/src/lib/swbn/identity";
+import { labelIn } from "../../dashboard/src/lib/swbn/identity";
 import { isSigned, parseSignedBundle } from "../../dashboard/src/lib/swbn/integrity";
 import { manifestPaths, parseCompanion, parseServer, readManifest } from "../../dashboard/src/lib/swbn/manifest";
 import { asRelease, releaseLabel, releaseLess } from "../../dashboard/src/lib/swbn/release";
@@ -70,16 +70,14 @@ async function recordedParent(database: IDBDatabase): Promise<string | null> {
 /**
  * The label the stored app `id` (a DID, or an unsigned bundle's URL) is checked against: id's own label when this
  * origin's is labelIn(id, the recorded parent), or when the boot page bound this salted origin to id (boot.ts's
- * labelFor; this worker never has the salt); until OLD_LABELS_OPEN goes, this origin's when it is id's own; else none.
+ * labelFor; this worker never has the salt); else none.
  */
 async function labelFor(database: IDBDatabase, id: string): Promise<string | undefined> {
   const own = await labelIn(id).catch(() => undefined);
   if (!own || !LABEL) return undefined;
   const parent = await recordedParent(database);
   if (parent && LABEL === (await labelIn(id, parent).catch(() => ""))) return own;
-  if (OLD_LABELS_OPEN && parent && LABEL === (await labelInOld(id, parent).catch(() => ""))) return own;
   if ((await readBound(database)) === id) return own;
-  if (OLD_LABELS_OPEN && own === LABEL) return LABEL;
   return undefined;
 }
 
@@ -257,12 +255,11 @@ async function verifiedLookup(database: IDBDatabase, path: string, navigate: boo
 }
 
 let remote: RemoteMeta | null | undefined;
-/** The parent an app from a URL's origin is labelIn(base, parent) for, sent to the proxy (api.ts); none on its old label. */
+/** The parent an app from a URL's origin is labelIn(base, parent) for, sent to the proxy (api.ts). */
 let remoteParent: string | undefined;
 /**
  * An app from a URL (workers/dashboard/src/lib/remote.ts), if this origin is one: its stored URL and the recorded parent must hash to this
- * origin's label (no salt: the sandbox's proxy checks it too), or, until OLD_LABELS_OPEN goes, the URL alone. Read once
- * per worker.
+ * origin's label (no salt: the sandbox's proxy checks it too). Read once per worker.
  */
 async function remoteApp(database: IDBDatabase): Promise<RemoteMeta | undefined> {
   if (remote === undefined) {
@@ -271,7 +268,7 @@ async function remoteApp(database: IDBDatabase): Promise<RemoteMeta | undefined>
     if (r && LABEL && parent && LABEL === (await labelIn(r.base, parent).catch(() => ""))) {
       remote = r;
       remoteParent = parent;
-    } else remote = r && LABEL && OLD_LABELS_OPEN && LABEL === (await labelIn(r.base).catch(() => "")) ? r : null;
+    } else remote = null;
   }
   return remote ?? undefined;
 }
