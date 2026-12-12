@@ -29,4 +29,5 @@ runs:
       with:
         node-version: ${{ inputs.node-version }}
     - shell: bash
-      run: node -v && pnpm install --frozen-lockfile
+      # --ignore-scripts: the only install script is the root's prepare, which writes a local git hook.
+      run: node -v && pnpm install --frozen-lockfile --ignore-scripts
