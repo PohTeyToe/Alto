@@ -100,7 +100,9 @@ export async function readHosted(
 ): Promise<HostedRead> {
   const fetcher = prefetchDid(didHint);
   if (stored && !fitsSeed(stored)) throw new Error("Invalid update ranges.");
-  const parts = stored && await Promise.all(stored.map(async ({ start, bytes }) => ({ start, bytes: new Uint8Array(await bytes.arrayBuffer()) })));
+  const parts = stored && await Promise.all(stored.map(async ({ start, bytes }) => ({
+    start, bytes: bytes instanceof Blob ? new Uint8Array(await bytes.arrayBuffer()) : bytes,
+  })));
   // An update host may be unreachable even when the device appears online. Keep the current version usable.
   const signal = trust && !parts ? AbortSignal.timeout(15_000) : undefined;
   const read = await readBundleAt(url, {
@@ -119,10 +121,10 @@ const SEED_BYTES = 8 * 1024 * 1024;
 const SEED_MS = 120_000;
 const seeds = new Map<string, { parts: KeptPart[]; at: number }>();
 
-export type StoredRanges = { start: number; bytes: Blob }[];
+export type StoredRanges = { start: number; bytes: Blob | Uint8Array }[];
 
 /** Only queue what can be handed to the sandbox in one message (boot.ts seedParts). */
-function fitsSeed(parts: { bytes: Uint8Array | Blob }[]) {
+function fitsSeed(parts: StoredRanges) {
   return parts.length > 0 && parts.length <= 256 &&
     parts.reduce((n, { bytes }) => n + (bytes instanceof Blob ? bytes.size : bytes.length), 0) <= SEED_BYTES;
 }

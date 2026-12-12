@@ -369,7 +369,17 @@ async function moveHosted(app: InstalledApp, entry: UpdateEntry, defer: boolean,
     throw new UpdateError(`The update manifest says ${releaseLabel(entry)}, but the bundle is ${releaseLabel(got)}.`);
   }
   checkNewer(got, app);
-  if (defer) return queueUpdate(app, { ...got, src: entry.src, hash: read.hash }, storeRanges(read.parts));
+  if (defer) {
+    const pending = { ...got, src: entry.src, hash: read.hash };
+    const ranges = storeRanges(read.parts);
+    try {
+      return await queueUpdate(app, pending, ranges);
+    } catch (error) {
+      // Some private WebKit stores reject Blobs. Retry the same bounded ranges as bytes, with the same write guard.
+      if (!ranges || !(error instanceof DOMException) || (error.name !== "UnknownError" && error.name !== "DataCloneError")) throw error;
+      return queueUpdate(app, pending, read.parts.map(({ start, bytes }) => ({ start, bytes: bytes.slice() })));
+    }
+  }
   await saveHosted(read, app.source ?? { kind: "url", value: entry.src }, { updating: app });
   return { status: "updated", version: got.version, build: got.build };
 }
