@@ -24,7 +24,7 @@ import {
   type StoredResponse,
 } from "./store";
 import { verifyStored, verifyStoredHead } from "../../src/lib/swbn/verify";
-import { BundleRangeError, bundleKey, hex, HttpRangeSource, parseHead, RangeBundle, sha256, type FileEntry, type RangeSource } from "../../src/lib/swbn/range";
+import { BundleRangeError, bundleKey, CHUNK_SIZE, hex, HttpRangeSource, parseHead, parseRangeHeader, RangeBundle, sha256, type FileEntry, type RangeSource } from "../../src/lib/swbn/range";
 import { bundleUrl, cacheStorageBytes, pruneRangeCaches } from "./range";
 import { labelIn } from "../../src/lib/swbn/identity";
 import { isSigned, parseSignedBundle } from "../../src/lib/swbn/integrity";
@@ -342,11 +342,16 @@ async function serveRange(bundle: RangeBundle, request: Request, url: URL): Prom
     if (entry.status === 200 && type.toLowerCase().startsWith("text/html")) {
       return serve({ path: entry.path, status: 200, headers: entry.headers, body: await bundle.file(entry) });
     }
+    // The first bytes it needs, read (or found in the cache) before the answer starts: a file that can't be read now
+    // fails here, with a status and a reason, not as a broken stream.
+    const range = entry.status === 200 ? parseRangeHeader(request.headers.get("range"), entry.length) : undefined;
+    const start = range && range !== "unsatisfiable" ? range.start : 0;
+    if (entry.length > 0) await (entry.table ? bundle.chunk(entry, await bundle.table(entry), Math.floor(start / CHUNK_SIZE)) : bundle.file(entry));
     return bundle.respond(entry, request.headers.get("range"));
   } catch (error) {
     // A file this device hasn't read yet, with the bundle's host out of reach: offline, say that plainly.
     if (!(error instanceof BundleRangeError) && !self.navigator.onLine) {
-      return text(503, `You're offline. This app reads its files from where it is published, and ${entry.path} hasn't been read on this device yet.`);
+      return text(503, `You're offline. This app reads its files from where it is published, and this part of ${entry.path} hasn't been read on this device yet.`);
     }
     return text(502, `appOS: ${error instanceof Error ? error.message : String(error)}`);
   }
