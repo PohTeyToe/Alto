@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // What the appOS site serves of the CLI (docs/appos-cli.md, "Updates and versions"): the package, `appos-cli.tgz`,
 // and which release it is, `appos-cli.json` ({ name, version, stamp?, build?, sha256, signature? }), for the site's
-// install line and for installed CLIs to update from (src/self-update.ts). The Deploy workflow writes both into
-// public/ before it builds the site: first the package (no secret near the build), then the signature, in a step of
-// its own that runs no installed package (only this file and src/release.ts, on node's own crypto).
+// install line and for installed CLIs to update from (src/self-update.ts). The Deploy workflow writes both into a
+// folder of its own while the site builds, and copies them into the built site: first the package (no secret near the
+// build), then the signature, in a step of its own that runs no installed package (only this file and src/release.ts,
+// on node's own crypto).
 //   node scripts/site.mjs <out dir>          packs, and signs too when APPOS_CLI_RELEASE_KEY is set
 //   node scripts/site.mjs --sign <out dir>   signs what is there: APPOS_CLI_RELEASE_KEY (the key's PEM)
 // The release build is APPOS_CLI_BUILD (the Deploy run's number: one per release, counting up). With no build or no

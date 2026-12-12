@@ -2,12 +2,15 @@
 // Deploys appOS's dashboard Workers, side by side: WORKERS below, the envs of wrangler.dashboard.jsonc.
 //   node scripts/deploy-dashboard.mjs                 builds, then wrangler deploy of each (pnpm deploy:dashboard)
 //   node scripts/deploy-dashboard.mjs upload <dir>    builds, then uploads each as a new version, not live, its id in <dir>
+//     ... upload <dir> --cli <cli dir>                  the same on a dist/ built already: copies the CLI's release
+//                                                       (appos-cli.tgz and .json, from site.mjs) into it instead
 //   node scripts/deploy-dashboard.mjs promote <dir>   puts the versions upload wrote in <dir> live
-// The Deploy workflow uploads while cloud and sandbox deploy, and promotes once both have, since the dashboard calls
-// them. A version upload doesn't apply workers_dev or routes: a change to those goes out with a plain deploy.
+// The Deploy workflow builds while the CLI packs, uploads with --cli while cloud and sandbox deploy, and promotes once
+// both have, since the dashboard calls them. A version upload doesn't apply workers_dev or routes: a change to those
+// goes out with a plain deploy.
 // Each version's message is APPOS_DEPLOY_SHA when set (docs/deploy.md, "Watching production").
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 /** wrangler.dashboard.jsonc's envs ("" is its top level), each one Worker: appos and app-os. */
@@ -16,9 +19,9 @@ const WORKERS = [
   { env: "app-os", name: "app-os" },
 ];
 
-const [mode = "deploy", dirArg] = process.argv.slice(2);
-if (!["deploy", "upload", "promote"].includes(mode) || (mode !== "deploy" && !dirArg)) {
-  console.error("Usage: node scripts/deploy-dashboard.mjs [upload <dir> | promote <dir>]");
+const [mode = "deploy", dirArg, cliFlag, cliDir] = process.argv.slice(2);
+if (!["deploy", "upload", "promote"].includes(mode) || (mode !== "deploy" && !dirArg) || (cliFlag && (mode !== "upload" || cliFlag !== "--cli" || !cliDir))) {
+  console.error("Usage: node scripts/deploy-dashboard.mjs [upload <dir> [--cli <cli dir>] | promote <dir>]");
   process.exit(2);
 }
 const dir = dirArg && resolve(dirArg);
@@ -46,7 +49,9 @@ function versionOf(w) {
   throw new Error(`${w.name}: no version id in ${versionFile(w)}`);
 }
 
-if (mode !== "promote") {
+if (cliDir) {
+  for (const f of ["appos-cli.tgz", "appos-cli.json"]) copyFileSync(join(cliDir, f), join("dist", f));
+} else if (mode !== "promote") {
   const build = spawnSync("pnpm", ["dashboard:build"], { stdio: "inherit" });
   if (build.status !== 0) process.exit(build.status ?? 1);
 }
