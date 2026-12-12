@@ -101,7 +101,11 @@ GPL-2.0 written offer (`@assistant-ui/appos/linux/vite` puts them there, from
 `contact` from `linux.json` (contact@assistant-ui.com). `pnpm vscode:linux-source` downloads
 that source, checked, into `apps/vscode/linux-source/<unkernel version>/` (in
 parts under 24 MiB, gitignored): the copy the offer is answered from, and what
-to publish beside the bundle if `linux.json` names a `sourceUrl`; bumping unkernel fails the build until its pins are updated. It
+to publish beside the bundle if `linux.json` names a `sourceUrl`. A copy of it
+for the published image is kept as one tar in appOS's R2 bucket (`appos-blobs`,
+`linux-source/vscode/<unkernel version>.tar`, put there with
+`wrangler r2 object put`): keep one for every image that is published.
+Bumping unkernel fails the build until its pins are updated. It
 needs JSPI (Chrome and Edge 137 or later) and runs on one CPU, since the app's
 frame isn't cross-origin isolated. Files keep no modes, so `chmod +x` doesn't
 stick.
@@ -242,9 +246,11 @@ workspace folder. Code-OSS copies it into the workspace through the app's
 file system, and F5 then builds it and opens the Extension Development Host.
 
 The manifest declares `clipboard-read` (`appos.permissions`), so Paste in the
-workbench's menus can read the clipboard. appOS asks once as the app opens and
-delegates it from the next launch once allowed (`frameAllowFor` in
-`src/lib/permissions.ts`); then the browser asks before the first read.
+workbench's menus can read the clipboard once the person allows it. The first
+Paste that the browser refuses asks (`src/clipboard.ts`:
+`appos.permissions.request("clipboard")`), and on a yes the app restarts
+(`appos.restart()`) so its frame gets `allow="clipboard-read"`; then the
+browser asks before the first read.
 
 Try it locally: `pnpm vscode:workbench`, then build for a local sandbox
 (`APPOS_VSCODE_LOCAL=1`) and sign with a local key, since a `did:web`

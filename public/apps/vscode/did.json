@@ -9,7 +9,7 @@
       "id": "did:web:appos.assistant-ui.workers.dev:apps:vscode#appos",
       "type": "Multikey",
       "controller": "did:web:appos.assistant-ui.workers.dev:apps:vscode",
-      "publicKeyMultibase": "z6MkrStmSut8ZEuV2wAEoNGKwAsNtY58DEemSWdbTxX7VAJ8"
+      "publicKeyMultibase": "z6MkuxeHFJXtsPg5THTcjzvPo98j1mQwhoJG5KK4r9ehQ2cx"
     }
   ],
   "assertionMethod": [

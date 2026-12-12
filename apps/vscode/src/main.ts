@@ -4,7 +4,9 @@
 // for its workspace (seed.ts) and opens that, or the folder in ?folder=. In a frame of its own page with ?devhost=, it's the runner's Extension
 // Development Host (devhost.ts).
 import { appos, CloudError, type LiveFile } from "@assistant-ui/appos";
+import { askForClipboardOnPaste } from "./clipboard";
 import { devHostOf } from "./devhost";
+import { DEV_HOST_FOLDER } from "./options/store-port";
 import { serveEmbed } from "./seed";
 import { ensureDirectory, openStore, remove } from "./store";
 import { startWorkbench, type Workbench } from "./workbench";
@@ -28,7 +30,11 @@ const db = await openStore();
 const devHost = await devHostOf();
 const file = devHost ? undefined : await shell();
 
+if (!devHost) askForClipboardOnPaste();
+
 if (devHost) {
+  // The folder its terminals' Linux mounts (options/store-port.ts).
+  await ensureDirectory(db, DEV_HOST_FOLDER);
   document.getElementById("waiting")?.remove();
   await startWorkbench(db, undefined, [], devHost);
 } else if (file === "site") {

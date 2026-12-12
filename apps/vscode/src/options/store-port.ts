@@ -9,7 +9,8 @@ import { serveTerminals } from "../terminal";
 /** The built-in extension (extensions/workspace-fs/package.json), lowercase: how the workbench keys its message ports. */
 const EXTENSION_ID = "appos.workspace-fs";
 
-const DEV_HOST_FOLDER = "/.devhost";
+/** The Extension Development Host's folder: main.ts makes it before the window starts. */
+export const DEV_HOST_FOLDER = "/.devhost";
 
 type StorePortOptions = { messagePorts: ReadonlyMap<string, MessagePort> };
 
