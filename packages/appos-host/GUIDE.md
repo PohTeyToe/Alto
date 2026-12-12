@@ -132,6 +132,11 @@ in git holds it.
   it loads. The frame's `allow` is set as it loads, so the app then restarts
   (`appos.restart()`) and the frame loads again; the browser asks the
   visitor too.
+- Asks are per capability and can overlap: an app may ask for `clipboard`
+  while its `ai` question still shows. The built-in dialog shows one at a
+  time; a newer question answers the one it replaces no and waits its own
+  600 ms before Allow works. Your `onPermissionRequest` may be called again
+  before an earlier call settles, once per capability.
 - A service is a function from one call to a stream of parts, so it can be
   your backend (`aiGateway`), a model in the page, or a fake in tests.
   `aiGateway` streams NDJSON over `fetch`, because that is what every
