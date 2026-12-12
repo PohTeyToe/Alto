@@ -1133,9 +1133,9 @@ export class AppStore extends DurableObject<Env> {
 
   /**
    * Takes the app out of the App Store (DELETE /store/<DID>): its feed, and every build it holds with its bytes. Its
-   * publisher asks: `key` (ed25519:<base64url>) signed removalProof(did, at) as `signature`, within PROOF_MS, and signed
-   * a build held here, so this works after the DID stops resolving. Refused while the app has files: their LiveWorkers
-   * run its builds.
+   * publisher asks: `key` (ed25519:<base64url>), one the DID's document lists now, signed removalProof(did, at) as
+   * `signature`, within PROOF_MS. So an app is removed before its DID document goes. Refused while the app has files:
+   * their LiveWorkers run its builds.
    */
   async remove(did: string, key: string, at: number, signature: Uint8Array): Promise<{ removed: number } | { error: string; message: string; status: number }> {
     const sql = this.ctx.storage.sql;
@@ -1150,9 +1150,15 @@ export class AppStore extends DurableObject<Env> {
       raw?.length === 32 &&
       signature.length === 64 &&
       Math.abs(Date.now() - at) <= PROOF_MS &&
-      records.some((r) => r.identity.signers.includes(key)) &&
       (await crypto.subtle.verify("Ed25519", await crypto.subtle.importKey("raw", raw as BufferSource, "Ed25519", false, ["verify"]), signature as BufferSource, new TextEncoder().encode(removalProof(did, at))));
-    if (!ok) return { error: "no-proof", message: "Sign the removal, now, with a key that signed a build of this app here.", status: 403 };
+    if (!ok) return { error: "no-proof", message: "Sign the removal, now, with a key the app's DID lists.", status: 403 };
+    // The DID's keys as its document lists them now, as for a publish; never keys seen on stored builds, which anyone's
+    // upload can bring, and no cached list when the document doesn't answer.
+    try {
+      await checkIdentity(did, [key], await labelForId(did), { fetcher: didFetcher(this.env, this.ctx.exports) });
+    } catch (e) {
+      return { error: "no-proof", message: e instanceof Error ? e.message : String(e), status: 403 };
+    }
     if ((sql.exec(`SELECT count(*) AS n FROM rooms`).one().n as number) > 0) return { error: "in-use", message: "This app has files in the cloud, whose LiveWorkers run its builds.", status: 409 };
     this.ctx.storage.kv.delete("store-feed");
     for (const { bundleHash: hash } of records) {
