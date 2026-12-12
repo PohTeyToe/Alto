@@ -147,6 +147,112 @@ async function authRoute(request: Request, env: Env, ctx: Ctx): Promise<Response
 // update feeds predate the store, and anyone's installed copy updates from
 // them. Install links (/?install=<url>) don't go through the store.
 
+/** Content-addressed bundle path: 128-hex SHA-512 hash, public and immutable. */
+const BUNDLE_BY_HASH = /^\/api\/cloud\/bundles\/[^/]+\/[0-9a-f]{128}$/;
+/** Simple single byte-range header (prevents arbitrary headers from fragmenting the cache). */
+const SIMPLE_RANGE = /^bytes=\d*-\d*$/;
+/** Cache entries up to 4 MiB (covers every 64 KB head and 4 MiB prefetch without buffering huge streams). */
+const MAX_BUNDLE_CACHE_ENTRY = 4 * 1024 * 1024;
+/** Total in-isolate LRU budget for immutable bundle ranges (works on *.workers.dev where caches.default is a no-op). */
+const MAX_BUNDLE_CACHE_BYTES = 16 * 1024 * 1024;
+
+type CachedBundleEntry = { status: number; headers: [string, string][]; bytes: Uint8Array };
+const bundleCache = new Map<string, CachedBundleEntry>();
+let bundleCacheBytes = 0;
+/** Immutable build-number → hash map for /apps/<app>/<app>-<build>.swbn (capped at 256 entries). */
+const buildHashes = new Map<string, string>();
+
+function edgeCache(): Cache | undefined {
+  return typeof caches !== "undefined" ? (caches as unknown as { default?: Cache }).default : undefined;
+}
+
+function cacheBundleMem(key: string, entry: CachedBundleEntry) {
+  const prev = bundleCache.get(key);
+  if (prev) {
+    bundleCacheBytes -= prev.bytes.byteLength;
+    bundleCache.delete(key);
+  }
+  while (bundleCacheBytes + entry.bytes.byteLength > MAX_BUNDLE_CACHE_BYTES && bundleCache.size > 0) {
+    const oldestKey = bundleCache.keys().next().value!;
+    bundleCacheBytes -= bundleCache.get(oldestKey)!.bytes.byteLength;
+    bundleCache.delete(oldestKey);
+  }
+  bundleCache.set(key, entry);
+  bundleCacheBytes += entry.bytes.byteLength;
+}
+
+/**
+ * Fetches a content-addressed bundle (/api/cloud/bundles/<did>/<hash>, optionally by single Range) through:
+ *   1. an in-isolate 16 MiB LRU cache (fast on *.workers.dev where caches.default is a no-op),
+ *   2. Cloudflare's edge cache (caches.default, active on custom domains),
+ *   3. env.CLOUD (AppStore DO / R2) on a miss.
+ */
+async function cachedBundle(bundleUrl: string, rawRange: string | null, env: Env, ctx?: Ctx): Promise<Response> {
+  if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
+  const range = rawRange?.trim() ?? "";
+  const cacheable = range === "" || SIMPLE_RANGE.test(range);
+  const { origin, pathname } = new URL(bundleUrl);
+  const memKey = `${pathname}\0${range}`;
+  const edgeUrl = `${origin}${pathname}${range ? `?range=${encodeURIComponent(range)}` : ""}`;
+
+  if (cacheable) {
+    const mem = bundleCache.get(memKey);
+    if (mem) {
+      bundleCache.delete(memKey);
+      bundleCache.set(memKey, mem);
+      return new Response(mem.bytes as BodyInit, { status: mem.status, headers: new Headers(mem.headers) });
+    }
+    const edge = edgeCache();
+    if (edge) {
+      const hit = await edge.match(new Request(edgeUrl)).catch(() => undefined);
+      if (hit) {
+        const status = hit.headers.get("x-appos-status") === "206" ? 206 : hit.status;
+        const headers = new Headers(hit.headers);
+        headers.delete("x-appos-status");
+        const len = Number(headers.get("content-length"));
+        if (Number.isFinite(len) && len > 0 && len <= MAX_BUNDLE_CACHE_ENTRY) {
+          const bytes = new Uint8Array(await hit.arrayBuffer());
+          if (bytes.byteLength <= MAX_BUNDLE_CACHE_ENTRY) {
+            cacheBundleMem(memKey, { status, headers: [...headers.entries()], bytes });
+          }
+          return new Response(bytes as BodyInit, { status, headers });
+        }
+        return new Response(hit.body, { status, headers });
+      }
+    }
+  }
+
+  let res: Response;
+  try {
+    res = await env.CLOUD.fetch(new Request(bundleUrl, range ? { headers: { range } } : {}));
+  } catch (e) {
+    console.error("cloud", pathname, e instanceof Error ? e.message : String(e));
+    return Response.json({ error: "cloud-error", message: "The appOS cloud didn't answer. Try again." }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "2" } });
+  }
+
+  if (!cacheable || (res.status !== 200 && res.status !== 206)) return res;
+  const len = Number(res.headers.get("content-length"));
+  if (!Number.isFinite(len) || len <= 0 || len > MAX_BUNDLE_CACHE_ENTRY) return res;
+
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const headers = new Headers(res.headers);
+  if (bytes.byteLength <= MAX_BUNDLE_CACHE_ENTRY) {
+    cacheBundleMem(memKey, { status: res.status, headers: [...headers.entries()], bytes });
+    const edge = edgeCache();
+    if (edge) {
+      const edgeHeaders = new Headers(headers);
+      // Cloudflare's caches.default rejects 206; store as 200 under a range-qualified key and restore 206 on hit.
+      if (res.status === 206) edgeHeaders.set("x-appos-status", "206");
+      edgeHeaders.delete("set-cookie");
+      edgeHeaders.delete("vary");
+      edgeHeaders.set("Cache-Control", "public, max-age=86400, immutable");
+      const put = edge.put(new Request(edgeUrl), new Response(bytes as BodyInit, { status: 200, headers: edgeHeaders })).catch(() => {});
+      if (ctx) ctx.waitUntil(put);
+    }
+  }
+  return new Response(bytes as BodyInit, { status: res.status, headers });
+}
+
 /** A store path's answer: the file for a member, else 401 or 403. */
 async function storeFile(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   const { session, setCookies } = await sessionOf(request, env, ctx);
@@ -159,7 +265,7 @@ async function storeFile(request: Request, env: Env, ctx: Ctx): Promise<Response
       { status: 403 },
     );
   } else {
-    res = await appFile(request, env);
+    res = await appFile(request, env, ctx);
   }
   return withCookies(new Response(res.body, res), setCookies);
 }
@@ -176,26 +282,35 @@ function withCookies(res: Response, cookies: string[]): Response {
  * (the newest build), each build's own file name, and its CLI from the newest build. Every other path is a static
  * file (DID documents, icons, the catalog).
  */
-async function appFile(request: Request, env: Env): Promise<Response> {
+async function appFile(request: Request, env: Env, ctx?: Ctx): Promise<Response> {
   const { pathname } = new URL(request.url);
   const file = request.method === "GET" ? appFileAt(pathname) : undefined;
   if (!file || (file.own && !(await isAsset(env, `/apps/${file.own}/did.json`, request.url)))) return env.ASSETS.fetch(request);
   if (!env.CLOUD?.storeFeed) return NOT_FOUND();
-  let uploads: Upload[];
-  try {
-    uploads = await env.CLOUD.storeFeed(file.did);
-  } catch (e) {
-    console.error("store feed", file.did, e instanceof Error ? e.message : String(e));
-    return Response.json({ error: "cloud-error", message: "The App Store didn't answer. Try again." }, { status: 503, headers: { "Retry-After": "2" } });
+  let hash: string | undefined;
+  if (file.kind === "build") hash = buildHashes.get(`${file.did}#${file.build}`);
+  if (!hash) {
+    let uploads: Upload[];
+    try {
+      uploads = await env.CLOUD.storeFeed(file.did);
+    } catch (e) {
+      console.error("store feed", file.did, e instanceof Error ? e.message : String(e));
+      return Response.json({ error: "cloud-error", message: "The App Store didn't answer. Try again." }, { status: 503, headers: { "Retry-After": "2" } });
+    }
+    if (file.kind === "feed") return uploads.length ? Response.json(uploadsFeed(uploads, file.did)) : NOT_FOUND();
+    const upload = file.kind === "build" ? uploads.find((u) => u.build === file.build) : uploads[0];
+    if (!upload) return NOT_FOUND();
+    // A build from before CLIs went into builds has none: the committed file, until the app's next publish.
+    if (file.kind === "cli") return (await cliFile(env, file.did, upload.hash, file.file, request.url)) ?? env.ASSETS.fetch(request);
+    hash = upload.hash;
+    if (file.kind === "build") {
+      if (buildHashes.size >= 256) buildHashes.delete(buildHashes.keys().next().value!);
+      buildHashes.set(`${file.did}#${file.build}`, hash);
+    }
   }
-  if (file.kind === "feed") return uploads.length ? Response.json(uploadsFeed(uploads, file.did)) : NOT_FOUND();
-  const upload = file.kind === "build" ? uploads.find((u) => u.build === file.build) : uploads[0];
-  if (!upload) return NOT_FOUND();
-  // A build from before CLIs went into builds has none: the committed file, until the app's next publish.
-  if (file.kind === "cli") return (await cliFile(env, file.did, upload.hash, file.file, request.url)) ?? env.ASSETS.fetch(request);
   const range = request.headers.get("range");
-  const res = await env.CLOUD.fetch(new Request(new URL(bundleSrc(file.did, upload.hash), request.url), range ? { headers: { range } } : {}));
-  if (!res.ok) return NOT_FOUND();
+  const res = await cachedBundle(new URL(bundleSrc(file.did, hash), request.url).href, range, env, ctx);
+  if (!res.ok) return res.status === 503 ? res : NOT_FOUND();
   const h = new Headers({ "Content-Type": "application/webbundle" });
   for (const name of ["content-length", "content-range", "accept-ranges", "access-control-allow-origin", "access-control-expose-headers"]) {
     const v = res.headers.get(name);
@@ -242,15 +357,15 @@ async function cliFile(env: Env, did: string, hash: string, path: string, base: 
  * programs fetch is served to anyone, unless the path named no file and fell back to the shell's page.
  */
 async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response> {
-  if (!env.APPOS_MEMBERS_ONLY) return appFile(request, env);
+  if (!env.APPOS_MEMBERS_ONLY) return appFile(request, env, ctx);
   if (isProgramFile(new URL(request.url).pathname)) {
-    const res = await appFile(request, env);
+    const res = await appFile(request, env, ctx);
     if (!(res.headers.get("Content-Type") ?? "").startsWith("text/html")) return res;
   }
   // Before the Worker has its key (a new Worker's first deploy), nobody is signed in.
   const { session, setCookies } = signInReady(env) ? await sessionOf(request, env, ctx) : { session: null, setCookies: [] };
   const no = refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request));
-  return withCookies(no ?? (await appFile(request, env)), setCookies);
+  return withCookies(no ?? (await appFile(request, env, ctx)), setCookies);
 }
 
 /**
@@ -307,6 +422,10 @@ async function appBackend(request: Request, env: Env): Promise<Response> {
 async function cloud(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   const url = new URL(request.url);
+  // Public, content-addressed bundle by SHA-512 hash: skip session/cookies and serve from cache when warm.
+  if (request.method === "GET" && BUNDLE_BY_HASH.test(url.pathname)) {
+    return cachedBundle(url.href, request.headers.get("range"), env, ctx);
+  }
   const write = !["GET", "HEAD"].includes(request.method);
   // Writes from other origins never act as the person.
   if (write && request.headers.get("origin") !== url.origin) {
@@ -610,13 +729,16 @@ function clientMetadata(origin: string) {
 export class StoreFiles extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    if (request.method === "GET" && BUNDLE_BY_HASH.test(url.pathname) && this.env.CLOUD) {
+      return cachedBundle(url.href, request.headers.get("range"), this.env, this.ctx);
+    }
     if (request.method === "GET" && url.pathname.startsWith("/api/cloud/bundles/") && this.env.CLOUD) {
       return this.env.CLOUD.fetch(new Request(url.href, { headers: request.headers }));
     }
     if (request.method !== "GET" || !isStorePath(url.pathname) || url.pathname.toLowerCase() === "/apps/catalog.json") {
       return new Response("Not found\n", { status: 404 });
     }
-    const res = await appFile(new Request(url.href), this.env);
+    const res = await appFile(new Request(url.href), this.env, this.ctx);
     // A missing file falls back to the SPA's index.html: that is not a feed or a bundle.
     if (!res.ok || (res.headers.get("Content-Type") ?? "").startsWith("text/html")) return new Response("Not found\n", { status: 404 });
     return res;
