@@ -77,74 +77,116 @@ async function localPolicy(did: string): Promise<CloudPolicy | null> {
   return { allowed: grant === "granted", limit: await limitOf(did) };
 }
 
-// Apps whose change here hasn't reached the account yet: kept on this device (a reload or another tab sends them),
-// and sent again with backoff until the account takes them. Each send reads the answer as it is then.
+// Changes made here that haven't reached the account yet. Each is the app, an id of its own, and whose account it is
+// for. They're kept in this page and, when it can, on this device (localStorage, so a reload or another tab sends
+// them), and each is sent on its own until the account takes it: one the account can never take (an app opened from
+// a URL has no DID) is dropped, and can't hold up the others. A send reads the app's answer as it is then.
+interface Pending {
+  did: string;
+  id: string;
+  /** The account it's for; unset when the sign-in couldn't be read when it was made (the next one read takes it). */
+  user?: string;
+}
 const PENDING = "appos-ai-pending";
 const RETRY_MS = [5_000, 15_000, 60_000, 300_000];
+let queue: Pending[] = [];
+/** Whether the device's copy can be written (reads can work where writes are refused: then it's stale). */
+let stored = true;
 let retries = 0;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
-/** Each app's latest send in this page: an older send that lands doesn't clear a newer one that may not. */
-const sends = new Map<string, number>();
 
-function pending(): string[] {
+/** The queue: the device's copy when there is one (another tab may have changed it), else this page's. */
+function readQueue(): Pending[] {
+  if (!stored) return queue;
   try {
     const v: unknown = JSON.parse(localStorage.getItem(PENDING) ?? "[]");
-    return Array.isArray(v) ? v.filter((d): d is string => typeof d === "string") : [];
+    if (Array.isArray(v)) queue = v.filter((p): p is Pending => !!p && typeof p.did === "string" && typeof p.id === "string");
   } catch {
-    return [];
+    // No storage here: this page's queue is the queue.
   }
+  return queue;
 }
 
-function setPending(dids: string[]) {
+function writeQueue(next: Pending[]) {
+  queue = next;
   try {
-    if (dids.length) localStorage.setItem(PENDING, JSON.stringify(dids));
+    if (next.length) localStorage.setItem(PENDING, JSON.stringify(next));
     else localStorage.removeItem(PENDING);
   } catch {
-    // No storage here: the retries below still run while the page is open.
+    // No storage here: kept in this page from now on.
+    stored = false;
   }
 }
 
+/** One retry at a time: sends that fail together back off once. */
 function retryLater() {
-  clearTimeout(retryTimer);
-  retryTimer = setTimeout(() => void pushPending(), RETRY_MS[Math.min(retries++, RETRY_MS.length - 1)]);
+  if (retryTimer) return;
+  retryTimer = setTimeout(() => {
+    retryTimer = undefined;
+    void pushPending();
+  }, RETRY_MS[Math.min(retries++, RETRY_MS.length - 1)]);
 }
 
-/** Sends the changes still pending (after a failed send, at page load, back online). */
-function pushPending(): Promise<void> {
-  const dids = pending();
-  return dids.length ? pushPolicies(dids) : Promise.resolve();
+/** Who the account is now: a user, "signed-out" (no account to send to), or undefined (can't tell just now). */
+async function accountNow(): Promise<string | "signed-out" | undefined> {
+  const a = await loadAccount();
+  if (a.status === "signed-in") return a.user.id;
+  if (a.status === "signed-out" || (a.status === "unavailable" && !a.unreachable)) return "signed-out";
+  return undefined;
+}
+
+/** Queues these apps' changes (each replaces one queued for the same app and account) and sends what's queued. */
+async function queueChanges(dids: string[]): Promise<void> {
+  const user = await accountNow();
+  if (user === "signed-out") return;
+  const fresh = dids.map((did) => ({ did, id: crypto.randomUUID(), ...(user ? { user } : {}) }));
+  writeQueue([...readQueue().filter((p) => !fresh.some((f) => f.did === p.did && f.user === p.user)), ...fresh]);
+  await pushPending();
+}
+
+/** Sends every queued change for the account signed in now, each on its own. */
+async function pushPending(): Promise<void> {
+  const user = await accountNow();
+  if (user === undefined) return retryLater();
+  if (user === "signed-out") return;
+  // Another person's changes are never sent to this account; a change made while the sign-in was unreadable is this one's.
+  writeQueue(readQueue().filter((p) => !p.user || p.user === user).map((p) => ({ ...p, user })));
+  const outcomes = await Promise.all(queue.map((p) => sendOne(p)));
+  if (outcomes.includes("again")) retryLater();
+  else retries = 0;
+  if (outcomes.includes("landed")) await loadCloudAi(true);
+}
+
+async function sendOne(p: Pending): Promise<"landed" | "again" | "dropped"> {
+  const res = await call("/apps", { method: "PUT", body: JSON.stringify({ [p.did]: await localPolicy(p.did) }) }).catch(() => undefined);
+  const permanent = !!res && res.status >= 400 && res.status < 500 && ![401, 403, 408, 429].includes(res.status);
+  if (!res || (!res.ok && !permanent)) return "again";
+  if (permanent) console.warn("[ai] the account refused an app's AI answer for good", p.did, res.status);
+  // Done with it, unless a newer change for the app was queued meanwhile (here or in another tab).
+  writeQueue(readQueue().filter((q) => q.id !== p.id));
+  return permanent ? "dropped" : "landed";
 }
 
 if (typeof window !== "undefined") window.addEventListener("online", () => void pushPending());
 
 /**
- * Sends these apps' grants and limits to the account, as they change here (null: forget, after a Reset). A send that
- * fails stays pending and is sent again until it lands. With no list (`known`: the account's apps), the page-load
- * sync: only answers this device holds for apps the account has none for. Loading a page changes nothing, so it
- * neither erases (null) nor overwrites what another device decided.
+ * Sends these apps' grants and limits to the account, as they change here (null: forget, after a Reset): queued, and
+ * sent until each lands. With no list (`known`: the account's apps), the page-load sync: only answers this device
+ * holds for apps the account has none for. Loading a page changes nothing, so it neither erases (null) nor
+ * overwrites what another device decided.
  */
 export async function pushPolicies(dids?: string[], known?: CloudAi["apps"]): Promise<void> {
+  if (dids) return queueChanges(dids);
   if (!(await signedIn())) return;
-  const list = dids ?? [...new Set([...Object.keys(await allGrants()), ...Object.keys(await allLimits())])].filter((did) => !known?.[did]?.policy);
-  if (!list.length) return;
-  const mine = new Map((dids ?? []).map((d) => [d, (sends.get(d) ?? 0) + 1]));
-  for (const [d, n] of mine) sends.set(d, n);
-  if (dids) setPending([...new Set([...pending(), ...dids])]);
-  const body: Record<string, CloudPolicy | null> = {};
-  for (const did of list) {
+  const body: Record<string, CloudPolicy> = {};
+  for (const did of new Set([...Object.keys(await allGrants()), ...Object.keys(await allLimits())])) {
+    if (known?.[did]?.policy) continue;
     const policy = await localPolicy(did);
-    if (policy || dids) body[did] = policy;
+    if (policy) body[did] = policy;
   }
   if (!Object.keys(body).length) return;
   const res = await call("/apps", { method: "PUT", body: JSON.stringify(body) }).catch(() => undefined);
-  if (!res?.ok) {
-    if (dids) retryLater();
-    return;
-  }
-  // Landed: what was sent is no longer pending, unless a newer send for the app went out meanwhile.
-  if (dids) setPending(pending().filter((d) => sends.get(d) !== mine.get(d)));
-  retries = 0;
-  await loadCloudAi(true);
+  if (res?.ok) await loadCloudAi(true);
 }
 
 /**
@@ -154,13 +196,14 @@ export async function pushPolicies(dids?: string[], known?: CloudAi["apps"]): Pr
 let synced: Promise<void> | undefined;
 export function syncAi(): Promise<void> {
   synced ??= (async () => {
+    // Changes from here that never landed go first, as changes (they may overwrite), whatever else fails below.
+    await pushPending();
     const cloud = await loadCloudAi(true);
     if (!cloud) return;
     const local = (await loadAiSettings()).anthropicKey;
     if (local && !cloud.key.saved) await saveCloudKey(local).catch(() => {});
-    // Changes from here that never landed go first, as changes (they may overwrite); then the answers the account lacks.
-    await pushPending();
-    await pushPolicies(undefined, (await loadCloudAi())?.apps ?? cloud.apps);
+    // Then the answers the account lacks.
+    await pushPolicies(undefined, cloud.apps);
   })().catch(() => {});
   return synced;
 }
