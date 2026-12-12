@@ -1,8 +1,9 @@
 // Connections (apps/docs/content/01-spec/10-connections.md): a person's accounts at other services, held by appOS
 // and used by apps that never see a credential. There are two kinds:
 //
-// - a provider's (cloud/providers.ts): one OAuth client registered appOS-wide, connected once in Settings, with
-//   scopes an app declares and the person allows. GitHub is the first (cloud/github.ts).
+// - a provider's (cloud/providers.ts): connected once in Settings, with scopes an app declares and the person allows.
+//   GitHub (cloud/github.ts) is one OAuth client registered appOS-wide; an Atmosphere account (cloud/atproto.ts) is
+//   on a server of the person's own.
 // - a custom one: a server the person chose (an MCP server, an API), with a key they typed into appOS's own dialog or
 //   a sign-in appOS ran there itself (MCP's OAuth: a public PKCE client, so there is no secret to register).
 //
@@ -57,13 +58,13 @@ export type ConnectionResult = { ok: ConnectionAnswer } | { refused: RefusalCode
 export interface ConnectionInfo {
   /** What fetch takes: a provider's own name ("github"), or a custom connection's id. */
   id: string;
-  /** "github", or "custom". */
+  /** "github", "atproto", or "custom". */
   provider: string;
   /** Who it is connected as (a provider), or the name the person gave it. */
   label: string;
   /** The scopes this app may use (a provider's); none for a custom connection. */
   scopes: string[];
-  /** A custom connection's address. */
+  /** A custom connection's address, or the server a provider's account is on (atproto: the person's PDS). */
   url?: string;
 }
 
@@ -236,39 +237,88 @@ export interface OAuthApp {
 /** What the provider's Worker secrets are read from. */
 export type ProviderEnv = Record<string, unknown>;
 
-/**
- * One row of the provider table (cloud/providers.ts): everything appOS needs to connect a person to a service with
- * appOS's own OAuth client and make an app's calls there. Adding a provider is adding a row; the account, the shell's
- * routes and env.appos.connections are the same for all of them.
- */
-export interface Provider {
+/** Who a sign-in is, as the account keeps it for Settings and for each call's check. */
+export interface Who {
+  login: string;
+  id: number | string;
+  avatar?: string;
+  /** The server the person's account is on, when each person has their own (atproto: their PDS). */
+  url?: string;
+}
+
+/** A request as appOS sends it, once a provider's check allowed it. */
+export interface CheckedRequest {
+  method: string;
+  url: URL;
+  headers: Headers;
+  body: string | null;
+}
+
+/** What every row of the provider table has (cloud/providers.ts): the account, the shell's routes and env.appos.connections are the same for all of them. */
+interface ProviderBase {
   id: string;
   /** Its name for people: "GitHub". */
   label: string;
-  /** Where its token may go: the hosts of its API. Nothing else ever gets it (withCredential). */
-  hosts: readonly string[];
-  /** The scopes an app may declare. */
-  scopes: readonly string[];
   /** The scopes of a declaration or a decision as appOS keeps them (unknown ones dropped, implied ones added). */
   scopesOf(list: unknown): string[];
   /** The words its refusals go out with. */
   refusals: Record<RefusalCode, string>;
-  /** appOS's OAuth client there, or undefined while this cloud has none. */
-  app(env: ProviderEnv, f?: typeof fetch): OAuthApp | undefined;
-  /** The request as appOS sends it, if `scopes` allow it; else a refusal. */
-  check(request: unknown, scopes: readonly string[]): { method: string; url: URL; headers: Headers; body: string | null };
+  /** The request as appOS sends it for the person signed in as `who`, if `scopes` allow it; else a refusal. */
+  check(request: unknown, scopes: readonly string[], who: Who): CheckedRequest;
   /** Which of the answer's headers an app gets back. */
   answerHeader(name: string): boolean;
+  /** More for Settings: a link the person may need (GitHub: where to install the App). */
+  extras?(env: ProviderEnv): Record<string, string>;
+}
+
+/**
+ * A service appOS connects people to with its own registered OAuth client and bearer tokens it keeps: GitHub. Adding
+ * one is adding a row.
+ */
+export interface ClientProvider extends ProviderBase {
+  /** Where its token may go: the hosts of its API. Nothing else ever gets it (withCredential). */
+  hosts: readonly string[];
+  /** appOS's OAuth client there, or undefined while this cloud has none. */
+  app(env: ProviderEnv, f?: typeof fetch): OAuthApp | undefined;
   authorizeUrl(app: OAuthApp, redirectUri: string, state: string): string;
   exchangeCode(app: OAuthApp, code: string, redirectUri: string): Promise<Tokens>;
   refreshTokens(app: OAuthApp, refresh: string): Promise<Tokens>;
   /** Ends the person's authorization of appOS's client there. Best effort. */
   revoke(app: OAuthApp, access: string): Promise<boolean>;
   /** Who the token signs in as. */
-  whoIs(app: OAuthApp, access: string): Promise<{ login: string; id: number | string; avatar?: string }>;
-  /** More for Settings: a link the person may need (GitHub: where to install the App). */
-  extras?(env: ProviderEnv): Record<string, string>;
+  whoIs(app: OAuthApp, access: string): Promise<Who>;
 }
+
+/** The two sealed rows the account keeps for a SessionProvider: the sign-in, and the sign-ins under way. */
+export interface SessionStore {
+  get(name: "token" | "states"): Promise<string | undefined>;
+  put(name: "token" | "states", plain: string): Promise<void>;
+  delete(name: "token" | "states"): void;
+}
+
+/** One person's sign-in at a SessionProvider. */
+export interface ProviderSession {
+  /** The sign-in page for `account` (what the person typed: their handle), which sends the browser back to `redirectUri`. */
+  start(redirectUri: string, account: string): Promise<string>;
+  /** Finishes with the query the server sent the browser back with: who signed in. */
+  finish(query: URLSearchParams): Promise<Who>;
+  /** One checked request, sent as the person. Throws "reconnect" when the server no longer takes the sign-in. */
+  send(request: CheckedRequest): Promise<Response>;
+  /** Ends the sign-in at the server. Best effort. */
+  end(): Promise<boolean>;
+}
+
+/**
+ * A service where each person's account is on a server of their own and no client is registered ahead: atproto
+ * (cloud/atproto.ts). Its sign-in is a session the provider's own code keeps, in the account's sealed rows, and its
+ * calls go out through that session, not withCredential.
+ */
+export interface SessionProvider extends ProviderBase {
+  /** One person's sign-in, over their account's rows and the account's fetch (public https hosts only). */
+  session(store: SessionStore, f: typeof fetch): ProviderSession;
+}
+
+export type Provider = ClientProvider | SessionProvider;
 
 /** The scopes a call runs with: what the app declares and the person allowed it, both. */
 export function grantedScopes(declared: readonly string[] | undefined, allowed: readonly string[] | undefined): string[] {

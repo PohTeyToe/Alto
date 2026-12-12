@@ -88,7 +88,8 @@ export interface ManifestInfo {
   /**
    * appos.connections: the person's accounts at other services the app uses through appOS (01-spec/10-connections.md),
    * which holds each credential and makes the calls; the app never sees one. `github`: their GitHub, with these
-   * scopes ("read", and "write" for an app that changes things). `custom`: servers the person chooses.
+   * scopes ("read", and "write" for an app that changes things). `atproto`: their Atmosphere account, to publish
+   * records of the kinds it names. `custom`: servers the person chooses.
    */
   connections?: ConnectionsInfo;
   /** appos.actors as the code to run (module and classes), when well formed. */
@@ -154,22 +155,46 @@ export function parseGithub(v: unknown): GithubInfo | undefined {
   return { scopes: known.has("write") ? ["read", "write"] : ["read"] };
 }
 
+export interface AtprotoInfo {
+  /** "repo:<collection>" each: the kinds of records the app may publish in the person's own repo. */
+  scopes: string[];
+}
+
+/** A record collection's name (an NSID), as an atproto scope names it: "app.bsky.feed.post". No wildcards. */
+const ATPROTO_SCOPE = /^repo:(?=.{1,317}$)[a-zA-Z](?:[a-zA-Z0-9-]{0,62})(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,62}))+\.[a-zA-Z][a-zA-Z0-9]{0,62}$/;
+const MAX_ATPROTO_SCOPES = 32;
+
+/**
+ * appos.connections.atproto: { "scopes": ["repo:app.bsky.feed.post"] }, in atproto's own spelling of "records of
+ * this collection". Anything else (a wildcard, another kind of scope) is ignored: appOS only publishes for apps. A
+ * declaration with none it knows is no declaration.
+ */
+export function parseAtproto(v: unknown): AtprotoInfo | undefined {
+  const list = v && typeof v === "object" && !Array.isArray(v) ? (v as { scopes?: unknown }).scopes : undefined;
+  if (!Array.isArray(list)) return undefined;
+  const scopes = [...new Set(list.filter((s): s is string => typeof s === "string" && ATPROTO_SCOPE.test(s)))].sort().slice(0, MAX_ATPROTO_SCOPES);
+  return scopes.length ? { scopes } : undefined;
+}
+
 export interface ConnectionsInfo {
   github?: GithubInfo;
+  atproto?: AtprotoInfo;
   /** The app may ask the person to add connections to servers they choose (appos.connections.add). */
   custom?: true;
 }
 
 /**
- * appos.connections: { "github": { "scopes": ["read"] }, "custom": true }. Each name is a provider appOS knows, or
+ * appos.connections: { "github": { "scopes": ["read"] }, "atproto": { "scopes": ["repo:app.bsky.feed.post"] },
+ * "custom": true }. Each name is a provider appOS knows, or
  * "custom"; unknown names are ignored (a newer appOS may know them). `github` is appos.github, how a manifest
  * declared GitHub before appos.connections: read when connections names no github.
  */
 export function parseConnections(v: unknown, github?: unknown): ConnectionsInfo | undefined {
-  const c = v && typeof v === "object" && !Array.isArray(v) ? (v as { github?: unknown; custom?: unknown }) : {};
+  const c = v && typeof v === "object" && !Array.isArray(v) ? (v as { github?: unknown; atproto?: unknown; custom?: unknown }) : {};
   const gh = parseGithub(c.github) ?? parseGithub(github);
-  const out: ConnectionsInfo = { ...(gh ? { github: gh } : {}), ...(c.custom === true || (!!c.custom && typeof c.custom === "object" && !Array.isArray(c.custom)) ? { custom: true as const } : {}) };
-  return out.github || out.custom ? out : undefined;
+  const at = parseAtproto(c.atproto);
+  const out: ConnectionsInfo = { ...(gh ? { github: gh } : {}), ...(at ? { atproto: at } : {}), ...(c.custom === true || (!!c.custom && typeof c.custom === "object" && !Array.isArray(c.custom)) ? { custom: true as const } : {}) };
+  return out.github || out.atproto || out.custom ? out : undefined;
 }
 
 /**

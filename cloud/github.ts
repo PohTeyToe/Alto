@@ -7,8 +7,8 @@
 // This file is the rules, with no Workers imports: which requests a scope allows, which headers
 // go out and come back, and GitHub's OAuth calls (sign-in, refresh, revoke). `github` at the end is its row of the
 // provider table.
-import { GITHUB_SCOPES, parseGithub, type GithubScope } from "../src/lib/swbn/manifest";
-import { MAX_ANSWER, MAX_REQUEST_BODY, Refusal, withCredential, type Bases, type OAuthApp, type Provider, type RefusalCode, type Tokens } from "./connections";
+import { parseGithub, type GithubScope } from "../src/lib/swbn/manifest";
+import { MAX_ANSWER, MAX_REQUEST_BODY, Refusal, withCredential, type Bases, type ClientProvider, type OAuthApp, type RefusalCode, type Tokens } from "./connections";
 
 export const GITHUB_API = "https://api.github.com";
 export const GITHUB_WEB = "https://github.com";
@@ -208,11 +208,10 @@ export function githubApp(env: { GITHUB_CLIENT_ID?: unknown; GITHUB_CLIENT_SECRE
 }
 
 /** GitHub's row of the provider table (cloud/providers.ts). */
-export const github: Provider = {
+export const github: ClientProvider = {
   id: "github",
   label: "GitHub",
   hosts: HOSTS,
-  scopes: GITHUB_SCOPES,
   scopesOf: (list) => parseGithub({ scopes: list })?.scopes ?? [],
   refusals: REFUSAL_MESSAGES,
   app: githubApp,

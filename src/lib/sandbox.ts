@@ -28,9 +28,9 @@ import { compareReleases, type Release } from "./swbn/release";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, installVerifiedUpdate, updateNow } from "./updates";
 import { forwardPinch, pinchInPage, readInnerPinch } from "../canvas/pinch";
-import { askToConnectGithub, askToRaiseLimit, askToSetUpAi, grantsOf, isCapability, requestPermission } from "./permissions";
+import { askToConnect, askToRaiseLimit, askToSetUpAi, grantsOf, isCapability, requestPermission } from "./permissions";
 import { pushPolicies } from "./ai-account";
-import { ConnectionError, connectionCall, connectionList, loadCloudGithub, pushGithubPolicy, removeConnection, requestConnection } from "./connections-account";
+import { ConnectionError, connectionCall, connectionList, loadCloudProvider, policiesSettled, pushPolicy, removeConnection, requestConnection } from "./connections-account";
 import { connectionsOf } from "./swbn/manifest";
 import { serveAi } from "./capabilities/ai";
 import { serveVoice } from "./capabilities/voice";
@@ -61,6 +61,22 @@ export const OPEN_LIVE_FILE = "appos:open-live-file";
 export const OPEN_SETTINGS = "appos:open-settings";
 /** Asks the shell to show a file's Share sheet: detail { appId, LiveWorker } (Layout listens). */
 export const OPEN_SHARE = "appos:open-share";
+
+/** What an app's call through a provider's connection is told when appOS won't make it. */
+const PROVIDER_WORDS = {
+  github: {
+    name: "GitHub",
+    undeclared: "This app doesn't declare appos.github in its manifest, so appOS makes no GitHub calls for it.",
+    unset: "GitHub isn't set up on this appOS yet.",
+    off: "GitHub is turned off for this app. Turn it on in appOS Settings.",
+  },
+  atproto: {
+    name: "your Atmosphere account",
+    undeclared: "This app doesn't declare appos.connections.atproto in its manifest, so appOS publishes nothing for it.",
+    unset: "Atmosphere accounts aren't set up on this appOS yet.",
+    off: "The Atmosphere account is turned off for this app. Turn it on in appOS Settings.",
+  },
+};
 
 const isNewer = (latest: Release, current: InstalledApp) =>
   compareReleases(latest, { version: current.version ?? "0", build: current.build }) > 0;
@@ -734,8 +750,8 @@ export function launch(
         // Connections (01-spec/10-connections.md): the cloud makes each call with the person's token or key, under
         // what the app's signed manifest declares; the frame never sees one. { op, ... } in, the answer or
         // { error } out:
-        //   fetch { id, request }   the connection's { answer }. For "github" the permission prompt runs on the first
-        //                           call, and Connect GitHub when there is none.
+        //   fetch { id, request }   the connection's { answer }. For a provider ("github", "atproto") the permission
+        //                           prompt runs on the first call, and Connect when there is none.
         //   list                    { connections }: what fetch takes now
         //   add { url, label?, liveWorker? }   appOS's own dialog; { connection: { id } }, or "denied"
         //   remove { id }           one this app added; { removed }
@@ -746,12 +762,13 @@ export function launch(
         const declared = a.remote ? undefined : connectionsOf(a);
         const op = data.type === "appos:github" ? "fetch" : msg.op;
         const id = data.type === "appos:github" ? "github" : msg.connection;
-        const github = op === "fetch" && id === "github";
+        const provider = op === "fetch" && (id === "github" || id === "atproto") ? id : undefined;
+        const words = provider && PROVIDER_WORDS[provider];
         try {
-          if (github ? !declared?.github : !declared) {
-            throw new ConnectionError("not-declared", github ? "This app doesn't declare appos.github in its manifest, so appOS makes no GitHub calls for it." : "This app doesn't declare appos.connections in its manifest, so appOS keeps no connections for it.");
+          if (provider ? !declared?.[provider] : !declared) {
+            throw new ConnectionError("not-declared", words ? words.undeclared : "This app doesn't declare appos.connections in its manifest, so appOS keeps no connections for it.");
           }
-          if ((await loadAccount()).status !== "signed-in") throw new ConnectionError("not-connected", github ? "Sign in to appOS and connect GitHub in Settings." : "Sign in to appOS first.");
+          if ((await loadAccount()).status !== "signed-in") throw new ConnectionError("not-connected", words ? `Sign in to appOS and connect ${words.name} in Settings.` : "Sign in to appOS first.");
           if (op === "list") {
             reply({ connections: await connectionList(a.bundleId, declared) });
           } else if (op === "add") {
@@ -767,21 +784,30 @@ export function launch(
           } else if (op === "remove") {
             reply({ removed: typeof msg.connection === "string" && (await removeConnection(msg.connection, a.bundleId)) });
           } else if (op === "fetch" && typeof id === "string") {
-            if (github) {
-              // Nothing to allow until GitHub is connected: Connect GitHub first, the app's prompt after.
-              let gh = await loadCloudGithub();
-              if (!gh?.connected) gh = await loadCloudGithub(true);
-              if (gh && !gh.configured) throw new ConnectionError("not-configured", "GitHub isn't set up on this appOS yet.");
-              if (!gh?.connected) throw new ConnectionError("not-connected", "Connect GitHub in appOS Settings first.");
-              if (!(await requestPermission(a, "github"))) throw new ConnectionError("denied", "GitHub is turned off for this app. Turn it on in appOS Settings.");
+            if (provider && words) {
+              // Nothing to allow until it is connected: Connect first, the app's prompt after.
+              await policiesSettled();
+              let p = await loadCloudProvider(provider);
+              if (!p?.connected) p = await loadCloudProvider(provider, true);
+              if (p && !p.configured) throw new ConnectionError("not-configured", words.unset);
+              if (!p?.connected) throw new ConnectionError("not-connected", `Connect ${words.name} in appOS Settings first.`);
+              const denied = new ConnectionError("denied", words.off);
+              if (provider === "atproto") {
+                // Its yes is for the kinds of records the prompt named: an app that now declares more asks again.
+                const policy = p.apps[a.bundleId];
+                if (!policy?.allowed || !declared!.atproto!.scopes.every((s) => policy.scopes.includes(s))) {
+                  if ((policy && !policy.allowed) || !(await requestPermission(a, "atproto", true))) throw denied;
+                  await policiesSettled();
+                }
+              } else if (!(await requestPermission(a, provider))) throw denied;
             }
             let answer;
             try {
               answer = await connectionCall(a.bundleId, declared, id, msg.request);
             } catch (e) {
               // Allowed here, not yet in the account (it was offline): send the grant, then once more.
-              if (!(github && e instanceof ConnectionError && e.code === "ask")) throw e;
-              await pushGithubPolicy(a.bundleId, { allowed: true, scopes: declared!.github!.scopes });
+              if (!(provider === "github" && e instanceof ConnectionError && e.code === "ask")) throw e;
+              await pushPolicy("github", a.bundleId, { allowed: true, scopes: declared!.github!.scopes });
               answer = await connectionCall(a.bundleId, declared, id, msg.request);
             }
             reply({ answer });
@@ -790,7 +816,7 @@ export function launch(
           }
         } catch (e) {
           const err = e instanceof ConnectionError ? e : new ConnectionError("unavailable", e instanceof Error ? e.message : String(e));
-          if (github && (err.code === "not-connected" || err.code === "reconnect")) askToConnectGithub(a, (await loadAccount()).status !== "signed-in");
+          if (provider && (err.code === "not-connected" || err.code === "reconnect")) askToConnect(a, provider, (await loadAccount()).status !== "signed-in");
           reply({ error: err.code, message: err.message });
         }
         break;
@@ -805,9 +831,9 @@ export function launch(
           break;
         }
         const a = await currentApp();
-        // GitHub only for an app whose signed manifest declares appos.github, signed in to appOS.
-        const noGithub = msg.cap === "github" && (!connectionsOf(a)?.github || a.remote || (await loadAccount()).status !== "signed-in");
-        const state = noGithub
+        // A provider only for an app whose signed manifest declares it, signed in to appOS.
+        const noProvider = (msg.cap === "github" || msg.cap === "atproto") && (!connectionsOf(a)?.[msg.cap] || a.remote || (await loadAccount()).status !== "signed-in");
+        const state = noProvider
           ? "denied"
           : msg.request
             ? (await requestPermission(a, msg.cap)) ? "granted" : "denied"

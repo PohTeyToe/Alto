@@ -3,8 +3,8 @@
 // a token or key never leaves this object except as the Authorization of a request to its own connection's host
 // (withCredential): no route returns one and nothing logs one.
 //
-// - A provider's sign-in (cloud/providers.ts; GitHub): the tokens, who it is (for Settings), and each app's decision
-//   { allowed, scopes }.
+// - A provider's sign-in (cloud/providers.ts; GitHub, an Atmosphere account): the tokens, who it is (for Settings),
+//   and each app's decision { allowed, scopes }.
 // - Custom connections: a server the person chose, with a key they typed or a sign-in appOS ran there (MCP's OAuth),
 //   each added for one app, and for one of its files when a LiveWorker is to use it.
 //
@@ -34,12 +34,17 @@ import {
   needsRefresh,
   parseCustomUrl,
   withCredential,
+  type ClientProvider,
   type ConnectionInfo,
   type ConnectionResult,
   type OAuthApp,
   type Provider,
+  type ProviderSession,
   type RefusalCode,
+  type SessionProvider,
+  type SessionStore,
   type Tokens,
+  type Who,
 } from "./connections";
 import { checkEgress, dohResolver } from "./egress";
 import { PROVIDERS, providerOf } from "./providers";
@@ -60,10 +65,10 @@ export interface ConnectionPolicy {
 }
 
 export interface ProviderSummary {
-  /** appOS has an OAuth client there to sign in to. */
+  /** appOS can sign people in there: it has its OAuth client, or the provider needs none. */
   configured: boolean;
   /** Who the user is connected as; null when not connected. */
-  connected: { login: string; avatar?: string; at: number } | null;
+  connected: (Who & { at: number }) | null;
   /** Per app DID: the user's decision. */
   apps: Record<string, ConnectionPolicy>;
   /** GitHub: where to install appOS's GitHub App on an account or organization, for its private repositories. */
@@ -169,6 +174,8 @@ const labelOf = (label: unknown, url: URL) => (typeof label === "string" && labe
 export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
   /** One refresh at a time per connection: parallel calls near a token's end share it. */
   #refreshing = new Map<string, Promise<Tokens>>();
+  /** Each SessionProvider's sign-in (cloud/atproto.ts), over this account's rows. */
+  #sessions = new Map<string, ProviderSession>();
 
   get #kv() {
     return this.ctx.storage.kv;
@@ -195,19 +202,47 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
 
   // --- Providers
 
-  #app(p: Provider): OAuthApp {
+  /**
+   * A SessionProvider's sign-in: its two rows sealed like every credential here, and its traffic under #egress's
+   * rules, since the servers it reaches are the person's own choice.
+   */
+  #session(p: SessionProvider): ProviderSession {
+    let s = this.#sessions.get(p.id);
+    if (s) return s;
+    const store: SessionStore = {
+      get: async (name) => {
+        const sealed = this.#kv.get<Sealed>(this.#key(p.id, name));
+        return sealed && this.#kv.get<string>("user") ? this.#open(`${p.id}:${name}`, sealed) : undefined;
+      },
+      put: async (name, plain) => this.#kv.put(this.#key(p.id, name), await this.#seal(`${p.id}:${name}`, plain)),
+      delete: (name) => void this.#kv.delete(this.#key(p.id, name)),
+    };
+    s = p.session(store, async (input, init) => {
+      const req = new Request(input, init);
+      return this.#egress(new URL(req.url), { method: req.method, headers: req.headers, body: req.body ? await req.arrayBuffer() : undefined, signal: req.signal });
+    });
+    this.#sessions.set(p.id, s);
+    return s;
+  }
+
+  /** Whether appOS can sign people in at `p`: its OAuth client's secrets are set, or it needs none. */
+  #configured(p: Provider): boolean {
+    return "session" in p ? !!this.env.APPOS_AI_KEYS_SECRET : !!p.app(this.env);
+  }
+
+  #app(p: ClientProvider): OAuthApp {
     const app = p.app(this.env);
     if (!app) throw new Refusal("not-configured", p.refusals["not-configured"]);
     return app;
   }
 
-  async #tokens(p: Provider): Promise<Tokens | undefined> {
+  async #tokens(p: ClientProvider): Promise<Tokens | undefined> {
     const sealed = this.#kv.get<Sealed>(this.#key(p.id, "token"));
     if (!sealed || !this.#kv.get<string>("user")) return undefined;
     return JSON.parse(await this.#open(p.id, sealed)) as Tokens;
   }
 
-  async #store(p: Provider, t: Tokens) {
+  async #store(p: ClientProvider, t: Tokens) {
     this.#kv.put(this.#key(p.id, "token"), await this.#seal(p.id, JSON.stringify(t)));
   }
 
@@ -222,7 +257,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
   }
 
   /** A token to call with now, refreshed first when it is near its end. */
-  async #access(p: Provider): Promise<string> {
+  async #access(p: ClientProvider): Promise<string> {
     const t = await this.#tokens(p);
     if (!t) throw new Refusal("not-connected", p.refusals["not-connected"]);
     if (!needsRefresh(t)) return t.access;
@@ -249,9 +284,9 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
   }
 
   #providerSummary(p: Provider): ProviderSummary {
-    const who = this.#kv.get<{ login: string; avatar?: string; at: number }>(this.#key(p.id, "who"));
+    const who = this.#kv.get<Who & { at: number }>(this.#key(p.id, "who"));
     return {
-      configured: !!p.app(this.env),
+      configured: this.#configured(p),
       connected: who && this.#kv.get(this.#key(p.id, "token")) ? who : null,
       apps: this.#policies(p),
       ...p.extras?.(this.env),
@@ -285,11 +320,15 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
     this.#kv.put("shared", all);
   }
 
-  /** Starts a sign-in: the provider's authorize URL, with a state only this user's finishConnect() accepts, once, for 10 minutes. */
-  startConnect(user: string, provider: string, redirectUri: string): { url: string } | Refused {
+  /**
+   * Starts a sign-in: the provider's authorize URL, with a state only this user's finishConnect() accepts, once, for
+   * 10 minutes. `account` is who to sign in as, where the provider must be told (atproto: the person's handle).
+   */
+  async startConnect(user: string, provider: string, redirectUri: string, account?: string): Promise<{ url: string } | Refused> {
     this.#bind(user);
     const p = providerOf(provider);
     if (!p) return { refused: "not-found", message: "No such provider." };
+    if ("session" in p) return this.#session(p).start(redirectUri, account ?? "").then((url) => ({ url }), asRefused);
     const app = p.app(this.env);
     if (!app) return { refused: "not-configured", message: p.refusals["not-configured"] };
     const state = randomId(24);
@@ -301,12 +340,17 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
     return { url: p.authorizeUrl(app, redirectUri, state) };
   }
 
-  /** Finishes a sign-in with the code and state the provider sent the browser back with. */
-  async finishConnect(user: string, provider: string, code: string, state: string): Promise<{ login: string } | Refused> {
+  /** Finishes a sign-in with the code and state (and iss, when it names itself) the provider sent the browser back with. */
+  async finishConnect(user: string, provider: string, code: string, state: string, iss?: string): Promise<{ login: string } | Refused> {
     this.#bind(user);
     const p = providerOf(provider);
     if (!p) return { refused: "not-found", message: "No such provider." };
     try {
+      if ("session" in p) {
+        const who = await this.#session(p).finish(new URLSearchParams({ code, state, ...(iss ? { iss } : {}) }));
+        this.#kv.put(this.#key(p.id, "who"), { ...who, at: Date.now() });
+        return { login: who.login };
+      }
       const key = this.#key(p.id, "states");
       const states = this.#kv.get<Record<string, { at: number; redirectUri: string }>>(key) ?? {};
       const s = states[state];
@@ -318,7 +362,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
       const who = await p.whoIs(app, tokens.access);
       // A sign-in as someone else replaces the last one; its authorization stays at the provider until they revoke it there.
       await this.#store(p, tokens);
-      this.#kv.put(this.#key(p.id, "who"), { login: who.login, id: who.id, ...(who.avatar ? { avatar: who.avatar } : {}), at: Date.now() });
+      this.#kv.put(this.#key(p.id, "who"), { login: who.login, id: who.id, ...(who.avatar ? { avatar: who.avatar } : {}), at: Date.now() } satisfies Who & { at: number });
       return { login: who.login };
     } catch (e) {
       return asRefused(e);
@@ -329,6 +373,11 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
   async disconnect(provider: string): Promise<{ revoked: boolean }> {
     const p = providerOf(provider);
     if (!p) return { revoked: false };
+    if ("session" in p) {
+      const revoked = await this.#session(p).end().catch(() => false);
+      this.#forget(p);
+      return { revoked };
+    }
     const t = await this.#tokens(p).catch(() => undefined);
     const app = p.app(this.env);
     const revoked = t && app ? await p.revoke(app, t.access) : false;
@@ -351,14 +400,21 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
 
   async #callProvider(p: Provider, caller: Caller, request: unknown): Promise<ConnectionResult> {
     const refuse = (code: RefusalCode) => new Refusal(code, p.refusals[code]);
-    if (!p.app(this.env)) throw refuse("not-configured");
+    if (!this.#configured(p)) throw refuse("not-configured");
     const declared = (caller.declared as Record<string, { scopes?: string[] } | undefined> | undefined)?.[p.id]?.scopes;
     if (!declared?.length) throw refuse("not-declared");
     const policy = this.#policies(p)[caller.app];
     if (!this.#kv.get(this.#key(p.id, "token"))) throw refuse("not-connected");
     if (!policy) throw refuse("ask");
     if (!policy.allowed) throw refuse("denied");
-    const req = p.check(request, grantedScopes(declared, policy.scopes));
+    const req = p.check(request, grantedScopes(declared, policy.scopes), this.#kv.get<Who>(this.#key(p.id, "who"))!);
+    if ("session" in p) {
+      const res = await this.#session(p).send(req).catch((e) => {
+        if (e instanceof Refusal && e.code === "reconnect") this.#forget(p);
+        throw e;
+      });
+      return { ok: await answerOf(res, p.answerHeader, () => refuse("too-large")) };
+    }
     const headers = withCredential(req.url, p.hosts, req.headers, await this.#access(p));
     // The request's own URL, or the same path on a test's mock.
     const target = `${this.#app(p).bases.api}${req.url.pathname}${req.url.search}`;
@@ -697,9 +753,9 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
       for (const p of Object.values(PROVIDERS)) {
         const declared = (caller.declared as Record<string, { scopes?: string[] } | undefined> | undefined)?.[p.id]?.scopes;
         const policy = this.#policies(p)[caller.app];
-        const who = this.#kv.get<{ login: string }>(this.#key(p.id, "who"));
+        const who = this.#kv.get<Who>(this.#key(p.id, "who"));
         if (!declared?.length || !policy?.allowed || !who || !this.#kv.get(this.#key(p.id, "token"))) continue;
-        out.push({ id: p.id, provider: p.id, label: who.login, scopes: grantedScopes(declared, policy.scopes) });
+        out.push({ id: p.id, provider: p.id, label: who.login, scopes: grantedScopes(declared, policy.scopes), ...(who.url ? { url: who.url } : {}) });
       }
     }
     if (only !== "providers" && caller.declared?.custom) {

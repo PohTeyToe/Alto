@@ -1182,7 +1182,7 @@ async function shareFile(data: string): Promise<{ url: string; created: boolean 
 // set up (their own key, a device model, later a gateway), holds the keys
 // and the microphone, and asks the user once per app.
 
-export type Capability = "ai" | "microphone" | "github";
+export type Capability = "ai" | "microphone" | "github" | "atproto";
 export type PermissionState = "granted" | "denied" | "prompt";
 
 /** A port to the shell for one AI call or voice session. */
@@ -1303,10 +1303,11 @@ const permissions = {
 
 // --- Connections (01-spec/10-connections.md)
 //
-// The person's accounts at other services, held by appOS: GitHub, connected once in appOS Settings, and servers they
-// choose (an MCP server, an API), connected in appOS's own dialog when the app asks. The app sends requests without
+// The person's accounts at other services, held by appOS: GitHub and their Atmosphere account ("atproto", to publish
+// records: 01-spec/11-atproto.md), each connected once in appOS Settings, and servers they choose (an MCP server, an
+// API), connected in appOS's own dialog when the app asks. The app sends requests without
 // credentials and appOS adds the token or key on the way out, only to the connection's own server. The app never
-// sees one. Declared in the manifest: appos.connections { github: { scopes }, custom: true }.
+// sees one. Declared in the manifest: appos.connections { github: { scopes }, atproto: { scopes }, custom: true }.
 
 export interface ConnectionInit {
   method?: string;
@@ -1318,15 +1319,15 @@ export interface ConnectionInit {
 
 /** A connection the app may use: never a credential. */
 export interface Connection {
-  /** What fetch takes: "github", or a custom connection's id. */
+  /** What fetch takes: "github", "atproto", or a custom connection's id. */
   id: string;
-  /** "github" or "custom". */
+  /** "github", "atproto" or "custom". */
   provider: string;
-  /** Who it is connected as (GitHub), or the name it was added with. */
+  /** Who it is connected as (a GitHub login, an Atmosphere handle), or the name it was added with. */
   label: string;
-  /** The scopes the app may use (GitHub's "read", "write"); none for a custom connection. */
+  /** The scopes the app may use (GitHub's "read", "write"; atproto's "repo:<collection>"); none for a custom connection. */
   scopes: string[];
-  /** A custom connection's address. */
+  /** A custom connection's address, or the server the person's Atmosphere account is on: where its fetches go. */
   url?: string;
 }
 
@@ -1335,7 +1336,7 @@ export interface Connection {
  * "https://api.github.com/user") answers a Response. Bodies are text, up to 8 MB; redirects come back as they are.
  * Throws a CloudError when appOS won't make the call: "not-found" (no such connection for this app: never added, or
  * the person removed it), "host" (a URL that isn't the connection's server), "not-declared", "not-connected",
- * "reconnect", "bad-request", and for GitHub "denied" and "scope".
+ * "reconnect", "bad-request", and for GitHub and atproto "denied" and "scope".
  */
 async function connectionFetch(id: string, url: string, init: ConnectionInit = {}): Promise<Response> {
   const headers: Record<string, string> = {};
@@ -1360,7 +1361,7 @@ const connections = {
   async add(input: { url: string; label?: string; liveWorker?: string }): Promise<{ id: string }> {
     return (await ask<{ connection: { id: string } }>("appos:connections", { op: "add", url: input.url, label: input.label, liveWorker: input.liveWorker }, 15 * 60_000)).connection;
   },
-  /** The connections this app may use now: GitHub once the person connected it and allowed the app, and the ones they added for it. */
+  /** The connections this app may use now: GitHub and atproto once the person connected each and allowed the app, and the ones they added for it. */
   async list(): Promise<Connection[]> {
     return (await ask<{ connections: Connection[] }>("appos:connections", { op: "list" })).connections;
   },

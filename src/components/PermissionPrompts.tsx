@@ -3,6 +3,7 @@ import { AppIcon } from "./AppIcon";
 import {
   CAPABILITIES,
   GITHUB_WRITE_DETAIL,
+  atprotoDetail,
   answerPrompt,
   currentPrompt,
   currentSetupNotice,
@@ -138,7 +139,8 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
 /** "Draw wants to use AI. Set up AI in Settings." The app needs no code for it. */
 function SetupDialog({ notice }: { notice: SetupNotice }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const github = notice.kind === "github";
+  // A provider to connect: its name, where a sentence starts and inside one.
+  const provider = notice.kind && (notice.kind === "github" ? { title: "GitHub", name: "GitHub", use: "use your GitHub" } : { title: "Your Atmosphere account", name: "your Atmosphere account", use: "publish to your Atmosphere account" });
   useEffect(() => {
     ref.current?.showModal();
   }, []);
@@ -157,22 +159,22 @@ function SetupDialog({ notice }: { notice: SetupNotice }) {
       <div className="app-info-head">
         <AppIcon name={notice.appName} icon={notice.icon} appKey={notice.appKey} />
         <h2 id="ai-setup-title">
-          {notice.appName} wants to use {github ? "your GitHub" : "AI"}
+          {notice.appName} wants to {provider ? provider.use : "use AI"}
         </h2>
       </div>
       <p className="notice">
-        {!github
+        {!provider
           ? "No AI key yet. Add your AI key in Settings → AI & voice, then try again."
           : notice.signedOut
-            ? "GitHub works through your appOS account. Sign in to appOS, connect GitHub in Settings → GitHub, then try again."
-            : "GitHub isn't connected yet. Connect it in Settings → GitHub, then try again."}
+            ? `${provider.title} works through your appOS account. Sign in to appOS, connect ${provider.name} in Settings, then try again.`
+            : `${provider.title} isn't connected yet. Connect it in Settings, then try again.`}
       </p>
       <div className="app-info-actions permission-actions">
         <button type="button" className="ghost" onClick={dismissSetupNotice}>
           Not now
         </button>
         <button type="button" autoFocus onClick={open}>
-          {github ? "Connect GitHub" : "Set up AI"}
+          {provider ? (notice.kind === "github" ? "Connect GitHub" : "Connect account") : "Set up AI"}
         </button>
       </div>
     </dialog>
@@ -209,7 +211,9 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
           {prompt.appName} {cap.ask}
         </h2>
       </div>
-      <p className="notice">{prompt.cap === "github" && prompt.scopes?.includes("write") ? GITHUB_WRITE_DETAIL : cap.detail}</p>
+      <p className="notice">
+        {prompt.cap === "github" && prompt.scopes?.includes("write") ? GITHUB_WRITE_DETAIL : prompt.cap === "atproto" && prompt.scopes ? atprotoDetail(prompt.scopes) : cap.detail}
+      </p>
       {ai && <LimitPicker value={DEFAULT_LIMIT} onChange={setLimit} />}
       <p className="notice">You can change this in Settings.</p>
       <div className="app-info-actions permission-actions">

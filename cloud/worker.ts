@@ -4758,8 +4758,9 @@ const REFUSAL_STATUS: Record<RefusalCode, number> = {
  * ConnectionsAccount.
  *
  * - GET /connections: each provider (configured?, who it's connected as, each app's decision) and the custom ones.
- * - A provider's, for Settings: POST /connections/<provider>/connect { } (its sign-in URL) and { code, state }
- *   (finish it), DELETE /connections/<provider> (disconnect), PUT /connections/<provider>/apps (decisions by DID).
+ * - A provider's, for Settings: POST /connections/<provider>/connect { account? } (its sign-in URL; account is the
+ *   handle to sign in as, where a provider needs one) and { code, state, iss? } (finish it), DELETE
+ *   /connections/<provider> (disconnect), PUT /connections/<provider>/apps (decisions by DID).
  * - Custom ones, for appOS's own Add connection dialog: POST /connections/custom/probe { app, liveWorker?, url } (does the server sign
  *   people in itself?), POST /connections/custom { app, liveWorker?, url, label?, key? } (with the key the person
  *   typed there, or none), POST /connections/custom/oauth { app, liveWorker?, url, label? } (the server's sign-in
@@ -4879,14 +4880,14 @@ async function connectionsRoute(request: Request, path: string, user: string, en
     }
     if (m![2] === "/connect" && request.method === "POST") {
       if (!env.APPOS_AI_KEYS_SECRET) return fail("unavailable", `This cloud can't keep ${provider.label} sign-ins yet.`, 503);
-      const { code, state } = await body();
+      const { code, state, iss, account: as } = await body();
       if (code === undefined && state === undefined) {
         if (!fromShell()) return fail("bad-origin", `Connect ${provider.label} from appOS's own page.`, 403);
-        const r = await account.startConnect(user, provider.id, `${origin}/settings/${provider.id}`);
+        const r: { url: string } | { refused: RefusalCode; message: string } = await account.startConnect(user, provider.id, `${origin}/settings/${provider.id}`, typeof as === "string" ? as.slice(0, 600) : undefined);
         return "refused" in r ? refused(r) : json(r);
       }
       if (typeof code !== "string" || typeof state !== "string" || code.length > 512 || state.length > 128) return fail("bad-request", "Send { code, state }.", 400);
-      const r = await account.finishConnect(user, provider.id, code, state);
+      const r: { login: string } | { refused: RefusalCode; message: string } = await account.finishConnect(user, provider.id, code, state, typeof iss === "string" ? iss.slice(0, 2048) : undefined);
       if ("refused" in r) return refused(r);
       log("connection-connected", { provider: provider.id });
       return json(r);

@@ -4,7 +4,7 @@ A connection is a person's account at another service, held by appOS. An app sen
 
 There are two kinds:
 
-- **A provider's.** appOS has its own OAuth client there, and the person connects once in appOS Settings. [GitHub](09-github.md) is the first.
+- **A provider's.** The person connects once in appOS Settings: [GitHub](09-github.md), and their [Atmosphere account](11-atproto.md).
 - **A custom one.** A server the person chooses, such as an MCP server or an API. They sign in at the server, or type a key, in appOS's own dialog.
 
 ## Declare it
@@ -23,6 +23,7 @@ There are two kinds:
 ```
 
 - `github`: the person's GitHub, with these scopes ([GitHub](09-github.md)). `appos.github` is an older spelling of the same thing and still works.
+- `atproto`: the person's Atmosphere account, to publish records of the collections its scopes name ([Atmosphere accounts](11-atproto.md)).
 - `custom`: the app may ask the person to add connections to servers they choose.
 - An app that declares neither gets nothing: its calls fail with `not-declared`.
 
@@ -92,7 +93,7 @@ Calls that appOS won't make throw with a `code`:
 - `host`: the URL isn't on the connection's own server.
 - `not-declared`, `no-caller`, `bad-request`, `too-large`, `unavailable`.
 - `reconnect`: the server no longer accepts the sign-in. The person adds the connection again.
-- A provider's own: `not-connected`, `ask`, `denied`, `scope` ([GitHub](09-github.md)).
+- A provider's own: `not-connected`, `ask`, `denied`, `scope` ([GitHub](09-github.md), [Atmosphere accounts](11-atproto.md)).
 
 The server's own refusals (401, 403, 404) come back as its answer, not as errors.
 
@@ -101,7 +102,7 @@ The server's own refusals (401, 403, 404) come back as its answer, not as errors
 - Settings → Connections lists every custom connection: its name, its server, how it signs in, and the app it is for. **Remove** forgets its key or sign-in at once: the next call through it fails with `not-found`.
 - A file's owner also sees there the connections other people added for that file, without their keys, and **Remove** takes one off the file. It then leaves its adder's account too.
 - Removing a sign-in also ends it at the server: appOS posts the refresh token and the access token to the server's revocation endpoint (RFC 7009), however the connection was removed. This is best effort. When the server names no revocation endpoint, doesn't answer within 10 seconds or refuses, appOS has still deleted its own copies and can never use them again, but the tokens stay valid at the server until they run out or the person ends the session there. A typed key is only deleted: appOS can't end a key, so the person revokes it at the server.
-- Settings → GitHub connects and disconnects GitHub; App info and Settings hold each app's decision.
+- Settings → GitHub and Settings → Atmosphere connect and disconnect each; App info and Settings hold each app's decision.
 - A connection belongs to one app. Another app can't use it, list it or remove it, with or without its id.
 
 ## What appOS promises, and what it can't
@@ -112,7 +113,7 @@ The server's own refusals (401, 403, 404) come back as its answer, not as errors
 
 ## Not yet
 
-- Providers other than GitHub.
+- Providers other than GitHub and Atmosphere accounts.
 - Using a connection with no one calling (a schedule, a webhook).
 - Connections on hosts other than the appOS cloud, and in embeds (appos-host).
 - Answers that stream, and bodies that aren't text.

@@ -3,12 +3,13 @@
 // service sends back, takes a key in its own dialog, and relays an app frame's calls (POST
 // /api/cloud/connections/call) with what the app's signed manifest declares.
 //
-// - GitHub (01-spec/09-github.md): connected once in Settings → GitHub. Each app's decision is a grant like AI's
-//   (src/lib/permissions.ts), kept in the account so every device and the app's LiveWorkers follow it.
+// - A provider's (GitHub, 01-spec/09-github.md; an Atmosphere account, 01-spec/11-atproto.md): connected once in
+//   Settings. Each app's decision is a grant like AI's (src/lib/permissions.ts), kept in the account so every device
+//   and the app's LiveWorkers follow it.
 // - Custom connections: a server the person chose, added in appOS's own dialog (ConnectionDialog) when an app asks
 //   (appos.connections.add), removed in Settings.
 import { loadAccount } from "./cloud";
-import { onPermissionsChanged, grantsOf, type Grant } from "./permissions";
+import { onPermissionsChanged, grantsOf, type Grant, type ProviderCapability } from "./permissions";
 import { listApps } from "./apps";
 import { parseCustomUrl, type ConnectionAnswer, type ConnectionInfo } from "../../cloud/connections";
 import { connectionsOf, type ConnectionsInfo } from "./swbn/manifest";
@@ -106,38 +107,41 @@ export async function loadCloudConnections(force = false): Promise<CloudConnecti
   return cached;
 }
 
-/** The account's GitHub: set up?, connected as whom, each app's decision. Null signed out. */
-export const loadCloudGithub = async (force = false): Promise<CloudProvider | null> => (await loadCloudConnections(force))?.providers.github ?? null;
+/** One provider in the account: set up?, connected as whom, each app's decision. Null signed out. */
+export const loadCloudProvider = async (provider: ProviderCapability, force = false): Promise<CloudProvider | null> => (await loadCloudConnections(force))?.providers[provider] ?? null;
 
-/** Starts Connect: the browser goes to the provider's sign-in, which sends it back to /settings/<provider>. */
-export async function startConnect(provider: string): Promise<void> {
-  location.assign((await post<{ url: string }>(`/${provider}/connect`, {})).url);
+/**
+ * Starts Connect: the browser goes to the provider's sign-in, which sends it back to /settings/<provider>. `account`
+ * is who to sign in as, where the provider must be told (an Atmosphere account's handle).
+ */
+export async function startConnect(provider: ProviderCapability, account?: string): Promise<void> {
+  location.assign((await post<{ url: string }>(`/${provider}/connect`, account ? { account } : {})).url);
 }
 
 /** Finishes it with what the provider sent back. */
-export async function finishConnect(provider: string, code: string, state: string): Promise<string> {
-  const { login } = await post<{ login: string }>(`/${provider}/connect`, { code, state });
+export async function finishConnect(provider: ProviderCapability, code: string, state: string, iss?: string): Promise<string> {
+  const { login } = await post<{ login: string }>(`/${provider}/connect`, { code, state, ...(iss ? { iss } : {}) });
   await loadCloudConnections(true);
   return login;
 }
 
 /** Disconnect: the provider ends appOS's authorization, and the account forgets the token. */
-export async function disconnect(provider: string): Promise<void> {
+export async function disconnect(provider: ProviderCapability): Promise<void> {
   const res = await call(`/${provider}`, { method: "DELETE" });
   if (!res.ok) throw await failure(res);
   await loadCloudConnections(true);
 }
 
 /** The account's decision for an app, as a grant, when there is one (another device made it, or Settings did). */
-export async function accountGithubGrant(did: string): Promise<Grant | undefined> {
-  const p = (await loadCloudGithub())?.apps[did];
+export async function accountGrant(provider: ProviderCapability, did: string): Promise<Grant | undefined> {
+  const p = (await loadCloudProvider(provider))?.apps[did];
   return p ? (p.allowed ? "granted" : "denied") : undefined;
 }
 
 /** Sends an app's decision to the account: allowed or not, for the scopes it declares. Null forgets it (ask again). */
-export async function pushGithubPolicy(did: string, policy: ConnectionPolicy | null): Promise<void> {
+export async function pushPolicy(provider: ProviderCapability, did: string, policy: ConnectionPolicy | null): Promise<void> {
   if (!(await signedIn())) return;
-  const res = await call("/github/apps", { method: "PUT", body: JSON.stringify({ [did]: policy }) }).catch(() => undefined);
+  const res = await call(`/${provider}/apps`, { method: "PUT", body: JSON.stringify({ [did]: policy }) }).catch(() => undefined);
   if (res?.ok) await loadCloudConnections(true);
 }
 
@@ -285,13 +289,18 @@ export async function finishSignIn(query: URLSearchParams): Promise<{ ok: boolea
   }
 }
 
-// A GitHub grant changed here (the prompt, App info, Settings): the account follows, with the scopes the app declares.
+// A provider's grant changed here (the prompt, App info, Settings): the account follows, with the scopes the app
+// declares, one change after another.
+let following: Promise<void> = Promise.resolve();
 onPermissionsChanged((did, cap) => {
-  if (cap !== "github") return;
-  void (async () => {
-    const grant = (await grantsOf(did)).github;
-    if (!grant) return pushGithubPolicy(did, null);
+  if (cap !== "github" && cap !== "atproto") return;
+  following = following.then(async () => {
+    const grant = (await grantsOf(did))[cap];
+    if (!grant) return pushPolicy(cap, did, null);
     const app = (await listApps()).find((a) => a.bundleId === did);
-    await pushGithubPolicy(did, { allowed: grant === "granted", scopes: connectionsOf(app)?.github?.scopes ?? ["read"] });
-  })();
+    await pushPolicy(cap, did, { allowed: grant === "granted", scopes: connectionsOf(app)?.[cap]?.scopes ?? (cap === "github" ? ["read"] : []) });
+  }).catch(() => {});
 });
+
+/** Every grant made here so far has reached the account (or failed to). */
+export const policiesSettled = (): Promise<void> => following;

@@ -426,9 +426,9 @@ that agent) → appOS (sign-in, manifests, routing). Sign-in, grants and attachi
 ### Connections
 
 A person's accounts at other services, held by appOS and used by apps that never see a credential
-(apps/docs/content/01-spec/10-connections.md). Two kinds behind one API: a provider's, where appOS has its own OAuth
-client and the person connects once in Settings (GitHub, 01-spec/09-github.md), and custom ones, to servers the person
-chooses.
+(apps/docs/content/01-spec/10-connections.md). Two kinds behind one API: a provider's, which the person connects once in
+Settings (GitHub, 01-spec/09-github.md; their Atmosphere account, 01-spec/11-atproto.md), and custom ones, to servers
+the person chooses.
 
 - **The one rule.** A token or key joins a request in one function, `withCredential` (cloud/connections.ts), which
   refuses any URL that isn't https on port 443 at one of the connection's hosts, and drops whatever the caller put in
@@ -440,6 +440,15 @@ chooses.
   HEAD and GraphQL queries (a document that says `mutation` or `subscription` outside strings and comments is a
   write); the token and App endpoints and `/user/emails` are never sent; the app's headers are filtered both ways;
   bodies 1 MB out, 8 MB back.
+- **Atmosphere accounts** (cloud/atproto.ts) are the other kind of row, a `SessionProvider`: each person's account is
+  on a server of their own, found from their handle, so there is no client to register and no secret. appOS is a
+  public atproto OAuth client per shell origin, whose metadata the dashboard serves at `/atproto-client.json`
+  (cloud/atproto-client.ts); the sign-in asks for `atproto repo:*` and nothing else, so it can write records and
+  can't read a DM. @atcute/oauth-node-client runs it (PAR, PKCE, DPoP), keeping its session in the account's two
+  sealed rows (`atproto:token`, `atproto:states`) and fetching under the egress rules custom connections have. Its
+  calls go out through that session, not `withCredential`. An app's scopes are `repo:<collection>`; `checkRequest`
+  lets through only createRecord, putRecord and deleteRecord for one of them, sets `repo` to the person's DID and
+  sends the body it parsed. A PDS ends a public client's sign-in after two weeks (`reconnect`).
 - **Custom connections** are a server's https address with a key the person typed, a sign-in at the server, or
   neither. The key is typed into appOS's own dialog (ConnectionDialog), never the app's page. The sign-in is MCP's
   OAuth, which the account runs itself with the MCP SDK's calls: discovery (RFC 9728, RFC 8414), registering appOS as

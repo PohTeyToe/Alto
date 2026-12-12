@@ -28,6 +28,7 @@ import { parseGitAddress } from "../src/lib/address";
 import { parseResourcePath } from "../cloud/oauth";
 import { OAUTH_FRONT, ipKey } from "../cloud/oauth-routes";
 import { MEMBERS_ONLY } from "../cloud/auth";
+import { atprotoClientMetadata } from "../cloud/atproto-client";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -652,6 +653,9 @@ export default {
       res = iss
         ? Response.json({ resource: new URL(request.url).origin, authorization_servers: [new URL(iss).origin] }, { headers: { "Cache-Control": "public, max-age=300" } })
         : Response.json({ error: "sign-in-not-configured" }, { status: 503 });
+    } else if (pathname === "/atproto-client.json") {
+      // This shell as an atproto OAuth client: a person's server reads it when they connect their Atmosphere account.
+      res = Response.json(atprotoClientMetadata(new URL(request.url).origin), { headers: { "Cache-Control": "public, max-age=300" } });
     } else if (pathname === "/oauth-client.json") {
       res = Response.json(clientMetadata(new URL(request.url).origin), { headers: { "Cache-Control": "public, max-age=300" } });
     } else if (isStorePath(pathname)) {

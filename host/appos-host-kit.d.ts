@@ -56,9 +56,10 @@ export interface Deployed {
   embeddable?: string[];
   /**
    * appos.connections: the person's accounts at other services through env.appos.connections (their GitHub with these
-   * scopes; servers they choose). A host without the service ignores it.
+   * scopes; their Atmosphere account, to publish records of these collections; servers they choose). A host without
+   * the service ignores it.
    */
-  connections?: { github?: { scopes: ("read" | "write")[] }; custom?: true };
+  connections?: { github?: { scopes: ("read" | "write")[] }; atproto?: { scopes: string[] }; custom?: true };
   /** A build deployed before appos.connections kept its GitHub declaration here. */
   github?: { scopes: ("read" | "write")[] };
   /** SHA-256 of the actor module, hex ("" without LiveWorkers). */

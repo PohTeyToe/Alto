@@ -13,7 +13,9 @@ import { setLimit } from "./ai-budget";
 import type { SpendLimit } from "./ai-spend";
 import { connectionsOf, type ConnectionsInfo, type GithubInfo } from "./swbn/manifest";
 
-export type Capability = "ai" | "microphone" | "github";
+export type Capability = "ai" | "microphone" | "github" | "atproto";
+/** The capabilities that are a provider's connection (src/lib/connections-account.ts): the decision lives in the account. */
+export type ProviderCapability = "github" | "atproto";
 export type Grant = "granted" | "denied";
 export type Grants = Partial<Record<Capability, Grant>>;
 
@@ -34,7 +36,16 @@ export const CAPABILITIES: Record<Capability, { label: string; ask: string; deta
     detail:
       "appOS makes GitHub calls for it as you: it can read the repositories, pull requests and issues your GitHub account can see. It never sees your GitHub sign-in.",
   },
+  atproto: {
+    label: "Atmosphere account",
+    ask: "wants to publish to your Atmosphere account",
+    detail:
+      "appOS publishes for it as you: it can add, change and delete records of the kinds it names. Anyone can see what it publishes. It can't read anything in your account, such as your DMs, or change the account itself, and it never sees your sign-in.",
+  },
 };
+
+/** The Atmosphere prompt's words, naming the kinds of records the app declares ("repo:<collection>" each): all it may publish. */
+export const atprotoDetail = (scopes: string[]) => CAPABILITIES.atproto.detail.replace("of the kinds it names", `of these kinds: ${scopes.map((s) => s.replace(/^repo:/, "")).join(", ")}`);
 
 /** The prompt's words for an app that may also change things on GitHub (appos.github scopes include "write"). */
 export const GITHUB_WRITE_DETAIL =
@@ -84,7 +95,7 @@ export interface Prompt {
   icon?: string;
   appKey: string;
   cap: Capability;
-  /** GitHub: the scopes the app's manifest declares (the prompt says when it may write). */
+  /** A provider's: the scopes the app's manifest declares (GitHub's prompt says when it may write; the Atmosphere account's names each kind of record). */
   scopes?: string[];
   answer: (grant: Grant | undefined, limit?: SpendLimit) => void;
 }
@@ -108,11 +119,13 @@ const changed = () => promptListeners.forEach((fn) => fn());
 /**
  * Whether the app may use `cap`, asking the user if it never has. One
  * question per app and capability at a time; a dismissed prompt is a no for
- * now and asks again next time.
+ * now and asks again next time. `again` asks even after a yes (the app now
+ * declares more than the person saw).
  */
 export function requestPermission(
   app: { bundleId: string; name: string; icon?: string; key: string; connections?: ConnectionsInfo; github?: GithubInfo },
   cap: Capability,
+  again = false,
 ): Promise<boolean> {
   const did = app.bundleId;
   const k = `${did} ${cap}`;
@@ -120,18 +133,18 @@ export function requestPermission(
   if (inflight) return inflight;
   const p = (async () => {
     const grant = (await grantsOf(did))[cap];
-    if (grant) return grant === "granted";
-    // GitHub's decisions live in the account (src/lib/connections-account.ts): one made on another device holds here too.
-    if (cap === "github") {
-      const known = await (await import("./connections-account")).accountGithubGrant(did);
+    if (grant && !(again && grant === "granted")) return grant === "granted";
+    // A provider's decisions live in the account (src/lib/connections-account.ts): one made on another device holds here too.
+    if ((cap === "github" || cap === "atproto") && !again) {
+      const known = await (await import("./connections-account")).accountGrant(cap, did);
       if (known) {
         await setGrant(did, cap, known);
         return known === "granted";
       }
     }
-    const github = connectionsOf(app)?.github;
+    const scopes = cap === "github" || cap === "atproto" ? connectionsOf(app)?.[cap]?.scopes : undefined;
     const [answer, limit] = await new Promise<[Grant | undefined, SpendLimit | undefined]>((resolve) => {
-      queue.push({ id: ++seq, did, appName: app.name, icon: app.icon, appKey: app.key, cap, ...(cap === "github" && github ? { scopes: github.scopes } : {}), answer: (g, l) => resolve([g, l]) });
+      queue.push({ id: ++seq, did, appName: app.name, icon: app.icon, appKey: app.key, cap, ...(scopes ? { scopes } : {}), answer: (g, l) => resolve([g, l]) });
       changed();
     });
     // AI's prompt also sets the app's daily spend limit (src/lib/ai-budget.ts), first, so the grant syncs with it.
@@ -160,9 +173,9 @@ export interface SetupNotice {
   appName: string;
   icon?: string;
   appKey: string;
-  /** What to set up: AI (the default), or GitHub (connect it, signed in). */
-  kind?: "github";
-  /** GitHub: appOS isn't signed in, so there is nothing to connect it to yet. */
+  /** What to set up: AI (the default), or a provider (connect it, signed in). */
+  kind?: ProviderCapability;
+  /** A provider: appOS isn't signed in, so there is nothing to connect it to yet. */
   signedOut?: boolean;
 }
 
@@ -178,10 +191,10 @@ export function askToSetUpAi(app: { name: string; icon?: string; key: string }) 
   changed();
 }
 
-/** "PR Summaries wants to use your GitHub. Connect GitHub in Settings." An app's GitHub call found none connected. */
-export function askToConnectGithub(app: { name: string; icon?: string; key: string }, signedOut = false) {
+/** "PR Summaries wants to use your GitHub. Connect GitHub in Settings." An app's call through a provider found none connected. */
+export function askToConnect(app: { name: string; icon?: string; key: string }, kind: ProviderCapability, signedOut = false) {
   if (setup) return;
-  setup = { appName: app.name, icon: app.icon, appKey: app.key, kind: "github", ...(signedOut ? { signedOut } : {}) };
+  setup = { appName: app.name, icon: app.icon, appKey: app.key, kind, ...(signedOut ? { signedOut } : {}) };
   changed();
 }
 

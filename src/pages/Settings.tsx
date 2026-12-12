@@ -13,13 +13,13 @@ import {
   type VoiceChoice,
 } from "../lib/capabilities/settings";
 import { VOICE_PROVIDERS } from "../lib/capabilities/voice";
-import { CAPABILITIES, allGrants, grantsOf, onPermissionsChanged, setGrant, type Capability, type Grants } from "../lib/permissions";
+import { CAPABILITIES, allGrants, grantsOf, onPermissionsChanged, setGrant, type Capability, type Grants, type ProviderCapability } from "../lib/permissions";
 import {
   disconnect,
   finishConnect,
   finishSignIn,
   loadCloudConnections,
-  loadCloudGithub,
+  loadCloudProvider,
   onCloudConnectionsChanged,
   removeConnection,
   startConnect,
@@ -100,7 +100,19 @@ export function Settings() {
           </>
         )}
       </section>
-      <GithubSection />
+      <ProviderSection
+        id="github"
+        name="GitHub"
+        title="GitHub"
+        hint="Connect GitHub once; apps that use it ask you first, and appOS makes their GitHub calls as you. Apps never see your GitHub sign-in. Read-only unless you allow an app more."
+      />
+      <ProviderSection
+        id="atproto"
+        name="your Atmosphere account"
+        title="Atmosphere"
+        hint="Connect your Atmosphere account (Bluesky and other AT Protocol apps use it) once; apps that publish to it ask you first, naming the kinds of records, and appOS publishes for them as you. Apps can't read anything in the account and never see your sign-in. The account's server ends the sign-in after two weeks; connect again then."
+        handle
+      />
       <ConnectionsSection />
       <AppPermissions />
     </div>
@@ -108,47 +120,48 @@ export function Settings() {
 }
 
 /**
- * GitHub (01-spec/09-github.md): connected once, in the appOS account. Apps that declare appos.github then ask to use
- * it; appOS makes their calls and they never see the token. GitHub sends the browser back to /settings/github, where
- * this finishes the sign-in.
+ * A provider's connection (01-spec/10-connections.md): connected once, in the appOS account. Apps that declare it then
+ * ask to use it; appOS makes their calls and they never see the sign-in. The provider sends the browser back to
+ * /settings/<id>, where this finishes the sign-in.
  */
-function GithubSection() {
+function ProviderSection({ id, name, title, hint, handle }: { id: ProviderCapability; name: string; title: string; hint: string; /** Connect takes the account's handle. */ handle?: boolean }) {
   const account = useAccount();
   const signedIn = account.status === "signed-in";
-  const [gh, setGh] = useState<CloudProvider | null>(null);
+  const [p, setP] = useState<CloudProvider | null>(null);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [as, setAs] = useState("");
   const location = useLocation();
   const navigate = useNavigate();
   const finishing = useRef(false);
   useEffect(() => {
-    if (!signedIn) return setGh(null);
-    const load = () => void loadCloudGithub().then(setGh);
+    if (!signedIn) return setP(null);
+    const load = () => void loadCloudProvider(id).then(setP);
     load();
     return onCloudConnectionsChanged(load);
-  }, [signedIn]);
-  // Back from GitHub's sign-in: finish it once, then leave the code out of the address.
+  }, [signedIn, id]);
+  // Back from the provider's sign-in: finish it once, then leave the code out of the address.
   useEffect(() => {
-    if (location.pathname !== "/settings/github" || !signedIn || finishing.current) return;
+    if (location.pathname !== `/settings/${id}` || !signedIn || finishing.current) return;
     const q = new URLSearchParams(location.search);
     const code = q.get("code");
     const state = q.get("state");
     finishing.current = true;
     void (async () => {
-      if (q.get("error")) setError(q.get("error_description") ?? "GitHub didn't connect.");
-      else if (code && state) await finishConnect("github", code, state).then(() => setError(undefined), (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+      if (q.get("error")) setError(q.get("error_description") ?? `${name} didn't connect.`);
+      else if (code && state) await finishConnect(id, code, state, q.get("iss") ?? undefined).then(() => setError(undefined), (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
       navigate("/settings", { replace: true });
     })();
-  }, [location.pathname, location.search, signedIn, navigate]);
+  }, [location.pathname, location.search, signedIn, navigate, id, name]);
   // Decisions made on another device show here too.
   useEffect(() => {
-    if (!gh) return;
+    if (!p) return;
     void (async () => {
-      for (const [did, p] of Object.entries(gh.apps)) {
-        if (!(await grantsOf(did)).github) await setGrant(did, "github", p.allowed ? "granted" : "denied");
+      for (const [did, policy] of Object.entries(p.apps)) {
+        if (!(await grantsOf(did))[id]) await setGrant(did, id, policy.allowed ? "granted" : "denied");
       }
     })();
-  }, [gh]);
+  }, [p, id]);
   const act = (fn: () => Promise<void>) => {
     setBusy(true);
     fn().then(
@@ -157,37 +170,47 @@ function GithubSection() {
     ).finally(() => setBusy(false));
   };
   return (
-    <section aria-labelledby="github">
-      <h2 id="github">GitHub</h2>
-      <p className="settings-hint">
-        Connect GitHub once; apps that use it ask you first, and appOS makes their GitHub calls as you. Apps never see your
-        GitHub sign-in. Read-only unless you allow an app more.
-      </p>
+    <section aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      <p className="settings-hint">{hint}</p>
       {!signedIn ? (
-        <p className="settings-hint">Sign in to appOS to connect GitHub.</p>
-      ) : !gh ? null : !gh.configured ? (
-        <p className="settings-hint">GitHub isn't set up on this appOS yet.</p>
-      ) : gh.connected ? (
+        <p className="settings-hint">Sign in to appOS to connect {name}.</p>
+      ) : !p ? null : !p.configured ? (
+        <p className="settings-hint">{title} isn't set up on this appOS yet.</p>
+      ) : p.connected ? (
         <div className="settings-row">
           <span className="settings-saved">
-            {gh.connected.avatar && <img src={gh.connected.avatar} alt="" width={20} height={20} style={{ borderRadius: "50%" }} />}
-            <span data-testid="github-login">@{gh.connected.login}</span>
+            {p.connected.avatar && <img src={p.connected.avatar} alt="" width={20} height={20} style={{ borderRadius: "50%" }} />}
+            <span data-testid={`${id}-login`}>@{p.connected.login}</span>
           </span>
-          <button type="button" className="ghost" disabled={busy} onClick={() => act(() => disconnect("github"))}>
+          <button type="button" className="ghost" disabled={busy} onClick={() => act(() => disconnect(id))}>
             Disconnect
           </button>
         </div>
+      ) : handle ? (
+        <form
+          className="settings-row"
+          onSubmit={(e: FormEvent) => {
+            e.preventDefault();
+            act(() => startConnect(id, as));
+          }}
+        >
+          <input value={as} onChange={(e) => setAs(e.target.value)} placeholder="alice.bsky.social" aria-label="Your handle" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+          <button type="submit" disabled={busy || !as.trim()}>
+            Connect
+          </button>
+        </form>
       ) : (
         <div className="settings-row">
           <span>Not connected</span>
-          <button type="button" disabled={busy} onClick={() => act(() => startConnect("github"))}>
-            Connect GitHub
+          <button type="button" disabled={busy} onClick={() => act(() => startConnect(id))}>
+            Connect {name}
           </button>
         </div>
       )}
-      {gh?.connected && gh.install && (
+      {p?.connected && p.install && (
         <p className="settings-hint">
-          For private repositories, <a href={gh.install} target="_blank" rel="noreferrer">install appOS's GitHub App</a> on the account or organization that owns them.
+          For private repositories, <a href={p.install} target="_blank" rel="noreferrer">install appOS's GitHub App</a> on the account or organization that owns them.
         </p>
       )}
       {error && (
@@ -381,16 +404,19 @@ export function GrantList({ did, appName, grants }: { did: string; appName: stri
           <span>{CAPABILITIES[cap].label}</span>
           <span className="settings-saved">
             <span className="settings-hint">{GRANT_LABEL[grants[cap]!]}</span>
-            <button
-              type="button"
-              className="ghost"
-              onClick={() => {
-                if (cap === "microphone") stopVoice(did);
-                void setGrant(did, cap, grants[cap] === "granted" ? "denied" : "granted");
-              }}
-            >
-              {grants[cap] === "granted" ? "Turn off" : "Allow"}
-            </button>
+            {/* The Atmosphere account's yes names the kinds of records: only its own prompt gives it (Reset, then the app asks). */}
+            {!(cap === "atproto" && grants[cap] !== "granted") && (
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => {
+                  if (cap === "microphone") stopVoice(did);
+                  void setGrant(did, cap, grants[cap] === "granted" ? "denied" : "granted");
+                }}
+              >
+                {grants[cap] === "granted" ? "Turn off" : "Allow"}
+              </button>
+            )}
             <button type="button" className="ghost" title="Ask next time" onClick={() => void setGrant(did, cap, undefined)}>
               Reset
             </button>
@@ -426,7 +452,7 @@ function AppPermissions() {
     <section aria-labelledby="app-permissions">
       <h2 id="app-permissions">App permissions</h2>
       {asked.length === 0 ? (
-        <p className="settings-hint">No app has asked for AI, the microphone or GitHub yet.</p>
+        <p className="settings-hint">No app has asked for AI, the microphone, GitHub or an Atmosphere account yet.</p>
       ) : (
         asked.map((a) => (
           <div key={a.id} className="settings-app">
