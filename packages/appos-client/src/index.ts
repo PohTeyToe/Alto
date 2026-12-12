@@ -491,7 +491,8 @@ export function showSheet(opts: {
   sheetHost = host;
 }
 
-let appName = document.title || "this app";
+// Read as the module loads, so guarded: a Next.js client component that imports it is evaluated on the server too.
+let appName = (typeof document !== "undefined" && document.title) || "this app";
 
 /** The LiveWorker a backend path belongs to ("/actor/<id>"), if any. */
 const liveWorkerPathOf = (path: string) => /^\/actor\/[^/?#]+/.exec(path)?.[0];
@@ -802,6 +803,7 @@ async function errorOf(res: Response): Promise<CloudError | undefined> {
 
 /** A file link's data (/a/<did>/<name>#d=<data>), as the shell passes it: base64url text. */
 function launchDataOnce(): string | undefined {
+  if (typeof location === "undefined") return undefined;
   const m = /^#appos-data=([A-Za-z0-9_-]+)$/.exec(location.hash);
   if (!m) return undefined;
   history.replaceState(history.state, "", location.pathname + location.search);
@@ -810,6 +812,7 @@ function launchDataOnce(): string | undefined {
 
 /** The LiveWorker a share link opened this app on, and the link's key, as the shell passes them. */
 function launchLinkOnce(): { actor: string; key: string } | undefined {
+  if (typeof location === "undefined") return undefined;
   const m = /^#appos-actor=([^&]+)&k=([A-Za-z0-9_-]+)$/.exec(location.hash);
   if (!m) return undefined;
   history.replaceState(history.state, "", location.pathname + location.search);
