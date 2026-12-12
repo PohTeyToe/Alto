@@ -1,5 +1,10 @@
 # @assistant-ui/appos-host
 
+## 0.0.23
+
+- `Trust` and `VerifiedIdentity` (types): the record `checkKeys` takes and the DID read it answers with, so a shell that
+  frames the sandbox itself can type what it keeps for its copy (AUI-874).
+
 ## 0.0.22
 
 - A salted copy's boot page gets the app's key, never the page's salt (AUI-874): HMAC-SHA-256 of the app's id, keyed by

@@ -33,3 +33,5 @@ export { AiError, type AiErrorCode, type AiErrorData } from "./ai-call.ts";
 export type { ColorScheme, ColorSchemePreference } from "../../../workers/dashboard/src/lib/color-scheme.ts";
 // The rule every parent follows for an app whose DID may have dropped its keys (appOS, embeds, other shells such as nomOS).
 export { checkKeys, type KeysCheck } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
+// The record checkKeys takes, and the DID read it answers with: what such a shell keeps for its copy.
+export type { Trust, VerifiedIdentity } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
