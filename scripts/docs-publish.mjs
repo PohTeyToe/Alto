@@ -5,15 +5,15 @@
 // highest any of the docs feeds lists, so builds only go up across the
 // release and dev channels. The display version is separate text.
 //
-//   pnpm docs:publish                 a release on the stable channel: the next patch
+//   pnpm app publish docs             a release on the stable channel: the next patch
 //                                     version, signed into public/apps/docs/ (the demo
 //                                     Worker serves it at
 //                                     https://appos.assistant-ui.workers.dev/apps/docs/updates.json)
-//   pnpm docs:publish --minor|--major|--version 0.1.0
-//   pnpm docs:publish --local         a dev build ("<next patch>-dev") on the dev channel:
+//   pnpm app publish docs --minor|--major|--version 0.1.0
+//   pnpm app publish docs --local     a dev build ("<next patch>-dev") on the dev channel:
 //                                     ~/.appos/docs-feed, served at --base (default
 //                                     https://mac-mini.taile68139.ts.net:10061)
-//   pnpm docs:publish --local --watch republishes on every change in apps/docs
+//   pnpm app publish docs --local --watch republishes on every change in apps/docs
 //   pnpm docs:serve                   serves ~/.appos/docs-feed on 127.0.0.1:10061
 //
 // Every build's manifest is the same apart from version and build: appos.update
@@ -41,7 +41,7 @@ const SECRET = "APPOS_SIMONFARSHID_DOCS_KEY";
 const VERSION_RE = /^(0|[1-9][0-9]{0,8})(\.(0|[1-9][0-9]{0,8})){0,3}$/;
 
 function die(message) {
-  console.error(`docs:publish: ${message}`);
+  console.error(`app publish docs: ${message}`);
   process.exit(1);
 }
 
@@ -208,7 +208,7 @@ const opts = main ? parseArgs(process.argv.slice(2)) : undefined;
 if (opts) start(opts);
 
 function start(opts) {
-  if (opts.watch && !opts.local) die("--watch is for dev builds: pnpm docs:publish --local --watch");
+  if (opts.watch && !opts.local) die("--watch is for dev builds: pnpm app publish docs --local --watch");
   publishOnce(opts);
   if (opts.watch) {
     let timer;

@@ -5,7 +5,7 @@
 // vendor/ is pr-summary's core (src/: the PR's files, the prompt, the page checks, review blocks) and its review block
 // views (web/src/), copied unchanged at c9f59e2 in pr-summary's own layout so their imports hold; only
 // vendor/web/src/lib/utils.ts is this app's. Copy them over again to update.
-// Signed and published with `pnpm prsummary:publish` (scripts/app-publish.mjs).
+// Signed and published with `pnpm app publish prsummary` (scripts/app-publish.mjs).
 import { staticApp } from "../static-app.vite.ts";
 
 export default staticApp(import.meta.dirname, "prsummary", 10063);

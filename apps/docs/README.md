@@ -17,8 +17,8 @@ like any app.
   or `[Signing](../01-spec/02-signing.md)`; a link to a missing page fails
   the build. `<!-- appos:tools -->` lists the agent tools
   from `src/lib/tool-defs.ts`.
-- Preview: `pnpm docs:dev` (http://127.0.0.1:10062, reloads on save).
-- Release: `pnpm docs:publish` (`--minor`, `--major` or `--version 0.1.0`;
+- Preview: `pnpm app dev docs` (http://127.0.0.1:10062, reloads on save).
+- Release: `pnpm app publish docs` (`--minor`, `--major` or `--version 0.1.0`;
   patch by default) builds, signs with
   `~/.config/appos/keys/simonfarshid-docs.pem` (or the nomOS secret
   `APPOS_SIMONFARSHID_DOCS_KEY`), and writes `public/apps/docs/docs-<v>-<build>.swbn`,
@@ -26,7 +26,7 @@ like any app.
   release and dev feeds. Commit and push to `main`; CI deploys the
   dashboard Worker, which serves `/apps/` uncached. The key stays local:
   CI only deploys files already signed.
-- Dev channel: `pnpm docs:publish --local` (`--watch` to republish on
+- Dev channel: `pnpm app publish docs --local` (`--watch` to republish on
   every save) signs `<next patch>-dev` builds into `~/.appos/docs-feed`, the
   `dev` channel in the manifest's `appos.channels` (`--base`, default
   `https://mac-mini.taile68139.ts.net:10061`, or `APPOS_DOCS_LOCAL_BASE`).

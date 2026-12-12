@@ -208,7 +208,7 @@ const line = await appos.cliLine("tracelake", ["login", address]);
 ```
 
 - `appos.cliLine(command, args?)` answers the one line a person pastes into a terminal: it downloads `<command>.mjs` from beside the app's DID document (`did:web:example.com:apps:notes` → `https://example.com/apps/notes/<command>.mjs`) to `~/.local/bin/<command>`, makes it runnable, and runs it with `args`, each quoted for the shell. Running the line again updates the tool.
-- The app publishes that file itself, one module that runs on Node. appOS's own apps list theirs in the manifest's `appos.cli` (`["tracelake"]`), and `pnpm <app>:publish` puts it there.
+- The app publishes that file itself, one module that runs on Node. appOS's own apps list theirs in the manifest's `appos.cli` (`["tracelake"]`), and `pnpm app publish <app>` puts it there.
 - Undefined when the app's DID isn't `did:web`, or `command` isn't a lowercase name (a letter, then letters, digits and `-`, up to 32).
 
 ## Share

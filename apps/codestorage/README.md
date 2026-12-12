@@ -60,6 +60,6 @@ in 1 MB parts (`backend/sqlfs.ts`), written through isomorphic-git
   file on the server takes in its history (a bundle, uploaded in parts), name
   and draft, and the old file empties.
 - Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/codestorage/codestorage.swbn`.
-  Release: `pnpm codestorage:publish` signs the next build into
+  Release: `pnpm app publish codestorage` signs the next build into
   `public/apps/codestorage/` with `~/.config/appos/keys/appos-codestorage.pem`
   (nomOS secret `APPOS_CODESTORAGE_KEY`); commit and push.

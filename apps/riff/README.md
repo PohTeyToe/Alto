@@ -2,11 +2,11 @@
 
 `apps/riff` is Riff (live conversation map) as an appOS app: each recording
 is a local file, Riff's server engine runs in the page, AI and voice come
-from the shell. `pnpm riff:publish` signs a dev build (did:key,
+from the shell. `pnpm app publish riff` signs a dev build (did:key,
 `~/.config/appos/keys/riff.pem`) into `~/.appos/docs-feed/riff`, which the
 local feed server (`pnpm docs:serve`) serves on the tailnet. Install link:
 `https://app-os.assistant-ui.workers.dev/?install=https://mac-mini.taile68139.ts.net:10061/riff/riff.swbn`.
-`pnpm riff:publish --release` signs a release into `public/apps/riff/`, the
+`pnpm app publish riff --release` signs a release into `public/apps/riff/`, the
 App Store's copy: commit it and push to main. Store installs update from
 `https://app-os.assistant-ui.workers.dev/apps/riff/updates.json` (members
 only; the dashboard fetches its own origin's feeds with the sign-in). Riff

@@ -10,8 +10,8 @@
 //   - `--single`: an app that isn't about files (Mint): each person has its one home file, and opening the app goes
 //     straight there. The copy drops the baseline's appos.extension, which makes an app file-based, opening on a
 //     start page with New file.
-//   - Adds `pnpm <name>:dev` and `pnpm <name>:publish` to package.json. Its backend is a workspace package already
-//     (pnpm-workspace.yaml: apps/*/backend).
+//   - `pnpm app dev <name>` runs it and `pnpm app publish <name>` releases it (scripts/app.mjs). Its backend is a
+//     workspace package already (pnpm-workspace.yaml: apps/*/backend).
 //
 // Everything else it uses is shared and stays shared: appos-client, appos-statewire, appos-ui, appos-cli, and the
 // build and publish scripts (apps/static-app.vite.ts, scripts/app-publish.mjs). A change to those reaches the app on
@@ -33,8 +33,6 @@ export function newApp({ repo, name, title = name[0].toUpperCase() + name.slice(
   const feed = join(repo, "public/apps", name);
   for (const taken of [app, feed]) if (existsSync(taken)) throw new Error(`app:new: ${taken} exists already.`);
   if (existsSync(key)) throw new Error(`app:new: a key exists at ${key} already; pick another name, or another --key.`);
-  const scripts = JSON.parse(readFileSync(join(repo, "package.json"), "utf8")).scripts ?? {};
-  for (const s of [`${name}:dev`, `${name}:publish`]) if (scripts[s]) throw new Error(`app:new: package.json has a ${s} script already.`);
 
   cpSync(join(repo, "apps/baseline"), app, { recursive: true, filter: (src) => !SKIP.has(src.split("/").pop()) && !src.split("/").pop().startsWith(".aui-build-") });
   // Not after a hyphen: a class name such as items-baseline is CSS, not the app.
@@ -82,14 +80,6 @@ export function newApp({ repo, name, title = name[0].toUpperCase() + name.slice(
     service: [{ id: `${did}#updates`, type: "AppOSUpdates", serviceEndpoint: `https://appos.assistant-ui.workers.dev/apps/${name}/updates.json` }],
   };
   writeFileSync(join(feed, "did.json"), `${JSON.stringify(document, null, 2)}\n`);
-
-  const pkgFile = join(repo, "package.json");
-  const pkg = JSON.parse(readFileSync(pkgFile, "utf8"));
-  const entries = Object.entries(pkg.scripts);
-  const after = entries.findIndex(([s]) => s === "baseline:dev") + 1 || entries.length;
-  entries.splice(after, 0, [`${name}:dev`, `vite -c apps/${name}/vite.config.ts`], [`${name}:publish`, `node scripts/app-publish.mjs ${name}`]);
-  pkg.scripts = Object.fromEntries(entries);
-  writeFileSync(pkgFile, `${JSON.stringify(pkg, null, 2)}\n`);
   return { app, did, key };
 }
 
@@ -103,7 +93,7 @@ if (import.meta.main) {
   try {
     const made = newApp({ repo: resolve(import.meta.dirname, ".."), name, ...(words.length && { title: words.join(" ") }), ...(key && { key }), single });
     console.log(`${made.app}: ${made.did}, signed with ${made.key}.
-Next: pnpm install, then pnpm ${name}:dev to see it (or pnpm app:stub ${name}), and pnpm ${name}:publish to release it.`);
+Next: pnpm install, then pnpm app dev ${name} to see it (or pnpm app:stub ${name}), and pnpm app publish ${name} to release it.`);
   } catch (e) {
     console.error(e instanceof Error ? e.message : String(e));
     process.exit(1);

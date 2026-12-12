@@ -23,5 +23,5 @@ agent that signs in at the file's address plus `/mcp` (appOS's OAuth, docs/oauth
   where you paste back the address the browser on another machine ends on; or `appos attach '<address>'`, which signs
   in by device code, then `appos switchboard <connection>.<tool> --<arg> <value>`. Switchboard has no CLI of its own.
 
-In the App Store. Release: `pnpm switchboard:publish` (key `~/.config/appos/keys/appos-switchboard.pem`); commit and
+In the App Store. Release: `pnpm app publish switchboard` (key `~/.config/appos/keys/appos-switchboard.pem`); commit and
 push. Install: `https://app-os.assistant-ui.workers.dev/?install=/apps/switchboard/switchboard.swbn`.

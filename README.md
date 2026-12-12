@@ -8,6 +8,6 @@ pnpm dev        # appOS on :10031
 pnpm sandbox    # the app sandbox on :10032, <key>.localhost:10032 per app
 ```
 
-Make an app with `pnpm app:new <name>`, run it with `pnpm <name>:dev`, ship it with `pnpm <name>:publish`.
+Make an app with `pnpm app:new <name>`, run it with `pnpm app dev <name>`, ship it with `pnpm app publish <name>`.
 
 Everything else is in [docs/](docs/README.md).

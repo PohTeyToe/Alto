@@ -202,7 +202,7 @@ but Node. Tracelake's `tracelake` is the first; any app with a did:web DID does 
 
 - **The manifest** names it: `appos.cli: ["<command>"]`. The app's `cli/vite.config.ts` builds each into one file that
   runs on Node, `cli/dist/<command>.mjs` (Node's own modules stay imports; everything else is in it).
-- **Publishing** (`pnpm <app>:publish`, scripts/app-publish.mjs) builds it with the app and puts it beside the app's
+- **Publishing** (`pnpm app publish <app>`, scripts/app-publish.mjs) builds it with the app and puts it beside the app's
   DID document, `https://<did:web host>/<path>/<command>.mjs`
   (`https://appos.assistant-ui.workers.dev/apps/tracelake/tracelake.mjs`), so the CLI on the web is always the
   newest build's. No npm package.

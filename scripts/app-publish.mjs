@@ -7,13 +7,7 @@
 // did:web:appos.assistant-ui.workers.dev:apps:<app> and lists that feed,
 // so /a/<DID>/… links find the app on devices that don't have it.
 //
-//   pnpm <app>:publish            the next build, version 0.0.<build>:
-//   pnpm blueprints:publish
-//   pnpm codestorage:publish
-//   pnpm files:publish
-//   pnpm harvest:publish
-//   pnpm lightbox:publish
-//   pnpm markdown:publish
+//   pnpm app publish <app>        the next build, version 0.0.<build> (scripts/app.mjs runs this)
 //
 // An app with a command-line tool names it in its manifest (`appos.cli`: ["<command>"], docs/appos-cli.md "An app's
 // own CLI"): its apps/<app>/cli/vite.config.ts builds it to cli/dist/<command>.mjs, one file that runs on Node, and it
@@ -49,7 +43,7 @@ const manifest = JSON.parse(readFileSync(join(app, "manifest.json"), "utf8"));
 const title = manifest.name;
 const clis = manifest.appos?.cli ?? [];
 if (!Array.isArray(clis) || clis.some((c) => typeof c !== "string" || !/^[a-z][a-z0-9-]{0,31}$/.test(c))) {
-  console.error(`${name}:publish: appos.cli lists commands by name (["${name}"]).`);
+  console.error(`app publish ${name}: appos.cli lists commands by name (["${name}"]).`);
   process.exit(1);
 }
 const FEED_DIR = join(repo, "public/apps", name);
@@ -79,16 +73,16 @@ if (out === FEED_DIR) {
       main = 0; // The app's first build: main has no feed for it yet.
     }
   } catch {
-    console.warn(`${name}:publish: couldn't fetch origin/main, so build ${build} is numbered from this tree alone.`);
+    console.warn(`app publish ${name}: couldn't fetch origin/main, so build ${build} is numbered from this tree alone.`);
   }
   if (main !== undefined && main >= build) {
-    console.error(`${name}:publish: origin/main already has ${title} build ${main}, and this tree would publish build ${build}. Rebase on origin/main first; then this publishes build ${main + 1}.`);
+    console.error(`app publish ${name}: origin/main already has ${title} build ${main}, and this tree would publish build ${build}. Rebase on origin/main first; then this publishes build ${main + 1}.`);
     process.exit(1);
   }
 }
 
 if (!existsSync(key)) {
-  console.error(`${name}:publish: no key at ${key} (the nomOS secret ${ENV}_KEY holds it).`);
+  console.error(`app publish ${name}: no key at ${key} (the nomOS secret ${ENV}_KEY holds it).`);
   process.exit(1);
 }
 
@@ -103,7 +97,7 @@ if (clis.length) {
   for (const command of clis) {
     const built = join(app, "cli/dist", `${command}.mjs`);
     if (!existsSync(built)) {
-      console.error(`${name}:publish: ${built} isn't there: apps/${name}/cli/vite.config.ts builds appos.cli's ${command}.`);
+      console.error(`app publish ${name}: ${built} isn't there: apps/${name}/cli/vite.config.ts builds appos.cli's ${command}.`);
       process.exit(1);
     }
     copyFileSync(built, join(out, `${command}.mjs`));

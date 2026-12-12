@@ -5,7 +5,7 @@
 Every app starts as a copy of the baseline app (`apps/baseline`, a file of notes), which has the features apps share
 and nothing else:
 
-- **Auto updates:** its manifest names its own feed, and `pnpm <app>:publish` signs the next build into it
+- **Auto updates:** its manifest names its own feed, and `pnpm app publish <app>` signs the next build into it
   (`scripts/app-publish.mjs`); appOS updates the app from there.
 - **Statewire for sync:** one Statewire host per file (`appos-statewire`'s `statewireFile`) gives the page live state
   and commands; the data lives in the LiveWorker's own SQLite.
@@ -14,7 +14,8 @@ and nothing else:
 - **The look:** `appos-ui`.
 
 `pnpm app:new <name> [<Title>]` copies it to `apps/<name>` under the new name, makes the app's signing key and its
-`did:web` document, and adds `pnpm <name>:dev` and `pnpm <name>:publish` (the baseline itself is never published). Only what the baseline uses is shared:
+`did:web` document; `pnpm app dev <name>` runs it and `pnpm app publish <name>` releases it (the baseline itself is
+never published). Only what the baseline uses is shared:
 `appos-client`, `appos-statewire`, `appos-ui`, `appos-cli`, `apps/static-app.vite.ts` and `scripts/app-publish.mjs`.
 An app picks up a change to them on its next publish.
 
