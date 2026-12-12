@@ -222,19 +222,34 @@ async function rangeCompanionPages(bundle: RangeBundle, primaryPath: string): Pr
 }
 
 /**
+ * The last response a Range request read, already checked against the verified bundle, kept in this worker's memory:
+ * code that reads one big file a piece at a time (the VS Code app's Linux image, 1 MiB a read) gets each piece from
+ * this copy, without the row being read and hashed whole again. One file at a time, so memory holds one. It is the
+ * bytes that were checked, so a row changed since is never served from here either.
+ */
+let rangedCopy: { verified: Verified; path: string; record: StoredResponse } | undefined;
+
+/**
  * Finds the stored response for a path in the verified bundle. A row that
  * isn't the bundle's response for its path was changed after the bundle
  * was checked: it is refused, and the stored bundle dropped, so the app is
- * installed again the next time it opens.
+ * installed again the next time it opens. `keep`: a Range request, whose
+ * checked response is kept for the reads that follow (rangedCopy).
  */
-async function verifiedLookup(database: IDBDatabase, path: string, navigate: boolean): Promise<StoredResponse | "tampered" | undefined> {
+async function verifiedLookup(database: IDBDatabase, path: string, navigate: boolean, keep = false): Promise<StoredResponse | "tampered" | undefined> {
   const verified = await verifiedBundle(database);
-  const record = verified && (await lookup(database, path, { navigate }));
-  if (!verified || !record) return undefined;
-  if (await matchesBundle(record, verified.digests)) return record;
+  if (!verified) return undefined;
+  if (keep && rangedCopy?.verified === verified && rangedCopy.path === path) return rangedCopy.record;
+  const record = await lookup(database, path, { navigate });
+  if (!record) return undefined;
+  if (await matchesBundle(record, verified.digests)) {
+    if (keep) rangedCopy = { verified, path, record };
+    return record;
+  }
   console.error(`[appos] ${record.path} doesn't match the app's verified bundle; dropping the stored bundle`);
   await clearBundle(database);
   verifying = undefined;
+  rangedCopy = undefined;
   return "tampered";
 }
 
@@ -638,8 +653,9 @@ function serveApp(event: FetchEvent, url: URL): Promise<Response> {
       const bundle = APP_ORIGIN ? (await verifiedBundle(database))?.range : await rangeApp(database, navigate);
       if (bundle) return await serveRange(bundle, event.request, url);
       // A companion's navigation is a page of the bundle by its own path, never the app's page in its place.
-      const record = await verifiedLookup(database, url.pathname, navigate && !APP_ORIGIN);
-      if (record && record !== "tampered") return serve(record, event.request.headers.get("range"));
+      const range = navigate ? null : event.request.headers.get("range");
+      const record = await verifiedLookup(database, url.pathname, navigate && !APP_ORIGIN, range !== null);
+      if (record && record !== "tampered") return serve(record, range);
       // Nothing stored for this origin, or a page that was changed and is now
       // dropped with the rest: let the server's "no app here" page answer,
       // which tells appOS to boot the app the long way (on a companion
