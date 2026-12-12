@@ -27,7 +27,7 @@ import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
 import { compareReleases, type Release } from "./swbn/release";
 import { logFromMessage, markRunning, pushLog } from "./logs";
-import { appForLaunch, installVerifiedUpdate, updateNow } from "./updates";
+import { appForLaunch, holdBuild, installVerifiedUpdate, updateNow } from "./updates";
 import { forwardPinch, pinchInPage, readInnerPinch } from "../canvas/pinch";
 import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, requestPermission } from "./permissions";
 import { pushPolicies } from "./ai-account";
@@ -1040,6 +1040,7 @@ export function launch(
     (error: unknown) => !disposed && onError(error instanceof Error ? error.message : String(error)),
   );
 
+  if (persist) holdBuild(app.id, abort.signal);
   const unmark = markRunning(app.id);
   return () => {
     disposed = true;

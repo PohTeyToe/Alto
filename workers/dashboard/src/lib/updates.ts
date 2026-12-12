@@ -12,39 +12,34 @@
 // Check: fetch the channel's updates.json straight from its host, which
 // must send CORS (fetchPublished; no proxy since AUI-856), pick the highest
 // build above the installed one (swbn/release.ts). Then, by the app's setting:
-//   auto (default)  download it and apply it;
+//   auto (default)  verify it and queue it for the next launch;
 //   ask             show "Update available" in App info and a badge;
 //   off             never check (a manual check still offers it).
-// Apply: the bundle goes to the app's sandbox origin in a hidden boot page
-// (appos:stage), which runs the install checks (signature, the DID's keys,
-// key pins and rotation, label, a build above the installed one). Only
-// then does appOS store it, and swaps it in now, open or not: an open app's
-// frame relaunches with it. Any failure
-// keeps the installed version and is shown in App info. Data is never
-// erased: an update signed by an unpinned key fails instead of offering a
-// takeover.
+// Automatic checks never replace a running frontend or backend. Hosted
+// updates keep a verified URL and hash, other updates keep their bytes.
+// Recheck at activation, once no other pane or tab is running the app.
+// Explicit installs and "Update to join" still switch builds immediately.
 //
-// When: as an app's frame opens (it waits a moment for the check, so it
-// opens on a newer build instead of relaunching with it: appForOpen), every
-// CHECK_INTERVAL_MS while appOS is open, and "Check for updates" in App info.
+// Check in the background at launch, every CHECK_INTERVAL_MS and by hand.
 import { isStorePath } from "../../store";
 import {
   getApp,
   listApps,
   replaceBundle,
-  sha256Hex,
   updateApp,
   verifySigned,
   sandboxTrust,
   type AppSummary,
   type InstalledApp,
+  type UpdateState,
   type VerifiedSummary,
 } from "./apps";
+import { runningApps } from "./logs";
 import { signedInFetch } from "./cloud";
 import { isHosted, readHosted, saveHosted, servedFrom } from "./hosted";
 import { BundleRangeError } from "./swbn/range";
 import { asTrust } from "./swbn/identity";
-import type { VerifiedBundle } from "./swbn/verify";
+import { sha512Hex, type VerifiedBundle } from "./swbn/verify";
 import { hiddenBootFrame } from "./sandbox-frame";
 import { bootTarget } from "./origins";
 import { isSigned, parseSignedBundle } from "./swbn/integrity";
@@ -119,7 +114,7 @@ export function takesUpdates(app: FeedFields): boolean {
   return typeof feedUrl(app) === "string" || channelOptions(app).length > 0;
 }
 
-const releaseOf = (x: { version?: string; build?: number }): Release => ({ version: x.version ?? "0", build: x.build });
+const releaseOf = (x: { version?: string; build?: number }) => ({ version: x.version ?? "0", build: x.build });
 
 /**
  * Follows another channel ("stable", a manifest channel) or a custom feed
@@ -138,14 +133,14 @@ export async function setChannel(id: string, choice: { channel: string } | { cus
     }
     await updateApp(
       id,
-      { updates: { customFeed: url.href, channel: undefined, available: undefined, lastError: undefined } },
+      { pendingBundle: undefined, updates: { pending: undefined, customFeed: url.href, channel: undefined, available: undefined, lastError: undefined } },
       { notify: true },
     );
   } else {
     const channel = choice.channel === DEFAULT_CHANNEL || !app.channels?.[choice.channel] ? undefined : choice.channel;
     await updateApp(
       id,
-      { updates: { channel, customFeed: undefined, available: undefined, lastError: undefined } },
+      { pendingBundle: undefined, updates: { pending: undefined, channel, customFeed: undefined, available: undefined, lastError: undefined } },
       { notify: true },
     );
   }
@@ -155,11 +150,13 @@ export async function setChannel(id: string, choice: { channel: string } | { cus
 }
 
 export async function setUpdateMode(id: string, mode: UpdateMode): Promise<void> {
-  await updateApp(id, { updates: { mode } }, { notify: true });
-  // Switching to auto installs what was only offered.
+  await updateApp(id, mode === "auto" ? { updates: { mode } } : {
+    pendingBundle: undefined, updates: { mode, pending: undefined },
+  }, { notify: true });
+  // Switching to auto stages what was only offered.
   if (mode === "auto") {
     const app = await getApp(id);
-    if (app?.updates?.available) void installUpdate(id);
+    if (app?.updates?.available) void checkForUpdate(id);
   }
 }
 
@@ -305,6 +302,7 @@ async function download(app: InstalledApp, entry: UpdateEntry): Promise<ArrayBuf
   if (signed.webBundleId !== app.bundleId) {
     throw new UpdateError(`The update is signed as ${signed.webBundleId}, not ${app.bundleId}.`);
   }
+  if (entry.hash && entry.hash !== (await sha512Hex(signed.bundle))) throw new UpdateError("The update does not match the published hash.");
   // Its signatures and who made them are checked in stage(), before the sandbox sees it.
   const got = releaseOf(readManifest(signed.bundle));
   if (got.version !== entry.version || got.build !== entry.build) {
@@ -321,26 +319,30 @@ function checkNewer(got: Release, app: InstalledApp) {
   }
 }
 
-/**
- * Verifies and applies one update, at once: an open app's frame relaunches
- * with it (AppView reloads a bundle that changed while open), so no one keeps
- * running an old build until they close the app. A build its sandbox can read
- * from its URL is loaded from there by range, even for an app whose bundle is
- * stored here (its stored copy then goes, its data stays); only a build signed
- * without a file list, or at a URL the sandbox can't read, is downloaded.
- */
-async function apply(app: InstalledApp, entry: UpdateEntry): Promise<CheckResult> {
+/** A late feed answer must never undo a channel change, manual install, or newer queued build. */
+async function queueUpdate(app: InstalledApp, pending: NonNullable<UpdateState["pending"]>, pendingBundle?: ArrayBuffer): Promise<CheckResult> {
+  await updateApp(app.id, { pendingBundle, updates: { pending, available: undefined, lastError: undefined } }, {
+    notify: true,
+    when: (fresh) => fresh.hash === app.hash && fresh.bundleId === app.bundleId && feedUrl(fresh) === feedUrl(app) &&
+      updateMode(fresh) === "auto" && (!fresh.updates?.pending || compareReleases(fresh.updates.pending, pending) < 0),
+  });
+  return { status: "ready", version: pending.version, build: pending.build };
+}
+
+/** Verify now. Only an explicit install or a launch without a running copy may swap the active build. */
+async function apply(app: InstalledApp, entry: UpdateEntry, defer = false): Promise<CheckResult> {
   if (servedFrom(entry.src)) {
     // An app whose bundle is stored here keeps updating as before where this page can't read the build by range
     // (a host whose CORS admits only the sandbox): it is downloaded through the sandbox, below.
-    const moved = await moveHosted(app, entry).catch((error: unknown) => {
+    const moved = await moveHosted(app, entry, defer).catch((error: unknown) => {
       if (isHosted(app)) throw error;
       return undefined;
     });
     if (moved) return moved;
   }
   const bundle = await download(app, entry);
-  const staged = await stage(app, bundle, true);
+  const staged = await stage(app, bundle, !defer);
+  if (defer) return queueUpdate(app, { ...releaseOf(staged), hash: staged.hash }, bundle);
   await swapIn(app, bundle, staged);
   return { status: "updated", version: staged.version, build: staged.build };
 }
@@ -350,20 +352,22 @@ async function apply(app: InstalledApp, entry: UpdateEntry): Promise<CheckResult
  * and checked here, and its sandbox checks it all again at launch. Nothing is downloaded. Undefined when the new build
  * has no signed file list: it installs whole, as before.
  */
-async function moveHosted(app: InstalledApp, entry: UpdateEntry): Promise<CheckResult | undefined> {
+async function moveHosted(app: InstalledApp, entry: UpdateEntry, defer: boolean): Promise<CheckResult | undefined> {
   let read;
   try {
-    read = await readHosted(entry.src, app.bundleId);
+    read = await readHosted(entry.src, app.bundleId, { trust: sandboxTrust(app), manifestOnly: defer });
   } catch (error) {
     if (error instanceof BundleRangeError && error.code === "no-list") return undefined;
     throw new UpdateError(message(error));
   }
   if (read.did !== app.bundleId) throw new UpdateError(`The update is signed as ${read.did}, not ${app.bundleId}.`);
+  if (entry.hash && entry.hash !== read.hash) throw new UpdateError("The update does not match the published hash.");
   const got = releaseOf(read.manifest);
   if (got.version !== entry.version || got.build !== entry.build) {
     throw new UpdateError(`The update manifest says ${releaseLabel(entry)}, but the bundle is ${releaseLabel(got)}.`);
   }
   checkNewer(got, app);
+  if (defer) return queueUpdate(app, { ...got, src: entry.src, hash: read.hash });
   await saveHosted(read, app.source ?? { kind: "url", value: entry.src });
   await updateApp(
     app.id,
@@ -467,15 +471,8 @@ async function recordFailure(id: string, error: unknown): Promise<CheckResult> {
   return { status: "failed", error: text };
 }
 
-/**
- * Checks one app for an update. `manual` checks even when updates are off,
- * and then only offers what it finds. `onFeed` hears, once the feed is read,
- * whether a newer build will now be installed.
- */
-export function checkForUpdate(
-  id: string,
-  { manual = false, onFeed }: { manual?: boolean; onFeed?: (newer: boolean) => void } = {},
-): Promise<CheckResult> {
+/** A manual check also checks an app whose automatic checks are off. */
+export function checkForUpdate(id: string, { manual = false, opening = false } = {}): Promise<CheckResult> {
   return once(id, async () => {
     const stored = await getApp(id);
     if (!stored) return { status: "skipped" };
@@ -486,10 +483,9 @@ export function checkForUpdate(
     try {
       const url = checkUpdateUrl(feed, DEV_ORIGINS);
       if (typeof url === "string") throw new UpdateError(`The app's update URL is not allowed: ${url}.`);
-      const entries = await feedEntries(app, url.href, !manual && !!onFeed);
+      const entries = await feedEntries(app, url.href, opening);
       await updateApp(id, { updates: { lastCheck: Date.now(), lastError: undefined } });
       const best = pickUpdate(entries, releaseOf(app));
-      onFeed?.(best !== undefined && mode === "auto");
       if (!best) {
         await updateApp(id, { updates: { available: undefined } }, { notify: true });
         return { status: "none" };
@@ -502,7 +498,7 @@ export function checkForUpdate(
         await updateApp(id, { updates: { available: best } }, { notify: true });
         return { status: "available", version: best.version, build: best.build };
       }
-      return await apply(app, best);
+      return await apply(app, best, true);
     } catch (error) {
       return recordFailure(id, error);
     }
@@ -553,33 +549,50 @@ export function installUpdate(id: string): Promise<CheckResult> {
   });
 }
 
-/**
- * The app to launch. A verified update that waited for the app to close is
- * applied first; if the sandbox refuses it now, the installed version runs
- * and App info says why.
- */
-export async function appForLaunch(id: string): Promise<InstalledApp | undefined> {
-  // A check may hold the app's lock; wait for it, then apply.
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const app = await getApp(id);
-    if (!app?.pendingBundle || !app.updates?.pending) return app;
-    await applyPending(id);
-  }
-  return getApp(id);
+const sessionLock = (id: string) => "appos:running:" + id;
+
+/** Other tabs share the sandbox and its backend. Keep their base build stable too. */
+export function holdBuild(id: string, signal: AbortSignal) {
+  if (!navigator.locks) return;
+  void navigator.locks.request(sessionLock(id), { mode: "shared", signal }, () => {
+    if (!signal.aborted) return new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
+  }).catch(() => {});
 }
 
-/** Applies a verified update that waited for the app to close (queued by builds from before updates applied at once). */
+/** Only a queued update can put a launch on the network. An offline launch uses the installed copy. */
+export async function appForLaunch(id: string): Promise<InstalledApp | undefined> {
+  const app = await getApp(id);
+  if (!app?.updates?.pending || !navigator.onLine || runningApps().includes(id)) return app;
+  const activate = async () => {
+    // A feed check can be slow. Leave this update queued if a check is already using it.
+    if (running.has(id)) return app;
+    await applyPending(id);
+    return getApp(id);
+  };
+  if (!navigator.locks) return activate();
+  const name = sessionLock(id);
+  return navigator.locks.request(name, { ifAvailable: true }, (lock) =>
+    lock ? activate() : navigator.locks.request(name, { mode: "shared" }, () => getApp(id)),
+  );
+}
+
+/** The URL is only a hint. Check the signed release and pinned hash again before moving to it. */
 function applyPending(id: string): Promise<CheckResult> {
   return once(id, async () => {
     const fresh = await getApp(id);
-    if (!fresh?.pendingBundle) return { status: "none" };
-    const bundle = fresh.pendingBundle;
+    const pending = fresh?.updates?.pending;
+    if (!fresh || !pending) return { status: "none" };
     try {
+      if (pending.src) return await apply(fresh, { ...pending, src: pending.src });
+      const bundle = fresh.pendingBundle;
+      if (!bundle) throw new UpdateError("Missing update.");
       const staged = await stage(fresh, bundle, true);
       await swapIn(fresh, bundle, staged);
       return { status: "updated", version: staged.version, build: staged.build };
     } catch (error) {
-      await updateApp(id, { pendingBundle: undefined, updates: { pending: undefined } });
+      await updateApp(id, { pendingBundle: undefined, updates: { pending: undefined } }, {
+        when: (current) => current.updates?.pending?.hash === pending.hash,
+      });
       return recordFailure(id, error);
     }
   });
@@ -598,8 +611,11 @@ const askedAt = new Map<string, number>();
  * per UPDATE_NOW_MIN_MS per app.
  */
 export async function updateNow(id: string): Promise<CheckResult> {
-  const pending = (await getApp(id))?.pendingBundle;
-  if (pending) return applyPending(id);
+  const pending = (await getApp(id))?.updates?.pending;
+  if (pending) {
+    await running.get(id);
+    if ((await getApp(id))?.updates?.pending) return applyPending(id);
+  }
   const last = askedAt.get(id) ?? -Infinity;
   if (Date.now() - last < UPDATE_NOW_MIN_MS) return { status: "none" };
   askedAt.set(id, Date.now());
@@ -634,54 +650,23 @@ export function startUpdateChecks(): () => void {
   };
 }
 
-/** How long an opening frame waits for the app's feed to answer before it launches the installed build. */
-export const OPEN_FEED_MS = 1500;
-/** Once the feed lists a newer build, how long the frame waits for it to download and install. */
-export const OPEN_UPDATE_MS = 8000;
-/** A feed read this recently (by any tab, the scan, or an open a moment ago) stands: the frame launches without reading it again. */
+/** A recent feed read also covers a second pane or a quick reopen. */
 export const OPEN_FRESH_MS = UPDATE_NOW_MIN_MS;
-const openChecks = new Map<string, Promise<void>>();
 
-/**
- * The app to launch as its frame opens (a new tab, or a tab back after a reload): appForLaunch's, after the app's
- * feed is checked. The frame shows "Opening…" meanwhile. Without the wait, the installed build opened and the frame
- * relaunched with the newer one a few seconds in (a Board that ships every merge did it on most opens). The wait is
- * bounded: a feed that doesn't answer in OPEN_FEED_MS, or a newer build not installed in OPEN_UPDATE_MS, leaves the
- * installed build to open, and the update applies when it lands (the frame relaunches, as before). Tabs of the same
- * app share one wait. It comes back placed (src/lib/origins.ts bootTarget), so an app not opened since AUI-856's cut
- * launches once, on its new origin, rather than being placed by its launch and relaunched. A feed read in the last
- * OPEN_FRESH_MS isn't read again: a reload or a tab reopened a moment later launches at once.
- */
+/** Launch the installed build without waiting for the feed. A concurrent check only queues a future update. */
 export async function appForOpen(id: string): Promise<InstalledApp | undefined> {
   const app = await appForLaunch(id);
   if (!app) return app;
-  let wait = openChecks.get(id);
   const age = Date.now() - (app.updates?.lastCheck ?? 0);
-  if (!wait && !running.has(id) && age >= 0 && age < OPEN_FRESH_MS) return bootTarget(app).then((t) => t.app, () => app);
-  if (!wait) {
-    wait = checkBeforeOpen(id).finally(() => openChecks.delete(id));
-    openChecks.set(id, wait);
-  }
-  await wait;
-  const ready = await getApp(id);
-  return ready && (await bootTarget(ready).then((t) => t.app, () => ready));
-}
-
-async function checkBeforeOpen(id: string) {
-  const timer = (ms: number) => new Promise<"late">((r) => setTimeout(() => r("late"), ms));
-  let feedAnswered!: (newer: boolean) => void;
-  const answered = new Promise<boolean>((r) => (feedAnswered = r));
-  const check = checkForUpdate(id, { onFeed: feedAnswered });
-  // A check already running (the background scan) is joined without onFeed: then only its end counts.
-  const first = await Promise.race([answered, check.then(() => "done" as const), timer(OPEN_FEED_MS)]);
-  if (first === true) await Promise.race([check, timer(OPEN_UPDATE_MS)]);
+  if (navigator.onLine && (age < 0 || age >= OPEN_FRESH_MS)) void checkForUpdate(id, { opening: true }).catch(() => {});
+  return bootTarget(app).then((t) => t.app, () => app);
 }
 
 /** Text for App info's update status. */
 export function updateStatus(app: AppSummary): string | undefined {
   const u = app.updates;
   if (!takesUpdates(app)) return undefined;
-  if (u?.pending) return `Update ready: ${releaseLabel(u.pending)}. It applies the next time ${app.name} opens.`;
+  if (u?.pending) return `Update ready: ${releaseLabel(u.pending)}. Reopen ${app.name} after closing its other tabs to update.`;
   if (u?.available) return `Update available: ${releaseLabel(u.available)}.`;
   if (u?.lastError) {
     return `Last check: failed${u.lastCheck ? ` ${new Date(u.lastCheck).toLocaleString()}` : ""} — ${u.lastError}`;

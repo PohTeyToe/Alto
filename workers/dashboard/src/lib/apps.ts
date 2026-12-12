@@ -142,8 +142,8 @@ export interface UpdateState {
   customFeed?: string;
   /** A newer build found but not installed ("ask", or a manual check). */
   available?: { version: string; build?: number; src: string };
-  /** A verified update, applied the next time the app opens. */
-  pending?: { version: string; build?: number; hash: string };
+  /** A verified update. Hosted builds keep their URL and inner hash, downloaded ones have pendingBundle. */
+  pending?: { version: string; build?: number; hash: string; src?: string };
   /** The last update that was applied. */
   updated?: { from?: string; fromBuild?: number; version: string; build?: number; at: number };
 }
@@ -652,11 +652,11 @@ export async function updateApp(
       | "trust"
     >
   > & { updates?: Partial<UpdateState> },
-  { notify = false }: { notify?: boolean } = {},
+  { notify = false, when }: { notify?: boolean; when?: (app: InstalledApp) => boolean } = {},
 ): Promise<void> {
   const s = await store("readwrite");
   const app = (await req(s.get(id))) as InstalledApp | undefined;
-  if (!app) return;
+  if (!app || (when && !when(app))) return;
   const { updates, ...rest } = patch;
   const next: InstalledApp = { ...app, ...rest };
   // Update state merges one level deep, in the same transaction.

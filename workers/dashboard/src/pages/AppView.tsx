@@ -167,7 +167,7 @@ function Pane({ id, active, windowed, side }: PaneProps) {
 
 function AppPane({ id, active, windowed, side }: { id: string; active: boolean; windowed?: boolean; side?: boolean }) {
   const [app, setApp] = useState<InstalledApp | null | undefined>(undefined);
-  /** The installed app as the open found it: its name and icon while the open waits for an update. */
+  /** The installed app as the open found it: its name and icon while a queued update activates. */
   const [installed, setInstalled] = useState<InstalledApp | undefined>(undefined);
   const [liveFile, setLiveFile] = useState<LiveFile | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
@@ -211,9 +211,7 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
     let appId: string | undefined;
     const keep = (a: InstalledApp | undefined) =>
       setApp((current) => (current && a && current.hash === a.hash && current.runsOn === a.runsOn ? current : (a ?? null)));
-    // The frame opens on the newest build: an update that waited applies first, and the app's feed is checked
-    // (briefly), so the frame doesn't relaunch with a newer build a few seconds in. Changes to the apps meanwhile
-    // don't launch it; they're read once it opens.
+    // Automatic updates are staged in the background. Only an activation or explicit install changes the hash.
     let opened = false;
     let changed = false;
     const reread = () => void (appId && getApp(appId).then(keep));
@@ -305,7 +303,7 @@ function AppPane({ id, active, windowed, side }: { id: string; active: boolean; 
     else if (wanted !== at.current) frame.current?.contentWindow?.postMessage({ type: "appos:navigate", path: wanted }, sandboxOrigin(runsOn(app)));
   }, [routed, app, id, location.pathname, location.search, location.hash, navigate]);
 
-  // What the header tab shows: name, icon, tooltip and test hooks. While the open waits for an update, the installed
+  // What the header tab shows: name, icon, tooltip and test hooks. While a queued update activates, the installed
   // app's.
   const shown = app ?? installed;
   const verified = identity ?? shown?.sandbox?.identity;

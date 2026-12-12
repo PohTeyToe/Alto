@@ -13,7 +13,7 @@ import { req, store } from "./db";
 import { isStorePath } from "../../store";
 import { DEV_REMOTE_ORIGINS } from "./remote-apps";
 import { prefetchDid } from "./swbn/did-fetch";
-import { labelForId, parseDid } from "./swbn/identity";
+import { labelForId, parseDid, type Trust } from "./swbn/identity";
 import { checkUpdateUrl } from "./swbn/updates";
 import { innerBundle, isSigned, parseSignedBundle, verifySignatures } from "./swbn/integrity";
 import { readManifest, type ManifestInfo } from "./swbn/manifest";
@@ -93,13 +93,16 @@ export type HostedRead = BundleAt;
  * all again (keys it pinned, rollback) before anything runs. Throws a BundleRangeError with code "no-list" for a
  * bundle signed without the list.
  */
-export async function readHosted(url: string, didHint?: string): Promise<HostedRead> {
+export async function readHosted(url: string, didHint?: string, { trust, manifestOnly }: { trust?: Trust; manifestOnly?: boolean } = {}): Promise<HostedRead> {
   const fetcher = prefetchDid(didHint);
-  const read = await readBundleAt(url);
+  // An update host may be unreachable even when the device appears online. Keep the current version usable.
+  const signal = trust ? AbortSignal.timeout(15_000) : undefined;
+  const read = await readBundleAt(url, { manifestOnly, fetcher: signal ? (input, init) => fetch(input, { ...init, signal }) : undefined });
   if (!parseDid(read.did)) throw new Error(`"${read.did}" is not a supported DID (did:key, did:web or did:plc).`);
   const label = await labelForId(read.did);
-  await verifyRangeHead(read.head, read.manifest, label, { fetcher });
-  keepSeed(read.hash, read.parts);
+  const verified = await verifyRangeHead(read.head, read.manifest, label, { fetcher, previous: trust?.identity, highest: trust?.highest });
+  if (verified.identity.offline) throw new Error("Connect to the publisher to verify this update.");
+  if (!manifestOnly) keepSeed(read.hash, read.parts);
   return read;
 }
 
@@ -146,6 +149,7 @@ export async function saveHosted(read: HostedRead, source: AppSource, { followsU
     // loads this build by range, and keeps the app's data).
     bundle: new ArrayBuffer(0),
     pendingBundle: undefined,
+    ...(prev?.updates && { updates: { ...prev.updates, pending: undefined, available: undefined } }),
     key: await labelForId(read.did),
     bundleId: read.did,
     name: read.name ?? new URL(read.url).pathname.split("/").pop()!.replace(/\.swbn$/i, ""),

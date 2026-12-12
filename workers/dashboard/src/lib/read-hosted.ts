@@ -6,8 +6,8 @@
 // Shared by appOS's shell and @assistant-ui/appos-host, so it imports only from swbn/ and bundle-meta.
 import { readBundleMetaFrom, type BundleMetaEntry } from "./bundle-meta";
 import { isSigned } from "./swbn/integrity";
-import { manifestPaths, readManifestFrom, type ManifestInfo } from "./swbn/manifest";
-import { BundleRangeError, hex, HttpRangeSource, KeptSource, primaryHtml, RangeBundle, readHead, type KeptPart, type RangeHead } from "./swbn/range";
+import { manifestInfo, manifestPaths, readManifestFrom, type ManifestInfo } from "./swbn/manifest";
+import { BundleRangeError, hex, HttpRangeSource, KeptSource, primaryHtml, rangeManifest, RangeBundle, readHead, type KeptPart, type RangeHead } from "./swbn/range";
 
 /** Icons bigger than this aren't read (bundle-meta.ts skips them too). */
 const MAX_ICON_BYTES = 256 * 1024;
@@ -41,14 +41,14 @@ export interface CachedBundleMeta {
  */
 export async function readBundleAt(
   url: string,
-  { fetcher, cached, onHead }: { fetcher?: typeof fetch; cached?: CachedBundleMeta; onHead?: (head: RangeHead) => void } = {},
+  { fetcher, cached, onHead, manifestOnly }: { fetcher?: typeof fetch; cached?: CachedBundleMeta; onHead?: (head: RangeHead) => void; manifestOnly?: boolean } = {},
 ): Promise<BundleAt> {
   const http = new HttpRangeSource(url, fetcher);
-  if (!cached) await http.start();
-  return readFrom(url, new KeptSource(http), cached, onHead).finally(() => http.stop());
+  if (!cached && !manifestOnly) await http.start();
+  return readFrom(url, new KeptSource(http), cached, onHead, manifestOnly).finally(() => http.stop());
 }
 
-async function readFrom(url: string, source: KeptSource, cached?: CachedBundleMeta, onHead?: (head: RangeHead) => void): Promise<BundleAt> {
+async function readFrom(url: string, source: KeptSource, cached?: CachedBundleMeta, onHead?: (head: RangeHead) => void, manifestOnly?: boolean): Promise<BundleAt> {
   const head = await readHead(source).catch(async (e: Error) => {
     if (e instanceof BundleRangeError && e.code === "no-list") throw e;
     // The first read is kept, so this costs nothing.
@@ -63,6 +63,10 @@ async function readFrom(url: string, source: KeptSource, cached?: CachedBundleMe
   }
   onHead?.(head);
   const bundle = new RangeBundle(source, head);
+  if (manifestOnly) {
+    // Checking for an update in the background. The installed build is still in use.
+    return { url, head, did, hash, manifest: manifestInfo(await rangeManifest(bundle)), parts: [] };
+  }
   // Start the sandbox's wider reads first. KeptSource shares in-flight ranges, so a manifest near the end of
   // one can use that request. Reading the manifest first would split the range into two requests.
   await Promise.all([
