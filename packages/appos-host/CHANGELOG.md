@@ -5,6 +5,9 @@
 - A file of 4 MiB or more is read four 1 MiB chunks ahead of the one being sent, so a cold read of it takes a few round
   trips rather than one per MiB, and a Range request reads and checks its first chunk once (AUI-875). Every chunk is
   still checked before it is sent.
+- `did` (EmbedOptions, optional): a hint of the signed bundle's DID. A cold embed that has it starts the app's boot
+  page at once, beside the bundle read; a bundle whose DID differs ignores it. Without cached metadata or a hint, the
+  page preconnects to the sandbox while the bundle's first bytes come.
 
 ## 0.0.24
 
