@@ -20,7 +20,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import { isStoreMember, isStorePath } from "./store";
 import { isProgramFile, refusal } from "./members-only";
 import { parseMintPath } from "../cloud/mint-core";
-import { appFileAt, bundleSrc, feedPath, movedTo, uploadsFeed, type Upload } from "./store-uploads";
+import { appFileAt, bundleSrc, feedPath, uploadsFeed, type Upload } from "./store-uploads";
 import { Bundle } from "wbn";
 import { leaving } from "../cloud/bodies";
 import { innerBundle } from "../src/lib/swbn/integrity";
@@ -178,8 +178,6 @@ function withCookies(res: Response, cookies: string[]): Response {
  */
 async function appFile(request: Request, env: Env): Promise<Response> {
   const { pathname } = new URL(request.url);
-  const moved = movedTo(pathname);
-  if (moved) return new Response(null, { status: 302, headers: { Location: moved, "Access-Control-Allow-Origin": "*" } });
   const file = request.method === "GET" ? appFileAt(pathname) : undefined;
   if (!file || (file.own && !(await isAsset(env, `/apps/${file.own}/did.json`, request.url)))) return env.ASSETS.fetch(request);
   if (!env.CLOUD?.storeFeed) return NOT_FOUND();
