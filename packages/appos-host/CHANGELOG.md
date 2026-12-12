@@ -1,5 +1,11 @@
 # @assistant-ui/appos-host
 
+## 0.0.18
+
+- An AI call is charged for the model that answered, as the service's `response-metadata` names it, and at the dearest
+  model's price when it names none: never at the app's hint (AUI-874). A service that wants its calls priced right
+  yields `response-metadata` with `modelId`, as `aiGateway` passes on from the AI SDK.
+
 ## 0.0.17
 
 - A running AI call holds its spend against the app's limit at the dearest model's price: the site's service picks

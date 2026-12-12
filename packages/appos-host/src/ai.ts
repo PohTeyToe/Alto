@@ -203,8 +203,9 @@ export function serveAiPort(
       if (!(await allowed())) throw new AiError("denied", "AI is turned off for this app on this site.");
       const options = sanitizeAiOptions(msg.options);
       const model = typeof msg.model === "string" ? msg.model : undefined;
-      // The model that answered (response-metadata), else the app's hint, prices the call; with neither, the dearest.
-      let served = model;
+      // The model that answered (response-metadata) prices the call; without one, the dearest. Never the app's hint:
+      // the site's service picks the model.
+      let served: string | undefined;
       const meter = callMeter(options);
       // The site's service picks the model, and the hint may name a cheap one: the hold is priced as the dearest.
       const end = budget?.start(meter.held(""));
