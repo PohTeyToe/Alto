@@ -123,6 +123,7 @@ import { Unreachable, WorkspaceFiles, parseWorkspaceResource, workspaceCovers, w
 import type { ReadBudget, WorkspaceFile } from "./workspace-mcp";
 import { SIG_PARAM, canonicalPath, checkSig, importUrlKey, parseSig, signPath, signedAnswer, signedUrlLifetime } from "./signed-url";
 import { endable } from "./streams";
+import { withoutCookies } from "./cookies";
 import {
   FILE_TOKEN_TYPE,
   TOKEN_LIFETIME_S,
@@ -3950,7 +3951,8 @@ function safeDecode(s: string): string {
 
 export class AppEntry extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
-    return leaving(request, () => this.#answer(request), () => streamedOn.has(request));
+    // Every answer here is app code's or carries it: none sets a cookie at appOS's origin (cookies.ts).
+    return withoutCookies(await leaving(request, () => this.#answer(request), () => streamedOn.has(request)));
   }
 
   async #answer(request: Request): Promise<Response> {

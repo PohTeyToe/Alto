@@ -24,9 +24,10 @@ import { appFileAt, feedPath, storeCatalog, uploadsFeed, type Upload } from "./s
 import { bundleUrl } from "./src/lib/bundle-url";
 import { readWbn } from "./src/lib/swbn/wbn";
 import { leaving } from "../cloud/bodies";
+import { withoutCookies } from "../cloud/cookies";
 import { innerBundle } from "./src/lib/swbn/integrity";
 import { BundleRangeError, HttpRangeSource, RangeBundle, readHead } from "./src/lib/swbn/range";
-import { renewOnce, withoutBody, type RenewalStore } from "./renewal";
+import { renewOnce, tokenNames, withoutBody, type RenewalStore, type TokenNames } from "./renewal";
 import { parseGitAddress } from "./src/lib/address";
 import { parseResourcePath } from "../cloud/oauth";
 import { OAUTH_FRONT, ipKey } from "../cloud/oauth-routes";
@@ -76,6 +77,8 @@ const APPS_SRC = "https://*.apps.auiusercontent.com";
 
 let auth: ReturnType<typeof createAuth> | undefined;
 let issuer: string | undefined;
+/** The origin client's id: aui-auth names its cookies after it on http://localhost (renewal.ts tokenNames). */
+let clientId = "";
 function authFor(env: Env) {
   if (!auth) {
     const where = resolveEnvironment(aui as AuiJson, {
@@ -84,6 +87,7 @@ function authFor(env: Env) {
       AUI_ORIGIN_CLIENT_KEY: env.AUI_ORIGIN_CLIENT_KEY,
     });
     issuer = where.issuer;
+    clientId = where.clientId;
     auth = createAuth({ ...where, errorPath: "/", afterLogoutPath: "/" });
   }
   return auth;
@@ -109,9 +113,15 @@ type Ctx = { waitUntil(promise: Promise<unknown>): void };
  * settles. waitUntil keeps this request alive until its part is done, so a load it started always finishes.
  */
 function sessionOf(request: Request, env: Env, ctx: Ctx) {
-  const resolving = renewOnce(withoutBody(request), renewals(env), (r) => authFor(env).resolve(r), (r) => r.setCookies).then(({ result, setCookies }) => ({ ...result, setCookies }));
+  const resolving = renewOnce(withoutBody(request), renewals(env), names(request, env), (r) => authFor(env).resolve(r), (r) => r.setCookies).then(({ result, setCookies }) => ({ ...result, setCookies }));
   ctx.waitUntil(resolving.catch(() => {}));
   return resolving;
+}
+
+/** The sign-in's token cookies for this request: only these are renewed (workers/dashboard/renewal.ts). */
+function names(request: Request, env: Env): TokenNames {
+  authFor(env);
+  return tokenNames(request, clientId);
 }
 
 /** Where sign-in renewals are written down (workers/dashboard/renewal.ts): the cloud's record, else nowhere. */
@@ -127,7 +137,7 @@ function renewals(env: Env): RenewalStore {
 
 /** aui-auth's own routes (/api/auth/*), with renewals handled as for every other request. */
 async function authRoute(request: Request, env: Env, ctx: Ctx): Promise<Response | null> {
-  const handling = renewOnce(request, renewals(env), (r) => authFor(env).handle(r), (res) => res?.headers.getSetCookie() ?? []);
+  const handling = renewOnce(request, renewals(env), names(request, env), (r) => authFor(env).handle(r), (res) => res?.headers.getSetCookie() ?? []);
   ctx.waitUntil(handling.catch(() => {}));
   const { result: res, setCookies } = await handling;
   if (!res) return null;
@@ -675,8 +685,8 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     // The dashboard shows no sign-in (and apps no cloud) until then.
     res = Response.json({ error: "sign-in-not-configured" }, { status: 503 });
   } else if (pathname.startsWith("/api/cloud/app/")) {
-    res = await appBackend(request, env);
-    // WebSocket upgrades pass through untouched.
+    // App code's answer: never a cookie at this origin (the cloud drops them too), a WebSocket's 101 included.
+    res = withoutCookies(await appBackend(request, env));
     if (res.status === 101) return res;
   } else if (pathname.startsWith("/api/auth/")) {
     res = (await authRoute(request, env, ctx)) ?? new Response("Not found\n", { status: 404 });
@@ -684,10 +694,10 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     res = await share(request, env, ctx);
     if (res.status === 101) return res;
   } else if (pathname === "/api/cloud/cli" || pathname.startsWith("/api/cloud/cli/")) {
-    res = await cli(request, env);
+    res = withoutCookies(await cli(request, env));
     if (res.status === 101) return res;
   } else if (isHookPath(pathname)) {
-    res = await hook(request, env);
+    res = withoutCookies(await hook(request, env));
   } else if (isSecretsPath(pathname)) {
     res = await secrets(request, env);
   } else if (isStoreUploadPath(pathname)) {
@@ -721,7 +731,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     // Before files' addresses: "mint" is a reserved handle (src/lib/handles.ts), so no file is at these paths.
     res = await mintFile(request, env);
   } else if (parseGitAddress(pathname) || (parseResourcePath(pathname, "") && !isPageLoad(request))) {
-    res = await address(request, env);
+    res = withoutCookies(await address(request, env));
     if (res.status === 101) return res;
     addressed = true;
   } else if (pathname.startsWith("/__appos/")) {
