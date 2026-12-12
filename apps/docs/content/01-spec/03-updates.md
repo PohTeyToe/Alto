@@ -111,7 +111,9 @@ An update goes through the same checks as an install, on the app's own origin:
 
 A bundle signed by a key the app hasn't trusted before is refused. Automatic updates never erase data. To move an app to new keys without a co-signature, install the new build by hand and choose "Replace and erase data".
 
-Fetches go through the app's sandbox origin (`/__appos/fetch-update`), because update hosts rarely send CORS headers. It only answers appOS dashboards and only fetches public `https` URLs.
+A build that can be read from its URL by Range requests isn't downloaded: the app moves to that URL, and its sandbox reads each file from there as the app asks for it, checked against the bundle's signed file list. That goes for an app whose bundle was stored here too: its stored copy goes, its data stays. The host then needs `Access-Control-Allow-Origin: *`.
+
+Other fetches go through the app's sandbox origin (`/__appos/fetch-update`), because update hosts rarely send CORS headers: a feed, and a build that can't be read by range (signed without a file list, or on a host without CORS), which is then downloaded and stored whole. It only answers appOS dashboards and only fetches public `https` URLs.
 
 ## When it checks
 

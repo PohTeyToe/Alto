@@ -12,7 +12,8 @@ any build is newer than those). Channels are more feeds in
 `appos.channels`, picked per app in App info. appOS checks on app open, every
 6 hours while open, and from App info; it fetches through the app's sandbox
 origin, `/__appos/fetch-update`, and the sandbox runs the install checks on
-the bundle (`appos:stage` in `sandbox/src/boot.ts`) before appOS stores it.
+the bundle (`appos:stage` in `sandbox/src/boot.ts`) before appOS stores it; a
+build readable by range from its URL isn't downloaded at all (below).
 An update applies at once, open or not: an open app's frame relaunches with
 it. An app can also ask for its newest build now with
 `appos.checkForUpdate()`. Per app: auto (default), ask, off. An app its host
@@ -51,7 +52,13 @@ sent the build and lacks it gets it fetched once and checked. "Installed" is
 being in your apps: the first open caches every small file the sandbox
 checked, so the app opens offline from then on (big media is cached as it
 plays). The shell hands the sandbox what it read while adding the app, so a
-first open reads nothing twice. Apps installed from their bundle stay as they
-are; a bundle signed before file lists, or one the sandbox can't read (the
-store's members-only folders), installs whole as before. `appos resign` signs
+first open reads nothing twice. An app installed from its bundle moves to its
+URL the same way as soon as it is installed or updated from one (an update
+feed, the cloud's copy, a share link, Open by URL): the record gives up its
+bytes, its sandbox drops the stored copy as it loads the build by range, and
+the app's data stays on its origin. Only a bundle with no URL (dragged,
+pushed, handed over by `appos.install`), one signed before file lists, or one
+the sandbox can't read (the store's members-only folders, a host without
+CORS) is stored whole. Sites embedding an app (`@assistant-ui/appos-host`)
+load a signed bundle at a URL the same way. `appos resign` signs
 a build again with its own key to add the list without changing the build.
