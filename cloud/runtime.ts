@@ -8,7 +8,7 @@ import { AGENT_NAME } from "./auth";
 
 // Bumping RUNTIME_VERSION changes every loader id, so warm isolates with an
 // older wrapper are not reused.
-export const RUNTIME_VERSION = "22";
+export const RUNTIME_VERSION = "23";
 export const COMPATIBILITY_DATE = "2026-10-01";
 
 /** Lifecycle and platform names a client may never call over _rpc. */
@@ -48,33 +48,60 @@ const attached = (self) => {
   if (ATTACH_FIRST && !self.__apposState.platform) throw new Error(UNATTACHED);
 };
 
-// The storage quota (docs/backend.md, "Quotas and limits"), or null on a host without one. Over it, a write that
-// makes the SQLite file bigger is rolled back and throws storage-full; a write that keeps or shrinks it (a delete, a
-// shorter value) goes through, so a full file can be opened and cleaned up. Every write path of a facet's storage
-// goes through here: sql.exec, and the KV API's put (storage.put, storage.kv.put).
+// The storage quota (docs/backend.md, "Quotas and limits"), or null on a host without one. Over it, a unit of writing
+// that leaves the SQLite file bigger is rolled back and throws storage-full; one that keeps or shrinks it (a delete, a
+// shorter value) goes through, so a full file can be opened and cleaned up. A unit is one call into the facet's storage
+// (every method of storage, storage.sql and storage.kv), or a whole storage.transaction(), checked as it ends.
 const STORAGE_BYTES = __STORAGE_BYTES__;
 const STORAGE_FULL = "storage-full: This live file is over its " + (STORAGE_BYTES >> 20) + " MB storage quota. Remove something from it first.";
 function capStorage(storage) {
   const sql = storage.sql;
-  const capped = (fn) => (...args) => {
-    if (sql.databaseSize <= STORAGE_BYTES) return fn(...args);
-    return storage.transactionSync(() => {
-      const before = sql.databaseSize;
-      const out = fn(...args);
-      if (sql.databaseSize > before) throw new Error(STORAGE_FULL);
-      return out;
-    });
+  const size = () => sql.databaseSize;
+  const check = (before) => {
+    if (size() > STORAGE_BYTES && size() > before) throw new Error(STORAGE_FULL);
   };
-  sql.exec = capped(sql.exec.bind(sql));
-  if (storage.kv) storage.kv.put = capped(storage.kv.put.bind(storage.kv));
-  const put = capped(storage.put.bind(storage));
-  storage.put = (...args) => {
-    try {
-      return put(...args);
-    } catch (e) {
-      return Promise.reject(e);
+  const transactionSync = storage.transactionSync.bind(storage);
+  const transaction = storage.transaction.bind(storage);
+  // One call: as it is under the quota, else in a transaction the check can roll back. The KV API's async methods
+  // answer the refusal as a rejection.
+  const capped = (target, name, async) => {
+    const fn = target[name].bind(target);
+    target[name] = (...args) => {
+      if (size() <= STORAGE_BYTES) return fn(...args);
+      try {
+        return transactionSync(() => {
+          const before = size();
+          const out = fn(...args);
+          check(before);
+          return out;
+        });
+      } catch (e) {
+        if (async) return Promise.reject(e);
+        throw e;
+      }
+    };
+  };
+  const methods = (o) => {
+    const names = new Set();
+    for (let p = o; p && p !== Object.prototype; p = Object.getPrototypeOf(p)) {
+      for (const n of Object.getOwnPropertyNames(p)) {
+        const d = Object.getOwnPropertyDescriptor(p, n);
+        if (n !== "constructor" && typeof d?.value === "function") names.add(n);
+      }
     }
+    return names;
   };
+  for (const n of methods(sql)) capped(sql, n, false);
+  if (storage.kv) for (const n of methods(storage.kv)) capped(storage.kv, n, false);
+  for (const n of methods(storage)) if (n !== "transaction") capped(storage, n, n !== "transactionSync");
+  // A transaction is one unit: whatever it wrote (txn.put, sql.exec, …) is checked as it ends, and rolled back with it.
+  storage.transaction = (fn, ...rest) =>
+    transaction(async (txn) => {
+      const before = size();
+      const out = await fn(txn);
+      check(before);
+      return out;
+    }, ...rest);
 }
 
 // How a request reached the app, as the supervisor stamps it in x-appos-via: a CLI's app token, or an agent's file
