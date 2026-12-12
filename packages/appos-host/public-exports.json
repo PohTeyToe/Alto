@@ -16,16 +16,21 @@
       "EmbedError",
       "EmbedOptions",
       "EmbeddedApp",
+      "KeepSaltOptions",
       "LiveOptions",
       "PermissionRequest",
       "PermissionState",
       "Permissions",
+      "RemoteSrc",
       "Services",
       "SpendLimit",
       "SpendStore",
+      "StageOptions",
       "aiGateway",
       "embedApp",
-      "loadBundle"
+      "keepSalt",
+      "loadBundle",
+      "stageApp"
     ],
     "./react": [
       "AppOSApp",

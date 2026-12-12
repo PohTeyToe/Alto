@@ -1,5 +1,31 @@
 # @assistant-ui/appos-host
 
+## 0.0.14
+
+### Every page gets its own copy of an app, and the whole protocol for it (AUI-856)
+
+The sandbox trusts no page over another: appOS, any https site and any app's page get the same protocol. An app now
+runs on an origin made for the page around it, a hash of the app's id and the page's origin (26 base32 characters), and
+the sandbox checks that origin against the page's as the browser names it. Two pages never share a copy, same-site ones
+included (two `localhost` ports, a site's subdomains), and a page can act only on its own. **Apps embedded before ran on
+the app's own origin: they start fresh on the new one. Nothing moves.** Once appOS cuts over, the old origins stop
+opening.
+
+New, for a page's own copy:
+
+- `salt` in `EmbedOptions`: a secret of the page (`keepSalt()` makes and keeps one). The app then runs on a hash of its
+  id, the page's origin and the salt, a label that names neither to anyone without the salt. Off by default. Browsers
+  still tell the app its ancestors' origins (`location.ancestorOrigins`, Chromium and WebKit): GUIDE.md, "Who may embed".
+- `onKeysChanged`: the app's DID lists keys that never signed this copy; answering yes erases the copy and runs the new
+  one (takeover).
+- `erase()` on the embed's handle: erases this page's copy.
+- `stageApp(src, { apply? })`: checks, or applies, an update to this page's copy while the app runs.
+- `keepSalt(fresh?)`: the salt the sandbox keeps for this page's origin.
+- `src: { remote, start? }`: an app served from a URL, as appOS adds one by its address.
+
+A did:web app's DID document is now read in the browser, straight from its host, which must send
+`Access-Control-Allow-Origin: *`: the sandbox's server no longer reads DID documents, so it never learns which app runs.
+
 ## 0.0.13
 
 ### `clipboard` is asked when the app asks, not before it loads (AUI-856)

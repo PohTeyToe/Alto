@@ -1,7 +1,7 @@
 # @assistant-ui/appos-host (packages/appos-host)
 
 Embed an appOS app in your website. Your page becomes the app's shell: it
-loads the app's bundle, runs it in appOS's sandbox on the app's own origin,
+loads the app's bundle, runs it in appOS's sandbox on an origin made for your page,
 answers the app's capability calls with services you provide, and sets the
 default permissions. The app needs no changes. It calls `appos.LanguageModel` (or
 `apposModel()` from `@assistant-ui/appos/ai-sdk`) exactly as it does inside appOS.
@@ -124,12 +124,14 @@ in git holds it.
 
 ## API
 
-`<AppOSApp>` props (all of `EmbedOptions` except `src` changes live; `src`
-or `sandbox` reloads the app):
+`<AppOSApp>` props (all of `EmbedOptions` except `src`, `sandbox` and `salt`
+change live; those reload the app):
 
 | prop | |
 | --- | --- |
-| `src` | a `.swbn` (URL or bytes), or a `.wbn` URL on this site |
+| `src` | a `.swbn` (URL or bytes), a `.wbn` URL on this site, or `{ remote: url, start? }`: an app served from a URL |
+| `salt` | a secret of this page (`keepSalt()` makes one): the app's origin then names neither the app nor this page; see [Who may embed](#who-may-embed) |
+| `onKeysChanged` | `(app) => boolean \| Promise<boolean>`: the app's DID now lists keys that never signed this page's copy; yes erases the copy and runs the new one |
 | `services` | `{ ai?: AiService }` |
 | `permissions` | `{ ai?, clipboard?: "granted" \| "denied" \| "prompt" }` |
 | `spendLimit` | the app's AI spend limit, US dollars per UTC day; default `5`, `null` for none; see [Spend limit](#spend-limit) |
@@ -140,7 +142,18 @@ or `sandbox` reloads the app):
 | `forwardErrors` | a URL the app's error reports go to; see [Error reports](#error-reports) |
 | `className`, `style`, `title` | the wrapper and the frame |
 
-Without React: `embedApp(iframe, options)` returns `{ update(options), destroy() }`.
+Without React: `embedApp(iframe, options)` returns `{ update(options), destroy(), erase() }`. `erase()` erases this
+page's copy of the app (its data and the sandbox's copy of its bundle); the frame goes blank, and embedding it again
+starts fresh.
+
+Also exported:
+
+- `stageApp(src, { sandbox?, salt?, apply? })`: checks an update for this page's copy while the app runs, as appOS
+  does: every install check, and a higher build than the copy holds. With `apply`, the copy stores it and the app runs
+  it from its next open. Resolves `{ version, build?, applied }`, or rejects with the sandbox's reason.
+- `keepSalt(fresh?, { sandbox? })`: the salt the sandbox keeps for this page's origin, or `fresh` (else a new one), kept
+  now. Keep your own copy too; call this when you have none, and a visitor who cleared your site's storage but not the
+  sandbox's gets their apps back.
 `<AppOSApp>` is its own entry, `@assistant-ui/appos-host/react`, so nothing a site
 imports from `@assistant-ui/appos-host` loads React: a site without it installs
 none.
@@ -264,8 +277,8 @@ A report carries what failed, never what people wrote. Without
 
 ## Security model
 
-- **Origin isolation.** The app runs on its own origin,
-  `{key}.apps.auiusercontent.com`, where `key` is the hash of the app's DID,
+- **Origin isolation.** The app runs on an origin of its own for your page,
+  `{key}.apps.auiusercontent.com`, where `key` is the hash of the app's DID and your page's origin (and your salt),
   in an iframe with `allow-scripts allow-same-origin allow-forms
   allow-popups allow-downloads`. The host's page and the app can't read each other's DOM,
   storage or cookies. They talk only through `postMessage`, checked by
@@ -301,85 +314,73 @@ A report carries what failed, never what people wrote. Without
 
 ## Who may embed
 
-Any https site, or http on `localhost` or `127.0.0.1` while you build, in
-any browser. There is no list to join. The sandbox
-knows two kinds of parent
-(`sandbox/src/frame-policy.ts`):
+Any https page, or http on `localhost` or `127.0.0.1` while you build, in any browser, and any appOS app's page. There
+is no list to join, and no page is trusted more than another, appOS included (`sandbox/src/frame-policy.ts`): every page
+may open, load, update (`stageApp`), erase and take over (`onKeysChanged`) an app, and run one from a URL, for its own
+copy only.
 
-- **appOS shells** (`ALLOWED_PARENTS` in `sandbox/src/config.ts`): the whole
-  protocol, including updates, apps from a URL, erasing an origin and
-  replacing an app whose keys changed.
-- **Embedders**: any https origin, or http on `localhost`/`127.0.0.1` for
-  dev. They may open and load a bundle (`appos:open`, `appos:load`,
-  `appos:load-url`, `appos:load-range`), move the app to a route (`appos:navigate`) and answer the app's capability calls,
-  nothing else.
-  The sandbox's `frame-ancestors` allows `https:` and local http for this.
+**Its own copy.** An app runs on an origin made for the page right around its frame:
+`labelIn(id, the page's origin)`, 26 base32 characters of SHA-256 of `[id, origin]`. The sandbox checks it against the
+origin the browser names for the page's messages (`event.origin`), never against anything the page says. So two pages
+never share a copy, same-site ones included (two `localhost` ports, `a.example.com` and `b.example.com`), and a page
+can't open, erase or take over another's. Takeover only goes through when the app's DID really lists new keys, and it
+erases the copy first.
 
-The sandbox never reads `location.ancestorOrigins`, so this works the same in
-every browser, Firefox included. The boot page learns its parent from the
-parent's first message. An app's page then runs only in the frame its boot
-page named with a token, or in one appOS opened itself as the top page.
-Anywhere else it stops before the app's scripts run.
+**With a salt.** `salt` (a secret of your page: 32 random bytes, `keepSalt()`) runs the app on
+`labelInSalted(id, your origin, salt)` instead: still your page's alone, since the origin is checked too, but the label
+no longer names the app or your page to anyone without the salt, the app included. appOS runs every app this way. Off
+by default. The salt reaches the sandbox only in the boot page's fragment, which the boot page removes before anything
+runs there, and is never stored on the app's origin. What still tells an app who frames it:
 
-**Apps hosting apps.** An appOS app may use `<AppOSApp>` in its own page,
-at any depth. When the host page is itself framed (an app's page in appOS,
-or a site inside another site), the app runs on an origin of its own for
-that page, not its usual one: its storage starts empty and belongs to that
-page only, and the person's own copy of the app is never
-touched. The page's `permissions`, `services` and `onPermissionRequest`
-answer none of its asks then: its AI calls and permission asks go up as the
-host page's own, to appOS (or the site on top), which asks the person and
-counts the spend. An app that sets its own Content-Security-Policy must
-allow the sandbox origins in `frame-src`. The threat model is
+- `location.ancestorOrigins`: Chromium and WebKit list every ancestor's origin, whatever the referrer policy (checked
+  in Chromium 156 and WebKit 26 with a salt and `referrerpolicy="no-referrer"`, which appos-host sets on every frame).
+  Firefox has no `ancestorOrigins`. Nothing a page sets hides it.
+- `document.referrer` is the app's own boot page, never yours.
+- Its own origin's label, without the salt, names nothing.
+
+What appOS's sandbox server sees: the label, in the host name of every request for the sandbox's own files. The boot
+page reads DID documents straight from the publisher, in the browser (so a did:web host must send
+`Access-Control-Allow-Origin: *`), a bundle at a URL is read from its own host, and `stageApp` takes the bundle from
+your page. With a salt, the label names neither the app nor your page; without one, anyone who knows the app and your
+origin can compute it. An app from a URL takes no salt: its files go through the sandbox's proxy, which fetches its
+server.
+
+**Where the boot page learns its parent.** From the parent's first message (`event.origin`) and whether it is the top
+page; never from `document.referrer` or `location.ancestorOrigins`. An app's page then runs only in the frame its boot
+page named with a token, or one the page its copy was opened for framed directly (a quick open; the sandbox reads
+`ancestorOrigins` for that, so in Firefox it boots the long way instead). Anywhere else it stops before the app's
+scripts run.
+
+**Apps hosting apps.** An appOS app may use `<AppOSApp>` in its own page, at any depth. Nothing about it is special:
+the app runs on `labelIn(id, the hosting app's origin)`, with its own storage. The page's `permissions`, `services` and
+`onPermissionRequest` answer none of its asks then: its AI calls and permission asks go up as the host page's own, to
+appOS (or the site on top), which asks the person and counts the spend. An app that sets its own
+Content-Security-Policy must allow the sandbox origins in `frame-src`. The threat model is
 `sandbox/src/frame-policy.md`.
 
-Why the parent's identity doesn't need a list:
+Why the page's identity doesn't need a list:
 
-- **The parent can't choose the code.** It only delivers bytes. The sandbox
-  runs a signed bundle only on the origin of its DID and only if the DID's
-  keys signed it, and an unsigned one only on the origin of a URL on the
-  parent's own origin.
-- **The parent can't reach anyone else's data.** Browsers partition a framed
-  origin's storage, service workers included, by the top-level site. An
-  embedder gets a fresh copy of the app with its own data, separate from
-  the app in appOS or on any other site. A downgrade or erase only touches
-  its own copy, and takeover and erase are shell-only anyway.
-- **What the parent does see** is its own copy: the app's capability calls
-  (prompts included), its console output, and what it renders. That is the
-  shell's role.
-- **What the app can do to its parent**: post messages, which @assistant-ui/appos
-  checks by origin and source and answers only for the services the host
-  gave it. The frame has no `allow-top-navigation`, so it can't navigate the
-  page. It can open popups (`allow-popups`) and hand the person a file
-  (`allow-downloads`), as in appOS.
+- **The page can't choose the code.** It only delivers bytes. The sandbox runs a signed bundle only if the DID's keys
+  signed it, and an unsigned one only from a URL on the page's own origin.
+- **The page reaches only its own copy.** The origin is bound to it, and browsers also partition a framed origin's
+  storage by the top-level site.
+- **What the page does see** is its own copy: the app's capability calls (prompts included), its console output, and
+  what it renders. That is the shell's role.
+- **What the app can do to its page**: post messages, which appos-host checks by origin and source and answers only for
+  the services the page gave it. The frame has no `allow-top-navigation`, so it can't navigate the page. It can open
+  popups (`allow-popups`) and hand the person a file (`allow-downloads`), as in appOS.
 
-The one dangerous chain is appOS on top with something else in between:
-appOS → app A → app B, or appOS → app A → some site → app B. B would then
-run on appOS's partition, with the user's real data, and A's side as its
-shell. So:
+Limits:
 
-- the sandbox's boot page learns its parent from the parent's first message
-  (`event.origin`) and whether that parent is the top page; an app runs on
-  its own origin only under a top page, and on an origin made for its parent
-  under any other, so B inside A never touches appOS's B;
-- every app page, even one served straight from the service worker, stops
-  before its own scripts run unless it is in the frame its boot page named
-  (or one appOS, as the top page, opened directly), or in a frame a
-  page of its own origin made: the same app on the same storage, which gets
-  no shell of its own (sandbox/src/frame-policy.md, "An app's own frames").
-
-Limits of this choice:
-
-- An embedder on the same site as an appOS shell shares its partition. The
-  tailnet dev setup (`mac-mini.taile68139.ts.net:10031` and `:10090`),
-  `localhost` ports and `127.0.0.1` ports are one site each, so dev embeds
-  there share data with the dev appOS (on `:10031`, and nomOS on `:3200`). Production appOS and the sandbox are on their own sites.
-- Cookies an app sets with `SameSite=None` are not partitioned in Chrome
-  while third-party cookies are on, so they would be shared across
-  embedders. Apps should keep their data in storage, not cookies.
+- Cookies an app sets with `SameSite=None` are not partitioned in Chrome while third-party cookies are on, so pages
+  that share a copy share them: only pages with the same origin and salt. Apps should keep their data in storage, not
+  cookies.
+- Apps embedded before 0.0.14 ran on the app's own origin (`labelForId`). They start fresh on their new origin: nothing
+  moves.
 
 Your own sandbox: deploy `sandbox/` on a wildcard domain you control, add
 it to `APP_HOST_SUFFIXES`, and pass `sandbox="https://{key}.apps.example.com"`.
+`appos origin <did> --parent <your origin>` prints an app's origin for your page.
 Locally, `pnpm sandbox` in appOS serves `http://{key}.localhost:10032`.
 
 ## Not supported yet
@@ -388,7 +389,4 @@ Locally, `pnpm sandbox` in appOS serves `http://{key}.localhost:10032`.
   backend handle and LiveWorkers, share links, cloud updates. Their calls get
   `unavailable` at once.
 - Persisted permission answers: a "prompt" answer lasts for the page load.
-- Updates and key rotation: a bundle signed by new keys for the same DID
-  fails with `keys-changed` (appOS offers a takeover; the embed doesn't).
-- Apps served file by file from a URL (`appos:remote`); unsigned bundles
-  from another origin (sign them).
+- Unsigned bundles from another origin (sign them).

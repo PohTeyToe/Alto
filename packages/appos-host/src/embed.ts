@@ -1,7 +1,9 @@
 // Runs a signed appOS app in an iframe on the host's page, with the host as
-// its shell. The same sandbox appOS uses: the app runs on its own origin
-// (`{key}` = the hash of its DID), whose boot page checks every signature
-// and the identity before it serves a byte. The host then answers the app's
+// its shell. The same sandbox appOS uses: the app runs on an origin made for
+// this page, labelIn(its id, this page's origin) (`{key}`), or
+// labelInSalted(id, origin, salt) with `salt`, whose boot page checks every
+// signature and the identity before it serves a byte. That origin is this
+// page's copy of the app: no other page, same-site ones included, opens it. The host then answers the app's
 // capability calls (appos:ai, appos:permission) with its own services and
 // default permissions.
 //
@@ -15,25 +17,29 @@
 // file to each read: it works, slowly, and nothing is stored whole.
 //
 // A host page that is itself framed (an appOS app's page, or a site inside
-// another) runs the app on an origin of its own for this page, labelIn(id,
-// this page's origin) (sandbox/src/frame-policy.ts and frame-policy.md), and
-// answers none of its asks: appos:ai and appos:permission go up to this page's
+// another) runs the app the same way (sandbox/src/frame-policy.ts and
+// frame-policy.md), and answers none of its asks: appos:ai and appos:permission go up to this page's
 // own parent as this page's, so appOS asks the person and meters the spend.
 //
 // Wire (sandbox/src/boot.ts has the boot side, src/lib/sandbox.ts appOS's):
 //   boot -> host  appos:ready
+//   host -> boot  appos:remote { url, start, ack }   an app from a URL (`src: { remote }`)
 //   host -> boot  appos:load-range { url, hash, seed, ack }   a signed bundle at a URL, read by range
 //                 on appos:error with no code (the sandbox couldn't read the URL): appos:open, then the whole bundle, as below
 //   host -> boot  appos:open { hash, ack }   the origin may hold it already
 //   boot -> host  appos:need-bundle
 //   host -> boot  appos:load { bundle, hash, ack }   (unsigned: appos:load-url { bundle, url, hash, ack })
 //   boot -> host  appos:loaded { identity }
+//   boot -> host  appos:error { code: "keys-changed" }   `onKeysChanged` may answer yes: the same load again with
+//                 `takeover`, which erases this page's copy first
 //   host -> boot  appos:loaded:reply         `ack`: the boot page waits for it, then navigates to the app
 //   app  -> host  appos:ai [port], appos:permission { id, cap, request? }, appos:log …
 //   app  -> host  appos:error-report { report }   filed to `forwardErrors`, when set (src/lib/error-reports.ts)
 //   host -> frame appos:pinch-in { x, y, deltaY, deltaMode }  a trackpad pinch
 //                 Chrome gave this page instead of the app (src/lib/frame-pinch.ts)
-import { bundleUrlId, labelForId, labelForUrl, labelIn, parseDid } from "../../../src/lib/swbn/identity.ts";
+import { bundleUrlId, labelForId, labelForUrl, parseDid } from "../../../src/lib/swbn/identity.ts";
+import { normalizeAppUrl } from "../../../src/lib/remote.ts";
+import { checkSalt, copyOf, eraseCopy, stageBundle, EmbedError, SANDBOX_FLAGS, type StageOptions } from "./copies.ts";
 import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../src/lib/swbn/integrity.ts";
 import { verifyHead, type KeptPart } from "../../../src/lib/swbn/range.ts";
 import { checkUpdateUrl } from "../../../src/lib/swbn/updates.ts";
@@ -48,8 +54,7 @@ import { DEFAULT_LIMIT, parseLimit, type SpendLimit } from "../../../src/lib/ai-
 import { errorFiler, type ErrorDest, type ErrorReport } from "../../../src/lib/error-reports.ts";
 import { withKeepalive } from "../../../src/lib/keepalive.ts";
 
-/** The hosted sandbox: one origin per app identity. */
-export const DEFAULT_SANDBOX = "https://{key}.apps.auiusercontent.com";
+export { DEFAULT_SANDBOX, EmbedError, keepSalt, ownSandbox, sandboxOrigin, SANDBOX_FLAGS, type KeepSaltOptions, type StageOptions } from "./copies.ts";
 
 /**
  * What a host can let an app do: "ai", served by `services.ai`, and "clipboard", reading the clipboard, for an app
@@ -75,8 +80,16 @@ export interface EmbeddedApp {
   name: string;
   /** data: URL, if the bundle has an icon. */
   icon?: string;
-  /** The sandbox origin it runs on. */
+  /** The sandbox origin it runs on: this page's copy of the app. */
   origin: string;
+}
+
+/** An app served from a URL rather than a bundle (as appOS adds one by its address): the sandbox serves its server's paths. */
+export interface RemoteSrc {
+  /** The app's URL: https, no query; its path is the app's base. */
+  remote: string | URL;
+  /** The path to open first. Default: the URL's own. */
+  start?: string;
 }
 
 export interface PermissionRequest {
@@ -84,21 +97,19 @@ export interface PermissionRequest {
   app: EmbeddedApp;
 }
 
-export class EmbedError extends Error {
-  readonly code: string;
-  constructor(code: string, message: string) {
-    super(message);
-    this.name = "EmbedError";
-    this.code = code;
-  }
-}
-
 export interface EmbedOptions {
   /**
    * The bundle: a signed .swbn (a URL or its bytes), or an unsigned .wbn at
    * a URL on this page's own origin, https or http on localhost, *.localhost or 127.0.0.1.
    */
-  src: string | URL | ArrayBuffer | Uint8Array;
+  src: string | URL | ArrayBuffer | Uint8Array | RemoteSrc;
+  /**
+   * A secret of this page (keepSalt makes and keeps one): the app then runs on labelInSalted(its id, this page's
+   * origin, salt), an origin that names neither the app nor this page to anyone without the salt, the app included,
+   * as appOS's own salt does. Still this page's alone: the sandbox checks the page's origin too. Changing it gives the
+   * page new, empty copies. Not for an app from a URL. Off by default.
+   */
+  salt?: string;
   services?: Services;
   permissions?: Permissions;
   /**
@@ -121,12 +132,18 @@ export interface EmbedOptions {
   /**
    * The sandbox origin template, with `{key}` for the app's label. Default
    * DEFAULT_SANDBOX, or, in an app's own page, the sandbox that page runs in
-   * (ownSandbox). The host's origin must be one of the sandbox's allowed
-   * parents (sandbox/src/config.ts).
+   * (ownSandbox). Any https page (or http on localhost or 127.0.0.1) may frame
+   * it (sandbox/src/frame-policy.ts).
    */
   sandbox?: string;
   /** Answers a "prompt" permission. Without it, "prompt" is a no. */
   onPermissionRequest?: (request: PermissionRequest) => boolean | Promise<boolean>;
+  /**
+   * The app's DID now lists keys that never signed this page's copy: it was handed to someone else, or its keys were
+   * lost. Answering yes runs the new one and erases this page's copy of the old one first; no (or no answer) leaves the
+   * copy as it is and fails with "keys-changed".
+   */
+  onKeysChanged?: (app: EmbeddedApp) => boolean | Promise<boolean>;
   /** The bundle verified; the frame is booting it. */
   onVerified?: (app: EmbeddedApp) => void;
   /** The app's own document has loaded. */
@@ -148,32 +165,18 @@ export interface EmbedOptions {
 }
 
 /** What embedApp's handle can change without reloading the app. */
-export type LiveOptions = Omit<EmbedOptions, "src" | "sandbox" | "spendStore">;
+export type LiveOptions = Omit<EmbedOptions, "src" | "sandbox" | "spendStore" | "salt">;
 
 export interface Embed {
   /** Swaps services, permissions or callbacks; the app keeps running. */
   update(options: LiveOptions): void;
   /** Stops listening, aborts open calls and blanks the frame. */
   destroy(): void;
-}
-
-/**
- * In an app's own page (an origin `<52-character label>.<sandbox host>`), the sandbox it runs in, as a template: its
- * apps run beside it, in a local or test sandbox too, not in the hosted one.
- */
-export function ownSandbox(at: Pick<Location, "protocol" | "hostname" | "port"> = location): string | undefined {
-  const m = /^[a-z2-7]{52}\.(.+)$/.exec(at.hostname);
-  return m ? `${at.protocol}//{key}.${m[1]}${at.port ? `:${at.port}` : ""}` : undefined;
-}
-
-/** The iframe's sandbox flags: the same as appOS's app frames. */
-export const SANDBOX_FLAGS = "allow-scripts allow-same-origin allow-forms allow-popups allow-downloads";
-
-/** The app's origin for a sandbox template. */
-export function sandboxOrigin(template: string, key: string): string {
-  if (!template.includes("{key}")) throw new EmbedError("bad-sandbox", `The sandbox "${template}" has no {key}.`);
-  const origin = new URL(template.replace("{key}", key)).origin;
-  return origin;
+  /**
+   * Erases this page's copy of the app: what it stored and the sandbox's copy of its bundle. The frame goes blank
+   * first; embed it again to start over. Rejects before the app's bundle has checked out (no copy to name yet).
+   */
+  erase(): Promise<void>;
 }
 
 export interface LoadedBundle {
@@ -203,7 +206,7 @@ async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
  * downgrades), before it runs. Unsigned: a .wbn from this page's own
  * origin, whose URL becomes its identity; the sandbox checks that too.
  */
-export async function loadBundle(src: EmbedOptions["src"], signal?: AbortSignal): Promise<LoadedBundle> {
+export async function loadBundle(src: string | URL | ArrayBuffer | Uint8Array, signal?: AbortSignal): Promise<LoadedBundle> {
   let bytes: ArrayBuffer;
   let url: string | undefined;
   if (typeof src === "string" || src instanceof URL) {
@@ -238,6 +241,40 @@ export async function loadBundle(src: EmbedOptions["src"], signal?: AbortSignal)
   return { bytes, hash, id: signed.webBundleId, signed: true, key: await labelForId(signed.webBundleId), ...nameOf(signed.bundle) };
 }
 
+const isRemote = (src: EmbedOptions["src"]): src is RemoteSrc => typeof src === "object" && src !== null && "remote" in src;
+
+/** An app from a URL (`src: { remote }`): what appos:remote sends. */
+interface RemoteApp {
+  remote: true;
+  /** Its normalized URL: its id, and what its origin's label hashes (src/lib/remote.ts). */
+  id: string;
+  start: string;
+  signed: false;
+  name: string;
+  icon?: undefined;
+  permissions?: undefined;
+}
+
+function remoteApp(src: RemoteSrc): RemoteApp {
+  const base = normalizeAppUrl(new URL(src.remote, location.href).href);
+  if (typeof base !== "string") throw new EmbedError("bad-url", base.error);
+  const start = src.start ?? new URL(base).pathname;
+  if (!start.startsWith("/")) throw new EmbedError("bad-url", "`start` is a path on the app's server, starting with /.");
+  return { remote: true, id: base, start, signed: false, name: new URL(base).host };
+}
+
+/**
+ * Checks an update for this page's copy of the app at `src` (a signed .swbn, its URL or bytes) while the app runs, as
+ * appOS checks its updates: every install check (signatures, the DID's keys now, the origin), and a higher build than
+ * the copy holds. With `apply`, the copy stores it, and the app runs it from its next open. Rejects with the
+ * sandbox's reason otherwise.
+ */
+export async function stageApp(src: string | URL | ArrayBuffer | Uint8Array, options: StageOptions = {}): Promise<{ version: string; build?: number; applied: boolean }> {
+  const bundle = await loadBundle(src);
+  if (!bundle.signed) throw new EmbedError("unsigned", "Only a signed bundle (.swbn) is an update.");
+  return stageBundle(bundle.id, bundle.bytes, options);
+}
+
 /** A signed bundle at a URL, read by range (readBundleAt): what the sandbox is sent instead of its bytes. */
 interface RangedBundle extends Omit<LoadedBundle, "bytes" | "hash"> {
   url: string;
@@ -266,7 +303,8 @@ async function openBundle(
   src: EmbedOptions["src"],
   signal: AbortSignal,
   onHead?: (did: string) => void,
-): Promise<LoadedBundle | RangedBundle> {
+): Promise<LoadedBundle | RangedBundle | RemoteApp> {
+  if (isRemote(src)) return remoteApp(src);
   if (typeof src === "string" || src instanceof URL) {
     // The sandbox reads only https URLs on public hosts (sandbox/src/range.ts): others go whole.
     const url = checkUpdateUrl(new URL(src, location.href).href);
@@ -326,6 +364,8 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
   const answered = new Map<Capability, boolean>();
   const asking = new Map<Capability, Promise<boolean>>();
   let destroyed = false;
+  /** This page's copy of the app, once its bundle checked out: what erase() erases. */
+  let copy: { id: string; salt?: string } | undefined;
   let preference = options.colorScheme ?? "system";
   const setScheme = (next: ColorScheme) => (iframe.style.colorScheme = next);
   let unwatch = watchColorScheme(preference, setScheme);
@@ -400,21 +440,23 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     });
 
   void (async () => {
-    const template = options.sandbox ?? ownSandbox() ?? DEFAULT_SANDBOX;
     const nested = window.parent !== window;
     // Warm the app's sandbox origin (DNS + TLS) as soon as the 64 KB head names its DID, overlapping with prefetch().
     const warmForDid = (did: string) => {
       if (!parseDid(did)) return;
-      void (nested ? labelIn(did, location.origin) : labelForId(did))
-        .then((key) => {
-          if (!destroyed) preconnectOrigin(sandboxOrigin(template, key));
+      void copyOf(did, options.sandbox, checkSalt(options.salt))
+        .then(({ origin }) => {
+          if (!destroyed) preconnectOrigin(origin);
         })
         .catch(() => {});
     };
     let bundle = await openBundle(options.src, abort.signal, warmForDid);
     if (destroyed) return;
-    // Inside other pages, the app's asks go up as this page's own (askUp), and the app gets an origin for the chain.
-    const origin = sandboxOrigin(template, nested ? await labelIn(bundle.id, location.origin) : bundle.key);
+    // Inside other pages, the app's asks go up as this page's own (askUp).
+    // An app from a URL takes no salt: the sandbox's proxy checks its origin, and has none.
+    const salt = "remote" in bundle ? undefined : checkSalt(options.salt);
+    const { origin, boot } = await copyOf(bundle.id, options.sandbox, salt);
+    copy = { id: bundle.id, salt };
     if (destroyed) return;
     const app: EmbeddedApp = { id: bundle.id, signed: bundle.signed, name: bundle.name, icon: bundle.icon, origin };
     // Not a limit (missing, NaN, over MAX_LIMIT): the default, never none.
@@ -437,17 +479,24 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     const sendBundle = () => {
       if (!("bytes" in bundle)) return;
       const copy = bundle.bytes.slice(0);
-      if (bundle.signed) send({ type: "appos:load", bundle: copy, hash: bundle.hash, ack: true, ...landing() }, [copy]);
+      if (bundle.signed) send({ type: "appos:load", bundle: copy, hash: bundle.hash, ack: true, ...(takeover && { takeover }), ...landing() }, [copy]);
       else send({ type: "appos:load-url", bundle: copy, url: bundle.id, hash: bundle.hash, ack: true, ...landing() }, [copy]);
     };
+    // Set once onKeysChanged said yes: every load from then on replaces the copy's keys, as the visitor chose.
+    let takeover = false;
     const open = () => {
+      if ("remote" in bundle) {
+        send({ type: "appos:remote", url: bundle.id, start: bundle.start, ack: true, ...landing() });
+        return;
+      }
       if ("bytes" in bundle) {
-        send({ type: "appos:open", hash: bundle.hash, ack: true, ...landing() });
+        if (takeover) sendBundle();
+        else send({ type: "appos:open", hash: bundle.hash, ack: true, ...landing() });
         return;
       }
       // As appOS opens an app its host serves (src/lib/sandbox.ts): pinned to the build this page read, from the bytes it read.
       const seed = bundle.seed.map((p) => ({ start: p.start, bytes: p.bytes.slice().buffer as ArrayBuffer }));
-      send({ type: "appos:load-range", url: bundle.url, hash: bundle.build, seed, ack: true, ...landing() }, seed.map((p) => p.bytes));
+      send({ type: "appos:load-range", url: bundle.url, hash: bundle.build, seed, ack: true, ...(takeover && { takeover }), ...landing() }, seed.map((p) => p.bytes));
     };
 
     const onMessage = (event: MessageEvent) => {
@@ -478,7 +527,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
           return;
         case "appos:error": {
           const d = event.data as { message?: unknown; code?: unknown };
-          if (!("bytes" in bundle) && d.code === undefined) {
+          if (!("bytes" in bundle) && !("remote" in bundle) && d.code === undefined) {
             // The sandbox couldn't read the bundle's URL (its host's CORS doesn't let the sandbox's origin read it, or
             // it is gone offline with nothing kept): this page sends it whole, as for a host without Range.
             const from = bundle;
@@ -491,6 +540,18 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
             }).catch((e) => {
               if (!abort.signal.aborted) fail(e);
             });
+            return;
+          }
+          if (d.code === "keys-changed" && !takeover && live.onKeysChanged && !("remote" in bundle)) {
+            void Promise.resolve(live.onKeysChanged(app)).then(
+              (yes) => {
+                if (destroyed) return;
+                if (yes !== true) return fail(new EmbedError("keys-changed", String(d.message ?? "The app's keys changed.")));
+                takeover = true;
+                open();
+              },
+              (e: unknown) => fail(e),
+            );
             return;
           }
           fail(new EmbedError(typeof d.code === "string" ? d.code : "sandbox", String(d.message ?? "The sandbox refused the app.")));
@@ -592,7 +653,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     const start = () => {
       const extra = frameAllow(bundle.permissions, (cap) => cap === "clipboard" && !nested && state("clipboard") === "granted");
       iframe.allow = [...new Set([...ownAllow.split(";").map((f) => f.trim()).filter(Boolean), ...extra])].join("; ");
-      iframe.src = `${origin}/__appos/boot.html`;
+      iframe.src = boot;
     };
     start();
   })().catch((e) => {
@@ -608,6 +669,11 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
         unwatch();
         unwatch = watchColorScheme(preference, setScheme);
       }
+    },
+    async erase() {
+      if (!copy) throw new EmbedError("not-ready", "The app hasn't checked out yet: there is no copy to erase.");
+      iframe.removeAttribute("src");
+      await eraseCopy(copy.id, options.sandbox, copy.salt);
     },
     destroy() {
       destroyed = true;

@@ -10,16 +10,21 @@ export {
   DEFAULT_SANDBOX,
   EmbedError,
   embedApp,
+  keepSalt,
   loadBundle,
+  stageApp,
   type Capability,
   type Embed,
   type EmbedOptions,
   type EmbeddedApp,
+  type KeepSaltOptions,
   type LiveOptions,
   type PermissionRequest,
   type PermissionState,
   type Permissions,
+  type RemoteSrc,
   type Services,
+  type StageOptions,
 } from "./embed.ts";
 export { aiGateway, type AiGatewayOptions, type AiRequest, type AiService, type AiStreamPart, type SpendStore } from "./ai.ts";
 export type { SpendLimit } from "../../../src/lib/ai-spend.ts";
