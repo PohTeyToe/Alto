@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { isBuiltinId } from "../terminal/bridge";
-import { startWork } from "./work";
+import { noteActivity, startWork } from "./work";
 
 // Open app tabs, in the order they were opened. Kept in localStorage so the
 // tabs (and the in-app page each was on) come back after a reload. Because
@@ -170,6 +170,7 @@ function trimAwake(now = Date.now()) {
 
 function wakeInternal(id: string, now = Date.now()) {
   if (isBuiltinId(id)) return;
+  if (!awake.has(id)) noteActivity();
   awake.add(id);
   trimAwake(now);
 }
@@ -188,9 +189,12 @@ export function syncVisibleTabs(visible: Iterable<string>, openings: Iterable<st
   visiblePinned = nextVisible;
   openingPinned = new Set(openings);
   if (left.length) touchUsed(left, now);
+  const before = awake.size;
   for (const id of nextVisible) {
     if (state.ids.includes(id) && !isBuiltinId(id)) awake.add(id);
   }
+  // An app's frame waking or opening, by a click or not (Back or Forward, a restore, a file opened with appOS).
+  if (awake.size > before || openingPinned.size) noteActivity();
   if (nextVisible.size) touchUsed(nextVisible, now);
   trimAwake(now);
 }

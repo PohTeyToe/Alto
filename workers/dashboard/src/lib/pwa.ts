@@ -4,7 +4,7 @@
 // and the install affordances (beforeinstallprompt on Chromium, a Share-sheet hint on iOS Safari).
 import { useSyncExternalStore } from "react";
 import { appsInUse } from "./tabs";
-import { onWorkStart, workInFlight } from "./work";
+import { onActivity, workInFlight } from "./work";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -67,6 +67,7 @@ let opening = false;
 export function prioritizeApp(busy: boolean) {
   if (!busy && !opening) return;
   opening = busy;
+  if (busy) withdraw();
   const type = busy ? "APP_OPENING" : "APP_VISIBLE";
   registration?.installing?.postMessage({ type });
   registration?.active?.postMessage({ type });
@@ -136,14 +137,15 @@ function applyWhenQuiet() {
   if (watchingVisibility) return;
   watchingVisibility = true;
   document.addEventListener("visibilitychange", () => (document.visibilityState === "visible" ? withdraw() : whenIdle()));
-  // Work that starts after this tab agreed takes the agreement back; hidden, it agrees again once the work is done.
-  onWorkStart(() => {
+  // Activity after this tab agreed (an app frame waking or opening, work starting: work.ts) takes the agreement back;
+  // hidden, it agrees again once its work is done.
+  onActivity(() => {
     withdraw();
     whenIdle();
   });
-  // Only an agreeing tab moves to the new version. One that took its agreement back, in the moment another tab
-  // activated it, stays as it is and moves at its next agreement or Reload (activate).
-  navigator.serviceWorker.addEventListener("controllerchange", () => agreed && location.reload());
+  // Only a tab that agrees now moves to the new version: decided from its state at this moment, not only the flag. One
+  // that doesn't, in the moment another tab activated it, stays as it is and moves at its next agreement or Reload.
+  navigator.serviceWorker.addEventListener("controllerchange", () => agreed && !inUseNow() && location.reload());
 }
 
 function whenIdle() {
@@ -191,8 +193,9 @@ function tryActivate() {
       if (agreed) retry = setTimeout(tryActivate, 1000);
       return;
     }
-    // Checked again here: input, coming back or work since the last try took the agreement back.
-    if (!agreed || inUseNow()) return;
+    if (!agreed) return;
+    // Decided from the state now: an app that woke with no event to say so takes the agreement back here.
+    if (inUseNow()) return void withdraw();
     activating = true;
     activate();
     // Held until this page goes: the reload into the new version.
