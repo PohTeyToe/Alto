@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at b5d2c12bd504a74f27adb00d4268b4107dff24f0: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at c23673c6ba03666134c5d1a121e0fd4502e2ec76: change it there, then pnpm -C packages/appos-cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -42,7 +42,7 @@ import { CLI_VERSION, forgetHeard, isUpdateRequired, movedLine, nudgeLine, updat
 import { autoUpdate, cliName, newsLine, selfUpdate } from "./self-update.ts";
 import { INBOX, NEXT, UNVERIFIED_ASK, agentOf, clip, inInbox, inboxText, isGone, memberName, projectPath, resolveProject, stepText, taskLine, threadText, type Check } from "./text.ts";
 import { clock } from "./when.ts";
-import { CODE_USAGE, devicesText, findDevice, pairCommand, pairText, tellPaired, unpairCommand } from "./pairing.ts";
+import { CODE_USAGE, commandText, devicesText, findDevice, pairCommand, pairText, tellPaired, unpairCommand } from "./pairing.ts";
 import { answerOf, byAgent, checkAgentMessage, checkEcho, checkMessage, checkOf, checkSessionMessage, checking, inPerson, pairedKeys, notePosted, signedFileHash, unverified } from "./trust.ts";
 import { normalCode, sha256 } from "./signing.ts";
 
@@ -79,16 +79,17 @@ Sign-in and boards
   board detach <PREFIX>
   board pair <code> [--name <name>]
                                    Finds one of your devices by the code its Board page shows (the menu, This device)
-                                   and prints the command that pairs it with this machine: sudo env PATH="$PATH"
-                                   harness-launcher run pair <code> --key <key> --name <name>, which you run yourself.
+                                   and prints the command that pairs it with this machine: sudo <node>
+                                   <harness-launcher's bin.js> run pair <code> --key <key> --name <name>, by absolute
+                                   paths, which you run yourself.
                                    From then on your words reach your agent as yours only when a device paired here
                                    signed them; any other message the board says is yours is marked unverified. The
                                    key comes from your boards and is shown only when it hashes to the code.
   board devices [remove <code>] [--json]
                                    The devices paired here (harness-launcher's /etc/harness-launcher/paired-keys.json,
                                    or harnessd's /etc/harnessd/paired-keys.json while that isn't there), each with its
-                                   code; remove: prints the harness-launcher unpair command, with sudo, for one no
-                                   longer trusted.
+                                   code; remove: prints the command, with sudo, that unpairs one no longer trusted
+                                   from the list it is on.
   board routing [show]             Each board's rule for which new work it takes.
   board routing set <PREFIX> (<text> | --file <path> | --template <name>)
                                    Its owner sets it, or their own agent for them (unless they turned "My agent can
@@ -2263,14 +2264,15 @@ async function run(command: string, args: Args, io: Out, argv: string[] = [comma
       if (!on.length) throw new Usage("No board is attached here: attach one first (board attach <url>); its page registers the device.");
       const found = await findDevice(code, on, { ...(flag(args, "name") && { name: flag(args, "name")! }) });
       if (found.paired) await tellPaired(on);
-      print(io, args, { ok: true, device: { code: found.code, name: found.name, key: found.key, paired: found.paired }, boards: found.boards, ...(!found.paired && { run: pairCommand(found) }) }, () => pairText(found));
+      print(io, args, { ok: true, device: { code: found.code, name: found.name, key: found.key, paired: found.paired }, boards: found.boards, ...(!found.paired && pairCommand(found)) }, () => pairText(found));
       return 0;
     }
     case "devices": {
       if (args._[0] === "remove") {
         const code = normalCode(need(args._[1], "the device's code (board devices lists them)"));
         if (!code) throw new Usage(CODE_USAGE);
-        print(io, args, { ok: true, run: unpairCommand(code) }, () => `harness-launcher keeps the devices paired here: unpair it yourself, in a terminal, and its messages are marked unverified from then on:\n\n  ${unpairCommand(code)}`);
+        const unpair = unpairCommand(code);
+        print(io, args, { ok: true, ...unpair }, () => `Unpair it yourself, in a terminal, and its messages are marked unverified from then on:\n\n${commandText(unpair)}`);
         return 0;
       }
       if (args._.length) throw new Usage("board devices [remove <code>]");
