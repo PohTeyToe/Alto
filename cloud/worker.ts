@@ -101,7 +101,7 @@ import { storageWarning } from "./storage-warning";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
 import { invocationLine, type TracedInvocation } from "./invocation-log";
 import { RUNNER_RESET, isCodeReset, resetAnswer, toRunner } from "./runner-reset";
-import { cappedStream, drainRequest, readRequestCapped } from "./bodies";
+import { cappedStream, leaving, readRequestCapped } from "./bodies";
 import { BLOB_LIMITS, BlobError, Blobs, type BlobObjects, type BlobRoom } from "./blobs";
 import { APPOS_GATEWAY_KEY, gatewayError, gatewayResponse, isApposGatewayCall, modelCall, type CallBudget, type Refusal } from "./ai";
 import { AiAccount, parsePolicy, type AppPolicy } from "./ai-account";
@@ -306,24 +306,6 @@ function nothingAtAddress(origin: string, pathname: string, invalid = false): Re
 const AGENT_REFUSED = "x-appos-agent-refused";
 /** Requests at an address whose body AppEntry streamed on to a runner, which reads it (cloud/bodies.ts). */
 const streamedOn = new WeakSet<Request>();
-/**
- * Where every answer of an entrypoint the dashboard relays bodies to (AppEntry, ShellEntry) leaves: a request's body
- * nothing read (a refusal before it was looked at, a Content-Length over a limit, a thrown one) is read to its end
- * first. Answered under a body still coming, the dashboard that relays it fails on the rest ("Can't read from request
- * stream after response has been sent") and the sender sees a reset in place of the answer (cloud/bodies.ts). A body
- * a route read or handed on is taken already; one streamed on to a runner is the runner's to read.
- */
-async function leaving(request: Request, answer: () => Promise<Response>): Promise<Response> {
-  let upgrade = false;
-  try {
-    const res = await answer();
-    upgrade = res.status === 101;
-    return res;
-  } finally {
-    // On a throw too: the runtime's 500 goes out under the same body.
-    if (!upgrade && !streamedOn.has(request)) await drainRequest(request);
-  }
-}
 /**
  * A grant a workspace linked on a file is this old before the file's Share sheet may sweep it as hanging on nothing
  * (AppRunner #withoutDeadLinks): an attach links the file first, then notes it in the workspace.
@@ -1775,15 +1757,15 @@ export class AppRunner extends DurableObject<Env> {
     return instanceName(m.app, { kind: "actor", className: m.className, name: m.name, path: "/" });
   }
 
-  async fetch(request: Request): Promise<Response> {
+  /** A webhook or a call: whatever of its body nothing read is read before the answer leaves (cloud/bodies.ts). */
+  fetch(request: Request): Promise<Response> {
+    return leaving(request, () => this.#answer(request));
+  }
+
+  async #answer(request: Request): Promise<Response> {
     const started = Date.now();
     const hook = request.headers.get("x-appos-hook");
-    if (hook !== null) {
-      // Refused before its body is read (no such hook, the rate): read first, as below.
-      const res = await this.#webhook(request, hook);
-      await drainRequest(request);
-      return res;
-    }
+    if (hook !== null) return this.#webhook(request, hook);
     let call: Call;
     try {
       call = JSON.parse(request.headers.get("x-appos-call") ?? "");
@@ -1799,9 +1781,6 @@ export class AppRunner extends DurableObject<Env> {
     // A person's call hears their role now (none: not on it), whatever the app's answer says: the shell tells the app's
     // page when it changed (appos.onAccess). An agent's, the open web's and a signed URL's don't.
     const answer = call.open || call.signed ? res : withRole(res, call.agent ? null : this.#roleNow(call.user));
-    // Answered before its body was looked at (a refusal, a Content-Length over a limit): the body is read first, so
-    // the edge's stream of it ends whole and the answer reaches the client (cloud/bodies.ts).
-    await drainRequest(request);
     log("request", {
       app: call.app,
       kind: call.target.kind,
@@ -3871,7 +3850,7 @@ function safeDecode(s: string): string {
 
 export class AppEntry extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
-    return leaving(request, () => this.#answer(request));
+    return leaving(request, () => this.#answer(request), () => streamedOn.has(request));
   }
 
   async #answer(request: Request): Promise<Response> {
@@ -4609,7 +4588,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   }
 
   async fetch(request: Request): Promise<Response> {
-    return leaving(request, () => this.#answer(request));
+    return leaving(request, () => this.#answer(request), () => streamedOn.has(request));
   }
 
   async #answer(request: Request): Promise<Response> {

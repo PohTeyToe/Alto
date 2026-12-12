@@ -22,7 +22,7 @@ import { isProgramFile, refusal } from "./members-only";
 import { parseMintPath } from "../cloud/mint-core";
 import { appFileAt, bundleSrc, feedPath, uploadsFeed, type Upload } from "./store-uploads";
 import { Bundle } from "wbn";
-import { drainRequest } from "../cloud/bodies";
+import { leaving } from "../cloud/bodies";
 import { innerBundle } from "../src/lib/swbn/integrity";
 import { BundleRangeError, HttpRangeSource, RangeBundle, readHead } from "../src/lib/swbn/range";
 import { renewOnce, type RenewalStore } from "./renewal";
@@ -624,22 +624,8 @@ export class StoreFiles extends WorkerEntrypoint<Env> {
 }
 
 export default {
-  /**
-   * Every answer leaves here, and a request's body nothing read (a refusal before it was looked at) is read to its end
-   * first, so the answer reaches the sender on a connection that is still whole (cloud/bodies.ts). A body a route
-   * read or relayed is taken already.
-   */
-  async fetch(request: Request, env: Env, ctx: Ctx): Promise<Response> {
-    let upgrade = false;
-    try {
-      const res = await answer(request, env, ctx);
-      upgrade = res.status === 101;
-      return res;
-    } finally {
-      // On a throw too: the runtime's 500 goes out under the same body.
-      if (!upgrade) await drainRequest(request);
-    }
-  },
+  /** Every answer leaves here: whatever of the request's body nothing read is read first (cloud/bodies.ts). */
+  fetch: (request: Request, env: Env, ctx: Ctx): Promise<Response> => leaving(request, () => answer(request, env, ctx)),
 };
 
 async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {

@@ -50,6 +50,24 @@ export async function drainRequest(request: Request): Promise<void> {
 }
 
 /**
+ * Where a Worker's answer to a request leaves, in every Worker that takes bodies (the dashboard, the cloud's
+ * entrypoints and its runners): a body nothing read (a refusal before it was looked at, a Content-Length over a limit)
+ * is read to its end first, and on a throw too, since the runtime's 500 goes out under the same body. A body a route
+ * read or handed on is taken already; `others`: this one is someone else's to read (streamed on). Not on a WebSocket
+ * upgrade.
+ */
+export async function leaving(request: Request, answer: () => Promise<Response>, others = false as boolean | (() => boolean)): Promise<Response> {
+  let upgrade = false;
+  try {
+    const res = await answer();
+    upgrade = res.status === 101;
+    return res;
+  } finally {
+    if (!upgrade && !(typeof others === "function" ? others() : others)) await drainRequest(request);
+  }
+}
+
+/**
  * A request's body as bytes, at most `max` of them: an empty one without a body, undefined past `max` (its
  * Content-Length says more, or more came), once the rest is read and dropped.
  */
