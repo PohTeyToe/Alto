@@ -1,5 +1,6 @@
 import { COMPANION_PATH, FRAME_TOKEN_KEY, RESERVED_PREFIX } from "./config";
 import { checkAppPath, type appPath } from "./app-path";
+import { watchSlowSpots } from "./slow-spots";
 
 // A small script the service worker puts at the top of every HTML document
 // it serves. It forwards the app's console output and errors to the appOS
@@ -30,7 +31,7 @@ import { checkAppPath, type appPath } from "./app-path";
  * as this one. That parent is this app's own running page, never a shell, so the agent does nothing there: no logs,
  * no path, no keys, nothing from above. Only the app's top page talks to appOS.
  */
-function apposAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: string) {
+function apposAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: string, slowSpots: typeof watchSlowSpots) {
   if (window.parent === window) return;
   try {
     // Throws for a parent on any other origin. Checked before the frame's name, which the parent chooses.
@@ -105,22 +106,16 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: 
       time: Date.now(),
       path: location.pathname,
     });
-  const c = console as unknown as Record<string, (...a: unknown[]) => void>;
-  for (const level of ["log", "info", "warn", "error", "debug"]) {
-    const original = c[level];
-    c[level] = function (this: unknown, ...args: unknown[]) {
-      send(level, args);
-      return original.apply(this, args);
-    };
-  }
-  // Each uncaught error, rejection and resource that failed to load is also an appos:error-report for the shell to
-  // file (workers/dashboard/src/lib/error-reports.ts): a code, the error's first line clipped, the page's path. Once per code and
-  // message per page, and 20 at most.
+  // Each uncaught error, rejection, console.error and .warn, Content-Security-Policy violation and resource that
+  // failed to load is also an appos:error-report for the shell to file (workers/dashboard/src/lib/error-reports.ts): a
+  // code, the error's first line clipped, the page's path. Once per code and message per page, and 50 at most: a loop
+  // can't flood. The shell names the app (the frame it came from), never this page. Another site's script's errors and
+  // a browser extension's are noise: not reported.
   const reported = new Set<string>();
   const report = (code: string, message: string) => {
     message = message.split("\n", 1)[0].slice(0, 300);
     const key = `${code} ${message}`;
-    if (reported.has(key) || reported.size >= 20) return;
+    if (reported.has(key) || reported.size >= 50) return;
     reported.add(key);
     post({ type: "appos:error-report", report: { code, message, route: location.pathname } });
   };
@@ -131,6 +126,43 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: 
       return typeof e;
     }
   };
+  /** A URL as a report names it: no query or fragment; a data: or blob: URL by its scheme (it is its content). */
+  const urlShape = (u: string) => (/^(data|blob):/i.test(u) ? `${u.split(":", 1)[0]}:` : u.split(/[?#]/, 1)[0]);
+  const foreign = (u: string | undefined) => {
+    if (!u || !/^[a-z][\w+.-]*:/i.test(u)) return false;
+    try {
+      return new URL(u).origin !== location.origin;
+    } catch {
+      return false;
+    }
+  };
+  const firstFrame = (stack: unknown) => (typeof stack === "string" ? /(?:\(|@|at\s)((?:https?|[a-z]+-extension):\/\/[^\s)/]+)/.exec(stack)?.[1] : undefined);
+  // A console line as a report says it: its first argument's text, the others by type, never their values.
+  const consoleText = (args: unknown[]) =>
+    args
+      .map((a, i) => (a instanceof Error ? errorText(a) : i === 0 && typeof a === "string" ? a : `[${a === null ? "null" : Array.isArray(a) ? "array" : typeof a}]`))
+      .join(" ");
+  const c = console as unknown as Record<string, (...a: unknown[]) => void>;
+  for (const level of ["log", "info", "warn", "error", "debug"]) {
+    const original = c[level];
+    c[level] = function (this: unknown, ...args: unknown[]) {
+      send(level, args);
+      if (level === "error" || level === "warn") {
+        try {
+          const err = args.find((a) => a instanceof Error) as Error | undefined;
+          if (!foreign(firstFrame(err?.stack))) report(`console-${level}`, consoleText(args));
+        } catch {
+          // A line that can't be read is let go.
+        }
+      }
+      return original.apply(this, args);
+    };
+  }
+  window.addEventListener("securitypolicyviolation", (e) => {
+    const blocked = e.blockedURI || "inline";
+    if (/-extension/i.test(blocked) || /-extension/i.test(e.sourceFile || "")) return;
+    report("csp", `${e.disposition === "report" ? "would block" : "blocked"} ${e.effectiveDirective || e.violatedDirective}: ${urlShape(blocked)}`);
+  });
   window.addEventListener(
     "error",
     (e) => {
@@ -147,14 +179,17 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: 
       send("error", [
         ev.error ?? `${ev.message} (${ev.filename}:${ev.lineno}:${ev.colno})`,
       ]);
-      report("uncaught", errorText(ev.error ?? ev.message));
+      if (!foreign(ev.filename) && !foreign(firstFrame((ev.error as Error | undefined)?.stack))) report("uncaught", errorText(ev.error ?? ev.message));
     },
     true,
   );
   window.addEventListener("unhandledrejection", (e) => {
     send("error", ["Unhandled rejection:", e.reason]);
-    report("rejection", errorText(e.reason));
+    if (!foreign(firstFrame((e.reason as Error | undefined)?.stack))) report("rejection", errorText(e.reason));
   });
+
+  // Slow spots (slow-spots.ts), as appos:perf-report for the shell to file (workers/dashboard/src/lib/perf-reports.ts).
+  slowSpots((report) => post({ type: "appos:perf-report", report }));
   const where = () =>
     post({
       type: "appos:location",
@@ -352,7 +387,7 @@ export const companionRelayScript = (app: string) => `(${companionRelay.toString
  * the companionResponder, as one inline script.
  */
 export function agentScript(parent: string | null, companion?: string): string {
-  const agent = `(${apposAgent.toString()})(${JSON.stringify(parent)}, (raw) => (${checkAppPath.toString()})(raw, ${JSON.stringify(RESERVED_PREFIX)}), ${JSON.stringify(FRAME_TOKEN_KEY)});`;
+  const agent = `(${apposAgent.toString()})(${JSON.stringify(parent)}, (raw) => (${checkAppPath.toString()})(raw, ${JSON.stringify(RESERVED_PREFIX)}), ${JSON.stringify(FRAME_TOKEN_KEY)}, ${watchSlowSpots.toString()});`;
   // After the agent, which throws on a page it stops: that page answers nobody.
   const responder = companion ? `(${companionResponder.toString()})(${JSON.stringify(companion)}, ${JSON.stringify(COMPANION_PATH)});` : "";
   return `<script>${agent}${responder}</script>`;
