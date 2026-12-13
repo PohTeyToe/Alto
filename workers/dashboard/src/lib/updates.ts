@@ -44,6 +44,7 @@ import { confirmTrust, hiddenBootFrame } from "./sandbox-frame";
 import { bootTarget } from "./origins";
 import { DEV_ORIGINS } from "./remote-apps";
 import { isSigned, parseSignedBundle } from "./swbn/integrity";
+import { readCapped } from "./swbn/did-fetch";
 import { DEFAULT_CHANNEL, readManifest } from "./swbn/manifest";
 import { compareReleases, releaseLabel, type Release } from "./swbn/release";
 import {
@@ -187,21 +188,12 @@ async function publishedFetch(type: "manifest" | "bundle", url: string): Promise
     throw new UpdateError(detail ?? `The update server answered ${res.status}.`);
   }
   if (type === "bundle") return new Uint8Array(await res.arrayBuffer());
-  // A manifest is small: one whose body stalls after its headers gives up after MANIFEST_BODY_MS, as a cross-origin
-  // read does (fetchPublished), so it never holds up the other apps' checks behind it.
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return new Uint8Array(
-      await Promise.race([
-        res.arrayBuffer(),
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new UpdateError("The update server stopped sending the manifest.")), MANIFEST_BODY_MS);
-        }),
-      ]),
-    );
-  } finally {
-    clearTimeout(timer);
-  }
+  // A manifest is small: one whose body stalls after its headers gives up after MANIFEST_BODY_MS and lets go of the
+  // request, as a cross-origin read does (fetchPublished), so it never holds up the other apps' checks behind it.
+  const bytes = await readCapped(res, Number.POSITIVE_INFINITY, MANIFEST_BODY_MS).catch(() => {
+    throw new UpdateError("The update server stopped sending the manifest.");
+  });
+  return bytes!;
 }
 
 /** How long a manifest's body may take on this origin, once its headers came. */
