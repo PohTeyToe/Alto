@@ -45,9 +45,8 @@ import {
   type Tokens,
   type Who,
 } from "./connections";
-import { checkEgress, dohResolver } from "./egress";
+import { checkEgress } from "./egress";
 import { PROVIDERS, providerOf } from "./providers";
-import { isPlatformHost, isPublicHost } from "../dashboard/src/lib/swbn/identity";
 import type { ConnectionsInfo } from "../dashboard/src/lib/swbn/manifest";
 
 interface ConnectionsEnv {
@@ -403,7 +402,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
    */
   async #egress(url: URL, init: RequestInit): Promise<Response> {
     if (url.protocol !== "https:" || url.port !== "") throw customRefusal("host", "Connections reach https servers on port 443 only.");
-    const verdict = await checkEgress(url, "public", { resolve: dohResolver((input, i) => fetch(input, i)), isPublicHost, isPlatformHost });
+    const verdict = await checkEgress(url, "public");
     if (!verdict.ok) throw customRefusal("host", verdict.message);
     return fetch(url, { ...init, redirect: "manual" });
   }

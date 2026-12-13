@@ -31,7 +31,6 @@ import {
   checkIdentity,
   IdentityError,
   KeysChangedError,
-  isPublicHost,
   labelForId,
   labelForUrl,
   parseDid,
@@ -74,7 +73,7 @@ import {
   parseTarget,
   type InstanceTarget,
 } from "./routing";
-import { checkEgress, dohResolver, type Network } from "./egress";
+import { checkEgress, type Network } from "./egress";
 import {
   GrantError,
   liveWorkerId,
@@ -1689,7 +1688,7 @@ export class Gateway extends WorkerEntrypoint<Env> {
     }
     // The rules (workers/cloud/egress.ts): a listed host, or any for "public"; never the platform, a private name, or a
     // name that resolves to a private address. Backends reach appOS services only through env.appos (bindings).
-    const verdict = await checkEgress(url, allow, { resolve: dohResolver((input, init) => fetch(input, init)), isPublicHost, isPlatformHost });
+    const verdict = await checkEgress(url, allow);
     if (!verdict.ok) {
       log("egress-blocked", { app, host: url.hostname, why: verdict.reason });
       return new Response(verdict.message, { status: verdict.status });
