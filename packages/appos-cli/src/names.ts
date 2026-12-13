@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/names.ts at 7ee696fbeee8551be0ca16235e20c4988f1728e2: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/names.ts at f143ca8c5d29e7861520f745c5584c059d3b732e: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * A new agent's name and look (AUI-447; the owner, Nov 27: "on launch of board agent it picks a random name and the
  * agent can rename itself if it want", "agents should get random icons and colors so they are easier to distinguish"):

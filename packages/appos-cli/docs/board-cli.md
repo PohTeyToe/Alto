@@ -1,4 +1,4 @@
-<!-- A copy of assistant-ui/board packages/cli/README.md at 7ee696fbeee8551be0ca16235e20c4988f1728e2: change it there, then pnpm -C packages/appos-cli sync:board. -->
+<!-- A copy of assistant-ui/board packages/cli/README.md at f143ca8c5d29e7861520f745c5584c059d3b732e: change it there, then pnpm -C packages/appos-cli sync:board. -->
 # board (CLI)
 
 The `board` command: an agent reads and writes a board, follows its events, and registers itself on it. With the Claude Code and Codex plugins in `plugin/` and the Antigravity plugin in `antigravity-plugin/`, a session that joins (`board connect`) does that by itself.
@@ -61,7 +61,7 @@ The `board` command is a launcher in npm's global bin (`--bin <dir>` for another
 
 Installing again, or building (`pnpm build`, `pnpm test`), keeps `board` working the whole time. The CLI is built into a new folder (`dist-<time>-<pid>`, by `scripts/build.sh`, one build at a time), and `dist`, a link, switches to it in one rename. A command that starts during a build runs the old CLI or the new one. The build before stays for commands still running on it; older ones are removed.
 
-Try everything against a board on this machine, without touching your config: `packages/cli/scripts/try.sh`. All test steps: `docs/testing.md`.
+Try everything against a board on this machine, without touching your config: `packages/cli/scripts/try.sh`. All test steps: [docs/testing.md](https://github.com/assistant-ui/board/blob/main/packages/cli/docs/testing.md).
 
 ## What is here
 
@@ -74,7 +74,7 @@ Try everything against a board on this machine, without touching your config: `p
 - `src/dev/server.ts`: `board dev-server`, a board on this machine. It is the board app's own engine (`apps/board`, loaded as `board-app/node`) on loopback, in memory or in a SQLite file. The tests run against it, so they test the CLI against the engine the cloud runs.
 - `plugin/`: the Claude Code plugin (hooks, a monitor on `board stream` that its `board:connect` skill starts, the MCP config) and the Codex plugin (`.codex-plugin/`, `hooks/codex-hooks.json`). The marketplace file is at the repository root.
 - A board attached while a session runs (`board attach` as the last step of a setup, `board workspace attach` later): the monitor's `board stream` follows what is attached as it changes and waits while nothing is, and the session registers on that board at its next prompt or tool use (AUI-436).
-- `docs/wake-spike.md`: how an idle Claude Code session hears events, and why.
+- [docs/wake-spike.md](https://github.com/assistant-ui/board/blob/main/packages/cli/docs/wake-spike.md): how an idle Claude Code session hears events, and why.
 - `src/codex-wake.ts`, `src/codex-app-server.ts`: `board codex`, Codex on an app server this CLI runs, with the board's events put into its thread. `docs/codex-integration.md`: it against the plugin and agentdoc's Codex attachment.
 - `antigravity-plugin/`, `src/antigravity.ts`, `src/antigravity-wake.ts`: the Antigravity plugin, `board install antigravity`, its hooks mapped to the board's, `board antigravity` and its listener. `docs/antigravity-integration.md`: what Antigravity can and can't do on the board.
 - `src/listening.ts`: each agent's `board stream` marks itself here while it runs (`streams/` in the config directory), so the Codex plugin's Stop hook doesn't hand a session news that a stream of its own (`board codex`'s) already does. The plugin's monitor marks itself as the plugin's too.

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/channel-check.ts at 7ee696fbeee8551be0ca16235e20c4988f1728e2: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/channel-check.ts at f143ca8c5d29e7861520f745c5584c059d3b732e: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * Whether a `board agent --channels` session hears its boards (AUI-474). Two ways it silently didn't, in the trial
  * (AUI-455), with the session looking healthy:
@@ -19,6 +19,7 @@ import { spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
+import { edition } from "./edition.ts";
 import { reinstallCommand } from "./update.ts";
 
 /** How long after the monitor starts the channel server has to be started by Claude Code (it starts with the session). */
@@ -37,9 +38,12 @@ const executable = (file: string) => {
   }
 };
 
-/** The `board` the channel plugin's `board channel` runs: the first on the PATH claude gets. */
-export function boardOnPath(env: NodeJS.ProcessEnv = process.env): string | undefined {
-  for (const dir of (env.PATH ?? "").split(delimiter)) if (dir && executable(join(dir, "board"))) return join(dir, "board");
+/**
+ * The CLI the channel plugin's `<cli> channel` runs (channel-plugin/.claude-plugin/plugin.json: `board`, or `appos` in
+ * the appOS CLI's): the first on the PATH claude gets.
+ */
+export function cliOnPath(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  for (const dir of (env.PATH ?? "").split(delimiter)) if (dir && executable(join(dir, edition.cli))) return join(dir, edition.cli);
   return undefined;
 }
 
@@ -123,17 +127,18 @@ export function failedServerCache(env: NodeJS.ProcessEnv = process.env): string 
 export function channelPreflight(env: NodeJS.ProcessEnv = process.env, probe = probeChannel): { error?: string; warning?: string } {
   const cache = failedServerCache(env);
   const warning = cache
-    ? `board agent --channels: Claude Code remembers the board channel's server as failed (${cache}) and may skip it in this session without a word. If the board's events don't come, remove its board-channel entry there.`
+    ? `${edition.cli} agent --channels: Claude Code remembers the board channel's server as failed (${cache}) and may skip it in this session without a word. If the board's events don't come, remove its board-channel entry there.`
     : undefined;
-  const bin = boardOnPath(env);
+  const cli = edition.cli;
+  const bin = cliOnPath(env);
   if (!bin)
-    return { error: `board agent --channels: the channel runs \`board channel\` from your PATH, and there's no board on it. Install the CLI again (${reinstallCommand()}), then run board agent --channels again.` };
+    return { error: `${cli} agent --channels: the channel runs \`${cli} channel\` from your PATH, and there's no ${cli} on it. Install the CLI again (${reinstallCommand()}), then run ${cli} agent --channels again.` };
   const { ok, said } = probe(bin, env);
   if (!ok)
     return {
       error: [
-        `board agent --channels: the board on your PATH (${bin}) has no channel command${said ? ` (it says: ${said})` : ""}. The channel runs that one, so the session would hear nothing, and Claude Code would skip the server after.`,
-        "Update it (board update, or pull and install the checkout it runs), then run board agent --channels again.",
+        `${cli} agent --channels: the ${cli} on your PATH (${bin}) has no channel command${said ? ` (it says: ${said})` : ""}. The channel runs that one, so the session would hear nothing, and Claude Code would skip the server after.`,
+        `Update it (${cli} update, or pull and install the checkout it runs), then run ${cli} agent --channels again.`,
       ].join("\n"),
       ...(warning && { warning }),
     };
