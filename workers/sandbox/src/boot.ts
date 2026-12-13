@@ -4,7 +4,7 @@ import { browserDidFetch, DID_CORS_HEADER, prefetchDid } from "../../dashboard/s
 import { isSigned, isWebBundle } from "../../dashboard/src/lib/swbn/integrity";
 import { formatKey } from "../../dashboard/src/lib/swbn/keys";
 import { normalizeAppUrl } from "../../dashboard/src/lib/remote";
-import { APP_HOST_SUFFIXES, KEEP_LABEL, originLabel } from "./config";
+import { KEEP_LABEL, originLabel } from "./config";
 import { frameParent, type FrameParent } from "./frame-policy";
 import { eraseCompanion } from "./companion";
 import { eraseOrigin } from "./erase";
@@ -574,7 +574,7 @@ window.addEventListener("message", (event) => {
   if (event.source !== window.parent) return;
   if (!parent) {
     // The browser sets event.origin: the parent's own. Whether it is the top page is all this page learns above it.
-    parent = frameParent(event.origin, window.parent === window.top, APP_HOST_SUFFIXES);
+    parent = frameParent(event.origin, window.parent === window.top);
     if ("refused" in parent) {
       say(parent.refused);
       // Tell the page why, so it can show it (@assistant-ui/appos-host does).
@@ -809,16 +809,15 @@ async function handle(origin: string, message: unknown) {
     return;
   }
 
-  // Every message from here runs an app: its worker registers while the app loads. (Those above register it as they
-  // run one; appos:stage, the hidden update page, runs none and closes as soon as it answers, so it never does.)
-  workerReady().catch(() => {});
-
+  // Each branch that runs an app registers its worker as the app loads. (appos:stage, the hidden update page, runs none
+  // and closes as soon as it answers, so it never does; nor does a message no branch takes.)
   if (data?.type === "appos:load-url") {
     if (!(data.bundle instanceof ArrayBuffer)) {
       reply(event.origin, { type: "appos:error", message: "bundle missing" });
       return;
     }
     busy = true;
+    workerReady().catch(() => {});
     try {
       const url = await urlBundleAllowed((data as { url?: unknown }).url, event.origin);
       const bytes = new Uint8Array(data.bundle);
@@ -848,6 +847,7 @@ async function handle(origin: string, message: unknown) {
     return;
   }
   busy = true;
+  workerReady().catch(() => {});
   let db: IDBDatabase | undefined;
   try {
     say("Checking signature…");

@@ -179,8 +179,9 @@ export async function labelInKeyed(id: string, parent: string, key: string): Pro
 
 /**
  * The identity of an unsigned .wbn served at `raw` (@assistant-ui/appos-host embeds): its
- * URL without query or fragment. Only https, or http on localhost, 127.0.0.1 or [::1] for dev;
- * its origin label is labelForUrl of it. Undefined if not allowed.
+ * URL without query or fragment. Only https, or http on localhost, *.localhost or 127.0.0.1 for dev (the sandbox's
+ * LOCAL_HTTP_HOSTS, and an app's own origin in a local sandbox); its origin label is labelForUrl of it. Undefined if
+ * not allowed.
  */
 export function bundleUrlId(raw: unknown): string | undefined {
   if (typeof raw !== "string" || raw.length > 2048) return undefined;
@@ -192,7 +193,7 @@ export function bundleUrlId(raw: unknown): string | undefined {
   }
   // A *.localhost name is loopback too (RFC 6761; every engine resolves it there): an app's own origin in a local
   // sandbox, where an app that hosts apps serves their bundles.
-  const local = u.hostname === "localhost" || u.hostname.endsWith(".localhost") || u.hostname === "127.0.0.1" || u.hostname === "[::1]";
+  const local = u.hostname === "localhost" || u.hostname.endsWith(".localhost") || u.hostname === "127.0.0.1";
   if (u.protocol !== "https:" && !(u.protocol === "http:" && local)) return undefined;
   if (u.username || u.password) return undefined;
   return `${u.origin}${u.pathname}`;

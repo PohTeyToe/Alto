@@ -263,7 +263,9 @@ APPOS_CODE_LOCAL=1 APPOS_CODE_DID=<that did:key> pnpm exec vite build -c apps/co
 node scripts/appos.mjs sign apps/code --key ~/.config/appos/keys/code-local.pem --no-build
 ```
 
-and drop `apps/code.swbn` on a dev dashboard (`pnpm dev`, `pnpm sandbox`).
+and drop `apps/code.swbn` on a dev dashboard (`pnpm dev`, `pnpm sandbox`). A bundle installed whole like this
+has no companion origin (`workers/sandbox/src/frame-policy.md`), so its extension host doesn't start: extensions
+run only when the bundle is served from a URL.
 
 Adding to the app takes a new file each time, not a line in a shared list:
 

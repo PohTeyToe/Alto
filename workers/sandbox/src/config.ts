@@ -2,8 +2,11 @@
 // 127.0.0.1, another app) gets the same protocol for its own copy of the app, on the origin made for it
 // (frame-policy.ts).
 
+/** The hosts a page may be on over http, for dev: a site there may frame apps (frame-policy.ts). */
+export const LOCAL_HTTP_HOSTS = ["localhost", "127.0.0.1"];
+
 // CSP sources for embedding sites (frame-policy.ts has the full rule).
-export const EMBEDDER_SOURCES = ["https:", "http://localhost:*", "http://127.0.0.1:*"];
+export const EMBEDDER_SOURCES = ["https:", ...LOCAL_HTTP_HOSTS.map((host) => `http://${host}:*`)];
 
 // Paths under this prefix belong to the sandbox itself and are never
 // answered from a bundle.
@@ -25,6 +28,9 @@ export const APP_HOST_SUFFIXES = ["apps.auiusercontent.com", "localhost"];
  * labels are 26 base32 characters, with no hyphen.
  */
 export const KEEP_LABEL = "appos-keep";
+
+/** Whether a label is an app's: 26 base32 characters (identity.ts labelIn), never the keep or a companion origin's. */
+export const isAppLabel = (label: string | undefined) => !!label && /^[a-z2-7]{26}$/.test(label);
 
 /** This origin's app label, or undefined if it is not a per-app origin. */
 export function originLabel(hostname: string): string | undefined {
@@ -66,7 +72,7 @@ export function companionPair(origin: string, suffixes: readonly string[], toApp
 }
 
 /** The companion origin of an app's origin. */
-export const companionOrigin = (origin: string, suffixes: readonly string[] = APP_HOST_SUFFIXES) => companionPair(origin, suffixes, false);
+export const companionOrigin = (origin: string) => companionPair(origin, APP_HOST_SUFFIXES, false);
 
 /** The app origin a companion origin belongs to, or undefined if `origin` isn't one. */
-export const companionApp = (origin: string, suffixes: readonly string[] = APP_HOST_SUFFIXES) => companionPair(origin, suffixes, true);
+export const companionApp = (origin: string) => companionPair(origin, APP_HOST_SUFFIXES, true);
