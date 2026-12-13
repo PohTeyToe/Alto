@@ -9,12 +9,11 @@ import { LineCounts } from "appos-ui/diff";
 import { useEffect, useState } from "react";
 import type { Answer, Evidence, Hunch, Miss, PrincipleTrust, Review, ReviewSummary, Trust } from "../backend/src/reviews";
 import { inline } from "./markdown";
-import { call, Colophon, errorText, Header, Lede, Link, post, Quiet, Row, Screen, Section, Tag, Time } from "./page";
+import { call, Colophon, errorText, Header, Lede, Link, plural, post, Quiet, Row, Screen, Section, Tag, Time } from "./page";
 
 type Shown = { review: Review; answers: Answer[]; misses: Miss[]; principles: string[] };
 type OpenProposal = { id: number; blueprint: string; reason: string; by: string; status: string; updated: number };
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** A change's short name: board#684, life-hub@9d4b912, life-hub@9d4b912..f6a17b4. */
 function shortRef(ref: string): string {

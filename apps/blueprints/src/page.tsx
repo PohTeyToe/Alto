@@ -12,6 +12,7 @@ export const setWorker = (w: LiveWorker) => void (worker = w);
 /** The file's LiveWorker, once start() opened it. */
 export const liveWorker = () => worker!;
 
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
 export async function call<T>(path: string, init: RequestInit = {}): Promise<T> {

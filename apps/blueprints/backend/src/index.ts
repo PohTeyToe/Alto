@@ -52,7 +52,7 @@
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { canWrite, fileEvents, type FileEvents } from "appos-statewire/server";
 import { blueprintsHost, callerNow, eventOf } from "./mcp";
-import { Refusal, STATUSES, Store, byOf, ruleText, seenOf, titleOf, type Change, type Proposal, type Sql, type Status } from "./store";
+import { ID, Refusal, STATUSES, Store, byOf, ruleText, seenOf, titleOf, type Change, type Proposal, type Sql, type Status } from "./store";
 import { unified } from "./diff";
 import { Reviews, UNWRITTEN, lineOf, principleKey } from "./reviews";
 
@@ -86,7 +86,7 @@ function whoOf(headers: Headers): Who | undefined {
 }
 
 const proposalPath = /^\/proposals\/(\d{1,12})(?:\/(revise|reply|withdraw|acknowledge|reject|comment))?$/;
-const blueprintPath = /^\/blueprints\/([a-z0-9][a-z0-9-]{0,39})(?:\/(code|garden|remove))?$/;
+const blueprintPath = new RegExp(`^/blueprints/(${ID.source.slice(1, -1)})(?:/(code|garden|remove))?$`);
 const reviewPath = /^\/reviews\/(\d{1,12})(?:\/(answer|miss))?$/;
 
 export class Blueprints extends DurableObject<Env> {

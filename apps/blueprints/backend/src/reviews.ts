@@ -16,7 +16,7 @@
 //
 // Agents file reviews (owner or editor, never the owner in person: index.ts); only the owner in person answers and adds
 // misses. A review is kept as filed; the owner's answers and misses are its own rows.
-import { Refusal, type Sql, type Store } from "./store";
+import { ID, oneLine, parse, REPO, Refusal, type Sql, type Store } from "./store";
 
 const VERDICTS = ["fine", "problem", "exception"] as const;
 type Verdict = (typeof VERDICTS)[number];
@@ -177,17 +177,14 @@ const MAX_BODY = 100_000;
 const TRUST_WINDOW = 10;
 const LIST_LIMIT = 200;
 
-const REPO = /^[\w.-]{1,100}\/[\w.-]{1,100}$/;
 const PATH = /^[\w.@+\-/[\]()]{1,300}$/;
 const SHA = /^[0-9a-f]{7,40}$/;
 const RANGE = /^[0-9a-f]{7,40}(?:\.\.[0-9a-f]{7,40})?$/;
-const ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const HUNCH_ID = /^h\d{1,3}$/;
 
 const refuse = (code: string, message: string): never => {
   throw new Refusal(400, code, message);
 };
-const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
 const clean = (s: string) => s.replace(/[\p{Cc}\p{Cf}]/gu, (c) => (c === "\n" ? "\n" : " "));
 
 function text(v: unknown, what: string, max: number, o: { optional?: boolean; line?: boolean } = {}): string | undefined {
@@ -361,14 +358,6 @@ function principlesOf(text: string): string[] {
   }
   return out;
 }
-
-const parse = <T>(v: unknown, fallback: T): T => {
-  try {
-    return typeof v === "string" ? (JSON.parse(v) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-};
 
 type Body = Pick<Review, "subject" | "philosophy" | "summary" | "needsSimon" | "hunches">;
 

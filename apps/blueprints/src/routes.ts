@@ -3,6 +3,9 @@
 import type { ReviewSummary } from "../backend/src/reviews";
 import type { Blueprint, Constraint, Note, Proposal, VersionMeta } from "../backend/src/store";
 import { call } from "./page";
+
+/** A blueprint's id in a path, as the backend's store.ts ID has it. */
+const ID = "[a-z0-9][a-z0-9-]{0,39}";
 import { loadReview, loadReviews, type ReviewData, type ReviewsData } from "./reviews";
 
 export type Listed = Omit<Blueprint, "text"> & { waiting: number; back: number; reads: number; summary: string };
@@ -35,11 +38,11 @@ export function routeOf(loc: Location): Route {
   if (p === "/r") return { name: "reviews" };
   let m = /^\/r\/(\d{1,12})$/.exec(p);
   if (m) return { name: "review", id: Number(m[1]) };
-  m = /^\/b\/([a-z0-9][a-z0-9-]{0,39})\/history$/.exec(p);
+  m = new RegExp(`^/b/(${ID})/history$`).exec(p);
   if (m) return { name: "history", id: m[1]! };
-  m = /^\/b\/([a-z0-9][a-z0-9-]{0,39})\/v\/(\d{1,9})$/.exec(p);
+  m = new RegExp(`^/b/(${ID})/v/(\\d{1,9})$`).exec(p);
   if (m) return { name: "version", id: m[1]!, version: Number(m[2]) };
-  m = /^\/b\/([a-z0-9][a-z0-9-]{0,39})$/.exec(p);
+  m = new RegExp(`^/b/(${ID})$`).exec(p);
   if (m) {
     const f = new URLSearchParams(loc.search).get("p");
     return { name: "blueprint", id: m[1]!, ...(f && /^\d+$/.test(f) && { focus: Number(f) }) };

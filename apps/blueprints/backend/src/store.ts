@@ -202,7 +202,7 @@ const idOf = (title: string) =>
     .slice(0, 40)
     .replace(/-+$/, "");
 
-const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
+export const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
 
 /** Who an agent says it is: a short name on one line ("gardener", "nom"). */
 export function byOf(v: unknown, fallback: string): string {
@@ -241,7 +241,7 @@ function noteOf(v: unknown, what: string): string {
   return text;
 }
 
-const REPO = /^[\w.-]{1,100}\/[\w.-]{1,100}$/;
+export const REPO = /^[\w.-]{1,100}\/[\w.-]{1,100}$/;
 const PATH = /^[\w.@+*\-/]{1,300}$/;
 
 /** The code a blueprint describes, as an agent sends it: repositories on GitHub and paths in each. */
@@ -258,7 +258,7 @@ function codeOf(v: unknown): Source[] {
 }
 
 const json = (v: unknown) => JSON.stringify(v);
-const parse = <T>(v: unknown, fallback: T): T => {
+export const parse = <T>(v: unknown, fallback: T): T => {
   try {
     return typeof v === "string" ? (JSON.parse(v) as T) : fallback;
   } catch {
