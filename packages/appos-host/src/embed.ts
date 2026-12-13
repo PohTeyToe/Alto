@@ -22,9 +22,13 @@
 // own parent as this page's, so appOS asks the person and meters the spend.
 //
 // Wire (workers/sandbox/src/boot.ts has the boot side, workers/dashboard/src/lib/sandbox.ts appOS's):
+//   host -> frame a direct open of the app's page (directOpenUrl), when this page holds the bundle's hash and start
+//                 path from an earlier visit and the identity needs no fresh read; the service worker serves it
+//   frame -> host appos:empty   the direct open found nothing stored: the boot page below, from the source
 //   boot -> host  appos:ready
+//   host -> boot  appos:prepare { did }   a first visit's early boot page, while the bundle still streams: the DID read starts
 //   host -> boot  appos:remote { url, start, ack }   an app from a URL (`src: { remote }`)
-//   host -> boot  appos:load-range { url, hash, seed, ack, trust }   a signed bundle at a URL, read by range
+//   host -> boot  appos:load-range { url, did, hash, seed, ack, trust, recheck?, takeover?, path? }   a signed bundle at a URL, read by range
 //                 on appos:error with no code (the sandbox couldn't read the URL): appos:open, then the whole bundle, as below
 //   host -> boot  appos:open { hash, ack, trust, recheck? }   the origin may hold it already
 //   boot -> host  appos:need-bundle
@@ -37,6 +41,7 @@
 //   host -> boot  appos:loaded:reply         `ack`: the boot page waits for it, then navigates to the app
 //   app  -> host  appos:ai [port], appos:permission { id, cap, request? }, appos:log …
 //   app  -> host  appos:error-report { report }   filed to `forwardErrors`, when set (workers/dashboard/src/lib/error-reports.ts)
+//   app  -> host  appos:location, appos:restart (it opens again where it was), appos:open-settings, appos:voice
 //   host -> frame appos:pinch-in { x, y, deltaY, deltaMode }  a trackpad pinch
 //                 Chrome gave this page instead of the app (workers/dashboard/src/lib/frame-pinch.ts)
 import { asTrust, bundleUrlId, canOpenCached, PUBLISHER_REQUIRED, labelForId, labelForUrl, parseDid, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
@@ -48,7 +53,7 @@ import { checkUpdateUrl } from "../../../workers/dashboard/src/lib/swbn/updates.
 import { BUNDLES_ORIGIN } from "../../../workers/dashboard/src/lib/bundle-url.ts";
 import { readBundleAt, type BundleAt, type CachedBundleMeta } from "../../../workers/dashboard/src/lib/read-hosted.ts";
 import { readBundleMeta } from "../../../workers/dashboard/src/lib/bundle-meta.ts";
-import { frameAllow, readManifest, type FramePermission } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
+import { BASE_FRAME_ALLOW, frameAllow, readManifest, type FramePermission } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
 import { type ColorSchemePreference } from "../../../workers/dashboard/src/lib/color-scheme.ts";
 import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
 import { aiBudget, browserSpendStore, serveAiPort, type AiService, type SpendStore } from "./ai.ts";
@@ -56,7 +61,7 @@ import { DEFAULT_LIMIT, parseLimit, type SpendLimit } from "../../../workers/das
 import { errorFiler, type ErrorDest, type ErrorReport } from "../../../workers/dashboard/src/lib/error-reports.ts";
 import { withKeepalive } from "../../../workers/dashboard/src/lib/keepalive.ts";
 
-export { DEFAULT_SANDBOX, EmbedError, keepSalt, ownSandbox, sandboxOrigin, SANDBOX_FLAGS, type KeepSaltOptions, type StageOptions, type TrustStore } from "./copies.ts";
+export { DEFAULT_SANDBOX, EmbedError, keepSalt, type KeepSaltOptions, type StageOptions, type TrustStore } from "./copies.ts";
 
 /**
  * What a host can let an app do: "ai", served by `services.ai`, and "clipboard", reading the clipboard, for an app
@@ -362,12 +367,6 @@ function setEmbedPrimaryPath(url: string, primaryPath: string | undefined) {
   }
 }
 
-function samePermissions(a?: FramePermission[], b?: FramePermission[]): boolean {
-  const x = a ?? [];
-  const y = b ?? [];
-  return x.length === y.length && x.every((v, i) => v === y[i]);
-}
-
 /**
  * The bundle at `src`, read by range when it can be (a signed bundle at a public https URL, with a file list), else
  * whole (loadBundle), which also says what is wrong with a bad one. A host without Range support answers each range
@@ -552,11 +551,12 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       window.parent.postMessage({ type: "appos:permission", id: upId, cap: "ai", request }, "*");
     });
 
-  // What the app declared (appos.permissions) goes in before the frame loads: allow is read at navigation. Reading the
-  // clipboard is the "clipboard" capability: in once granted, never asked here.
+  // What every app's frame gets (copying, the wake lock) and what the app declared (appos.permissions) go in before the
+  // frame loads: allow is read at navigation. Reading the clipboard is the "clipboard" capability: in once granted,
+  // never asked here.
   const allowFor = (permissions?: FramePermission[]) => {
     const extra = frameAllow(permissions, (cap) => cap === "clipboard" && !nested && state("clipboard") === "granted");
-    return [...new Set([...ownAllow.split(";").map((f) => f.trim()).filter(Boolean), ...extra])].join("; ");
+    return [...new Set([...ownAllow.split(";").map((f) => f.trim()).filter(Boolean), ...BASE_FRAME_ALLOW, ...extra])].join("; ");
   };
 
   // Current app & boot state shared across direct-open, appos:empty fallback, and boot.html opens.
@@ -879,7 +879,8 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
         early !== undefined &&
         early.origin === origin &&
         early.did === bundle.id &&
-        samePermissions(early.permissions, bundle.permissions);
+        // The same allow, not the same declared list: a load that gains no feature reuses the early boot page.
+        allowFor(early.permissions) === allowFor(bundle.permissions);
       if (reusedEarly) {
         if (early.ready) {
           clearTimeout(silent);
