@@ -3,7 +3,7 @@
 // happened: the exit code, or a crash's error class and the file it came from. Never throws.
 //
 // appOS's CLIs share one exit-code rule: 0 done, 1 failed (logged), 2 the caller's mistake (a usage error, signed out:
-// not logged). pnpm land (scripts/land.mjs) writes its failed lands through appendFailure too.
+// not logged). pnpm land (packages/appos-land) writes its failed lands to land-failures.log the same way.
 import { appendFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";

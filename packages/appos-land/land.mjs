@@ -1,0 +1,188 @@
+// pnpm land: puts a worktree's commits on main, for appOS (scripts/land.mjs) and every repo that lands the same way
+// (the Board pins this package from git and runs it from its own scripts/land.mjs). Each repo says what it checks;
+// the rest is the same everywhere:
+//   1. fetch main, and rebase onto it (a conflict stops it, naming the files; the rebase is left for you to finish).
+//      pnpm land --run <agent id> (the builder's): each commit being landed gets a `Run: <id>` trailer (git rebase
+//      --trailer), so a review finding about it reaches the builder that made it. Without it, no trailer.
+//   2. check what the branch's commits can break (the repo's `checks`), and install first when the lockfile moved
+//   3. push HEAD to main. Main having moved meanwhile: fetch, rebase and push again, up to 5 times, checking again
+//      only what came in touches, and whatever wasn't checked before
+// A land that fails at a step (fetch, rebase, install, the check, push) leaves a line in the machine's failure log,
+// ~/.local/state/appos/land-failures.log (nomOS Server reads it as error cases): the repo, the step and the error's
+// first line. It never stashes, force-pushes or skips the pre-push hook. The push tells the hook which commit was just
+// checked (APPOS_LAND_TYPECHECKED), so the hook can leave that check out.
+//
+// land({ name, checks }) — `name` says whose land it is in the failure log ("appOS", "Board"); `checks`:
+//   step                    the check's name in land's lines and the failure log ("typecheck")
+//   ready()                 a reason the worktree can't be checked yet (no node_modules), or nothing
+//   readers()               what the tree reads, computed once and handed to affected() (may be anything)
+//   affected(changed, tree) the units changed files can break: { list: [{ name, … }], why }
+//   run(list)               checks them; throws with what failed
+//   names(list)             the units, as one line
+import { execFile, execFileSync } from "node:child_process";
+import { appendFileSync, mkdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+const TRIES = 5;
+
+/** A command's exit code and output, from `cwd`; never throws. */
+export function exec(cmd, args, { cwd, env } = {}) {
+  return new Promise((resolve) => {
+    execFile(cmd, args, { cwd, env: { ...process.env, ...env }, maxBuffer: 64 << 20 }, (err, stdout, stderr) =>
+      resolve({ code: err ? (typeof err.code === "number" ? err.code : 1) : 0, out: `${stdout}${stderr}`, stdout }),
+    );
+  });
+}
+
+/** The files two commits differ in (`to` left out: the working tree). */
+export async function changedFiles(from, to, cwd) {
+  const r = await exec("git", ["diff", "--name-only", "--no-renames", from, ...(to ? [to] : [])], { cwd });
+  if (r.code !== 0) throw new Error(`git diff failed:\n${r.out.trim()}`);
+  return r.stdout.split("\n").filter(Boolean);
+}
+
+/** One line, with its time, in the machine's land failure log; never throws. Not under tests. */
+function appendFailure(line) {
+  if (process.env.NOMOS_NO_REPORT || process.env.NODE_TEST_CONTEXT || process.env.NODE_ENV === "test" || process.env.VITEST) return;
+  try {
+    const home = process.env.HOME || homedir();
+    const dir = join(process.env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "appos");
+    mkdirSync(dir, { recursive: true });
+    appendFileSync(join(dir, "land-failures.log"), `${new Date().toISOString()} ${home && home !== "/" ? line.split(home).join("~") : line}\n`);
+  } catch {}
+}
+
+export async function land({ name, checks, argv = process.argv.slice(2) }) {
+  argv = argv.filter((a) => a !== "--");
+  if (argv.length && (argv.length !== 2 || argv[0] !== "--run" || !/^[\w.-]{1,100}$/.test(argv[1]))) {
+    console.error("usage: pnpm land [--run <agent id>]   (the id: letters, digits, ., _ and -)");
+    process.exit(1);
+  }
+  /** The trailer each landed commit gets, when a run is named. */
+  const TRAILER = argv.length ? ["--trailer", `Run: ${argv[1]}`] : [];
+  const ROOT = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
+  process.chdir(ROOT);
+  const run = (cmd, args, env) => exec(cmd, args, { cwd: ROOT, env });
+
+  /** The step land is at, for its failure's line. */
+  let step = "";
+
+  /** A failed land, one line: the repository and the step are the case; the first error line and the run, its sample's. */
+  function logFailure(message) {
+    const first = (message.split("\n").find((l) => /\berror\b/i.test(l)) ?? message.split("\n", 1)[0]).trim().replace(/[()]/g, "").slice(0, 300);
+    appendFailure(`${name} ${step} failed (${first}${TRAILER.length ? `; run ${argv[1]}` : ""})`);
+  }
+
+  async function git(args, env) {
+    const r = await run("git", args, env);
+    if (r.code !== 0) throw new Error(`git ${args[0]} failed:\n${r.out.trim()}`);
+    return r.stdout;
+  }
+
+  let t = Date.now();
+  /** One line per phase, with its time. */
+  function phase(what, detail = "") {
+    const now = Date.now();
+    console.log(`land: ${what} ${((now - t) / 1000).toFixed(1)}s${detail ? `: ${detail}` : ""}`);
+    t = now;
+  }
+
+  async function fetchMain() {
+    await git(["fetch", "-q", "origin", "main"]);
+    return (await git(["rev-parse", "refs/remotes/origin/main"])).trim();
+  }
+
+  /**
+   * Rebases onto origin/main. With a run named, each rebased commit ends with exactly one Run trailer, this run's: one
+   * already there (another run's land that stopped after its rebase) is replaced (trailer.Run.ifExists=replace). A
+   * conflict stops land with the rebase left in progress.
+   */
+  async function rebase(onto) {
+    step = "rebase";
+    const r = await run("git", ["-c", "trailer.Run.ifExists=replace", "rebase", "-q", ...TRAILER, onto]);
+    if (r.code === 0) return;
+    const conflicted = (await run("git", ["diff", "--name-only", "--diff-filter=U"])).stdout.split("\n").filter(Boolean);
+    if (!conflicted.length) throw new Error(`git rebase failed:\n${r.out.trim()}`);
+    throw new Error(
+      `land: rebasing onto main conflicts in:\n${conflicted.map((f) => `  ${f}`).join("\n")}\n` +
+        "Resolve them, git add them and git rebase --continue, then pnpm land again (or git rebase --abort).",
+    );
+  }
+
+  /** pnpm install, when the lockfile changed between two commits. */
+  async function installIfMoved(from, to) {
+    if (!(await changedFiles(from, to, ROOT)).includes("pnpm-lock.yaml")) return;
+    step = "install";
+    const r = await run("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"]);
+    if (r.code !== 0) throw new Error(`pnpm install failed:\n${r.out.trim()}`);
+    phase("install", "the lockfile moved");
+  }
+
+  /** Pushes HEAD to main: "landed", "moved" (main moved first: try again), or throws. */
+  async function push(checked) {
+    step = "push";
+    const r = await run("git", ["push", "--porcelain", "origin", "HEAD:refs/heads/main"], { APPOS_LAND_TYPECHECKED: checked });
+    if (r.code === 0) return "landed";
+    if (/\[rejected\].*\((fetch first|non-fast-forward)\)|\[remote rejected\].*(cannot lock|incorrect old value|failed to update ref)/.test(r.out)) return "moved";
+    throw new Error(`git push failed:\n${r.out.trim()}`);
+  }
+
+  try {
+    if ((await git(["status", "--porcelain", "--untracked-files=no"])).trim()) {
+      throw new Error("land: this worktree has uncommitted changes; commit them (or discard them) first.");
+    }
+    const notReady = checks.ready?.();
+    if (notReady) throw new Error(`land: ${notReady}`);
+    const start = (await git(["rev-parse", "HEAD"])).trim();
+    step = "fetch";
+    let main = await fetchMain();
+    phase("fetch", main.slice(0, 8));
+    if ((await git(["rev-list", "--count", `${main}..HEAD`])).trim() === "0") throw new Error("land: nothing to land; HEAD is on main already.");
+    await rebase(main);
+    phase("rebase", `${(await git(["rev-list", "--count", `${main}..HEAD`])).trim()} commit(s) onto main`);
+    await installIfMoved(start, "HEAD");
+
+    const first = await checks.affected(await changedFiles(main, "HEAD", ROOT));
+    let checkedList = first.list;
+    step = checks.step;
+    await checks.run(checkedList);
+    phase(checks.step, `${checks.names(checkedList)}${first.why ? ` (${first.why})` : ""}`);
+
+    for (let attempt = 1; ; attempt++) {
+      const head = (await git(["rev-parse", "HEAD"])).trim();
+      const result = await push(head);
+      if (result === "landed") {
+        phase("push", attempt > 1 ? `try ${attempt}` : "");
+        console.log(`land: landed ${head}`);
+        break;
+      }
+      phase("push", `main moved (try ${attempt} of ${TRIES})`);
+      if (attempt === TRIES) throw new Error(`land: main kept moving; ${TRIES} pushes refused. Run pnpm land again.`);
+      const before = head;
+      const oldMain = main;
+      step = "fetch";
+      main = await fetchMain();
+      await rebase(main);
+      phase("rebase", `onto ${main.slice(0, 8)}`);
+      await installIfMoved(before, "HEAD");
+      // What the commits can break on the new main (what came in may have made another program read them), checked
+      // again where what came in touches it too, and wherever it wasn't checked before.
+      const tree = await checks.readers();
+      const now = (await checks.affected(await changedFiles(main, "HEAD", ROOT), tree)).list;
+      const touched = (await checks.affected(await changedFiles(oldMain, main, ROOT), tree)).list;
+      const again = now.filter((p) => touched.some((c) => c.name === p.name) || !checkedList.some((c) => c.name === p.name));
+      checkedList = now;
+      if (again.length) {
+        step = checks.step;
+        await checks.run(again);
+        phase(checks.step, checks.names(again));
+      }
+    }
+  } catch (e) {
+    console.error(e.message);
+    // Before the first step (uncommitted changes, nothing to land) it's the builder's to fix, not a failed land.
+    if (step) logFailure(String(e.message ?? e));
+    process.exit(1);
+  }
+}
