@@ -13,8 +13,10 @@ import { fileURLToPath } from "node:url";
 /** The script's commands, as its usage() lists them; git runs git-credential, so help leaves it out. */
 const LISTED = ["push", "dev", "sign", "resign", "pack", "publish", "promote", "prune", "keygen", "origin", "secrets", "git-setup"];
 export const DEV_COMMANDS = new Set([...LISTED, "git-credential"]);
-/** The line appos help shows them on. */
-export const DEV_HELP = `appos ${LISTED.join(" | ")} …`;
+/** What appos help says of them, beside devTool(), which it describes. */
+export const DEV_HELP = `appos ${LISTED.join(" | ")} …
+                                  The developer commands: appOS's scripts/appos.mjs (the checkout's when this CLI runs
+                                  from one, else the copy this install ships), as node scripts/appos.mjs runs them.`;
 
 const SHIPPED = resolve(dirname(fileURLToPath(import.meta.url)), "../dev-tool/appos.mjs");
 

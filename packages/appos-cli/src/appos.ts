@@ -83,8 +83,6 @@ ${DRIVE_HELP}
   appos update                    Install the appOS CLI the appOS site serves, when it is a newer signed release. The
                                   CLI does this itself at most once an hour; APPOS_AUTO_UPDATE=0 turns that off.
   ${DEV_HELP}
-                                  The developer commands: appOS's scripts/appos.mjs (the checkout's when run in one,
-                                  else the copy this install ships), as node scripts/appos.mjs runs them.
   appos version | help
 
 Config: ~/.config/appos (APPOS_CONFIG_DIR). The first command copies a Board CLI's ~/.config/board here.`;
