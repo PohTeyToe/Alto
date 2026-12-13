@@ -304,17 +304,17 @@ export async function saveHosted(
   return app;
 }
 
-/**
- * Adds the app whose signed bundle is at `url` as an app its host serves, without downloading it, or moves the one
- * here to that build: an app installed here from its bundle too, whose stored copy then goes (its data stays, on the
- * same origin). A build below the one here is refused, and so is a bundle signed without a file list.
- */
 /** A build got from `url` is the app `did` names and the build `hash` names, when they are given: else the one error. */
 function mustBe(url: string, want: { did?: string; hash?: string }, got: { did: string; hash: string | undefined }): void {
   if (want.did && got.did !== want.did) throw new Error(`${url} isn't ${want.did}.`);
   if (want.hash && want.hash !== got.hash) throw new Error("The bundle does not match the published hash.");
 }
 
+/**
+ * Adds the app whose signed bundle is at `url` as an app its host serves, without downloading it, or moves the one
+ * here to that build: an app installed here from its bundle too, whose stored copy then goes (its data stays, on the
+ * same origin). A build below the one here is refused, and so is a bundle signed without a file list.
+ */
 export async function installHosted(
   url: string,
   source: AppSource = { kind: "url", value: url },
