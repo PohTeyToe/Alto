@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useArmed } from "../components/useArmed";
 import { signIn, useAccount } from "../lib/cloud";
 import { listApps } from "../lib/apps";
 
@@ -250,9 +251,7 @@ export function Authorize({ device = false }: { device?: boolean }) {
           <button type="button" className="consent-secondary" onClick={() => answer(req, false)}>
             Deny
           </button>
-          <button type="button" onClick={() => answer(req, true)}>
-            Allow
-          </button>
+          <AllowButton onClick={() => answer(req, true)} />
         </div>
         <p className="consent-note">
           {req.workspace ? "Each file you attach to it lists it in that file's Share sheet, where you can revoke it." : "You can see and end it any time in the file's Share sheet, or in Accounts (appOS's menu, Manage accounts)."}
@@ -268,5 +267,15 @@ export function Authorize({ device = false }: { device?: boolean }) {
         {body}
       </main>
     </div>
+  );
+}
+
+/** Allow, live only a moment after the consent shows: a click or key meant for the page before can't answer it. */
+function AllowButton({ onClick }: { onClick: () => void }) {
+  const armed = useArmed();
+  return (
+    <button type="button" disabled={!armed} onClick={onClick}>
+      Allow
+    </button>
   );
 }
