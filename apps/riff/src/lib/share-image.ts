@@ -1,7 +1,8 @@
 /**
  * A session's notes as an image to send to the people who were on the call: the outline (subjects, the subjects under
- * them, their points) laid out on a fixed light page, whatever the app's theme. Laying out is kept apart from painting
- * and takes a text measurer, so it can be tested without a browser; renderShareImage paints it on a canvas.
+ * them, their points) laid out on a fixed light page, whatever the app's theme. Laying out comes before painting because
+ * the canvas has to be sized to the page's full height first; renderShareImage measures the text with that canvas and
+ * paints the layout on it.
  */
 import { formatOffset } from "./format.ts";
 
