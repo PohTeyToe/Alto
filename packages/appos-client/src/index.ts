@@ -1705,7 +1705,7 @@ export const appos = {
   },
   /**
    * A count for the shell to show on this app's tile or tab (unread items, say); 0 clears it. A whole number,
-   * 0 or more. Nothing comes back, and a shell may show it or ignore it (appOS itself doesn't show it yet).
+   * 0 or more. Nothing comes back, and a shell may show it or ignore it (appOS itself ignores it).
    * Outside a shell it does nothing.
    */
   setBadge(count: number): void {

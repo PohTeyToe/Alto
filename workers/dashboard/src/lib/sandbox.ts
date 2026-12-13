@@ -1099,14 +1099,6 @@ export function launch(
         if (embed && typeof height === "number" && Number.isFinite(height)) embed.onSize(Math.round(Math.min(100_000, Math.max(0, height))));
         break;
       }
-      case "appos:badge":
-        // appos.setBadge(count): a shell may show it on the app's tile or tab. appOS doesn't yet; it
-        // takes it and answers nothing.
-        break;
-      case "appos:key":
-        // A ⌘/Ctrl key the app didn't take (the sandbox's script): a shell may act on it as its own
-        // shortcut. appOS has none for it yet; it takes it and answers nothing.
-        break;
       case "appos:keep":
         // What the app's page keeps on this device, kept here too (src/lib/kept.ts): WebKit keeps the storage of an
         // app's origin, another site than the shell's, only while Safari or the app runs. No reply.
