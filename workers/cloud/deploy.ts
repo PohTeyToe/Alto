@@ -5,10 +5,11 @@
 import { RESOLVERS, checkIdentity, labelForId, parseDid, type VerifiedIdentity } from "../dashboard/src/lib/swbn/identity";
 import { parseSignedBundle, verifyOne } from "../dashboard/src/lib/swbn/integrity";
 import { parseKey } from "../dashboard/src/lib/swbn/keys";
-import { manifestInfo, readBundleFile, type BackendInfo, type ConnectionsInfo, type GithubInfo, type OpenWebInfo, type ServerInfo } from "../dashboard/src/lib/swbn/manifest";
+import { manifestInfo, type BackendInfo, type ConnectionsInfo, type GithubInfo, type OpenWebInfo, type ServerInfo } from "../dashboard/src/lib/swbn/manifest";
 import { BundleRangeError, hex, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../dashboard/src/lib/swbn/range";
 import { asRelease, compareReleases, parseVersion, type Release } from "../dashboard/src/lib/swbn/release";
 import { verifyBundle, verifyRangeHead, VerifyError, type VerifiedBundle } from "../dashboard/src/lib/swbn/verify";
+import { pathOfUrl, readWbn } from "../dashboard/src/lib/swbn/wbn";
 
 /** A backend module is one bundled ES module; this is its cap. */
 const MAX_BACKEND_BYTES = 4 * 1024 * 1024;
@@ -139,7 +140,12 @@ export async function verifyDeploy(
     const code = e instanceof VerifyError ? e.code : ((e as { code?: string }).code ?? "verify");
     throw new DeployError(e instanceof Error ? e.message : String(e), code, code === "rollback" ? 409 : 400);
   }
-  const file = (main: string) => readBundleFile(verified.inner, `/${main}`);
+  // One read of the .wbn for every file the record needs.
+  const { byPath } = readWbn(verified.inner);
+  const file = (main: string) => {
+    const res = byPath.get(pathOfUrl(`/${main}`));
+    return res?.status === 200 ? res.body : undefined;
+  };
   return { ...(await deployed(did, label, verified, async (main) => file(main)?.length, async (main) => file(main)!, now, frontendOnly)), swbn: bytes };
 }
 
@@ -276,8 +282,7 @@ async function deployed(
       did,
       label,
       bundleHash: verified.bundleHash,
-      version: verified.version,
-      ...(verified.build !== undefined ? { build: verified.build } : {}),
+      ...verified.release,
       ...(manifest.minimumBuild !== undefined ? { minimumBuild: manifest.minimumBuild } : {}),
       highest: verified.highest,
       identity: verified.identity,

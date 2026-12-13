@@ -39,10 +39,8 @@ export interface VerifiedBundle {
   identity: VerifiedIdentity;
   /** SHA-512 of the inner .wbn, hex. */
   bundleHash: string;
-  /** The manifest version ("0" if none): display text when `build` is set. */
-  version: string;
-  /** appos.build, if the bundle has one. */
-  build?: number;
+  /** The manifest's version ("0" if none: display text when it has a build) and appos.build, if it has one. */
+  release: Release & { version: string };
   /** max(this release, previous highest) — see release.ts. */
   highest: Release;
   /** The manifest, as read from the verified bundle. */
@@ -55,22 +53,6 @@ export class VerifyError extends Error {
     super(message);
     this.code = code;
   }
-}
-
-/** Checks 1, 2 and 4 on bytes alone. Returns the parts the rest needs. */
-async function checkBytes(bytes: Uint8Array, label: string | undefined) {
-  if (!isSigned(bytes)) {
-    throw new VerifyError(
-      isWebBundle(bytes)
-        ? "This app is not signed. appOS runs only signed bundles (.swbn)."
-        : "This is not an app bundle.",
-    );
-  }
-  const signed = parseSignedBundle(bytes);
-  const signers = await verifySignatures(signed);
-  const manifest = readManifest(signed.bundle);
-  await checkOrigin(signed, manifest, label);
-  return { signed, signers, manifest, bundleHash: await sha512Hex(signed.bundle) };
 }
 
 /** Checks 2 and 4: appos.did matches, and the bundle belongs on this origin. */
@@ -99,9 +81,17 @@ interface VerifyOptions {
 }
 
 export async function verifyBundle(bytes: Uint8Array, label: string | undefined, options: VerifyOptions = {}): Promise<VerifiedBundle> {
-  const { signed, signers, manifest, bundleHash } = await checkBytes(bytes, label);
+  if (!isSigned(bytes)) {
+    throw new VerifyError(isWebBundle(bytes) ? "This app is not signed. appOS runs only signed bundles (.swbn)." : "This is not an app bundle.");
+  }
+  const signed = parseSignedBundle(bytes);
+  // One SHA-512 of the .wbn: the signatures sign it, and it is the bundle's hash.
+  const wbnHash = new Uint8Array(await crypto.subtle.digest("SHA-512", signed.bundle as BufferSource));
+  const signers = await verifySignatures(signed, wbnHash);
+  const manifest = readManifest(signed.bundle);
+  await checkOrigin(signed, manifest, label);
   const checked = await checkRelease(signed, signers, manifest, label, options);
-  return { inner: signed.bundle, bundleHash, ...checked };
+  return { inner: signed.bundle, bundleHash: hex(wbnHash), ...checked };
 }
 
 /** Checks 3 and 5: the release may run here, and the DID's keys include a signer. */
@@ -114,7 +104,7 @@ async function checkRelease<M extends BootManifestInfo>(
 ) {
   if (manifest.buildError) throw new VerifyError(manifest.buildError);
   const version = manifest.version ?? "0";
-  const release: Release = { version, ...(manifest.build !== undefined ? { build: manifest.build } : {}) };
+  const release: Release & { version: string } = { version, ...(manifest.build !== undefined ? { build: manifest.build } : {}) };
   const problem = releaseError(release);
   if (problem) throw new VerifyError(problem);
   const top = highest === undefined ? undefined : asRelease(highest);
@@ -137,32 +127,10 @@ async function checkRelease<M extends BootManifestInfo>(
   if (identity.offline) throw new VerifyError(publisherUnreachable(signed.webBundleId), "publisher-unavailable");
   return {
     identity,
-    version,
-    ...(release.build !== undefined ? { build: release.build } : {}),
+    release,
     highest: top ? maxRelease(top, release) : release,
     manifest,
   };
-}
-
-/**
- * Re-checks a stored .swbn before it is served: signatures, the SHA-512 it
- * is stored under, appos.did and the label. (The DID's keys are re-checked
- * separately, on a timer, because that needs the network.) Resolves with
- * the inner bundle that checked out.
- */
-export async function verifyStored(
-  swbn: Uint8Array | undefined,
-  bundleHash: string,
-  label: string | undefined,
-  identity: VerifiedIdentity,
-): Promise<Uint8Array> {
-  if (!swbn) throw new VerifyError("The stored app is missing its signed bundle.");
-  const { signed, signers, bundleHash: actual } = await checkBytes(swbn, label);
-  if (actual !== bundleHash) throw new VerifyError("The stored app does not match the hash it was stored under.");
-  if (signed.webBundleId !== identity.id || !signers.some((s) => identity.pinnedKeys.includes(s))) {
-    throw new VerifyError("The stored app no longer matches its verified identity.");
-  }
-  return signed.bundle;
 }
 
 /** A bundle loaded from its URL by range reads (range.ts), checked like an install. */

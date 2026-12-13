@@ -327,9 +327,10 @@ export async function signBundle(
   const bundle = innerBundle(bytes);
   if (!isWebBundle(bundle)) throw new Error("Not a Web Bundle");
   const attributes = new Map<string, CborValue>([["webBundleId", webBundleId]]);
-  if (files) attributes.set(FILES_ATTRIBUTE, await buildFileList(bundle));
-  const stripped = encodeCbor([MAGIC, VERSION, attributes, []]);
+  // One SHA-512 of the .wbn: the list carries it, and the signatures sign it.
   const hash = await sha512(bundle);
+  if (files) attributes.set(FILES_ATTRIBUTE, await buildFileList(bundle, hash));
+  const stripped = encodeCbor([MAGIC, VERSION, attributes, []]);
   const sigs = [];
   for (const signer of signers) {
     const attrs = new Map([[KEY_ATTRIBUTE[signer.key.type], signer.key.raw]]);

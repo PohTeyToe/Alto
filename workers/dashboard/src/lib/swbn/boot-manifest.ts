@@ -98,9 +98,8 @@ export function bootManifestInfo(m: ManifestJson | undefined): BootManifestInfo 
   return out;
 }
 
-/** findManifest over a .wbn's files (those answered 200), from its primary URL. */
-export function findWbnManifest(wbn: Uint8Array): ManifestJson | undefined {
-  const { primary, byPath } = readWbn(wbn);
+/** findManifest over a .wbn's files (those answered 200), from its primary URL; `read`: the .wbn already read. */
+export function findWbnManifest(wbn: Uint8Array, { primary, byPath } = readWbn(wbn)): ManifestJson | undefined {
   const read = (path: string) => {
     const res = byPath.get(path);
     return res?.status === 200 ? new TextDecoder().decode(res.body) : undefined;

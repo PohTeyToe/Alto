@@ -37,10 +37,10 @@
 // Node and the tests share this file.
 import { CborError, type CborValue } from "./cbor.ts";
 import { parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
-import { findManifestAsync, readBootManifest, type ManifestJson } from "./boot-manifest.ts";
+import { bootManifestInfo, findManifestAsync, findWbnManifest, type ManifestJson } from "./boot-manifest.ts";
 import { releaseError } from "./release.ts";
 import { CHUNK_CUTOFF, CHUNK_SIZE, CHUNKS_PREFIX, STARTUP_MARKER, chunkTable } from "./chunks.ts";
-import { pathOfUrl, readWbn, type WbnResponse } from "./wbn.ts";
+import { pathOfUrl, readWbn } from "./wbn.ts";
 
 
 export const FILES_ATTRIBUTE = "apposFiles";
@@ -98,29 +98,24 @@ export function hex(bytes: Uint8Array): string {
 
 // --- Where each response sits in a .wbn (version b2)
 
-/** Every response of a b2 .wbn with its payload's position, and the primary path. */
-function wbnResponses(wbn: Uint8Array): { primary?: string; responses: WbnResponse[] } {
-  try {
-    const { primary, responses } = readWbn(wbn);
-    return { primary, responses };
-  } catch (e) {
-    throw new BundleRangeError(e instanceof Error ? e.message : String(e));
-  }
-}
-
 // --- Building the list (sign time)
 
 /**
  * The apposFiles attribute for a .wbn: every file but the sandbox's own
  * (CHUNKS_PREFIX), with its hash and headers, and a big file's chunk table
  * when the bundle has one (checked against the file here, so a stale table
- * fails at sign time, not in someone's browser).
+ * fails at sign time, not in someone's browser). `wbnHash`: the .wbn's SHA-512, when the caller has it.
  */
-export async function buildFileList(wbn: Uint8Array): Promise<Map<string, CborValue>> {
-  const { primary, responses } = wbnResponses(wbn);
-  const manifest = readBootManifest(wbn);
+export async function buildFileList(wbn: Uint8Array, wbnHash?: Uint8Array): Promise<Map<string, CborValue>> {
+  let read: ReturnType<typeof readWbn>;
+  try {
+    read = readWbn(wbn);
+  } catch (e) {
+    throw new BundleRangeError(e instanceof Error ? e.message : String(e));
+  }
+  const { primary, responses, byPath } = read;
+  const manifest = bootManifestInfo(findWbnManifest(wbn, read));
   const version = manifest.version ?? "0";
-  const byPath = new Map(responses.map((r) => [r.path, r]));
   const startupEnd = byPath.get(STARTUP_MARKER)?.offset;
   const files = new Map<CborValue, CborValue>();
   for (const r of responses) {
@@ -137,7 +132,7 @@ export async function buildFileList(wbn: Uint8Array): Promise<Map<string, CborVa
   }
   return new Map<string, CborValue>([
     ["v", 1],
-    ["wbn", new Uint8Array(await crypto.subtle.digest("SHA-512", wbn as BufferSource))],
+    ["wbn", wbnHash ?? new Uint8Array(await crypto.subtle.digest("SHA-512", wbn as BufferSource))],
     ["version", version],
     ...(manifest.build !== undefined ? ([["build", manifest.build]] as [string, CborValue][]) : []),
     ["primary", primary ?? (byPath.has("/") ? "/" : "/index.html")],

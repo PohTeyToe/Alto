@@ -540,7 +540,7 @@ async function loadRange(
       ran = undefined;
       db = await openStore();
     }
-    const release = { version: verified.version, ...(verified.build !== undefined ? { build: verified.build } : {}) };
+    const release = verified.release;
     checkRan(ran, release, verified.bundleHash);
     const primaryPath = head.list.primary;
     await writeRange(
@@ -551,8 +551,7 @@ async function loadRange(
         hash,
         bundleHash: verified.bundleHash,
         primaryPath,
-        version: verified.version,
-        ...(verified.build !== undefined ? { build: verified.build } : {}),
+        ...verified.release,
         identity: verified.identity,
       },
       undefined,
@@ -772,7 +771,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
         readOriginMeta(db),
       ]);
       const ran = ranFromMeta(originMeta);
-      const release = { version: verified.version, ...(verified.build !== undefined ? { build: verified.build } : {}) };
+      const release = verified.release;
       checkRan(ran, release, verified.bundleHash);
       if (data.apply === true) {
         await bundle.storeAll(bytes, cacheStorageBytes(bundle.key));
@@ -784,8 +783,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
             hash,
             bundleHash: verified.bundleHash,
             primaryPath: head.list.primary,
-            version: verified.version,
-            ...(verified.build !== undefined ? { build: verified.build } : {}),
+            ...verified.release,
             identity: verified.identity,
           },
           swbn,
@@ -799,8 +797,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
         type: "appos:staged",
         hash,
         primaryPath: head.list.primary,
-        version: verified.version,
-        ...(verified.build !== undefined ? { build: verified.build } : {}),
+        ...verified.release,
         identity: identitySummary(verified.identity),
         applied: data.apply === true,
         bundleHash: verified.bundleHash,
@@ -880,7 +877,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
       known = {};
       ran = undefined;
     }
-    const release = { version: res.verified.version, ...(res.verified.build !== undefined ? { build: res.verified.build } : {}) };
+    const release = res.verified.release;
     checkRan(ran, release, res.verified.bundleHash);
     say("Installing…");
     await res.bundle.storeAll(bytes, cacheStorageBytes(res.bundle.key));
@@ -892,8 +889,7 @@ async function handle(origin: string, message: unknown, ports: MessagePort[]) {
         hash,
         bundleHash: res.verified.bundleHash,
         primaryPath: res.head.list.primary,
-        version: res.verified.version,
-        ...(res.verified.build !== undefined ? { build: res.verified.build } : {}),
+        ...res.verified.release,
         identity: res.verified.identity,
       },
       res.swbn,
