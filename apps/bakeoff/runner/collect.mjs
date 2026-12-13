@@ -1,6 +1,6 @@
 // What a run has built, and its trace, read inside a container of its own (runner.ts starts it as `node`, with no
 // network and no token, in the run's folder, with the trace's folder read-only at /trace). argv[1] is JSON: { files,
-// fileText, runText, traceText } (the limits), `final`, `start` and `traceDir` (a test's; /trace unless given). With
+// fileText, runText, traceText } (the limits), `final` and `start`. With
 // `start`, a folder that isn't a repository yet (a craft run's app/: Craft Anything keeps no git there) becomes one
 // with one empty commit, so everything in it is what came after. stdin is
 // JSON: { tree, trace }, what the run's file holds now: the tree, { <path>: [<blob id>, <characters kept>] }, and of
@@ -45,7 +45,7 @@ process.on("exit", () => rmSync(scratch, { recursive: true, force: true }));
 const excludes = join(scratch, "ignore");
 writeFileSync(excludes, `${IGNORED.join("\n")}\n`);
 
-const { final, start, traceDir = "/trace", ...limits } = JSON.parse(process.argv[1]);
+const { final, start, ...limits } = JSON.parse(process.argv[1]);
 const input = JSON.parse(readFileSync(0, "utf8") || "{}");
 const known = new Map(Object.entries(input.tree ?? {}));
 const git = (args, options = {}) =>
@@ -172,7 +172,7 @@ const unchanged = blobReader(unfit);
 for (const { file, oid } of unfit) file.lines = read(unchanged(oid)).lines;
 const removed = [...known.keys()].filter((path) => !now.has(path));
 
-const TRACE = traceDir;
+const TRACE = "/trace";
 const traced = new Map(Object.entries(input.trace ?? {}));
 const trace = [];
 let traceBytes = [...traced.values()].reduce((n, [bytes]) => n + bytes, 0);

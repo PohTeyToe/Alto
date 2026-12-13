@@ -27,7 +27,7 @@ import allowStart from "./allow-start.mjs?raw";
 import craftSh from "./craft.sh?raw";
 import imagesScript from "./images.mjs?raw";
 import pkg from "./package.json" with { type: "json" };
-import { IMAGE, RUNS, Refused, cut, ensureImage, output, readBuilt, redactor, say, script, sendFiles, signApp, sleep, withFirewall, type Bakeoff, type Built, type Sent } from "./runner.ts";
+import { CLAUDE_ENV, FLUSH_MS, IMAGE, Refused, SANDBOX, containerName, cut, ensureImage, output, readBuilt, redactor, runDir, say, script, sendFiles, signApp, sleep, withFirewall, type Bakeoff, type Built, type Sent } from "./runner.ts";
 
 /** How often the runner looks at Craft Anything. */
 const POLL_MS = 3_000;
@@ -40,8 +40,6 @@ const CALL_MS = 5 * 60_000;
  * copy over them, and on a Mac's bind mount a read can land in between and find no project; the next look finds it.
  */
 const MISSED_LOOKS = 5;
-/** How often the output goes to the file. */
-const FLUSH_MS = 2_000;
 /** How much of a program's printed line (Craft Anything's `out`) the output keeps. */
 const OUT_MAX = 500;
 
@@ -191,19 +189,14 @@ interface Sandbox {
 /** The sandbox on this machine: Craft Anything in a container of the run's own (the image's craft-anything-cli). */
 function dockerSandbox(run: Run, dir: string, token: string): Sandbox {
   ensureImage();
-  const name = `bakeoff-${run.id}-${process.pid}`;
+  const name = containerName(run);
   const app = join(dir, "project", "app");
-  const traceDir = `${dir}-trace`;
-  mkdirSync(traceDir, { recursive: true });
   return {
     server: {
       command: "docker",
       args: [
-        "run", "--rm", "-i", "--init", "--name", name,
-        "--cap-add", "NET_ADMIN", "--sysctl", "net.ipv6.conf.all.disable_ipv6=1",
-        "--memory", "8g", "--cpus", "4", "--pids-limit", "4096", "--shm-size", "1g",
-        "-v", `${dir}:/work`, "-w", "/work",
-        "-e", "CLAUDE_CODE_OAUTH_TOKEN", "-e", "ENABLE_CLAUDEAI_MCP_SERVERS=false", "-e", "DISABLE_AUTOUPDATER=1",
+        "run", "--rm", "-i", "--init", "--name", name, ...SANDBOX, "--shm-size", "1g",
+        "-v", `${dir}:/work`, "-w", "/work", ...CLAUDE_ENV,
         IMAGE, "bash", "-c", withFirewall(craftSh), "craft", run.craft!.mode,
       ],
       env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", CLAUDE_CODE_OAUTH_TOKEN: token },
@@ -211,12 +204,9 @@ function dockerSandbox(run: Run, dir: string, token: string): Sandbox {
     },
     work: "/work",
     run: (source, args) => script([source, JSON.stringify(args)], "", ["-v", `${dir}:/work`]),
-    built: () => readBuilt(app, traceDir, {}, {}, true, true),
+    built: () => readBuilt(app, undefined, {}, {}, true, true),
     sign: (file, id, appName, redact) => signApp(file, id, app, [JSON.stringify({ craft: appName })], redact),
-    stop: () => {
-      spawn("docker", ["rm", "-f", name], { stdio: "ignore" });
-      rmSync(traceDir, { recursive: true, force: true });
-    },
+    stop: () => void spawn("docker", ["rm", "-f", name], { stdio: "ignore" }),
   };
 }
 
@@ -233,7 +223,7 @@ async function sendImage(file: Pick<Bakeoff, "call">, id: number, name: string, 
 export async function runCraft(file: Pick<Bakeoff, "call">, run: Run, token: string): Promise<void> {
   const craft = run.craft!;
   const redact = redactor({ CLAUDE_CODE_OAUTH_TOKEN: token });
-  const dir = join(RUNS, `run-${run.id}-${run.started ?? Date.now()}`);
+  const dir = runDir(run);
   mkdirSync(dir, { recursive: true });
   const { pending, flush } = output(file, run.id, redact);
   const ticker = setInterval(() => void flush(), FLUSH_MS);

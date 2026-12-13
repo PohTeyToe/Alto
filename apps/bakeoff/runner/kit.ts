@@ -2,9 +2,12 @@
 // fetched from the examples site when the kit is made, its SDK's guide and sources, two example apps, and its CLI with the packer it uses, from this runner's own build of the repo.
 // Files only: the agent gets no access to appOS's repositories.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
+
+/** The runner's folder on this machine: kits, docs.json, runs/ and secrets/ (runner.ts). */
+export const HOME = join(homedir(), ".bakeoff");
 
 /** The kit's sources, keyed by their paths in the repository ("./packages/appos-client/GUIDE.md"). */
 const KIT_FILES = import.meta.glob(
@@ -54,10 +57,10 @@ function kitFiles(): Record<string, string> {
  * appOS's docs for app authors, as the examples site serves them (assistant-ui/appos-examples, gallery/docs/): the
  * spec, the essays and the guides, at their paths under docs/ in the kit. Fetched each time a convert run's kit is
  * made, so the kit has what the site has now. When the site doesn't answer within DOCS_DEADLINE_MS, or answers
- * something wrong, the kit takes the last docs this machine fetched (docs.json in BAKEOFF_HOME); with none, the run
+ * something wrong, the kit takes the last docs this machine fetched (docs.json in HOME); with none, the run
  * fails with the reason. Packing and signing never fetch them.
  */
-const DOCS_SITE = process.env.BAKEOFF_DOCS_SITE || "https://appos-examples.assistant-ui.workers.dev";
+const DOCS_SITE = "https://appos-examples.assistant-ui.workers.dev";
 const DOCS_DEADLINE_MS = 60_000;
 /** A page's path as the index may name it: plain folders and a name, ending .md or .svg. No "..", no absolute path. */
 const DOC_PATH = /^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*\.(?:md|svg)$/;
@@ -110,10 +113,9 @@ async function docsOrLast(last: string): Promise<Record<string, string>> {
  * appOS's docs and fetches nothing: packing and signing need only the CLI.
  */
 export async function ensureKit({ docs = true }: { docs?: boolean } = {}): Promise<string> {
-  const home = process.env.BAKEOFF_HOME || join(homedir(), ".bakeoff");
-  const files = { ...kitFiles(), ...(docs ? await docsOrLast(join(home, "docs.json")) : {}) };
+  const files = { ...kitFiles(), ...(docs ? await docsOrLast(join(HOME, "docs.json")) : {}) };
   const hash = createHash("sha256").update(JSON.stringify(files)).digest("hex").slice(0, 12);
-  const kit = join(home, `kit-${hash}`);
+  const kit = join(HOME, `kit-${hash}`);
   if (existsSync(kit)) return kit;
   const making = `${kit}.${process.pid}`;
   rmSync(making, { recursive: true, force: true });
@@ -127,5 +129,11 @@ export async function ensureKit({ docs = true }: { docs?: boolean } = {}): Promi
   // The packer the image installs (Dockerfile), where appOS's CLI looks for it.
   symlinkSync("/usr/local/lib/node_modules", join(making, "node_modules"));
   renameSync(making, kit);
+  // A kit is a new folder each time the docs or the kit's files change. One a day old is no run's: a run makes or
+  // finds its kit as it starts.
+  for (const name of readdirSync(HOME)) {
+    const old = join(HOME, name);
+    if (/^kit-[0-9a-f]{12}$/.test(name) && old !== kit && Date.now() - statSync(old).mtimeMs > 86_400_000) rmSync(old, { recursive: true, force: true });
+  }
   return kit;
 }
