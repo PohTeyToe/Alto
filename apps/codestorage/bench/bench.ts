@@ -143,8 +143,8 @@ async function main(argv: string[], optional: Optional = {}) {
     const to = firstParent[Math.round((firstParent.length - 1) * (i / pushes))];
     const pack = new Uint8Array(gitOut(src, ["pack-objects", "--revs", "--stdout", "--delta-base-offset", "-q"], `${to}\n${from === ZERO_OID ? "" : `^${from}\n`}`));
     packTotal += pack.byteLength;
-    const objects = new DataView(pack.buffer, pack.byteOffset + 8, 4).getUint32(0);
-    const res = await timed(`push ${i}/${pushes}: ${mb(pack.byteLength)} pack, ${fmt(objects)} objects${pack.byteLength > GIT_PUSH_MAX ? ` (over the ${mb(GIT_PUSH_MAX)} push limit)` : ""}`, () =>
+    const count = new DataView(pack.buffer, pack.byteOffset + 8, 4).getUint32(0);
+    const res = await timed(`push ${i}/${pushes}: ${mb(pack.byteLength)} pack, ${fmt(count)} objects${pack.byteLength > GIT_PUSH_MAX ? ` (over the ${mb(GIT_PUSH_MAX)} push limit)` : ""}`, () =>
       receivePack({ repo, fs, objects, transaction }, PushBody.of(fs, pushBody([[from, to, "refs/heads/main"]], pack))).then((r) => r.text()),
     );
     if (!res.includes("ok refs/heads/main")) throw new Error(`push ${i} failed: ${res}`);

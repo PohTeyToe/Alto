@@ -20,6 +20,9 @@
     "apps/*/extensions",
     "apps/*/backend",
     "apps/*/vite.config.ts",
+    "apps/codestorage/bench",
+    "apps/code/workbench",
+    "apps/code/extensions/runner/assets.mts",
     "scripts"
   ],
   "exclude": ["apps/riff", "packages/appos-cli"]
