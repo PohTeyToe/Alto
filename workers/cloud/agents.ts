@@ -288,7 +288,7 @@ export class AgentGrants {
   }
 }
 
-export function view(g: AgentGrant): AgentView {
+function view(g: AgentGrant): AgentView {
   return {
     id: g.id,
     user: g.user,

@@ -4481,7 +4481,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
             throw refused ? new Unreachable(f.file) : e;
           }
         };
-        const server = await guard(openFileServer(toFile, undefined, budget));
+        const server = await guard(openFileServer(toFile, budget));
         return {
           tools: () => guard(server.tools()),
           call: (tool: string, args: Record<string, unknown> | undefined, signal?: AbortSignal) => guard(server.call(tool, args, signal)),

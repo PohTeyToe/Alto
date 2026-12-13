@@ -30,7 +30,7 @@ export const RESERVED_METHODS = [
  * runtime started it again on its own (its isolate evicted, an abort) under a supervisor that attached the one before.
  * The supervisor then attaches this one and makes the call once more (worker.ts #withFacet).
  */
-export const FACET_UNATTACHED = "appos: this LiveWorker's facet started again with nothing attached yet.";
+const FACET_UNATTACHED = "appos: this LiveWorker's facet started again with nothing attached yet.";
 export const isUnattached = (e: unknown) => (e instanceof Error ? e.message : String(e)).includes(FACET_UNATTACHED);
 
 /** Source of appos.js. Kept as plain JS: it runs as is in the app's isolate. */

@@ -25,7 +25,6 @@ import { Server, createMcpHandler } from "@modelcontextprotocol/server";
 import type { Role } from "../dashboard/src/lib/live-workers/model";
 import { TooLarge, Unreachable, WORKSPACE_LIMITS, mapLimit, splitToolName, toolName } from "./workspace";
 
-export { TooLarge, Unreachable };
 
 /** A file the agent reaches through the workspace, as list_files names it. */
 export interface WorkspaceFile {
@@ -296,7 +295,8 @@ function cappedFetch(fetch: FetchLike, limit: number, budget?: ReadBudget): { fe
  * most `limit` bytes from it in all, and no more than `budget` has left: past that, every call on it fails at once
  * with TooLarge.
  */
-export async function openFileServer(fetch: FetchLike, limit: number = WORKSPACE_LIMITS.responseBytes, budget?: ReadBudget): Promise<FileServer> {
+export async function openFileServer(fetch: FetchLike, budget?: ReadBudget): Promise<FileServer> {
+  const limit = WORKSPACE_LIMITS.responseBytes;
   const capped = cappedFetch(fetch, limit, budget);
   const tripped = new Promise<never>((_, reject) => capped.signal.addEventListener("abort", () => reject(new TooLarge(limit)), { once: true }));
   tripped.catch(() => {});

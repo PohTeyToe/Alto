@@ -159,8 +159,9 @@ type HashFrom = (from: number) => Promise<Uint8Array>;
 export async function verifyDeployRange(
   source: RangeSource,
   hash: HashFrom,
-  { fetcher, now = Date.now(), frontendOnly = false }: { fetcher?: (url: string) => Promise<Response>; now?: number; frontendOnly?: boolean } = {},
+  { fetcher, frontendOnly = false }: { fetcher?: (url: string) => Promise<Response>; frontendOnly?: boolean } = {},
 ): Promise<Omit<DeployResult, "swbn">> {
+  const now = Date.now();
   const { head, did, label } = await deployHead(source);
   const bundle = new RangeBundle(source, head);
   let verified;
