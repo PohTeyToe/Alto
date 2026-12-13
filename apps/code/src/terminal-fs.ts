@@ -88,8 +88,12 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
     let file = open.get(path);
     if (!file) {
       const bytes = data ?? (await guard(() => readFile(db, path)));
-      file = { path, buffer: bytes, size: bytes.length, mtime: Date.now(), refs: 0, dirty: false, gone: false };
-      open.set(path, file);
+      // Another open of this path may have made its copy during the read: share that one.
+      file = open.get(path);
+      if (!file) {
+        file = { path, buffer: bytes, size: bytes.length, mtime: Date.now(), refs: 0, dirty: false, gone: false };
+        open.set(path, file);
+      }
     }
     file.refs++;
     return file;
