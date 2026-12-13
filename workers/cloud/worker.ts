@@ -128,7 +128,7 @@ import { Unreachable, WorkspaceFiles, parseWorkspaceResource, workspaceCovers, w
 // The MCP SDK comes in with the workspace's first request (#asWorkspace), not with every isolate's start.
 import type { ReadBudget, WorkspaceFile } from "./workspace-mcp";
 import { SIG_PARAM, canonicalPath, checkSig, importUrlKey, parseSig, signPath, signedAnswer, signedUrlLifetime } from "./signed-url";
-import { endable, isStream } from "./streams";
+import { drop, endable, isLongLived } from "./streams";
 import { withoutCookies } from "./cookies";
 import {
   FILE_TOKEN_TYPE,
@@ -3072,17 +3072,18 @@ export class AppRunner extends DurableObject<Env> {
   #open = new Set<() => void>();
 
   /**
-   * The app's answer. An event stream is refused when `access` no longer holds: what ends someone's access
-   * (#closeConnections, #agentGone, closing to the web) cuts only the streams tracked then, so one that ended while
-   * the app was answering is read again here, before this stream is tracked. Any other answer is finished, a write's
-   * included, and passes as the app gave it: refusing it would say a write that went through didn't. A stream is
+   * The app's answer. A long-lived one, an event stream or a WebSocket, is refused when `access` no longer holds (a
+   * WebSocket closes 4403): what ends someone's access (#closeConnections, #agentGone, closing to the web) cuts only
+   * the streams and sockets open then, so access that ended while the app was answering is read again here. Any other
+   * answer is finished, a write's included, and passes as the app gave it: refusing it would say a write that went
+   * through didn't. A stream is
    * tracked under `keys` (its person; an agent's also under grant:<id>; the open web's and a signed URL's under web,
    * which closing the file cuts) so it can be ended, and ended at `until` (epoch ms: an agent's token's or a signed
    * URL's expiry) when given (workers/cloud/streams.ts).
    */
   #track(keys: string[], res: Response, access: { holds: () => boolean; refused: () => Response }, until?: number): Response {
-    if (isStream(res) && !access.holds()) {
-      res.body?.cancel().catch(() => {});
+    if (isLongLived(res) && !access.holds()) {
+      drop(res);
       return access.refused();
     }
     let sets: (readonly [string, Set<() => void>])[] = [];
