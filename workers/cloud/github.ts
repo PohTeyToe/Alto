@@ -15,8 +15,6 @@ const GITHUB_WEB = "https://github.com";
 /** Where its token may go, and nowhere else. */
 const HOSTS = [new URL(GITHUB_API).hostname];
 
-/** Where GitHub is. */
-
 /** An app's call as it sends it. */
 interface GithubRequest {
   method?: string;

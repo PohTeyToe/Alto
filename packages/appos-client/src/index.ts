@@ -1220,7 +1220,7 @@ export type StreamPart = { type: string; [k: string]: unknown };
  * call options in (prompt, tools, maxOutputTokens…; no headers or signal),
  * its stream parts out. `model` is a hint: the provider the user set up
  * decides. Errors with code "not-configured" mean no AI is set up; offer
- * appos.openSettings(). The AI SDK model on top is appos-client/ai-sdk.
+ * appos.openSettings().
  */
 export function aiCall(options: Record<string, unknown>, model?: string, signal?: AbortSignal): ReadableStream<StreamPart> {
   const port = shellPort("appos:ai");
@@ -1441,7 +1441,7 @@ let launchedData = launchDataOnce();
 export const appos = {
   /** The app's backend: backend.fetch(path), backend.connect(path). No URL reaches it. */
   backend,
-  /** The app's LiveWorkers: create, open, list, grant, revoke, launched (appos.actors in the manifest). */
+  /** The app's LiveWorkers: create, open, list, revoke, launched (appos.actors in the manifest). */
   liveWorkers,
   /** A share link to a LiveWorker for a role: share(id, "viewer"). */
   share,
