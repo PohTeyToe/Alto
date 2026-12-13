@@ -16,6 +16,7 @@ import {
   type DevAppSummary,
 } from "../lib/dev-apps";
 import { clearLogs, getLogs, onLogs, pushLog, type LogEntry } from "../lib/logs";
+import { isIos } from "../lib/pwa";
 import { launch } from "../lib/sandbox";
 import { createTools } from "../lib/tools";
 
@@ -24,10 +25,7 @@ import { createTools } from "../lib/tools";
  * extensions, so there the picker takes any file and installFromFile checks
  * the extension.
  */
-const IOS =
-  typeof navigator !== "undefined" &&
-  (/iP(hone|ad|od)/.test(navigator.userAgent) ||
-    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+const IOS = isIos();
 
 /** Picks a .swbn or .wbn and installs it like a drop (for phones, mainly). */
 function UploadApp() {

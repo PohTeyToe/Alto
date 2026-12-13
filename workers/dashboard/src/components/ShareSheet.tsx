@@ -13,12 +13,12 @@ import { backendApp, shareCall, type BackendApp } from "../lib/backend";
 import { personByHandle, shareLink } from "../lib/cloud";
 import { appHash } from "../lib/hosted";
 import { liveFilesOf, liveFileTitle } from "../lib/live-files";
-import { parseLiveWorkerId } from "../lib/live-workers/model";
-import { accessChange, initials, linkAccess, linkToCopy, type LinkAccess, type LinkRole, type ShareLinkRow } from "../lib/share-access";
+import { parseLiveWorkerId, type GrantRole, type Role } from "../lib/live-workers/model";
+import { accessChange, initials, linkAccess, linkToCopy, type LinkAccess, type ShareLinkRow } from "../lib/share-access";
+import { AGENT_VIA, type AgentVia } from "../lib/agent-scopes";
 import { Avatar } from "./Avatar";
 import { useSheet } from "./HomeSheets";
 
-type Role = "owner" | LinkRole;
 interface Person {
   id: string;
   role: Role | null;
@@ -32,7 +32,7 @@ interface Agent {
   user: string;
   name: string;
   kind: "cimd" | "dcr" | "appos";
-  via: "mcp" | "cli" | "git";
+  via: AgentVia;
   resource: string;
   at: number;
   used?: number;
@@ -44,7 +44,7 @@ interface State {
   me: string;
   agents: Agent[];
   owner: string;
-  roles: Record<string, LinkRole>;
+  roles: Record<string, GrantRole>;
   people: Person[];
   links: ShareLinkRow[];
   url: (key: string) => string;
@@ -60,7 +60,6 @@ const day = (t: number) => new Date(t).toLocaleDateString(undefined, { month: "s
 /** "since 5:40" today, "since Nov 26" before. */
 const since = (t: number) =>
   `since ${new Date(t).toDateString() === new Date().toDateString() ? new Date(t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : day(t)}`;
-const VIA: Record<Agent["via"], string> = { mcp: "MCP", cli: "CLI", git: "Git" };
 
 function accessHint(access: LinkAccess, link: ShareLinkRow | undefined): string {
   if (access === "none") return "No link. Only the people above can open it.";
@@ -76,7 +75,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [who, setWho] = useState("");
-  const [inviteRole, setInviteRole] = useState<LinkRole>("editor");
+  const [inviteRole, setInviteRole] = useState<GrantRole>("editor");
   const [inviteError, setInviteError] = useState("");
   const [manual, setManual] = useState("");
   // The one open menu, by its id: Escape closes it, not the sheet.
@@ -92,7 +91,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
     const [hash, info, members, people, agents] = await Promise.all([
       appHash(app),
       shareCall<{ isOwner: boolean; me?: string; roles: string[] }>(b, liveWorker, "_info"),
-      shareCall<{ owner: string; roles: Record<string, LinkRole> }>(b, liveWorker, "_members"),
+      shareCall<{ owner: string; roles: Record<string, GrantRole> }>(b, liveWorker, "_members"),
       shareCall<{ people: Person[] }>(b, liveWorker, "_people"),
       cloud ? shareCall<{ agents: Agent[] }>(b, liveWorker, "_agents").then((r) => r.agents, () => []) : Promise.resolve([]),
     ]);
@@ -184,7 +183,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
     }
   }
 
-  const setRole = (id: string, role: LinkRole) =>
+  const setRole = (id: string, role: GrantRole) =>
     void run(async (b) => {
       await shareCall(b, liveWorker, "_members", "POST", { user: id, role });
       return `${nameOf(id)} is ${role === "editor" ? "an editor" : "a viewer"} now.`;
@@ -327,7 +326,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
                 <span className="sharing-who">
                   <span className="sharing-name">{a.name}</span>
                   <small>
-                    {VIA[a.via]}
+                    {AGENT_VIA[a.via]}
                     {a.workspace ? " through a workspace" : ""} · {since(a.at)}
                     {a.user !== state.me ? ` · ${nameOf(a.user)}'s` : ""}
                     {a.kind === "dcr" ? " · unverified" : ""}

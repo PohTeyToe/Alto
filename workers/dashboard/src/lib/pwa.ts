@@ -350,10 +350,15 @@ export function isStandalone(): boolean {
 
 /** Safari on iPhone or iPad, the only iOS browser with Add to Home Screen
  * for web apps (others put it elsewhere, or not at all). */
+/** iOS or iPadOS (iPadOS says Macintosh, with touch), in any browser. */
+export function isIos(): boolean {
+  const ua = navigator.userAgent;
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+}
+
 export function isIosSafari(): boolean {
   const ua = navigator.userAgent;
-  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
-  return ios && /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua);
+  return isIos() && /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua);
 }
 
 const IOS_HINT_KEY = "appos:ios-install-hint";

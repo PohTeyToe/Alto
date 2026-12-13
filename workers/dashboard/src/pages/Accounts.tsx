@@ -5,7 +5,7 @@ import { endFileAgent, fileAgents, myHandle, setMyHandle, signIn, signOut, type 
 import { CLOUD } from "../lib/live-workers/model";
 import { addHost, endHostLogin, finishAddHost, hostLogins, removeHost, setDefaultHost, type SavedHost } from "../lib/live-workers/saved-hosts";
 import type { HostLogin } from "../lib/live-workers/host-client";
-import { AGENT_SCOPES } from "../lib/agent-scopes";
+import { AGENT_SCOPES, AGENT_VIA } from "../lib/agent-scopes";
 
 /** A host's answer to Add account → Custom, read once at load (it's in the URL). */
 let answer: Promise<SavedHost | undefined> | undefined;
@@ -147,7 +147,6 @@ function AgentSignIns({ host }: { host: string }) {
   );
 }
 
-const VIA: Record<FileAgent["via"], string> = { mcp: "MCP", cli: "command line", git: "git" };
 
 /**
  * The person's agents in their files on the appOS cloud: each one a program or agent they let into one
@@ -170,7 +169,7 @@ function CloudAgents() {
             <div>
               <p className="account-agent-name">{g.device ?? g.name}</p>
               <p className="settings-hint">
-                In <strong>{g.file}</strong> as {g.role}, by {VIA[g.via]}
+                In <strong>{g.file}</strong> as {g.role}, by {AGENT_VIA[g.via]}
               </p>
               <p className="settings-hint">
                 Since {new Date(g.at).toLocaleString()}
