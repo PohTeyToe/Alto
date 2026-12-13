@@ -55,9 +55,12 @@ export interface VerifiedBundle {
   manifest: ManifestInfo;
 }
 
+/** What a VerifyError is: a bundle that fails its checks, an update no newer than what runs, or a build this copy won't run again (release.ts ranRefuses). */
+export type VerifyCode = "verify" | "not-newer" | "rollback" | "same-build";
+
 export class VerifyError extends Error {
-  readonly code: string;
-  constructor(message: string, code = "verify") {
+  readonly code: VerifyCode;
+  constructor(message: string, code: VerifyCode = "verify") {
     super(message);
     this.code = code;
   }

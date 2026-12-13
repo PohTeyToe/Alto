@@ -38,7 +38,7 @@ import { signedInFetch } from "./cloud";
 import { bundleUrl } from "./bundle-url";
 import { isHosted, readHosted, saveHosted, servedFrom, storeRanges, type StoredRanges } from "./hosted";
 import { asTrust, PublisherUnavailableError } from "./swbn/identity";
-import { bundleHash, identitySummary, VerifyError, type VerifiedBundle } from "./swbn/verify";
+import { bundleHash, identitySummary, type VerifiedBundle } from "./swbn/verify";
 import { sha256Hex, sha512Hex } from "./swbn/digest";
 import { confirmTrust, hiddenBootFrame } from "./sandbox-frame";
 import { bootTarget } from "./origins";
@@ -547,7 +547,7 @@ function applyPending(id: string, action: "prepare" | "launch" | "explicit" = "e
       return { status: "updated", version: staged.version, build: staged.build };
     } catch (error) {
       // A temporarily unreachable publisher can be retried. Never run the candidate on cached authority.
-      const retry = error instanceof PublisherUnavailableError || (error instanceof VerifyError && error.code === "publisher-unavailable");
+      const retry = error instanceof PublisherUnavailableError;
       const text = message(error);
       await updateApp(id, {
         ...(!retry && { pendingBundle: undefined }),

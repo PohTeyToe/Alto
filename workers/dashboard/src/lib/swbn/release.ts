@@ -128,7 +128,7 @@ export function asRanBuilds(raw: unknown): RanBuilds | undefined {
 }
 
 /** Why a copy that ran `ran` refuses `release` (its .wbn's SHA-512, hex, `hash`), with the code; undefined if it may run it. */
-export function ranRefuses(ran: RanBuilds | undefined, release: Release, hash: string): { message: string; code: string } | undefined {
+export function ranRefuses(ran: RanBuilds | undefined, release: Release, hash: string): { message: string; code: "rollback" | "same-build" } | undefined {
   if (!ran) return undefined;
   const build = parseBuild(release.build);
   if (build === undefined) {

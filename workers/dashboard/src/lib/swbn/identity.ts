@@ -321,7 +321,7 @@ export const PUBLISHER_REQUIRED = "Connect to the internet to verify this app wi
  * Why a bundle signed as `id` couldn't be checked (code "publisher-unavailable"), said to whoever checks it: the cloud,
  * a developer, an install. A device opening an app shows PUBLISHER_REQUIRED for the code instead.
  */
-export function publisherUnreachable(id: string): string {
+function publisherUnreachable(id: string): string {
   const url = (parseDid(id) as { url?: string } | undefined)?.url;
   return `Couldn't read ${url ? `${url}, the DID document of ${id},` : `the DID document of ${id}`} to check that its key signed this bundle.`;
 }
