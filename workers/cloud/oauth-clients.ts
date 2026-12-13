@@ -30,6 +30,8 @@ export type DevicePoll =
 
 /** A registration that never reached a consent page is dropped after this. */
 const UNUSED_REGISTRATION_MS = 24 * 3600_000;
+/** One no consent page has used for this long is dropped too (the client registers again: RFC 7591). */
+export const IDLE_REGISTRATION_MS = 90 * 24 * 3600_000;
 
 export class OAuthClients extends DurableObject {
   constructor(ctx: DurableObjectState, env: unknown) {
@@ -58,6 +60,20 @@ export class OAuthClients extends DurableObject {
     if (row.used === null && (row.registered as number) < now - UNUSED_REGISTRATION_MS) return null;
     if (note && (row.used === null || (row.used as number) < now - 3600_000)) this.#sql.exec(`UPDATE dcr SET used = ? WHERE id = ?`, now, id);
     return JSON.parse(row.info as string) as ClientInfo;
+  }
+
+  /**
+   * The registrations no consent page has used for IDLE_REGISTRATION_MS (the cloud's scheduled cleanup): how many, of
+   * how many in all, and deleted unless `dry`.
+   */
+  sweep(dry: boolean): { idle: number; total: number; deleted: number } {
+    const before = Date.now() - IDLE_REGISTRATION_MS;
+    const sql = this.#sql;
+    const total = sql.exec(`SELECT count(*) AS n FROM dcr`).toArray()[0]!.n as number;
+    const idle = sql.exec(`SELECT count(*) AS n FROM dcr WHERE used IS NOT NULL AND used < ?`, before).toArray()[0]!.n as number;
+    if (dry || !idle) return { idle, total, deleted: 0 };
+    sql.exec(`DELETE FROM dcr WHERE used IS NOT NULL AND used < ?`, before);
+    return { idle, total, deleted: idle };
   }
 
   /** Registers a client for a caller at `ip`; false past OAUTH.registrationsPerHour from that IP. */

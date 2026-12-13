@@ -46,8 +46,12 @@
     // Mint (workers/cloud/mint.ts): its public files and its apps' DIDs on the address programs fetch, the page its links
     // open, and the one app that may call it from a LiveWorker.
     "MINT_ORIGIN": "https://appos.assistant-ui.workers.dev",
-    "MINT_APP": "did:web:appos.assistant-ui.workers.dev:apps:mint"
+    "MINT_APP": "did:web:appos.assistant-ui.workers.dev:apps:mint",
+    // The scheduled cleanup's OAuth registrations (worker.ts scheduled): "dry" counts them in the log, "delete" deletes.
+    "OAUTH_RETENTION": "dry"
   },
+  // The cleanup, hourly (worker.ts scheduled).
+  "triggers": { "crons": ["23 * * * *"] },
   // Store-only app folders (feeds, bundles) are read through the dashboard's StoreFiles entrypoint.
   "services": [{ "binding": "STORE_FILES", "service": "appos", "entrypoint": "StoreFiles" }],
   "observability": { "enabled": true, "head_sampling_rate": 1 }

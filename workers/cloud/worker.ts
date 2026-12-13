@@ -189,6 +189,8 @@ export interface Env {
   STORE_FILES?: { fetch(request: Request): Promise<Response> };
   /** Mint (workers/cloud/mint.ts): where its public files live and the host its apps' DIDs name. */
   MINT_ORIGIN?: string;
+  /** "delete": the scheduled cleanup deletes what it finds (default); anything else is a dry run, which only counts. */
+  OAUTH_RETENTION?: string;
   /** Mint: the Mint app's DID, the one app whose LiveWorkers may call env.appos.host.call("mint", …). */
   MINT_APP?: string;
 }
@@ -5473,5 +5475,14 @@ export default {
   fetch(): Response {
     // No public route: the cloud is reached only through service bindings.
     return new Response("Not found\n", { status: 404 });
+  },
+  /**
+   * The cloud's cleanup (wrangler.jsonc triggers): OAuth client registrations no consent page has used for 90 days
+   * go. A dry run (OAUTH_RETENTION anything but "delete") only counts them, in the log.
+   */
+  async scheduled(_event: unknown, env: Env, ctx: { exports: any }): Promise<void> {
+    const dry = env.OAUTH_RETENTION !== "delete";
+    const r = await ctx.exports.OAuthClients.getByName("dcr").sweep(dry);
+    log("retention", { what: "oauth-registrations", dry, ...r });
   },
 };
