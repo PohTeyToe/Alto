@@ -2,6 +2,8 @@
 // question is appOS's own dialog (PermissionPrompts' UrlInstallDialog), and the address shows whole, as text in a box
 // of its own, so the URL can't write the question's words or hide its query.
 
+import { promptQueue } from "./prompt-queue";
+
 /** Where an install from a URL may come from: https, or http on this machine. Anything else (data:, blob:, javascript:) isn't asked about. */
 export function installSource(url: string): URL | undefined {
   let href: URL;
@@ -18,37 +20,32 @@ export interface UrlInstallPrompt {
   id: number;
   /** Who asked: an install link, or an agent through appOS's tools. */
   asker: "link" | "agent";
-  /** The address, checked (installSource), whole. */
-  url: URL;
+  /** The address as given, whole. */
+  href: string;
+  /** Checked (installSource): the question. Absent: the notice that appOS doesn't install from such an address. */
+  url?: URL;
   answer: (install: boolean) => void;
 }
 
-let queue: UrlInstallPrompt[] = [];
-let seq = 0;
-const listeners = new Set<() => void>();
-
-export const currentUrlInstallPrompt = (): UrlInstallPrompt | undefined => queue[0];
-
-export function onUrlInstallPrompts(fn: () => void): () => void {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
-
+const prompts = promptQueue<UrlInstallPrompt>();
+export const currentUrlInstallPrompt = prompts.current;
+export const onUrlInstallPrompts = prompts.on;
 /** The dialog's answer; dismissed is a no. */
-export function answerUrlInstallPrompt(id: number, install: boolean) {
-  const p = queue.find((q) => q.id === id);
-  if (!p) return;
-  queue = queue.filter((q) => q.id !== id);
-  p.answer(install);
-  listeners.forEach((fn) => fn());
-}
+export const answerUrlInstallPrompt = prompts.answer;
 
-/** Asks the person whether to install from `url`: false at once for an address installSource refuses. */
-export function askToInstallFrom(url: string, asker: UrlInstallPrompt["asker"]): Promise<boolean> {
+/** What became of an install from a URL: the person's yes or no, or "refused": no https address, so nobody was asked. */
+export type UrlInstallAnswer = "yes" | "no" | "refused";
+
+/**
+ * Asks the person whether to install from `url`. An address installSource refuses answers "refused" at once, and the
+ * person sees a notice of what was refused and why (so a link or an agent can't fail without a word).
+ */
+export async function askToInstallFrom(url: string, asker: UrlInstallPrompt["asker"]): Promise<UrlInstallAnswer> {
   const checked = installSource(url);
-  if (!checked) return Promise.resolve(false);
-  return new Promise((resolve) => {
-    queue.push({ id: ++seq, asker, url: checked, answer: resolve });
-    listeners.forEach((fn) => fn());
-  });
+  if (!checked) {
+    void prompts.ask({ asker, href: url });
+    return "refused";
+  }
+  const [install] = await prompts.ask({ asker, href: checked.href, url: checked });
+  return install ? "yes" : "no";
 }

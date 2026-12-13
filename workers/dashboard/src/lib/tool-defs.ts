@@ -147,7 +147,7 @@ export const TOOL_DEFS: ToolDef[] = [
     name: "install_app_from_url",
     title: "Install app from URL",
     description:
-      "Downloads a Web Bundle (.wbn) and installs it, once the person says yes in appOS. The URL must allow cross-origin requests.",
+      "Downloads a Web Bundle (.wbn) and installs it, once the person says yes in appOS. The URL must be https (or http on localhost) and allow cross-origin requests; any other address is refused without asking.",
     inputSchema: {
       type: "object",
       properties: { url: { type: "string", description: "URL of a .wbn file." } },

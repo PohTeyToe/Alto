@@ -306,14 +306,9 @@ function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
 }
 
 /**
- * "Install <name> from <app>?", or when that app is installed "Update <name> to <release>, from <app>?", "Open <name>
- * from <app>?" for the very bundle installed, or "<name> is already on <release> or newer" for one that isn't newer: an
- * app hands appOS a bundle (appos.install); appOS asks, never the app. Escape, Cancel or OK on that notice: nothing is
- * installed.
- */
-/**
  * "Install an app from cdn.example?": an install link, or an agent, named a bundle's address. The address shows whole
- * in a box of its own, as text: the question's words are appOS's, never the URL's.
+ * in a box of its own, as text: the question's words are appOS's, never the URL's. An address appOS doesn't install
+ * from (not https) gets a notice saying so instead, with the address shown the same way.
  */
 function UrlInstallDialog({ prompt }: { prompt: UrlInstallPrompt }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -327,10 +322,28 @@ function UrlInstallDialog({ prompt }: { prompt: UrlInstallPrompt }) {
     answered.current = true;
     answerUrlInstallPrompt(prompt.id, install);
   };
+  const who = prompt.asker === "agent" ? "An agent using appOS" : "A link";
+  // A refused address may be long (a data: URL): its start is enough to know it.
+  const shown = prompt.href.length > 300 ? `${prompt.href.slice(0, 300)}…` : prompt.href;
+  if (!prompt.url) {
+    return (
+      <dialog ref={ref} className="app-info permission-prompt" aria-labelledby="url-install-title" onClose={() => answer(false)}>
+        <h2 id="url-install-title">appOS didn't install this app</h2>
+        <p className="notice">{who} asked appOS to install an app from this address:</p>
+        <code className="install-address">{shown}</code>
+        <p className="notice">appOS installs apps only from https addresses, so it didn't ask you.</p>
+        <div className="app-info-actions permission-actions">
+          <button type="button" autoFocus onClick={() => answer(false)}>
+            OK
+          </button>
+        </div>
+      </dialog>
+    );
+  }
   return (
     <dialog ref={ref} className="app-info permission-prompt" aria-labelledby="url-install-title" onClose={() => answer(false)}>
       <h2 id="url-install-title">Install an app from {prompt.url.host}?</h2>
-      <p className="notice">{prompt.asker === "agent" ? "An agent using appOS" : "A link"} asked appOS to install the app at this address:</p>
+      <p className="notice">{who} asked appOS to install the app at this address:</p>
       <code className="install-address">{prompt.url.href}</code>
       <p className="notice">Install apps only from publishers you trust. It runs in its own sandbox, apart from your other apps and their data.</p>
       <div className="app-info-actions permission-actions">
@@ -345,6 +358,12 @@ function UrlInstallDialog({ prompt }: { prompt: UrlInstallPrompt }) {
   );
 }
 
+/**
+ * "Install <name> from <app>?", or when that app is installed "Update <name> to <release>, from <app>?", "Open <name>
+ * from <app>?" for the very bundle installed, or "<name> is already on <release> or newer" for one that isn't newer: an
+ * app hands appOS a bundle (appos.install); appOS asks, never the app. Escape, Cancel or OK on that notice: nothing is
+ * installed.
+ */
 function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
   const { installed } = prompt;
   const ref = useRef<HTMLDialogElement>(null);

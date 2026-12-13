@@ -3,6 +3,7 @@
 // asks; the answer becomes a grant on the file's LiveWorker, never with the app.
 
 import { shownName } from "./shown-name";
+import { promptQueue } from "./prompt-queue";
 
 export interface OwnerPrompt {
   id: number;
@@ -15,30 +16,14 @@ export interface OwnerPrompt {
   answer: (allow: boolean) => void;
 }
 
-let queue: OwnerPrompt[] = [];
-let seq = 0;
-const listeners = new Set<() => void>();
-
-export const currentOwnerPrompt = (): OwnerPrompt | undefined => queue[0];
-
-export function onOwnerPrompts(fn: () => void): () => void {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
-
+const prompts = promptQueue<OwnerPrompt>();
+export const currentOwnerPrompt = prompts.current;
+export const onOwnerPrompts = prompts.on;
 /** The prompt's answer; called by PermissionPrompts. Dismissed is a no. */
-export function answerOwnerPrompt(id: number, allow: boolean) {
-  const p = queue.find((q) => q.id === id);
-  if (!p) return;
-  queue = queue.filter((q) => q.id !== id);
-  p.answer(allow);
-  listeners.forEach((fn) => fn());
-}
+export const answerOwnerPrompt = prompts.answer;
 
 /** Asks the owner and waits for their answer. */
-export function askOwner(prompt: Omit<OwnerPrompt, "id" | "answer">): Promise<boolean> {
-  return new Promise<boolean>((resolve) => {
-    queue.push({ ...prompt, appName: shownName(prompt.appName), id: ++seq, answer: resolve });
-    listeners.forEach((fn) => fn());
-  });
+export async function askOwner(prompt: Omit<OwnerPrompt, "id" | "answer">): Promise<boolean> {
+  const [allow] = await prompts.ask({ ...prompt, appName: shownName(prompt.appName) });
+  return allow;
 }

@@ -22,8 +22,8 @@ export function InstallLink() {
     setParams({}, { replace: true });
     if (handled.current.has(installUrl)) return;
     handled.current.add(installUrl);
-    void askToInstallFrom(installUrl, "link").then((yes) => {
-      if (!yes) return;
+    void askToInstallFrom(installUrl, "link").then((answer) => {
+      if (answer !== "yes") return;
       installFromUrl(installUrl)
       .then((app) => openApp(app.id))
       .then(

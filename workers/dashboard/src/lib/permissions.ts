@@ -22,6 +22,7 @@ import { BASE_FRAME_ALLOW, frameAllow, type ConnectionsInfo, type FramePermissio
 /** The SDK's capabilities (appos.permissions): what an app may ask the shell for. */
 export type { Capability } from "@assistant-ui/appos";
 import type { Capability } from "@assistant-ui/appos";
+import { promptQueue } from "./prompt-queue";
 /** The capabilities that are a provider's connection (src/lib/connections-account.ts): the decision lives in the account. */
 export type ProviderCapability = "github" | "atproto";
 export type Grant = "granted" | "denied";
@@ -242,21 +243,12 @@ export interface Prompt {
   answer: (grant: Grant | undefined, limit?: SpendLimit) => void;
 }
 
-let queue: Prompt[] = [];
-let seq = 0;
-const promptListeners = new Set<() => void>();
+const prompts = promptQueue<Prompt>();
 const pending = new Map<string, Promise<boolean>>();
 
-export function currentPrompt(): Prompt | undefined {
-  return queue[0];
-}
-
-export function onPrompts(fn: () => void): () => void {
-  promptListeners.add(fn);
-  return () => promptListeners.delete(fn);
-}
-
-const changed = () => promptListeners.forEach((fn) => fn());
+export const currentPrompt = prompts.current;
+export const onPrompts = prompts.on;
+const changed = prompts.changed;
 
 /** `${did} ${cap}` whose prompt the user dismissed (Escape) in this page: a no, not asked again till they decide. */
 const dismissed = new Set<string>();
@@ -285,10 +277,7 @@ export function requestPermission(
     if (grant === "denied") return false;
     if (grant === "granted" && !again && (await covered())) return true;
     if (dismissed.has(k)) return false;
-    const [answer, limit] = await new Promise<[Grant | undefined, SpendLimit | undefined]>((resolve) => {
-      queue.push({ id: ++seq, appName: shownName(app.name), icon: app.icon, appKey: app.key, cap, ...(scopes ? { scopes } : {}), answer: (g, l) => resolve([g, l]) });
-      changed();
-    });
+    const [answer, limit] = await prompts.ask({ appName: shownName(app.name), icon: app.icon, appKey: app.key, cap, ...(scopes ? { scopes } : {}) });
     // AI's prompt also sets the app's daily spend limit (src/lib/ai-budget.ts), with the grant.
     if (answer) await setGrant(did, cap, answer, scopes, limit);
     else dismissed.add(k);
@@ -310,13 +299,7 @@ export function frameAllowFor(declared: readonly FramePermission[] | undefined, 
 }
 
 /** The prompt's answer; called by PermissionPrompts. */
-export function answerPrompt(id: number, grant: Grant | undefined, limit?: SpendLimit) {
-  const p = queue.find((q) => q.id === id);
-  if (!p) return;
-  queue = queue.filter((q) => q.id !== id);
-  p.answer(grant, limit);
-  changed();
-}
+export const answerPrompt = prompts.answer;
 
 // --- "Set up AI": an app's AI call failed because no provider is set up.
 // The shell offers Settings itself, so apps need no button for it. One

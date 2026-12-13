@@ -24,6 +24,7 @@ export type {
   ConnectionsSummary as CloudConnections,
 } from "../../../cloud/connections";
 import type { ConnectionPolicy, ProviderSummary as CloudProvider, ConnectionsSummary as CloudConnections } from "../../../cloud/connections";
+import { promptQueue } from "./prompt-queue";
 
 export class ConnectionError extends Error {
   constructor(
@@ -134,22 +135,13 @@ export interface ConnectionPrompt {
   answer: (added: { id: string } | undefined) => void;
 }
 
-let queue: ConnectionPrompt[] = [];
-let seq = 0;
-const promptListeners = new Set<() => void>();
-export const currentConnectionPrompt = (): ConnectionPrompt | undefined => queue[0];
-export function onConnectionPrompts(fn: () => void): () => void {
-  promptListeners.add(fn);
-  return () => promptListeners.delete(fn);
-}
+const prompts = promptQueue<ConnectionPrompt>();
+export const currentConnectionPrompt = prompts.current;
+export const onConnectionPrompts = prompts.on;
 
 /** The dialog's answer: the connection it added, or undefined (cancelled: nothing was added). */
 export function answerConnectionPrompt(id: number, added: { id: string } | undefined) {
-  const p = queue.find((q) => q.id === id);
-  if (!p) return;
-  queue = queue.filter((q) => q.id !== id);
-  p.answer(added);
-  promptListeners.forEach((fn) => fn());
+  prompts.answer(id, added);
   if (added) void loadCloudConnections(true);
 }
 
@@ -165,10 +157,8 @@ export async function requestConnection(app: { bundleId: string; name: string; i
   const full: AddTarget = { ...target, app: app.bundleId, url: url.href };
   // Before the dialog opens, the cloud says the file is this app's and this person's to add to, and how the server signs in.
   const { oauth, signIn } = await post<{ oauth: boolean; signIn?: string }>("/custom/probe", full);
-  return new Promise((resolve) => {
-    queue.push({ id: ++seq, appName: shownName(app.name), icon: app.icon, appKey: app.key, host: url.hostname, ...(target.liveWorker && fileName ? { fileName } : {}), oauth, ...(signIn ? { signIn } : {}), target: full, answer: resolve });
-    promptListeners.forEach((fn) => fn());
-  });
+  const [added] = await prompts.ask({ appName: shownName(app.name), icon: app.icon, appKey: app.key, host: url.hostname, ...(target.liveWorker && fileName ? { fileName } : {}), oauth, ...(signIn ? { signIn } : {}), target: full });
+  return added;
 }
 
 /** The dialog's Connect: with the key the person typed there, or with none. */

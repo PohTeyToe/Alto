@@ -19,12 +19,12 @@ export function AgentBridge() {
   useEffect(() => {
     const host = { navigate: (p: string) => nav.current(p), runningApps };
     const impls = createTools(host);
-    const webmcp = registerWebMcpTools(toolList(impls));
+    const removeWebMcp = registerWebMcpTools(toolList(impls));
     const disconnect = connectRelay(impls, {
       onInstalled: (name, updated) => setToast(`${updated ? "Updated" : "Installed"} ${name}`),
     });
     return () => {
-      webmcp.dispose();
+      removeWebMcp();
       disconnect();
     };
   }, []);

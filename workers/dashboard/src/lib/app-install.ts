@@ -20,6 +20,7 @@ import { CloudError } from "./cloud";
 import { isSigned } from "./swbn/integrity";
 import { type ManifestInfo } from "./swbn/manifest";
 import { compareReleases, releaseLabel } from "./swbn/release";
+import { promptQueue } from "./prompt-queue";
 
 /** The largest bundle an app may hand over: the cloud's own cap on a bundle. */
 const MAX_INSTALL_BYTES = 32 * 1024 * 1024;
@@ -42,25 +43,11 @@ export interface InstallPrompt {
   answer: (install: boolean) => void;
 }
 
-let queue: InstallPrompt[] = [];
-let seq = 0;
-const listeners = new Set<() => void>();
-
-export const currentInstallPrompt = (): InstallPrompt | undefined => queue[0];
-
-export function onInstallPrompts(fn: () => void): () => void {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
-
+const prompts = promptQueue<InstallPrompt>();
+export const currentInstallPrompt = prompts.current;
+export const onInstallPrompts = prompts.on;
 /** The prompt's answer; called by PermissionPrompts. Dismissed is a no. */
-export function answerInstallPrompt(id: number, install: boolean) {
-  const p = queue.find((q) => q.id === id);
-  if (!p) return;
-  queue = queue.filter((q) => q.id !== id);
-  p.answer(install);
-  listeners.forEach((fn) => fn());
-}
+export const answerInstallPrompt = prompts.answer;
 
 /**
  * What a bundle says it is, and what it would do to the app installed with its DID, read before anything is installed.
@@ -99,10 +86,7 @@ async function describeBundle(bytes: unknown): Promise<Omit<InstallPrompt, "id" 
  */
 export async function requestInstall(asker: Pick<InstalledApp, "name" | "icon" | "key">, bytes: unknown): Promise<AppSummary> {
   const what = await describeBundle(bytes);
-  const install = await new Promise<boolean>((resolve) => {
-    queue.push({ id: ++seq, appName: shownName(asker.name), icon: asker.icon, appKey: asker.key, ...what, name: shownName(what.name), ...(what.installed ? { installed: { ...what.installed, name: shownName(what.installed.name) } } : {}), answer: resolve });
-    listeners.forEach((fn) => fn());
-  });
+  const [install] = await prompts.ask({ appName: shownName(asker.name), icon: asker.icon, appKey: asker.key, ...what, name: shownName(what.name), ...(what.installed ? { installed: { ...what.installed, name: shownName(what.installed.name) } } : {}) });
   if (!install || what.installed?.kind === "current") throw new CloudError("declined", `${what.name} wasn't installed.`);
   const same = what.installed?.kind === "open" && (await listApps()).find((a) => a.bundleId === what.did);
   return same || installBundle(bytes as ArrayBuffer, { kind: "file", value: `${what.name}.swbn` });

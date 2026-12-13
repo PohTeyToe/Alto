@@ -131,7 +131,9 @@ export function createTools(host: ToolHost): Record<string, ToolImpl> {
     async install_app_from_url(args) {
       // An agent may be acting on text someone else wrote: the person says yes first, as for an install link.
       const url = str(args, "url");
-      if (!(await askToInstallFrom(url, "agent"))) throw new ToolError("appOS installs only from an https URL, once the person says yes, and this install wasn't allowed.");
+      const answer = await askToInstallFrom(url, "agent");
+      if (answer === "refused") throw new ToolError("Refused: appOS installs only from an https URL (or http on localhost). Nobody was asked.");
+      if (answer === "no") throw new ToolError("Declined: the person said no to installing from this URL.");
       const app = await installFromUrl(url);
       return { installedAppId: app.id, name: app.name, size: app.size };
     },
