@@ -201,6 +201,9 @@ export function ReviewScreen({ data }: { data: ReviewData }) {
   const [missText, setMissText] = useState("");
   const [missPrinciple, setMissPrinciple] = useState("");
   const [missBusy, setMissBusy] = useState(false);
+  /** What the missed-hunch field holds now: an add that answers clears only the words it sent. */
+  const missNow = useRef({ text: missText, principle: missPrinciple });
+  missNow.current = { text: missText, principle: missPrinciple };
   const [missProblem, setMissProblem] = useState<string>();
   const { review: r, answers, misses, principles } = shown;
   const id = r.id;
@@ -215,7 +218,10 @@ export function ReviewScreen({ data }: { data: ReviewData }) {
       const keep = note ?? (said?.agree === agree ? said.note : undefined);
       await post(`/reviews/${id}/answer`, { hunch: h.id, agree, ...(keep && { note: keep }) });
       setSending(undefined);
-      setNoting(note === undefined && !agree ? { hunch: h.id, text: said?.note ?? "" } : undefined);
+      // A disagreement opens its note field; a saved note closes it, unless more was typed meanwhile (kept, not lost).
+      setNoting((now) =>
+        note === undefined ? (!agree ? { hunch: h.id, text: said?.note ?? "" } : now?.hunch === h.id ? undefined : now) : now?.hunch === h.id && now.text.trim() === note ? undefined : now,
+      );
       await readAgain();
     } catch (e) {
       setSending(undefined);
@@ -224,13 +230,16 @@ export function ReviewScreen({ data }: { data: ReviewData }) {
   }
 
   async function addMiss() {
-    if (missBusy || !missText.trim()) return;
+    const text = missText.trim();
+    if (missBusy || !text) return;
     setMissBusy(true);
     setMissProblem(undefined);
     try {
-      await post(`/reviews/${id}/miss`, { text: missText.trim(), ...(missPrinciple && { principle: missPrinciple }) });
-      setMissText("");
-      setMissPrinciple("");
+      await post(`/reviews/${id}/miss`, { text, ...(missPrinciple && { principle: missPrinciple }) });
+      if (missNow.current.text.trim() === text) {
+        setMissText("");
+        setMissPrinciple("");
+      }
       await readAgain();
     } catch (e) {
       setMissProblem(errorText(e));
@@ -266,7 +275,7 @@ export function ReviewScreen({ data }: { data: ReviewData }) {
           onKeyDown={(e) => e.key === "Escape" && setNoting(undefined)}
         />
         <div className={ACTIONS}>
-          <Button type="submit" disabled={sending === h.id}>
+          <Button type="submit" disabled={!!sending}>
             Save note
           </Button>
           <Button type="button" variant="ghost" className="text-muted-foreground" onClick={() => setNoting(undefined)}>
@@ -284,7 +293,7 @@ export function ReviewScreen({ data }: { data: ReviewData }) {
       <Button
         variant="outline"
         aria-pressed={said?.agree === agree}
-        disabled={busy}
+        disabled={!!sending}
         className={agree ? "aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground" : "aria-pressed:border-transparent aria-pressed:bg-destructive/10 aria-pressed:text-destructive dark:aria-pressed:bg-destructive/20"}
         onClick={() => void answer(h, agree, said)}
       >

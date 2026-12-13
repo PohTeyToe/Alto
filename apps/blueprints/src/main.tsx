@@ -409,7 +409,9 @@ async function saveRule(id: string, r: { id?: number; text?: string; remove?: bo
   patch({ busy: true, failed: undefined });
   try {
     await post("/constraints", { blueprint: id, ...(r.id !== undefined && { id: r.id, was: r.was }), ...(r.remove ? { remove: true } : { text: r.text }) });
-    setShown(await blueprintShown(id));
+    const fresh = await blueprintShown(id);
+    // Gone elsewhere meanwhile (Back, another blueprint, even back here anew): that page, and any draft on it, stay.
+    if (shown?.name === "blueprint" && shown.page.id === id && shown.busy) setShown(fresh);
   } catch (e) {
     const failed = errorText(e);
     // Changed meanwhile: read again, the words typed kept, now against the rule as it is (said in the failure).
