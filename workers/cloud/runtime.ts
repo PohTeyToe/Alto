@@ -37,7 +37,7 @@ export const isUnattached = (e: unknown) => (e instanceof Error ? e.message : St
 const RUNTIME = String.raw`
 import { AsyncLocalStorage } from "node:async_hooks";
 import { DurableObject } from "cloudflare:workers";
-import { OBJECT_PROTO, PROMISE, REJECT, ERROR, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, setPrototypeOf } from "./appos-prims.js";
+import { OBJECT_PROTO, PROMISE, REJECT, ERROR, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, pin, setPrototypeOf } from "./appos-prims.js";
 import * as app from "./app.js";
 
 const RESERVED = new Set(__RESERVED__);
@@ -596,8 +596,12 @@ function wrap(Base, name) {
       } finally {
         unsealing = null;
       }
+      // The app's constructor may have handed back another object, or given this one another prototype: the
+      // supervisor's calls would then reach its code. From here on the prototype stays (appos-prims.js pin).
+      if (getPrototypeOf(this) !== Wrapped.prototype) throw new ERROR("appos: the backend's constructor changed what it makes.");
+      pin(this);
       this.#ctx = ctx;
-      Object.defineProperty(this, "__apposState", { value: state });
+      if (!defineProperty(this, "__apposState", { __proto__: null, value: state })) throw new ERROR("appos: the backend's constructor sealed what it makes.");
     }
     /**
      * Someone's access changed ({ type: "granted" | "role" | "revoked" | "left", user, role?, was?, rev, at }): the
@@ -714,6 +718,8 @@ function wrap(Base, name) {
       return this.#ctx.storage.sql.exec("SELECT total_changes() AS n").one().n;
     }
   };
+  // The platform's methods stay its own: app code can't replace them on this prototype, and pin keeps an instance on it.
+  freeze(Wrapped.prototype);
   return Wrapped;
 }
 
@@ -731,6 +737,37 @@ export const OBJECT_PROTO = Object.prototype;
 export const PROMISE = Promise;
 export const REJECT = Promise.reject;
 export const ERROR = Error;
+const TYPE_ERROR = TypeError;
+// The backends the platform made (wrap): workerd finds a call's method on the object's prototype chain, never on the
+// object itself, so the supervisor's calls (__apposSize, __apposCloseUser) reach the platform's code only while that
+// chain is the one it made. Every way to change an object's prototype refuses for these; the platform keeps its own.
+const PINNED = new WeakSet();
+const ADD = WeakSet.prototype.add;
+const HAS = WeakSet.prototype.has;
+export const pin = (o) => apply(ADD, PINNED, [o]);
+const pinned = (o) => (typeof o === "object" || typeof o === "function") && o !== null && apply(HAS, PINNED, [o]);
+const NOT_YOURS = "appos: a LiveWorker's prototype is the platform's.";
+const objectSet = Object.setPrototypeOf;
+const protoDesc = getOwnPropertyDescriptor(OBJECT_PROTO, "__proto__");
+defineProperty(Reflect, "setPrototypeOf", { __proto__: null, value: (o, p) => (pinned(o) ? false : setPrototypeOf(o, p)), writable: true, configurable: true });
+defineProperty(Object, "setPrototypeOf", {
+  __proto__: null,
+  value: (o, p) => {
+    if (pinned(o)) throw new TYPE_ERROR(NOT_YOURS);
+    return apply(objectSet, Object, [o, p]);
+  },
+  writable: true,
+  configurable: true,
+});
+defineProperty(OBJECT_PROTO, "__proto__", {
+  __proto__: null,
+  get: protoDesc.get,
+  set(p) {
+    if (pinned(this)) throw new TYPE_ERROR(NOT_YOURS);
+    apply(protoDesc.set, this, [p]);
+  },
+  configurable: true,
+});
 `;
 
 /**

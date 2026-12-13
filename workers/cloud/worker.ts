@@ -2732,8 +2732,8 @@ export class AppRunner extends DurableObject<Env> {
 
   /**
    * Measures the file on the first write request of each wake and every 25th after (#writes is this instance's), for
-   * the Files app and the owner's warning. The size is the app's word: __apposSize runs in its facet, where its code
-   * can replace the method. The quota itself is the facet's (runtime.ts sealCtx), which app code can't reach: over it,
+   * the Files app and the owner's warning. __apposSize runs in its facet, on a prototype app code can't change
+   * (runtime.ts wrap). The quota itself is the facet's (runtime.ts sealCtx), which app code can't reach: over it,
    * only writes that grow the file are refused, so a full file can still be opened and cleaned up
    * (assistant-ui/appOS#69).
    */
