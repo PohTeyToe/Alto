@@ -48,7 +48,9 @@ async function serverFetch(request: Request, signal: AbortSignal): Promise<Respo
       if (typeof code !== "string" || !NO_CLOUD.has(code)) return res;
     } catch (e) {
       if (signal.aborted) throw e;
-      if (!(e instanceof CloudError)) throw e;
+      // Only no shell, or a shell that offers no backend (the appos:backend ask refused: an embed), means no cloud
+      // here for good; any other failure (a body too big, the network) is this request's error.
+      if (!(e instanceof CloudError) || (e.code !== "no-shell" && e.code !== "unavailable")) throw e;
       noCloud = true;
     }
   }

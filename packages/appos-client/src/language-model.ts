@@ -322,9 +322,9 @@ export class LanguageModel extends EventTarget {
       const messages = [...this.#s.history, ...added];
       const prefixed = Array.isArray(input) && !!input[input.length - 1]?.prefix;
       const counted = await this.#run(messages, prefixed, options, signal, (t) => ctrl.enqueue(t));
-      // Only a prompt that finished joins the conversation. Its size is the model's count, else an estimate.
+      // Only a prompt that finished joins the conversation, and its size with it: the model's count, else an estimate.
       this.#s.history = messages;
-      if (!counted) this.#s.contextUsage = estimate(JSON.stringify(messages));
+      this.#s.contextUsage = counted ?? estimate(JSON.stringify(messages));
     }).then(
       () => ctrl.close(),
       (e) => ctrl.error(e),
@@ -384,10 +384,10 @@ export class LanguageModel extends EventTarget {
   }
 
   /**
-   * Model calls until one answers without calling a tool; `messages` gets each step. True when the model counted the
-   * conversation's tokens (contextUsage is then its count).
+   * Model calls until one answers without calling a tool; `messages` gets each step. The last step's count of the
+   * conversation's tokens, when the model gave one.
    */
-  async #run(messages: WireMessage[], prefixed: boolean, options: PromptOptions, signal: AbortSignal, onText: (t: string) => void): Promise<boolean> {
+  async #run(messages: WireMessage[], prefixed: boolean, options: PromptOptions, signal: AbortSignal, onText: (t: string) => void): Promise<number | undefined> {
     const s = this.#s;
     const effort = options.thinkingEffort ?? s.thinkingEffort;
     const call: Record<string, unknown> = {
@@ -440,8 +440,7 @@ export class LanguageModel extends EventTarget {
         reasoningTokens: s.usage.reasoningTokens + used.reasoningTokens,
         costUsd: s.usage.costUsd + used.costUsd,
       };
-      const counted = used.inputTokens + used.outputTokens > 0;
-      if (counted) s.contextUsage = used.inputTokens + used.outputTokens;
+      const counted = used.inputTokens + used.outputTokens > 0 ? used.inputTokens + used.outputTokens : undefined;
       this.dispatchEvent(Object.assign(new Event("usage"), { usage: used }));
 
       const assistant: unknown[] = text ? [{ type: "text", text }] : [];

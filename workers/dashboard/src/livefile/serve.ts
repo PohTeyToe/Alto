@@ -5,7 +5,7 @@
 // every new connection starts with a welcome that carries the file as it is,
 // so the SDK can resend a write that was lost.
 import { CloudError, liveFileInfo } from "../lib/cloud";
-import { FILE_KEY_PROTOCOL, FILE_PROTOCOL, type FileMessage } from "./protocol";
+import { FILE_KEY_PROTOCOL, FILE_PROTOCOL, MAX_FILE_BYTES, byteLength, type FileMessage } from "./protocol";
 
 export function serveLiveFile(port: MessagePort, file: { id: string; key: string }): () => void {
   let ws: WebSocket | undefined;
@@ -62,7 +62,10 @@ export function serveLiveFile(port: MessagePort, file: { id: string; key: string
 
   port.onmessage = (e: MessageEvent) => {
     const m = e.data as { t?: string; data?: unknown } | null;
-    if (m?.t === "put" && typeof m.data === "string" && ws?.readyState === WebSocket.OPEN) {
+    if (m?.t === "put" && typeof m.data === "string" && byteLength(m.data) > MAX_FILE_BYTES) {
+      // The cloud would refuse it the same way: answered here, before it is sent.
+      toFrame({ t: "error", code: "too-big", message: `Files are capped at ${MAX_FILE_BYTES / 1024} KB.` });
+    } else if (m?.t === "put" && typeof m.data === "string" && ws?.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ t: "put", data: m.data }));
     } else if (m?.t === "close") {
       dispose();

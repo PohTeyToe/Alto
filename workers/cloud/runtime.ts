@@ -294,7 +294,7 @@ function makeConnections(platform) {
     const body = i.body === undefined || i.body === null ? null : typeof i.body === "string" ? i.body : JSON.stringify(i.body);
     return { i, ...(await ask("fetch", { id: String(id), request: { method: i.method ?? "GET", url: String(url), headers, body } })) };
   };
-  const answer = (r) => new Response(r.ok.status === 204 || r.ok.status === 304 || r.i.method === "HEAD" ? null : r.ok.body, { status: r.ok.status, headers: r.ok.headers });
+  const answer = (r) => new Response(r.ok.status === 204 || r.ok.status === 205 || r.ok.status === 304 || r.i.method === "HEAD" ? null : r.ok.body, { status: r.ok.status, headers: r.ok.headers });
   const connections = Object.freeze({
     /**
      * The connections this file may use now: [{ id, provider, label, scopes, url? }]. A provider's ("github") is the

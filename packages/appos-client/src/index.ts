@@ -938,9 +938,17 @@ export class LiveWorker {
     const p = info.pending;
     if (info.isOwner && p && !p.denied) {
       const decide = (approve: boolean) => void liveWorkerJson(`${this.path}/_upgrade`, { method: "POST", json: { approve } }).catch(() => {});
+      // The same words as explain()'s sheet for this decision.
+      const { title, text } = upgradeSheet(appName, "upgrade-pending", "", {
+        canApprove: true,
+        running: info.running?.version,
+        runningBuild: info.running?.build,
+        requested: p.version,
+        requestedBuild: p.build,
+      });
       showSheet({
-        title: "Update this board?",
-        text: `Someone wants to update ${appName} to ${p.version}. It runs ${info.running?.version ?? "?"} now.`,
+        title,
+        text,
         dismissable: false,
         actions: [
           { label: "Deny", run: () => decide(false) },
@@ -1161,6 +1169,8 @@ export class LiveText {
         if (this.#status.state === "live") this.#setStatus({ state: "live", peers: m.peers as number });
         break;
       case "error":
+        // A save refused (too big, not understood) is answered too: it won't come back as an ack.
+        if ((m.code === "too-big" || m.code === "bad-message") && ++this.#acked >= this.#sent) this.#pending = undefined;
         if (m.code === "offline") this.#setStatus({ state: "offline", message: String(m.message) });
         else this.#setStatus({ state: "error", code: String(m.code), message: String(m.message) });
         break;
@@ -1388,7 +1398,7 @@ async function connectionFetch(id: string, url: string, init: ConnectionInit = {
     { op: "fetch", connection: id, request: { method: init.method ?? "GET", url, headers, body } },
     10 * 60_000,
   );
-  const empty = answer.status === 204 || answer.status === 304 || (init.method ?? "GET").toUpperCase() === "HEAD";
+  const empty = answer.status === 204 || answer.status === 205 || answer.status === 304 || (init.method ?? "GET").toUpperCase() === "HEAD";
   return new Response(empty ? null : answer.body, { status: answer.status, headers: answer.headers });
 }
 
