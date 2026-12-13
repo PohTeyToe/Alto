@@ -114,7 +114,8 @@ function Board({ board }: { board: LiveWorker }) {
   const lastSent = useRef(0);
   /**
    * CSS pixels per board unit. A board is as wide as the canvas, and as tall as its ink: where the ink goes lower than
-   * the canvas shows (drawn on a taller screen), the board shrinks to fit it all in.
+   * the canvas shows (drawn on a taller screen), or further right (drawn on a wider one), the board shrinks to fit it
+   * all in. It holds still while a stroke is drawn, so each point of it is read with the scale it was drawn at.
    */
   const scale = useRef(1);
 
@@ -137,8 +138,16 @@ function Board({ board }: { board: LiveWorker }) {
       ...(drawing.current ? [drawing.current] : []),
     ];
     let low = 0;
-    for (const s of strokes) for (let i = 1; i < s.points.length; i += 2) low = Math.max(low, s.points[i]! + s.size / 2);
-    const k = (scale.current = w && low * w > h ? h / low : w);
+    let right = 1;
+    for (const s of strokes)
+      for (let i = 0; i < s.points.length; i += 2) {
+        right = Math.max(right, s.points[i]! + s.size / 2);
+        low = Math.max(low, s.points[i + 1]! + s.size / 2);
+      }
+    let k = w / right;
+    if (low * k > h) k = h / low;
+    if (drawing.current) k = scale.current;
+    else scale.current = k;
     const ink = getComputedStyle(c).getPropertyValue("--fg").trim() || INK;
     g.lineCap = "round";
     g.lineJoin = "round";
