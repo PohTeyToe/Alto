@@ -8,7 +8,6 @@ export interface HostTile {
   label: string;
   count: number;
   size?: number;
-  folders: boolean;
   trash: boolean;
 }
 
@@ -16,12 +15,10 @@ const total = (files: IndexedFile[]) =>
   files.some((f) => f.size !== undefined) ? files.reduce((n, f) => n + (f.size ?? 0), 0) : undefined;
 
 export function hostTiles(index: FileIndex): HostTile[] {
-  const hosts = [...index.hosts];
-  for (const f of index.files) if (!hosts.some((h) => h.id === f.host)) hosts.push({ id: f.host, label: f.hostLabel });
-  return hosts.map((h) => {
+  return index.hosts.map((h) => {
     const mine = index.files.filter((f) => f.host === h.id);
     const size = total(mine);
-    return { id: h.id, label: h.label, count: mine.length, ...(size !== undefined ? { size } : {}), folders: !!h.folders, trash: !!h.trash };
+    return { id: h.id, label: h.label, count: mine.length, ...(size !== undefined ? { size } : {}), trash: !!h.trash };
   });
 }
 
@@ -77,8 +74,8 @@ export function formatSize(bytes: number): string {
 }
 
 /** How long ago, tersely: "now", "5m", "3h", "2d", or a date. */
-export function ago(t: number, now = Date.now()): string {
-  const s = Math.max(0, (now - t) / 1000);
+export function ago(t: number): string {
+  const s = Math.max(0, (Date.now() - t) / 1000);
   if (s < 60) return "now";
   if (s < 3600) return `${Math.floor(s / 60)}m`;
   if (s < 86400) return `${Math.floor(s / 3600)}h`;
@@ -92,8 +89,8 @@ export function where(f: IndexedFile): string {
 }
 
 /** A file's line under its name in the grid: how it's shared, its size and when it was opened. */
-export function fileMeta(f: IndexedFile, now = Date.now()): string {
-  return [where(f), f.openWeb && "open to the web", f.size !== undefined && formatSize(f.size), f.at !== undefined && `opened ${ago(f.at, now)}`, f.install && "app not on this device"]
+export function fileMeta(f: IndexedFile): string {
+  return [where(f), f.openWeb && "open to the web", f.size !== undefined && formatSize(f.size), f.at !== undefined && `opened ${ago(f.at)}`, f.install && "app not on this device"]
     .filter(Boolean)
     .join(" · ");
 }
@@ -104,4 +101,4 @@ export function hostMeta(h: Pick<HostTile, "count" | "size">): string {
 }
 
 /** Days until a file in Trash goes for good, at least 0. */
-export const daysLeft = (purgeAt: number, now = Date.now()) => Math.max(0, Math.ceil((purgeAt - now) / 86400_000));
+export const daysLeft = (purgeAt: number) => Math.max(0, Math.ceil((purgeAt - Date.now()) / 86400_000));

@@ -150,8 +150,8 @@ async function moveFile(f: IndexedFile) {
 async function deleteFile(f: IndexedFile) {
   const host = hostOf(f.host);
   const mine = f.role === "owner" || (!f.role && f.host === "device");
-  if (!mine && f.role) {
-    // Someone else's: it leaves this view, and stays theirs.
+  if (f.install || (!mine && f.role)) {
+    // Someone else's, or one whose app isn't on this device: it leaves this view only, and stays on its host.
     return run(() => appos.files.delete(f.key), `Couldn't remove ${f.title}`);
   }
   const ok = host?.trash
@@ -766,9 +766,7 @@ async function load() {
   while (loading) await loading;
   loading = (async () => {
     try {
-      const all = await appos.files.all();
-      // A shell from before folders lists none.
-      index = { ...all, folders: all.folders ?? [] };
+      index = await appos.files.all();
       if (status === "Loading…") status = "";
     } catch (e) {
       index = undefined;
