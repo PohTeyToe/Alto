@@ -31,10 +31,14 @@ export function apply(doc: Doc, ops: readonly Op[]): ApplyResult {
     const next: Record<string, unknown> = { ...prev };
     const old: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(op.props)) {
-      old[key] = (prev as unknown as Record<string, unknown>)[key];
+      const was = (prev as unknown as Record<string, unknown>)[key];
+      // Only what changes goes in the inverse: undoing a width change leaves the height someone set after it.
+      if (Object.is(was, value)) continue;
+      old[key] = was;
       if (value === undefined) delete next[key];
       else next[key] = value;
     }
+    if (!Object.keys(old).length) continue;
     nodes[op.id] = next as unknown as SceneNode;
     inverse.push({ type: "set", id: op.id, props: old as NodeProps });
   }

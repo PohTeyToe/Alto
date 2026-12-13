@@ -1,6 +1,6 @@
 import { parentMatrix, pathData, round, unionRects, worldBounds, type Matrix } from "./geometry";
 import { FONT_STACKS, textBaseline, textLines } from "./text";
-import { childrenOf, topLevelIds } from "./tree";
+import { childrenOf, subtree, topLevelIds } from "./tree";
 import type { Doc, Fill, Rect, SceneNode, Stroke, TextNode } from "./types";
 
 function escapeXml(text: string): string {
@@ -119,7 +119,10 @@ function exportBounds(doc: Doc, ids: readonly string[]): Rect | undefined {
 export function exportSvg(doc: Doc, ids: readonly string[]): string | undefined {
   const bounds = exportBounds(doc, ids);
   if (!bounds) return undefined;
+  // In the canvas's paint order, bottom first, whatever order they were selected in.
+  const order = new Map(childrenOf(doc, null).flatMap((n) => subtree(doc, n.id)).map((n, i) => [n.id, i]));
   const body = topLevelIds(doc, ids)
+    .sort((a, b) => (order.get(a) ?? 0) - (order.get(b) ?? 0))
     .map((id) => {
       const node = doc.nodes[id] as SceneNode;
       return nodeSvg(doc, node, new Set(), matrixAttr(parentMatrix(doc, node), node));

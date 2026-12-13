@@ -174,7 +174,8 @@ export function ColorSwatch({ label, color, onPreview, onCommit }: { label: stri
       input.removeEventListener("input", onInput);
       input.removeEventListener("change", onChange);
     };
-  }, []);
+    // A new color is a new input (its key): its listeners go on it.
+  }, [color]);
   return (
     <input
       ref={ref}
