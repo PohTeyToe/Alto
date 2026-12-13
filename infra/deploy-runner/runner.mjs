@@ -23,7 +23,7 @@
 // main's head on GitHub (scripts/deploy.mjs asks it).
 import { spawn } from "node:child_process";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { appendFileSync, chownSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chownSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 
@@ -141,38 +141,21 @@ const must = async (label, ...a) => {
   return r.text;
 };
 
-// One SSH connection to GitHub kept open (the minute's poll keeps it up): a fetch skips the handshake, ~0.3 s. A dead
-// or stalled one can't hold a fetch up: before each, `ssh -O check` must answer within 2 s or the master is killed and
-// its socket removed; keepalives (3 × 5 s unanswered) end a master whose connection went silent; and a fetch that fails
-// or passes 8 s through it (one takes ~0.4 s) is killed and tried once more on a connection of its own, for 40 s.
+// One SSH connection to GitHub kept open (the minute's poll keeps it up): a fetch skips the handshake, ~0.4 s. A git
+// through it that fails or passes 8 s (one takes ~0.4 s) is killed, the connection's socket removed, and tried once more
+// on a connection of its own, for 40 s, so a dead or stalled connection costs one git 8 s at most.
 const CONTROL = join(DATA, "ssh", "github.sock");
-const SSH = `ssh -i ${SSH_KEY} -o IdentitiesOnly=yes -o UserKnownHostsFile=/app/known_hosts -o StrictHostKeyChecking=yes -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3`;
+const SSH = `ssh -i ${SSH_KEY} -o IdentitiesOnly=yes -o UserKnownHostsFile=/app/known_hosts -o StrictHostKeyChecking=yes -o ConnectTimeout=10`;
 const SHARED = `${SSH} -o ControlMaster=auto -o ControlPath=${CONTROL} -o ControlPersist=5m`;
 const ALONE = `${SSH} -o ControlMaster=no -o ControlPath=none`;
 
-/** Kills every ssh on the kept connection (the master, and clients stuck on it) and removes its socket. */
-function dropMaster(why) {
-  for (const pid of readdirSync("/proc").filter((d) => /^\d+$/.test(d))) {
-    try {
-      const cmd = readFileSync(`/proc/${pid}/cmdline`, "utf8");
-      // The master names itself "ssh: <socket> [mux]"; a client has the socket in its -o ControlPath=.
-      if (cmd.startsWith("ssh") && cmd.includes(CONTROL)) process.kill(Number(pid), "SIGKILL");
-    } catch {}
-  }
-  rmSync(CONTROL, { force: true });
-  log(`ssh: dropped the kept connection to GitHub (${why})`);
-}
-
-/** git on GitHub, as root with the deploy key: through the kept connection, checked first, else on its own. */
+/** git on GitHub, as root with the deploy key: through the kept connection, else on a connection of its own. */
 async function rootGit(args, out) {
   const git = (ssh, limit) => run("git", ["-C", MIRROR, ...args], { asRoot: true, cwd: DATA, env: { GIT_SSH_COMMAND: ssh }, out, limit });
-  if (existsSync(CONTROL)) {
-    const check = await run("ssh", ["-o", `ControlPath=${CONTROL}`, "-O", "check", "git@github.com"], { asRoot: true, cwd: DATA, limit: 2000 });
-    if (check.code !== 0) dropMaster(check.code === 124 ? "it didn't answer a check in 2 s" : "its check failed");
-  }
   let r = await git(SHARED, 8000);
   if (r.code !== 0) {
-    dropMaster(r.code === 124 ? `git ${args[0]} through it passed 8 s` : `git ${args[0]} through it failed`);
+    rmSync(CONTROL, { force: true });
+    log(`ssh: git ${args[0]} through the kept connection ${r.code === 124 ? "passed 8 s" : "failed"}; its socket removed, trying on a connection of its own`);
     r = await git(ALONE, 40_000);
   }
   if (r.code !== 0) throw new Error(`git ${args[0]} failed (exit ${r.code}): ${r.text.trim().split("\n").slice(-3).join(" | ").slice(0, 300)}`);
