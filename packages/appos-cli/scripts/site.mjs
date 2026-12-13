@@ -65,6 +65,25 @@ function tgz(dir) {
   return gzipSync(Buffer.concat(blocks), { level: 9 });
 }
 
+/**
+ * Every relative import in the package's own scripts (bin/, the compiled dist/, the plugins') names a file the package
+ * ships: a CLI whose bin imports a file left out of PACKAGE_FILES dies on its first line, and so can't update itself
+ * (0.1.0 shipped bin/appos.js without the bin/failure-log.js it imports). Throws, naming each one, so the deploy fails.
+ */
+function importsResolve(dir) {
+  const missing = [];
+  const scripts = readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && /\.(m?js|cjs)$/.test(e.name));
+  for (const e of scripts) {
+    const file = join(e.parentPath, e.name);
+    const text = readFileSync(file, "utf8");
+    for (const m of text.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s*)["'](\.\.?\/[^"']+)["']/gm)) {
+      const target = resolve(dirname(file), m[1]);
+      if (relative(dir, target).startsWith("..") || !statSync(target, { throwIfNoEntry: false })?.isFile()) missing.push(`${relative(dir, file)} imports ${m[1]}`);
+    }
+  }
+  if (missing.length) throw new Error(`The package doesn't ship what its scripts import (add it to PACKAGE_FILES):\n  ${missing.join("\n  ")}`);
+}
+
 /** The package's bytes and which CLI it is: built in a folder of its own, its package.json without scripts or devDependencies. */
 async function pack() {
   const work = mkdtempSync(join(tmpdir(), "appos-cli-pack-"));
@@ -72,6 +91,7 @@ async function pack() {
     const dir = join(work, "package");
     execFileSync(join(cli, "node_modules/.bin/tsc"), ["-p", "tsconfig.json", "--outDir", join(dir, "dist")], { cwd: cli, stdio: ["ignore", "inherit", "inherit"] });
     for (const name of PACKAGE_FILES) cpSync(join(cli, name), join(dir, name), { recursive: true });
+    importsResolve(dir);
     // The whole CLI as one file, as appOS's dev server serves it at /__appos/cli.mjs: the install's developer commands run
     // from it (src/dev-tool.ts), and git credential helpers that appos git-setup set up before name it.
     mkdirSync(join(dir, "dev-tool"), { recursive: true });
