@@ -145,9 +145,19 @@ export function underResource(granted: readonly string[], request: readonly stri
   return granted.every((s, i) => s.toLowerCase() === request[i]!.toLowerCase());
 }
 
-/** A git resource (…/<name>.git or under it) is reached as git; anything else as what its client says. */
-export function viaFor(resource: ResourcePath, declared: unknown): Via {
-  if (isVia(declared)) return declared;
+/**
+ * How `client` says it reaches files: only appOS's own clients (APPOS_CLIENTS) say. Another client's appos_via counts
+ * for nothing, a record stored before clientFrom dropped it too: a stranger's client can't pose as appOS's CLI or git.
+ */
+export function clientVia(client: ClientInfo): Via | undefined {
+  const own = Object.hasOwn(APPOS_CLIENTS, client.client_id) ? APPOS_CLIENTS[client.client_id] : undefined;
+  return client.kind === "appos" && own && isVia(own.appos_via) ? own.appos_via : undefined;
+}
+
+/** How `client` reaches `resource`, as the app sees it: clientVia, else a git resource (…/<name>.git or under it) as git and anything else as mcp. */
+export function viaFor(resource: ResourcePath, client: ClientInfo): Via {
+  const declared = clientVia(client);
+  if (declared) return declared;
   return resource.segments.some((s) => s.toLowerCase().endsWith(".git")) ? "git" : "mcp";
 }
 
@@ -180,7 +190,7 @@ export interface ClientInfo {
    * when it runs, so a loopback redirect URI matches at any port (RFC 8252 §7.3). A web client's match exactly.
    */
   native: boolean;
-  /** appOS's extension: how this client reaches files ("mcp" when absent). */
+  /** How this client reaches files ("mcp" when absent): appOS's own clients only (viaFor). */
   appos_via?: Via;
 }
 
@@ -364,7 +374,6 @@ export function clientFrom(meta: unknown, kind: "cimd" | "dcr", id: string): Cli
     grant_types: grants.filter((g) => g === "authorization_code" || g === "refresh_token"),
     kind,
     native,
-    ...(isVia(m.appos_via) ? { appos_via: m.appos_via } : {}),
   };
 }
 

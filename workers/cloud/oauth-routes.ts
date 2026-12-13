@@ -43,6 +43,7 @@ import {
   redirectWith,
   resourceMetadata,
   serverMetadata,
+  clientVia,
   viaFor,
   type ClientInfo,
   type ClientKind,
@@ -166,7 +167,6 @@ export async function oauthRoute(request: Request, path: string, deps: OAuthDeps
         token_endpoint_auth_method: "none",
         ...(info.client_uri ? { client_uri: info.client_uri } : {}),
         ...(info.logo_uri ? { logo_uri: info.logo_uri } : {}),
-        ...(info.appos_via ? { appos_via: info.appos_via } : {}),
       },
       201,
       cors,
@@ -294,7 +294,7 @@ async function authorizeRequest(body: Record<string, unknown> | null, person: { 
   const found = await fileFor(resource, person.sub, exports);
   if (!found) return back("invalid_target", `Nothing at ${resource.url} is shared with you.`);
   const { hit, role } = found;
-  const via = viaFor(resource, client.appos_via);
+  const via = viaFor(resource, client);
   const { signing } = await deps.keys();
   const { token: request } = await signPlatformJwt(
     signing,
@@ -416,7 +416,7 @@ async function deviceRequest(body: Record<string, unknown> | null, person: { sub
   const found = resource && (await fileFor(resource, person.sub, exports));
   if (!resource || !found) return pageError("invalid_target", `Nothing at ${waiting.ask.resource} is shared with you.`);
   const { hit, role } = found;
-  const via = viaFor(resource, client.appos_via);
+  const via = viaFor(resource, client);
   const { signing } = await deps.keys();
   const { token: request } = await signPlatformJwt(
     signing,
@@ -488,8 +488,8 @@ async function authorizeWorkspace(
   const { client, person } = r;
   const owner: string | null = await deps.exports.Directory.getByName("all").userOf(resource.handle);
   if (owner !== person.sub) return r.back("invalid_target", `Nothing at ${resource.url} is shared with you.`);
-  if (client.appos_via === "git") return r.back("invalid_target", "git reaches one repository, not a workspace.");
-  const via: Via = client.appos_via ?? "mcp";
+  const via: Via = clientVia(client) ?? "mcp";
+  if (via === "git") return r.back("invalid_target", "git reaches one repository, not a workspace.");
   const { signing } = await deps.keys();
   const { token: request } = await signPlatformJwt(
     signing,
