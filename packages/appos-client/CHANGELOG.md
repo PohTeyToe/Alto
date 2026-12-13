@@ -1,6 +1,17 @@
 # @assistant-ui/appos
 
+## 0.0.23
+
+- The optional peer dependency on `@ai-sdk/provider` is gone: only 0.0.22's removed `./ai-sdk` needed it, and npm
+  enforces an optional peer's range, so 0.0.22 beside `@ai-sdk/provider` 3 failed to install (ERESOLVE).
+
 ## 0.0.22
+
+### Fixes
+
+- Importing the package on a server no longer throws: it reads `document.title` and `location.hash` only where they
+  exist (0.0.21's index.js threw "document is not defined" in Node, as in a Next.js client component's server pass).
+- `aiCall`'s stream ends with the signal's reason when the call is aborted.
 
 ### Removed: exports no app uses (Simon's export cleanup, AUI-892)
 

@@ -5,8 +5,8 @@
 //
 // The shell that runs the app (appOS, or a site embedding it with
 // @assistant-ui/appos) serves the call: it picks the provider, holds the key and
-// makes the request. The app never sees a key. Its own subpath so the core
-// SDK needs no AI SDK; @ai-sdk/provider is an optional peer, for types only.
+// makes the request. The app never sees a key. @ai-sdk/provider is a
+// devDependency, for types only.
 import type { LanguageModelV4, LanguageModelV4Content, LanguageModelV4GenerateResult, LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { CloudError, aiCall } from "./index.ts";
 

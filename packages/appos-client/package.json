@@ -1,6 +1,6 @@
 {
   "name": "@assistant-ui/appos",
-  "version": "0.0.22",
+  "version": "0.0.23",
   "description": "The appOS SDK for apps (capabilities, the backend handle, LiveWorkers, share links, versions) and the build tools that make an app a bundle: appos() for Vite (./vite), the Next.js adapter (./next), pack() (./pack)",
   "license": "MIT",
   "repository": {
@@ -53,13 +53,9 @@
     "unkernel": "0.3.0-261130-3ef745b"
   },
   "peerDependencies": {
-    "@ai-sdk/provider": "^4.0.0",
     "vite": "^8.0.0"
   },
   "peerDependenciesMeta": {
-    "@ai-sdk/provider": {
-      "optional": true
-    },
     "vite": {
       "optional": true
     }
