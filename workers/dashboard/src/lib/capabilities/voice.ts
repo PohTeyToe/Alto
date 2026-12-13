@@ -267,6 +267,8 @@ const elevenlabs: VoiceProvider = {
     let stopped = false;
     let ws: WebSocket | undefined;
     let failures = 0;
+    // The last error ElevenLabs sent, for the app when it gives up.
+    let lastError: string | undefined;
     /** Set while stopping: the final commit's answer arrived. */
     let committed: (() => void) | undefined;
 
@@ -292,19 +294,22 @@ const elevenlabs: VoiceProvider = {
       let partialStart: number | null = null;
       const socket = new WebSocket(`${SCRIBE_URL}?${params}`);
       ws = socket;
-      let opened = false;
+      // A socket that carried a transcript, or stayed open a while, worked; one closed soon after it opened with none
+      // (a quota, plan or parameter error) counts as a failure, as one that never opened does.
+      let heard = false;
+      let openedAt: number | undefined;
       const send = (e: MessageEvent<ArrayBuffer>) => {
         if (socket.readyState !== WebSocket.OPEN) return;
         socket.send(JSON.stringify({ message_type: "input_audio_chunk", audio_base_64: toBase64(new Int16Array(e.data)), commit: false, sample_rate: SAMPLE_RATE }));
       };
       socket.onopen = () => {
-        opened = true;
-        failures = 0;
+        openedAt = Date.now();
         worklet.port.addEventListener("message", send);
         worklet.port.start();
       };
       socket.onmessage = (e) => {
         const m = JSON.parse(e.data as string) as { message_type: string; text?: string; words?: ScribeWord[]; error?: string };
+        if (m.message_type === "partial_transcript" || m.message_type === "committed_transcript_with_timestamps") heard = true;
         if (m.message_type === "partial_transcript") {
           const text = (m.text ?? "").trim();
           if (text) partialStart ??= ctx.now();
@@ -334,13 +339,16 @@ const elevenlabs: VoiceProvider = {
           committed?.();
         } else if (m.error) {
           console.warn("[voice] ElevenLabs:", m.message_type);
+          lastError = m.error;
         }
       };
       socket.onclose = () => {
         worklet.port.removeEventListener("message", send);
         if (stopped) return;
-        failures = opened ? 1 : failures + 1;
-        if (failures > 3) return ctx.fail("provider", "Couldn't reach ElevenLabs. A VPN, firewall or ad blocker may block api.elevenlabs.io.");
+        failures = heard || (openedAt !== undefined && Date.now() - openedAt > 30_000) ? 1 : failures + 1;
+        if (failures > 3) {
+          return ctx.fail("provider", lastError ? `ElevenLabs refused: ${lastError.slice(0, 300)}` : "Couldn't reach ElevenLabs. A VPN, firewall or ad blocker may block api.elevenlabs.io.");
+        }
         setTimeout(() => void connect().catch((e: Error) => ctx.fail("provider", e.message)), 500 * failures);
       };
     };
