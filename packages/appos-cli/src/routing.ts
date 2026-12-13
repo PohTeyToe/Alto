@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/routing.ts at 67686c274f99a336fc61e2ccf7203eded88e58e4: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/routing.ts at d9c4990f1c71db218a93de064e748d7f5d6d9652: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * A board's routing rule: which new work it takes. The templates a new board can start from (`board attach` and `board
  * setup --routing-template <name>`, `board routing set --template <name>`), and each attached board's rule as `board

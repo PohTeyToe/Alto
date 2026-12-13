@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/hooks.ts at 67686c274f99a336fc61e2ccf7203eded88e58e4: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/hooks.ts at d9c4990f1c71db218a93de064e748d7f5d6d9652: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board hook <Event>`: what the Claude Code, Codex and Antigravity plugins' hooks call, with the hook's JSON on stdin. One call per
  * hook. A hook never fails its harness: every error is swallowed and the exit code is 0, with two deliberate exceptions:
@@ -432,7 +432,7 @@ export async function hook(event: string, input: HookInput, options: HookOptions
       // The appOS CLI's agent inbox (agent-inbox.ts): the stop waits while items do, up to HOLDS times in a row with
       // nothing handled (a stop after a hold is one in a row; one with something handled since starts again at 1). Past
       // that it lets go, and each board hears the agent stopped with what waits. Items it stopped with before don't hold
-      // it. Claude Code's sessions (appOS docs/appos-cli.md: Claude Code only for now); a Codex one's Stop hands it news.
+      // it. Claude Code's sessions only, since only Claude Code has the plugin's hook; a Codex one's Stop hands it news.
       const inbox = appos() && state.harness === "claude-code" ? await inboxOf(boards).catch(() => undefined) : undefined;
       const holding = (inbox?.found ?? []).filter((f) => !f.item.stopped);
       const ids = holding.map((f) => f.item.id);

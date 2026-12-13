@@ -1,6 +1,8 @@
 # appos (CLI)
 
-The appOS CLI: one install attaches a coding agent to appOS apps, the Board first, with its Claude Code plugin. Package `appos-cli`, command `appos`, Claude Code only for now.
+The appOS CLI: one install attaches a coding agent to appOS apps, the Board first, with its Claude Code plugin. Package `appos-cli`, command `appos`. It runs Claude Code, Codex and Antigravity's CLI
+(`appos agent [--claude | --codex | --antigravity]`, `appos board codex`, `appos board antigravity`); the plugin, and
+so permission prompts on the Board and the agent inbox's Stop hold, are Claude Code's alone.
 
 Its Board module is the Board CLI (assistant-ui/board `packages/cli`): its commands are `appos board <command>`, and
 the `board` shim runs the same. That code is the Board's, copied here (below, "The Board module"). The commands every app shares (sign-in, attach, the

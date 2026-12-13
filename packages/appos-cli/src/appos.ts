@@ -52,7 +52,7 @@ export const OWN = new Set([
 /** The apps' commands this CLI has built in. */
 export const APPS = new Set(["board"]);
 
-export const HELP = `appos: the appOS CLI. One install attaches a coding agent (Claude Code) to appOS apps, the Board first.
+export const HELP = `appos: the appOS CLI. One install attaches a coding agent (Claude Code, Codex or Antigravity) to appOS apps, the Board first.
 
   appos attach <url|address> [--as <name>] [--on-demand]
                                   Attach a file (its URL or its address in appOS) here, signing you in when needed.
@@ -77,8 +77,9 @@ ${DRIVE_HELP}
   appos stream                    The attached files' events, as the plugin's monitor runs it.
   appos events | ping | hook <Event> | skill | connect | rename '<name>' | leave
   appos pair <code> | devices     The devices whose signed words this machine trusts (~/.config/appos/devices.json).
-  appos agent [<claude arguments>]
-                                  Claude Code with the appos plugin, for that run.
+  appos agent [--claude | --codex | --antigravity] [<agent arguments>]
+                                  A coding agent on the board: Claude Code with the appos plugin for that run, Codex or
+                                  Antigravity's CLI (in a terminal with no flag, it asks which).
   appos update                    Install the appOS CLI the appOS site serves, when it is a newer signed release. The
                                   CLI does this itself at most once an hour; APPOS_AUTO_UPDATE=0 turns that off.
   appos push | dev | sign | pack | publish | promote | prune | keygen | origin | secrets | git-setup …
