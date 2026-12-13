@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/address.ts at 62e44ba8c8049c1a7d8c4bc5b2b6e2f5a896b367: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/address.ts at 6e42cc1824cf0e04aec01c5f7c26a83da4c3179c: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * A board by its file's address (AUI-432). appOS gives every file one: its owner's handle, its folders and its name on
  * the host's origin, `https://appos.assistant-ui.workers.dev/simon/Work/Team.board` (the extension is optional; appOS
@@ -59,6 +59,7 @@ export async function resolveAddress(url: URL): Promise<string> {
   const path = addressOf(url);
   if (!path) throw new Usage(NO_BOARD_THERE);
   const host = url.origin;
+  // The sign-in's headers for this one request: a DPoP proof with them where the login is bound to a key.
   const to = `${host}/api/cloud/cli/path?p=${encodeURIComponent(path)}`;
   const response = await fetch(to, {
     headers: { ...(await deviceHeaders(host, "GET", to)), accept: "application/json" },
