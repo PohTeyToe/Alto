@@ -164,7 +164,7 @@ export async function fetchPr(ref: PrRef, token: string, signal?: AbortSignal, t
   // An issue in another repository is named with it, so two issues with one number both arrive.
   const here = `${ref.owner}/${ref.repo}`.toLowerCase();
   for (const issue of linked) {
-    const name = issue.repository.nameWithOwner.toLowerCase() === here ? `${issue.number}` : `${issue.repository.nameWithOwner.replace("/", "-")}-${issue.number}`;
+    const name = issue.repository.nameWithOwner.toLowerCase() === here ? `${issue.number}` : `${issue.repository.nameWithOwner}-${issue.number}`;
     files[`/pr/issues/${name}.md`] = `# ${issue.title}\n\n${issue.repository.nameWithOwner}#${issue.number}\n\n${clean(issue.body) || "(no body)"}\n`;
   }
 
@@ -176,7 +176,7 @@ export async function fetchPr(ref: PrRef, token: string, signal?: AbortSignal, t
     "commits.txt         one line per commit",
     "diff/<path>.patch   the patch of each touched file",
     "after/<path>        the full file after the change (deleted files have none)",
-    linked.length ? "issues/<n>.md       issues this PR closes (another repo's as <owner>-<repo>-<n>.md)" : "",
+    linked.length ? "issues/<n>.md       issues this PR closes (another repo's as <owner>/<repo>-<n>.md)" : "",
     source.some((f) => f.filename.startsWith("api-surface/"))
       ? "api-surface/*.patch the repo's public API snapshot diffs (exported signatures, before → after)"
       : "",
@@ -186,9 +186,9 @@ export async function fetchPr(ref: PrRef, token: string, signal?: AbortSignal, t
     .join("\n") + "\n";
 
   // The lists come from the live PR and the contents from the head first read: a push in between mixes two revisions,
-  // so the read starts over until the head held still through it.
-  const after = await gh.get<{ head: { sha: string } }>(`${base}/pulls/${ref.pr}`);
-  if (after.head.sha !== pr.head.sha) {
+  // as does a new target branch, so the read starts over until both held still through it.
+  const after = await gh.get<{ head: { sha: string }; base: { ref: string } }>(`${base}/pulls/${ref.pr}`);
+  if (after.head.sha !== pr.head.sha || after.base.ref !== pr.base.ref) {
     if (tries <= 1) throw new Error(`${ref.owner}/${ref.repo}#${ref.pr} kept changing while it was read. Try again in a moment.`);
     return fetchPr(ref, token, signal, tries - 1);
   }

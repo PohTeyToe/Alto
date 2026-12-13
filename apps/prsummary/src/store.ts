@@ -1,6 +1,21 @@
 // What PR Summaries keeps, in its own origin's localStorage on this device: the summaries written so far (newest
 // first, at most MAX), and a GitHub token only if the person pasted one (the fallback while appOS has no GitHub).
-export type Saved = { key: string; ref: string; title: string; url: string; headSha: string; markdown: string; at: number };
+export type Saved = {
+  key: string;
+  /** owner/repo#n as first typed; the same PR in other capitals is the same summary (sameRef). */
+  ref: string;
+  title: string;
+  url: string;
+  headSha: string;
+  markdown: string;
+  /** When it was written. */
+  at: number;
+  /** When the read it came from started (none in summaries written before this was kept). */
+  read?: number;
+};
+
+/** Whether two refs name one PR: GitHub ignores capitals in owner and repo names. */
+export const sameRef = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 const TOKEN = "prsummary:github-token";
 const SUMMARIES = "prsummary:summaries";

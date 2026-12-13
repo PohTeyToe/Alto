@@ -43,7 +43,7 @@ export async function runAgent(
         signal.throwIfAborted();
         bash ??= new Bash({ files: { ...files, "/docs/blocks.md": BLOCKS_DOC }, cwd: "/pr" });
         log(`$ ${command.split("\n")[0]!.slice(0, 120)}`);
-        const r = await bash.exec(command);
+        const r = await bash.exec(command, { signal });
         const out = [r.stdout, r.stderr && `stderr: ${r.stderr}`, r.exitCode ? `exit ${r.exitCode}` : ""].filter(Boolean).join("\n");
         return truncate(out || "(no output)");
       },
