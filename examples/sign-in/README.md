@@ -16,7 +16,7 @@ http://localhost:10031/?install=http://localhost:4100/demo.swbn.
 | --- | --- |
 | http://localhost:4100 | A host: any page that runs appOS apps (`src/host.ts`, with `@assistant-ui/appos-host`) |
 | http://&lt;label&gt;.localhost:10032 | The app (`app/`), on its salted origin |
-| http://localhost:4101 | appOS's auth proxy (`src/proxy.ts`) |
+| http://localhost:4101 | appOS's auth proxy (`workers/sandbox/src/auth-proxy.ts`, as the sandbox serves it at `https://appos-auth.apps.auiusercontent.com/__appos/auth.html`) |
 | http://127.0.0.1:4200 | The developer's site (`src/developer.ts`, `serve.mjs`) |
 | http://127.0.0.1:4300 | The dummy identity provider: `/authorize`, `/token`, `/userinfo`, PKCE (S256) and state |
 | http://localhost:4666 | A page acting as a malicious host (`src/evil.ts`) |
@@ -91,8 +91,10 @@ what the app's code asks for. A host can refuse or break sign-in. It can't act a
 
 ## Production notes
 
-- The proxy would be one fixed appOS origin (for example `appos-auth.apps.auiusercontent.com`, which has a hyphen,
-  so it's never an app's origin). Here it's localhost:4101.
+- The proxy is one fixed appOS origin, `https://appos-auth.apps.auiusercontent.com/__appos/auth.html` (a hyphen, so
+  it's never an app's origin; `http://appos-auth.localhost:10032/__appos/auth.html` on the local sandbox). Here it's
+  localhost:4101. It takes `label` beside the proof (the button's words, "Connect Google"), and names the provider's
+  host under it. apps/gcal signs in through it, with examples/calendar.
 - `SANDBOXES` in `src/config.ts` lists the sandbox origins a verifier accepts as apps': the hosted one and the local
   one. A developer's server checks the proof with `provesOrigin`, or the same two hashes in any language.
 - The developer's site and its provider are on their own https domains, with their own OAuth client.

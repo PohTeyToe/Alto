@@ -76,6 +76,8 @@ async function bodyBytes(request: Request): Promise<BodyInit | null | undefined>
 
 /** A LiveWorker reads its feeds on a request at most this often (in memory; the store's poll is the rest). */
 const FEED_MEMO_MS = 60_000;
+/** How often a running facet's secrets are compared with the app's newest (AppStore.secretsRev). */
+const SECRETS_RECHECK_MS = 60_000;
 
 /**
  * The feeds a build trusts: its own appos.update and its DID document's
@@ -366,8 +368,8 @@ export class AppRunner extends DurableObject<Env> {
     if (trashCall) return this.#trashCall(request, meta, target.call!, isOwner);
     // A share link is joined in the shell, once the person said yes (ShareOpen), never by an app's own call.
     if (target.call === "_join") return call.shell ? this.#join(request, user, isMember) : fail("shell-only", "A share link is joined in appOS, once you say yes.", 403);
-    // A role's call reaches the holder's home file only for its owner, as the host sends it (roles.ts toHolder).
-    if (call.serving && (!isOwner || target.call !== undefined)) return fail("bad-call", "A role's call goes to its holder's own file.", 400);
+    // A role's or a service's call reaches the home file only for its owner, as the host sends it (roles.ts toHome).
+    if (call.serving && (!isOwner || target.call !== undefined)) return fail("bad-call", "A role's or a service's call goes to the person's own home file.", 400);
     if (!isMember) {
       // Leaving again: a leave whose index call failed (#setRole) sends it again, so the file leaves their lists.
       if (target.call === "_members" && request.method === "DELETE") {
@@ -493,7 +495,7 @@ export class AppRunner extends DurableObject<Env> {
       body = await this.#streamIn(request, pushLimit);
       if (body === "over") return tooBig(pushLimit);
     } else if (call.serving) {
-      // An AI call (roles.ts aiByRole read it up to MAX_AI_REQUEST already).
+      // An AI call or a service call (roles.ts aiByRole, services.ts serviceCall read it, capped, already).
       body = (await readRequestCapped(request, MAX_AI_REQUEST)) as BodyInit | undefined;
       if (body === undefined) return tooBig(MAX_AI_REQUEST);
     } else {
@@ -961,6 +963,14 @@ export class AppRunner extends DurableObject<Env> {
       // Near or over its subrequest cap: a new facet, which ends the streams the old one was charging.
       log("facet-restarted", { app: meta.app, calls: this.#budget.calls });
       this.#endFacet(FACET_RESTARTED);
+    } else if (this.#attached && this.#secretsRev !== undefined && this.#secretsRev >= 0 && Date.now() - this.#secretsChecked > SECRETS_RECHECK_MS) {
+      // The publisher set new secrets (`appos secrets`): a new facet, with them, within a minute.
+      this.#secretsChecked = Date.now();
+      const rev: number = await this.#store(running.did).secretsRev().catch(() => this.#secretsRev);
+      if (rev !== this.#secretsRev && this.#attached) {
+        log("facet-restarted", { app: meta.app, why: "secrets" });
+        this.#endFacet(FACET_RESTARTED);
+      }
     }
     this.#facetBuild = build;
     const facet = this.ctx.facets.get("app", async () => {
@@ -969,14 +979,27 @@ export class AppRunner extends DurableObject<Env> {
       this.#attached = false;
       // One isolate per file: two files of one build never share one, so nothing one keeps in memory reaches another
       // (another owner's, too).
-      const worker = this.env.LOADER.get(`appos:${build}:${this.ctx.id.toString()}`, async () => {
+      // The app's server secrets (`appos secrets`, workers/cloud/secrets.ts), as its server gets them: what a service
+      // app's LiveWorker needs to refresh a token, say. A facet keeps the ones it started with; the next one (after an
+      // upgrade, a restart, an eviction) gets newer ones. Their revision is in the loader id, so a warm isolate loaded
+      // with older ones is not reused.
+      // Secrets that don't open (a sealing key gone) leave the env empty, rather than the file unable to start.
+      const secrets: { rev: number; values: Record<string, string> } = await this.#store(running.did)
+        .secrets()
+        .catch((e: unknown) => {
+          log("secrets-unreadable", { app: running.did, message: e instanceof Error ? e.message : String(e) });
+          return { rev: -1, values: {} };
+        });
+      this.#secretsRev = secrets.rev;
+      this.#secretsChecked = Date.now();
+      const worker = this.env.LOADER.get(`appos:${build}:${secrets.rev}:${this.ctx.id.toString()}`, async () => {
         const stored: { record: Deployed; code: string } | null = await this.#store(running.did).code(running.bundleHash);
         if (!stored || (await sha256Hex(new TextEncoder().encode(stored.code))) !== running.codeHash) {
           throw new Error("The stored backend does not match its verified hash.");
         }
         return {
           ...config(stored.code),
-          env: {},
+          env: { ...secrets.values },
           globalOutbound: this.ctx.exports.Gateway({ props: { allow: running.network, app: running.did } }),
           tails: [this.ctx.exports.Tail({ props: { app: running.did } })],
         };
@@ -986,6 +1009,10 @@ export class AppRunner extends DurableObject<Env> {
     if (!this.#attached) await this.#attach(facet);
     return facet;
   }
+
+  /** The secrets' revision the facet started with (-1: they didn't open), and when it was last compared with the store's. */
+  #secretsRev?: number;
+  #secretsChecked = 0;
 
   /** The attach in flight (#attach): one at a time, whoever asked first. */
   #attaching?: Promise<void>;

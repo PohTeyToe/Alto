@@ -455,6 +455,11 @@ export class AppStore extends DurableObject<Env> {
     return { rev: s.rev, values: JSON.parse(await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), this.#secretsBound(), s.sealed)) };
   }
 
+  /** The secrets' revision alone (0: none), for a running LiveWorker to see they changed (AppRunner #facet). */
+  secretsRev(): number {
+    return this.ctx.storage.kv.get<StoredSecrets>("secrets")?.rev ?? 0;
+  }
+
   /** Replaces every secret with a verified upload, sealed; null for one not newer than the last. */
   async setSecrets(values: Record<string, string>, iat: number): Promise<number | null> {
     // Sealed before the read below, so nothing comes between the check of iat and the write.

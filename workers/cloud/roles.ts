@@ -43,25 +43,22 @@ export async function pickHolder(exports: any, user: string, role: unknown, app:
   return workspace.setRole(role, app);
 }
 
-const NO_FILE = (name: string) =>
-  Response.json(
-    { error: { message: `Open ${name} once to set it up: it's your AI gateway. Or pick appOS's own in Settings, under Roles.`, type: "invalid_request_error", code: "no-gateway" } },
-    { status: 403, headers: { "cache-control": "no-store" } },
-  );
+const NO_FILE = (message: string) =>
+  Response.json({ error: { message, type: "invalid_request_error", code: "no-gateway" } }, { status: 403, headers: { "cache-control": "no-store" } });
 
 /**
- * Sends one call for `role` to the person's holder `holder`, from `caller` (a DID, or an app from a URL by its URL),
- * to the holder's home file: POST `path` with `headers` and `body`. The holder's answer comes back as it is, but for
- * the platform's headers.
+ * Sends one call the host makes for `serving` (an OS role and the app it serves, or a service app's caller:
+ * services.ts) to `user`'s home file of `holder`: POST `path` with `headers` and `body`. The holder's answer comes back
+ * as it is, but for the platform's headers. With no home file: undefined.
  */
-export async function toHolder(
+export async function toHome(
   exports: any,
-  opts: { user: string; role: RoleName; holder: string; caller: string; path: string; headers: Headers; body: Uint8Array; signal?: AbortSignal },
-): Promise<Response> {
-  const { user, role, holder, caller } = opts;
+  opts: { user: string; holder: string; serving: Call["serving"] & {}; path: string; headers: Headers; body: Uint8Array; signal?: AbortSignal },
+): Promise<Response | undefined> {
+  const { user, holder } = opts;
   const home: { className: string; name: string } | null = await exports.AppStore.getByName(holder).homeOf(user);
-  if (!home) return NO_FILE("your AI gateway app");
-  const call: Call = { app: holder, user, target: { kind: "actor", className: home.className, name: home.name, path: opts.path }, client: {}, serving: { role, app: caller } };
+  if (!home) return undefined;
+  const call: Call = { app: holder, user, target: { kind: "actor", className: home.className, name: home.name, path: opts.path }, client: {}, serving: opts.serving };
   const headers = new Headers();
   for (const [k, v] of opts.headers) if (!k.toLowerCase().startsWith("x-appos-")) headers.set(k, v);
   headers.set("x-appos-call", JSON.stringify(call));
@@ -75,6 +72,21 @@ export async function toHolder(
   }
   if (!out.has("cache-control")) out.set("cache-control", "no-store");
   return new Response(res.body, { status: res.status, headers: out });
+}
+
+/**
+ * Sends one call for `role` to the person's holder `holder`, from `caller` (a DID, or an app from a URL by its URL),
+ * to the holder's home file (toHome).
+ */
+export async function toHolder(
+  exports: any,
+  opts: { user: string; role: RoleName; holder: string; caller: string; path: string; headers: Headers; body: Uint8Array; signal?: AbortSignal },
+): Promise<Response> {
+  const { role, caller, ...rest } = opts;
+  return (
+    (await toHome(exports, { ...rest, serving: { role, app: caller } })) ??
+    NO_FILE("Open your AI gateway app once to set it up: it's your AI gateway. Or pick appOS's own in Settings, under Roles.")
+  );
 }
 
 /** A refusal in the gateway's shape (workers/cloud/ai.ts Refusal). */

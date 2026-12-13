@@ -467,8 +467,9 @@ function makeAppos(state) {
      * (a personal host's CLIs sign in as agents). Only the platform sets these, never a request. A request from the open
      * web (a file its owner opened to it) has { roles: [], web: true }: nobody the platform vouches for. A request at a
      * URL this LiveWorker signed (signUrl) has { roles: [], signed: true }: nobody signed in, only the URL's holder.
-     * serving: { role, app } on the host's own call to the person's holder of an OS role (this app, in their home
-     * file): which role, such as "ai-gateway", and the app it serves, as the host knows it.
+     * serving: { role, app } on the host's own call to the person's home file of this app, as the holder of an OS role
+     * (role "ai-gateway") or as a service app (role "service", an action another app's server called): the app it
+     * serves, as the host knows it.
      */
     caller() {
       const c = current();

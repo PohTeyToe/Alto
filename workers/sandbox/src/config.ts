@@ -106,3 +106,13 @@ export const companionOrigin = (origin: string) => companionPair(origin, APP_HOS
 
 /** The app origin a companion origin belongs to, or undefined if `origin` isn't one. */
 export const companionApp = (origin: string) => companionPair(origin, APP_HOST_SUFFIXES, true);
+
+/**
+ * appOS's auth proxy (src/auth-proxy.ts): the page an app frames to sign in to its developer's own service, on one
+ * fixed origin a developer's sign-in page trusts, `appos-auth.<suffix>`. The hyphen keeps it from ever being an app's.
+ */
+export const AUTH_LABEL = "appos-auth";
+export const AUTH_PATH = `${RESERVED_PREFIX}auth.html`;
+/** The auth proxy's page as apps frame it: hosted, and on the local sandbox (`pnpm sandbox`). */
+export const AUTH_PROXY_URL = `https://${AUTH_LABEL}.apps.auiusercontent.com${AUTH_PATH}`;
+export const LOCAL_AUTH_PROXY_URL = `http://${AUTH_LABEL}.localhost:10032${AUTH_PATH}`;

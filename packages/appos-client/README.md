@@ -74,7 +74,32 @@ go to its server in the appOS cloud, and only there: signed out they answer
 and with the cloud unreachable 503 `{ "error": "cloud-unavailable" }`. Only
 with no appOS shell (the page in a tab of its own, or embedded in a site with
 appos-host) does the same module run in the app's page. Like every
-file of a bundle, the server's code is public: secrets go in `appos secrets`.
+file of a bundle, the server's code is public: secrets go in `appos secrets`,
+which its LiveWorkers get as `env` too (a Next app's `.env` files, else the
+app's `.env` or `--env <file>`).
+
+## Service apps
+
+An app can serve other apps through fixed actions, without handing them what it
+holds (Google Calendar Connector answers `listEvents` and `getEvent`, and keeps
+the Google sign-in). It lists the apps that may call it, by exact DID, in its
+signed manifest, so the list ships with each release and no caller can add
+itself:
+
+```json
+{ "appos": { "home": true, "service": { "callers": ["did:web:example.com:apps:calendar"] } } }
+```
+
+A caller's server (`appos.server`) calls an action with a POST to
+`https://services.appos.invalid/<service DID>/<action>` and a JSON body. The
+call goes to appOS, never through the shell: appOS knows the calling app and
+the person from the server it runs, checks the service's newest build's list,
+and sends the call to the person's home file of the service app as
+`POST /appos/service/<action>`, where `env.appos.caller().serving` is
+`{ role: "service", app: <caller's DID> }`. Its answer comes back as it is.
+appOS's own refusals are `{ error, message }`: `not-a-service` (404),
+`not-allowed` (403, not on the list), `not-set-up` (409, the person hasn't
+opened the service app yet).
 
 ## The APIs an app uses
 
