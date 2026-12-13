@@ -8,7 +8,7 @@
 // pull requests, checks or translations.
 import { DurableObject } from "cloudflare:workers";
 import type { Agent } from "../upstream/src/protocol/sessionRef";
-import { parseSessionName } from "../upstream/src/protocol/sessionRef";
+import { AGENTS, parseSessionName } from "../upstream/src/protocol/sessionRef";
 import { parseTraceUpload } from "../upstream/src/protocol/trace";
 import { isTraceId } from "../upstream/src/protocol/trailers";
 import type { CommitTraces, TraceDocument, Uploader } from "../upstream/src/protocol/pages";
@@ -21,7 +21,6 @@ import {
   retractTrace,
   RetractionError,
   putTrace,
-  traceSessions,
 } from "../upstream/tracehub/src/storage/traces";
 import { gunzip, gzip } from "../src/gzip";
 import type { RepoSummary, TraceSummary } from "../src/api";
@@ -154,7 +153,6 @@ export class Host extends DurableObject<Env> {
   async #route(request: Request, path: string, caller: Caller): Promise<Response | undefined> {
     const method = request.method.toUpperCase();
     const seg = path.split("/").slice(1).map(decodeURIComponent);
-    if (path === "/healthz") return json({ ok: true });
 
     // The hosted API's routes, for the CLI.
     if (seg[0] === "repos" && seg.length >= 4) {
@@ -168,10 +166,10 @@ export class Host extends DurableObject<Env> {
       return undefined;
     }
     // The pages' data: /t/<owner>/<repo>/<trace>.json and /c/<owner>/<repo>/<sha>.json.
-    if ((seg[0] === "t" || seg[0] === "c" || seg[0] === "pr") && seg.length >= 4 && method === "GET") {
+    if ((seg[0] === "t" || seg[0] === "c" || seg[0] === "pr") && seg.length === 4 && method === "GET") {
       if (seg[0] === "pr") return error(404, "This TraceHub host keeps no pull requests: it has no GitHub App. Open a trace or a commit.");
       const scope = repoScope({ owner: seg[1]!, repo: seg[2]! });
-      const id = (seg.length === 5 && seg[4] === "json" ? seg[3]! : seg[3]!.replace(/\.json$/, "")).toLowerCase();
+      const id = seg[3]!.replace(/\.json$/, "").toLowerCase();
       if (!scope) return error(400, "owner and repository must be GitHub names");
       if (!(await this.#may(scope))) return error(403, refusal(scope));
       if (seg[0] === "t") return this.#tracePage(scope, id);
@@ -196,14 +194,14 @@ export class Host extends DurableObject<Env> {
 
   async #upload(request: Request, scope: RepoScope, traceId: string, name: string, caller: Caller): Promise<Response> {
     const ref = parseSessionName(name);
-    if (!ref) return error(400, "session name must be <claude|codex|opencode>-<id>.jsonl");
+    if (!ref) return error(400, `session name must be <${AGENTS.join("|")}>-<id>.jsonl`);
     if (!isTraceId(traceId)) return error(400, "id must be a 16-hex trace id");
     const raw = new Uint8Array(await request.arrayBuffer());
     // The CLI gzips what it sends an app host, which takes 1 MB a request.
     const text = (request.headers.get("content-type") ?? "").startsWith("application/gzip") ? await gunzip(raw, MAX_TRACE_BYTES) : new TextDecoder().decode(raw);
     if (text === undefined || text.length > MAX_TRACE_BYTES) return error(413, `trace is larger than ${MAX_TRACE_BYTES} bytes`);
     const upload = parseTraceUpload(JSON.parse(text));
-    if (!upload || upload.agent !== ref.agent) return error(400, "body must be a trace: agent, committedAt, turns, sourcemap and context?");
+    if (!upload || upload.agent !== ref.agent) return error(400, "body must be a trace: agent, committedAt, turns, sourcemap, title? and model?");
     try {
       const stored = await putTrace(this.#bucket, scope, traceId, { ...ref, name }, upload, await this.#uploader(caller.user), new Date());
       return json({ name, traceId, ...stored });
@@ -225,8 +223,8 @@ export class Host extends DurableObject<Env> {
   async #link(scope: RepoScope, sha: string, traceId: string, caller: Caller): Promise<Response> {
     if (!SHA.test(sha)) return error(400, "sha must be a 40-hex commit");
     if (!isTraceId(traceId)) return error(400, "id must be a 16-hex trace id");
-    const sessions = await traceSessions(this.#bucket, scope, traceId);
-    if (!sessions.some((s) => s.uploader.id === caller.user)) return error(404, "no session of this trace was uploaded by you");
+    const mine = this.#sql(`SELECT 1 FROM sessions WHERE owner = ? AND repo = ? AND trace = ? AND uploader = ? LIMIT 1`, scope.owner, scope.repo, traceId, caller.user);
+    if (!mine.length) return error(404, "no session of this trace was uploaded by you");
     this.#sql(`INSERT OR IGNORE INTO commits (owner, repo, sha, trace, at) VALUES (?, ?, ?, ?, ?)`, scope.owner, scope.repo, sha, traceId, new Date().toISOString());
     return json({ sha, traceId, pulls: [] });
   }
@@ -260,7 +258,7 @@ export class Host extends DurableObject<Env> {
     if (seg.length === 4 && seg[3] === "traces") return json(this.#traceList(scope));
     if (seg.length === 5 && seg[3] === "traces" && isTraceId(seg[4]!)) {
       const names = this.#sql<{ name: string }>(`SELECT name FROM sessions WHERE owner = ? AND repo = ? AND trace = ? ORDER BY name`, scope.owner, scope.repo, seg[4]).map((r) => r.name);
-      return json({ names, commits: this.#commitsOf(scope, seg[4]!) });
+      return json({ names });
     }
     if (seg.length === 7 && seg[3] === "traces" && seg[5] === "sessions" && isTraceId(seg[4]!)) {
       // One session as the pages show it, gzipped: the page's requests through appOS carry at most 1 MB.
