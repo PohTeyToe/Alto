@@ -901,7 +901,10 @@ function wrap(Base, name) {
       const storage = read(REAL.storage, this.#ctx, "storage");
       return read(REAL.sql, storage, "sql");
     }
+    // Answers UNATTACHED as the calls that run app code do: a streamed request body goes into the facet only after
+    // this call found it attached (worker.ts #streamIn), since that body can't be sent twice.
     __apposSize() {
+      if (this.#unattached()) return UNATTACHED_ANSWER;
       return read(REAL.size, this.#sql(), "databaseSize");
     }
     // The rows written since this facet started (SQLite's total_changes(), the KV API's too): when it goes up, the
