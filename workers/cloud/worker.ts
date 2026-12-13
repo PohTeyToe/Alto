@@ -55,6 +55,7 @@ import {
   storedDeployed,
   type DeployResult,
 } from "./deploy";
+import { normalizeAppUrl } from "../dashboard/src/lib/remote";
 import { MAX_HEAD } from "../dashboard/src/lib/swbn/range";
 import { BUNDLES_ORIGIN, bundleObject, bundleUrl } from "../dashboard/src/lib/bundle-url";
 import { partsProof, PROOF_MS, removalProof } from "../dashboard/src/lib/swbn/parts";
@@ -5182,6 +5183,15 @@ async function objectBody(request: Request, max: number): Promise<Record<string,
  * /ai/refused (an app server's call refused since a time), and POST
  * /ai/call, the shell's own model calls for an app.
  */
+/**
+ * Whether `app` names an app the shell's AI serves: by its DID, or, an app opened from a URL (decision 17), by its
+ * normalized URL, the identity its grant and limit are kept under on the device too. Such an app has no cloud backend,
+ * so only the shell's own calls name it.
+ */
+function aiApp(app: string): boolean {
+  return !!parseDid(app) || normalizeAppUrl(app) === app;
+}
+
 async function aiRoute(request: Request, path: string, user: string, env: Env, exports: any, waitUntil: (p: Promise<unknown>) => void): Promise<Response> {
   const account = exports.AiAccount.getByName(user);
   const body = () => objectBody(request, 4 * 1024 * 1024);
@@ -5191,7 +5201,7 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
       const url = new URL(request.url);
       const app = url.searchParams.get("app") ?? "";
       const since = Number(url.searchParams.get("since"));
-      if (!parseDid(app) || !Number.isFinite(since)) return fail("bad-request", "Name the app and a time.", 400);
+      if (!aiApp(app) || !Number.isFinite(since)) return fail("bad-request", "Name the app and a time.", 400);
       return json({ refused: await account.refusedSince(app, since) });
     }
     if (path === "/ai/key" && request.method === "PUT") {
@@ -5211,7 +5221,7 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
       const patch: Record<string, AppPolicy | null> = {};
       for (const [did, v] of Object.entries(raw)) {
         const p = parsePolicy(v);
-        if (!parseDid(did) || p === undefined) return fail("bad-policy", `Not a policy for ${did.slice(0, 80)}.`, 400);
+        if (!aiApp(did) || p === undefined) return fail("bad-policy", `Not a policy for ${did.slice(0, 80)}.`, 400);
         patch[did] = p;
       }
       if (Object.keys(patch).length > LIMITS.appsPerUser) return fail("bad-policy", "Too many apps at once.", 400);
@@ -5220,7 +5230,7 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
     }
     if (path === "/ai/call" && request.method === "POST") {
       const { app, model, options } = await body();
-      if (typeof app !== "string" || !parseDid(app)) return fail("bad-did", "Name the app by its DID.", 400);
+      if (typeof app !== "string" || !aiApp(app)) return fail("bad-did", "Name the app by its DID, or its URL for an app from a URL.", 400);
       const res = await modelCall(
         { modelId: typeof model === "string" ? `anthropic/${model}` : null, streaming: true, options, signal: request.signal },
         aiBudget(exports, user, app, waitUntil),
