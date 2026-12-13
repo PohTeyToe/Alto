@@ -11,15 +11,19 @@ export { HandleError, cleanHandle, handleFrom } from "../dashboard/src/lib/handl
 
 /**
  * How long a handle someone changed away from stays theirs to take back, and nobody else's: git remotes, addresses and
- * invites still name it, and whoever took it next would get them. Only their latest one: another change frees the one
- * held before, so renaming locks up no more than one name.
+ * invites still name it, and whoever took it next would get them. Each one for its whole 30 days; RENAMES caps how
+ * many one account holds.
  */
 export const RELEASED_MS = 30 * 24 * 3600_000;
+
+/** Handle changes one account may make in RELEASED_MS: so it holds at most this many names it gave up. */
+export const RENAMES = 3;
 
 export class Directory {
   constructor(private readonly sql: Sql) {
     sql.exec(`CREATE TABLE IF NOT EXISTS handles (handle TEXT PRIMARY KEY, user TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS released (handle TEXT PRIMARY KEY, user TEXT NOT NULL, until INTEGER NOT NULL)`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS renames (user TEXT NOT NULL, at INTEGER NOT NULL)`);
   }
 
   /** Who a handle was released by, while it's still held for them (RELEASED_MS). */
@@ -54,7 +58,8 @@ export class Directory {
 
   /**
    * Changes the person's handle. Refused when someone else has it, or gave it up less than RELEASED_MS ago. The old one
-   * is held for them as long, theirs to take back and nobody else's, and any held before it is free.
+   * is held for them as long, theirs to take back and nobody else's. At most RENAMES changes in RELEASED_MS: the next
+   * is refused, saying when one may be made.
    */
   set(user: string, raw: unknown, now: number): string {
     const h = cleanHandle(raw);
@@ -63,8 +68,14 @@ export class Directory {
     if (holder) throw new HandleError(`@${h} is taken.`, "handle-taken", 409);
     const held = this.#heldFor(h, now);
     if (held && held !== user) throw new HandleError(`@${h} was someone's until lately, and stays theirs for a while.`, "handle-taken", 409);
+    this.sql.exec(`DELETE FROM renames WHERE at <= ?`, now - RELEASED_MS);
+    const recent = this.sql.exec(`SELECT at FROM renames WHERE user = ? ORDER BY at`, user).toArray().map((r) => r.at as number);
+    if (recent.length >= RENAMES) {
+      const next = new Date(Math.ceil((recent[recent.length - RENAMES]! + RELEASED_MS) / 60_000) * 60_000).toISOString().slice(0, 16).replace("T", " ");
+      throw new HandleError(`At most ${RENAMES} handle changes in 30 days: the next can be made from ${next} UTC.`, "handle-renames", 429);
+    }
     const old = this.handleOf(user);
-    this.sql.exec(`DELETE FROM released WHERE user = ?`, user);
+    this.sql.exec(`INSERT INTO renames (user, at) VALUES (?, ?)`, user, now);
     if (old) this.sql.exec(`INSERT OR REPLACE INTO released (handle, user, until) VALUES (?, ?, ?)`, old, user, now + RELEASED_MS);
     this.sql.exec(`DELETE FROM released WHERE handle = ?`, h);
     this.sql.exec(`DELETE FROM handles WHERE user = ?`, user);
