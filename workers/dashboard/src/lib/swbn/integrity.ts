@@ -5,8 +5,9 @@
 //     magic:      h'F0 9F 96 8B F0 9F 93 A6',   ; "🖋📦"
 //     version:    h'32 62 00 00',               ; "2b\0\0", as Chrome and wbn-sign write
 //     attributes: { "webBundleId": tstr },
-//     signatures: [ [ { "ed25519PublicKey": bstr .size 32 }
-//                   / { "ecdsaP256SHA256PublicKey": bstr .size 33 }, signature: bstr ] ]
+//     signatures: [ [ { "ed25519PublicKey": bstr .size 32 }, signature: bstr ] ]
+//
+// The format also allows ecdsaP256SHA256PublicKey; appOS takes only Ed25519.
 //   ]
 //
 // Each signature covers, each prefixed with its 64-bit big-endian length:
@@ -16,7 +17,7 @@
 // Verification uses only WebCrypto, so the sandbox runs it in the browser.
 import { equal, sha512 } from "./digest.ts";
 import { CborError, encodeCbor, readCbor, type CborItem, type CborValue } from "./cbor.ts";
-import { formatKey, type KeyType, type PublicKey } from "./keys.ts";
+import { formatKey, type PublicKey } from "./keys.ts";
 import { buildFileList, FILES_ATTRIBUTE } from "./range.ts";
 
 const MAGIC = Uint8Array.from([0xf0, 0x9f, 0x96, 0x8b, 0xf0, 0x9f, 0x93, 0xa6]);
@@ -26,11 +27,6 @@ const MAGIC = Uint8Array.from([0xf0, 0x9f, 0x96, 0x8b, 0xf0, 0x9f, 0x93, 0xa6]);
  */
 const VERSION = Uint8Array.from([0x32, 0x62, 0x00, 0x00]);
 
-const KEY_ATTRIBUTE: Record<KeyType, string> = {
-  ed25519: "ed25519PublicKey",
-  "ecdsa-p256": "ecdsaP256SHA256PublicKey",
-};
-const ATTRIBUTE_KEY = new Map(Object.entries(KEY_ATTRIBUTE).map(([t, a]) => [a, t as KeyType]));
 const MAX_SIGNATURES = 8;
 /** Web Bundle magic: CBOR array header then "🌐📦" as a byte string. */
 const WBN_MAGIC = Uint8Array.from([0xf0, 0x9f, 0x8c, 0x90, 0xf0, 0x9f, 0x93, 0xa6]);
@@ -108,16 +104,13 @@ export function parseSignedBundle(bytes: Uint8Array): SignedBundle {
     if (!(value.value instanceof Uint8Array)) throw new FormatError("signature must be bytes");
     // Exactly one attribute, a known public key type. Anything else is refused.
     const entries = [...attrs.value];
-    if (entries.length !== 1 || typeof entries[0][0] !== "string" || !ATTRIBUTE_KEY.has(entries[0][0])) {
-      throw new FormatError("each signature needs exactly one ed25519PublicKey or ecdsaP256SHA256PublicKey");
+    if (entries.length !== 1 || entries[0][0] !== "ed25519PublicKey") {
+      throw new FormatError("each signature needs exactly one ed25519PublicKey");
     }
-    const [name, raw] = entries[0];
-    const type = ATTRIBUTE_KEY.get(name as string)!;
-    if (!(raw instanceof Uint8Array) || raw.length !== (type === "ed25519" ? 32 : 33)) {
-      throw new FormatError(`bad ${name}`);
-    }
+    const raw = entries[0][1];
+    if (!(raw instanceof Uint8Array) || raw.length !== 32) throw new FormatError("bad ed25519PublicKey");
     return {
-      key: { type, raw },
+      key: { type: "ed25519", raw },
       signature: value.value,
       attributes: bytes.slice(attrs.start, attrs.end),
     };
@@ -165,106 +158,11 @@ function dataToBeSigned(
   return out;
 }
 
-// --- ECDSA P-256 helpers: WebCrypto wants uncompressed points and raw r||s.
-
-const P = 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn;
-const B = 0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604bn;
-
-function modPow(base: bigint, exp: bigint, mod: bigint): bigint {
-  let result = 1n;
-  base %= mod;
-  while (exp > 0n) {
-    if (exp & 1n) result = (result * base) % mod;
-    base = (base * base) % mod;
-    exp >>= 1n;
-  }
-  return result;
-}
-
-function bytesToBig(b: Uint8Array): bigint {
-  return b.reduce((n, x) => (n << 8n) | BigInt(x), 0n);
-}
-
-function bigToBytes(n: bigint, len: number): Uint8Array {
-  const out = new Uint8Array(len);
-  for (let i = len - 1; i >= 0; i--) {
-    out[i] = Number(n & 0xffn);
-    n >>= 8n;
-  }
-  return out;
-}
-
-/** Decompresses a 33-byte P-256 point to the 65-byte uncompressed form. */
-function decompressP256(raw: Uint8Array): Uint8Array {
-  const x = bytesToBig(raw.subarray(1));
-  if (x >= P) throw new Error("bad P-256 key");
-  const rhs = (((x * x * x - 3n * x + B) % P) + P) % P;
-  let y = modPow(rhs, (P + 1n) / 4n, P);
-  if ((y * y) % P !== rhs) throw new Error("bad P-256 key");
-  if (Number(y & 1n) !== (raw[0] & 1)) y = P - y;
-  const out = new Uint8Array(65);
-  out[0] = 4;
-  out.set(bigToBytes(x, 32), 1);
-  out.set(bigToBytes(y, 32), 33);
-  return out;
-}
-
-/** DER ECDSA-Sig-Value to raw r||s (64 bytes). Raw input passes through. */
-function derToRaw(sig: Uint8Array): Uint8Array {
-  try {
-    return parseDer(sig);
-  } catch (e) {
-    if (sig.length === 64) return sig;
-    throw e;
-  }
-}
-
-function parseDer(sig: Uint8Array): Uint8Array {
-  const fail = () => {
-    throw new Error("bad ECDSA signature");
-  };
-  if (sig[0] !== 0x30 || sig[1] !== sig.length - 2) fail();
-  let at = 2;
-  const ints: Uint8Array[] = [];
-  for (let i = 0; i < 2; i++) {
-    if (sig[at] !== 0x02) fail();
-    const len = sig[at + 1];
-    let v = sig.subarray(at + 2, at + 2 + len);
-    if (v.length !== len || len === 0) fail();
-    while (v.length > 32 && v[0] === 0) v = v.subarray(1);
-    if (v.length > 32) fail();
-    const padded = new Uint8Array(32);
-    padded.set(v, 32 - v.length);
-    ints.push(padded);
-    at += 2 + len;
-  }
-  if (at !== sig.length) fail();
-  const out = new Uint8Array(64);
-  out.set(ints[0]);
-  out.set(ints[1], 32);
-  return out;
-}
-
-/** Whether `signature` is `key`'s over `data` (Ed25519, or ECDSA P-256 with SHA-256). */
+/** Whether `signature` is `key`'s Ed25519 signature over `data`. */
 export async function verifyOne(key: PublicKey, signature: Uint8Array, data: Uint8Array): Promise<boolean> {
   try {
-    if (key.type === "ed25519") {
-      const k = await crypto.subtle.importKey("raw", key.raw as BufferSource, { name: "Ed25519" }, false, ["verify"]);
-      return await crypto.subtle.verify({ name: "Ed25519" }, k, signature as BufferSource, data as BufferSource);
-    }
-    const k = await crypto.subtle.importKey(
-      "raw",
-      decompressP256(key.raw) as BufferSource,
-      { name: "ECDSA", namedCurve: "P-256" },
-      false,
-      ["verify"],
-    );
-    return await crypto.subtle.verify(
-      { name: "ECDSA", hash: "SHA-256" },
-      k,
-      derToRaw(signature) as BufferSource,
-      data as BufferSource,
-    );
+    const k = await crypto.subtle.importKey("raw", key.raw as BufferSource, { name: "Ed25519" }, false, ["verify"]);
+    return await crypto.subtle.verify({ name: "Ed25519" }, k, signature as BufferSource, data as BufferSource);
   } catch {
     return false;
   }
@@ -328,7 +226,7 @@ export async function signBundle(
   const stripped = encodeCbor([MAGIC, VERSION, attributes, []]);
   const sigs = [];
   for (const signer of signers) {
-    const attrs = new Map([[KEY_ATTRIBUTE[signer.key.type], signer.key.raw]]);
+    const attrs = new Map([["ed25519PublicKey", signer.key.raw]]);
     const attrBytes = encodeCbor(attrs);
     const signature = await signer.sign(dataToBeSigned(hash, stripped, attrBytes));
     sigs.push([attrs, signature]);

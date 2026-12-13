@@ -269,7 +269,7 @@ export interface HostLogin {
 
 // --- Test helpers: signed bundles
 export interface Signer {
-  key: { type: "ed25519" | "ecdsa-p256"; raw: Uint8Array };
+  key: { type: "ed25519"; raw: Uint8Array };
   sign(data: Uint8Array): Promise<Uint8Array>;
 }
 export declare function webCryptoSigner(privateKey: CryptoKey, publicRaw: Uint8Array): Signer;

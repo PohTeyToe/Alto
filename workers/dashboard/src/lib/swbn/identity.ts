@@ -12,7 +12,7 @@
 //                               names; %XX in paths uppercase and only where
 //                               needed; no query or fragment.
 //   did:plc:<24 base32>         keys from https://plc.directory/<did>.
-//   The keys allowed to sign are the Ed25519 and P-256 keys in the DID
+//   The keys allowed to sign are the Ed25519 keys in the DID
 //   document's assertionMethod: embedded, or a "<did>#fragment" into this
 //   same document's verificationMethod, with controller === the DID. Nothing
 //   is fetched to dereference a key.
@@ -213,11 +213,11 @@ export function isPlatformHost(host: string): boolean {
 // --- DID documents
 
 /**
- * The keys a DID document lets sign bundles: Ed25519 and P-256 keys in
+ * The keys a DID document lets sign bundles: Ed25519 keys in
  * assertionMethod, each embedded or a "<did>#fragment" reference into this
  * document's verificationMethod, with controller === the DID. Keys
- * elsewhere (authentication, other documents) don't count. Other key types,
- * such as the secp256k1 atproto key of most did:plc accounts, are skipped.
+ * elsewhere (authentication, other documents) don't count. Other key types (P-256,
+ * the secp256k1 atproto key of most did:plc accounts) are skipped.
  */
 function keysFromDidDocument(doc: unknown, did: string): string[] {
   type Method = { id?: unknown; controller?: unknown; publicKeyMultibase?: unknown; publicKeyJwk?: unknown };
@@ -422,7 +422,7 @@ export async function checkIdentity(
       did.method === "key"
         ? `This bundle is not signed by the key its DID (${id}) names.`
         : keys.length === 0
-          ? `${id} lists no Ed25519 or P-256 keys${did.method === "web" ? ` in ${did.url}` : ""}, so nothing may sign it.`
+          ? `${id} lists no Ed25519 keys${did.method === "web" ? ` in ${did.url}` : ""}, so nothing may sign it.`
           : `${id} does not list the key that signed this bundle (${signers.join(", ")}).`,
     );
   }

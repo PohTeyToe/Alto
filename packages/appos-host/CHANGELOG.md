@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Bundles are verified with Ed25519 keys only: a signature by an ECDSA P-256 key (`ecdsaP256SHA256PublicKey`), and a
+  P-256 key in a DID document, are refused. No publisher signs with P-256.
 - `LoadedBundle` (what `loadBundle` answers) drops `key`, which nothing read since the origin label came from the page's
   origin (0.0.14); `loadBundle` stays.
 - `VerifiedIdentity` drops `offline`, `handle` and `sources`, which nothing read: a publisher that can't be reached is
