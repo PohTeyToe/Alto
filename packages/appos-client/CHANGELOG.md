@@ -10,6 +10,12 @@
   SDK in an app's server keep working, served by the person's AI gateway app when they picked one, else by appOS's
   own. A gateway app's missing setup fails a call with `not-configured`.
 
+## 0.0.32
+
+- `appos()` and `withAppOS` read the app's built server (`appos.server`) for `appos.apis` too: a model call there (the
+  AI SDK's gateway provider, model strings) adds `"ai"`, so a server's AI isn't refused after its next build. A
+  manifest whose `appos.server` module the build doesn't have gets `"ai"`.
+
 ## 0.0.31
 
 - `appos()` and `withAppOS` see `appos.files.delete()` as the `"files"` API too: the calls they look for are now every

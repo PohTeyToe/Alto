@@ -2,10 +2,11 @@
 // appos.apis (workers/dashboard/src/lib/swbn/manifest.ts APIS): appOS refuses a call to an API the manifest doesn't
 // list. The build adds what it finds and says what it added; a call it can't see (through a package it doesn't read,
 // or a name it doesn't know) fails in appOS with "not-declared", naming the entry to add. Node only.
-import { readFileSync, writeFileSync } from "node:fs";
-import { isAbsolute, relative } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { isAbsolute, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { APIS, type Api } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
+import { AI_GATEWAY_HOST } from "../../../workers/dashboard/src/lib/ai-gateway.ts";
 import { FILES_CALLS } from "./files-calls.ts";
 
 /** Each API, the calls that use it, and how the build names them. */
@@ -19,6 +20,13 @@ const USES: [Api, RegExp, string][] = [
   ],
   ["install", /\bappos\s*\.\s*install\s*\(/, "appos.install"],
 ];
+
+/**
+ * A model call in the app's server (appos.server), read in its built module, dependencies inside: the AI SDK's
+ * gateway provider (model strings, @ai-sdk/gateway, the "ai" package) names its host, where appOS answers it. Not
+ * AI_GATEWAY_API_KEY: next/runtime.ts sets it in every server.
+ */
+const SERVER_AI = new RegExp(`${AI_GATEWAY_HOST.replace(/\./g, "\\.")}|\\bLanguageModel\\b|\\baiCall\\s*\\(`);
 
 /** This package's own folder: its code names every API, and isn't the app's. */
 const OWN = fileURLToPath(new URL("..", import.meta.url));
@@ -53,12 +61,20 @@ export class ApiUses {
 
   /**
    * Lists what the code uses in the built manifest's appos.apis (`manifestFile`), keeping what it lists. A manifest
-   * without appos.apis gets one, of what was found (even none): every build now declares its APIs. Returns what to tell
-   * the developer, or undefined when the manifest already listed everything.
+   * without appos.apis gets one, of what was found (even none): every build now declares its APIs. The app's server
+   * (appos.server's main, in `bundleDir`, the built app) is read whole, as built: a model call there is "ai", and so
+   * is a server the build has no module for, which it can't read. Returns what to tell the developer, or undefined
+   * when the manifest already listed everything.
    */
-  declare(manifestFile: string): string | undefined {
+  declare(manifestFile: string, bundleDir: string): string | undefined {
     const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
     const appos = manifest.appos && typeof manifest.appos === "object" ? manifest.appos : {};
+    const main: unknown = appos.server && typeof appos.server === "object" ? appos.server.main : undefined;
+    if (typeof main === "string" && !this.found.has("ai")) {
+      const file = join(bundleDir, main.replace(/^\/+/, ""));
+      if (!existsSync(file)) this.found.set("ai", { call: "appos.server, whose module the build doesn't have to read", file: main });
+      else if (SERVER_AI.test(readFileSync(file, "utf8"))) this.found.set("ai", { call: "a model call in the app's server", file: main.replace(/^\/+/, "") });
+    }
     const listed: unknown = appos.apis;
     const had = Array.isArray(listed) ? (listed as unknown[]).filter((a): a is string => typeof a === "string") : undefined;
     const add = this.missing(had);

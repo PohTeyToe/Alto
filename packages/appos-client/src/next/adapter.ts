@@ -461,7 +461,7 @@ async function writeApp(
   // The appOS APIs the app's source calls, in the manifest's appos.apis: what it adds, said.
   const uses = new ApiUses(projectDir);
   for (const file of sourceFiles(projectDir, resolve(ctx.distDir))) uses.scan(readFileSync(file, "utf8"), file);
-  const said = uses.declare(join(out, linked));
+  const said = uses.declare(join(out, linked), out);
   if (said) warnings.push(said);
 
   // Every file here is public: anyone who can open the app can download it.
