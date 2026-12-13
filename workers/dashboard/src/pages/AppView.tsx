@@ -37,7 +37,7 @@ import { appForOpen } from "../lib/updates";
 import { takeStoreBoot } from "../lib/store-boot";
 import { opened, ready, useOpenings } from "../lib/opening";
 import { getLiveFile, liveFileTitle, listLiveFiles, onLiveFilesChanged, updateLiveFile, type LiveFile } from "../lib/live-files";
-import { isBrowserId, isBuiltinId, isStartId, isStoreId, isTerminalId } from "../terminal/bridge";
+import { isBrowserId, isBuiltinId, isStartId, isStoreId, isTerminalId } from "../lib/tab-ids";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, type Grants } from "../lib/permissions";
 import { appPathIn, appUrl, cleanAppPath } from "../lib/app-url";
 import { ErrorBoundary, errorText } from "../components/ErrorBoundary";

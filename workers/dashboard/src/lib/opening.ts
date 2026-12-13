@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { getLayoutMode } from "../canvas/layoutMode";
-import { isBuiltinId } from "../terminal/bridge";
+import { isBuiltinId } from "./tab-ids";
 import { markOpenStart } from "./sandbox";
 import { isAwake } from "./tabs";
 

@@ -10,7 +10,7 @@ import { markOpenStart } from "../lib/sandbox";
 import { startStoreBoot } from "../lib/store-boot";
 import { setTabInfo } from "../lib/tabs";
 import { drawNextWindow } from "../canvas/launcherState";
-import { BUILTIN_APPS, isStartId } from "../terminal/bridge";
+import { BUILTIN_APPS, isStartId } from "../lib/tab-ids";
 import "./store.css";
 
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { AppIcon } from "../components/AppIcon";
 import { getApp } from "../lib/apps";
 import { getLiveFile, liveFileTitle } from "../lib/live-files";
-import { builtinAppOf, isStartId, startAppId } from "../terminal/bridge";
+import { builtinAppOf, isStartId, startAppId } from "../lib/tab-ids";
 import type { Camera, Rect } from "./geometry";
 
 // Placing a new window: the app picked in the launcher (or the App Store)

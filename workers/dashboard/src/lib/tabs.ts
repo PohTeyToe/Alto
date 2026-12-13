@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { isBuiltinId } from "../terminal/bridge";
+import { isBuiltinId } from "./tab-ids";
 import { noteActivity, startWork } from "./work";
 
 // Open app tabs, in the order they were opened. Kept in localStorage so the

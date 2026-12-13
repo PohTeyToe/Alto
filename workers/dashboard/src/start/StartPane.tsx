@@ -15,7 +15,7 @@ import { closeTab, replaceTab, setTabInfo } from "../lib/tabs";
 import { renameScreen } from "../lib/windows";
 import { moveWindow } from "../canvas/store";
 import { activeAppId } from "../pages/AppView";
-import { startAppId } from "../terminal/bridge";
+import { startAppId } from "../lib/tab-ids";
 import "./start.css";
 
 /** All files gets a filter past this many. */

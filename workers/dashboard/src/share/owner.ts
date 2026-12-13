@@ -4,7 +4,8 @@ import { canvasViewport } from "../canvas/viewport";
 import { addNote, checkpoint, getNotes, moveNote, newId, noteBounds, textNoteAt, updateNotes, type Note } from "../canvas/notes";
 import { TITLE_H, withTitle, type Rect } from "../canvas/geometry";
 import { getTabInfo, getTabs } from "../lib/tabs";
-import { desktop, isBrowserId, isStoreId, isTerminalId } from "../terminal/bridge";
+import { desktop } from "../terminal/bridge";
+import { isBrowserId, isStoreId, isTerminalId } from "../lib/tab-ids";
 import { terminalTexts } from "../terminal/TerminalPane";
 import { imageDataUrl } from "../canvas/images";
 import {

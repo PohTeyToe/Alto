@@ -18,7 +18,7 @@ import { appManifest, installHosted, servedFrom } from "./hosted";
 import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
 import { canMakeOnHosts, classesOf, createFile } from "./picker";
 import { getTabs } from "./tabs";
-import { startId } from "../terminal/bridge";
+import { startId } from "./tab-ids";
 
 /** Where a file lives, for Home: "device", "cloud" or a host's name. */
 export type FileHost = string;

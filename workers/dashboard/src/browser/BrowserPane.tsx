@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getTabs, setTabInfo } from "../lib/tabs";
 import { OPEN_LIVE_FILE } from "../lib/sandbox";
 import { forwardPinch } from "../canvas/pinch";
-import { BUILTIN_APPS, desktop, newBrowserId, type BrowserState } from "../terminal/bridge";
+import { desktop, type BrowserState } from "../terminal/bridge";
+import { BUILTIN_APPS, newBrowserId } from "../lib/tab-ids";
 import "./browser.css";
 
 /**

@@ -4,7 +4,8 @@ import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import "@xterm/xterm/css/xterm.css";
 import { getTabs, setTabInfo } from "../lib/tabs";
-import { BUILTIN_APPS, desktop, terminalCwd } from "./bridge";
+import { desktop, terminalCwd } from "./bridge";
+import { BUILTIN_APPS } from "../lib/tab-ids";
 
 const LIGHT = {
   background: "#ffffff",

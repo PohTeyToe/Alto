@@ -44,7 +44,8 @@ import { hover, openWhenReady, press, unhover, unpress } from "../lib/opening";
 import { CLOUD, TRASH_DAYS } from "../lib/live-workers/model";
 import { releaseLabel } from "../lib/swbn/release";
 import { useTabs } from "../lib/tabs";
-import { BUILTIN_APPS, desktop, isBrowserId, isTerminalId, newBrowserId, newTerminalId, STORE_ID } from "../terminal/bridge";
+import { desktop } from "../terminal/bridge";
+import { BUILTIN_APPS, isBrowserId, isTerminalId, newBrowserId, newTerminalId, STORE_ID } from "../lib/tab-ids";
 
 type Sheet =
   | { kind: "info"; appId: string }
