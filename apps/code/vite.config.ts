@@ -51,7 +51,7 @@ function builtinExtensions(): Plugin {
     name: "code-builtin-extensions",
     apply: "build",
     async closeBundle() {
-      for (const builtin of builtins.local) {
+      for (const builtin of builtins) {
         const out = resolve(dist, builtin.name);
         for (const file of builtin.files) {
           await mkdir(dirname(join(out, file)), { recursive: true });
@@ -67,13 +67,13 @@ function builtinExtensions(): Plugin {
   };
 }
 
-/** `pnpm code:dev` serves each extension's folder, building its extension.js and making its assets on each request. */
+/** `pnpm app dev code` serves each extension's folder, building its extension.js and making its assets on each request. */
 function builtinExtensionsDev(): Plugin {
   return {
     name: "code-builtin-extensions-dev",
     apply: "serve",
     configureServer(server) {
-      for (const builtin of builtins.local) {
+      for (const builtin of builtins) {
         server.middlewares.use(`/${builtin.name}/`, async (req, res, next) => {
           const file = (req.url ?? "").split("?")[0].slice(1);
           if (file === "extension.js") {

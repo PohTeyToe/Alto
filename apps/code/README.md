@@ -276,9 +276,7 @@ Adding to the app takes a new file each time, not a line in a shared list:
   ship as they are, and an optional `assets.mts` exports files the build
   writes beside them (the runner's esbuild wasm). `apps/code/builtins.ts`
   collects the folders and fails the build on one that's malformed, and the
-  workbench gets each at `/<name>`, with its `enabledApiProposals` enabled. An
-  extension from Open VSX is a file `apps/code/extensions/<publisher>.<name>.json`,
-  `{}` or `{ "preRelease": true }`.
+  workbench gets each at `/<name>`, with its `enabledApiProposals` enabled.
 - A workbench option: a module `apps/code/src/options/<concern>.ts` whose
   default export makes its part of the options from the window's
   `OptionContext` (`src/options.ts`). Every module's part is merged: arrays
