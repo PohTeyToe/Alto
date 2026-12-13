@@ -3,6 +3,7 @@ import { useReorder } from "./components/useReorder";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { AppIcon } from "./components/AppIcon";
 import { DropToInstall } from "./components/DropToInstall";
+import { InstallLink } from "./components/InstallLink";
 import { PwaPrompts } from "./components/PwaPrompts";
 import { closeTab, getTabs, lastUsedTab, openTab, reorderTabs, useIsAwake, useTabInfo, useTabs } from "./lib/tabs";
 import { closeSide, isWide, openFromApp, pruneSide, setMain, sideId, useWindows } from "./lib/windows";
@@ -150,6 +151,7 @@ export function Layout() {
         </main>
       )}
       <DropToInstall />
+      <InstallLink />
       <PwaPrompts />
       {prompting && (
         <Suspense fallback={null}>

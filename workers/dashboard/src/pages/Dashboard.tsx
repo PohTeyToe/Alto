@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useNavigate } from "react-router";
 import { AppIcon } from "../components/AppIcon";
 import {
   ago,
@@ -14,7 +14,7 @@ import {
   type MenuItem,
 } from "../components/HomeSheets";
 import { openRemoteApp } from "../lib/remote-apps";
-import { downloadApp, getApp, installFromUrl, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
+import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { useStoreAccess } from "../lib/catalog";
 import { useAccount } from "../lib/cloud";
 import { onHostsChanged } from "../lib/live-workers/saved-hosts";
@@ -95,25 +95,6 @@ let lastView: "apps" | "files" = HOME_VIEW;
  * (src/lib/files.ts). `query` filters both by name (the canvas launcher's
  * search, src/canvas/Launcher.tsx).
  */
-/** What an install link asks before it installs: the bundle's name and the host it comes from (its publisher). */
-function installQuestion(url: string): string {
-  let href: URL;
-  try {
-    href = new URL(url, location.href);
-  } catch {
-    return `Install the app at ${url}?`;
-  }
-  const file = href.pathname.replace(/\/+$/, "").split("/").pop() ?? "";
-  let name = file;
-  try {
-    name = decodeURIComponent(file);
-  } catch {
-    /* left encoded */
-  }
-  name = name.replace(/\.s?wbn$/i, "") || "this app";
-  return `Install ${name} from ${href.host}?\n\nA link asked appOS to install it. Install apps only from publishers you trust.`;
-}
-
 export function Dashboard({ query = "" }: { query?: string } = {}) {
   const [view, setViewState] = useState<"apps" | "files">(lastView);
   const setView = (v: "apps" | "files") => {
@@ -133,7 +114,6 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ items: MenuItem[]; label: string; x: number; y: number } | null>(null);
   const [sheet, setSheet] = useState<Sheet | null>(null);
-  const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const closeMenu = useCallback(() => setMenu(null), []);
   // A long press on a phone opens a file's menu, like a right-click; the click that ends it opens nothing.
@@ -279,21 +259,6 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
     window.addEventListener(OPEN_URL, show);
     return () => window.removeEventListener(OPEN_URL, show);
   }, []);
-
-  // /?install=<url> gets an app and opens it (install links), once the person says so: any page can link here.
-  const installUrl = params.get("install");
-  const handled = useRef(new Set<string>());
-  useEffect(() => {
-    if (!installUrl) return;
-    setParams({}, { replace: true });
-    if (handled.current.has(installUrl)) return;
-    handled.current.add(installUrl);
-    if (!confirm(installQuestion(installUrl))) return;
-    installFromUrl(installUrl).then(
-      (app) => void openApp(app.id).then(go, fail),
-      (e: Error) => setError(`Could not install ${installUrl}: ${e.message}`),
-    );
-  }, [installUrl, setParams]);
 
   function openBuiltin(b: Builtin) {
     if (!tabs.some(b.isOwn)) navigate(`/apps/${b.newId()}`);
