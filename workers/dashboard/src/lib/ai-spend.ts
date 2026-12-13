@@ -94,19 +94,25 @@ const measured = (u: unknown): u is AiUsage =>
  * limit while it runs (its prompt and tools, and the output it may write), so calls started at once can't all start
  * under the limit. `cost(model)` is what it spent: its finish part's usage, or, for a call stopped or cut off before
  * that part, its prompt and what it streamed, counted from their characters (the provider bills those either way).
- * A stream cut off upstream still ends with a finish part, without counts: that call is cut off too.
+ * A stream cut off upstream still ends with a finish part, without counts: that call is cut off too. It is priced at
+ * the model that answered (response-metadata's modelId, a fallback's too) once the stream named one, else at `model`,
+ * the one called: so what a limit is charged and what the app is told (withCost) are one number.
  */
 export function callMeter(options: { prompt?: unknown; tools?: unknown; maxOutputTokens?: unknown }) {
   const input = tokensIn(JSON.stringify([options.prompt ?? null, options.tools ?? null]).length);
   let output = 0;
   let usage: AiUsage | undefined;
+  let answeredBy: string | undefined;
   return {
     held: (model: string) => costMicros(model, { inputTokens: input, outputTokens: n(options.maxOutputTokens) || HELD_OUTPUT_TOKENS }),
-    part(part: { type: string; usage?: unknown; delta?: unknown }) {
-      if (part.type === "finish" && measured(part.usage)) usage = part.usage;
+    part(part: { type: string; usage?: unknown; delta?: unknown; modelId?: unknown }) {
+      if (part.type === "response-metadata" && typeof part.modelId === "string" && part.modelId) answeredBy = part.modelId;
+      else if (part.type === "finish" && measured(part.usage)) usage = part.usage;
       else if (typeof part.delta === "string") output += part.delta.length;
     },
-    cost: (model: string) => costMicros(model, usage ?? { inputTokens: input, outputTokens: tokensIn(output) }),
+    cost: (model: string) => costMicros(answeredBy ?? model, usage ?? { inputTokens: input, outputTokens: tokensIn(output) }),
+    /** The model that answered, once the stream named one. */
+    answeredBy: () => answeredBy,
   };
 }
 
@@ -175,11 +181,13 @@ export const NO_KEY_MESSAGE = "Add your AI key in appOS Settings.";
 /**
  * A finish part with what the call cost, for the app (appos.LanguageModel's usage): providerMetadata.appos =
  * { model, costUsd }, the call's meter's cost, so the app is told what its limit is charged (a call cut off upstream
- * too, whose finish part has no counts). Run meter.part(part) first. `model` is the one that answered, else the app's
- * hint; with neither it is priced as the dearest. Other parts as they are.
+ * too, whose finish part has no counts). Run meter.part(part) first. `called` is the model called, else the app's hint,
+ * which prices it until the stream names the one that answered; with neither it is priced as the dearest. Other parts
+ * as they are.
  */
-export function withCost<P extends { type: string; providerMetadata?: unknown }>(part: P, meter: { cost(model: string): number }, model: string | undefined): P {
+export function withCost<P extends { type: string; providerMetadata?: unknown }>(part: P, meter: ReturnType<typeof callMeter>, called: string | undefined): P {
   if (part.type !== "finish") return part;
+  const model = meter.answeredBy() ?? called;
   const meta = (part.providerMetadata && typeof part.providerMetadata === "object" ? part.providerMetadata : {}) as Record<string, unknown>;
   const appos = { ...(model ? { model } : {}), costUsd: meter.cost(model ?? "") / 1e6 };
   return { ...part, providerMetadata: { ...meta, appos } };

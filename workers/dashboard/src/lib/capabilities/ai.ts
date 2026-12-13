@@ -92,15 +92,15 @@ export interface AiHooks {
 
 /**
  * A model for this app's call: the account's when signed in, else this device's key, with the call's end, which
- * charges what it cost (`answered`: the provider may have billed it), priced at `served`, the model that answered (a
- * fallback's too), as the app is told (withCost), else the one the shell called. Signed out, a call starts only while the app is
+ * charges what it cost (`answered`: the provider may have billed it): the meter's cost, at the model that answered
+ * (a fallback's too) once the stream named one, as the app is told (withCost). Signed out, a call starts only while the app is
  * under its limit, counting what its running calls hold.
  */
 async function modelFor(
   did: string,
   hint: string | undefined,
   meter: ReturnType<typeof callMeter>,
-): Promise<{ model: ShellModel; end?: (answered: boolean, served: string | undefined) => void }> {
+): Promise<{ model: ShellModel; end?: (answered: boolean) => void }> {
   if ((await loadAccount()).status === "signed-in") return { model: cloudModel(did, hint) };
   const limit = await limitOf(did);
   const model = await (await pickProvider()).model(hint);
@@ -113,11 +113,11 @@ async function modelFor(
   let ended = false;
   return {
     model,
-    end: (answered, served) => {
+    end: (answered) => {
       if (ended) return;
       ended = true;
       // The hold goes once the spend is written, so a call starting between sees one or the other.
-      if (answered) void addLocalSpend(did, meter.cost(served ?? id)).then(release, release);
+      if (answered) void addLocalSpend(did, meter.cost(id)).then(release, release);
       else release();
     },
   };
@@ -150,9 +150,9 @@ export function serveAi(port: MessagePort, did: string, { allowed, onNotConfigur
       const { model, end } = await modelFor(did, typeof msg.model === "string" ? msg.model : undefined, meter);
       // Charged once the model answered, or the call was stopped after it went out: either may have been billed.
       let answered = false;
-      // The model that answered (response-metadata), else the provider's or the app's, prices the call: what the app
-      // is told and what its limit is charged.
-      let served = model.modelId ?? (typeof msg.model === "string" ? msg.model : undefined);
+      // The model called, else the app's: what prices the call for the app until the stream names the one that
+      // answered (callMeter).
+      const called = model.modelId ?? (typeof msg.model === "string" ? msg.model : undefined);
       try {
         const { stream } = await model.doStream({ ...options, abortSignal: abort.signal });
         answered = true;
@@ -161,12 +161,11 @@ export function serveAi(port: MessagePort, did: string, { allowed, onNotConfigur
           const { done, value } = await reader.read();
           if (done) break;
           meter.part(value as { type: string });
-          if (value.type === "response-metadata" && typeof value.modelId === "string") served = value.modelId;
-          const p = plainPart(withCost(value as { type: string }, meter, served));
+          const p = plainPart(withCost(value as { type: string }, meter, called));
           if (p) send({ part: p });
         }
       } finally {
-        end?.(answered || abort.signal.aborted, served);
+        end?.(answered || abort.signal.aborted);
       }
       send({ done: true });
     } catch (err) {

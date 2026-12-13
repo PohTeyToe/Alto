@@ -137,8 +137,9 @@ export async function modelCall(
   const opts = { ...options, abortSignal: call.signal } as Parameters<typeof model.doStream>[0];
   try {
     if (!call.streaming) {
-      const { content, finishReason, usage, providerMetadata, warnings } = await model.doGenerate(opts);
-      await end(costMicros(modelId, usage as AiUsage));
+      const { content, finishReason, usage, providerMetadata, warnings, response } = await model.doGenerate(opts);
+      // At the model that answered, a fallback's too, as a stream is (callMeter).
+      await end(costMicros(response?.modelId || modelId, usage as AiUsage));
       return Response.json({ content, finishReason, usage, providerMetadata, warnings }, { headers: { "cache-control": "no-store" } });
     }
     const { stream } = await model.doStream(opts);
