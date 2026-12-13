@@ -61,16 +61,32 @@ export function startPwa() {
 }
 
 let registration: ServiceWorkerRegistration | undefined;
-let opening = false;
+let opening: { did: string; timer: ReturnType<typeof setTimeout> } | undefined;
 
-/** Stop issuing optional downloads while a Store install uses the connection. */
-export function prioritizeApp(busy: boolean) {
-  if (!busy && !opening) return;
-  opening = busy;
-  if (busy) withdraw();
-  const type = busy ? "APP_OPENING" : "APP_VISIBLE";
+function signalOpening() {
+  const type = opening ? "APP_OPENING" : "APP_VISIBLE";
   registration?.installing?.postMessage({ type });
   registration?.active?.postMessage({ type });
+}
+
+/** A late completion or picker timeout must not resume downloads over a newer Store open. */
+export function prioritizeApp(did: string) {
+  // Match the worker's limit if the install never gets as far as a visible app.
+  clearTimeout(opening?.timer);
+  const install = { did, timer: setTimeout(() => appVisible(did), 10_000) };
+  opening = install;
+  withdraw();
+  signalOpening();
+  return () => {
+    if (opening === install) appVisible(did);
+  };
+}
+
+export function appVisible(did: string) {
+  if (opening?.did !== did) return;
+  clearTimeout(opening.timer);
+  opening = undefined;
+  signalOpening();
 }
 
 async function register() {
@@ -78,7 +94,7 @@ async function register() {
   registration = reg;
   const fill = () => reg.active?.postMessage({ type: "CACHE_LAZY" });
   void navigator.serviceWorker.ready.then(() => {
-    if (opening) prioritizeApp(true);
+    if (opening) signalOpening();
     fill();
   });
   window.addEventListener("online", fill);
@@ -130,7 +146,7 @@ let lastInput = 0;
 let watchingVisibility = false;
 
 /** A reload now would land on someone mid-action: an app open or opening, or a click or key press just now. */
-const inUse = () => opening || appsInUse() || Date.now() - lastInput < INPUT_QUIET_MS;
+const inUse = () => !!opening || appsInUse() || Date.now() - lastInput < INPUT_QUIET_MS;
 /** A reload now would cut off work still running: an app's AI call, voice or dialog, or a bundle upload (work.ts). */
 const working = workInFlight;
 

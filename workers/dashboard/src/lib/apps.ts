@@ -598,6 +598,7 @@ export async function updateApp(
   patch: Partial<
     Pick<
       InstalledApp,
+      | "icon"
       | "hash"
       | "sandbox"
       | "problem"

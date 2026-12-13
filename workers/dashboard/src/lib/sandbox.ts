@@ -29,7 +29,7 @@ import { serveLiveFile } from "../livefile/serve";
 import { compareReleases, type Release } from "./swbn/release";
 import { logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, holdBuild, installCloudBuild, updateNow } from "./updates";
-import { prioritizeApp } from "./pwa";
+import { appVisible } from "./pwa";
 import { PROVIDER_REFUSALS } from "../../../cloud/connections";
 import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, PROVIDERS, refreshAccountGrants, requestPermission } from "./permissions";
 import { ConnectionError, connectionCall, connectionList, loadCloudProvider, removeConnection, requestConnection } from "./connections-account";
@@ -593,7 +593,7 @@ export function launch(
     clearTimeout(wait);
     const ms = Math.round(performance.now() - start);
     performance.measure("appos:open", { start, end: performance.now() });
-    prioritizeApp(false);
+    appVisible(app.bundleId);
     console.info(`[appos] ${app.name} ready in ${ms} ms (${path})`);
     onAppLoaded({ ms, path });
   };
@@ -702,7 +702,8 @@ export function launch(
       path = "boot-range";
       const pin = !app.followsUrl && app.bundleHash ? { hash: app.bundleHash } : {};
       // What the shell read as it added the app (or finished streaming while boot.html loaded): the sandbox starts from it.
-      let seed = takeSeed(app.bundleHash);
+      let seed = await takeSeed(app.bundleHash);
+      if (disposed || gen !== bootGen) return;
       // The shell's stream is used only if it has finished: else boot.html reads the startup bytes itself, at once.
       // Waiting for the stream cost a slow connection up to its whole length (review 776).
       if (coldSeed) {

@@ -44,7 +44,7 @@ export function StartPane({ id, active, side }: { id: string; active: boolean; s
   const [where, setWhere] = useState<string | undefined>(undefined);
   const [filter, setFilter] = useState("");
   const [relist, setRelist] = useState(0);
-  const account = useAccount().status;
+  const account = useAccount();
   const navigate = useNavigate();
   const pane = useRef<HTMLDivElement>(null);
 
@@ -64,7 +64,9 @@ export function StartPane({ id, active, side }: { id: string; active: boolean; s
     });
   }, [id, app]);
 
-  // The app's files, again when files here, the hosts or the sign-in change.
+  // A late Store icon changes the record, but the same build still lists the same files.
+  const build = app?.bundleHash ?? app;
+  const user = account.status === "signed-in" ? account.user.id : account.status;
   useEffect(() => {
     if (!app) return;
     let run = 0;
@@ -88,7 +90,7 @@ export function StartPane({ id, active, side }: { id: string; active: boolean; s
       offFiles();
       offHosts();
     };
-  }, [app, account, relist]);
+  }, [app?.id, app?.bundleUrl, build, user, relist]);
 
   const description = useMemo(() => (app ? appManifest(app).description : undefined), [app]);
   const { recent, all } = useMemo(() => startLists(own ?? []), [own]);

@@ -4,6 +4,7 @@ import { AppIcon } from "../components/AppIcon";
 import { listApps, onAppsChanged, type AppSummary } from "../lib/apps";
 import { loadCatalog, storeApp, type CatalogApp } from "../lib/catalog";
 import { openApp } from "../lib/files";
+import { loadingSeed } from "../lib/hosted";
 import { getSalt } from "../lib/origins";
 import { prioritizeApp } from "../lib/pwa";
 import { markOpenStart } from "../lib/sandbox";
@@ -68,20 +69,25 @@ export function StorePane({ id, active, side }: { id: string; active: boolean; s
 
   async function open(c: CatalogApp, here: AppSummary | undefined) {
     const started = performance.now();
-    if (!here) prioritizeApp(true);
+    const resume = !here ? prioritizeApp(c.id) : undefined;
     const cancelBoot = !here ? startStoreBoot(c.id) : undefined;
     setBusy((b) => ({ ...b, [c.id]: true }));
     setFailed((f) => omit(f, c.id));
     try {
       const app = here ?? (await storeApp(c));
       const id = await openApp(app.id);
-      // A file picker is drawn by the dashboard. No sandbox will signal that it is visible.
-      if (!here && isStartId(id)) prioritizeApp(false);
+      // The picker may stay open. Give an immediate file open priority until it appears, or up to
+      // one second after its startup bytes arrive, then let the worker finish caching offline files.
+      if (resume && isStartId(id)) {
+        const loading = loadingSeed(app.bundleHash);
+        if (loading) void loading.then(() => setTimeout(resume, 1000));
+        else resume();
+      }
       if (app.bundleId !== c.id) cancelBoot?.();
       markOpenStart(started);
       navigate(`/apps/${id}`);
     } catch (e) {
-      if (!here) prioritizeApp(false);
+      resume?.();
       cancelBoot?.();
       setFailed((f) => ({ ...f, [c.id]: e instanceof Error ? e.message : String(e) }));
     } finally {

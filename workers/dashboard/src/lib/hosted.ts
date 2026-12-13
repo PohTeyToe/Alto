@@ -7,7 +7,7 @@
 // What needs the whole bundle (a host that runs the app's LiveWorkers and lacks this build) gets it once, fetched from
 // the same URL and checked like an install (appBytes). A bundle signed without a file list is refused: it is signed
 // again (appos resign).
-import { appWithBundleId, manifestFields, notifyAppsChanged, type AppSource, type AppSummary, type InstalledApp } from "./apps";
+import { appWithBundleId, manifestFields, notifyAppsChanged, updateApp, type AppSource, type AppSummary, type InstalledApp } from "./apps";
 import { bundleHash } from "./swbn/verify";
 import { sha512Hex } from "./swbn/digest";
 import { req, store } from "./db";
@@ -85,7 +85,7 @@ export function appBytes(app: Pick<InstalledApp, "bundleId" | "bundleUrl" | "bun
 }
 
 /** What the shell reads of a bundle at a URL before it makes the app's record (src/lib/read-hosted.ts). */
-type HostedRead = BundleAt;
+type HostedRead = BundleAt & { startup?: Promise<BundleAt> };
 
 /**
  * Reads the signed bundle at `url` without keeping it whole (readBundleAt: one streamed GET when cold, by range for
@@ -97,7 +97,7 @@ type HostedRead = BundleAt;
 export async function readHosted(
   url: string,
   didHint?: string,
-  { trust, defer, stored }: { trust?: Trust; defer?: boolean; stored?: StoredRanges } = {},
+  { trust, defer, stored, picker }: { trust?: Trust; defer?: boolean; stored?: StoredRanges; picker?: AbortSignal } = {},
 ): Promise<HostedRead> {
   const fetcher = prefetchDid(didHint);
   if (stored && !fitsSeed(stored)) throw new Error("Invalid update ranges.");
@@ -105,22 +105,32 @@ export async function readHosted(
     start, bytes: bytes instanceof Blob ? new Uint8Array(await bytes.arrayBuffer()) : bytes,
   })));
   // An update host may be unreachable even when the device appears online. Keep the current version usable.
-  const signal = trust && !parts ? AbortSignal.timeout(15_000) : undefined;
-  const read = await readBundleAt(url, {
-    parts, verifyStartup: defer || !!stored,
-    supply: parts ? undefined : supplyReact,
-    fetcher: signal ? (input, init) => fetch(input, { ...init, signal }) : undefined,
+  const signal = picker ?? (trust && !parts ? AbortSignal.timeout(15_000) : undefined);
+  // A file app can reach the same verification below while its startup bytes and icon are still arriving.
+  const read = await new Promise<HostedRead>((resolve, reject) => {
+    const startup = readBundleAt(url, {
+      parts, verifyStartup: defer || !!stored,
+      supply: parts ? undefined : supplyReact,
+      fetcher: signal ? (input, init) => fetch(input, { ...init, signal }) : undefined,
+      onPicker: picker && ((meta) => resolve({ ...meta, startup })),
+    });
+    startup.then(resolve, reject);
   });
   if (!parseDid(read.did)) throw new Error(`"${read.did}" is not a supported DID (did:key, did:web or did:plc).`);
   await verifyRangeHead(read.head, read.manifest, { fetcher, previous: trust?.identity });
-  if (!defer) keepSeed(read.hash, read.parts);
+  if (!defer && !read.startup) keepSeed(read.hash, read.parts);
   return read;
 }
 
 /** At most this much is kept for a sandbox to start from, and for this long. */
 const SEED_BYTES = 8 * 1024 * 1024;
 const SEED_MS = 120_000;
-const seeds = new Map<string, { parts: KeptPart[]; at: number }>();
+interface Seed {
+  parts: KeptPart[];
+  at: number;
+  loading?: { done: Promise<void>; abort: AbortController };
+}
+const seeds = new Map<string, Seed>();
 
 export type StoredRanges = { start: number; bytes: Blob | Uint8Array }[];
 
@@ -135,12 +145,38 @@ export function storeRanges(parts: KeptPart[]): StoredRanges | undefined {
   return parts.map(({ start, bytes }) => ({ start, bytes: new Blob([bytes as Uint8Array<ArrayBuffer>]) }));
 }
 
-function keepSeed(hash: string, parts: KeptPart[]) {
+function keepSeed(hash: string, parts: KeptPart[]): Seed | undefined {
   if (!fitsSeed(parts)) return;
   for (const [k, v] of seeds) if (Date.now() - v.at > SEED_MS) seeds.delete(k);
   seeds.delete(hash);
   if (seeds.size >= 2) seeds.delete(seeds.keys().next().value!);
-  seeds.set(hash, { parts, at: Date.now() });
+  const seed = { parts, at: Date.now() };
+  seeds.set(hash, seed);
+  return seed;
+}
+
+/** The picker has the verified head. Complete its seed in place, even if the first file is opening already. */
+function finishPicker(app: AppSummary, read: HostedRead, abort: AbortController) {
+  if (!read.startup) return;
+  const seed = keepSeed(read.hash, read.parts);
+  const timer = setTimeout(() => abort.abort(), 10_000);
+  const done = read.startup.then(({ parts, icon }) => {
+    if (seed && fitsSeed(parts)) seed.parts = parts;
+    if (icon) void updateApp(app.id, { icon }, {
+      notify: true, when: (current) => current.bundleHash === read.hash && current.bundleId === read.did,
+    }).catch(() => {});
+  }, () => {
+    // Keep the head. The sandbox reads and verifies missing files on demand.
+  }).finally(() => {
+    clearTimeout(timer);
+    if (seed) seed.loading = undefined;
+  });
+  if (seed) seed.loading = { done, abort };
+}
+
+/** The Store can keep optional offline downloads out of an ongoing first open. */
+export function loadingSeed(hash: string | undefined): Promise<void> | undefined {
+  return hash ? seeds.get(hash)?.loading?.done : undefined;
 }
 
 export function hasSeed(hash: string | undefined): boolean {
@@ -174,11 +210,20 @@ export async function prefetchColdSeed(url: string, signal?: AbortSignal): Promi
  * The bytes the shell read of this build as it added the app, for its sandbox's first launch (appos:load-range
  * `seed`): the head and small files it would read again. Once; undefined when none are kept.
  */
-export function takeSeed(hash: string | undefined): { start: number; bytes: ArrayBuffer }[] | undefined {
-  const seed = hash ? seeds.get(hash) : undefined;
-  if (!seed) return undefined;
-  seeds.delete(hash!);
-  if (Date.now() - seed.at > SEED_MS) return undefined;
+export async function takeSeed(hash: string | undefined): Promise<{ start: number; bytes: ArrayBuffer }[] | undefined> {
+  if (!hash) return;
+  const seed = seeds.get(hash);
+  if (!seed) return;
+  // An immediate New file shares the Store install's stream. If it stalls, hand over the head and let
+  // the sandbox fetch the gaps. Ordinary cold opens never wait for a speculative download.
+  if (seed.loading) {
+    const { done, abort } = seed.loading;
+    const timer = setTimeout(() => abort.abort(), 2000);
+    await done;
+    clearTimeout(timer);
+  }
+  if (seeds.get(hash) === seed) seeds.delete(hash);
+  if (Date.now() - seed.at > SEED_MS) return;
   return seed.parts.map((p) => ({ start: p.start, bytes: p.bytes.slice().buffer as ArrayBuffer }));
 }
 
@@ -259,10 +304,17 @@ export async function installHosted(
   did?: string,
   { followsUrl = false, expectedHash }: { followsUrl?: boolean; expectedHash?: string } = {},
 ): Promise<AppSummary> {
-  const read = await readHosted(url, did);
-  if (did && read.did !== did) throw new Error(`${url} isn't ${did}.`);
-  if (expectedHash && expectedHash !== read.hash) throw new Error("The bundle does not match the published hash.");
-  const { bundle: _, ...summary } = await saveHosted(read, source, { followsUrl });
-  return summary;
+  const picker = did && expectedHash && !followsUrl ? new AbortController() : undefined;
+  try {
+    const read = await readHosted(url, did, { picker: picker?.signal });
+    if (did && read.did !== did) throw new Error(`${url} isn't ${did}.`);
+    if (expectedHash && expectedHash !== read.hash) throw new Error("The bundle does not match the published hash.");
+    const { bundle: _, ...summary } = await saveHosted(read, source, { followsUrl });
+    if (picker) finishPicker(summary, read, picker);
+    return summary;
+  } catch (e) {
+    picker?.abort();
+    throw e;
+  }
 }
 
