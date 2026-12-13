@@ -119,7 +119,7 @@ export async function allGrants(): Promise<Record<string, Grants>> {
 const SCOPES_KEY = "permission-scopes";
 type GrantedScopes = Record<string, Partial<Record<ProviderCapability, string[]>>>;
 
-/** The scopes the person allowed `cap` for the app: none for a yes given where no scopes were shown (Settings). */
+/** The scopes the person allowed `cap` for the app: none for a yes given where no scopes were shown. */
 export async function allowedScopes(did: string, cap: ProviderCapability): Promise<string[]> {
   const all = ((await req((await store("readonly", META)).get(SCOPES_KEY))) as GrantedScopes | undefined) ?? {};
   return all[did]?.[cap] ?? [];
