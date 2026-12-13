@@ -1,68 +1,16 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router";
 import { AppIcon } from "../components/AppIcon";
 import { HomeMenu } from "../components/HomeTab";
 import { Dashboard } from "../pages/Dashboard";
 import { PRODUCT_NAME } from "../name";
+import { closeLauncher, useLauncherOpen } from "./launcherState";
 
 // Home on the canvas: a launcher over it (Cmd+K or the appOS button), with
 // a search field over Home itself, so apps, built-ins and Recent files work
 // exactly as on Home. What it opens isn't placed at once: the canvas
 // arms its place tool, and the window opens where it is drawn.
-
-interface Point {
-  x: number;
-  y: number;
-}
-
-let open = false;
-/** How the next new window is placed (world coordinates), and until when. */
-let placement: { at?: Point; draw: boolean; until: number } | undefined;
-const listeners = new Set<() => void>();
-const emit = () => listeners.forEach((l) => l());
-
-/** Opens the launcher; what it opens is drawn on the canvas. */
-export function openLauncher() {
-  placement = { draw: true, until: Date.now() + 60_000 };
-  open = true;
-  emit();
-}
-
-function closeLauncher() {
-  if (!open) return;
-  open = false;
-  // The pick's tab is placed right after; anything later goes the usual way.
-  if (placement) placement.until = Math.min(placement.until, Date.now() + 1500);
-  emit();
-}
-
-/** The next new window (opened right now, not from the launcher) centres on `at`. */
-export function placeNextWindow(at: Point) {
-  placement = { at, draw: false, until: Date.now() + 1500 };
-}
-
-/** The next new window (opened right now) is drawn on the canvas (App Store's Open). */
-export function drawNextWindow() {
-  placement = { draw: true, until: Date.now() + 1500 };
-}
-
-/** How a new window should be placed, once. */
-export function takePlacement(): { at?: Point; draw: boolean } | undefined {
-  const p = placement;
-  placement = undefined;
-  return p && p.until > Date.now() ? p : undefined;
-}
-
-const useLauncherOpen = () =>
-  useSyncExternalStore(
-    (fn) => {
-      listeners.add(fn);
-      return () => listeners.delete(fn);
-    },
-    () => open,
-    () => open,
-  );
 
 /** The items arrow keys move between: Home's Recent files / Apps button, the apps, and the files. */
 const NAV = ".home .home-view, .home .app-grid .app-icon, .home .file-row-open";

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
 import { useNavigate } from "react-router";
 import { desktop, newTerminalId, setTerminalCwd } from "../terminal/bridge";
-import { placeNextWindow } from "./Launcher";
+import { placeNextWindow } from "./launcherState";
 import type { Camera } from "./geometry";
 import { isImageFile } from "./images";
 

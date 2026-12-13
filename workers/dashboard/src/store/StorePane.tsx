@@ -9,7 +9,7 @@ import { prioritizeApp } from "../lib/pwa";
 import { markOpenStart } from "../lib/sandbox";
 import { startStoreBoot } from "../lib/store-boot";
 import { setTabInfo } from "../lib/tabs";
-import { drawNextWindow } from "../canvas/Launcher";
+import { drawNextWindow } from "../canvas/launcherState";
 import { isStartId } from "../terminal/bridge";
 import "./store.css";
 

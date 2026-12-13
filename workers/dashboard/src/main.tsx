@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { Layout } from "./Layout";
 import { AppRoute } from "./pages/AppView";
+import { Dashboard } from "./pages/Dashboard";
 import { startUpdateChecks } from "./lib/updates";
 import { startPwa } from "./lib/pwa";
 import { pinViewport } from "./lib/viewport";
@@ -14,7 +15,6 @@ import { watchShellErrors } from "./lib/error-filing";
 import { ErrorBoundary, errorText } from "./components/ErrorBoundary";
 import "./styles.css";
 
-const Dashboard = lazy(() => import("./pages/Dashboard").then((m) => ({ default: m.Dashboard })));
 const PathOpen = lazy(() => import("./pages/PathOpen").then((m) => ({ default: m.PathOpen })));
 const FileOpen = lazy(() => import("./pages/FileOpen").then((m) => ({ default: m.FileOpen })));
 const Dev = lazy(() => import("./pages/Dev").then((m) => ({ default: m.Dev })));

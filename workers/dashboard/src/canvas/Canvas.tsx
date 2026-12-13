@@ -36,7 +36,8 @@ import {
 } from "./store";
 import { canvasViewport, setCanvasViewport } from "./viewport";
 import { CANVAS_PINCH, pinchFactor, type CanvasPinch } from "./pinch";
-import { Launcher, openLauncher, takePlacement } from "./Launcher";
+import { Launcher } from "./Launcher";
+import { openLauncher, takePlacement } from "./launcherState";
 import { PlaceTool } from "./PlaceTool";
 import { MiniNotes, NoteTools, NotesLayer, notesBounds, startText, useImageInput, useNoteInput, useNoteKeys } from "./Annotations";
 import { getNotes, useNotes, type Note } from "./notes";

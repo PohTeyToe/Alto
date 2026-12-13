@@ -43,8 +43,8 @@ import { isBrowserId, isBuiltinId, isStartId, isStoreId, isTerminalId } from "..
 import { askOnOpen, forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, type Grants } from "../lib/permissions";
 import { appPathIn, appUrl, cleanAppPath } from "../lib/app-url";
 import { ErrorBoundary, errorText } from "../components/ErrorBoundary";
+import { StorePane } from "../store/StorePane";
 
-const StorePane = lazy(() => import("../store/StorePane").then((m) => ({ default: m.StorePane })));
 const StartPane = lazy(() => import("../start/StartPane").then((m) => ({ default: m.StartPane })));
 const TerminalPane = lazy(() => import("../terminal/TerminalPane").then((m) => ({ default: m.TerminalPane })));
 const BrowserPane = lazy(() => import("../browser/BrowserPane").then((m) => ({ default: m.BrowserPane })));
