@@ -68,6 +68,17 @@ function rebase(base: string, mine: string, theirs: string): { text: string; mov
   return merged(mine);
 }
 
+/**
+ * Whether `now`, a newer deck, holds a save of `sent` (typed over `was`) whose answer never came (lost with a restart):
+ * it does when what changed from `sent` to `now` keeps clear of the typing, and it doesn't when what changed from `was`
+ * does. When neither tells, it does: typing kept once is safer than typing laid in twice.
+ */
+function holds(was: string, sent: string, now: string): boolean {
+  const m = stretch(was, sent);
+  const apart = (d: { from: number; to: number }, from: number, to: number) => d.to <= from || d.from >= to;
+  return apart(stretch(sent, now), m.from, m.toB) || !apart(stretch(was, now), m.from, m.to);
+}
+
 /** The LiveWorker refused a save over a revision that isn't the deck's any more (host.ts, `conflict`). */
 const isConflict = (e: unknown) => e instanceof StatewireSendError && "code" in e.failure && e.failure.code === "conflict";
 
@@ -221,6 +232,10 @@ function Deck({ worker }: { worker: LiveWorker }) {
   const again = useRef(false);
   /** Where a merge into the draft moves the caret, for the effect that keeps it on its text. */
   const moveCaret = useRef<(offset: number) => number>(undefined);
+  /** The newest deck the page heard, for a save that lands to merge it in. */
+  const latest = useRef(state);
+  /** A save whose answer never came: the file may hold it, which the next deck heard tells (holds). */
+  const unsure = useRef<string>(undefined);
 
   const known = state && state.rev > base.current.rev ? lf(state.text) : base.current.text;
   const text = draft ?? known;
@@ -233,18 +248,32 @@ function Deck({ worker }: { worker: LiveWorker }) {
     setDraft(value);
   }
 
-  // A change the page hears: into the draft (rebase), and the new base. A save its revision made stale goes again.
+  /**
+   * The newest deck the page heard, into the draft (rebase) and as the new base. The typing is laid over what the file
+   * had under it: the save's own text once it landed, so a deck that already holds the typing doesn't get it twice.
+   */
+  function hear() {
+    const s = latest.current;
+    if (!s || s.rev <= base.current.rev) return;
+    const now = lf(s.text);
+    const sent = unsure.current;
+    unsure.current = undefined;
+    const was = sent !== undefined && holds(base.current.text, sent, now) ? sent : base.current.text;
+    base.current = { text: now, rev: s.rev };
+    if (mine.current === undefined) return;
+    const merged = rebase(was, mine.current, now);
+    if (merged.text === mine.current) return;
+    moveCaret.current = merged.move;
+    edit(merged.text);
+  }
+
+  // A change the page hears. While a save is in flight it waits for the save's answer, which says whether the change
+  // holds the typing. A save its revision made stale goes again.
   useLayoutEffect(() => {
-    if (!state || state.rev <= base.current.rev) return;
-    const was = base.current.text;
-    const now = lf(state.text);
-    base.current = { text: now, rev: state.rev };
-    if (mine.current !== undefined && now !== sending.current) {
-      const merged = rebase(was, mine.current, now);
-      moveCaret.current = merged.move;
-      edit(merged.text);
-    }
-    if (again.current && sending.current === undefined) save();
+    latest.current = state;
+    if (sending.current !== undefined) return;
+    hear();
+    if (again.current) save();
   }, [state]);
 
   /**
@@ -277,10 +306,13 @@ function Deck({ worker }: { worker: LiveWorker }) {
         (e: unknown) => {
           if (isConflict(e)) again.current = true;
           else setProblem(errorText(e));
+          // Refused, it never landed; any other end (its answer lost, or expired after a restart) may have.
+          if (!(e instanceof StatewireSendError && e.failure.fate === "rejected")) unsure.current = value;
         },
       )
       .finally(() => {
         sending.current = undefined;
+        hear();
         if (again.current && (landed || base.current.rev > rev)) save();
       });
   }
