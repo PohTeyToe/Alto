@@ -42,6 +42,7 @@
 //   host -> boot  appos:loaded:reply         the boot page waits for it (up to a second), then navigates to the app
 //   app  -> host  appos:ai [port], appos:permission { id, cap, request? }, appos:log …
 //   app  -> host  appos:error-report { report }   filed to `forwardErrors`, when set (workers/dashboard/src/lib/error-reports.ts)
+//   app  -> host  appos:painted, appos:hold { hold }, appos:release { hold }   FCP and appos.delayShow() holds before onLoad
 //   app  -> host  appos:location, appos:restart (it opens again where it was), appos:open-settings, appos:voice
 //   host -> frame appos:pinch-in { x, y, deltaY, deltaMode }  a trackpad pinch
 //                 Chrome gave this page instead of the app (workers/dashboard/src/lib/frame-pinch.ts)
@@ -167,7 +168,7 @@ export interface EmbedOptions {
   onKeysChanged?: (app: EmbeddedApp) => boolean | Promise<boolean>;
   /** The bundle verified; the frame is booting it. */
   onVerified?: (app: EmbeddedApp) => void;
-  /** The app's own document has loaded. */
+  /** The app's page is ready to show (painted, with any appos.delayShow() holds released). */
   onLoad?: (app: EmbeddedApp) => void;
   onError?: (error: EmbedError) => void;
   /** The app's console output and errors. */
@@ -453,6 +454,10 @@ function nameOf(wbn: Uint8Array): { name: string; icon?: string; permissions?: F
 
 /** How long the boot page has to say it is ready. */
 const READY_TIMEOUT_MS = 15_000;
+/** After its page's load, how long the frame waits for the page's first paint (appos:painted) before showing anyway. */
+const PAINT_WAIT_MS = 1_500;
+/** After its page's load, how long appos.delayShow() holds keep the frame hidden at most. */
+const HOLD_MAX_MS = 5_000;
 
 /**
  * Runs the app at `src` in `iframe`. Returns at once; progress and errors
@@ -494,8 +499,30 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
   document.addEventListener("visibilitychange", onHidden);
 
   let silent: ReturnType<typeof setTimeout> | undefined;
+  let shown = false;
+  let appLoaded = false;
+  let painted = false;
+  let held = false;
+  const holds = new Set<string>();
+  let paintWait: ReturnType<typeof setTimeout> | undefined;
+  const resetReveal = () => {
+    shown = appLoaded = painted = held = false;
+    holds.clear();
+    clearTimeout(paintWait);
+  };
+  const reveal = () => {
+    if (shown || destroyed || !app) return;
+    shown = true;
+    clearTimeout(silent);
+    clearTimeout(paintWait);
+    live.onLoad?.(app);
+  };
+  const settle = () => {
+    if (!holds.size && (painted || (appLoaded && held))) reveal();
+  };
   const fail = (error: unknown) => {
     clearTimeout(silent);
+    clearTimeout(paintWait);
     if (destroyed) return;
     const e = error instanceof EmbedError ? error : new EmbedError("error", error instanceof Error ? error.message : String(error));
     live.onError?.(e);
@@ -628,6 +655,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       void keepTrust(trustStore, trustOrigin, (trust = next));
       if (!revoked) return;
       recheckKeys = true;
+      resetReveal();
       frame.clear("about:blank");
       for (const close of cleanups.splice(0)) close();
       if (cachedUrl) setEmbedPrimaryPath(cachedUrl, undefined);
@@ -735,6 +763,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     },
     onEmpty: () => {
       // Direct open found nothing stored (or Firefox lacks ancestorOrigins): clear cached primaryPath and boot normally.
+      resetReveal();
       directTarget = undefined;
       if (cachedUrl) setEmbedPrimaryPath(cachedUrl, undefined);
       if (!bootingSource) {
@@ -745,7 +774,15 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
     },
     onAppLoad: () => {
       clearTimeout(silent);
-      if (app) live.onLoad?.(app);
+      appLoaded = true;
+      settle();
+      if (shown) return;
+      const loadedAt = performance.now();
+      clearTimeout(paintWait);
+      paintWait = setTimeout(() => {
+        if (!holds.size) return reveal();
+        paintWait = setTimeout(reveal, HOLD_MAX_MS - (performance.now() - loadedAt));
+      }, PAINT_WAIT_MS);
     },
     onMessage: (type, data, event, post) => {
       if (!app || !budget) return;
@@ -754,6 +791,20 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       const id = typeof data.id === "string" ? data.id : "";
       const declaresClipboard = !!bootPermissions?.includes("clipboard-read");
       switch (type) {
+        case "appos:painted":
+          clearTimeout(silent);
+          painted = true;
+          settle();
+          return;
+        case "appos:hold":
+          if (!shown && typeof data.hold === "string") {
+            holds.add(data.hold);
+            held = true;
+          }
+          return;
+        case "appos:release":
+          if (typeof data.hold === "string" && holds.delete(data.hold)) settle();
+          return;
         case "appos:location":
           at = data.path;
           return;
@@ -763,6 +814,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
           return;
         case "appos:restart":
           // No reply: the frame goes, and loads again with what is granted now. Nested, this page can't relaunch it with more.
+          resetReveal();
           restartAt = at;
           if (bundle) {
             frame.openBoot(bootUrl, { allow: allowFor(bundle.permissions) });
@@ -847,6 +899,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
   async function bootFromSource() {
     const run = ++boots;
     const stale = () => destroyed || run !== boots;
+    resetReveal();
     bootingSource = true;
     try {
       const cached = cachedUrl ? readEmbedCache(cachedUrl) : undefined;
@@ -959,6 +1012,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       if (cachedUrl) setEmbedPrimaryPath(cachedUrl, undefined);
       // The app is gone: its running AI calls end, and a later key change opens nothing in the blank frame.
       stopChecking?.();
+      resetReveal();
       for (const c of cleanups.splice(0)) c();
       frame.clear(null);
       await eraseCopy(copy.id, options.sandbox, copy.salt);
@@ -967,6 +1021,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       destroyed = true;
       stopChecking?.();
       clearTimeout(silent);
+      clearTimeout(paintWait);
       // What the app reported and this page still holds goes now: the app is gone.
       reports.flushNow();
       window.removeEventListener("pagehide", reports.flushNow);

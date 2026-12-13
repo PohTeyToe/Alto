@@ -14,7 +14,7 @@ import {
 } from "./cloud";
 import { parseLiveWorkerId, type Role } from "./live-workers/model";
 import { fileAppErrorReport, fileAppPerfReport, reportOpenRefusal } from "./error-filing";
-import { getLiveFile, liveFilesOf, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
+import { getLiveFile, liveFilesOf, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
 import { newFromDialog, openHomeFile } from "./files";
 import { listOwn, loadOwnFiles, ownAt, recentOwn } from "./app-files";
 import { createFile, pickFiles } from "./picker";
@@ -106,40 +106,52 @@ function clickedIn(iframe: HTMLIFrameElement): boolean {
 const RATE_LIMITED = `Too many requests to appOS at once: at most ${SHELL_ACTIONS_MAX} every ${SHELL_ACTION_WINDOW_MS / 1000} seconds.`;
 
 /** What the appos-client SDK in an app's frame asks its shell. `embed`: the frame is a page another app shows. */
-async function cloudRequest(app: InstalledApp, liveFile: LiveFile | undefined, msg: Record<string, unknown>, embed?: EmbedOf): Promise<Record<string, unknown>> {
+async function cloudRequest(
+  app: InstalledApp,
+  liveFile: LiveFile | undefined,
+  msg: Record<string, unknown>,
+  embed?: EmbedOf,
+  loadCurrent?: () => Promise<InstalledApp>,
+): Promise<Record<string, unknown>> {
   if (SHELL_ACTIONS.has(String(msg.type)) && !mayAct(app.id)) throw new CloudError("rate-limited", RATE_LIMITED);
+  const readCurrent = () => (loadCurrent ? loadCurrent() : getApp(app.id).then((a) => a ?? app));
+  if (msg.type === "appos:hello") {
+    const preflight = msg.preflight === true;
+    const [current, removed] = await Promise.all([readCurrent(), preflight ? peekRemoved(app.id) : takeRemoved(app.id)]);
+    // Never drain removed files on `<head>` preflight: an app on an older SDK sends its own appos:hello after startup.
+    if (preflight && removed.length) return { preflightSkipped: true };
+    return {
+      did: current.bundleId,
+      name: app.name,
+      version: current.version ?? "0",
+      ...(current.build !== undefined ? { build: current.build } : {}),
+      // The file this frame runs, and local live files deleted since the app last ran.
+      ...(liveFile
+        ? {
+            grain: {
+              id: liveFile.id,
+              kind: liveFile.kind,
+              primary: liveFile.primary === true,
+              ...(liveFile.actor ? { actor: liveFile.actor } : {}),
+              ...(liveFile.actors ? { actors: liveFile.actors } : {}),
+              ...(liveFile.title ? { title: liveFile.title } : {}),
+            },
+          }
+        : {}),
+      removed,
+      // A page another app shows (src/lib/embeds.ts): which app, and what is selected there now.
+      ...(embed ? { embedded: { app: embed.by }, selection: embed.selection.get() } : {}),
+    };
+  }
   // The newest copy: an update may have replaced the bundle since launch.
-  const current = (await getApp(app.id)) ?? app;
+  const current = await readCurrent();
   const did = current.bundleId;
   const here = liveFile?.id ?? app.id;
   // Apps from a URL's server have no bundle, so no build and no cloud backend. An app its host serves has both.
-  if (current.remote && msg.type !== "appos:hello" && msg.type !== "appos:new-grain" && msg.type !== "appos:open-grain" && msg.type !== "appos:set-title") {
+  if (current.remote && msg.type !== "appos:new-grain" && msg.type !== "appos:open-grain" && msg.type !== "appos:set-title") {
     throw new CloudError("unavailable", "Apps from a URL have no appOS cloud backend.");
   }
   switch (msg.type) {
-    case "appos:hello":
-      return {
-        did,
-        name: app.name,
-        version: current.version ?? "0",
-        ...(current.build !== undefined ? { build: current.build } : {}),
-        // The file this frame runs, and local live files deleted since the app last ran.
-        ...(liveFile
-          ? {
-              grain: {
-                id: liveFile.id,
-                kind: liveFile.kind,
-                primary: liveFile.primary === true,
-                ...(liveFile.actor ? { actor: liveFile.actor } : {}),
-                ...(liveFile.actors ? { actors: liveFile.actors } : {}),
-                ...(liveFile.title ? { title: liveFile.title } : {}),
-              },
-            }
-          : {}),
-        removed: await takeRemoved(app.id),
-        // A page another app shows (src/lib/embeds.ts): which app, and what is selected there now.
-        ...(embed ? { embedded: { app: embed.by }, selection: embed.selection.get() } : {}),
-      };
     case "appos:new-grain": {
       // appos.newLiveFile(): the shell's New dialog (host, folder, name) when the app has LiveWorkers and a host to
       // make one on; else a file on this device, as Home's New makes it. Opens in its own tab.
@@ -1175,8 +1187,8 @@ export function launch(
         const msg = event.data as { type: string; id?: unknown } & Record<string, unknown>;
         const reply = (body: Record<string, unknown>) =>
           post({ type: `${msg.type}:reply`, id: typeof msg.id === "string" ? msg.id : "", ...body });
-        const releaseHold = hold?.();
-        void cloudRequest(app, liveFile, msg, embed)
+        const releaseHold = msg.type === "appos:hello" && msg.preflight === true ? undefined : hold?.();
+        void cloudRequest(app, liveFile, msg, embed, currentApp)
           .then(reply, (e: unknown) =>
             reply({
               ...(e instanceof CloudError ? e.details : {}),
@@ -1229,7 +1241,14 @@ export function launch(
       void handleBootError({ code: "publisher-unavailable", message: PUBLISHER_REQUIRED });
       return;
     }
-    if (!app.remote) warmBackend(backendApp(app));
+    if (!app.remote) {
+      const warmActors = !startPath?.includes("appos-actor=")
+        ? liveFile?.actor
+          ? [liveFile.actor]
+          : (liveFile?.actors ?? [])
+        : [];
+      warmBackend(backendApp(app), warmActors);
+    }
     if (
       fresh &&
       !takeover &&

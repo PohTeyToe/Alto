@@ -369,6 +369,7 @@ function forgetTokens() {
   tokenEpoch++;
   tokens.clear();
   pendingTokens.clear();
+  dropCloudTreeCache();
 }
 
 /** An app token for `did`, minted by the cloud for the signed-in person. */
@@ -415,13 +416,44 @@ export interface CloudFolder {
   parent: string;
 }
 
+const CLOUD_TREE_TTL_MS = 5_000;
+let cachedCloudTree: { user: string; at: number; files: HostFile[]; folders: CloudFolder[] } | undefined;
+let pendingCloudTree: { user: string; promise: Promise<{ files: HostFile[]; folders: CloudFolder[] }> } | undefined;
+
+/** Drops the short-lived `/api/cloud/actors` tree memo after a file, folder, handle, or sign-in change. */
+export function dropCloudTreeCache(): void {
+  cachedCloudTree = undefined;
+  pendingCloudTree = undefined;
+}
+
 /**
  * The signed-in person's cloud LiveWorkers of every app, each with its app (src: its newest build here), its name
  * and folder, and their folders.
  */
-export async function cloudTree(): Promise<{ files: HostFile[]; folders: CloudFolder[] }> {
-  const { files, folders } = await cloudJson<{ files: HostFile[]; folders?: CloudFolder[] }>("/actors");
-  return { files: files.map((f) => ({ ...f, app: { ...f.app, src: new URL(f.app.src, location.origin).href } })), folders: folders ?? [] };
+async function cloudTree(user: string): Promise<{ files: HostFile[]; folders: CloudFolder[] }> {
+  if (cachedCloudTree?.user === user && Date.now() - cachedCloudTree.at < CLOUD_TREE_TTL_MS) {
+    return { files: cachedCloudTree.files.slice(), folders: cachedCloudTree.folders.slice() };
+  }
+  if (pendingCloudTree?.user === user) {
+    const res = await pendingCloudTree.promise;
+    return { files: res.files.slice(), folders: res.folders.slice() };
+  }
+  let entry: { user: string; promise: Promise<{ files: HostFile[]; folders: CloudFolder[] }> } | undefined;
+  const promise = (async () => {
+    const { files, folders } = await cloudJson<{ files: HostFile[]; folders?: CloudFolder[] }>("/actors");
+    const out = {
+      files: files.map((f) => ({ ...f, app: { ...f.app, src: new URL(f.app.src, location.origin).href } })),
+      folders: folders ?? [],
+    };
+    if (pendingCloudTree === entry) cachedCloudTree = { user, at: Date.now(), ...out };
+    return out;
+  })().finally(() => {
+    if (pendingCloudTree === entry) pendingCloudTree = undefined;
+  });
+  entry = { user, promise };
+  pendingCloudTree = entry;
+  const res = await promise;
+  return { files: res.files.slice(), folders: res.folders.slice() };
 }
 
 /**
@@ -435,8 +467,11 @@ export async function ownCloudTree(): Promise<{
   named: Map<string, Pick<HostFile, "title" | "folder" | "path">>;
   hostFolders: (CloudFolder & { host: typeof CLOUD })[];
 }> {
-  const signedIn = await loadAccount().then((a) => a.status === "signed-in", () => false);
-  const { files, folders } = signedIn ? await cloudTree().catch(() => ({ files: [] as HostFile[], folders: [] as CloudFolder[] })) : { files: [], folders: [] };
+  const acct = await loadAccount().catch(() => ({ status: "unavailable" as const }));
+  const signedIn = acct.status === "signed-in";
+  const { files, folders } = signedIn
+    ? await cloudTree(acct.user.id).catch(() => ({ files: [] as HostFile[], folders: [] as CloudFolder[] }))
+    : { files: [], folders: [] };
   return {
     signedIn,
     files,
@@ -452,8 +487,13 @@ export function resolvePath(path: string): Promise<{ app: string; id: string; ro
 }
 
 /** One change to the person's cloud files (workers/cloud/drive.ts): rename, move, mkdir, folder, rmdir. Throws the cloud's refusal. */
-export function driveChange(op: Record<string, unknown>): Promise<{ file?: { name: string; folder: string }; folder?: CloudFolder }> {
-  return cloudJson("/drive", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(op) });
+export async function driveChange(op: Record<string, unknown>): Promise<{ file?: { name: string; folder: string }; folder?: CloudFolder }> {
+  dropCloudTreeCache();
+  try {
+    return await cloudJson("/drive", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(op) });
+  } finally {
+    dropCloudTreeCache();
+  }
 }
 
 /** The person's handle (workers/cloud/handles.ts), claimed the first time; null signed out. */
@@ -462,7 +502,9 @@ export async function myHandle(): Promise<string | null> {
 }
 
 export async function setMyHandle(handle: string): Promise<string> {
-  return (await cloudJson<{ handle: string }>("/me/handle", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ handle }) })).handle;
+  const next = (await cloudJson<{ handle: string }>("/me/handle", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ handle }) })).handle;
+  dropCloudTreeCache();
+  return next;
 }
 
 /** Who a handle names, to invite them: their id and what appOS shows of them. Throws CloudError "no-person". */

@@ -289,6 +289,7 @@ async function loadShellHtml(env: Env, url: string): Promise<CachedShellHtml | u
 }
 
 const KNOWN_SPA_ROUTE = /^\/(?:a|f|dev|settings|accounts|oauth)(?:\/|$)/;
+const APP_TAB_SPA_ROUTE = /^\/apps\/(?:start-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/|$)/i;
 
 /**
  * An app's files under /apps/ from the App Store's uploads (workers/dashboard/store-uploads.ts): its feed, its stable bundle
@@ -298,7 +299,14 @@ const KNOWN_SPA_ROUTE = /^\/(?:a|f|dev|settings|accounts|oauth)(?:\/|$)/;
 async function appFile(request: Request, env: Env): Promise<Response> {
   const { pathname } = new URL(request.url);
   const clean = new URL(normalize(pathname), "https://appos.local").pathname;
-  if ((request.method === "GET" || request.method === "HEAD") && (clean === "/" || KNOWN_SPA_ROUTE.test(clean) || STORE_PAGE.test(clean))) {
+  if (
+    (request.method === "GET" || request.method === "HEAD") &&
+    (clean === "/" ||
+      KNOWN_SPA_ROUTE.test(clean) ||
+      STORE_PAGE.test(clean) ||
+      APP_TAB_SPA_ROUTE.test(clean) ||
+      (isPageLoad(request) && Boolean(parseResourcePath(clean, ""))))
+  ) {
     const shell = await loadShellHtml(env, request.url);
     if (shell) return cachedResponse(shell, request);
   }

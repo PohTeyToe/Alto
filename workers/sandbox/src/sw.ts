@@ -399,6 +399,7 @@ async function serveRange(
   const type = Object.entries(entry.headers).find(([k]) => k.toLowerCase() === "content-type")?.[1] ?? "";
   try {
     if (isDocument(type)) {
+      if (waitUntil) waitUntil(bundle.warmCachedStartup().catch(() => {}));
       return await serve({ path: entry.path, status: entry.status, headers: entry.headers, body: await bundle.file(entry, waitUntil) }, null, parent);
     }
     // The first bytes it needs, read (or found in the cache) before the answer starts: a file that can't be read now
@@ -759,6 +760,7 @@ async function quickOpen(event: FetchEvent, url: URL): Promise<Response> {
         const waitUntil: WaitUntil = (p) => event.waitUntil(p);
         const entry = ranged?.bundle.find(target.pathname, true);
         if (entry && !entry.table) waitUntil(ranged!.bundle.file(entry, waitUntil).catch(() => {}));
+        if (ranged) waitUntil(ranged.bundle.warmCachedStartup().catch(() => {}));
         waitUntil(routesOf(database).catch(() => {}));
         return Response.redirect(target.href, 302);
       }

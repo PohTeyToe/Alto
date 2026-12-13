@@ -266,8 +266,25 @@ async function openFiles(arg: string | { multiple?: boolean; kind?: string } = {
 }
 
 let hello: Promise<Hello> | undefined;
+
+async function readBootHello(): Promise<Hello | undefined> {
+  if (typeof window === "undefined") return undefined;
+  const w = window as unknown as Record<string, unknown>;
+  const boot = w["appos:hello"];
+  if (!boot) return undefined;
+  try {
+    delete w["appos:hello"];
+  } catch {
+    // Non-configurable.
+  }
+  const d = (await Promise.resolve(boot).catch(() => undefined)) as
+    | (Partial<Hello> & { error?: unknown; preflightSkipped?: unknown })
+    | undefined;
+  return d && typeof d.did === "string" && !d.error && !d.preflightSkipped ? (d as Hello) : undefined;
+}
+
 const getHello = () =>
-  (hello ??= ask<Hello>("appos:hello").then(
+  (hello ??= (async () => (await readBootHello()) ?? (await ask<Hello>("appos:hello")))().then(
     (h) => {
       if (h.name && !named) appName = h.name;
       if (h.removed?.length) for (const fn of removedListeners) void fn(h.removed);
@@ -943,7 +960,7 @@ const liveWorkers = {
    * launched this app on `id` is joined first, so opening the file's actor works for someone new to it.
    */
   async open(id: string): Promise<LiveWorker> {
-    if (launchLink?.actor === id) return (await liveWorkers.launched())!;
+    if (launchLink && launchLink.actor === id) return (await liveWorkers.launched())!;
     const a = new LiveWorker(id);
     await a.info();
     return a;

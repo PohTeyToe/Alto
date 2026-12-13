@@ -10,6 +10,9 @@ import { startPwa } from "./lib/pwa";
 import { pinViewport } from "./lib/viewport";
 import { startHosts } from "./lib/live-workers/saved-hosts";
 import { warmSandbox } from "./lib/sandbox";
+import { db } from "./lib/db";
+import { listApps } from "./lib/apps";
+import { listLiveFiles } from "./lib/live-files";
 import { loadAccount, restoreReturnHash } from "./lib/cloud";
 import { syncAi } from "./lib/ai-account";
 import { watchShellErrors } from "./lib/error-filing";
@@ -50,6 +53,11 @@ function start() {
   pinViewport();
   startPwa();
   warmSandbox();
+  void db().catch(() => {});
+  if (location.pathname === "/") {
+    void listApps().catch(() => {});
+    void listLiveFiles().catch(() => {});
+  }
 
   createRoot(document.getElementById("root")!).render(
     <StrictMode>

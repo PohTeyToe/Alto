@@ -9,7 +9,7 @@
 // (src/lib/live-workers/hosts.ts): it picks a new LiveWorker's host and sends requests
 // for LiveWorkers on other hosts there.
 import type { InstalledApp } from "./apps";
-import { CloudError, liveWorkerLink, appToken, ensureUploaded, forgetUploaded, loadAccount, type LazyBundle } from "./cloud";
+import { CloudError, dropCloudTreeCache, liveWorkerLink, appToken, ensureUploaded, forgetUploaded, loadAccount, type LazyBundle } from "./cloud";
 import { bundleHash } from "./swbn/verify";
 import { appBytes, isHosted } from "./hosted";
 import { isRole, parseLiveWorkerId, type Role } from "./live-workers/model";
@@ -173,13 +173,101 @@ export const backendApp = (
     }),
 });
 
-/** Pre-warms the signed-in person's app token and cloud bundle check in parallel while the app's frame boots. */
-export function warmBackend(app: BackendApp): void {
-  if (!declares(app)) return;
-  void loadAccount().then((acct) => {
-    if (acct.status !== "signed-in") return;
-    void appToken(app.did).catch(() => {});
-    void ensureUploaded(app.did, uploadOf(app)).catch(() => {});
+const WARM_INFO_TTL_MS = 4_000;
+interface BufferedInfo {
+  status: number;
+  statusText: string;
+  headers: [string, string][];
+  body: ArrayBuffer;
+}
+interface WarmedInfoEntry {
+  at: number;
+  actor: string;
+  taken?: boolean;
+  dropped?: boolean;
+  promise: Promise<BufferedInfo | undefined>;
+}
+const warmedInfo = new Map<string, WarmedInfoEntry>();
+
+function pruneWarmedInfo(now = Date.now()) {
+  for (const [k, v] of warmedInfo) if (now - v.at >= WARM_INFO_TTL_MS) warmedInfo.delete(k);
+}
+
+function dropWarmedInfo(actor: string) {
+  for (const [k, v] of warmedInfo) {
+    if (v.actor === actor) {
+      v.dropped = true;
+      warmedInfo.delete(k);
+    }
+  }
+}
+
+async function warmInfoKey(app: BackendApp, path: string): Promise<string | undefined> {
+  const acct = declares(app) ? await loadAccount() : undefined;
+  const userKey = acct?.status === "signed-in" ? acct.user.id : "";
+  const hash = await hashOf(app).catch(() => undefined);
+  if (!hash) return undefined;
+  return `${userKey}\0${app.did}\0${app.version ?? "0"}\0${app.build ?? ""}\0${hash}\0${path}`;
+}
+
+async function takeWarmedInfo(app: BackendApp, path: string): Promise<Response | undefined> {
+  if (!/^\/actor\/[^/?]+\/_info$/.test(path)) return undefined;
+  pruneWarmedInfo();
+  if (!warmedInfo.size) return undefined;
+  const key = await warmInfoKey(app, path);
+  const hit = key ? warmedInfo.get(key) : undefined;
+  if (!key || !hit || hit.taken || hit.dropped) return undefined;
+  hit.taken = true;
+  if (Date.now() - hit.at >= WARM_INFO_TTL_MS) {
+    warmedInfo.delete(key);
+    return undefined;
+  }
+  const buffered = await hit.promise;
+  warmedInfo.delete(key);
+  if (hit.dropped || !buffered) return undefined;
+  return new Response(buffered.body, { status: buffered.status, statusText: buffered.statusText, headers: buffered.headers });
+}
+
+/**
+ * Pre-warms the signed-in person's app token, cloud bundle check, and open file's LiveWorker `_info` read (waking its
+ * Durable Object) in parallel while the app's frame boots.
+ */
+export function warmBackend(app: BackendApp, actors: readonly string[] = []): void {
+  const hasHosts = liveWorkerHosts().length > 0;
+  if (!declares(app) && !hasHosts) return;
+  void loadAccount().then(async (acct) => {
+    const signedIn = acct.status === "signed-in";
+    if (declares(app) && signedIn) {
+      void appToken(app.did).catch(() => {});
+      void ensureUploaded(app.did, uploadOf(app)).catch(() => {});
+    }
+    for (const actor of actors.slice(0, 4)) {
+      const parsed = parseLiveWorkerId(actor);
+      if (!parsed || (parsed.host === "cloud" && (!declares(app) || !signedIn))) continue;
+      const path = `/actor/${encodeURIComponent(actor)}/_info`;
+      const url = backendUrl(path);
+      if (!url) continue;
+      const key = await warmInfoKey(app, path);
+      if (!key) continue;
+      pruneWarmedInfo();
+      const existing = warmedInfo.get(key);
+      if (existing && Date.now() - existing.at < WARM_INFO_TTL_MS) continue;
+      const entry: WarmedInfoEntry = {
+        at: Date.now(),
+        actor,
+        promise: Promise.resolve(undefined),
+      };
+      entry.promise = (async () => {
+        const res =
+          (await routeLiveWorker(app, { method: "GET", path, headers: new Headers() }, cloudSide(app)).catch(() => undefined)) ??
+          (await sendToCloud(app, url, "GET", new Headers(), undefined, new AbortController().signal).catch(() => undefined));
+        if (!res?.ok) return undefined;
+        const body = await res.arrayBuffer().catch(() => undefined);
+        if (!body) return undefined;
+        return { status: res.status, statusText: res.statusText, headers: [...res.headers], body };
+      })();
+      warmedInfo.set(key, entry);
+    }
   });
 }
 
@@ -189,6 +277,7 @@ const pendingLiveWorkers = new Map<string, Promise<LiveWorkerEntry[]>>();
 
 /** After the person's own change to one of the app's files: its list is read again, and a list in flight isn't kept. */
 function dropLiveWorkersCache(did: string) {
+  dropCloudTreeCache();
   for (const key of [...cachedLiveWorkers.keys(), ...pendingLiveWorkers.keys()]) {
     if (key.endsWith(`\0${did}`)) {
       cachedLiveWorkers.delete(key);
@@ -251,6 +340,7 @@ function refusal(res: Response, out: { error?: string; message?: string } | null
 
 /** A shell call on one LiveWorker, on the host its id names. Throws the host's refusal, as a CloudError. */
 export async function liveWorkerCall(app: BackendApp, id: string, call: ShellCall, body?: unknown): Promise<void> {
+  dropWarmedInfo(id);
   const res = await actorCall(app, id, call, "POST", body ?? {});
   if (!res.ok) throw refusal(res, await res.json().catch(() => null));
   dropLiveWorkersCache(app.did);
@@ -258,6 +348,7 @@ export async function liveWorkerCall(app: BackendApp, id: string, call: ShellCal
 
 /** The shell's Share sheet: a file's people, links and info, as its host answers them. Throws the host's refusal. */
 export async function shareCall<T>(app: BackendApp, id: string, call: "_info" | "_members" | "_links" | "_people" | "_openweb" | "_agents" | "_storage", method = "GET", body?: unknown): Promise<T> {
+  if (method !== "GET") dropWarmedInfo(id);
   const res = await actorCall(app, id, call, method, body);
   // Closing to the web, members, links, room: the person's own change, so the file list is read again.
   if (res.ok && method !== "GET") dropLiveWorkersCache(app.did);
@@ -388,10 +479,20 @@ export function serveBackend(
           if (typeof k === "string" && typeof v === "string" && !DROPPED.test(k)) headers.set(k, v);
         }
         const body = method === "GET" || method === "HEAD" ? undefined : m.body;
+        const targetActor = method !== "GET" && method !== "HEAD" ? liveWorkerOf(path) : undefined;
+        if (targetActor) dropWarmedInfo(targetActor);
+        const warmed = method === "GET" && ![...headers.keys()].length ? await takeWarmedInfo(app, path) : undefined;
+        abort.signal.throwIfAborted();
         res =
+          warmed ??
           (await routeLiveWorker(app, { method, path, headers, body, signal: abort.signal }, cloudSide(app))) ??
           (await sendToCloud(app, url, method, headers, body, abort.signal));
-        if (res.ok && method !== "GET" && method !== "HEAD" && /^\/actors(?:\/|$)/.test(path)) {
+        if (
+          res.ok &&
+          method !== "GET" &&
+          method !== "HEAD" &&
+          /^\/(?:actors(?:\/|$)|actor\/[^/?]+\/_(?:join|members)(?:[/?]|$))/.test(path)
+        ) {
           dropLiveWorkersCache(app.did);
         }
       }

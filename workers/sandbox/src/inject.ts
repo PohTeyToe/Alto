@@ -88,6 +88,29 @@ function apposAgent(parent: string | null, cleanPath: typeof appPath, tokenKey: 
       // Unclonable or detached; nothing to do.
     }
   };
+  // Preflight appos:hello while stylesheets and module scripts load, without draining removed files for older SDKs.
+  try {
+    const bootHelloId = "appos:boot";
+    const bootHello = new Promise<unknown>((resolve) => {
+      const timer = setTimeout(() => {
+        window.removeEventListener("message", onHello);
+        resolve(undefined);
+      }, 5000);
+      const onHello = (e: MessageEvent) => {
+        if (e.source !== window.parent || e.origin !== target) return;
+        const d = e.data as { type?: unknown; id?: unknown } | null;
+        if (d?.type !== "appos:hello:reply" || d.id !== bootHelloId) return;
+        clearTimeout(timer);
+        window.removeEventListener("message", onHello);
+        resolve(d);
+      };
+      window.addEventListener("message", onHello);
+    });
+    Object.defineProperty(window, "appos:hello", { value: bootHello, configurable: true });
+    post({ type: "appos:hello", id: bootHelloId, preflight: true });
+  } catch {
+    // Defined already.
+  }
   const fmt = (a: unknown): string => {
     if (typeof a === "string") return a;
     if (a instanceof Error) return a.stack || `${a.name}: ${a.message}`;

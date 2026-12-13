@@ -243,8 +243,15 @@ async function noteRemoved(appId: string, liveFileId: string) {
   await req(s.put([...new Set([...list, liveFileId])].slice(-200), REMOVED_PREFIX + appId));
 }
 
+/** Live files of this app deleted since it last ran, without clearing them (used by `<head>` `appos:hello` preflight). */
+export async function peekRemoved(appId: string): Promise<string[]> {
+  const s = await store("readonly", META);
+  return ((await req(s.get(REMOVED_PREFIX + appId))) as string[] | undefined) ?? [];
+}
+
 /** Live files of this app deleted since it last ran; cleared once the app has them. */
 export async function takeRemoved(appId: string): Promise<string[]> {
+  if (!(await peekRemoved(appId)).length) return [];
   const s = await store("readwrite", META);
   const list = ((await req(s.get(REMOVED_PREFIX + appId))) as string[] | undefined) ?? [];
   if (list.length) await req(s.delete(REMOVED_PREFIX + appId));

@@ -567,6 +567,9 @@ export class RangeBundle {
   #memoBytes = 0;
   /** Concurrent reads of the same file, table, or chunk share one check and source read. */
   #inflight = new Map<string, Promise<Uint8Array>>();
+  /** In-flight Cache Storage checks started by `warmCachedStartup()`, shared with `#checked()`. */
+  #cacheWarm = new Map<string, Promise<Uint8Array | undefined>>();
+  #warmedFromCache = false;
 
   #remember(offset: number, bytes: Uint8Array) {
     if (this.#memo.has(offset) || bytes.byteLength > PREFETCH_BYTES) return;
@@ -686,7 +689,10 @@ export class RangeBundle {
     if (existing) return existing;
     let run: Promise<Uint8Array> | undefined;
     run = (async () => {
-      const cached = await this.cache?.get(key).catch(() => undefined);
+      const warm = this.#cacheWarm.get(key);
+      const prewarmed = warm ? await warm : undefined;
+      if (prewarmed) return prewarmed;
+      const cached = warm ? undefined : await this.cache?.get(key).catch(() => undefined);
       if (cached && equal(await sha256(cached), hash)) return cached;
       const base = this.#base();
       const bytes = await this.source.read(base + start, base + end);
@@ -786,6 +792,7 @@ export class RangeBundle {
    */
   async warmFromParts(parts: KeptPart[]): Promise<() => Promise<void>> {
     if (!parts.length) return async () => {};
+    this.#warmedFromCache = true;
     const kept = new KeptSource(undefined, parts);
     const { startupEnd } = this.head.list;
     const base = this.#base();
@@ -816,6 +823,50 @@ export class RangeBundle {
       if (!this.cache || !toWrite.length) return;
       await Promise.all(toWrite.map(([offset, bytes]) => this.cache!.put(`${this.key}/f/${offset}`, bytes).catch(() => {})));
     };
+  }
+
+  /**
+   * Warms already-cached startup scripts, stylesheets, and manifests into `#memo` when a service worker wakes from
+   * idle, without issuing network reads on cache misses. Concurrent subresource fetches join `#cacheWarm`.
+   */
+  async warmCachedStartup(): Promise<void> {
+    if (this.#warmedFromCache || !this.cache) return;
+    this.#warmedFromCache = true;
+    const { startupEnd } = this.head.list;
+    const seen = new Set<number>();
+    let total = 0;
+    const tasks: Promise<unknown>[] = [];
+    for (const e of this.head.list.files.values()) {
+      if (e.table || e.length === 0 || seen.has(e.offset)) continue;
+      if (startupEnd !== undefined && e.offset + e.length > startupEnd) continue;
+      const type = Object.entries(e.headers).find(([k]) => k.toLowerCase() === "content-type")?.[1] ?? "";
+      if (
+        !/^\s*(?:text\/(?:javascript|css)|application\/(?:javascript|ecmascript|(?:manifest\+)?json))\b/i.test(type) &&
+        !/\.(?:[cm]?js|css|webmanifest)$/i.test(e.path)
+      ) {
+        continue;
+      }
+      if (total + e.length > PREFETCH_BYTES) continue;
+      seen.add(e.offset);
+      total += e.length;
+      if (this.#memo.has(e.offset)) continue;
+      const key = `${this.key}/f/${e.offset}`;
+      if (this.#inflight.has(key) || this.#cacheWarm.has(key)) continue;
+      let run: Promise<Uint8Array | undefined> | undefined;
+      run = (async () => {
+        const cached = await this.cache!.get(key).catch(() => undefined);
+        if (cached && cached.length === e.length && equal(await sha256(cached), e.sha256)) {
+          this.#remember(e.offset, cached);
+          return cached;
+        }
+        return undefined;
+      })().finally(() => {
+        if (this.#cacheWarm.get(key) === run) this.#cacheWarm.delete(key);
+      });
+      this.#cacheWarm.set(key, run);
+      tasks.push(run);
+    }
+    await Promise.all(tasks);
   }
 
   /** Restore checked startup files when an approved key change cleared the cache they came from. */
