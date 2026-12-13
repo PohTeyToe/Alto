@@ -10,14 +10,6 @@ export async function hashKey(key: string): Promise<string> {
   return toBase64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key))));
 }
 
-/** Constant-time string comparison (both are hashes of the same length). */
-export function sameHash(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
 /** The key a WebSocket request offers in its subprotocols, after `prefix` (browsers can't set headers on WebSockets). */
 export function keyFromProtocols(header: string | null, prefix: string): string | undefined {
   for (const p of (header ?? "").split(",").map((s) => s.trim())) {

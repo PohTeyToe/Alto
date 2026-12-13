@@ -9,8 +9,6 @@ import { HANDLE_RE, HandleError, RESERVED, cleanHandle } from "../dashboard/src/
 import { isMember } from "../dashboard/store";
 import type { Membership } from "./auth";
 
-export { HandleError, cleanHandle, handleFrom } from "../dashboard/src/lib/handles";
-
 /**
  * How long a handle someone changed away from stays theirs to take back, and nobody else's: git remotes, addresses and
  * invites still name it, and whoever took it next would get them. Each one for its whole 30 days; RENAMES caps how

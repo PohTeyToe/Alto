@@ -127,7 +127,8 @@ import { NO_KEY_MESSAGE, overLimitMessage, type AppPolicy } from "../dashboard/s
 import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG, SecretsError, verifySecrets } from "./secrets";
 import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
 import { DriveError, ROOT, Tree, baseName, type Assignment, type DriveFile, type Folder, type Unnamed } from "./drive";
-import { Directory as HandleDirectory, HandleError, cleanHandle } from "./handles";
+import { Directory as HandleDirectory } from "./handles";
+import { HandleError, cleanHandle } from "../dashboard/src/lib/handles";
 import { addressPath, parseGitAddress } from "../dashboard/src/lib/address";
 import { MAX_REPORTS, MAX_REPORTS_BYTES, SHELL_APP, isReportApp, readErrorReports, urlAppReportId } from "../dashboard/src/lib/error-reports";
 import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../dashboard/src/lib/perf-reports";

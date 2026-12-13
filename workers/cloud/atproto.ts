@@ -40,7 +40,7 @@ const ANSWER_HEADERS = ["content-type", "ratelimit-limit", "ratelimit-remaining"
  * createRecord, putRecord or deleteRecord for one of those collections. appOS names the repo itself, the person's
  * own, and sends the body it read, not the app's text, so the server sees exactly what was checked.
  */
-export function checkRequest(req: unknown, scopes: readonly string[], who: Who): CheckedRequest {
+function checkRequest(req: unknown, scopes: readonly string[], who: Who): CheckedRequest {
   const r = req as { method?: unknown; url?: unknown; body?: unknown } | null;
   if (!r || typeof r !== "object" || typeof r.url !== "string" || r.url.length > 2048 || !URL.canParse(r.url)) throw refusal("bad-request", "Send { method, url, body }: url is a full https URL on the Atmosphere account's server.");
   const url = new URL(r.url);

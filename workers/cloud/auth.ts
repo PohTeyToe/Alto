@@ -12,7 +12,7 @@ import { parseDid } from "../dashboard/src/lib/swbn/identity";
 import { cleanImage, cleanName, generatePlatformKey, importSigningKey, importVerifyingKey, signPlatformJwt, verifyPlatformJwt } from "./token";
 import { DEVICE_GRANT, newUserCode, sha256B64 } from "./oauth";
 import { cleanText } from "../dashboard/src/lib/shown-name";
-import { handleFrom } from "./handles";
+import { handleFrom } from "../dashboard/src/lib/handles";
 import { readRequestCapped } from "./bodies";
 import { isMember } from "../dashboard/store";
 import { AGENT_SCOPES, agentScopes, type AgentScope } from "../dashboard/src/lib/agent-scopes";

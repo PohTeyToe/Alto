@@ -280,7 +280,7 @@ const BASE64_PIECE = /^[A-Za-z0-9+/_-]{16,}={0,2}$/;
  * semicolons): `Basic <base64 of user:password>`, `Basic <base64 of x:Bearer <token>>`, base64url, a tab for the
  * space, two headers joined with a comma.
  */
-export function jwtsIn(text: string): string[] {
+function jwtsIn(text: string): string[] {
   if (text.length > 64 * 1024) text = text.slice(0, 64 * 1024);
   const out = [...text.matchAll(JWT_SHAPE)].map((m) => m[0]);
   for (const piece of text.split(/[\s,;]+/)) {
@@ -303,7 +303,7 @@ export function jwtsIn(text: string): string[] {
  * URL (accounts' own `at+jwt` access tokens, which a device-login CLI holds, name `<accounts>/api/auth`; anything this
  * deployment signs). An app's own JWTs pass.
  */
-export function isPlatformJwt(jwt: string, issuers: ReadonlySet<string>): boolean {
+function isPlatformJwt(jwt: string, issuers: ReadonlySet<string>): boolean {
   const parts = jwt.split(".");
   if (parts.length !== 3) return false;
   const header = parseJson(parts[0]!) as { typ?: unknown } | undefined;

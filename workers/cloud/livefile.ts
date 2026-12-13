@@ -37,7 +37,8 @@ import {
   parseClientMessage,
   type FileMessage,
 } from "../dashboard/src/livefile/protocol";
-import { hashKey, keyFromProtocols, randomToken, sameHash } from "../dashboard/src/lib/room-keys";
+import { hashKey, keyFromProtocols, randomToken } from "../dashboard/src/lib/room-keys";
+import { timingSafeEqual } from "./b64";
 import { fail, json } from "./answers";
 
 interface Meta {
@@ -82,7 +83,7 @@ export class LiveFile extends DurableObject {
   async #check(key: string | undefined | null): Promise<Meta | Response> {
     const meta = this.#meta();
     // Unknown file and wrong key look the same.
-    if (!meta || !key || !sameHash(await hashKey(key), meta.keyHash)) return fail("not-found", "No such file, or the link is incomplete.", 404);
+    if (!meta || !key || !timingSafeEqual(await hashKey(key), meta.keyHash)) return fail("not-found", "No such file, or the link is incomplete.", 404);
     return meta;
   }
 

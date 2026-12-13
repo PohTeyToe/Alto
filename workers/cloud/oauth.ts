@@ -398,7 +398,7 @@ export const isChallenge = (v: unknown): v is string => typeof v === "string" &&
 // <file> names the LiveWorker (its app's DID and id), so the token endpoint knows whose runner holds the grant; the
 // runner keeps only the secret's hash. Opaque to clients.
 
-export interface Secret {
+interface Secret {
   kind: "ac" | "rt";
   app: string;
   id: string;
