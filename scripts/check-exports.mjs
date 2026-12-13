@@ -174,7 +174,7 @@ function check(cwd, commit, { publish } = {}) {
     const diff = differences(entries, names);
     const pending = pendingNames(names);
     const publishing = publish === dir;
-    if (!diff.length) lines.push(`check-exports: ${name}'s exported names match ${file}${pending.length ? "'s approved and pending names" : ""}.`);
+    if (!diff.length) lines.push(`check-exports: ${name}'s exported names at ${commit} match ${file}${pending.length ? "'s approved and pending names" : ""}.`);
     if (pending.length) {
       if (publishing) failed = true;
       lines.push(`check-exports: ${name} exports names that wait on Simon (pending in ${file})${publishing ? ", so it can't be published yet" : ""}:`);
@@ -199,5 +199,8 @@ if (flag && !flag.startsWith("--publish=")) throw new Error("--publish takes the
 const publish = flag?.slice("--publish=".length).replace(/\/$/, "");
 const commit = args.find((a) => !a.startsWith("--publish")) ?? "HEAD";
 const { lines, failed } = check(process.cwd(), commit, { publish });
+// It reads the commit, not the working tree: a change not committed yet isn't what it checked.
+if (commit === "HEAD" && execFileSync("git", ["status", "--porcelain", "--", "packages"], { encoding: "utf8" }).trim())
+  lines.push("check-exports: packages/ has changes not committed: this checked HEAD without them (commit, then run it again).");
 (failed ? console.error : console.log)(lines.join("\n"));
 process.exitCode = failed ? 1 : 0;
