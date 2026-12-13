@@ -67,9 +67,8 @@ export interface Kv {
 
 /**
  * A stored grant as it is read, with the via its client and resource give (oauth.ts grantVia), whatever via it was
- * stored with: a grant made before 8e99f945 kept a via its client declared, and loses it here. Reading never writes
- * it back: #put keeps the via a row was stored with (a grant's own writes, its last use or a refresh, change nothing
- * else of it), so no stored row is corrected.
+ * stored with: a grant made before 8e99f945 kept a via its client declared, and loses it here. No migration rewrites
+ * stored rows; a grant's own next write (check() noting its last use, a redeem, a refresh) stores the corrected via.
  */
 function asRead(g: AgentGrant): AgentGrant {
   let segments: string[] = [];
@@ -98,10 +97,8 @@ export class AgentGrants {
   #all(): AgentGrant[] {
     return [...this.kv.list<AgentGrant>({ prefix: PREFIX })].map(([, g]) => asRead(g));
   }
-  /** Stores a grant, with the via its row already has, if any (asRead's correction is never written). */
   #put(g: AgentGrant) {
-    const stored = this.kv.get<AgentGrant>(PREFIX + g.id);
-    this.kv.put(PREFIX + g.id, stored ? { ...g, via: stored.via } : g);
+    this.kv.put(PREFIX + g.id, g);
   }
 
   /**

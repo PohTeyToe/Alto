@@ -148,7 +148,7 @@ export function underResource(granted: readonly string[], request: readonly stri
  * How `client` says it reaches files: only appOS's own clients (APPOS_CLIENTS) say. Another client's appos_via counts
  * for nothing, a record stored before clientFrom dropped it too: a stranger's client can't pose as appOS's CLI or git.
  */
-export function clientVia(client: ClientInfo): Via | undefined {
+export function clientVia(client: Pick<ClientInfo, "client_id">): Via | undefined {
   return Object.hasOwn(APPOS_CLIENTS, client.client_id) ? APPOS_CLIENTS[client.client_id]!.appos_via : undefined;
 }
 
@@ -158,7 +158,7 @@ export function clientVia(client: ClientInfo): Via | undefined {
  * consent routes (viaFor) and for a stored grant as it is read (agents.ts).
  */
 export function grantVia(clientId: string, segments: readonly string[]): Via {
-  const own = Object.hasOwn(APPOS_CLIENTS, clientId) ? APPOS_CLIENTS[clientId]!.appos_via : undefined;
+  const own = clientVia({ client_id: clientId });
   if (own) return own;
   return segments.some((s) => s.toLowerCase().endsWith(".git")) ? "git" : "mcp";
 }
