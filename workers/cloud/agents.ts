@@ -100,15 +100,14 @@ export class AgentGrants {
   }
 
   /**
-   * A grant whose code was redeemed and whose refresh token (or, without one, last access token) can still live. A
+   * A grant whose code was redeemed and whose refresh token can still live. A
    * workspace's linked grant lives until it is revoked.
    */
   #live(g: AgentGrant): boolean {
     if (g.workspace !== undefined) return true;
     const t = Date.now();
     if (g.codeUsed === undefined) return g.code !== undefined && g.code.expiresAt > t;
-    if (g.refresh) return g.refresh.expiresAt > t;
-    return (g.used ?? g.at) + OAUTH.accessS * 1000 > t;
+    return g.refresh !== undefined && g.refresh.expiresAt > t;
   }
 
   /** Every live grant, as the Share sheet shows them. */

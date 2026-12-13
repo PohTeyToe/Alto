@@ -26,7 +26,7 @@
 import { randomId, timingSafeEqual } from "./b64";
 import { DurableObject, WorkerEntrypoint, type DurableObjectState, type FacetStub } from "cloudflare:workers";
 import { MEMBERS_ONLY, NotAMember, SignInUnavailable, accountsAuth, sharedVerify } from "./auth";
-import { fetchDidDocument } from "../dashboard/src/lib/swbn/did-fetch";
+import { fetchDidDocument, readCapped } from "../dashboard/src/lib/swbn/did-fetch";
 import {
   checkIdentity,
   IdentityError,
@@ -107,7 +107,7 @@ import { invocationLine, logText, routeOf, type TracedInvocation } from "./invoc
 import { FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isRestart, resetAnswer, toRunner } from "./runner-reset";
 import { cappedStream, leaving, readJson, readRequestCapped } from "./bodies";
 import { BLOB_LIMITS, BlobError, Blobs, type BlobObjects, type BlobRoom } from "./blobs";
-import { APPOS_GATEWAY_KEY, gatewayError, gatewayResponse, isApposGatewayCall, modelCall, type CallBudget, type Refusal } from "./ai";
+import { APPOS_GATEWAY_KEY, gatewayResponse, isApposGatewayCall, modelCall, type CallBudget, type Refusal } from "./ai";
 import { MAX_AI_REQUEST } from "../../packages/appos-host/src/ai-call";
 import { AiAccount, parsePolicy } from "./ai-account";
 import { MintStore, mintCall, mintDeploy, mintOrigin, mintPublic } from "./mint";
@@ -349,31 +349,6 @@ function didFetcher(env: Env, exports: any) {
   return (u: string) => fetchDidDocument(new URL(u, "https://cloud.invalid"), fetcher);
 }
 
-/** Reads at most `max` bytes of a response; undefined if it is bigger. A request's: readRequestCapped (workers/cloud/bodies.ts). */
-async function readCapped(body: ReadableStream<Uint8Array> | null, max: number, declared?: string | null) {
-  if (Number(declared) > max) return undefined;
-  if (!body) return new Uint8Array();
-  const reader = body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.length;
-    if (size > max) {
-      await reader.cancel().catch(() => {});
-      return undefined;
-    }
-    chunks.push(value);
-  }
-  const out = new Uint8Array(size);
-  let at = 0;
-  for (const c of chunks) {
-    out.set(c, at);
-    at += c.length;
-  }
-  return out;
-}
 
 /**
  * A request's body as bytes for app code, capped at LIMITS.requestBytes (undefined above it, once the rest is read:
@@ -424,7 +399,7 @@ async function getPublicWith(env: Env, raw: string, max: number, timeoutMs: numb
     throw new Error(`${url.href} redirects; redirects are not followed`);
   }
   if (!res.ok) throw new Error(`${url.host} answered ${res.status}`);
-  const bytes = await readCapped(res.body, max, res.headers.get("content-length"));
+  const bytes = await readCapped(res, max);
   if (!bytes) throw new TooBig(`${url.href} is too big`);
   return { bytes, cacheControl: res.headers.get("cache-control") };
 }
@@ -451,7 +426,7 @@ function keptBundle(env: Env, url: URL): string | undefined {
 async function readKept(env: Env, key: string, url: URL, max: number): Promise<{ bytes: Uint8Array; cacheControl: string | null }> {
   const o = await env.BUNDLES?.get(key);
   if (!o) throw new Error(`${url.host} answered 404`);
-  const bytes = await readCapped(o.body, max, String(o.size));
+  const bytes = await readCapped(new Response(o.body, { headers: { "content-length": String(o.size) } }), max);
   if (!bytes) throw new TooBig(`${url.href} is too big`);
   return { bytes, cacheControl: BUNDLE_HTTP.cacheControl };
 }
@@ -961,11 +936,10 @@ export class AppStore extends DurableObject<Env> {
     this.#write(record.bundleHash, "code", new TextEncoder().encode(result.code));
     if (result.serverCode !== undefined) this.#write(record.bundleHash, "server", new TextEncoder().encode(result.serverCode));
     this.ctx.storage.sql.exec(
-      `INSERT INTO bundles (hash, version, record, created) VALUES (?, ?, ?, ?)`,
+      // The table's version and created columns stay for old rows; the record holds both (version, deployedAt).
+      `INSERT INTO bundles (hash, record) VALUES (?, ?)`,
       record.bundleHash,
-      record.version,
       JSON.stringify(record),
-      Date.now(),
     );
     log("bundle-stored", { app: did, hash: record.bundleHash.slice(0, 16), version: record.version });
     return record;
@@ -1273,8 +1247,8 @@ export class AppStore extends DurableObject<Env> {
     const did = url.searchParams.get("did") ?? "";
     // A bundle whole (/put, /publish), or in parts (/parts: its first bytes start an upload, ?hash ends one); with
     // ?publish, into the App Store's feed too.
-    if (request.method === "POST" && (url.pathname === "/put" || url.pathname === "/publish" || url.pathname === "/parts")) {
-      const publish = url.pathname === "/publish" || url.searchParams.has("publish");
+    if (request.method === "POST" && (url.pathname === "/put" || url.pathname === "/parts")) {
+      const publish = url.searchParams.has("publish");
       const hash = url.searchParams.get("hash");
       const parts = url.pathname === "/parts";
       const body = parts && hash ? undefined : await readRequestCapped(request, parts ? MAX_HEAD : BUNDLE_MAX_BYTES);
@@ -1669,15 +1643,14 @@ function aiBudget(exports: any, user: string, app: string, waitUntil: (p: Promis
 
 /**
  * globalOutbound for app code: https to the hosts its appos.network lists, or to any public host ("public").
- * An app server's (props.ai) also reaches appOS's AI gateway: requests to
+ * An app server's (props.user, the signed-in caller) also reaches appOS's AI gateway: requests to
  * the Vercel AI Gateway host with appOS's key (workers/cloud/ai.ts).
  */
 export class Gateway extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
-    const { allow, app, ai, user } = this.ctx.props as { allow: Network; app: string; ai?: boolean; user?: string };
+    const { allow, app, user } = this.ctx.props as { allow: Network; app: string; user?: string };
     const url = new URL(request.url);
-    if (ai && isApposGatewayCall(request)) {
-      if (!user) return gatewayError(424, "failed_dependency", "appOS's AI gateway serves signed-in users' calls only.");
+    if (user && isApposGatewayCall(request)) {
       const res = await gatewayResponse(request, aiBudget(this.ctx.exports, user, app, (p) => this.ctx.waitUntil(p)));
       log("ai", { app, status: res.status, model: request.headers.get("ai-language-model-id") });
       return res;
@@ -4515,7 +4488,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
    * The app's server Worker: its appos.server module, the build the client runs,
    * one stateless Worker per build and secrets revision. It gets the app's
    * secrets as env, the verified user as x-appos-user, and the network its
-   * manifest lists plus appOS's AI gateway (Gateway, props.ai).
+   * manifest lists plus appOS's AI gateway (Gateway, props.user).
    */
   async #server(request: Request, url: URL, claims: { aud: string; lbl: string; sub: string }, hash: string, path: string): Promise<Response> {
     const started = Date.now();
@@ -4540,7 +4513,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       modules: { "server.js": { js: code } },
       env: { AI_GATEWAY_API_KEY: APPOS_GATEWAY_KEY, ...secrets.values },
       globalOutbound: this.ctx.exports.Gateway({
-        props: { allow: record.network, app: record.did, ai: true, user: claims.sub },
+        props: { allow: record.network, app: record.did, user: claims.sub },
       }),
       tails: [this.ctx.exports.Tail({ props: { app: record.did } })],
     }));
@@ -4981,7 +4954,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (upload && request.method === "POST") {
       const did = didIn(upload[1]);
       if (!did) return fail("bad-did", "Not a supported DID.", 400);
-      const to = new URL("https://store/publish");
+      const to = new URL("https://store/put?publish");
       for (const name of ["at", "sig"]) if (url.searchParams.has(name)) to.searchParams.set(name, url.searchParams.get(name)!);
       to.searchParams.set("did", did);
       return this.ctx.exports.AppStore.getByName(did).fetch(
