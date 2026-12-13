@@ -15,6 +15,9 @@ import type { Commands, State } from "../backend/src/host";
 
 const SAVE_MS = 400;
 
+/** The deck as the text box has it: a textarea reads every line break as \n, so its offsets count them so. */
+const lf = (text: string) => text.replace(/\r\n?/g, "\n");
+
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
 
 /** Where `b` differs from `a`, as one stretch: from `from` in both, to `to` in `a` and `toB` in `b`. */
@@ -25,6 +28,25 @@ function stretch(a: string, b: string) {
   let end = 0;
   while (end < n - from && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
   return { from, to: a.length - end, toB: b.length - end };
+}
+
+/**
+ * Where a selection in `was` is in `now`, which someone else changed: outside what changed, with the text around it;
+ * inside, found again by the text it had and around it (CONTEXT). Not found once, it closes up where the change ends.
+ */
+function kept(was: string, now: string, start: number, end: number): [number, number] {
+  const d = stretch(was, now);
+  const outside = (i: number) => (i <= d.from ? i : i >= d.to ? i + d.toB - d.to : undefined);
+  const [from, to] = [outside(start), outside(end)];
+  if (from !== undefined && to !== undefined) return [from, to];
+  for (const k of CONTEXT) {
+    const before = was.slice(Math.max(0, start - k), start);
+    const around = before + was.slice(start, end) + was.slice(end, end + k);
+    const at = now.indexOf(around);
+    if (at >= 0 && now.indexOf(around, at + 1) < 0) return [at + before.length, at + before.length + end - start];
+  }
+  const at = Math.min(start, d.toB);
+  return [at, at];
 }
 
 /** How much unchanged text on each side of the person's typing finds it again in a deck changed around it: the most that is still there. */
@@ -67,7 +89,14 @@ function Slide({ text, onOverflow }: { text: string; onOverflow?: (overflows: bo
   const box = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (onOverflow && box.current && body.current) onOverflow(body.current.scrollHeight > box.current.clientHeight + 1);
+    const b = box.current;
+    const content = body.current;
+    if (!onOverflow || !b || !content) return;
+    const measure = () => onOverflow(content.scrollHeight > b.clientHeight + 1);
+    measure();
+    // An image that loads after the slide is drawn makes it longer with no render of its own.
+    content.addEventListener("load", measure, true);
+    return () => content.removeEventListener("load", measure, true);
   });
   return (
     <div ref={box} className={cn("slide", isTitle(text) && "slide-title")}>
@@ -153,6 +182,8 @@ function Present({ slides, start, onExit }: { slides: string[]; start: number; o
   }
 
   function onClick(e: MouseEvent<HTMLDivElement>) {
+    // A link or a control on the slide does its own thing; a click on the slide itself moves on.
+    if ((e.target as Element).closest("a, button, input, select, textarea, summary, label")) return;
     const box = e.currentTarget.getBoundingClientRect();
     go(e.clientX - box.left < box.width / 3 ? now - 1 : now + 1);
   }
@@ -204,7 +235,7 @@ function Deck({ worker }: { worker: LiveWorker }) {
   /** Where a merge into the draft moves the caret, for the effect that keeps it on its text. */
   const moveCaret = useRef<(offset: number) => number>(undefined);
 
-  const known = state && state.rev > base.current.rev ? state.text : base.current.text;
+  const known = state && state.rev > base.current.rev ? lf(state.text) : base.current.text;
   const text = draft ?? known;
   const parts = useMemo(() => split(text), [text]);
   const slides = useMemo(() => parts.map((p) => p.text), [parts]);
@@ -219,9 +250,10 @@ function Deck({ worker }: { worker: LiveWorker }) {
   useLayoutEffect(() => {
     if (!state || state.rev <= base.current.rev) return;
     const was = base.current.text;
-    base.current = { text: state.text, rev: state.rev };
-    if (mine.current !== undefined && state.text !== sending.current) {
-      const merged = rebase(was, mine.current, state.text);
+    const now = lf(state.text);
+    base.current = { text: now, rev: state.rev };
+    if (mine.current !== undefined && now !== sending.current) {
+      const merged = rebase(was, mine.current, now);
       moveCaret.current = merged.move;
       edit(merged.text);
     }
@@ -296,11 +328,20 @@ function Deck({ worker }: { worker: LiveWorker }) {
     if (!t || document.activeElement !== t) return;
     const [start, end] = selection.current;
     if (!move && t.selectionStart === start && t.selectionEnd === end) return;
-    const d = stretch(was, text);
-    const keep = move ?? ((i: number) => (i >= d.to ? i + d.toB - d.to : Math.min(i, d.toB)));
-    t.setSelectionRange(keep(start), keep(end));
-    selection.current = [t.selectionStart, t.selectionEnd];
+    const [from, to] = move ? [move(start), move(end)] : kept(was, text, start, end);
+    t.setSelectionRange(from, to);
+    // The slide shown follows the caret.
+    track();
   }, [text]);
+
+  // Back to Edit: the caret where it was, and the slide shown with it.
+  useLayoutEffect(() => {
+    const t = editor.current;
+    if (!editing || !t) return;
+    const [start, end] = selection.current;
+    t.setSelectionRange(start, end);
+    track();
+  }, [editing]);
 
   useEffect(() => {
     addEventListener("pagehide", flush);
