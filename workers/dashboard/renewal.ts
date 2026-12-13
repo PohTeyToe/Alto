@@ -17,6 +17,7 @@
 // same token: accounts answers the second with the first's answer inside its grace, and both are written down alike.
 
 import { REFRESH_MARGIN_MS, type TokenCookieNames } from "aui-auth";
+import { sha256, sha256Hex } from "./src/lib/swbn/digest";
 
 /** Where exchanges are written down: shared by every isolate (workers/cloud/renewals.ts). */
 export type RenewalStore = {
@@ -94,18 +95,17 @@ function withCookieHeader(request: Request, header: string): Request {
 }
 
 const bytes = (s: string) => new TextEncoder().encode(s);
-const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 const b64 = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b)));
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 /** The record's name for a refresh token: a hash, so the record never holds the token. */
 async function renewalId(refreshToken: string): Promise<string> {
-  return hex(await crypto.subtle.digest("SHA-256", bytes(`appos-renewal-id:${refreshToken}`)));
+  return sha256Hex(bytes(`appos-renewal-id:${refreshToken}`));
 }
 
 async function keyFor(refreshToken: string) {
-  const raw = await crypto.subtle.digest("SHA-256", bytes(`appos-renewal-key:${refreshToken}`));
-  return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+  const raw = await sha256(bytes(`appos-renewal-key:${refreshToken}`));
+  return crypto.subtle.importKey("raw", raw as BufferSource, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
 
 async function seal(spent: string, next: string): Promise<string> {

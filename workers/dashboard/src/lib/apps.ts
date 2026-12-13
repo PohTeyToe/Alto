@@ -648,7 +648,6 @@ export async function getApp(id: string): Promise<InstalledApp | undefined> {
   return app && stored(app);
 }
 
-export { sha256Hex };
 
 /** Merges fields into a stored app, leaving the bundle as it is. */
 export async function updateApp(

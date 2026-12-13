@@ -2,7 +2,8 @@ import { newPlacement } from "../lib/origins";
 import { installFiles } from "../components/DropToInstall";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { sha256Hex, type InstalledApp } from "../lib/apps";
+import type { InstalledApp } from "../lib/apps";
+import { sha256Hex } from "../lib/swbn/digest";
 import {
   bundleDevApp,
   createDevApp,

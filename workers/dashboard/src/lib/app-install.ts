@@ -13,7 +13,8 @@
 // person, and the asking app hears "declined" once they close that, as after a no, so it can't learn from the answer
 // or its timing whether an app is installed or on which release.
 import { shownName } from "./shown-name";
-import { installBundle, listApps, sha256Hex, verifySigned, type AppSummary, type InstalledApp } from "./apps";
+import { sha256Hex } from "./swbn/digest";
+import { installBundle, listApps, verifySigned, type AppSummary, type InstalledApp } from "./apps";
 import { readBundleMeta } from "./bundle-meta";
 import { CloudError } from "./cloud";
 import { isSigned } from "./swbn/integrity";

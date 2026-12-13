@@ -26,7 +26,6 @@ import {
   getApp,
   listApps,
   replaceBundle,
-  sha256Hex,
   updateApp,
   verifySigned,
   sandboxTrust,
@@ -42,7 +41,7 @@ import { isHosted, readHosted, saveHosted, servedFrom, storeRanges, type StoredR
 import { BundleRangeError } from "./swbn/range";
 import { asTrust, PublisherUnavailableError } from "./swbn/identity";
 import { bundleHash, identitySummary, VerifyError, type VerifiedBundle } from "./swbn/verify";
-import { sha512Hex } from "./swbn/digest";
+import { sha256Hex, sha512Hex } from "./swbn/digest";
 import { confirmTrust, hiddenBootFrame } from "./sandbox-frame";
 import { bootTarget } from "./origins";
 import { DEV_ORIGINS } from "./remote-apps";

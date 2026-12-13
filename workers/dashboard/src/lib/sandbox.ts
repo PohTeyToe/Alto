@@ -1,6 +1,7 @@
-import { getApp, listApps, onAppsChanged, sandboxTrust, sha256Hex, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
+import { getApp, listApps, onAppsChanged, sandboxTrust, updateApp, type InstalledApp, type VerifiedSummary } from "./apps";
 import { asTrust, canOpenCached, PUBLISHER_REQUIRED, type Trust } from "./swbn/identity";
 import { backendApp, serveBackend, warmBackend } from "./backend";
+import { sha256Hex } from "./swbn/digest";
 import { appHash, hasSeed, isHosted, prefetchColdSeed, takeSeed } from "./hosted";
 import {
   CloudError,

@@ -90,7 +90,6 @@ export class DeployError extends Error {
   }
 }
 
-export { sha256Hex };
 
 /**
  * Verifies a signed bundle for deployment: integrity block and every

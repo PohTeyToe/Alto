@@ -8,6 +8,7 @@
 // The two keys from before links (one per role, kv invite:<role>) became
 // links of their own, with no expiry, and keep working until revoked or
 // rotated.
+import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
 import { toBase64Url } from "../dashboard/src/lib/swbn/keys";
 import { randomId, timingSafeEqual } from "./b64";
 import type { GrantRole } from "../dashboard/src/lib/live-workers/model";
@@ -60,10 +61,9 @@ export function linkState(l: Link, now: number): LinkState {
 export const liveLinks = (links: Record<string, Link>, now: number) => Object.values(links).filter((l) => linkState(l, now) === "live");
 
 const enc = new TextEncoder();
-const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 export async function keyHash(key: string): Promise<string> {
-  return hex(await crypto.subtle.digest("SHA-256", enc.encode(key)));
+  return sha256Hex(enc.encode(key));
 }
 
 /** A link's key: HMAC(secret, id), 24 bytes, base64url (the form share links carry). */

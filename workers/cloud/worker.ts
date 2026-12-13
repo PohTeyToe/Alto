@@ -47,7 +47,6 @@ import {
   MAX_PARTS_BUNDLE_BYTES,
   releaseLess,
   releaseOf,
-  sha256Hex,
   signedByDid,
   verifyDeploy,
   verifyDeployRange,
@@ -58,6 +57,7 @@ import {
 } from "./deploy";
 import { normalizeAppUrl } from "../dashboard/src/lib/remote";
 import { MAX_HEAD } from "../dashboard/src/lib/swbn/range";
+import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
 import { BUNDLES_ORIGIN, BUNDLE_BY_HASH, bundleObject, bundleUrl } from "../dashboard/src/lib/bundle-url";
 import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_HEADER } from "../dashboard/src/lib/cloud-headers";
 import { partsProof, PROOF_MS, removalProof } from "../dashboard/src/lib/swbn/parts";
