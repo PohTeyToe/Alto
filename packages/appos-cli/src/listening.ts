@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/listening.ts at d497aa319e1cd8d13ca7990b03276d204efe28ca: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/listening.ts at f6704eb418a2be1aace6b2e825ab5a8a8a0d846d: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * Whether an agent's own `board stream` runs on this machine: each one marks itself here, one file per process under its
  * agent and its session (`streams/<key>/<pid>.json`), renewed at each of its beats and removed when it ends. `board connect`
@@ -85,6 +85,16 @@ export function streamAlive(keys: (string | undefined)[], now = Date.now()): boo
     }
   }
   return false;
+}
+
+/**
+ * Whether another monitor took the session's plugin claim from this process: after a sleep longer than STREAM_MARK_MS
+ * the claim is stale though this process runs, and a waiting monitor may take it over before this one's next beat. It
+ * then stops, so one monitor follows the board. A claim that's gone (none) is not another's.
+ */
+export function lostPluginClaim(session: string, pid = process.pid): boolean {
+  const c = claimOf(ownerFile(pluginKey(session)));
+  return !!c && c.pid !== pid;
 }
 
 /** The key the plugin's monitor marks its stream under, beside its agent's and its session's. */

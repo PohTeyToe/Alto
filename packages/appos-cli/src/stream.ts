@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/stream.ts at d497aa319e1cd8d13ca7990b03276d204efe28ca: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/stream.ts at f6704eb418a2be1aace6b2e825ab5a8a8a0d846d: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board stream`: the events lane of every attached board as lines an agent follows. The board plugin's monitor runs it
  * for the whole of a Claude Code session (`board codex` for a Codex one); an agent starts one itself only as `board connect` says (its Monitor on `board stream --for 29m`, connect.ts).
@@ -37,7 +37,7 @@ import { brief, namesOf, repeated, stepText, type Brief, type Check, type Messag
 import { answerOf, approvalReason, byAgent, checkAgentMessage, checkAnswer, checkEcho, checkForward, checkMessage, checkOf, checkSessionMessage, checking, delivered, inPerson, isYes, signedAnswers } from "./trust.ts";
 import { isUpdateRequired, updateLine, type UpdateRequiredData } from "./update.ts";
 import { INBOX_LANE, InboxClient, inboxBrief, type InboxLaneEvent, type InboxPlacement } from "./inbox.ts";
-import { markStream, pluginKey, unmarkStream } from "./listening.ts";
+import { lostPluginClaim, markStream, pluginKey, unmarkStream } from "./listening.ts";
 import { ALIVE_MS, MISSED_MAX, alive, logLine, recapLine, startLog, writeRecap } from "./replay.ts";
 import { inboxOf, itemLine } from "./agent-inbox.ts";
 
@@ -512,6 +512,8 @@ export async function stream(
     void board.client.command("agent.beat", { agent, ...(waiting && { waiting }) }).catch(() => {});
   };
   const beat = () => {
+    // The plugin's monitor whose claim another took (it slept past the claim's age): it stops, so one follows the board.
+    if (options.plugin && mine && lostPluginClaim(mine)) return stop.abort();
     markStream(marks);
     for (const { lane } of following.values()) beatBoard(lane);
   };
