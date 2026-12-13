@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { ASSETS_PREFIX, BOOT_PATH, COMPANION_PARAM, COMPANION_PATH, COMPANION_RELAY, FONTS_PREFIX, OPEN_PATH, RESERVED_PREFIX, companionApp, companionOrigin, originLabel } from "./config";
+import { ASSETS_PREFIX, BOOT_PATH, COMPANION_PARAM, COMPANION_PATH, COMPANION_RELAY, FONTS_PREFIX, OPEN_PATH, PROOF_PATH, RESERVED_PREFIX, companionApp, companionOrigin, originLabel } from "./config";
 import { agentScript, companionRelayScript, injectIntoHtml } from "./inject";
 import {
   bundleDigests,
@@ -25,7 +25,7 @@ import { CHUNK_SIZE } from "../../dashboard/src/lib/swbn/chunks";
 import { BundleRangeError, HttpRangeSource, KeptSource, NULL_BODY, parseHead, parseRangeHeader, RangeBundle, rangeHash, rangeManifest, seedParts, type FileEntry, type RangeSource, type WaitUntil } from "../../dashboard/src/lib/swbn/range";
 import { hex, sha256Hex, sha512Hex } from "../../dashboard/src/lib/swbn/digest";
 import { bundleBatch, cachedScript, cacheStorageBytes, checkedBundleUrl, isScript, keepOnly, migrateRangeCache } from "./range";
-import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, labelIn } from "../../dashboard/src/lib/swbn/identity";
+import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, labelIn, labelInChain } from "../../dashboard/src/lib/swbn/identity";
 import { fetchOnAppServer } from "../../dashboard/src/lib/remote";
 import { findManifestAsync, findWbnManifest, type ManifestJson } from "../../dashboard/src/lib/swbn/boot-manifest";
 import { parseCompanion, parseServer } from "../../dashboard/src/lib/swbn/manifest";
@@ -83,6 +83,22 @@ async function labelFor(id: string, meta: Pick<OriginMeta, "parent" | "bound">):
   if (meta.parent && LABEL === (await labelIn(id, meta.parent).catch(() => ""))) return own;
   if (meta.bound === id) return own;
   return undefined;
+}
+
+/**
+ * PROOF_PATH: on a salted origin, the app the boot page bound it to and the chain it checked, `{ did, chain }`, once
+ * they still hash to this origin's label. The app could write the record, but a record that doesn't hash to the label
+ * proves nothing, so it gains nothing by it.
+ */
+async function originProof(): Promise<Response> {
+  const none = () => new Response("Not a salted origin.", { status: 404, headers: { "cache-control": "no-store" } });
+  try {
+    const meta = await readOriginMeta(await getDb());
+    if (!LABEL || !meta.bound || !meta.chain || LABEL !== (await labelInChain(meta.bound, meta.chain).catch(() => ""))) return none();
+    return new Response(JSON.stringify({ did: meta.bound, chain: meta.chain }), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+  } catch {
+    return none();
+  }
 }
 
 const COMPANION_ORIGIN = APP_ORIGIN ? undefined : companionOrigin(self.location.origin);
@@ -712,6 +728,10 @@ self.addEventListener("fetch", (event) => {
   }
   if (url.pathname === OPEN_PATH && request.mode === "navigate") {
     event.respondWith(quickOpen(event, url));
+    return;
+  }
+  if (url.pathname === PROOF_PATH) {
+    event.respondWith(originProof());
     return;
   }
   if (url.pathname.startsWith(RESERVED_PREFIX)) {

@@ -30,6 +30,12 @@ export const ASSETS_PREFIX = `${RESERVED_PREFIX}assets/`;
 /** appos-ui's fonts (vite.config.ts). */
 export const FONTS_PREFIX = `${RESERVED_PREFIX}fonts/`;
 
+/**
+ * An app's proof of its own origin, on a salted one (identity.ts labelInChain): `{ did, chain }` as JSON, which anyone
+ * can check against the app's origin (provesOrigin), or 404 on any other kind. The service worker answers it (sw.ts).
+ */
+export const PROOF_PATH = `${RESERVED_PREFIX}proof`;
+
 /** The old same-origin cloud path. Nothing serves it: a URL an app fetches never reaches a backend. */
 export const CLOUD_PREFIX = `${RESERVED_PREFIX}cloud/`;
 
