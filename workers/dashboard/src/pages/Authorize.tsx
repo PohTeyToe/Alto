@@ -7,8 +7,7 @@ import { listApps } from "../lib/apps";
 // person to let it act as them in one file. The cloud checks the request (POST /api/cloud/oauth/request) and keeps
 // it signed while the person decides; Allow or Deny (POST /api/cloud/oauth/decide) answers where to send them back.
 // The page never sees a code before the person allows, and never sends anyone to an address the client didn't
-// register. A request for the person's own workspace (<handle>/mcp) names no file: the
-// agent reaches what they attach to it, each file with their role there.
+// register. A request for the person's own workspace (<handle>/mcp) names no file, and its agent reaches none.
 //
 // /oauth/device is the same page for a CLI that asked with the device grant: the
 // link carries its code (or the person types it), the cloud says what it asked for (POST /api/cloud/oauth/device),
@@ -174,7 +173,7 @@ export function Authorize({ device = false }: { device?: boolean }) {
         <h1>Allow {req.device ? "this program" : req.client.name}?</h1>
         {req.workspace ? (
           <p className="consent-lede">
-            {req.client.name} wants to connect to <strong>your workspace</strong>: one address for the files you attach to it, with their tools.
+            {req.client.name} wants to connect to <strong>your workspace</strong>: one address for your files' tools.
           </p>
         ) : (
           <p className="consent-lede">
@@ -187,7 +186,7 @@ export function Authorize({ device = false }: { device?: boolean }) {
             <span>As</span>
             <span>
               {req.workspace ? (
-                <>{me}. It reaches no file until you attach one to it, and then does what you can do there.</>
+                <>{me}. It reaches none of your files.</>
               ) : (
                 <>
                   {me}, {req.role}. It can do what you can do in this file, and nothing in your other files.
@@ -253,9 +252,7 @@ export function Authorize({ device = false }: { device?: boolean }) {
           </button>
           <AllowButton onClick={() => answer(req, true)} />
         </div>
-        <p className="consent-note">
-          {req.workspace ? "Each file you attach to it lists it in that file's Share sheet, where you can revoke it." : "You can see and end it any time in the file's Share sheet, or in Accounts (appOS's menu, Manage accounts)."}
-        </p>
+        {!req.workspace && <p className="consent-note">You can see and end it any time in the file's Share sheet, or in Accounts (appOS's menu, Manage accounts).</p>}
       </>
     );
   }
