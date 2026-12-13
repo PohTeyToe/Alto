@@ -1,5 +1,13 @@
 # @assistant-ui/appos-host
 
+## 0.0.46
+
+- The loader marks a host as read whole only when the sandbox couldn't read its URL while this page, online, then read
+  the same build there itself; the mark lasts a week, a range read that works clears it, and it never keeps the copy
+  the sandbox holds from opening offline. (0.0.45 set it on any error without a code, offline included, and then
+  skipped that copy for good.)
+- A bundle this page sent whole opens offline as the sandbox stored it (appos:open by its stored hash), not by range.
+
 ## 0.0.45
 
 - `range: false` is gone from `loadApp`'s `bundle`: the loader already reads a bundle whole when the sandbox can't read

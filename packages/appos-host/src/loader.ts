@@ -258,6 +258,8 @@ const EMBED_CACHE_PREFIX = "appos:embed:v1:";
 interface EmbedCacheEntry extends CachedBundleMeta {
   /** Primary document path once the sandbox has stored this build: lets repeat visits open directly and offline. */
   primaryPath?: string;
+  /** SHA-256 of the bytes, hex, for a bundle this page sent whole: the sandbox stores it under it (appos:open). */
+  stored?: string;
 }
 
 /**
@@ -279,6 +281,7 @@ function readEmbedCache(key: string): EmbedCacheEntry | undefined {
       name: typeof c.name === "string" ? c.name : undefined,
       icon: typeof c.icon === "string" ? c.icon : undefined,
       primaryPath: typeof c.primaryPath === "string" && c.primaryPath.startsWith("/") ? c.primaryPath : undefined,
+      stored: typeof c.stored === "string" && /^[0-9a-f]{64}$/.test(c.stored) ? c.stored : undefined,
     };
   } catch {
     return undefined;
@@ -309,7 +312,7 @@ function writeWholeCache(key: string, b: LoadedBundle, primaryPath: string) {
   try {
     const manifest = { ...(b.permissions && { permissions: b.permissions }), ...(b.release && { version: b.release.version, ...(b.release.build !== undefined && { build: b.release.build }) }) };
     const icon = b.icon && b.icon.length <= 32 * 1024 ? b.icon : undefined;
-    localStorage.setItem(key, JSON.stringify({ did: b.id, hash: b.build, manifest, name: b.name, icon, primaryPath } satisfies EmbedCacheEntry));
+    localStorage.setItem(key, JSON.stringify({ did: b.id, hash: b.build, manifest, name: b.name, icon, primaryPath, stored: b.hash } satisfies EmbedCacheEntry));
   } catch {
     // Storage blocked or full.
   }
@@ -326,21 +329,27 @@ function setEmbedPrimaryPath(key: string, primaryPath: string | undefined) {
 }
 
 /**
- * Hosts whose bundles the sandbox couldn't read (appos:error with no code), as this page saw it: read whole from then
- * on, not by range first. Chrome keeps a public site's frames, the sandbox's, from a host on a private address, and
- * a range read there costs the head's stream and then the whole bundle.
+ * Hosts whose bundles the sandbox couldn't read while this page could (an appos:error with no code, online, and this
+ * page's own read of the same URL then whole and the same build), as this page saw it: read whole for a week, not by
+ * range first. Chrome keeps a public site's frames, the sandbox's, from a host on a private address, and a range read
+ * there costs the head's stream and then the whole bundle. A range read that works clears it; it never stands in the
+ * way of the copy the sandbox already holds (an offline open).
  */
 const UNREAD_KEY = "appos:embed:v1:unread:";
+const UNREAD_MS = 7 * 24 * 60 * 60 * 1000;
 function sandboxCantRead(origin: string): boolean {
   try {
-    return localStorage.getItem(UNREAD_KEY + origin) !== null;
+    const at = Number(localStorage.getItem(UNREAD_KEY + origin));
+    const age = Date.now() - at;
+    return at > 0 && age >= 0 && age < UNREAD_MS;
   } catch {
     return false;
   }
 }
-function markUnread(origin: string) {
+function markUnread(origin: string, unread: boolean) {
   try {
-    localStorage.setItem(UNREAD_KEY + origin, "1");
+    if (unread) localStorage.setItem(UNREAD_KEY + origin, String(Date.now()));
+    else localStorage.removeItem(UNREAD_KEY + origin);
   } catch {
     // Storage blocked: tried by range again next time.
   }
@@ -363,7 +372,47 @@ async function openBundle(
   if (!isUrl(src)) return loadBundle(src.bytes, signal, fetcher);
   // The sandbox reads only https URLs on public hosts (workers/sandbox/src/range.ts): others go whole.
   const url = checkUpdateUrl(new URL(src.url, location.href).href);
-  if (typeof url !== "string" && !sandboxCantRead(url.origin)) {
+  if (typeof url === "string") return loadBundle(src.url, signal, fetcher);
+  /** The copy the sandbox verified and stored, opened as it is: the host can't be reached. */
+  const offline = (): RangedBundle | LoadedBundle | undefined =>
+    cached && !signal.aborted && (!src.hash || cached.hash === src.hash)
+      ? cached.stored
+        ? // Sent whole: opened by the hash the sandbox stored it under (appos:open), pinned to its build. No bytes to
+          // send if it no longer holds it.
+          {
+            bytes: new ArrayBuffer(0),
+            hash: cached.stored,
+            build: cached.hash,
+            id: cached.did,
+            signed: true,
+            name: cached.name ?? "This app",
+            icon: cached.icon,
+            permissions: cached.manifest.permissions,
+            release: releaseOf(cached.manifest),
+          }
+        : {
+          url: url.href,
+          build: cached.hash,
+          seed: [],
+          id: cached.did,
+          signed: true,
+          name: cached.name ?? "This app",
+          icon: cached.icon,
+          permissions: cached.manifest.permissions,
+          release: releaseOf(cached.manifest),
+        }
+      : undefined;
+  if (sandboxCantRead(url.origin)) {
+    // Whole, as the sandbox couldn't read it; unreachable, the stored copy all the same.
+    try {
+      return await loadBundle(src.url, signal, fetcher);
+    } catch (e) {
+      const kept = offline();
+      if (kept) return kept;
+      throw e;
+    }
+  }
+  {
     // Warm the frame once the head checks out, while the same GET is still streaming the files.
     const read = await readBundleAt(url.href, {
       fetcher: (input, init) => fetcher(input, { ...init, signal }),
@@ -377,20 +426,9 @@ async function openBundle(
       if (cacheKey) writeEmbedCache(cacheKey, read, cached?.did === read.did && cached.hash === read.hash ? cached.primaryPath : undefined);
       return bundle;
     }
-    if (cached && !signal.aborted && (!src.hash || cached.hash === src.hash)) {
-      // Offline or unreachable host: let the sandbox open its already-verified copy pinned to cached.hash.
-      return {
-        url: url.href,
-        build: cached.hash,
-        seed: [],
-        id: cached.did,
-        signed: true,
-        name: cached.name ?? "This app",
-        icon: cached.icon,
-        permissions: cached.manifest.permissions,
-        release: releaseOf(cached.manifest),
-      };
-    }
+    // Offline or unreachable host: let the sandbox open its already-verified copy pinned to cached.hash.
+    const kept = offline();
+    if (kept) return kept;
   }
   return loadBundle(src.url, signal, fetcher);
 }
@@ -665,7 +703,11 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
       }
       if (cacheKey && data.primaryPath && bundle && !("remote" in bundle)) {
         // A whole bundle opens directly next time only from a URL of one build: its hash is what the URL serves.
-        if (!("bytes" in bundle)) setEmbedPrimaryPath(cacheKey, data.primaryPath);
+        if (!("bytes" in bundle)) {
+          setEmbedPrimaryPath(cacheKey, data.primaryPath);
+          // Read by range: the sandbox can read this host.
+          markUnread(new URL(bundle.url).origin, false);
+        }
         else if (bundle.signed && pinned?.hash === bundle.build) writeWholeCache(cacheKey, bundle, data.primaryPath);
       }
     },
@@ -675,13 +717,15 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
         // The sandbox couldn't read the bundle's URL (its host's CORS doesn't let the sandbox's origin read it, or
         // it is gone offline with nothing kept): this page sends it whole, as for a host without Range.
         const from = bundle;
-        markUnread(new URL(from.url).origin);
+        const online = navigator.onLine !== false;
         void loadBundle(from.url, abort.signal, fetcher)
           .then((whole) => {
             // A boot that began since (a restart, a revoke) has its own bundle.
             if (destroyed || bundle !== from) return;
             if (whole.id !== from.id) throw new EmbedError("bad-identity", `${from.url} is no longer ${from.id}.`);
             if (whole.build !== from.build) throw new EmbedError("wrong-build", `${from.url} is no longer the build it was.`);
+            // This page read it and the sandbox couldn't, online: the host is one the sandbox can't read.
+            if (online && navigator.onLine !== false) markUnread(new URL(from.url).origin, true);
             bundle = whole;
             // appos:open first: the copy the sandbox verified and stored on an earlier visit opens as it is.
             openInBoot();
