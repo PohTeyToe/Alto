@@ -347,8 +347,7 @@ async function owns(id: unknown): Promise<boolean> {
 
 
 /**
- * The builds this copy ran (release.ts RanBuilds), from this origin's storage. A copy that keeps none yet, from before
- * it kept them, seeds them once from the build it holds: that build is its floor.
+ * The builds this copy ran (release.ts RanBuilds), from this origin's storage.
  *
  * Who is trusted with it: the app is, with its own copy's storage (it could only hurt itself); the page around it (the
  * parent, the host) is not. So the floor lives here, out of the parent's reach: a parent that sends no record, or an
@@ -356,10 +355,8 @@ async function owns(id: unknown): Promise<boolean> {
  * (release.ts RanBuilds). Erasing the copy (or a
  * takeover, which erases it) takes the floor with it, as it takes the data the floor protects.
  */
-function ranFromMeta(meta: Pick<OriginMeta, "ran" | "range">): RanBuilds | undefined {
-  if (meta.ran) return meta.ran;
-  const stored = meta.range;
-  return stored ? ranAfter(undefined, { version: stored.version, ...(stored.build !== undefined ? { build: stored.build } : {}) }, stored.bundleHash) : undefined;
+function ranFromMeta(meta: Pick<OriginMeta, "ran">): RanBuilds | undefined {
+  return meta.ran;
 }
 
 /** Refuses a build this copy may not run (ranHere): below its floor, another bundle as a build that ran, or older than a dot-version that ran. */
@@ -537,7 +534,6 @@ async function loadRange(
         hash,
         bundleHash: verified.bundleHash,
         primaryPath,
-        ...verified.release,
         identity: verified.identity,
       },
       undefined,
@@ -774,7 +770,6 @@ async function handle(origin: string, message: unknown) {
             hash,
             bundleHash: verified.bundleHash,
             primaryPath: head.list.primary,
-            ...verified.release,
             identity: verified.identity,
           },
           swbn,
@@ -879,7 +874,6 @@ async function handle(origin: string, message: unknown) {
         hash,
         bundleHash: res.verified.bundleHash,
         primaryPath: res.head.list.primary,
-        ...res.verified.release,
         identity: res.verified.identity,
       },
       res.swbn,

@@ -44,8 +44,6 @@ export interface RangeMeta {
   /** SHA-512 of the .wbn, hex, from the signed list. */
   bundleHash: string;
   primaryPath: string;
-  version: string;
-  build?: number;
   identity: VerifiedIdentity;
 }
 
