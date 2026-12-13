@@ -2563,13 +2563,8 @@ export class AppRunner extends DurableObject<Env> {
     // too: the whole config is in it (the app's code as its bundle's hash), so a warm isolate loaded from any other one,
     // another wrapper, quota or cap, is not reused.
     const build = `${configVersion(config(""))}:${running.bundleHash}`;
-    // Kept in storage, not only in memory: a facet outlives its supervisor's restart (a deploy restarts the supervisor,
-    // not the facet), so a supervisor that just started knows what its running facet was started as. None kept (a
-    // supervisor from before this was): the facet, if one runs, is ended once.
-    const ran = this.#facetBuild ?? this.#kv.get<string>("facetBuild");
-    if (ran !== build) {
+    if (this.#facetBuild && this.#facetBuild !== build) {
       this.#endFacet(FACET_UPGRADED);
-      this.#kv.put("facetBuild", build);
     } else if (this.#attached && this.#budget.restartDue(this.#busy)) {
       // Near or over its subrequest cap: a new facet, which ends the streams the old one was charging.
       log("facet-restarted", { app: meta.app, calls: this.#budget.calls });
