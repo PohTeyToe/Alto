@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/config.ts at 6032ce60c339f74f8c87ce7b1f0ea699b7f999ec: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/config.ts at 62e44ba8c8049c1a7d8c4bc5b2b6e2f5a896b367: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * What the client keeps on this machine, under `~/.config/board` (`BOARD_CONFIG_DIR` moves it); the appOS CLI's under
  * `~/.config/appos` (`APPOS_CONFIG_DIR`, edition.ts), which its first command copies from `~/.config/board`:
@@ -110,7 +110,6 @@ type SessionIdentity = { agent: string; name: string; kind: "session" | "named";
 export type SessionState = SessionIdentity & { lastBeatAt?: number; waiting?: boolean; icon?: string; color?: string; launch?: string; leftAt?: number } & HookFields;
 const sessionFile = (session: string) => join(configDir(), "sessions", `${safe(session)}.json`);
 export const sessionState = (session: string): SessionState | undefined => readJson<SessionState | undefined>(sessionFile(session), undefined);
-export const saveSessionState = (session: string, state: SessionState) => writeJson(sessionFile(session), state);
 
 /**
  * Changes a session's state as it is on disk now, under its lock: the hooks of one session run at once (parallel tool
