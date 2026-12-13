@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { installFromUrl } from "../lib/apps";
 import { openApp } from "../lib/files";
 import { openWhenReady } from "../lib/opening";
@@ -25,12 +25,15 @@ function installQuestion(url: string): string {
 
 /**
  * /?install=<url> gets an app and opens it (install links), once the person says so: any page can link here. In
- * Layout, so it works in the canvas layout too, where Home isn't mounted on "/".
+ * Layout, so it works in the canvas layout too, where Home isn't mounted on "/". Only on "/": an app's page puts its
+ * own address, query and all, in the shell's (/apps/<id>?…, src/lib/app-url.ts), so an app could ask for an install
+ * from anywhere else, and lose its own query to this.
  */
 export function InstallLink() {
   const [params, setParams] = useSearchParams();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
-  const installUrl = params.get("install");
+  const installUrl = pathname === "/" ? params.get("install") : null;
   const handled = useRef(new Set<string>());
   useEffect(() => {
     if (!installUrl) return;
