@@ -102,6 +102,17 @@ export async function readRequestCapped(request: Request, max: number): Promise<
   return out;
 }
 
+/** A JSON body read through readRequestCapped: null when it is not JSON, undefined past `max`. */
+export async function readJson(request: Request, max: number): Promise<unknown> {
+  const bytes = await readRequestCapped(request, max).catch(() => new Uint8Array());
+  if (!bytes) return undefined;
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return null;
+  }
+}
+
 /**
  * A request's body for app code that streams it, cut at `limit`: past it the app's stream errors (an app never takes a
  * body over its limit for whole) and the rest is read and dropped. `over()`: whether it went past. `rest()`, before the

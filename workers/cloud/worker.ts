@@ -104,7 +104,7 @@ import { storageWarning } from "./storage-warning";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
 import { invocationLine, type TracedInvocation } from "./invocation-log";
 import { RUNNER_RESET, isCodeReset, resetAnswer, toRunner } from "./runner-reset";
-import { cappedStream, leaving, readRequestCapped } from "./bodies";
+import { cappedStream, leaving, readJson, readRequestCapped } from "./bodies";
 import { BLOB_LIMITS, BlobError, Blobs, type BlobObjects, type BlobRoom } from "./blobs";
 import { APPOS_GATEWAY_KEY, gatewayError, gatewayResponse, isApposGatewayCall, modelCall, type CallBudget, type Refusal } from "./ai";
 import { AiAccount, parsePolicy, type AppPolicy } from "./ai-account";
@@ -402,15 +402,7 @@ async function bodyBytes(request: Request): Promise<BodyInit | null | undefined>
  * A JSON body, capped at LIMITS.requestBytes as it arrives (a chunked request declares no Content-Length for AppEntry to
  * refuse): null when it is not JSON, undefined over the cap.
  */
-async function jsonBody(request: Request): Promise<unknown> {
-  const bytes = await readRequestCapped(request, LIMITS.requestBytes).catch(() => new Uint8Array());
-  if (!bytes) return undefined;
-  try {
-    return JSON.parse(new TextDecoder().decode(bytes));
-  } catch {
-    return null;
-  }
-}
+const jsonBody = (request: Request): Promise<unknown> => readJson(request, LIMITS.requestBytes);
 
 /** GETs a public https URL: no redirects, capped, timed out. */
 async function getPublic(env: Env, raw: string, max: number, timeoutMs: number): Promise<Uint8Array> {

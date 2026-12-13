@@ -16,7 +16,7 @@ import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { RELAY_LIMITS } from "./relay-client";
 import { loggedAlarm } from "./alarm-error";
 import { b64 } from "./b64";
-import { readRequestCapped } from "./bodies";
+import { readJson, readRequestCapped } from "./bodies";
 
 
 /** Headers of the sender that reach the LiveWorker: its own, never credentials or anything the platform sets. */
@@ -168,7 +168,7 @@ export async function relayRoute(request: Request, path: string, user: string | 
     return r.status === 200 ? json({ deliveries: r.deliveries }) : fail("not-found", "No such relay.", 404);
   }
   if (m[2] === "ack" && request.method === "POST") {
-    const body = (await request.json().catch(() => null)) as { upTo?: unknown } | null;
+    const body = (await readJson(request, 1024)) as { upTo?: unknown } | null | undefined;
     if (typeof body?.upTo !== "number") return fail("bad-request", "Send { upTo }.", 400);
     const r: { status: number } = await relay.ack(user, body.upTo);
     return r.status === 200 ? json({ ok: true }) : fail("not-found", "No such relay.", 404);

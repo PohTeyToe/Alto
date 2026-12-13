@@ -10,6 +10,7 @@
 //                                           the key in the subprotocol appos.share-key.<key>
 //   DELETE /api/cloud/share/<id>            stop (the owner)
 import { DurableObject } from "cloudflare:workers";
+import { readJson } from "./bodies";
 import {
   COLORS,
   MAX_GUESTS,
@@ -207,7 +208,7 @@ export class ShareRoom extends DurableObject {
 export async function shareRoute(request: Request, path: string, user: string | undefined, exports: any): Promise<Response | undefined> {
   if (path === "/share" && request.method === "POST") {
     if (!user) return text("signed-out", 401);
-    const body = (await request.json().catch(() => null)) as { access?: unknown } | null;
+    const body = (await readJson(request, 1024)) as { access?: unknown } | null | undefined;
     const access: Access = isAccess(body?.access) ? body.access : "read";
     const id = randomToken(16);
     const key = randomToken(32);

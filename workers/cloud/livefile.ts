@@ -17,9 +17,11 @@
 // Files nobody opened for GC_DAYS are deleted by their own alarm.
 import { DurableObject } from "cloudflare:workers";
 import { loggedAlarm } from "./alarm-error";
+import { readJson, readRequestCapped } from "./bodies";
 import { parseDid } from "../dashboard/src/lib/swbn/identity";
 import {
   FILE_ID_BYTES,
+  FILE_ID_RE,
   FILE_KEY_BYTES,
   FILE_KEY_HEADER,
   FILE_PROTOCOL,
@@ -43,7 +45,6 @@ interface Meta {
   hash?: string;
   keyHash: string;
   rev: number;
-  created: number;
   openedAt: number;
 }
 
@@ -54,6 +55,11 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers } });
 const fail = (error: string, message: string, status: number, headers: Record<string, string> = {}) =>
   json({ error, message }, status, headers);
+const TOO_BIG = `Files are capped at ${MAX_FILE_BYTES / 1024} KB.`;
+const tooBig = () => fail("too-big", TOO_BIG, 413);
+/** The most a request carrying a file may be: its text, every byte escaped in JSON, and room for the rest. */
+const MAX_REQUEST_BYTES = MAX_FILE_BYTES * 2 + 4096;
+const FILE_ROUTE = new RegExp(`^/files/(${FILE_ID_RE.source.slice(1, -1)})(/connect)?$`);
 
 export class LiveFile extends DurableObject {
   #meta(): Meta | undefined {
@@ -63,7 +69,7 @@ export class LiveFile extends DurableObject {
   async create(init: { app: string; hash?: string; keyHash: string; data: string }): Promise<boolean> {
     if (this.#meta()) return false;
     const now = Date.now();
-    this.ctx.storage.kv.put("meta", { app: init.app, ...(init.hash ? { hash: init.hash } : {}), keyHash: init.keyHash, rev: 1, created: now, openedAt: now } satisfies Meta);
+    this.ctx.storage.kv.put("meta", { app: init.app, ...(init.hash ? { hash: init.hash } : {}), keyHash: init.keyHash, rev: 1, openedAt: now } satisfies Meta);
     this.ctx.storage.kv.put("data", init.data);
     await this.ctx.storage.setAlarm(now + GC_MS);
     return true;
@@ -119,7 +125,7 @@ export class LiveFile extends DurableObject {
     const body = (await request.json().catch(() => null)) as { data?: unknown; baseRev?: unknown } | null;
     if (typeof body?.data !== "string") return fail("bad-request", "Send { data, baseRev? }.", 400);
     if (body.baseRev !== undefined && typeof body.baseRev !== "number") return fail("bad-request", "baseRev is a number.", 400);
-    if (byteLength(body.data) > MAX_FILE_BYTES) return fail("too-big", `Files are capped at ${MAX_FILE_BYTES / 1024} KB.`, 413);
+    if (byteLength(body.data) > MAX_FILE_BYTES) return tooBig();
     const current = this.ctx.storage.kv.get<string>("data") ?? "";
     if (body.baseRev !== undefined && body.baseRev !== meta.rev) {
       return json({ error: "conflict", message: "The file changed since baseRev.", rev: meta.rev, data: current }, 409);
@@ -152,7 +158,7 @@ export class LiveFile extends DurableObject {
     const msg = typeof raw === "string" ? parseClientMessage(raw) : undefined;
     if (!msg) return this.#send(ws, { t: "error", code: "bad-message", message: "Not understood." });
     if (byteLength(msg.data) > MAX_FILE_BYTES) {
-      return this.#send(ws, { t: "error", code: "too-big", message: `Files are capped at ${MAX_FILE_BYTES / 1024} KB.` });
+      return this.#send(ws, { t: "error", code: "too-big", message: TOO_BIG });
     }
     meta.rev++;
     this.ctx.storage.kv.put("data", msg.data);
@@ -202,15 +208,14 @@ export class FileQuota extends DurableObject {
 export async function liveFileRoute(request: Request, path: string, exports: any): Promise<Response | undefined> {
   if (path === "/files") {
     if (request.method !== "POST") return fail("method", "Not allowed.", 405);
-    const length = Number(request.headers.get("content-length") ?? "0");
-    if (length > MAX_FILE_BYTES * 2 + 4096) return fail("too-big", `Files are capped at ${MAX_FILE_BYTES / 1024} KB.`, 413);
-    const body = (await request.json().catch(() => null)) as { app?: unknown; data?: unknown; hash?: unknown } | null;
+    const body = (await readJson(request, MAX_REQUEST_BYTES)) as { app?: unknown; data?: unknown; hash?: unknown } | null | undefined;
+    if (body === undefined) return tooBig();
     const app = typeof body?.app === "string" ? body.app : "";
     const data = typeof body?.data === "string" ? body.data : undefined;
     const hash = typeof body?.hash === "string" && /^[0-9a-f]{128}$/.test(body.hash) ? body.hash : undefined;
     if (!parseDid(app)) return fail("bad-did", "Name the file's app by its DID.", 400);
     if (data === undefined) return fail("bad-request", "A file needs data (text).", 400);
-    if (byteLength(data) > MAX_FILE_BYTES) return fail("too-big", `Files are capped at ${MAX_FILE_BYTES / 1024} KB.`, 413);
+    if (byteLength(data) > MAX_FILE_BYTES) return tooBig();
     const ip = request.headers.get(CLIENT_IP_HEADER) ?? "unknown";
     const quota = await exports.FileQuota.getByName(ipBucket(ip)).take();
     if (!quota.ok) {
@@ -224,7 +229,7 @@ export async function liveFileRoute(request: Request, path: string, exports: any
     }
     return fail("error", "Could not name the file. Try again.", 500);
   }
-  const m = /^\/files\/([A-Za-z0-9_-]{11})(\/connect)?$/.exec(path);
+  const m = FILE_ROUTE.exec(path);
   if (!m) return undefined;
   if (request.method !== "GET" && !(["DELETE", "PUT"].includes(request.method) && !m[2])) return fail("method", "Not allowed.", 405);
   const file = exports.LiveFile.getByName(m[1]);
@@ -240,9 +245,9 @@ export async function liveFileRoute(request: Request, path: string, exports: any
     if (key) headers.set(FILE_KEY_HEADER, key);
   }
   if (request.method === "PUT") {
-    const length = Number(request.headers.get("content-length") ?? "0");
-    if (length > MAX_FILE_BYTES * 2 + 4096) return fail("too-big", `Files are capped at ${MAX_FILE_BYTES / 1024} KB.`, 413);
-    return file.fetch(new Request(request.url, { method: "PUT", headers, body: await request.text() }));
+    const body = await readRequestCapped(request, MAX_REQUEST_BYTES);
+    if (!body) return tooBig();
+    return file.fetch(new Request(request.url, { method: "PUT", headers, body: body as BodyInit }));
   }
   return file.fetch(new Request(request.url, { method: request.method, headers }));
 }

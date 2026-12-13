@@ -49,6 +49,7 @@ import {
   type ClientKind,
   type Via,
 } from "./oauth";
+import { readJson } from "./bodies";
 import { instanceName } from "./routing";
 import { WORKSPACE_SECRET_APP, parseWorkspaceResource } from "./workspace";
 import {
@@ -188,7 +189,7 @@ export async function oauthRoute(request: Request, path: string, deps: OAuthDeps
     if (request.method !== "POST") return pageError("method", "POST.", 405);
     const person = await deps.person();
     if (!person) return pageError("signed-out", "Sign in to appOS first.", 401);
-    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    const body = ((await readJson(request, 64 * 1024)) ?? null) as Record<string, unknown> | null;
     if (path === "/oauth/device") return deviceRequest(body, person, deps);
     return path === "/oauth/request" ? authorizeRequest(body, person, deps) : decide(body, person.sub, deps);
   }
@@ -196,7 +197,7 @@ export async function oauthRoute(request: Request, path: string, deps: OAuthDeps
     const person = await deps.person();
     if (!person) return pageError("signed-out", "Sign in to appOS first.", 401);
     if (request.method === "GET") return fileAgents(person.sub, deps);
-    if (request.method === "DELETE") return endFileAgent((await request.json().catch(() => null)) as Record<string, unknown> | null, person.sub, deps);
+    if (request.method === "DELETE") return endFileAgent(((await readJson(request, 64 * 1024)) ?? null) as Record<string, unknown> | null, person.sub, deps);
     return pageError("method", "GET or DELETE.", 405);
   }
   return null;
