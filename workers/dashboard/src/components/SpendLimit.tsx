@@ -132,7 +132,7 @@ function LimitEditor({ did, value, label, onDone }: { did: string; value: SpendL
       onSubmit={(e) => {
         e.preventDefault();
         if (draft === undefined) return;
-        // The account may refuse it (offline, signed out elsewhere): the limit stays as it was, and says why.
+        // Signed in, it waits in the outbox until the account takes it; Settings shows it waiting or refused.
         setLimit(did, draft).then(onDone, (err: unknown) => setError(err instanceof Error ? err.message : String(err)));
       }}
     >

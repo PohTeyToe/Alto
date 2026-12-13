@@ -14,7 +14,9 @@
 // the user allowed this app here.
 import { shownName } from "./shown-name";
 import { META, req, store } from "./db";
-import { clearLimit, onBudgetChanged, setLimit } from "./ai-budget";
+import { allLimits, clearLimit, onBudgetChanged, setLimit } from "./ai-budget";
+import { accountView, enqueue, flush, onOutboxChanged } from "./grant-outbox";
+import { DEFAULT_LIMIT } from "./ai-spend";
 import { loadAccount } from "./cloud";
 import { signedIn } from "./account-resource";
 import { utcDay, type SpendLimit } from "./ai-spend";
@@ -100,23 +102,21 @@ const KEY = "permissions";
 
 /**
  * Signed in, the account is the one copy of each app's AI grant (with its limit, src/lib/ai-account.ts) and provider
- * grants (src/lib/connections-account.ts): they're read and written there, so a change on one device holds on every
- * other. This device's copy is used signed out (and read while the account can't be), and goes to the account once
- * (syncAi), for apps it has no answer for.
+ * grants (src/lib/connections-account.ts): they're read there with this device's waiting changes on top, and written
+ * through the outbox (src/lib/grant-outbox.ts), so a change on one device holds on every other. This device's copy is
+ * used signed out; what was made signed out moves into the outbox at the next sign-in (moveSignedOutGrants).
  */
 export const inAccount = (cap: Capability): boolean => cap === "ai" || isProvider(cap);
 
-/** The account's grants, by app; undefined signed out, or when the account can't be read just now. */
-async function accountGrants(): Promise<{ grants: Record<string, Grants>; scopes: GrantedScopes } | undefined> {
-  if (!(await signedIn())) return undefined;
-  const [{ loadCloudAi }, { loadCloudConnections }] = await Promise.all([import("./ai-account"), import("./connections-account")]);
-  const [ai, conns] = await Promise.all([loadCloudAi(), loadCloudConnections()]);
-  if (!ai || !conns) return undefined;
+/** The account's grants, by app (with this device's waiting changes); undefined signed out or while it can't be read. */
+async function accountGrants(force = false): Promise<{ grants: Record<string, Grants>; scopes: GrantedScopes } | undefined> {
+  const view = await accountView(force);
+  if (!view) return undefined;
   const grants: Record<string, Grants> = {};
   const scopes: GrantedScopes = {};
-  for (const [did, a] of Object.entries(ai.apps)) if (a.policy) (grants[did] ??= {}).ai = a.policy.allowed ? "granted" : "denied";
+  for (const [did, p] of Object.entries(view.ai)) (grants[did] ??= {}).ai = p.allowed ? "granted" : "denied";
   for (const cap of ["github", "atproto"] as const) {
-    for (const [did, p] of Object.entries(conns.providers[cap]?.apps ?? {})) {
+    for (const [did, p] of Object.entries(view.providers[cap])) {
       (grants[did] ??= {})[cap] = p.allowed ? "granted" : "denied";
       if (p.allowed) (scopes[did] ??= {})[cap] = p.scopes;
     }
@@ -130,11 +130,12 @@ export async function deviceGrants(): Promise<Record<string, Grants>> {
 }
 
 async function readAll(): Promise<Record<string, Grants>> {
-  const [mine, account] = await Promise.all([deviceGrants(), accountGrants()]);
-  if (!account) return mine;
+  const [mine, account, inIt] = await Promise.all([deviceGrants(), accountGrants(), signedIn()]);
+  if (!inIt) return mine;
+  // Signed in, the account's AI and provider grants only (none while it can't be read), this device's others.
   const all: Record<string, Grants> = {};
-  for (const did of new Set([...Object.keys(mine), ...Object.keys(account.grants)])) {
-    const g: Grants = { ...account.grants[did] };
+  for (const did of new Set([...Object.keys(mine), ...Object.keys(account?.grants ?? {})])) {
+    const g: Grants = { ...account?.grants[did] };
     for (const [cap, grant] of Object.entries(mine[did] ?? {}) as [Capability, Grant][]) if (!inAccount(cap)) g[cap] = grant;
     if (Object.keys(g).length) all[did] = g;
   }
@@ -146,13 +147,15 @@ export function onPermissionsChanged(fn: (did: string, cap: Capability) => void)
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
+// A change taken, dropped or refused by the account: Settings shows where each stands.
+onOutboxChanged((did, cap) => listeners.forEach((fn) => fn(did, cap)));
 
 /** Reads the account's grants again (another device may have changed them), and tells listeners of every app's. */
 export async function refreshAccountGrants(): Promise<void> {
-  if (!(await signedIn())) return;
-  const [{ loadCloudAi }, { loadCloudConnections }] = await Promise.all([import("./ai-account"), import("./connections-account")]);
-  const [ai, conns] = await Promise.all([loadCloudAi(true), loadCloudConnections(true)]);
-  const dids = new Set([...Object.keys(ai?.apps ?? {}), ...Object.values(conns?.providers ?? {}).flatMap((p) => Object.keys(p.apps))]);
+  const view = await accountView(true);
+  if (!view) return;
+  void flush();
+  const dids = new Set([...Object.keys(view.ai), ...Object.values(view.providers).flatMap((p) => Object.keys(p))]);
   for (const did of dids) for (const fn of listeners) fn(did, "ai");
 }
 
@@ -186,7 +189,7 @@ export async function deviceScopes(): Promise<GrantedScopes> {
 
 /** The scopes the person allowed `cap` for the app: none for a yes given where no scopes were shown. */
 export async function allowedScopes(did: string, cap: ProviderCapability): Promise<string[]> {
-  const all = (await accountGrants())?.scopes ?? (await deviceScopes());
+  const all = (await signedIn()) ? ((await accountGrants())?.scopes ?? {}) : await deviceScopes();
   return all[did]?.[cap] ?? [];
 }
 
@@ -197,12 +200,16 @@ export const coversScopes = (allowed: readonly string[], wanted: readonly string
  * Sets or clears (undefined: ask again next time) one grant: signed in, an AI or provider grant in the account (inAccount),
  * anything else on this device. `scopes`, a provider's: what the person was shown as they said yes (allowedScopes); a
  * provider's yes set without them covers no scope, and only these reach the account. `limit`, AI's: the daily limit
- * that goes with the grant (the prompt's), else the app's limit now. Throws when the account won't take it.
+ * that goes with the grant (the prompt's; null is No limit), else the app's limit now. Signed in, it holds here at once
+ * and reaches the account through the outbox (grant-outbox.ts), which Settings shows as waiting or refused.
  */
 export async function setGrant(did: string, cap: Capability, grant: Grant | undefined, scopes?: string[], limit?: SpendLimit): Promise<void> {
-  if (inAccount(cap) && (await signedIn())) {
-    if (cap === "ai") await (await import("./ai-account")).putAiPolicy(did, grant && { allowed: grant === "granted", limit: limit !== undefined ? limit : await (await import("./ai-budget")).limitOf(did) });
-    else await (await import("./connections-account")).pushPolicy(cap as ProviderCapability, did, grant ? { allowed: grant === "granted", scopes: grant === "granted" ? [...(scopes ?? [])] : [] } : null);
+  const account = await loadAccount();
+  if (inAccount(cap) && account.status === "signed-in") {
+    const c = cap as "ai" | ProviderCapability;
+    if (!grant) await enqueue(account.user.id, { kind: "reset", did, cap: c });
+    else if (c === "ai") await enqueue(account.user.id, { kind: "set", did, cap: c, policy: { allowed: grant === "granted", limit: limit !== undefined ? limit : await (await import("./ai-budget")).limitOf(did) } });
+    else await enqueue(account.user.id, { kind: "set", did, cap: c, policy: { allowed: grant === "granted", scopes: grant === "granted" ? [...(scopes ?? [])] : [] } });
   } else await setDeviceGrant(did, cap, grant, scopes, limit);
   // A decision, or "Ask next time": the app may ask again.
   dismissed.delete(`${did} ${cap}`);
@@ -211,33 +218,32 @@ export async function setGrant(did: string, cap: Capability, grant: Grant | unde
 }
 
 /**
- * The AI and provider grants this device holds that were made signed out, by app and capability: the only ones that
- * may go to an account (syncAi). Each is null until the first account signs in here, which claims it (its user id)
- * before any upload, so a failed upload is retried to that account only, never to the next person's. One kept from
- * before this list, or made while the sign-in couldn't be read, may be another person's, and never goes up.
+ * The AI and provider grants this device holds that were made signed out, by app and capability (null), or claimed by
+ * the account that first signed in after (its user id; written by an earlier version of this page). Only these may go
+ * to an account (moveSignedOutGrants). One kept from before this list, or made while the sign-in couldn't be read, may
+ * be another person's, and never goes up.
  */
 const SIGNED_OUT_KEY = "permission-signed-out";
 type SignedOut = Record<string, Partial<Record<Capability, string | null>>>;
 
-async function readSignedOut(s: IDBObjectStore): Promise<SignedOut> {
-  const raw = ((await req(s.get(SIGNED_OUT_KEY))) as Record<string, Capability[] | Partial<Record<Capability, string | null>>> | undefined) ?? {};
-  // A list (the first form of this record) is caps not yet claimed.
-  return Object.fromEntries(Object.entries(raw).map(([did, v]) => [did, Array.isArray(v) ? Object.fromEntries(v.map((c) => [c, null])) : v]));
-}
+const readSignedOut = async (s: IDBObjectStore): Promise<SignedOut> => ((await req(s.get(SIGNED_OUT_KEY))) as SignedOut | undefined) ?? {};
 
-/** Claims this device's unclaimed signed-out grants for the user, then gives the ones that are theirs, by app. */
-export async function claimSignedOutGrants(userId: string): Promise<Record<string, Capability[]>> {
-  const s = await store("readwrite", META);
-  const tagged = await readSignedOut(s);
-  const mine: Record<string, Capability[]> = {};
+/**
+ * Signed in: this device's signed-out AI and provider grants move into the outbox as uploads (taken where the account
+ * has none for the app), for this account, or for the one that claimed them, and leave the device. From then on each
+ * is the outbox's, so a later Reset or limit replaces or follows it.
+ */
+export async function moveSignedOutGrants(userId: string): Promise<void> {
+  const [tagged, grants, scopes, limits] = await Promise.all([store("readonly", META).then(readSignedOut), deviceGrants(), deviceScopes(), allLimits()]);
   for (const [did, caps] of Object.entries(tagged)) {
     for (const [cap, owner] of Object.entries(caps) as [Capability, string | null][]) {
-      if (owner === null) caps[cap] = userId;
-      if ((owner ?? userId) === userId) (mine[did] ??= []).push(cap);
+      const grant = grants[did]?.[cap];
+      const allowed = grant === "granted";
+      if (grant && cap === "ai") await enqueue(owner ?? userId, { kind: "upload", did, cap, policy: { allowed, limit: limits[did] === undefined ? DEFAULT_LIMIT : limits[did]! } });
+      else if (grant && isProvider(cap)) await enqueue(owner ?? userId, { kind: "upload", did, cap, policy: { allowed, scopes: allowed ? scopes[did]?.[cap] ?? [] : [] } });
+      await clearDeviceGrant(did, cap);
     }
   }
-  await req(s.put(tagged, SIGNED_OUT_KEY));
-  return mine;
 }
 
 /** Drops one of this device's AI or provider grants (with its scopes, and AI's limit): the account holds it now. */
@@ -317,6 +323,8 @@ export function requestPermission(
   const inflight = pending.get(k);
   if (inflight) return inflight;
   const p = (async () => {
+    // Signed in with the account out of reach: its answer can't be read, so no yes, and no question that would replace it.
+    if (inAccount(cap) && (await signedIn()) && !(await accountView())) return false;
     const grant = (await grantsOf(did))[cap];
     // A provider's yes covers the scopes its prompt named: one the app declares now beyond them is asked about.
     const scopes = isProvider(cap) ? app.connections?.[cap]?.scopes ?? [] : undefined;

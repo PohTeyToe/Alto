@@ -6,9 +6,8 @@
 // on this device and meters locally (src/lib/ai-budget.ts).
 import { loadAccount } from "./cloud";
 import { accountResource } from "./account-resource";
-import { clearDeviceGrant, deviceGrants, deviceScopes, claimSignedOutGrants } from "./permissions";
-import { allLimits } from "./ai-budget";
-import { DEFAULT_LIMIT } from "./ai-spend";
+import { moveSignedOutGrants } from "./permissions";
+import { flush } from "./grant-outbox";
 import { CapabilityError } from "./capabilities/errors";
 import type { ShellModel } from "./capabilities/ai";
 
@@ -49,37 +48,17 @@ export async function putAiPolicy(did: string, policy: CloudPolicy | null | unde
 }
 
 /**
- * Signed in, once per page: the AI and provider grants this device made signed out (each app's AI grant and limit, its
- * GitHub and Atmosphere grants with the scopes the person was shown; src/lib/permissions.ts claimSignedOutGrants) move
- * to the account where it has none for the app, and leave the device as the account takes each: the first account that
- * signs in here claims them before any request, and a failed upload is retried to it alone. Grants made under an account are never on the device (inAccount), so a
- * Reset made on another device is never undone from here. The key on this device never goes there unasked: only
- * Settings saves it.
+ * Signed in, once per page: this device's signed-out grants move into the outbox (src/lib/permissions.ts
+ * moveSignedOutGrants), and the outbox sends what waits (src/lib/grant-outbox.ts). The key on this device never goes
+ * to the account unasked: only Settings saves it.
  */
 let synced: Promise<void> | undefined;
 export function syncAi(): Promise<void> {
   synced ??= (async () => {
     const account = await loadAccount();
     if (account.status !== "signed-in") return;
-    const tagged = await claimSignedOutGrants(account.user.id);
-    if (!Object.keys(tagged).length) return;
-    const { loadCloudConnections, pushPolicy } = await import("./connections-account");
-    const [cloud, conns, grants, scopes, limits] = await Promise.all([loadCloudAi(true), loadCloudConnections(true), deviceGrants(), deviceScopes(), allLimits()]);
-    if (!cloud || !conns) return;
-    await Promise.allSettled(
-      Object.entries(tagged).flatMap(([did, caps]) =>
-        caps.map(async (cap) => {
-          const grant = grants[did]?.[cap];
-          if (grant && cap === "ai" && !cloud.apps[did]?.policy) {
-            await putAiPolicy(did, { allowed: grant === "granted", limit: limits[did] === undefined ? DEFAULT_LIMIT : limits[did]! });
-          } else if (grant && (cap === "github" || cap === "atproto") && !conns.providers[cap]?.apps[did]) {
-            await pushPolicy(cap, did, { allowed: grant === "granted", scopes: grant === "granted" ? scopes[did]?.[cap] ?? [] : [] });
-          }
-          // Taken, or the account had its own: the device's copy goes. A refusal (thrown above) keeps it for the next page.
-          await clearDeviceGrant(did, cap);
-        }),
-      ),
-    );
+    await moveSignedOutGrants(account.user.id);
+    await flush();
   })().catch(() => {});
   return synced;
 }

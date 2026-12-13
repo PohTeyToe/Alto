@@ -14,6 +14,7 @@ import {
   type VoiceChoice,
 } from "../lib/capabilities/settings";
 import { VOICE_PROVIDERS } from "../lib/capabilities/voice";
+import { onOutboxChanged, pendingOf, type AccountCap } from "../lib/grant-outbox";
 import { CAPABILITIES, PROVIDERS, allGrants, isProvider, onPermissionsChanged, setGrant, type Capability, type Grants, type ProviderCapability } from "../lib/permissions";
 import {
   disconnect,
@@ -418,12 +419,15 @@ const GRANT_LABEL = { granted: "Allowed", denied: "Not allowed" } as const;
 export function GrantList({ did, appName, grants }: { did: string; appName: string; grants: Grants }) {
   // Allow waits as a prompt's yes does: an app can open Settings, and a click meant for the app must not land on it.
   const armed = useArmed();
-  // A change the account didn't take: the grant shows as it still is, with why, and the button works again.
-  const [failed, setFailed] = useState<{ cap: Capability; message: string }>();
-  const change = (cap: Capability, grant: "granted" | "denied" | undefined) => {
-    setFailed(undefined);
-    setGrant(did, cap, grant).catch((e: unknown) => setFailed({ cap, message: e instanceof Error ? e.message : String(e) }));
-  };
+  // Signed in, a change holds at once and waits in the outbox until the account takes it: shown per grant, with why
+  // while the account refuses it (grant-outbox.ts tries again).
+  const [pending, setPending] = useState<Awaited<ReturnType<typeof pendingOf>>>({});
+  useEffect(() => {
+    const load = () => void pendingOf(did).then(setPending);
+    load();
+    return onOutboxChanged((d) => d === did && load());
+  }, [did]);
+  const change = (cap: Capability, grant: "granted" | "denied" | undefined) => void setGrant(did, cap, grant);
   const caps = Object.keys(grants) as Capability[];
   if (caps.length === 0) return <p className="settings-hint">Nothing asked for yet.</p>;
   return (
@@ -453,10 +457,12 @@ export function GrantList({ did, appName, grants }: { did: string; appName: stri
             </button>
           </span>
         </li>
-        {failed?.cap === cap && (
+        {pending[cap as AccountCap] && (
           <li>
-            <p className="settings-hint" role="alert">
-              {failed.message}
+            <p className="settings-hint" role={pending[cap as AccountCap]!.error ? "alert" : "status"}>
+              {pending[cap as AccountCap]!.error
+                ? `Not saved to your account yet: ${pending[cap as AccountCap]!.error} Trying again.`
+                : "Saving to your account…"}
             </p>
           </li>
         )}

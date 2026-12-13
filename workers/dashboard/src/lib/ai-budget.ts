@@ -7,6 +7,8 @@
 import { META, req, store } from "./db";
 import { DEFAULT_LIMIT, utcDay, type SpendLimit } from "./ai-spend";
 import { signedIn } from "./account-resource";
+import { loadAccount } from "./cloud";
+import { accountView, enqueue, onOutboxChanged } from "./grant-outbox";
 
 const LIMITS = "ai-limits";
 const SPEND = "ai-spend";
@@ -18,30 +20,28 @@ export function onBudgetChanged(fn: Listener): () => void {
   return () => listeners.delete(fn);
 }
 const changed = (did: string, what: "limit" | "spend") => listeners.forEach((fn) => fn(did, what));
+// The account took, dropped or refused a waiting AI change: the limit shown may differ.
+onOutboxChanged((did, cap) => cap === "ai" && changed(did, "limit"));
 
 /** This device's limits, by app. */
 export async function allLimits(): Promise<Record<string, SpendLimit>> {
   return ((await req((await store("readonly", META)).get(LIMITS))) as Record<string, SpendLimit> | undefined) ?? {};
 }
 
-/** The app's daily limit (the account's, signed in); DEFAULT_LIMIT until the user picks one. */
+/** The app's daily limit (the account's with this device's waiting changes, signed in); DEFAULT_LIMIT until one is picked. */
 export async function limitOf(did: string): Promise<SpendLimit> {
-  const policy = (await signedIn()) ? (await (await import("./ai-account")).loadCloudAi())?.apps[did]?.policy : undefined;
-  const l = policy ? policy.limit : (await allLimits())[did];
+  const l = (await signedIn()) ? (await accountView())?.ai[did]?.limit : (await allLimits())[did];
   return l === undefined ? DEFAULT_LIMIT : l;
 }
 
 /**
- * Sets the app's daily limit: signed in, in the account, with its grant (none there yet: nothing to set). An account
- * that can't be read throws, so the editor says so rather than closing as if saved.
+ * Sets the app's daily limit: signed in, through the outbox (src/lib/grant-outbox.ts), after the app's grant if that
+ * still waits too; it holds here at once, and Settings shows it waiting or refused. Else on this device.
  */
 export async function setLimit(did: string, limit: SpendLimit): Promise<void> {
-  if (await signedIn()) {
-    const { loadCloudAi, putAiPolicy } = await import("./ai-account");
-    const summary = (await loadCloudAi()) ?? (await loadCloudAi(true));
-    if (!summary) throw new Error("Couldn't reach your account. The limit wasn't changed.");
-    const policy = summary.apps[did]?.policy;
-    if (policy) await putAiPolicy(did, { ...policy, limit });
+  const account = await loadAccount();
+  if (account.status === "signed-in") {
+    await enqueue(account.user.id, { kind: "limit", did, cap: "ai", limit });
     changed(did, "limit");
     return;
   }
