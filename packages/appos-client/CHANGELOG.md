@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `appos.onSite()`: whether a site runs the page (appos-host's embed) rather than appOS.
 - `pack()` and `appos-pack` leave out dot files and folders (`.env`, `.well-known` and the like) and all of `.vite` but
   `appos-startup.json`, as `appos pack` does, so a folder packs into the same bundle whichever command packed it.
 

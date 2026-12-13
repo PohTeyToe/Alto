@@ -1,5 +1,11 @@
 # @assistant-ui/appos-host
 
+## Unreleased
+
+- An embed answers the app's hello, so `appos.ready()`, `appos.liveFile()` and `appos.markSpace()` resolve as their
+  docs say (no file, 0) instead of rejecting "unavailable"; the app can tell it runs on a site with `appos.onSite()`.
+- The boot commands no longer carry `ack`: the sandbox always waits for `appos:loaded:reply`.
+
 ## 0.0.41
 
 - An AI call that stops early (the app aborts, or the port closes) cancels a ReadableStream its service returned, so

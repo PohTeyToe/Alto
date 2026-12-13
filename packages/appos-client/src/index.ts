@@ -138,6 +138,8 @@ interface Hello {
   embedded?: { app: { did: string; name: string } };
   /** What is selected in that app now. */
   selection?: EmbeddedSelection | null;
+  /** A site runs this frame (appos-host's embed), not appOS (appos.onSite). */
+  site?: true;
 }
 
 /** What is selected in an app (appos.setSelection): the words, and where they are. */
@@ -1733,6 +1735,11 @@ export const appos = {
    * How many CSS px of the shell's own chrome (a host page's mark, say) cover the start of the app's header, from
    * the shell's hello: pad the header's start by it. 0 when the shell says nothing (appOS itself) or outside a shell.
    */
+  /** Whether a site runs this page (appos-host's embed) rather than appOS. False in a tab of its own. */
+  async onSite(): Promise<boolean> {
+    if (window.parent === window) return false;
+    return (await getHello().catch(() => undefined))?.site === true;
+  },
   async markSpace(): Promise<number> {
     if (window.parent === window) return 0;
     const m = (await getHello()).markSpace;
