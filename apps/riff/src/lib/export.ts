@@ -25,7 +25,8 @@ export function pointsAsMarkdown(blocks: readonly TimelineBlock[], selected: Rea
       const tick = point.state === "done" ? "[x] " : "";
       parts.push(`${indent}- ${tick}[${point.at !== undefined ? formatOffset(point.at) : "?"}] ${text}`);
       const line = transcript[lineFor(transcript, point)];
-      if (line) parts.push(`${indent}  > [${formatOffset(line.start)}] ${line.text}`);
+      // Found by time, the line has to reach the point's time: one said live is not a line yet, and an earlier line is not its quote.
+      if (line && (line.id === point.segmentId || point.at === undefined || point.at <= line.end + 1)) parts.push(`${indent}  > [${formatOffset(line.start)}] ${line.text}`);
     }
   }
   return parts.join("\n").trim() + "\n";

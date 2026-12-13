@@ -29,6 +29,11 @@ export function usePointSelection(
   onCopy: () => void,
 ) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  // A point reworded or removed under the selection leaves it: the count and the copy hold only points still there.
+  useEffect(() => {
+    const live = new Set(points.map((point) => point.key));
+    setSelected((prev) => ([...prev].every((key) => live.has(key)) ? prev : new Set([...prev].filter((key) => live.has(key)))));
+  }, [points]);
   const selectedRef = useRef(false);
   selectedRef.current = selected.size > 0;
   const anchor = useRef<number | null>(null);
