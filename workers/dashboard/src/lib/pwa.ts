@@ -140,7 +140,7 @@ const working = workInFlight;
  * agreement back while other tabs still hold the update.
  */
 function applyWhenQuiet() {
-  if (!inUse() && !working()) agree();
+  if (asked || (!inUse() && !working())) agree();
   // Already hidden: no visibilitychange comes to wait on.
   else if (document.visibilityState === "hidden") whenIdle();
   watchQuiet();
@@ -240,6 +240,9 @@ let releaseActivation = () => {};
 
 /** Reload on the banner, for the pending version: asked for here, so this tab's own use doesn't hold it back. */
 let asked = false;
+let askedAt = 0;
+/** How long Reload waits for its update to activate before reloading anyway, into the newest page from the network. */
+const RELOAD_WAIT_MS = 1000;
 /** Still agreeing at the moment of activation: hidden, or visible and quiet; with no work in flight either way. */
 const inUseNow = () => !asked && (working() || (document.visibilityState === "visible" && inUse()));
 
@@ -298,8 +301,9 @@ function pending(sw: ServiceWorker | null) {
   if (sw !== waiting) {
     agreed = false;
     activating = false;
-    // A Reload clicked for the old version: not for this one.
-    asked = false;
+    // A Reload clicked in the last second means "update me": it carries over to this newer version. One clicked
+    // before that was for the old version only.
+    asked = Date.now() - askedAt < RELOAD_WAIT_MS;
     clearTimeout(retry);
     releaseActivation();
     if (sw) holdShell();
@@ -319,10 +323,9 @@ function activate() {
 export function applyUpdate() {
   if (!waiting) return location.reload();
   asked = true;
-  const clicked = waiting;
+  askedAt = Date.now();
   agree();
-  // Only for the version clicked: one that a newer version has replaced meanwhile isn't this click's.
-  setTimeout(() => activating || waiting !== clicked || location.reload(), 1000);
+  setTimeout(() => activating || location.reload(), RELOAD_WAIT_MS);
 }
 
 /** Shows Chromium's install dialog. */
