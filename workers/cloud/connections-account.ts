@@ -13,8 +13,9 @@
 // connection of that user.
 //
 // Storage. This object began as GithubAccount, so GitHub's rows keep their first names: "token", "who", "policies",
-// "states". Another provider's are "<provider>:token" and so on (#key). Custom connections are one row, "custom";
-// their sign-ins in progress, "custom-states". The class is still bound as GithubAccount (workers/cloud/worker.ts).
+// "states". Another provider's are "<provider>:token" and so on (#key). Each custom connection is a row of its own,
+// "custom-row:<id>" (they were one value, "custom", moved on the next write: a value has a size limit, and a
+// refresh rewrote them all); their sign-ins in progress, "custom-states". The class is still bound as GithubAccount (workers/cloud/worker.ts).
 import { DurableObject } from "cloudflare:workers";
 import { keysKey, openKey, sealKey } from "./ai-keys";
 import {
@@ -152,6 +153,9 @@ export interface CustomInput {
 }
 
 type Refused = { refused: RefusalCode; message: string };
+
+/** A custom connection's own row: "custom-row:<id>". */
+const CUSTOM_ROW = "custom-row:";
 
 interface Sealed {
   iv: string;
@@ -368,8 +372,23 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
 
   // --- Custom connections
 
-  #custom() {
-    return this.#kv.get<Record<string, CustomRow>>("custom") ?? {};
+  #custom(): Record<string, CustomRow> {
+    const all = { ...(this.#kv.get<Record<string, CustomRow>>("custom") ?? {}) };
+    for (const [, row] of this.#kv.list<CustomRow>({ prefix: CUSTOM_ROW })) all[row.id] = row;
+    return all;
+  }
+  #customRow(id: string): CustomRow | undefined {
+    return this.#kv.get<CustomRow>(CUSTOM_ROW + id) ?? this.#kv.get<Record<string, CustomRow>>("custom")?.[id];
+  }
+  /** Writes one custom connection (undefined: removes it), first moving the old single value's rows to their own. */
+  #putCustom(id: string, row: CustomRow | undefined) {
+    const old = this.#kv.get<Record<string, CustomRow>>("custom");
+    if (old) {
+      for (const r of Object.values(old)) this.#kv.put(CUSTOM_ROW + r.id, r);
+      this.#kv.delete("custom");
+    }
+    if (row) this.#kv.put(CUSTOM_ROW + id, row);
+    else this.#kv.delete(CUSTOM_ROW + id);
   }
 
   /**
@@ -408,7 +427,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
       at: Date.now(),
       ...(secret !== undefined ? { secret: await this.#seal(`${CUSTOM}:${id}`, secret) } : {}),
     };
-    this.#kv.put("custom", { ...this.#custom(), [id]: row });
+    this.#putCustom(id, row);
     const { secret: _s, host: _h, ...shown } = row;
     return shown;
   }
@@ -540,11 +559,9 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
    * added for that app goes; from a file (`liveWorker` given too) only one added for that file.
    */
   async removeCustom(id: string, app?: string, liveWorker?: string): Promise<{ removed: boolean; app?: string; liveWorker?: string }> {
-    const all = this.#custom();
-    const row = all[id];
+    const row = this.#customRow(id);
     if (!row || (app !== undefined && row.app !== app) || (liveWorker !== undefined && row.liveWorker !== liveWorker)) return { removed: false };
-    delete all[id];
-    this.#kv.put("custom", all);
+    this.#putCustom(id, undefined);
     this.#kv.delete(`uses:${id}`);
     this.#kv.delete(`former:${id}`);
     if (row.auth === "oauth" && row.secret) {
@@ -615,12 +632,10 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
           throw customRefusal("reconnect");
         }
         const tokens = tokensOf(got);
-        const all = this.#custom();
+        const sealed = await this.#seal(`${CUSTOM}:${row.id}`, JSON.stringify({ ...secret, tokens }));
         // Removed meanwhile: its new tokens are kept nowhere, and removeCustom, which waits for this, ends them.
-        if (all[row.id]) {
-          all[row.id] = { ...all[row.id]!, secret: await this.#seal(`${CUSTOM}:${row.id}`, JSON.stringify({ ...secret, tokens })) };
-          this.#kv.put("custom", all);
-        }
+        const now = this.#customRow(row.id);
+        if (now) this.#putCustom(row.id, { ...now, secret: sealed });
         return tokens;
       })().finally(() => this.#refreshing.delete(row.id));
       this.#refreshing.set(row.id, refreshing);
@@ -649,7 +664,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
   memberLeft(id: string, user: string) {
     const uses = this.#kv.get<Record<string, ConnectionUse>>(`uses:${id}`);
     const was = uses?.[user];
-    if (!was || !this.#custom()[id]) return;
+    if (!was || !this.#customRow(id)) return;
     delete uses[user];
     if (Object.keys(uses).length) this.#kv.put(`uses:${id}`, uses);
     else this.#kv.delete(`uses:${id}`);
@@ -658,7 +673,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
 
   async #callCustom(caller: Caller, id: string, request: unknown): Promise<ConnectionResult> {
     if (!caller.declared?.custom) throw customRefusal("not-declared");
-    const row = this.#custom()[id];
+    const row = this.#customRow(id);
     // Another app's, another file's, removed, or never there: all the same to the caller.
     if (!row || row.app !== caller.app || (caller.liveWorker !== undefined && row.liveWorker !== caller.liveWorker)) throw customRefusal("not-found");
     const req = checkCustomRequest(request, row.host, row.url);
@@ -678,7 +693,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
       await res.body?.cancel().catch(() => {});
       // Read again: another call may have refreshed meanwhile, spending the refresh token this row holds. Then its new
       // token is tried as it is; only a row still the same is refreshed.
-      const now = this.#custom()[id];
+      const now = this.#customRow(id);
       if (!now) throw customRefusal("not-found");
       // By value: each read parses a new object. A seal takes a fresh iv, so iv and ct change with every refresh.
       const same = now.secret?.iv === row.secret?.iv && now.secret?.ct === row.secret?.ct;
