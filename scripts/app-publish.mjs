@@ -4,7 +4,7 @@
 // dashboard Worker lists it in https://appos.assistant-ui.workers.dev/apps/<app>/updates.json, the feed every
 // installed copy checks, and serves it at /apps/<app>/<app>.swbn. Nothing to commit.
 // The DID document in workers/dashboard/public/apps/<app>/did.json makes the app did:web:appos.assistant-ui.workers.dev:apps:<app> and
-// lists that feed, so /a/<DID>/… links find the app on devices that don't have it.
+// lists that feed, so /a/<DID>/… links find the app on devices that don't have it. Riff keeps the did:key in its manifest.json.
 //
 //   pnpm app publish <app>          the next build, version 0.0.<build>, one above the newest the cloud holds
 //                                   (scripts/app.mjs runs this)

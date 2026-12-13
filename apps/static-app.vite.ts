@@ -3,7 +3,8 @@
 // APPOS_<APP>_VERSION and _BUILD, and the DID in _DID when one is set (apps/code/README.md sets it by hand). <APP> is
 // the app's folder name. `backend`: the app's LiveWorker, built after the UI into
 // dist/backend.js, one ES module with its dependencies inside, as an appOS
-// LiveWorker module must be (only cloudflare:* and node:* imports stay out).
+// LiveWorker module must be (only cloudflare:* and node:* imports stay out). `startup`: modules the page imports
+// lazily on every open (Riff's App.tsx), whose files go into the startup list with the entry's.
 // Every app builds with React and Tailwind v4, so one that imports appos-ui (its
 // components, and appos-ui/styles.css from its own CSS) looks like nomOS and the
 // Board; an app that uses neither builds as it would without them.
@@ -34,7 +35,7 @@ export function backendReactShim(): Plugin {
   };
 }
 
-export function staticApp(root: string, port: number, { backend }: { backend?: string } = {}) {
+export function staticApp(root: string, port: number, { backend, startup = [] }: { backend?: string; startup?: string[] } = {}) {
   const name = basename(root);
   const env = (key: string) => process.env[`APPOS_${name.toUpperCase()}_${key}`];
   const outDir = resolve(root, "dist");
@@ -92,7 +93,7 @@ export function staticApp(root: string, port: number, { backend }: { backend?: s
   return defineConfig({
     root,
     base: "/",
-    plugins: [react(), reactRuntime(), tailwindcss(), manifest(), startupAssets(), ...(backend ? [backendModule(backend)] : [])],
+    plugins: [react(), reactRuntime(), tailwindcss(), manifest(), startupAssets(startup), ...(backend ? [backendModule(backend)] : [])],
     server: { port, strictPort: true, host: "127.0.0.1" },
     build: { outDir, emptyOutDir: true },
   });
