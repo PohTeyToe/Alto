@@ -37,8 +37,19 @@ import { toMultikey } from "../../../workers/dashboard/src/lib/swbn/keys.ts";
 import { CHANNEL_NAME } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
 import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, minimumBuildError, parseBuild, releaseLabel, sameRelease } from "../../../workers/dashboard/src/lib/swbn/release.ts";
 
-/** The appOS repo this file is in (packages/appos-cli/dev/), when it runs from source; elsewhere a folder nothing is found in. */
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+/**
+ * The appOS repo these commands look in for .appos-token, its Vite and its Next adapter, as scripts/appos.mjs's
+ * `resolve(here, "..")` did before they moved here. Run from source (an appOS checkout, or the bakeoff kit that has the
+ * repo's layout), this file is packages/appos-cli/dev/commands.mjs, and the repo is three folders up. Built into the
+ * one-file CLI (the dev server's /__appos/cli.mjs, an install's dev-tool/appos.mjs), it is the folder above that file's,
+ * as it was for that file before: never the folder that holds the install. Where it holds no repo, nothing is found
+ * there, and the token comes from the flag, $APPOS_TOKEN or the folder the command runs in (findToken).
+ */
+const repo = (() => {
+  const file = fileURLToPath(import.meta.url);
+  const fromSource = file.split(sep).slice(-4).join("/") === "packages/appos-cli/dev/commands.mjs";
+  return resolve(dirname(file), fromSource ? "../../.." : "..");
+})();
 /** The folder the command was typed in: pnpm runs this script in the repo root and names that folder INIT_CWD. */
 const typedIn = process.env.INIT_CWD ?? process.cwd();
 /** A path argument, as typed in that folder. */

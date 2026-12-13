@@ -1,6 +1,6 @@
 {
   "name": "appos-cli",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "The appOS CLI: attaches a coding agent to appOS apps, the Board first (appos), with its Claude Code plugin",
   "license": "MIT",
   "type": "module",
