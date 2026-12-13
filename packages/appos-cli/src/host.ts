@@ -31,7 +31,6 @@ const ACTIONS = "/api/cloud/cli/host";
 const MAX_BUNDLE = 64 * 1024 * 1024;
 
 type Out = { out: (text: string) => void; err: (text: string) => void };
-type Deps = { fetch?: typeof fetch; sleep?: (ms: number) => Promise<void>; site?: string };
 
 /** A host's origin from what was typed: `home.example.com` or its URL; https, or http on this machine only. */
 export function hostOrigin(raw: string | undefined): string {
@@ -50,11 +49,10 @@ export function hostOrigin(raw: string | undefined): string {
 const loginFile = (host: string) => defaultCredentialsFile(host, `${host} host`);
 
 /** The host sign-in (aui-auth/cli) for a personal host: the host is its own provider. */
-async function hostLogin(host: string, deps: Deps = {}) {
-  const fetcher = deps.fetch ?? fetch;
-  const issuer = hostIssuer(host) ?? (await discoverIssuer(host, fetcher));
+async function hostLogin(host: string) {
+  const issuer = hostIssuer(host) ?? (await discoverIssuer(host));
   if (issuer !== host) throw new Usage(`${host} signs in through ${issuer}: host actions are for a personal host, one that is its own sign-in (a Mac's).`);
-  return cli({ issuer: host, clientId: host, app: host, audience: host, scope: SCOPE, file: loginFile(host), fetch: guardRefresh(host, fetcher, deps.sleep), ...(deps.sleep && { sleep: deps.sleep }) });
+  return cli({ issuer: host, clientId: host, app: host, audience: host, scope: SCOPE, file: loginFile(host), fetch: guardRefresh(host) });
 }
 
 /** The hosts with a host sign-in on this machine (from the hosts this CLI has looked up). */
@@ -64,10 +62,10 @@ function signedInHosts(): string[] {
 }
 
 /** One host action: the device access token as the bearer; the host's refusal as an error that says what to do. */
-async function call(host: string, method: string, path: string, body: BodyInit | undefined, headers: Record<string, string>, deps: Deps): Promise<unknown> {
-  const token = await (await hostLogin(host, deps)).token();
+async function call(host: string, method: string, path: string, body: BodyInit | undefined, headers: Record<string, string>): Promise<unknown> {
+  const token = await (await hostLogin(host)).token();
   if (!token) throw new SignedOut(host, `Not signed in to ${host} for host actions. Run: appos host login ${host}`);
-  const res = await (deps.fetch ?? fetch)(`${host}${ACTIONS}${path}`, { method, headers: { authorization: `Bearer ${token}`, ...headers }, ...(body !== undefined && { body }) });
+  const res = await fetch(`${host}${ACTIONS}${path}`, { method, headers: { authorization: `Bearer ${token}`, ...headers }, ...(body !== undefined && { body }) });
   const answer = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
   if (res.status === 401) throw new SignedOut(host, `${host} no longer takes this sign-in (${answer?.message ?? "signed out"}). Run: appos host login ${host}`);
   if (!res.ok) throw new HostRefused(answer?.error ?? `http-${res.status}`, answer?.message ?? `${host} answered ${res.status}.`);
@@ -87,8 +85,8 @@ type HostApp = { did: string; version?: string; build?: number; classes: string[
 /** An app's short name, from its DID: `did:web:…:apps:bakeoff` → bakeoff. */
 const shortName = (did: string) => did.split(":").pop()!.toLowerCase();
 
-async function hostApps(host: string, deps: Deps = {}): Promise<HostApp[]> {
-  const answer = (await call(host, "GET", "/apps", undefined, {}, deps)) as { apps?: HostApp[] };
+async function hostApps(host: string): Promise<HostApp[]> {
+  const answer = (await call(host, "GET", "/apps", undefined, {})) as { apps?: HostApp[] };
   return Array.isArray(answer.apps) ? answer.apps.filter((a) => typeof a?.did === "string" && Array.isArray(a.classes)) : [];
 }
 
@@ -104,9 +102,9 @@ export function bundleSource(app: string): { url: string } | { file: string } | 
   return undefined;
 }
 
-async function readBundle(source: { url: string } | { file: string }, deps: Deps): Promise<Uint8Array> {
+async function readBundle(source: { url: string } | { file: string }): Promise<Uint8Array> {
   if ("file" in source) return new Uint8Array(readFileSync(source.file));
-  const res = await (deps.fetch ?? fetch)(source.url, { redirect: "follow" });
+  const res = await fetch(source.url, { redirect: "follow" });
   if (!res.ok) throw new Usage(`${source.url} answered ${res.status}: no bundle there.`);
   const bytes = new Uint8Array(await res.arrayBuffer());
   if (bytes.byteLength > MAX_BUNDLE) throw new Usage(`${source.url} is over ${MAX_BUNDLE >> 20} MB.`);
@@ -116,19 +114,19 @@ async function readBundle(source: { url: string } | { file: string }, deps: Deps
 type Made = { id: string; app: string; name: string; home?: true; link: string };
 
 /** A new file of an app on a host (files:create); the bundle goes first when one was given. */
-async function newFile(host: string, app: string, options: { className?: string }, deps: Deps = {}): Promise<Made> {
+async function newFile(host: string, app: string, options: { className?: string }): Promise<Made> {
   const source = bundleSource(app);
   let did: string;
   let hash: string | undefined;
   if (source) {
-    const bytes = await readBundle(source, deps);
-    const kept = (await call(host, "POST", "/bundles", bytes as BodyInit, { "content-type": "application/webbundle" }, deps)) as { did: string; hash: string };
+    const bytes = await readBundle(source);
+    const kept = (await call(host, "POST", "/bundles", bytes as BodyInit, { "content-type": "application/webbundle" })) as { did: string; hash: string };
     did = kept.did;
     hash = kept.hash;
   } else if (app.startsWith("did:")) {
     did = app;
   } else {
-    const matches = (await hostApps(host, deps)).filter((a) => shortName(a.did) === app.toLowerCase());
+    const matches = (await hostApps(host)).filter((a) => shortName(a.did) === app.toLowerCase());
     if (matches.length !== 1)
       throw new Usage(
         matches.length
@@ -139,12 +137,12 @@ async function newFile(host: string, app: string, options: { className?: string 
   }
   let made: Omit<Made, "link">;
   try {
-    made = (await call(host, "POST", "/files", JSON.stringify({ app: did, ...(options.className && { className: options.className }), ...(hash && { hash }) }), { "content-type": "application/json" }, deps)) as Omit<Made, "link">;
+    made = (await call(host, "POST", "/files", JSON.stringify({ app: did, ...(options.className && { className: options.className }), ...(hash && { hash }) }), { "content-type": "application/json" })) as Omit<Made, "link">;
   } catch (error) {
     if (error instanceof HostRefused && error.code === "bundle-unknown") throw new Usage(`${host} has no build of ${did}. Give its bundle instead (a .swbn URL, an install link or a file).`);
     throw error;
   }
-  return { ...made, link: `${(deps.site ?? siteOf()).replace(/\/+$/, "")}/apps/${made.id}` };
+  return { ...made, link: `${siteOf().replace(/\/+$/, "")}/apps/${made.id}` };
 }
 
 const flag = (argv: string[], name: string) => {
@@ -167,7 +165,7 @@ export const HOST_HELP = `  appos host login <host>         Sign this machine's 
   appos hosts                     The hosts this machine has a host sign-in for.`;
 
 /** `appos host <command> …` and `appos hosts`. */
-export async function hostCommand(command: "host" | "hosts", argv: string[], io: Out, deps: Deps = {}): Promise<number> {
+export async function hostCommand(command: "host" | "hosts", argv: string[], io: Out): Promise<number> {
   if (command === "hosts") {
     const hosts = signedInHosts();
     io.out(hosts.length ? hosts.join("\n") : "No host sign-ins here. Sign in to one: appos host login <host>.");
@@ -179,8 +177,8 @@ export async function hostCommand(command: "host" | "hosts", argv: string[], io:
   switch (sub) {
     case "login": {
       const host = hostOrigin(args[0]);
-      await discoverIssuer(host, deps.fetch);
-      await (await hostLogin(host, deps)).login((authorization) => {
+      await discoverIssuer(host);
+      await (await hostLogin(host)).login((authorization) => {
         const a = authorization as unknown as Record<string, string | undefined>;
         io.out(`Open ${a.verificationUriComplete ?? a.verification_uri_complete ?? a.verificationUri ?? a.verification_uri} and approve the code ${a.userCode ?? a.user_code} (${HOST_SCOPES.join(", ")}). Waiting…`);
       });
@@ -189,13 +187,13 @@ export async function hostCommand(command: "host" | "hosts", argv: string[], io:
     }
     case "logout": {
       const host = hostOrigin(args[0]);
-      await (await hostLogin(host, deps)).logout();
+      await (await hostLogin(host)).logout();
       io.out(`Signed out of ${host}'s host actions.`);
       return 0;
     }
     case "apps": {
       const host = hostOrigin(args[0]);
-      const apps = await hostApps(host, deps);
+      const apps = await hostApps(host);
       if (json) io.out(JSON.stringify({ apps }));
       else if (!apps.length) io.out(`${host} keeps no app's build yet.`);
       else for (const a of apps) io.out(`${shortName(a.did)}  ${a.did}  ${a.version ?? "?"}${a.build !== undefined ? ` (build ${a.build})` : ""}  ${a.classes.join(", ")}${a.home ? "  home" : ""}`);
@@ -205,7 +203,7 @@ export async function hostCommand(command: "host" | "hosts", argv: string[], io:
       const host = hostOrigin(args[0]);
       if (!args[1]) throw new Usage("Usage: appos host new <host> <app> [--class <Class>]: the app by its DID or name, or its bundle (a .swbn URL, an install link or a file).");
       const className = flag(rest, "class");
-      const made = await newFile(host, args[1], { ...(className && { className }) }, deps);
+      const made = await newFile(host, args[1], { ...(className && { className }) });
       io.out(json ? JSON.stringify(made) : `Made ${made.id} on ${host}${made.home ? ", its home file there" : ""}. Open it: ${made.link}`);
       return 0;
     }

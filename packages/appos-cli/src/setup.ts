@@ -22,7 +22,7 @@ import { basename, delimiter, dirname, join } from "node:path";
 import { configDir, readJson, writeJson } from "./config.ts";
 import { CLI_DIR } from "./update.ts";
 
-const configHome = (env: NodeJS.ProcessEnv) => env.XDG_CONFIG_HOME ?? join(homedir(), ".config");
+const configHome = () => process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config");
 
 /**
  * What isn't copied from the Board CLI's folder: what only the running CLI there means (its streams' marks and the
@@ -37,24 +37,23 @@ const NOT_COPIED = new Set(["streams", "update.lock", "update-check.json", "upda
  * own yet; never again after. Undefined when nothing was copied, else the folder copied from. It stays while people
  * switch from the Board CLI installed with npm (README.md, Install): it has no end date.
  */
-export function migrateConfig(env: NodeJS.ProcessEnv = process.env): string | undefined {
-  if (env.APPOS_CONFIG_DIR) return undefined;
-  const to = join(configHome(env), "appos");
-  const from = join(configHome(env), "board");
+export function migrateConfig(): string | undefined {
+  if (process.env.APPOS_CONFIG_DIR) return undefined;
+  const to = join(configHome(), "appos");
+  const from = join(configHome(), "board");
   // keys/ is appOS's developer keys (scripts/appos.mjs), there before this CLI: its folder counts as new without boards.json.
   if (existsSync(join(to, "boards.json")) || existsSync(join(to, "migrated.json")) || !existsSync(join(from, "boards.json"))) return undefined;
   try {
     mkdirSync(to, { recursive: true, mode: 0o700 });
     cpSync(from, to, { recursive: true, force: false, errorOnExist: false, filter: (src) => src === from || !NOT_COPIED.has(basename(src)) || dirname(src) !== from });
-    writeJson(join(to, "migrated.json"), { from, at: Date.now() });
+    writeJson(join(to, "migrated.json"), {});
     return from;
   } catch {
     return undefined;
   }
 }
 
-export type Run = (bin: string, args: string[]) => Promise<{ code: number; out: string; err: string }>;
-const run: Run = (bin, args) =>
+const run = (bin: string, args: string[]): Promise<{ code: number; out: string; err: string }> =>
   new Promise((resolve) => {
     execFile(bin, args, { timeout: 120_000, windowsHide: true }, (error, out, err) =>
       resolve({ code: error ? (typeof (error as { code?: unknown }).code === "number" ? ((error as { code: number }).code) : 1) : 0, out: String(out), err: String(err) }),
@@ -66,8 +65,8 @@ const MARKETPLACE = "appos";
 const PLUGIN_ID = "appos@appos";
 
 const setupFile = () => join(configDir(), "setup.json");
-export type SetupState = { at: number; plugin?: boolean; shim?: string };
-export const setupDone = (): SetupState | undefined => readJson<SetupState | undefined>(setupFile(), undefined);
+/** Whether setup ran here (setup.json: a marker). */
+export const setupDone = (): boolean => readJson<object | undefined>(setupFile(), undefined) !== undefined;
 
 const executable = (file: string) => {
   try {
@@ -79,8 +78,8 @@ const executable = (file: string) => {
 };
 
 /** A command on the PATH, or undefined. */
-export function onPath(name: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
-  for (const dir of (env.PATH ?? "").split(delimiter)) if (dir && executable(join(dir, name))) return join(dir, name);
+function onPath(name: string): string | undefined {
+  for (const dir of (process.env.PATH ?? "").split(delimiter)) if (dir && executable(join(dir, name))) return join(dir, name);
   return undefined;
 }
 
@@ -95,8 +94,9 @@ exec appos board "$@"
  * Where the shim goes: the folder the `appos` being run is in (npm's global bin), when that folder is on the PATH and
  * writable. Undefined otherwise.
  */
-function shimDir(env: NodeJS.ProcessEnv = process.env, argv1 = process.argv[1]): string | undefined {
-  const appos = onPath("appos", env);
+function shimDir(): string | undefined {
+  const argv1 = process.argv[1];
+  const appos = onPath("appos");
   if (!appos) return undefined;
   const dir = dirname(appos);
   try {
@@ -110,10 +110,10 @@ function shimDir(env: NodeJS.ProcessEnv = process.env, argv1 = process.argv[1]):
 }
 
 /** Writes the board shim when `board` is free; says what it did, or why not. */
-export function installShim(env: NodeJS.ProcessEnv = process.env, argv1 = process.argv[1]): { shim?: string; note: string } {
-  const taken = onPath("board", env);
+function installShim(): { shim?: string; note: string } {
+  const taken = onPath("board");
   if (taken) return { note: `board is taken here (${taken}), so appos adds no board command: use appos board <command>.` };
-  const dir = shimDir(env, argv1);
+  const dir = shimDir();
   if (!dir) return { note: "No folder for a board command beside appos on the PATH: use appos board <command>." };
   const file = join(dir, "board");
   if (existsSync(file)) return { note: `${file} exists and isn't a command: left as it is. Use appos board <command>.` };
@@ -125,8 +125,8 @@ export function installShim(env: NodeJS.ProcessEnv = process.env, argv1 = proces
 const BOARD_PLUGIN_ID = "board@agentbase";
 
 /** Whether `board` on the PATH is this CLI's shim (or there is none): the board plugin's hooks would run appos then. */
-export function boardIsAppos(env: NodeJS.ProcessEnv = process.env): boolean {
-  const board = onPath("board", env);
+function boardIsAppos(): boolean {
+  const board = onPath("board");
   if (!board) return true;
   try {
     return readFileSync(board, "utf8") === SHIM;
@@ -136,25 +136,21 @@ export function boardIsAppos(env: NodeJS.ProcessEnv = process.env): boolean {
 }
 
 /** Takes the board plugin out of Claude Code (user scope), where it is: a note when it did, else undefined. */
-async function removeBoardPlugin(options: { run?: Run; env?: NodeJS.ProcessEnv } = {}): Promise<string | undefined> {
-  const env = options.env ?? process.env;
-  const claude = env.BOARD_CLAUDE || onPath("claude", env);
+async function removeBoardPlugin(): Promise<string | undefined> {
+  const claude = process.env.BOARD_CLAUDE || onPath("claude");
   if (!claude) return undefined;
-  const removed = await (options.run ?? run)(claude, ["plugin", "uninstall", BOARD_PLUGIN_ID, "--scope", "user"]);
+  const removed = await run(claude, ["plugin", "uninstall", BOARD_PLUGIN_ID, "--scope", "user"]);
   return removed.code === 0 ? `Took the board plugin out of Claude Code: the appos plugin does its work, and board is appos's command now.` : undefined;
 }
 
 /** Puts the appos plugin in Claude Code for every session (user scope). */
-async function installPlugin(options: { run?: Run; env?: NodeJS.ProcessEnv; cliDir?: string } = {}): Promise<{ ok: boolean; note: string }> {
-  const env = options.env ?? process.env;
-  const exec = options.run ?? run;
-  const claude = env.BOARD_CLAUDE || onPath("claude", env);
+async function installPlugin(): Promise<{ ok: boolean; note: string }> {
+    const claude = process.env.BOARD_CLAUDE || onPath("claude");
   if (!claude) return { ok: false, note: `Claude Code isn't on the PATH, so its plugin isn't installed. After installing Claude Code, run: appos setup` };
-  const cliDir = options.cliDir ?? CLI_DIR;
-  const added = await exec(claude, ["plugin", "marketplace", "add", cliDir]);
+  const added = await run(claude, ["plugin", "marketplace", "add", CLI_DIR]);
   // Added already (a reinstall, an update): read it again from this package.
-  if (added.code !== 0) await exec(claude, ["plugin", "marketplace", "update", MARKETPLACE]);
-  const installed = await exec(claude, ["plugin", "install", PLUGIN_ID, "--scope", "user"]);
+  if (added.code !== 0) await run(claude, ["plugin", "marketplace", "update", MARKETPLACE]);
+  const installed = await run(claude, ["plugin", "install", PLUGIN_ID, "--scope", "user"]);
   if (installed.code !== 0) {
     const why = (installed.err || installed.out).split("\n").find((l) => l.trim())?.trim() ?? `exit ${installed.code}`;
     return { ok: false, note: `Installing the appos plugin in Claude Code failed: ${why.slice(0, 200)}. Try: claude plugin install ${PLUGIN_ID}` };
@@ -166,8 +162,9 @@ async function installPlugin(options: { run?: Run; env?: NodeJS.ProcessEnv; cliD
  * Another `appos` first on the PATH (appOS's developer script, scripts/appos.mjs, linked by hand; an older install):
  * the plugin's hooks and monitor would run that one. A note that says so, or undefined.
  */
-export function otherAppos(env: NodeJS.ProcessEnv = process.env, argv1 = process.argv[1]): string | undefined {
-  const found = onPath("appos", env);
+function otherAppos(): string | undefined {
+  const argv1 = process.argv[1];
+  const found = onPath("appos");
   if (!found || !argv1) return found ? undefined : "appos isn't on the PATH, so the plugin's hooks and monitor won't find it: put npm's global bin folder on it.";
   try {
     if (realpathSync(found) === realpathSync(argv1) || realpathSync(found).startsWith(CLI_DIR)) return undefined;
@@ -178,17 +175,16 @@ export function otherAppos(env: NodeJS.ProcessEnv = process.env, argv1 = process
 }
 
 /** `appos setup`: the plugin and the shim; notes each. */
-export async function setup(options: { plugin?: boolean; shim?: boolean; run?: Run; env?: NodeJS.ProcessEnv } = {}): Promise<{ notes: string[]; state: SetupState }> {
+export async function setup(options: { plugin?: boolean; shim?: boolean } = {}): Promise<{ notes: string[] }> {
   const notes: string[] = [];
-  const other = options.plugin === false ? undefined : otherAppos(options.env);
+  const other = options.plugin === false ? undefined : otherAppos();
   if (other) notes.push(other);
-  const plugin = options.plugin === false ? undefined : await installPlugin({ ...(options.run && { run: options.run }), ...(options.env && { env: options.env }) });
+  const plugin = options.plugin === false ? undefined : await installPlugin();
   if (plugin) notes.push(plugin.note);
-  const shim = options.shim === false ? undefined : installShim(options.env);
+  const shim = options.shim === false ? undefined : installShim();
   if (shim) notes.push(shim.note);
-  const removed = plugin?.ok && boardIsAppos(options.env) ? await removeBoardPlugin({ ...(options.run && { run: options.run }), ...(options.env && { env: options.env }) }) : undefined;
+  const removed = plugin?.ok && boardIsAppos() ? await removeBoardPlugin() : undefined;
   if (removed) notes.push(removed);
-  const state: SetupState = { at: Date.now(), ...(plugin?.ok && { plugin: true }), ...(shim?.shim && { shim: shim.shim }) };
-  writeJson(setupFile(), { ...setupDone(), ...state });
-  return { notes, state };
+  writeJson(setupFile(), {});
+  return { notes };
 }

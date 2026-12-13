@@ -1,5 +1,5 @@
 /**
- * `appos drive …`: the person's file tree in the appOS cloud (appOS docs/backend.md, "Files and folders"), on the CLI's
+ * `appos drive …`: the person's file tree in the appOS cloud (workers/cloud/drive.ts), on the CLI's
  * own sign-in (`appos login <host>`): the device login's access token as the bearer at `/api/cloud/cli/drive`, as the
  * signed-in page asks `/api/cloud/drive`. Nothing here prints a token.
  *
@@ -23,7 +23,6 @@ export const DEFAULT_CLOUD = "https://appos.assistant-ui.workers.dev";
 const ROUTE = "/api/cloud/cli/drive";
 
 type Out = { out: (text: string) => void; err: (text: string) => void };
-type Deps = { fetch?: typeof fetch; sleep?: (ms: number) => Promise<void> };
 
 type DriveFolder = { id: string; name: string; parent: string };
 type DriveFile = { id: string; app: string; name: string; folder: string; named?: true; trashed?: number };
@@ -38,18 +37,17 @@ export class DriveRefused extends Error {
 }
 
 /** The cloud host: --host, else APPOS_CLOUD_URL, else appOS's cloud. */
-const cloudHost = (given: string | undefined, env: NodeJS.ProcessEnv = process.env) => hostOrigin(given ?? env.APPOS_CLOUD_URL ?? DEFAULT_CLOUD);
+const cloudHost = (given: string | undefined) => hostOrigin(given ?? process.env.APPOS_CLOUD_URL ?? DEFAULT_CLOUD);
 
-async function call(host: string, init: RequestInit, deps: Deps): Promise<unknown> {
-  const fetcher = deps.fetch ?? fetch;
+async function call(host: string, init: RequestInit): Promise<unknown> {
   let token: string;
   try {
-    token = await deviceToken(host, fetcher, deps.sleep);
+    token = await deviceToken(host);
   } catch (error) {
     if (error instanceof SignedOut) throw new SignedOut(host, `Not signed in to ${host}. Run: appos login ${host}`);
     throw error;
   }
-  const res = await fetcher(`${host}${ROUTE}`, { ...init, headers: { authorization: `Bearer ${token}`, accept: "application/json", ...(init.headers as Record<string, string>) } });
+  const res = await fetch(`${host}${ROUTE}`, { ...init, headers: { authorization: `Bearer ${token}`, accept: "application/json", ...(init.headers as Record<string, string>) } });
   const answer = (await res.json().catch(() => null)) as { error?: unknown; message?: unknown } | null;
   if (res.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: appos login ${host}`);
   if (!res.ok) {
@@ -59,8 +57,8 @@ async function call(host: string, init: RequestInit, deps: Deps): Promise<unknow
   return answer;
 }
 
-async function readDrive(host: string, deps: Deps = {}): Promise<Drive> {
-  const answer = (await call(host, { method: "GET" }, deps)) as Partial<Drive> | null;
+async function readDrive(host: string): Promise<Drive> {
+  const answer = (await call(host, { method: "GET" })) as Partial<Drive> | null;
   return { folders: Array.isArray(answer?.folders) ? answer.folders : [], files: Array.isArray(answer?.files) ? answer.files : [] };
 }
 
@@ -107,18 +105,17 @@ function findFile(drive: Drive, which: string, inTrash = false): DriveFile {
 }
 
 /** One of the file's own calls (`_delete`, `_restore`) at its CLI URL, on an app token for its app. */
-async function fileCall(host: string, file: DriveFile, op: "_delete" | "_restore", body: unknown, deps: Deps): Promise<unknown> {
-  const fetcher = deps.fetch ?? fetch;
+async function fileCall(host: string, file: DriveFile, op: "_delete" | "_restore", body: unknown): Promise<unknown> {
   const entry = { url: `${host}/api/cloud/cli/app/${encodeURIComponent(file.app)}/actor/${file.id}`, name: file.name };
   const send = async () => {
     let token: string;
     try {
-      token = await bearer(entry, fetcher, deps.sleep);
+      token = await bearer(entry);
     } catch (error) {
       if (error instanceof SignedOut) throw new SignedOut(host, `Not signed in to ${host}. Run: appos login ${host}`);
       throw error;
     }
-    return fetcher(`${entry.url}/${op}`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body) });
+    return fetch(`${entry.url}/${op}`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body) });
   };
   let res = await send();
   // An app token cached here that the cloud no longer takes: once more with a new one.
@@ -136,25 +133,25 @@ async function fileCall(host: string, file: DriveFile, op: "_delete" | "_restore
 }
 
 /** Moves one of the person's files to Trash, where it stays 30 days. */
-async function trashFile(host: string, which: string, deps: Deps = {}): Promise<DriveFile> {
-  const file = findFile(await readDrive(host, deps), which);
-  await fileCall(host, file, "_delete", { title: file.name }, deps);
+async function trashFile(host: string, which: string): Promise<DriveFile> {
+  const file = findFile(await readDrive(host), which);
+  await fileCall(host, file, "_delete", { title: file.name });
   return file;
 }
 
 /** Takes one of the person's files out of Trash: its name back, or the next free one (workers/cloud/drive.ts restore). */
-async function restoreFile(host: string, which: string, deps: Deps = {}): Promise<{ file: DriveFile; name: string }> {
-  const file = findFile(await readDrive(host, deps), which, true);
-  const answer = (await fileCall(host, file, "_restore", {}, deps)) as { title?: unknown } | null;
+async function restoreFile(host: string, which: string): Promise<{ file: DriveFile; name: string }> {
+  const file = findFile(await readDrive(host), which, true);
+  const answer = (await fileCall(host, file, "_restore", {})) as { title?: unknown } | null;
   return { file, name: typeof answer?.title === "string" ? answer.title : file.name };
 }
 
-async function renameFile(host: string, which: string, name: string, deps: Deps = {}): Promise<{ from: DriveFile; to: DriveFile }> {
+async function renameFile(host: string, which: string, name: string): Promise<{ from: DriveFile; to: DriveFile }> {
   if (!name.trim()) throw new Usage("Give the new name: appos drive rename <file> <new name>.");
-  const from = findFile(await readDrive(host, deps), which);
+  const from = findFile(await readDrive(host), which);
   try {
     // The cloud answers { file } (workers/cloud/worker.ts Drive.change).
-    const answer = (await call(host, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "rename", app: from.app, id: from.id, name }) }, deps)) as { file?: DriveFile } | null;
+    const answer = (await call(host, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "rename", app: from.app, id: from.id, name }) })) as { file?: DriveFile } | null;
     if (!answer?.file || typeof answer.file.name !== "string") throw new DriveRefused("bad-answer", `${host} renamed it but didn't say to what: appos drive ls shows it.`);
     return { from, to: answer.file };
   } catch (error) {
@@ -185,7 +182,7 @@ const option = (argv: string[], name: string) => {
 };
 
 /** `appos drive …`. */
-export async function driveCommand(given: string[], io: Out, deps: Deps = {}): Promise<number> {
+export async function driveCommand(given: string[], io: Out): Promise<number> {
   const { argv, value } = option(given, "host");
   const host = cloudHost(value);
   const json = argv.includes("--json");
@@ -193,7 +190,7 @@ export async function driveCommand(given: string[], io: Out, deps: Deps = {}): P
   const [sub = "ls", ...rest] = args;
   switch (sub) {
     case "ls": {
-      const drive = await readDrive(host, deps);
+      const drive = await readDrive(host);
       const all = argv.includes("--all");
       const files = drive.files.filter((f) => all || f.trashed === undefined);
       if (json) {
@@ -210,21 +207,21 @@ export async function driveCommand(given: string[], io: Out, deps: Deps = {}): P
     case "rename": {
       const [which, ...words] = rest;
       if (!which || !words.length) throw new Usage("Usage: appos drive rename <file> <new name> (<file>: its id, its path or its name; appos drive ls lists them).");
-      const { from, to } = await renameFile(host, which, words.join(" "), deps);
+      const { from, to } = await renameFile(host, which, words.join(" "));
       io.out(json ? JSON.stringify(to) : to.name === from.name ? `${to.id} is called ${JSON.stringify(to.name)} already.` : `Renamed ${JSON.stringify(from.name)} to ${JSON.stringify(to.name)} (${to.id}).`);
       return 0;
     }
     case "rm": {
       const which = rest.join(" ");
       if (!which.trim()) throw new Usage("Usage: appos drive rm <file> (<file>: its id, its path or its name; appos drive ls lists them).");
-      const file = await trashFile(host, which, deps);
+      const file = await trashFile(host, which);
       io.out(json ? JSON.stringify({ ...file, trashed: true }) : `Moved ${JSON.stringify(file.name)} to Trash (${file.id}): appos drive restore ${file.id} brings it back within 30 days.`);
       return 0;
     }
     case "restore": {
       const which = rest.join(" ");
       if (!which.trim()) throw new Usage("Usage: appos drive restore <file> (<file>: its id, its path or its name; appos drive ls --all lists those in Trash).");
-      const { file, name } = await restoreFile(host, which, deps);
+      const { file, name } = await restoreFile(host, which);
       const { trashed: _, ...back } = file;
       io.out(json ? JSON.stringify({ ...back, name }) : `Restored ${JSON.stringify(name)} (${file.id}).`);
       return 0;

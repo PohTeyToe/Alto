@@ -183,8 +183,7 @@ export async function appos(given: string[], io: Out = std): Promise<number> {
 
 /** After an attach that worked, the first one here sets up Claude Code and the board command. */
 async function afterAttach(code: number, io: Out, command = "attach"): Promise<number> {
-  // APPOS_NO_SETUP=1: not, for a test or a script.
-  if (command === "attach" && code === 0 && !setupDone() && process.env.APPOS_NO_SETUP !== "1") {
+  if (command === "attach" && code === 0 && !setupDone()) {
     const { notes } = await setup();
     for (const note of notes) io.out(note);
   }

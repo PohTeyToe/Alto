@@ -19,8 +19,8 @@ export const DEV_HELP = `appos ${LISTED.join(" | ")} …`;
 const SHIPPED = resolve(dirname(fileURLToPath(import.meta.url)), "../dev-tool/appos.mjs");
 
 /** The script to run from `cwd`: the enclosing appOS checkout's, else the shipped copy; undefined when there is neither. */
-export function devTool(cwd = process.cwd(), shipped = SHIPPED): string | undefined {
-  for (let dir = resolve(cwd); ; dir = dirname(dir)) {
+function devTool(): string | undefined {
+  for (let dir = resolve(process.cwd()); ; dir = dirname(dir)) {
     const script = join(dir, "scripts/appos.mjs");
     if (existsSync(script)) {
       try {
@@ -31,13 +31,12 @@ export function devTool(cwd = process.cwd(), shipped = SHIPPED): string | undefi
     }
     if (dirname(dir) === dir) break;
   }
-  return existsSync(shipped) ? shipped : undefined;
+  return existsSync(SHIPPED) ? SHIPPED : undefined;
 }
 
 /** Runs it with the command and its arguments, its output as its own; its exit code. */
-export async function runDevTool(argv: string[], io: { err: (text: string) => void }, given?: string | null): Promise<number> {
-  // null: there is none (a test's way to say so); undefined: find it.
-  const script = given === undefined ? devTool() : given;
+export async function runDevTool(argv: string[], io: { err: (text: string) => void }): Promise<number> {
+  const script = devTool();
   if (!script) {
     io.err("appos: this install has no developer tool. Run it from an appOS checkout (node scripts/appos.mjs), or reinstall the appOS CLI.");
     return 1;
