@@ -306,8 +306,8 @@ function usesLine(c: CustomConnection, me: string): string {
 }
 
 /**
- * The one AI key. Signed in, it is saved in the account (and on this device,
- * for when signed out); the account's copy shows only as its last four.
+ * The one AI key. Signed in, AI calls use the account's key (shown only as its last four); a key only on this device
+ * serves nothing then, so it says so and offers to save it to the account. Signed out, the device's key serves.
  */
 function AiKeyField({ local }: { local: string | undefined }) {
   const account = useAccount();
@@ -320,6 +320,8 @@ function AiKeyField({ local }: { local: string | undefined }) {
     return onCloudAiChanged(load);
   }, [signedIn]);
   const saved = signedIn && cloud?.key.saved;
+  // Signed in, the account has no key, and this device has one: it isn't used until it is saved to the account.
+  const deviceOnly = signedIn && cloud !== null && !cloud.key.saved && !!local;
   return (
     <KeyField
       label="Anthropic API key"
@@ -330,12 +332,15 @@ function AiKeyField({ local }: { local: string | undefined }) {
         if (signedIn) await (v ? saveCloudKey(v) : removeCloudKey());
         await saveAiSettings({ anthropicKey: v });
       }}
+      action={deviceOnly ? { label: "Save to account", run: () => saveCloudKey(local!) } : undefined}
       help={
-        signedIn
-          ? saved
+        !signedIn
+          ? "On this device: it serves your apps' AI calls while you're signed out. Signed in, they use your appOS account's key."
+          : saved
             ? "In your appOS account, encrypted. Serves your apps' AI calls on every device and in the cloud."
-            : "Saved in your appOS account, encrypted. Serves your apps' AI calls on every device and in the cloud."
-          : "On this device. Sign in to keep it in your appOS account, for apps' servers in the cloud too."
+            : deviceOnly
+              ? "Only on this device, and not in use: signed in, your apps' AI calls use your appOS account's key, and it has none. Save this one to your account to use it."
+              : "Saved in your appOS account, encrypted. Serves your apps' AI calls on every device and in the cloud."
       }
     />
   );
@@ -347,6 +352,7 @@ function KeyField({
   value,
   display,
   onSave,
+  action,
   help,
 }: {
   label: string;
@@ -355,15 +361,18 @@ function KeyField({
   /** What to show for a saved value held elsewhere (the account's hint). */
   display?: string;
   onSave: (v: string | undefined) => Promise<void>;
+  /** One more step for a saved value, beside Remove (an AI key only on this device: Save to account). */
+  action?: { label: string; run: () => Promise<void> };
   help: string;
 }) {
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string>();
-  const save = (v: string | undefined) =>
-    onSave(v).then(
-      () => (setDraft(""), setError(undefined)),
+  const done = (p: Promise<void>) =>
+    p.then(
+      () => setError(undefined),
       (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
     );
+  const save = (v: string | undefined) => done(onSave(v).then(() => setDraft("")));
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const v = draft.trim();
@@ -377,6 +386,11 @@ function KeyField({
         {value || display ? (
           <span className="settings-saved">
             <code>{display ?? maskKey(value)}</code>
+            {action && (
+              <button type="button" onClick={() => void done(action.run())}>
+                {action.label}
+              </button>
+            )}
             <button type="button" className="ghost" onClick={() => void save(undefined)}>
               Remove
             </button>
