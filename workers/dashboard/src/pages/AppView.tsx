@@ -153,6 +153,9 @@ function tabInfoOf(
   };
 }
 
+/** How long a closed or sleeping tab's frame lives on, hidden, before it is removed (AppHost). */
+const LINGER_MS = 1200;
+
 /**
  * Open tabs' panes. Only active, side-window, built-in, and recently used
  * ("awake", src/lib/tabs.ts) app tabs keep an iframe mounted; older or idle
@@ -160,9 +163,6 @@ function tabInfoOf(
  * what shows when selected. Rendered by Layout so route changes never unmount
  * awake frames.
  */
-/** How long a closed or sleeping tab's frame lives on, hidden, before it is removed (AppHost). */
-const LINGER_MS = 1200;
-
 export function AppHost({ side }: { side?: string }) {
   const tabs = useTabs();
   const awake = useAwakeTabs();
