@@ -218,7 +218,7 @@ function DevWorkspace({ id }: { id: string }) {
           </form>
         </div>
         <Editor
-          key={selected}
+          key={`${id} ${selected}`}
           appId={id}
           path={selected}
           content={app.files[selected]}
@@ -251,6 +251,10 @@ function Editor({
   const [draft, setDraft] = useState(content ?? "");
   const dirty = useRef(false);
   const timer = useRef<number | undefined>(undefined);
+  // The text the timer will save: saved at once if the editor goes first (another file, another app, leaving /dev).
+  const pending = useRef<string | undefined>(undefined);
+  const latest = useRef(draft);
+  latest.current = draft;
 
   // Follow writes from elsewhere (an agent) unless there are unsaved edits.
   useEffect(() => {
@@ -260,12 +264,20 @@ function Editor({
   const save = useCallback(
     async (text: string) => {
       clearTimeout(timer.current);
+      pending.current = undefined;
       await writeFile(appId, path, text);
-      dirty.current = false;
+      // Typing during the write is still unsaved: don't let the store's echo of the older text replace it.
+      if (latest.current === text) dirty.current = false;
     },
     [appId, path],
   );
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      if (pending.current !== undefined) void writeFile(appId, path, pending.current);
+    },
+    [appId, path],
+  );
 
   if (content === undefined) {
     return <div className="dev-editor muted dev-empty">No file selected.</div>;
@@ -275,7 +287,12 @@ function Editor({
       <div className="dev-editor-bar">
         <code>{path}</code>
         <span className="spacer" />
-        <button className="ghost danger" onClick={() => void onDelete()}>
+        <button className="ghost danger" onClick={() => {
+            // A deleted file isn't written back by the pending save.
+            clearTimeout(timer.current);
+            pending.current = undefined;
+            void onDelete();
+          }}>
           Delete file
         </button>
       </div>
@@ -288,6 +305,7 @@ function Editor({
           setDraft(text);
           dirty.current = true;
           clearTimeout(timer.current);
+          pending.current = text;
           timer.current = window.setTimeout(() => void save(text), AUTOSAVE_MS);
         }}
         onKeyDown={(e) => {
@@ -303,6 +321,7 @@ function Editor({
             setDraft(text);
             dirty.current = true;
             clearTimeout(timer.current);
+            pending.current = text;
             timer.current = window.setTimeout(() => void save(text), AUTOSAVE_MS);
           }
         }}
