@@ -1,6 +1,6 @@
 # @assistant-ui/appos
 
-## Unreleased
+## 0.0.22
 
 ### Removed: exports no app uses (Simon's export cleanup, AUI-892)
 
