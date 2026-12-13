@@ -3,6 +3,14 @@
 // (src/lib/ai-budget.ts) and the cloud (workers/cloud/ai-account.ts) both meter
 // with it. No imports, so the cloud worker and the page share it as is.
 
+/** The model a call gets when the app names none, or one that isn't a Claude model id. */
+export const DEFAULT_MODEL = "claude-haiku-5-5";
+
+/** The Claude model an app named ("claude-haiku-5.5" or "claude-haiku-5-5": dots as dashes), else DEFAULT_MODEL. */
+export function claudeModel(id: string | null | undefined): string {
+  return id && /^claude-[a-z0-9.-]{1,60}$/.test(id) ? id.replace(/\./g, "-") : DEFAULT_MODEL;
+}
+
 /** US dollars per million tokens. */
 interface ModelPrice {
   input: number;

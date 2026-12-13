@@ -2,10 +2,8 @@
 //
 // The app sends AI SDK language-model call options (LanguageModelV4:
 // prompt, tools, maxOutputTokens, providerOptions…) over a MessagePort and
-// gets the model's stream parts back. The shell picks the provider, adds the
-// credentials and makes the call; the app never sees a key. Providers are a
-// registry: today the user's own Anthropic key; a hosted gateway, a local
-// model or (later) an app that serves "ai" register the same way.
+// gets the model's stream parts back. The shell picks the model, adds the
+// credentials and makes the call; the app never sees a key.
 //
 // Signed in, the account serves every call (src/lib/ai-account.ts): the
 // cloud holds the key, enforces each app's daily spend limit and meters it.
@@ -16,7 +14,7 @@ import { loadAiSettings } from "./settings";
 import { loadAccount } from "../cloud";
 import { cloudModel } from "../ai-account";
 import { addLocalSpend, limitOf, localSpent } from "../ai-budget";
-import { callMeter, holdSpend, limitMicros, overLimitMessage, withCost } from "../ai-spend";
+import { callMeter, claudeModel, DEFAULT_MODEL, holdSpend, limitMicros, overLimitMessage, withCost } from "../ai-spend";
 // The same option rules as every @assistant-ui/appos-host shell.
 import { AiError, sanitizeAiOptions } from "../../../../../packages/appos-host/src/ai-call";
 
@@ -27,42 +25,17 @@ export interface ShellModel {
   doStream(options: Record<string, unknown>): PromiseLike<{ stream: ReadableStream<Record<string, unknown>> }>;
 }
 
-export interface AiProvider {
-  id: string;
-  label: string;
-  /** Null when it can serve calls, else why not (shown to the app). */
-  unavailable(): Promise<string | null>;
-  /** `hint` is the model the app asked for; a provider may map it to its own. */
-  model(hint: string | undefined): Promise<ShellModel>;
-}
-
-const DEFAULT_MODEL = "claude-haiku-5-5";
-
-const anthropic: AiProvider = {
-  id: "anthropic-key",
-  label: "Anthropic (your key)",
-  async unavailable() {
-    return (await loadAiSettings()).anthropicKey ? null : "No Anthropic key is set.";
-  },
-  async model(hint) {
-    const key = (await loadAiSettings()).anthropicKey;
-    if (!key) throw new CapabilityError("not-configured", "Set up AI in appOS Settings.");
-    const { createAnthropic } = await import("@ai-sdk/anthropic");
-    const provider = createAnthropic({
-      apiKey: key,
-      // Calls go from the shell's page straight to Anthropic.
-      headers: { "anthropic-dangerous-direct-browser-access": "true" },
-    });
-    return provider(hint && /^claude-[a-z0-9.-]{1,60}$/.test(hint) ? hint : DEFAULT_MODEL) as unknown as ShellModel;
-  },
-};
-
-/** In order of preference; the first available one serves a call. */
-export const AI_PROVIDERS: AiProvider[] = [anthropic];
-
-async function pickProvider(): Promise<AiProvider> {
-  for (const p of AI_PROVIDERS) if (!(await p.unavailable())) return p;
-  throw new CapabilityError("not-configured", "Set up AI in appOS Settings.");
+/** The model for a call signed out: Anthropic's, with the key on this device. */
+async function keyModel(hint: string | undefined): Promise<ShellModel> {
+  const key = (await loadAiSettings()).anthropicKey;
+  if (!key) throw new CapabilityError("not-configured", "Set up AI in appOS Settings.");
+  const { createAnthropic } = await import("@ai-sdk/anthropic");
+  const provider = createAnthropic({
+    apiKey: key,
+    // Calls go from the shell's page straight to Anthropic.
+    headers: { "anthropic-dangerous-direct-browser-access": "true" },
+  });
+  return provider(claudeModel(hint)) as unknown as ShellModel;
 }
 
 /** Errors as plain data: the AI SDK's carry functions and responses. */
@@ -103,7 +76,7 @@ async function modelFor(
 ): Promise<{ model: ShellModel; end?: (answered: boolean) => void }> {
   if ((await loadAccount()).status === "signed-in") return { model: cloudModel(did, hint) };
   const limit = await limitOf(did);
-  const model = await (await pickProvider()).model(hint);
+  const model = await keyModel(hint);
   const id = model.modelId ?? DEFAULT_MODEL;
   const spent = await localSpent(did);
   // From the read to the hold, nothing awaits: two calls can't both pass on the same total. The hold is priced at the

@@ -15,7 +15,7 @@
 // Embedding, image and the other model kinds answer not_found.
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { sanitizeAiOptions } from "../../packages/appos-host/src/ai-call";
-import { callMeter } from "../dashboard/src/lib/ai-spend";
+import { callMeter, claudeModel } from "../dashboard/src/lib/ai-spend";
 import { readRequestCapped } from "./bodies";
 
 /** The host @ai-sdk/gateway calls by default (https://ai-gateway.vercel.sh/v4/ai). */
@@ -25,14 +25,12 @@ const VERCEL_GATEWAY_HOST = "ai-gateway.vercel.sh";
  * the gateway binding already knows the app, so it is not a secret.
  */
 export const APPOS_GATEWAY_KEY = "appos";
-const DEFAULT_MODEL = "claude-haiku-5-5";
 const MAX_OUTPUT_TOKENS = 4096;
 const MAX_BODY = 4 * 1024 * 1024;
 
-/** "anthropic/claude-…" picks that Claude model (dots as dashes); any other id is a hint for the default. */
+/** "anthropic/claude-…" picks that Claude model (claudeModel); any other id is a hint for the default. */
 function modelFor(id: string | null): string {
-  const m = /^anthropic\/(claude-[a-z0-9.-]{1,60})$/.exec(id ?? "");
-  return m ? m[1].replace(/\./g, "-") : DEFAULT_MODEL;
+  return claudeModel(/^anthropic\/(.*)$/.exec(id ?? "")?.[1]);
 }
 
 /** A request for appOS's gateway: the Vercel gateway host with appOS's key. */
