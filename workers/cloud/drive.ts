@@ -1,4 +1,5 @@
 import { randomId } from "./b64";
+import { parseLiveWorkerId, type LiveWorkerRef } from "../dashboard/src/lib/live-workers/model";
 // A person's file tree on this host: their folders, and the name and
 // folder of each file they own. The AppStore of each app stays the truth for which files exist, who holds a
 // role in them and what is in Trash; this only places and names them. One Drive per person (worker.ts).
@@ -339,4 +340,22 @@ export class Tree {
     }
     return out;
   }
+}
+
+/** What a file's address reaches (Tree.locate), with its owner and its LiveWorker. */
+export interface FileAt {
+  owner: string;
+  hit: { app: string; id: string; name: string; at: number; rest: string[] };
+  ref: LiveWorkerRef;
+}
+
+/**
+ * The file `segments` reach in the Drive of the person `handle` names, and what is under it: undefined when no one
+ * has the handle, no file is there, or it names no LiveWorker. `exports`: the Worker's ctx.exports.
+ */
+export async function fileAt(exports: any, handle: string, segments: string[]): Promise<FileAt | undefined> {
+  const owner: string | null = await exports.Directory.getByName("all").userOf(handle);
+  const hit: FileAt["hit"] | null = owner ? await exports.Drive.getByName(owner).locate(segments) : null;
+  const ref = hit ? parseLiveWorkerId(hit.id) : undefined;
+  return owner && hit && ref ? { owner, hit, ref } : undefined;
 }

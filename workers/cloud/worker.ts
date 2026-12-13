@@ -126,7 +126,7 @@ import { parseConnections } from "../dashboard/src/lib/swbn/manifest";
 import { NO_KEY_MESSAGE, overLimitMessage, type AppPolicy } from "../dashboard/src/lib/ai-spend";
 import { MAX_UPLOAD_BYTES, SECRETS_TOO_BIG, SecretsError, verifySecrets } from "./secrets";
 import { fromBase64 } from "../dashboard/src/lib/swbn/keys";
-import { DriveError, ROOT, Tree, baseName, type Assignment, type DriveFile, type Folder, type Unnamed } from "./drive";
+import { DriveError, ROOT, Tree, baseName, fileAt, type Assignment, type DriveFile, type Folder, type Unnamed } from "./drive";
 import { Directory as HandleDirectory } from "./handles";
 import { HandleError, cleanHandle } from "../dashboard/src/lib/handles";
 import { addressPath, parseGitAddress } from "../dashboard/src/lib/address";
@@ -135,7 +135,7 @@ import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../das
 import { Unreachable, WorkspaceFiles, parseWorkspaceResource, workspaceCovers, workspacePath, type Attachment } from "./workspace";
 // The MCP SDK comes in with the workspace's first request (#asWorkspace), not with every isolate's start.
 import type { ReadBudget, WorkspaceFile } from "./workspace-mcp";
-import { SIG_PARAM, canonicalPath, checkSig, importUrlKey, signPath, signedAnswer, signedUrlLifetime } from "./signed-url";
+import { SIG_PARAM, canonicalPath, checkSig, importUrlKey, sealAnswer, signPath, signedAnswer, signedUrlLifetime } from "./signed-url";
 import { drop, endable, isLongLived } from "./streams";
 import { withoutCookies } from "./cookies";
 import {
@@ -4360,9 +4360,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       return new Response(null, { status: 101, webSocket: res.webSocket, headers: h });
     }
     const out = new Response(res.body, res);
-    out.headers.set("Cache-Control", "no-store");
-    out.headers.set("X-Content-Type-Options", "nosniff");
-    return out;
+    return sealAnswer(out);
   }
 
   /**
@@ -4395,10 +4393,9 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (credential?.kind === "refused" || h.get("upgrade") !== null) return nothing(credential?.kind === "refused");
     const address = parseGitAddress(pathname);
     if (!address || address.segments.length === 0) return nothing();
-    const owner: string | null = await this.ctx.exports.Directory.getByName("all").userOf(address.handle);
-    const hit: { app: string; id: string } | null = owner ? await this.ctx.exports.Drive.getByName(owner).resolve(address.segments) : null;
-    const ref = hit ? parseLiveWorkerId(hit.id) : undefined;
-    if (!hit || !ref || ref.host !== "cloud" || !parseDid(hit.app)) return nothing();
+    const at = await fileAt(this.ctx.exports, address.handle, address.segments);
+    if (!at || at.hit.rest.length > 0 || at.ref.host !== "cloud" || !parseDid(at.hit.app)) return nothing();
+    const { hit, ref } = at;
     const target: InstanceTarget = { kind: "actor", className: ref.name, name: ref.key, path: address.route };
     const call: Call = { app: hit.app, user: "", target, client: {}, open: true };
     const headers = appHeaders(h, { authorization: true });
@@ -4415,9 +4412,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       return nothing();
     }
     const out = new Response(res.body, res);
-    out.headers.set("Cache-Control", "no-store");
-    out.headers.set("X-Content-Type-Options", "nosniff");
-    return out;
+    return sealAnswer(out);
   }
 
   /**
@@ -4439,10 +4434,9 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if ((request.method !== "GET" && request.method !== "HEAD") || h.get("authorization") !== null || h.get("upgrade") !== null || params.length !== 1) return nothing();
     const here = parseResourcePath(pathname, origin);
     if (!here) return nothing();
-    const owner: string | null = await this.ctx.exports.Directory.getByName("all").userOf(here.handle);
-    const hit: { app: string; id: string; at: number; rest: string[] } | null = owner ? await this.ctx.exports.Drive.getByName(owner).locate(here.segments) : null;
-    const ref = hit ? parseLiveWorkerId(hit.id) : undefined;
-    if (!owner || !hit || !ref || ref.host !== "cloud" || !parseDid(hit.app) || hit.rest.length === 0 || hit.rest[0]!.startsWith("_")) return nothing();
+    const at = await fileAt(this.ctx.exports, here.handle, here.segments);
+    if (!at || at.ref.host !== "cloud" || !parseDid(at.hit.app) || at.hit.rest.length === 0 || at.hit.rest[0]!.startsWith("_")) return nothing();
+    const { hit, ref } = at;
     // The path in its one spelling: what was signed, and what the app gets.
     const path = canonicalPath(`/${pathname.split("/").slice(2 + hit.at + 1).join("/")}`);
     const sig = url.searchParams.get(SIG_PARAM)!;
@@ -4490,10 +4484,9 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const aud = parseResource(claims.aud, origin);
     const here = parseResourcePath(pathname, origin);
     if (!origin || claims.iss !== origin || !aud || !here || aud.handle !== here.handle || !underResource(aud.segments, here.segments)) return refused();
-    const owner: string | null = await this.ctx.exports.Directory.getByName("all").userOf(here.handle);
-    const hit: { app: string; id: string; at: number; rest: string[] } | null = owner ? await this.ctx.exports.Drive.getByName(owner).locate(here.segments) : null;
-    const ref = hit ? parseLiveWorkerId(hit.id) : undefined;
-    if (!hit || !ref || ref.host !== "cloud" || hit.app !== claims.app || hit.id !== claims.lw) return refused();
+    const at = await fileAt(this.ctx.exports, here.handle, here.segments);
+    if (!at || at.ref.host !== "cloud" || at.hit.app !== claims.app || at.hit.id !== claims.lw) return refused();
+    const { hit, ref } = at;
     // What is under the file goes to its fetch() as the client wrote it; names starting with "_" are the platform's.
     if (hit.rest[0]?.startsWith("_")) return refused();
     const raw = pathname.split("/").slice(2 + hit.at + 1);
@@ -4540,10 +4533,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (res.status === 101 && res.webSocket) return new Response(null, { status: 101, webSocket: res.webSocket, headers: res.headers });
     // The app answers at appOS's own origin: no cookies for it, nothing of the platform's, and nothing a browser runs.
     const out = withoutPlatformHeaders(res);
-    out.headers.set("Cache-Control", "no-store");
-    out.headers.set("X-Content-Type-Options", "nosniff");
-    out.headers.set("Content-Security-Policy", "sandbox; default-src 'none'");
-    return out;
+    return sealAnswer(out, true);
   }
 
   /**
@@ -4585,10 +4575,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
       res = await workspaceMcp(request, this.#workspaceDeps(claims, aud.url, live.files, openFileServer));
     }
     const out = withoutPlatformHeaders(res);
-    out.headers.set("Cache-Control", "no-store");
-    out.headers.set("X-Content-Type-Options", "nosniff");
-    out.headers.set("Content-Security-Policy", "sandbox; default-src 'none'");
-    return out;
+    return sealAnswer(out, true);
   }
 
   /**
@@ -4731,9 +4718,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const refused: string | null = await this.ctx.exports.AiAccount.getByName(claims.sub).refusedSince(claims.aud, started);
     if (refused) out.headers.set(AI_REFUSED_HEADER, refused);
     out.headers.set(AI_SINCE_HEADER, String(started));
-    out.headers.set("Cache-Control", "no-store");
-    out.headers.set("X-Content-Type-Options", "nosniff");
-    return out;
+    return sealAnswer(out);
   }
 }
 

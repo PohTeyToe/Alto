@@ -112,6 +112,17 @@ export async function checkSig(key: CryptoKey, value: string, t: SignedTarget): 
  */
 const SIGNED_DROPPED = new Set(["cdn-cache-control", "cloudflare-cdn-cache-control", "surrogate-control", "expires", "clear-site-data", "refresh", "link"]);
 
+/**
+ * An app's answer as the cloud sends it on: never cached, never sniffed, and (`sandbox`) nothing a browser runs. `out`
+ * is a copy the caller made, changed in place.
+ */
+export function sealAnswer(out: Response, sandbox = false): Response {
+  out.headers.set("Cache-Control", "no-store");
+  out.headers.set("X-Content-Type-Options", "nosniff");
+  if (sandbox) out.headers.set("Content-Security-Policy", "sandbox; default-src 'none'");
+  return out;
+}
+
 /** The app's answer at a signed URL as it goes out: without SIGNED_DROPPED, x-appos-* or CORS; no-store, nosniff, sandboxed. */
 export function signedAnswer(res: Response): Response {
   const out = new Response(res.body, res);
@@ -119,10 +130,7 @@ export function signedAnswer(res: Response): Response {
     const name = k.toLowerCase();
     if (SIGNED_DROPPED.has(name) || name.startsWith("x-appos-") || name.startsWith("access-control-")) out.headers.delete(k);
   }
-  out.headers.set("Cache-Control", "no-store");
-  out.headers.set("X-Content-Type-Options", "nosniff");
-  out.headers.set("Content-Security-Policy", "sandbox; default-src 'none'");
-  return out;
+  return sealAnswer(out, true);
 }
 
 /** The lifetime an app asked for, in seconds: the default when it names none; undefined when it is out of range. */

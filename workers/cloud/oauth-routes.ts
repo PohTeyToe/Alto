@@ -51,6 +51,7 @@ import {
 } from "./oauth";
 import { readJson, readRequestCapped } from "./bodies";
 import { instanceName } from "./routing";
+import { fileAt } from "./drive";
 import { CLIENT_IP_HEADER } from "../dashboard/src/lib/cloud-headers";
 import { WORKSPACE_SECRET_APP, parseWorkspaceResource } from "./workspace";
 import {
@@ -339,10 +340,9 @@ type Hit = { app: string; id: string; name: string; rest: string[] };
  * file that isn't there and one that isn't shared with them. Never under the platform's own names (`_…`).
  */
 async function fileFor(resource: { handle: string; segments: string[] }, user: string, exports: any): Promise<{ hit: Hit; role: Role } | undefined> {
-  const owner: string | null = await exports.Directory.getByName("all").userOf(resource.handle);
-  const hit: Hit | null = owner ? await exports.Drive.getByName(owner).locate(resource.segments) : null;
-  const ref = hit ? parseLiveWorkerId(hit.id) : undefined;
-  if (!hit || !ref || ref.host !== "cloud" || hit.rest[0]?.startsWith("_")) return undefined;
+  const at = await fileAt(exports, resource.handle, resource.segments);
+  if (!at || at.ref.host !== "cloud" || at.hit.rest[0]?.startsWith("_")) return undefined;
+  const { hit, ref } = at;
   const role: Role | null = await exports.AppStore.getByName(hit.app).roleOf(ref.name, ref.key, user);
   return role ? { hit, role } : undefined;
 }
