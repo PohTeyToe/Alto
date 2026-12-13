@@ -614,11 +614,11 @@ export function launch(
     }, PAINT_WAIT_MS);
   };
 
+  let verifyKeys = false;
   interface ColdSeed {
-    done?: { start: number; bytes: ArrayBuffer }[] | null;
+    done?: { start: number; bytes: ArrayBuffer }[];
     abort: AbortController;
   }
-  let verifyKeys = false;
   let coldSeed: ColdSeed | undefined;
   // Every boot starts hidden: a reboot (a gone build, revoked keys, a direct open with nothing stored) hides a frame
   // that showed.
@@ -632,10 +632,9 @@ export function launch(
     // On a cold hosted open with no existing Store seed, stream the bundle's startup bytes (and inject local React via
     // supplyReact) on the shell's preconnected CDN socket in parallel with boot.html.
     if (app.bundleUrl && !app.sandbox && !hasSeed(app.bundleHash)) {
-      const seedAbort = new AbortController();
-      const entry: ColdSeed = { abort: seedAbort };
-      void prefetchColdSeed(app.bundleUrl, seedAbort.signal).then((parts) => {
-        if (!seedAbort.signal.aborted) entry.done = parts ?? null;
+      const entry: ColdSeed = { abort: new AbortController() };
+      void prefetchColdSeed(app.bundleUrl, entry.abort.signal).then((parts) => {
+        entry.done = parts;
       });
       coldSeed = entry;
     }
@@ -674,20 +673,12 @@ export function launch(
       const pin = !app.followsUrl && app.bundleHash ? { hash: app.bundleHash } : {};
       // What the shell read as it added the app (or finished streaming while boot.html loaded): the sandbox starts from it.
       let seed = takeSeed(app.bundleHash);
+      // The shell's stream is used only if it has finished: else boot.html reads the startup bytes itself, at once.
+      // Waiting for the stream cost a slow connection up to its whole length (review 776).
       if (coldSeed) {
-        const current = coldSeed;
-        if (seed) {
-          coldSeed = undefined;
-          current.abort.abort();
-        } else if (current.done !== undefined) {
-          coldSeed = undefined;
-          seed = current.done ?? undefined;
-        } else {
-          // boot.html is ready before the stream finished: it reads the startup bytes itself, at once. Waiting for the
-          // stream cost a slow connection up to its whole length, then threw a partial stream away (review 776).
-          coldSeed = undefined;
-          current.abort.abort();
-        }
+        seed ??= coldSeed.done;
+        coldSeed.abort.abort();
+        coldSeed = undefined;
       }
       frame.post(
         {
