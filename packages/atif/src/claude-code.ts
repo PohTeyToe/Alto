@@ -253,24 +253,46 @@ function parse(text: string): Rec[] {
 
 const STEP_TYPES = new Set(["user", "assistant", "system"]);
 
-/** The lines on the session's current path (see the top of this file). */
-function winningPath(recs: Rec[]): Set<Rec> {
+/**
+ * The lines on the session's current path (see the top of this file), and `endedAt`: the file line whose parent was
+ * already on the chain, when the walk ended there and not at a root (a log that holds lines twice).
+ */
+function winningPath(recs: Rec[]): { on: Set<Rec>; endedAt?: number } {
   const byUuid = new Map<string, Rec>();
   for (const r of recs) if (typeof r.o.uuid === "string") byUuid.set(r.o.uuid, r);
   const stepLines = recs.filter((r) => STEP_TYPES.has(r.o.type) && typeof r.o.uuid === "string");
-  const at = new Map(stepLines.map((r, i) => [r, i]));
   const chain = new Set<string>();
   // A parent the file doesn't hold (a compaction boundary's logical parent often isn't written) bridges to the step
   // line before it in the file, which was the head when it was written (the draft's bridge rule). So does a logical
   // parent written after the boundary, or already on the chain: some boundaries name an attachment or user line a few
-  // lines on, and following it would walk back onto the chain and end it there.
-  for (let r: Rec | undefined = stepLines[stepLines.length - 1]; r && !chain.has(r.o.uuid); ) {
+  // lines on, and following it would walk back onto the chain and end it there. The bridge passes lines already on
+  // the chain too: a log can hold a line twice.
+  let endedAt: number | undefined;
+  for (let r: Rec | undefined = stepLines[stepLines.length - 1]; r; ) {
+    if (chain.has(r.o.uuid)) {
+      endedAt = r.n;
+      break;
+    }
     chain.add(r.o.uuid);
     const direct = str(r.o.parentUuid);
     const parent: string | undefined = direct ?? str(r.o.logicalParentUuid);
     const held: Rec | undefined = parent ? byUuid.get(parent) : undefined;
     const bridge: boolean = !held || (!direct && (held.n > r.n || chain.has(parent!)));
-    r = parent ? (bridge ? stepLines[at.get(r)! - 1] : held) : undefined;
+    if (!parent) break;
+    if (!bridge) {
+      r = held;
+      continue;
+    }
+    // The step line before this one in the file (it may be an attachment, not a step line itself).
+    let lo = 0;
+    for (let hi = stepLines.length; lo < hi; ) {
+      const mid = (lo + hi) >> 1;
+      if (stepLines[mid]!.n < r.n) lo = mid + 1;
+      else hi = mid;
+    }
+    let i = lo - 1;
+    while (i >= 0 && chain.has(stepLines[i]!.o.uuid)) i--;
+    r = stepLines[i];
   }
   const messages = new Set<string>();
   const calls = new Set<string>();
@@ -295,7 +317,7 @@ function winningPath(recs: Rec[]): Set<Rec> {
     else if (o.type === "user" && isObj(o.message) && Array.isArray(o.message.content) && o.message.content.length && o.message.content.every((c: unknown) => isObj(c) && c.type === "tool_result" && calls.has(c.tool_use_id))) on.add(r);
     else if (o.type === "system" && typeof o.parentUuid === "string" && chain.has(o.parentUuid)) on.add(r);
   }
-  return on;
+  return { on, ...(endedAt !== undefined && { endedAt }) };
 }
 
 /** What one log file adds to the session's document. */
@@ -308,7 +330,7 @@ interface Built {
 /** The trajectory of one log: the session's own (`parent` undefined) or a sub-agent's. */
 function trajectoryOf(path: string, text: string, files: ReadonlyMap<string, string>, session: string, sub?: { id: string; meta?: Json; parent: string }): Built {
   const recs = parse(text);
-  const on = winningPath(recs);
+  const { on, endedAt } = winningPath(recs);
   const dir = path.replace(/\/subagents\/.*$/, "").replace(/\.jsonl$/, "");
   const steps: Step[] = [];
   const actions = new Map<string, Action>();
@@ -490,7 +512,8 @@ function trajectoryOf(path: string, text: string, files: ReadonlyMap<string, str
       ...((title ?? (sub?.meta && str(sub.meta.description))) && { title: title ?? sub!.meta!.description }),
       agent: { name: "claude-code", ...(version && { version }), ...(sub?.meta && str(sub.meta.agentType) && { role: sub.meta.agentType }), ...(top && { model: { name: top, provider: "anthropic" } }) },
       ...(cwd && { environments: [{ cwd, ...(branch && { vcs: { system: "git", branch } }) }] }),
-      extensions: { [NAMESPACE]: { raw: path } },
+      // chain_ended_at: the walk stopped at a line already on its chain, so earlier lines may be missing.
+      extensions: { [NAMESPACE]: { raw: path, ...(endedAt !== undefined && { chain_ended_at: endedAt }) } },
     },
     steps,
   };
