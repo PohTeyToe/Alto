@@ -169,6 +169,7 @@ const same = await board.profiles();            // in the app
 - Only once the file's owner opened it to the web: the app's page asks with `appos.requestOpenWeb()`, and its manifest declares `"openWeb": true` ([Cloud backends](04-cloud.md#open-a-file-to-the-web)). Before that, `webhookUrl()` throws `not-allowed: the file's owner hasn't allowed connections from the open web to it…`.
 - Closing the file to the web, or moving it to Trash, ends the URL for good. Opened again, the file gets a new one.
 - No user stands behind a delivery. The handler checks the sender itself, for example GitHub's signature.
+- On a personal host, the URL is a relay in the appOS cloud that the host pulls from. A relay the host hasn't pulled for 30 days is gone, and its URL answers 404; an account has at most 100 relays at once.
 - The only other public URLs to a LiveWorker are its own address and the URLs it signs, under the same grant.
 
 ## MCP
@@ -214,19 +215,16 @@ const line = await appos.cliLine("tracelake", ["login", address]);
 ## Share
 
 ```js
-const url = await appos.share(id, "viewer"); // the app's own share sheet shows it
+await appos.share(id); // appOS's Share sheet for the file
 await appos.liveWorkers.revoke(id, appOSId);
 
 const board = await appos.liveWorkers.launched(); // opened from a link: joined, with its role
-
-await appos.openShare(id); // or appOS's own Share sheet
 const stop = appos.onAccess(({ actor, role }) => (role === null ? closeFile(actor) : setReadOnly(actor, role === "viewer")));
 ```
 
-- `share(id, role)` makes a link that gives `role` (`editor` by default). Each role has its own key.
-- Only the owner gives roles (in appOS's Share sheet, `appos.openShare`) and revokes them. Viewers can share only viewer links.
+- `appos.share(id)` opens appOS's Share sheet for the file (`appos.openShare(id)` is the same call). The sheet makes the links: each gives a role, `editor` or `viewer`.
+- Only the owner gives roles (in the Share sheet) and revokes them.
 - A share link doesn't undo the owner. Someone the owner removed can't join again by a link until the owner gives them a role again in the Share sheet. Someone the owner lowered to viewer joins again by any link as a viewer, until the owner makes them an editor.
-- There is no OS prompt. The app draws the sheet, or uses appOS's.
 - `appos.openShare(id)` opens appOS's Share sheet for the LiveWorker, the one Home and the Files app open: who is on it and their roles, and for the owner, inviting people, changing roles and the file's links. It resolves once the sheet shows. Only files in the appOS cloud; any other id is CloudError `bad-request`.
 - `appos.onAccess(fn)` calls `fn({ actor, role })` when the person's role in a LiveWorker changed: `owner`, `editor` or `viewer` when they were granted one or the owner changed theirs, `null` once they lost access (their role was taken away, or they left on another device). It returns the unsubscribe.
 - appOS learns it from the cloud's answers to this frame's requests, each of which says the caller's role now. A role change ends the person's open streams and WebSockets to the file. A page holding an event stream (Statewire's) hears the new role when it redials. A page holding only a WebSocket, or nothing open, hears it on its next fetch or RPC call. The first role a frame sees is no change, so `fn` doesn't run for it. A personal host that doesn't say the role (`workers/dashboard/src/lib/live-workers/host-client.ts`) gives only `null`.

@@ -55,10 +55,10 @@ import { appos } from "@assistant-ui/appos";
 const { id } = await appos.liveWorkers.create("Notes"); // on the default host, the cloud unless the user picked another
 const notes = await appos.liveWorkers.open(id);
 await notes.call("add", "milk");
-const link = await appos.share(id); // others join with it
+await appos.share(id); // appOS's Share sheet: invite people, make and copy links
 ```
 
-- When a call needs the person to do something, the SDK shows its own sheet in the app's frame: sign in to the appOS cloud, "Update to join" a LiveWorker that runs a newer build, or a newer build waiting for the owner's Approve or Deny. `appos.setName(name)` is the app's name in those sheets. Until it is called they use the page's title as it was when the SDK loaded, or "this app".
+- When a call needs the person to do something, the SDK shows its own sheet in the app's frame: sign in to the appOS cloud, "Update to join" a LiveWorker that runs a newer build, or a newer build waiting for the owner's Approve or Deny. The sheets name the app as appOS does: its manifest's `short_name` or `name`, else its page's `<title>`, or "this app". (`appos.setName(name)` is deprecated.)
 
 ## The backend has no URL
 
@@ -118,6 +118,7 @@ const { allowed, bytes } = await appos.requestStorage(8 * 1024 ** 3); // room fo
 - `appos.requestStorage(bytes)` asks for room for `bytes` in all. With that much already, it answers `{ allowed: true, bytes }` at once, the room the file has. Otherwise appOS asks the file's owner: "Let <app> keep up to 8 GB of files in <file>?" Allow answers the new room; Don't allow answers `{ allowed: false, bytes }` with the room it still has. Ask for what the file will need for a while, not one put at a time.
 - Each host gives up to its own most: the appOS cloud 20 GB, a personal host what its disk allows (nomOS 100 GB). More than that, or any more on a host that gives none, is refused with CloudError `host-limit` before anyone is asked; its `details.most` says the host's most when it gives any. Someone other than the owner gets `forbidden` when it would need the prompt.
 - The blob count grows with the room: 10,000 a GB. One blob is still at most 1 GB, and the LiveWorker's SQLite keeps its own limit.
+- A connection's `info()` has the room now as `storage`: `{ bytes, blobs, most }` (the bytes, how many blobs, and the host's most), or null on a host that keeps no blobs. Read it again after a grant rather than working it out.
 - The owner sees it in App info and takes it back there. Nothing is deleted: everything stays readable, and `blobs.put` fails with `full` until the app deletes enough. A put past the room always fails that way, so handle `full` by asking for more or telling the person.
 
 ## Share

@@ -179,7 +179,7 @@ file.onStatus((s) => showStatus(s.state));            // "connecting", "live" (w
 
 A **file link** carries a small file in the link itself: `/a/<app DID>/<name>#d=<data>`, the data base64url, up to 256 KB of it. Lightbox takes a scene source's URL from one.
 
-- Opening one makes this device's file for `<name>`, or reopens it. `appos.launchData()` answers the link's `<data>` as it is, base64url, the first time it is called: the app decodes it into its own format. After that, or when no file link opened the app, it is undefined.
+- Opening one makes this device's file for `<name>`, or reopens it. `appos.launchData()` answers the link's `<data>` as it is, base64url, the first time it is called: the app decodes it into its own format. After that, or when no file link opened the app, it is undefined. `launchData()` is deprecated, and file links go in the next release: nothing makes them now. Share a live file instead.
 - Reopening the link reopens the same file, so fill the file only when it is new.
 - The data came from a link: treat it as untrusted input.
 

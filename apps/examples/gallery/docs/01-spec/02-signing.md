@@ -8,7 +8,7 @@ An app file is a Signed Web Bundle (`.swbn`): an integrity block in front of a `
 
 - Magic `F0 9F 96 8B F0 9F 93 A6`, version `32 62 00 00` (`2b\0\0`). Other versions are refused.
 - Attributes: `{"webBundleId": "<the app's DID>"}`.
-- Each signature has exactly one attribute: `ed25519PublicKey` (32 bytes) or `ecdsaP256SHA256PublicKey` (33 bytes). Anything else is refused, and every signature must be valid.
+- Each signature has exactly one attribute: `ed25519PublicKey` (32 bytes). Anything else is refused, `ecdsaP256SHA256PublicKey` too, and every signature must be valid.
 - Each signature covers the SHA-512 of the `.wbn`, the integrity block with an empty signature list, and its own attributes, each prefixed with a 64-bit big-endian length.
 
 A signature only counts if its key is one the DID lists. A key that merely sits in the bundle proves nothing.
@@ -17,11 +17,11 @@ A signature only counts if its key is one the DID lists. A key that merely sits 
 
 - **`did:key:z6Mk…`**: an Ed25519 key. Only that key can sign the app. Needs no network. Apps you make here, push from a folder or install unsigned are `did:key` apps.
 - **`did:web:<host>[:path…]`**: keys come from `https://<host>/.well-known/did.json`, or `https://<host>/<path…>/did.json` with a path. HTTPS on port 443 only, no redirects, served as JSON, 64 KB at most, 5 seconds. **It must send `Access-Control-Allow-Origin: *`**: the app's sandbox reads it in the browser, straight from your host, so no server of appOS's learns which app runs. Without the header the app doesn't install; `appos publish` and `appos dev` refuse until it is there.
-- **`did:plc:…`**: keys come from `https://plc.directory/<did>`, read in the browser too (it sends the header). The usual atproto key is secp256k1, which bundles can't be signed with, so add an Ed25519 or P-256 key for appOS.
+- **`did:plc:…`**: keys come from `https://plc.directory/<did>`, read in the browser too (it sends the header). The usual atproto key is secp256k1, which bundles can't be signed with, so add an Ed25519 key for appOS.
 
 Only canonical DIDs are accepted, checked before anything is hashed: a lowercase public host, no port, no `localhost`, `.local` or other special-use names, no IP addresses, `%XX` escapes in uppercase and only where needed, no query or fragment.
 
-The keys allowed to sign are the Ed25519 and P-256 keys in the document's `assertionMethod`. Each entry is either embedded or a `<did>#fragment` that points into the same document's `verificationMethod`. Its `controller` must be the DID, and the document's `id` must be the DID exactly. Keys are written as `Multikey` with `publicKeyMultibase`, or as `publicKeyJwk`. Nothing is fetched to look up a key.
+The keys allowed to sign are the Ed25519 keys in the document's `assertionMethod`; other keys there (P-256, secp256k1) are skipped. Each entry is either embedded or a `<did>#fragment` that points into the same document's `verificationMethod`. Its `controller` must be the DID, and the document's `id` must be the DID exactly. Keys are written as `Multikey` with `publicKeyMultibase`, or as `publicKeyJwk`. Nothing is fetched to look up a key.
 
 ## Origins
 
