@@ -335,9 +335,9 @@ function publisherUnreachable(id: string): string {
 export interface Trust {
   identity?: VerifiedIdentity;
   /**
-   * The build that last ran in the copy. It gates nothing now; boot pages still answer with it for pages that keep it
-   * (appos-host's copies.ts sends it back as appos:stage's `current`). Dec 12 2026: remove it, nextTrust's copy and
-   * asTrust's branch on or after Dec 19, a week after the release that stopped gating on it, once installed pages moved.
+   * The build that last ran in the copy. Opens no longer gate on it, but stageApp does: appos-host's copies.ts sends
+   * it back as appos:stage's `current`, and the boot page stages only a newer build (boot.ts). It can go only once
+   * stageApp learns the running build another way.
    */
   highest?: Release;
 }

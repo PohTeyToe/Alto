@@ -94,8 +94,6 @@ const BOOT_STATES: Record<string, readonly DocState[]> = {
 export interface SandboxFrameOptions {
   /** Initial color scheme preference for the frame's CSS color-scheme. Default "system". */
   colorScheme?: ColorSchemePreference;
-  /** Preserve the iframe's original `allow` attribute and restore it on dispose(). */
-  restoreAllow?: boolean;
   /** Boot page has loaded and announced appos:ready; send the open/load command now. */
   onBootReady: (post: FramePost) => void;
   /** Boot page asked for the whole bundle bytes (appos:need-bundle). */
@@ -146,7 +144,6 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
   let expectAppLoad = false;
   let disposed = false;
 
-  const ownAllow = iframe.allow;
   iframe.setAttribute("sandbox", SANDBOX_FLAGS);
   iframe.referrerPolicy = "no-referrer";
 
@@ -318,7 +315,6 @@ export function createSandboxFrame(iframe: HTMLIFrameElement, options: SandboxFr
       offPinch();
       window.removeEventListener("message", onMessage);
       iframe.removeEventListener("load", onLoad);
-      if (options.restoreAllow) iframe.allow = ownAllow;
     },
   };
 }

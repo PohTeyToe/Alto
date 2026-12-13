@@ -354,14 +354,7 @@ function setEmbedPrimaryPath(url: string, primaryPath: string | undefined) {
   try {
     localStorage.setItem(
       EMBED_CACHE_PREFIX + url,
-      JSON.stringify({
-        did: existing.did,
-        hash: existing.hash,
-        manifest: existing.manifest,
-        name: existing.name,
-        icon: existing.icon,
-        ...(primaryPath && primaryPath.startsWith("/") ? { primaryPath } : {}),
-      } satisfies EmbedCacheEntry),
+      JSON.stringify({ ...existing, primaryPath: primaryPath?.startsWith("/") ? primaryPath : undefined } satisfies EmbedCacheEntry),
     );
   } catch {
     // Storage blocked or full.
@@ -675,7 +668,6 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
 
   const frame = createSandboxFrame(iframe, {
     colorScheme: options.colorScheme ?? "system",
-    restoreAllow: true,
     onBootReady: () => {
       clearTimeout(silent);
       if (bundle) openInBoot();
@@ -983,6 +975,7 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       for (const c of cleanups.splice(0)) c();
       frame.clear(null);
       frame.dispose();
+      iframe.allow = ownAllow;
     },
   };
 }

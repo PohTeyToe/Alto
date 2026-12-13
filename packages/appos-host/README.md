@@ -145,7 +145,7 @@ into `dist/`.
 ## API
 
 `<AppOSApp>` props (all of `EmbedOptions` except `src`, `did`, `sandbox` and
-`salt` change live; those reload the app):
+`salt` change live; those reload the app; `trustStore` and `spendStore` are read once, at the first render):
 
 | prop | |
 | --- | --- |
@@ -170,9 +170,9 @@ starts fresh.
 
 Also exported:
 
-- `stageApp(src, { sandbox?, salt?, apply? })`: checks an update for this page's copy while the app runs, as appOS
+- `stageApp(src, { sandbox?, salt?, apply?, trustStore? })`: checks an update for this page's copy while the app runs, as appOS
   does: every install check, and a higher build than the copy holds. With `apply`, the copy stores it and the app runs
-  it from its next open. Resolves `{ version, build?, applied }`, or rejects with the sandbox's reason.
+  it from its next open. A page with its own `trustStore` passes it here too. Resolves `{ version, build?, applied }`, or rejects with the sandbox's reason.
 - `keepSalt(fresh?, { sandbox? })`: the salt the sandbox keeps for this page's origin, or `fresh` (else a new one), kept
   now. Keep your own copy too; call this when you have none, and a visitor who cleared your site's storage but not the
   sandbox's gets their apps back.
