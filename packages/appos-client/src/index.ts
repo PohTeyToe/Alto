@@ -1738,7 +1738,12 @@ export const appos = {
   /** Whether a site runs this page (appos-host's embed) rather than appOS. False in a tab of its own. */
   async onSite(): Promise<boolean> {
     if (window.parent === window) return false;
-    return (await getHello().catch(() => undefined))?.site === true;
+    try {
+      return (await getHello()).site === true;
+    } catch (e) {
+      // appos-host up to 0.0.41 answers hello "unavailable"; appOS's shells always answer it.
+      return e instanceof CloudError && e.code === "unavailable";
+    }
   },
   /**
    * How many CSS px of the shell's own chrome (a host page's mark, say) cover the start of the app's header, from
