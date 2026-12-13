@@ -11,6 +11,7 @@ import type { UpdateEntry, UpdateMode } from "./swbn/updates";
 import { createLiveFile, liveFilesOf } from "./live-files";
 import { hostedBy } from "./remote";
 import { tabMemo } from "./tab-memo";
+import { readMintDid } from "../../../cloud/mint-did";
 import { appBytes, installHosted, servedFrom, type StoredRanges } from "./hosted";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
@@ -206,15 +207,19 @@ interface PublisherInfo {
  */
 export function publisherLabel(
   app: Pick<AppSummary, "bundleId" | "signedHere" | "source" | "sandbox" | "provenance"> & { verifiedId?: string; remote?: unknown },
+  mintHost: string = globalThis.location?.host ?? "",
 ): PublisherInfo {
   if (app.remote) return { text: hostedBy(app.bundleId), verified: false };
   const did = parseDid(app.bundleId);
   if (did && did.method !== "key") {
     const verified = (app.verifiedId ?? app.sandbox?.identity?.id) === app.bundleId;
-    // A Mint app's DID is on the host that runs Mint (workers/cloud/mint-core.ts mintUrls): its publisher is the store,
-    // not that host, which would read as appOS's own.
+    // A Mint app's DID is on the host that runs Mint, this shell's (workers/cloud/mint-did.ts): its publisher is the
+    // store, not that host, which would read as appOS's own. A /mint/ path on any other host is that host's.
     let who = did.id;
-    if (did.method === "web") who = did.path[0] === "mint" && did.path.length >= 3 ? `${did.path[1]} (a Mint store on ${did.host})` : did.host;
+    if (did.method === "web") {
+      const mint = readMintDid(did.id, mintHost);
+      who = mint ? `${mint.store} (a Mint store on ${did.host})` : did.host;
+    }
     return { text: `by ${who}${verified ? " ✓" : ""}`, verified };
   }
   const provenance =

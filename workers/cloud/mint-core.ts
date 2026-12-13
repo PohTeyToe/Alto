@@ -13,13 +13,14 @@
 //   rollback  promoting an older build: appOS never installs a lower build than one it ran, so Mint restamps the older
 //             build's contents as a new, higher build ("rollback of …") and promotes that.
 import { BundleBuilder, Bundle } from "wbn";
+import { mintDid, SLUG } from "./mint-did";
+export { readMintDid } from "./mint-did";
 import { chunkTable, CHUNKS_PREFIX } from "../dashboard/src/lib/swbn/chunks";
 import { toMultikey } from "../dashboard/src/lib/swbn/keys";
 import { manifestPath } from "../dashboard/src/lib/swbn/manifest";
 import { pathOfUrl } from "../dashboard/src/lib/swbn/wbn";
 
 /** A store's or an app's name: what its DID and its URLs carry. */
-const SLUG = /^[a-z][a-z0-9-]{0,30}[a-z0-9]$|^[a-z]$/;
 /** A deployment's id: d_ and 20 base32 characters (100 random bits). */
 export const DEPLOYMENT_ID = /^d_[a-z2-7]{20}$/;
 /** The biggest build Mint takes: the cloud's bundle cap, less room for the integrity block. */
@@ -28,17 +29,32 @@ export const MAX_DEPLOY_BYTES = 30 * 1024 * 1024;
 export const MAX_NOTE = 200;
 
 /**
- * Store names nobody claims: ones that read as appOS's own, or as a mark only appOS gives, on the publisher line
- * (workers/dashboard/src/lib/apps.ts publisherLabel). A store that has one already keeps it.
+ * appOS's name and its maker's, and the marks only appOS gives, on the publisher line (workers/dashboard/src/lib/apps.ts
+ * publisherLabel): no store name is one of them or has one as a part, whatever its hyphens (app-os-team, aui-apps).
  */
+const BRANDS = ["appos", "assistantui", "aui", "official", "verified"];
+/** Store names nobody claims, as they are: words that read as the platform's own. A store that has one keeps it. */
 const RESERVED_STORES = new Set([
-  "appos", "app-os", "assistant-ui", "assistantui", "aui", "official", "verified", "mint", "store", "apps", "app",
-  "system", "admin", "root", "staff", "team", "support", "help", "security", "settings", "api", "www",
+  "mint", "store", "apps", "app", "system", "admin", "root", "staff", "team", "support", "help", "security", "settings",
+  "api", "www",
 ]);
 
-/** Refuses a store name kept back (RESERVED_STORES), or one made of appOS's name. */
+/**
+ * Whether `slug` reads as a brand: with its hyphens dropped it is one, or a run of its hyphen-separated parts, joined
+ * without them, is one (app-os-team holds app+os, assistant-ui-apps holds assistant+ui).
+ */
+function brandIn(slug: string): boolean {
+  const parts = slug.split("-");
+  for (let i = 0; i < parts.length; i++) {
+    let run = "";
+    for (let j = i; j < parts.length; j++) if (BRANDS.includes((run += parts[j]))) return true;
+  }
+  return false;
+}
+
+/** Refuses a store name kept back (RESERVED_STORES), or one made of appOS's name (BRANDS). */
 export function checkClaimable(slug: string): void {
-  if (RESERVED_STORES.has(slug) || /(^|-)(appos|assistant-ui|official)(-|$)/.test(slug)) {
+  if (RESERVED_STORES.has(slug) || brandIn(slug.toLowerCase())) {
     throw new MintError("reserved", `The store name ${slug} is kept for appOS.`, 409);
   }
 }
@@ -65,7 +81,7 @@ export function mintUrls(origin: string, store: string, app: string) {
   const host = new URL(origin).host;
   const base = `${origin}/mint/${store}/${app}`;
   return {
-    did: `did:web:${host}:mint:${store}:${app}`,
+    did: mintDid(host, store, app),
     feed: `${base}/updates.json`,
   };
 }
