@@ -80,7 +80,7 @@ const LINE = /^\d\d:\d\d:\d\d (\S+) +(.*)$/;
  * Craft Anything's activity, a batch of lines at a time, as the run's output: a step it starts is a tool call (start),
  * its end a result with the same call (done, or FAIL with error), what the builder said is text, and the rest notes.
  */
-export function activityParser(): (lines: readonly string[]) => Sent[] {
+function activityParser(): (lines: readonly string[]) => Sent[] {
   const open: { text: string; call: string }[] = [];
   let calls = 0;
   return (lines) =>
@@ -124,7 +124,7 @@ const STATUS_STEP: Record<string, Step> = { inspecting: "study", building: "buil
  * sent so far. The step is its status's (rebuild_status, read after project_show, is the newer), or while it waits or
  * has stopped, the last its conversation reached.
  */
-export function reportOf(status: Status, shown: Shown, images: ReadonlyMap<string, string>): Report {
+function reportOf(status: Status, shown: Shown, images: ReadonlyMap<string, string>): Report {
   let step: Step | undefined = STATUS_STEP[status.status];
   for (const item of step ? [] : shown.conversation.items) {
     const said = (item as { Step?: { step?: unknown } } | null)?.Step?.step;
@@ -189,7 +189,7 @@ export interface Sandbox {
 }
 
 /** The sandbox on this machine: Craft Anything in a container of the run's own (the image's craft-anything-cli). */
-export function dockerSandbox(run: Run, dir: string, token: string): Sandbox {
+function dockerSandbox(run: Run, dir: string, token: string): Sandbox {
   ensureImage();
   const name = `bakeoff-${run.id}-${process.pid}`;
   const app = join(dir, "project", "app");
@@ -230,7 +230,7 @@ async function sendImage(file: Pick<Bakeoff, "call">, id: number, name: string, 
 }
 
 /** How a craft run runs: its sandbox (by the run's folder), how often the runner looks, and how long it may take. */
-export interface CraftOptions {
+interface CraftOptions {
   open?: (dir: string) => Sandbox;
   pollMs?: number;
   timeoutMs?: number;

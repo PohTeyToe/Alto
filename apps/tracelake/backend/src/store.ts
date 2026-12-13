@@ -168,7 +168,8 @@ export class Store {
    * Answers the raw size held after it. Refuses (Refusal) a frame at the wrong offset with what is held, a path no
    * converter knows, and a frame that isn't one or holds too much.
    */
-  async append(blobs: Blobs, input: { machine: unknown; agent: unknown; path: unknown; offset: unknown }, frame: Uint8Array, now = Date.now()): Promise<{ size: number }> {
+  async append(blobs: Blobs, input: { machine: unknown; agent: unknown; path: unknown; offset: unknown }, frame: Uint8Array): Promise<{ size: number }> {
+    const now = Date.now();
     const { machine, agent, path } = input;
     const offset = Number(input.offset);
     if (typeof machine !== "string" || !MACHINE.test(machine)) throw new Refusal("bad-machine", "A machine is 1 to 64 letters, digits, dots, dashes or underscores.", 400);
