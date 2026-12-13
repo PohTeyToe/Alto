@@ -71,6 +71,7 @@ export declare const MAX_BUNDLE_BYTES: number;
 export declare class DeployError extends Error {
   readonly code: string;
   readonly status: number;
+  constructor(message: string, code?: string, status?: number);
 }
 /**
  * The cloud's deploy checks: signatures, appos.did, label, the DID's keys
@@ -131,6 +132,14 @@ export interface LiveWorkerEntry {
   role: Role;
   url?: string;
   home?: true;
+  size?: number;
+  openWeb?: true;
+  storage?: number;
+  shared?: true;
+  title?: string;
+  folder?: string;
+  path?: string;
+  updated?: number;
 }
 export interface LiveWorkerHostRequest {
   method: string;
@@ -139,36 +148,40 @@ export interface LiveWorkerHostRequest {
   body?: ArrayBuffer;
   signal?: AbortSignal;
 }
+/** An app its host serves: its hash, and its bytes once a host asks for them (workers/dashboard/src/lib/cloud.ts). */
+export interface LazyBundle {
+  hash: string;
+  load: () => Promise<ArrayBuffer>;
+  url?: string;
+}
 export interface HostedApp {
   did: string;
+  name?: string;
   bundle?: ArrayBuffer;
+  hosted?: LazyBundle;
+}
+/** An error in an app's pages, filed to its host (workers/dashboard/src/lib/error-reports.ts). */
+export interface ErrorReport {
+  code: string;
+  message: string;
+  route?: string;
+  count: number;
 }
 export interface LiveWorkerHost {
   readonly id: string;
+  readonly alwaysOn?: boolean;
   create(app: HostedApp, name: string, opts?: { home?: boolean }): Promise<{ id: string }>;
   list(app: HostedApp): Promise<LiveWorkerEntry[]>;
   files(): Promise<HostFile[]>;
-  /** The person's agents signed in to the host by device login, with what each may do and did. Kit 17. */
-  logins(): Promise<HostLogin[]>;
-  /** Ends one of them at once. Kit 17. */
-  endLogin(id: string): Promise<void>;
   fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response>;
-}
-/** One of the person's agents signed in to a host (workers/dashboard/src/lib/live-workers/host-client.ts). */
-export interface HostLogin {
-  id: string;
-  agent: string;
-  app?: string;
-  scopes?: string[];
-  device?: string;
-  at: number;
-  used?: number;
-  actions: { at: number; action: string; app?: string; file?: string }[];
+  errorReports?(app: HostedApp, reports: ErrorReport[]): Promise<void>;
+  prepareErrorReports?(batches?: number): void;
 }
 export interface AppRef {
   did: string;
   name?: string;
   src: string;
+  bundle?: string;
 }
 export interface HostFile extends LiveWorkerEntry {
   app: AppRef;
@@ -186,7 +199,7 @@ export declare function createLiveWorker(
   app: HostedApp,
   name: string,
   cloud: CloudSide,
-  opts?: { home?: boolean; host?: string; headers?: Headers; signal?: AbortSignal },
+  opts?: { home?: boolean; host?: string; headers?: Headers; signal?: AbortSignal; title?: string; folder?: string },
 ): Promise<Response>;
 
 // --- The shell's host client (workers/dashboard/src/lib/live-workers/host-client.ts)
@@ -226,10 +239,12 @@ export declare function revokeHostToken(host: string, token: string, key: Crypto
 export declare class HostError extends Error {
   readonly code: string;
   readonly status: number;
+  constructor(code: string, message: string, status?: number);
 }
 export declare class LiveWorkerHostClient implements LiveWorkerHost {
   /** The host's name in actor ids: its URL's host. */
   readonly id: string;
+  alwaysOn: boolean;
   constructor(config: { url: string; token: string; key: CryptoKeyPair }, deps?: { fetch?: typeof fetch });
   readonly origin: string;
   create(app: HostedApp, name: string, opts?: { home?: boolean }): Promise<{ id: string }>;
@@ -240,6 +255,8 @@ export declare class LiveWorkerHostClient implements LiveWorkerHost {
   /** Ends one of them at once. Kit 17. */
   endLogin(id: string): Promise<void>;
   fetch(app: HostedApp, ref: LiveWorkerRef, req: LiveWorkerHostRequest): Promise<Response>;
+  errorReports(app: HostedApp, reports: ErrorReport[]): Promise<void>;
+  prepareErrorReports(batches?: number): void;
 }
 /** One of the person's agents signed in to a host (workers/dashboard/src/lib/live-workers/host-client.ts). */
 export interface HostLogin {
@@ -296,6 +313,10 @@ export interface Person {
   id: string;
   name?: string;
   image?: string;
+  /** The handle to claim on their first sign-in: the email's local part made URL-safe, never the email. */
+  handle?: string;
+  /** Whether they are an App Store member, given the extra members' emails. Only accounts' sign-ins say. */
+  member?(extraMembers: string): boolean;
 }
 export interface AuthAdapter {
   verify(accessToken: string): Promise<Person | null>;
@@ -342,7 +363,7 @@ export interface SingleUserAuth extends AuthAdapter {
   revoke(id: string): Promise<boolean>;
   revokeAll(): Promise<void>;
 }
-export declare function accountsAuth(config: { issuer: string; audience: string }): AuthAdapter;
+export declare function accountsAuth(config: { issuer: string; audience: string | string[] }): AuthAdapter;
 export declare function singleUserAuth(options: SingleUserOptions): SingleUserAuth;
 
 // --- App tokens (workers/cloud/token.ts) and the checks a request passes (workers/cloud/routing.ts)
@@ -426,6 +447,7 @@ export declare const BLOB_LIMITS: { readonly partBytes: number; readonly blobByt
 export declare const BLOB_KEY: RegExp;
 export declare class BlobError extends Error {
   readonly code: "bad-key" | "too-big" | "full" | "no-blob" | "bad-part" | "host-limit";
+  constructor(code: BlobError["code"], message: string);
 }
 /** An actor's room for blobs: what it may hold now, and the most its host would give it. */
 export interface BlobRoom {
