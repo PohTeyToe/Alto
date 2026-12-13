@@ -384,10 +384,24 @@ function makeAppos(state) {
   // instance, caller, blobs, connections, github, host) throw until then. So a constructor may start such a call, as
   // Harvest arms its schedule, but must not hold the object for it: awaited inside ctx.blockConcurrencyWhile, it never
   // answers, since the attach is itself a call into the object and waits for the block to end.
-  let attach;
-  const attached = new PROMISE((ok) => (attach = ok));
-  state.attached = (p) => attach(p);
-  const later = (f) => (state.platform ? f(state.platform) : attached.then(f));
+  // The platform waits in a list, never in a promise: a promise's then is the app's to replace, and would be handed it.
+  const waiting = [];
+  state.attached = () => {
+    for (let i = 0; i < waiting.length; i++) waiting[i]();
+    waiting.length = 0;
+  };
+  const later = (f) =>
+    state.platform
+      ? f(state.platform)
+      : new PROMISE((ok, no) =>
+          push(waiting, () => {
+            try {
+              ok(f(state.platform));
+            } catch (e) {
+              no(e);
+            }
+          }),
+        );
   const passport = Object.freeze({
     async validate(request) {
       const headers = request?.headers;
@@ -831,7 +845,7 @@ function wrap(Base, name) {
     __apposAttach(platform, info) {
       this.#state.platform = platform;
       this.#state.info = info;
-      this.#state.attached?.(platform);
+      this.#state.attached?.();
       return true;
     }
     fetch(request) {
