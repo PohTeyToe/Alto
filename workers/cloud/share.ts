@@ -14,7 +14,6 @@ import {
   COLORS,
   MAX_GUESTS,
   SHARE_PROTOCOL,
-  cleanName,
   guestPolicy,
   hashKey,
   isAccess,
@@ -31,7 +30,6 @@ interface Meta {
   owner: string;
   keyHash: string;
   access: Access;
-  created: number;
   /** Guests so far, for colours. */
   joins: number;
 }
@@ -49,7 +47,7 @@ export class ShareRoom extends DurableObject {
 
   async create(owner: string, keyHash: string, access: Access): Promise<void> {
     if (this.#meta()) throw new Error("exists");
-    this.ctx.storage.kv.put("meta", { owner, keyHash, access, created: Date.now(), joins: 0 } satisfies Meta);
+    this.ctx.storage.kv.put("meta", { owner, keyHash, access, joins: 0 } satisfies Meta);
   }
 
   /** Ends the share: every socket closes and the link stops working. */
@@ -172,11 +170,10 @@ export class ShareRoom extends DurableObject {
       case "ghost-leave":
         return this.#broadcast({ t: "cursor", from: `ghost-${msg.id}`, name: "", color: "#000000", x: null, y: null }, undefined, "guest");
       case "name": {
-        (ws as any).serializeAttachment({ ...peer, name: cleanName(msg.name) ?? peer.name });
+        (ws as any).serializeAttachment({ ...peer, name: msg.name });
         return this.#broadcast({ t: "peers", peers: this.#peers() });
       }
       case "access":
-        if (!isAccess(msg.access)) return;
         meta.access = msg.access;
         this.ctx.storage.kv.put("meta", meta);
         return this.#broadcast({ t: "access", access: msg.access });
@@ -195,9 +192,11 @@ export class ShareRoom extends DurableObject {
 
   #gone(ws: WebSocket) {
     const peer = (ws as any).deserializeAttachment() as Peer | undefined;
-    const peers = this.#peers().filter((p) => p.id !== peer?.id);
+    // By socket, not by peer id: a replaced owner socket shares the id "owner" with the one that replaced it.
+    const others = this.ctx.getWebSockets().filter((other) => other !== ws);
+    const peers = others.map((other) => (other as any).deserializeAttachment() as Peer).filter(Boolean);
     const raw = JSON.stringify({ t: "peers", peers } satisfies RoomMessage);
-    for (const other of this.ctx.getWebSockets()) if (other !== ws) this.#send(other, raw);
+    for (const other of others) this.#send(other, raw);
     if (peer?.role === "guest") {
       this.#broadcast({ t: "cursor", from: peer.id, name: peer.name, color: peer.color, x: null, y: null }, ws);
     }
