@@ -4,12 +4,8 @@
   "files": {
     "docs/board-cli.md": "ecfeea613f6b017ad65c43fdee384c2fc4db9caf8d14df905cceb70fdc6591c3",
     "docs/antigravity-integration.md": "6633419e47b3125f0a2689732790ce8a83742c1c29b7fe45d441b05649a38c60",
-    "docs/channel-trial.md": "15e73c19a36c7ce2aa2cfb459d37cb6eddb58932279f1a775f0053ddeeeb720e",
     "docs/codex-integration.md": "195e83f601d6d38bed138c278a873247127e28567f2ead9e8f7a0a421a86381f",
-    "docs/codex-smoke.md": "7833c689174126892221d72b10ef5127eba95c7deef221a66466ddf02ae48297",
     "docs/contract.md": "27360a0ef1d91c8ddf5f7b91a4a0725993afed4587f6c97b35ada31d775cdec1",
-    "docs/testing.md": "1eab0705c911523002f567e2752af44338e18526ed03a95c71f321a0dce12426",
-    "docs/wake-spike.md": "05e005f9abc0860fb9340a39b621b47e8ef2ba95f48edab3986ebe846e1ff3b8",
     "src/address.ts": "63b254f556a5446e72c31de75839dd389c1ad86448de865d1434d1eef5096e8b",
     "src/agent-inbox.ts": "7668b47afa791a38cc44717ab8e32e7838580449e911dc17f972d5b010316999",
     "src/agent.ts": "859eb8c2aa45d8001772db97068a924e501074ebc6ed6fe0fd2c0e9f5f0ee772",
