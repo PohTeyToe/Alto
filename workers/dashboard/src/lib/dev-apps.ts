@@ -191,7 +191,31 @@ export async function listDevApps(): Promise<DevAppSummary[]> {
 }
 
 export async function getDevApp(id: string): Promise<DevApp | undefined> {
-  return req((await store("readonly")).get(id));
+  const app = (await req((await store("readonly")).get(id))) as DevApp | undefined;
+  return app && rekeyed(app);
+}
+
+/**
+ * Files saved before paths were URL-encoded (normalizePath, Dec 13) are keyed by their raw name ("/a b.html"): they
+ * move to the key a read or delete now looks for, written back once. A file saved since under the new key wins.
+ */
+async function rekeyed(app: DevApp): Promise<DevApp> {
+  const files: Record<string, string> = {};
+  let moved = false;
+  for (const [path, content] of Object.entries(app.files)) {
+    let p = path;
+    try {
+      p = normalizePath(path);
+    } catch {
+      // Not a path packFiles takes: kept as it was.
+    }
+    if (p !== path) moved = true;
+    if (p === path || !(p in app.files)) files[p] = content;
+  }
+  if (!moved) return app;
+  const next = { ...app, files };
+  await put(next);
+  return next;
 }
 
 async function mustGet(id: string): Promise<DevApp> {
