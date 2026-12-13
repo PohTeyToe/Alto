@@ -365,8 +365,12 @@ function makeAppos(state) {
     if (!state.platform) throw new Error("env.appos is ready once the first request arrives, not in the constructor.");
     return state.platform;
   };
-  // A call that answers with a promise, made before the platform attached (in the constructor: Harvest arms its
-  // schedule there), waits for it: the host attaches each facet as it starts it, before its first call (worker.ts).
+  // In a backend's constructor: every env.appos call that answers with a promise (schedule, cancelSchedule, notify,
+  // members, webhookUrl, signUrl, profiles, people) waits there until the platform attaches, which the host does as
+  // it starts the backend, right after the constructor (worker.ts), and then goes on as anywhere. The rest (identity,
+  // instance, caller, blobs, connections, github, host) throw until then. So a constructor may start such a call, as
+  // Harvest arms its schedule, but must not hold the object for it: awaited inside ctx.blockConcurrencyWhile, it never
+  // answers, since the attach is itself a call into the object and waits for the block to end.
   let attach;
   const attached = new PROMISE((ok) => (attach = ok));
   state.attached = (p) => attach(p);
@@ -561,9 +565,8 @@ function makeAppos(state) {
      * { ttlSeconds } from 1 to 3600, 900 by default. The request arrives as nobody:
      * caller() { roles: [], signed: true }. Undefined while the file has no address, and on a host without addresses.
      */
-    async signUrl(path, options) {
-      const p = platform();
-      return typeof p.signUrl === "function" ? (await p.signUrl(path, options === undefined ? null : options)) ?? undefined : undefined;
+    signUrl(path, options) {
+      return later(async (p) => (typeof p.signUrl === "function" ? (await p.signUrl(path, options === undefined ? null : options)) ?? undefined : undefined));
     },
     /**
      * The owner and members as [{ id, role, name?, image? }]: who they are to
@@ -577,9 +580,8 @@ function makeAppos(state) {
      * profiles() plus everyone who held a role in this LiveWorker once, with role null: [{ id, role, name?, image? }].
      * For names of past authors. A host that keeps no such list answers profiles().
      */
-    async people() {
-      const p = platform();
-      return typeof p.people === "function" ? p.people() : p.profiles();
+    people() {
+      return later((p) => (typeof p.people === "function" ? p.people() : p.profiles()));
     },
   });
 }
