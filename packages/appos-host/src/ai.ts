@@ -92,6 +92,9 @@ async function* parts(source: AsyncIterable<AiStreamPart> | ReadableStream<AiStr
       yield value;
     }
   } finally {
+    // An early stop (an abort, or the port closing) cancels the stream, so a service that doesn't watch its signal
+    // still stops its model call. A stream that ended takes the cancel as a no-op.
+    reader.cancel().catch(() => {});
     reader.releaseLock();
   }
 }

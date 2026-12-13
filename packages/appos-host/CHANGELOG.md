@@ -1,5 +1,11 @@
 # @assistant-ui/appos-host
 
+## 0.0.41
+
+- An AI call that stops early (the app aborts, or the port closes) cancels a ReadableStream its service returned, so
+  a service that doesn't watch its signal stops its model call too.
+- The guide is the package's README, so npm shows it.
+
 ## 0.0.40
 
 - A bundle's CBOR maps tell keys apart by their encoded bytes: two different array or map keys are no longer refused
