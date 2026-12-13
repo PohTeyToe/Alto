@@ -81,7 +81,7 @@ export function patchLines(patch: string): DiffLine[] {
 }
 
 /** One row of a side-by-side diff: a hunk's header across both sides, or a line before (left), after (right) or both. */
-export type SplitRow = { hunk: string } | { left?: DiffLine; right?: DiffLine };
+type SplitRow = { hunk: string } | { left?: DiffLine; right?: DiffLine };
 
 /**
  * The rows side by side: an unchanged line on both sides; a run of removed lines beside the run of added lines that

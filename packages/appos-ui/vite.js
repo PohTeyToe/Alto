@@ -15,7 +15,7 @@ const dir = join(import.meta.dirname, "fonts");
 const PREFIX = "/__appos/fonts/";
 
 /** The file names served, every one in the folder. */
-export const apposUiFontFiles = () => readdirSync(dir).filter((f) => !f.startsWith(".")).sort();
+const apposUiFontFiles = () => readdirSync(dir).filter((f) => !f.startsWith(".")).sort();
 
 const type = (name) => (name.endsWith(".woff2") ? "font/woff2" : "text/plain; charset=utf-8");
 

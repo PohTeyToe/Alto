@@ -63,7 +63,7 @@ const EXTENSIONS: Record<string, string> = {
 const NAMES: Record<string, string> = { dockerfile: "dockerfile", makefile: "makefile", gemfile: "ruby", rakefile: "ruby" };
 
 /** The grammar for a file, by its name; undefined for plain text. */
-export function languageOf(path: string): string | undefined {
+function languageOf(path: string): string | undefined {
   const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase();
   if (NAMES[name]) return NAMES[name];
   const dot = name.lastIndexOf(".");
