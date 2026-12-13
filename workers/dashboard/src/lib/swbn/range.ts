@@ -33,10 +33,10 @@
 // read is checked against its hash before a byte of it is used. Readers that
 // don't know the attribute ignore it: the install path is unchanged.
 //
-// WebCrypto only: the sandbox's boot page and service worker, the dashboard,
-// Node and the tests share this file.
-import { CborError, type CborValue } from "./cbor.ts";
-import { parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
+// WebCrypto only: the sandbox's boot page and service worker, the dashboard
+// and Node share this file.
+import { type CborValue } from "./cbor.ts";
+import { FormatError, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
 import { bootManifestInfo, findManifestAsync, findWbnManifest, type ManifestJson } from "./boot-manifest.ts";
 import { releaseError } from "./release.ts";
 import { CHUNK_CUTOFF, CHUNK_SIZE, CHUNKS_PREFIX, STARTUP_MARKER, chunkTable } from "./chunks.ts";
@@ -421,7 +421,7 @@ export interface RangeHead {
 
 /** Whether a head failed to parse because the read stopped short of its end. */
 export function truncated(error: unknown) {
-  return error instanceof CborError || /unexpected end|runs past the end/.test(String((error as Error)?.message));
+  return error instanceof FormatError && error.truncated;
 }
 
 /** Parses an integrity block that carries a file list. Signatures are not checked here. */
@@ -445,9 +445,9 @@ export async function wholeHead(swbn: Uint8Array): Promise<RangeHead> {
   return { signed, list, block: swbn.slice(0, signed.blockLength) };
 }
 
-/** Reads the head with as few reads as it takes: `initialRead` bytes (HEAD_READ by default), then more if the block is bigger. */
-export async function readHead(source: RangeSource, initialRead = HEAD_READ): Promise<RangeHead> {
-  let want = Math.max(HEAD_READ, Math.min(initialRead, MAX_HEAD));
+/** Reads the head with as few reads as it takes: HEAD_READ bytes, then more if the block is bigger. */
+export async function readHead(source: RangeSource): Promise<RangeHead> {
+  let want = HEAD_READ;
   // A complete small bundle handed over by the parent can be shorter than HEAD_READ. Do not seek past EOF.
   const seed = source instanceof KeptSource && source.parts.find((p) => p.start === 0);
   if (seed && seed.bytes.length < want) {
@@ -496,6 +496,8 @@ interface ByteRange {
  * the whole file is sent).
  */
 export function parseRangeHeader(value: string | null, size: number): ByteRange | "unsatisfiable" | undefined {
+  // An empty file has no byte to name: it is sent whole.
+  if (size === 0) return undefined;
   const m = value && /^bytes=(\d*)-(\d*)$/.exec(value.trim());
   if (!m || (m[1] === "" && m[2] === "")) return undefined;
   if (m[1] === "") {
@@ -737,10 +739,10 @@ export class RangeBundle {
   }
 
   /**
-   * Bytes [start, end) of a file as a stream that never carries an unchecked
-   * byte: a chunked file is read chunk by chunk (a few ahead), each checked, then trimmed;
-   * any other file is read whole and checked first. A mismatch errors the
-   * stream.
+   * Bytes [start, end) of a chunked file as a stream that never carries an
+   * unchecked byte: read chunk by chunk (a few ahead), each checked, then
+   * trimmed. A mismatch errors the stream. Any other file comes to respond
+   * whole (`preloaded`).
    */
   stream(entry: FileEntry, { start, end }: ByteRange = { start: 0, end: entry.length }, checked?: CheckedChunk, waitUntil?: WaitUntil): ReadableStream<Uint8Array> {
     const life = waitUntil && bodyLifetime(waitUntil);
@@ -756,16 +758,6 @@ export class RangeBundle {
         throw error;
       }
     };
-    if (!entry.table) {
-      return new ReadableStream({
-        pull: (c) =>
-          until(c, async () => {
-            c.enqueue((await this.file(entry, keep)).slice(start, end));
-            return true;
-          }),
-        cancel: () => life?.release(),
-      });
-    }
     let table = checked?.table;
     let i = Math.floor(start / CHUNK_SIZE);
     const last = Math.floor((end - 1) / CHUNK_SIZE);

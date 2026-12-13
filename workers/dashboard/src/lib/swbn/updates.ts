@@ -1,5 +1,6 @@
-// OS-level app updates: the formats and the rules, with no DOM or network,
-// so the dashboard, the sandbox worker and the tests share them.
+// OS-level app updates: the formats and the rules, with no DOM, so the
+// dashboard and the sandbox worker share them. fetchPublished reads a feed or
+// bundle straight from its publisher.
 //
 // A signed app names its update manifest in its own web app manifest:
 //   "appos": { "did": "did:web:…", "update": "https://…/updates.json" }
@@ -59,7 +60,7 @@ export function devUpdateOrigins(value: string | undefined): string[] {
 
 /** Most entries an update manifest may list. */
 const MAX_ENTRIES = 1000;
-/** Size caps the fetch proxy enforces. */
+/** Size caps fetchPublished enforces. */
 export const MANIFEST_MAX_BYTES = 256 * 1024;
 export const BUNDLE_MAX_BYTES = 32 * 1024 * 1024;
 
@@ -176,12 +177,13 @@ export function parseUpdateManifest(json: unknown, base: string, devOrigins: rea
 
 /**
  * The highest entry above `current`, if any, by build (release.ts has the
- * ordering, apps without builds included). Ties keep the first listed.
+ * ordering, apps without builds included); with no `current`, the highest
+ * entry. Ties keep the first listed.
  */
 export function pickUpdate(entries: UpdateEntry[], current: Release | undefined): UpdateEntry | undefined {
   let best: UpdateEntry | undefined;
   for (const e of entries) {
-    if (compareReleases(e, current ?? {}) <= 0) continue;
+    if (current && compareReleases(e, current) <= 0) continue;
     if (!best || compareReleases(e, best) > 0) best = e;
   }
   return best;

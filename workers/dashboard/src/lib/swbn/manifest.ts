@@ -52,11 +52,6 @@ export interface ServerInfo {
 }
 
 export interface ManifestInfo extends BootManifestInfo {
-  /**
-   * appos.companion: the pages (paths in the bundle) the app opens on its companion origin, for code it runs but doesn't
-   * trust (workers/sandbox/src/config.ts). That origin's service worker opens no other page.
-   */
-  companion?: string[];
   /** "description": what the app is, in a line (its start page shows it), at most DESCRIPTION_MAX characters. */
   description?: string;
   /** appos.channels: more update feeds by name (the default is appos.update). */
@@ -353,7 +348,11 @@ function parseBackend(appos: Record<string, unknown>): Pick<ManifestInfo, Backen
   return out;
 }
 
-/** appos.companion: up to 16 absolute paths ("/a/page.html"); undefined if malformed or empty. */
+/**
+ * appos.companion: the pages (paths in the bundle) the app opens on its companion origin, for code it runs but doesn't
+ * trust (workers/sandbox/src/config.ts; the sandbox's service worker reads it). That origin's service worker opens no
+ * other page. Up to 16 absolute paths ("/a/page.html"); undefined if malformed or empty.
+ */
 export function parseCompanion(v: unknown): string[] | undefined {
   if (!Array.isArray(v) || !v.length || v.length > 16) return undefined;
   return v.every((p) => typeof p === "string" && p.startsWith("/") && !p.startsWith("//") && !p.includes("\\")) ? [...new Set(v as string[])] : undefined;
@@ -401,10 +400,6 @@ export function manifestInfo(m: ManifestJson | undefined): ManifestInfo {
   }
   const description = typeof m.description === "string" ? m.description.replace(/\s+/g, " ").trim().slice(0, DESCRIPTION_MAX) : "";
   if (description) out.description = description;
-  if (appos && "companion" in appos) {
-    const companion = parseCompanion(appos.companion);
-    if (companion) out.companion = companion;
-  }
   if (appos && "channels" in appos) {
     const channels = parseChannels(appos.channels);
     if (channels) out.channels = channels;

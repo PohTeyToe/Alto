@@ -70,9 +70,12 @@ export function isWebBundle(bytes: Uint8Array): boolean {
   return bytes.length > 10 && bytes[1] === 0x48 && equal(bytes.subarray(2, 10), WBN_MAGIC);
 }
 
-class FormatError extends Error {
-  constructor(message: string) {
+export class FormatError extends Error {
+  /** The bytes stopped short of the integrity block's end (CborError.truncated). */
+  readonly truncated: boolean;
+  constructor(message: string, truncated = false) {
     super(`Not a valid signed bundle: ${message}`);
+    this.truncated = truncated;
   }
 }
 
@@ -85,7 +88,7 @@ export function parseSignedBundle(bytes: Uint8Array): SignedBundle {
   try {
     block = readCbor(bytes);
   } catch (e) {
-    throw new FormatError(e instanceof CborError ? e.message : String(e));
+    throw e instanceof CborError ? new FormatError(e.message, e.truncated) : new FormatError(String(e));
   }
   const [magic, version, attributes, signatures] = block.items ?? [];
   if (!Array.isArray(block.value) || block.items!.length !== 4) throw new FormatError("integrity block must have 4 parts");
