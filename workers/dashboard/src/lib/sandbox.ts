@@ -13,7 +13,7 @@ import {
   signIn,
 } from "./cloud";
 import { parseLiveWorkerId, type Role } from "./live-workers/model";
-import { fileAppErrorReport, fileAppPerfReport, reportOpenRefusal } from "./error-filing";
+import { fileAppErrorReport, fileAppPerfReport, noLongerOpens, reportOpenRefusal } from "./error-filing";
 import { getLiveFile, liveFilesOf, peekRemoved, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
 import { newFromDialog, openHomeFile } from "./files";
 import { listOwn, loadOwnFiles, ownAt, recentOwn } from "./app-files";
@@ -888,7 +888,8 @@ export function launch(
         : `You're offline. ${app.name} loads from ${host}, and opens offline only once it has run on this device.`;
     }
     pushLog(app.id, { level: "error", text: problem, time: Date.now() });
-    if (persist) void updateApp(app.id, { problem, sandbox: undefined });
+    // App info shows what's kept: for an app that can no longer open, the words the person gets, not the check's.
+    if (persist) void updateApp(app.id, { problem: noLongerOpens(code) ? `${app.name} can no longer open.` : problem, sandbox: undefined });
     onError(problem, code);
     reveal();
   };

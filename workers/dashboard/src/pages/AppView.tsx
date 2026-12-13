@@ -1,5 +1,5 @@
 import { setFileAddress, tabAt } from "../lib/file-addresses";
-import { fileShellError, reportOpenRefusal } from "../lib/error-filing";
+import { fileShellError, noLongerOpens, reportOpenRefusal } from "../lib/error-filing";
 import { errorMessage } from "../lib/error-reports";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -13,7 +13,7 @@ import {
   type InstalledApp,
   type VerifiedSummary,
 } from "../lib/apps";
-import { launch, launchLinks, sandboxOrigin, type AccessProblem, type OpenTiming } from "../lib/sandbox";
+import { eraseAppData, launch, launchLinks, sandboxOrigin, type AccessProblem, type OpenTiming } from "../lib/sandbox";
 import { primeSalt, runsOn } from "../lib/origins";
 import { APPS, db, LIVE_FILES, META } from "../lib/db";
 import { loadAccount, ownCloudTree, signIn, useAccount, type Account } from "../lib/cloud";
@@ -42,7 +42,8 @@ import { can } from "../lib/wm";
 import { appForOpen } from "../lib/updates";
 import { takeStoreBoot } from "../lib/store-boot";
 import { opened, ready, useOpenings } from "../lib/opening";
-import { getLiveFile, liveFileTitle, listLiveFiles, onLiveFilesChanged, updateLiveFile, type LiveFile } from "../lib/live-files";
+import { getLiveFile, liveFilesOf, liveFileTitle, listLiveFiles, onLiveFilesChanged, removeAppWithFiles, updateLiveFile, type LiveFile } from "../lib/live-files";
+import { loadRoles } from "../lib/roles-account";
 import { isBuiltinId, isStartId, isStoreId } from "../lib/tab-ids";
 import { forgetAiNotNow, frameAllowFor, grantsOf, onPermissionsChanged, requestPermission, type Grants } from "../lib/permissions";
 import { appPathIn, appUrl, cleanAppPath } from "../lib/app-url";
@@ -595,6 +596,8 @@ function AppPane({ id, active, side, behind }: PaneProps) {
             Close tab
           </Link>
         </div>
+      ) : error && app && noLongerOpens(errorCode) ? (
+        <NoLongerOpens app={app} detail={error} />
       ) : error ? (
         <div className="app-message" role="alert">
           <h2>{app?.name ?? "This app"} can't open</h2>
@@ -630,6 +633,46 @@ function AppPane({ id, active, side, behind }: PaneProps) {
         />
       )}
       <div ref={slot} style={{ display: "contents" }} />
+    </div>
+  );
+}
+
+/**
+ * An installed app that can no longer open (error-filing.ts noLongerOpens): its publisher retired it, or its signature
+ * can't be checked. The person can only remove it, so that's what's offered; the check's words (a re-sign hint) show
+ * only to a developer: developer mode, or an app from `appos dev`.
+ */
+function NoLongerOpens({ app, detail }: { app: InstalledApp; detail: string }) {
+  const [dev, setDev] = useState(app.id.startsWith("dev-"));
+  const [failed, setFailed] = useState<string>();
+  useEffect(() => {
+    let live = true;
+    loadRoles().then((r) => live && r?.devMode && setDev(true), () => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  const remove = async () => {
+    const files = await liveFilesOf(app.id);
+    const here = files.filter((f) => f.kind === "local").length;
+    const text = [
+      `Remove ${app.name}?`,
+      here ? (here === 1 ? "Its file on this device and its data will be deleted." : `Its ${here} files on this device and their data will be deleted.`) : "",
+      files.length > here ? "Its files on your hosts stay there." : "",
+    ];
+    if (!confirm(text.filter(Boolean).join(" "))) return;
+    setFailed(undefined);
+    await removeAppWithFiles(app.id, eraseAppData).catch((e: Error) => setFailed(e.message));
+  };
+  return (
+    <div className="app-message" role="status" data-no-longer-opens>
+      <h2>{app.name} can no longer open</h2>
+      <p>Its publisher retired it, or this copy can't be checked anymore. You can remove it from this device.</p>
+      {dev && <p>{detail}</p>}
+      {failed && <p role="alert">{failed}</p>}
+      <button className="danger" onClick={() => void remove()}>
+        Remove {app.name}
+      </button>
     </div>
   );
 }
