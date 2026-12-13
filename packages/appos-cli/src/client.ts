@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at c976553817ff70b30e645518a03a0cf4fea36ddc: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at 9a324ce27bc85a28364ea76773062e04ea75e2f3: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -165,15 +165,16 @@ export class BoardClient {
 
   /**
    * One request. A write (anything but GET) carries one `Idempotency-Key` for all its tries and is sent until the board
-   * answers it (#untilAnswered); a read is sent once. `signal` ends all of it, the sign-in's token trade too: one timed
-   * fetcher for the request and headers(), as prompts() does.
+   * answers it (#untilAnswered); a read is sent once. `signal` ends the request's own fetch only: headers()' token
+   * renewal runs to its end (auth.ts: a rotation cut midway can lose the new refresh token), so a caller that can't wait
+   * for it stops waiting on its own.
    */
   protected async request<T>(method: string, path: string, body?: unknown, retried = false, key: string | undefined = method === "GET" ? undefined : crypto.randomUUID(), signal?: AbortSignal): Promise<T> {
     const timed = this.#timed(signal);
     const send = async () =>
       timed(this.url(path), {
         method,
-        headers: await this.headers({ ...(body !== undefined && { "content-type": "application/json" }), ...(key && { "idempotency-key": key }) }, timed),
+        headers: await this.headers({ ...(body !== undefined && { "content-type": "application/json" }), ...(key && { "idempotency-key": key }) }),
         ...(body !== undefined && { body: JSON.stringify(body) }),
       });
     const response = key ? await this.#untilAnswered(send) : await send();
@@ -321,10 +322,13 @@ export class BoardClient {
    */
   async prompts(query: { wake?: string; cwd?: string } = {}, timeoutMs = PROMPTS_TIMEOUT_MS, retried = false): Promise<Served | undefined> {
     const search = new URLSearchParams(Object.entries(query).filter((e): e is [string, string] => typeof e[1] === "string")).toString();
-    // One clock for all of it, the sign-in's token trade too.
-    const timed = this.#timed(AbortSignal.timeout(timeoutMs));
+    // One clock for all of it. A token renewal runs to its end (request): past the clock this stops waiting for it.
+    const signal = AbortSignal.timeout(timeoutMs);
+    const timed = this.#timed(signal);
+    const ended = new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
+    ended.catch(() => {});
     try {
-      const response = await timed(this.url(`prompts${search ? `?${search}` : ""}`), { headers: await this.headers({}, timed) });
+      const response = await timed(this.url(`prompts${search ? `?${search}` : ""}`), { headers: await Promise.race([this.headers({}), ended]) });
       if (response.status === 401 && !retried && this.entry.dev === undefined) {
         await response.body?.cancel().catch(() => {});
         forgetToken(this.entry);
@@ -341,7 +345,7 @@ export class BoardClient {
     }
   }
 
-  /** `signal` ends the read, a token renewal it waits on too. */
+  /** `signal` ends the read's fetch; a token renewal it waits on runs to its end (request). */
   document = (signal?: AbortSignal) => this.request<DocumentResponse>("GET", "document", undefined, false, undefined, signal);
   /** What waits on this agent (`GET agent-inbox`, the board's /agent/inbox); a board from before it: 404 (Refused). */
   agentInbox = () => this.request<{ items: InboxItem[]; more?: number }>("GET", "agent-inbox");

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/stream.ts at c976553817ff70b30e645518a03a0cf4fea36ddc: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/stream.ts at 9a324ce27bc85a28364ea76773062e04ea75e2f3: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board stream`: the events lane of every attached board as lines an agent follows. The board plugin's monitor runs it
  * for the whole of a Claude Code session (`board codex` for a Codex one); an agent starts one itself only as `board connect` says (its Monitor on `board stream --for 29m`, connect.ts).
@@ -208,8 +208,12 @@ const NAMES_READ_MS = 10_000;
  * The board's names for its people and agents, or undefined when the document can't be read (ids are printed). Never
  * waits past NAMES_READ_MS or `signal` (the connection's attempt): a read that hangs never holds a brief up.
  */
-const peopleOf = (board: Attached, signal?: AbortSignal): Promise<Names | undefined> =>
-  board.client.document(AbortSignal.any([AbortSignal.timeout(NAMES_READ_MS), ...(signal ? [signal] : [])])).then(namesOf, () => undefined);
+const peopleOf = (board: Attached, signal?: AbortSignal): Promise<Names | undefined> => {
+  const stop = AbortSignal.any([AbortSignal.timeout(NAMES_READ_MS), ...(signal ? [signal] : [])]);
+  // The signal cuts the document's fetch; a token renewal before it runs to its end, so this stops waiting for it.
+  const ended = new Promise<undefined>((resolve) => stop.addEventListener("abort", () => resolve(undefined), { once: true }));
+  return Promise.race([board.client.document(stop).then(namesOf, () => undefined), ended]);
+};
 
 const positionKey = (board: Attached) => board.client.identity.agent ?? "member";
 
