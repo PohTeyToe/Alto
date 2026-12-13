@@ -25,11 +25,9 @@ import { BUNDLE_BY_HASH, bundleUrl } from "./src/lib/bundle-url";
 import { CLIENT_IP_HEADER } from "./src/lib/cloud-headers";
 import { FILE_KEY_HEADER } from "./src/livefile/protocol";
 import { cachedResponse, type CachedAsset } from "./src/lib/cached-asset";
-import { readWbn } from "./src/lib/swbn/wbn";
 import { leaving } from "../cloud/bodies";
 import { withoutCookies } from "../cloud/cookies";
-import { innerBundle } from "./src/lib/swbn/integrity";
-import { BundleRangeError, HttpRangeSource, RangeBundle, readHead } from "./src/lib/swbn/range";
+import { HttpRangeSource, RangeBundle, readHead } from "./src/lib/swbn/range";
 import { renewOnce, withoutBody, type RenewalStore, type TokenNames } from "./renewal";
 import { parseGitAddress } from "./src/lib/address";
 import { parseResourcePath } from "../cloud/oauth";
@@ -334,28 +332,20 @@ async function isAsset(env: Env, path: string, base: string): Promise<boolean> {
 const NOT_FOUND = () => new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
 /**
- * An app's CLI: the file at `path` in its newest uploaded build, if it has one.
- * Read by range from the build's signed file list, so a big build is never loaded for it; a build signed before file
- * lists is read whole (those are at most 32 MB).
+ * An app's CLI: the file at `path` in its newest uploaded build, if it has one. Read by range from the build's signed
+ * file list, so a big build is never loaded for it (CLIs came into builds after file lists).
  */
 async function cliFile(did: string, hash: string, path: string): Promise<Response | undefined> {
-  const src = bundleUrl(did, hash);
-  const js = (body: Uint8Array) => new Response(body as BodyInit, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
-  const source = new HttpRangeSource(src);
+  const source = new HttpRangeSource(bundleUrl(did, hash));
   try {
     const bundle = new RangeBundle(source, await readHead(source));
     const entry = bundle.head.list.files.get(path);
-    return entry?.status === 200 ? js(await bundle.file(entry)) : undefined;
-  } catch (e) {
-    if (!(e instanceof BundleRangeError) || e.code !== "no-list") return undefined;
+    return entry?.status === 200 ? new Response((await bundle.file(entry)) as BodyInit, { headers: { "Content-Type": "text/plain; charset=utf-8" } }) : undefined;
+  } catch {
+    return undefined;
   } finally {
     source.stop();
   }
-  const res = await fetch(src);
-  if (!res.ok) return undefined;
-  const file = readWbn(innerBundle(new Uint8Array(await res.arrayBuffer()))).byPath.get(path);
-  if (!file || file.status !== 200) return undefined;
-  return js(file.body.slice());
 }
 
 /**
