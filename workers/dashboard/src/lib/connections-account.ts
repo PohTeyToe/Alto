@@ -125,6 +125,8 @@ export interface ConnectionPrompt {
   fileName?: string;
   /** The server signs people in itself (MCP's OAuth), as the cloud found before this opened. */
   oauth: boolean;
+  /** Where that sign-in is: the host of the server's authorization server, which may be another service's. */
+  signIn?: string;
   target: AddTarget;
   answer: (added: { id: string } | undefined) => void;
 }
@@ -159,9 +161,9 @@ export async function requestConnection(app: { bundleId: string; name: string; i
   if (!url) throw new ConnectionError("bad-request", "A connection's address is an https URL, such as https://mcp.example.com/mcp.");
   const full: AddTarget = { ...target, app: app.bundleId, url: url.href };
   // Before the dialog opens, the cloud says the file is this app's and this person's to add to, and how the server signs in.
-  const { oauth } = await post<{ oauth: boolean }>("/custom/probe", full);
+  const { oauth, signIn } = await post<{ oauth: boolean; signIn?: string }>("/custom/probe", full);
   return new Promise((resolve) => {
-    queue.push({ id: ++seq, appName: shownName(app.name), icon: app.icon, appKey: app.key, host: url.hostname, ...(target.liveWorker && fileName ? { fileName } : {}), oauth, target: full, answer: resolve });
+    queue.push({ id: ++seq, appName: shownName(app.name), icon: app.icon, appKey: app.key, host: url.hostname, ...(target.liveWorker && fileName ? { fileName } : {}), oauth, ...(signIn ? { signIn } : {}), target: full, answer: resolve });
     promptListeners.forEach((fn) => fn());
   });
 }
@@ -178,10 +180,11 @@ const SIGN_IN_MS = 10 * 60_000;
  * sends it back to /settings/connections, where finishSignIn() adds the connection and tells this window. Answers
  * the connection, or throws: the window was closed, the server refused, ten minutes passed.
  */
-export async function addWithSignIn(target: AddTarget, popup: Window): Promise<{ id: string }> {
+export async function addWithSignIn(target: AddTarget, popup: Window, signIn?: string): Promise<{ id: string }> {
   let url: URL;
   try {
-    url = new URL((await post<{ url: string }>("/custom/oauth", target)).url);
+    // The sign-in host the dialog named: the cloud refuses a server that now sends the person elsewhere.
+    url = new URL((await post<{ url: string }>("/custom/oauth", { ...target, ...(signIn ? { signIn } : {}) })).url);
   } catch (e) {
     popup.close();
     throw e;

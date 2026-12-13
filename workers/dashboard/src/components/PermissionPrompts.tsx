@@ -78,6 +78,10 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  // The sign-in is at another service's host: the person says they trust the server with that account first.
+  const signInHost = prompt.signIn ?? prompt.host;
+  const elsewhere = signInHost !== prompt.host;
+  const [trusted, setTrusted] = useState(false);
   const armed = useArmed();
   useEffect(() => {
     ref.current?.showModal();
@@ -102,7 +106,7 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
     // Opened by this click, so the browser lets it; it goes to the server's sign-in once the cloud names it.
     const popup = window.open("about:blank", "_blank", "popup,width=560,height=720");
     if (!popup) return setError("Your browser blocked the sign-in window. Allow pop-ups for appOS, then try again.");
-    run(() => addWithSignIn(prompt.target, popup));
+    run(() => addWithSignIn(prompt.target, popup, prompt.signIn));
   };
   return (
     <dialog ref={ref} className="app-info permission-prompt" aria-labelledby="connection-title" onClose={() => answer(undefined)}>
@@ -133,14 +137,20 @@ function ConnectionDialog({ prompt }: { prompt: ConnectionPrompt }) {
             {error}
           </p>
         )}
+        {prompt.oauth && elsewhere && (
+          <label className="notice">
+            <input type="checkbox" checked={trusted} disabled={busy} onChange={(e) => setTrusted(e.target.checked)} /> {prompt.host} signs people in at {signInHost}, another
+            service. What you allow there goes to {prompt.host}. I trust {prompt.host} with my {signInHost} account.
+          </label>
+        )}
         <p className="notice">You can remove it in Settings.</p>
         <div className="app-info-actions permission-actions">
           <button type="button" className="ghost" onClick={() => answer(undefined)}>
             Cancel
           </button>
           {prompt.oauth && (
-            <button type="button" disabled={!armed || busy || !!key.trim()} onClick={signIn}>
-              Sign in at {prompt.host}
+            <button type="button" disabled={!armed || busy || !!key.trim() || (elsewhere && !trusted)} onClick={signIn}>
+              Sign in at {signInHost}
             </button>
           )}
           <button type="submit" className={prompt.oauth ? "ghost" : undefined} disabled={!armed || busy || (prompt.oauth && !key.trim())}>

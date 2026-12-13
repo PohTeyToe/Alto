@@ -373,7 +373,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
   }
 
   /** Whether the server at `url` signs people in itself (MCP's OAuth), so appOS's dialog offers that before a key. */
-  async probeCustom(url: string): Promise<{ oauth: boolean } | Refused> {
+  async probeCustom(url: string): Promise<{ oauth: boolean; signIn?: string } | Refused> {
     try {
       const parsed = parseCustomUrl(url);
       if (!parsed) throw customRefusal("bad-request", "A connection's address is an https URL.");
@@ -382,7 +382,11 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
         if (e instanceof Refusal) throw e;
         return undefined;
       });
-      return { oauth: !!info?.authorizationServerMetadata?.authorization_endpoint };
+      const endpoint = info?.authorizationServerMetadata?.authorization_endpoint;
+      // Where the person will sign in, which the dialog names: the server picks its authorization server, which may
+      // be another service's.
+      const signIn = typeof endpoint === "string" && URL.canParse(endpoint) ? new URL(endpoint).hostname : undefined;
+      return { oauth: !!signIn, ...(signIn ? { signIn } : {}) };
     } catch (e) {
       return asRefused(e);
     }
@@ -407,7 +411,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
    * appOS there as a public client for this one connection, and answers the authorize URL with a PKCE challenge and
    * a state only this user's finishCustom() accepts, once, for 10 minutes.
    */
-  async startCustom(user: string, input: CustomInput, redirectUri: string): Promise<{ url: string } | Refused> {
+  async startCustom(user: string, input: CustomInput, redirectUri: string, signIn?: string): Promise<{ url: string } | Refused> {
     this.#bind(user);
     try {
       const { url } = this.#checkInput(input);
@@ -422,9 +426,11 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
       }
       const metadata = info.authorizationServerMetadata;
       if (!metadata?.authorization_endpoint) throw customRefusal("bad-request", `${url.hostname} offers no sign-in. Use a key instead.`);
-      // The resource the token is for: the server's own name for itself, when it is this server.
+      // The resource the token is for, always (RFC 8707): the server's own name for itself when it is this server, else
+      // its address. An authorization server the app's server names may be another service's: without it, that
+      // service's token for its own API would go to the app's server.
       const named = info.resourceMetadata?.resource;
-      const resource = typeof named === "string" && URL.canParse(named) && new URL(named).origin === url.origin ? named : undefined;
+      const resource = typeof named === "string" && URL.canParse(named) && new URL(named).origin === url.origin ? named : url.href;
       let client;
       try {
         client = await sdk.registerClient(info.authorizationServerUrl, {
@@ -437,11 +443,13 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
         throw customRefusal("unavailable", `${url.hostname} didn't register appOS for a sign-in: ${e instanceof Error ? e.message.slice(0, 200) : "no answer"}. Use a key instead.`);
       }
       const state = randomId(24);
-      const { authorizationUrl, codeVerifier } = await sdk.startAuthorization(info.authorizationServerUrl, { metadata, clientInformation: client, redirectUrl: redirectUri, state, ...(resource ? { resource } : {}) });
+      const { authorizationUrl, codeVerifier } = await sdk.startAuthorization(info.authorizationServerUrl, { metadata, clientInformation: client, redirectUrl: redirectUri, state, resource });
       if (authorizationUrl.protocol !== "https:") throw customRefusal("bad-request", `${url.hostname}'s sign-in page isn't https.`);
+      // The person agreed to sign in where the dialog said (probeCustom): a server that now names another is refused.
+      if (signIn !== undefined && authorizationUrl.hostname !== signIn) throw customRefusal("bad-request", `${url.hostname} now signs people in at ${authorizationUrl.hostname}, not ${signIn}. Add the connection again.`);
       const now = Date.now();
       const states = Object.fromEntries(Object.entries(this.#kv.get<Record<string, CustomState>>("custom-states") ?? {}).filter(([, s]) => now - s.at < CONNECT_TTL_MS));
-      const pending = { issuer: info.authorizationServerUrl, metadata, client, ...(resource ? { resource } : {}), codeVerifier };
+      const pending = { issuer: info.authorizationServerUrl, metadata, client, resource, codeVerifier };
       states[state] = {
         app: input.app,
         ...(input.liveWorker ? { liveWorker: input.liveWorker } : {}),

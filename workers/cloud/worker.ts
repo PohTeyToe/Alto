@@ -5348,7 +5348,7 @@ async function connectionsRoute(request: Request, path: string, user: string, en
       // The same checks as adding, first: the dialog opens only for a connection this person may add.
       const input = await customInput(await body());
       if (input instanceof Response) return input;
-      const r: { oauth: boolean } | { refused: RefusalCode; message: string } = await account.probeCustom(input.url);
+      const r: { oauth: boolean; signIn?: string } | { refused: RefusalCode; message: string } = await account.probeCustom(input.url);
       return "refused" in r ? refused(r) : json(r);
     }
     if (path === "/connections/custom" && request.method === "POST") {
@@ -5364,7 +5364,7 @@ async function connectionsRoute(request: Request, path: string, user: string, en
         if (!fromShell()) return fail("bad-origin", "Add connections from appOS's own page.", 403);
         const input = await customInput(b);
         if (input instanceof Response) return input;
-        const r: { url: string } | { refused: RefusalCode; message: string } = await account.startCustom(user, input, `${origin}/settings/connections`);
+        const r: { url: string } | { refused: RefusalCode; message: string } = await account.startCustom(user, input, `${origin}/settings/connections`, typeof b.signIn === "string" ? b.signIn.slice(0, 253) : undefined);
         return "refused" in r ? refused(r) : json(r);
       }
       const { code, state, iss } = b;
