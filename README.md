@@ -19,5 +19,5 @@ workers/    the Cloudflare Workers: dashboard (appos, the page and its API), clo
 scripts/    the repo's tooling: the appos signing CLI, app tooling, deploys
 ```
 
-Each app and package says more in its own README. Example apps and the docs for app authors are
+Most apps and packages say more in their own README; the rest in the comments at the top of their code. Example apps and the docs for app authors are
 assistant-ui/appos-examples (https://appos-examples.assistant-ui.workers.dev).
