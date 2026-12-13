@@ -140,12 +140,17 @@ export function sanitizeAiOptions(options: unknown): Record<string, unknown> {
   }
   const anthropic = (out.providerOptions as { anthropic?: unknown } | undefined)?.anthropic as Record<string, unknown> | undefined;
   delete out.providerOptions;
+  const kept: Record<string, unknown> = {};
   if (anthropic && typeof anthropic === "object") {
-    const kept: Record<string, unknown> = {};
     for (const k of ANTHROPIC_OPTION_KEYS) if (anthropic[k] !== undefined) kept[k] = anthropic[k];
     if (anthropic.fallbacks === "default") kept.fallbacks = "default";
-    out.providerOptions = { anthropic: kept };
   }
+  // Every call is cached (Anthropic's automatic prompt caching), unless the app placed its own breakpoints: a
+  // conversation sent whole each turn then reads what it sent before from the cache.
+  if (kept.cacheControl === undefined && !/"cache_?[cC]ontrol"/.test(JSON.stringify([out.prompt, out.tools]))) {
+    kept.cacheControl = { type: "ephemeral" };
+  }
+  out.providerOptions = { anthropic: kept };
   return out;
 }
 

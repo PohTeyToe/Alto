@@ -34,6 +34,7 @@ export type {
   Message as LanguageModelMessage,
   Params as LanguageModelParams,
   PromptOptions as LanguageModelPromptOptions,
+  Step as LanguageModelStep,
   Tool as LanguageModelTool,
   Usage as LanguageModelUsage,
 } from "./language-model.ts";

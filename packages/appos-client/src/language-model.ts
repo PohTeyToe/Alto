@@ -14,8 +14,11 @@
 // each prompt sends it whole over the shell's "appos:ai" port, as aiCall().
 //
 // appOS's additions, which change none of the standard fields: `model` on create(), a hint the shell's provider maps
-// or ignores; `usage` on a session, what it has used so far (tokens and cost), and its "usage" event after each model
-// call; its "reasoning" event with the model's thinking as it comes. A failed call rejects with the shell's
+// or ignores; `maxOutputTokens` on create() and prompt(), how much one model call may write (4,096 unless set, up to
+// the model's most); `stopWhen` on a prompt, which can end a tool loop after any step; `usage` on a session, what it
+// has used so far (tokens, cache reads and writes, and cost), and its "usage" event after each model call; its
+// "reasoning" event with the model's thinking as it comes. The shell caches the prompt (Anthropic's automatic prompt
+// caching), so each prompt of a session reads the conversation before it from the cache. A failed call rejects with the shell's
 // CloudError and its `code` ("not-configured", "denied", "over-limit", …); an aborted or destroyed one with an
 // "AbortError" DOMException, as in the browser. This never sets the page's global LanguageModel.
 
@@ -73,6 +76,17 @@ export interface CreateOptions {
   monitor?: (m: CreateMonitor) => void;
   /** appOS: the model to ask for, a hint ("claude-haiku-5-5"); the shell's provider decides. */
   model?: string;
+  /** appOS: the most tokens one model call writes, thinking included: 4,096 unless set, up to the model's most. */
+  maxOutputTokens?: number;
+}
+
+/** appOS: one step of a prompt's tool loop: a model call that called tools, with what they returned. */
+export interface Step {
+  /** 0 for the prompt's first model call. */
+  index: number;
+  /** The step's text, before its calls. */
+  text: string;
+  calls: { name: string; input: unknown; output: unknown; error?: string }[];
 }
 
 export interface PromptOptions {
@@ -81,15 +95,28 @@ export interface PromptOptions {
   omitResponseConstraintInput?: boolean;
   thinkingEffort?: ThinkingEffort;
   signal?: AbortSignal;
+  /** appOS: this prompt's maxOutputTokens, over the session's. */
+  maxOutputTokens?: number;
+  /**
+   * appOS: runs after each step that called tools, once their results are in. True ends the prompt there: it answers
+   * the text so far, and the conversation keeps the calls and their results.
+   */
+  stopWhen?: (step: Step) => boolean;
 }
 
 /** appOS: what a session has used, or one model call. Cost is in US dollars, at the model's list price. */
 export interface Usage {
+  /** Every input token, cached ones included. */
   inputTokens: number;
+  /** Of inputTokens, those read from the prompt cache, and those written to it. */
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
   outputTokens: number;
   reasoningTokens: number;
   costUsd: number;
 }
+
+const NO_USAGE: Usage = { inputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 0, reasoningTokens: 0, costUsd: 0 };
 
 /** appOS: one model call's usage, and the model that answered (when the shell says). */
 export interface CallUsage extends Usage {
@@ -107,12 +134,21 @@ export interface Params {
 const estimate = (text: string) => Math.ceil(text.length / 4);
 /** Claude's context window, the shell's provider today. */
 const CONTEXT_WINDOW = 200_000;
+/** What a model call writes unless the session or prompt says (maxOutputTokens). */
+const DEFAULT_OUTPUT_TOKENS = 4096;
 /** A runaway tool loop stops here. */
 const MAX_STEPS = 32;
 
 const abortError = (reason?: unknown) =>
   reason instanceof DOMException && reason.name === "AbortError" ? reason : new DOMException("The operation was aborted.", "AbortError");
 const notSupported = (message: string) => new DOMException(message, "NotSupportedError");
+
+/** A maxOutputTokens as given: a positive whole number, or none. */
+function outputTokens(v: unknown): number | undefined {
+  if (v === undefined) return undefined;
+  if (typeof v !== "number" || !Number.isInteger(v) || v < 1) throw new RangeError("maxOutputTokens is a positive whole number.");
+  return v;
+}
 
 function checkIO(list: ExpectedIO[] | undefined, allowed: string[], what: string) {
   for (const io of list ?? []) {
@@ -168,10 +204,13 @@ const total = (v: unknown) => (typeof v === "object" && v ? n((v as { total?: un
 
 /** A model call's usage from its finish part; the shell adds the cost and model as providerMetadata.appos. */
 function usageOf(finish: StreamPart | undefined, model: string | undefined): CallUsage {
-  const u = (finish?.usage ?? {}) as { inputTokens?: unknown; outputTokens?: { reasoning?: unknown } | number };
+  const u = (finish?.usage ?? {}) as { inputTokens?: { cacheRead?: unknown; cacheWrite?: unknown } | number; outputTokens?: { reasoning?: unknown } | number };
+  const input = typeof u.inputTokens === "object" && u.inputTokens ? u.inputTokens : {};
   const appos = ((finish?.providerMetadata as Record<string, Record<string, unknown>> | undefined)?.appos ?? {}) as { costUsd?: unknown; model?: unknown };
   return {
     inputTokens: total(u.inputTokens),
+    cacheReadTokens: n(input.cacheRead),
+    cacheWriteTokens: n(input.cacheWrite),
     outputTokens: total(u.outputTokens),
     reasoningTokens: typeof u.outputTokens === "object" && u.outputTokens ? n(u.outputTokens.reasoning) : 0,
     costUsd: n(appos.costUsd),
@@ -187,6 +226,7 @@ interface SessionState {
   topK?: number;
   thinkingEffort?: ThinkingEffort;
   model?: string;
+  maxOutputTokens?: number;
   contextUsage: number;
   usage: Usage;
 }
@@ -239,8 +279,9 @@ export class LanguageModel extends EventTarget {
       topK: options.topK,
       thinkingEffort: options.thinkingEffort,
       model: options.model,
+      maxOutputTokens: outputTokens(options.maxOutputTokens),
       contextUsage: estimate(JSON.stringify(history)),
-      usage: { inputTokens: 0, outputTokens: 0, reasoningTokens: 0, costUsd: 0 },
+      usage: { ...NO_USAGE },
     });
   }
 
@@ -304,6 +345,12 @@ export class LanguageModel extends EventTarget {
     });
     if (options.omitResponseConstraintInput && !options.responseConstraint) {
       ctrl.error(new TypeError("omitResponseConstraintInput needs a responseConstraint."));
+      return stream;
+    }
+    try {
+      outputTokens(options.maxOutputTokens);
+    } catch (e) {
+      ctrl.error(e);
       return stream;
     }
     if (options.responseConstraint instanceof RegExp) {
@@ -384,7 +431,7 @@ export class LanguageModel extends EventTarget {
     const s = this.#s;
     const effort = options.thinkingEffort ?? s.thinkingEffort;
     const call: Record<string, unknown> = {
-      maxOutputTokens: 4096,
+      maxOutputTokens: options.maxOutputTokens ?? s.maxOutputTokens ?? DEFAULT_OUTPUT_TOKENS,
       ...(s.temperature !== undefined && { temperature: s.temperature }),
       ...(s.topK !== undefined && { topK: s.topK }),
       ...(effort && { reasoning: effort }),
@@ -427,12 +474,7 @@ export class LanguageModel extends EventTarget {
       }
       if (signal.aborted) throw abortError(signal.reason);
       const used = usageOf(finish, model);
-      s.usage = {
-        inputTokens: s.usage.inputTokens + used.inputTokens,
-        outputTokens: s.usage.outputTokens + used.outputTokens,
-        reasoningTokens: s.usage.reasoningTokens + used.reasoningTokens,
-        costUsd: s.usage.costUsd + used.costUsd,
-      };
+      for (const k of Object.keys(NO_USAGE) as (keyof Usage)[]) s.usage[k] += used[k];
       const counted = used.inputTokens + used.outputTokens > 0 ? used.inputTokens + used.outputTokens : undefined;
       this.dispatchEvent(Object.assign(new Event("usage"), { usage: used }));
 
@@ -446,6 +488,7 @@ export class LanguageModel extends EventTarget {
       if (!calls.length) return counted;
 
       const results: unknown[] = [];
+      const ran: Step["calls"] = [];
       for (const c of calls) {
         const tool = s.tools.find((t) => t.name === c.toolName);
         let output: { type: string; value: unknown };
@@ -458,8 +501,10 @@ export class LanguageModel extends EventTarget {
         }
         if (signal.aborted) throw abortError(signal.reason);
         results.push({ type: "tool-result", toolCallId: c.toolCallId, toolName: c.toolName, output });
+        ran.push({ name: c.toolName, input: c.input, ...(output.type === "error-text" ? { output: undefined, error: String(output.value) } : { output: output.value }) });
       }
       messages.push({ role: "tool", content: results });
+      if (options.stopWhen?.({ index: step, text, calls: ran })) return counted;
     }
     throw new DOMException(`The model called tools ${MAX_STEPS} times without answering.`, "OperationError");
   }

@@ -37,7 +37,7 @@ const MODEL = {
   family: "appos",
   version: "1",
   // The shell's provider picks the model; these are what its default (a Claude model) takes, and the most the cloud lets
-  // a call write.
+  // a call ask for.
   maxInputTokens: 200_000,
   maxOutputTokens: MAX_OUTPUT_TOKENS,
   toolCalling: true,

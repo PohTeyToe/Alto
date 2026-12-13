@@ -15,7 +15,7 @@
 // Embedding, image and the other model kinds answer not_found.
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { MAX_AI_REQUEST, sanitizeAiOptions } from "../../packages/appos-host/src/ai-call";
-import { callMeter, claudeModel, MAX_OUTPUT_TOKENS } from "../dashboard/src/lib/ai-spend";
+import { callMeter, claudeModel, DEFAULT_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS } from "../dashboard/src/lib/ai-spend";
 import { readRequestCapped } from "./bodies";
 
 /** The host @ai-sdk/gateway calls by default (https://ai-gateway.vercel.sh/v4/ai). */
@@ -116,7 +116,8 @@ export async function modelCall(
   }
   const modelId = modelFor(call.modelId);
   const asked = Number(options.maxOutputTokens);
-  options.maxOutputTokens = Number.isFinite(asked) && asked > 0 ? Math.min(asked, MAX_OUTPUT_TOKENS) : MAX_OUTPUT_TOKENS;
+  // As asked, up to the most any model writes (the provider lowers it to this model's most); unset, the default.
+  options.maxOutputTokens = Number.isFinite(asked) && asked > 0 ? Math.min(Math.floor(asked), MAX_OUTPUT_TOKENS) : DEFAULT_OUTPUT_TOKENS;
   const meter = callMeter(options);
   const auth = await budget.authorize(meter.held(modelId));
   if (!("apiKey" in auth)) return refusalResponse(auth);

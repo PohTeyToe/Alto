@@ -282,7 +282,7 @@ export const LIMITS = {
   profileLookupMs: 10 * 60_000,
   // AI has no call caps here: every call runs on the user's own key, under
   // each app's daily spend limit (workers/cloud/ai-account.ts), at most
-  // MAX_OUTPUT_TOKENS a call (workers/cloud/ai.ts).
+  // MAX_OUTPUT_TOKENS a call, DEFAULT_OUTPUT_TOKENS unless it asks (workers/cloud/ai.ts).
 } as const;
 
 /** The longest a request's env.appos.connections ticket lives, even while the request still runs (AppRunner #callerTicket). */

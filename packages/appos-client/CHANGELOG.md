@@ -8,6 +8,11 @@
   `appos.setName()` is deprecated: drop the call (it still names the sheets while it stays).
 - `appos.share(id)` opens appOS's Share sheet for the file (as `appos.openShare(id)`) and resolves once it shows. It no
   longer makes a link of its own or takes a role, and answers nothing: the person makes and copies links in the sheet.
+- `appos.LanguageModel`: `maxOutputTokens` on `create()` and `prompt()`, how much one model call may write (4,096
+  unless set, up to the model's most); `stopWhen` on a prompt, called after each step that called tools, which ends
+  the prompt when it returns true; `usage` counts `cacheReadTokens` and `cacheWriteTokens`. The shell now caches every
+  call's prompt (Anthropic's automatic prompt caching) unless the call places its own breakpoints, so a session's
+  later prompts read the conversation from the cache.
 - `LiveWorkerInfo.storage`: the room a file's blobs have, `{ bytes, blobs, most }`, as the cloud already sent it (null
   on a host that keeps no blobs).
 - `liveWorkers.open(id)` joins the share link that launched the app on `id` first, so someone new to the file can open
