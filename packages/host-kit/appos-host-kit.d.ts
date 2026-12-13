@@ -317,6 +317,8 @@ export interface Person {
   handle?: string;
   /** Whether they are an App Store member, given the extra members' emails. Only accounts' sign-ins say. */
   member?(extraMembers: string): boolean;
+  /** A browser's sign-in (accounts' token names its web session); a device login's (a CLI's) isn't. Only accounts' sign-ins say. */
+  web?: boolean;
 }
 export interface AuthAdapter {
   verify(accessToken: string): Promise<Person | null>;
