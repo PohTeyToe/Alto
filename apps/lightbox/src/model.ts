@@ -81,7 +81,7 @@ interface Frame {
   height: number;
 }
 
-const frameId = (scene: string, device: Device, scheme: Scheme) => `${scene}@${device}-${scheme}`;
+export const frameId = (scene: string, device: Device, scheme: Scheme) => `${scene}@${device}-${scheme}`;
 
 /** Each scene on each of its devices, in the schemes asked for that it has; a scene with none of them keeps its own. */
 function framesFor(scenes: Scene[], schemes: Scheme[]): Frame[] {

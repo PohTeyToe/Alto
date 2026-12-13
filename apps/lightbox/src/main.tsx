@@ -19,6 +19,7 @@ import {
   bounds,
   DEVICES,
   fit,
+  frameId,
   frameSrc,
   framePoint,
   keepLoaded,
@@ -192,6 +193,10 @@ function draw(refit: boolean) {
       return box;
     }),
   );
+  // The frame in use keeps its place in the new boxes, or stops being in use when it isn't drawn now.
+  const usedBox = using && world.querySelector(`[data-frame="${CSS.escape(using)}"]`);
+  if (usedBox) usedBox.classList.add("using");
+  else using = undefined;
   if (refit && frames[0]) {
     // The first row's first few scenes, readable; the rest is a scroll away.
     const first = frames.filter((f) => f.y === frames[0]!.y && f.x < frames[0]!.x + 6000);
@@ -306,7 +311,7 @@ async function refreshPins() {
 function drawPins() {
   for (const m of world.querySelectorAll(".pin")) m.remove();
   for (const p of pins) {
-    const box = world.querySelector<HTMLElement>(`[data-frame="${CSS.escape(`${p.scene}@${p.device}-${p.scheme}`)}"]`);
+    const box = world.querySelector<HTMLElement>(`[data-frame="${CSS.escape(frameId(p.scene, p.device, p.scheme))}"]`);
     if (!box) continue;
     const marker = el("button", { type: "button", className: `pin ${p.state}`, style: `left:${p.x}px;top:${p.y}px`, title: `${p.comment}\n${p.label}` });
     marker.dataset.pin = p.id;
@@ -318,7 +323,7 @@ function drawPins() {
     box.append(marker);
   }
   for (const box of world.querySelectorAll<HTMLElement>(".frame")) {
-    const n = pins.filter((p) => `${p.scene}@${p.device}-${p.scheme}` === box.dataset.frame).length;
+    const n = pins.filter((p) => frameId(p.scene, p.device, p.scheme) === box.dataset.frame).length;
     box.querySelector(".frame-pins")?.remove();
     if (n) box.querySelector(".frame-label")!.append(el("span", { className: "frame-pins" }, ` · ${n} ${n === 1 ? "pin" : "pins"}`));
   }
@@ -392,6 +397,8 @@ async function send(comment: string) {
   if (!pending || !registry?.feedback || !comment.trim() || sending) return;
   const { frame: f, x, y } = pending;
   sending = true;
+  // The person may have started another comment meanwhile: only this one's box closes.
+  const sentDraft = draft?.n;
   say("Reading the spot…");
   try {
     const iframe = world.querySelector<HTMLIFrameElement>(`[data-frame="${CSS.escape(f.id)}"] iframe`);
@@ -403,7 +410,7 @@ async function send(comment: string) {
     if (!res.ok) throw new Error(body.error ?? `${registry.name} answered ${res.status}.`);
     const [sent] = parsePins({ pins: [body.pin ?? { ...pin, state: "open", label: "Sent" }] });
     if (sent) pins = [sent, ...pins.filter((p) => p.id !== sent.id)];
-    closeDraft();
+    if (draft?.n === sentDraft) closeDraft();
     drawPins();
     say(`Sent to ${registry.name}${report.crop ? ", with a crop" : ""}.`);
   } catch (e) {
@@ -434,6 +441,9 @@ function listen() {
   // One pointer drags the canvas; two (fingers on a touch screen) pinch it.
   const pointers = new Map<number, Point>();
   viewport.addEventListener("pointerdown", (e) => {
+    // A frame in use has the keys once its page is clicked, so Esc may never reach this page: a press outside it
+    // leaves it too.
+    if (using && !(e.target as HTMLElement).closest(".frame.using, [data-over-canvas]")) leaveUsing();
     const hit = (e.target as HTMLElement).closest<HTMLElement>(".hit");
     if (commenting && hit && !pointers.size) {
       const f = frames.find((x) => x.id === hit.dataset.hit);
@@ -503,7 +513,7 @@ function listen() {
     apply();
   });
   viewport.addEventListener("gestureend", (e) => e.preventDefault());
-  // Double-click a frame to use it; Esc to leave it.
+  // Double-click a frame to use it; Esc or a press outside it leaves it.
   viewport.addEventListener("dblclick", (e) => {
     const hit = (e.target as HTMLElement).closest<HTMLElement>(".hit");
     if (!hit || commenting) return;
@@ -514,14 +524,17 @@ function listen() {
   });
 }
 
+function leaveUsing() {
+  world.querySelector(".frame.using")?.classList.remove("using");
+  using = undefined;
+}
+
 addEventListener("keydown", (e: KeyboardEvent) => {
   const typing = (e.target as HTMLElement).closest("textarea, input");
   if (e.key === "Escape") {
     if (draft) closeDraft();
-    else if (using) {
-      world.querySelector(".frame.using")?.classList.remove("using");
-      using = undefined;
-    } else setCommenting(false);
+    else if (using) leaveUsing();
+    else setCommenting(false);
   } else if (!typing && !e.metaKey && !e.ctrlKey && (e.key === "c" || e.key === "C")) setCommenting(!commenting);
 });
 addEventListener("resize", () => apply());
@@ -669,7 +682,7 @@ function Pins({ v }: { v: typeof shown }) {
                 className="cursor-pointer rounded-control border px-2.5 py-2 hover:bg-muted/60"
                 onClick={(e) => {
                   if ((e.target as HTMLElement).closest("a")) return;
-                  const f = frames.find((x) => x.id === `${p.scene}@${p.device}-${p.scheme}`);
+                  const f = frames.find((x) => x.id === frameId(p.scene, p.device, p.scheme));
                   if (f) focusOn(f, p);
                 }}
               >
