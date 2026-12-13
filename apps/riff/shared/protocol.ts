@@ -124,6 +124,8 @@ export type AgentRun = {
   error?: string;
   /** The error's code, when it had one (an AI error's "not-configured", "denied", "over-limit", …). */
   errorCode?: string;
+  /** How many tries this updater run stands for, when more than one: a failing streak is kept as one run, its latest try. */
+  tries?: number;
 };
 
 /** Everything a recording holds; Recording keeps it in this origin's IndexedDB. */
@@ -138,6 +140,6 @@ export type SessionState = {
   processed: number;
   /** The model the live updater runs on (see UPDATER_MODELS). */
   updaterModel: string;
-  /** Set while updater runs fail: the last error, and when the next try is. The page shows it with Try again. */
-  failing: { error: string; errorCode?: string; failures: number; retryAt: number } | null;
+  /** Set while updater runs fail: the last error. The page shows it with Try again. */
+  failing: { error: string; errorCode?: string } | null;
 };

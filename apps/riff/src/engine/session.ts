@@ -20,8 +20,9 @@ const REORGANIZE_MIN_RUNS = 4;
 /** A failed run holds off the next one this long, doubling with each failure in a row, */
 const BACKOFF_MS = 5_000;
 /** up to this; the updater never gives up, so it catches up once the model answers again. */
-const MAX_BACKOFF_MS = 60_000;
-/** AI errors only the person can fix (AI isn't set up, is turned off for Riff, or is over its daily limit): retried at the longest wait, or when they come back to the page. */
+const MAX_BACKOFF_MS = 300_000;
+/** AI errors only the person can fix (AI isn't set up, is turned off for Riff, or is over its daily limit): waited on at least this long, or tried again when they come back to the page. */
+const SETUP_BACKOFF_MS = 60_000;
 export const AI_SETUP_ERRORS = new Set(["not-configured", "denied", "over-limit"]);
 const MAX_RUNS = 50;
 
@@ -85,6 +86,8 @@ export class Session {
   private backoffUntil = 0;
   /** Updater runs that failed in a row. */
   private failures = 0;
+  /** The updater run that failed last, while no updater run has succeeded since: the next try takes its place. */
+  private failedRun: string | null = null;
   /** Length of the in-progress text the last run saw; it only starts another run once it has grown well past this. */
   private seenPartialChars = 0;
   private reorganizing = false;
@@ -263,7 +266,7 @@ export class Session {
     const from = this.state.processed;
     const upTo = this.state.transcript.length;
     const reason = pending.length > 0 ? "New transcript." : "More of a long stretch of talk.";
-    const runId = this.createRun(reason);
+    const runId = this.createRun(reason, true);
     if (this.waitingSince !== null) console.log(`[session] run started ${Date.now() - this.waitingSince}ms after its finalized text arrived`);
     this.waitingSince = null;
 
@@ -274,16 +277,18 @@ export class Session {
       this.patchRun(runId, { from, upTo });
       this.markProcessed(upTo, partial?.text.length ?? 0);
       this.failures = 0;
+      this.failedRun = null;
       this.state.failing = null;
       if (this.state.subjectsText !== before) this.runsSinceReorganize++;
       this.maybeReorganize();
     } catch (error) {
       console.error("[session] run failed", error);
       this.failures++;
+      this.failedRun = runId;
       const { errorCode: code } = errorCode(error);
-      const wait = code && AI_SETUP_ERRORS.has(code) ? MAX_BACKOFF_MS : Math.min(MAX_BACKOFF_MS, BACKOFF_MS * 2 ** (this.failures - 1));
-      this.backoffUntil = Date.now() + wait;
-      this.state.failing = { error: errorMessage(error), ...(code ? { errorCode: code } : {}), failures: this.failures, retryAt: this.backoffUntil };
+      const doubled = Math.min(MAX_BACKOFF_MS, BACKOFF_MS * 2 ** (this.failures - 1));
+      this.backoffUntil = Date.now() + (code && AI_SETUP_ERRORS.has(code) ? Math.max(SETUP_BACKOFF_MS, doubled) : doubled);
+      this.state.failing = { error: errorMessage(error), ...(code ? { errorCode: code } : {}) };
     } finally {
       this.busy = false;
       this.schedule();
@@ -299,7 +304,16 @@ export class Session {
     this.seenPartialChars = seenPartialChars;
   }
 
-  private createRun(reason: string) {
+  /**
+   * Starts a run in the log. An updater run (`retry`) that follows a failed updater run takes that run's place and
+   * counts the try, so a failing streak is one run however long it lasts and can't push earlier runs out of the log.
+   */
+  private createRun(reason: string, retry = false) {
+    const last = this.state.runs.at(-1);
+    if (retry && last && last.status === "error" && last.id === this.failedRun) {
+      Object.assign(last, { startedAt: Date.now(), endedAt: undefined, reason, reasoning: "", edits: [], status: "running", calls: [], error: undefined, errorCode: undefined, tries: (last.tries ?? 1) + 1 });
+      return last.id;
+    }
     const run: AgentRun = {
       id: crypto.randomUUID(),
       n: (this.state.runs.at(-1)?.n ?? 0) + 1,

@@ -63,7 +63,7 @@ export function UpdaterAlert({ failing, onRetry }: { failing: { error: string; e
       <div className="min-w-0 flex-1 space-y-2">
         <p>
           <span className="font-medium">{setup ? "The map can't update." : "The map is behind."}</span> {failing.error}
-          {!setup && " Riff keeps trying, at most a minute apart."}
+          {!setup && " Riff keeps trying, at most five minutes apart."}
         </p>
         <div className="flex flex-wrap gap-2">
           {setup && (

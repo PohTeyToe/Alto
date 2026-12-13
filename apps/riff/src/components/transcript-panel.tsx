@@ -239,6 +239,7 @@ function RunDetails({ run }: { run: AgentRun }) {
         <span className="text-sm font-medium">Run {run.n}</span>
         <span className="text-muted-foreground">
           {run.status !== "done" ? runStatusLabel[run.status] : applied > 0 ? `${applied} edit${applied === 1 ? "" : "s"}` : "No change"}
+          {run.tries && run.tries > 1 && ` · try ${run.tries}`}
         </span>
         <span className="ml-auto text-muted-foreground tabular-nums">
           {cost !== undefined && formatCost(cost)}
