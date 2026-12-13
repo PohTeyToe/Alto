@@ -28,6 +28,8 @@ import { basename, join, relative, resolve } from "node:path";
 import { deviceToken, signIn, SignedOut } from "../../../packages/appos-cli/src/auth.ts";
 import { packFiles } from "../../../workers/dashboard/src/lib/pack.ts";
 import { isBuildOutput, packWalk } from "../../../packages/appos-client/src/pack-walk.ts";
+// @ts-expect-error: plain JS, no types
+import { crashText, logFailure } from "../../../packages/appos-cli/bin/failure-log.js";
 
 const HOST = process.env.MINT_HOST || "https://appos.assistant-ui.workers.dev";
 const USAGE = `usage:
@@ -43,6 +45,8 @@ add --json for the cloud's answer as it is`;
 
 function die(message: string, code = 1): never {
   process.stderr.write(`${message}\n`);
+  // A failed command goes in the machine's failure log (failure-log.js), by its name only; a usage line doesn't.
+  if (code === 1 && message !== USAGE) logFailure("mint", process.argv.slice(2), "exit 1");
   process.exit(code);
 }
 
@@ -195,4 +199,7 @@ async function main() {
   }
 }
 
-await main();
+await main().catch((error: unknown) => {
+  logFailure("mint", process.argv.slice(2), crashText(error));
+  throw error;
+});

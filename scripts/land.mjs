@@ -6,10 +6,14 @@
 //   2. typecheck what the branch's commits can break (scripts/typecheck-changed.mjs), and install first when the lockfile moved
 //   3. push HEAD to main. Main having moved meanwhile: fetch, rebase and push again, up to 5 times, typechecking again
 //      only when what came in touches what was checked
+// A land that fails at a step (fetch, rebase, install, typecheck, push) leaves a line in the machine's failure log,
+// ~/.local/state/appos/land-failures.log (nomOS Server reads it as error cases): the step and the error's first line.
 // It never stashes, force-pushes or skips the pre-push hook. The hook (scripts/pre-push.sh) still runs its other
 // checks; it leaves out the typecheck of a commit this script just typechecked (APPOS_LAND_TYPECHECKED).
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { affected, changedFiles, exec, names, readers, TSC, typecheck } from "./typecheck-changed.mjs";
 
 const TRIES = 5;
@@ -22,6 +26,21 @@ if (argv.length && (argv.length !== 2 || argv[0] !== "--run" || !/^[\w.-]{1,100}
 const TRAILER = argv.length ? ["--trailer", `Run: ${argv[1]}`] : [];
 const ROOT = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
 process.chdir(ROOT);
+
+/** The step land is at, for its failure's line. */
+let step = "";
+
+/** A failed land, one line in the machine's failure log; never throws. */
+function logFailure(message) {
+  try {
+    const dir = join(process.env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "appos");
+    mkdirSync(dir, { recursive: true });
+    const first = message.split("\n").find((l) => /\berror\b/i.test(l)) ?? message.split("\n", 1)[0];
+    appendFileSync(join(dir, "land-failures.log"), `${new Date().toISOString()} appOS ${step}: ${first.trim().slice(0, 300)}${TRAILER.length ? ` (run ${argv[1]})` : ""}\n`);
+  } catch {
+    // Nowhere to write: the terminal still says it.
+  }
+}
 
 async function git(args, env) {
   const r = await exec("git", args, env);
@@ -50,6 +69,7 @@ async function fetchMain() {
  * conflict stops land with the rebase left in progress.
  */
 async function rebase(onto) {
+  step = "rebase";
   const r = await exec("git", ["-c", "trailer.Run.ifExists=replace", "rebase", "-q", ...TRAILER, onto]);
   if (r.code === 0) return;
   const conflicted = (await exec("git", ["diff", "--name-only", "--diff-filter=U"])).stdout.split("\n").filter(Boolean);
@@ -63,6 +83,7 @@ async function rebase(onto) {
 /** pnpm install, when the lockfile changed between two commits. */
 async function installIfMoved(from, to) {
   if (!(await changedFiles(from, to)).includes("pnpm-lock.yaml")) return;
+  step = "install";
   const r = await exec("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"]);
   if (r.code !== 0) throw new Error(`pnpm install failed:\n${r.out.trim()}`);
   phase("install", "the lockfile moved");
@@ -70,6 +91,7 @@ async function installIfMoved(from, to) {
 
 /** Pushes HEAD to main: "landed", "moved" (main moved first: try again), or throws. */
 async function push(checked) {
+  step = "push";
   const r = await exec("git", ["push", "--porcelain", "origin", "HEAD:refs/heads/main"], { APPOS_LAND_TYPECHECKED: checked });
   if (r.code === 0) return "landed";
   if (/\[rejected\].*\((fetch first|non-fast-forward)\)|\[remote rejected\].*(cannot lock|incorrect old value|failed to update ref)/.test(r.out)) return "moved";
@@ -82,6 +104,7 @@ try {
   }
   if (!existsSync(TSC)) throw new Error("land: no node_modules here; pnpm install first.");
   const start = (await git(["rev-parse", "HEAD"])).trim();
+  step = "fetch";
   let main = await fetchMain();
   phase("fetch", main.slice(0, 8));
   if ((await git(["rev-list", "--count", `${main}..HEAD`])).trim() === "0") throw new Error("land: nothing to land; HEAD is on main already.");
@@ -91,6 +114,7 @@ try {
 
   const first = await affected(await changedFiles(main, "HEAD"));
   let checkedList = first.list;
+  step = "typecheck";
   await typecheck(checkedList);
   phase("typecheck", `${names(checkedList)}${first.why ? ` (${first.why})` : ""}`);
 
@@ -106,6 +130,7 @@ try {
     if (attempt === TRIES) throw new Error(`land: main kept moving; ${TRIES} pushes refused. Run pnpm land again.`);
     const before = head;
     const oldMain = main;
+    step = "fetch";
     main = await fetchMain();
     await rebase(main);
     phase("rebase", `onto ${main.slice(0, 8)}`);
@@ -118,11 +143,14 @@ try {
     const again = now.filter((p) => touched.some((c) => c.name === p.name) || !checkedList.some((c) => c.name === p.name));
     checkedList = now;
     if (again.length) {
+      step = "typecheck";
       await typecheck(again);
       phase("typecheck", names(again));
     }
   }
 } catch (e) {
   console.error(e.message);
+  // Before the first step (uncommitted changes, nothing to land) it's the builder's to fix, not a failed land.
+  if (step) logFailure(String(e.message ?? e));
   process.exit(1);
 }
