@@ -34,7 +34,7 @@
 // main's head on GitHub (scripts/deploy.mjs asks it); POST /prepush with a sha is the pre-push hook's.
 import { spawn } from "node:child_process";
 import { createHash, createHmac, createSign, timingSafeEqual } from "node:crypto";
-import { appendFileSync, chmodSync, chownSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, chownSync, closeSync, constants, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 
@@ -91,16 +91,41 @@ const saveState = (s) => {
 };
 let state = readState();
 
+// logs-begin
+// The logs folder is a bind mount, and OrbStack lets every user in the container write one (compose.yaml), builder
+// included: a symlink the build planted at a log's path would have root's appends land in any file it names (this
+// script, deployer's tree). So the folder is held open, and each log is opened by name inside it, as openat would
+// (/proc/self/fd/<fd>/<name>), with O_NOFOLLOW: a symlink, at the file or at runs/, is refused, never followed.
+const { O_APPEND, O_CREAT, O_DIRECTORY, O_NOFOLLOW, O_RDONLY, O_TRUNC, O_WRONLY } = constants;
+let logsFd;
+/** Appends `text` to the log at `rel` under LOGS ("runner.log", "runs/<sha>.log"); `fresh` empties it first. */
+function writeLog(rel, text, fresh = false) {
+  logsFd ??= openSync(LOGS, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+  const at = rel.lastIndexOf("/");
+  const folder = at < 0 ? undefined : openSync(`/proc/self/fd/${logsFd}/${rel.slice(0, at)}`, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+  try {
+    const fd = openSync(`/proc/self/fd/${folder ?? logsFd}/${rel.slice(at + 1)}`, O_WRONLY | O_CREAT | O_NOFOLLOW | (fresh ? O_TRUNC : O_APPEND), 0o644);
+    try {
+      writeSync(fd, text);
+    } finally {
+      closeSync(fd);
+    }
+  } finally {
+    if (folder !== undefined) closeSync(folder);
+  }
+}
+// logs-end
+
 const log = (line) => {
   const text = `${new Date().toISOString()} ${line}`;
   console.log(text);
   try {
-    appendFileSync(join(LOGS, "runner.log"), `${text}\n`);
+    writeLog("runner.log", `${text}\n`);
   } catch {}
 };
 
 /**
- * Runs a command, its output appended to `out` (a run's log); resolves with its exit code. Past `limit` (2 minutes
+ * Runs a command, its output appended to `out` (a run's log, as writeLog names it); resolves with its exit code. Past `limit` (2 minutes
  * unless said) its whole process group is stopped (SIGTERM, then SIGKILL 5 s on) and it fails, so a hung git or wrangler fails the deploy, is logged
  * as one, and the next push runs.
  */
@@ -124,7 +149,11 @@ function run(cmd, args, { cwd = DATA, env = {}, as = "deployer", asRoot = as ===
     let text = "";
     const take = (d) => {
       text += d;
-      if (out && !quiet) appendFileSync(out, d);
+      if (out && !quiet) {
+        try {
+          writeLog(out, d);
+        } catch {}
+      }
     };
     child.stdout.on("data", take);
     child.stderr.on("data", take);
@@ -377,8 +406,12 @@ async function deploy(reasons) {
   }
   // A commit that failed is tried again only when asked (its push, or POST /kick), not on every poll or reconnect.
   if (sha === state.failed && !reasons.some((r) => r.after === sha || r.force || r.prepush === sha)) return;
-  const out = join(LOGS, "runs", `${sha}.log`);
-  writeFileSync(out, `${new Date().toISOString()} deploying ${sha} for ${JSON.stringify(reasons)}\n`);
+  const out = `runs/${sha}.log`;
+  try {
+    writeLog(out, `${new Date().toISOString()} deploying ${sha} for ${JSON.stringify(reasons)}\n`, true);
+  } catch (e) {
+    log(`logs/${out} not written: ${e.code ?? e.message}`);
+  }
   current = { sha, startedAt: new Date(t0).toISOString(), phase: "fetch", ...(prepush && { prepush: true }) };
   const record = { sha, startedAt: new Date(t0).toISOString(), reasons, times, parts: {}, ...(prepush && { prepush: true }) };
   try {
@@ -506,7 +539,11 @@ async function deploy(reasons) {
     // A pre-push GitHub didn't confirm, dropped or failed (its fetch, say): what came with it is asked again.
     if (prepush && !record.confirmedAt) requeue(reasons);
     else void report(record, reasons).catch((e) => log(`check: not posted for ${sha.slice(0, 8)}: ${e.message}`));
-    appendFileSync(join(LOGS, "runs.jsonl"), `${JSON.stringify(record)}\n`);
+    try {
+      writeLog("runs.jsonl", `${JSON.stringify(record)}\n`);
+    } catch (e) {
+      log(`logs/runs.jsonl not written: ${e.code ?? e.message}`);
+    }
     recent.unshift(record);
     recent.length = Math.min(recent.length, 20);
   }
