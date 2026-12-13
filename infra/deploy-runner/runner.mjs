@@ -30,9 +30,9 @@
 // main's head on GitHub (scripts/deploy.mjs asks it); POST /prepush with a sha is the pre-push hook's.
 import { spawn } from "node:child_process";
 import { createHash, createHmac, createSign, timingSafeEqual } from "node:crypto";
-import { appendFileSync, chownSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, chownSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 const DATA = process.env.DATA_DIR ?? "/data";
 const LOGS = process.env.LOG_DIR ?? "/logs";
@@ -42,14 +42,24 @@ const BRANCH = process.env.BRANCH ?? "main";
 const RELAY = process.env.RELAY_URL; // wss://…/runner
 const PORT = Number(process.env.PORT ?? 8787);
 const ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID ?? "5c52327048f352f85fb041947c406ab4";
-const UID = Number(process.env.BUILD_UID ?? 1000);
-const GID = Number(process.env.BUILD_GID ?? 1000);
+// Two users, so the build's code can't change what runs with a secret: builder (no secret) installs and builds in a
+// tree of its own; deployer (node) signs and deploys from a checkout of its own, with the build's output copied in.
+const USERS = {
+  builder: { uid: 1001, home: "/home/builder", cache: "/data/build-cache", tmp: "/data/build-tmp" },
+  deployer: { uid: 1000, home: "/home/node", cache: "/data/deploy-cache", tmp: "/data/deploy-tmp" },
+};
 const POLL_MS = 60_000;
 
 const MIRROR = join(DATA, "mirror.git"); // root's: the only place that holds the deploy key's fetches
-const TREE = join(DATA, "appos"); // node's: the warm checkout and its node_modules
-const STORE = join(DATA, "pnpm-store");
-const WORK = join(DATA, "work"); // node's: scripts/deploy.mjs's folder (the CLI release, the dashboard version)
+// Each user's warm checkout, node_modules, pnpm store and scripts/deploy.mjs folder. Neither can write the other's.
+const TREES = {
+  builder: { tree: join(DATA, "build"), store: join(DATA, "build-store"), work: join(DATA, "build-work") },
+  deployer: { tree: join(DATA, "deploy"), store: join(DATA, "deploy-store"), work: join(DATA, "deploy-work") },
+};
+// What the build makes that the deploy takes: copied, never run (deploy.mjs's own scripts are the deployer's checkout's).
+const ARTIFACTS = ["workers/dashboard/dist", "workers/sandbox/dist"];
+// Left by the runner before it had two users: the one tree both shared, removed at start.
+const OLD = ["appos", "pnpm-store", "work", "cache"].map((d) => join(DATA, d));
 const STATE_FILE = join(DATA, "state.json");
 const HOST_GIT = process.env.HOST_GIT ?? "/host/appos.git"; // the Mac's clone, read-only (compose.yaml)
 const CONFIRM_MS = 20_000;
@@ -90,7 +100,8 @@ const log = (line) => {
  * unless said) its whole process group is stopped (SIGTERM, then SIGKILL 5 s on) and it fails, so a hung git or wrangler fails the deploy, is logged
  * as one, and the next push runs.
  */
-function run(cmd, args, { cwd = TREE, env = {}, asRoot = false, out, quiet = false, limit = 120_000 } = {}) {
+function run(cmd, args, { cwd = DATA, env = {}, as = "deployer", asRoot = as === "root", out, quiet = false, limit = 120_000 } = {}) {
+  const user = USERS[as];
   return new Promise((done) => {
     const child = spawn(cmd, args, {
       cwd,
@@ -99,13 +110,10 @@ function run(cmd, args, { cwd = TREE, env = {}, asRoot = false, out, quiet = fal
         LANG: "C.UTF-8",
         WRANGLER_SEND_METRICS: "false",
         CI: "1",
-        ...(asRoot
-          ? { HOME: "/root" }
-          : // pnpm's metadata cache beside its store.
-            { HOME: "/home/node", XDG_CACHE_HOME: join(DATA, "cache") }),
+        ...(asRoot ? { HOME: "/root" } : { HOME: user.home, XDG_CACHE_HOME: user.cache, TMPDIR: user.tmp }),
         ...env,
       },
-      ...(asRoot ? {} : { uid: UID, gid: GID }),
+      ...(asRoot ? {} : { uid: user.uid, gid: user.uid }),
       stdio: ["ignore", "pipe", "pipe"],
       detached: true,
     });
@@ -173,9 +181,15 @@ async function rootGit(args, out) {
 
 function setup() {
   for (const d of [DATA, LOGS, join(LOGS, "runs"), join(DATA, "ssh")]) mkdirSync(d, { recursive: true });
-  for (const d of [TREE, STORE, WORK, join(DATA, "cache")]) {
-    mkdirSync(d, { recursive: true });
-    chownSync(d, UID, GID);
+  for (const d of OLD) rmSync(d, { recursive: true, force: true });
+  for (const [as, { tree, store, work }] of Object.entries(TREES)) {
+    const { uid, home, cache, tmp } = USERS[as];
+    for (const d of [tree, store, work, home, cache, tmp]) {
+      mkdirSync(d, { recursive: true });
+      chownSync(d, uid, uid);
+      // Each user's alone: the other can't read its tree's .git, its store or its home either.
+      chmodSync(d, 0o700);
+    }
   }
   const key = secret("deploy_key");
   if (!key) throw new Error(`no deploy_key in ${SECRETS}`);
@@ -225,8 +239,8 @@ async function loop() {
 }
 
 /** The lockfile, the workspace file and every package.json, by their blob ids: an install is due when this moves. */
-async function installKey() {
-  const text = await must("git ls-tree", "git", ["ls-tree", "-r", "HEAD"], { quiet: true });
+async function installKey(as) {
+  const text = await must("git ls-tree", "git", ["ls-tree", "-r", "HEAD"], { as, cwd: TREES[as].tree, quiet: true });
   const lines = text.split("\n").filter((l) => /\t(pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|(.*\/)?package\.json)$/.test(l));
   return createHash("sha256").update(`${process.env.PNPM_VERSION ?? ""}\n${lines.join("\n")}`).digest("hex").slice(0, 24);
 }
@@ -265,6 +279,26 @@ function confirmation(sha) {
     settle({ ok: false, why: `main wasn't it within ${CONFIRM_MS / 1000} s` });
   })();
   return { promise, stop: () => settle({ ok: false, why: "stopped" }) };
+}
+
+/**
+ * The build's output into deployer's checkout and folder, copied by root (neither user can read the other's): only
+ * plain files and folders, so a link the build left can't make root read anything else. Each is deployer's after.
+ */
+async function copyArtifacts(out) {
+  const b = TREES.builder;
+  const d = TREES.deployer;
+  const pairs = [...ARTIFACTS.map((p) => [join(b.tree, p), join(d.tree, p)]), [join(b.work, "run", "cli"), join(d.work, "run", "cli")]];
+  for (const [from, to] of pairs) {
+    if (!existsSync(from)) throw new Error(`the build made no ${from}`);
+    const odd = await must("find", "find", [from, "!", "-type", "f", "!", "-type", "d"], { as: "root", out });
+    if (odd.trim()) throw new Error(`the build left something that isn't a file or folder in ${from}: ${odd.trim().split("\n")[0]}`);
+    rmSync(to, { recursive: true, force: true });
+    mkdirSync(dirname(to), { recursive: true });
+    await must("copy", "cp", ["-RP", "--no-preserve=all", from, to], { as: "root", out });
+    await must("chown", "chown", ["-R", `${USERS.deployer.uid}:${USERS.deployer.uid}`, to], { as: "root", out });
+  }
+  chownSync(dirname(join(d.work, "run", "cli")), USERS.deployer.uid, USERS.deployer.uid);
 }
 
 async function deploy(reasons) {
@@ -310,11 +344,33 @@ async function deploy(reasons) {
   current = { sha, startedAt: new Date(t0).toISOString(), phase: "fetch", ...(prepush && { prepush: true }) };
   const record = { sha, startedAt: new Date(t0).toISOString(), reasons, times, parts: {}, ...(prepush && { prepush: true }) };
   try {
-    if (!existsSync(join(TREE, ".git"))) await must("git init", "git", ["init", "-q", TREE], { out });
+    // Each user's own checkout of the commit: init (once), fetch, check out, clean (node_modules stay).
+    const checkout = async (as) => {
+      const { tree } = TREES[as];
+      const git = (label, args) => must(label, "git", args, { as, cwd: tree, out });
+      if (!existsSync(join(tree, ".git"))) await git("git init", ["init", "-q", tree]);
+      if (prepush) await git("git fetch", ["fetch", "-q", "--depth=1", "--no-tags", "--upload-pack=git -c uploadpack.allowAnySHA1InWant=true upload-pack", HOST_GIT, sha]);
+      else await git("git fetch", ["fetch", "-q", "--depth=1", "--no-tags", MIRROR, `+refs/heads/${BRANCH}:refs/remotes/mirror/${BRANCH}`]);
+      await git("git checkout", ["checkout", "-qf", "--detach", sha]);
+      await git("git clean", ["clean", "-qffdx", "-e", "node_modules"]);
+    };
+    // Install only when the lockfile or a package.json moved since that user's last install.
+    const install = async (as) => {
+      const { tree, store } = TREES[as];
+      const key = await installKey(as);
+      const at = `installed_${as}`;
+      if (key === state[at] && existsSync(join(tree, "node_modules", ".modules.yaml"))) return;
+      // Forgotten first: an install that fails halfway leaves node_modules that match no key, so the next run installs.
+      state = { ...state, [at]: undefined };
+      saveState(state);
+      await must(`pnpm install (${as})`, "pnpm", ["install", "--frozen-lockfile", "--ignore-scripts", "--prefer-offline", "--store-dir", store], { as, cwd: tree, out, limit: 600_000 });
+      state = { ...state, [at]: key };
+      saveState(state);
+      record.installed = [...(record.installed ?? []), as];
+    };
+
     if (prepush) {
-      await must("git fetch", "git", ["fetch", "-q", "--depth=1", "--no-tags", "--upload-pack=git -c uploadpack.allowAnySHA1InWant=true upload-pack", HOST_GIT, sha], { out });
       // Nothing of the commit runs, nor is checked out or installed, until GitHub's main is it.
-      lap("fetch");
       current.phase = "confirm";
       const c = await confirmed.promise;
       lap("confirm");
@@ -325,38 +381,17 @@ async function deploy(reasons) {
       }
       record.confirmedBy = c.by;
       record.confirmedAt = new Date(c.at).toISOString();
-      current.phase = "checkout";
-    } else await must("git fetch", "git", ["fetch", "-q", "--depth=1", "--no-tags", MIRROR, `+refs/heads/${BRANCH}:refs/remotes/mirror/${BRANCH}`], { out });
-    await must("git checkout", "git", ["checkout", "-qf", "--detach", sha], { out });
-    // Everything the last run built or left goes; the installed node_modules (and the caches in them) stay.
-    await must("git clean", "git", ["clean", "-qffdx", "-e", "node_modules"], { out });
-    // A pre-push's fetch was timed before the confirmation: this part is its checkout.
-    lap(prepush ? "checkout" : "fetch");
-
-    // 2. Install only when the lockfile or a package.json moved since the last install.
-    current.phase = "install";
-    const key = await installKey();
-    if (key !== state.installed || !existsSync(join(TREE, "node_modules", ".modules.yaml"))) {
-      // Forgotten first: an install that fails halfway leaves node_modules that match no key, so the next run installs.
-      state = { ...state, installed: undefined };
-      saveState(state);
-      await must("pnpm install", "pnpm", ["install", "--frozen-lockfile", "--ignore-scripts", "--prefer-offline", "--store-dir", STORE], { out, limit: 600_000 });
-      state = { ...state, installed: key };
-      saveState(state);
-      record.installed = true;
     }
-    lap("install");
 
-    // 3-5. The deploy itself is the commit's own scripts/deploy.mjs, the workflow's too: build (no secret), sign (the
-    // release key alone), deploy (the Cloudflare token alone). Meanwhile main is looked at again: when it moved, this
-    // commit isn't deployed and the newest is next.
-    // Only a commit GitHub's main has been gets here (fetched from GitHub as main, or a pre-push GitHub confirmed as
-    // main): nothing of any other commit runs, so nothing of one is left for the steps that get a secret.
+    // 2-5. The commit's own scripts/deploy.mjs: build as builder, in its tree, with no secret; then sign (the release
+    // key alone) and deploy (the Cloudflare token alone) as deployer, from deployer's checkout, with the build's output
+    // (ARTIFACTS and the CLI's release) copied in by root. The build's code can change its own tree, node_modules and
+    // pnpm store, never deployer's: what runs with a secret is the commit's files and the lockfile's packages.
     const base = { APPOS_DEPLOY_SHA: sha, CLOUDFLARE_ACCOUNT_ID: ACCOUNT };
-    const step = async (name, env) => {
+    const step = async (name, as, env) => {
       current.phase = name;
       // Longer than deploy.mjs's own deadline (4 min), which kills its parts first.
-      const r = await run("node", ["scripts/deploy.mjs", name, join(WORK, "run")], { env: { ...base, ...env }, out, limit: 300_000 });
+      const r = await run("node", ["scripts/deploy.mjs", name, join(TREES[as].work, "run")], { as, cwd: TREES[as].tree, env: { ...base, ...env }, out, limit: 300_000 });
       const summary = JSON.parse(/^deploy\.mjs: (.*)$/m.exec(r.text)?.[1] ?? "{}");
       Object.assign(record.parts, summary.parts ?? {});
       if (r.code === 3) return { ...summary, olderUnder: true };
@@ -364,13 +399,28 @@ async function deploy(reasons) {
       lap(name);
       return summary;
     };
-    await step("build", {});
+    current.phase = "checkout";
+    const builder = (async () => {
+      await checkout("builder");
+      await install("builder");
+    })();
+    // Deployer's checkout and install go alongside the build.
+    const deployer = (async () => {
+      await checkout("deployer");
+      await install("deployer");
+    })();
+    await builder;
+    lap("checkout and install");
+    const built = step("build", "builder", {});
+    await Promise.all([built, deployer]);
+    await copyArtifacts(out);
+    lap("copy");
     const releaseKey = secret("appos_cli_release_key");
-    if (releaseKey) await step("sign", { APPOS_CLI_RELEASE_KEY: releaseKey });
+    if (releaseKey) await step("sign", "deployer", { APPOS_CLI_RELEASE_KEY: releaseKey });
     const token = secret("cloudflare_api_token");
     if (!token) throw new Error(`no cloudflare_api_token in ${SECRETS}`);
     // deploy.mjs asks this runner for main's head (GET /main) before deploying and again right before the promote.
-    const deployed = await step("deploy", { CLOUDFLARE_API_TOKEN: token, APPOS_DEPLOY_MAIN_URL: `http://127.0.0.1:${PORT}/main` });
+    const deployed = await step("deploy", "deployer", { CLOUDFLARE_API_TOKEN: token, APPOS_DEPLOY_MAIN_URL: `http://127.0.0.1:${PORT}/main` });
     if (deployed.olderUnder) {
       log(`${sha.slice(0, 8)}'s cloud or sandbox may be live under a newer dashboard (${(deployed.live ?? deployed.main)?.slice(0, 8)}): deploying main again`);
       record.superseded = deployed.live ?? deployed.main;
@@ -493,7 +543,8 @@ function verified(body, signature) {
 /** A delivery: kicks a deploy when it's a push to main. */
 function onDelivery({ event, delivery, signature, body }, via) {
   if (!verified(body, signature)) {
-    log(`refused a delivery via ${via} (${delivery ?? "no id"}): bad signature`);
+    // Nothing of the delivery's own text: it's anyone's.
+    log(`webhook: refused a delivery via ${via} with a bad signature${/^[0-9a-f-]{36}$/.test(delivery ?? "") ? ` (${delivery})` : ""}`);
     return 401;
   }
   if (event !== "push") return 204;
@@ -515,6 +566,8 @@ function connectRelay() {
   const ws = new WebSocket(`${RELAY}?key=${key}`);
   ws.onopen = () => {
     relayDown = 0;
+    // The relay checks each delivery's signature with it (relay/worker.ts).
+    ws.send(JSON.stringify({ secret: webhookSecret }));
     log("relay: connected");
     pinger = setInterval(() => {
       if (Date.now() - alive > 75_000) ws.close();
@@ -529,7 +582,7 @@ function connectRelay() {
     try {
       onDelivery(JSON.parse(m.data), "relay");
     } catch (e) {
-      log(`relay: a message that isn't a delivery: ${e.message}`);
+      log("relay: a message that isn't a delivery, ignored");
     }
   };
   ws.onclose = (e) => {

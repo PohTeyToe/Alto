@@ -10,6 +10,10 @@ from elsewhere while the Mac is down: `node scripts/deploy.mjs build|sign|deploy
   moved) and the secrets. One deploy at a time, at most one more queued, of the newest main. The deploy's steps are
   the commit's own `scripts/deploy.mjs` (build, sign, deploy), the workflow's too, so a changed step ships with its
   commit to both; it deploys newest-wins. Every command has a time limit.
+- Two users, so build code can't reach a secret: `builder` (uid 1001) installs and builds, with no secret, in a tree,
+  pnpm store and home of its own; `node` signs and deploys from its own checkout of the same commit, with its own
+  install, and only the build's output (the dashboard's and sandbox's `dist`, the packed CLI) copied in by root, plain
+  files only. Neither can read or write the other's; the build can't change what runs with a secret.
 - The pre-push path, for a push from this Mac: appOS's pre-push hook (`scripts/pre-push.sh`, shared by every
   worktree of the clone) POSTs the commit to `/prepush` as the push starts. The runner fetches it from the Mac's clone
   (mounted read-only at `/host/appos.git`), and nothing of it runs until GitHub's main is that commit (its push
@@ -17,8 +21,8 @@ from elsewhere while the Mac is down: `node scripts/deploy.mjs build|sign|deploy
   main moving elsewhere, and it's dropped within 20 s. A commit not in that clone, or a push from elsewhere, takes the
   webhook path.
 - `relay/`: `appos-deploy-hook`, the Worker GitHub's push webhook calls, which hands each delivery to the runner over
-  the WebSocket the runner keeps open to it, so the runner needs no public address. It holds no secret; the runner
-  checks each delivery's signature. Deployed by hand (`relay/wrangler.jsonc` says how).
+  the WebSocket the runner keeps open to it, so the runner needs no public address. It refuses a delivery that isn't
+  signed with the webhook's secret, which the runner hands it on each connect; the runner checks it again. Deployed by hand (`relay/wrangler.jsonc` says how).
 - `Dockerfile`, `compose.yaml`: the container. Its volumes: `appos-deploy-runner-data` (the checkout, node_modules,
   pnpm's store) and `appos-deploy-runner-secrets`; the Mac's appOS clone's `.git` (`~/code/appos/.git`, or
   `APPOS_GIT`), read-only at `/host/appos.git`. Its logs are a folder on the host.
