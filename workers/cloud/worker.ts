@@ -2345,7 +2345,7 @@ export class AppRunner extends DurableObject<Env> {
       // Its address, for whoever may open it: what an agent or a CLI names it by. None while it has none.
       ...(address ? { address } : {}),
       // Room for its blobs, and the most this host gives (appOS's prompt asks for more within it).
-      storage: await this.#storageState(),
+      storage: (await this.#blobs()).room(),
       running: running && { version: running.version, build: running.build, hash: running.bundleHash },
       pending: pending && {
         version: pending.version,
@@ -3363,10 +3363,6 @@ export class AppRunner extends DurableObject<Env> {
 
   // --- More room for files
 
-  /** The room this LiveWorker's blobs have, and the most the cloud gives one: `_info`'s `storage`. None without R2. */
-  async #storageState(): Promise<BlobRoom | null> {
-    return (await this.#blobs()).room();
-  }
 
   /**
    * The shell's _storage { bytes }: appOS's prompt gave this file room for that many bytes of blobs, or App info took
