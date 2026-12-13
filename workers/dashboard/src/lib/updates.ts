@@ -406,9 +406,9 @@ async function idle(id: string) {
   for (let r = running.get(id); r; r = running.get(id)) await r.catch(() => undefined);
 }
 
-async function recordFailure(id: string, error: unknown): Promise<CheckResult> {
+async function recordFailure(id: string, error: unknown, when?: (app: InstalledApp) => boolean): Promise<CheckResult> {
   const text = message(error);
-  await updateApp(id, { updates: { lastError: text, lastCheck: Date.now() } }, { notify: true }).catch(() => {});
+  await updateApp(id, { updates: { lastError: text, lastCheck: Date.now() } }, { notify: true, when }).catch(() => {});
   return { status: "failed", error: text };
 }
 
@@ -420,14 +420,20 @@ export function checkForUpdate(id: string, { manual = false, install = false } =
     const mode = updateMode(app);
     const feed = feedUrl(app);
     if (!feed || (mode === "off" && !manual)) return { status: "skipped" };
+    // Another window shares the app's record and checks on its own: this check's answer is kept only while the app
+    // still follows the feed it read, and no check that started later has answered.
+    const started = Date.now();
+    const current = (a: InstalledApp) => feedUrl(a) === feed && (a.updates?.lastCheck ?? 0) <= started;
     try {
       const url = checkUpdateUrl(feed, DEV_ORIGINS);
       if (typeof url === "string") throw new UpdateError(`The app's update URL is not allowed: ${url}.`);
       const entries = await feedEntries(url.href);
-      await updateApp(id, { updates: { lastCheck: Date.now(), lastError: undefined } });
+      const fresh = await getApp(id);
+      if (!fresh || !current(fresh)) return { status: "skipped" };
+      await updateApp(id, { updates: { lastCheck: started, lastError: undefined } }, { when: current });
       const best = pickUpdate(entries, releaseOf(app));
       if (!best) {
-        await updateApp(id, { updates: { available: undefined } }, { notify: true });
+        await updateApp(id, { updates: { available: undefined } }, { notify: true, when: current });
         return { status: "none" };
       }
       const pending = app.updates?.pending;
@@ -440,12 +446,12 @@ export function checkForUpdate(id: string, { manual = false, install = false } =
       }
       if (install) return await apply(app, best);
       if (mode !== "auto") {
-        await updateApp(id, { updates: { available: best } }, { notify: true });
+        await updateApp(id, { updates: { available: best } }, { notify: true, when: current });
         return { status: "available", version: best.version, build: best.build };
       }
       return await apply(app, best, true);
     } catch (error) {
-      return recordFailure(id, error);
+      return recordFailure(id, error, current);
     }
   });
 }
