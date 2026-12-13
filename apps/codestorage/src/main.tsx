@@ -80,6 +80,7 @@ import { highlight } from "appos-ui/highlight";
 import { filesFromPick, filesFromZip, nameFrom } from "./importer";
 import { CommitsChart, ContributorsList, LanguageBar } from "./insights";
 import { renderMarkdown } from "./markdown";
+import { bringIn } from "./move";
 import { ServerRepo, type GitToken } from "./server";
 import { channel, deleteRepo, getMeta, loadDraft, loadFiles, openFs, putMeta, putMove, saveDraft, takeMove, type RepoMeta } from "./store";
 import { ago } from "appos-ui/ago";
@@ -2132,8 +2133,11 @@ async function readHeader() {
 
 // --- On the server, or on this device
 
-/** Starts Move to server: a new file of this app in the cloud takes this repository in (adopt()), then this one empties. */
-async function moveToServer() {
+/**
+ * Starts Move to server: a new file of this app in the cloud takes this repository in (adopt()), then this one empties.
+ * Opening a v1 repository starts it once by itself (`opening`); after that, the button does.
+ */
+async function moveToServer(opening = false) {
   try {
     await appos.liveWorkers.list();
   } catch (e) {
@@ -2145,25 +2149,33 @@ async function moveToServer() {
     await appos.newLiveFile();
     say("Moving to the server: it opens as a new repository.", 6000);
   } catch {
-    say("Open CodeStorage from appOS to move repositories.");
+    if (!opening) return say("Open CodeStorage from appOS to move repositories.");
   }
+  if (opening) await putMeta((meta = { ...meta, moveAsked: Date.now() }));
 }
 
-/** A new, empty repository on the server takes in the one waiting to move here: its history, name, description and draft. */
+/**
+ * A new, empty repository on the server takes in the one waiting to move here: its history, name, description and
+ * draft. The one on this device is deleted only once the server's copy is read back whole (bringIn); if anything fails,
+ * it stays as it was, Move to server still offered, and appOS hears of it.
+ */
 async function adopt(from: string) {
-  const old = await Repo.open(await openFs(from));
-  const bundle = await old.exportBundle();
-  if (bundle) await server!.importBundle(bundle);
-  const description = await old.description();
-  if (description) await server!.setDescription(description);
   const was = await getMeta(from);
-  if (was && was.name !== NEW_NAME) await rename(was.name);
-  const draft = await loadDraft(from);
-  if (draft) await saveDraft({ ...draft, id });
+  const named = was && was.name !== NEW_NAME ? was.name : undefined;
+  try {
+    await bringIn(await Repo.open(await openFs(from)), server!);
+    if (named) await server!.setName(named);
+    const draft = await loadDraft(from);
+    if (draft) await saveDraft({ ...draft, id });
+  } catch (e) {
+    appos.reportError("move-to-server-failed", e);
+    return say(`Couldn't move ${named ?? "the repository"} to the server: it stays on this device. ${e instanceof Error ? e.message : String(e)}`, 0);
+  }
   // Nothing of it stays on this device; its file says where it went.
   await deleteRepo(from);
   await putMeta({ id: from, name: was?.name ?? NEW_NAME, movedTo: id });
-  say(`Moved ${was?.name ?? "the repository"} to the server.`, 4000);
+  say(`Moved ${named ?? "the repository"} to the server.`, 4000);
+  if (named) await rename(named);
 }
 
 const Moved = () => (
@@ -2506,6 +2518,9 @@ async function start() {
       if (from) await adopt(from);
     }
   } else {
+    // v1, a repository on this device. Remove this path on Jan 12, 2027 (fs.ts, store.ts's git and moves, moveToServer,
+    // adopt, move.ts, the Moved screen, Repo's bundle and pack code): until then, each one moves itself to the server
+    // the first time it is opened (below).
     if (!had) await putMeta(meta);
     local = await Repo.open(await openFs(id));
     repo = local;
@@ -2527,6 +2542,7 @@ async function start() {
   void nameFile();
   started = true;
   await render();
+  if (local && file && !meta.movedTo && !meta.moveAsked) await moveToServer(true);
 }
 
 createRoot(document.getElementById("root")!).render(<CodeStorage />);

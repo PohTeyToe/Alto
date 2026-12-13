@@ -56,9 +56,11 @@ in 1 MB parts (`backend/sqlfs.ts`), written through isomorphic-git
   queries behind these (each row's last commit, a path's history, activity,
   languages) are in `src/git.ts` and run on the server. Uploads past the 1 MB a request
   through appOS carries go up in parts. A file from v1 keeps its repository
-  on this device (IndexedDB, `src/store.ts`) and offers Move to server: a new
-  file on the server takes in its history (a bundle, uploaded in parts), name
-  and draft, and the old file empties.
+  on this device (IndexedDB, `src/store.ts`) and moves to the server the first
+  time it is opened (after that, Move to server): a new file on the server takes
+  in its history (a bundle, uploaded in parts), name and draft, reads it back
+  (`src/move.ts`), and only then the old file empties; a move that fails keeps
+  it here and reports `move-to-server-failed`. The v1 path goes Jan 12, 2027.
 - Install: `https://appos.assistant-ui.workers.dev/?install=/apps/codestorage/codestorage.swbn`.
   Release: `pnpm app publish codestorage` signs the next build with
   `~/.config/appos/keys/appos-codestorage.pem` (nomOS secret `APPOS_CODESTORAGE_KEY`)

@@ -16,6 +16,8 @@ export interface RepoMeta {
   name: string;
   /** Moved to the server: the file that holds it now. Nothing of it is left here. */
   movedTo?: string;
+  /** v1: when opening it first asked appOS for the server file it moves to. Opening asks once; Move to server again. */
+  moveAsked?: number;
 }
 
 interface Draft {
