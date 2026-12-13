@@ -32,7 +32,7 @@ const NOT_COPIED = new Set(["streams", "update.lock", "update-check.json", "upda
 
 /**
  * The first appos command on a machine copies the Board CLI's config folder (`~/.config/board`) to its own: the
- * boards attached, the sign-in's app tokens, the devices paired, the sessions. The old
+ * boards attached, the sign-in's app tokens, the sessions. The old
  * folder stays as it was. Only for the default folder (APPOS_CONFIG_DIR unset), and only while appos has none of its
  * own yet; never again after. Undefined when nothing was copied, else the folder copied from. It stays while people
  * switch from the Board CLI installed with npm (README.md, Install): it has no end date.
@@ -90,6 +90,15 @@ command -v appos >/dev/null 2>&1 || { echo "board: the appOS CLI isn't installed
 exec appos board "$@"
 `;
 
+/** Whether a file is a board shim appos wrote: this text, or an older one with the same header line. */
+function isShim(file: string): boolean {
+  try {
+    return readFileSync(file, "utf8").split("\n")[1] === SHIM.split("\n")[1];
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Where the shim goes: the folder the `appos` being run is in (npm's global bin), when that folder is on the PATH and
  * writable. Undefined otherwise.
@@ -112,6 +121,11 @@ function shimDir(): string | undefined {
 /** Writes the board shim when `board` is free; says what it did, or why not. */
 function installShim(): { shim?: string; note: string } {
   const taken = onPath("board");
+  if (taken && isShim(taken)) {
+    // appos's own shim from an earlier setup: brought up to this text.
+    if (readFileSync(taken, "utf8") !== SHIM) writeFileSync(taken, SHIM, { mode: 0o755 });
+    return { shim: taken, note: `The board command (${taken}) is appos's: it runs appos board.` };
+  }
   if (taken) return { note: `board is taken here (${taken}), so appos adds no board command: use appos board <command>.` };
   const dir = shimDir();
   if (!dir) return { note: "No folder for a board command beside appos on the PATH: use appos board <command>." };
@@ -127,12 +141,7 @@ const BOARD_PLUGIN_ID = "board@agentbase";
 /** Whether `board` on the PATH is this CLI's shim (or there is none): the board plugin's hooks would run appos then. */
 function boardIsAppos(): boolean {
   const board = onPath("board");
-  if (!board) return true;
-  try {
-    return readFileSync(board, "utf8") === SHIM;
-  } catch {
-    return false;
-  }
+  return !board || isShim(board);
 }
 
 /** Takes the board plugin out of Claude Code (user scope), where it is: a note when it did, else undefined. */
