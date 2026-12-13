@@ -12,7 +12,6 @@
     "build": "electron-builder --mac --dir",
     "postinstall": "node fix-pty.cjs",
     "release": "node release.cjs",
-    "sign-feed": "node sign-feed.cjs",
     "icon": "node make-icon.cjs"
   },
   "dependencies": {

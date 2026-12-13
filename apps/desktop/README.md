@@ -21,10 +21,11 @@ terminal through the real bridge, checks the shell answers, and quits.
 
 ## Releases and updates
 
-`pnpm -C apps/desktop release` builds the next build number (the feed's + 1),
-ad-hoc signs it, zips it, and writes `appOS-Desktop-0.0.1-b<N>.zip`,
-`appOS-Desktop.zip` (latest, for first installs) and `latest.json` into
-`~/.appos/desktop-dl`, which the Mac mini serves at
+`pnpm -C apps/desktop release` builds the next build number (the highest feed's + 1),
+ad-hoc signs it, zips it, and writes `appOS-Desktop-0.0.1-b<N>.zip` and
+`latest.unsigned.json` into `~/.appos/desktop-dl`; signing it (below) writes
+`latest.json` and `appOS-Desktop.zip` (latest, for first installs) there.
+The Mac mini serves that folder at
 `https://mac-mini.taile68139.ts.net:10063/`. Flags: `--out=<dir>`,
 `--build=<n>`, `--notes=<text>`, `--install=<path.app>`. The About panel
 shows "0.0.1 (build N)". `pnpm -C apps/desktop icon` rebuilds

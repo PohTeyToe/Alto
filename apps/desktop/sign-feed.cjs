@@ -1,6 +1,6 @@
 // The Desktop release's second step, after release.cjs built it with no key in its environment: signs
 // <out>/latest.unsigned.json into <out>/latest.json, the feed the updater reads, with APPOS_DESKTOP_RELEASE_KEY (the
-// release key's PEM). Run it alone with the key, so nothing else sees it:
+// release key's PEM), and only then publishes the build as appOS-Desktop.zip, the first-install download. Run it alone with the key, so nothing else sees it:
 //   nomos secret run APPOS_DESKTOP_RELEASE_KEY -- node apps/desktop/sign-feed.cjs [--out=<dir>]
 // It runs no other program. It checks the key is pinned (release-key.cjs) and that the zip the feed names is the one
 // on disk (its sha256) before it signs.
@@ -28,5 +28,8 @@ const feed = { version, build, url, sha256, notes };
 const tmp = path.join(out, "latest.json.tmp");
 fs.writeFileSync(tmp, `${JSON.stringify({ ...feed, signature: signFeed(feed, key) }, null, 2)}\n`);
 fs.renameSync(tmp, path.join(out, "latest.json"));
+// The first-install download: the zip whose sha256 was just checked, copied then renamed so it's never half-written.
+fs.copyFileSync(zip, path.join(out, "appOS-Desktop.zip.tmp"));
+fs.renameSync(path.join(out, "appOS-Desktop.zip.tmp"), path.join(out, "appOS-Desktop.zip"));
 fs.rmSync(unsigned);
 console.log(`signed latest.json: ${version} (build ${build}), ${url}`);

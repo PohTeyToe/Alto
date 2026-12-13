@@ -1,5 +1,5 @@
 // Signed Desktop releases, as the CLI's are (packages/appos-cli/src/release.ts): the feed's host can serve a release
-// but not change one. release.cjs signs each latest.json where the release is built, with the private half of a key
+// but not change one. sign-feed.cjs signs each latest.json where the release is built (release.cjs builds it first), with the private half of a key
 // below (APPOS_DESKTOP_RELEASE_KEY, in nomOS's secret store), and the updater (update.cjs) installs only a build whose feed
 // one of these keys signed.
 //   - What is signed: one line of JSON, `["appos-desktop-release/1", version, build, url, sha256, notes]`, the feed's
@@ -9,7 +9,7 @@ const crypto = require("node:crypto");
 
 /**
  * The keys this build trusts: Ed25519 public keys, base64 of their SPKI DER (`openssl pkey -pubout -outform DER |
- * base64`). Empty, a build installs no update, and release.cjs refuses to publish one.
+ * base64`). Empty, a build installs no update, and sign-feed.cjs refuses to sign one.
  */
 const RELEASE_KEYS = [
   // APPOS_DESKTOP_RELEASE_KEY in nomOS's secret store, made Dec 13, 2026.
