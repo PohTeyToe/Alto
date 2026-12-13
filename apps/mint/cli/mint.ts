@@ -47,6 +47,9 @@ function die(message: string, code = 1): never {
 
 const say = (line: string) => process.stdout.write(`${line}\n`);
 
+/** The flags that take a value; --json is the one other. */
+const VALUED = ["app", "note", "store"];
+
 function parse(argv: string[]) {
   const flags: Record<string, string | true> = {};
   const args: string[] = [];
@@ -54,6 +57,7 @@ function parse(argv: string[]) {
     const a = argv[i]!;
     if (a === "--json") flags.json = true;
     else if (a.startsWith("--")) {
+      if (!VALUED.includes(a.slice(2))) die(`mint doesn't take ${a}.\n${USAGE}`);
       const v = argv[i + 1];
       if (v === undefined || v.startsWith("--")) die(`${a} needs a value.\n${USAGE}`);
       flags[a.slice(2)] = v;
@@ -137,6 +141,7 @@ const built = (d: { version: string; build: number }) => `${d.version} (${d.buil
 
 async function main() {
   const [command, ...rest] = process.argv.slice(2);
+  if (command === "-h" || command === "--help" || command === "help") return say(USAGE);
   const { flags, args } = parse(rest);
   const out = (answer: unknown, lines: () => void) => (flags.json ? say(JSON.stringify(answer, null, 2)) : lines());
   switch (command) {
