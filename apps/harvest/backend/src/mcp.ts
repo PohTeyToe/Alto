@@ -42,7 +42,7 @@ import { canWrite, statewireFile, type FileEvents } from "appos-statewire/server
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useMcpEvent, useMcpServer, waitForEvents } from "statewire/mcp";
 import { tool } from "toolport";
-import { IN_PROGRESS_MS, MAX_BYTES, PREVIEW_CHARS, STATES, originOf, parseMark, type From, type Items, type Listed, type Mark, type Told } from "./items";
+import { IN_PROGRESS_MS, MAX_BYTES, PREVIEW_CHARS, STATES, originOf, parseMark, type From, type Items, type Mark } from "./items";
 
 /** The file as the MCP server reads and writes it. Harvest (index.ts) gives it. */
 export interface HarvestFile {

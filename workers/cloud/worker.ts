@@ -2069,7 +2069,7 @@ export class AppRunner extends DurableObject<Env> {
 
     // Any request (a CLI's too) that finds the LiveWorker behind its feed moves it first.
     await this.#followFeeds(call.app);
-    const refused = await this.#gate(call, meta, isOwner);
+    const refused = await this.#gate(call, isOwner);
     if (refused) return refused;
     if (!this.#running()!.backend?.classes.includes(meta.className)) {
       return fail("no-class", `This app's backend has no class ${meta.className}.`, 404);
@@ -2332,7 +2332,7 @@ export class AppRunner extends DurableObject<Env> {
    * client upgrades it only if the running version's own feed lists that
    * version, or the owner approves (a user's own instance: implicitly). Answers the refusal; nothing lets it through.
    */
-  async #gate(call: Call, meta: Meta, isOwner: boolean): Promise<Response | undefined> {
+  async #gate(call: Call, isOwner: boolean): Promise<Response | undefined> {
     const { version, build, hash } = call.client;
     const client: Release = { version, build };
     // A CLI carries no bundle: the build the LiveWorker runs serves it, and it never starts one (#followFeeds may have moved it to its feed's newest).

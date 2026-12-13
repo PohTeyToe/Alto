@@ -583,11 +583,11 @@ window.addEventListener("message", (event) => {
     }
   }
   if ("refused" in parent || event.origin !== parent.origin) return;
-  void handle(event.origin, event.data, [...event.ports]);
+  void handle(event.origin, event.data);
 });
 
 /** One message from the parent, `origin`, already checked: from the frame's parent, which may send it. */
-async function handle(origin: string, message: unknown, ports: MessagePort[]) {
+async function handle(origin: string, message: unknown) {
   const event = { origin };
   if ((message as { type?: unknown } | null)?.type === "appos:loaded:reply") {
     loadedTaken?.();
