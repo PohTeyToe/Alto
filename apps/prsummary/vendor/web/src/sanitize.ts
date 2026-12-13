@@ -29,18 +29,33 @@ export function allowedMedia(src: string | null): boolean {
   return MEDIA_HOSTS.has(u.hostname) || (u.hostname === "github.com" && u.pathname.startsWith("/user-attachments/"));
 }
 
+/**
+ * What the page keeps, by allowlist (changed here from pr-summary's blocklist): Markdown's and GitHub's text elements,
+ * images and videos (their src checked by allowedMedia), and task list checkboxes. Nothing else that loads a URL or
+ * submits (input type=image, form actions, srcset, poster, picture sources) gets through.
+ */
+const ALLOWED_TAGS = [
+  "a", "abbr", "b", "blockquote", "br", "caption", "code", "dd", "del", "details", "div", "dl", "dt", "em", "figcaption",
+  "figure", "h1", "h2", "h3", "h4", "h5", "h6", "hr", "i", "img", "input", "ins", "kbd", "li", "mark", "ol", "p", "pre", "q",
+  "s", "samp", "small", "span", "strike", "strong", "sub", "summary", "sup", "table", "tbody", "td", "tfoot", "th", "thead",
+  "tr", "tt", "u", "ul", "var", "video",
+];
+const ALLOWED_ATTR = ["href", "src", "alt", "title", "width", "height", "align", "colspan", "rowspan", "start", "type", "checked", "disabled", "open", "controls", "lang", "dir", "target", "rel"];
+
 export function sanitizer(purify: DOMPurify): (html: string) => string {
   purify.addHook("afterSanitizeAttributes", (node) => {
     if (node.tagName === "A" && node.getAttribute("href")) {
       node.setAttribute("target", "_blank");
       node.setAttribute("rel", "noopener noreferrer");
-    }
-    if (MEDIA_TAGS.has(node.tagName) && node.hasAttribute("src") && !allowedMedia(node.getAttribute("src"))) node.remove();
+    } else node.removeAttribute("href");
+    // A checkbox, shown only: any other input goes.
+    if (node.tagName === "INPUT") {
+      if (node.getAttribute("type") !== "checkbox") return node.remove();
+      node.setAttribute("disabled", "");
+    } else if (node.tagName !== "OL") node.removeAttribute("type");
+    if (MEDIA_TAGS.has(node.tagName)) {
+      if (node.hasAttribute("src") && !allowedMedia(node.getAttribute("src"))) node.remove();
+    } else node.removeAttribute("src");
   });
-  return (html) =>
-    purify.sanitize(html, {
-      FORBID_TAGS: ["style", "form", "button", "textarea", "select", "svg", "math"],
-      FORBID_ATTR: ["style", "srcset", "poster", "background", "class", "id"],
-      ADD_ATTR: ["target"],
-    });
+  return (html) => purify.sanitize(html, { ALLOWED_TAGS, ALLOWED_ATTR, ALLOW_DATA_ATTR: false, ALLOW_ARIA_ATTR: false });
 }
