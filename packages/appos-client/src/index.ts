@@ -1833,4 +1833,11 @@ export const appos = {
   github,
 };
 
+// appos.files's calls are what the build tools look for (files-calls.ts): this fails to compile, naming the call,
+// while a call of appos.files isn't listed there, or a listed one isn't a call.
+type FilesCall = keyof typeof appos.files;
+type ListedFilesCall = (typeof import("./files-calls.ts").FILES_CALLS)[number];
+const filesCallsListed: [Exclude<FilesCall, ListedFilesCall>, Exclude<ListedFilesCall, FilesCall>] extends [never, never] ? true : [Exclude<FilesCall, ListedFilesCall>, Exclude<ListedFilesCall, FilesCall>] = true;
+void filesCallsListed;
+
 export default appos;

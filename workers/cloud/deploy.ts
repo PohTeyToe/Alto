@@ -6,7 +6,7 @@ import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
 import { allowedKeys, checkIdentity, labelForId, parseDid, type VerifiedIdentity } from "../dashboard/src/lib/swbn/identity";
 import { parseSignedBundle, verifyOne } from "../dashboard/src/lib/swbn/integrity";
 import { parseKey } from "../dashboard/src/lib/swbn/keys";
-import { manifestInfo, type BackendInfo, type ConnectionsInfo, type OpenWebInfo, type ServerInfo } from "../dashboard/src/lib/swbn/manifest";
+import { manifestInfo, type Api, type BackendInfo, type ConnectionsInfo, type OpenWebInfo, type ServerInfo } from "../dashboard/src/lib/swbn/manifest";
 import type { RoleName } from "../dashboard/src/lib/roles";
 import { BundleRangeError, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../dashboard/src/lib/swbn/range";
 import { hex } from "../dashboard/src/lib/swbn/digest";
@@ -48,6 +48,12 @@ export interface Deployed {
   update?: string;
   /** appos.network: the hosts listed, or "public" (any public host): workers/cloud/egress.ts. */
   network: "public" | string[];
+  /**
+   * appos.apis: the appOS APIs the build may use (workers/dashboard/src/lib/swbn/manifest.ts APIS); its server's model
+   * calls are refused without "ai" (Gateway). Absent for a manifest without the field, and for a build kept before it:
+   * every API.
+   */
+  apis?: Api[];
   /** appos.openWeb: its files' owners may open one to the open web, with this largest body. */
   openWeb?: OpenWebInfo;
   /** appos.mcp: each file serves MCP at its address + /mcp, the LiveWorker's onMcp. */
@@ -298,6 +304,7 @@ async function deployed(
       ...(manifest.connections ? { connections: manifest.connections } : {}),
       ...(manifest.roles ? { roles: manifest.roles } : {}),
       network: manifest.network ?? [],
+      ...(manifest.apis ? { apis: manifest.apis } : {}),
       codeHash: liveWorkers ? await sha256Hex(liveWorkers.file) : "",
       deployedAt: now,
     },

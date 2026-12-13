@@ -42,7 +42,8 @@ import { RELAY_LIMITS } from "./relay-client";
 import { SignInRenewals } from "./renewals";
 import { invocationLine, logText, routeOf, type TracedInvocation } from "./invocation-log";
 import { readJson } from "./bodies";
-import { gatewayResponse, isApposGatewayCall, type CallBudget, type Refusal } from "./ai";
+import { gatewayResponse, isApposGatewayCall, refusalResponse, type CallBudget, type Refusal } from "./ai";
+import { declares, notDeclared, type Api } from "../dashboard/src/lib/swbn/manifest";
 import { AiAccount } from "./ai-account";
 import { aiByRole } from "./roles";
 import { mayHoldRole, type RoleName, type RolesState } from "../dashboard/src/lib/roles";
@@ -644,13 +645,18 @@ export function aiBudget(exports: any, user: string, app: string, waitUntil: (p:
 /**
  * globalOutbound for app code: https to the hosts its appos.network lists, or to any public host ("public").
  * An app server's (props.user, the signed-in caller) also reaches appOS's AI gateway: requests to
- * the Vercel AI Gateway host with appOS's key (workers/cloud/ai.ts).
+ * the Vercel AI Gateway host with appOS's key (workers/cloud/ai.ts), unless its build's appos.apis (props.apis) leaves
+ * out "ai": a ceiling the shell keeps for the page too, refused here before any grant or role is read.
  */
 export class Gateway extends WorkerEntrypoint<Env> {
   async fetch(request: Request): Promise<Response> {
-    const { allow, app, user } = this.ctx.props as { allow: Network; app: string; user?: string };
+    const { allow, app, user, apis } = this.ctx.props as { allow: Network; app: string; user?: string; apis?: Api[] };
     const url = new URL(request.url);
     if (user && isApposGatewayCall(request)) {
+      if (!declares(apis, "ai")) {
+        log("ai", { app, status: 403, refused: "not-declared" });
+        return refusalResponse({ status: 403, type: "invalid_request_error", code: "not-declared", message: notDeclared("ai") });
+      }
       // The person's AI gateway app, when one holds the role, with this server's app as the caller.
       const byRole = /^\/v\d+\/ai\/language-model$/.test(url.pathname) && request.method === "POST"
         ? await aiByRole(

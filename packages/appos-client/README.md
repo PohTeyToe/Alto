@@ -89,7 +89,7 @@ and appOS asks the person nothing.
 
 | Entry | What it covers | The person is asked |
 | --- | --- | --- |
-| `"ai"` | `appos.LanguageModel` and `aiCall`; without it, appOS never asks about the app's server's model calls either | the first time the app calls a model |
+| `"ai"` | `appos.LanguageModel` and `aiCall`; without it, the app's server's model calls are refused too | the first time the app calls a model |
 | `"microphone"` | `appos.voice.transcribe` | the first time it listens |
 | `"files"` | `appos.files` (the Open and New dialogs, `list`, `recent`, the Files app's calls), `newLiveFile`, `openLiveFile`, `shareFile` | never: declared is enough |
 | `"install"` | `appos.install` | appOS's install prompt, as before |

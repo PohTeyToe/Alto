@@ -10,6 +10,14 @@
   SDK in an app's server keep working, served by the person's AI gateway app when they picked one, else by appOS's
   own. A gateway app's missing setup fails a call with `not-configured`.
 
+## 0.0.31
+
+- `appos()` and `withAppOS` see `appos.files.delete()` as the `"files"` API too: the calls they look for are now every
+  call of `appos.files`, kept in step with it. They look only for calls on `appos.files`, so an app's own `files`
+  object (an IndexedDB store, a Map) no longer counts.
+- An app's server's model calls are refused with code `"not-declared"` when its build's manifest lists `appos.apis`
+  without `"ai"`, before any grant is read.
+
 ## 0.0.30
 
 - An app's manifest lists the appOS APIs it may use in `appos.apis`: `"ai"`, `"microphone"`, `"files"` and

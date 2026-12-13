@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { APIS, type Api } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
+import { FILES_CALLS } from "./files-calls.ts";
 
 /** Each API, the calls that use it, and how the build names them. */
 const USES: [Api, RegExp, string][] = [
@@ -13,7 +14,7 @@ const USES: [Api, RegExp, string][] = [
   ["microphone", /\bvoice\s*\.\s*transcribe\b/, "appos.voice"],
   [
     "files",
-    /\bfiles\s*\.\s*(?:open|list|recent|create|all|openInApp|closeOpenWeb|rename|move|share|trash|restore|purge|newFile|emptyTrash|folders)\b|\b(?:newLiveFile|openLiveFile|shareFile)\s*\(/,
+    new RegExp(`\\bappos\\s*\\.\\s*files\\s*\\.\\s*(?:${FILES_CALLS.join("|")})\\b|\\b(?:newLiveFile|openLiveFile|shareFile)\\s*\\(`),
     "appos.files",
   ],
   ["install", /\bappos\s*\.\s*install\s*\(/, "appos.install"],

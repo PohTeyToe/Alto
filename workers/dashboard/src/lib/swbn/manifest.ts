@@ -130,8 +130,8 @@ export interface ManifestInfo extends BootManifestInfo {
  *               appos.server and appos.storage are: "files" (the Open and New dialogs, the app's own list of its
  *               files, the Files app's every-file calls) and "install" (handing appOS an app to install, which asks
  *               the person itself).
- *   "asked"     an optional permission, asked the first time a feature needs it: "ai" (appos.LanguageModel; the app's
- *               server's model calls are asked about only with it) and "microphone" (appos.voice).
+ *   "asked"     an optional permission, asked the first time a feature needs it: "ai" (appos.LanguageModel, and the app's
+ *               server's model calls: the cloud's Gateway refuses them without it) and "microphone" (appos.voice).
  * What other fields declare stays theirs: appos.network, appos.actors (and sharing a file), appos.server,
  * appos.connections, appos.storage, appos.openWeb, appos.mcp, and appos.permissions' clipboard-read and local-network.
  * What every app has needs no entry: its own file (appos.liveFile, liveText), its title, errors, updates, restart,
