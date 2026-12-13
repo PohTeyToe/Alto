@@ -47,7 +47,7 @@ export async function removeCloudKey(): Promise<void> {
  * or the later one), which the kept answer takes before this resolves. Throws the account's refusal, with its code.
  */
 export async function putAiPolicy(did: string, policy: CloudPolicy | null | undefined, as?: string, at?: number): Promise<CloudPolicy | null> {
-  const query = new URLSearchParams({ ...(as ? { as } : {}), ...(at ? { at: String(at) } : {}) }).toString();
+  const query = new URLSearchParams({ ...(as ? { as } : {}), ...(at ? { at: String(at), now: String(Date.now()) } : {}) }).toString();
   const res = await call(`/apps${query ? `?${query}` : ""}`, { method: "PUT", body: JSON.stringify({ [did]: policy ?? null }) });
   if (!res.ok) {
     const f = await failure(res);
@@ -64,8 +64,8 @@ export async function putAiPolicy(did: string, policy: CloudPolicy | null | unde
  * doesn't answer one, the one sent.
  */
 export function standing<P>(body: unknown, did: string, sent: P | null): P | null {
-  const d = (body as { decided?: Record<string, { policy?: P | null }> } | null)?.decided?.[did];
-  return d && "policy" in d ? (d.policy ?? null) : sent;
+  const decided = (body as { decided?: Record<string, P | null> } | null)?.decided;
+  return decided && Object.hasOwn(decided, did) ? (decided[did] ?? null) : sent;
 }
 
 /** The kept answer takes a policy the account took (here, or in another tab: grant-outbox.ts). */

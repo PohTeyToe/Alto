@@ -86,7 +86,7 @@ export async function disconnect(provider: ProviderCapability): Promise<void> {
  * later decision stands there. Resolves with the decision that stands after. Throws the account's refusal.
  */
 export async function pushPolicy(provider: ProviderCapability, did: string, policy: ConnectionPolicy | null, as?: string, at?: number): Promise<ConnectionPolicy | null> {
-  const query = new URLSearchParams({ ...(as ? { as } : {}), ...(at ? { at: String(at) } : {}) }).toString();
+  const query = new URLSearchParams({ ...(as ? { as } : {}), ...(at ? { at: String(at), now: String(Date.now()) } : {}) }).toString();
   const res = await call(`/${provider}/apps${query ? `?${query}` : ""}`, { method: "PUT", body: JSON.stringify({ [did]: policy }) });
   if (!res.ok) throw await failure(res);
   const stands = standing<ConnectionPolicy>(await res.json().catch(() => null), did, policy);

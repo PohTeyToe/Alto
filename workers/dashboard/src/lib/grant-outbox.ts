@@ -14,7 +14,11 @@ import type { ConnectionPolicy } from "../../../cloud/connections";
 
 export type AccountCap = "ai" | "github" | "atproto";
 
-/** `at`: when the person made the change (this device's clock); the account takes it only over an earlier decision. */
+/**
+ * `at`: when the person made the change, on this device's clock. It goes with this device's clock as it is sent, and
+ * the cloud compares times only on its own clock: the change's age on this one, taken from the cloud's now
+ * (workers/cloud/shell-entry.ts decidedAt). So a clock that runs ahead or behind doesn't change which decision wins.
+ */
 export type Op = { id: string; account: string; did: string; cap: AccountCap; at?: number; error?: string } & (
   | /** The decision, whole: a yes or no with its limit (AI) or scopes (a provider's). */ { kind: "set"; policy: AppPolicy | ConnectionPolicy }
   | /** Forget it: the app asks again. */ { kind: "reset" }

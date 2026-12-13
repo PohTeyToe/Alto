@@ -54,7 +54,6 @@ import {
 import { checkEgress } from "./egress";
 import { PROVIDERS, providerOf } from "./providers";
 import type { ConnectionsInfo } from "../dashboard/src/lib/swbn/manifest";
-import type { Decided } from "./ai-account";
 
 interface ConnectionsEnv {
   APPOS_AI_KEYS_SECRET?: string;
@@ -290,13 +289,13 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
    * Sets (or with null, forgets: ask again) each app's decision at a provider, as the person made it at `at`: only
    * where that is later than the one held, as AiAccount setPolicies. Answers each app's decision as it stands after.
    */
-  setPolicies(user: string, provider: string, patch: Record<string, ConnectionPolicy | null>, at: number): Record<string, Decided<ConnectionPolicy>> {
+  setPolicies(user: string, provider: string, patch: Record<string, ConnectionPolicy | null>, at: number): Record<string, ConnectionPolicy | null> {
     this.#bind(user);
     const p = providerOf(provider);
     if (!p) return {};
     const all = this.#policies(p);
     const decided = this.#kv.get<Record<string, number>>(this.#key(p.id, "decided")) ?? {};
-    const out: Record<string, Decided<ConnectionPolicy>> = {};
+    const out: Record<string, ConnectionPolicy | null> = {};
     for (const [did, policy] of Object.entries(patch)) {
       const applied = at > (decided[did] ?? 0);
       if (applied) {
@@ -304,7 +303,7 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
         else delete all[did];
         decided[did] = at;
       }
-      out[did] = { applied, policy: all[did] ?? null, at: decided[did] ?? 0 };
+      out[did] = all[did] ?? null;
     }
     this.#kv.put(this.#key(p.id, "policies"), all);
     this.#kv.put(this.#key(p.id, "decided"), decided);

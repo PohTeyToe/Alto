@@ -108,17 +108,21 @@ function driveOp(body: Record<string, unknown> | null): DriveOp | undefined {
  * /ai/refused (an app server's call refused since a time), and POST
  * /ai/call, the shell's own model calls for an app.
  */
-/** How far ahead of the cloud's clock a device's decision time may be: past it, the decision counts as made now. */
-const DECIDED_SKEW_MS = 5 * 60_000;
+/** The oldest a queued grant change may say it is: one older counts as this old. */
+const DECIDED_AGE_MAX_MS = 30 * 24 * 3600_000;
 
 /**
- * When the person made the grant change a PUT …/apps carries (?at=, ms, the device's clock): the latest decision wins
- * (AiAccount setPolicies). One with none (an older page) is now; one further ahead than DECIDED_SKEW_MS is now too, so
- * a device's clock set ahead can't make its decisions outlast every later one.
+ * When the person made the grant change a PUT …/apps carries, on the cloud's clock: the latest decision wins (AiAccount
+ * setPolicies). The device sends when it was made (?at=) and its clock as it sends (?now=), both on its own clock, so
+ * only their difference counts, its age, and a device's clock that runs ahead or behind changes nothing. The age is
+ * held to 0..DECIDED_AGE_MAX_MS. One with neither (an older page) is now.
  */
 export function decidedAt(request: Request, now = Date.now()): number {
-  const at = Number(new URL(request.url).searchParams.get("at"));
-  return Number.isSafeInteger(at) && at > 0 && at <= now + DECIDED_SKEW_MS ? at : now;
+  const q = new URL(request.url).searchParams;
+  const at = Number(q.get("at"));
+  const sent = Number(q.get("now"));
+  if (!Number.isSafeInteger(at) || !Number.isSafeInteger(sent) || at <= 0 || sent <= 0) return now;
+  return now - Math.min(Math.max(sent - at, 0), DECIDED_AGE_MAX_MS);
 }
 
 async function aiRoute(request: Request, path: string, user: string, env: Env, exports: any, waitUntil: (p: Promise<unknown>) => void): Promise<Response> {
