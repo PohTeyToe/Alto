@@ -37,7 +37,8 @@ export interface Deployed {
   build?: number;
   /** appos.minimumBuild: no server below it runs once this build is stored. */
   minimumBuild?: number;
-  highest: Release | string;
+  /** Kit 19: a Release only (a bare version string from before builds is gone). */
+  highest: Release;
   identity: VerifiedIdentity;
   /** appos.actors, if the app has LiveWorkers. */
   backend?: { main: string; classes: string[] };
@@ -88,7 +89,7 @@ export declare function verifyDeploy(
   },
 ): Promise<{ record: Deployed; code: string; serverCode?: string; swbn: Uint8Array }>;
 export declare function releaseOf(d: { version: string; build?: number }): Release;
-export declare function releaseLess(a: Release | string | undefined, b: Release | string | undefined): boolean;
+export declare function releaseLess(a: Release | undefined, b: Release | undefined): boolean;
 
 // --- The actor wrapper (workers/cloud/runtime.ts)
 export declare const RESERVED_METHODS: string[];

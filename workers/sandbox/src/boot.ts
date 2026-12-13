@@ -354,7 +354,7 @@ function ranFromMeta(meta: Pick<OriginMeta, "ran">): RanBuilds | undefined {
   return meta.ran;
 }
 
-/** Refuses a build this copy may not run (ranHere): below its floor, another bundle as a build that ran, or older than a dot-version that ran. */
+/** Refuses a build this copy may not run (ranHere): below its floor, another bundle as a build that ran, or no build. */
 function checkRan(ran: RanBuilds | undefined, release: Release, bundleHash: string) {
   const refused = ranRefuses(ran, release, bundleHash);
   if (refused) throw new VerifyError(refused.message, refused.code);
@@ -744,7 +744,7 @@ async function handle(origin: string, message: unknown) {
       const previous = trust?.identity;
       // The release it must be newer than: the parent's (whether it is an update is the parent's to ask; whether it may
       // run here is checkRan's).
-      const current: Release | undefined = data.current === undefined ? undefined : asRelease(data.current as Release | string);
+      const current: Release | undefined = data.current === undefined ? undefined : asRelease(data.current);
       const [{ head, bundle, verified, swbn }, originMeta] = await Promise.all([
         verifyWholeSigned(bytes, { previous, newerThan: current }),
         readOriginMeta(db),

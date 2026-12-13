@@ -6,7 +6,7 @@
 //      that signer is pinned here or endorsed by a pinned key (identity.ts);
 //   4. the DID runs on this origin: each caller checks that before it asks
 //      (the sandbox's labelFor);
-//   5. the build (or, for apps without builds, the dot-version) is not
+//   5. the bundle has a build, not
 //      lower than the highest this origin ran, and for an update higher
 //      than the one stored now (release.ts has the ordering).
 // The parent (appOS) only delivers bytes; it cannot skip any of this.
@@ -72,11 +72,11 @@ function checkDid(signed: SignedBundle, manifest: BootManifestInfo) {
 
 interface VerifyOptions {
   previous?: VerifiedIdentity;
-  /** The highest release this origin ran (a bare string: a version, as older stores kept it). */
-  highest?: Release | string;
+  /** The highest release this origin ran. */
+  highest?: Release;
   takeover?: boolean;
   /** An update: the release must be higher than this one. */
-  newerThan?: Release | string;
+  newerThan?: Release;
   fetcher?: (url: string) => Promise<Response>;
 }
 

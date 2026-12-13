@@ -5,7 +5,7 @@ import { createSigningKey, hasKey, signBuild } from "./signing";
 import { labelForId, parseDid, type Trust } from "./swbn/identity";
 import { isSigned, isWebBundle, parseSignedBundle } from "./swbn/integrity";
 import { manifestDid, type ConnectionsInfo, type FramePermission, type ManifestInfo } from "./swbn/manifest";
-import { compareReleases, releaseLabel } from "./swbn/release";
+import { releaseLabel } from "./swbn/release";
 import { verifyBundle, type VerifiedBundle } from "./swbn/verify";
 import type { UpdateEntry, UpdateMode } from "./swbn/updates";
 import { createLiveFile, liveFilesOf } from "./live-files";
@@ -409,13 +409,8 @@ export async function replaceBundle(
   if (ready.bundleId === existing.bundleId && (await sha256Hex(ready.bundle)) !== existing.hash) {
     // Another build of the app: only one its copy may run (its floor, from appos.minimumBuild, and one bundle per build
     // number that ran there), which the copy says; the Dev page's promotions, each a new build, and a feed update the
-    // copy staged go in without asking again. Apps
-    // without builds keep the old rule: never back.
-    if (ready.manifest.build === undefined || existing.build === undefined) {
-      if (compareReleases(ready.manifest, existing) < 0) {
-        throw new Error(`This is ${existing.name} ${releaseLabel(ready.manifest)}, older than ${releaseLabel(existing)}, which is installed. Downgrades are refused.`);
-      }
-    } else if (source?.kind !== "dev" && !staged) {
+    // copy staged go in without asking again. One installed before builds (build 0) takes any build.
+    if (existing.build !== undefined && source?.kind !== "dev" && !staged) {
       await (await import("./updates")).copyTakes(existing, ready.bundle).catch((error: unknown) => {
         throw new Error(`${existing.name} ${releaseLabel(ready.manifest)} can't replace ${releaseLabel(existing)}: ${error instanceof Error ? error.message : String(error)}`);
       });

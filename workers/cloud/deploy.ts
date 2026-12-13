@@ -9,7 +9,7 @@ import { parseKey } from "../dashboard/src/lib/swbn/keys";
 import { manifestInfo, type BackendInfo, type ConnectionsInfo, type OpenWebInfo, type ServerInfo } from "../dashboard/src/lib/swbn/manifest";
 import { BundleRangeError, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../dashboard/src/lib/swbn/range";
 import { hex } from "../dashboard/src/lib/swbn/digest";
-import { asRelease, compareReleases, parseVersion, type Release } from "../dashboard/src/lib/swbn/release";
+import { asRelease, compareReleases, type Release } from "../dashboard/src/lib/swbn/release";
 import { verifyBundle, verifyRangeHead, VerifyError, type VerifiedBundle } from "../dashboard/src/lib/swbn/verify";
 import { pathOfUrl, readWbn } from "../dashboard/src/lib/swbn/wbn";
 
@@ -37,11 +37,8 @@ export interface Deployed {
   build?: number;
   /** appos.minimumBuild: no server below it runs once this build is stored (AppStore.serverCode). */
   minimumBuild?: number;
-  /**
-   * The highest release this instance ever ran (never goes down). Records
-   * from before builds hold a bare version string; read with asRelease.
-   */
-  highest: Release | string;
+  /** The highest release this instance ever ran (never goes down). */
+  highest: Release;
   identity: VerifiedIdentity;
   /** appos.actors, if the app has LiveWorkers. */
   backend?: BackendInfo;
@@ -312,15 +309,5 @@ export const storedDeployed = (record: Deployed): Deployed =>
 /** A deployed record's own release. */
 export const releaseOf = (d: Pick<Deployed, "version" | "build">): Release => ({ version: d.version, build: d.build });
 
-/**
- * a < b by build (release.ts). Without builds, versions that don't parse
- * never compare lower, as before.
- */
-export function releaseLess(a: Release | string | undefined, b: Release | string | undefined): boolean {
-  const x = asRelease(a);
-  const y = asRelease(b);
-  if (x.build === undefined && y.build === undefined) {
-    if (!parseVersion(x.version ?? "0") || !parseVersion(y.version ?? "0")) return false;
-  }
-  return compareReleases(x, y) < 0;
-}
+/** a < b by build (release.ts); a record kept from before builds (a bare version string among them) reads as build 0. */
+export const releaseLess = (a: Release | undefined, b: Release | undefined): boolean => compareReleases(asRelease(a), asRelease(b)) < 0;

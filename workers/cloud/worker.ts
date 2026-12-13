@@ -2364,8 +2364,7 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * Upgrades if a trusted feed lists the client's build (or, for apps
-   * without builds, its version). The host reads the feed itself.
+   * Upgrades if a trusted feed lists the client's build. The host reads the feed itself.
    */
   async #upgradeFromFeed(running: Deployed, client: Release, clientHash: string): Promise<boolean> {
     const key = `${running.bundleHash}:${client.build ?? ""}:${client.version}`;

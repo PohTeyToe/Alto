@@ -544,7 +544,7 @@ async function packCmd(target, opts) {
 // --- Publishing updates (see workers/dashboard/src/lib/swbn/updates.ts for the format)
 
 // workers/dashboard/src/lib/swbn/release.ts orders builds (imported above): "version" is display text and the integer appos.build
-// orders them; apps without a build order by a dot-number version, and any build is newer than any of those.
+// orders them.
 
 const isBuild = (v) => parseBuild(v) !== undefined;
 const label = (e) => releaseLabel(asRelease(e));

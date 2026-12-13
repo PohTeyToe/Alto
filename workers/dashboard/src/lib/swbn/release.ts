@@ -5,20 +5,16 @@
 //                               published build
 //
 // Ordering (anti-rollback, "is this an update?", the cloud's upgrade
-// rules) compares builds, never display versions. Apps published before
-// builds existed have only a dot-number version ("1.0.0"); they still
-// order among themselves by those numbers. A bundle with a build is newer
-// than any bundle without one: adopting builds is a one-way step, so the
-// first build-numbered release (say "0.0.1", build 2) updates every
-// legacy install, even "1.0.0", and a legacy bundle can never roll an app
-// back once a build has run.
+// rules) compares builds, never display versions. Every bundle has a build:
+// one without is refused. A record kept from before builds reads as build
+// 0, below every build.
 //
 // No DOM, no network: the dashboard, the sandbox and the cloud share this
 // file.
 
 /** A bundle's place in its app's history. */
 export interface Release {
-  /** The manifest's "version": display only once `build` is set. */
+  /** The manifest's "version": display only. */
   version?: string;
   /** appos.build. */
   build?: number;
@@ -28,21 +24,6 @@ export interface Release {
 export const MAX_BUILD = 2 ** 31 - 1;
 /** Longest display version accepted. */
 const MAX_VERSION_LENGTH = 64;
-
-/** "1.2.3" -> [1, 2, 3]. Undefined if it is not 1–4 dot-separated integers. */
-export function parseVersion(v: string): number[] | undefined {
-  if (!/^(0|[1-9][0-9]{0,8})(\.(0|[1-9][0-9]{0,8})){0,3}$/.test(v)) return undefined;
-  return v.split(".").map(Number);
-}
-
-/** Compares versions; missing parts are 0 ("1" == "1.0"). */
-function compareVersions(a: number[], b: number[]): number {
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    const d = (a[i] ?? 0) - (b[i] ?? 0);
-    if (d) return Math.sign(d);
-  }
-  return 0;
-}
 
 /** appos.build: a positive integer, or undefined. */
 export function parseBuild(v: unknown): number | undefined {
@@ -55,62 +36,36 @@ export function isDisplayVersion(v: unknown): v is string {
   return typeof v === "string" && v.length >= 1 && v.length <= MAX_VERSION_LENGTH && !/[\u0000-\u001f\u007f]/.test(v);
 }
 
-/**
- * Why a bundle's release is not acceptable, or undefined. With a build the
- * version is display text; without one it must be a dot-number (missing
- * counts as "0"), because it is what orders the app.
- */
+/** Why a bundle's release is not acceptable, or undefined: it needs appos.build; its version is display text. */
 export function releaseError(r: Release): string | undefined {
-  if (r.build !== undefined) {
-    if (parseBuild(r.build) === undefined) return `appos.build must be a whole number from 1 to ${MAX_BUILD}.`;
-    if (r.version !== undefined && !isDisplayVersion(r.version)) {
-      return `The manifest version must be 1 to ${MAX_VERSION_LENGTH} characters.`;
-    }
-    return undefined;
-  }
-  const version = r.version ?? "0";
-  if (!parseVersion(version)) {
-    return `The manifest version "${version}" is not like 1.2.3. Add appos.build to use any version text.`;
+  if (parseBuild(r.build) === undefined) return `appos.build must be a whole number from 1 to ${MAX_BUILD}.`;
+  if (r.version !== undefined && !isDisplayVersion(r.version)) {
+    return `The manifest version must be 1 to ${MAX_VERSION_LENGTH} characters.`;
   }
   return undefined;
 }
 
-/** A stored release: older records kept only the version string. */
-export function asRelease(r: Release | string | undefined | null): Release {
-  if (typeof r === "string") return { version: r };
+/** A stored release, as far as it is one (anything else reads as none: build 0). */
+export function asRelease(r: unknown): Release {
   if (!r || typeof r !== "object") return {};
-  return {
-    ...(typeof r.version === "string" ? { version: r.version } : {}),
-    ...(parseBuild(r.build) !== undefined ? { build: r.build } : {}),
-  };
+  const { version, build } = r as Release;
+  return { ...(typeof version === "string" ? { version } : {}), ...(parseBuild(build) !== undefined ? { build } : {}) };
 }
 
-/**
- * -1, 0 or 1. Both with builds: by build. Neither: by dot-version (one
- * that doesn't parse counts as 0). Mixed: the one with a build is newer.
- */
+/** -1, 0 or 1, by build; none counts as 0. */
 export function compareReleases(a: Release, b: Release): number {
-  const x = parseBuild(a.build);
-  const y = parseBuild(b.build);
-  if (x !== undefined && y !== undefined) return Math.sign(x - y);
-  if (x !== undefined) return 1;
-  if (y !== undefined) return -1;
-  return compareVersions(parseVersion(a.version ?? "0") ?? [0], parseVersion(b.version ?? "0") ?? [0]);
+  return Math.sign((parseBuild(a.build) ?? 0) - (parseBuild(b.build) ?? 0));
 }
 
 export const releaseLess = (a: Release, b: Release) => compareReleases(a, b) < 0;
 
-/** The same build: equal builds, or (no builds) the same version text. */
-export function sameRelease(a: Release, b: Release): boolean {
-  if (a.build !== undefined || b.build !== undefined) return a.build === b.build;
-  return (a.version ?? "0") === (b.version ?? "0");
-}
+/** The same build. */
+export const sameRelease = (a: Release, b: Release): boolean => a.build === b.build;
 
-/** "2.3.1 (42)", or the version alone for apps without builds. */
+/** "2.3.1 (42)", or "build 42" with no version. */
 export function releaseLabel(r: Release): string {
-  const version = r.version ?? (r.build === undefined ? "0" : undefined);
-  if (r.build === undefined) return version!;
-  return version ? `${version} (${r.build})` : `build ${r.build}`;
+  if (r.build === undefined) return r.version ?? "no build";
+  return r.version ? `${r.version} (${r.build})` : `build ${r.build}`;
 }
 
 /** The higher of two releases (ties keep `a`). */
@@ -141,21 +96,19 @@ export function minimumBuildError(minimumBuild: unknown, build: number | undefin
  * What a copy's origin keeps of the builds that ran there (workers/sandbox/src/store.ts, boot.ts), which only goes up:
  * `floor`, the lowest build it may run now (the highest of each stored build's appos.minimumBuild, or its build), and
  * `top`, the highest build that ran; `hashes`, the hash of the .wbn of every build at or above `floor` that ran, so that
- * a build number names one bundle, below `top` too (after a rollback). Entries below `floor` go as it rises. `legacy`: the
- * highest dot-version that ran, for apps without builds, which keep the old ordering and nothing else.
+ * a build number names one bundle, below `top` too (after a rollback). Entries below `floor` go as it rises.
  */
 export interface RanBuilds {
   floor?: number;
   top?: { build: number; hash: string };
   hashes?: Record<string, string>;
-  legacy?: string;
 }
 
 /** A RanBuilds as stored, or undefined for anything else (an older record's shape among them). */
 export function asRanBuilds(raw: unknown): RanBuilds | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   type Pin = { build?: unknown; hash?: unknown } | null | undefined;
-  const r = raw as { floor?: unknown; top?: Pin; last?: Pin; hashes?: unknown; legacy?: unknown };
+  const r = raw as { floor?: unknown; top?: Pin; last?: Pin; hashes?: unknown };
   const pin = (p: Pin) => (p && parseBuild(p.build) !== undefined && typeof p.hash === "string" ? { build: p.build as number, hash: p.hash } : undefined);
   const floor = parseBuild(r.floor);
   const top = pin(r.top);
@@ -168,9 +121,8 @@ export function asRanBuilds(raw: unknown): RanBuilds | undefined {
   }
   for (const p of [pin(r.last), top]) if (p && !(String(p.build) in kept)) kept[String(p.build)] = p.hash;
   const hashes = Object.keys(kept).length ? kept : undefined;
-  const legacy = typeof r.legacy === "string" && parseVersion(r.legacy) ? r.legacy : undefined;
-  if (floor === undefined && !top && legacy === undefined) return undefined;
-  return { ...(floor !== undefined ? { floor } : {}), ...(top ? { top } : {}), ...(hashes ? { hashes } : {}), ...(legacy !== undefined ? { legacy } : {}) };
+  if (floor === undefined && !top) return undefined;
+  return { ...(floor !== undefined ? { floor } : {}), ...(top ? { top } : {}), ...(hashes ? { hashes } : {}) };
 }
 
 /** Why a copy that ran `ran` refuses `release` (its .wbn's SHA-512, hex, `hash`), with the code; undefined if it may run it. */
@@ -178,14 +130,7 @@ export function ranRefuses(ran: RanBuilds | undefined, release: Release, hash: s
   if (!ran) return undefined;
   const build = parseBuild(release.build);
   if (build === undefined) {
-    // Any build is newer than a bundle without one (compareReleases).
-    if (ran.floor !== undefined || ran.top) {
-      return { message: `This is ${releaseLabel(release)}, which has no build: this copy has run builds, and goes back to none of those.`, code: "rollback" };
-    }
-    if (ran.legacy !== undefined && releaseLess(release, { version: ran.legacy })) {
-      return { message: `This is ${releaseLabel(release)}, older than ${ran.legacy}, which already ran here. Downgrades are refused.`, code: "rollback" };
-    }
-    return undefined;
+    return { message: `This is ${releaseLabel(release)}, which has no build: this copy has run builds, and goes back to none of those.`, code: "rollback" };
   }
   if (ran.floor !== undefined && build < ran.floor) {
     return { message: `This is ${releaseLabel(release)}: this copy runs no build below ${ran.floor} now. Downgrades are refused.`, code: "rollback" };
@@ -200,11 +145,7 @@ export function ranRefuses(ran: RanBuilds | undefined, release: Release, hash: s
 /** What the copy keeps once it stores `release` (hash `hash`, appos.minimumBuild `minimumBuild`): every part only goes up. */
 export function ranAfter(ran: RanBuilds | undefined, release: Release, hash: string, minimumBuild?: number): RanBuilds {
   const build = parseBuild(release.build);
-  if (build === undefined) {
-    const version = release.version ?? "0";
-    const legacy = ran?.legacy !== undefined && releaseLess({ version }, { version: ran.legacy }) ? ran.legacy : version;
-    return { ...ran, legacy };
-  }
+  if (build === undefined) return ran ?? {};
   const floor = Math.max(ran?.floor ?? 0, minimumBuild ?? build);
   const top = ran?.top && ran.top.build > build ? ran.top : { build, hash };
   const hashes: Record<string, string> = {};

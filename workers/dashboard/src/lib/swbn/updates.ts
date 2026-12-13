@@ -7,8 +7,8 @@
 // The update manifest (as in Chrome's Isolated Web Apps, plus builds):
 //   { "versions": [ { "version": "2.3.1", "build": 42, "src": "https://…/app-2.3.1-42.swbn" } ] }
 // `src` may be relative to the updates.json URL. appOS picks the highest
-// build above the installed one (release.ts; entries without a build, from
-// apps published before builds, order by version). Where a file was fetched
+// build above the installed one (release.ts; an entry without a build is
+// skipped). Where a file was fetched
 // from says nothing about trust: the bundle still has to pass the sandbox's
 // install checks (signature, the DID's keys, key pins, label, a higher build).
 //
@@ -153,7 +153,6 @@ export function parseUpdateManifest(json: unknown, base: string, devOrigins: rea
     const e = entry as { version?: unknown; build?: unknown; src?: unknown; hash?: unknown } | null;
     if (!e || typeof e !== "object" || typeof e.version !== "string") continue;
     const build = parseBuild(e.build);
-    if (e.build !== undefined && build === undefined) continue;
     if (releaseError({ version: e.version, build })) continue;
     if (typeof e.src !== "string") continue;
     let resolved: string;
@@ -175,8 +174,7 @@ export function parseUpdateManifest(json: unknown, base: string, devOrigins: rea
 }
 
 /**
- * The highest entry above `current`, if any, by build (release.ts has the
- * ordering, apps without builds included); with no `current`, the highest
+ * The highest entry above `current`, if any, by build (release.ts); with no `current`, the highest
  * entry. Ties keep the first listed.
  */
 export function pickUpdate(entries: UpdateEntry[], current: Release | undefined): UpdateEntry | undefined {
