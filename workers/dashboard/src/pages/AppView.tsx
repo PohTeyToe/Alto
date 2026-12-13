@@ -22,6 +22,8 @@ import {
   closeTab,
   getTabInfo,
   getTabPath,
+  frameGone,
+  frameKept,
   holdAwake,
   isAwake,
   openTab,
@@ -227,7 +229,13 @@ export function AppHost({ side }: { side?: string }) {
   const [, wake] = useState(0);
   const now = Date.now();
   for (const id of orderRef.current) if (!wanted.has(id) && !lingering.current.has(id)) lingering.current.set(id, now + LINGER_MS);
-  for (const [id, until] of lingering.current) if (wanted.has(id) || until <= now) lingering.current.delete(id);
+  for (const [id, until] of lingering.current) {
+    // Wanted again in time (its tab reopened): the same frame, so what it still has in flight holds it again.
+    if (wanted.has(id)) frameKept(id);
+    else if (until <= now) frameGone(id);
+    else continue;
+    lingering.current.delete(id);
+  }
   const mounted = orderRef.current.filter((id) => wanted.has(id) || lingering.current.has(id));
   for (const id of wanted) if (!mounted.includes(id)) mounted.push(id);
   orderRef.current = mounted;
@@ -522,10 +530,11 @@ function AppPane({ id, active, side, behind }: PaneProps) {
   }, [loaded, error]);
 
   // Opening behind what shows (src/lib/opening.ts): the open goes on once the app has painted, or has something to say.
+  // A frame kept (a sleeping tab's lingering one, chosen again) is ready already: its new open is told so at once.
   const settled = loaded || !!error || app === null;
   useEffect(() => {
     if (settled) ready(id);
-  }, [id, settled]);
+  }, [id, settled, behind]);
 
   // The app the route shows takes the keyboard once it's there.
   useEffect(() => {

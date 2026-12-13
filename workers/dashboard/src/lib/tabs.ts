@@ -71,11 +71,23 @@ function onto(stored: TabsState, prev: TabsState, next: TabsState): TabsState {
   const had = new Set(prev.ids);
   const has = new Set(next.ids);
   const kept = new Set(stored.ids);
-  // This window's tabs in its order, less those another window closed, then those another window opened.
-  const ids = [
-    ...next.ids.filter((id) => !had.has(id) || kept.has(id)),
-    ...stored.ids.filter((id) => !had.has(id) && !has.has(id)),
-  ].slice(0, MAX_TABS);
+  const both = (a: string[], b: Set<string>) => a.filter((id) => b.has(id));
+  const moved = both(prev.ids, has).some((id, i) => both(next.ids, had)[i] !== id);
+  // This window moved a tab: its tabs in its order, less those another window closed, then those another window
+  // opened. Otherwise the stored order stays (another window's move): less what this one closed, with what it opened
+  // each after the tab before it here.
+  let ids: string[];
+  if (moved) {
+    ids = [...next.ids.filter((id) => !had.has(id) || kept.has(id)), ...stored.ids.filter((id) => !had.has(id) && !has.has(id))];
+  } else {
+    ids = stored.ids.filter((id) => !had.has(id) || has.has(id));
+    next.ids.forEach((id, i) => {
+      if (had.has(id) || ids.includes(id)) return;
+      const after = next.ids.slice(0, i).reverse().find((b) => ids.includes(b));
+      ids.splice(after === undefined ? 0 : ids.indexOf(after) + 1, 0, id);
+    });
+  }
+  ids = ids.slice(0, MAX_TABS);
   const field = <T,>(of: (s: TabsState) => Record<string, T>) => {
     const out: Record<string, T> = { ...of(stored) };
     for (const k of new Set([...Object.keys(of(prev)), ...Object.keys(of(next))])) {
@@ -259,8 +271,28 @@ export function holdAwake(id: string): () => void {
   };
 }
 
+/**
+ * The holds of a tab closed while its frame still lingers (AppView's LINGER_MS): reopened in time, that same frame is
+ * its pane again, and what it still has in flight holds it awake again (frameKept). Its frame gone, they end with it.
+ */
+const lingeringHolds = new Map<string, Set<object>>();
+
+/** A tab's lingering frame is its pane again: its holds (work still in flight there) keep it awake again. */
+export function frameKept(id: string) {
+  const holds = lingeringHolds.get(id);
+  lingeringHolds.delete(id);
+  if (holds?.size && !awakeHolds.has(id)) awakeHolds.set(id, holds);
+}
+
+/** A tab's lingering frame was removed: its holds never hold a new frame of the tab. */
+export function frameGone(id: string) {
+  lingeringHolds.delete(id);
+}
+
 function forgetTabRuntime(id: string) {
   awake.delete(id);
+  const holds = awakeHolds.get(id);
+  if (holds?.size) lingeringHolds.set(id, holds);
   awakeHolds.delete(id);
   startPaths.delete(id);
   if (infos.delete(id)) {

@@ -36,11 +36,16 @@ function load(): wm.Wm {
 let state: wm.Wm = load();
 const listeners = new Set<() => void>();
 
-function set(next: wm.Wm) {
+/**
+ * The windows changed. `mainOnly`: only the main window moved (a route change), so the side window's stack is kept as
+ * stored: another browser window may have changed it since, and this one's copy of it is older.
+ */
+function set(next: wm.Wm, mainOnly = false) {
   if (next === state) return;
   state = next;
   try {
-    localStorage.setItem(KEY, JSON.stringify(next));
+    const stored = mainOnly ? wm.parse(JSON.parse(localStorage.getItem(KEY) ?? "null")) : null;
+    localStorage.setItem(KEY, JSON.stringify(stored ? { ...next, side: stored.side } : next));
   } catch {
     // Not kept; the windows still work for this page.
   }
@@ -60,7 +65,7 @@ export function useWindows(): wm.Wm {
 export const sideId = (w: wm.Wm) => idOf(wm.current(w, "side"));
 
 /** The main window's screen follows the route. */
-export const setMain = (path: string) => set(wm.replace(state, "main", path));
+export const setMain = (path: string) => set(wm.replace(state, "main", path), true);
 
 /**
  * An app opened another file. On a wide screen it opens in the side window
