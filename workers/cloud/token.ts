@@ -85,24 +85,18 @@ export async function mintAppToken(
   claims: { sub: string; aud: string; lbl: string; name?: string; img?: string; via?: "cli"; sid?: string },
   now = Date.now(),
 ): Promise<{ token: string; claims: AppTokenClaims }> {
-  const iat = Math.floor(now / 1000);
-  const full: AppTokenClaims = {
+  const payload = {
     iss: TOKEN_ISSUER,
     sub: claims.sub,
     aud: claims.aud,
     lbl: claims.lbl,
     scope: TOKEN_SCOPE,
-    iat,
-    exp: iat + TOKEN_LIFETIME_S,
-    jti: toBase64Url(crypto.getRandomValues(new Uint8Array(12))),
     ...(cleanName(claims.name) ? { name: cleanName(claims.name) } : {}),
     ...(cleanImage(claims.img) ? { img: cleanImage(claims.img) } : {}),
     ...(claims.via === "cli" ? { via: "cli" as const } : {}),
     ...(typeof claims.sid === "string" ? { sid: claims.sid } : {}),
   };
-  const input = `${json({ alg: "EdDSA", typ: TOKEN_TYPE, kid: key.kid })}.${json(full)}`;
-  const sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, key.privateKey, enc.encode(input)));
-  return { token: `${input}.${toBase64Url(sig)}`, claims: full };
+  return signPlatformJwt(key, TOKEN_TYPE, payload, TOKEN_LIFETIME_S, now);
 }
 
 export class TokenError extends Error {
@@ -119,35 +113,11 @@ export async function verifyAppToken(
   keys: VerifyingKey[],
   now = Date.now(),
 ): Promise<AppTokenClaims> {
-  const parts = token.split(".");
-  if (parts.length !== 3 || token.length > 4096) throw new TokenError("malformed token");
-  const header = parseJson(parts[0]) as { alg?: unknown; typ?: unknown; kid?: unknown } | undefined;
-  if (!header || header.alg !== "EdDSA" || header.typ !== TOKEN_TYPE) throw new TokenError("wrong token type");
-  const key = keys.find((k) => k.kid === header.kid);
-  if (!key) throw new TokenError("unknown signing key");
-  let sig: Uint8Array;
-  try {
-    sig = fromBase64(parts[2]);
-  } catch {
-    throw new TokenError("malformed signature");
-  }
-  const ok = await crypto.subtle.verify(
-    { name: "Ed25519" },
-    key.publicKey,
-    sig as BufferSource,
-    enc.encode(`${parts[0]}.${parts[1]}`),
-  );
-  if (!ok) throw new TokenError("bad signature");
-  const c = parseJson(parts[1]) as Partial<AppTokenClaims> | undefined;
-  if (!c || c.iss !== TOKEN_ISSUER || c.scope !== TOKEN_SCOPE) throw new TokenError("wrong issuer or scope");
+  const c = (await verifyPlatformJwt(token, keys, TOKEN_TYPE, TOKEN_LIFETIME_S, now)) as Partial<AppTokenClaims>;
+  if (c.iss !== TOKEN_ISSUER || c.scope !== TOKEN_SCOPE) throw new TokenError("wrong issuer or scope");
   if (typeof c.sub !== "string" || !c.sub || typeof c.aud !== "string" || typeof c.lbl !== "string") {
     throw new TokenError("missing claims");
   }
-  if (typeof c.exp !== "number" || typeof c.iat !== "number") throw new TokenError("missing lifetime");
-  const t = Math.floor(now / 1000);
-  if (c.exp + SKEW_S < t) throw new TokenError("token expired");
-  if (c.iat - SKEW_S > t) throw new TokenError("token from the future");
-  if (c.exp - c.iat > TOKEN_LIFETIME_S) throw new TokenError("token lives too long");
   if (c.via !== undefined && c.via !== "cli") throw new TokenError("unknown token kind");
   if (c.sid !== undefined && typeof c.sid !== "string") throw new TokenError("malformed login");
   return { ...(c as AppTokenClaims), name: cleanName(c.name), img: cleanImage(c.img) };
