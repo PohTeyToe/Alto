@@ -1,7 +1,7 @@
 // Blob objects as plain files: the object store of a host that keeps its data on its own disk (a Mac).
 // One folder per LiveWorker; the host picks it (under its data directory, beside the LiveWorker's SQLite file).
 // Node only: the host kit exports it; the cloud never loads it.
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, rmdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import type { BlobObjects } from "../../workers/cloud/blobs";
 
@@ -16,11 +16,25 @@ export function fileBlobObjects(dir: string): BlobObjects {
   return {
     async put(name, bytes) {
       const file = at(name);
-      await mkdir(dirname(file), { recursive: true, mode: 0o700 });
-      // Whole or not at all: written beside, then moved into place.
-      const tmp = join(dirname(file), `.${Math.random().toString(36).slice(2)}.tmp`);
-      await writeFile(tmp, bytes, { mode: 0o600 });
-      await rename(tmp, file);
+      // Whole or not at all: written beside, then moved into place; a failed write leaves no .tmp file behind.
+      const write = async () => {
+        await mkdir(dirname(file), { recursive: true, mode: 0o700 });
+        const tmp = join(dirname(file), `.${Math.random().toString(36).slice(2)}.tmp`);
+        try {
+          await writeFile(tmp, bytes, { mode: 0o600 });
+          await rename(tmp, file);
+        } catch (e) {
+          await rm(tmp, { force: true });
+          throw e;
+        }
+      };
+      try {
+        await write();
+      } catch (e) {
+        // A delete of the key's last part may have removed its folder between the mkdir and the write.
+        if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+        await write();
+      }
     },
     async get(name) {
       try {
@@ -31,7 +45,14 @@ export function fileBlobObjects(dir: string): BlobObjects {
       }
     },
     async delete(names) {
-      for (const name of names) await rm(at(name), { force: true });
+      const folders = new Set<string>();
+      for (const name of names) {
+        const file = at(name);
+        await rm(file, { force: true });
+        if (dirname(file) !== root) folders.add(dirname(file));
+      }
+      // A key's folder goes with its last part: rmdir removes only an empty one.
+      for (const folder of folders) await rmdir(folder).catch(() => {});
     },
   };
 }
