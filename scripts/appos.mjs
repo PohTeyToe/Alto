@@ -31,7 +31,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { packFiles, withBuild } from "../workers/dashboard/src/lib/pack.ts";
 import { manifestPath } from "../workers/dashboard/src/lib/swbn/boot-manifest.ts";
-import { readWbn } from "../workers/dashboard/src/lib/swbn/wbn.ts";
+import { readWbn, wbnText } from "../workers/dashboard/src/lib/swbn/wbn.ts";
 import { didKeyFor, labelIn, parseDid } from "../workers/dashboard/src/lib/swbn/identity.ts";
 import { isSigned, isWebBundle, parseSignedBundle, signBundle as signSwbn } from "../workers/dashboard/src/lib/swbn/integrity.ts";
 import { toMultikey } from "../workers/dashboard/src/lib/swbn/keys.ts";
@@ -360,11 +360,9 @@ function devKey(path, variant) {
  * manifestPath), the only place appOS reads a new build's manifest from.
  */
 function wbnManifest(wbn) {
-  const { primary, byPath } = readWbn(wbn);
-  const read = (path) => {
-    const res = byPath.get(path);
-    return res?.status === 200 ? new TextDecoder().decode(res.body) : undefined;
-  };
+  const wbnRead = readWbn(wbn);
+  const { primary } = wbnRead;
+  const read = wbnText(wbnRead);
   const html = read(primary ?? "/") ?? read("/index.html");
   const path = html === undefined ? undefined : manifestPath(html, primary ?? "/");
   const text = path && read(path);

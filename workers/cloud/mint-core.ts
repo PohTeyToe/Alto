@@ -16,6 +16,7 @@ import { BundleBuilder, Bundle } from "wbn";
 import { chunkTable, CHUNKS_PREFIX } from "../dashboard/src/lib/swbn/chunks";
 import { toMultikey } from "../dashboard/src/lib/swbn/keys";
 import { manifestPath } from "../dashboard/src/lib/swbn/manifest";
+import { pathOfUrl } from "../dashboard/src/lib/swbn/wbn";
 
 /** A store's or an app's name: what its DID and its URLs carry. */
 const SLUG = /^[a-z][a-z0-9-]{0,30}[a-z0-9]$|^[a-z]$/;
@@ -86,8 +87,6 @@ export function newDeploymentId(): string {
   return `d_${[...bytes].map((b) => alphabet[b & 31]).join("")}`;
 }
 
-const pathOf = (url: string) => new URL(url, "https://bundle.invalid/").pathname;
-
 /** What restamp read from the author's manifest. */
 interface Stamped {
   wbn: Uint8Array;
@@ -111,14 +110,14 @@ export function restamp(wbn: Uint8Array, stamp: { did: string; build: number; fe
     throw new MintError("not-a-bundle", "That isn't a Web Bundle (.wbn) or a signed one (.swbn).");
   }
   const urls = bundle.urls;
-  const byPath = new Map(urls.map((u) => [pathOf(u), u]));
+  const byPath = new Map(urls.map((u) => [pathOfUrl(u), u]));
   const text = (path: string) => {
     const url = byPath.get(path);
     if (!url) return undefined;
     const res = bundle.getResponse(url);
     return res.status === 200 ? new TextDecoder().decode(res.body) : undefined;
   };
-  const primary = pathOf(bundle.primaryURL ?? "/");
+  const primary = pathOfUrl(bundle.primaryURL ?? "/");
   const html = text(primary) ?? text("/index.html");
   if (html === undefined) throw new MintError("no-index", "The bundle has no index page.");
   const manifestAt = manifestPath(html, primary);

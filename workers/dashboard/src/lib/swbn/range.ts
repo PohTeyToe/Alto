@@ -41,7 +41,7 @@ import { FormatError, parseSignedBundle, verifySignatures, type SignedBundle } f
 import { bootManifestInfo, findManifestAsync, findWbnManifest, type ManifestJson } from "./boot-manifest.ts";
 import { releaseError } from "./release.ts";
 import { CHUNK_CUTOFF, CHUNK_SIZE, CHUNKS_PREFIX, STARTUP_MARKER, chunkTable } from "./chunks.ts";
-import { pathOfUrl, readWbn } from "./wbn.ts";
+import { pathOfUrl, primaryPath, readWbn } from "./wbn.ts";
 
 
 export const FILES_ATTRIBUTE = "apposFiles";
@@ -125,7 +125,7 @@ export async function buildFileList(wbn: Uint8Array, wbnHash?: Uint8Array): Prom
     ["wbn", wbnHash ?? (await sha512(wbn))],
     ["version", version],
     ...(manifest.build !== undefined ? ([["build", manifest.build]] as [string, CborValue][]) : []),
-    ["primary", primary ?? (byPath.has("/") ? "/" : "/index.html")],
+    ["primary", primaryPath(read)],
     ...(startupEnd !== undefined ? ([["startupEnd", startupEnd]] as [string, CborValue][]) : []),
     ["files", files],
   ]);
@@ -873,28 +873,38 @@ export class RangeBundle {
    */
   respond(entry: FileEntry, rangeHeader: string | null, preloaded?: Uint8Array, checked?: CheckedChunk, waitUntil?: WaitUntil): Response {
     const headers = new Headers(entry.headers);
-    headers.set("accept-ranges", "bytes");
-    if (NULL_BODY.has(entry.status)) return new Response(null, { status: entry.status, headers });
-    const range = entry.status === 200 ? parseRangeHeader(rangeHeader, entry.length) : undefined;
-    if (range === "unsatisfiable") {
-      headers.set("content-range", `bytes */${entry.length}`);
-      return new Response(null, { status: 416, headers });
-    }
-    if (range) {
-      headers.set("content-range", `bytes ${range.start}-${range.end - 1}/${entry.length}`);
-      headers.set("content-length", String(range.end - range.start));
-      return new Response(
-        preloaded ? (preloaded.subarray(range.start, range.end) as BodyInit) : this.stream(entry, range, checked, waitUntil),
-        { status: 206, headers },
-      );
-    }
-    headers.set("content-length", String(entry.length));
-    return new Response(preloaded ? (preloaded as BodyInit) : this.stream(entry, undefined, checked, waitUntil), { status: entry.status, headers });
+    const answer = rangeAnswer(rangeHeader, entry.status, entry.length, headers);
+    if (!answer.body) return new Response(null, { status: answer.status, headers });
+    const { range } = answer;
+    const body = preloaded ? (range ? preloaded.subarray(range.start, range.end) : preloaded) : this.stream(entry, range, checked, waitUntil);
+    return new Response(body as BodyInit, { status: answer.status, headers });
   }
 }
 
 /** The statuses whose Response may carry no body. */
 export const NULL_BODY = new Set([101, 103, 204, 205, 304]);
+
+/**
+ * How a file of `size` bytes stored with `status` answers a request with `rangeHeader` (one range at most), for the
+ * bundle's files and the sandbox's stored ones alike: a status with no body (a no-body status, or 416), 206 with the
+ * range, or the whole file. Sets accept-ranges, content-range and content-length on `headers`.
+ */
+export function rangeAnswer(rangeHeader: string | null, status: number, size: number, headers: Headers): { status: number; body: boolean; range?: ByteRange } {
+  headers.set("accept-ranges", "bytes");
+  if (NULL_BODY.has(status)) return { status, body: false };
+  const range = status === 200 ? parseRangeHeader(rangeHeader, size) : undefined;
+  if (range === "unsatisfiable") {
+    headers.set("content-range", `bytes */${size}`);
+    return { status: 416, body: false };
+  }
+  if (range) {
+    headers.set("content-range", `bytes ${range.start}-${range.end - 1}/${size}`);
+    headers.set("content-length", String(range.end - range.start));
+    return { status: 206, body: true, range };
+  }
+  headers.set("content-length", String(size));
+  return { status, body: true };
+}
 
 /**
  * The paths a request for `path` is answered from, in order, for either kind of bundle the sandbox serves (this one, and

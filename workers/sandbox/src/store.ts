@@ -1,8 +1,8 @@
 import type { VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
-import { bundlePaths, NULL_BODY, parseRangeHeader } from "../../dashboard/src/lib/swbn/range";
+import { bundlePaths, rangeAnswer } from "../../dashboard/src/lib/swbn/range";
 import { sha256Hex } from "../../dashboard/src/lib/swbn/digest";
 import { asRanBuilds, type RanBuilds } from "../../dashboard/src/lib/swbn/release";
-import { readWbn } from "../../dashboard/src/lib/swbn/wbn";
+import { primaryPath, readWbn } from "../../dashboard/src/lib/swbn/wbn";
 
 /** One HTTP response from an unsigned bundle, keyed by its URL path. */
 export interface StoredResponse {
@@ -169,7 +169,8 @@ export async function writeRemote(db: IDBDatabase, remote: RemoteMeta, binding?:
 }
 
 export function parseBundle(bytes: Uint8Array): ParsedBundle {
-  const { primary, responses } = readWbn(bytes);
+  const read = readWbn(bytes);
+  const { responses } = read;
   const records: StoredResponse[] = responses.map((res) => ({
     path: res.path,
     status: res.status,
@@ -177,10 +178,7 @@ export function parseBundle(bytes: Uint8Array): ParsedBundle {
     // Copy out of the whole bundle buffer so IndexedDB doesn't retain the full buffer per response.
     body: res.body.slice(),
   }));
-  const primaryPath =
-    primary ??
-    (records.some((r) => r.path === "/") ? "/" : "/index.html");
-  return { primaryPath, records };
+  return { primaryPath: primaryPath(read), records };
 }
 
 /**
@@ -397,20 +395,9 @@ export async function lookup(
  * disk image) needs it from either kind of bundle.
  */
 export function toResponse(record: StoredResponse, range: string | null = null): Response {
-  const part = record.status === 200 && range ? parseRangeHeader(range, record.body.length) : undefined;
-  if (part === "unsatisfiable") return new Response(null, { status: 416, headers: { "content-range": `bytes */${record.body.length}` } });
-  if (part) {
-    const headers = new Headers(record.headers);
-    headers.set("content-range", `bytes ${part.start}-${part.end - 1}/${record.body.length}`);
-    headers.set("content-length", String(part.end - part.start));
-    headers.set("accept-ranges", "bytes");
-    return new Response(record.body.slice(part.start, part.end) as BodyInit, { status: 206, headers });
-  }
-  const body = NULL_BODY.has(record.status)
-    ? null
-    : (record.body as BodyInit);
-  return new Response(body, {
-    status: record.status,
-    headers: record.headers,
-  });
+  const headers = new Headers(record.headers);
+  const answer = rangeAnswer(range, record.status, record.body.length, headers);
+  const { range: part } = answer;
+  const body = answer.body ? ((part ? record.body.slice(part.start, part.end) : record.body) as BodyInit) : null;
+  return new Response(body, { status: answer.status, headers });
 }

@@ -1,7 +1,7 @@
 // Minimal manifest parser for sandbox boot verification (did, version, build, minimumBuild).
 // Kept separate from manifest.ts so boot.html doesn't bundle dashboard/server/permission schema parsers.
 import { minimumBuildError, parseBuild } from "./release.ts";
-import { pathOfUrl, readWbn } from "./wbn.ts";
+import { pathOfUrl, readWbn, wbnText } from "./wbn.ts";
 
 export interface BootManifestInfo {
   /** appos.did; non-strings are stringified so they never match a DID. */
@@ -99,12 +99,8 @@ export function bootManifestInfo(m: ManifestJson | undefined): BootManifestInfo 
 }
 
 /** findManifest over a .wbn's files (those answered 200), from its primary URL; `read`: the .wbn already read. */
-export function findWbnManifest(wbn: Uint8Array, { primary, byPath } = readWbn(wbn)): ManifestJson | undefined {
-  const read = (path: string) => {
-    const res = byPath.get(path);
-    return res?.status === 200 ? new TextDecoder().decode(res.body) : undefined;
-  };
-  return findManifest(read, primary ?? "/");
+export function findWbnManifest(wbn: Uint8Array, read = readWbn(wbn)): ManifestJson | undefined {
+  return findManifest(wbnText(read), read.primary ?? "/");
 }
 
 /** Reads the boot-relevant manifest fields from a .wbn buffer. */

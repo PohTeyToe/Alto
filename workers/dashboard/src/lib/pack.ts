@@ -1,7 +1,7 @@
 import { BundleBuilder } from "wbn";
 import { CHUNK_CUTOFF, CHUNKS_PREFIX, STARTUP_MARKER, chunkTable } from "./swbn/chunks.ts";
 import { findManifestAt, manifestPaths, readBootManifest } from "./swbn/boot-manifest.ts";
-import { readWbn } from "./swbn/wbn.ts";
+import { readWbn, wbnText } from "./swbn/wbn.ts";
 
 // Packs a set of files into a Web Bundle. Shared by the browser (dev apps,
 // promote) and the dev relay.
@@ -163,12 +163,9 @@ export function withBuild(wbn: Uint8Array, build: number): Uint8Array | undefine
 
 /** withBuild's check done once: a function that packs `wbn` again under any build, or undefined when it can't. */
 export function buildRewriter(wbn: Uint8Array): ((build: number) => Uint8Array) | undefined {
-  const { primary, responses, byPath } = readWbn(wbn);
-  const read = (path: string) => {
-    const res = byPath.get(path);
-    return res?.status === 200 ? new TextDecoder().decode(res.body) : undefined;
-  };
-  const found = findManifestAt(read, primary ?? "/");
+  const wbnRead = readWbn(wbn);
+  const { primary, responses, byPath } = wbnRead;
+  const found = findManifestAt(wbnText(wbnRead), primary ?? "/");
   if (!found) return undefined;
   const alias = (path: string) => path === "/" || byPath.has(`${path}/index.html`);
   const files: PackFile[] = responses
