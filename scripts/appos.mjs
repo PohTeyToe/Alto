@@ -5,27 +5,7 @@
 // dependencies (Node 20+; scripts/cli-bundle.ts):
 //   curl -fsSL "$APPOS_URL/__appos/cli.mjs" -o appos.mjs && node appos.mjs push .
 //
-//   appos push <dir|file.wbn|file.swbn> [--name <slot>] [--key <keyfile>] [--did <did>]
-//              [--url <appos>] [--token <t>] [--no-build]
-//   appos dev <dir> [--name <slot>] [--url <appos>] [--token <t>] [--no-build] [--no-open]
-//   appos sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.swbn>] [--build <n>] [--no-build]
-//   appos pack <dir> [--out <file.wbn>] [--no-build]
-//              an unsigned .wbn, for a site that embeds it (@assistant-ui/appos)
-//   appos publish <dir> --key <keyfile> [--did <did>] --out <dir> [--channel <name>] [--feed <file>]
-//                 [--keep <n>] [--no-build]
-//   appos prune <dir|feed.json> --keep <n>
-//   appos promote <dir> --from <channel|feed.json> --to <channel|feed.json> [--build <n>]
-//   appos keygen [<keyfile>] [--did did:web:<host>[:path]]
-//   appos origin <did> --parent <origin> [--sandbox <origin template>]
-//                 the app's origin in the page at <origin> that embeds it (a page with a salt: only it knows)
-//   appos secrets <dir> --key <keyfile> [--did <did>] [--env <file>] [--cloud <dashboard url>]
-//                 the server env (not NEXT_PUBLIC_*) of a Next.js app's .env files, for
-//                 its server Worker in the appOS cloud; signed with the app's key, never bundled
-//   appos git-setup [<appOS origin>]
-//                 makes git sign in to appOS's files through `appos git-credential` (below)
-//   appos git-credential --origin <appOS origin> <get|store|erase>
-//                 git's credential helper for files' repositories: `git clone <appOS>/<handle>/<name>.git`
-//                 signs in to that one file through appOS's OAuth server
+// Its commands and flags: usage() below (`appos --help`), the one list of them.
 //
 // A folder is built first if it has a package.json "build" script (or a
 // vite.config.* when run from the appOS repo), then dist/ (or build/, out/,
@@ -50,7 +30,7 @@ import { basename, delimiter, dirname, join, relative, resolve, sep } from "node
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { packFiles, withBuild } from "../workers/dashboard/src/lib/pack.ts";
-import { findManifestAt } from "../workers/dashboard/src/lib/swbn/boot-manifest.ts";
+import { manifestPath } from "../workers/dashboard/src/lib/swbn/boot-manifest.ts";
 import { readWbn } from "../workers/dashboard/src/lib/swbn/wbn.ts";
 import { didKeyFor, labelIn, parseDid } from "../workers/dashboard/src/lib/swbn/identity.ts";
 import { isSigned, isWebBundle, parseSignedBundle, signBundle as signSwbn } from "../workers/dashboard/src/lib/swbn/integrity.ts";
@@ -59,6 +39,10 @@ import { CHANNEL_NAME } from "../workers/dashboard/src/lib/swbn/manifest.ts";
 import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, minimumBuildError, parseBuild, releaseLabel, sameRelease } from "../workers/dashboard/src/lib/swbn/release.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
+/** The folder the command was typed in: pnpm runs this script in the repo root and names that folder INIT_CWD. */
+const typedIn = process.env.INIT_CWD ?? process.cwd();
+/** A path argument, as typed in that folder. */
+const pathArg = (path) => resolve(typedIn, path);
 /** This CLI's version (appOS's own, as in package.json). */
 const CLI_VERSION = "0.0.1";
 
@@ -82,8 +66,9 @@ function usage(code = 1) {
       "             a feed keeps its newest n builds and those marked \"pinned\": true; the others' bundles go\n" +
       "  appos promote <dir> --from <channel|feed.json> --to <channel|feed.json> [--build <n>]\n" +
       "  appos keygen [<keyfile>] [--did did:web:<host>[:path]]\n" +
-      "  appos origin <did> --parent <origin>\n" +
-      "             the app's origin in the page at <origin> that embeds it; in appOS, App info shows it\n" +
+      "  appos origin <did> --parent <origin> [--sandbox <origin template>]\n" +
+      "             the app's origin in the page at <origin> that embeds it (a page with a salt: only it knows);\n" +
+      "             in appOS, App info shows it\n" +
       "  appos secrets <dir> --key <keyfile> [--did <did>] [--env <file>] [--cloud <dashboard-url>]\n" +
       "             the app server's env (not NEXT_PUBLIC_*), for its server Worker in the appOS cloud\n" +
       "  appos git-setup [<appOS origin>]\n" +
@@ -93,6 +78,7 @@ function usage(code = 1) {
       "  appos --version\n" +
       "  token: --token, $APPOS_TOKEN, or .appos-token in the appOS repo\n" +
       "  url:   --url, $APPOS_URL, default http://localhost:10031\n" +
+      "  APPOS_NO_BROWSER=1: git's sign-in (git-credential) asks you to paste the page it lands on, opening no browser\n" +
       "  did:   the key's did:key by default; did:web:… or did:plc:… for published apps\n" +
       "  build: appos.build in the manifest; appos.minimumBuild (1 to the build) lets a copy that ran this build\n" +
       "         go back to any build from it; one build number names one bundle",
@@ -120,7 +106,6 @@ function parseArgs(argv) {
       out.buildNumber = argv[++i];
     } else if (a.startsWith("--build=")) out.buildNumber = a.slice("--build=".length);
     else if (a === "--no-open") out.open = false;
-    else if (a === "--force") out.force = true;
     else if (a === "-h" || a === "--help") usage(0);
     else if (a.startsWith("--")) {
       const [k, v] = a.includes("=") ? a.slice(2).split(/=(.*)/s) : [a.slice(2), argv[++i]];
@@ -262,39 +247,17 @@ function appRoot(dir) {
   die(`No index.html in ${dir} (or its ${BUILT.map((d) => `${d}/`).join(", ")}; a Next app's build for appOS names its folder in node_modules/.appos/next.json).`);
 }
 
-/** The web app manifest a built folder's index.html links, parsed, if it links one. */
-function manifestJson(root) {
-  const html = existsSync(join(root, "index.html")) ? readFileSync(join(root, "index.html"), "utf8") : "";
-  const files = [];
-  for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
-    const rel = /\brel\s*=\s*["']?([^"'>]+)/i.exec(tag)?.[1] ?? "";
-    const href = /\bhref\s*=\s*["']?([^"'\s>]+)/i.exec(tag)?.[1];
-    if (href && rel.toLowerCase().split(/\s+/).includes("manifest") && !/^[a-z]+:/i.test(href)) {
-      files.push(join(root, href.replace(/^\/+/, "").split(/[?#]/)[0]));
-    }
-  }
-  for (const f of files) {
-    if (!existsSync(f)) continue;
-    try {
-      const json = JSON.parse(readFileSync(f, "utf8"));
-      if (json && typeof json === "object") return { file: f, json };
-    } catch {}
-  }
-  return undefined;
-}
-
-/** manifest.appos.did in a built folder, if set. */
-function manifestDid(root) {
-  const m = manifestJson(root);
-  const did = m?.json.appos?.did;
-  if (did === undefined) return undefined;
-  if (typeof did !== "string") die(`${m.file}: appos.did must be a string.`);
-  return did;
-}
-
-function slotFor(dir, root) {
-  const m = manifestJson(root)?.json;
+function slotFor(dir, manifest) {
+  const m = manifest?.json;
   return m?.short_name || m?.name ? String(m.short_name || m.name) : basename(dir);
+}
+
+/** manifest.appos.did of a manifest wbnManifest found, if set. */
+function declaredDid(manifest) {
+  const did = manifest?.json.appos?.did;
+  if (did === undefined) return undefined;
+  if (typeof did !== "string") die(`${manifest.path}: appos.did must be a string.`);
+  return did;
 }
 
 // --- Signed Web Bundles: workers/dashboard/src/lib/swbn/integrity.ts writes and reads them, identity.ts and keys.ts name their DIDs
@@ -323,14 +286,13 @@ function writeKey(file) {
 
 /**
  * Signs a .wbn into a .swbn as `id` with the app's signBundle (workers/dashboard/src/lib/swbn/integrity.ts), so it carries the signed file
- * list (range.ts) and also loads from any static host that answers Range requests. APPOS_NO_FILE_LIST leaves the list
- * out: the same bytes as wbn-sign.
+ * list (range.ts) and also loads from any static host that answers Range requests.
  */
 async function signBundle(wbn, privateKey, id) {
   if (!isWebBundle(wbn)) die("Not a Web Bundle (.wbn).");
   const signer = { key: { type: "ed25519", raw: rawPublicKey(privateKey) }, sign: async (data) => crypto.sign(null, data, privateKey) };
   try {
-    return Buffer.from(await signSwbn(wbn, id, [signer], { files: !process.env.APPOS_NO_FILE_LIST }));
+    return Buffer.from(await signSwbn(wbn, id, [signer]));
   } catch (error) {
     die(error instanceof Error ? error.message : String(error));
   }
@@ -348,13 +310,18 @@ function resolveDid(flag, privateKey, declared) {
   return did;
 }
 
+/** Where push and dev keep the keys they make, and their build counters: ~/.config/appos/keys. */
+function keysDir() {
+  return join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "appos", "keys");
+}
+
 /**
  * The stable dev key for a folder or file: ~/.config/appos/keys/<name>-<hash>.pem.
  * `appos dev` uses its own (<name>-dev-<hash>.pem), so the dev slot is a
  * separate app, with its own origin and data, from what `appos push` installs.
  */
 function devKeyFile(path, variant = "") {
-  const dir = process.env.APPOS_KEYS_DIR ?? join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "appos", "keys");
+  const dir = keysDir();
   const tag = crypto.createHash("sha256").update(resolve(path)).digest("hex").slice(0, 12);
   const name = basename(path).replace(/\.s?wbn$/i, "").replace(/[^\w.-]+/g, "_").slice(0, 40) || "app";
   return join(dir, `${name}${variant}-${tag}.pem`);
@@ -369,15 +336,26 @@ function devKey(path, variant) {
 
 // --- Builds: every bundle signed here has one (appos.build)
 
-/** The manifest of a .wbn appos packed, as { path, json }, or undefined. */
+/**
+ * The manifest of a .wbn, as { path, json }, or undefined: the file its primary page links (boot-manifest.ts
+ * manifestPath), the only place appOS reads a new build's manifest from.
+ */
 function wbnManifest(wbn) {
   const { primary, byPath } = readWbn(wbn);
   const read = (path) => {
     const res = byPath.get(path);
     return res?.status === 200 ? new TextDecoder().decode(res.body) : undefined;
   };
-  const found = findManifestAt(read, primary ?? "/");
-  return found && { path: found.path, json: found.manifest };
+  const html = read(primary ?? "/") ?? read("/index.html");
+  const path = html === undefined ? undefined : manifestPath(html, primary ?? "/");
+  const text = path && read(path);
+  if (text === undefined) return undefined;
+  try {
+    const json = JSON.parse(text);
+    return json && typeof json === "object" && !Array.isArray(json) ? { path, json } : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -446,7 +424,7 @@ async function nextFromFeeds(json, local = 0) {
  * refuses another bundle under a build number it ran, and dev signs every save anew, so its saves can't share one.
  */
 function counterBuild(did, own) {
-  const dir = join(process.env.APPOS_KEYS_DIR ?? join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "appos", "keys"), "builds");
+  const dir = join(keysDir(), "builds");
   const file = join(dir, `${crypto.createHash("sha256").update(did).digest("hex").slice(0, 16)}.json`);
   // None yet: above the manifest's own build, which an earlier push may have signed already.
   let last = own ?? 0;
@@ -471,7 +449,7 @@ function pack(root, built) {
     path: "/" + relative(root, f).split(sep).join("/"),
     body: readFileSync(f),
   }));
-  console.error(`Packing ${files.length} files from ${relative(process.cwd(), root) || "."}`);
+  console.error(`Packing ${files.length} files from ${relative(typedIn, root) || "."}`);
   return Buffer.from(packFiles(files));
 }
 
@@ -481,31 +459,28 @@ function appUrl(opts) {
 
 /** Reads a target into a .wbn (building and packing folders) or a .swbn. */
 async function load(target, opts) {
-  const base = process.env.INIT_CWD ?? process.cwd();
-  const path = resolve(base, target);
+  const path = pathArg(target);
   if (!existsSync(path)) die(`Not found: ${path}`);
   if (statSync(path).isFile()) {
     if (!/\.s?wbn$/i.test(path)) usage();
-    return { path, bytes: readFileSync(path), slot: basename(path).replace(/\.s?wbn$/i, "") };
+    const bytes = readFileSync(path);
+    // A .swbn is sent as it is signed; a .wbn is read like a packed folder.
+    const manifest = isSigned(bytes) ? undefined : wbnManifest(bytes);
+    return { path, bytes, slot: basename(path).replace(/\.s?wbn$/i, ""), declared: declaredDid(manifest), manifest };
   }
   const root = (opts.build && build(path)) || appRoot(path);
-  return {
-    path,
-    // A build's output: appRoot's dist/ (or the like), or a folder without a package.json (`appos sign app/dist`).
-    bytes: pack(root, root !== path || !existsSync(join(root, "package.json"))),
-    slot: slotFor(path, root),
-    declared: manifestDid(root),
-    manifest: manifestJson(root),
-  };
+  // A build's output: appRoot's dist/ (or the like), or a folder without a package.json (`appos sign app/dist`).
+  const bytes = pack(root, root !== path || !existsSync(join(root, "package.json")));
+  const manifest = wbnManifest(bytes);
+  return { path, bytes, slot: slotFor(path, manifest), declared: declaredDid(manifest), manifest };
 }
 
 async function sign(target, opts) {
   if (!opts.key) die("appos sign needs --key <keyfile> (make one with appos keygen).");
-  let { path, bytes, declared } = await load(target, opts);
+  let { path, bytes, declared, manifest } = await load(target, opts);
   if (isSigned(bytes)) die(`${target} is already signed.`);
-  const key = readKey(resolve(opts.key));
-  const did = resolveDid(opts.did ?? opts.id, key, declared);
-  const manifest = wbnManifest(bytes);
+  const key = readKey(pathArg(opts.key));
+  const did = resolveDid(opts.did, key, declared);
   checkBuilds(manifest?.json, manifest?.path ?? target);
   const own = manifest?.json.appos?.build;
   const given = opts.buildNumber === undefined ? undefined : Number(opts.buildNumber);
@@ -518,9 +493,9 @@ async function sign(target, opts) {
     bytes = stamped(bytes, build);
     console.error(`Build ${build}`);
   }
-  const out = resolve(opts.out ?? `${path.replace(/\.wbn$/i, "").replace(/\/+$/, "")}.swbn`);
+  const out = opts.out ? pathArg(opts.out) : `${path.replace(/\.wbn$/i, "").replace(/\/+$/, "")}.swbn`;
   writeFileSync(out, await signBundle(bytes, key, did));
-  console.log(`Signed as ${did} → ${relative(process.cwd(), out) || out}`);
+  console.log(`Signed as ${did} → ${relative(typedIn, out) || out}`);
   if (!did.startsWith("did:key:")) {
     console.log(`The DID document must list ${multikey(rawPublicKey(key))} (Ed25519 Multikey).`);
   }
@@ -533,18 +508,18 @@ async function sign(target, opts) {
  */
 async function resign(target, opts) {
   if (!opts.key) die("appos resign needs --key <keyfile>: the key that signed it.");
-  const path = resolve(target);
+  const path = pathArg(target);
   const bytes = readFileSync(path);
   if (!isSigned(bytes)) die(`${target} is not a signed bundle (.swbn).`);
   const { webBundleId: id, blockAttributes, signatures, bundle: wbn } = parseSignedBundle(bytes);
   if (!parseDid(id)) die(`${target} names no supported DID.`);
-  const out = resolve(opts.out ?? path);
+  const out = opts.out ? pathArg(opts.out) : path;
   if (blockAttributes.has("apposFiles")) {
     if (out !== path) writeFileSync(out, bytes);
-    console.log(`${relative(process.cwd(), path) || path} has its file list already.`);
+    console.log(`${relative(typedIn, path) || path} has its file list already.`);
     return;
   }
-  const key = readKey(resolve(opts.key));
+  const key = readKey(pathArg(opts.key));
   const raw = rawPublicKey(key);
   if (!signatures.some((sig) => sig.key.type === "ed25519" && Buffer.from(sig.key.raw).equals(raw))) {
     die(`${target} wasn't signed with this key; resign uses the key that signed it, so ${id}'s keys stay the same.`);
@@ -553,17 +528,17 @@ async function resign(target, opts) {
   if (innerHash(signed) !== innerHash(bytes)) die("The signed .wbn changed; nothing written.");
   writeFileSync(`${out}.part`, signed);
   renameSync(`${out}.part`, out);
-  console.log(`Signed ${relative(process.cwd(), out) || out} again as ${id}, with its file list (hash ${innerHash(signed).slice(0, 16)}…, unchanged).`);
+  console.log(`Signed ${relative(typedIn, out) || out} again as ${id}, with its file list (hash ${innerHash(signed).slice(0, 16)}…, unchanged).`);
 }
 
 /** Builds and packs a folder into an unsigned .wbn. */
 async function packCmd(target, opts) {
   const { path, bytes } = await load(target, opts);
   if (isSigned(bytes)) die(`${target} is signed; embed the .swbn as it is.`);
-  const out = resolve(process.env.INIT_CWD ?? process.cwd(), opts.out ?? `${path.replace(/\.wbn$/i, "").replace(/\/+$/, "")}.wbn`);
+  const out = opts.out ? pathArg(opts.out) : `${path.replace(/\.wbn$/i, "").replace(/\/+$/, "")}.wbn`;
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, bytes);
-  console.log(`Packed → ${relative(process.cwd(), out) || out} (${bytes.length} bytes, unsigned)`);
+  console.log(`Packed → ${relative(typedIn, out) || out} (${bytes.length} bytes, unsigned)`);
 }
 
 // --- Publishing updates (see workers/dashboard/src/lib/swbn/updates.ts for the format)
@@ -596,21 +571,19 @@ function feedsIn(dir) {
  * pruned to its newest n builds (pruneFeeds).
  */
 async function publish(target, opts) {
-  if (opts.force) die("appos publish --force is gone: a build number names one bundle, and copies that ran it refuse another. Publish a new build.");
   if (!opts.key) die("appos publish needs --key <keyfile> (make one with appos keygen).");
   if (!opts.out) die("appos publish needs --out <dir> (where the .swbn files and updates.json live).");
   const keep = opts.keep === undefined ? undefined : keepCount(opts.keep);
-  const base = process.env.INIT_CWD ?? process.cwd();
-  if (!existsSync(resolve(base, target)) || !statSync(resolve(base, target)).isDirectory()) {
+  if (!existsSync(pathArg(target)) || !statSync(pathArg(target)).isDirectory()) {
     die("appos publish takes an app folder.");
   }
   let { bytes, declared, manifest, slot } = await load(target, opts);
   if (!manifest) die("The app has no web app manifest; publish needs its \"version\".");
   const version = manifest.json.version;
-  checkBuilds(manifest.json, manifest.file);
+  checkBuilds(manifest.json, manifest.path);
   let build = manifest.json.appos?.build;
   if (!isDisplayVersion(version)) {
-    die(`${manifest.file}: "version" must be 1 to 64 characters, got ${JSON.stringify(version)}.`);
+    die(`${manifest.path}: "version" must be 1 to 64 characters, got ${JSON.stringify(version)}.`);
   }
   const channel = opts.channel ?? "stable";
   if (!CHANNEL_NAME.test(channel)) die(`--channel must be a name like beta, got ${channel}.`);
@@ -618,22 +591,22 @@ async function publish(target, opts) {
   const channels = manifest.json.appos?.channels ?? {};
   const feedUrl = channel === "stable" ? update : channels[channel];
   if (update === undefined) {
-    console.error(`Warning: ${manifest.file} has no appos.update, so installed copies won't look for updates.`);
+    console.error(`Warning: ${manifest.path} has no appos.update, so installed copies won't look for updates.`);
   }
   for (const [what, url] of [["appos.update", update], ...Object.entries(channels).map(([n, u]) => [`appos.channels.${n}`, u])]) {
     // http only for local feeds (VITE_APPOS_DEV_UPDATE_ORIGINS in a dev dashboard).
     if (url !== undefined && (typeof url !== "string" || !/^(https:\/\/|http:\/\/(127\.0\.0\.1|localhost)[:/])/.test(url))) {
-      die(`${manifest.file}: ${what} must be an https URL.`);
+      die(`${manifest.path}: ${what} must be an https URL.`);
     }
   }
   if (channel !== "stable" && feedUrl === undefined) {
-    console.error(`Warning: ${manifest.file} lists no appos.channels.${channel}, so App info won't offer it (a custom feed URL still works).`);
+    console.error(`Warning: ${manifest.path} lists no appos.channels.${channel}, so App info won't offer it (a custom feed URL still works).`);
   }
-  const key = readKey(resolve(base, opts.key));
-  const did = resolveDid(opts.did ?? opts.id, key, declared);
+  const key = readKey(pathArg(opts.key));
+  const did = resolveDid(opts.did, key, declared);
   await checkDidCors(did);
   const name = String(slot).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "app";
-  const outDir = resolve(base, opts.out);
+  const outDir = pathArg(opts.out);
   mkdirSync(outDir, { recursive: true });
   const listFile = opts.feed
     ? resolve(outDir, opts.feed)
@@ -669,11 +642,11 @@ async function publish(target, opts) {
     ...list.versions.filter((v) => !sameEntry(v, { version, build })),
   ]);
   writeFeed(listFile, list);
-  console.log(`Signed ${name} ${label({ version, build })} as ${did} → ${relative(process.cwd(), out) || out}`);
+  console.log(`Signed ${name} ${label({ version, build })} as ${did} → ${relative(typedIn, out) || out}`);
   console.log(`${basename(listFile)} lists ${list.versions.length} version${list.versions.length === 1 ? "" : "s"}: ${list.versions.map(label).join(", ")}`);
   if (keep !== undefined) pruneFeeds([listFile], keep);
   if (typeof feedUrl === "string") {
-    console.log(`Upload ${relative(process.cwd(), outDir) || outDir}/ so that ${feedUrl} is its ${basename(listFile)}.`);
+    console.log(`Upload ${relative(typedIn, outDir) || outDir}/ so that ${feedUrl} is its ${basename(listFile)}.`);
   }
 }
 
@@ -727,7 +700,7 @@ function pruneFeeds(files, keep) {
 function prune(target, opts) {
   if (opts.keep === undefined) die("appos prune needs --keep <n> (how many of the newest builds each feed keeps).");
   const keep = keepCount(opts.keep);
-  const path = resolve(process.env.INIT_CWD ?? process.cwd(), target);
+  const path = pathArg(target);
   if (!existsSync(path)) die(`No feed or folder at ${path}.`);
   const files = statSync(path).isDirectory() ? feedsIn(path).map((f) => f.file) : [path];
   if (files.length === 0) die(`${path} has no updates*.json feed.`);
@@ -742,10 +715,9 @@ function prune(target, opts) {
  */
 function promote(dir, opts) {
   if (!opts.from || !opts.to) die("appos promote needs --from <channel|feed.json> and --to <channel|feed.json>.");
-  const base = process.env.INIT_CWD ?? process.cwd();
-  const root = resolve(base, dir);
-  const fromFile = feedFile(root, opts.from, base);
-  const toFile = feedFile(root, opts.to, base);
+  const root = pathArg(dir);
+  const fromFile = feedFile(root, opts.from);
+  const toFile = feedFile(root, opts.to);
   if (fromFile === toFile) die("--from and --to are the same feed.");
   if (!existsSync(fromFile)) die(`No feed at ${fromFile}.`);
   const from = readFeed(fromFile);
@@ -794,8 +766,8 @@ function promote(dir, opts) {
 }
 
 /** A feed file: a channel name in `root`, or a .json path from the current directory. */
-function feedFile(root, value, base) {
-  if (/\.json$/i.test(value)) return resolve(base, value);
+function feedFile(root, value) {
+  if (/\.json$/i.test(value)) return pathArg(value);
   if (!CHANNEL_NAME.test(value)) die(`"${value}" is not a channel name (like beta) or a .json feed.`);
   return join(root, value === "stable" ? "updates.json" : `updates-${value}.json`);
 }
@@ -823,7 +795,7 @@ function innerHash(swbn) {
 }
 
 function keygen(target, opts) {
-  const file = resolve(target ?? "appos-signing.key");
+  const file = pathArg(target ?? "appos-signing.key");
   if (existsSync(file)) die(`${file} exists; not overwriting it.`);
   const did = opts.did ?? "did:web:example.com";
   const web = parseDid(did);
@@ -849,7 +821,7 @@ function keygen(target, opts) {
       2,
     ),
   );
-  console.log(`\nThen: appos sign <dir> --key ${relative(process.cwd(), file) || file} --did ${did}`);
+  console.log(`\nThen: appos sign <dir> --key ${relative(typedIn, file) || file} --did ${did}`);
 }
 
 /**
@@ -916,8 +888,8 @@ async function upload(bytes, slot, opts, { dev = false } = {}) {
 
 async function signFor(path, bytes, declared, opts, variant) {
   if (isSigned(bytes)) return bytes;
-  const key = opts.key ? readKey(resolve(opts.key)) : devKey(path, variant);
-  const did = resolveDid(opts.did ?? opts.id, key, declared);
+  const key = opts.key ? readKey(pathArg(opts.key)) : devKey(path, variant);
+  const did = resolveDid(opts.did, key, declared);
   if (!corsChecked.has(did)) {
     await checkDidCors(did);
     corsChecked.add(did);
@@ -1019,13 +991,12 @@ function openInBrowser(link) {
 }
 
 async function dev(target, opts) {
-  const base = process.env.INIT_CWD ?? process.cwd();
-  const dir = resolve(base, target);
+  const dir = pathArg(target);
   if (!existsSync(dir) || !statSync(dir).isDirectory()) die("appos dev takes an app folder.");
   const url = appUrl(opts);
   findToken(opts.token);
   const slot = opts.name ?? `${basename(dir)}-dev`;
-  const ms = Number(process.env.APPOS_DEV_DEBOUNCE_MS ?? 300);
+  const ms = 300;
   keepAlive = true;
 
   let lastHash;
@@ -1042,7 +1013,7 @@ async function dev(target, opts) {
   const cycle = async () => {
     const started = Date.now();
     try {
-      if (!first) console.error(`\nChange in ${relative(process.cwd(), dir) || "."}: rebuilding…`);
+      if (!first) console.error(`\nChange in ${relative(typedIn, dir) || "."}: rebuilding…`);
       first = false;
       const { bytes: wbn, declared } = await load(dir, opts);
       const hash = crypto.createHash("sha256").update(wbn).digest("hex");
@@ -1080,7 +1051,7 @@ async function dev(target, opts) {
   const watcher = watch(dir, { recursive: true }, (_event, file) => {
     if (isSourceChange(file ? String(file) : "")) runner.trigger();
   });
-  console.error(`Watching ${relative(process.cwd(), dir) || "."} for changes (Ctrl-C to stop).`);
+  console.error(`Watching ${relative(typedIn, dir) || "."} for changes (Ctrl-C to stop).`);
   const stop = () => {
     runner.cancel();
     watcher.close();
@@ -1126,13 +1097,13 @@ function serverEnv(dir, file) {
 /** Uploads the app server's env, signed with the app's key; the cloud replaces what it had. */
 async function secrets(target, opts) {
   if (!opts.key) die("appos secrets needs --key <keyfile>: the key that signs the app.");
-  const dir = resolve(process.env.INIT_CWD ?? process.cwd(), target);
+  const dir = pathArg(target);
   const values = serverEnv(dir, opts.env && resolve(dir, opts.env));
-  const key = readKey(resolve(opts.key));
+  const key = readKey(pathArg(opts.key));
   // The secrets are for the app's DID, its manifest's: never the key's by default when there is no build to read it from.
   const built = findBuilt(dir);
-  if (!built && !(opts.did ?? opts.id)) die(`appos secrets found no build of ${dir} to read the app's DID from its manifest: build it (appos pack ${target}), or name the DID with --did.`);
-  const did = resolveDid(opts.did ?? opts.id, key, built ? manifestDid(built) : undefined);
+  if (!built && !(opts.did)) die(`appos secrets found no build of ${dir} to read the app's DID from its manifest: build it (appos pack ${target}), or name the DID with --did.`);
+  const did = resolveDid(opts.did, key, built ? declaredDid(wbnManifest(pack(built, true))) : undefined);
   const payload = Buffer.from(JSON.stringify({ type: "appos-secrets", did, iat: Date.now(), secrets: values }));
   const b64 = (b) => Buffer.from(b).toString("base64url");
   const cloud = (opts.cloud ?? process.env.APPOS_CLOUD_URL ?? "https://appos.assistant-ui.workers.dev").replace(/\/+$/, "");

@@ -10,8 +10,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** The script's commands. */
-export const DEV_COMMANDS = new Set(["push", "dev", "sign", "pack", "publish", "promote", "prune", "keygen", "origin", "secrets", "git-credential", "git-setup"]);
+/** The script's commands, as its usage() lists them; git runs git-credential, so help leaves it out. */
+const LISTED = ["push", "dev", "sign", "resign", "pack", "publish", "promote", "prune", "keygen", "origin", "secrets", "git-setup"];
+export const DEV_COMMANDS = new Set([...LISTED, "git-credential"]);
+/** The line appos help shows them on. */
+export const DEV_HELP = `appos ${LISTED.join(" | ")} …`;
 
 const SHIPPED = resolve(dirname(fileURLToPath(import.meta.url)), "../dev-tool/appos.mjs");
 

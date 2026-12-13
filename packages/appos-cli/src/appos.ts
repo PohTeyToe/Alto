@@ -17,7 +17,7 @@ import { migrateConfig, setup, setupDone } from "./setup.ts";
 import { CLI_VERSION } from "./update.ts";
 import { HOST_HELP, HostRefused, hostCommand } from "./host.ts";
 import { DRIVE_HELP, DriveRefused, driveCommand } from "./drive.ts";
-import { DEV_COMMANDS, runDevTool } from "./dev-tool.ts";
+import { DEV_COMMANDS, DEV_HELP, runDevTool } from "./dev-tool.ts";
 
 type Out = { out: (text: string) => void; err: (text: string) => void };
 const std: Out = { out: (text) => void process.stdout.write(`${text}\n`), err: (text) => void process.stderr.write(`${text}\n`) };
@@ -82,7 +82,7 @@ ${DRIVE_HELP}
                                   Antigravity's CLI (in a terminal with no flag, it asks which).
   appos update                    Install the appOS CLI the appOS site serves, when it is a newer signed release. The
                                   CLI does this itself at most once an hour; APPOS_AUTO_UPDATE=0 turns that off.
-  appos push | dev | sign | pack | publish | promote | prune | keygen | origin | secrets | git-setup …
+  ${DEV_HELP}
                                   The developer commands: appOS's scripts/appos.mjs (the checkout's when run in one,
                                   else the copy this install ships), as node scripts/appos.mjs runs them.
   appos version | help
