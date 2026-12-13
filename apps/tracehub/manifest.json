@@ -11,7 +11,7 @@
     "placement": "server",
     "home": true,
     "cli": ["tracehub"],
-    "github": { "scopes": ["read"] },
+    "connections": { "github": { "scopes": ["read"] } },
     "update": "https://appos.assistant-ui.workers.dev/apps/tracehub/updates.json",
     "actors": { "Host": { "main": "backend.js" } }
   }

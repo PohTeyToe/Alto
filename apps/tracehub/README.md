@@ -9,7 +9,7 @@ reads at the file's address with the hosted API's own routes (`backend/index.ts`
 …/commits/<sha>/traces/<id>`, `DELETE …/traces/<id>`, and `GET /t/…` and `/c/…` with `.json`.
 
 - **Who:** as on tracehub.aui.dev, a repository's traces are for people with write, maintain or admin access to it on
-  GitHub (`backend/access.ts`), asked as each caller through appOS's GitHub (`appos.github` in the manifest), among
+  GitHub (`backend/access.ts`), asked as each caller through appOS's GitHub (`appos.connections.github` in the manifest), among
   the people the file is shared with; only who uploaded a session replaces or retracts it. The page has appOS connect
   GitHub and ask for it once. Without a GitHub App there are no pull request pages, checks or attached context.
 - **The CLI:** the app serves the tracehub CLI (`appos.cli`) at
