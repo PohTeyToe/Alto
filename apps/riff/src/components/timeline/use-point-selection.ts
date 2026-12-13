@@ -137,9 +137,9 @@ export function usePointSelection(
       // Only a drag that is under way: a click on a point near the edge stays a click.
       const speed = current.moved ? edgeScrollSpeed(current.pointerY, rect.top, rect.bottom) : 0;
       if (speed) scroller.scrollTop += speed;
-      if (Math.abs(scroller.scrollTop - last) >= 1) {
-        // A press that hasn't moved yet only counts the scroll once it is more than a nudge.
-        extendRef.current(current.moved || Math.abs(scroller.scrollTop - last) >= 4);
+      // A press that hasn't moved yet only counts the scroll once it adds up to more than a nudge.
+      if (Math.abs(scroller.scrollTop - last) >= (current.moved ? 1 : 4)) {
+        extendRef.current(true);
         last = scroller.scrollTop;
       }
       requestAnimationFrame(frame);
@@ -148,21 +148,27 @@ export function usePointSelection(
   };
 
   // A drag ends wherever the mouse is let go; one that never left its point was a click, and a click on empty space
-  // clears the selection.
+  // clears the selection. The window's listeners are added once and call this render's handlers.
+  const onUp = () => {
+    // The press stays until its click, which needs to know whether it was held.
+    if (press.current) clearTimeout(press.current.timer);
+    const current = drag.current;
+    drag.current = null;
+    if (!current || current.moved) return;
+    // A click that never left its point, or the empty space it started in.
+    if (current.lane !== undefined) return selectSubject(current.from, current.mode === "replace" ? undefined : current.base);
+    if (current.mode !== "replace") return current.empty ? undefined : toggle(current.from);
+    setSelected(new Set());
+    if (!current.empty) onJump(points[current.from]!);
+  };
+  const upRef = useRef(onUp);
+  upRef.current = onUp;
+  const cancelRef = useRef(cancelPress);
+  cancelRef.current = cancelPress;
   useEffect(() => {
     const move = (event: globalThis.PointerEvent) => moveRef.current(event);
-    const up = () => {
-      // The press stays until its click, which needs to know whether it was held.
-      if (press.current) clearTimeout(press.current.timer);
-      const current = drag.current;
-      drag.current = null;
-      if (!current || current.moved) return;
-      // A click that never left its point, or the empty space it started in.
-      if (current.lane !== undefined) return selectSubject(current.from, current.mode === "replace" ? undefined : current.base);
-      if (current.mode !== "replace") return current.empty ? undefined : toggle(current.from);
-      setSelected(new Set());
-      if (!current.empty) onJump(points[current.from]!);
-    };
+    const up = () => upRef.current();
+    const cancel = () => cancelRef.current();
     const key = (event: KeyboardEvent) => {
       // Not an Escape a dialog, menu or hover card already took to close itself (Radix marks it handled).
       if (event.key === "Escape") return event.defaultPrevented ? undefined : clear();
@@ -177,15 +183,17 @@ export function usePointSelection(
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", cancelPress);
+    window.addEventListener("pointercancel", cancel);
     window.addEventListener("keydown", key);
     return () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", cancelPress);
+      window.removeEventListener("pointercancel", cancel);
       window.removeEventListener("keydown", key);
+      // A drag cut short by unmounting ends here, and its edge-scroll loop with it.
+      drag.current = null;
     };
-  }, [points, onJump]);
+  }, []);
 
   const onPointDown = (index: number, event: PointerEvent) => {
     if (event.button !== 0) return;
