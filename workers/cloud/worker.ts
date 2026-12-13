@@ -1665,11 +1665,11 @@ function aiBudget(exports: any, user: string, app: string, waitUntil: (p: Promis
   const account = exports.AiAccount.getByName(user);
   let hold = 0;
   return {
-    async authorize(held) {
-      const r: { apiKey: string } | { refused: string; limit?: number | null } = await account.begin(app, held);
+    async authorize(cost) {
+      const r: { apiKey: string; maxOutputTokens: number; held: number } | { refused: string; limit?: number | null } = await account.begin(app, cost);
       if (!("apiKey" in r)) return REFUSALS[r.refused](r.limit);
-      hold = held;
-      return r;
+      hold = r.held;
+      return { apiKey: r.apiKey, maxOutputTokens: r.maxOutputTokens };
     },
     async end(micros) {
       const ended: Promise<void> = account.end(app, hold, micros);

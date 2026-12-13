@@ -1,7 +1,7 @@
 // The "ai" service a host gives an embedded app. The app calls appos.LanguageModel exactly as inside appOS; each call
 // reaches the host as one AiService invocation.
 import { AiError, plainAiError, plainPart, portSender, sanitizeAiOptions, type AiErrorData, type AiStreamPart } from "./ai-call.ts";
-import { callMeter, formatLimit, holdSpend, limitMicros, utcDay, withCost, type SpendLimit } from "../../../workers/dashboard/src/lib/ai-spend.ts";
+import { callMeter, formatLimit, holdSpend, limitMicros, utcDay, withCost, type CallCost, type SpendLimit } from "../../../workers/dashboard/src/lib/ai-spend.ts";
 
 export type { AiStreamPart };
 
@@ -139,10 +139,11 @@ export function browserSpendStore(): SpendStore {
  */
 interface AiBudget {
   /**
-   * Starts a call that holds `held` micro-dollars while it runs: throws AiError("over-limit") once the app spent its
-   * limit today. Returns the call's end, which charges what it cost.
+   * Starts a call that may cost `cost`, its output cut to what the limit has left (fitCall): sets the output tokens it
+   * may write with `fit`, or throws AiError("over-limit") when not enough is left today. Returns the call's end, which
+   * charges what it cost.
    */
-  start(held: number): (cost: number) => void;
+  start(cost: CallCost, fit: (maxOutputTokens: number) => void): (cost: number) => void;
 }
 
 /** What an embedded app sees over its limit. */
@@ -159,10 +160,12 @@ export function aiBudget(app: string, limit: () => SpendLimit, store: SpendStore
     return { day: utcDay(), apps: {} };
   };
   return {
-    start(held) {
+    start(cost, fit) {
       const l = limit();
-      const release = holdSpend(app, read().apps[app] ?? 0, limitMicros(l), held);
-      if (!release) throw new AiError("over-limit", embedOverLimitMessage(l));
+      const held = holdSpend(app, read().apps[app] ?? 0, limitMicros(l), cost);
+      if (!held) throw new AiError("over-limit", embedOverLimitMessage(l));
+      const { release } = held;
+      fit(held.maxOutputTokens);
       let ended = false;
       return (cost) => {
         if (ended) return;
@@ -205,7 +208,11 @@ export function serveAiPort(
       // app's hint: the site's service picks the model.
       const meter = callMeter(options);
       // The site's service picks the model, and the hint may name a cheap one: the hold is priced as the dearest.
-      const end = budget?.start(meter.held(""));
+      const cost = meter.costOf("");
+      // Set only when the app asked, or the limit cut it: else the site's service writes what it writes by default.
+      const end = budget?.start(cost, (most) => {
+        if (options.maxOutputTokens !== undefined || most < cost.asked) options.maxOutputTokens = most;
+      });
       // Charged once the model answered, or the call was stopped after it went out: either may have been billed.
       let answered = false;
       try {

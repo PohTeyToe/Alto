@@ -16,7 +16,7 @@ import { cloudModel } from "../ai-account";
 import { addLocalSpend, limitOf, localSpent } from "../ai-budget";
 import { callMeter, claudeModel, DEFAULT_MODEL, holdSpend, limitMicros, overLimitMessage, withCost } from "../ai-spend";
 // The same option rules as every @assistant-ui/appos-host shell.
-import { plainAiError, plainPart, portSender, sanitizeAiOptions } from "../../../../../packages/appos-host/src/ai-call";
+import { plainAiError, plainPart, portSender, sanitizeAiOptions, withRefusalFallback } from "../../../../../packages/appos-host/src/ai-call";
 
 /** A model the shell can call: the AI SDK's LanguageModelV4, loosely typed. */
 export interface ShellModel {
@@ -69,16 +69,20 @@ async function modelFor(
   did: string,
   hint: string | undefined,
   meter: ReturnType<typeof callMeter>,
+  options: Record<string, unknown>,
 ): Promise<{ model: ShellModel; end?: (answered: boolean) => void }> {
   if ((await loadAccount()).status === "signed-in") return { model: cloudModel(did, hint) };
   const limit = await limitOf(did);
   const model = await keyModel(hint);
   const id = model.modelId ?? DEFAULT_MODEL;
   const spent = await localSpent(did);
-  // From the read to the hold, nothing awaits: two calls can't both pass on the same total. The hold is priced at the
-  // model the shell calls (id), whatever the app hinted.
-  const release = holdSpend(did, spent, limitMicros(limit), meter.held(id));
-  if (!release) throw new CapabilityError("over-limit", overLimitMessage(limit));
+  // From the read to the hold, nothing awaits: two calls can't both pass on the same total. The hold is what the call
+  // may cost at the model the shell calls (id), whatever the app hinted, its output cut to what the limit has left.
+  const held = holdSpend(did, spent, limitMicros(limit), meter.costOf(id));
+  if (!held) throw new CapabilityError("over-limit", overLimitMessage(limit));
+  const { release } = held;
+  options.maxOutputTokens = held.maxOutputTokens;
+  withRefusalFallback(options, id);
   let ended = false;
   return {
     model,
@@ -110,7 +114,7 @@ export function serveAi(port: MessagePort, did: string, { allowed, onNotConfigur
       if (!(await allowed())) throw new CapabilityError("denied", "AI is turned off for this app. Turn it on in appOS Settings.");
       const options = sanitizeAiOptions(msg.options);
       const meter = callMeter(options);
-      const { model, end } = await modelFor(did, typeof msg.model === "string" ? msg.model : undefined, meter);
+      const { model, end } = await modelFor(did, typeof msg.model === "string" ? msg.model : undefined, meter, options);
       // Charged once the model answered, or the call was stopped after it went out: either may have been billed.
       let answered = false;
       // The model called, else the app's: what prices the call for the app until the stream names the one that

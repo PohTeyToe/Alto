@@ -154,6 +154,16 @@ export function sanitizeAiOptions(options: unknown): Record<string, unknown> {
   return out;
 }
 
+/**
+ * appOS's own shells call Anthropic with its server-side refusal fallback on the models that have one (all but Haiku):
+ * a refused call is answered by the fallback model instead. An app's own choice stays.
+ */
+export function withRefusalFallback(options: Record<string, unknown>, modelId: string): Record<string, unknown> {
+  const anthropic = ((options.providerOptions as { anthropic?: Record<string, unknown> } | undefined)?.anthropic ?? {}) as Record<string, unknown>;
+  if (anthropic.fallbacks === undefined && !/haiku/.test(modelId)) options.providerOptions = { ...(options.providerOptions as object), anthropic: { ...anthropic, fallbacks: "default" } };
+  return options;
+}
+
 /** Any error as { code, message }: its own string code (an AiError, or one off the wire), else "provider". */
 export function plainAiError(e: unknown): AiErrorData {
   const err = e as { code?: unknown; message?: unknown } | undefined;

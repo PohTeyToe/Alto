@@ -8,7 +8,7 @@
 // apiKey of a model call; no route returns it and nothing logs it.
 import { DurableObject } from "cloudflare:workers";
 import { keyHint, keysKey, openKey, sealKey } from "./ai-keys";
-import { DEFAULT_LIMIT, limitMicros, parseLimit, utcDay, type AiSummary, type AppPolicy, type SpendLimit } from "../dashboard/src/lib/ai-spend";
+import { DEFAULT_LIMIT, fitCall, limitMicros, parseLimit, utcDay, type AiSummary, type AppPolicy, type CallCost, type SpendLimit } from "../dashboard/src/lib/ai-spend";
 
 interface AiKeyEnv {
   /** Secret: 32 random bytes, base64. Without it no key can be saved or used. */
@@ -103,12 +103,13 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
   }
 
   /**
-   * Before one of `did`'s calls, which holds `held` micro-dollars while it runs: the key to call with, or why not. A
-   * call starts only while the app's spend today and its running calls' holds are under its limit, so calls started at
-   * once can't all pass; end() releases the hold. A refusal is remembered, so the request that caused it can tell the
+   * Before one of `did`'s calls, which may cost `cost`: the key to call with, the output tokens the call may write and
+   * what it holds while it runs, or why not. A call starts only when it fits (fitCall) in what the app's limit has left
+   * after its spend today and its running calls' holds, its output cut to fit, so calls started at once can't all pass
+   * and none passes the limit; end() releases the hold. A refusal is remembered, so the request that caused it can tell the
    * shell.
    */
-  async begin(did: string, held: number): Promise<{ apiKey: string } | { refused: AiRefusal; limit?: SpendLimit }> {
+  async begin(did: string, cost: CallCost): Promise<{ apiKey: string; maxOutputTokens: number; held: number } | { refused: AiRefusal; limit?: SpendLimit }> {
     const refuse = (refused: AiRefusal, limit?: SpendLimit) => {
       this.ctx.storage.kv.put(`refused:${did}`, { refused, at: Date.now() });
       return { refused, ...(limit !== undefined ? { limit } : {}) };
@@ -118,11 +119,13 @@ export class AiAccount extends DurableObject<AiKeyEnv> {
     if (!policy.allowed) return refuse("denied");
     const stored = this.ctx.storage.kv.get<StoredKey>("key");
     if (!stored) return refuse("no-key");
-    if ((this.#spend()[did] ?? 0) + this.#held(did) >= limitMicros(policy.limit)) return refuse("over-limit", policy.limit);
+    const fit = fitCall(cost, limitMicros(policy.limit) - (this.#spend()[did] ?? 0) - this.#held(did));
+    if (!fit) return refuse("over-limit", policy.limit);
+    const { held, maxOutputTokens } = fit;
     // Held before anything awaits, so a call let in next counts it.
-    this.#holds.set(did, [...(this.#holds.get(did) ?? []), { held: held > 0 ? held : 0, until: Date.now() + HOLD_MS }]);
+    this.#holds.set(did, [...(this.#holds.get(did) ?? []), { held, until: Date.now() + HOLD_MS }]);
     try {
-      return { apiKey: await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), this.#user(), stored) };
+      return { apiKey: await openKey(await keysKey(this.env.APPOS_AI_KEYS_SECRET), this.#user(), stored), maxOutputTokens, held };
     } catch (e) {
       this.end(did, held, 0);
       throw e;

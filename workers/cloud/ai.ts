@@ -14,8 +14,8 @@
 //   errors: { error: { message, type } }, type as the gateway names them
 // Embedding, image and the other model kinds answer not_found.
 import { createAnthropic } from "@ai-sdk/anthropic";
-import { MAX_AI_REQUEST, sanitizeAiOptions } from "../../packages/appos-host/src/ai-call";
-import { callMeter, claudeModel, DEFAULT_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS } from "../dashboard/src/lib/ai-spend";
+import { MAX_AI_REQUEST, sanitizeAiOptions, withRefusalFallback } from "../../packages/appos-host/src/ai-call";
+import { callMeter, claudeModel, DEFAULT_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS, type CallCost } from "../dashboard/src/lib/ai-spend";
 import { readRequestCapped } from "./bodies";
 
 /** The host @ai-sdk/gateway calls by default (https://ai-gateway.vercel.sh/v4/ai). */
@@ -66,10 +66,10 @@ export interface Refusal {
 
 export interface CallBudget {
   /**
-   * Runs once the request parses: the provider key to call with, the call holding `held` micro-dollars against the
-   * app's limit till it ends (callMeter's held), or why not.
+   * Runs once the request parses: the provider key to call with and the output tokens the call may write, cut to what
+   * the app's limit has left (fitCall), the call holding what it may cost till it ends; or why not.
    */
-  authorize(held: number): Promise<{ apiKey: string } | Refusal>;
+  authorize(cost: CallCost): Promise<{ apiKey: string; maxOutputTokens: number } | Refusal>;
   /** Once an authorized call ends, however it ends: what it cost in micro-dollars (workers/dashboard/src/lib/ai-spend.ts). */
   end(micros: number): Promise<void>;
 }
@@ -119,8 +119,10 @@ export async function modelCall(
   // As asked, up to the most any model writes (the provider lowers it to this model's most); unset, the default.
   options.maxOutputTokens = Number.isFinite(asked) && asked > 0 ? Math.min(Math.floor(asked), MAX_OUTPUT_TOKENS) : DEFAULT_OUTPUT_TOKENS;
   const meter = callMeter(options);
-  const auth = await budget.authorize(meter.held(modelId));
+  const auth = await budget.authorize(meter.costOf(modelId));
   if (!("apiKey" in auth)) return refusalResponse(auth);
+  options.maxOutputTokens = auth.maxOutputTokens;
+  withRefusalFallback(options, modelId);
   // Charged once, however the call ends: its usage, or for one stopped or cut off, what it sent and streamed (the
   // provider bills those either way). Nothing for a call the provider refused before answering.
   let ended = false;

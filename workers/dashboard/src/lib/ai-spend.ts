@@ -121,6 +121,31 @@ export function costMicros(model: string, usage: AiUsage | undefined): number {
 
 /** What one AI call writes when it sets no maxOutputTokens, and what a running call is then held for. */
 export const DEFAULT_OUTPUT_TOKENS = 4096;
+/** The fewest output tokens a call starts with: with less room under the app's limit than that, it is refused. */
+export const MIN_OUTPUT_TOKENS = 256;
+
+/**
+ * What a starting call may cost, in micro-dollars, to fit under a limit (fitCall): its prompt (estimated) and each
+ * output token, and the output tokens it asks for. Plain data, so the cloud's account can fit a call it is sent.
+ */
+export interface CallCost {
+  input: number;
+  perOutputToken: number;
+  asked: number;
+}
+
+/**
+ * The call as it fits in `room` micro-dollars (what the app's limit has left, its running calls counted): the output
+ * tokens it may write, up to what it asked, and what it holds while it runs. Undefined when fewer than
+ * MIN_OUTPUT_TOKENS (or what it asked, if less) fit.
+ */
+export function fitCall(cost: CallCost, room: number): { maxOutputTokens: number; held: number } | undefined {
+  const fits = Number.isFinite(room) ? Math.floor((room - cost.input) / cost.perOutputToken) : cost.asked;
+  if (fits < Math.min(MIN_OUTPUT_TOKENS, cost.asked)) return undefined;
+  const maxOutputTokens = Math.min(cost.asked, fits);
+  return { maxOutputTokens, held: Math.ceil(cost.input + maxOutputTokens * cost.perOutputToken) };
+}
+
 /** The most output tokens appOS's cloud lets a call ask for: Claude's largest (128,000). The provider caps each model at its own. */
 export const MAX_OUTPUT_TOKENS = 128_000;
 /** Text as tokens, a token per 3 characters: more than most text has, so an estimate rarely under-counts. */
@@ -305,6 +330,12 @@ export function callMeter(options: { prompt?: unknown; tools?: unknown; maxOutpu
   let attempts: Attempt[] | undefined;
   return {
     held: (model: string) => costMicros(model, { inputTokens: input(model), outputTokens: n(options.maxOutputTokens) || DEFAULT_OUTPUT_TOKENS }),
+    /** What the call may cost at `model`, to fit it under a limit (fitCall). */
+    costOf(model: string): CallCost {
+      const tokens = input(model);
+      const prompt = costMicros(model, { inputTokens: tokens, outputTokens: 0 });
+      return { input: prompt, perOutputToken: (costMicros(model, { inputTokens: tokens, outputTokens: 1_000_000 }) - prompt) / 1_000_000, asked: n(options.maxOutputTokens) || DEFAULT_OUTPUT_TOKENS };
+    },
     part(part: { type: string; usage?: unknown; delta?: unknown; modelId?: unknown; kind?: unknown; providerMetadata?: unknown }) {
       if (part.type === "response-metadata" && typeof part.modelId === "string" && part.modelId) answeredBy = part.modelId;
       else if (part.type === "custom" && part.kind === "anthropic.fallback") fallbackTo = anthropicOf(part.providerMetadata)?.to?.model ?? fallbackTo;
@@ -354,18 +385,23 @@ function fallbackAttempts(meta: unknown): Attempt[] | undefined {
 const holds = new Map<string, number>();
 
 /**
- * Starts a call of `app` that holds `held` micro-dollars while it runs, if what the app spent today (`spent`) and what
- * its running calls hold is still under `limit` (micro-dollars); else undefined. Returns the release, which runs once.
+ * Starts a call of `app` that may cost `cost`, if it fits (fitCall) in what `limit` (micro-dollars) has left after what
+ * the app spent today (`spent`) and what its running calls hold; else undefined. The call then holds what it may cost
+ * while it runs. Returns the output tokens it may write and the release, which runs once.
  */
-export function holdSpend(app: string, spent: number, limit: number, held: number): (() => void) | undefined {
+export function holdSpend(app: string, spent: number, limit: number, cost: CallCost): { maxOutputTokens: number; release: () => void } | undefined {
   const running = holds.get(app) ?? 0;
-  if (spent + running >= limit) return undefined;
-  holds.set(app, running + held);
+  const fit = fitCall(cost, limit - spent - running);
+  if (!fit) return undefined;
+  holds.set(app, running + fit.held);
   let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    holds.set(app, (holds.get(app) ?? 0) - held);
+  return {
+    maxOutputTokens: fit.maxOutputTokens,
+    release: () => {
+      if (released) return;
+      released = true;
+      holds.set(app, (holds.get(app) ?? 0) - fit.held);
+    },
   };
 }
 
