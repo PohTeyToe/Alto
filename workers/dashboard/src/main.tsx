@@ -25,11 +25,12 @@ const ShareOpen = lazy(() => import("./pages/ShareOpen").then((m) => ({ default:
 const Authorize = lazy(() => import("./pages/Authorize").then((m) => ({ default: m.Authorize })));
 
 // appOS Desktop is gone (Dec 12, 2026), but installed copies still open this page and hand it a bridge to the Mac (a
-// shell among it). The page never uses one: in Desktop (its bridge, or Electron's user agent) it says so and starts
-// nothing, no app loads, so a stale Desktop.app gives no page of appOS a way in.
-const inDesktop = "apposDesktop" in window || /\bElectron\//.test(navigator.userAgent);
+// shell among it). The page never uses one: in Desktop it says so and starts nothing, no app loads, so a stale
+// Desktop.app gives no page of appOS a way in. Only Desktop's own bridge says so: other Electron apps (nomOS.app, Slack,
+// editors' webviews) run appOS as any browser.
+const isApposDesktop = () => "apposDesktop" in window;
 
-if (inDesktop) {
+if (isApposDesktop()) {
   createRoot(document.getElementById("root")!).render(
     <div className="app-message" role="alert">
       <h2>appOS Desktop is gone</h2>
