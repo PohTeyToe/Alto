@@ -1,3 +1,4 @@
+import { req } from "./db";
 import { normalizePath, packFiles } from "./pack";
 import { reactSource } from "./react-runtime";
 import { createSigningKey, signBuild } from "./signing";
@@ -33,13 +34,6 @@ const DB_NAME = "appos-dev";
 const STORE = "apps";
 /** Generous, but keeps one runaway write from filling the quota. */
 const MAX_FILE_CHARS = 5 * 1024 * 1024;
-
-function req<T>(r: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    r.onsuccess = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
-  });
-}
 
 let dbPromise: Promise<IDBDatabase> | undefined;
 function db(): Promise<IDBDatabase> {
