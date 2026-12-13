@@ -15,17 +15,16 @@
 // Next app's route handlers: the build bundles it into _appos/server.js and
 // declares it in the manifest. Imports carry .ts so Node can run this file
 // with type stripping.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin, ResolvedConfig } from "vite";
 import { manifestPath } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
-import { defaultManifest } from "./default-manifest.ts";
+import { SERVER_MAIN, declareServer, defaultManifest } from "./default-manifest.ts";
 import { pack } from "./pack.ts";
 import { startupInput } from "./startup.ts";
 
 /** Where the app's server goes in the bundle, as the Next.js adapter puts it. */
-const SERVER_MAIN = "_appos/server.js";
 /** The page side that runs the server where appOS has no cloud for it: next/page.ts, or the published next-page.js. */
 const PAGE_RUNTIME = fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? "./next/page.ts" : "./next-page.js", import.meta.url));
 const PAGE_ID = "virtual:appos-page";
@@ -198,7 +197,5 @@ async function buildServer(config: ResolvedConfig, server: { main: string; route
   const linked = manifestPath(html, "/index.html");
   const manifestFile = linked && join(outDir, linked);
   if (!manifestFile || !existsSync(manifestFile)) throw new Error("appos(): an app with a server needs a web app manifest, to declare it in.");
-  const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
-  manifest.appos = { ...manifest.appos, server: { main: SERVER_MAIN, routes: [...server.routes] } };
-  writeFileSync(manifestFile, JSON.stringify(manifest));
+  declareServer(manifestFile, [...server.routes]);
 }

@@ -1,8 +1,9 @@
 // The web app manifest appOS's build tools write for an app that has none: the Vite plugin (vite.ts) and the Next.js
 // adapter (next/adapter.ts) name an app the same way. appOS still requires a manifest; this is what the build writes
 // when the app's source has none. It names no icon: appOS then takes the page's <link rel="icon"> or /favicon.*, and
-// draws one from the name without either. Node only.
-import { existsSync, readFileSync } from "node:fs";
+// draws one from the name without either. Both also declare an app's server in its manifest here (declareServer).
+// Node only.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 interface DefaultManifest {
@@ -36,4 +37,14 @@ function packageName(projectDir: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** Where both build tools bundle an app's server, in its build's output (next/page.ts fetches it at /_appos/server.js). */
+export const SERVER_MAIN = "_appos/server.js";
+
+/** Adds appos.server ({ main: SERVER_MAIN, routes }) to the manifest file, keeping what it declares. */
+export function declareServer(manifestFile: string, routes: string[]): void {
+  const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+  manifest.appos = { ...manifest.appos, server: { main: SERVER_MAIN, routes } };
+  writeFileSync(manifestFile, JSON.stringify(manifest));
 }

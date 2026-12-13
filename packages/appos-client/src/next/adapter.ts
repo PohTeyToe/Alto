@@ -50,7 +50,7 @@ import { createRequire } from "node:module";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { manifestPath } from "../../../../workers/dashboard/src/lib/swbn/manifest.ts";
-import { defaultManifest, unescapeHtml } from "../default-manifest.ts";
+import { SERVER_MAIN, declareServer, defaultManifest, unescapeHtml } from "../default-manifest.ts";
 import { pack } from "../pack.ts";
 import { definedValues, skippedTransforms, type NextConfig } from "./config.ts";
 
@@ -248,14 +248,6 @@ function readings(text: string): string[] {
 /** `items` as a list a sentence can hold: "a", "a and b", "a, b and c". */
 const listed = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 
-/** Adds appos.server to the app's manifest (`linked`, the path index.html links), keeping what it declares. */
-function declareServer(out: string, linked: string, routes: string[]): void {
-  const file = join(out, linked);
-  const manifest = JSON.parse(readFileSync(file, "utf8"));
-  manifest.appos = { ...manifest.appos, server: { main: "_appos/server.js", routes } };
-  writeFileSync(file, JSON.stringify(manifest));
-}
-
 async function writeApp(
   ctx: BuildContext,
   { manifest: writeManifest = true }: Pick<AppOSNextOptions, "manifest"> = {},
@@ -397,7 +389,7 @@ async function writeApp(
       minify: true,
       legalComments: "none",
       jsx: "automatic",
-      outfile: join(out, "_appos/server.js"),
+      outfile: join(out, SERVER_MAIN),
       tsconfig: existsSync(tsconfig) ? tsconfig : undefined,
       banner: { js: `globalThis.process??={env:{NODE_ENV:"production"}};` },
       define: { ...define, "process.env.NODE_ENV": '"production"' },
@@ -448,7 +440,7 @@ async function writeApp(
   } else if (!existsSync(join(out, linked))) {
     throw new Error(`index.html links its web app manifest at ${linked}, which the build has no file for.`);
   }
-  if (routes.length) declareServer(out, linked, routes.map((r) => r.pathname));
+  if (routes.length) declareServer(join(out, linked), routes.map((r) => r.pathname));
 
   // Every file here is public: anyone who can open the app can download it.
   // Next inlines next.config's env and NEXT_PUBLIC_* into client code and
@@ -506,7 +498,7 @@ async function writeApp(
     const texts = readings(readFileSync(file, "utf8"));
     const holds = (v: string) => texts.some((t) => t.includes(v));
     for (const [k, values] of exposed) {
-      if (path === "/_appos/server.js" && !inServer.has(k)) continue;
+      if (path === `/${SERVER_MAIN}` && !inServer.has(k)) continue;
       if (values.some(holds)) found.get(k)!.push(path);
     }
     if (isCode(path)) continue;
