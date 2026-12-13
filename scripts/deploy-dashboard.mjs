@@ -13,7 +13,7 @@
 // goes out with a plain deploy.
 // Each version's message is APPOS_DEPLOY_SHA when set, and its tag APPOS_DEPLOY_TIME.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { promote, uploadedVersion } from "./promote.mjs";
 
@@ -45,6 +45,8 @@ if (mode === "promote") {
   if (mode === "deploy") wrangler(["deploy", ...message, ...tag]);
   else {
     mkdirSync(resolve(dirArg), { recursive: true });
+    // Wrangler appends. The deploy runner reuses this directory, so only this upload may supply the version to promote.
+    rmSync(versionFile, { force: true });
     wrangler(["versions", "upload", ...message, ...tag], { WRANGLER_OUTPUT_FILE_PATH: versionFile });
   }
 }
