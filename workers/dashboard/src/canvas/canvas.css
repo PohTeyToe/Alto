@@ -327,10 +327,6 @@
 }
 
 /* The built-in Terminal (src/terminal). */
-.app-host .terminal-pane:not(.active) {
-  visibility: hidden;
-}
-
 .terminal-host {
   flex: 1;
   min-height: 0;

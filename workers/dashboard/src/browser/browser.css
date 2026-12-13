@@ -1,8 +1,6 @@
 /* The built-in Browser (BrowserPane.tsx). The page itself is a native view
-   main places over .browser-view; what's here shows when it isn't live. */
-.app-host .browser-pane:not(.active) {
-  visibility: hidden;
-}
+   main places over .browser-view; what's here shows when it isn't live.
+   Its pane is an .app-pane, which lays it out and hides it when inactive. */
 
 .browser-bar {
   display: flex;
