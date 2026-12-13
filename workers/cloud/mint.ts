@@ -248,11 +248,20 @@ export class MintStore extends DurableObject<MintEnv> {
     const known = this.#appRow(slug);
     const build = known ? known.next_build : 1;
     const stamped = restamp(innerBundle(bytes), { did: urls.did, build, feed: urls.feed });
-    if (known) sql.exec(`UPDATE apps SET next_build = ?, name = ?, description = ? WHERE slug = ?`, build + 1, stamped.name, stamped.description ?? null, slug);
+    if (known) sql.exec(`UPDATE apps SET next_build = ? WHERE slug = ?`, build + 1, slug);
     else sql.exec(`INSERT INTO apps (slug, name, description, created, next_build) VALUES (?, ?, ?, ?, ?)`, slug, stamped.name, stamped.description ?? null, now, build + 1);
-    const signed = await signBundle(stamped.wbn, urls.did, [await this.#signer(slug)]);
-    const record = await this.#keep(urls.did, signed);
-    const d: Deployment = { id: newDeploymentId(), app: slug, build, version: stamped.version, hash: record.bundleHash, created: now, by: user, ...(text ? { note: text } : {}) };
+    let hash: string;
+    try {
+      const signed = await signBundle(stamped.wbn, urls.did, [await this.#signer(slug)]);
+      hash = (await this.#keep(urls.did, signed)).bundleHash;
+    } catch (e) {
+      // A refused first deploy leaves no app behind, unless another deploy took a build number since.
+      if (!known) sql.exec(`DELETE FROM apps WHERE slug = ? AND next_build = ?`, slug, build + 1);
+      throw e;
+    }
+    // The name and description are the build's only once the build is kept.
+    if (known) sql.exec(`UPDATE apps SET name = ?, description = ? WHERE slug = ?`, stamped.name, stamped.description ?? null, slug);
+    const d: Deployment = { id: newDeploymentId(), app: slug, build, version: stamped.version, hash, created: now, by: user, ...(text ? { note: text } : {}) };
     this.#insert(d);
     console.log(JSON.stringify({ src: "appos-cloud", event: "mint-deployed", store: store.slug, app: slug, build }));
     return { deployment: { ...d, links: this.#links(slug, d.hash) }, did: urls.did, ...(stamped.replacedDid ? { replacedDid: stamped.replacedDid } : {}) };
