@@ -42,7 +42,9 @@ const started = Date.now();
 /** The commit's time: the CLI's release build and the dashboard version's tag. */
 const time = execFileSync("git", ["log", "-1", "--format=%ct"], { encoding: "utf8" }).trim();
 // node_modules/.bin first, as a pnpm script has it: deploy-worker.mjs runs wrangler, and is run by node itself.
-const env = { ...process.env, PATH: `${resolve("node_modules/.bin")}:${process.env.PATH}`, APPOS_CLI_BUILD: time, APPOS_DEPLOY_TIME: time };
+// The live site's CLI release: a CLI that packs the same keeps it (site.mjs), so the dashboard's files stay as they were.
+const APPOS_CLI_LIVE_URL = "https://appos.assistant-ui.workers.dev/appos-cli.json";
+const env = { ...process.env, PATH: `${resolve("node_modules/.bin")}:${process.env.PATH}`, APPOS_CLI_BUILD: time, APPOS_DEPLOY_TIME: time, APPOS_CLI_LIVE_URL };
 
 /** Each running part's process group: killed at the deadline, and when this is told to stop (the runner's limit). */
 const running = new Set();

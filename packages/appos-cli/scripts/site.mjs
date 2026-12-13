@@ -10,6 +10,11 @@
 // The release build is APPOS_CLI_BUILD (the commit's time, as the deploy runner and Deploy workflow set it: one per
 // release, counting up along main). With no build or no
 // key the release is unsigned, and an installed CLI won't update itself to it.
+//
+// A release is new only when the CLI is: with APPOS_CLI_LIVE_URL (the live site's appos-cli.json), a package that
+// packed with the live release's stamp is byte for byte the live one keeps that release whole (its stamp, build and
+// signature), so installed CLIs see nothing to update and the site's files don't change. Otherwise, or when the live
+// release can't be read, it's a new release: stamp and build are the commit's time.
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -65,8 +70,6 @@ async function pack() {
   try {
     const dir = join(work, "package");
     execFileSync(join(cli, "node_modules/.bin/tsc"), ["-p", "tsconfig.json", "--outDir", join(dir, "dist")], { cwd: cli, stdio: ["ignore", "inherit", "inherit"] });
-    const stamp = cliStamp();
-    writeFileSync(join(dir, "dist/stamp.json"), `${JSON.stringify(stamp === undefined ? {} : { stamp })}\n`);
     for (const name of PACKAGE_FILES) cpSync(join(cli, name), join(dir, name), { recursive: true });
     // The developer commands' script (src/dev-tool.ts) as one file, as appOS serves it at /__appos/cli.mjs.
     mkdirSync(join(dir, "dev-tool"), { recursive: true });
@@ -76,9 +79,28 @@ async function pack() {
     writeFileSync(join(dir, "dev-tool/appos.mjs"), await bundleCli(), { mode: 0o755 });
     const { name, version, description, license, type, bin, files, dependencies, engines, repository } = JSON.parse(readFileSync(join(cli, "package.json"), "utf8"));
     writeFileSync(join(dir, "package.json"), `${JSON.stringify({ name, version, description, license, type, bin, files, dependencies, engines, repository }, null, 2)}\n`);
-    return { bytes: tgz(dir), release: { name, version, ...(stamp !== undefined && { stamp }) } };
+    const packed = (stamp) => (writeFileSync(join(dir, "dist/stamp.json"), `${JSON.stringify(stamp === undefined ? {} : { stamp })}\n`), tgz(dir));
+    const live = await liveRelease();
+    if (live && live.name === name && live.version === version && Number.isInteger(live.stamp)) {
+      const bytes = packed(live.stamp);
+      if (sha256Of(bytes) === live.sha256) return { bytes, release: live, same: true };
+    }
+    const stamp = cliStamp();
+    return { bytes: packed(stamp), release: { name, version, ...(stamp !== undefined && { stamp }) } };
   } finally {
     rmSync(work, { recursive: true, force: true });
+  }
+}
+
+/** The live site's release (appos-cli.json), or undefined when there's none to read. */
+async function liveRelease() {
+  const url = process.env.APPOS_CLI_LIVE_URL;
+  if (!url) return undefined;
+  try {
+    const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(5000) });
+    return res.ok ? await res.json() : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -120,12 +142,17 @@ if (signOnly) {
   // A key the CLIs don't pin signs a release none of them takes: said on the run, which still deploys.
   if (!RELEASE_KEYS.includes(key)) console.log(`::warning::The release key ${key} isn't pinned in packages/appos-cli/src/release.ts: installed CLIs won't update to this release.`);
 } else {
-  const { bytes, release } = await pack();
+  const { bytes, release, same } = await pack();
   mkdirSync(out, { recursive: true });
-  const build = buildOf(process.env);
   writeFileSync(join(out, "appos-cli.tgz"), bytes);
-  writeFileSync(join(out, "appos-cli.json"), `${JSON.stringify({ ...release, ...(build !== undefined && { build }), sha256: sha256Of(bytes) }, null, 2)}\n`);
-  console.log(`Packed appos-cli ${release.version}${release.stamp ? ` (stamp ${release.stamp})` : ""}${build ? `, release build ${build}` : ""} into ${out}.`);
-  if (pem && build !== undefined) sign(out, pem);
+  if (same) {
+    writeFileSync(join(out, "appos-cli.json"), `${JSON.stringify(release, null, 2)}\n`);
+    console.log(`appos-cli ${release.version} is unchanged: the live release (stamp ${release.stamp}, build ${release.build}) stays, into ${out}.`);
+  } else {
+    const build = buildOf(process.env);
+    writeFileSync(join(out, "appos-cli.json"), `${JSON.stringify({ ...release, ...(build !== undefined && { build }), sha256: sha256Of(bytes) }, null, 2)}\n`);
+    console.log(`Packed appos-cli ${release.version}${release.stamp ? ` (stamp ${release.stamp})` : ""}${build ? `, release build ${build}` : ""} into ${out}.`);
+    if (pem && build !== undefined) sign(out, pem);
+  }
   if (!existsSync(join(out, "appos-cli.tgz"))) process.exit(1);
 }
