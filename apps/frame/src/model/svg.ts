@@ -1,5 +1,5 @@
-import { parentMatrix, pathData, round, unionRects, worldBounds, type Matrix } from "./geometry";
-import { FONT_STACKS, textBaseline, textLines } from "./text";
+import { boundsOfPoints, boxCorners, parentMatrix, pathData, round, transformPoint, unionRects, worldMatrix, type Matrix } from "./geometry";
+import { estimateTextWidth, FONT_STACKS, textBaseline, textHeight, textLines } from "./text";
 import { childrenOf, subtree, topLevelIds } from "./tree";
 import type { Doc, Fill, Rect, SceneNode, Stroke, TextNode } from "./types";
 
@@ -104,21 +104,39 @@ export function sceneSvg(doc: Doc, exclude: ReadonlySet<string> = new Set()): st
     .join("");
 }
 
-/** World bounds of the nodes, padded by half their widest stroke. */
-function exportBounds(doc: Doc, ids: readonly string[]): Rect | undefined {
-  return unionRects(
-    topLevelIds(doc, ids).map((id) => {
-      const node = doc.nodes[id] as SceneNode;
-      const b = worldBounds(doc, node);
-      const pad = "strokes" in node ? Math.max(0, ...node.strokes.map((s) => s.width / 2)) : 0;
-      return { x: b.x - pad, y: b.y - pad, width: b.width + pad * 2, height: b.height + pad * 2 };
-    }),
-  );
+/** How wide a text node's lines are drawn: the canvas measures them with the browser's fonts. */
+export type MeasureText = (node: TextNode) => number;
+
+/**
+ * World bounds of what a node paints: its box padded by half its widest stroke, a text node's lines as drawn (they
+ * can be longer or more than its box holds), and what is inside it (a group has no paint of its own), except where a
+ * frame clips it. A hidden node paints nothing.
+ */
+function paintedBounds(doc: Doc, node: SceneNode, measure: MeasureText): Rect[] {
+  if (!node.visible) return [];
+  const m = worldMatrix(doc, node);
+  let box: Rect = { x: 0, y: 0, width: node.width, height: node.height };
+  if (node.type === "text") {
+    const width = measure(node);
+    const { x } = textAnchor(node);
+    const left = node.align === "center" ? x - width / 2 : node.align === "right" ? x - width : x;
+    box = unionRects([box, { x: left, y: 0, width, height: textHeight(node.content, node.fontSize) }]) as Rect;
+  }
+  const own = node.type === "group" ? [] : [boundsOfPoints(boxCorners(box.width, box.height).map((p) => transformPoint(m, { x: p.x + box.x, y: p.y + box.y })))];
+  const pad = "strokes" in node ? Math.max(0, ...node.strokes.map((s) => s.width / 2)) : 0;
+  const rects = own.map((b) => ({ x: b.x - pad, y: b.y - pad, width: b.width + pad * 2, height: b.height + pad * 2 }));
+  if (node.type === "frame" && node.clipsContent) return rects;
+  return [...rects, ...childrenOf(doc, node.id).flatMap((child) => paintedBounds(doc, child, measure))];
 }
 
-/** A standalone SVG of the nodes (with their contents), cropped to their bounds. */
-export function exportSvg(doc: Doc, ids: readonly string[]): string | undefined {
-  const bounds = exportBounds(doc, ids);
+/** World bounds of what the nodes paint. */
+function exportBounds(doc: Doc, ids: readonly string[], measure: MeasureText): Rect | undefined {
+  return unionRects(topLevelIds(doc, ids).flatMap((id) => paintedBounds(doc, doc.nodes[id] as SceneNode, measure)));
+}
+
+/** A standalone SVG of the nodes (with their contents), cropped to what they paint. */
+export function exportSvg(doc: Doc, ids: readonly string[], measure: MeasureText = (n) => estimateTextWidth(n.content, n.fontSize)): string | undefined {
+  const bounds = exportBounds(doc, ids, measure);
   if (!bounds) return undefined;
   // In the canvas's paint order, bottom first, whatever order they were selected in.
   const order = new Map(childrenOf(doc, null).flatMap((n) => subtree(doc, n.id)).map((n, i) => [n.id, i]));
