@@ -20,7 +20,7 @@ import { DEFAULT_CHANNEL } from "./manifest.ts";
 import { compareReleases, parseBuild, releaseError, type Release } from "./release.ts";
 
 export interface UpdateEntry {
-  /** Display version; orders entries only when there is no build. */
+  /** Display version only. */
   version: string;
   /** appos.build of the bundle; what orders entries. */
   build?: number;
@@ -138,8 +138,8 @@ export function checkUpdateUrl(raw: unknown, devOrigins: readonly string[] = [])
 
 /**
  * Parses an update manifest fetched from `base`. Skipped: entries whose
- * release is unreadable (a build that is not a positive integer, or, with
- * no build, a version that is not like 1.2.3) and entries whose src is not
+ * release is unreadable (a build that is not a positive integer, or a
+ * version that isn't display text) and entries whose src is not
  * a public https URL. Anything that is not `{ versions: [...] }` throws.
  */
 export function parseUpdateManifest(json: unknown, base: string, devOrigins: readonly string[] = []): UpdateEntry[] {
