@@ -463,8 +463,9 @@ const BakeoffHost = resource((file: BakeoffFile) => {
     log(id: number, entries: Omit<Entry, "at">[], model?: string, ticket?: string) {
       writer(this, "report on runs");
       let run = running(id);
+      // Sent again after a lost answer: it added its entries already, so it answers as it did, before they are counted.
+      if (ticket !== undefined && file.runs.logged(run.id, text(ticket, 100, "A log call's ticket"))) return { entries: mounted.get(run.id)?.log.length ?? file.runs.entries(run.id) };
       const clean = cleanEntries(run.id, entries);
-      if (ticket !== undefined) text(ticket, 100, "A log call's ticket");
       if (model !== undefined && text(model, 100, "A model").trim() && model !== run.model) show((run = file.runs.setModel(run.id, model)));
       const added = file.runs.log(run.id, clean, ticket);
       const detail = mounted.get(run.id);

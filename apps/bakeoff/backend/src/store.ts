@@ -234,8 +234,8 @@ export class Store {
     // Build 8: whether a run copied in from another file (copy) is still arriving.
     // Build 11: a craft run's job, where a run runs, and a craft run's progress.
     // Later: the ticket of the claim that took a run, so a claim sent again after a lost answer gets the same run; and
-    // of the last log call, so one sent again after a lost answer adds nothing twice.
-    for (const [table, column] of [["runs", "model TEXT"], ["log", "call TEXT"], ["log", "error INTEGER"], ["runs", "effort TEXT"], ["log", "title TEXT"], ["runs", "source INTEGER"], ["runs", "app TEXT"], ["runs", "copying INTEGER"], ["runs", "craft TEXT"], ["runs", "place TEXT"], ["runs", "progress TEXT"], ["runs", "ticket TEXT"], ["runs", "log_ticket TEXT"]]) {
+    // of the log call that added an entry (on its first), so one sent again after a lost answer adds nothing twice.
+    for (const [table, column] of [["runs", "model TEXT"], ["log", "call TEXT"], ["log", "error INTEGER"], ["runs", "effort TEXT"], ["log", "title TEXT"], ["runs", "source INTEGER"], ["runs", "app TEXT"], ["runs", "copying INTEGER"], ["runs", "craft TEXT"], ["runs", "place TEXT"], ["runs", "progress TEXT"], ["runs", "ticket TEXT"], ["log", "ticket TEXT"]]) {
       try {
         sql(`ALTER TABLE ${table} ADD COLUMN ${column}`);
       } catch {
@@ -407,18 +407,21 @@ export class Store {
     return Number(this.#sql(`SELECT count(*) AS n FROM log WHERE run = ?`, id)[0]!.n);
   }
 
-  /** Adds entries to a run's output, now. With the ticket of the last call (sent again after a lost answer), none. */
+  /** Whether a log call with this ticket added entries to the run already. */
+  logged(id: number, ticket: string): boolean {
+    return this.#sql(`SELECT 1 FROM log WHERE run = ? AND ticket = ? LIMIT 1`, id, ticket).length > 0;
+  }
+
+  /** Adds entries to a run's output, now, the call's ticket on the first (logged). */
   log(id: number, entries: readonly Omit<Entry, "at">[], ticket?: string): Entry[] {
-    if (ticket) {
-      const [r] = this.#sql(`SELECT log_ticket FROM runs WHERE id = ?`, id);
-      if (r?.log_ticket === ticket) return [];
-      this.#sql(`UPDATE runs SET log_ticket = ? WHERE id = ?`, ticket, id);
-    }
+    const first = this.entries(id);
     const now = Date.now();
-    return this.append(
+    const added = this.append(
       id,
       entries.map((e) => ({ ...e, at: now })),
     );
+    if (ticket && added.length) this.#sql(`UPDATE log SET ticket = ? WHERE run = ? AND seq = ?`, ticket, id, first);
+    return added;
   }
 
   /** Appends entries as they are, each with its own time. */

@@ -185,18 +185,20 @@ export type Sent = Omit<Entry, "at">;
 /**
  * Sends entries to a running run's log (with the model the agent said it runs on, if any). A batch the file refuses is
  * split in halves until each refused entry is alone, so one entry it won't take doesn't lose the rest. Answers how
- * many it refused and the file's reason; any other failure throws, with the entries not yet sent.
+ * many it refused and the file's reason; any other failure throws, with the entries not yet sent. Resending is
+ * output()'s: it sends a chunk that failed so again with the same ticket, which the file takes as the same call.
  */
-async function sendLog(file: Pick<Bakeoff, "call">, id: number, entries: Sent[], model?: string): Promise<{ refused: number; why?: string }> {
+async function sendLog(file: Pick<Bakeoff, "call">, id: number, entries: Sent[], ticket: string, model?: string): Promise<{ refused: number; why?: string }> {
   try {
-    await file.call("log", { id, entries, ...(model && { model }), ticket: randomUUID() });
+    await file.call("log", { id, entries, ...(model && { model }), ticket });
     return { refused: 0 };
   } catch (error) {
     if (!(error instanceof Refused)) throw error;
     if (entries.length <= 1) return { refused: entries.length, why: error.message };
     const half = Math.ceil(entries.length / 2);
-    const first = await sendLog(file, id, entries.slice(0, half), model);
-    const second = await sendLog(file, id, entries.slice(half), first.refused === half ? model : undefined);
+    // The halves' tickets follow from the whole's, so sent again they are the same calls.
+    const first = await sendLog(file, id, entries.slice(0, half), `${ticket}a`, model);
+    const second = await sendLog(file, id, entries.slice(half), `${ticket}b`, first.refused === half ? model : undefined);
     return { refused: first.refused + second.refused, ...((first.why ?? second.why) !== undefined && { why: first.why ?? second.why }) };
   }
 }
@@ -454,22 +456,27 @@ export function output(file: Pick<Bakeoff, "call">, id: number, redact: (text: s
   const pending: Sent[] = [];
   let model: string | undefined;
   let sent = 0;
+  /** A chunk whose send failed without an answer, with its ticket: sent first at the next flush, as the same call. */
+  let unsure: { chunk: Sent[]; ticket: string } | undefined;
   let sending = Promise.resolve();
   const flush = () =>
     (sending = sending.then(async () => {
-      const batch = pending.splice(0).slice(0, Math.max(0, LIMITS.entries - sent)).map((e) => ({ ...e, text: cut(redact(e.text), LIMITS.entry) }));
+      const batch = pending.splice(0).slice(0, Math.max(0, LIMITS.entries - sent - (unsure?.chunk.length ?? 0))).map((e) => ({ ...e, text: cut(redact(e.text), LIMITS.entry) }));
+      const chunks: { chunk: Sent[]; ticket: string }[] = unsure ? [unsure] : [];
+      unsure = undefined;
+      for (let i = 0; i < batch.length; i += 100) chunks.push({ chunk: batch.slice(i, i + 100), ticket: randomUUID() });
       let lost = 0;
       let why: string | undefined;
-      for (let i = 0; i < batch.length; i += 100) {
-        const chunk = batch.slice(i, i + 100);
+      for (const [n, { chunk, ticket }] of chunks.entries()) {
         try {
-          const result = await sendLog(file, id, chunk, model && cut(model, 100));
+          const result = await sendLog(file, id, chunk, ticket, model && cut(model, 100));
           if (result.refused < chunk.length) model = undefined;
           sent += chunk.length - result.refused;
           lost += result.refused;
           why ??= result.why;
         } catch (e) {
-          pending.unshift(...batch.slice(i));
+          unsure = chunks[n];
+          pending.unshift(...chunks.slice(n + 1).flatMap((c) => c.chunk));
           say(`Run ${id}: couldn't send output, again at the next send: ${e instanceof Error ? e.message : String(e)}`);
           break;
         }
