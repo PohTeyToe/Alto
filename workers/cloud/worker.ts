@@ -769,16 +769,16 @@ export class AppStore extends DurableObject<Env> {
     this.ctx.storage.sql.exec(`UPDATE rooms SET updated = ? WHERE class = ? AND name = ?`, at, className, name);
   }
 
-  /**
-   * The LiveWorkers a user owns or holds a role in, newest owned first, with their size once measured and when they
-   * last changed (`updated`, once known). `shared`: an owned one has someone else in it. `owner`: whose a granted one
-   * is (their Drive names it).
-   */
   /** Whether `user` holds a role on a file of `owner`'s here: a prior link, so a share to them needs no invite (#membersCall). */
   hasRoleFrom(owner: string, user: string): boolean {
     return this.ctx.storage.sql.exec(`SELECT 1 FROM grants g JOIN rooms r ON r.class = g.class AND r.name = g.name WHERE g.user = ? AND r.owner = ? AND r.deleted IS NULL LIMIT 1`, user, owner).toArray().length > 0;
   }
 
+  /**
+   * The LiveWorkers a user owns or holds a role in, newest owned first, with their size once measured and when they
+   * last changed (`updated`, once known). `shared`: an owned one has someone else in it. `owner`: whose a granted one
+   * is (their Drive names it).
+   */
   liveWorkersOf(user: string): { id: string; name: string; role: Role; home?: true; size?: number; openWeb?: true; storage?: number; shared?: true; owner?: string; updated?: number }[] {
     const sql = this.ctx.storage.sql;
     const out: ReturnType<AppStore["liveWorkersOf"]> = [];
@@ -2636,10 +2636,15 @@ export class AppRunner extends DurableObject<Env> {
       this.#endFacet(FACET_RESTARTED);
     }
     this.#facetBuild = build;
-    const facet = this.ctx.facets.get("app", async () => {
+    const start = async () => {
       // The runtime starts the facet: on its own too (its isolate evicted, an abort), under a supervisor that attached
-      // the one before. This one has nothing attached yet.
+      // the one before. This one has nothing attached yet: it is attached now, as it starts, so a call that woke it
+      // waits for that inside the facet (runtime.ts #attached) instead of failing before the app's code ran.
       this.#attached = false;
+      this.#facetStarts++;
+      queueMicrotask(() => {
+        if (!this.#attached) this.#attach(this.ctx.facets.get("app", start)).catch(() => {});
+      });
       const worker = this.env.LOADER.get(`appos:${build}`, async () => {
         const stored: { record: Deployed; code: string } | null = await this.#store(running.did).code(running.bundleHash);
         if (!stored || (await sha256Hex(new TextEncoder().encode(stored.code))) !== running.codeHash) {
@@ -2653,22 +2658,47 @@ export class AppRunner extends DurableObject<Env> {
         };
       });
       return { class: worker.getDurableObjectClass(meta.className) };
-    });
-    if (!this.#attached) {
-      await facet.__apposAttach(this.ctx.exports.InstanceApi({ props: { name: this.#name() } }), {
-        app: meta.app,
-        owner: meta.owner,
-        version: running.version,
-        instance: { className: meta.className, name: meta.name, owner: meta.owner },
-        // env.appos.origins: the shell pages whose requests reach this file.
-        origins: shellOrigins(this.env),
-        // env.appos.host: the cloud's one host service, Mint's, for the Mint app (platformHostCall).
-        ...(this.#isMint(meta.app) ? { hostCalls: "answers" } : {}),
-      });
-      this.#attached = true;
-      this.#budget.reset();
-    }
+    };
+    const facet = this.ctx.facets.get("app", start);
+    if (!this.#attached) await this.#attach(facet);
     return facet;
+  }
+
+  /** The attach in flight (#attach), for the facet start it began on: one per start, whoever asked first. */
+  #attaching?: { run: Promise<void>; start: number };
+  /** Facet starts so far (#facet's start): an attach counts only for the start it began on. */
+  #facetStarts = 0;
+
+  /** Attaches the facet: the platform its env.appos calls, and what it is (__apposAttach). */
+  #attach(facet: FacetStub): Promise<void> {
+    const start = this.#facetStarts;
+    if (this.#attaching?.start !== start) {
+      const running = this.#running()!;
+      const meta = this.#meta()!;
+      const run = (async () => {
+        await facet.__apposAttach(this.ctx.exports.InstanceApi({ props: { name: this.#name() } }), {
+          app: meta.app,
+          owner: meta.owner,
+          version: running.version,
+          instance: { className: meta.className, name: meta.name, owner: meta.owner },
+          // env.appos.origins: the shell pages whose requests reach this file.
+          origins: shellOrigins(this.env),
+          // env.appos.host: the cloud's one host service, Mint's, for the Mint app (platformHostCall).
+          ...(this.#isMint(meta.app) ? { hostCalls: "answers" } : {}),
+        });
+        // A facet started again meanwhile is not this one: its own attach marks it.
+        if (this.#facetStarts === start) {
+          this.#attached = true;
+          this.#budget.reset();
+        }
+      })();
+      const done = () => {
+        if (this.#attaching?.run === run) this.#attaching = undefined;
+      };
+      run.then(done, done);
+      this.#attaching = { run, start };
+    }
+    return this.#attaching!.run;
   }
 
   /**
