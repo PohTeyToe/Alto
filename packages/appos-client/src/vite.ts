@@ -24,7 +24,6 @@ import { SERVER_MAIN, declareServer, defaultManifest } from "./default-manifest.
 import { pack } from "./pack.ts";
 import { startupInput } from "./startup.ts";
 
-/** Where the app's server goes in the bundle, as the Next.js adapter puts it. */
 /** The page side that runs the server where appOS has no cloud for it: next/page.ts, or the published next-page.js. */
 const PAGE_RUNTIME = fileURLToPath(new URL(import.meta.url.endsWith(".ts") ? "./next/page.ts" : "./next-page.js", import.meta.url));
 const PAGE_ID = "virtual:appos-page";
