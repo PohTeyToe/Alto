@@ -366,7 +366,19 @@ async function shellFile(request: Request, env: Env, ctx: Ctx): Promise<Response
   // Before the Worker has its key (a new Worker's first deploy), nobody is signed in.
   const { session, setCookies } = signInReady(env) ? await sessionOf(request, env, ctx) : { session: null, setCookies: [] };
   const no = refusal(request, session, env.STORE_EXTRA_MEMBERS, isPageLoad(request));
+  if (no && session) noteRefusedSignIn(request, session, env, ctx);
   return withCookies(no ?? (await appFile(request, env)), setCookies);
+}
+
+/**
+ * A sign-in refused as no member's now still reaches the cloud once, in the background: the cloud keeps what each
+ * sign-in says of membership (workers/cloud/worker.ts #person), and an agent's refresh is asked against that, so a
+ * record from when they were one must not outlive this. The cloud's /me records it, then refuses it too.
+ */
+function noteRefusedSignIn(request: Request, session: { accessToken: string }, env: Env, ctx: Ctx): void {
+  if (!env.CLOUD) return;
+  const note = new Request(new URL("/api/cloud/me", request.url), { headers: { Authorization: `Bearer ${session.accessToken}`, ...membersOnly(env) } });
+  ctx.waitUntil(env.CLOUD.fetch(note).then((r) => r.body?.cancel(), () => {}));
 }
 
 /**
@@ -466,7 +478,10 @@ async function cloud(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   const { session, setCookies } = await sessionOf(request, env, ctx);
   // Bundles stay public (share links, hosts and publish scripts read them), but for the hash of a store-only app's newest build.
   const no = env.APPOS_MEMBERS_ONLY && !url.pathname.startsWith("/api/cloud/bundles/") ? refusal(request, session, env.STORE_EXTRA_MEMBERS, false) : null;
-  if (no) return withCookies(no, setCookies);
+  if (no) {
+    if (session) noteRefusedSignIn(request, session, env, ctx);
+    return withCookies(no, setCookies);
+  }
   const headers = pickHeaders(request, ["content-type", "content-length"]);
   if (session) headers.set("Authorization", `Bearer ${session.accessToken}`);
   // Built before the call: a request this Worker can't make is its own fault, not a cloud that didn't answer.
