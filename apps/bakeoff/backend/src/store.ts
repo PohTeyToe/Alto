@@ -404,7 +404,7 @@ export class Store {
 
   /**
    * A run copied in from another file, as it was there (its id, times, runner, commits and app), ended already: it
-   * stays copying, taking its output, files and app's bundle as they arrive, until endCopy.
+   * stays copying, taking its output, files, trace and app's bundle as they arrive, until endCopy.
    */
   copyIn(run: Run, commits: readonly Commit[]): Run {
     const [r] = this.#sql(

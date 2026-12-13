@@ -2,8 +2,8 @@
 // The state and commands are the file's Statewire host's (backend/src/host.ts), over cloudTransport: the runs are its
 // state, and a run's output, files, commits and trace are its keyed document, which open(id) asks for. A runner on a machine
 // of the owner's (runner/runner.ts) takes each queued run. Drawn with appos-ui; code in color with appos-ui/highlight;
-// a run's output is its agent's trace drawn with atif-ui (trace.tsx), or for a run without one (before build 10), its
-// log as a conversation drawn with assistant-ui (output.tsx). A run's files show against a base (compare.ts): the run
+// a run's output is its agent's trace drawn with atif-ui (trace.tsx), or for a run without one (a craft run, or one
+// from before build 10), its log as a conversation drawn with assistant-ui (output.tsx). A run's files show against a base (compare.ts): the run
 // it started from or last ran its prompt, or the empty repository (files.tsx). A craft run (Craft Anything rebuilding a
 // web address) shows its steps, questions and checks too (craft.tsx), and opens the app it made.
 //
@@ -100,7 +100,7 @@ function Status({ run }: { run: Run }) {
   );
 }
 
-/** A craft run's mode and where it runs, each with its icon: the composer's pickers and a run's facts show them. */
+/** A craft run's mode and where it runs, each with its icon: the composer's mode picker and a run's facts show them. */
 const MODE_ICONS: Record<Mode, typeof Bot> = { clean: ShieldCheck, deep: ScanSearch };
 const PLACE_ICONS: Record<RunsOn, typeof Bot> = { local: Laptop, cloud: Cloud };
 
@@ -215,7 +215,7 @@ const JOBS: Record<Job, { label: string; icon: typeof Bot }> = { build: { label:
 
 /**
  * The composer: the job, the prompt, growing with it, and under it the agent, model and effort pickers (for a craft
- * run, a web address to study, the mode and where it runs) and the send button.
+ * run, a web address to study and the mode; it runs here, `on`) and the send button.
  */
 function NewRun({ client, from }: { client: Client; from?: Run }) {
   const offered = offeredAgents(client.state?.agents);
