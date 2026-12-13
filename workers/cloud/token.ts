@@ -13,8 +13,6 @@
 //             name?, img? (the person's profile, for env.appos.profiles()),
 //             via? ("cli": minted for a CLI's device login, workers/cloud/worker.ts) }
 //
-// One minted before Dec 13 2026 also carries scope: "instances" and a jti, which nothing read; it still verifies.
-//
 // The cloud checks that lbl is the label of the app the token names (aud),
 // and that a browser's request comes from a shell origin, a CLI's from no
 // browser at all (routing.ts checkShell).
@@ -35,9 +33,6 @@ export interface AppTokenClaims {
   lbl: string;
   iat: number;
   exp: number;
-  /** Only on a token minted before Dec 13 2026 ("instances", and a random id): nothing reads them. */
-  scope?: string;
-  jti?: string;
   /** The person's display name and avatar URL, as accounts had them when the token was minted. */
   name?: string;
   img?: string;
