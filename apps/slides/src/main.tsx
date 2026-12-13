@@ -9,7 +9,7 @@ import { Button, cn } from "appos-ui";
 import { Markdown } from "appos-ui/markdown";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { useStatewire } from "statewire";
+import { StatewireSendError, useStatewire } from "statewire";
 import { isTitle, slideAt, split, titleOf } from "../backend/src/deck";
 import type { Commands, State } from "../backend/src/host";
 
@@ -27,19 +27,40 @@ function stretch(a: string, b: string) {
   return { from, to: a.length - end, toB: b.length - end };
 }
 
+/** How much unchanged text on each side of the person's typing finds it again in a deck changed around it: the most that is still there. */
+const CONTEXT = [40, 20, 10, 5];
+
 /**
  * The person's typing (`mine`, over `base`) laid over the file as it is now (`theirs`, which someone else changed since
- * `base`): both changes, when they touch different parts of the deck. Where they overlap, the person's typing wins, as
- * it is what they see.
+ * `base`): both changes, when they touch different parts of the deck, on one side of the typing or both. Where they
+ * overlap, the person's typing wins, as it is what they see. `move` takes an offset in `mine` to the merged deck, for the
+ * caret: exactly within the typing, else by the stretch that changed.
  */
-function rebase(base: string, mine: string, theirs: string): string {
-  if (theirs === base) return mine;
+function rebase(base: string, mine: string, theirs: string): { text: string; move: (offset: number) => number } {
   const m = stretch(base, mine);
+  const merged = (text: string, at = m.from) => {
+    const d = stretch(mine, text);
+    return { text, move: (i: number) => (i >= m.from && i <= m.toB ? at + i - m.from : i >= d.to ? i + d.toB - d.to : Math.min(i, d.toB)) };
+  };
+  if (theirs === base || mine === base) return merged(theirs === base ? mine : theirs);
   const t = stretch(base, theirs);
-  if (m.to <= t.from) return mine.slice(0, m.toB) + base.slice(m.to, t.from) + theirs.slice(t.from);
-  if (t.to <= m.from) return theirs.slice(0, t.toB) + base.slice(t.to, m.from) + mine.slice(m.from);
-  return mine;
+  if (m.to <= t.from) return merged(mine.slice(0, m.toB) + base.slice(m.to, t.from) + theirs.slice(t.from));
+  if (t.to <= m.from) return merged(theirs.slice(0, t.toB) + base.slice(t.to, m.from) + mine.slice(m.from), t.toB + m.from - t.to);
+  // Their changes on both sides of the typing: find what the person changed, with the text around it, once in theirs.
+  for (const k of CONTEXT) {
+    const before = base.slice(Math.max(0, m.from - k), m.from);
+    const after = base.slice(m.to, m.to + k);
+    const was = before + base.slice(m.from, m.to) + after;
+    const at = theirs.indexOf(was);
+    if (at >= 0 && theirs.indexOf(was, at + 1) < 0) {
+      return merged(theirs.slice(0, at + before.length) + mine.slice(m.from, m.toB) + theirs.slice(at + was.length - after.length), at + before.length);
+    }
+  }
+  return merged(mine);
 }
+
+/** The LiveWorker refused a save over a revision that isn't the deck's any more (host.ts, `conflict`). */
+const isConflict = (e: unknown) => e instanceof StatewireSendError && "code" in e.failure && e.failure.code === "conflict";
 
 /** One slide at whatever width its box has: its type is sized to the box (styles.css, `cqw`), so it reads the same small and full. */
 function Slide({ text, onOverflow }: { text: string; onOverflow?: (overflows: boolean) => void }) {
@@ -169,68 +190,90 @@ function Deck({ worker }: { worker: LiveWorker }) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const editor = useRef<HTMLTextAreaElement>(null);
   const selection = useRef<[number, number]>([0, 0]);
-  /** The deck the person's draft is typed over. */
-  const base = useRef("");
-  /** The deck the page's own last save made: newer than the state until the state catches up. */
-  const saved = useRef<{ text: string; rev: number }>({ text: "", rev: 0 });
-  /** A save in flight, and the draft to save once it lands: one at a time, so each is laid over the one before. */
-  const busy = useRef(false);
-  const queued = useRef<string>(undefined);
-  /** The file's deck as the page knows it newest. A ref, so a save its timer runs sees the state as it is then. */
-  const file = useRef("");
-  file.current = state && state.rev >= saved.current.rev ? state.text : saved.current.text;
+  /**
+   * The file's deck the draft is typed over, and its revision: the newest the page knows. Each change the page hears is
+   * merged into the draft as it comes and becomes the base, so a merge only ever lays a few keystrokes over one change.
+   */
+  const base = useRef({ text: "", rev: 0 });
+  /** The draft as a ref, so a save its timer runs and a merge see it as it is then. */
+  const mine = useRef<string>(undefined);
+  /** The save in flight: its text, so its own echo isn't merged as someone else's change. One at a time. */
+  const sending = useRef<string>(undefined);
+  /** A save waits: for the one in flight to land, or for the newer deck that made its revision stale. */
+  const again = useRef(false);
+  /** Where a merge into the draft moves the caret, for the effect that keeps it on its text. */
+  const moveCaret = useRef<(offset: number) => number>(undefined);
 
-  const text = draft ?? file.current;
+  const known = state && state.rev > base.current.rev ? state.text : base.current.text;
+  const text = draft ?? known;
   const parts = useMemo(() => split(text), [text]);
   const slides = useMemo(() => parts.map((p) => p.text), [parts]);
   const current = slideAt(parts, caret);
 
+  function edit(value: string | undefined) {
+    mine.current = value;
+    setDraft(value);
+  }
+
+  // A change the page hears: into the draft (rebase), and the new base. A save its revision made stale goes again.
+  useLayoutEffect(() => {
+    if (!state || state.rev <= base.current.rev) return;
+    const was = base.current.text;
+    base.current = { text: state.text, rev: state.rev };
+    if (mine.current !== undefined && state.text !== sending.current) {
+      const merged = rebase(was, mine.current, state.text);
+      moveCaret.current = merged.move;
+      edit(merged.text);
+    }
+    if (again.current && sending.current === undefined) save();
+  }, [state]);
+
   /**
-   * Saves `value`, laid over what changed in the file since the person started typing (rebase), so an agent's change
-   * elsewhere in the deck stays. Once it is saved and nothing newer was typed, the editor shows the file's text again.
+   * Saves the draft over the revision it is based on. The LiveWorker refuses a stale one (a change the page hasn't heard
+   * yet); once it comes, it is merged in and the save goes again. Once saved with nothing newer typed, the editor shows
+   * the file's text.
    */
-  function save(value: string) {
+  function save() {
     clearTimeout(timer.current);
     timer.current = undefined;
-    if (busy.current) {
-      queued.current = value;
+    const value = mine.current;
+    if (value === undefined) return;
+    if (sending.current !== undefined) {
+      again.current = true;
       return;
     }
-    const was = base.current;
-    const next = rebase(was, value, file.current);
-    base.current = value;
-    busy.current = true;
+    again.current = false;
+    const { rev } = base.current;
+    sending.current = value;
+    let landed = false;
     commands
-      .write(next)
+      .write(value, rev)
       .then(
-        ({ rev }) => {
-          saved.current = { text: next, rev };
+        (saved) => {
+          landed = true;
+          if (saved.rev > base.current.rev) base.current = { text: value, rev: saved.rev };
           setProblem(undefined);
-          if (!timer.current && queued.current === undefined) setDraft((d) => (d === value ? undefined : d));
+          if (mine.current === value && !timer.current) edit(undefined);
         },
         (e: unknown) => {
-          base.current = was;
-          setProblem(errorText(e));
+          if (isConflict(e)) again.current = true;
+          else setProblem(errorText(e));
         },
       )
       .finally(() => {
-        busy.current = false;
-        const later = queued.current;
-        queued.current = undefined;
-        if (later !== undefined) save(later);
+        sending.current = undefined;
+        if (again.current && (landed || base.current.rev > rev)) save();
       });
   }
 
   function flush() {
-    if (timer.current && draft !== undefined) save(draft);
+    if (timer.current) save();
   }
 
   function onInput(e: ChangeEvent<HTMLTextAreaElement>) {
-    const value = e.target.value;
-    if (draft === undefined) base.current = file.current;
-    setDraft(value);
+    edit(e.target.value);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => save(value), SAVE_MS);
+    timer.current = setTimeout(save, SAVE_MS);
     track();
   }
 
@@ -241,17 +284,20 @@ function Deck({ worker }: { worker: LiveWorker }) {
     setCaret(t.selectionStart);
   }
 
-  // Someone else's change replaces the editor's text: the caret stays on the text it was on, not at the end.
+  // Someone else's change replaces the editor's text: the caret stays on the text it was on, not at the end. A merge
+  // into the draft says where its caret goes (rebase's move).
   const shown = useRef(text);
   useLayoutEffect(() => {
     const was = shown.current;
     shown.current = text;
+    const move = moveCaret.current;
+    moveCaret.current = undefined;
     const t = editor.current;
     if (!t || document.activeElement !== t) return;
     const [start, end] = selection.current;
-    if (t.selectionStart === start && t.selectionEnd === end) return;
+    if (!move && t.selectionStart === start && t.selectionEnd === end) return;
     const d = stretch(was, text);
-    const keep = (i: number) => (i >= d.to ? i + d.toB - d.to : Math.min(i, d.toB));
+    const keep = move ?? ((i: number) => (i >= d.to ? i + d.toB - d.to : Math.min(i, d.toB)));
     t.setSelectionRange(keep(start), keep(end));
     selection.current = [t.selectionStart, t.selectionEnd];
   }, [text]);

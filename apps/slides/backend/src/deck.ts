@@ -16,6 +16,13 @@ export const SEPARATOR = "\n\n---\n\n";
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const BREAK = /^---[ \t]*$/;
 
+/** The code fence open after `line`, given the one open before it (undefined: none): split and titleOf both read code this way. */
+function fenceAfter(fence: string | undefined, line: string): string | undefined {
+  const mark = FENCE.exec(line)?.[1];
+  if (!fence) return mark;
+  return mark && mark[0] === fence[0] && mark.length >= fence.length && !line.trim().slice(mark.length).trim() ? undefined : fence;
+}
+
 const tidy = (text: string) => text.replace(/^(?:[ \t]*\r?\n)+/, "").trimEnd();
 
 /** The deck's slides, in order. A deck with no text has none; a separator with nothing after it makes an empty slide. */
@@ -29,12 +36,9 @@ export function split(deck: string): Slide[] {
   for (const line of deck.split("\n")) {
     const end = at + line.length;
     const bare = line.replace(/\r$/, "");
-    const opened = FENCE.exec(bare)?.[1];
-    if (fence) {
-      if (opened && opened[0] === fence[0] && opened.length >= fence.length && !bare.trim().slice(opened.length).trim()) fence = undefined;
-    } else if (opened) {
-      fence = opened;
-    } else if (blank && BREAK.test(bare)) {
+    const inCode = fence;
+    fence = fenceAfter(fence, bare);
+    if (!inCode && !fence && blank && BREAK.test(bare)) {
       slides.push({ text: tidy(deck.slice(from, at)), from, to: at });
       from = Math.min(end + 1, deck.length);
     }
@@ -59,20 +63,28 @@ const UNDERLINE = /^ {0,3}(?:=+|-+)[ \t]*$/;
 /** A line that starts a block other than a paragraph, so an underline under it isn't a heading's. */
 const NOT_PARAGRAPH = /^ {0,3}(?:[-*+][ \t]|\d+[.)][ \t]|[>|#])/;
 
+/** A heading's Markdown as plain text: links to their text, and emphasis and code marks gone (`_` only at a word's edge, so snake_case stays). */
+const plain = (heading: string) =>
+  heading
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[*`]|~~/g, "")
+    .replace(/(^|[^\p{L}\p{N}_])_+|_+(?![\p{L}\p{N}_])/gu, "$1")
+    .trim();
+
 /** The slide's first heading (`# Title`, or `Title` over `===` or `---`), as plain text, or undefined. */
 export function titleOf(slide: string): string | undefined {
-  let fence = false;
+  let fence: string | undefined;
   let paragraph: string[] = [];
   for (const raw of slide.split("\n")) {
     const line = raw.replace(/\r$/, "");
-    if (FENCE.test(line)) {
-      fence = !fence;
+    const inCode = fence;
+    fence = fenceAfter(fence, line);
+    if (inCode || fence) {
       paragraph = [];
       continue;
     }
-    if (fence) continue;
     const heading = ATX.exec(line)?.[1] ?? (paragraph.length && UNDERLINE.test(line) ? paragraph.join(" ") : undefined);
-    if (heading) return heading.replace(/[*_`~]|\[([^\]]*)\]\([^)]*\)/g, "$1").trim() || undefined;
+    if (heading) return plain(heading) || undefined;
     paragraph = line.trim() && !NOT_PARAGRAPH.test(line) ? [...paragraph, line.trim()] : [];
   }
   return undefined;

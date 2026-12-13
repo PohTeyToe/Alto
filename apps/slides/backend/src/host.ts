@@ -12,9 +12,10 @@
 //           wait_for_events { names?, cursor? }   statewire's: waits for `changed`
 //   Events  changed   the deck changed, on the page or by an agent
 //
-// The page writes the whole deck as the person types, laid over what changed in the file since they started (main.tsx,
-// rebase), so an agent's change to another part of the deck stays; where both changed the same stretch, the person's
-// typing wins and the agent hears `changed`. That is why the one-slide commands change only their slide's part of the
+// The page writes the whole deck as the person types, with the revision it is based on: each change it hears is merged
+// into the person's typing first (main.tsx, rebase), and a save over a stale revision is refused here, so the page
+// merges the newer deck and saves again. An agent's change to another part of the deck stays; where both changed the
+// same stretch, the person's typing wins and the agent hears `changed`. That is why the one-slide commands change only their slide's part of the
 // deck. Its events live in the file's SQLite too (appos-statewire's fileEvents), so a cursor resumes after the
 // LiveWorker restarts or upgrades. A command names its caller (`by`), so the MCP session that made a change doesn't
 // hear it back. Hooks come from "react", which aui-build (this package's
