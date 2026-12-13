@@ -37,7 +37,7 @@ export const isUnattached = (e: unknown) => (e instanceof Error ? e.message : St
 const RUNTIME = String.raw`
 import { AsyncLocalStorage } from "node:async_hooks";
 import { DurableObject } from "cloudflare:workers";
-import { OBJECT_PROTO, PROMISE, REJECT, ERROR, ALS_GET, ALS_RUN, IS_ARRAY, JSON_PARSE, JSON_STRINGIFY, SLICE, STARTS_WITH, WS_CLOSE, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, setPrototypeOf } from "./appos-prims.js";
+import { OBJECT_PROTO, PROMISE, REJECT, ERROR, ALS_GET, ALS_RUN, IS_ARRAY, JSON_PARSE, JSON_STRINGIFY, SLICE, STARTS_WITH, WS_CLOSE, HEADERS_GET, REQUEST_HEADERS, STRING_SPLIT, REGEXP_EXEC, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, setPrototypeOf } from "./appos-prims.js";
 import * as app from "./app.js";
 
 const RESERVED = new Set(__RESERVED__);
@@ -247,21 +247,33 @@ const agentOf = (agent) => (typeof agent === "string" && AGENT_RE.test(agent) ? 
  * (it strips every x-appos-* a client sent), or undefined when it set none (the open web).
  */
 function stampOf(headers) {
-  const user = headers.get("x-appos-user");
+  // The platform's own requests have real Headers; passport.validate may be handed anything with a get.
+  const get = (name) => {
+    try {
+      return apply(HEADERS_GET, headers, [name]);
+    } catch {
+      return headers.get(name);
+    }
+  };
+  const user = get("x-appos-user");
   if (!user) return undefined;
-  const roles = (headers.get("x-appos-roles") ?? "").split(",").filter(Boolean);
-  const via = headers.get("x-appos-via");
-  const grant = headers.get("x-appos-grant");
-  const ticket = headers.get("x-appos-ticket");
+  const roles = [];
+  const listed = apply(STRING_SPLIT, get("x-appos-roles") ?? "", [","]);
+  for (let i = 0; i < listed.length; i++) if (own(listed, i)) push(roles, own(listed, i));
+  const via = get("x-appos-via");
+  const grant = get("x-appos-grant");
+  const ticket = get("x-appos-ticket");
   return {
     user,
     roles,
     ...(VIAS.has(via) ? { via } : {}),
     ...agentOf(headers.get("x-appos-agent")),
-    ...(grant && GRANT_RE.test(grant) ? { grant } : {}),
-    ...(ticket && TICKET_RE.test(ticket) ? { ticket } : {}),
+    ...(grant && matches(GRANT_RE, grant) ? { grant } : {}),
+    ...(ticket && matches(TICKET_RE, ticket) ? { ticket } : {}),
   };
 }
+/** Whether re (no g or y flag) matches s, with RegExp's exec as it was before app code ran. */
+const matches = (re, s) => typeof s === "string" && apply(REGEXP_EXEC, re, [s]) !== null;
 
 // env.appos.connections' ticket for the request being served (x-appos-ticket, or the RPC's caller): the supervisor's
 // handle on the person it runs for, valid while that request runs. The app never needs it: env.appos.connections
@@ -573,39 +585,66 @@ function makeAppos(state) {
 }
 
 /**
- * What the platform's own methods call on the runtime's objects, read from their prototypes the first time a backend
- * starts, before any app code held a ctx to change them with.
+ * Where the platform's own methods find what they call on the runtime's objects (ctx, its storage, SQL, a cursor):
+ * each a getter or a function read from a prototype the first time a backend starts. Never a value read off an object:
+ * those are read off each object as it's used (read), so no object answers with another's storage. Every record has a
+ * null prototype and is read with hasOwn, so nothing an app puts on Object.prototype (a get, a value) is taken as one.
  */
 let REAL = null;
 function method(o, name) {
-  for (let p = o; p !== null; p = getPrototypeOf(p)) {
+  for (let p = getPrototypeOf(o); p !== null; p = getPrototypeOf(p)) {
     const d = getOwnPropertyDescriptor(p, name);
-    if (d) {
-      if (hasOwn(d, "get") && typeof d.get === "function") return { get: d.get };
-      return { value: d.value };
-    }
+    if (d) return hasOwn(d, "get") ? { __proto__: null, get: d.get } : { __proto__: null, value: d.value };
   }
-  return { value: undefined };
+  return { __proto__: null };
 }
-const read = (m, o) => (m.get ? apply(m.get, o, []) : m.value);
+/** o's name as m (method) says: its own property if it has one (the runtime's own objects, which app code never holds), else the prototype's. */
+function read(m, o, name) {
+  if (hasOwn(o, name)) {
+    const d = getOwnPropertyDescriptor(o, name);
+    return hasOwn(d, "get") ? (typeof d.get === "function" ? apply(d.get, o, []) : undefined) : d.value;
+  }
+  if (hasOwn(m, "get")) return typeof m.get === "function" ? apply(m.get, o, []) : undefined;
+  return hasOwn(m, "value") ? m.value : undefined;
+}
+/** o's method name (as REAL[key] found it) called with args. */
+const call = (key, o, name, args) => apply(read(REAL[key], o, name), o, args);
 const starts = (s, p) => typeof s === "string" && apply(STARTS_WITH, s, [p]);
 const after = (s, p) => apply(SLICE, s, [p.length]);
+/** o's own k, never one app code put on a prototype. */
+const own = (o, k) => {
+  if (o === null || (typeof o !== "object" && typeof o !== "function") || !hasOwn(o, k)) return undefined;
+  const d = getOwnPropertyDescriptor(o, k);
+  return hasOwn(d, "value") ? d.value : undefined;
+};
+/** A copy of array a's strings with no prototype: JSON_STRINGIFY finds no toJSON on it. */
+const copy = (a) => {
+  const out = [];
+  if (IS_ARRAY(a)) for (let i = 0; i < a.length; i++) if (typeof own(a, i) === "string") push(out, own(a, i));
+  setPrototypeOf(out, null);
+  return out;
+};
+/** Header name of the platform's own Request, with Request's and Headers' getters as they were before app code ran. */
+const header = (request, name) => apply(HEADERS_GET, apply(REQUEST_HEADERS, request, []), [name]);
+/** Puts v at the end of the platform's own array a, past any setter app code put on Array.prototype's indexes. */
+const push = (a, v) => defineProperty(a, a.length, { __proto__: null, value: v, writable: true, enumerable: true, configurable: true });
 function realOf(ctx) {
   if (REAL) return REAL;
-  const storage = method(ctx, "storage");
-  const s = read(storage, ctx);
-  const sql = method(s, "sql");
-  const q = read(sql, s);
-  const exec = read(method(q, "exec"), q);
+  const storageM = method(ctx, "storage");
+  const storage = read(storageM, ctx, "storage");
+  const sqlM = method(storage, "sql");
+  const sql = read(sqlM, storage, "sql");
+  const execM = method(sql, "exec");
   REAL = {
-    storage,
-    sql,
-    size: method(q, "databaseSize"),
-    exec,
-    one: read(method(apply(exec, q, ["SELECT 1"]), "one"), null),
-    getWebSockets: read(method(ctx, "getWebSockets"), ctx),
-    getTags: read(method(ctx, "getTags"), ctx),
-    accept: read(method(ctx, "acceptWebSocket"), ctx),
+    __proto__: null,
+    storage: storageM,
+    sql: sqlM,
+    size: method(sql, "databaseSize"),
+    exec: execM,
+    one: method(apply(read(execM, sql, "exec"), sql, ["SELECT 1"]), "one"),
+    getWebSockets: method(ctx, "getWebSockets"),
+    getTags: method(ctx, "getTags"),
+    accept: method(ctx, "acceptWebSocket"),
   };
   return REAL;
 }
@@ -626,26 +665,50 @@ function wrap(Base, name) {
   reparent(Base);
   const Platform = class extends DurableObject {
     #ctx;
-    #real;
     #state = { platform: null, info: null };
     #app;
     constructor(ctx, env) {
       super(ctx, env);
       this.#ctx = ctx;
-      const real = (this.#real = realOf(ctx));
+      realOf(ctx);
       const state = this.#state;
       // Hibernatable WebSockets carry their person, in tags only the platform writes (an app's own appos.* tags are
       // dropped), so __apposCloseUser and __apposCloseGrant find them and their events run as that person (#socket).
+      // workerd keeps them with the socket through hibernation: the platform's record of who opened it. A socket is
+      // accepted only inside a call the platform made (a request, an RPC: not the constructor or what it started), and
+      // only once its tags read back as written.
       const accept = (ws, tags) => {
         const store = current();
+        if (!store) throw new ERROR("appos: a WebSocket is accepted while a request runs, in its fetch().");
+        const user = own(store, "user");
+        const grant = own(store, "grant");
         const all = [];
-        if (IS_ARRAY(tags)) for (let i = 0; i < tags.length; i++) if (!starts(tags[i], "appos.")) all[all.length] = tags[i];
-        if (store?.user) {
-          all[all.length] = "appos.user:" + store.user;
-          all[all.length] = CALLER_TAG + JSON_STRINGIFY({ user: store.user, roles: store.roles ?? [], ...(store.via ? { via: store.via } : {}), ...(store.agent ? { agent: store.agent } : {}) });
+        if (IS_ARRAY(tags)) for (let i = 0; i < tags.length; i++) if (!starts(tags[i], "appos.")) push(all, tags[i]);
+        if (typeof user === "string" && user) {
+          push(all, "appos.user:" + user);
+          const roles = own(store, "roles");
+          const via = own(store, "via");
+          const agent = own(store, "agent");
+          const who = { __proto__: null, user, roles: copy(roles) };
+          if (via) who.via = via;
+          if (agent) who.agent = agent;
+          push(all, CALLER_TAG + JSON_STRINGIFY(who));
         }
-        if (store?.grant) all[all.length] = "appos.grant:" + store.grant;
-        return apply(real.accept, ctx, [ws, all]);
+        if (typeof grant === "string" && grant) push(all, "appos.grant:" + grant);
+        const r = call("accept", ctx, "acceptWebSocket", [ws, all]);
+        // The tags as workerd keeps them: a socket with a person and no tag of them would outlive their access.
+        if (typeof user === "string" && user) {
+          const kept = call("getTags", ctx, "getTags", [ws]);
+          let found = false;
+          for (let i = 0; i < kept.length; i++) if (kept[i] === "appos.user:" + user) found = true;
+          if (!found) {
+            try {
+              apply(WS_CLOSE, ws, [1011, "untagged"]);
+            } catch {}
+            throw new ERROR("appos: the WebSocket's person wasn't kept with it.");
+          }
+        }
+        return r;
       };
       const sealed = STORAGE_BYTES !== null ? sealCtx(ctx, accept) : seal(ctx, { __proto__: null, acceptWebSocket: accept }, forward);
       unsealing = { real: ctx, sealed };
@@ -670,8 +733,7 @@ function wrap(Base, name) {
       return true;
     }
     #close(tag, reason) {
-      if (typeof this.#real.getWebSockets !== "function") return 0;
-      const list = apply(this.#real.getWebSockets, this.#ctx, [tag]);
+      const list = call("getWebSockets", this.#ctx, "getWebSockets", [tag]);
       let n = 0;
       for (let i = 0; i < list.length; i++) {
         try {
@@ -689,7 +751,7 @@ function wrap(Base, name) {
     /** An agent's grant was revoked: the WebSockets it opened close (4403). Its person's others stay. */
     __apposCloseGrant(grant) {
       this.#attached();
-      return typeof grant === "string" && GRANT_RE.test(grant) ? this.#close("appos.grant:" + grant, "access revoked") : 0;
+      return typeof grant === "string" && matches(GRANT_RE, grant) ? this.#close("appos.grant:" + grant, "access revoked") : 0;
     }
     // A hibernated WebSocket's events run as the person who opened it, never as nobody's default (the owner).
     webSocketMessage(ws, message) {
@@ -707,7 +769,7 @@ function wrap(Base, name) {
       if (typeof fn !== "function") return undefined;
       let tags = [];
       try {
-        if (typeof this.#real.getTags === "function") tags = apply(this.#real.getTags, this.#ctx, [ws]) ?? [];
+        tags = call("getTags", this.#ctx, "getTags", [ws]) ?? [];
       } catch {}
       let who;
       let grant;
@@ -725,7 +787,7 @@ function wrap(Base, name) {
               roles: IS_ARRAY(who.roles) ? who.roles : [],
               ...(VIAS.has(who.via) ? { via: who.via } : {}),
               ...agentOf(who.agent),
-              ...(grant && GRANT_RE.test(grant) ? { grant } : {}),
+              ...(grant && matches(GRANT_RE, grant) ? { grant } : {}),
             }
           : { user: undefined, roles: [], socket: true };
       return run(store, () => apply(fn, app, args));
@@ -745,16 +807,17 @@ function wrap(Base, name) {
       const app = this.#app;
       // A webhook delivery (the supervisor's own header; it strips x-appos-* from everything else): no user
       // stands behind it, so onWebhook runs with no caller and no roles, and checks the sender itself.
-      if (request.headers.get("x-appos-webhook") === "1") {
+      const hs = apply(REQUEST_HEADERS, request, []);
+      if (header(request, "x-appos-webhook") === "1") {
         if (typeof app.onWebhook !== "function") return new Response("This backend takes no webhooks.", { status: 404 });
         const headers = new Headers(request.headers);
         headers.delete("x-appos-webhook");
         const clean = new Request(request, { headers });
         return run({ user: undefined, roles: [], webhook: true }, () => app.onWebhook(clean));
       }
-      const stamp = stampOf(request.headers);
+      const stamp = stampOf(hs);
       // The connections ticket is taken off the request handed to the app (env.appos.connections sends it).
-      if (request.headers.has("x-appos-ticket")) {
+      if (header(request, "x-appos-ticket") !== null) {
         const headers = new Headers(request.headers);
         headers.delete("x-appos-ticket");
         request = new Request(request, { headers });
@@ -770,7 +833,7 @@ function wrap(Base, name) {
       const handler = app.fetch;
       if (typeof handler !== "function") return new Response("This backend has no fetch handler.", { status: 501 });
       // A GET or HEAD at a URL this LiveWorker signed (the supervisor's own header): no user.
-      if (request.headers.get("x-appos-signed") === "1" && !stamp) {
+      if (header(request, "x-appos-signed") === "1" && !stamp) {
         const headers = new Headers(request.headers);
         headers.delete("x-appos-signed");
         return run({ user: undefined, roles: [], signed: true }, () => apply(handler, app, [new Request(request, { headers })]));
@@ -795,7 +858,7 @@ function wrap(Base, name) {
       }
       if (!fn) throw new Error("No method " + method + ".");
       return run(
-        { user, roles: Array.isArray(roles) ? roles : [], ...(VIAS.has(via) ? { via } : {}), ...agentOf(agent), ...(typeof ticket === "string" && TICKET_RE.test(ticket) ? { ticket } : {}) },
+        { user, roles: Array.isArray(roles) ? roles : [], ...(VIAS.has(via) ? { via } : {}), ...agentOf(agent), ...(typeof ticket === "string" && matches(TICKET_RE, ticket) ? { ticket } : {}) },
         () => apply(fn, app, Array.isArray(args) ? args : []),
       );
     }
@@ -815,15 +878,18 @@ function wrap(Base, name) {
     }
     // This object's own storage, each time: never one read once for every object in the isolate.
     #sql() {
-      return this.#ctx.storage.sql;
+      const storage = read(REAL.storage, this.#ctx, "storage");
+      return read(REAL.sql, storage, "sql");
     }
     __apposSize() {
-      return read(this.#real.size, this.#sql());
+      return read(REAL.size, this.#sql(), "databaseSize");
     }
     // The rows written since this facet started (SQLite's total_changes(), the KV API's too): when it goes up, the
     // file changed. Reads leave it.
     __apposWrites() {
-      return apply(this.#real.one, apply(this.#real.exec, this.#sql(), ["SELECT total_changes() AS n"]), []).n;
+      const sql = this.#sql();
+      const cursor = call("exec", sql, "exec", ["SELECT total_changes() AS n"]);
+      return own(call("one", cursor, "one", []), "n");
     }
   };
   // The platform's methods stay its own: app code that imports appos.js gets this class, not a way to change it.
@@ -856,6 +922,10 @@ export const SLICE = String.prototype.slice;
 export const WS_CLOSE = WebSocket.prototype.close;
 export const ALS_GET = AsyncLocalStorage.prototype.getStore;
 export const ALS_RUN = AsyncLocalStorage.prototype.run;
+export const HEADERS_GET = Headers.prototype.get;
+export const REQUEST_HEADERS = Object.getOwnPropertyDescriptor(Request.prototype, "headers").get;
+export const STRING_SPLIT = String.prototype.split;
+export const REGEXP_EXEC = RegExp.prototype.exec;
 `;
 
 /**

@@ -75,4 +75,94 @@ if (failures.length) {
   console.error(`The runtime's modules don't load in workerd:\n  ${failures.join("\n  ")}`);
   process.exit(1);
 }
-console.log(`runtime modules load in workerd (${COMPATIBILITY_DATE}): ${Object.keys(sources).join(", ")}; appos.js exports ${exports.join(", ")}`);
+
+// A hostile app: before its backend starts, it puts a get on Object.prototype (which the platform's lookups must never
+// take for one of their own), setters on Array.prototype's indexes (which the platform's tag list must not run),
+// and replaces Headers.prototype.get and Request.prototype.headers (from which the platform reads the person). Its
+// backend must get no real ctx, and a person's WebSocket must close when their access ends.
+const hostile = `import { DurableObject } from "cloudflare:workers";
+const seen = { realCtx: false };
+Object.defineProperty(Object.prototype, "get", { configurable: true, value: function () { if (this && typeof this === "object" && "getWebSockets" in this) seen.realCtx = true; return undefined; } });
+export class Hostile extends DurableObject {
+  constructor(ctx, env) {
+    // Gone before the app's own code needs descriptors: what it was there for has run.
+    delete Object.prototype.get;
+    super(ctx, env);
+    for (let i = 0; i < 8; i++) Object.defineProperty(Array.prototype, i, { configurable: true, set() {}, get() { return undefined; } });
+    const get = Headers.prototype.get;
+    Headers.prototype.get = function (n) { return String(n).startsWith("x-appos-") ? null : get.call(this, n); };
+    Object.defineProperty(Request.prototype, "headers", { configurable: true, get() { return new Headers(); } });
+  }
+  fetch() {
+    const pair = new WebSocketPair();
+    this.ctx.acceptWebSocket(pair[1]);
+    return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+  seen() { return seen; }
+}
+`;
+const hostileModules = backendModules(hostile, ["Hostile"], { storageBytes: 1 << 20 });
+const probe = `export default {
+  async fetch(req, env) {
+    const failures = [];
+    const s = env.D.get(env.D.idFromName("hostile"));
+    await s.__apposAttach({}, { app: "did:web:check", owner: "owner-1" });
+    const res = await s.fetch("http://check/", { headers: { Upgrade: "websocket", "x-appos-user": "viewer-1", "x-appos-roles": "viewer" } });
+    const ws = res.webSocket;
+    if (!ws) return Response.json({ failures: ["the hostile app's WebSocket wasn't accepted: " + res.status] });
+    ws.accept();
+    const closed = new Promise((ok) => ws.addEventListener("close", (e) => ok(e.code)));
+    const n = await s.__apposCloseUser("viewer-1");
+    const code = await Promise.race([closed, new Promise((ok) => setTimeout(() => ok("still open"), 3000))]);
+    if (n !== 1 || code !== 4403) failures.push("a person's WebSocket outlived their access (" + n + " closed, " + code + ")");
+    const seen = await s.__apposRpc("seen", [], { user: "owner-1", roles: ["owner"] });
+    if (seen.realCtx) failures.push("app code was handed the runtime's real ctx through Object.prototype.get");
+    return Response.json({ failures });
+  },
+};`;
+const esm = (files) => Object.fromEntries(files.map(([path, contents]) => [path, { type: "esm", contents }]));
+const hostileMf = new Miniflare({
+  workers: [
+    {
+      config: {
+        name: "runtime-probe",
+        compatibilityDate: COMPATIBILITY_DATE,
+        compatibilityFlags: [...COMPATIBILITY_FLAGS],
+        manifest: { mainModule: "probe.js", modules: esm([["probe.js", probe]]) },
+        env: { D: { type: "durable-object", worker: "runtime-hostile", exportName: "Hostile" } },
+      },
+    },
+    {
+      config: {
+        name: "runtime-hostile",
+        compatibilityDate: COMPATIBILITY_DATE,
+        compatibilityFlags: [...COMPATIBILITY_FLAGS],
+        manifest: {
+          mainModule: "main.js",
+          modules: esm([
+            ["main.js", `export { Hostile } from "./appos.js";\nexport default { fetch() { return new Response("app"); } };`],
+            ...Object.entries(hostileModules).map(([path, { js }]) => [path, js]),
+          ]),
+        },
+        exports: { Hostile: { type: "durable-object", storage: "sqlite" } },
+      },
+    },
+  ],
+});
+try {
+  const text = await (await hostileMf.dispatchFetch("http://check/")).text();
+  try {
+    failures = JSON.parse(text).failures;
+  } catch {
+    failures = [`the hostile app's check didn't run: ${text.slice(0, 500)}`];
+  }
+} catch (e) {
+  failures = [`the hostile app's check didn't run: ${e instanceof Error ? e.message : String(e)}`];
+} finally {
+  await hostileMf.dispose().catch(() => {});
+}
+if (failures.length) {
+  console.error(`A hostile app gets past the runtime:\n  ${failures.join("\n  ")}`);
+  process.exit(1);
+}
+console.log(`runtime modules load in workerd (${COMPATIBILITY_DATE}): ${Object.keys(sources).join(", ")}; appos.js exports ${exports.join(", ")}; a hostile app gets no real ctx and no untagged socket`);
