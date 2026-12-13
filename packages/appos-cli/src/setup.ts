@@ -58,7 +58,7 @@ export function migrateConfig(): string | undefined {
 
 const run = (bin: string, args: string[]): Promise<{ code: number; out: string; err: string }> =>
   new Promise((resolve) => {
-    execFile(bin, args, { timeout: 120_000, windowsHide: true }, (error, out, err) =>
+    execFile(bin, args, { timeout: 120_000 }, (error, out, err) =>
       resolve({ code: error ? (typeof (error as { code?: unknown }).code === "number" ? ((error as { code: number }).code) : 1) : 0, out: String(out), err: String(err) }),
     );
   });
