@@ -14,7 +14,6 @@ import { bundleHash } from "./swbn/verify";
 import { appBytes, isHosted } from "./hosted";
 import { isRole, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { createLiveWorker, liveWorkerHosts, routeLiveWorker, type LiveWorkerEntry, type CloudSide } from "./live-workers/hosts";
-import { dialLimit } from "./dial";
 import { AI_REFUSED_HEADER, AI_SINCE_HEADER, ROLE_HEADER } from "./cloud-headers";
 import { innerBundle } from "./swbn/integrity";
 import { readManifest } from "./swbn/manifest";
@@ -97,12 +96,7 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
   await clientHeaders(app, h);
   const go = async (bearer: string) => {
     h.set("authorization", `Bearer ${bearer}`);
-    const dial = dialLimit(signal, url.pathname);
-    try {
-      return await fetch(url, { method, headers: h, body, credentials: "omit", cache: "no-store", redirect: "manual", signal: dial.signal });
-    } finally {
-      dial.answered();
-    }
+    return fetch(url, { method, headers: h, body, credentials: "omit", cache: "no-store", redirect: "manual", signal });
   };
   try {
     // Signed out: say so before uploading the bundle for nothing; signed in, mint the token and check the bundle in parallel.

@@ -88,7 +88,6 @@
 import { CLOUD, HOST_RE, liveWorkerId, hostLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef } from "./model";
 import type { LiveWorkerEntry, LiveWorkerHost, LiveWorkerHostRequest, HostFile, HostedApp } from "./hosts";
 import { bundleHash } from "../swbn/verify";
-import { dialLimit } from "../dial";
 import type { ErrorReport } from "../error-reports";
 import { withKeepalive } from "../keepalive";
 
@@ -606,12 +605,7 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
     const headers = this.#headers(app, await dpopProof(this.#key, method, url, this.#token), req?.headers);
     if (hash) headers.set("x-appos-client-hash", hash);
     const body = method === "GET" || method === "HEAD" ? undefined : req?.body;
-    const dial = dialLimit(req?.signal, path);
-    try {
-      return await doFetch(url, { method, headers, body, credentials: "omit", cache: "no-store", redirect: "error", signal: dial.signal });
-    } finally {
-      dial.answered();
-    }
+    return doFetch(url, { method, headers, body, credentials: "omit", cache: "no-store", redirect: "error", signal: req?.signal });
   }
 }
 
