@@ -22,6 +22,9 @@ export function documentMeta(converter: string): DocumentMeta {
   return { schema_version: "ATIF-v2.0", document_type: "trajectories", extensions: { [NAMESPACE]: { converter, atif_rfc: { ...RFC } } } };
 }
 
+/** A trajectory that would read as running, with no step for this long, reads as "interrupted" (finish). */
+const INTERRUPTED_MS = 6 * 3600_000;
+
 /**
  * Phase 3 of the draft's consolidation for one trajectory whose steps are final: step ids 1..N, start and end time,
  * the rollup of the steps' metrics, and a status from the last step when none was set.
@@ -51,6 +54,8 @@ export function finish(t: TrajectoryWithSteps, reported?: FinalMetrics): Traject
     const last = t.steps[t.steps.length - 1];
     const reason = last?.source === "agent" ? last.stop_reason : undefined;
     tr.status = reason === "completed" || reason === "cancelled" || reason === "context_limit" ? reason : reason && ["max_tokens", "errored", "timed_out", "refused"].includes(reason) ? "failed" : "running";
+    // Still mid-turn with nothing new for INTERRUPTED_MS: the agent was stopped (killed, cut off), not working.
+    if (tr.status === "running" && sorted.length && Date.now() - sorted[sorted.length - 1]![0] > INTERRUPTED_MS) tr.status = "interrupted";
   }
   return t;
 }
