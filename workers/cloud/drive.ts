@@ -286,25 +286,12 @@ export class Tree {
   }
 
   /**
-   * The file a path names (folders' names, then the file's; case doesn't count), or undefined. A last segment
-   * that names nothing is tried again without its extension: the extension is only for show, so ".../plan" and
-   * ".../plan.board" are the same file.
+   * The file a path names, with nothing under it: locate's answer when no segment is left over, so a page's path and
+   * an agent's address name the same file.
    */
   resolve(segments: string[]): { app: string; id: string } | undefined {
-    if (segments.length === 0) return undefined;
-    // Compared here, not in SQL: SQLite's lower() only knows ASCII.
-    let folder = ROOT;
-    for (const name of segments.slice(0, -1)) {
-      const r = this.sql.exec(`SELECT id, name FROM folders WHERE parent = ?`, folder).toArray().find((x) => key(x.name as string) === key(name));
-      if (!r) return undefined;
-      folder = r.id as string;
-    }
-    const last = segments[segments.length - 1]!;
-    const here = this.sql.exec(`SELECT app, id, name FROM files WHERE folder = ? AND trashed IS NULL`, folder).toArray();
-    const find = (name: string) => here.find((x) => key(x.name as string) === key(name));
-    const dot = last.lastIndexOf(".");
-    const r = find(last) ?? (dot > 0 ? find(last.slice(0, dot)) : undefined);
-    return r && { app: r.app as string, id: r.id as string };
+    const hit = this.locate(segments);
+    return hit && hit.rest.length === 0 ? { app: hit.app, id: hit.id } : undefined;
   }
 
   /**

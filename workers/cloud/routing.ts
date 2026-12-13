@@ -70,7 +70,7 @@ export function parseTarget(pathname: string): Target | undefined {
  * The Durable Object name of a LiveWorker. Newlines can't occur in any part. The
  * leading "room" is kept: it names stored data, so it never changes.
  */
-export function instanceName(app: string, target: InstanceTarget): string {
+export function instanceName(app: string, target: { className: string; name: string }): string {
   return ["room", app, target.className, target.name].join("\n");
 }
 

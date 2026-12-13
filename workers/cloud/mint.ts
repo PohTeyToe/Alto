@@ -32,13 +32,10 @@ import {
 } from "./mint-core";
 
 interface MintEnv {
-  /**
-   * Where Mint's public files live, the host its DIDs name, and appOS's page that opens a build from its link
-   * (mintOrigin: https://appos.assistant-ui.workers.dev unless set).
-   */
-  MINT_ORIGIN?: string;
+  /** appOS's shell origins (worker.ts Env): the first is where Mint's public files live, the host its DIDs name, and the page its links open. */
+  APPOS_SHELL_ORIGINS: string;
   /** The bucket the cloud's builds are served from (workers/dashboard/src/lib/bundle-url.ts). */
-  BUNDLES?: { get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null> };
+  BUNDLES: { get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null> };
 }
 
 /** The AppStore's side, as Mint uses it (workers/cloud/worker.ts). */
@@ -98,7 +95,7 @@ async function unwrap<T>(a: Promise<Answer<T>>): Promise<T> {
 
 /** Mint's origin: its public files, its DIDs' host and the page its links open. */
 export function mintOrigin(env: MintEnv): string {
-  return new URL(env.MINT_ORIGIN ?? "https://appos.assistant-ui.workers.dev").origin;
+  return new URL(env.APPOS_SHELL_ORIGINS.split(/\s+/).filter(Boolean)[0]!).origin;
 }
 
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
@@ -328,7 +325,7 @@ export class MintStore extends DurableObject<MintEnv> {
     const row = this.#appRow(target.app)!;
     const build = row.next_build;
     this.ctx.storage.sql.exec(`UPDATE apps SET next_build = ? WHERE slug = ?`, build + 1, target.app);
-    const kept = await this.env.BUNDLES?.get(bundleObject(urls.did, target.hash));
+    const kept = await this.env.BUNDLES.get(bundleObject(urls.did, target.hash));
     if (!kept) throw new MintError("gone", `The cloud no longer keeps build ${target.build}, so Mint can't go back to it.`, 410);
     const old = innerBundle(new Uint8Array(await kept.arrayBuffer()));
     const stamped = restamp(old, { did: urls.did, build, feed: urls.feed });

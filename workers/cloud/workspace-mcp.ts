@@ -17,9 +17,6 @@
 // most WORKSPACE_LIMITS.fanOut files asked at once. A call asks only the file it names. Each tool's description
 // starts with the file it comes from ([<file>], then its name quoted), so one file's text can't pass for another's or
 // the workspace's.
-//
-// Merging by kind (every board as one `boards.*`, every mail account as one `mail.*`) is a Source over several files
-// (sourcesOf and sourceFor below). Today each file is a source of its own.
 import { Client, StreamableHTTPClientTransport, type CallToolResult, type FetchLike, type Tool } from "@modelcontextprotocol/client";
 import { Server, createMcpHandler } from "@modelcontextprotocol/server";
 import type { Role } from "../dashboard/src/lib/live-workers/model";
@@ -90,36 +87,10 @@ const META: Tool[] = [
   },
 ];
 
-/**
- * What the workspace's tool list is made of. Today one per file, its tools under the file's name. A merge by kind
- * would be one Source over several files of that kind (prefix "boards", tools that fan out to each and merge, or take
- * a `board` argument): sourcesOf would group them, sourceFor would resolve "boards" to it, and tools/list, tools/call
- * and the meta tools wouldn't change.
- */
-interface Source {
-  prefix: string;
-  files: WorkspaceFile[];
-  tools(budget?: ReadBudget): Promise<Tool[]>;
-  call(tool: string, args: Record<string, unknown> | undefined, signal?: AbortSignal): Promise<CallToolResult>;
-}
-
-function sourceOf(f: WorkspaceFile, deps: WorkspaceDeps): Source {
-  return {
-    prefix: f.file,
-    files: [f],
-    tools: (budget) => withServer(deps, f, (s) => s.tools(), budget),
-    call: (tool, args, signal) => withServer(deps, f, (s) => s.call(tool, args, signal)),
-  };
-}
-
-/** Every source, for tools/list and list_files: each attached file that lets the agent in. */
-const sourcesOf = async (deps: WorkspaceDeps): Promise<Source[]> => (await deps.files()).map((f) => sourceOf(f, deps));
-
-/** The one source a name starts with, checking that file alone (a call never asks every attached file). */
-async function sourceFor(prefix: unknown, deps: WorkspaceDeps): Promise<Source | undefined> {
-  if (typeof prefix !== "string" || !prefix) return undefined;
-  const f = await deps.file(prefix);
-  return f && sourceOf(f, deps);
+/** The one file a name starts with, checking that file alone (a call never asks every attached file). */
+async function fileFor(slug: unknown, deps: WorkspaceDeps): Promise<WorkspaceFile | undefined> {
+  if (typeof slug !== "string" || !slug) return undefined;
+  return deps.file(slug);
 }
 
 async function withServer<T>(deps: WorkspaceDeps, f: WorkspaceFile, use: (s: FileServer) => Promise<T>, budget?: ReadBudget): Promise<T> {
@@ -158,29 +129,29 @@ function workspaceServer(deps: WorkspaceDeps): Server {
   const server = new Server({ name: "appos-workspace", version: "1.0.0" }, { capabilities: { tools: {} }, instructions: INSTRUCTIONS });
 
   server.setRequestHandler("tools/list", async () => {
-    const sources = await sourcesOf(deps);
+    const files = await deps.files();
     // A few files at a time. Each one's tools are kept while they fit in what is left of the cap, as they arrive,
     // so no more than that and the answers in flight are ever held; a file past it, or one that fails, is left out
     // (and named in the log). Every byte read counts against one budget for the whole list, kept or not: once it is
     // spent, what is in flight stops and no other file is asked. One large file never hides the others.
     let room = WORKSPACE_LIMITS.responseBytes - bytesOf(META);
     const budget: ReadBudget = { left: WORKSPACE_LIMITS.listReadBytes };
-    const listed = await mapLimit(sources, WORKSPACE_LIMITS.fanOut, async (s): Promise<Tool[]> => {
+    const listed = await mapLimit(files, WORKSPACE_LIMITS.fanOut, async (f): Promise<Tool[]> => {
       if (room <= 0 || budget.left <= 0) {
-        deps.log?.("workspace-list-full", { file: s.prefix });
+        deps.log?.("workspace-list-full", { file: f.file });
         return [];
       }
       try {
-        const tools = (await s.tools(budget)).map((t) => shown(s.files[0]!, t));
+        const tools = (await withServer(deps, f, (s) => s.tools(), budget)).map((t) => shown(f, t));
         const size = bytesOf(tools);
         if (size > room) {
-          deps.log?.("workspace-list-full", { file: s.prefix, bytes: size });
+          deps.log?.("workspace-list-full", { file: f.file, bytes: size });
           return [];
         }
         room -= size;
         return tools;
       } catch (e) {
-        deps.log?.("workspace-list-failed", { file: s.prefix, tooLarge: e instanceof TooLarge, message: e instanceof Error ? e.message : String(e) });
+        deps.log?.("workspace-list-failed", { file: f.file, tooLarge: e instanceof TooLarge, message: e instanceof Error ? e.message : String(e) });
         return [];
       }
     });
@@ -190,13 +161,12 @@ function workspaceServer(deps: WorkspaceDeps): Server {
   server.setRequestHandler("tools/call", async (request, ctx) => {
     const { name, arguments: args } = request.params;
     const signal = ctx.mcpReq.signal;
-    if (name === "list_files") return result({ files: (await sourcesOf(deps)).flatMap((s) => s.files) });
+    if (name === "list_files") return result({ files: await deps.files() });
     if (name === "describe") {
-      const s = await sourceFor(args?.file, deps);
-      if (!s) return noFile(args?.file);
-      const f = s.files[0]!;
+      const f = await fileFor(args?.file, deps);
+      if (!f) return noFile(args?.file);
       try {
-        const tools = await s.tools();
+        const tools = await withServer(deps, f, (s) => s.tools());
         return result({ file: f, tools: tools.map((t) => ({ ...shown(f, t), tool: t.name })) });
       } catch (e) {
         return failed(f, e);
@@ -212,12 +182,13 @@ function workspaceServer(deps: WorkspaceDeps): Server {
       if (!split) return refusal(`No tool ${JSON.stringify(name)} here. tools/list or list_files names them.`);
       target = { ...split, args };
     }
-    const s = await sourceFor(target.slug, deps);
-    if (!s) return noFile(target.slug);
+    const { slug, tool, args: given } = target;
+    const f = await fileFor(slug, deps);
+    if (!f) return noFile(slug);
     try {
-      return await s.call(target.tool, target.args, signal);
+      return await withServer(deps, f, (s) => s.call(tool, given, signal));
     } catch (e) {
-      return failed(s.files[0]!, e);
+      return failed(f, e);
     }
   });
   return server;

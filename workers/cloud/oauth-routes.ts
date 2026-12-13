@@ -103,7 +103,7 @@ const pageError = (error: string, message: string, status = 400, extra: Record<s
 function runnerOf(exports: any, app: string, id: string) {
   const ref = parseLiveWorkerId(id);
   if (!ref || ref.host !== "cloud") return undefined;
-  return { stub: exports.AppRunner.getByName(instanceName(app, { kind: "actor", className: ref.name, name: ref.key, path: "/" })), className: ref.name };
+  return { stub: exports.AppRunner.getByName(instanceName(app, { className: ref.name, name: ref.key })), className: ref.name };
 }
 
 /** A body as text, at most `max` bytes of it, capped as it arrives (a chunked body declares no length). */

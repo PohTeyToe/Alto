@@ -164,14 +164,13 @@ export interface Env {
   LOADER: WorkerLoader;
   /**
    * An R2 bucket: blob storage for LiveWorkers (env.appos.blobs), and the bundles sent in parts while they are checked (AppStore.putParts).
-   * Without it, blobs answer "no blob storage" and bundles stay at 32 MB.
    */
-  BLOBS?: R2BucketLike;
+  BLOBS: R2BucketLike;
   /**
    * An R2 bucket of every bundle an AppStore keeps, by hash, served publicly from its custom domain (BUNDLES_ORIGIN).
    * Only AppStore writes it, and only a bundle it verified.
    */
-  BUNDLES?: R2BucketLike;
+  BUNDLES: R2BucketLike;
   /** The accounts origin whose access tokens the shell presents. */
   AUI_ISSUER: string;
   /** The dashboards' resources (space-separated): each one's origin client id. */
@@ -198,9 +197,7 @@ export interface Env {
    * those feeds list by hash, are read through STORE_FILES, the dashboard's StoreFiles entrypoint.
    */
   APPOS_STORE_ORIGIN?: string;
-  STORE_FILES?: { fetch(request: Request): Promise<Response> };
-  /** Mint (workers/cloud/mint.ts): where its public files live and the host its apps' DIDs name. */
-  MINT_ORIGIN?: string;
+  STORE_FILES: { fetch(request: Request): Promise<Response> };
   /** "delete": the scheduled cleanup deletes what it finds (default); anything else is a dry run, which only counts. */
   OAUTH_RETENTION?: string;
   /** Mint: the Mint app's DID, the one app whose LiveWorkers may call env.appos.host.call("mint", …). */
@@ -402,8 +399,8 @@ async function getPublicWith(env: Env, raw: string, max: number, timeoutMs: numb
   const kept = internal ? keptBundle(env, url) : undefined;
   if (kept) return readKept(env, kept, url, max);
   // The dashboard's store-only folders: through its internal entrypoint, never a public request.
-  const store = internal && env.STORE_FILES && storeOrigins(env).includes(url.origin) && isStorePath(url.pathname);
-  const res = store ? await env.STORE_FILES!.fetch(new Request(url.href, init)) : await fetch(url.href, init);
+  const store = internal && storeOrigins(env).includes(url.origin) && isStorePath(url.pathname);
+  const res = store ? await env.STORE_FILES.fetch(new Request(url.href, init)) : await fetch(url.href, init);
   if (res.status >= 300 && res.status < 400) {
     // A store app's bundle (/apps/<app>/<app>.swbn) is its newest build's address.
     const to = store ? keptBundle(env, new URL(res.headers.get("location") ?? "", url)) : undefined;
@@ -437,7 +434,7 @@ function keptBundle(env: Env, url: URL): string | undefined {
 }
 
 async function readKept(env: Env, key: string, url: URL, max: number): Promise<{ bytes: Uint8Array; cacheControl: string | null }> {
-  const o = await env.BUNDLES?.get(key);
+  const o = await env.BUNDLES.get(key);
   if (!o) throw new Error(`${url.host} answered 404`);
   const bytes = await readCapped(new Response(o.body, { headers: { "content-length": String(o.size) } }), max);
   if (!bytes) throw new TooBig(`${url.href} is too big`);
@@ -720,7 +717,7 @@ export class AppStore extends DurableObject<Env> {
       const batch = asks.slice(i, i + 8);
       const results = await Promise.allSettled(
         batch.map((a) =>
-          this.ctx.exports.AppRunner.getByName(instanceName(did, { kind: "actor", className: a.className, name: a.name, path: "/" })).platformFeedCheck(),
+          this.ctx.exports.AppRunner.getByName(instanceName(did, { className: a.className, name: a.name })).platformFeedCheck(),
         ),
       );
       results.forEach((r, j) => {
@@ -966,12 +963,11 @@ export class AppStore extends DurableObject<Env> {
   /** Puts a verified bundle in BUNDLES: its bytes, or, for one sent in parts, its object in BLOBS as a stream. */
   async #publish(did: string, hash: string, swbn: Uint8Array | number) {
     const bundles = this.env.BUNDLES;
-    if (!bundles) throw new DeployError("This host keeps no bundles.", "host-limit", 409);
     if (typeof swbn !== "number") {
       await bundles.put(bundleObject(did, hash), swbn, { httpMetadata: BUNDLE_HTTP });
       return;
     }
-    const staged = await this.env.BLOBS?.get(bundleKey(did, hash));
+    const staged = await this.env.BLOBS.get(bundleKey(did, hash));
     if (!staged) throw new DeployError("This cloud lost the bundle's parts: send it again.", "bad-parts");
     await bundles.put(bundleObject(did, hash), staged.body.pipeThrough(new (globalThis as any).FixedLengthStream(staged.size)), { httpMetadata: BUNDLE_HTTP });
   }
@@ -991,7 +987,6 @@ export class AppStore extends DurableObject<Env> {
    */
   async beginParts(head: Uint8Array, size: number, did: string, by: string, proof?: { at: number; signature: Uint8Array }): Promise<{ hash: string; upload?: string; partBytes: number }> {
     const bucket = this.env.BLOBS;
-    if (!bucket) throw new DeployError("This host takes bundles of at most 32 MB.", "host-limit", 409);
     if (!Number.isSafeInteger(size) || size < head.length) throw new DeployError("Say the bundle's size: ?size=<bytes>.", "bad-request");
     if (size > MAX_PARTS_BUNDLE_BYTES) throw new DeployError(`The bundle is over ${MAX_PARTS_BUNDLE_BYTES >> 30} GB.`, "too-big", 413);
     const now = Date.now();
@@ -1034,7 +1029,7 @@ export class AppStore extends DurableObject<Env> {
     const gone = open.filter(which);
     if (!gone.length) return;
     this.ctx.storage.kv.put("uploads", open.filter((u) => !gone.includes(u)));
-    for (const u of gone) await this.env.BLOBS?.resumeMultipartUpload(bundleKey(u.did, u.hash), u.upload).abort().catch(() => {});
+    for (const u of gone) await this.env.BLOBS.resumeMultipartUpload(bundleKey(u.did, u.hash), u.upload).abort().catch(() => {});
   }
 
   /**
@@ -1063,7 +1058,6 @@ export class AppStore extends DurableObject<Env> {
    */
   async putParts(did: string, hash: string, uploadId: string | undefined, etags: string[], { frontendOnly = false, list = false, proven, by = "" }: { frontendOnly?: boolean; list?: boolean; proven?: () => Promise<boolean>; by?: string } = {}): Promise<Deployed> {
     const bucket = this.env.BLOBS;
-    if (!bucket) throw new DeployError("This host takes bundles of at most 32 MB.", "host-limit", 409);
     const key = bundleKey(did, hash);
     const existing = this.get(hash);
     if (existing) {
@@ -1208,7 +1202,7 @@ export class AppStore extends DurableObject<Env> {
     this.ctx.storage.kv.delete("store-feed");
     this.#feedChanged(did);
     for (const { bundleHash: hash } of records) {
-      await this.env.BUNDLES?.delete(bundleObject(did, hash));
+      await this.env.BUNDLES.delete(bundleObject(did, hash));
       sql.exec(`DELETE FROM chunks WHERE hash = ?`, hash);
       sql.exec(`DELETE FROM bundles WHERE hash = ?`, hash);
     }
@@ -1253,7 +1247,7 @@ export class AppStore extends DurableObject<Env> {
     const old = bundles.slice(0, Math.max(0, bundles.length - BUNDLES_KEPT_NEWEST)).filter((b) => !inUse.has(b.hash));
     const go = old.slice(0, Math.max(0, bundles.length - BUNDLES_AFTER_PRUNE));
     for (const b of go) {
-      await this.env.BUNDLES?.delete(bundleObject(did, b.hash));
+      await this.env.BUNDLES.delete(bundleObject(did, b.hash));
       sql.exec(`DELETE FROM chunks WHERE hash = ?`, b.hash);
       sql.exec(`DELETE FROM bundles WHERE hash = ?`, b.hash);
     }
@@ -1675,7 +1669,7 @@ export class Workspace extends DurableObject<Env> {
 async function unlinkFile(exports: any, f: Pick<Attachment, "app" | "id" | "grant">, workspaceGrant: string) {
   const ref = parseLiveWorkerId(f.id);
   if (!ref || ref.host !== "cloud") return;
-  await exports.AppRunner.getByName(instanceName(f.app, { kind: "actor", className: ref.name, name: ref.key, path: "/" }))
+  await exports.AppRunner.getByName(instanceName(f.app, { className: ref.name, name: ref.key }))
     .platformAgentUnlink({ app: f.app, className: ref.name, grant: f.grant, workspace: workspaceGrant })
     .catch((e: unknown) => log("workspace-unlink-error", { message: e instanceof Error ? e.message : String(e) }));
 }
@@ -1958,7 +1952,7 @@ export class AppRunner extends DurableObject<Env> {
   }
   #name() {
     const m = this.#meta()!;
-    return instanceName(m.app, { kind: "actor", className: m.className, name: m.name, path: "/" });
+    return instanceName(m.app, { className: m.className, name: m.name });
   }
 
   /** A webhook or a call: whatever of its body nothing read is read before the answer leaves (workers/cloud/bodies.ts). */
@@ -2294,7 +2288,7 @@ export class AppRunner extends DurableObject<Env> {
     const purged = this.#meta();
     if (purged) await this.#dropConnections(purged, Object.keys(this.#boundConnections())).catch((e) => log("connections-drop-error", { message: e instanceof Error ? e.message : String(e) }));
     // Its files go with it (best effort: a bucket that doesn't answer must not keep the LiveWorker alive).
-    if (this.env.BLOBS && this.#meta()) await this.#blobs().then((b) => b.clear()).catch((e) => log("blobs-clear-error", { message: e instanceof Error ? e.message : String(e) }));
+    if (this.#meta()) await this.#blobs().then((b) => b.clear()).catch((e) => log("blobs-clear-error", { message: e instanceof Error ? e.message : String(e) }));
     this.#blobStore = undefined;
     this.#stopFacet();
     try {
@@ -3327,7 +3321,6 @@ export class AppRunner extends DurableObject<Env> {
   async #blobs(): Promise<Blobs> {
     if (this.#blobStore) return this.#blobStore;
     const bucket = this.env.BLOBS;
-    if (!bucket) throw new Error("This host has no blob storage.");
     // The prefix is a hash of the instance's name: nothing about the app or the LiveWorker is readable in the bucket.
     const prefix = await sha256Hex(new TextEncoder().encode(this.#name()));
     this.#blobStore = new Blobs({
@@ -3342,7 +3335,7 @@ export class AppRunner extends DurableObject<Env> {
 
   /** The room this LiveWorker's blobs have, and the most the cloud gives one: `_info`'s `storage`. None without R2. */
   async #storageState(): Promise<BlobRoom | null> {
-    return this.env.BLOBS ? (await this.#blobs()).room() : null;
+    return (await this.#blobs()).room();
   }
 
   /**
@@ -3358,7 +3351,6 @@ export class AppRunner extends DurableObject<Env> {
     const body = (await jsonBody(request)) as { bytes?: unknown } | null;
     const bytes = body?.bytes;
     if (typeof bytes !== "number" || !Number.isSafeInteger(bytes) || bytes < 0) return fail("bad-request", "Send { bytes: <a whole number> }.", 400);
-    if (!this.env.BLOBS) return fail("host-limit", "This host keeps no files for a LiveWorker.", 409);
     const blobs = await this.#blobs();
     if (bytes > blobs.room().bytes && !this.#running()?.storage) return fail("not-declared", "This app's build doesn't declare appos.storage.", 409);
     let room: BlobRoom;
@@ -4159,12 +4151,12 @@ function clientBuild(raw: string): number | undefined {
  * What an Authorization header carries at a file's address. Only one well-formed credential counts as a sign-in: an
  * appOS file token as `Bearer <token>` or as git's Basic password or user (`appos git-credential`), or a workspace
  * token as `Bearer <token>` or in Basic (the workspace refuses it anywhere but its own paths). Any other bearer is
- * nothing here. Past that, anything that carries one of appOS's tokens or an accounts one, however it is written
- * (another scheme, a tab, two headers joined, `Bearer <token>` as a Basic password, base64url: token.ts jwtsIn), is
- * "platform" and refused, since the rest ("other": an app's own Basic login, CodeStorage's git tokens) reaches an app
- * its owner opened to the web as it came. `issuers`: whose JWTs are the platform's (isPlatformJwt).
+ * "refused", and so is anything that carries one of appOS's tokens or an accounts one, however it is written
+ * (another scheme, a tab, two headers joined, `Bearer <token>` as a Basic password, base64url: token.ts jwtsIn),
+ * since the rest (undefined: an app's own Basic login, CodeStorage's git tokens) reaches an app its owner opened to
+ * the web as it came. `issuers`: whose JWTs are the platform's (isPlatformJwt).
  */
-function credentialOf(auth: string | null, issuers: ReadonlySet<string>): { kind: "appos" | "workspace"; token: string } | { kind: "bearer" } | { kind: "platform" } | { kind: "other" } | undefined {
+function credentialOf(auth: string | null, issuers: ReadonlySet<string>): { kind: "appos" | "workspace"; token: string } | { kind: "refused" } | undefined {
   if (auth === null) return undefined;
   const one = /^([A-Za-z]+) ([^\s,]+)$/.exec(auth);
   const scheme = one?.[1]!.toLowerCase();
@@ -4196,10 +4188,9 @@ function credentialOf(auth: string | null, issuers: ReadonlySet<string>): { kind
       }
     }
   }
-  if (carriesPlatformToken(auth, issuers)) return { kind: "platform" };
-  // Any other bearer is never an app's: the open web's sign-in is git's Basic.
-  if (/^\s*bearer\b/i.test(auth)) return { kind: "bearer" };
-  return { kind: "other" };
+  // A platform token here, or any other bearer, is never an app's: the open web's sign-in is git's Basic.
+  if (carriesPlatformToken(auth, issuers) || /^\s*bearer\b/i.test(auth)) return { kind: "refused" };
+  return undefined;
 }
 
 /**
@@ -4371,7 +4362,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const credential = credentialOf(h.get("authorization"), issuers);
     if (credential?.kind === "appos") return this.#asAgent(request, url, pathname, credential.token, origin);
     if (credential?.kind === "workspace") return this.#asWorkspace(request, pathname, credential.token, origin);
-    if (credential?.kind === "bearer" || credential?.kind === "platform" || h.get("upgrade") !== null) return nothing(credential?.kind === "bearer" || credential?.kind === "platform");
+    if (credential?.kind === "refused" || h.get("upgrade") !== null) return nothing(credential?.kind === "refused");
     const address = parseGitAddress(pathname);
     if (!address || address.segments.length === 0) return nothing();
     const owner: string | null = await this.ctx.exports.Directory.getByName("all").userOf(address.handle);
@@ -4586,7 +4577,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const bySlug = new Map(attached.map((a) => [a.slug, a]));
     const runnerOf = (a: Attachment) => {
       const ref = parseLiveWorkerId(a.id);
-      return ref && ref.host === "cloud" ? { ref, stub: () => exports.AppRunner.getByName(instanceName(a.app, { kind: "actor", className: ref.name, name: ref.key, path: "/" })) } : undefined;
+      return ref && ref.host === "cloud" ? { ref, stub: () => exports.AppRunner.getByName(instanceName(a.app, { className: ref.name, name: ref.key })) } : undefined;
     };
     /** One attached file, asked whether its linked grant still lets the agent in (no LiveWorker wakes for it). */
     const check = async (a: Attachment): Promise<WorkspaceFile | null> => {
@@ -5034,7 +5025,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       await unlinkFile(exports, gone, agent.id);
       return json({ detached: gone });
     }
-    const runner = exports.AppRunner.getByName(instanceName(app, { kind: "actor", className: ref.name, name: ref.key, path: "/" }));
+    const runner = exports.AppRunner.getByName(instanceName(app, { className: ref.name, name: ref.key }));
     const link: { grant: string; role: Role; name: string } | AgentRefusal = await runner.platformAgentLink({
       app,
       className: ref.name,
@@ -5111,7 +5102,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const q = url.searchParams;
       if (request.method === "PUT") {
         const [hash, upload, n] = [q.get("hash") ?? "", q.get("upload") ?? "", Number(q.get("part"))];
-        if (!this.env.BLOBS || !HASH.test(hash) || !upload || !Number.isInteger(n) || n < 1 || n > MAX_PARTS_BUNDLE_BYTES / BUNDLE_PART_BYTES) {
+        if (!HASH.test(hash) || !upload || !Number.isInteger(n) || n < 1 || n > MAX_PARTS_BUNDLE_BYTES / BUNDLE_PART_BYTES) {
           return fail("bad-request", "Name the upload and the part: ?hash=&upload=&part=.", 400);
         }
         if (!(await this.ctx.exports.AppStore.getByName(did).partOpen(hash, upload, n))) return fail("no-upload", "That upload isn't open: start it again.", 404);
@@ -5400,7 +5391,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const app = typeof body?.app === "string" ? body.app : "";
       const ref = typeof body?.id === "string" ? parseLiveWorkerId(body.id) : null;
       if (!parseDid(app) || !ref || ref.host !== "cloud" || typeof body?.accept !== "boolean") return fail("bad-request", "Send { app, id, accept }.", 400);
-      const runner = this.ctx.exports.AppRunner.getByName(instanceName(app, { kind: "actor", className: ref.name, name: ref.key, path: "/" }));
+      const runner = this.ctx.exports.AppRunner.getByName(instanceName(app, { className: ref.name, name: ref.key }));
       const r: { ok: true } | { error: string; message: string; status: number } = await runner.platformAnswerInvite(user, body.accept);
       // Gone at the file (withdrawn, expired, deleted): gone from their Home too.
       if ("error" in r) {
@@ -5553,7 +5544,7 @@ async function connectionsRoute(request: Request, path: string, user: string, en
   const fromShell = () => shellOrigins(env).includes(origin);
   const runnerOf = (app: string, liveWorker: string) => {
     const ref = parseLiveWorkerId(liveWorker);
-    return ref && ref.host === "cloud" ? { ref, stub: exports.AppRunner.getByName(instanceName(app, { kind: "actor", className: ref.name, name: ref.key, path: "/" })) } : undefined;
+    return ref && ref.host === "cloud" ? { ref, stub: exports.AppRunner.getByName(instanceName(app, { className: ref.name, name: ref.key })) } : undefined;
   };
   /** What a custom connection is added for, as the shell names it: the app, and one of its files the person may write to. */
   const customInput = async (b: Record<string, unknown>): Promise<CustomInput | Response> => {
