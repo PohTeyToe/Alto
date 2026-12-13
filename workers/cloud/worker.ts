@@ -4125,7 +4125,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const build = clientBuild(request.headers.get("x-appos-client-build") ?? url.searchParams.get("appos_b") ?? "");
     const hash = request.headers.get("x-appos-client-hash") ?? url.searchParams.get("appos_h") ?? "";
     // The platform's, as the x-appos-client-* headers are (forwardedHeaders): app code never sees them in its URL.
-    for (const p of ["appos_v", "appos_b", "appos_h"]) url.searchParams.delete(p);
+    url.search = withoutParams(url.search, CLIENT_PARAMS);
     if (target.kind === "server") return this.#server(request, url, claims, hash, target.path);
     let instance: InstanceTarget;
     if (target.kind === "create") {
@@ -4627,6 +4627,31 @@ let verifyShared: ReturnType<typeof sharedVerify> | undefined;
 export { ConnectionsAccount as GithubAccount };
 export { ShareRoom, LiveFile, FileQuota, AiAccount, HookRelay, SignInRenewals, OAuthClients, MintStore };
 
+
+/** The shell's own query parameters on an app's WebSocket dial (src/lib/backend.ts), as the x-appos-client-* headers. */
+const CLIENT_PARAMS = new Set(["appos_v", "appos_b", "appos_h"]);
+
+/**
+ * `search` without the parameters `names` holds (by name as URLSearchParams reads it), the rest byte for byte and in
+ * order: an app that reads its raw query or checks a signature over it gets what its page sent.
+ */
+export function withoutParams(search: string, names: Set<string>): string {
+  if (!search || search === "?") return search;
+  const kept = search
+    .slice(1)
+    .split("&")
+    .filter((pair) => {
+      const raw = pair.split("=", 1)[0]!.replace(/\+/g, " ");
+      let name: string;
+      try {
+        name = decodeURIComponent(raw);
+      } catch {
+        name = raw;
+      }
+      return !names.has(name);
+    });
+  return kept.length ? `?${kept.join("&")}` : "";
+}
 
 /** `res` with ROLE_HEADER saying `role`, never what the app set. A WebSocket's 101 passes as it is: a page can't read it. */
 function withRole(res: Response, role: Role | null): Response {
