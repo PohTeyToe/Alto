@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/stream.ts at 194ba9dc5fea8581f3971a52cf21477239bee7bb: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/stream.ts at 9fc306c99bdde49dacb5d493149c4cb028b6044f: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board stream`: the events lane of every attached board as lines an agent follows. The board plugin's monitor runs it
  * for the whole of a Claude Code session (`board codex` for a Codex one); an agent starts one itself only as `board connect` says (its Monitor on `board stream --for 29m`, connect.ts).
@@ -200,6 +200,8 @@ function answerSaid(step: { type: string; outcome?: { note?: string } }, words: 
   return { said: words };
 }
 
+/** How long a stream keeps the people's names it read: a member added since is named after at most this. */
+const NAMES_MS = 10 * 60_000;
 /** The board's names for its people and agents, or undefined when the document can't be read (ids are printed). */
 const peopleOf = (board: Attached): Promise<Names | undefined> => board.client.document().then(namesOf, () => undefined);
 
@@ -319,6 +321,19 @@ export async function stream(
     let wait = options.retryMs ?? 1000;
     const replies = repliesOf(board);
     const inbox = board.client instanceof InboxClient;
+    // People's names, for message events only (an Inbox has only its owner): read at the first message, kept NAMES_MS.
+    // A connection lasts about a minute, so reading them per connection was a whole document every minute.
+    let people: { at: number; names: Promise<Names | undefined> } | undefined;
+    const namesFor = (row: BoardEvent): Promise<Names | undefined> => {
+      if (inbox || row.type !== "message") return Promise.resolve(undefined);
+      if (!people || Date.now() - people.at > NAMES_MS) {
+        const names = peopleOf(board);
+        const read = { at: Date.now(), names };
+        people = read;
+        void names.then((n) => void (!n && people === read && (people = undefined)));
+      }
+      return people.names;
+    };
     // What already waits on the agent, asked until a read starts: once a session (none named: each stream).
     const { agent, session } = board.client.identity;
     // A session's own stream that keeps its restarts (replay) hands over what waits at every start (appOS docs/appos-cli.md).
@@ -359,8 +374,6 @@ export async function stream(
           : undefined;
         const given = new Promise<void>((resolve) => attempt.signal.addEventListener("abort", () => resolve(), { once: true }));
         try {
-          // People's names for message events, read again on each connection (an Inbox has only its owner).
-          const names = inbox ? undefined : await Promise.race([peopleOf(board), given.then(() => undefined)]);
           if (attempt.signal.aborted) throw new Error(lastError || "stopped");
           if (catchUp && typeof from === "number") {
             catchUp = false;
@@ -371,7 +384,7 @@ export async function stream(
               const id = rowId(row);
               if (id) saidMissed.add(id);
             }
-            const briefs = (await Promise.all(rows.map(async (row) => brief(row, board.prefix, names, await replies.context(row))))).filter((b): b is Brief => !!b);
+            const briefs = (await Promise.all(rows.map(async (row) => brief(row, board.prefix, await namesFor(row), await replies.context(row))))).filter((b): b is Brief => !!b);
             if (briefs.length > MISSED_MAX) {
               // Past MISSED_MAX: a recap file in their place, one line, and the position at the newest.
               const waiting = await inboxOf([board]).then((i) => i.found.map(itemLine), () => []);
@@ -412,7 +425,7 @@ export async function stream(
                     if (inbox) pending.push(placements.briefOf(row as unknown as InboxLaneEvent, board.client as InboxClient) as Promise<Brief | undefined>);
                     else {
                       replies.seen(row);
-                      pending.push(replies.context(row).then((context) => brief(row, board.prefix, names, context)));
+                      pending.push(Promise.all([namesFor(row), replies.context(row)]).then(([names, context]) => brief(row, board.prefix, names, context)));
                     }
                   }
                   const more = waiting.length - rows.length + (start.more ?? 0);
@@ -447,7 +460,7 @@ export async function stream(
                   return;
                 }
                 replies.seen(event);
-                const made = replies.context(event).then((context) => brief(event, board.prefix, names, context));
+                const made = Promise.all([namesFor(event), replies.context(event)]).then(([names, context]) => brief(event, board.prefix, names, context));
                 if (options.json) {
                   queue(async () => write(JSON.stringify({ kind: "event", board: board.prefix, seq: event.seq, event, brief: await made })));
                   return;
