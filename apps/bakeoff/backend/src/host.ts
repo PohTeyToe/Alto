@@ -14,7 +14,8 @@
 //              answer { id, card, choice?, text?, allow?, always? }   owner, editor: answers a craft run's card; its
 //                                                    runner hands the answer to Craft Anything at its next report
 //              play { id }                           owner, editor: a finished run's convert run, queued now if it
-//                                                    has none that hasn't failed; answers its id
+//                                                    has none that hasn't failed (not for a convert or craft run,
+//                                                    whose app is made already); answers its id
 //              claim { runner, agents, kinds?, on? }   owner, editor (a runner): the oldest queued run for its agents
 //                                                    and kinds (build unless it says convert or craft too) that runs
 //                                                    where it does (on: local unless it says cloud), now running
@@ -354,6 +355,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       writer(this, "play runs");
       const run = runOf(id);
       if (run.from !== undefined) reject(`Run ${run.id} makes an app already; play it from its page.`, "convert");
+      if (run.craft !== undefined) reject(`Run ${run.id} made a signed app already; open it from its page.`, "craft");
       if (run.status !== "done") reject(`Run ${run.id} is ${run.status}; only a finished run can be played.`, "not-done");
       const made = file.runs.conversion(run.id);
       if (made) return { id: made.id };
@@ -549,7 +551,7 @@ const BakeoffHost = resource((file: BakeoffFile) => {
           execute: ({ prompt, agent, model, effort }, { commands }) => commands.start(prompt, agent as Agent | undefined, model, effort),
         }),
         play: tool({
-          description: "Makes a finished run's output an app you can play: queues a convert run, in which an agent turns the output into an appOS app and the runner packs and signs it. Answers the convert run's id; a run that has one already (not failed) answers that one.",
+          description: "Makes a finished build run's output an app you can play (a convert or craft run made one already): queues a convert run, in which an agent turns the output into an appOS app and the runner packs and signs it. Answers the convert run's id; a run that has one already (not failed) answers that one.",
           parameters: { type: "object", properties: { id: { type: "integer" } }, required: ["id"] },
           execute: ({ id }, { commands }) => commands.play(id),
         }),
