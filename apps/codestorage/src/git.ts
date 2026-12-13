@@ -933,10 +933,12 @@ export class Repo<F extends GitFs = GitFs> {
     // A clone's other branches are only under refs/remotes/<remote>/: each becomes a branch of its name, unless the
     // bundle has one by that name. And a HEAD on a commit no branch is at (a detached checkout) gets a branch, so
     // neither its commits nor the checkout git clone would give are lost.
+    // One of a clone's remote branches that is a kept ref's folder, or has one as its folder, is left out: the bundle's
+    // own branches and tags come first, and both can't be refs.
     const named = new Set(kept.map(([, r]) => r));
     for (const [oid, r] of refs) {
       const name = /^refs\/remotes\/[^/]+\/(.+)$/.exec(r)?.[1];
-      if (!name || name === "HEAD" || named.has(`refs/heads/${name}`)) continue;
+      if (!name || name === "HEAD" || named.has(`refs/heads/${name}`) || folderClash(`refs/heads/${name}`, named)) continue;
       named.add(`refs/heads/${name}`);
       kept.push([oid, `refs/heads/${name}`]);
     }
@@ -953,10 +955,7 @@ export class Repo<F extends GitFs = GitFs> {
     // A ref above another is one of its folders: each ref's folders looked up in the set of names (not a sort: a-b
     // sorts between a and a/b).
     const names = new Set(kept.map(([, r]) => r));
-    for (const name of names) {
-      const parts = name.split("/");
-      for (let i = 3; i < parts.length; i++) if (names.has(parts.slice(0, i).join("/"))) throw new RefClash(name);
-    }
+    for (const name of names) if (aboveIn(name, names)) throw new RefClash(name);
     await store();
     for (const [oid, ref] of kept) {
       const type = await this.typeOf(oid);
@@ -972,4 +971,18 @@ export class Repo<F extends GitFs = GitFs> {
     await git.writeRef({ fs: this.fs, gitdir: GITDIR, ref: "HEAD", value: `refs/heads/${pick[1]}`, symbolic: true, force: true });
     await this.fs.flush();
   }
+}
+
+/** Whether one of `ref`'s folders (refs/heads/a of refs/heads/a/b) is a ref in `names`. */
+function aboveIn(ref: string, names: ReadonlySet<string>): boolean {
+  const parts = ref.split("/");
+  for (let i = 3; i < parts.length; i++) if (names.has(parts.slice(0, i).join("/"))) return true;
+  return false;
+}
+
+/** Whether `ref` can't sit beside `names`: one of its folders is one of them, or it is one of theirs. */
+function folderClash(ref: string, names: ReadonlySet<string>): boolean {
+  if (aboveIn(ref, names)) return true;
+  for (const n of names) if (n.startsWith(`${ref}/`)) return true;
+  return false;
 }
