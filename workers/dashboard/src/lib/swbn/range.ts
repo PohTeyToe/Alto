@@ -41,7 +41,7 @@ import { FormatError, parseSignedBundle, verifySignatures, type SignedBundle } f
 import { bootManifestInfo, findManifestAsync, findWbnManifest, type ManifestJson } from "./boot-manifest.ts";
 import { releaseError } from "./release.ts";
 import { CHUNK_CUTOFF, CHUNK_SIZE, CHUNKS_PREFIX, STARTUP_MARKER, chunkTable } from "./chunks.ts";
-import { pathOfUrl, primaryPath, readWbn } from "./wbn.ts";
+import { primaryPath, readWbn } from "./wbn.ts";
 
 
 export const FILES_ATTRIBUTE = "apposFiles";
@@ -103,7 +103,7 @@ export async function buildFileList(wbn: Uint8Array, wbnHash?: Uint8Array): Prom
   } catch (e) {
     throw new BundleRangeError(e instanceof Error ? e.message : String(e));
   }
-  const { primary, responses, byPath } = read;
+  const { responses, byPath } = read;
   const manifest = bootManifestInfo(findWbnManifest(wbn, read));
   const version = manifest.version ?? "0";
   const startupEnd = byPath.get(STARTUP_MARKER)?.offset;

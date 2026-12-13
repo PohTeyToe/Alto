@@ -348,14 +348,14 @@ export function isStandalone(): boolean {
   );
 }
 
-/** Safari on iPhone or iPad, the only iOS browser with Add to Home Screen
- * for web apps (others put it elsewhere, or not at all). */
 /** iOS or iPadOS (iPadOS says Macintosh, with touch), in any browser. */
 export function isIos(): boolean {
   const ua = navigator.userAgent;
   return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 }
 
+/** Safari on iPhone or iPad, the only iOS browser with Add to Home Screen
+ * for web apps (others put it elsewhere, or not at all). */
 export function isIosSafari(): boolean {
   const ua = navigator.userAgent;
   return isIos() && /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua);
