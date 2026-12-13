@@ -357,6 +357,10 @@ export class Inbox extends DurableObject<Env> {
     this.ctx.storage.kv.put("invites", [i, ...rest].slice(0, 200));
     return true;
   }
+  /** The open invites `by` sent here. */
+  invitesFrom(by: string): Invite[] {
+    return this.invites().filter((x) => x.by === by);
+  }
   removeInvite(app: string, id: string) {
     const all = this.ctx.storage.kv.get<Invite[]>("invites") ?? [];
     const rest = all.filter((x) => !(x.app === app && x.id === id));

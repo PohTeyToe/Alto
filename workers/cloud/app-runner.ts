@@ -9,7 +9,7 @@ import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
 import { ROLE_HEADER } from "../dashboard/src/lib/cloud-headers";
 import { compareReleases, releaseLabel, sameRelease, type Release } from "../dashboard/src/lib/swbn/release";
 import { instanceName } from "./routing";
-import { GrantError, liveWorkerId, applyGrant, grantsFrom, isGrantRole, rolesOf, type GrantRole, type Grants, type Role } from "../dashboard/src/lib/live-workers/model";
+import { GrantError, liveWorkerId, parseLiveWorkerId, applyGrant, grantsFrom, isGrantRole, rolesOf, type GrantRole, type Grants, type Role } from "../dashboard/src/lib/live-workers/model";
 import { AgentGrants, isRefusal, type AgentGrant, type AgentView, type Refusal as AgentRefusal } from "./agents";
 import { capRole, type ClientKind, type Via as OAuthVia } from "./oauth";
 import { LIMITS_ACL, keyHash, linkForKey, linkKey, linkState, liveLinks, makeLink, newLinkId, type AccessEvent, type AccessType, type Link, type Via } from "./acl";
@@ -544,8 +544,9 @@ export class AppRunner extends DurableObject<Env> {
       // Trash closes it to the web, as closing does: restored, it is closed, its webhook URL and signed URLs gone.
       this.#kv.delete("open-web");
       this.#kv.delete("hook");
-      // Its live connections end with it.
+      // Its live connections end with it, and its invites: nobody can answer one now.
       this.#stopFacet();
+      await this.#endAllInvites(meta);
       await store.trash(meta.app, meta.className, meta.name, meta.owner, title, deleted);
       await this.#drive(meta).trash(meta.app, this.#id(meta));
       log("actor-trashed", { app: meta.app, class: meta.className });
@@ -587,6 +588,8 @@ export class AppRunner extends DurableObject<Env> {
   async platformPurge() {
     // The connections added for it go with it: each adder's account forgets its key or ends its sign-in.
     const purged = this.#meta();
+    // Invites of a file trashed before Trash ended them.
+    if (purged) await this.#endAllInvites(purged);
     if (purged) await this.#dropConnections(purged, Object.keys(this.#boundConnections())).catch((e) => log("connections-drop-error", { message: e instanceof Error ? e.message : String(e) }));
     // Its files go with it (best effort: a bucket that doesn't answer must not keep the LiveWorker alive).
     if (this.#meta()) await this.#blobs().then((b) => b.clear()).catch((e) => log("blobs-clear-error", { message: e instanceof Error ? e.message : String(e) }));
@@ -1304,11 +1307,41 @@ export class AppRunner extends DurableObject<Env> {
     // The sender as their verified account (their handle), never a name they chose: a profile name can say anything.
     const title = named[0]?.name;
     const inbox = this.ctx.exports.Inbox.getByName(who);
-    const put = await inbox.addInvite({ app: meta.app, id, role, by: meta.owner, ...(ownerHandle ? { byHandle: ownerHandle } : {}), ...(title ? { title } : {}), at, expiresAt } satisfies Invite);
+    const invite = { app: meta.app, id, role, by: meta.owner, ...(ownerHandle ? { byHandle: ownerHandle } : {}), ...(title ? { title } : {}), at, expiresAt } satisfies Invite;
+    let put: boolean = await inbox.addInvite(invite);
+    if (!put) {
+      // At the cap: only invites their files still hold count. One whose file was deleted (or that ended there) goes.
+      const theirs: Invite[] = await inbox.invitesFrom(meta.owner);
+      const open = await Promise.all(
+        theirs.map(async (i): Promise<boolean> => {
+          const ref = parseLiveWorkerId(i.id);
+          if (!ref || ref.host !== "cloud") return false;
+          return this.ctx.exports.AppRunner.getByName(instanceName(i.app, { className: ref.name, name: ref.key }))
+            .platformInviteOpen(who)
+            .catch(() => true);
+        }),
+      );
+      const stale = theirs.filter((_, n) => !open[n]);
+      for (const i of stale) await inbox.removeInvite(i.app, i.id);
+      if (stale.length) put = await inbox.addInvite(invite);
+    }
     if (!put) return fail("too-many-invites", `They have ${LIMITS.invitesPendingFromOne} of your invites waiting already: wait for their answer.`, 429);
     this.#kv.put("invites", { ...this.#invites(), [who]: { role, at, expiresAt, ...(handle ? { handle } : {}), ...(profile?.name ? { name: profile.name } : {}) } });
     if (!had) await inbox.add({ app: meta.app, title: `${ownerHandle ? `@${ownerHandle}` : "Someone"} invited you to ${title ?? "a file"}`, body: "Accept or decline it in appOS Home.", at: now } satisfies Notice);
     return undefined;
+  }
+
+  /** Whether this file is here, not deleted, and holds an open invite for `who`: one in their Home that still counts. */
+  platformInviteOpen(who: string): boolean {
+    const meta = this.#meta();
+    return !!meta && meta.deleted === undefined && who in this.#invites();
+  }
+
+  /** Ends every invite of this file, here and in each invited person's Home: the file was deleted. */
+  async #endAllInvites(meta: Meta) {
+    const all = this.#kv.get<InviteRecords>("invites") ?? {};
+    this.#kv.delete("invites");
+    await Promise.all(Object.keys(all).map((who) => this.ctx.exports.Inbox.getByName(who).removeInvite(meta.app, this.#id(meta)).catch(() => {})));
   }
 
   /** Ends `who`'s invite on both sides: here and in their Home. */
