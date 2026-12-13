@@ -61,10 +61,11 @@ const UNATTACHED = __UNATTACHED__;
 const UNATTACHED_HEADER = __UNATTACHED_HEADER__;
 const UNATTACHED_ANSWER = freeze({ [UNATTACHED]: true });
 
-// The storage quota, or null on a host without one. Over it, a unit of writing
-// that leaves the SQLite file bigger is rolled back and throws storage-full; one that keeps or shrinks it (a delete, a
+// The storage quota, or null on a host without one. A unit of writing that ends over it with the SQLite file bigger
+// is rolled back and throws storage-full, however far under it started; one that keeps or shrinks it (a delete, a
 // shorter value) goes through, so a full file can be opened and cleaned up. A unit is one call into the facet's storage
-// (every method of storage, storage.sql and storage.kv), or a whole storage.transaction(), checked as it ends.
+// (every method of storage, storage.sql and storage.kv but the ones that only read or remove, and an exec of one
+// SELECT), or a whole storage.transaction(), checked as it ends.
 const STORAGE_BYTES = __STORAGE_BYTES__;
 const STORAGE_FULL = "storage-full: This live file is over its " + (STORAGE_BYTES >> 20) + " MB storage quota. Remove something from it first.";
 
@@ -98,6 +99,11 @@ function seal(real, over, call) {
   return freeze(out);
 }
 const forward = (fn, real) => (...args) => apply(fn, real, args);
+/** The storage, SQL and KV methods that only read or remove: nothing they do grows the file. */
+const READS = { __proto__: null, get: true, list: true, delete: true, deleteAll: true, getAlarm: true, deleteAlarm: true, sync: true, getCurrentBookmark: true, getBookmarkForTime: true };
+/** Whether an exec's query is one SELECT and nothing after it (a ; only at its end), which writes nothing. */
+const SELECT_ONLY = /^\s*SELECT\b[^;]*;?\s*$/i;
+const oneSelect = (query) => typeof query === "string" && matches(SELECT_ONLY, query);
 /** sql.databaseSize, read with the getter as it was when the facet started. */
 function sizeReader(sql) {
   for (let p = sql; p !== null; p = getPrototypeOf(p)) {
@@ -165,11 +171,12 @@ function sealCtx(ctx, acceptWebSocket) {
   const transactionSync = storage.transactionSync;
   const transaction = storage.transaction;
   const exec = sql.exec;
-  // One call: as it is under the quota, else in a transaction the check can roll back. The KV API's async methods
-  // answer the refusal as a rejection. An exec's cursor is read to its end inside it (a write with RETURNING runs as
-  // its rows are read, and a cursor still open keeps the transaction from ending), and answered as one over its rows.
-  const capped = (async) => (fn, real) => (...args) => {
-    if (size() <= STORAGE_BYTES) return apply(fn, real, args);
+  // One call that may write: in a transaction the check can roll back. The KV API's async methods answer the refusal
+  // as a rejection. An exec's cursor is read to its end inside it (a write with RETURNING runs as its rows are read,
+  // and a cursor still open keeps the transaction from ending), and answered as one over its rows. A call that only
+  // reads or removes, and an exec of one SELECT (it streams its rows), runs as it is.
+  const capped = (async, name) => (fn, real) => (...args) => {
+    if (READS[name] === true || (fn === exec && oneSelect(args[0]))) return apply(fn, real, args);
     try {
       return apply(transactionSync, storage, [
         () => {
@@ -186,9 +193,9 @@ function sealCtx(ctx, acceptWebSocket) {
     }
   };
   const none = create(null);
-  const sealedSql = seal(sql, { __proto__: null, Cursor: null, Statement: null }, capped(false));
+  const sealedSql = seal(sql, { __proto__: null, Cursor: null, Statement: null }, (fn, real, name) => capped(false, name)(fn, real));
   const kv = hasOwn(storage, "kv") ? storage.kv : undefined;
-  const sealedKv = kv && seal(kv, none, capped(false));
+  const sealedKv = kv && seal(kv, none, (fn, real, name) => capped(false, name)(fn, real));
   const sealedStorage = seal(
     storage,
     {
@@ -207,7 +214,7 @@ function sealCtx(ctx, acceptWebSocket) {
           options,
         ]),
     },
-    (fn, real, name) => capped(name !== "transactionSync")(fn, real),
+    (fn, real, name) => capped(name !== "transactionSync", name)(fn, real),
   );
   return seal(ctx, { __proto__: null, storage: { get: () => sealedStorage }, facets: null, acceptWebSocket }, forward);
 }
