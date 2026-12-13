@@ -3,7 +3,7 @@
 # The clone, node_modules and pnpm's store live in the /data volume, so a deploy installs only when the lockfile moved.
 FROM node:26-bookworm-slim
 
-# The Deploy workflow's pnpm (.github/workflows/deploy.yml, PNPM_VERSION), as its standalone binary.
+# The repo's pnpm (its workflows' PNPM_VERSION), as its standalone binary.
 ARG PNPM_VERSION=12.28.0
 RUN apt-get update \
   && apt-get install -y --no-install-recommends git openssh-client ca-certificates curl \

@@ -17,12 +17,14 @@
 // push is, without the push event's ~1.5 s or a fetch from GitHub. A push GitHub refused, or main moving to another
 // commit, drops it within 20 s, none of it having run. A commit that isn't in that clone waits for its push event.
 //
-// Every git, install, build and deploy runs as the node user (uid 1000); this process runs as root only to read the
-// secrets, which stay root's alone in /run/secrets, and hands each step only the one it needs, as the workflow does:
+// Install and build run as builder (uid 1001), sign and deploy as node (uid 1000), each in a checkout of its own; this
+// process runs as root only to read the secrets, which stay root's alone in /run/secrets, to copy the build's output
+// across, and to hand each step only the one it needs:
 //   deploy_key             read-only SSH deploy key of assistant-ui/appOS
-//   webhook_secret         the GitHub webhook's secret (the relay holds none: deliveries are checked here)
+//   webhook_secret         the GitHub webhook's secret (checked here, and handed to the relay, which checks it too)
 //   cloudflare_api_token   deploys appos, appos-cloud and appos-sandbox
 //   appos_cli_release_key  signs the CLI's release (only the sign step has it)
+//   github_app_id, github_app_key  the assistant-ui-harvest GitHub App, which posts each deploy's check
 //
 // Each run is a line of logs/runs.jsonl (its phases' times) and a line of logs/runner.log; its whole output is
 // logs/runs/<sha>.log. A failed deploy's line says "deploy failed", which nomOS's error sources read from the Mac.
@@ -465,7 +467,7 @@ async function deploy(reasons) {
 const secs = (ms) => `${(ms / 1000).toFixed(1)}s`;
 
 // ---- GitHub: each deploy as a check run named "Deploy" on its commit, from GitHub having the push (its pushed_at, or
-// a pre-push's confirmation) to live, as the workflow's run showed. Posted as a GitHub App (github_app_id and
+// a pre-push's confirmation) to live. Posted as a GitHub App (github_app_id and
 // github_app_key in /run/secrets; the App needs Checks: write on appOS), with a token of checks: write alone.
 const GITHUB_REPO = "assistant-ui/appOS";
 const LIVE_URL = "https://appos.assistant-ui.workers.dev";
@@ -527,7 +529,8 @@ async function report(record, reasons) {
   else if (record.error) await post(record.sha, "failure", `Failed at ${Object.keys(record.times).at(-1) ?? "start"}`, `${record.error}\n\nThe runner's log: ~/.appos-deploy-runner/logs/runs/${record.sha}.log on the Mac mini.\n\n${phases}`);
   // A push deployed already (its pre-push did, say) has its check.
   const others = new Set(reasons.map((r) => r.after).filter((x) => x && x !== record.sha && x !== state.deployed && !recent.some((r) => r.sha === x && r.ok)));
-  for (const sha of others) await post(sha, "success", "Skipped: nothing to deploy", `${short}, newer, deployed in its place.`);
+  const instead = record.ok ? `${short}, newer, deployed in its place.` : `${short}, newer, took its place: its Deploy check has the result.`;
+  for (const sha of others) await post(sha, "success", "Skipped: nothing to deploy", instead);
 }
 /** Each part's time, and whether it was unchanged and skipped (deploy-worker.mjs's own line). */
 const summarize = (parts) => Object.entries(parts).map(([k, v]) => `${k} ${v.skipped ? "unchanged " : ""}${secs(v.ms)}`).join(", ");

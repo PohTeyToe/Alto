@@ -25,25 +25,34 @@ const say = (key, line) => {
   appendFileSync(LOG, `${new Date().toISOString()} deploy failed: ${line}\n`);
 };
 const get = async (path) => {
-  const res = await fetch(`${RUNNER}${path}`, { signal: AbortSignal.timeout(15_000) });
+  // /main can take up to ~50 s (an ls-remote, then one more on a connection of its own).
+  const res = await fetch(`${RUNNER}${path}`, { signal: AbortSignal.timeout(path === "/main" ? 60_000 : 15_000) });
   if (!res.ok) throw new Error(`${path}: ${res.status}`);
   return res;
 };
 
+const now = Date.now();
+let runner;
 try {
-  const now = Date.now();
-  const runner = await get("/").then((r) => r.json());
-  const main = (await get("/main").then((r) => r.text())).trim();
-  if (main === runner.deployed || runner.running) state.waiting = undefined;
-  else {
-    if (state.waiting?.sha !== main) state.waiting = { sha: main, since: now };
-    if (now - state.waiting.since > LATE_MS) say(`late ${main}`, `main ${main.slice(0, 8)} isn't live ${Math.round((now - state.waiting.since) / 60_000)} minutes after it was pushed (live: ${runner.deployed?.slice(0, 8) ?? "nothing"}; curl -s localhost:47870)`);
-  }
+  runner = await get("/").then((r) => r.json());
   state.down = undefined;
 } catch (e) {
   // Once per outage: said again only after it answered in between.
-  state.down ??= Date.now();
+  state.down ??= now;
   say(`down ${state.down}`, `the deploy runner isn't answering on localhost:47870 (${e.message}): docker ps; sh infra/deploy-runner/install.sh`);
+}
+if (runner) {
+  // main's head, which the runner reads from GitHub: when GitHub can't be reached, nothing is said (the runner's own
+  // poll says so in its log), and the wait goes on.
+  const main = await get("/main")
+    .then((r) => r.text())
+    .then((t) => t.trim())
+    .catch(() => undefined);
+  if (main === runner.deployed || runner.running) state.waiting = undefined;
+  else if (main) {
+    if (state.waiting?.sha !== main) state.waiting = { sha: main, since: now };
+    if (now - state.waiting.since > LATE_MS) say(`late ${main}`, `main ${main.slice(0, 8)} isn't live ${Math.round((now - state.waiting.since) / 60_000)} minutes after it was pushed (live: ${runner.deployed?.slice(0, 8) ?? "nothing"}; curl -s localhost:47870)`);
+  }
 }
 state.said = [...said].slice(-50);
 writeFileSync(STATE, JSON.stringify(state));

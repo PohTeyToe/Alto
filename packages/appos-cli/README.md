@@ -78,7 +78,7 @@ position at the newest), then what waits, at every start (`src/replay.ts`). `APP
 At most once an hour, and when `appos agent` starts, a command checks the site in the background and installs a newer
 signed release where this CLI is (`src/self-update.ts`); the next command says so in one line. `appos update` does it
 now; `APPOS_AUTO_UPDATE=0` turns the background one off. A release is signed where it is deployed: the deploy
-(`scripts/deploy.mjs`, run by the deploy runner or the Deploy workflow) packs the CLI into a folder of its own
+(`scripts/deploy.mjs`, run by the deploy runner) packs the CLI into a folder of its own
 (`scripts/site.mjs`), signs it in a step of its own with the `APPOS_CLI_RELEASE_KEY` secret (an Ed25519 private key, PEM), and copies it
 into the built site. The CLI installs only a release one of the public keys
 pinned in `src/release.ts` signed, over the package's exact bytes, its name, version, stamp and release build (its

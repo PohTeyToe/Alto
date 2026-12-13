@@ -8,8 +8,7 @@ from elsewhere while the Mac is down: `node scripts/deploy.mjs build|sign|deploy
 
 - `runner.mjs`: the runner: events, the warm checkout, the install (only when the lockfile, a package.json or pnpm
   moved) and the secrets. One deploy at a time, at most one more queued, of the newest main. The deploy's steps are
-  the commit's own `scripts/deploy.mjs` (build, sign, deploy), the workflow's too, so a changed step ships with its
-  commit to both; it deploys newest-wins. Every command has a time limit.
+  the commit's own `scripts/deploy.mjs` (build, sign, deploy), so a changed step ships with its commit; it deploys newest-wins. Every command has a time limit.
 - Two users, so build code can't reach a secret: `builder` (uid 1001) installs and builds, with no secret, in a tree,
   pnpm store and home of its own; `node` signs and deploys from its own checkout of the same commit, with its own
   install, and only the build's output (the dashboard's and sandbox's `dist`, the packed CLI) copied in by root, plain
@@ -37,8 +36,10 @@ from elsewhere while the Mac is down: `node scripts/deploy.mjs build|sign|deploy
 | `webhook_secret`        | `APPOS_DEPLOY_RUNNER_WEBHOOK_SECRET` | the push webhook's secret                          |
 | `cloudflare_api_token`  | `APPOS_DEPLOY_CLOUDFLARE_TOKEN`      | deploys appos, appos-cloud and appos-sandbox       |
 | `appos_cli_release_key` | `APPOS_CLI_RELEASE_KEY`              | signs the CLI's release                            |
+| `github_app_id`         | `HARVEST_APP_ID`                     | the assistant-ui-harvest GitHub App's id           |
+| `github_app_key`        | `HARVEST_APP_PRIVATE_KEY`            | its private key: posts each deploy's check run     |
 
-Elsewhere: put the four files in a volume mounted at `/run/secrets` (mode 0600, owner root) and run the image. The
+Elsewhere: put the six files in a volume mounted at `/run/secrets` (mode 0600, owner root) and run the image. The
 pre-push path needs the pushing clone's `.git` mounted at `/host/appos.git`; without it, every push takes the webhook.
 
 ## Running it

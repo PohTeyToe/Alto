@@ -13,13 +13,12 @@
 //
 // Newest wins: the CLI's release build and the dashboard version's tag are the commit's time, and before deploying
 // and again right before the dashboard's promote, deploy looks at the live dashboard's tag and at main's head (APPOS_DEPLOY_MAIN_URL,
-// below). When main moved on, or a newer commit is live (the runner and the workflow both deploy, and either can be
-// late), it stops: exit 0 ("superseded"), as the newer commit's deploy follows; but 3 when that's found after this
+// below). When main moved on, or a newer commit is live (a deploy by hand beside the runner, or a late one, say), it stops: exit 0 ("superseded"), as the newer commit's deploy follows; but 3 when that's found after this
 // one's cloud or sandbox deployed: whoever ran this deploys main again (runner.mjs).
 //
 // Each step has one deadline, 4 minutes (a hung wrangler or build fails it, its parts' process groups killed, as they
 // are when this is stopped), each part's
-// output prints whole as it ends (grouped on GitHub Actions), and the last line is a JSON summary:
+// output prints whole as it ends (grouped when GITHUB_ACTIONS is set), and the last line is a JSON summary:
 //   deploy.mjs: {"step":"deploy","ms":…,"parts":{"cloud":{"ms":…,"skipped":true},…},"superseded":false}
 import { spawn, execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -124,7 +123,7 @@ async function newerLive() {
 
 /**
  * main's head on GitHub, when the caller says where to ask (APPOS_DEPLOY_MAIN_URL, answering with the sha, with
- * APPOS_DEPLOY_MAIN_TOKEN as its bearer): GitHub's API for the workflow, the runner's own /main for the runner.
+ * APPOS_DEPLOY_MAIN_TOKEN as its bearer): the runner's own /main, or GitHub's API for a deploy by hand.
  */
 async function mainMoved() {
   const url = process.env.APPOS_DEPLOY_MAIN_URL;
