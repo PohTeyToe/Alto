@@ -16,7 +16,7 @@ export { didKeyFor, labelForId, parseDid } from "../../workers/dashboard/src/lib
 import { DeployError, verifyDeploy as verifyCloudDeploy } from "../../workers/cloud/deploy";
 export { DeployError, MAX_BUNDLE_BYTES, releaseLess, releaseOf, type Deployed } from "../../workers/cloud/deploy";
 export { RESERVED_METHODS, backendModules } from "../../workers/cloud/runtime";
-export { CLOUD, ROLES, liveWorkerId, hostLiveWorkerId, isRole, parseLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef, type Claims, type Role } from "../../workers/dashboard/src/lib/live-workers/model";
+export { CLOUD, ROLES, liveWorkerId, hostLiveWorkerId, isRole, parseLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef, type Role } from "../../workers/dashboard/src/lib/live-workers/model";
 export { createLiveWorker, registerLiveWorkerHost, routeLiveWorker, setDefaultLiveWorkerHost, type LiveWorkerEntry, type LiveWorkerHost, type CloudSide } from "../../workers/dashboard/src/lib/live-workers/hosts";
 export {
   APP_HEADER,

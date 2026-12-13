@@ -99,11 +99,6 @@ export declare function backendModules(code: string, classes: string[], options?
 // --- Actors (src/lib/actors/model.ts, hosts.ts)
 export declare const ROLES: readonly ["owner", "editor", "viewer"];
 export type Role = "owner" | "editor" | "viewer";
-export interface Claims {
-  app: string;
-  user: string;
-  roles: Role[];
-}
 export interface LiveWorkerRef {
   host: string;
   name: string;
