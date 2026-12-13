@@ -703,6 +703,10 @@ export class AppStore extends DurableObject<Env> {
     // upload can bring, and no cached list when the document doesn't answer.
     const ok = Math.abs(Date.now() - at) <= PROOF_MS && (await signedByDid(did, removalProof(did, at), signature, didFetcher(this.env, this.ctx.exports)));
     if (!ok) return { error: "no-proof", message: "Sign the removal, now, with a key the app's DID lists.", status: 403 };
+    // Each proof removes once: one no later than the last removal's (the same proof, seen and sent again after the app
+    // was published anew) is spent.
+    const spent = this.ctx.storage.kv.get<number>("store-removed-at") ?? 0;
+    if (at <= spent) return { error: "no-proof", message: "This removal's proof was used already: sign a new one.", status: 403 };
     if ((sql.exec(`SELECT count(*) AS n FROM rooms`).one().n as number) > 0) return { error: "in-use", message: "This app has files in the cloud, whose LiveWorkers run its builds.", status: 409 };
     const head = this.published()[0];
     if (head?.build !== undefined) this.ctx.storage.kv.put("store-floor", Math.max(head.build, this.ctx.storage.kv.get<number>("store-floor") ?? 0));
@@ -713,6 +717,7 @@ export class AppStore extends DurableObject<Env> {
       sql.exec(`DELETE FROM chunks WHERE hash = ?`, hash);
       sql.exec(`DELETE FROM bundles WHERE hash = ?`, hash);
     }
+    this.ctx.storage.kv.put("store-removed-at", at);
     log("store-removed", { app: did, n: records.length });
     return { removed: records.length };
   }
