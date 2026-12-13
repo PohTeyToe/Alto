@@ -220,14 +220,7 @@ export async function verifyPartsHead(
   }
   if (proof) {
     let held = false;
-    for (const text of proof.texts(hex(head.list.wbn))) {
-      const data = new TextEncoder().encode(text);
-      for (const k of keys) {
-        const key = parseKey(k);
-        if (key && (await verifyOne(key, proof.signature, data))) held = true;
-      }
-      if (held) break;
-    }
+    for (const text of proof.texts(hex(head.list.wbn))) if ((held = await signedByOne(keys, text, proof.signature))) break;
     if (!held) throw new DeployError(`Sign the upload with a key ${did} lists (pnpm app publish does).`, "no-proof", 403);
   }
   return { did, hash: hex(head.list.wbn), build: head.list.build };
@@ -242,7 +235,11 @@ export async function signedByDid(did: string, text: string, signature: Uint8Arr
   const id = parseDid(did);
   if (!id || !signature.length) return false;
   const { keys, reached } = await allowedKeys(id, fetcher);
-  if (!reached) return false;
+  return reached && signedByOne(keys, text, signature);
+}
+
+/** Whether `signature` over `text` is by one of `keys`. */
+async function signedByOne(keys: string[], text: string, signature: Uint8Array): Promise<boolean> {
   const data = new TextEncoder().encode(text);
   for (const k of keys) {
     const key = parseKey(k);

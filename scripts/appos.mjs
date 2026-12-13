@@ -1109,7 +1109,7 @@ async function secrets(target, opts) {
   const res = await fetch(`${cloud}/api/cloud/secrets/${encodeURIComponent(did)}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ payload: b64(payload), sig: b64(crypto.sign(null, payload, key)), key: b64(rawPublicKey(key)) }),
+    body: JSON.stringify({ payload: b64(payload), sig: b64(crypto.sign(null, payload, key)) }),
   }).catch((e) => die(`Could not reach ${cloud}: ${e.cause?.message ?? e.message}`));
   const body = await res.json().catch(() => ({}));
   if (!res.ok) die(`The cloud refused the secrets: ${res.status} ${body.message ?? body.error ?? ""}`);
