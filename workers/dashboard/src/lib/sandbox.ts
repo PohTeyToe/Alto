@@ -415,7 +415,7 @@ interface LaunchHandlers {
 
 export type AccessProblem = "signed-out" | "unreachable" | "not-member";
 
-export interface LaunchOptions {
+interface LaunchOptions {
   /**
    * The frame is covered while it loads, not hidden, so it paints (AppView's panes): it shows once its page has painted
    * and released its holds (appos.delayShow()). Otherwise at its page's load, as a hidden frame doesn't paint.

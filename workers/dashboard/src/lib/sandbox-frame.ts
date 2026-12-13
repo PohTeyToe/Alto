@@ -14,7 +14,7 @@ import { checkIdentity, IdentityError, KEYS_RECHECK_MS, type Trust, type Verifie
  * The iframe's sandbox flags: shared by appOS app frames, hidden boot frames, and @assistant-ui/appos-host embeds.
  * `allow-downloads`: an app hands the person a file (a link with `download`), e.g. a file kept in its blob storage.
  */
-export const SANDBOX_FLAGS = "allow-scripts allow-same-origin allow-forms allow-popups allow-downloads";
+const SANDBOX_FLAGS = "allow-scripts allow-same-origin allow-forms allow-popups allow-downloads";
 
 type FramePost = (msg: unknown, transfer?: Transferable[]) => void;
 

@@ -69,7 +69,7 @@ function url(v: unknown, base: string): string | undefined {
  * Entries without a valid DID, a name or a bundle, or with a DID listed
  * twice, are skipped; a file that isn't a catalog throws.
  */
-export function parseCatalog(json: unknown, base: string): CatalogApp[] {
+function parseCatalog(json: unknown, base: string): CatalogApp[] {
   const apps = (json as { apps?: unknown } | null)?.apps;
   if (!json || typeof json !== "object" || !Array.isArray(apps)) throw new Error('The catalog is not { "apps": [...] }.');
   const out: CatalogApp[] = [];

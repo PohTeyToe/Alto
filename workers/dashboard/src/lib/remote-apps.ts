@@ -117,7 +117,7 @@ function pickIcon(icons: unknown): string | undefined {
  * The name, start path and icon (a data: URL) of the app at `base`, from its page's Web App Manifest, read straight
  * from its server (AUI-889: no proxy). Throws, saying why, when the page links no manifest or it has no name.
  */
-export async function readRemoteManifest(base: string): Promise<{ name: string; start: string; icon?: string }> {
+async function readRemoteManifest(base: string): Promise<{ name: string; start: string; icon?: string }> {
   const page = await fetchOnAppServer(base, new URL(base), "text/html");
   if (!page.ok) throw new Error(`${base} answered ${page.status}.`);
   const href = manifestHref(await page.text());

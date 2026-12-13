@@ -21,7 +21,7 @@ import { type ManifestInfo } from "./swbn/manifest";
 import { compareReleases, releaseLabel } from "./swbn/release";
 
 /** The largest bundle an app may hand over: the cloud's own cap on a bundle. */
-export const MAX_INSTALL_BYTES = 32 * 1024 * 1024;
+const MAX_INSTALL_BYTES = 32 * 1024 * 1024;
 
 export interface InstallPrompt {
   id: number;

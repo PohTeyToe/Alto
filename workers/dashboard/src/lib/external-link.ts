@@ -11,7 +11,7 @@
  * so is the shell's own origin: an app sending the person to appOS's pages (an install link, say) would be appOS
  * acting on the app's word.
  */
-export function externalUrl(value: unknown): string | undefined {
+function externalUrl(value: unknown): string | undefined {
   if (typeof value !== "string" || value.length > 8192) return undefined;
   let url: URL;
   try {

@@ -34,7 +34,7 @@ const price = (input: number, output: number, cacheRead = input / 10): ModelPric
  * price as their family. A model in LONG_PROMPT_PRICES costs more once a prompt (all its input tokens, cache reads
  * and writes too) passes the threshold.
  */
-export const AI_PRICES: Record<string, ModelPrice> = {
+const AI_PRICES: Record<string, ModelPrice> = {
   "claude-fable-5-2": price(8, 40, 0.2),
   "claude-fable-5-1": price(10, 50, 0.25),
   "claude-fable-5": price(10, 50),

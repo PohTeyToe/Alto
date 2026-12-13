@@ -15,7 +15,6 @@ import { listApps } from "./apps";
 import { parseCustomUrl, type ConnectionAnswer, type ConnectionInfo } from "../../../cloud/connections";
 import { connectionsOf, type ConnectionsInfo } from "./swbn/manifest";
 
-export type { ConnectionAnswer, ConnectionInfo };
 
 export interface ConnectionPolicy {
   allowed: boolean;

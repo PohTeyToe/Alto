@@ -194,7 +194,7 @@ async function withManifest(app: InstalledApp): Promise<InstalledApp> {
 const APPOS_ORIGINS: readonly string[] = ["https://appos.assistant-ui.workers.dev", "https://app-os.assistant-ui.workers.dev"];
 
 /** Where this shell reads an update URL: an App Store app's file on appOS's other address from its own (AUI-697). */
-export function updateLocation(url: string): string {
+function updateLocation(url: string): string {
   let u: URL;
   try {
     u = new URL(url);
@@ -296,7 +296,7 @@ export async function copyTakes(app: InstalledApp, bundle: ArrayBuffer): Promise
  * The checks every update makes of a build it found, before its signatures (stage, readHosted): signed as this app,
  * the hash and release its feed entry named (when it came from one), and newer than the installed build.
  */
-export function checkUpdate(found: { did: string; hash: string; release: Release }, app: InstalledApp, entry?: UpdateEntry) {
+function checkUpdate(found: { did: string; hash: string; release: Release }, app: InstalledApp, entry?: UpdateEntry) {
   if (found.did !== app.bundleId) throw new UpdateError(`The update is signed as ${found.did}, not ${app.bundleId}.`);
   if (entry?.hash && entry.hash !== found.hash) throw new UpdateError("The update does not match the published hash.");
   if (entry && (found.release.version !== entry.version || found.release.build !== entry.build)) {
