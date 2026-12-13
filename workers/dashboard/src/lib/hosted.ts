@@ -24,7 +24,6 @@ import { hex } from "./swbn/digest";
 import { supplyReact } from "./react-runtime";
 import { readBundleAt, type BundleAt } from "./read-hosted";
 import { verifyRangeHead } from "./swbn/verify";
-import { bundleUrl } from "./bundle-url";
 
 /**
  * Whether an app's sandbox can read a bundle at `url` itself: https on a public host (or a dev server's), and not in

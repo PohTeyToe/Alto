@@ -44,7 +44,6 @@ export interface CatalogApp {
 
 /** A feed read: the newest build it listed, and when (0: unknown, as after a redirect). */
 interface StoreCheck {
-  feed: string;
   entry: UpdateEntry;
   checked: number;
 }
@@ -92,7 +91,7 @@ function parseCatalog(json: unknown, base: string): CatalogApp[] {
       ...(icon ? { icon } : {}),
       publisher: str(e.publisher, 100) ?? id,
       ...(feed ? { feed } : {}),
-      ...(feed && entry?.hash && entry.src === bundleUrl(id, entry.hash) ? { latest: { feed, entry, checked: Date.now() } } : {}),
+      ...(feed && entry?.hash && entry.src === bundleUrl(id, entry.hash) ? { latest: { entry, checked: Date.now() } } : {}),
       bundle,
     });
   }
@@ -115,7 +114,7 @@ async function newestBuild(c: CatalogApp): Promise<StoreCheck | undefined> {
     const res = await fetch(c.feed, { cache: "no-cache", credentials: "same-origin" });
     if (!res.ok) return undefined;
     const entry = pickUpdate(parseUpdateManifest(await res.json(), c.feed, DEV_ORIGINS), undefined);
-    if (entry) return { feed: c.feed, entry, checked: res.redirected ? 0 : Date.now() };
+    if (entry) return { entry, checked: res.redirected ? 0 : Date.now() };
   } catch {
     return undefined;
   }
