@@ -10,6 +10,15 @@
 // names its hash to members alone (worker.ts storeOnlyLatest).
 import type { Session } from "aui-auth";
 
+export const STORE_PAGE = /^\/apps\/store\/?$/;
+
+// Start the catalog alongside the shell modules. Some browsers fetch a private, no-store preload twice.
+// loadCatalog consumes the promise once and reports failures, even if the request rejects before React loads.
+export const STORE_PRELOAD = `if (${STORE_PAGE}.test(location.pathname)) {
+  window.apposCatalog = fetch("/apps/catalog.json", { cache: "no-cache" });
+  window.apposCatalog.catch(() => {});
+}`;
+
 /** The email domain whose accounts see the App Store. */
 const STORE_EMAIL_DOMAIN = "assistant-ui.com";
 

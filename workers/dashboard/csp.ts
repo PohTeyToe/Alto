@@ -1,5 +1,11 @@
 // The dashboard page's Content-Security-Policy (workers/dashboard/worker.ts).
 
+import { sha256 } from "./src/lib/swbn/digest";
+import { STORE_PRELOAD } from "./store";
+
+// Allow only the exact inline script the build put in index.html.
+const storeHash = btoa(String.fromCharCode(...await sha256(new TextEncoder().encode(STORE_PRELOAD))));
+
 /**
  * `apps`: the app origins frames may load from. `issuer`: the accounts issuer
  * sign-out goes through, or undefined while sign-in isn't set up.
@@ -18,7 +24,7 @@ export function csp(apps: string, issuer?: string): string {
   }
   return [
     "default-src 'self'",
-    "script-src 'self'",
+    `script-src 'self' 'sha256-${storeHash}'`,
     "style-src 'self' 'unsafe-inline'",
     // https: for account avatars (Google, GitHub, …); connect-src allows as much.
     "img-src 'self' data: blob: https:",
