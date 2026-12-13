@@ -82,7 +82,12 @@ export declare class DeployError extends Error {
 export declare function verifyDeploy(
   bytes: Uint8Array,
   previous: Deployed | undefined,
-  options?: { fetcher?: (url: string) => Promise<Response>; now?: number },
+  options?: {
+    fetcher?: (url: string) => Promise<Response>;
+    now?: number;
+    /** Keep a build without a backend too (the cloud's Mint builds). */
+    frontendOnly?: boolean;
+  },
 ): Promise<{ record: Deployed; code: string; serverCode?: string; swbn: Uint8Array }>;
 export declare function releaseOf(d: { version: string; build?: number }): Release;
 export declare function releaseLess(a: Release | string | undefined, b: Release | string | undefined): boolean;
@@ -94,9 +99,17 @@ export declare const RESERVED_METHODS: string[];
  * "app.js" (the app's module): load every module it returns. `storageBytes`: the storage limit, past which a write
  * that grows the facet's SQLite throws storage-full.
  */
-export declare function backendModules(code: string, classes: string[], options?: { storageBytes?: number }): Record<string, { js: string }>;
+export declare function backendModules(
+  code: string,
+  classes: string[],
+  options?: {
+    /** The host attaches the facet (__apposAttach) before every call; one that reaches it unattached is refused (the cloud's). */
+    attachFirst?: boolean;
+    storageBytes?: number;
+  },
+): Record<string, { js: string }>;
 
-// --- Actors (src/lib/actors/model.ts, hosts.ts)
+// --- Actors (workers/dashboard/src/lib/live-workers/model.ts, hosts.ts)
 export declare const ROLES: readonly ["owner", "editor", "viewer"];
 export type Role = "owner" | "editor" | "viewer";
 export interface LiveWorkerRef {
