@@ -18,7 +18,9 @@ import { onBudgetChanged, setLimit } from "./ai-budget";
 import { utcDay, type SpendLimit } from "./ai-spend";
 import { BASE_FRAME_ALLOW, frameAllow, type ConnectionsInfo, type FramePermission } from "./swbn/manifest";
 
-export type Capability = "ai" | "microphone" | "github" | "atproto" | "clipboard" | "local-network";
+/** The SDK's capabilities (appos.permissions): what an app may ask the shell for. */
+export type { Capability } from "@assistant-ui/appos";
+import type { Capability } from "@assistant-ui/appos";
 /** The capabilities that are a provider's connection (src/lib/connections-account.ts): the decision lives in the account. */
 export type ProviderCapability = "github" | "atproto";
 export type Grant = "granted" | "denied";
