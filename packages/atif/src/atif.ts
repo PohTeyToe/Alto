@@ -55,9 +55,9 @@ export function finish(t: TrajectoryWithSteps, reported?: FinalMetrics): Traject
     const last = [...t.steps].reverse().find((s) => s.source === "agent" || s.source === "user");
     const reason = last?.source === "agent" ? last.stop_reason : undefined;
     tr.status = reason === "completed" || reason === "cancelled" || reason === "context_limit" ? reason : reason && ["max_tokens", "errored", "timed_out", "refused"].includes(reason) ? "failed" : "running";
-    // A turn left open (a user turn with no reply, a tool call with no result or no reply after it) with nothing new
-    // for INTERRUPTED_MS: the agent was stopped (killed, cut off), not working.
-    const open = last?.source === "user" || (last?.source === "agent" && reason === "tools");
+    // A turn left open (a user turn with no reply, a tool call with no result or no reply after it, a reply cut off
+    // with no stop reason) with nothing new for INTERRUPTED_MS: the agent was stopped (killed, cut off), not working.
+    const open = last?.source === "user" || (last?.source === "agent" && (reason === "tools" || reason === undefined));
     if (tr.status === "running" && open && sorted.length && Date.now() - sorted[sorted.length - 1]![0] > INTERRUPTED_MS) tr.status = "interrupted";
   }
   return t;
