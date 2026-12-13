@@ -17,7 +17,7 @@
 // after a failure picks up where the file is, and two runs at once can't interleave. The blob part goes first and the
 // row after: if the LiveWorker stops between them, the blob has a frame the row doesn't count; the next append finds
 // the blob's parts and the row's frames apart, and starts that file over from 0.
-import { converters, emptySummary, modelsOf, usageOf, type FileSummary } from "atif";
+import { agentFiles, emptySummary, modelsOf, usageOf, type FileSummary } from "atif";
 import { decompress } from "fzstd";
 
 /** The most raw bytes one frame may hold: the CLI's frames are at most 8 MB, so a frame's summary fits in one call. */
@@ -173,8 +173,8 @@ export class Store {
     const { machine, agent, path } = input;
     const offset = Number(input.offset);
     if (typeof machine !== "string" || !MACHINE.test(machine)) throw new Refusal("bad-machine", "A machine is 1 to 64 letters, digits, dots, dashes or underscores.", 400);
-    const converter = typeof agent === "string" ? converters[agent] : undefined;
-    if (!converter) throw new Refusal("bad-agent", `Tracelake reads ${Object.keys(converters).join(" and ")}.`, 400);
+    const converter = typeof agent === "string" ? agentFiles[agent] : undefined;
+    if (!converter) throw new Refusal("bad-agent", `Tracelake reads ${Object.keys(agentFiles).join(" and ")}.`, 400);
     const role = typeof path === "string" && path.length <= MAX_PATH ? converter.roleOf(path) : undefined;
     if (!role) throw new Refusal("bad-path", `${String(path).slice(0, 100)} isn't one of ${agent}'s session files.`, 400);
     if (!Number.isSafeInteger(offset) || offset < 0) throw new Refusal("bad-offset", "offset is the raw bytes held before this frame.", 400);

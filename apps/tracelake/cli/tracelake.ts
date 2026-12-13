@@ -34,7 +34,7 @@ import { closeSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, st
 import { homedir, hostname } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { constants, zstdCompressSync } from "node:zlib";
-import { converters, type Converter } from "../../../packages/atif/src/index.ts";
+import { agentFiles, type AgentFiles } from "../../../packages/atif/src/index.ts";
 import { SignedOut, auth, bearer, forgetToken, hostOf, signIn, signInAt, userName } from "../../../packages/appos-cli/src/auth.ts";
 import { FileSignedOut, fileFetch, fileHost, signInToFile, signedInToFile } from "./file-grant.ts";
 import { lookupFile } from "../../../packages/appos-cli/src/surface.ts";
@@ -97,7 +97,7 @@ function walk(dir: string, out: string[], depth = 0): string[] {
 
 /** The session files in a store, by its converter. Antigravity keeps more than sessions; only its sessions' folders are walked. */
 function find(store: Store): LocalFile[] {
-  const converter: Converter = converters[store.agent]!;
+  const converter: AgentFiles = agentFiles[store.agent]!;
   const top = store.agent === "antigravity-cli" ? ["conversations", "brain"].map((d) => join(store.root, d)) : [store.root];
   const out: LocalFile[] = [];
   for (const abs of top.flatMap((d) => walk(d, []))) {
@@ -419,8 +419,8 @@ async function run(flags: Record<string, string>) {
   const own = grant === "file";
   const again = own ? file.replace(/\/api$/, "") : file;
   const machine = flags.machine ?? machineName();
-  const agents = flags.agent ? [flags.agent] : Object.keys(converters);
-  for (const a of agents) if (!converters[a]) die(`--agent is one of ${Object.keys(converters).join(", ")}.`, 2);
+  const agents = flags.agent ? [flags.agent] : Object.keys(agentFiles);
+  for (const a of agents) if (!agentFiles[a]) die(`--agent is one of ${Object.keys(agentFiles).join(", ")}.`, 2);
   const local = stores().filter((s) => agents.includes(s.agent)).flatMap(find);
   const started = Date.now();
   const say = (line: string) => process.stdout.write(`${line}\n`);

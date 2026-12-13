@@ -150,14 +150,22 @@ export interface FileRole {
   log: boolean;
 }
 
-/** An agent's converter: how its files group into sessions, the summary of a file, and a session's ATIF document. */
-export interface Converter {
+/**
+ * What a converter knows of an agent's files without converting any: how they group into sessions, and the summary of
+ * a log. Apart from Converter so a program that only sorts and indexes files (Tracelake's CLI and backend) carries no
+ * converter.
+ */
+export interface AgentFiles {
   /** The agent's name in ATIF (agent.name) and in Tracelake. */
   agent: string;
   /** The file at this path of the agent's store (relative, "/"-separated), or undefined when it isn't a session's. */
   roleOf(path: string): FileRole | undefined;
   /** Folds one line of a log file into its summary. */
   summarize(summary: FileSummary, line: string): void;
+}
+
+/** An agent's converter: its files (AgentFiles), and a session's ATIF document. */
+export interface Converter extends AgentFiles {
   /** A session's files (path in the store, their bytes as text), in any number: the document of what's there. */
   convert(files: ReadonlyMap<string, string>): AtifTrajectoriesDocument;
 }

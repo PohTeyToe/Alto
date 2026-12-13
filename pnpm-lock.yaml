@@ -538,6 +538,9 @@ importers:
 
   packages/atif:
     dependencies:
+      appos-ui:
+        specifier: workspace:*
+        version: link:../appos-ui
       atif-ui:
         specifier: workspace:*
         version: link:../atif-ui

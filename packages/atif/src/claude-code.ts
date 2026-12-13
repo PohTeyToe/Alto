@@ -36,8 +36,9 @@
 // Mappings ported from Harbor's own Claude Code converter (harbor-framework/harbor, Apache-2.0,
 // src/harbor/agents/installed/claude_code.py at 88861296): input tokens as input + cache read + cache creation,
 // OpenRouter's plain reasoning inside redacted_thinking, and how a tool result's content becomes text.
+import { lineCounts } from "appos-ui/diff-counts";
 import type { Action, AtifTrajectoriesDocument, CanonicalAction, ContentPart, FinalMetrics, OutputContentPart, Step, StepMetrics, TrajectoryWithSteps } from "atif-ui/atif";
-import { NAMESPACE, documentMeta, finish, link, sessionOf, type Converter, type FileRole, type FileSummary, type Usage } from "./atif.ts";
+import { NAMESPACE, documentMeta, finish, link, sessionOf, type AgentFiles, type Converter, type FileRole, type FileSummary, type Usage } from "./atif.ts";
 
 /** The converter's version: a document records which one wrote it. */
 const CONVERTER = "claude-code@1";
@@ -147,16 +148,10 @@ function partsOf(content: unknown): OutputContentPart[] {
 
 const STOP: Record<string, string> = { end_turn: "completed", tool_use: "tools", max_tokens: "max_tokens", stop_sequence: "completed", refusal: "refused", pause_turn: "tools", model_context_window_exceeded: "context_limit" };
 
-/** The lines an edit adds and deletes: its old and new text, less the lines they share at either end. */
+/** The lines an edit adds and deletes, counted as appOS counts a file's (appos-ui's lineCounts). */
 function changed(before = "", after = ""): [added: number, deleted: number] {
-  const lines = (text: string) => (text ? text.replace(/\n$/, "").split("\n") : []);
-  const a = lines(before);
-  const b = lines(after);
-  let head = 0;
-  while (head < a.length && head < b.length && a[head] === b[head]) head++;
-  let tail = 0;
-  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++;
-  return [b.length - head - tail, a.length - head - tail];
+  const { add, del } = lineCounts(before, after);
+  return [add, del];
 }
 
 /** A tool call's canonical overlay (the draft's Supplemental 0004-A), for the tools Claude Code ships. */
@@ -560,4 +555,5 @@ export function convert(files: ReadonlyMap<string, string>): AtifTrajectoriesDoc
   return doc;
 }
 
-export const claudeCode: Converter = { agent: "claude-code", roleOf, summarize, convert };
+export const claudeCodeFiles: AgentFiles = { agent: "claude-code", roleOf, summarize };
+export const claudeCode: Converter = { ...claudeCodeFiles, convert };
