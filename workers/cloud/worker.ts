@@ -130,6 +130,7 @@ import { DriveError, ROOT, Tree, baseName, type Assignment, type DriveFile, type
 import { Directory as HandleDirectory, HandleError, cleanHandle } from "./handles";
 import { addressPath, parseGitAddress } from "../dashboard/src/lib/address";
 import { MAX_REPORTS, MAX_REPORTS_BYTES, SHELL_APP, isReportApp, readErrorReports, urlAppReportId } from "../dashboard/src/lib/error-reports";
+import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../dashboard/src/lib/perf-reports";
 import { Unreachable, WorkspaceFiles, parseWorkspaceResource, workspaceCovers, workspacePath, type Attachment } from "./workspace";
 // The MCP SDK comes in with the workspace's first request (#asWorkspace), not with every isolate's start.
 import type { ReadBudget, WorkspaceFile } from "./workspace-mcp";
@@ -4906,7 +4907,31 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (!isReportApp(app)) return fail("bad-app", `Name the app: its DID, an app from a URL's "<origin>#<label>", or "${SHELL_APP}".`, 400);
     const reports = readErrorReports(body);
     if (!reports) return fail("bad-request", `Send { app, reports }, at most ${MAX_REPORTS} reports.`, 400);
-    for (const r of reports) log("client-error", { app, code: r.code, message: r.message, route: r.route, count: r.count });
+    const version = reportVersion((body as { version?: unknown }).version);
+    for (const r of reports) log("client-error", { app, ...(version && { version }), code: r.code, message: r.message, route: r.route, count: r.count });
+    return json({ kept: reports.length }, 202);
+  }
+
+  /**
+   * Slow spots in the signed-in person's shell and its apps' pages (workers/dashboard/src/lib/perf-reports.ts): { app,
+   * version?, reports }, each report one client-perf line in Workers Logs (times, element shapes, script URLs, the
+   * path), which nomOS reads as perf groups. `app` is the shell's word for the frame it ran. Who sent it isn't logged.
+   */
+  async #perfReports(request: Request): Promise<Response> {
+    const raw = await readRequestCapped(request, MAX_PERF_BYTES);
+    if (!raw) return fail("too-big", `Perf reports are capped at ${MAX_PERF_BYTES / 1024} KB a request.`, 413);
+    let body: { app?: unknown; version?: unknown } | null;
+    try {
+      body = JSON.parse(new TextDecoder().decode(raw)) as { app?: unknown; version?: unknown } | null;
+    } catch {
+      return fail("bad-request", "Send JSON.", 400);
+    }
+    const app = body?.app;
+    if (!isReportApp(app)) return fail("bad-app", `Name the app: its DID, an app from a URL's "<origin>#<label>", or "${SHELL_APP}".`, 400);
+    const reports = readPerfReports(body);
+    if (!reports) return fail("bad-request", `Send { app, version?, reports }, at most ${MAX_PERF} reports.`, 400);
+    const version = reportVersion(body?.version);
+    for (const report of reports) log("client-perf", { app, ...(version && { version }), report });
     return json({ kept: reports.length }, 202);
   }
 
@@ -5243,6 +5268,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     }
     if (!user) return fail("signed-out", "Sign in with assistant-ui.", 401);
     if (path === "/error-reports" && request.method === "POST") return this.#errorReports(request);
+    if (path === "/perf-reports" && request.method === "POST") return this.#perfReports(request);
     if (path === "/me/handle" && request.method === "PUT") {
       const body = (await jsonBody(request)) as { handle?: unknown } | null;
       const r: { handle?: string; error?: { code: string; message: string; status: number } } = await this.ctx.exports.Directory.getByName("all").set(user, body?.handle);

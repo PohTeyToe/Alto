@@ -7,6 +7,8 @@ import type { InstalledApp } from "./apps";
 import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { liveWorkerHosts } from "./live-workers/hosts";
 import { SHELL_APP, errorFiler, errorMessage, urlAppReportId, type ErrorDest, type ErrorReport } from "./error-reports";
+import { perfFiler, type PerfDest, type PerfReport } from "./perf-reports";
+import { watchSlowSpots } from "../../../sandbox/src/slow-spots";
 import { withKeepalive } from "./keepalive";
 import { isStaleChunk, watchStaleChunks } from "./stale-chunks";
 
@@ -26,13 +28,36 @@ async function send(dest: ErrorDest, reports: ErrorReport[]): Promise<void> {
   // await in pagehide). Any other state reads the sign-in again (loadAccount retries one that failed).
   const known = accountNow();
   if ((known.status === "signed-in" ? known : await loadAccount()).status !== "signed-in") return;
-  const body = JSON.stringify({ app: dest.app, reports });
+  const body = JSON.stringify({ app: dest.app, ...(dest.version && { version: dest.version }), reports });
   await withKeepalive(body, (keepalive) =>
     signedInFetch("/api/cloud/error-reports", { method: "POST", headers: { "content-type": "application/json" }, body, cache: "no-store", keepalive }),
   );
 }
 
 const filer = errorFiler(send);
+
+/** A batch of slow spots, always to the cloud's log (they name no file: nothing of a host's), signed in only. */
+async function sendPerf(dest: PerfDest, reports: PerfReport[]): Promise<void> {
+  const known = accountNow();
+  if ((known.status === "signed-in" ? known : await loadAccount()).status !== "signed-in") return;
+  const body = JSON.stringify({ app: dest.app, ...(dest.version && { version: dest.version }), reports });
+  await withKeepalive(body, (keepalive) =>
+    signedInFetch("/api/cloud/perf-reports", { method: "POST", headers: { "content-type": "application/json" }, body, cache: "no-store", keepalive }),
+  );
+}
+
+const perf = perfFiler(sendPerf);
+
+/** The app as a report names it: its DID, or an app from a URL's urlAppReportId; and the version this shell ran. */
+const reportApp = (app: Pick<InstalledApp, "bundleId" | "key" | "remote" | "version">) => ({
+  app: app.remote ? urlAppReportId(app.bundleId, app.key) : app.bundleId,
+  ...(app.version && { version: String(app.version).replace(/[^\w.+-]/g, "-").slice(0, 40) }),
+});
+
+/** An app page's appos:perf-report, filed under the app this shell ran in that frame, never what the page says it is. */
+export function fileAppPerfReport(app: Pick<InstalledApp, "bundleId" | "key" | "remote" | "version">, report: unknown): void {
+  perf.file(reportApp(app), report);
+}
 
 /** Files one report: `raw` as an app page's appos:error-report carries it. Its host readies a send for each batch held. */
 function fileErrorReport(dest: ErrorDest, raw: unknown): void {
@@ -45,8 +70,8 @@ function fileErrorReport(dest: ErrorDest, raw: unknown): void {
  * the app's DID: the one that signed it, also for an app its host serves (read by range). An app from a URL has none:
  * its reports go under its urlAppReportId. Not logged here: the page's own appos:log has the error in the app's log.
  */
-export function fileAppErrorReport(app: Pick<InstalledApp, "bundleId" | "key" | "remote">, actor: string | undefined, report: unknown): void {
-  fileErrorReport({ host: parseLiveWorkerId(actor)?.host ?? CLOUD, app: app.remote ? urlAppReportId(app.bundleId, app.key) : app.bundleId }, report);
+export function fileAppErrorReport(app: Pick<InstalledApp, "bundleId" | "key" | "remote" | "version">, actor: string | undefined, report: unknown): void {
+  fileErrorReport({ host: parseLiveWorkerId(actor)?.host ?? CLOUD, ...reportApp(app) }, report);
 }
 
 /** The deployed shell's commit, from index.html (vite.config.ts), or "dev". */
@@ -58,7 +83,7 @@ const shellBuild = () => document.querySelector<HTMLMetaElement>('meta[name="app
  * build and what the person saw, in parentheses, which error grouping leaves out; nothing from the bundle's files.
  * Only refusals: a prompt the person declined never gets here. Offline, nothing is filed (the network, not the app).
  */
-export function reportOpenRefusal(app: Pick<InstalledApp, "bundleId" | "key" | "remote" | "name">, code: unknown, shown: string, actor?: string): void {
+export function reportOpenRefusal(app: Pick<InstalledApp, "bundleId" | "key" | "remote" | "name" | "version">, code: unknown, shown: string, actor?: string): void {
   if (!navigator.onLine) return;
   // A string code only: a DOMException's is a number.
   const reason = (typeof code === "string" && code ? code : "unknown").toLowerCase().replace(/[^a-z0-9_-]/g, "-").slice(0, 40);
@@ -68,21 +93,73 @@ export function reportOpenRefusal(app: Pick<InstalledApp, "bundleId" | "key" | "
 
 /** One of the shell's own errors, filed as app "appos-shell" with the shell's route. */
 export function fileShellError(code: string, message: string): void {
-  fileErrorReport({ host: CLOUD, app: SHELL_APP }, { code, message, route: location.pathname });
+  fileErrorReport({ host: CLOUD, app: SHELL_APP, version: shellBuild().slice(0, 12) }, { code, message, route: location.pathname });
 }
 
 /**
- * The shell's own uncaught errors and rejections, filed as app "appos-shell"; and every report still held, sent when
- * the page hides (another tab, the app in the background) or goes away, so closing it within the wait loses none.
+ * The shell's own uncaught errors and rejections, console.error and .warn, CSP violations, resources that didn't load
+ * and slow spots, filed as app "appos-shell" (another site's script's and a browser extension's are noise, not filed);
+ * and every report still held, sent when the page hides (another tab, the app in the background) or goes away, so
+ * closing it within the wait loses none.
  */
 export function watchShellErrors(): void {
   const file = fileShellError;
+  const foreign = (u: unknown) => {
+    if (typeof u !== "string" || !/^[a-z][\w+.-]*:/i.test(u)) return false;
+    try {
+      return new URL(u).origin !== location.origin;
+    } catch {
+      return false;
+    }
+  };
+  const firstFrame = (e: unknown) => (e instanceof Error ? /(?:\(|@|at\s)((?:https?|[a-z]+-extension):\/\/[^\s)/]+)/.exec(e.stack ?? "")?.[1] : undefined);
   // A chunk that failed to load is stale-chunks.ts's: it files the ones that aren't a deploy or the network.
   watchStaleChunks((message) => file("chunk", message));
-  window.addEventListener("error", (e) => !isStaleChunk(e.error ?? e.message) && file("uncaught", errorMessage(e.error ?? e.message)));
-  window.addEventListener("unhandledrejection", (e) => !isStaleChunk(e.reason) && file("rejection", errorMessage(e.reason)));
-  window.addEventListener("pagehide", filer.flushNow);
+  window.addEventListener("error", (e) => !isStaleChunk(e.error ?? e.message) && !foreign(e.filename) && !foreign(firstFrame(e.error)) && file("uncaught", errorMessage(e.error ?? e.message)));
+  window.addEventListener("unhandledrejection", (e) => !isStaleChunk(e.reason) && !foreign(firstFrame(e.reason)) && file("rejection", errorMessage(e.reason)));
+  // A script, style, image or font that didn't load (only the capture phase hears it): its address without query.
+  window.addEventListener(
+    "error",
+    (e) => {
+      const el = e.target as (Element & { src?: unknown; href?: unknown }) | null;
+      if (!el || (el as unknown) === window || !("tagName" in el)) return;
+      const url = [el.src, el.href].find((u): u is string => typeof u === "string" && !!u) ?? "";
+      if (/-extension:/i.test(url) || isStaleChunk(url)) return;
+      file("resource", `${el.tagName.toLowerCase()} ${/^(data|blob):/i.test(url) ? `${url.split(":", 1)[0]}:` : url.split(/[?#]/, 1)[0]}`.trim());
+    },
+    true,
+  );
+  window.addEventListener("securitypolicyviolation", (e) => {
+    const blocked = e.blockedURI || "inline";
+    if (/-extension/i.test(blocked) || /-extension/i.test(e.sourceFile || "")) return;
+    file("csp", `${e.disposition === "report" ? "would block" : "blocked"} ${e.effectiveDirective || e.violatedDirective}: ${blocked.split(/[?#]/, 1)[0]}`);
+  });
+  // console.error and .warn, still printed: the first argument's text and the others' types, never their values.
+  let inside = false;
+  for (const level of ["error", "warn"] as const) {
+    const original = console[level].bind(console);
+    console[level] = (...args: unknown[]) => {
+      original(...args);
+      if (inside) return;
+      inside = true;
+      try {
+        if (!foreign(firstFrame(args.find((a) => a instanceof Error))))
+          file(`console-${level}`, args.map((a, i) => (a instanceof Error ? errorMessage(a) : i === 0 && typeof a === "string" ? a : `[${a === null ? "null" : Array.isArray(a) ? "array" : typeof a}]`)).join(" "));
+      } catch {
+        // A line that can't be read is let go.
+      } finally {
+        inside = false;
+      }
+    };
+  }
+  // The shell's own slow spots, as an app page's are (sandbox/src/slow-spots.ts).
+  watchSlowSpots((report) => perf.file({ app: SHELL_APP, version: shellBuild().slice(0, 12) }, report));
+  const flushAll = () => {
+    filer.flushNow();
+    perf.flushNow();
+  };
+  window.addEventListener("pagehide", flushAll);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") filer.flushNow();
+    if (document.visibilityState === "hidden") flushAll();
   });
 }

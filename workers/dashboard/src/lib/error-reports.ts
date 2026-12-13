@@ -6,7 +6,7 @@
 // Only what an error is, never what people wrote: a code, the error's message clipped, the route's path.
 //
 // The wire, to a host (POST <host>/appos-host/v1/error-reports, x-appos-app: <DID>) and to the cloud
-// (POST /api/cloud/error-reports, with "app" in the body):
+// (POST /api/cloud/error-reports, with "app" and the app's "version" the shell ran in the body):
 //   { reports: [{ code, message, route?, count }] }   at most MAX_REPORTS → 202 { kept }
 //
 // Pure: the cloud worker reads the wire with readErrorReports; the shell's sending is error-filing.ts.
@@ -25,6 +25,8 @@ export interface ErrorReport {
 export interface ErrorDest {
   host: string;
   app: string;
+  /** The app's version the shell ran (its signed manifest's), for the cloud's log. */
+  version?: string;
 }
 
 export const SHELL_APP = "appos-shell";
@@ -139,14 +141,14 @@ export function errorFiler(send: (dest: ErrorDest, reports: ErrorReport[]) => Pr
     const byDest = new Map<string, { dest: ErrorDest; entries: Entry[] }>();
     for (const e of seen.values()) {
       if (!e.pending || waits(e, closing, now)) continue;
-      const key = `${e.dest.host}\n${e.dest.app}`;
+      const key = `${e.dest.host}\n${e.dest.app}\n${e.dest.version ?? ""}`;
       const batch = byDest.get(key) ?? { dest: e.dest, entries: [] };
       batch.entries.push(e);
       byDest.set(key, batch);
     }
     const out: { dest: ErrorDest; entries: Entry[] }[] = [];
     for (const { dest, entries } of byDest.values()) {
-      const empty = bytesOf({ app: dest.app, reports: [] });
+      const empty = bytesOf({ app: dest.app, version: dest.version, reports: [] });
       let req: Entry[] = [];
       /** The bytes of req's reports, each with a comma: the body is empty + size - 1. */
       let size = 0;
@@ -184,7 +186,7 @@ export function errorFiler(send: (dest: ErrorDest, reports: ErrorReport[]) => Pr
   const file = (dest: ErrorDest, raw: unknown) => {
     const report = cleanReport(raw);
     if (!report) return;
-    const key = JSON.stringify([dest.host, dest.app, report.code, report.message]);
+    const key = JSON.stringify([dest.host, dest.app, dest.version, report.code, report.message]);
     const now = Date.now();
     const e = seen.get(key);
     if (e) {

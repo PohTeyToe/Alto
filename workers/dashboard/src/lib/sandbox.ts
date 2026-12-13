@@ -13,7 +13,7 @@ import {
   signIn,
 } from "./cloud";
 import { parseLiveWorkerId, type Role } from "./live-workers/model";
-import { fileAppErrorReport, reportOpenRefusal } from "./error-filing";
+import { fileAppErrorReport, fileAppPerfReport, reportOpenRefusal } from "./error-filing";
 import { getLiveFile, liveFilesOf, takeRemoved, updateLiveFile, type LiveFile } from "./live-files";
 import { newFromDialog, openHomeFile } from "./files";
 import { listOwn, loadOwnFiles, ownAt, recentOwn } from "./app-files";
@@ -1079,6 +1079,10 @@ export function launch(
         // An error the app's page reports, filed with the host
         // of the file it has open, or the cloud's log (src/lib/error-filing.ts).
         fileAppErrorReport(app, liveFile?.actor, (data as { report?: unknown }).report);
+        break;
+      case "appos:perf-report":
+        // The page's slow frames and web vitals (sandbox/src/slow-spots.ts), filed under this frame's app, as its errors.
+        fileAppPerfReport(app, (data as { report?: unknown }).report);
         break;
       case "appos:embed":
       case "appos:embed-end":
