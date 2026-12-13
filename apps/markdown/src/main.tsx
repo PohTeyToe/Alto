@@ -15,6 +15,8 @@ import { render, titleOf } from "./render";
 import { channel, currentFileId, loadDoc, saveDoc } from "./store";
 
 const SAVE_MS = 400;
+/** A save this device refused (no space left, say) is tried again this much later, or at once by Save. */
+const RETRY_MS = 5000;
 
 let id = "dev";
 let text = "";
@@ -63,17 +65,40 @@ function nameFile() {
   }
 }
 
-/** Where `offset` in `was` is in `now`: past the stretch that changed, it moves with the text around it. */
-function moved(was: string, now: string, offset: number) {
+/** How much unchanged text on each side of a selection finds it again in a document changed around it. */
+const CONTEXT = [40, 20, 10, 5];
+
+/** Where `part` is in `text`, when it is there exactly once; else -1. */
+function once(text: string, part: string) {
+  const at = text.indexOf(part);
+  return at >= 0 && text.indexOf(part, at + 1) < 0 ? at : -1;
+}
+
+/**
+ * Where the selection `start`–`end` in `was` is in `now`. Outside the stretch that changed, it moves with the text
+ * around it; text put in right at its start goes before it, not into it (a caret stays before such text). Inside the
+ * stretch (one save can change lines on both sides of it), it is found again by its text and the text around it, once
+ * in both; else it closes up at the end of the new text there.
+ */
+function moved(was: string, now: string, start: number, end: number): [number, number] {
   const n = Math.min(was.length, now.length);
   let from = 0;
   while (from < n && was[from] === now[from]) from++;
-  let end = 0;
-  while (end < n - from && was[was.length - 1 - end] === now[now.length - 1 - end]) end++;
-  if (offset <= from) return offset;
-  if (offset >= was.length - end) return offset + now.length - was.length;
-  // Inside what changed: the end of the new text there.
-  return now.length - end;
+  let same = 0;
+  while (same < n - from && was[was.length - 1 - same] === now[now.length - 1 - same]) same++;
+  const to = was.length - same;
+  const at = (offset: number, isStart: boolean) =>
+    offset < from || (offset === from && !(isStart && start < end && to === from)) ? offset : offset >= to ? offset + now.length - was.length : undefined;
+  const [a, b] = [at(start, true), at(end, false)];
+  if (a !== undefined && b !== undefined) return [a, b];
+  for (const k of CONTEXT) {
+    const before = was.slice(Math.max(0, start - k), start);
+    const around = before + was.slice(start, end) + was.slice(end, end + k);
+    const found = once(now, around);
+    if (found >= 0 && once(was, around) >= 0) return [found + before.length, found + before.length + end - start];
+  }
+  const close = (offset: number | undefined) => offset ?? now.length - same;
+  return [close(a), close(b)];
 }
 
 /** Puts the document's text in the text box, the selection kept on the text it was on. */
@@ -82,7 +107,7 @@ function showInEditor(el: HTMLTextAreaElement) {
   if (was === text) return;
   const { selectionStart, selectionEnd } = el;
   el.value = text;
-  el.setSelectionRange(moved(was, text, selectionStart), moved(was, text, selectionEnd));
+  el.setSelectionRange(...moved(was, text, selectionStart, selectionEnd));
 }
 
 function setEditing(on: boolean) {
@@ -100,10 +125,14 @@ async function flush() {
   if (!saveTimer) return;
   clearTimeout(saveTimer);
   saveTimer = undefined;
-  await saveDoc(id, text);
+  let stored = true;
+  await saveDoc(id, text).catch(() => (stored = false));
   live?.save(text);
   nameFile();
-  say("Saved");
+  if (stored) return say("Saved");
+  // Still to be saved: it says so until a save goes through, and Save (or the next try) writes it again.
+  saveTimer ??= setTimeout(() => void flush(), RETRY_MS);
+  say("Couldn't save on this device. Trying again…", 0);
 }
 
 /** Someone else changed the live file: show their text, unless we're mid-edit (ours wins then). */
@@ -180,6 +209,8 @@ async function copyLink() {
         attach(file);
         await file.loaded();
       }
+      // This document open in another window joins the live file too, or what it saves stays on this device only.
+      channel.postMessage({ type: "shared", id });
     }
   } catch (e) {
     return say(e instanceof Error && e.message ? e.message : "Couldn't share this document.", 4000);
@@ -214,6 +245,7 @@ addEventListener("pagehide", () => void flush());
 
 // A file made by Import in another tab, or this file saved elsewhere.
 channel.addEventListener("message", (e: MessageEvent<{ type: string; id: string }>) => {
+  if (e.data?.type === "shared" && e.data.id === id && !live) return void join();
   if (e.data?.type !== "saved" || e.data.id !== id || saveTimer) return;
   // A live file hears changes from the cloud instead.
   if (live) return;
@@ -226,6 +258,16 @@ channel.addEventListener("message", (e: MessageEvent<{ type: string; id: string 
     setEditing(keepEditing);
   });
 });
+
+/** Another window shared this document: this one edits the live file from now on, as one opened after would. */
+async function join() {
+  const file = await appos.liveText().catch(() => undefined);
+  if (!file) return;
+  if (live) return file.close();
+  attach(file);
+  // Typing not yet saved goes to the live file with its save; else the live file's text shows.
+  applyRemote(await file.loaded());
+}
 
 async function start() {
   id = await currentFileId();
