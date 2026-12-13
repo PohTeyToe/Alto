@@ -9,7 +9,7 @@ const TO = "https://appos.assistant-ui.workers.dev";
 const CLI_RELEASE = new Set(["/appos-cli.json", "/appos-cli.tgz"]);
 
 export default {
-  async fetch(request: Request, env: { APPOS: Fetcher }): Promise<Response> {
+  async fetch(request: Request, env: { APPOS: { fetch(url: string, init?: RequestInit): Promise<Response> } }): Promise<Response> {
     const { pathname, search } = new URL(request.url);
     if (CLI_RELEASE.has(pathname) && (request.method === "GET" || request.method === "HEAD")) {
       const res = await env.APPOS.fetch(`${TO}${pathname}${search}`, { method: request.method, redirect: "manual" });
