@@ -46,13 +46,13 @@ export type LogEntry = {
 };
 
 /** How many log entries a file keeps, and how many the page shows. */
-export const LOG_KEPT = 1000;
+const LOG_KEPT = 1000;
 export const LOG_SHOWN = 100;
 export const LOG_DETAIL_CHARS = 1000;
 /** The most connections a file holds. */
 export const MAX_CONNECTIONS = 50;
 /** A connection's slug: lowercase letters, digits and dashes, unique in the file. */
-export const SLUG_CHARS = 32;
+const SLUG_CHARS = 32;
 
 /** The slug for a connection's name, unique among `taken` (appOS's workspace rule: workers/cloud/workspace.ts slugFor). */
 export function slugFor(name: string, taken: ReadonlySet<string>): string {
