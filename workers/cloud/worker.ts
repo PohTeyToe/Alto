@@ -2889,15 +2889,7 @@ export class AppRunner extends DurableObject<Env> {
   async #membersCall(request: Request, meta: Meta, user: string, isOwner: boolean): Promise<Response> {
     const view = () => {
       const g = this.#grants();
-      const vias = this.#vias();
-      return {
-        owner: g.owner,
-        members: Object.keys(g.grants),
-        roles: g.grants,
-        rev: this.#rev(),
-        // How each got in, for the owner: a link's id, "direct", or null (before links were recorded).
-        ...(isOwner ? { via: Object.fromEntries(Object.keys(g.grants).map((u) => [u, vias[u]?.via ?? null])) } : {}),
-      };
+      return { owner: g.owner, roles: g.grants };
     };
     if (request.method === "GET") return json(view());
     if (request.method !== "POST" && request.method !== "DELETE") return fail("method", "GET, POST or DELETE.", 405);
@@ -2959,7 +2951,6 @@ export class AppRunner extends DurableObject<Env> {
     const links = await this.#links();
     const now = Date.now();
     if (request.method === "GET") {
-      const vias = this.#vias();
       const out = await Promise.all(
         Object.values(links)
           .sort((a, b) => b.at - a.at)
@@ -2969,15 +2960,10 @@ export class AppRunner extends DurableObject<Env> {
             return {
               id: l.id,
               role: l.role,
-              by: l.by,
               at: l.at,
               expiresAt: l.expiresAt,
-              ...(l.revokedAt !== undefined ? { revokedAt: l.revokedAt } : {}),
               state,
               ...(key ? { key } : {}),
-              joined: Object.entries(vias)
-                .filter(([, v]) => v.via === l.id)
-                .map(([u]) => u),
             };
           }),
       );
@@ -2989,7 +2975,6 @@ export class AppRunner extends DurableObject<Env> {
       if (!links[id]) return fail("no-link", "No such link.", 404);
       await this.#revokeLink(links, id, false, user);
       this.#kv.put("links", links);
-      this.#bump();
       return json({ revoked: id });
     }
     if (request.method !== "POST") return fail("method", "GET, POST or DELETE.", 405);
@@ -2998,7 +2983,6 @@ export class AppRunner extends DurableObject<Env> {
       const made = await this.#revokeLink(links, body.rotate, true, user);
       if (!made) return fail("link-dead", "That link is revoked or expired already; make a new one.", 409);
       this.#kv.put("links", links);
-      this.#bump();
       return json(made, 201);
     }
     const role = body?.role ?? "editor";
@@ -3009,7 +2993,6 @@ export class AppRunner extends DurableObject<Env> {
     const made = await makeLink(this.#linkSecret(), role, user, now, undefined, ttl);
     links[made.link.id] = made.link;
     this.#kv.put("links", links);
-    this.#bump();
     return json({ id: made.link.id, key: made.key, role, expiresAt: made.link.expiresAt }, 201);
   }
 
@@ -3036,7 +3019,6 @@ export class AppRunner extends DurableObject<Env> {
     links[made.link.id] = made.link;
     this.#kv.put("links", links);
     this.#kv.put(slot, made.link.id);
-    this.#bump();
     return json({ key: made.key, role });
   }
 
