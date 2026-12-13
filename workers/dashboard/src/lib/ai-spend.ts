@@ -174,12 +174,13 @@ export const NO_KEY_MESSAGE = "Add your AI key in appOS Settings.";
 
 /**
  * A finish part with what the call cost, for the app (appos.LanguageModel's usage): providerMetadata.appos =
- * { model, costUsd }, priced as the shell meters it. `model` is the one that answered, else the app's hint; with
- * neither it is priced as the dearest. Other parts as they are.
+ * { model, costUsd }, the call's meter's cost, so the app is told what its limit is charged (a call cut off upstream
+ * too, whose finish part has no counts). Run meter.part(part) first. `model` is the one that answered, else the app's
+ * hint; with neither it is priced as the dearest. Other parts as they are.
  */
-export function withCost<P extends { type: string; usage?: unknown; providerMetadata?: unknown }>(part: P, model: string | undefined): P {
+export function withCost<P extends { type: string; providerMetadata?: unknown }>(part: P, meter: { cost(model: string): number }, model: string | undefined): P {
   if (part.type !== "finish") return part;
   const meta = (part.providerMetadata && typeof part.providerMetadata === "object" ? part.providerMetadata : {}) as Record<string, unknown>;
-  const appos = { ...(model ? { model } : {}), costUsd: costMicros(model ?? "", part.usage as AiUsage | undefined) / 1e6 };
+  const appos = { ...(model ? { model } : {}), costUsd: meter.cost(model ?? "") / 1e6 };
   return { ...part, providerMetadata: { ...meta, appos } };
 }

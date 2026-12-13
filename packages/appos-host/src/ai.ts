@@ -217,7 +217,7 @@ export function serveAiPort(
           if (part.type === "response-metadata" && typeof part.modelId === "string") served = part.modelId;
           meter.part(part);
           if (abort.signal.aborted) break;
-          const p = plainPart(withCost(part, served));
+          const p = plainPart(withCost(part, meter, served));
           if (p) send({ part: p });
         }
       } finally {

@@ -160,7 +160,7 @@ export function serveAi(port: MessagePort, did: string, { allowed, onNotConfigur
           if (done) break;
           meter.part(value as { type: string });
           if (value.type === "response-metadata" && typeof value.modelId === "string") served = value.modelId;
-          const p = plainPart(withCost(value as { type: string }, served));
+          const p = plainPart(withCost(value as { type: string }, meter, served));
           if (p) send({ part: p });
         }
       } finally {
