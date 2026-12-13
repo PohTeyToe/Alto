@@ -10,7 +10,8 @@ import { getApp } from "./apps";
 import { CloudError, driveChange } from "./cloud";
 import { liveWorkerHosts } from "./live-workers/hosts";
 import { CLOUD, purgeAt } from "./live-workers/model";
-import { DEVICE, deleteFile, deleteKind, fileIndex, liveFileForLiveWorker, loadAllFiles, loadFileTree, openHomeFile, purgeFile, restoreFile, type FileIndex, type HomeFile } from "./files";
+import { DEVICE, deleteFile, deleteKind, fileIndex, liveFileForLiveWorker, loadAllFiles, loadFileTree, openHomeFile, purgeFile, restoreFile, type HomeFile } from "./files";
+import type { FileIndex, TrashedFile } from "../../../../packages/appos-client/src/index.ts";
 import { createAnyFile } from "./picker";
 import { updateLiveFile, type Eraser } from "./live-files";
 import { setOpenWeb } from "./open-web";
@@ -43,16 +44,6 @@ export async function closeOpenWebOf(key: string): Promise<boolean> {
   return true;
 }
 
-/** One file in the Files app's Trash: where it was and when it goes for good. */
-export interface TrashedFile {
-  key: string;
-  title: string;
-  app: { did: string; name: string; icon?: string };
-  host: string;
-  deleted: number;
-  /** When it is deleted for good (30 days after `deleted`). */
-  purgeAt: number;
-}
 
 const str = (v: unknown) => (typeof v === "string" ? v : undefined);
 const gone = () => new CloudError("no-file", "That file is gone.");

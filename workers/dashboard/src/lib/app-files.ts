@@ -8,28 +8,13 @@
 import type { AppSummary, InstalledApp } from "./apps";
 import { backendApp, listLiveWorkers } from "./backend";
 import { ownCloudTree } from "./cloud";
+import type { AppFile } from "../../../../packages/appos-client/src/index.ts";
 import { fileUrl, homeFiles, hostLabel, type HomeFile, type HostFolder, type HostName } from "./files";
 import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "./live-files";
 import type { LiveWorkerEntry } from "./live-workers/hosts";
 import { CLOUD } from "./live-workers/model";
 import { toBase64Url } from "./swbn/keys";
 
-/** One of the app's files, as appos.files.list() and recent() answer: what it is and where, never its data. */
-export interface AppFile {
-  name: string;
-  /** Its folder's path on its host ("Work/Plans"); "" at the top, and for a file someone shared with the person. */
-  folder: string;
-  /** Where it is, as people read it: "appOS cloud", "This device" or a host's name. */
-  host: string;
-  /** When it last changed, to the minute, when its host keeps that (the appOS cloud does). */
-  updatedAt?: number;
-  /** When the person last opened it on this device. */
-  openedAt?: number;
-  /** Someone besides its owner is in it, it is someone else's, or it is shared by link. */
-  shared: boolean;
-  /** What appos.files.open() takes: its address, or a stand-in while it has none (see standIn). */
-  address: string;
-}
 
 /** An app file and the Home file it is, which never leaves the shell. */
 export interface Own {

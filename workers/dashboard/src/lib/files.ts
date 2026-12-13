@@ -19,6 +19,8 @@ import { parseUpdateManifest, pickUpdate } from "./swbn/updates";
 import { canMakeOnHosts, classesOf, createFile } from "./picker";
 import { getTabs } from "./tabs";
 import { startId } from "./tab-ids";
+// What the shell answers appos.files.all(): the SDK's published types (packages/appos-client).
+import type { FileIndex } from "../../../../packages/appos-client/src/index.ts";
 
 /** Where a file lives, for Home: "device", "cloud" or a host's name. */
 type FileHost = string;
@@ -399,52 +401,6 @@ export async function newFromDialog(app: InstalledApp): Promise<string | null> {
 }
 
 // --- The Files app (01-spec/01-app-files.md, "The Files app")
-
-/** One file as the Files app sees it: where it is and what it is, never its data. */
-export interface IndexedFile {
-  /** Its LiveWorker's id, or its live file's id: what appos.files.openInApp() takes. */
-  key: string;
-  title: string;
-  app: { did: string; name: string; icon?: string; ext?: string };
-  host: FileHost;
-  hostLabel: string;
-  /** Where it is stored, in words ("appOS cloud · shared with you"). */
-  location: string;
-  size?: number;
-  /** When it was last opened here. */
-  at?: number;
-  shared?: true;
-  /** A workspace: how many files it names. */
-  workspace?: number;
-  /** Its app isn't on this device yet: opening the file gets it. */
-  install?: true;
-  /** Open to the web; the Files app closes it with appos.files.closeOpenWeb(key). */
-  openWeb?: true;
-  /** The user's role in it, when its host says (owner: they rename, move, share and delete it). */
-  role?: Role;
-  /** The folder it is in on its host, by id; at the top when absent. */
-  folder?: string;
-  /** Its address, for whoever may open it: <host>/<owner's handle>/<folders>/<name>.<extension> (Copy link). */
-  url?: string;
-}
-
-/** A folder on a host. `parent` is "" at the top. */
-export interface IndexedFolder {
-  id: string;
-  host: FileHost;
-  name: string;
-  parent: string;
-}
-
-export interface FileIndex {
-  /**
-   * Every place files can be: this device, the appOS cloud, then each saved host. `folders`: the host keeps
-   * folders and names (the cloud); `trash`: deleting there moves a file to Trash.
-   */
-  hosts: { id: FileHost; label: string; folders?: true; trash?: true }[];
-  files: IndexedFile[];
-  folders: IndexedFolder[];
-}
 
 /** A file's address: its host's path for it, with its app's extension (for show; the path is the same without). */
 export function fileUrl(f: Pick<HomeFile, "path" | "host" | "app">, origin: string): string | undefined {
