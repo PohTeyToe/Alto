@@ -178,8 +178,8 @@ async function currentFileId(): Promise<string> {
  * The recording this frame shows, once loaded. The tab holding the recording's Web Lock runs it; any other tab gets
  * it read-only, follows the running tab's saves, and runs it itself once the lock comes free (that tab closed).
  */
-export function useRecording(): Recording | undefined {
-  const [rec, setRec] = useState<Recording>();
+export function useRecording(): Recording | "failed" | undefined {
+  const [rec, setRec] = useState<Recording | "failed">();
   useEffect(() => {
     let live = true;
     let opened: Recording | undefined;
@@ -211,6 +211,10 @@ export function useRecording(): Recording | undefined {
       if (first || !live) return;
       show(await openRecording(id, true));
       await navigator.locks.request(name, () => (live ? run(id) : undefined));
+    }).catch((e: unknown) => {
+      // Not knowing which file this is (or unable to read it), the page opens none, and writes none, until it asks again.
+      console.error("[riff] couldn't open the recording:", e);
+      if (live && !opened) setRec("failed");
     });
     const flush = () => void opened?.save();
     window.addEventListener("pagehide", flush);

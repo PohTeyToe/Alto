@@ -38,10 +38,12 @@ let picker: HTMLInputElement | null = null;
 let known = true;
 
 /** What the page shows. A new object on every change, which redraws it. */
-let view = { text, editing, started, message };
+/** True when appOS didn't say which file this is: the page opens none (and writes none) until it asks again. */
+let failed = false;
+let view = { text, editing, started, message, failed };
 const redraws = new Set<() => void>();
 function redraw() {
-  view = { text, editing, started, message };
+  view = { text, editing, started, message, failed };
   for (const r of redraws) r();
 }
 
@@ -304,6 +306,14 @@ function Markdown() {
         />
       </header>
       <main className="flex min-h-0 flex-1 flex-col overflow-auto">
+        {v.failed && (
+          <div role="alert" className="mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-10 text-center">
+            <p>This document can't be opened right now. Nothing in it was changed.</p>
+            <Button size="sm" onClick={() => location.reload()}>
+              Try again
+            </Button>
+          </div>
+        )}
         {v.started &&
           (v.editing ? (
             <textarea
@@ -326,3 +336,8 @@ function Markdown() {
 
 createRoot(document.getElementById("root")!).render(<Markdown />);
 const ready = start();
+ready.catch((e: unknown) => {
+  console.error("[markdown] couldn't open the document:", e);
+  failed = true;
+  redraw();
+});
