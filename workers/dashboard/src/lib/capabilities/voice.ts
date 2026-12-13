@@ -158,14 +158,17 @@ const device: VoiceProvider = {
         if (!mine()) return;
         heard = true;
         const e = ev as unknown as { resultIndex: number; results: ArrayLike<{ isFinal: boolean } & ArrayLike<{ transcript: string }>> };
+        // The draft is every interim result still in the list, not only those that changed: a change to the second
+        // keeps the first. Finals go out once, when they change.
         let interim = "";
-        for (let i = e.resultIndex; i < e.results.length; i++) {
+        for (let i = 0; i < e.results.length; i++) {
           const r = e.results[i]!;
           const text = r[0]?.transcript.trim() ?? "";
-          if (r.isFinal) {
+          if (!r.isFinal) interim += `${text} `;
+          else if (i >= e.resultIndex) {
             if (text) ctx.emit({ event: "final", text, start: partialStart ?? ctx.now(), end: ctx.now() });
             partialStart = null;
-          } else interim += `${text} `;
+          }
         }
         interim = interim.trim();
         // A draft withdrawn without a final takes its start with it: the next words start their own line.
@@ -386,6 +389,17 @@ const elevenlabs: VoiceProvider = {
         stopped = true;
         source.disconnect();
         const s = ws;
+        // A socket still opening gets the audio waiting for it when it opens (onopen), then the commit.
+        if (s?.readyState === WebSocket.CONNECTING) {
+          await within(
+            new Promise<void>((resolve) => {
+              s.addEventListener("open", () => resolve());
+              s.addEventListener("close", () => resolve());
+            }),
+            STOP_WAIT_MS,
+            undefined,
+          );
+        }
         if (s?.readyState === WebSocket.OPEN) {
           s.send(JSON.stringify({ message_type: "input_audio_chunk", audio_base_64: "", commit: true, sample_rate: SAMPLE_RATE }));
           await within(new Promise<void>((resolve) => (committed = resolve)), STOP_WAIT_MS, undefined);
