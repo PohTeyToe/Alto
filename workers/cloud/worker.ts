@@ -337,14 +337,14 @@ function log(event: string, fields: Record<string, unknown>) {
 
 
 /**
- * The DID resolver the shared verification code uses (/__appos/did?id=…). With `exports`, Mint's own DID documents
- * (workers/cloud/mint.ts) are read from its store here, not over the internet: the same document the public route serves.
+ * The DID resolver the shared verification code uses (/__appos/did?id=…). Mint's own DID documents (workers/cloud/mint.ts)
+ * are read from its store here, not over the internet: the same document the public route serves.
  */
-function didFetcher(env: Env, exports?: any) {
+function didFetcher(env: Env, exports: any) {
   const origin = mintOrigin(env);
   const fetcher = async (url: string, init?: RequestInit) => {
     const u = new URL(url);
-    const m = exports && u.origin === origin ? parseMintPath(u.pathname) : undefined;
+    const m = u.origin === origin ? parseMintPath(u.pathname) : undefined;
     if (!m || m.file !== "did.json") return fetch(url, init);
     const doc = await mintPublic(exports, m.store, m.app, m.file);
     return doc ? new Response(JSON.stringify(doc), { headers: { "content-type": "application/did+json" } }) : new Response("Not found", { status: 404 });
@@ -473,11 +473,11 @@ const FEED_RETRIES = 30;
  * AppOSUpdates entries. `strict`: a DID document that can't be read throws
  * (the caller tries again later) instead of counting as no feed.
  */
-async function trustedFeeds(env: Env, record: Deployed, strict = false): Promise<string[]> {
+async function trustedFeeds(env: Env, exports: any, record: Deployed, strict = false): Promise<string[]> {
   const feeds = record.update ? [record.update] : [];
   const did = parseDid(record.did);
   if (did && did.method !== "key") {
-    const res = await didFetcher(env)(`/__appos/did?id=${encodeURIComponent(did.id)}`);
+    const res = await didFetcher(env, exports)(`/__appos/did?id=${encodeURIComponent(did.id)}`);
     if (res.ok) feeds.push(...updateFeedsFromDidDocument(await res.json(), did.id));
     else if (strict) throw new Error(`the DID document of ${did.id} answered ${res.status}`);
   }
@@ -2371,7 +2371,7 @@ export class AppRunner extends DurableObject<Env> {
     const key = `${running.bundleHash}:${client.build ?? ""}:${client.version}`;
     if ((this.#feedChecked.get(key) ?? 0) > Date.now() - 60_000) return false;
     this.#feedChecked.set(key, Date.now());
-    for (const feed of await trustedFeeds(this.env, running)) {
+    for (const feed of await trustedFeeds(this.env, this.ctx.exports, running)) {
       const entry = (await readFeed(this.env, feed)).find((e) => sameRelease(e, client));
       if (!entry) continue;
       const refused = listedKey(entry);
@@ -2461,7 +2461,7 @@ export class AppRunner extends DurableObject<Env> {
     if (!running || this.#newestChecked > Date.now() - FEED_MEMO_MS) return;
     this.#newestChecked = Date.now();
     try {
-      const feeds = await trustedFeeds(this.env, running, true);
+      const feeds = await trustedFeeds(this.env, this.ctx.exports, running, true);
       await this.#store(app).watchFeeds(app, feeds);
       await this.#upgradeToNewest(running, feeds);
     } catch (e) {
@@ -2484,7 +2484,7 @@ export class AppRunner extends DurableObject<Env> {
     const running = this.#running();
     if (!meta || meta.deleted !== undefined || !running) return "idle";
     this.#newestChecked = Date.now();
-    return (await this.#upgradeToNewest(running, await trustedFeeds(this.env, running, true))) ? "upgraded" : "current";
+    return (await this.#upgradeToNewest(running, await trustedFeeds(this.env, this.ctx.exports, running, true))) ? "upgraded" : "current";
   }
 
   /**
@@ -4948,7 +4948,7 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       const raw = await readRequestCapped(request, MAX_UPLOAD_BYTES);
       if (!raw) return fail("too-big", SECRETS_TOO_BIG, 413);
       try {
-        const { secrets, iat } = await verifySecrets(JSON.parse(new TextDecoder().decode(raw)), did, { fetcher: didFetcher(this.env) });
+        const { secrets, iat } = await verifySecrets(JSON.parse(new TextDecoder().decode(raw)), did, { fetcher: didFetcher(this.env, this.ctx.exports) });
         const rev: number | null = await this.ctx.exports.AppStore.getByName(did).setSecrets(secrets, iat);
         if (rev === null) throw new SecretsError("A newer upload of these secrets exists.", 409);
         log("secrets-set", { app: did, rev, count: Object.keys(secrets).length });
