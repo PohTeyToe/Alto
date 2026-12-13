@@ -8,6 +8,8 @@
 // The two keys from before links (one per role, kv invite:<role>) became
 // links of their own, with no expiry, and keep working until revoked or
 // rotated.
+import { toBase64Url } from "../dashboard/src/lib/swbn/keys";
+import { randomId, timingSafeEqual } from "./b64";
 import type { GrantRole } from "../dashboard/src/lib/live-workers/model";
 
 const LINK_TTL_MS = 7 * 86400_000;
@@ -59,11 +61,6 @@ export const liveLinks = (links: Record<string, Link>, now: number) => Object.va
 
 const enc = new TextEncoder();
 const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-const b64url = (buf: ArrayBuffer) =>
-  btoa(String.fromCharCode(...new Uint8Array(buf)))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
 
 export async function keyHash(key: string): Promise<string> {
   return hex(await crypto.subtle.digest("SHA-256", enc.encode(key)));
@@ -72,10 +69,10 @@ export async function keyHash(key: string): Promise<string> {
 /** A link's key: HMAC(secret, id), 24 bytes, base64url (the form share links carry). */
 export async function linkKey(secret: string, id: string): Promise<string> {
   const k = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return b64url((await crypto.subtle.sign("HMAC", k, enc.encode(`link:${id}`))).slice(0, 24));
+  return toBase64Url(new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(`link:${id}`))).slice(0, 24));
 }
 
-export const newLinkId = () => b64url(crypto.getRandomValues(new Uint8Array(9)).buffer as ArrayBuffer);
+export const newLinkId = () => randomId(9);
 
 /** A new link for `role` by `by`; `like` keeps an old link's lifetime (a rotation). */
 export async function makeLink(secret: string, role: GrantRole, by: string, now: number, like?: Link, ttl = LINK_TTL_MS): Promise<{ link: Link; key: string }> {
@@ -91,13 +88,7 @@ export async function linkForKey(links: Record<string, Link>, key: string): Prom
   const h = await keyHash(key);
   let found: Link | undefined;
   // Every row is compared, so the time says nothing about which matched.
-  for (const l of Object.values(links)) if (sameHex(l.keyHash, h)) found = l;
+  for (const l of Object.values(links)) if (timingSafeEqual(l.keyHash, h)) found = l;
   return found;
 }
 
-function sameHex(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return d === 0;
-}

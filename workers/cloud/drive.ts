@@ -1,3 +1,4 @@
+import { randomId } from "./b64";
 // A person's file tree on this host: their folders, and the name and
 // folder of each file they own. The AppStore of each app stays the truth for which files exist, who holds a
 // role in them and what is in Trash; this only places and names them. One Drive per person (worker.ts).
@@ -86,10 +87,7 @@ function freeName(base: string, taken: ReadonlySet<string>): string {
   }
 }
 
-const newId = () => {
-  const b = crypto.getRandomValues(new Uint8Array(9));
-  return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_");
-};
+const newId = () => randomId(9);
 
 /** One existing file the migration names: its app, id, the name to start from and when it was made. */
 export interface Unnamed {

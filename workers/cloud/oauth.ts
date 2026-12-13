@@ -6,6 +6,7 @@
 // The issuer is the dashboard's origin (the first shell origin). A token is for one file: its `resource` is a URL at
 // the file's address or under it (…/<name>/mcp), and the token stays bound to that file and to the grant the person
 // consented to, so a rename, a revoke or losing access ends it.
+import { randomId, timingSafeEqual } from "./b64";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { isPublicHost } from "../dashboard/src/lib/swbn/identity";
 import { fromBase64, toBase64Url } from "../dashboard/src/lib/swbn/keys";
@@ -396,12 +397,6 @@ export const sha256B64 = async (s: string) => toBase64Url(new Uint8Array(await c
 /** A code_challenge as RFC 7636 makes them: 43 to 128 characters of [A-Za-z0-9-._~]. S256's is always 43. */
 export const isChallenge = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{43}$/.test(v);
 
-export function timingSafeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return d === 0;
-}
 
 // --- Codes and refresh tokens: <kind>.<file>.<grant>.<secret>
 //
@@ -416,9 +411,8 @@ export interface Secret {
   secret: string;
 }
 
-const rand = (n: number) => toBase64Url(crypto.getRandomValues(new Uint8Array(n)));
-export const newGrantId = () => rand(12);
-export const newSecret = () => rand(32);
+export const newGrantId = () => randomId(12);
+export const newSecret = () => randomId(32);
 
 export function formatSecret(s: Secret): string {
   return `${s.kind}.${toBase64Url(enc.encode(`${s.app}\n${s.id}`))}.${s.grant}.${s.secret}`;

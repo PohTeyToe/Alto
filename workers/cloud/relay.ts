@@ -15,7 +15,7 @@
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { RELAY_LIMITS } from "./relay-client";
 import { loggedAlarm } from "./alarm-error";
-import { b64 } from "./b64";
+import { b64, randomId, timingSafeEqual } from "./b64";
 import { readJson, readRequestCapped } from "./bodies";
 
 
@@ -25,13 +25,6 @@ const DROPPED = /^(authorization|cookie|host|content-length|connection|cf-.*|x-a
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const fail = (error: string, message: string, status: number) => json({ error, message }, status);
 
-function equal(a: string, b: string) {
-  if (a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return d === 0;
-}
-const rand = (n: number) => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 const RELAY_ID = /^[A-Za-z0-9_-]{16,32}$/;
 
@@ -46,7 +39,7 @@ export class HookRelay extends DurableObject {
 
   /** Makes the relay for `owner`. */
   create(owner: string): { key: string } {
-    const key = rand(24);
+    const key = randomId(24);
     this.ctx.storage.kv.put("meta", { owner, key });
     return { key };
   }
@@ -58,7 +51,7 @@ export class HookRelay extends DurableObject {
   /** A sender's POST. The same 404 for a relay that doesn't exist and a wrong key. */
   async deliver(key: string, headers: [string, string][], body: ArrayBuffer): Promise<{ status: number; error?: string }> {
     const meta = this.#meta();
-    if (!meta || !equal(key, meta.key)) return { status: 404, error: "not-found" };
+    if (!meta || !timingSafeEqual(key, meta.key)) return { status: 404, error: "not-found" };
     if (body.byteLength > RELAY_LIMITS.bodyBytes) return { status: 413, error: "too-big" };
     const sql = this.ctx.storage.sql;
     const minute = Math.floor(Date.now() / 60_000);
@@ -155,7 +148,7 @@ export async function relayRoute(request: Request, path: string, user: string | 
   if (!user) return fail("signed-out", "Sign in with assistant-ui.", 401);
   if (path === "/cli/relay") {
     if (request.method !== "POST") return fail("method", "POST.", 405);
-    const id = rand(16);
+    const id = randomId(16);
     const { key }: { key: string } = await stub(id).create(user);
     return json({ id, url: `${origin}/api/cloud/hook/relay/${id}/${key}`, pull: `${origin}/api/cloud/cli/relay/${id}/pull` }, 201);
   }

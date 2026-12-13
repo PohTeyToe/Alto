@@ -6,6 +6,7 @@
 //   - the appOS cloud: assistant-ui accounts (accountsAuth; the dashboard's aui-auth serves the routes);
 //   - a personal host (a Mac): its one account (singleUserAuth below), with no accounts service at all.
 // Nothing above this file knows which one it is.
+import { randomId } from "./b64";
 import { createVerifier } from "aui-auth/verify";
 import { parseDid } from "../dashboard/src/lib/swbn/identity";
 import { fromBase64, toBase64Url } from "../dashboard/src/lib/swbn/keys";
@@ -171,7 +172,6 @@ const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 const LOGIN_ID = /^[A-Za-z0-9_-]{16}$/;
 const enc = new TextEncoder();
 const b64 = (v: unknown) => toBase64Url(enc.encode(JSON.stringify(v)));
-const rand = (n: number) => toBase64Url(crypto.getRandomValues(new Uint8Array(n)));
 const sha = async (s: string) => toBase64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(s))));
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const oauthError = (status: number, error: string) => json({ error, error_description: error }, status);
@@ -244,7 +244,7 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
       ...(cleanImage(u.image) ? { picture: cleanImage(u.image) } : {}),
       iat,
       exp: iat + ACCESS_S,
-      jti: rand(12),
+      jti: randomId(12),
     };
     const input = `${b64({ alg: "EdDSA", typ: "at+jwt", kid: k.kid })}.${b64(payload)}`;
     const sig = new Uint8Array(await crypto.subtle.sign({ name: "Ed25519" }, k.privateKey, enc.encode(input)));
@@ -253,7 +253,7 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
 
   /** A new refresh token for a login (a new one, or the one a spent refresh token belonged to), and an access token. */
   async function issue(login: Omit<Login, "expiresAt">) {
-    const refresh = rand(32);
+    const refresh = randomId(32);
     const all = await kept();
     all[login.id] = { ...login, refresh: await sha(refresh), expiresAt: now() + REFRESH_S * 1000 };
     await store.put("auth:logins", all);
@@ -357,7 +357,7 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
       if (path === "/device/code") {
         const all = await devices();
         if (Object.keys(all).length >= 20) return oauthError(429, "slow_down");
-        const deviceCode = rand(32);
+        const deviceCode = randomId(32);
         const code = userCode();
         const deviceName = form.get("device_name")?.trim().slice(0, 64) || undefined;
         // The app the CLI signs in for, as RFC 8707 names a token's resource; a CLI from before names the host's origin.
@@ -381,7 +381,7 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
           if (!d.approved) return oauthError(400, "authorization_pending");
           delete all[id];
           await store.put("auth:devices", all);
-          return issue({ id: rand(12), ...d.approved, ...(d.deviceName ? { device: d.deviceName } : {}), at: now() });
+          return issue({ id: randomId(12), ...d.approved, ...(d.deviceName ? { device: d.deviceName } : {}), at: now() });
         }
         if (grant === "refresh_token") {
           const login = await byRefresh(form.get("refresh_token") ?? "");

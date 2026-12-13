@@ -24,6 +24,7 @@
 //   ShareRoom   one per shared canvas frame: relays the owner's screen to guests (share.ts)
 //   LiveFile    one per live file: no owner, the link is the key; text + live sync (livefile.ts)
 //   FileQuota   one per client IP: how many live files it made lately (livefile.ts)
+import { randomId, timingSafeEqual } from "./b64";
 import { DurableObject, WorkerEntrypoint, type DurableObjectState, type FacetStub } from "cloudflare:workers";
 import { MEMBERS_ONLY, NotAMember, SignInUnavailable, accountsAuth, sharedVerify } from "./auth";
 import { fetchDidDocument } from "../dashboard/src/lib/swbn/did-fetch";
@@ -2790,7 +2791,7 @@ export class AppRunner extends DurableObject<Env> {
   #linkSecret() {
     let s = this.#kv.get<string>("link-secret");
     if (!s) {
-      s = toB64(crypto.getRandomValues(new Uint8Array(32)));
+      s = randomId(32);
       this.#kv.put("link-secret", s);
     }
     return s;
@@ -3270,7 +3271,7 @@ export class AppRunner extends DurableObject<Env> {
     if (!connectionsOf(running) && !(running && this.#isMint(running.did))) return undefined;
     const now = Date.now();
     for (const [t, v] of this.#callerTickets) if (v.exp < now) this.#callerTickets.delete(t);
-    const ticket = toB64(crypto.getRandomValues(new Uint8Array(24)));
+    const ticket = randomId(24);
     this.#callerTickets.set(ticket, { user, role, exp: now + CALLER_TICKET_MS });
     return ticket;
   }
@@ -3471,7 +3472,7 @@ export class AppRunner extends DurableObject<Env> {
     if (!(await this.#openWebGrant())) throw new Error(NOT_OPEN);
     let key = this.#kv.get<string>("hook");
     if (!key) {
-      key = toB64(crypto.getRandomValues(new Uint8Array(24)));
+      key = randomId(24);
       this.#kv.put("hook", key);
       log("webhook-url", { app: meta.app, class: meta.className });
     }
@@ -3964,18 +3965,6 @@ export class AppRunner extends DurableObject<Env> {
   }
 }
 
-function toB64(bytes: Uint8Array) {
-  let s = "";
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function timingSafeEqual(a: string, b: string) {
-  if (a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return d === 0;
-}
 
 // --- AppEntry: requests an app made through its backend handle (through the dashboard worker)
 
@@ -4135,7 +4124,7 @@ export class AppEntry extends WorkerEntrypoint<Env> {
         const home = await this.ctx.exports.AppStore.getByName(claims.aud).homeOf(claims.sub);
         if (home) return json({ id: liveWorkerId({ host: "cloud", name: home.className, key: home.name }), name: home.className, role: "owner", home: true });
       }
-      instance = { kind: "actor", className: target.className, name: toB64(crypto.getRandomValues(new Uint8Array(16))), call: "_create", path: "/" };
+      instance = { kind: "actor", className: target.className, name: randomId(16), call: "_create", path: "/" };
     } else instance = target;
     const call: Call = {
       app: claims.aud,

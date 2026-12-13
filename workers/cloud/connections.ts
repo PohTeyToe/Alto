@@ -1,3 +1,4 @@
+import { randomId } from "./b64";
 // Connections (https://appos-examples.assistant-ui.workers.dev/#/connections): a person's accounts at other services, held by appOS
 // and used by apps that never see a credential. There are two kinds:
 //
@@ -330,11 +331,6 @@ export interface ClientSpec {
   whoIs(app: OAuthApp, access: string): Promise<Who>;
 }
 
-export const randomId = (bytes: number) =>
-  btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(bytes))))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
 
 /**
  * A person's sign-in at a service appOS has its own OAuth client at (GitHub): the tokens in the "token" row, renewed

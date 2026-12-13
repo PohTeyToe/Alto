@@ -1,3 +1,4 @@
+import { toBase64Url } from "../dashboard/src/lib/swbn/keys";
 // Signed URLs: an app's LiveWorker asks for a URL of one path under its own file's
 // address (env.appos.signUrl), and the edge lets GET and HEAD of exactly that path through until it expires, with no
 // sign-in: for a program that can't sign in, such as `npm i '<signed URL of <address>/pkg.tgz>'`.
@@ -15,7 +16,6 @@ const SIGNED_URL_MAX_S = 60 * 60;
 const SKEW_S = 60;
 
 const enc = new TextEncoder();
-const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 function fromB64url(s: string): Uint8Array | undefined {
   if (!/^[A-Za-z0-9_-]+$/.test(s)) return undefined;
   try {
@@ -79,7 +79,7 @@ interface SignedTarget {
  */
 export async function signPath(key: CryptoKey, t: SignedTarget, grant: number, exp: number): Promise<string> {
   const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, message(t.origin, t.app, t.liveWorker, t.path, grant, exp) as BufferSource));
-  return `${exp}.${grant}.${b64url(mac)}`;
+  return `${exp}.${grant}.${toBase64Url(mac)}`;
 }
 
 /** The expiry and grant a signature names, and its MAC, or undefined for a value that isn't one. */
@@ -87,7 +87,7 @@ export function parseSig(value: string): { exp: number; grant: number; mac: Uint
   const m = /^([1-9][0-9]{0,11})\.([1-9][0-9]{0,14})\.([A-Za-z0-9_-]{43})$/.exec(value);
   const mac = m ? fromB64url(m[3]!) : undefined;
   // One spelling per MAC: unused low bits set in the last character are another spelling of the same bytes.
-  return m && mac?.length === 32 && b64url(mac) === m[3] ? { exp: Number(m[1]), grant: Number(m[2]), mac } : undefined;
+  return m && mac?.length === 32 && toBase64Url(mac) === m[3] ? { exp: Number(m[1]), grant: Number(m[2]), mac } : undefined;
 }
 
 /**

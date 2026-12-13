@@ -16,6 +16,7 @@
 // "states". Another provider's are "<provider>:token" and so on (#key). Each custom connection is a row of its own,
 // "custom-row:<id>" (they were one value, "custom", which the constructor moves: a value has a size limit, and a
 // refresh rewrote them all); their sign-ins in progress, "custom-states". The class is still bound as GithubAccount (workers/cloud/worker.ts).
+import { randomId } from "./b64";
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { keysKey, openKey, sealKey } from "./ai-keys";
 import {
@@ -34,7 +35,6 @@ import {
   grantedScopes,
   needsRefresh,
   parseCustomUrl,
-  randomId,
   withCredential,
   type ConnectionInfo,
   type ConnectionResult,
