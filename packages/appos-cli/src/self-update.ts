@@ -222,7 +222,7 @@ function claimCheck(every: number): boolean {
 }
 
 const detached = (command: string, args: string[]) => {
-  const child = spawn(command, args, { detached: true, stdio: "ignore", windowsHide: true });
+  const child = spawn(command, args, { detached: true, stdio: "ignore" });
   child.on("error", () => {});
   child.unref();
 };
@@ -262,14 +262,15 @@ export function newsLine(): string | undefined {
 
 // ── The update ──
 
-/** npm beside the Node running this (the one that installed it, usually), else the PATH's; its first error line on failure. */
+/**
+ * npm beside the Node running this (the one that installed it, usually), else the PATH's; its first error line on
+ * failure. POSIX only, as the CLI is: its plugin hooks, monitor and board shim are sh.
+ */
 const runNpm = (args: string[]): Promise<void> =>
   new Promise((resolve, reject) => {
-    const windows = process.platform === "win32";
-    const beside = join(dirname(process.execPath), windows ? "npm.cmd" : "npm");
-    const npm = existsSync(beside) ? beside : windows ? "npm.cmd" : "npm";
-    const argv = windows ? args.map((a) => `"${a}"`) : args;
-    execFile(windows ? `"${npm}"` : npm, argv, { timeout: 5 * 60_000, shell: windows, windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (error, _stdout, stderr) => {
+    const beside = join(dirname(process.execPath), "npm");
+    const npm = existsSync(beside) ? beside : "npm";
+    execFile(npm, args, { timeout: 5 * 60_000, maxBuffer: 4 * 1024 * 1024 }, (error, _stdout, stderr) => {
       if (!error) return resolve();
       const line = String(stderr).split("\n").map((l) => l.replace(/^npm (ERR!|error)\s*/, "").trim()).find((l) => l && !/^(code|errno|syscall)\b/.test(l));
       reject(new Error((error as NodeJS.ErrnoException).code === "ENOENT" ? "npm isn't on the PATH" : `npm: ${(line ?? error.message).slice(0, 200)}`));
