@@ -1,12 +1,12 @@
 # @assistant-ui/appos
 
-## Unreleased
+## 0.0.24
 
 - `appos.launchData()` is deprecated: nothing makes file links (`#d=`) any more. It goes in the next release, with the
   shell's opening of those links and of a bare `/a/<did>`.
 - The SDK's sheets name the app as appOS does, from its manifest (`short_name`, `name`), else its page's `<title>`.
   `appos.setName()` is deprecated: drop the call (it still names the sheets while it stays).
-- `appos.share(id)` opens appOS's Share sheet for the file (as `appos.openShare(id)`) and resolves once it shows. It no
+- `appos.share(id)` opens appOS's Share sheet for the file and resolves once it shows. It no
   longer makes a link of its own or takes a role, and answers nothing: the person makes and copies links in the sheet.
 - `appos.openShare(id)` is deprecated: it is the same call as `appos.share(id)`, an alias for now.
 - `appos.LanguageModel`: `maxOutputTokens` on `create()` and `prompt()`, how much one model call may write (4,096
@@ -20,7 +20,8 @@
   it. Every `open()` of it shares that one join, and the link is spent only once the join succeeds or is refused.
 - `Capability` names `"local-network"`, which the shell already answers, so `appos.permissions.query("local-network")` compiles.
 - `appos.onSite()`: whether a site runs the page (appos-host's embed) rather than appOS.
-- `pack()` and `appos-pack` leave out dot files and folders (`.env`, `.well-known` and the like) and all of `.vite` but
+- `pack()` now leaves out dot files and most of `.vite`, so a project's `.env` no longer lands in a bundle. `pack()` and
+  `appos-pack` leave out dot files and folders (`.env`, `.well-known` and the like) and all of `.vite` but
   `appos-startup.json`, as `appos pack` does, so a folder packs into the same bundle whichever command packed it.
 
 ## 0.0.23

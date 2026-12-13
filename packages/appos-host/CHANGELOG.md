@@ -1,6 +1,6 @@
 # @assistant-ui/appos-host
 
-## Unreleased
+## 0.0.43
 
 - An embed's hello answer names the app (the bundle's manifest name, else its title), for the SDK's sheets.
 - Bundles are verified with Ed25519 keys only: a signature by an ECDSA P-256 key (`ecdsaP256SHA256PublicKey`), and a
