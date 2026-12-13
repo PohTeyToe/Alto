@@ -182,12 +182,12 @@ export class SqlFs {
     for (const r of this.sql.exec(`SELECT path FROM git_unfinished WHERE at < ?`, before).toArray()) this.dropPartsSync(r.path as string);
   }
 
-  /** A file's size, or undefined when there's none. */
   /** How many files there are: each is held in memory (Index), so a repository's count is bounded (index.ts FILES_MAX). */
   countSync(): number {
     return this.index.files.size;
   }
 
+  /** A file's size, or undefined when there's none. */
   sizeSync(p: string): number | undefined {
     return this.index.files.get(clean(p));
   }

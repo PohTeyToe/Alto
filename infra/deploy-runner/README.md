@@ -15,9 +15,9 @@ from elsewhere while the Mac is down: `node scripts/deploy.mjs build|sign|deploy
   files only. Neither can read or write the other's, and every process of builder's is ended before the copy, so
   nothing the build starts outlives it: the build can't change what runs with a secret, nor read it.
 - The pre-push path, for a push from this Mac: appOS's pre-push hook (`scripts/pre-push.sh`, shared by every
-  worktree of the clone) POSTs the commit to `/prepush` as the push starts. The runner fetches it from the Mac's clone
-  (mounted read-only at `/host/appos.git`), and nothing of it runs until GitHub's main is that commit (its push
-  event, or an ls-remote every 300 ms): then it's deployed as for any push, without waiting for the event. Refused, or
+  worktree of the clone) POSTs the commit to `/prepush` as the push starts. Nothing of it is fetched until GitHub's main is
+  that commit (its push event, or an ls-remote every 300 ms): then the runner fetches it from the Mac's clone (mounted
+  read-only at `/host/appos.git`) and deploys it as for any push, without waiting for the event. Refused, or
   main moving elsewhere, and it's dropped within 20 s. A commit not in that clone, or a push from elsewhere, takes the
   webhook path.
 - `relay/`: `appos-deploy-hook`, the Worker GitHub's push webhook calls, which hands each delivery to the runner over
