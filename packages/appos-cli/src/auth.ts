@@ -236,17 +236,6 @@ export class SignedOut extends Error {
 const ended = (url: string) => new SignedOut(hostOf(url), `${hostOf(url)} ended this sign-in: it refused to renew it. Sign in again: ${edition.cli} login ${signInAt(url)}`);
 
 /**
- * The device login's access token for a URL's host and app (`auth`), renewed when due. A bound login's token goes
- * nowhere alone: send `deviceHeaders` instead, which the host's CLI routes take.
- */
-export async function deviceToken(url: string, fetcher: typeof fetch = fetch, sleep?: (ms: number) => Promise<void>): Promise<string> {
-  const login = await auth(url, fetcher, sleep);
-  const access = await unstoppable(() => login.token());
-  if (!access) throw refusedHosts.has(hostOf(url)) ? ended(url) : new SignedOut(signInAt(url));
-  return access;
-}
-
-/**
  * The headers that carry the device login (`auth`) on one request, `method` to `to`, renewed when due: `DPoP` and a
  * proof signed for that request when the login is bound to a key, else `Bearer`. A proof is good once: ask for each.
  */
