@@ -114,7 +114,7 @@ import { FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isRestart, resetAnswer, 
 import { cappedStream, leaving, readJson, readRequestCapped } from "./bodies";
 import { BLOB_LIMITS, BlobError, Blobs, type BlobObjects, type BlobRoom } from "./blobs";
 import { APPOS_GATEWAY_KEY, gatewayResponse, isApposGatewayCall, modelCall, type CallBudget, type Refusal } from "./ai";
-import { MAX_AI_REQUEST } from "../../packages/appos-host/src/ai-call";
+import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
 import { AiAccount, parsePolicy } from "./ai-account";
 import { MintStore, mintCall, mintDeploy, mintOrigin, mintPublic } from "./mint";
 import { MAX_DEPLOY_BYTES, MintError, parseMintPath } from "./mint-core";

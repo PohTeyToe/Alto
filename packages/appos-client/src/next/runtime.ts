@@ -10,14 +10,13 @@
 // the service worker).
 import { compile } from "./routes.ts";
 import { NextRequest } from "./server.ts";
+import { APPOS_GATEWAY_KEY } from "../../../../workers/dashboard/src/lib/ai-gateway.ts";
 
 type Handler = (request: Request, context: { params: Promise<unknown> }) => unknown;
 type RouteModule = Record<string, unknown>;
 
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
-/** The AI_GATEWAY_API_KEY that sends the gateway provider to appOS (workers/cloud/ai.ts). */
-export const APPOS_GATEWAY_KEY = "appos";
 
 /**
  * `load` imports a route's module. It runs on the route's first request, after

@@ -14,6 +14,8 @@
 // - The router's RSC requests (header `rsc: 1`) get the prerendered
 //   payloads, so client navigation works between static pages.
 // appos-client loads on first use: it reads the document when it starts.
+import { AI_GATEWAY_HOST, APPOS_GATEWAY_KEY, gatewayError } from "../../../../workers/dashboard/src/lib/ai-gateway.ts";
+
 const client = () => import("../index.ts");
 
 type Server = { fetch(request: Request): Promise<Response> };
@@ -26,7 +28,6 @@ interface Relayed {
   body?: ArrayBuffer;
 }
 
-const GATEWAY_HOST = "ai-gateway.vercel.sh";
 /** Platform answers that mean the cloud can't serve this app now, or here at all. */
 const CLOUD_DOWN = new Set(["unavailable", "unreachable", "timeout", "cloud-unavailable", "no-cloud", "sign-in-not-configured"]);
 const cloudUnavailable = () =>
@@ -69,13 +70,9 @@ async function serverFetch(request: Request, signal: AbortSignal): Promise<Respo
   }
 }
 
-function gatewayError(status: number, type: string, message: string): Response {
-  return Response.json({ error: { message, type } }, { status });
-}
-
 /** appOS's AI gateway in the page: the Vercel gateway protocol (workers/cloud/ai.ts), served by the shell's AI. */
 async function gatewayFetch(request: Request): Promise<Response> {
-  if (request.headers.get("authorization") !== "Bearer appos") {
+  if (request.headers.get("authorization") !== `Bearer ${APPOS_GATEWAY_KEY}`) {
     return gatewayError(401, "authentication_error", "appOS answers AI gateway calls made with its own key only.");
   }
   if (request.method !== "POST" || !/\/language-model$/.test(new URL(request.url).pathname)) {
@@ -145,7 +142,7 @@ async function answer(m: Relayed, port: MessagePort): Promise<void> {
   };
   try {
     const request = new Request(m.url, { method: m.method, headers: m.headers, body: m.body, signal: abort.signal });
-    const res = new URL(m.url).hostname === GATEWAY_HOST ? await gatewayFetch(request) : await serverFetch(request, abort.signal);
+    const res = new URL(m.url).hostname === AI_GATEWAY_HOST ? await gatewayFetch(request) : await serverFetch(request, abort.signal);
     port.postMessage({ op: "head", status: res.status, statusText: res.statusText, headers: [...res.headers] });
     if (res.body) {
       const reader = res.body.getReader();

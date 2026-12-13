@@ -14,17 +14,12 @@
 //   errors: { error: { message, type } }, type as the gateway names them
 // Embedding, image and the other model kinds answer not_found.
 import { createAnthropic } from "@ai-sdk/anthropic";
-import { MAX_AI_REQUEST, sanitizeAiOptions, withRefusalFallback } from "../../packages/appos-host/src/ai-call";
+import { MAX_AI_REQUEST, sanitizeAiOptions, withRefusalFallback } from "../dashboard/src/lib/ai-call";
+import { AI_GATEWAY_HOST, APPOS_GATEWAY_KEY, gatewayError as gatewayAnswer } from "../dashboard/src/lib/ai-gateway";
 import { callMeter, claudeModel, DEFAULT_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS, type CallCost } from "../dashboard/src/lib/ai-spend";
 import { readRequestCapped } from "./bodies";
 
-/** The host @ai-sdk/gateway calls by default (https://ai-gateway.vercel.sh/v4/ai). */
-const VERCEL_GATEWAY_HOST = "ai-gateway.vercel.sh";
-/**
- * The AI_GATEWAY_API_KEY appOS gives an app's server. It names no account:
- * the gateway binding already knows the app, so it is not a secret.
- */
-export const APPOS_GATEWAY_KEY = "appos";
+export { APPOS_GATEWAY_KEY };
 
 /** "anthropic/claude-…" picks that Claude model (claudeModel); any other id is a hint for the default. */
 function modelFor(id: string | null): string {
@@ -34,7 +29,7 @@ function modelFor(id: string | null): string {
 /** A request for appOS's gateway: the Vercel gateway host with appOS's key. */
 export function isApposGatewayCall(request: Request): boolean {
   const url = new URL(request.url);
-  return url.hostname === VERCEL_GATEWAY_HOST && request.headers.get("authorization") === `Bearer ${APPOS_GATEWAY_KEY}`;
+  return url.hostname === AI_GATEWAY_HOST && request.headers.get("authorization") === `Bearer ${APPOS_GATEWAY_KEY}`;
 }
 
 type ErrorType =
@@ -44,9 +39,7 @@ type ErrorType =
   | "internal_server_error"
   | "failed_dependency";
 
-export function gatewayError(status: number, type: ErrorType, message: string): Response {
-  return Response.json({ error: { message, type } }, { status, headers: { "cache-control": "no-store" } });
-}
+export const gatewayError = (status: number, type: ErrorType, message: string): Response => gatewayAnswer(status, type, message);
 
 function plain(e: unknown): { message: string; status?: number } {
   const err = e as { message?: unknown; statusCode?: unknown } | undefined;

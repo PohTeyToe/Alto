@@ -8,7 +8,6 @@ import {
   CloudError,
   createLiveText,
   driveChange,
-  latestCloudBundle,
   loadAccount,
   shareLink,
   signIn,
@@ -26,9 +25,8 @@ import { openApp } from "./files";
 import { requestStorage } from "./storage";
 import { MAX_FILE_BYTES, byteLength, liveFileUrl } from "../livefile/protocol";
 import { serveLiveFile } from "../livefile/serve";
-import { compareReleases, type Release } from "./swbn/release";
 import { logFromMessage, markRunning, pushLog } from "./logs";
-import { appForLaunch, holdBuild, installCloudBuild, updateNow } from "./updates";
+import { appForLaunch, holdBuild, updateNow } from "./updates";
 import { appVisible } from "./pwa";
 import { PROVIDER_REFUSALS } from "../../../cloud/connections";
 import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, PROVIDERS, refreshAccountGrants, requestPermission } from "./permissions";
@@ -61,18 +59,6 @@ export const OPEN_LIVE_FILE = "appos:open-live-file";
 export const OPEN_SETTINGS = "appos:open-settings";
 /** Asks the shell to show a file's Share sheet: detail { appId, LiveWorker } (Layout listens). */
 export const OPEN_SHARE = "appos:open-share";
-
-const isNewer = (latest: Release, current: InstalledApp) =>
-  compareReleases(latest, { version: current.version ?? "0", build: current.build }) > 0;
-
-/** Installs the cloud's build `hash` of this app (verified like any update). */
-async function updateFromCloud(appId: string, name: string, hash: string): Promise<Record<string, unknown>> {
-  const result = await installCloudBuild(appId, hash);
-  if (result.status !== "updated") {
-    throw new CloudError("update-failed", result.status === "failed" ? result.error : `${name} did not update.`);
-  }
-  return { version: result.version, ...(result.build !== undefined ? { build: result.build } : {}) };
-}
 
 /**
  * Requests that act on the shell where the person sees it: a tab, a dialog, a prompt, a page or a sign-in. An app gets
@@ -295,19 +281,6 @@ async function cloudRequest(app: InstalledApp, liveFile: LiveFile | undefined, m
       // The app asks for its newest build now (appos.checkForUpdate): its feed, applied at once (updates.ts updateNow).
       const result = await updateNow(app.id);
       return { ...result };
-    }
-    case "appos:update-from-cloud": {
-      let hash = typeof msg.hash === "string" ? msg.hash : "";
-      if (hash === "") {
-        // Old SDKs ask without a hash: the newest build the cloud holds.
-        const latest = await latestCloudBundle(did);
-        if (!latest || !isNewer(latest, current)) {
-          throw new CloudError("update-failed", `No newer ${current.name} is available yet.`);
-        }
-        hash = latest.hash;
-      }
-      if (!/^[0-9a-f]{128}$/.test(hash)) throw new CloudError("bad-request", "update-from-cloud needs a hash.");
-      return updateFromCloud(app.id, current.name, hash);
     }
   }
   throw new CloudError("unknown", "Unknown request.");
@@ -1192,8 +1165,7 @@ export function launch(
       case "appos:share-sheet":
       case "appos:share-file":
       case "appos:sign-in":
-      case "appos:check-update":
-      case "appos:update-from-cloud": {
+      case "appos:check-update": {
         // The appos-client SDK in the frame (packages/appos-client). Answers go
         // to this app's own origin only.
         const msg = event.data as { type: string; id?: unknown } & Record<string, unknown>;

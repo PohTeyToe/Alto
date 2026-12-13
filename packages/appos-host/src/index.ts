@@ -29,7 +29,7 @@ export {
 } from "./embed.ts";
 export { aiGateway, type AiGatewayOptions, type AiRequest, type AiService, type AiStreamPart, type SpendStore } from "./ai.ts";
 export type { SpendLimit } from "../../../workers/dashboard/src/lib/ai-spend.ts";
-export { AiError, type AiErrorCode, type AiErrorData } from "./ai-call.ts";
+export { AiError, type AiErrorCode, type AiErrorData } from "../../../workers/dashboard/src/lib/ai-call.ts";
 export type { ColorScheme, ColorSchemePreference } from "../../../workers/dashboard/src/lib/color-scheme.ts";
 // The rule every parent follows for an app whose DID may have dropped its keys (appOS, embeds, other shells such as nomOS).
 export { checkKeys, type KeysCheck } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";

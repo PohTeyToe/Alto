@@ -31,6 +31,7 @@ import { findManifestAsync, findWbnManifest, type ManifestJson } from "../../das
 import { parseCompanion, parseServer } from "../../dashboard/src/lib/swbn/manifest";
 import { compile } from "../../../packages/appos-client/src/next/routes";
 import { appPath } from "./app-path";
+import { AI_GATEWAY_HOST } from "../../dashboard/src/lib/ai-gateway";
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -490,8 +491,6 @@ function text(status: number, body: string) {
 
 // --- appos.server: requests for the app's server go to its page
 
-/** The host @ai-sdk/gateway calls; an app server's model calls go to appOS instead. */
-const AI_GATEWAY_HOST = "ai-gateway.vercel.sh";
 
 let serverRoutes: { hash: string; match: ((path: string) => unknown)[] } | undefined;
 let pendingRoutes: { hash: string; promise: Promise<((path: string) => unknown)[]> } | undefined;

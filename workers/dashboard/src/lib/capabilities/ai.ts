@@ -16,7 +16,7 @@ import { cloudModel } from "../ai-account";
 import { addLocalSpend, limitOf, localSpent } from "../ai-budget";
 import { callMeter, claudeModel, DEFAULT_MODEL, holdSpend, limitMicros, overLimitMessage, withCost } from "../ai-spend";
 // The same option rules as every @assistant-ui/appos-host shell.
-import { plainAiError, plainPart, portSender, sanitizeAiOptions, withRefusalFallback } from "../../../../../packages/appos-host/src/ai-call";
+import { plainAiError, plainPart, portSender, sanitizeAiOptions, withRefusalFallback } from "../ai-call";
 
 /** A model the shell can call: the AI SDK's LanguageModelV4, loosely typed. */
 export interface ShellModel {

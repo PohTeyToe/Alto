@@ -1,6 +1,6 @@
 // The "ai" service a host gives an embedded app. The app calls appos.LanguageModel exactly as inside appOS; each call
 // reaches the host as one AiService invocation.
-import { AiError, plainAiError, plainPart, portSender, sanitizeAiOptions, type AiErrorData, type AiStreamPart } from "./ai-call.ts";
+import { AiError, plainAiError, plainPart, portSender, sanitizeAiOptions, type AiErrorData, type AiStreamPart } from "../../../workers/dashboard/src/lib/ai-call.ts";
 import { callMeter, formatLimit, holdSpend, limitMicros, utcDay, withCost, type CallCost, type SpendLimit } from "../../../workers/dashboard/src/lib/ai-spend.ts";
 
 export type { AiStreamPart };

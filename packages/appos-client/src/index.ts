@@ -21,7 +21,7 @@
 //   const composer = appos.embed(slot, "did:web:…:board", "/composer");   // the Board's composer, in `slot`
 //   appos.setSelection({ address, lines: [12, 14], text });               // it quotes what is selected here
 // The shown page reads it with appos.onSelection(fn).
-import { updateRequiredText, upgradeSheet } from "./update-text.ts";
+import { upgradeSheet } from "./update-text.ts";
 import { cliInstallLine } from "./cli-line.ts";
 import { LanguageModel } from "./language-model.ts";
 import { parentOrigin } from "./parent-origin.ts";
@@ -503,29 +503,6 @@ export function explain(error: CloudError, liveWorkerPath?: string) {
         title: "Sign in to continue",
         text: `Sign in to appOS Cloud to use ${appName}'s shared data.`,
         actions: [{ label: "Sign in to appOS Cloud", primary: true, run: () => void ask("appos:sign-in").catch(() => {}) }],
-      });
-      break;
-    case "update-required":
-      // No "Not now": the app can't go on with this LiveWorker until it updates.
-      showSheet({
-        title: "Update to join",
-        text: updateRequiredText(appName, error.details),
-        dismissable: false,
-        actions: [
-          {
-            label: "Update",
-            primary: true,
-            // Without a hash the shell installs the newest build the cloud holds.
-            run: () =>
-              void ask("appos:update-from-cloud", typeof error.details.hash === "string" ? { hash: error.details.hash } : {}, 120_000).catch(
-                (e: unknown) =>
-                  showSheet({
-                    title: "Couldn't update",
-                    text: e instanceof Error && e.message ? e.message : `${appName} did not update.`,
-                  }),
-              ),
-          },
-        ],
       });
       break;
     case "upgrade-pending":
