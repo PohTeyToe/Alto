@@ -910,6 +910,10 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       } else {
         frame.openBoot(boot, { allow: allowFor(bundle.permissions) });
       }
+    } catch (e) {
+      // A boot a later one superseded says nothing: the later one answers for the embed.
+      if (stale()) return;
+      throw e;
     } finally {
       if (run === boots) {
         earlyState = undefined;
