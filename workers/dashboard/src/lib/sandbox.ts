@@ -30,7 +30,7 @@ import { logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, holdBuild, installVerifiedUpdate, updateNow } from "./updates";
 import { prioritizeApp } from "./pwa";
 import { forwardPinch, pinchInPage, readInnerPinch } from "../canvas/pinch";
-import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, requestPermission } from "./permissions";
+import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, PROVIDERS, requestPermission } from "./permissions";
 import { pushPolicies } from "./ai-account";
 import { ConnectionError, connectionCall, connectionList, loadCloudProvider, policiesSettled, pushPolicy, removeConnection, requestConnection } from "./connections-account";
 import { connectionsOf } from "./swbn/manifest";
@@ -62,22 +62,6 @@ export const OPEN_LIVE_FILE = "appos:open-live-file";
 export const OPEN_SETTINGS = "appos:open-settings";
 /** Asks the shell to show a file's Share sheet: detail { appId, LiveWorker } (Layout listens). */
 export const OPEN_SHARE = "appos:open-share";
-
-/** What an app's call through a provider's connection is told when appOS won't make it. */
-const PROVIDER_WORDS = {
-  github: {
-    name: "GitHub",
-    undeclared: "This app doesn't declare appos.connections.github in its manifest, so appOS makes no GitHub calls for it.",
-    unset: "GitHub isn't set up on this appOS yet.",
-    off: "GitHub is turned off for this app. Turn it on in appOS Settings.",
-  },
-  atproto: {
-    name: "your Atmosphere account",
-    undeclared: "This app doesn't declare appos.connections.atproto in its manifest, so appOS publishes nothing for it.",
-    unset: "Atmosphere accounts aren't set up on this appOS yet.",
-    off: "The Atmosphere account is turned off for this app. Turn it on in appOS Settings.",
-  },
-};
 
 const isNewer = (latest: Release, current: InstalledApp) =>
   compareReleases(latest, { version: current.version ?? "0", build: current.build }) > 0;
@@ -325,8 +309,10 @@ async function cloudRequest(app: InstalledApp, liveFile: LiveFile | undefined, m
 /**
  * The origin an app runs on. Production uses `<key>.<sandbox-domain>`: set
  * VITE_APPOS_SANDBOX_ORIGIN="https://{key}.apps.auiusercontent.com".
- * On localhost each app gets `<key>.localhost:10032`. Elsewhere, such as the
- * tailnet, there is no wildcard host, so every app shares port 10032.
+ * On localhost each app gets `<key>.localhost:10032`. Any other host has no
+ * wildcard name for apps, and the sandbox runs no app on a host without one
+ * (APP_HOST_SUFFIXES in workers/sandbox/src/config.ts): the origin built there
+ * names no app, and launch refuses it (NO_APP_HOST).
  * VITE_APPOS_SANDBOX_PORT moves the dev sandbox to another port.
  */
 export function sandboxOrigin(key: string): string {
@@ -342,13 +328,19 @@ export function sandboxOrigin(key: string): string {
   return `${protocol}//${hostname}:${port}`;
 }
 
+/** Why apps can't run from this page's host, or undefined when they can (see sandboxOrigin). */
+const NO_APP_HOST =
+  !import.meta.env.VITE_APPOS_SANDBOX_ORIGIN && location.hostname !== "localhost" && location.hostname !== "127.0.0.1"
+    ? `Apps can't run from ${location.hostname}: open appOS on localhost, or build it with VITE_APPOS_SANDBOX_ORIGIN.`
+    : undefined;
+
 /**
  * Warm the sandbox's shared connection on the keep origin, which names no app. Installed apps' origins
  * aren't looked up ahead of an open, since each lookup would tell the sandbox zone's DNS a salted label the person
  * isn't loading (AUI-856).
  */
 export function warmSandbox(): void {
-  warmSandboxOrigin(sandboxOrigin(KEEP_LABEL));
+  if (!NO_APP_HOST) warmSandboxOrigin(sandboxOrigin(KEEP_LABEL));
 }
 
 /** Each app's frames launch() runs in this page, by app id. */
@@ -961,8 +953,8 @@ export function launch(
         const declared = a.remote ? undefined : connectionsOf(a);
         const op = data.type === "appos:github" ? "fetch" : msg.op;
         const id = data.type === "appos:github" ? "github" : msg.connection;
-        const provider = op === "fetch" && (id === "github" || id === "atproto") ? id : undefined;
-        const words = provider && PROVIDER_WORDS[provider];
+        const provider = op === "fetch" && isProvider(id) ? id : undefined;
+        const words = provider && PROVIDERS[provider];
         const releaseHold = hold?.();
         try {
           if (provider ? !declared?.[provider] : !declared) {
@@ -992,22 +984,22 @@ export function launch(
               if (p && !p.configured) throw new ConnectionError("not-configured", words.unset);
               if (!p?.connected) throw new ConnectionError("not-connected", `Connect ${words.name} in appOS Settings first.`);
               const denied = new ConnectionError("denied", words.off);
-              if (provider === "atproto") {
-                // Its yes is for the kinds of records the prompt named: an app that now declares more asks again.
-                const policy = p.apps[a.bundleId];
-                if (!policy?.allowed || !declared!.atproto!.scopes.every((s) => policy.scopes.includes(s))) {
-                  if ((policy && !policy.allowed) || !(await requestPermission(a, "atproto", true))) throw denied;
-                  await policiesSettled();
-                }
-              } else if (!(await requestPermission(a, provider))) throw denied;
+              // A yes is for the scopes its prompt named (GitHub's write, the Atmosphere's kinds of records): an app
+              // that now declares more is asked again, with the prompt that names them.
+              const policy = p.apps[a.bundleId];
+              if (!policy?.allowed || !declared![provider]!.scopes.every((s) => policy.scopes.includes(s))) {
+                if (policy && !policy.allowed) throw denied;
+                if (!(await requestPermission(a, provider, !!policy))) throw denied;
+                await policiesSettled();
+              }
             }
             let answer;
             try {
               answer = await connectionCall(a.bundleId, declared, id, msg.request);
             } catch (e) {
               // Allowed here, not yet in the account (it was offline): send the grant, then once more.
-              if (!(provider === "github" && e instanceof ConnectionError && e.code === "ask")) throw e;
-              await pushPolicy("github", a.bundleId, { allowed: true, scopes: declared!.github!.scopes });
+              if (!(provider && e instanceof ConnectionError && e.code === "ask")) throw e;
+              await pushPolicy(provider, a.bundleId, { allowed: true, scopes: declared![provider]!.scopes });
               answer = await connectionCall(a.bundleId, declared, id, msg.request);
             }
             reply({ answer });
@@ -1034,7 +1026,7 @@ export function launch(
         }
         const a = await currentApp();
         // A provider only for an app whose signed manifest declares it, signed in to appOS.
-        const noProvider = (msg.cap === "github" || msg.cap === "atproto") && (!connectionsOf(a)?.[msg.cap] || a.remote || (await loadAccount()).status !== "signed-in");
+        const noProvider = isProvider(msg.cap) && (!connectionsOf(a)?.[msg.cap] || a.remote || (await loadAccount()).status !== "signed-in");
         // The clipboard only for an app whose manifest declares it, in a frame appOS can relaunch for it.
         const noClipboard = msg.cap === "clipboard" && (!a.permissions?.includes("clipboard-read") || !onRestart);
         // The local network only for an app whose manifest declares it, also asked about as it opens (AppView).
@@ -1205,6 +1197,7 @@ export function launch(
   const open = (placed: InstalledApp, initialBootUrl?: string) => {
     if (disposed) return;
     app = placed;
+    if (NO_APP_HOST) return void handleBootError({ code: "unavailable", message: NO_APP_HOST });
     origin = sandboxOrigin(runsOn(app));
     const sameOrigin = frame.origin === origin;
     frame.setOrigin(origin);

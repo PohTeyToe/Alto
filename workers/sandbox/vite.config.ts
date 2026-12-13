@@ -13,7 +13,7 @@ const sandboxServer = {
   host: "0.0.0.0",
   port: 10032,
   strictPort: true,
-  allowedHosts: ["mac-mini.taile68139.ts.net", ".localhost"],
+  allowedHosts: [".localhost"],
   // sw.js lives under /__appos/ but controls the whole origin.
   headers: { "Service-Worker-Allowed": "/" },
 };
