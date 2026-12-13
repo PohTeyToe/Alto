@@ -361,18 +361,7 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource): Prom
     addedAt: Date.now(),
     bundle: ready.bundle,
     hash: await sha256Hex(ready.bundle),
-    version: ready.manifest.version,
-    build: ready.manifest.build,
-    updateUrl: ready.manifest.update,
-    channels: ready.manifest.channels,
-    home: ready.manifest.home,
-    multiple: ready.manifest.multiple,
-    extension: ready.manifest.extension,
-    placement: ready.manifest.placement,
-    permissions: ready.manifest.permissions,
-    network: ready.manifest.network,
-    embeddable: ready.manifest.embeddable,
-    connections: ready.manifest.connections,
+    ...manifestFields(ready.manifest),
   };
   Object.assign(app, await (await import("./origins")).newPlacement(app));
   await req((await store("readwrite")).put(app));
@@ -454,18 +443,7 @@ export async function replaceBundle(
     hash: await sha256Hex(ready.bundle),
     sandbox: undefined,
     problem: undefined,
-    version: ready.manifest.version,
-    build: ready.manifest.build,
-    updateUrl: ready.manifest.update,
-    channels: ready.manifest.channels,
-    home: ready.manifest.home,
-    multiple: ready.manifest.multiple,
-    extension: ready.manifest.extension,
-    placement: ready.manifest.placement,
-    permissions: ready.manifest.permissions,
-    network: ready.manifest.network,
-    embeddable: ready.manifest.embeddable,
-    connections: ready.manifest.connections,
+    ...manifestFields(ready.manifest),
     github: undefined,
     // A re-push or a newer install supersedes what updates had found.
     updates: (existing.updates || followChannel(existing, ready.manifest)) && {
@@ -648,6 +626,27 @@ export async function getApp(id: string): Promise<InstalledApp | undefined> {
   return app && stored(app);
 }
 
+
+/** What an app record keeps of its build's manifest: every install and update writes these together. */
+export function manifestFields(m: ManifestInfo): Pick<
+  InstalledApp,
+  "version" | "build" | "updateUrl" | "channels" | "home" | "multiple" | "extension" | "placement" | "permissions" | "network" | "embeddable" | "connections"
+> {
+  return {
+    version: m.version,
+    build: m.build,
+    updateUrl: m.update,
+    channels: m.channels,
+    home: m.home,
+    multiple: m.multiple,
+    extension: m.extension,
+    placement: m.placement,
+    permissions: m.permissions,
+    network: m.network,
+    embeddable: m.embeddable,
+    connections: m.connections,
+  };
+}
 
 /** Merges fields into a stored app, leaving the bundle as it is. */
 export async function updateApp(

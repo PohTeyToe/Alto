@@ -7,7 +7,7 @@
 // What needs the whole bundle (a host that runs the app's LiveWorkers and lacks this build) gets it once, fetched from
 // the same URL and checked like an install (appBytes). A bundle signed before file lists existed can't be read by
 // range: it installs as before (installHosted answers null).
-import { appWithBundleId, notifyAppsChanged, type AppSource, type AppSummary, type InstalledApp } from "./apps";
+import { appWithBundleId, manifestFields, notifyAppsChanged, type AppSource, type AppSummary, type InstalledApp } from "./apps";
 import { bundleHash } from "./swbn/verify";
 import { sha512Hex } from "./swbn/digest";
 import { req, store } from "./db";
@@ -238,19 +238,9 @@ export async function saveHosted(
     hash,
     followsUrl: followsUrl || undefined,
     manifest: m,
-    version: m.version,
-    build: m.build,
+    ...manifestFields(m),
     // An Open by URL follows the URL, not a feed (and these keys mark the record as read: updates.ts withManifest).
-    updateUrl: followsUrl ? undefined : m.update,
-    channels: followsUrl ? undefined : m.channels,
-    home: m.home,
-    multiple: m.multiple,
-    extension: m.extension,
-    placement: m.placement,
-    permissions: m.permissions,
-    network: m.network,
-    embeddable: m.embeddable,
-    connections: m.connections,
+    ...(followsUrl && { updateUrl: undefined, channels: undefined }),
     github: undefined,
     ...(prev?.bundleHash !== read.hash && { sandbox: undefined, problem: undefined }),
   };
