@@ -1,10 +1,10 @@
 // The "ai" capability's call, as an app sends it: AI SDK LanguageModelV4
 // call options. Shared by appOS's own shell (workers/dashboard/src/lib/capabilities/ai.ts) and
-// @assistant-ui/appos (the embed's port and the gateway helper in ./server), so every
+// @assistant-ui/appos-host (the embed's port and the gateway helper in ./server), so every
 // shell lets through the same options. No imports: Node runs this file as is.
 
 /** Call options an app may set. Headers and signals stay the shell's. */
-export const AI_OPTION_KEYS = [
+const AI_OPTION_KEYS = [
   "prompt",
   "maxOutputTokens",
   "temperature",
@@ -22,7 +22,7 @@ export const AI_OPTION_KEYS = [
 ] as const;
 
 /** Bigger calls are refused. */
-export const MAX_AI_REQUEST = 4 * 1024 * 1024;
+const MAX_AI_REQUEST = 4 * 1024 * 1024;
 
 /** Stable codes an app sees on a failed AI call. */
 export type AiErrorCode =

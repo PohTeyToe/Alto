@@ -4,16 +4,11 @@
 // made for this page's origin, and its salt when it brings one.
 import { asTrust, copyKey, labelIn, labelInKeyed, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
 import { SALT_RE, toBase64url, writeFragment } from "../../../workers/dashboard/src/lib/fragment.ts";
-import { hiddenBootFrame, SANDBOX_FLAGS, warmSandboxOrigin } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
-
-/** The iframe's sandbox flags: the same as appOS's app frames. */
-export { SANDBOX_FLAGS };
+import { hiddenBootFrame, warmSandboxOrigin } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
+import { KEEP_LABEL } from "../../../workers/sandbox/src/config.ts";
 
 /** The hosted sandbox: one origin per app and page. */
 export const DEFAULT_SANDBOX = "https://{key}.apps.auiusercontent.com";
-
-/** The label of the sandbox origin that keeps each page's salt (workers/sandbox/src/config.ts). */
-const KEEP_LABEL = "appos-keep";
 
 export class EmbedError extends Error {
   readonly code: string;
@@ -40,7 +35,7 @@ export function sandboxOrigin(template: string, key: string): string {
 }
 
 /** The template this page uses: `sandbox`, else the one an app's own page runs in, else the hosted one. */
-export const templateOf = (sandbox?: string) => sandbox ?? ownSandbox() ?? DEFAULT_SANDBOX;
+const templateOf = (sandbox?: string) => sandbox ?? ownSandbox() ?? DEFAULT_SANDBOX;
 
 /**
  * Warms a shared TLS/H2 connection to the sandbox's wildcard domain in the subframe socket partition using the non-app
@@ -134,7 +129,7 @@ const HIDDEN_TIMEOUT_MS = 20_000;
  * Opens a boot page at `url` in a hidden frame, sends what `start` posts once it is ready, and resolves with the first
  * message whose type is in `until` (an appos:error rejects). `other` sees every other message from it.
  */
-export function hiddenBoot(
+function hiddenBoot(
   url: string,
   start: (post: (msg: unknown, transfer?: Transferable[]) => void) => void,
   until: string[],

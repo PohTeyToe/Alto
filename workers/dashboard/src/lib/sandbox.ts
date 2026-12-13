@@ -39,7 +39,8 @@ import { identitySummary } from "./swbn/verify";
 import { checkHostedHead, watchKeys, createSandboxFrame, confirmTrust, directOpenUrl, hiddenBootFrame, warmSandboxOrigin, type BootErrorData, type BootLoadedData, type SandboxFrameOptions } from "./sandbox-frame";
 import type { StoreBoot } from "./store-boot";
 import { ask as askKept, askKey, forgetKept, keep, keepKey } from "./kept";
-import { bootTarget, KEEP_LABEL, runsOn } from "./origins";
+import { bootTarget, runsOn } from "./origins";
+import { KEEP_LABEL } from "../../../sandbox/src/config";
 import { serveEmbeds, type EmbedOf, type EmbedShell } from "./embeds";
 
 /**

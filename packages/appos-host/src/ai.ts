@@ -143,7 +143,7 @@ interface AiBudget {
 }
 
 /** What an embedded app sees over its limit. */
-export const embedOverLimitMessage = (limit: SpendLimit) => `This app reached its AI spend limit for today on this site (${formatLimit(limit)}).`;
+const embedOverLimitMessage = (limit: SpendLimit) => `This app reached its AI spend limit for today on this site (${formatLimit(limit)}).`;
 
 export function aiBudget(app: string, limit: () => SpendLimit, store: SpendStore): AiBudget {
   const read = (): { day: string; apps: Record<string, number> } => {

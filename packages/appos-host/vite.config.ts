@@ -27,7 +27,7 @@ export default defineConfig({
       formats: ["es"],
     },
     rolldownOptions: {
-      external: [/^node:/, /^react(\/|$)/, "wbn"],
+      external: [/^react(\/|$)/],
       output: { chunkFileNames: "chunks/[name].js" },
     },
   },

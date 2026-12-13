@@ -23,12 +23,11 @@ import { SALT_RE, toBase64url, writeFragment } from "./fragment";
 import { copyKey, labelIn, labelInSalted } from "./swbn/identity";
 import { sandboxOrigin } from "./sandbox";
 import { hiddenBootFrame } from "./sandbox-frame";
+import { KEEP_LABEL } from "../../../sandbox/src/config";
 
 const SALT_KEY = "origin-salt";
 /** Set once the keep origin holds this salt, so it isn't framed again on every start. */
 const KEPT_KEY = "origin-salt-kept";
-/** The sandbox origin that keeps a copy of the salt (workers/sandbox/src/config.ts). */
-export const KEEP_LABEL = "appos-keep";
 const FRAME_TIMEOUT_MS = 15_000;
 
 /** What became of an app's move to its salted origin. */
