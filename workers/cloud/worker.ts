@@ -407,7 +407,10 @@ async function bodyBytes(request: Request): Promise<BodyInit | null | undefined>
  */
 const jsonBody = (request: Request): Promise<unknown> => readJson(request, LIMITS.requestBytes);
 
-/** GETs a public https URL: no redirects, capped, timed out. */
+/** A public file over the cap it was read with. */
+class TooBig extends Error {}
+
+/** GETs a public https URL: no redirects, capped, timed out (TooBig past `max`). */
 async function getPublic(env: Env, raw: string, max: number, timeoutMs: number): Promise<Uint8Array> {
   return (await getPublicWith(env, raw, max, timeoutMs)).bytes;
 }
@@ -436,7 +439,7 @@ async function getPublicWith(env: Env, raw: string, max: number, timeoutMs: numb
   }
   if (!res.ok) throw new Error(`${url.host} answered ${res.status}`);
   const bytes = await readCapped(res.body, max, res.headers.get("content-length"));
-  if (!bytes) throw new Error(`${url.href} is too big`);
+  if (!bytes) throw new TooBig(`${url.href} is too big`);
   return { bytes, cacheControl: res.headers.get("cache-control") };
 }
 
@@ -463,7 +466,7 @@ async function readKept(env: Env, key: string, url: URL, max: number): Promise<{
   const o = await env.BUNDLES?.get(key);
   if (!o) throw new Error(`${url.host} answered 404`);
   const bytes = await readCapped(o.body, max, String(o.size));
-  if (!bytes) throw new Error(`${url.href} is too big`);
+  if (!bytes) throw new TooBig(`${url.href} is too big`);
   return { bytes, cacheControl: BUNDLE_HTTP.cacheControl };
 }
 
@@ -2400,7 +2403,10 @@ export class AppRunner extends DurableObject<Env> {
   async #storeListed(running: Deployed, entry: UpdateEntry, clientHash?: string): Promise<string> {
     const store = this.#store(running.did);
     if (entry.hash && (clientHash === undefined || entry.hash === clientHash) && (await store.get(entry.hash))) return entry.hash;
-    const bytes = await getPublic(this.env, entry.src, BUNDLE_MAX_BYTES, 60_000);
+    const bytes = await getPublic(this.env, entry.src, BUNDLE_MAX_BYTES, 60_000).catch((e: unknown) => {
+      // It is read in one request here, so a bigger build is skipped like a refused one, not asked for again.
+      throw e instanceof TooBig ? new ListedBundleRefused(`the feed's bundle is over ${BUNDLE_MAX_BYTES >> 20} MB, the most a LiveWorker follows`) : e;
+    });
     const res: Response = await store.fetch(
       new Request(`https://store/put?did=${encodeURIComponent(running.did)}`, { method: "POST", body: bytes as BodyInit }),
     );
