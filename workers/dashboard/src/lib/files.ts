@@ -384,7 +384,7 @@ export async function newFile(app: InstalledApp): Promise<string> {
     return await liveFileForLiveWorker(app, (await newLiveWorker(backendApp(app), cls)).id, "new");
   } catch (e) {
     // No host to make it on (signed out of the cloud, or no cloud here): a file on this device, and the app says why.
-    if (e instanceof CloudError && (e.code === "signed-out" || e.code === "unavailable")) return (await newLiveFile(app)).id;
+    if (e instanceof CloudError && (e.code === "signed-out" || e.code === "no-cloud")) return (await newLiveFile(app)).id;
     throw e;
   }
 }
