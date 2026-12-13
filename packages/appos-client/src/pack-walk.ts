@@ -19,11 +19,11 @@ export function isBuildOutput(root: string, named: string = root): boolean {
  * folder here (readdir describes the link, not its target), so none leads out of `dir` (a pnpm install is all links).
  * A node_modules is an install and stays out, except below the top of a build's output (`built`), where it is a
  * library the app serves as files (the Code app's workbench). In a project folder packed as it is, any node_modules
- * is an install, a subproject's too. Files that hold keys or secrets by their name (SECRET_FILE: id_rsa, *.pem,
+ * is an install, a subproject's too. Files that hold keys or secrets by their name (SECRET_FILE: id_rsa, *.pem, *.key,
  * secrets.json, wrangler.toml and the like) stay out everywhere: a project folder packed as it is would publish them.
  */
 const SECRET_FILE =
-  /^(?:id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?|.*\.(?:pem|p12|pfx|jks|keystore|ppk)|(?:secrets?|credentials?|service-account.*|client_secret.*)\.json|wrangler\.(?:toml|json|jsonc)|\.dev\.vars)$/i;
+  /^(?:id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?|.*\.(?:pem|key|p12|pfx|jks|keystore|ppk)|(?:secrets?|service-account.*|client_secret.*)\.json|credentials.*|wrangler\.(?:toml|json|jsonc)|\.dev\.vars|\.env.*|\.npmrc|\.netrc)$/i;
 
 export function packWalk(dir: string, built: boolean, top = true): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
