@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 439fcef514e6e98f6641465559b27f83baffc8a4: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 0c446355f4bd071e4b0cc58010ad26b697abf11f: change it there, then pnpm -C packages/appos-cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -1370,15 +1370,10 @@ async function createFrom(board: Attached, args: Record<string, unknown>, fromMe
   }
 }
 
-/** What a board's message reads once its author deleted it (its tombstone). */
-const DELETED_TEXT = "Message deleted";
-/** How many times one entry may be placed, each with its own copy id. */
-const COPIES_MAX = 50;
-
 /**
  * `board place <entry id> <KEY> | --new [<title>] [--text <words>]`: an entry of the person's Inbox onto a task of any
  * attached board. The board gets a copy (`message.post` with `placed`: the owner in person, at the time written, its id
- * one per placing so a second try posts nothing new), then the Inbox records where it went. With --text the copy has those
+ * one per entry so a second try posts nothing new), then the Inbox records where it went. With --text the copy has those
  * words and the Inbox keeps the original; nothing on the board points back to it.
  */
 async function placeEntry(io: Out, args: Args, inbox: InboxClient, entry: InboxEntry): Promise<number> {
@@ -1393,7 +1388,6 @@ async function placeEntry(io: Out, args: Args, inbox: InboxClient, entry: InboxE
   const placed = entry.placement;
   if (placed && (!key || placed.task !== key || placed.board !== board.prefix)) throw new Usage(`${entry.id} is placed on ${placed.task} already.`);
   let kept = 0;
-  let copy = placed?.copy;
   if (!placed) {
     if (!key) {
       const title = flag(args, "new") ?? (entry.text.split("\n").find((l) => l.trim()) ?? "").trim().slice(0, 120);
@@ -1401,19 +1395,13 @@ async function placeEntry(io: Out, args: Args, inbox: InboxClient, entry: InboxE
       const { value } = await createFrom(board, { title: need(title, "a title"), phase: "in_progress" }, copyId(entry));
       key = value.key;
     }
-    // Its copy's id: a copy taken back (Move back) stays on its board deleted under its id, and the board answers a post
-    // under an id it has with that message, so this placing takes the first id that isn't a deleted copy's.
-    const messages = ((await board.client.conversation(key).catch(() => null)) as { messages: Message[] } | null)?.messages ?? [];
-    const words = text ?? entry.text;
-    const gone = (m: Message) => m.text === DELETED_TEXT && words.trim() !== DELETED_TEXT;
-    const ids = Array.from({ length: COPIES_MAX }, (_, i) => copyId(entry, i + 1));
+    const copy = copyId(entry);
     // Its files go to the board first (bytes through this client, which reaches both), unless the board has the copy
-    // already: a retry after a stop between the post and the Inbox's mark uploads nothing again.
-    const live = messages.find((m) => ids.includes(m.id) && !gone(m));
-    let n = live ? ids.indexOf(live.id) + 1 : 1;
-    while (!live && messages.some((m) => m.id === ids[n - 1] && gone(m))) n++;
-    copy = copyId(entry, n);
-    const there = !!live;
+    // already: a retry after a stop between the post and the Inbox's mark uploads nothing again. Only a live copy by the
+    // person in person, placed: one taken back (Move back) is posted again, and the board puts it back.
+    const messages = ((await board.client.conversation(key).catch(() => null)) as { messages: Message[] } | null)?.messages ?? [];
+    const found = messages.find((m) => m.id === copy && !m.deleted && !!m.placed && typeof m.by === "object" && !m.by.agent);
+    const there = !!found && typeof found.by === "object" && found.by.member === (await board.client.document()).viewer.member;
     const attachments: string[] = [];
     // A spoken entry (a Pebble note, a voice note) is dictated there; on a board others are on too, as its words only:
     // its recording stays in the Inbox (AUI-121).
@@ -1427,20 +1415,15 @@ async function placeEntry(io: Out, args: Args, inbox: InboxClient, entry: InboxE
         }
         attachments.push((await copyFile(f, inbox, board.client, board.prefix, "Nothing was placed")).id);
       }
-      // The board's answer is its message under that id: a copy taken back from another of its tasks (deleted there) is
-      // no placing, so it goes again under the next id.
-      for (;;) {
-        const posted: Message = (await board.client.command<Message>("message.post", { task: key, id: copy, text: words, placed: { at: new Date(entry.at).toISOString() }, ...(dictated && text === undefined && { dictated: true }), ...(entry.mode && { mode: entry.mode }), ...(attachments.length && { attachments }) })).value;
-        if (posted.task === key && !gone(posted)) break;
-        if (n >= COPIES_MAX) throw new Error(`The board answered every copy id of ${entry.id} with another message; nothing was placed.`);
-        copy = copyId(entry, ++n);
-      }
+      const posted = (await board.client.command<Message>("message.post", { task: key, id: copy, text: text ?? entry.text, placed: { at: new Date(entry.at).toISOString() }, ...(dictated && text === undefined && { dictated: true }), ...(entry.mode && { mode: entry.mode }), ...(attachments.length && { attachments }) })).value;
+      // A board from before it put a copy back answers with the deleted one: nothing was placed, and it says so.
+      if (posted.task !== key || posted.deleted) throw new Error(`${board.prefix} answered with the copy taken back from ${posted.task}: nothing was placed. Try again once the board is updated.`);
     }
     const where = { board: board.prefix, task: key, copy, ...(text !== undefined && { text }) };
     await inbox.inboxCommand("inbox.placed", { id: entry.id, ...where });
   }
   const where = key!;
-  print(io, args, { ok: true, entry: entry.id, board: board.prefix, task: where, copy: copy!, ...(text !== undefined && { redacted: true }), ...(kept && { kept }) }, () =>
+  print(io, args, { ok: true, entry: entry.id, board: board.prefix, task: where, copy: placed?.copy ?? copyId(entry), ...(text !== undefined && { redacted: true }), ...(kept && { kept }) }, () =>
     `Placed ${entry.id} on ${where}${text !== undefined ? " (the board has the words you gave; the original stays only in your Inbox)" : ""}${kept ? ` (others are on ${board.prefix}: words only there; the recording stays in your Inbox)` : ""}. Reply there: board reply ${where} '…'`,
   );
   return 0;
