@@ -23,10 +23,11 @@
 //
 // Built into one file with `pnpm exec vite build -c apps/mint/cli/vite.config.ts`: dist/mint.mjs. The app publishes it beside its DID
 // document (manifest appos.cli, scripts/app-publish.mjs), and its page shows the line that installs it.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
 import { deviceToken, signIn, SignedOut } from "../../../packages/appos-cli/src/auth.ts";
 import { packFiles } from "../../../workers/dashboard/src/lib/pack.ts";
+import { packWalk } from "../../../packages/appos-client/src/pack-walk.ts";
 
 const HOST = process.env.MINT_HOST || "https://appos.assistant-ui.workers.dev";
 const USAGE = `usage:
@@ -90,19 +91,9 @@ async function cloud(path: string, init: RequestInit): Promise<any> {
 const call = (op: string, input: Record<string, unknown> = {}) =>
   cloud("call", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op, input }) });
 
-/** Every file under `dir`, as packFiles takes them. */
-function filesIn(dir: string) {
-  const out: { path: string; body: Uint8Array }[] = [];
-  const walk = (d: string) => {
-    for (const name of readdirSync(d)) {
-      if (name === "node_modules" || name === ".git") continue;
-      const p = join(d, name);
-      if (statSync(p).isDirectory()) walk(p);
-      else out.push({ path: `/${relative(dir, p).split("\\").join("/")}`, body: readFileSync(p) });
-    }
-  };
-  walk(dir);
-  return out;
+/** The files under `dir` a pack takes, as packFiles takes them: packWalk's, so .env and other dot files stay out, as with appos pack. */
+function filesIn(dir: string, built: boolean) {
+  return packWalk(dir, built).map((p) => ({ path: `/${relative(dir, p).split("\\").join("/")}`, body: readFileSync(p) }));
 }
 
 /** The build to deploy, and the name it suggests for the app. */
@@ -114,7 +105,8 @@ function buildAt(target: string): { bytes: Uint8Array; from: string; folder: str
     if (existsSync(join(path, packed))) return { bytes: readFileSync(join(path, packed)), from: join(path, packed), folder: path };
   }
   for (const dir of [join(path, "dist"), path]) {
-    if (existsSync(join(dir, "index.html"))) return { bytes: packFiles(filesIn(dir)), from: `${dir} (packed here)`, folder: path };
+    // dist/ is a build's output (its node_modules a library it serves); the folder itself, a project.
+    if (existsSync(join(dir, "index.html"))) return { bytes: packFiles(filesIn(dir, dir !== path)), from: `${dir} (packed here)`, folder: path };
   }
   return die(`${target} has no build: no .wbn, no dist/app.wbn, and no index.html in it or its dist/. Build your app first.`);
 }
