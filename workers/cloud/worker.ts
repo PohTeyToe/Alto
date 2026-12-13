@@ -1491,9 +1491,17 @@ export class Workspace extends DurableObject<Env> {
    * The webhook relays this person made (relay.ts), by id: false, and none noted, when they have RELAY_LIMITS.perAccount
    * already. A relay that expires or is removed drops itself (relayGone).
    */
-  relayMade(id: string): boolean {
+  async relayMade(id: string): Promise<boolean> {
     const kv = this.ctx.storage.kv;
-    if ([...kv.list({ prefix: "relay:" })].length >= RELAY_LIMITS.perAccount) return false;
+    const counted = () => [...kv.list({ prefix: "relay:" })].map(([k]) => k.slice("relay:".length));
+    if (counted().length >= RELAY_LIMITS.perAccount) {
+      // Full: only live relays count. One whose relayGone never came (its cleanup failed) gives its place back here.
+      for (const old of counted()) {
+        const live = await (this.ctx.exports.HookRelay.getByName(old) as unknown as { live(): Promise<boolean> }).live().catch(() => true);
+        if (!live) kv.delete(`relay:${old}`);
+      }
+      if (counted().length >= RELAY_LIMITS.perAccount) return false;
+    }
     kv.put(`relay:${id}`, Date.now());
     return true;
   }

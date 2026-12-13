@@ -63,27 +63,46 @@ export class HookRelay extends DurableObject {
       return { ...meta, pulled: Date.now() };
     }
     if (Date.now() - meta.pulled < RELAY_LIMITS.idleMs) return meta;
-    await this.#drop(meta);
+    await this.#drop(meta, true);
     return undefined;
   }
 
-  /** Deletes the relay whole, and its place in its owner's count. */
-  async #drop(meta: Meta) {
+  /**
+   * Deletes the relay whole, and its place in its owner's count (a Workspace that missed it finds out on its own:
+   * relayMade asks each relay it counts whether it is live). `expired`: it keeps who owned it, so that owner's pull
+   * hears 410 expired, and its host makes a new one (relayClient run's onReplaced).
+   */
+  async #drop(meta: Meta, expired = false) {
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
-    if (meta.id) await (this.ctx as unknown as { exports: Exports }).exports.Workspace.getByName(meta.owner).relayGone(meta.id);
-    // A pull waiting here answers 404 now, not later on a table that is gone.
+    if (expired) this.ctx.storage.kv.put("expired", { owner: meta.owner, at: Date.now() });
+    if (meta.id) await (this.ctx as unknown as { exports: Exports }).exports.Workspace.getByName(meta.owner).relayGone(meta.id).catch(() => {});
+    // A pull waiting here answers now, not later on a table that is gone.
     for (const wake of this.#waiters) wake();
   }
 
-  /** An alarm for the first of: the oldest delivery's keepMs, the relay's idleMs. `again`: from the alarm itself. */
+  /**
+   * The one alarm, at the first of the two deadlines: the oldest delivery's keepMs, the relay's idleMs. It moves earlier
+   * when a delivery's comes first. `again`: from the alarm itself, which handles both and sets the next.
+   */
   async #arm(again = false) {
-    if (!again && (await this.ctx.storage.getAlarm()) !== null) return;
     const meta = this.ctx.storage.kv.get<Meta>("meta");
     if (!meta) return;
     const oldest = this.ctx.storage.sql.exec(`SELECT min(at) AS at FROM deliveries`).one().at as number | null;
     const idle = (meta.pulled ?? Date.now()) + RELAY_LIMITS.idleMs;
-    await this.ctx.storage.setAlarm(oldest === null ? idle : Math.min(idle, oldest + RELAY_LIMITS.keepMs));
+    const next = oldest === null ? idle : Math.min(idle, oldest + RELAY_LIMITS.keepMs);
+    const set = again ? null : await this.ctx.storage.getAlarm();
+    if (set === null || set > next) await this.ctx.storage.setAlarm(next);
+  }
+
+  /** Whether the relay is there and not expired: its owner's Workspace asks, to count only live relays. */
+  async live(): Promise<boolean> {
+    return !!(await this.#meta());
+  }
+
+  /** The owner's call on a relay that is gone: 410 when it expired (their host makes a new one), else 404. */
+  #gone(user: string): number {
+    return this.ctx.storage.kv.get<{ owner: string }>("expired")?.owner === user ? 410 : 404;
   }
 
   /** A sender's POST. The same 404 for a relay that doesn't exist and a wrong key. */
@@ -113,7 +132,7 @@ export class HookRelay extends DurableObject {
 
   /** The owner's host asks for what is waiting, holding the request up to `waitS` seconds when nothing is. */
   async pull(user: string, waitS: number): Promise<{ status: number; deliveries?: { seq: number; at: number; headers: [string, string][]; body: string }[] }> {
-    if (!(await this.#owned(user))) return { status: 404 };
+    if (!(await this.#owned(user))) return { status: this.#gone(user) };
     // A pull keeps the relay: its idle clock starts again.
     this.ctx.storage.kv.put("meta", { ...this.ctx.storage.kv.get<Meta>("meta")!, pulled: Date.now() });
     const read = () =>
@@ -133,7 +152,7 @@ export class HookRelay extends DurableObject {
         this.#waiters.add(done);
       });
       // Removed while it waited (remove() wakes it): its rows are gone with it.
-      if (!(await this.#owned(user))) return { status: 404 };
+      if (!(await this.#owned(user))) return { status: this.#gone(user) };
       found = read();
     }
     return { status: 200, deliveries: found };
@@ -197,6 +216,7 @@ export async function relayRoute(request: Request, path: string, user: string | 
   if (m[2] === "pull" && request.method === "GET") {
     const wait = Number(new URL(request.url).searchParams.get("wait") ?? RELAY_LIMITS.waitS);
     const r: { status: number; deliveries?: unknown[] } = await relay.pull(user, Number.isFinite(wait) ? Math.max(0, wait) : RELAY_LIMITS.waitS);
+    if (r.status === 410) return fail("expired", `Nobody pulled this relay for ${RELAY_LIMITS.idleMs / 86400_000} days, so it is gone: make a new one.`, 410);
     return r.status === 200 ? json({ deliveries: r.deliveries }) : fail("not-found", "No such relay.", 404);
   }
   if (m[2] === "ack" && request.method === "POST") {

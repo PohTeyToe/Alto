@@ -418,12 +418,15 @@ export interface RelayDelivery {
   headers: [string, string][];
   body: Uint8Array;
 }
-export declare const RELAY_LIMITS: { readonly bodyBytes: number; readonly waiting: number; readonly keepMs: number; readonly perMinute: number; readonly waitS: number };
+export declare const RELAY_LIMITS: { readonly bodyBytes: number; readonly waiting: number; readonly keepMs: number; readonly perMinute: number; readonly waitS: number; readonly idleMs: number; readonly perAccount: number };
+/** A pull's relay expired (nobody pulled it for 30 days): register a new one. */
+export declare class RelayExpired extends Error {}
 export declare function relayClient(options: { cloud: string; token: () => Promise<string | null>; fetch?: typeof fetch }): {
   /** A new relay: `url` is what env.appos.webhookUrl() answers. */
   register(): Promise<{ id: string; url: string; pull: string }>;
   once(relay: { pull: string }, onDelivery: (d: RelayDelivery) => Promise<unknown>, waitS?: number, signal?: AbortSignal): Promise<number>;
-  run(relay: { pull: string }, onDelivery: (d: RelayDelivery) => Promise<unknown>, signal?: AbortSignal): Promise<void>;
+  /** Pulls until `signal` aborts. An expired relay is replaced by a new one handed to `onReplaced` (keep it: its url is the webhook URL now); without it, run ends. */
+  run(relay: { pull: string }, onDelivery: (d: RelayDelivery) => Promise<unknown>, signal?: AbortSignal, onReplaced?: (relay: { id: string; url: string; pull: string }) => void | Promise<void>): Promise<void>;
   remove(relay: { id: string }): Promise<void>;
 };
 

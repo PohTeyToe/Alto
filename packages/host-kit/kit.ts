@@ -68,7 +68,7 @@ export {
   type VerifyingKey,
 } from "../../workers/cloud/token";
 export { OriginError, bearerOf, checkShell, cliUrlApp } from "../../workers/cloud/routing";
-export { RELAY_LIMITS, relayClient, type RelayDelivery } from "../../workers/cloud/relay-client";
+export { RELAY_LIMITS, RelayExpired, relayClient, type RelayDelivery } from "../../workers/cloud/relay-client";
 export { BLOB_KEY, BLOB_LIMITS, BlobError, Blobs, memoryBlobObjects, type BlobExec, type BlobInfo, type BlobObjects, type BlobRoom } from "../../workers/cloud/blobs";
 export { fileBlobObjects } from "./file-blobs";
 
