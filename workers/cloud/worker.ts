@@ -5448,6 +5448,6 @@ async function connectionsRoute(request: Request, path: string, user: string, en
 export default {
   fetch(): Response {
     // No public route: the cloud is reached only through service bindings.
-    return new Response("Not found.\n", { status: 404 });
+    return new Response("Not found\n", { status: 404 });
   },
 };
