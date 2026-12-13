@@ -934,7 +934,9 @@ export class AppRunner extends DurableObject<Env> {
       // The runtime starts the facet: on its own too, under a supervisor that attached the one before. This one has
       // nothing attached yet. (It can also start again without asking here: runtime.ts FACET_UNATTACHED.)
       this.#attached = false;
-      const worker = this.env.LOADER.get(`appos:${build}`, async () => {
+      // One isolate per file: two files of one build never share one, so nothing one keeps in memory reaches another
+      // (another owner's, too).
+      const worker = this.env.LOADER.get(`appos:${build}:${this.ctx.id.toString()}`, async () => {
         const stored: { record: Deployed; code: string } | null = await this.#store(running.did).code(running.bundleHash);
         if (!stored || (await sha256Hex(new TextEncoder().encode(stored.code))) !== running.codeHash) {
           throw new Error("The stored backend does not match its verified hash.");
