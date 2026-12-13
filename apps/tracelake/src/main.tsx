@@ -200,7 +200,7 @@ function Import({ worker }: { worker: LiveWorker }) {
   if (line === undefined) return null;
   return (
     <section aria-label="Import from your machine" className="flex flex-col gap-2 text-meta">
-      <p>Import a machine's Claude Code and Antigravity sessions: in a terminal there (Node 22 or newer), run</p>
+      <p>Import a machine's Claude Code and Antigravity sessions: in a terminal there (Node 22.18 or newer), run</p>
       {line ? <CommandLine line={line} /> : <p className="text-muted-foreground">This file has no address on its host yet, so the command can't name it.</p>}
       <p className="text-muted-foreground">
         It installs <code className="font-mono">tracelake</code> in ~/.local/bin and signs it in to this file only: open the link it prints and approve. Then run{" "}
