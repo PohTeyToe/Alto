@@ -165,6 +165,9 @@ interface Pending {
   denied?: boolean;
 }
 
+/** Why a CLI's or an agent's call to change who a file is shared with is refused. */
+const SHELL_SHARES = "Only appOS's Share sheet changes who a file is shared with: a CLI or an agent can't.";
+
 export class AppRunner extends DurableObject<Env> {
   /**
    * The build the facet was started on (its runtime config's version and the app's bundle hash), kept in storage too
@@ -364,8 +367,10 @@ export class AppRunner extends DurableObject<Env> {
 
     switch (target.call) {
       case "_members":
-        return this.#membersCall(request, meta, user, isOwner);
+        return this.#membersCall(request, meta, call, user, isOwner);
       case "_links":
+        // A link is a way in (and GET shows live ones' keys): never a CLI's or an agent's to make or read.
+        if (call.via || call.agent) return fail("shell-only", SHELL_SHARES, 403);
         return this.#linksCall(request, user, isOwner);
       case "_people": {
         if (request.method !== "GET") return fail("method", "GET.", 405);
@@ -380,6 +385,7 @@ export class AppRunner extends DurableObject<Env> {
         if (request.method !== "GET") return fail("method", "GET.", 405);
         return json({ profiles: await this.#profiles() });
       case "_invite":
+        if (call.via || call.agent) return fail("shell-only", SHELL_SHARES, 403);
         return this.#invite(request, roles, user);
       case "_info":
         return json(await this.#info(meta, user));
@@ -1335,7 +1341,7 @@ export class AppRunner extends DurableObject<Env> {
     return { ok: true };
   }
 
-  async #membersCall(request: Request, meta: Meta, user: string, isOwner: boolean): Promise<Response> {
+  async #membersCall(request: Request, meta: Meta, call: Call, user: string, isOwner: boolean): Promise<Response> {
     const view = () => {
       const g = this.#grants();
       return { owner: g.owner, roles: g.grants, ...(isOwner ? { invited: this.#invites() } : {}) };
@@ -1349,6 +1355,8 @@ export class AppRunner extends DurableObject<Env> {
       return json({ left: true });
     }
     if (!isOwner) return fail("forbidden", "Only the live file's owner can change members.", 403);
+    // Who a file is shared with changes in appOS's Share sheet, as opening it to the web does (#openWebCall).
+    if (call.via || call.agent) return fail("shell-only", SHELL_SHARES, 403);
     // POST { user, role? } grants (an editor by default); DELETE { user } revokes.
     const g = this.#grants();
     let next: Grants;
