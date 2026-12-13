@@ -12,7 +12,7 @@
 // (check), and it lives until the workspace, the Share sheet or the person losing their role ends it. The same class
 // keeps the workspace's own grants, in the person's Workspace.
 import type { Role } from "../dashboard/src/lib/live-workers/model";
-import { APPOS_CLIENTS, OAUTH, capRole, newGrantId, newSecret, sha256B64, timingSafeEqual, type ClientKind, type Via } from "./oauth";
+import { OAUTH, grantVia, capRole, newGrantId, newSecret, sha256B64, timingSafeEqual, type ClientKind, type Via } from "./oauth";
 
 export interface AgentGrant {
   id: string;
@@ -66,19 +66,19 @@ export interface Kv {
 }
 
 /**
- * A stored grant as it is read: only appOS's own clients (APPOS_CLIENTS) choose their via; any other client's grant
- * reaches a .git resource as git and anything else as mcp (oauth.ts viaFor), whatever via it was stored with. A grant
- * made before 8e99f945 kept a via its client declared; it loses it here, and the stored row isn't rewritten.
+ * A stored grant as it is read, with the via its client and resource give (oauth.ts grantVia), whatever via it was
+ * stored with: a grant made before 8e99f945 kept a via its client declared, and loses it here. Reading never writes
+ * it back: #put keeps the via a row was stored with (a grant's own writes, its last use or a refresh, change nothing
+ * else of it), so no stored row is corrected.
  */
 function asRead(g: AgentGrant): AgentGrant {
-  if (Object.hasOwn(APPOS_CLIENTS, g.client)) return g;
-  let git = false;
+  let segments: string[] = [];
   try {
-    git = new URL(g.resource).pathname.split("/").some((s) => decodeURIComponent(s).toLowerCase().endsWith(".git"));
+    segments = new URL(g.resource).pathname.split("/").filter(Boolean).map((s) => decodeURIComponent(s));
   } catch {
-    // Not a URL: not a git resource.
+    // Not a URL: no segments, so not a git resource.
   }
-  const via: Via = git ? "git" : "mcp";
+  const via = grantVia(g.client, segments);
   return g.via === via ? g : { ...g, via };
 }
 
@@ -98,8 +98,10 @@ export class AgentGrants {
   #all(): AgentGrant[] {
     return [...this.kv.list<AgentGrant>({ prefix: PREFIX })].map(([, g]) => asRead(g));
   }
+  /** Stores a grant, with the via its row already has, if any (asRead's correction is never written). */
   #put(g: AgentGrant) {
-    this.kv.put(PREFIX + g.id, g);
+    const stored = this.kv.get<AgentGrant>(PREFIX + g.id);
+    this.kv.put(PREFIX + g.id, stored ? { ...g, via: stored.via } : g);
   }
 
   /**

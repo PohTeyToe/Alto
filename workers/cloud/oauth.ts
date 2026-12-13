@@ -152,12 +152,19 @@ export function clientVia(client: ClientInfo): Via | undefined {
   return Object.hasOwn(APPOS_CLIENTS, client.client_id) ? APPOS_CLIENTS[client.client_id]!.appos_via : undefined;
 }
 
-/** How `client` reaches `resource`, as the app sees it: clientVia, else a git resource (…/<name>.git or under it) as git and anything else as mcp. */
-export function viaFor(resource: ResourcePath, client: ClientInfo): Via {
-  const declared = clientVia(client);
-  if (declared) return declared;
-  return resource.segments.some((s) => s.toLowerCase().endsWith(".git")) ? "git" : "mcp";
+/**
+ * How the client `clientId` reaches the resource with these path segments, as the app sees it: what one of appOS's own
+ * clients says, else a git resource (…/<name>.git or under it) as git and anything else as mcp. The one rule, for the
+ * consent routes (viaFor) and for a stored grant as it is read (agents.ts).
+ */
+export function grantVia(clientId: string, segments: readonly string[]): Via {
+  const own = Object.hasOwn(APPOS_CLIENTS, clientId) ? APPOS_CLIENTS[clientId]!.appos_via : undefined;
+  if (own) return own;
+  return segments.some((s) => s.toLowerCase().endsWith(".git")) ? "git" : "mcp";
 }
+
+/** How `client` reaches `resource`, as the app sees it (grantVia). */
+export const viaFor = (resource: ResourcePath, client: ClientInfo): Via => grantVia(client.client_id, resource.segments);
 
 // --- Roles
 
