@@ -122,7 +122,8 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
     ops.open(await liveFileForLiveWorker(made.app, made.id, "new", made.title));
     return {};
   }
-  const f = (await loadAllFiles()).find((x) => x.key === msg.key && x.app.bundleId !== self);
+  const all = await loadAllFiles();
+  const f = all.find((x) => x.key === msg.key && x.app.bundleId !== self);
   if (!f) throw gone();
   switch (op) {
     case "rename": {
@@ -130,7 +131,7 @@ export async function filesChange(self: string, msg: Record<string, unknown>, op
         // This device keeps no folders: a name unique among its files.
         const name = str(msg.name)?.replace(/\s+/g, " ").trim().slice(0, 120) ?? "";
         if (!name || /[/\\]/.test(name)) throw new CloudError("bad-name", 'Give it a name without "/".');
-        const taken = (await loadAllFiles()).some((x) => x.host === DEVICE && x.key !== f.key && x.title.toLowerCase() === name.toLowerCase());
+        const taken = all.some((x) => x.host === DEVICE && x.key !== f.key && x.title.toLowerCase() === name.toLowerCase());
         if (taken) throw new CloudError("name-taken", `There's already "${name}" on this device.`);
         await updateLiveFile(f.liveFile.id, { title: name });
         return { title: name };

@@ -46,16 +46,16 @@ const DROPPED = /^(authorization|cookie|origin|referer|host|connection|content-l
  * The URL a backend path goes to, or undefined if it leaves the app's
  * backend namespace (after dot segments and %2e are resolved).
  */
-export function backendUrl(path: unknown, origin = location.origin): URL | undefined {
+export function backendUrl(path: unknown): URL | undefined {
   if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//") || path.length > 4096) return undefined;
   if (/[\\\u0000-\u001f]/.test(path)) return undefined;
   let url: URL;
   try {
-    url = new URL(BASE + path, origin);
+    url = new URL(BASE + path, location.origin);
   } catch {
     return undefined;
   }
-  if (url.origin !== origin || !url.pathname.startsWith(`${BASE}/`)) return undefined;
+  if (url.origin !== location.origin || !url.pathname.startsWith(`${BASE}/`)) return undefined;
   return url;
 }
 
@@ -229,40 +229,39 @@ export async function listLiveWorkers(app: BackendApp): Promise<LiveWorkerEntry[
 export type ShellCall = "_delete" | "_restore" | "_purge";
 const shellOnly = (path: string) => /^\/trash(?:[/?]|$)|^\/actor\/[^/?]+\/_(?:delete|restore|purge|openweb|agents|storage)(?:[/?]|$)/.test(path);
 
-/** A shell call on one LiveWorker, on the host its id names. Throws the host's refusal, as a CloudError. */
-export async function liveWorkerCall(app: BackendApp, id: string, call: ShellCall, body?: unknown): Promise<void> {
-  const path = `/actor/${id}/${call}`;
-  const req = {
-    method: "POST",
-    path,
-    headers: new Headers({ "content-type": "application/json" }),
-    body: new TextEncoder().encode(JSON.stringify(body ?? {})).buffer as ArrayBuffer,
-  };
-  const side = cloudSide(app);
-  const res = (await routeLiveWorker(app, req, side)) ?? (await side.fetch(path, req));
-  if (res.ok) {
-    dropLiveWorkersCache(app.did);
-    return;
-  }
-  const err = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
-  throw new CloudError(err?.error ?? "error", err?.message ?? `The host answered ${res.status}.`);
-}
-
-/** The shell's Share sheet: a file's people, links and info, as its host answers them. Throws the host's refusal. */
-export async function shareCall<T>(app: BackendApp, id: string, call: "_info" | "_members" | "_links" | "_people" | "_openweb" | "_agents" | "_storage", method = "GET", body?: unknown): Promise<T> {
+/** A JSON call the shell makes to one LiveWorker (`/actor/<id>/<call>`), on the host its id names. */
+async function actorCall(app: BackendApp, id: string, call: string, method: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   const path = `/actor/${id}/${call}`;
   const req = {
     method,
     path,
     headers: new Headers(body === undefined ? {} : { "content-type": "application/json" }),
     ...(body === undefined ? {} : { body: new TextEncoder().encode(JSON.stringify(body)).buffer as ArrayBuffer }),
+    ...(signal && { signal }),
   };
   const side = cloudSide(app);
-  const res = (await routeLiveWorker(app, req, side)) ?? (await side.fetch(path, req));
+  return (await routeLiveWorker(app, req, side)) ?? (await side.fetch(path, req));
+}
+
+/** A host's refusal, as a CloudError: its JSON error, else its status. */
+function refusal(res: Response, out: { error?: string; message?: string } | null): CloudError {
+  return new CloudError(out?.error ?? "error", out?.message ?? `The host answered ${res.status}.`);
+}
+
+/** A shell call on one LiveWorker, on the host its id names. Throws the host's refusal, as a CloudError. */
+export async function liveWorkerCall(app: BackendApp, id: string, call: ShellCall, body?: unknown): Promise<void> {
+  const res = await actorCall(app, id, call, "POST", body ?? {});
+  if (!res.ok) throw refusal(res, await res.json().catch(() => null));
+  dropLiveWorkersCache(app.did);
+}
+
+/** The shell's Share sheet: a file's people, links and info, as its host answers them. Throws the host's refusal. */
+export async function shareCall<T>(app: BackendApp, id: string, call: "_info" | "_members" | "_links" | "_people" | "_openweb" | "_agents" | "_storage", method = "GET", body?: unknown): Promise<T> {
+  const res = await actorCall(app, id, call, method, body);
   // Closing to the web, members, links, room: the person's own change, so the file list is read again.
   if (res.ok && method !== "GET") dropLiveWorkersCache(app.did);
   const out = (await res.json().catch(() => null)) as (T & { error?: string; message?: string }) | null;
-  if (!res.ok || !out) throw new CloudError(out?.error ?? "error", out?.message ?? `The host answered ${res.status}.`);
+  if (!res.ok || !out) throw refusal(res, out);
   return out;
 }
 
@@ -272,17 +271,8 @@ export async function shareCall<T>(app: BackendApp, id: string, call: "_info" | 
  * shows it and keeps no copy.
  */
 export async function fileTitle(app: BackendApp, id: string): Promise<string | undefined> {
-  const path = `/actor/${id}/_rpc`;
-  const req = {
-    method: "POST",
-    path,
-    headers: new Headers({ "content-type": "application/json" }),
-    body: new TextEncoder().encode(JSON.stringify({ method: "title", args: [] })).buffer as ArrayBuffer,
-    signal: AbortSignal.timeout(5000),
-  };
   try {
-    const side = cloudSide(app);
-    const res = (await routeLiveWorker(app, req, side)) ?? (await side.fetch(path, req));
+    const res = await actorCall(app, id, "_rpc", "POST", { method: "title", args: [] }, AbortSignal.timeout(5000));
     if (!res.ok) return undefined;
     const out = (await res.json().catch(() => null)) as { result?: unknown } | null;
     const title = typeof out?.result === "string" ? out.result.replace(/\s+/g, " ").trim().slice(0, 120) : "";
@@ -317,7 +307,7 @@ export async function newLiveWorker(
 ): Promise<LiveWorkerEntry & { host: string }> {
   const res = await createLiveWorker(app, name, cloudSide(app), { home, host, title, folder });
   const body = (await res.json().catch(() => null)) as (LiveWorkerEntry & { host: string; error?: string; message?: string }) | null;
-  if (!res.ok || !body) throw new CloudError(body?.error ?? "error", body?.message ?? `The host answered ${res.status}.`);
+  if (!res.ok || !body) throw refusal(res, body);
   dropLiveWorkersCache(app.did);
   return body;
 }
@@ -373,11 +363,6 @@ export function serveBackend(
 ): () => void {
   const aborts = new Map<number, AbortController>();
   const sockets = new Map<number, WebSocket>();
-  // Sockets the app closed while they were still being dialled, and whether the frame went: one that opens after
-  // either is closed at once (doSocket's awaits cross tasks).
-  const dialling = new Set<number>();
-  const closedEarly = new Set<number>();
-  let ended = false;
   const send = (m: unknown, transfer: Transferable[] = []) => port.postMessage(m, transfer);
 
   async function doFetch(m: Extract<Message, { op: "fetch" }>) {
@@ -440,7 +425,9 @@ export function serveBackend(
   async function doSocket(m: Extract<Message, { op: "ws" }>) {
     const url = backendUrl(m.path);
     const path = url ? pathOf(url) : "";
-    dialling.add(m.id);
+    // A dial the app closes (or the frame leaving) aborts: its awaits cross tasks, and no socket is made after them.
+    const abort = new AbortController();
+    aborts.set(m.id, abort);
     try {
       if (!url) throw new CloudError("bad-path", "Not a backend path.");
       const liveWorker = /^\/actor\/([^/?]+)/.exec(path);
@@ -461,10 +448,7 @@ export function serveBackend(
       const own = (Array.isArray(m.protocols) ? m.protocols : []).filter(
         (p) => typeof p === "string" && /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$/.test(p) && !p.startsWith("appos"),
       );
-      if (ended || closedEarly.delete(m.id)) {
-        if (!ended) send({ op: "ws-close", id: m.id, code: 1000, reason: "", clean: true });
-        return;
-      }
+      if (abort.signal.aborted) return send({ op: "ws-close", id: m.id, code: 1000, reason: "", clean: true });
       const ws = new WebSocket(url, ["appos", `appos.bearer.${bearer}`, ...own]);
       ws.binaryType = "arraybuffer";
       sockets.set(m.id, ws);
@@ -484,8 +468,7 @@ export function serveBackend(
       if (code === "signed-out" || code === "unreachable") onAccess?.({ state: code, ...(liveWorker && { liveWorker }) });
       send({ op: "error", id: m.id, code: code ?? "network", message: e instanceof Error ? e.message : String(e) });
     } finally {
-      dialling.delete(m.id);
-      closedEarly.delete(m.id);
+      aborts.delete(m.id);
     }
   }
 
@@ -509,7 +492,7 @@ export function serveBackend(
         break;
       }
       case "ws-close":
-        if (dialling.has(m.id) && !sockets.has(m.id)) closedEarly.add(m.id);
+        if (!sockets.has(m.id)) aborts.get(m.id)?.abort();
         try {
           sockets.get(m.id)?.close(typeof m.code === "number" ? m.code : undefined, typeof m.reason === "string" ? m.reason : undefined);
         } catch {
@@ -520,7 +503,6 @@ export function serveBackend(
   };
   port.start();
   return () => {
-    ended = true;
     for (const a of aborts.values()) a.abort();
     for (const ws of sockets.values()) ws.close();
     aborts.clear();

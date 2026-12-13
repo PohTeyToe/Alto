@@ -12,7 +12,7 @@ import { liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry } from "./
 import { backendApp, fileTitle, listLiveWorkers, newLiveWorker } from "./backend";
 import { createLiveFile, findLiveWorkerLiveFile, liveFilesOf, type LiveFile } from "./live-files";
 import { appManifest } from "./hosted";
-import { CloudError, cloudTree, driveChange, loadAccount, type CloudFolder } from "./cloud";
+import { CloudError, driveChange, loadAccount, ownCloudTree, type CloudFolder } from "./cloud";
 
 export interface PickRequest {
   id: number;
@@ -131,9 +131,8 @@ export async function newOnHost(app: InstalledApp, host: string, kind?: string, 
 
 /** What the dialog browses: the cloud's folders and each file's name and folder there; signed out, none (and `signedIn` false). */
 export async function pickTree(): Promise<{ folders: CloudFolder[]; named: Map<string, { title?: string; folder?: string }>; signedIn: boolean }> {
-  if ((await loadAccount()).status !== "signed-in") return { folders: [], named: new Map(), signedIn: false };
-  const t = await cloudTree().catch(() => ({ files: [], folders: [] }));
-  return { folders: t.folders, named: new Map(t.files.map((f) => [f.id, { title: f.title, folder: f.folder }])), signedIn: true };
+  const { folders, named, signedIn } = await ownCloudTree();
+  return { folders, named, signedIn };
 }
 
 /** New folder in the dialog: a folder in the cloud in `parent` ("" the top), under a free name ("untitled folder 2"). */

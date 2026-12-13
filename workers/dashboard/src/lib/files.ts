@@ -11,7 +11,7 @@ import { CLOUD, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { liveWorkerHosts, defaultLiveWorkerHost, type LiveWorkerEntry, type AppRef, type HostFile } from "./live-workers/hosts";
 import { fetchBundle, getApp, installBundle, listApps, type AppSummary, type InstalledApp } from "./apps";
 import { liveWorkerCall, backendApp, listLiveWorkers, listTrash, newLiveWorker, type TrashEntry } from "./backend";
-import { CloudError, cloudTree, loadAccount, type CloudFolder } from "./cloud";
+import { CloudError, loadAccount, ownCloudTree, type CloudFolder } from "./cloud";
 import { createLiveFile, deleteLiveWorkerLiveFiles, deleteLiveFile, findLiveWorkerLiveFile, liveFilesOf, hiddenLiveWorkers, hideLiveWorker, listLiveFiles, newLiveFile, type Eraser, type LiveFile } from "./live-files";
 import { isSigned, parseSignedBundle } from "./swbn/integrity";
 import { appManifest, installHosted, servedFrom } from "./hosted";
@@ -163,10 +163,8 @@ export async function listAllLiveWorkers(): Promise<{
   const installed = new Set(apps.map((a) => a.bundleId));
   // A host that doesn't answer (or predates GET /files) lists nothing.
   const listed = Promise.all([
-    loadAccount()
-      .then((a) => (a.status === "signed-in" ? cloudTree() : { files: [], folders: [] }))
-      .catch(() => ({ files: [] as HostFile[], folders: [] as CloudFolder[] })),
-    ...liveWorkerHosts().map((h) => h.files().then((files) => ({ files, folders: [] as CloudFolder[] }), () => ({ files: [] as HostFile[], folders: [] as CloudFolder[] }))),
+    ownCloudTree(),
+    ...liveWorkerHosts().map((h) => h.files().then((files) => ({ files, hostFolders: [] }), () => ({ files: [] as HostFile[], hostFolders: [] }))),
   ]);
   const others = listed.then((l) => l.flatMap((x) => x.files).filter((f) => !installed.has(f.app.did)));
   const lists = await Promise.all(
@@ -181,7 +179,7 @@ export async function listAllLiveWorkers(): Promise<{
   const all = await listed;
   const named = new Map(all.flatMap((x) => x.files).filter((f) => f.title || f.folder || f.path).map((f) => [f.id, { title: f.title, folder: f.folder, path: f.path }]));
   // The cloud's are the first list; other hosts keep no folders yet.
-  const folders = all[0]!.folders.map((f) => ({ ...f, host: CLOUD }));
+  const folders = all[0]!.hostFolders;
   return { actors: new Map(lists.map(([id, l]) => [id, l])), trash: new Map(lists.map(([id, , t]) => [id, t])), others: await others, named, folders };
 }
 
@@ -304,28 +302,6 @@ export async function openHomeFile(f: HomeFile): Promise<string> {
   return liveFileForLiveWorker(app, f.liveWorker!);
 }
 
-export interface HomeDeps {
-  /** The app's LiveWorkers on every host. */
-  list(): Promise<LiveWorkerEntry[]>;
-  /** Its home file on the default host: the one there is, or a new one. */
-  create(): Promise<{ id: string }>;
-  /** "cloud" or a host's name. */
-  defaultHost: string;
-}
-
-/**
- * The home rule: the app's one home file. The default host's when it has
- * one, else the one another host has; made on the default host only when no
- * host has one yet (or, when the default host can't make it, the error).
- * Returns the LiveWorker id.
- */
-export async function homeFile(deps: HomeDeps): Promise<string> {
-  const homes = (await deps.list()).filter((e) => e.home);
-  const here = homes.find((e) => parseLiveWorkerId(e.id)?.host === deps.defaultHost) ?? homes[0];
-  if (here) return here.id;
-  return (await deps.create()).id;
-}
-
 /** The class an app's new LiveWorkers are: the first its manifest declares. */
 function firstClass(app: InstalledApp): string | undefined {
   try {
@@ -381,11 +357,15 @@ async function whereAppOpens(appId: string, make: boolean): Promise<string | und
     const cls = firstClass(app);
     const home = liveWorkers.some((e) => e.home);
     if (!make && !home) return undefined;
-    const liveWorker = await homeFile({
-      list: async () => liveWorkers,
-      create: () => (cls ? newLiveWorker(b, cls, { home: true }) : Promise.reject(new Error(`${app.name} has no home file on any host yet.`))),
-      defaultHost: defaultLiveWorkerHost(),
-    });
+    // The home rule: the app's one home file. The default host's when it has one, else the one another host has; made
+    // on the default host only when no host has one yet.
+    const homes = liveWorkers.filter((e) => e.home);
+    const defaultHost = defaultLiveWorkerHost();
+    let liveWorker = (homes.find((e) => parseLiveWorkerId(e.id)?.host === defaultHost) ?? homes[0])?.id;
+    if (!liveWorker) {
+      if (!cls) throw new Error(`${app.name} has no home file on any host yet.`);
+      liveWorker = (await newLiveWorker(b, cls, { home: true })).id;
+    }
     return make ? liveFileForLiveWorker(app, liveWorker) : (await findLiveWorkerLiveFile(app.id, liveWorker))?.id;
   }
   const own = homeFiles([app], await liveFilesOf(app.id), new Map([[app.id, liveWorkers]]), await hiddenLiveWorkers());
@@ -474,7 +454,7 @@ export function fileUrl(f: Pick<HomeFile, "path" | "host" | "app">, origin: stri
 }
 
 /** What appos.files.all() answers: every file, read-only, and every host, this device first. */
-export function fileIndex(files: HomeFile[], savedHosts: string[], folders: HostFolder[] = [], origin = globalThis.location?.origin ?? ""): FileIndex {
+export function fileIndex(files: HomeFile[], savedHosts: string[], folders: HostFolder[]): FileIndex {
   const ids = [DEVICE, CLOUD, ...savedHosts];
   for (const f of files) if (!ids.includes(f.host)) ids.push(f.host);
   return {
@@ -495,7 +475,7 @@ export function fileIndex(files: HomeFile[], savedHosts: string[], folders: Host
       ...(f.openWeb ? { openWeb: true as const } : {}),
       ...(f.role ? { role: f.role } : {}),
       ...(f.folder ? { folder: f.folder } : {}),
-      ...(fileUrl(f, origin) ? { url: fileUrl(f, origin) } : {}),
+      ...(fileUrl(f, location.origin) ? { url: fileUrl(f, location.origin) } : {}),
     })),
   };
 }

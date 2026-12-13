@@ -13,6 +13,7 @@ import { HttpRangeSource } from "./swbn/range";
 import { BUNDLE_MAX_BYTES } from "./swbn/updates";
 import { bundleUrl } from "./bundle-url";
 import type { HostFile } from "./live-workers/hosts";
+import { CLOUD } from "./live-workers/model";
 import { FILE_KEY_HEADER } from "../livefile/protocol";
 import { forgetKeys } from "./kept";
 import { useSyncExternalStore } from "react";
@@ -205,7 +206,7 @@ export function restoreReturnHash() {
  * accounts session stayed and the next sign-in went straight through.
  * POST, because link prefetching runs a GET; same-origin, which aui-auth checks.
  */
-export function signOut(doc: Pick<Document, "createElement" | "body"> = document) {
+export function signOut() {
   // The others hold their minting till this tab's next page reads the sign-in (signed out) and says so.
   holdForSignOut();
   accountChannel?.postMessage({ signingOut: true });
@@ -217,11 +218,11 @@ export function signOut(doc: Pick<Document, "createElement" | "body"> = document
   } catch {
     /* storage blocked */
   }
-  const form = doc.createElement("form");
+  const form = document.createElement("form");
   form.method = "post";
   form.action = "/api/auth/logout";
   form.hidden = true;
-  doc.body.append(form);
+  document.body.append(form);
   form.submit();
 }
 
@@ -419,6 +420,28 @@ export interface CloudFolder {
 export async function cloudTree(): Promise<{ files: HostFile[]; folders: CloudFolder[] }> {
   const { files, folders } = await cloudJson<{ files: HostFile[]; folders?: CloudFolder[] }>("/actors");
   return { files: files.map((f) => ({ ...f, app: { ...f.app, src: new URL(f.app.src, location.origin).href } })), folders: folders ?? [] };
+}
+
+/**
+ * The signed-in person's cloud tree, or an empty one (signed out, or when it can't be read just now), with each file's
+ * name, folder and address there by id, and its folders as a host's.
+ */
+export async function ownCloudTree(): Promise<{
+  signedIn: boolean;
+  files: HostFile[];
+  folders: CloudFolder[];
+  named: Map<string, Pick<HostFile, "title" | "folder" | "path">>;
+  hostFolders: (CloudFolder & { host: typeof CLOUD })[];
+}> {
+  const signedIn = await loadAccount().then((a) => a.status === "signed-in", () => false);
+  const { files, folders } = signedIn ? await cloudTree().catch(() => ({ files: [] as HostFile[], folders: [] as CloudFolder[] })) : { files: [], folders: [] };
+  return {
+    signedIn,
+    files,
+    folders,
+    named: new Map(files.map((f) => [f.id, { title: f.title, folder: f.folder, path: f.path }])),
+    hostFolders: folders.map((f) => ({ ...f, host: CLOUD })),
+  };
 }
 
 /** The file a path names (/<handle>/<folders>/<name>), for someone who may open it. Throws CloudError "not-found". */

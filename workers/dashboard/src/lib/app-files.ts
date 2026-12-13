@@ -7,7 +7,7 @@
 // apps' files reach an app only through the shell's Open and New dialogs (src/lib/picker.ts).
 import type { AppSummary, InstalledApp } from "./apps";
 import { backendApp, listLiveWorkers } from "./backend";
-import { cloudTree, loadAccount } from "./cloud";
+import { ownCloudTree } from "./cloud";
 import { fileUrl, homeFiles, hostLabel, type HomeFile, type HostFolder, type HostName } from "./files";
 import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "./live-files";
 import type { LiveWorkerEntry } from "./live-workers/hosts";
@@ -148,10 +148,7 @@ export async function loadOwnFiles(app: InstalledApp): Promise<Own[]> {
     liveFilesOf(app.id),
     hiddenLiveWorkers(),
     // Each cloud file's name, folder and address there, and the person's folders.
-    loadAccount()
-      .then((a) => (a.status === "signed-in" ? cloudTree() : { files: [], folders: [] }))
-      .catch(() => ({ files: [], folders: [] })),
+    ownCloudTree(),
   ]);
-  const named = new Map(tree.files.map((f) => [f.id, { title: f.title, folder: f.folder, path: f.path }]));
-  return ownFiles(app.bundleId, appHomeFiles(app, liveFiles, liveWorkers, hidden, named), tree.folders.map((f) => ({ ...f, host: CLOUD })), location.origin);
+  return ownFiles(app.bundleId, appHomeFiles(app, liveFiles, liveWorkers, hidden, tree.named), tree.hostFolders, location.origin);
 }
