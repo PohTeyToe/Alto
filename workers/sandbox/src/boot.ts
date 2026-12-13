@@ -308,6 +308,38 @@ async function eraseAppData() {
 }
 
 /**
+ * A takeover's reset (appos:load-range, appos:load): this page's own connection goes first, or the store couldn't be
+ * deleted; then the origin is erased whole (eraseAppData) and its store opened again, empty. The records the service
+ * worker serves by go with it, and so do the builds it ran: the caller forgets both.
+ */
+async function takeOver(db: IDBDatabase): Promise<IDBDatabase> {
+  db.close();
+  await eraseAppData();
+  return openStore();
+}
+
+/**
+ * Stores a verified head as the app this origin runs, once checkRan let it: the record the service worker serves by
+ * (writeRange), from `url` ("" for a bundle sent whole), and the builds run here with this one (ranAfter).
+ */
+function storeVerified(
+  db: IDBDatabase,
+  ran: RanBuilds | undefined,
+  verified: Awaited<ReturnType<typeof verifyRangeHead>>,
+  hash: string,
+  url: string,
+  binding?: OriginBinding,
+): Promise<void> {
+  const { head, release, bundleHash, identity } = verified;
+  return writeRange(
+    db,
+    { url, block: head.block, hash, bundleHash, primaryPath: head.list.primary, identity },
+    ranAfter(ran, release, bundleHash, verified.manifest.minimumBuild),
+    binding,
+  );
+}
+
+/**
  * Who drives this page: any page that may frame apps (frame-policy.ts), named by its first message. It stays that one:
  * a later message from another origin is ignored.
  */
@@ -505,33 +537,16 @@ async function loadRange(
     } catch (error) {
       if (!(takeover && error instanceof KeysChangedError)) throw error;
       verified = await verifyRangeHead(head, manifest, { ...options, takeover });
-      // Whole: this page's own connection goes first, or the store couldn't be deleted.
-      db.close();
-      await eraseAppData();
-      await bundle.storePrefetched(cacheStorageBytes(bundle.key));
-      persisted = true;
-      // The records the service worker serves by went with it: writeRange writes them again. So did the builds it ran.
+      db = await takeOver(db);
       known = {};
       ran = undefined;
-      db = await openStore();
+      await bundle.storePrefetched(cacheStorageBytes(bundle.key));
+      persisted = true;
     }
     const release = verified.release;
     checkRan(ran, release, verified.bundleHash);
-    const primaryPath = head.list.primary;
-    await writeRange(
-      db,
-      {
-        url,
-        block: head.block,
-        hash,
-        bundleHash: verified.bundleHash,
-        primaryPath,
-        identity: verified.identity,
-      },
-      ranAfter(ran, release, verified.bundleHash, verified.manifest.minimumBuild),
-      bindingDelta(origin, known),
-    );
-    const loaded = { hash, primaryPath, identity: identitySummary(verified.identity), ...release, bundleHash: verified.bundleHash };
+    await storeVerified(db, ran, verified, hash, url, bindingDelta(origin, known));
+    const loaded = { hash, primaryPath: head.list.primary, identity: identitySummary(verified.identity), ...release, bundleHash: verified.bundleHash };
     return {
       loaded: { ...loaded, ...(trust ? { trust: nextTrust(verified.identity, release) } : {}) },
       known: appliedBinding(origin, known),
@@ -733,10 +748,12 @@ async function handle(origin: string, message: unknown) {
       return;
     }
     busy = true;
+    let db: IDBDatabase | undefined;
     try {
       say("Checking update…");
       const bytes = new Uint8Array(data.bundle);
-      const [hash, db] = await Promise.all([sha256Hex(bytes), openStore()]);
+      const [hash, opened] = await Promise.all([sha256Hex(bytes), openStore()]);
+      db = opened;
       const previous = trust?.identity;
       // The release it must be newer than: the parent's (whether it is an update is the parent's to ask; whether it may
       // run here is checkRan's).
@@ -750,18 +767,7 @@ async function handle(origin: string, message: unknown) {
       checkRan(ran, release, verified.bundleHash);
       if (data.apply === true) {
         await bundle.storeAll(bytes, cacheStorageBytes(bundle.key));
-        await writeRange(
-          db,
-          {
-            url: "",
-            block: head.block,
-            hash,
-            bundleHash: verified.bundleHash,
-            primaryPath: head.list.primary,
-            identity: verified.identity,
-          },
-          ranAfter(ran, release, verified.bundleHash, verified.manifest.minimumBuild),
-        );
+        await storeVerified(db, ran, verified, hash, "");
       }
       db.close();
       busy = false;
@@ -777,6 +783,7 @@ async function handle(origin: string, message: unknown) {
         ...(trust ? { trust: nextTrust(verified.identity, release) } : {}),
       });
     } catch (error) {
+      db?.close();
       fail(origin, error);
     }
     return;
@@ -840,11 +847,7 @@ async function handle(origin: string, message: unknown) {
     } catch (error) {
       if (!(takeover && error instanceof KeysChangedError)) throw error;
       res = await verifyWholeSigned(bytes, { previous, takeover });
-      // Whole: this page's own connection goes first, or the store couldn't be deleted.
-      db.close();
-      await eraseAppData();
-      db = await openStore();
-      // The records the service worker serves by went with it: navigate() writes them again. So did the builds it ran.
+      db = await takeOver(db);
       known = {};
       ran = undefined;
     }
@@ -852,19 +855,7 @@ async function handle(origin: string, message: unknown) {
     checkRan(ran, release, res.verified.bundleHash);
     say("Installing…");
     await res.bundle.storeAll(bytes, cacheStorageBytes(res.bundle.key));
-    await writeRange(
-      db,
-      {
-        url: "",
-        block: res.head.block,
-        hash,
-        bundleHash: res.verified.bundleHash,
-        primaryPath: res.head.list.primary,
-        identity: res.verified.identity,
-      },
-      ranAfter(ran, release, res.verified.bundleHash, res.verified.manifest.minimumBuild),
-      bindingDelta(origin, known),
-    );
+    await storeVerified(db, ran, res.verified, hash, "", bindingDelta(origin, known));
     db.close();
     const loaded = {
       hash,
