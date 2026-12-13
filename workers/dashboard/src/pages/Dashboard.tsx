@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { AppIcon } from "../components/AppIcon";
 import { ago } from "appos-ui/ago";
@@ -12,6 +12,7 @@ import {
   TrashSheet,
   type AppsItem,
   type MenuItem,
+  useLongPress,
 } from "../components/HomeSheets";
 import { openRemoteApp } from "../lib/remote-apps";
 import { downloadApp, getApp, listApps, onAppsChanged, type AppSummary } from "../lib/apps";
@@ -111,28 +112,10 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const navigate = useNavigate();
   const closeMenu = useCallback(() => setMenu(null), []);
-  // A long press on a phone opens a file's menu, like a right-click; the click that ends it opens nothing.
-  const pressed = useRef(false);
-  const timer = useRef<number | undefined>(undefined);
-  const longPress = (open: (x: number, y: number) => void) => ({
-    onPointerDown: (e: React.PointerEvent) => {
-      pressed.current = false;
-      if (e.pointerType !== "touch") return;
-      const { clientX: x, clientY: y } = e;
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => {
-        pressed.current = true;
-        open(x, y);
-      }, 500);
-    },
-    onPointerUp: () => window.clearTimeout(timer.current),
-    onPointerCancel: () => window.clearTimeout(timer.current),
-    onPointerMove: (e: React.PointerEvent) => {
-      if (e.pointerType === "touch" && (Math.abs(e.movementX) > 4 || Math.abs(e.movementY) > 4)) window.clearTimeout(timer.current);
-    },
-  });
+  // A long press on a phone opens a file's menu, like a right-click.
+  const longPress = useLongPress();
   /** A file row's press or hover intent starts its file's frame (src/lib/opening.ts), with the long press's handlers. */
-  const pressToOpen = (f: HomeFile, handlers: ReturnType<typeof longPress>) => ({
+  const pressToOpen = (f: HomeFile, handlers: ReturnType<typeof longPress.handlers>) => ({
     ...handlers,
     onPointerMove: (e: React.PointerEvent) => {
       handlers.onPointerMove(e);
@@ -463,11 +446,7 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
               <button
                 className="file-row-open"
                 onClick={(e) => {
-                  if (pressed.current) {
-                    pressed.current = false;
-                    e.preventDefault();
-                    return;
-                  }
+                  if (longPress.swallowClick()) return e.preventDefault();
                   void openHomeFile(f).then(go, fail);
                 }}
                 onContextMenu={(e) => {
@@ -480,7 +459,7 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
                     void confirmDelete(f);
                   }
                 }}
-                {...pressToOpen(f, longPress((x, y) => fileMenu(f, x, y)))}
+                {...pressToOpen(f, longPress.handlers((x, y) => fileMenu(f, x, y)))}
               >
                 <AppIcon name={f.app.name} icon={f.app.icon} appKey={f.app.key} />
                 <span className="file-row-text">

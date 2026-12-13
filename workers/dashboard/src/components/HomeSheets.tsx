@@ -108,27 +108,59 @@ export interface AppsItem {
 }
 
 /**
+ * A long press on a phone opens a menu, like a right-click: a touch held 500 ms without moving calls `open`, and the
+ * click that ends it opens nothing (`swallowClick`, true once).
+ */
+export function useLongPress() {
+  const pressed = useRef(false);
+  const timer = useRef<number | undefined>(undefined);
+  return {
+    swallowClick() {
+      const was = pressed.current;
+      pressed.current = false;
+      return was;
+    },
+    handlers(open?: (x: number, y: number) => void) {
+      const stop = () => window.clearTimeout(timer.current);
+      return {
+        onPointerDown: (e: React.PointerEvent) => {
+          pressed.current = false;
+          if (e.pointerType !== "touch" || !open) return;
+          const { clientX: x, clientY: y } = e;
+          stop();
+          timer.current = window.setTimeout(() => {
+            pressed.current = true;
+            open(x, y);
+          }, 500);
+        },
+        onPointerUp: stop,
+        onPointerCancel: stop,
+        onPointerMove: (e: React.PointerEvent) => {
+          if (e.pointerType === "touch" && (Math.abs(e.movementX) > 4 || Math.abs(e.movementY) > 4)) stop();
+        },
+      };
+    },
+  };
+}
+
+/**
  * Home's apps: every app here, the built-ins and the App
  * Store. Opening one goes into it, or to its start page for a file-based app (src/lib/files.ts, openApp).
  */
 export function AppGrid({ items, className = "" }: { items: AppsItem[]; className?: string }) {
-  // A long press on a phone opens an app's menu, like a right-click; the click that ends it opens nothing.
-  const pressed = useRef(false);
-  const timer = useRef<number | undefined>(undefined);
+  const longPress = useLongPress();
   return (
     <ul className={`app-grid ${className}`.trim()} aria-label="Apps">
-      {items.map((a) => (
+      {items.map((a) => {
+        const lp = longPress.handlers(a.menu);
+        return (
         <li key={a.key}>
           <button
             type="button"
             className="app-icon"
             aria-description={a.update ? "Update available" : undefined}
             onClick={(e) => {
-              if (pressed.current) {
-                pressed.current = false;
-                e.preventDefault();
-                return;
-              }
+              if (longPress.swallowClick()) return e.preventDefault();
               a.open();
             }}
             onContextMenu={(e) => {
@@ -138,25 +170,19 @@ export function AppGrid({ items, className = "" }: { items: AppsItem[]; classNam
               a.menu(e.clientX || r.left + r.width / 2, e.clientY || r.bottom);
             }}
             onPointerMove={(e) => {
+              lp.onPointerMove(e);
               if (e.pointerType === "mouse" && e.buttons === 0) a.hover?.();
             }}
             onPointerLeave={(e) => {
               if (e.pointerType === "mouse" && e.buttons === 0) a.unhover?.();
             }}
             onPointerDown={(e) => {
-              pressed.current = false;
               if (e.button === 0) a.press?.();
-              if (e.pointerType !== "touch" || !a.menu) return;
-              const { clientX: x, clientY: y } = e;
-              window.clearTimeout(timer.current);
-              timer.current = window.setTimeout(() => {
-                pressed.current = true;
-                a.menu?.(x, y);
-              }, 500);
+              lp.onPointerDown(e);
             }}
-            onPointerUp={() => window.clearTimeout(timer.current)}
+            onPointerUp={lp.onPointerUp}
             onPointerCancel={() => {
-              window.clearTimeout(timer.current);
+              lp.onPointerCancel();
               a.unhover?.();
               a.unpress?.();
             }}
@@ -166,7 +192,8 @@ export function AppGrid({ items, className = "" }: { items: AppsItem[]; classNam
             <span className="app-label">{a.name}</span>
           </button>
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }
