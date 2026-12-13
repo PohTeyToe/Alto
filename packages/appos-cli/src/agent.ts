@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/agent.ts at f143ca8c5d29e7861520f745c5584c059d3b732e: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/agent.ts at 2d4e3216a51f113f731efddaa66170f7cf629edd: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board agent [--claude | --codex | --antigravity] [--channels] [<agent arguments>]`: a coding agent on the board. In a
  * terminal with no flag it asks which (AUI-488, @clack/prompts): Claude Code, Codex or Antigravity, each marked installed or not, the last one
@@ -88,7 +88,8 @@ export function channelRoute(env: NodeJS.ProcessEnv = process.env, managedDir?: 
  * The board's monitor from the session's start (AUI-489): board-monitor, a plugin of one monitor on `board stream`,
  * which `board agent` loads beside the board plugin. The board plugin's own monitor starts only with its `board:connect`
  * skill, since the plugin is on for every session and dormant until one joins; BOARD_MONITOR=on tells its hooks and
- * `board connect` that this one runs, so nobody is told to start that one too.
+ * `board connect` that this one runs, so nobody is told to start that one too. The appOS CLI has none: its plugin is
+ * never dormant, and its own monitor follows the boards from the session's start.
  */
 export const MONITOR_PLUGIN_DIR = fileURLToPath(new URL("../monitor-plugin", import.meta.url));
 export const MONITOR_ENV = { BOARD_MONITOR: "on" } as const;
@@ -148,7 +149,7 @@ export function claudeCommand(rest: string[], options: { pluginDir?: string; mon
       : ["--dangerously-load-development-channels", CHANNEL_ENTRY, "--plugin-dir", options.channelDir ?? CHANNEL_PLUGIN_DIR];
   return {
     bin: env.BOARD_CLAUDE || "claude",
-    args: ["--plugin-dir", pluginDir, "--plugin-dir", options.monitorDir ?? MONITOR_PLUGIN_DIR, ...channelArgs, ...pass],
+    args: ["--plugin-dir", pluginDir, ...(appos() ? [] : ["--plugin-dir", options.monitorDir ?? MONITOR_PLUGIN_DIR]), ...channelArgs, ...pass],
     print,
     ...(channels && { channels, route }),
     env: channels ? { ...CHANNEL_ENV, ...(route === "allowlist" && { BOARD_CHANNEL_ROUTE: "allowlist" }) } : { ...MONITOR_ENV },
@@ -442,7 +443,7 @@ export async function runAgent(rest: string[], io: Out, options: AgentOptions): 
   const launch = claudeCommand(rest, { pluginDir, monitorDir, channelDir, env, ...(route && { route }) });
   if (agent === "claude") {
     if (!existsSync(join(pluginDir, ".claude-plugin", "plugin.json"))) return fail(1, `board agent: the board plugin isn't in ${pluginDir}. Install the CLI again: ${reinstallCommand()}`);
-    if (!existsSync(join(monitorDir, ".claude-plugin", "plugin.json"))) return fail(1, `board agent: the board-monitor plugin isn't in ${monitorDir}. Install the CLI again: ${reinstallCommand()}`);
+    if (!appos() && !existsSync(join(monitorDir, ".claude-plugin", "plugin.json"))) return fail(1, `board agent: the board-monitor plugin isn't in ${monitorDir}. Install the CLI again: ${reinstallCommand()}`);
     if (launch.channels && route === "development") {
       // Claude Code ignores the development channel flag with -p: the session would hear nothing, monitor off.
       if (launch.args.some((a) => a === "-p" || a === "--print"))

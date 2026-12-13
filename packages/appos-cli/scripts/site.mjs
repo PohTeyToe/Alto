@@ -27,7 +27,7 @@ import { createPrivateKey } from "node:crypto";
 
 const cli = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /** What goes in the package beside the compiled src. */
-const PACKAGE_FILES = ["bin/appos.js", "plugin", "monitor-plugin", "channel-plugin", ".claude-plugin", "README.md", "LICENSE"];
+const PACKAGE_FILES = ["bin/appos.js", "plugin", "channel-plugin", ".claude-plugin", "README.md", "LICENSE"];
 
 /**
  * The folder as npm pack writes it, without starting npm: each file under package/, 0755 when executable and 0644

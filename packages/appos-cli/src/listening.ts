@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/listening.ts at f143ca8c5d29e7861520f745c5584c059d3b732e: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/listening.ts at 2d4e3216a51f113f731efddaa66170f7cf629edd: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * Whether an agent's own `board stream` runs on this machine: each one marks itself here, one file per process under its
  * agent and its session (`streams/<key>/<pid>.json`), renewed at each of its beats and removed when it ends. `board connect`
@@ -7,7 +7,7 @@
  * The plugin's monitor marks itself under `plugin:<session>` too (pluginKey), so `board connect` and the session's start
  * know the plugin's monitor runs (AUI-489: the installed plugin starts it with the `board:connect` skill).
  */
-import { readdirSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { configDir, readJson, writeJson } from "./config.ts";
 
@@ -66,3 +66,33 @@ export const pluginKey = (session: string) => `plugin:${session}`;
 
 /** Whether the board plugin's monitor runs a stream for this session now. */
 export const pluginStreamAlive = (session: string, now = Date.now()): boolean => streamAlive([pluginKey(session)], now);
+
+/**
+ * Takes the session's plugin monitor for this process: true when it holds it (it made the claim, or the process that
+ * made it is gone), false while another live process holds it. The claim is one file made with O_EXCL, so of two
+ * monitors that start together only one follows the boards (their marks come later, once each stream runs).
+ */
+export function claimPluginStream(session: string, pid = process.pid): boolean {
+  const dir = dirOf(pluginKey(session));
+  const file = join(dir, "owner");
+  for (let tries = 0; tries < 2; tries++) {
+    try {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(file, String(pid), { flag: "wx" });
+      return true;
+    } catch (error) {
+      // Not one this can make (a read-only config): the marks alone guard, as before.
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") return true;
+    }
+    let held = NaN;
+    try {
+      held = Number(readFileSync(file, "utf8"));
+    } catch {
+      // Gone since: try again.
+    }
+    if (held === pid) return true;
+    if (Number.isInteger(held) && held > 0 && running(held)) return false;
+    rmSync(file, { force: true });
+  }
+  return false;
+}

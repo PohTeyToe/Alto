@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at f143ca8c5d29e7861520f745c5584c059d3b732e: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 2d4e3216a51f113f731efddaa66170f7cf629edd: change it there, then pnpm -C packages/appos-cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -34,7 +34,7 @@ import { DEFAULT_ROUTING, ROUTING_TEMPLATES, rulesText } from "./routing.ts";
 import { startOf, type Wake } from "./prompts.ts";
 import { newEvents, stream } from "./stream.ts";
 import { NOT_NEEDED, SKILL_STARTED, connectPrompt, connectStart, durationMs, hearingOf, listening, pausedLine } from "./connect.ts";
-import { pluginStreamAlive, streamAlive } from "./listening.ts";
+import { claimPluginStream, pluginStreamAlive, streamAlive } from "./listening.ts";
 import { appos, edition } from "./edition.ts";
 import { joinedOf, markJoined, pluginOf } from "./join.ts";
 import { OneBoard, runAcross, runOnBoard, type Effects } from "./remote.ts";
@@ -2768,9 +2768,13 @@ async function untilJoined(session: string, env: NodeJS.ProcessEnv = process.env
   });
 }
 
-/** Waits, saying nothing, while another of the session's plugin monitors follows the board: true once none does, false if stopped. */
+/**
+ * Waits, saying nothing, while another of the session's plugin monitors follows the board: true once none does and
+ * this one holds the session's claim (claimPluginStream), false if stopped.
+ */
 async function untilAlone(session: string): Promise<boolean> {
-  if (!pluginStreamAlive(session)) return true;
+  const alone = () => !pluginStreamAlive(session) && claimPluginStream(session);
+  if (alone()) return true;
   return new Promise((resolve) => {
     const done = (alone: boolean) => {
       clearInterval(timer);
@@ -2778,7 +2782,7 @@ async function untilAlone(session: string): Promise<boolean> {
       resolve(alone);
     };
     const stop = () => done(false);
-    const timer = setInterval(() => !pluginStreamAlive(session) && done(true), ALONE_POLL_MS);
+    const timer = setInterval(() => alone() && done(true), ALONE_POLL_MS);
     process.once("SIGINT", stop).once("SIGTERM", stop);
   });
 }
