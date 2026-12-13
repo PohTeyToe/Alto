@@ -180,7 +180,7 @@ ${from.prompt.split("\n").map((l) => `> ${l}`).join("\n")}
 
 Make it an appOS app that someone can install and use, with nothing else to set up.
 
-appOS's SDK, its guide and two example apps are in /appos, read-only: start with /appos/README.md. An appOS app is one signed bundle of a static page and, when it needs one, a backend that runs in appOS's cloud as a LiveWorker. Its page runs in a sandboxed frame that reaches only its own origin and its LiveWorker: no server of its own, and no fetch or WebSocket to anywhere else.
+appOS's docs, its SDK with its guide, and two example apps are in /appos, read-only: start with /appos/README.md. An appOS app is one signed bundle of a static page and, when it needs one, a backend that runs in appOS's cloud as a LiveWorker. Its page runs in a sandboxed frame that reaches only its own origin and its LiveWorker: no server of its own, and no fetch or WebSocket to anywhere else.
 
 1. Build the frontend as a static site.
 2. Port any server logic onto appOS's own state and backend model: what can live in the page stays there; what has to be kept or shared on a server (a Node or Statewire server, an API, a database) becomes the app's LiveWorker, reached through appos-client. A Statewire host moves onto appos-statewire's statewireFile, as /appos/examples/baseline does.
