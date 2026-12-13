@@ -98,6 +98,7 @@ import { LIMITS_ACL, keyHash, linkForKey, linkKey, linkState, liveLinks, makeLin
 import { FileQuota, LiveFile, liveFileRoute } from "./livefile";
 import { HookRelay, relayRoute } from "./relay";
 import { SignInRenewals } from "./renewals";
+import { loggedAlarm } from "./alarm-error";
 import { COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, backendModules, configVersion, isUnattached } from "./runtime";
 import { SCHEDULE_LIMITS, Schedules } from "./schedules";
 import { storageWarning } from "./storage-warning";
@@ -681,11 +682,13 @@ export class AppStore extends DurableObject<Env> {
   }
 
   async alarm() {
-    const now = Date.now();
-    const feed = this.ctx.storage.kv.get<number>("feed-next");
-    if (feed !== undefined && feed <= now) await this.#pollFeeds(now);
-    await this.#endUploads((u) => uploadEnds(u) <= now);
-    await this.purge(now);
+    await loggedAlarm("AppStore", async () => {
+      const now = Date.now();
+      const feed = this.ctx.storage.kv.get<number>("feed-next");
+      if (feed !== undefined && feed <= now) await this.#pollFeeds(now);
+      await this.#endUploads((u) => uploadEnds(u) <= now);
+      await this.purge(now);
+    });
   }
 
   // --- Following the feeds: a new build reaches every LiveWorker of this app without anyone opening it
@@ -3984,12 +3987,14 @@ export class AppRunner extends DurableObject<Env> {
    * without a wake until it is restored (#trashCall) or purged.
    */
   async alarm() {
-    await this.#schedules.run(
-      this.#running() && this.#meta()?.deleted === undefined
-        ? async (id, data, info) => {
-            await this.#withFacet((facet) => facet.__apposScheduled(id, data, info));
-          }
-        : undefined,
+    await loggedAlarm("AppRunner", () =>
+      this.#schedules.run(
+        this.#running() && this.#meta()?.deleted === undefined
+          ? async (id, data, info) => {
+              await this.#withFacet((facet) => facet.__apposScheduled(id, data, info));
+            }
+          : undefined,
+      ),
     );
   }
 }

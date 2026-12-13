@@ -16,6 +16,7 @@
 //
 // Files nobody opened for GC_DAYS are deleted by their own alarm.
 import { DurableObject } from "cloudflare:workers";
+import { loggedAlarm } from "./alarm-error";
 import { parseDid } from "../dashboard/src/lib/swbn/identity";
 import {
   FILE_ID_BYTES,
@@ -174,15 +175,17 @@ export class LiveFile extends DurableObject {
   }
 
   async alarm() {
-    const meta = this.#meta();
-    if (!meta) return;
-    const d = gcDecision(meta.openedAt, Date.now(), this.ctx.getWebSockets().length);
-    if (d.delete) {
-      await this.ctx.storage.deleteAlarm();
-      await this.ctx.storage.deleteAll();
-    } else {
-      await this.ctx.storage.setAlarm(d.at);
-    }
+    await loggedAlarm("LiveFile", async () => {
+      const meta = this.#meta();
+      if (!meta) return;
+      const d = gcDecision(meta.openedAt, Date.now(), this.ctx.getWebSockets().length);
+      if (d.delete) {
+        await this.ctx.storage.deleteAlarm();
+        await this.ctx.storage.deleteAll();
+      } else {
+        await this.ctx.storage.setAlarm(d.at);
+      }
+    });
   }
 }
 
