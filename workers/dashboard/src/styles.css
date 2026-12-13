@@ -451,6 +451,30 @@ a.ghost:hover {
   color: var(--muted);
 }
 
+/* Home's Invited (components/Invited.tsx): shares waiting on the person's answer, above their apps and files. */
+.home-invited {
+  margin: 0 0 24px;
+}
+.home-invited h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.home-invited .file-row-open {
+  cursor: default;
+}
+.home-invited-actions {
+  display: flex;
+  gap: 6px;
+  padding-right: 8px;
+}
+.home-invited .error {
+  flex-basis: 100%;
+  margin: 0 12px 8px;
+  font-size: 13px;
+}
+
 .home-error {
   margin: 0 0 24px;
   text-align: center;

@@ -500,6 +500,28 @@ export async function notifications(): Promise<{ app: string; title: string; bod
     .notifications;
 }
 
+/** A file someone shared with this person that waits on their answer (workers/cloud/worker.ts Invite). */
+export interface Invite {
+  app: string;
+  id: string;
+  role: "editor" | "viewer";
+  by: string;
+  byName?: string;
+  title?: string;
+  at: number;
+  expiresAt: number;
+}
+
+/** The shares waiting on this person's answer: none where there is no cloud. */
+export async function invites(): Promise<Invite[]> {
+  return (await cloudJson<{ invites: Invite[] }>("/invites")).invites;
+}
+
+/** Accepts (the file is theirs as the role it names) or declines (gone for both sides) one invite. */
+export async function answerInvite(i: Pick<Invite, "app" | "id">, accept: boolean): Promise<void> {
+  await cloudJson("/invites", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ app: i.app, id: i.id, accept }) });
+}
+
 // --- Share links: /a/<app DID>/<LiveWorker id>?h=<bundle hash>#k=<invite key>
 
 export function shareLink(did: string, liveWorker: string, hash: string, key: string): string {

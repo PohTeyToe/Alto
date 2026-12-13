@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { Invited } from "../components/Invited";
 import { useNavigate } from "react-router";
 import { AppIcon } from "../components/AppIcon";
 import { ago } from "appos-ui/ago";
@@ -383,6 +384,7 @@ export function Dashboard() {
           )}
         </span>
       </div>
+      <Invited account={account} onAccepted={() => setRelist((n) => n + 1)} />
       {/* It waits for this device's apps: the App Store alone would show first and then move when the apps land ahead of it. */}
       {(apps || error) && view === "apps" && appItems.length > 0 && (
         <AppGrid items={appItems} className="home-grid" />

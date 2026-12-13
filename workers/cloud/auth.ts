@@ -23,6 +23,8 @@ export interface Membership {
   staff: boolean;
   email: string | null;
   emailVerified: boolean;
+  /** The ids of the accounts orgs the sign-in names: who is in the owner's org (handles.ts sameOrg). */
+  orgs?: string[];
 }
 
 const memberships = new WeakMap<Person, Membership>();
@@ -83,7 +85,7 @@ export function accountsAuth(config: { issuer: string; audience: string | string
         web: !!p.sessionId,
         member: (extraMembers) => isMember({ staff: p.staff, email: p.email, emailVerified: p.claims.email_verified === true }, extraMembers),
       };
-      memberships.set(person, { staff: !!p.staff, email: p.email ?? null, emailVerified: p.claims.email_verified === true });
+      memberships.set(person, { staff: !!p.staff, email: p.email ?? null, emailVerified: p.claims.email_verified === true, orgs: p.orgs.map((o) => o.id).slice(0, 50) });
       return person;
     },
   };

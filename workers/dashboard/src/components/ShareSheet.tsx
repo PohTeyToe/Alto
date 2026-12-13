@@ -45,6 +45,8 @@ interface State {
   agents: Agent[];
   owner: string;
   roles: Record<string, GrantRole>;
+  /** People invited who haven't answered (no access yet): the owner's view only. */
+  invited: Record<string, { role: GrantRole; expiresAt: number; handle?: string; name?: string }>;
   people: Person[];
   links: ShareLinkRow[];
   url: (key: string) => string;
@@ -91,7 +93,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
     const [hash, info, members, people, agents] = await Promise.all([
       appHash(app),
       shareCall<{ isOwner: boolean; me?: string; roles: string[] }>(b, liveWorker, "_info"),
-      shareCall<{ owner: string; roles: Record<string, GrantRole> }>(b, liveWorker, "_members"),
+      shareCall<{ owner: string; roles: Record<string, GrantRole>; invited?: State["invited"] }>(b, liveWorker, "_members"),
       shareCall<{ people: Person[] }>(b, liveWorker, "_people"),
       cloud ? shareCall<{ agents: Agent[] }>(b, liveWorker, "_agents").then((r) => r.agents, () => []) : Promise.resolve([]),
     ]);
@@ -104,6 +106,7 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
       agents,
       owner: members.owner,
       roles: members.roles,
+      invited: members.invited ?? {},
       people: people.people,
       links,
       url: (key) => shareLink(app.bundleId, liveWorker, hash, key),
@@ -170,11 +173,12 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
       const name = found.name ?? (found.handle ? `@${found.handle}` : found.id);
       if (found.id === state.owner) throw new Error(`${name} owns this file.`);
       const had = state.roles[found.id];
-      await shareCall(backendApp(app), liveWorker, "_members", "POST", { user: found.id, role: inviteRole });
+      const r = await shareCall<{ pending?: string }>(backendApp(app), liveWorker, "_members", "POST", { user: found.id, role: inviteRole });
       await load();
       setWho("");
       const as = inviteRole === "editor" ? "an editor" : "a viewer";
-      setNote(had ? `${name} is ${as} now.` : `Added ${name} as ${as}.`);
+      // Someone with no link to the owner yet is invited: no access until they accept in their Home.
+      setNote(r.pending ? `Invited ${name} as ${as}. They get access once they accept.` : had ? `${name} is ${as} now.` : `Added ${name} as ${as}.`);
     } catch (err) {
       setInviteError((err as Error).message);
     } finally {
@@ -193,6 +197,13 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
     void run(async (b) => {
       const r = await shareCall<{ rotated?: { id: string } }>(b, liveWorker, "_members", "DELETE", { user: id });
       return r.rotated ? `Removed ${nameOf(id)}. The links they could rejoin by were replaced.` : `Removed ${nameOf(id)}.`;
+    });
+
+  /** Withdraws an invite not yet answered: gone from their Home too. */
+  const withdraw = (id: string, name: string) =>
+    void run(async (b) => {
+      await shareCall(b, liveWorker, "_members", "DELETE", { user: id });
+      return `Withdrew ${name}'s invite.`;
     });
 
   const setAccess = (next: LinkAccess) =>
@@ -313,6 +324,29 @@ export function ShareSheet({ appId, liveWorker, title: given, onClose }: { appId
               );
             })}
           </ul>
+          {Object.keys(state.invited).length > 0 && (
+            <ul className="sharing-people" aria-label="Invited">
+              {Object.entries(state.invited).map(([id, i]) => {
+                const name = i.name ?? (i.handle ? `@${i.handle}` : id);
+                return (
+                  <li key={id} data-invited={id}>
+                    <Avatar label={name} text={initials(i.name ?? i.handle ?? id)} />
+                    <span className="sharing-who">
+                      <span className="sharing-name">{name}</span>
+                      <small>
+                        Invited (pending) as {ROLE[i.role]} · until {day(i.expiresAt)}
+                      </small>
+                    </span>
+                    {state.isOwner && (
+                      <button type="button" className="sharing-secondary" disabled={busy} onClick={() => withdraw(id, name)} aria-label={`Withdraw ${name}'s invite`}>
+                        Withdraw
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           {!state.isOwner && <p className="sharing-quiet">Only the owner changes who has access.</p>}
         </section>
       )}

@@ -775,6 +775,11 @@ export class AppStore extends DurableObject<Env> {
    * last changed (`updated`, once known). `shared`: an owned one has someone else in it. `owner`: whose a granted one
    * is (their Drive names it).
    */
+  /** Whether `user` holds a role on a file of `owner`'s here: a prior link, so a share to them needs no invite (#membersCall). */
+  hasRoleFrom(owner: string, user: string): boolean {
+    return this.ctx.storage.sql.exec(`SELECT 1 FROM grants g JOIN rooms r ON r.class = g.class AND r.name = g.name WHERE g.user = ? AND r.owner = ? AND r.deleted IS NULL LIMIT 1`, user, owner).toArray().length > 0;
+  }
+
   liveWorkersOf(user: string): { id: string; name: string; role: Role; home?: true; size?: number; openWeb?: true; storage?: number; shared?: true; owner?: string; updated?: number }[] {
     const sql = this.ctx.storage.sql;
     const out: ReturnType<AppStore["liveWorkersOf"]> = [];
@@ -1330,7 +1335,40 @@ export interface Notice {
   at: number;
 }
 
+/**
+ * A share waiting on its person (#membersCall): the file, who shared it, as what, and until when. It gives no access
+ * until they accept it in Home; declined, withdrawn or past INVITE_MS, it is gone for both sides.
+ */
+export interface Invite {
+  app: string;
+  id: string;
+  role: GrantRole;
+  by: string;
+  byName?: string;
+  title?: string;
+  at: number;
+  expiresAt: number;
+}
+const INVITE_MS = 30 * 86400_000;
+/** A file's side of its invites (AppRunner #invites): by person, with what the Share sheet shows of them. */
+type InviteRecords = Record<string, { role: GrantRole; at: number; expiresAt: number; handle?: string; name?: string }>;
+
 export class Inbox extends DurableObject<Env> {
+  /** Puts an invite in, in place of one for the same file. */
+  addInvite(i: Invite) {
+    const rest = this.invites().filter((x) => !(x.app === i.app && x.id === i.id));
+    this.ctx.storage.kv.put("invites", [i, ...rest].slice(0, 200));
+  }
+  removeInvite(app: string, id: string) {
+    const all = this.ctx.storage.kv.get<Invite[]>("invites") ?? [];
+    const rest = all.filter((x) => !(x.app === app && x.id === id));
+    if (rest.length !== all.length) this.ctx.storage.kv.put("invites", rest);
+  }
+  /** The invites still open, newest first. */
+  invites(): Invite[] {
+    const now = Date.now();
+    return (this.ctx.storage.kv.get<Invite[]>("invites") ?? []).filter((x) => x.expiresAt > now);
+  }
   add(n: Notice) {
     const list = [n, ...(this.ctx.storage.kv.get<Notice[]>("list") ?? [])].slice(0, 100);
     this.ctx.storage.kv.put("list", list);
@@ -1446,6 +1484,9 @@ export class Directory extends DurableObject<Env> {
   }
   membershipAt(user: string): number | null {
     return this.#dir.membershipAt(user);
+  }
+  sameOrg(a: string, b: string): boolean {
+    return this.#dir.sameOrg(a, b);
   }
   /** The handles of those of `users` who have one: the Share sheet shows each person's. */
   handlesOf(users: string[]): Record<string, string> {
@@ -2896,13 +2937,95 @@ export class AppRunner extends DurableObject<Env> {
     if (role !== "editor") await this.#sweepConnections(meta);
     // So the file is in their files on every device from now on (ShellEntry GET /actors), opened or not.
     if (role !== null && !was) await this.ctx.exports.Inbox.getByName(user).noteApp(meta.app);
+    // In by another way (a link): an invite they had waiting is spent.
+    if (role !== null && user in this.#invites()) await this.#endInvite(meta, user);
     if (changed) await this.#deliverAccess();
+  }
+
+  /** The invites waiting on their people (#membersCall), past INVITE_MS left out. */
+  #invites(): Record<string, { role: GrantRole; at: number; expiresAt: number; handle?: string; name?: string }> {
+    const now = Date.now();
+    const all = this.#kv.get<InviteRecords>("invites") ?? {};
+    return Object.fromEntries(Object.entries(all).filter(([, i]) => i.expiresAt > now));
+  }
+
+  /**
+   * Whether `who` has a link to the file's owner, so a share to them is instant: a role on one of the owner's files (any
+   * app's, AppStore hasRoleFrom), or the owner's org (Directory sameOrg).
+   */
+  async #linked(meta: Meta, who: string): Promise<boolean> {
+    const [org, apps]: [boolean, string[]] = await Promise.all([
+      this.ctx.exports.Directory.getByName("all").sameOrg(meta.owner, who),
+      this.ctx.exports.Inbox.getByName(who).apps(),
+    ]);
+    if (org) return true;
+    const has: boolean[] = await Promise.all([...new Set([meta.app, ...apps])].map((did) => this.ctx.exports.AppStore.getByName(did).hasRoleFrom(meta.owner, who)));
+    return has.includes(true);
+  }
+
+  /** Invites `who` as `role` (again: a new role, the same expiry), into their Home's Invited, with a notice the first time. */
+  async #sendInvite(meta: Meta, who: string, role: GrantRole): Promise<Response | undefined> {
+    const all = this.#invites();
+    const had = all[who];
+    if (!had && Object.keys(this.#grants().grants).length + Object.keys(all).length >= LIMITS.membersPerLiveWorker) return fail("quota", "This live file is full.", 429);
+    const id = this.#id(meta);
+    const directory = this.ctx.exports.Directory.getByName("all");
+    const [named, ownerProfile, ownerHandle, handle, profile]: [(DriveFile | null)[], Profile | null, string | null, string | null, Profile | null] = await Promise.all([
+      this.ctx.exports.Drive.getByName(meta.owner).names([{ app: meta.app, id }]).catch(() => [null]),
+      this.ctx.exports.Inbox.getByName(meta.owner).profile().catch(() => null),
+      directory.handleOf(meta.owner),
+      directory.handleOf(who),
+      this.ctx.exports.Inbox.getByName(who).profile().catch(() => null),
+    ]);
+    const now = Date.now();
+    const at = had?.at ?? now;
+    const expiresAt = had?.expiresAt ?? now + INVITE_MS;
+    this.#kv.put("invites", { ...all, [who]: { role, at, expiresAt, ...(handle ? { handle } : {}), ...(profile?.name ? { name: profile.name } : {}) } });
+    const byName = ownerProfile?.name ?? (ownerHandle ? `@${ownerHandle}` : undefined);
+    const title = named[0]?.name;
+    const inbox = this.ctx.exports.Inbox.getByName(who);
+    await inbox.addInvite({ app: meta.app, id, role, by: meta.owner, ...(byName ? { byName } : {}), ...(title ? { title } : {}), at, expiresAt } satisfies Invite);
+    if (!had) await inbox.add({ app: meta.app, title: `${byName ?? "Someone"} invited you to ${title ?? "a file"}`, body: "Accept or decline it in appOS Home.", at: now } satisfies Notice);
+    return undefined;
+  }
+
+  /** Ends `who`'s invite on both sides: here and in their Home. */
+  async #endInvite(meta: Meta, who: string) {
+    const all = this.#kv.get<InviteRecords>("invites") ?? {};
+    if (who in all) {
+      delete all[who];
+      this.#kv.put("invites", all);
+    }
+    await this.ctx.exports.Inbox.getByName(who).removeInvite(meta.app, this.#id(meta));
+  }
+
+  /**
+   * The invited person's answer, from their Home (ShellEntry POST /invites): accepted, they get the role the owner
+   * picked, as an owner's grant gives it; declined, it is gone for both sides. An invite past INVITE_MS answers no-invite.
+   */
+  async platformAnswerInvite(user: string, accept: boolean): Promise<{ ok: true } | { error: string; message: string; status: number }> {
+    const meta = this.#meta();
+    const invite = meta && meta.deleted === undefined ? this.#invites()[user] : undefined;
+    if (!meta || !invite) {
+      if (meta) await this.#endInvite(meta, user);
+      return { error: "no-invite", message: "That invite was withdrawn or expired.", status: 404 };
+    }
+    await this.#endInvite(meta, user);
+    if (!accept) return { ok: true };
+    if (Object.keys(this.#grants().grants).length >= LIMITS.membersPerLiveWorker) return { error: "quota", message: "This live file is full.", status: 429 };
+    // As the owner's grant does (#membersCall): an editor role lifts a cap they had from before.
+    const caps = this.#joinCaps();
+    if (invite.role === "editor") delete caps[user];
+    else if (user in caps) caps[user] = invite.role;
+    this.#kv.put("join-cap", caps);
+    await this.#setRole(meta, user, invite.role);
+    return { ok: true };
   }
 
   async #membersCall(request: Request, meta: Meta, user: string, isOwner: boolean): Promise<Response> {
     const view = () => {
       const g = this.#grants();
-      return { owner: g.owner, roles: g.grants };
+      return { owner: g.owner, roles: g.grants, ...(isOwner ? { invited: this.#invites() } : {}) };
     };
     if (request.method === "GET") return json(view());
     if (request.method !== "POST" && request.method !== "DELETE") return fail("method", "GET, POST or DELETE.", 405);
@@ -2924,6 +3047,18 @@ export class AppRunner extends DurableObject<Env> {
     }
     const who = (body!.user as string).trim();
     const role = next.grants[who] ?? null;
+    // Someone with no link to the owner yet is invited, not added: no access, and nothing in their Home opens, until they
+    // accept (#answerInvite). Removing one who hasn't answered withdraws the invite.
+    const invites = this.#invites();
+    if (role === null && who in invites && !(who in g.grants)) {
+      await this.#endInvite(meta, who);
+      return json(view());
+    }
+    if (role !== null && !(who in g.grants) && (who in invites || !(await this.#linked(meta, who)))) {
+      const refused = await this.#sendInvite(meta, who, role);
+      // pending: who was invited by this call (invited, the owner's view, lists every one).
+      return refused ?? json({ ...view(), pending: who });
+    }
     if (role === null && !(who in g.grants)) {
       // Out already: the index call again, for a removal whose first try failed there (#setRole).
       await this.#store(meta.app).setGrant(meta.className, meta.name, who, null);
@@ -5226,6 +5361,24 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (path === "/connections" || path.startsWith("/connections/")) return connectionsRoute(request, path, user, this.env, this.ctx.exports);
     if (path === "/notifications" && request.method === "GET") {
       return json({ notifications: await this.ctx.exports.Inbox.getByName(user).list() });
+    }
+    // Shares waiting on this person (AppRunner #sendInvite): GET lists them, POST { app, id, accept } answers one.
+    if (path === "/invites" && request.method === "GET") {
+      return json({ invites: await this.ctx.exports.Inbox.getByName(user).invites() });
+    }
+    if (path === "/invites" && request.method === "POST") {
+      const body = (await jsonBody(request)) as { app?: unknown; id?: unknown; accept?: unknown } | null;
+      const app = typeof body?.app === "string" ? body.app : "";
+      const ref = typeof body?.id === "string" ? parseLiveWorkerId(body.id) : null;
+      if (!parseDid(app) || !ref || ref.host !== "cloud" || typeof body?.accept !== "boolean") return fail("bad-request", "Send { app, id, accept }.", 400);
+      const runner = this.ctx.exports.AppRunner.getByName(instanceName(app, { kind: "actor", className: ref.name, name: ref.key, path: "/" }));
+      const r: { ok: true } | { error: string; message: string; status: number } = await runner.platformAnswerInvite(user, body.accept);
+      // Gone at the file (withdrawn, expired, deleted): gone from their Home too.
+      if ("error" in r) {
+        if (r.error === "no-invite") await this.ctx.exports.Inbox.getByName(user).removeInvite(app, body.id as string);
+        return fail(r.error, r.message, r.status);
+      }
+      return json({ ok: true });
     }
     return fail("not-found", "Not found", 404);
   }

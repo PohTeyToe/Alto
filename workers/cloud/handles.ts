@@ -27,13 +27,15 @@ export class Directory {
     sql.exec(`CREATE TABLE IF NOT EXISTS released (handle TEXT PRIMARY KEY, user TEXT NOT NULL, until INTEGER NOT NULL)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS renames (user TEXT NOT NULL, at INTEGER NOT NULL)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS membership (user TEXT PRIMARY KEY, staff INTEGER NOT NULL, email TEXT, verified INTEGER NOT NULL, at INTEGER NOT NULL)`);
+    // Added after the table (a JSON list of org ids, null before a sign-in kept it).
+    if (!sql.exec(`SELECT name FROM pragma_table_info('membership') WHERE name = 'orgs'`).toArray().length) sql.exec(`ALTER TABLE membership ADD COLUMN orgs TEXT`);
   }
 
-  /** Keeps what the person's latest sign-in said of their membership (auth.ts Membership). */
+  /** Keeps what the person's latest sign-in said of their membership (auth.ts Membership); orgs left out keep the ones kept. */
   noteMembership(user: string, m: Membership, now: number): void {
     this.sql.exec(
-      `INSERT INTO membership (user, staff, email, verified, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (user) DO UPDATE SET staff = excluded.staff, email = excluded.email, verified = excluded.verified, at = excluded.at`,
-      user, m.staff ? 1 : 0, m.email, m.emailVerified ? 1 : 0, now,
+      `INSERT INTO membership (user, staff, email, verified, at, orgs) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (user) DO UPDATE SET staff = excluded.staff, email = excluded.email, verified = excluded.verified, at = excluded.at, orgs = COALESCE(excluded.orgs, membership.orgs)`,
+      user, m.staff ? 1 : 0, m.email, m.emailVerified ? 1 : 0, now, m.orgs ? JSON.stringify(m.orgs) : null,
     );
   }
 
@@ -47,6 +49,24 @@ export class Directory {
    * Whether the person is a member now, by their latest sign-in (or accounts' latest answer) and today's extra members: what an agent's refresh asks
    * (oauth-routes.ts). Undefined for someone with no sign-in kept yet (all before this was kept), who is let through.
    */
+  /**
+   * Whether two people share an accounts org, as their latest sign-ins named them (auth.ts Membership orgs). A share
+   * between them needs no invite. Someone with no sign-in kept, or no orgs, shares none.
+   */
+  sameOrg(a: string, b: string): boolean {
+    const orgsOf = (user: string): string[] => {
+      const r = this.sql.exec(`SELECT orgs FROM membership WHERE user = ?`, user).toArray()[0];
+      try {
+        const v = typeof r?.orgs === "string" ? JSON.parse(r.orgs) : [];
+        return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+      } catch {
+        return [];
+      }
+    };
+    const mine = new Set(orgsOf(a));
+    return orgsOf(b).some((o) => mine.has(o));
+  }
+
   memberNow(user: string, extraMembers: string): boolean | undefined {
     const r = this.sql.exec(`SELECT staff, email, verified FROM membership WHERE user = ?`, user).toArray()[0];
     if (!r) return undefined;
