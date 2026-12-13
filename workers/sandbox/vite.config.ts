@@ -9,15 +9,6 @@ import { handleApi } from "./api.ts";
 // gives each app its own origin locally.
 const root = import.meta.dirname;
 
-const sandboxServer = {
-  host: "0.0.0.0",
-  port: 10032,
-  strictPort: true,
-  allowedHosts: [".localhost"],
-  // sw.js lives under /__appos/ but controls the whole origin.
-  headers: { "Service-Worker-Allowed": "/" },
-};
-
 /** Serves the worker's /__appos/ API (workers/sandbox/api.ts) locally too. */
 function sandboxApi(): Plugin {
   const middleware: Connect.NextHandleFunction = (req, res, next) => {
@@ -45,7 +36,6 @@ function sandboxApi(): Plugin {
   };
   return {
     name: "appos-sandbox-api",
-    configureServer: (server) => void server.middlewares.use(middleware),
     configurePreviewServer: (server) => void server.middlewares.use(middleware),
   };
 }
@@ -134,6 +124,12 @@ export default defineConfig({
       },
     },
   },
-  server: sandboxServer,
-  preview: sandboxServer,
+  preview: {
+    host: "0.0.0.0",
+    port: 10032,
+    strictPort: true,
+    allowedHosts: [".localhost"],
+    // sw.js lives under /__appos/ but controls the whole origin.
+    headers: { "Service-Worker-Allowed": "/" },
+  },
 });
