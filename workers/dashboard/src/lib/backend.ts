@@ -72,7 +72,8 @@ type Message =
 async function checkSignedIn() {
   const acct = await loadAccount();
   if (acct.status === "unavailable" && acct.unreachable) throw new CloudError("unreachable", "appOS can't reach your account right now.");
-  if (acct.status === "unavailable") throw new CloudError("unavailable", "The appOS cloud is not available here.");
+  // This appOS has no cloud at all (no sign-in configured): an app's server runs in its page, as outside appOS.
+  if (acct.status === "unavailable") throw new CloudError("no-cloud", "The appOS cloud is not available here.");
   if (acct.status !== "signed-in") throw new CloudError("signed-out", "Sign in to appOS Cloud first.");
 }
 
@@ -118,7 +119,7 @@ async function sendToCloud(app: BackendApp, url: URL, method: string, headers: H
     return res.status === 401 ? await go(await token(app.did, true)) : res;
   } catch (e) {
     if (signal.aborted) throw e;
-    return e instanceof CloudError ? jsonError(e.code === "signed-out" ? 401 : 503, e.code, e.message) : jsonError(503, "unavailable", String(e));
+    return e instanceof CloudError ? jsonError(e.code === "signed-out" ? 401 : 503, e.code, e.message) : jsonError(503, "cloud-unavailable", String(e));
   }
 }
 

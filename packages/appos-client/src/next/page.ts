@@ -5,7 +5,9 @@
 //   handler (the manifest's appos.server.routes). They go to the app's server
 //   Worker in the appOS cloud through the backend handle; with no cloud
 //   (signed out, or embedded by another site) the page runs the same module
-//   itself (/_appos/server.js, `export default { fetch }`).
+//   itself (/_appos/server.js, `export default { fetch }`). A cloud that is
+//   down is not "no cloud": the request answers 503 cloud-unavailable, and
+//   the page never runs the server instead.
 // - Requests to the Vercel AI Gateway with appOS's key, from that module
 //   running here, reach this page the same way and go to the shell's AI.
 // - The router's RSC requests (header `rsc: 1`) get the prerendered
@@ -25,7 +27,11 @@ interface Relayed {
 
 const GATEWAY_HOST = "ai-gateway.vercel.sh";
 /** Platform answers that mean "no cloud here"; anything else is the app's own answer. */
-const NO_CLOUD = new Set(["signed-out", "unavailable", "sign-in-not-configured", "no-cloud", "no-shell"]);
+const NO_CLOUD = new Set(["signed-out", "sign-in-not-configured", "no-cloud", "no-shell"]);
+/** Platform answers that mean the cloud is there but can't be reached now: never a reason to run the server here. */
+const CLOUD_DOWN = new Set(["unavailable", "unreachable", "timeout", "cloud-unavailable"]);
+const cloudUnavailable = () =>
+  Response.json({ error: "cloud-unavailable", message: "The appOS cloud can't be reached right now. Try again soon." }, { status: 503 });
 
 const SERVER_URL = "/_appos/server.js";
 let server: Promise<Server> | undefined;
@@ -44,13 +50,18 @@ async function serverFetch(request: Request, signal: AbortSignal): Promise<Respo
       const type = res.headers.get("content-type") ?? "";
       if (res.status < 400 || !type.includes("json")) return res;
       const code = ((await res.clone().json().catch(() => null)) as { error?: unknown } | null)?.error;
+      if (typeof code === "string" && CLOUD_DOWN.has(code)) return cloudUnavailable();
       if (typeof code !== "string" || !NO_CLOUD.has(code)) return res;
     } catch (e) {
       if (signal.aborted) throw e;
-      // Only no shell, or a shell that offers no backend (the appos:backend ask refused: an embed), means no cloud
-      // here for good; any other failure (a body too big, the network) is this request's error.
-      if (!(e instanceof CloudError) || (e.code !== "no-shell" && e.code !== "unavailable")) throw e;
-      noCloud = true;
+      if (!(e instanceof CloudError)) throw e;
+      // No shell, a shell with no backend for this app (no-cloud), or a site's embed (it refuses appos:backend
+      // "unavailable", and says it is a site in hello) means no cloud here for good.
+      const embed = e.code === "unavailable" && (await client()).appos.onSite().catch(() => false);
+      if (e.code === "no-shell" || e.code === "no-cloud" || (await embed)) noCloud = true;
+      else if (CLOUD_DOWN.has(e.code)) return cloudUnavailable();
+      // Any other failure (a body too big) is this request's error.
+      else throw e;
     }
   }
   return (await local()).fetch(request);

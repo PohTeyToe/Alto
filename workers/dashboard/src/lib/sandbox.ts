@@ -905,7 +905,7 @@ export function launch(
           post({
             type: "appos:backend:reply",
             id: typeof id === "string" ? id : "",
-            error: "unavailable",
+            error: "no-cloud",
             message: "Apps from a URL have no appOS cloud backend.",
           });
           break;
