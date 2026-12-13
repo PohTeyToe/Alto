@@ -43,7 +43,6 @@ import { OPEN_SHARE, eraseAppData } from "../lib/sandbox";
 import { hover, openWhenReady, press, unhover, unpress } from "../lib/opening";
 import { CLOUD, TRASH_DAYS } from "../lib/live-workers/model";
 import { releaseLabel } from "../lib/swbn/release";
-import { useTabs } from "../lib/tabs";
 import { BUILTIN_APPS, STORE_ID } from "../lib/tab-ids";
 
 type Sheet =
@@ -109,7 +108,6 @@ export function Dashboard() {
       unpress(f.key);
     },
   });
-  const tabs = useTabs();
   // The App Store: only for its members (workers/dashboard/store.ts).
   const store = useStoreAccess();
   const account = useAccount().status;

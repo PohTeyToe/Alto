@@ -106,7 +106,7 @@ type Declared = typeof import("./appos-host-kit");
 // Every declared value: what the kit exports is one (its constants' literal types widen to the declared ones).
 type Satisfies<A, B> = [A] extends [B] ? true : false;
 type ValuesSatisfy = { [K in keyof Kit & keyof Declared]: Satisfies<Kit[K], Declared[K]> }[keyof Kit & keyof Declared];
-type _KitTypesMatch = [
+export type _KitTypesMatch = [
   Holds<Same<keyof Declared, keyof Kit>>,
   Holds<false extends ValuesSatisfy ? false : true>,
   Holds<AllSame<import("./appos-host-kit").LiveWorkerEntry, import("../../workers/dashboard/src/lib/live-workers/hosts").LiveWorkerEntry>>,

@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AppIcon } from "./AppIcon";
-import { useTabInfo } from "../lib/tabs";
 import { type TrashFile } from "../lib/files";
 import { daysLeft, TRASH_DAYS } from "../lib/live-workers/model";
 
