@@ -1,4 +1,5 @@
 import { installBundle, installFromUrl, listApps, replaceBundle, sourceLabel } from "./apps";
+import { installQuestion } from "./install-question";
 import { createLiveFile, liveFilesOf } from "./live-files";
 import type { Template } from "./dev-apps";
 import { getLogs } from "./logs";
@@ -128,7 +129,10 @@ export function createTools(host: ToolHost): Record<string, ToolImpl> {
     },
 
     async install_app_from_url(args) {
-      const app = await installFromUrl(str(args, "url"));
+      // An agent may be acting on text someone else wrote: the person says yes first, as for an install link.
+      const url = str(args, "url");
+      if (!confirm(installQuestion(url, "An agent"))) throw new ToolError("The person declined the install.");
+      const app = await installFromUrl(url);
       return { installedAppId: app.id, name: app.name, size: app.size };
     },
   };
