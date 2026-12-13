@@ -146,7 +146,6 @@ function App() {
       setProblem(undefined);
       return;
     }
-    const started = Date.now();
     const controller = new AbortController();
     abort.current = controller;
     setBusy(name);
@@ -184,10 +183,11 @@ function App() {
       log(`Read ${Object.keys(pr.files).length} files. Claude is exploring the PR.`);
       const markdown = await runAgent(pr.files, `Summarize ${name}.`, { shell, log, signal });
       signal.throwIfAborted();
-      const entry: Saved = { key: `${name}@${pr.meta.headSha}`, ref: name, ...pr.meta, markdown, at: Date.now(), read: started };
+      // When the read this summary rests on began: a read started over (the PR changed under it) is newer than the first.
+      const entry: Saved = { key: `${name}@${pr.meta.headSha}`, ref: name, ...pr.meta, markdown, at: Date.now(), read: pr.read };
       // A summary of this PR from a read that started later (another window's) is newer than this one: it stays.
       const list = updateSummaries((list) =>
-        list.some((p) => sameRef(p.ref, name) && (p.read ?? p.at) > started) ? list : [entry, ...list.filter((p) => !sameRef(p.ref, name))],
+        list.some((p) => sameRef(p.ref, name) && (p.read ?? p.at) > pr.read) ? list : [entry, ...list.filter((p) => !sameRef(p.ref, name))],
       );
       setSaved(list);
       setShown(list.find((p) => sameRef(p.ref, name))?.key);

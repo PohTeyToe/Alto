@@ -83,7 +83,9 @@ export const clean = (text: string | null | undefined) =>
 
 const who = (u: User) => (u ? `@${u.login}` : "@ghost");
 
-export async function fetchPr(ref: PrRef, token: string, signal?: AbortSignal, tries = 3): Promise<{ files: PrFiles; meta: PrMeta }> {
+/** `read`: when the read that returned began (a read started over after the PR changed is a later one). */
+export async function fetchPr(ref: PrRef, token: string, signal?: AbortSignal, tries = 3): Promise<{ files: PrFiles; meta: PrMeta; read: number }> {
+  const read = Date.now();
   const gh = client(token, signal);
   const base = `/repos/${ref.owner}/${ref.repo}`;
   const pr = await gh.get<{
@@ -192,5 +194,5 @@ export async function fetchPr(ref: PrRef, token: string, signal?: AbortSignal, t
     if (tries <= 1) throw new Error(`${ref.owner}/${ref.repo}#${ref.pr} kept changing while it was read. Try again in a moment.`);
     return fetchPr(ref, token, signal, tries - 1);
   }
-  return { files, meta: { title: pr.title, headSha: pr.head.sha, url: pr.html_url } };
+  return { files, meta: { title: pr.title, headSha: pr.head.sha, url: pr.html_url }, read };
 }
