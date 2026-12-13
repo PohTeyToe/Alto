@@ -10,6 +10,8 @@ export interface TracedInvocation {
   event?: unknown;
 }
 
+// nomOS reads the app-invocation line (apps/web/server/appos-prod.ts): it keeps only exceededCpu and exceededMemory
+// ones, but each line it matches counts against its pull's cap, so a line here costs it even when it's dropped.
 const LOGGED_OUTCOMES = new Set(["exceededCpu", "exceededMemory", "exception"]);
 
 /**
