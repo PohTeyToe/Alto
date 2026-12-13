@@ -330,8 +330,13 @@ function connect(frameId: string) {
     L.ws = undefined;
     for (const k of [...cursors.keys()]) if (k.startsWith(`${frameId}:`) && !k.includes(":ghost-")) cursors.delete(k);
     emitCursors();
-    if (L.closed || e.code === 4000 || e.code === 4001) {
+    if (L.closed || e.code === 4000) {
       if (e.code === 4000) end(frameId);
+      return;
+    }
+    // 4001: another page took over as owner. This one stops publishing and says so, and doesn't take it back.
+    if (e.code === 4001) {
+      patch(frameId, { status: "offline", peers: [] });
       return;
     }
     patch(frameId, { status: "offline", peers: [] });
