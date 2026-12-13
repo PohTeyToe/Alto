@@ -1,7 +1,7 @@
 // appOS cloud: runs the backends signed app bundles carry.
-// No routes and no workers.dev: only the sandbox worker (AppEntry) and the
-// dashboard worker (ShellEntry) reach it, over service bindings.
-// Deploy before the sandbox and the dashboard: pnpm cloud:deploy.
+// No routes and no workers.dev: only the dashboard worker reaches it, over service bindings to AppEntry (CLOUD_APP)
+// and ShellEntry (CLOUD); routing.ts says which requests go where.
+// Deploy before the dashboard: pnpm cloud:deploy.
 {
   "name": "appos-cloud",
   "main": "worker.ts",

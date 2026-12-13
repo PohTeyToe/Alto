@@ -101,7 +101,7 @@ import { HookRelay, relayRoute } from "./relay";
 import { SignInRenewals } from "./renewals";
 import { loggedAlarm } from "./alarm-error";
 import { COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, backendModules, configVersion, isUnattached } from "./runtime";
-import { SCHEDULE_LIMITS, Schedules } from "./schedules";
+import { Schedules } from "./schedules";
 import { storageWarning } from "./storage-warning";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
 import { invocationLine, logText, routeOf, type TracedInvocation } from "./invocation-log";
@@ -265,8 +265,6 @@ export const LIMITS = {
   /** Per request of an app's server. A LiveWorker's facet has FACET_BUDGET (workers/cloud/facet-budget.ts). */
   subRequests: 50,
   /** Pending schedules per instance (workers/cloud/schedules.ts has the rest of their rules). */
-  schedules: SCHEDULE_LIMITS.pending,
-  scheduleDataBytes: SCHEDULE_LIMITS.dataBytes,
   /** Notifications per instance per hour. */
   notifyPerHour: 30,
   membersPerLiveWorker: 100,

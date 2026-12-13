@@ -21,10 +21,6 @@ env:
 
 jobs:
   rotate:
-    strategy:
-      fail-fast: false
-      matrix:
-        worker: [appos]
     runs-on: ubuntu-latest
     # accounts accepts the key only from this workflow in this environment.
     environment: production
@@ -38,8 +34,8 @@ jobs:
           pnpm-version: ${{ env.PNPM_VERSION }}
       - run: >-
           node scripts/worker-key.mjs
-          --client https://${{ matrix.worker }}.assistant-ui.workers.dev
-          --worker ${{ matrix.worker }}
+          --client https://appos.assistant-ui.workers.dev
+          --worker appos
           --accounts https://accounts.assistant-ui.com
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

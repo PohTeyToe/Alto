@@ -10,7 +10,7 @@ const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 export default defineConfig({
   logLevel: "warn",
   publicDir: false,
-  // Production JSX even under NODE_ENV=test (the dist test builds it too).
+  // Production JSX whatever NODE_ENV is.
   oxc: { jsx: { runtime: "automatic", development: false } },
   build: {
     outDir: here("./dist"),

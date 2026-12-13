@@ -417,7 +417,7 @@ Locally, `pnpm sandbox` in a clone of appOS serves `http://{key}.localhost:10032
 
 ## Not supported yet
 
-- Capabilities other than `ai`: voice and the microphone, files, the
+- Capabilities other than `ai` and `clipboard`: voice and the microphone, files, the
   backend handle and LiveWorkers, share links, cloud updates. Their calls get
   `unavailable` at once.
 - Persisted permission answers: a "prompt" answer lasts for the page load.

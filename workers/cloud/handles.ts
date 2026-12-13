@@ -1,5 +1,5 @@
 // Handles: each person's unique, URL-safe name on this host, the one other people
-// invite them by and, next, the first segment of their files' paths. The id stays what the platform keys
+// invite them by and the first segment of their files' paths. The id stays what the platform keys
 // everything by; a handle only points at it, and can change.
 //
 // A person's first sign-in claims one from their email's local part ("simon@…" → "simon", then "simon-2", …).

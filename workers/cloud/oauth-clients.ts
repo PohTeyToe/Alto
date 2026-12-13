@@ -1,8 +1,7 @@
 // The OAuth clients appOS knows (workers/cloud/oauth.ts): those that registered themselves (RFC 7591; kept once a consent
 // page used one, dropped after a day if none did), and Client ID Metadata Documents fetched lately (kept as their
-// Cache-Control says, within bounds). One for the host ("all").
-//
-// The instance "device" keeps device authorizations instead (RFC 8628): what a CLI
+// Cache-Control says, within bounds). Three instances: "dcr" keeps the registrations, "cimd" the fetched documents,
+// and "device" keeps device authorizations instead (RFC 8628): what a CLI
 // asked for, by its device code's hash and by its user code, until the person decides on appOS's page and the CLI
 // collects its tokens, or it expires.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
