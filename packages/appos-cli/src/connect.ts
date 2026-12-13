@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/connect.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/connect.ts at 194ba9dc5fea8581f3971a52cf21477239bee7bb: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board connect` (AUI-487; Simon: "paste a prompt and convert their currently running thread into a board agent"): a
  * coding agent's session that is already running joins the board as it is, with no restart and no plugin. Its owner
@@ -63,13 +63,12 @@ const streamCommand = (forText: string) => `board stream --for ${forText}`;
  * How a session hears the board already, so `board connect` starts nothing: the plugin's (its monitor, or the Codex
  * plugin's Stop hook: `turn-end`), a host's, a stream running.
  */
-export type Hearing = "monitor" | "channel" | "app-server" | "rewake" | "host" | "stream" | "turn-end";
+export type Hearing = "monitor" | "channel" | "app-server" | "host" | "stream" | "turn-end";
 
 const ALREADY: Record<Hearing, string> = {
   monitor: "This session hears the board already: the board plugin's monitor brings its events. Don't start `board stream` yourself.",
   channel: "This session hears the board already, through the board channel. Don't start `board stream` yourself.",
   "app-server": "This session hears the board already: `board codex` puts its events into this thread. Don't start `board stream` yourself.",
-  rewake: "This session hears the board already: its hooks wake it with the board's events. Don't start `board stream` yourself.",
   host: "This session's host brings the board's events (BOARD_MONITOR=off). Don't start `board stream` yourself.",
   stream: `Your board stream runs already (a Monitor on \`${streamCommand(STREAM_FOR)}\`): keep it, and start it again only when it says it stopped. Never run two at once.`,
   "turn-end": "This session hears the board already: the board plugin's Stop hook hands you the board's news as each of your turns ends (nothing wakes you while idle). Don't run `board stream` or `board events --save` yourself.",
@@ -78,8 +77,8 @@ const ALREADY: Record<Hearing, string> = {
 /** The board plugin in the session, as its SessionStart hook noted it (join.ts PluginHere): its harness and when its monitor starts. */
 type PluginSeen = { harness: string; monitor?: string };
 
-/** The skill that starts the plugin's monitor ("board:connect"), when its monitor waits for one (join.ts joinSkill's twin, Node-free). */
-const skillOf = (monitor: string | undefined) => (monitor?.startsWith("on-skill-invoke:") ? monitor.slice("on-skill-invoke:".length) : undefined);
+/** The skill that starts the plugin's monitor ("board:connect"), when its monitor waits for one. */
+export const skillOf = (monitor: string | undefined) => (monitor?.startsWith("on-skill-invoke:") ? monitor.slice("on-skill-invoke:".length) : undefined);
 
 /**
  * How this session hears the board (`board connect`'s one choice, by harness and what already brings the board in):

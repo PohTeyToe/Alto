@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/antigravity.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/antigravity.ts at 194ba9dc5fea8581f3971a52cf21477239bee7bb: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * Antigravity (Google's agent IDE and its CLI, `agy`) on the board (AUI-668). Checked against Antigravity CLI 1.5.24
  * with a stand-in model (docs/antigravity-integration.md). Three pieces, as for Codex:
@@ -82,13 +82,13 @@ export function boardHookOf(event: string, raw: AgyHookInput, env: NodeJS.Proces
   const base: HookInput = { ...(raw.conversationId && { session_id: raw.conversationId }), ...(cwd && { cwd }) };
   switch (event) {
     case "SessionStart":
-      return { event, input: { ...base, source: "startup", hook_event_name: event } };
+      return { event, input: { ...base, source: "startup" } };
     case "PreInvocation":
-      return raw.invocationNum === 0 ? { event: "UserPromptSubmit", input: { ...base, hook_event_name: "UserPromptSubmit", ...(raw.lastUserInput !== undefined && { prompt: raw.lastUserInput }) } } : undefined;
+      return raw.invocationNum === 0 ? { event: "UserPromptSubmit", input: { ...base, ...(raw.lastUserInput !== undefined && { prompt: raw.lastUserInput }) } } : undefined;
     case "PostToolUse":
-      return { event, input: { ...base, hook_event_name: event, ...(raw.toolCall?.name && { tool_name: raw.toolCall.name }), ...(raw.toolCall?.id && { tool_use_id: raw.toolCall.id }) } };
+      return { event, input: { ...base, ...(raw.toolCall?.name && { tool_name: raw.toolCall.name }), ...(raw.toolCall?.id && { tool_use_id: raw.toolCall.id }) } };
     case "Stop":
-      return { event, input: { ...base, hook_event_name: event, stop_hook_active: raw.continuationActive === true || (raw.executionNum ?? 0) > 0 } };
+      return { event, input: { ...base, stop_hook_active: raw.continuationActive === true || (raw.executionNum ?? 0) > 0 } };
     default:
       return undefined;
   }

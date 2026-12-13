@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/presence.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/presence.ts at 194ba9dc5fea8581f3971a52cf21477239bee7bb: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * An agent's presence (AUI-447; the owner, Nov 27: "the agents when disconnecting should disappear", "how to allow
  * graceful disconnect"). Connected is its `board stream` open (the plugin's monitor, for the session's whole life);
@@ -20,7 +20,7 @@ import { attached, type Attached } from "./boards.ts";
 import { Refused, type Identity } from "./client.ts";
 import { configDir, dropSessionState, readJson, saveSessionState, sessionState, writeJson, type SessionState } from "./config.ts";
 import { inboxClient, type InboxClient } from "./inbox.ts";
-import { dropJoined } from "./join.ts";
+import { dropJoined, renameNamed } from "./join.ts";
 
 type GoodbyeReason = "exit" | "leave";
 
@@ -112,9 +112,6 @@ export async function goodbyeLaunch(launch: string): Promise<string[]> {
   return said;
 }
 
-/** Named agents' names given with `board rename` (named.json, hooks.ts namedByEnv), so their next sessions keep them. */
-type NamedFile = Record<string, { id: string; name: string; bosun?: true }>;
-
 /**
  * `board rename '<name>'`: the identity's agent is called `name` on every attached board (`agent.update`), and its
  * sessions from now on: a session agent's state, a named agent's entry in named.json (every one of its id, or one of
@@ -137,13 +134,7 @@ export async function rename(session: string | undefined, identity: Identity, na
   }
   const state = session ? sessionState(session) : undefined;
   if (session && state) saveSessionState(session, { ...state, name });
-  if (state?.kind === "named" || (!state && process.env.BOARD_AGENT === agent)) {
-    const file = join(configDir(), "named.json");
-    const all = readJson<NamedFile>(file, {});
-    const mine = Object.keys(all).filter((k) => all[k]!.id === agent);
-    for (const k of mine) all[k] = { ...all[k]!, name };
-    if (!mine.length) all[`agent:${agent}`] = { id: agent, name };
-    writeJson(file, all);
-  }
+  // A named agent's name is kept in named.json (join.ts), so its next sessions keep it.
+  if (state?.kind === "named" || (!state && process.env.BOARD_AGENT === agent)) renameNamed(agent, name);
   return { agent, boards: took, refused };
 }

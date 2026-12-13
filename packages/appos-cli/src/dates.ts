@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/dates.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/dates.ts at 194ba9dc5fea8581f3971a52cf21477239bee7bb: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * Named dates (AUI-565): a day its owner names once in their workspace ("Back from the trip" on 2027-02-16) that snoozes
  * and waits on their boards follow. A wait follows one by its name (a time.wait's `date`); when the date moves, the
@@ -31,7 +31,7 @@ export const findDate = (dates: readonly NamedDate[], name: string): NamedDate |
   return dates.find((d) => d.name.toLowerCase() === want);
 };
 
-/** "Back from the trip (2027-02-16, an estimate)", for lists and refusals. */
+/** "Back from the trip (2027-02-16: an estimate)", for lists and refusals. */
 const dateLine = (d: NamedDate) => `${d.name} (${d.date}${d.why ? `: ${d.why}` : ""})`;
 
 /** The named dates, one a line, or how to add one. */

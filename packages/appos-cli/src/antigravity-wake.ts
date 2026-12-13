@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/antigravity-wake.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/antigravity-wake.ts at 194ba9dc5fea8581f3971a52cf21477239bee7bb: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * The board's events in an Antigravity conversation (AUI-668), and Antigravity started on the board.
  *
@@ -129,7 +129,7 @@ export async function runListen(options: ListenOptions): Promise<number> {
   }
   // Not on the board yet (no plugin, or it hadn't joined): it joins here, and its start is the first message.
   if (!state || state.leftAt) {
-    const start = await hook("SessionStart", { session_id: session, cwd, source: "startup", hook_event_name: "SessionStart" }, { harness: "antigravity", wake: "mcp", env, start: (served) => connectStart(served, antigravityHearing(true)) });
+    const start = await hook("SessionStart", { session_id: session, cwd, source: "startup" }, { harness: "antigravity", wake: "mcp", env, start: (served) => connectStart(served, antigravityHearing(true)) });
     state = sessionState(session);
     if (!state) throw new Usage("This conversation didn't register on any attached board (is it signed in? board whoami). Its events won't reach it.");
     if (start.stdout) send(start.stdout, "the board's guide");

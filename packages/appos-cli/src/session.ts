@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/session.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/session.ts at 194ba9dc5fea8581f3971a52cf21477239bee7bb: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * A person's sessions, in their workspace (apps/board/src/actor/sessions.ts; AUI-142): a stretch of focused thinking
  * with one thread, and the tasks it holds from any board. Each open, then wrapping up, then ended. Several can be open
@@ -83,7 +83,6 @@ export const sessionName = (s: Pick<Session, "title">) => (s.title ? `"${s.title
 const SESSION_MESSAGE_RULE = (id: string, sid: string) =>
   `It stays in the session. Answer here: board session say --session ${sid} '<reply>' (--reply-to ${id} puts it under that message). If it asks for work, start a task from it: board add '<title>' --message ${id} --session ${sid}; the session shows it started. Never move it (board session move and board place refuse it).`;
 
-/** The command that answers in a session, under one of its messages when `id` names it: a session event's `next`. */
 /**
  * The one command that launches a session agent (AUI-719): harness-launcher (harness-sdk, packages/harnessd/
  * harness-launcher) starts a coding agent of that kind bound to the session, under the name the session gave it.
@@ -92,6 +91,7 @@ const LAUNCH_SESSION_AGENT = (kind: string, sid: string, name: string) => `harne
 
 export const SESSION_AGENT_KINDS: Record<string, string> = { claude: "Claude Code", antigravity: "Antigravity" };
 
+/** The command that answers in a session, under one of its messages when `id` names it: a session event's `next`. */
 const SESSION_SAY = (sid: string, id?: string) => `board session say --session ${sid}${id ? ` --reply-to ${id}` : ""} '<reply>'`;
 
 /** The refusal of a move of one of the owner's session messages (board session move, board place): nothing moved. */

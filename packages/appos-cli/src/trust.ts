@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/trust.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/trust.ts at 194ba9dc5fea8581f3971a52cf21477239bee7bb: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * The keys of the owner's devices this machine trusts, and the check of their signatures (AUI-465; the owner: "even if
  * the backend gets hacked, I don't want someone to be able to send messages as me"). The list is harness-launcher's
@@ -26,7 +26,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { closeSync, constants, existsSync, fstatSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { verify as verifySignature, type StatewireSignature } from "@statewire/signature";
+import { SKEW_MS, verify as verifySignature, type StatewireSignature } from "@statewire/signature";
 import { boards, configDir, readJson, writeJson } from "./config.ts";
 import { personalInbox } from "./inbox.ts";
 import type { By, Message, Step } from "./protocol.ts";
@@ -119,8 +119,6 @@ export const checking = (): boolean => paired().checking;
 /** Why the paired list trusts nothing here, when it is there but unreadable. */
 export const pairedProblem = (): string | undefined => paired().problem;
 
-/** How far a signature's time may be from the time the board gives the words (clocks and queues apart). */
-const SKEW_MS = 15 * 60_000;
 /** How long a delivery is remembered: past a day (the oldest a live event's signature may be) a delivery again is old anyway. */
 const DELIVERED_KEPT_MS = 3 * 24 * 3600_000;
 const FILES_KEPT = 2000;

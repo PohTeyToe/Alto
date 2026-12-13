@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/codex-wake.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/codex-wake.ts at 194ba9dc5fea8581f3971a52cf21477239bee7bb: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board codex`: Codex, with the board's events put into its thread, so an idle Codex agent hears the board the way a
  * Claude Code session hears it from the plugin's monitor. A prototype (AUI-256), beside the Codex plugin, which it
@@ -90,9 +90,10 @@ async function stop(child: ChildProcess, gone: Promise<Ended>, graceMs = 3000): 
 
 export async function runCodexWake(options: CodexWakeOptions): Promise<number> {
   const env: NodeJS.ProcessEnv = { ...(options.env ?? process.env), ...(options.codexHome && { CODEX_HOME: resolve(options.codexHome) }) };
-  // Codex is its own harness: a Claude Code session this was started from is not its session (its id would win in
-  // identity.ts for every board command Codex runs). A named agent (BOARD_AGENT) stays: that one is chosen on purpose.
-  for (const name of ["CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID", "CLAUDECODE", "BOARD_SESSION"]) delete env[name];
+  // Codex is its own harness: a Claude Code or Antigravity session this was started from is not its session (its id
+  // would win in identity.ts for every board command Codex runs). A named agent (BOARD_AGENT) stays: that one is chosen
+  // on purpose.
+  for (const name of ["CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID", "CLAUDECODE", "BOARD_SESSION", "ANTIGRAVITY_CONVERSATION_ID"]) delete env[name];
   env.BOARD_HARNESS = "codex";
   if (!attached().length) throw new Usage(NONE);
   const bin = findCodex(env);
@@ -172,7 +173,7 @@ export async function runCodexWake(options: CodexWakeOptions): Promise<number> {
   };
   const follow = async (session: string, threadCwd: string) => {
     await stopStream?.();
-    const start = await hook("SessionStart", { session_id: session, cwd: threadCwd, source: "startup", hook_event_name: "SessionStart" }, { harness: "codex", wake: "app-server", env });
+    const start = await hook("SessionStart", { session_id: session, cwd: threadCwd, source: "startup" }, { harness: "codex", wake: "app-server", env });
     const state = sessionState(session);
     if (!state) {
       say("board codex: the session didn't register on any attached board (is it signed in? board whoami). Its events won't reach it.");

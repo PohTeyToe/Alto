@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/text.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/text.ts at 194ba9dc5fea8581f3971a52cf21477239bee7bb: change it there, then pnpm -C packages/appos-cli sync:board.
 /** How the CLI prints a board: one line per task, a task with its steps, an event as one short sentence. */
 // ".ts", as in every file here but the tests (node-loads.test.ts): the board app loads this file as it is under Node
 // too (apps/board/src/actor/cli.ts, `board dev-server`); tsc writes ".js" (tsconfig rewriteRelativeImportExtensions).
@@ -696,9 +696,9 @@ function briefOf(event: BoardEvent, board: string, names: Names, context?: Messa
 /** A message's file as `board thread` and `board session` print it: its id (for `board attachment get`), name, type and size. */
 export const fileLine = (a: { id: string; name: string; type: string; size: number }) => `[file ${a.id}: ${a.name}, ${a.type}, ${a.size} bytes]`;
 
-/** A conversation as `board thread` prints it: each message with its id, who wrote it, when, its whole text and its files (their ids are for `board attachment get`). */
 /**
- * `checks`: each message's check by its place (AUI-465, the CLI's `board thread`): an unverified one of the owner's says
+ * A conversation as `board thread` prints it: each message with its id, who wrote it, when, its whole text and its
+ * files (their ids are for `board attachment get`). `checks`: each message's check by its place (AUI-465, the CLI's `board thread`): an unverified one of the owner's says
  * so on its line. The board's own copy of this command has none to give: what it prints is the board's word.
  */
 export function threadText(key: string, messages: Message[], doc: Pick<DocumentResponse, "members" | "agents" | "viewer">, stepNumber?: (id: string) => number | undefined, checks?: ReadonlyArray<Check | undefined>, tz?: string): string {

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/prompts.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/prompts.ts at 194ba9dc5fea8581f3971a52cf21477239bee7bb: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * Every text this CLI and its boards put in front of an agent (AUI-443, AUI-468, AUI-486), each once. A board serves the
  * session's start and the hooks' words from its own build of these (apps/board/src/prompts.ts adds each board's rule and
@@ -14,7 +14,7 @@ import type { DocumentResponse } from "./protocol.ts";
  * the Codex thread itself (codex-wake.ts), a Claude Code channel (`board agent --channels`), or a `board stream` the agent
  * runs itself (`board skill` outside a session). The board's texts say each its own way.
  */
-export type Wake = "monitor" | "rewake" | "mcp" | "app-server" | "channel" | "stream";
+export type Wake = "monitor" | "mcp" | "app-server" | "channel" | "stream";
 
 /** One part of a text a board serves: once (from the first board that has it), or `each`, one board's own (every board's is kept). */
 export type Part = { id: string; text: string; each?: true };

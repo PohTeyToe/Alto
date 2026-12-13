@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/pairing.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/pairing.ts at 194ba9dc5fea8581f3971a52cf21477239bee7bb: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * Pairing the owner's devices with this machine (AUI-465, AUI-738): `board pair <code>`, `board attach <url> --pair
  * <code>`, `board devices [remove <code>]`. A device's page registers its public key on the board (`device.register`)
@@ -23,7 +23,7 @@ import { when } from "./when.ts";
  * Pairing is the owner's, at their own terminal (AUI-465 review: a hacked board could send an event whose `next` has the
  * agent run `board pair <its own code>`). So it is refused in an agent's session (any of these set).
  */
-const AGENT_ENV = ["BOARD_AGENT", "BOARD_SESSION", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID", "CLAUDECODE", "CODEX_THREAD_ID"];
+const AGENT_ENV = ["BOARD_AGENT", "BOARD_SESSION", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID", "CLAUDECODE", "CODEX_THREAD_ID", "ANTIGRAVITY_CONVERSATION_ID"];
 
 /** Refuses pairing in an agent's session. */
 function refuseAgent(env: NodeJS.ProcessEnv = process.env): void {

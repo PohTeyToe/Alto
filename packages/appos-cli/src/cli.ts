@@ -1,14 +1,14 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at 194ba9dc5fea8581f3971a52cf21477239bee7bb: change it there, then pnpm -C packages/appos-cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { BOOLEANS, Usage, flag, has, parseArgs, refuseUnknownFlags, usageIn, type Args } from "./args.ts";
 import { textFromStdin } from "./stdin-text.ts";
-import { SignedOut, auth, bearer, forgetToken, hostOf, isLoopback, signIn, signInAt, userName } from "./auth.ts";
+import { SignedOut, auth, bearer, hostOf, isLoopback, saveToken, signIn, signInAt, userName } from "./auth.ts";
 import { NONE, attached, boardFor, boardLine, boardsFor, fullKey, severalAttached, type Attached } from "./boards.ts";
 import { BoardClient, Refused } from "./client.ts";
-import { boards, dropSessionState, position, saveBoards, saveSessionState, sessionState, type BoardEntry } from "./config.ts";
-import { register, registerOn, runHook, saveNamed, stepForRun } from "./hooks.ts";
+import { boards, configDir, dropSessionState, position, readJson, saveBoards, saveSessionState, sessionState, type BoardEntry } from "./config.ts";
+import { register, registerOn, runHook, stepForRun } from "./hooks.ts";
 import { envHarness, envSession, identityOf } from "./identity.ts";
 import { movedEndingRefusal } from "./moved-ending.ts";
 import { serveMcp } from "./mcp.ts";
@@ -36,7 +36,7 @@ import { newEvents, stream } from "./stream.ts";
 import { NOT_NEEDED, SKILL_STARTED, connectPrompt, connectStart, durationMs, hearingOf, listening, pausedLine } from "./connect.ts";
 import { claimPluginStream, pluginStreamAlive, streamAlive } from "./listening.ts";
 import { appos, edition } from "./edition.ts";
-import { joinedOf, markJoined, pluginOf } from "./join.ts";
+import { joinedOf, markJoined, pluginOf, saveNamed } from "./join.ts";
 import { OneBoard, runAcross, runOnBoard, type Effects } from "./remote.ts";
 import { CLI_VERSION, forgetHeard, isUpdateRequired, movedLine, nudgeLine, updateLine, waitForUpdate } from "./update.ts";
 import { autoUpdate, cliName, newsLine, selfUpdate } from "./self-update.ts";
@@ -451,7 +451,7 @@ const FLAGS: Record<string, readonly string[]> = {
   "session list": [],
   "attachment get": ["out", "force", "board"],
   // board move <KEY> --to <PREFIX>: to another board (into a phase, board move <KEY> <phase>, is the board's).
-  move: ["why", "note", "board", "to"],
+  move: ["board", "to"],
   reply: ["attach", "board"],
   redact: ["text-file", "board"],
   place: ["new", "with", "alone", "board", "text", "back", "session"],
@@ -581,7 +581,8 @@ what it prints.`
 With the plugin, a session joins the board when it runs board connect (in Claude Code: /board:connect), and board agent
 starts one that has; until then the plugin does nothing in it.`;
 
-async function attach(io: Out, args: Args, human = true): Promise<void> {
+/** `closing`: false leaves out its two closing lines (the routing rule, AFTER_ATTACH), for a caller that says its own. */
+async function attach(io: Out, args: Args, human = true, closing = true): Promise<void> {
   const raw = need(args._[0], "the board's URL");
   let parsed: URL;
   try {
@@ -630,6 +631,7 @@ async function attach(io: Out, args: Args, human = true): Promise<void> {
     }
   }
   await attachOwnWorkspace(io, all[board.prefix]!);
+  if (!closing) return;
   io.out(`\nIts routing rule (which new work is filed here; change it with: board routing set ${board.prefix} '<text>'):\n${(board.routing ?? DEFAULT_ROUTING).split("\n").map((l) => `  ${l}`).join("\n")}\n`);
   io.out(AFTER_ATTACH);
 }
@@ -786,9 +788,7 @@ async function workspaceCommand(io: Out, args: Args): Promise<number> {
     if (!info.boards.length) io.out("It links no board yet: board workspace link <PREFIX> adds an attached one.");
     return failed ? 1 : 0;
   }
-  const entry = personalInbox();
-  if (!entry) throw new Usage("No workspace of yours is attached here. Run: board workspace attach <url>   (its URL, from the Board page's Your workspace)");
-  const client = new WorkspaceClient(entry, identityOf());
+  const client = sessionClient();
   if (sub === "link" || sub === "unlink") {
     const prefix = need(rest[0], "a board's prefix").toUpperCase();
     if (sub === "unlink") {
@@ -822,9 +822,7 @@ async function projectCommand(io: Out, args: Args): Promise<number> {
   const [sub = DEFAULT_SUB.project!, ...rest] = args._;
   const usage = "Usage: board project link <BOARD>:<project> <BOARD>:<project>… | unlink <BOARD>:<project>… | links";
   if (!["link", "unlink", "links"].includes(sub)) throw new Usage(usage);
-  const entry = personalInbox();
-  if (!entry) throw new Usage("No workspace of yours is attached here. Run: board workspace attach <url>   (its URL, from the Board page's Your workspace)");
-  const client = new WorkspaceClient(entry, identityOf());
+  const client = sessionClient();
   const docs = new Map<string, Promise<DocumentResponse>>();
   const docOf = (prefix: string) => {
     // Async, so a board not attached here is a rejected promise (the links' read takes it as unknown), not a throw.
@@ -1347,12 +1345,6 @@ async function ownEntry(id: string): Promise<{ client: InboxClient; entry: Inbox
 }
 
 /**
- * `board place <entry id> <KEY> | --new [<title>] [--text <words>]`: an entry of the person's Inbox onto a task of any
- * attached board. The board gets a copy (`message.post` with `placed`: the owner in person, at the time written, its id
- * one per entry so a second try posts nothing new), then the Inbox records where it went. With --text the copy has those
- * words and the Inbox keeps the original; nothing on the board points back to it.
- */
-/**
  * A task filed from one of the owner's messages (AUI-151): it keeps that message's id (`fromMessage`), so where he said
  * it, the task's start shows with his To confirm answers. A board on an older build (a deploy behind) doesn't know the
  * field: the task is filed without it.
@@ -1367,6 +1359,12 @@ async function createFrom(board: Attached, args: Record<string, unknown>, fromMe
   }
 }
 
+/**
+ * `board place <entry id> <KEY> | --new [<title>] [--text <words>]`: an entry of the person's Inbox onto a task of any
+ * attached board. The board gets a copy (`message.post` with `placed`: the owner in person, at the time written, its id
+ * one per entry so a second try posts nothing new), then the Inbox records where it went. With --text the copy has those
+ * words and the Inbox keeps the original; nothing on the board points back to it.
+ */
 async function placeEntry(io: Out, args: Args, inbox: InboxClient, entry: InboxEntry): Promise<number> {
   const fresh = has(args, "new");
   const target = args._[1];
@@ -1890,7 +1888,7 @@ async function connecting(io: Out, args: Args, human: boolean, fromSkill: boolea
   if (raw !== undefined && !attachedAt(raw)) {
     try {
       // Attach's "Next:" is how to start an agent, which is this one; its routing rule is in the start below.
-      await attach({ ...io, out: (text) => void (text !== AFTER_ATTACH && !text.startsWith("\nIts routing rule") && io.out(text)) }, { _: [raw], flags: {} }, human);
+      await attach(io, { _: [raw], flags: {} }, human, false);
     } catch (error) {
       if (!(error instanceof SignedOut)) throw error;
       io.err(signInFirst(signInAt(raw)));
@@ -2169,7 +2167,9 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
       const hosts = hostsFor(args);
       for (const host of hosts) {
         await (await auth(host)).logout();
-        for (const entry of Object.values(boards())) if (signInAt(entry.url) === host) forgetToken(entry);
+        // Every app token cached for this host goes: the boards', the workspace's and its Inbox's, and the appOS
+        // CLI's attached files' (all in tokens.json, by URL). Each is an hour's token with no tie to the sign-in.
+        for (const url of Object.keys(readJson<Record<string, unknown>>(join(configDir(), "tokens.json"), {}))) if (signInAt(url) === host) saveToken(url, undefined);
         io.out(`Signed out of ${host}.`);
       }
       if (!hosts.length) io.out("No attached board signs in here.");
@@ -2525,6 +2525,7 @@ async function run(command: string, args: Args, io: Out, argv: string[]): Promis
       const chosen = boardsFor(flag(args, "board"));
       if (!chosen.length) throw new Usage(NONE);
       const since = flag(args, "since");
+      if (since !== undefined && !/^\d+$/.test(since)) throw new Usage("--since takes an event's seq: a whole number.");
       // Your own workspace's lane too, as board stream reads it (not with --board, which names one board; nor --since).
       const inbox = flag(args, "board") || since !== undefined ? undefined : inboxClient(identityOf());
       const { events, failed } = await newEvents(chosen, { since: since === undefined ? undefined : Number(since), waitMs: Math.min(100, Number(flag(args, "wait") ?? 0)) * 1000, keep: !has(args, "save"), ...(inbox && { inbox }) });
@@ -2653,6 +2654,8 @@ async function onBoardOrUnknown(command: string, argv: string[], args: Args, io:
 
 /** `board install codex`: the board plugin in Codex with its hooks trusted (codex.ts); `board install antigravity` (antigravity.ts). */
 async function installCommand(io: Out, args: Args): Promise<number> {
+  // The appOS CLI ships neither plugin (the Antigravity plugin's folder, the Codex marketplace of a Board checkout).
+  if (appos()) throw new Usage("The appOS CLI sets up Claude Code only (appos setup). board install codex and antigravity run from a checkout of assistant-ui/board.");
   const [harness, ...rest] = args._;
   if (harness === "antigravity" && !rest.length) {
     try {

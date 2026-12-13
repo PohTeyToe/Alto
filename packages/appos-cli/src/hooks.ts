@@ -1,9 +1,8 @@
-// A copy of assistant-ui/board packages/cli/src/hooks.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/hooks.ts at 194ba9dc5fea8581f3971a52cf21477239bee7bb: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board hook <Event>`: what the Claude Code, Codex and Antigravity plugins' hooks call, with the hook's JSON on stdin. One call per
  * hook. A hook never fails its harness: every error is swallowed and the exit code is 0, with two deliberate exceptions:
- * `Stop` answers a block decision while outcomes on the agent's tasks are unhandled, and `Wake` exits 2 with the
- * board's events on stderr (that is how an `asyncRewake` hook wakes an idle Claude Code session).
+ * `Stop` answers a block decision while outcomes on the agent's tasks are unhandled.
  *
  * The plugins call it through pluginHook: a session that hasn't joined (join.ts, AUI-489) is dormant, and every hook
  * does nothing for it (its SessionStart only notes, on this machine, that the plugin runs there). Everything below is a
@@ -54,8 +53,8 @@
  *   events while idle (README, "How events reach a session").
  * - Notification, PermissionRequest: presence "waiting on you".
  */
-import { readFileSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { HOLDS, holdText, inboxOf, stoppedWith } from "./agent-inbox.ts";
 import { flag, type Args } from "./args.ts";
 import { attached, type Attached } from "./boards.ts";
@@ -63,8 +62,8 @@ import { BoardClient, Refused, retryWritesUntil } from "./client.ts";
 import { antigravityHearing, antigravityOutput, boardHookOf, type AgyHookInput } from "./antigravity.ts";
 import { agentMeta, agentTranscript, waitingOn } from "./background.ts";
 import { configDir, dropSessionState, position, saveCwdSession, saveSessionState, sessionState, type SessionState } from "./config.ts";
-import { connectStart, joinListening, joinReminder } from "./connect.ts";
-import { autoJoin, dropPlugin, joinSkill, joinedOf, markJoined, namedByEnv, namedFor, pluginMonitor, pluginOf, pruneMarks, saveNamed, savePlugin, startedIn } from "./join.ts";
+import { connectStart, joinListening, joinReminder, skillOf } from "./connect.ts";
+import { autoJoin, dropPlugin, joinedOf, markJoined, namedByEnv, namedFor, pluginMonitor, pluginOf, pruneMarks, saveNamed, savePlugin, startedIn } from "./join.ts";
 import { appos } from "./edition.ts";
 import { envHarness, envSession } from "./identity.ts";
 import { INBOX_LANE, inboxClient } from "./inbox.ts";
@@ -80,16 +79,14 @@ import { approvalReason, checkAnswer, checking, inPerson, isYes, unverified } fr
 export type HookInput = {
   session_id?: string;
   cwd?: string;
-  hook_event_name?: string;
   source?: string;
   reason?: string;
   tool_name?: string;
-  tool_input?: { prompt?: string; description?: string; subagent_type?: string };
+  tool_input?: { prompt?: string; description?: string };
   tool_response?: unknown;
   tool_use_id?: string;
   transcript_path?: string;
   agent_id?: string;
-  agent_type?: string;
   agent_transcript_path?: string;
   last_assistant_message?: string;
   prompt?: string;
@@ -138,11 +135,11 @@ const PENDING_MS = 10 * 60_000;
 const RUN_BEAT_EVERY_MS = 2 * 60_000;
 /** How often a session looks on its boards for runs bound by hand to the sub-agents it started. */
 export const RUN_SCAN_EVERY_MS = 5 * 60_000;
-const BUDGET_MS: Record<string, number> = { SessionEnd: 1300, SessionStart: 8000 };
+/** Each hook's own budget, under its timeout in plugin/hooks/hooks.json (Stop's 7 s: its hold reads every board). */
+const BUDGET_MS: Record<string, number> = { SessionEnd: 1300, SessionStart: 8000, Stop: 6000 };
 /** How long before its budget ends a hook's writes stop being tried again (a quarter of a short budget). */
 const WRITES_MARGIN_MS = 1000;
 
-export { namedByEnv, namedFor, saveNamed };
 
 /**
  * The one task a sub-agent's launch is for: the description's "(KEY)" suffix; else a "Card: KEY" or "Task: KEY" label
@@ -275,8 +272,6 @@ const readStdin = (): HookInput => {
   }
 };
 
-const wakeLock = (session: string) => join(configDir(), "wake", `${session.replace(/[^A-Za-z0-9._-]/g, "_")}.pid`);
-
 export type HookResult = { code: number; stdout?: string; stderr?: string };
 
 /**
@@ -315,7 +310,6 @@ export async function hook(event: string, input: HookInput, options: HookOptions
       return { code: 0, stdout: context(harness, start ?? (options.start ?? startOf)([])) };
     }
     case "SessionEnd": {
-      rmSync(wakeLock(session), { force: true });
       // Whatever still runs for this session ends with it: its own run and any sub-agent's SubagentStop didn't end.
       if (state?.runs && !state.leftAt) await Promise.allSettled(Object.entries(state.runs).flatMap(([id, runs]) => runs.map((run) => endRun(boards, run, id, "the session ended"))));
       // Its goodbye (AUI-447): it disconnects at once, on its boards and in its owner's workspace. A named agent too: it
@@ -399,8 +393,10 @@ export async function hook(event: string, input: HookInput, options: HookOptions
         // A session works one task at a time: a prompt that puts it on another ends its run on the last one.
         for (const run of own) await endRun(boards, run, session, `moved to ${key}`);
         if (own.length) {
-          const { [session]: _gone, ...rest } = state.runs ?? {};
-          state = { ...state, runs: rest };
+          // Onto the state as it is now: other hooks may have written it during endRun's calls.
+          const now = sessionState(session) ?? state;
+          const { [session]: _gone, ...rest } = now.runs ?? {};
+          state = { ...now, runs: rest };
           saveSessionState(session, state);
         }
         await startRun(session, boards, { board: key.split("-")[0]!, key, summary: clip(firstLine(input.prompt ?? "", key), 200), ...stepsOf(input.prompt) }, session, agent);
@@ -441,9 +437,10 @@ export async function hook(event: string, input: HookInput, options: HookOptions
       const before = input.stop_hook_active ? state.holds : undefined;
       const handled = !!before && before.ids.some((id) => !ids.includes(id));
       const n = holding.length ? (before && !handled ? before.n + 1 : 1) : 0;
-      const hold = n > 0 && n <= HOLDS ? holdText(holding, 0, n) : undefined;
+      const hold = n > 0 && n <= HOLDS ? holdText(holding, inbox?.more ?? 0, n) : undefined;
       if (n > HOLDS) await stoppedWith(holding);
-      saveSessionState(session, { ...state, lastBeatAt: Date.now(), waiting: false, holds: hold ? { n, ids } : undefined });
+      // Onto the state as it is now: the hooks that ran during the calls above wrote theirs.
+      saveSessionState(session, { ...(sessionState(session) ?? state), lastBeatAt: Date.now(), waiting: false, holds: hold ? { n, ids } : undefined });
       if (input.stop_hook_active) return hold ? { code: 0, stdout: JSON.stringify({ decision: "block", reason: [hold, OWNER_WORDS_LINE].join("\n\n") }) } : { code: 0 };
       // A session that hears the board only as its turns end (the Codex plugin) is handed its news here, read as this
       // session's own agent; its positions move once the news is on its way (moves).
@@ -497,37 +494,6 @@ export async function hook(event: string, input: HookInput, options: HookOptions
       return beat(session, state, boards, agent, true);
     case "PermissionRequest":
       return beat(session, state, boards, agent, true);
-    case "Wake": {
-      // Started beside the hook that registers the session: give that one a moment.
-      for (let i = 0; i < 20 && !sessionState(session); i++) await new Promise((resolve) => setTimeout(resolve, 500));
-      state = sessionState(session);
-      if (!state || !boards.length) return { code: 0 };
-      const lock = wakeLock(session);
-      mkdirSync(dirname(lock), { recursive: true });
-      writeFileSync(lock, String(process.pid));
-      const current = () => {
-        try {
-          return readFileSync(lock, "utf8") === String(process.pid);
-        } catch {
-          return false;
-        }
-      };
-      const started = Date.now();
-      const limit = Number(options.env?.BOARD_WAKE_MAX_S ?? process.env.BOARD_WAKE_MAX_S ?? 6 * 3600) * 1000;
-      // One waiter per session: a newer one takes the lock and this one leaves quietly.
-      while (current() && Date.now() - started < limit) {
-        // A lane that can't be read now (a blip, a restart) is tried again on the next pass.
-        const { events } = await newEvents(boards, { waitMs: 25_000 });
-        if (!current()) return { code: 0 };
-        if (events.length) {
-          rmSync(lock, { force: true });
-          return { code: 2, stderr: `${(await textsOf(session, boards)).news}\n${lines(events).join("\n")}\n${OWNER_WORDS_LINE}` };
-        }
-        const now = sessionState(session);
-        if (!now || now.leftAt) break;
-      }
-      return { code: 0 };
-    }
     default:
       return { code: 0 };
   }
@@ -543,13 +509,6 @@ function unregistered(state: SessionState | undefined, boards: Attached[]): Atta
   return state.boards ? boards.filter((b) => !state.boards!.includes(b.prefix)) : [];
 }
 
-/**
- * Registers the session as an agent on the given boards, as its SessionStart does, and keeps what it is in its state;
- * answers its start's context (the guide, its tasks), or nothing when no board took it. A first registration reads
- * each lane from here on (its owner's workspace too), so what they write before its first look still reaches it. Late
- * (a board attached during the session): its next beat is due at once, so what its owner wrote while no agent of theirs
- * listened comes to it now.
- */
 /**
  * `agent.register` as the board takes it. An older board refuses what it doesn't know (400), so the registration is
  * tried again as it would: a harness it may not name (`antigravity`, AUI-668) as `other`, then without the look
@@ -573,8 +532,12 @@ export async function registerOn(client: BoardClient, args: { harness: Harness; 
 }
 
 /**
- * Registers the session on `boards` (its SessionStart, a late registration, `board connect`) and answers its start.
- * `start`: how that is said from what the boards served (startOf, unless `board connect` says it its own way).
+ * Registers the session as an agent on `boards` (its SessionStart, a late registration, `board connect`) and keeps
+ * what it is in its state; answers its start's context (the guide, its tasks), or nothing when no board took it. A
+ * first registration reads each lane from here on (its owner's workspace too), so what they write before its first
+ * look still reaches it. Late (a board attached during the session): its next beat is due at once, so what its owner
+ * wrote while no agent of theirs listened comes to it now. `start`: how that is said from what the boards served
+ * (startOf, unless `board connect` says it its own way).
  */
 export async function register(session: string, state: SessionState | undefined, boards: Attached[], cwd: string, harness: Harness, options: { wake?: Wake; env?: NodeJS.ProcessEnv; start?: (served: (Served | undefined)[]) => string }, late = false): Promise<string | undefined> {
   // A standing agent's folder is the one the session started in (join.ts startedIn), wherever it is now.
@@ -877,7 +840,7 @@ export async function pluginHook(event: string, input: HookInput, options: HookO
   // Not when another monitor brings the events (board agent's board-monitor: BOARD_MONITOR=on), a host does (off), or
   // the board channel (BOARD_CHANNEL=on).
   const elsewhere = env.BOARD_MONITOR === "on" || env.BOARD_MONITOR === "off" || env.BOARD_CHANNEL === "on";
-  const skill = harness === "claude-code" && !elsewhere && loaded?.harness === "claude-code" ? joinSkill(loaded.monitor) : undefined;
+  const skill = harness === "claude-code" && !elsewhere && loaded?.harness === "claude-code" ? skillOf(loaded.monitor) : undefined;
   const hearing = !!skill && streamAlive([pluginKey(session), session, env.BOARD_AGENT]);
   const start = skill && !hearing ? (served: (Served | undefined)[]) => connectStart(served, joinListening(skill)) : undefined;
   try {
@@ -899,13 +862,11 @@ export async function runHook(event: string, args: Args): Promise<number> {
   // A hook never hangs its harness: past its budget the process ends, whatever is still in flight. A session's start
   // that ran out of it (no board answered in time: a write to a board that is down is tried again for longer) starts
   // with the CLI's own copy of the guide all the same, never blank.
-  if (event !== "Wake") {
-    const budget = BUDGET_MS[event] ?? 5000;
-    // Its writes give up a little before that (a board that is down would be tried again for minutes), so it ends with
-    // its own answer: the next hook or the stream registers or beats again.
-    retryWritesUntil(Date.now() + budget - Math.min(WRITES_MARGIN_MS, budget / 4));
-    setTimeout(() => (event === "SessionStart" ? outOfTime(args) : process.exit(0)), budget).unref();
-  }
+  const budget = BUDGET_MS[event] ?? 5000;
+  // Its writes give up a little before that (a board that is down would be tried again for minutes), so it ends with
+  // its own answer: the next hook or the stream registers or beats again.
+  retryWritesUntil(Date.now() + budget - Math.min(WRITES_MARGIN_MS, budget / 4));
+  setTimeout(() => (event === "SessionStart" ? outOfTime(args) : process.exit(0)), budget).unref();
   try {
     const harness = flag(args, "harness");
     if (harness === "antigravity") return await antigravityHook(event);
@@ -913,7 +874,7 @@ export async function runHook(event: string, args: Args): Promise<number> {
     const wake = process.env.BOARD_CHANNEL === "on" && harness === "claude-code" ? "channel" : flag(args, "wake");
     const result = await pluginHook(event, readStdin(), {
       ...(harness === "claude-code" || harness === "codex" || harness === "other" ? { harness } : {}),
-      ...(wake === "monitor" || wake === "rewake" || wake === "mcp" || wake === "channel" ? { wake } : {}),
+      ...(wake === "monitor" || wake === "mcp" || wake === "channel" ? { wake } : {}),
       ...(process.env.CLAUDE_PLUGIN_ROOT && { root: process.env.CLAUDE_PLUGIN_ROOT }),
     });
     said = true;

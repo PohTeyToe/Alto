@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/stream.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/stream.ts at 194ba9dc5fea8581f3971a52cf21477239bee7bb: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board stream`: the events lane of every attached board as lines an agent follows. The board plugin's monitor runs it
  * for the whole of a Claude Code session (`board codex` for a Codex one); an agent starts one itself only as `board connect` says (its Monitor on `board stream --for 29m`, connect.ts).
@@ -59,7 +59,7 @@ const DOWN_MS = 5 * 60_000;
 const RETRY_MAX_MS = 30_000;
 /** Under the 150 s after which an agent shows as offline, with room for a missed beat. */
 const BEAT_MS = 60_000;
-/** How often the agent's stream reads again what is attached here (`attached`): two small files. */
+/** How often the agent's stream reads again what is attached here (`attached`): boards.json and the session's own small files. */
 export const WATCH_MS = 1000;
 /** The most of what already waits on the agent a stream's start brings, across its lanes (`open`); the rest are counted. */
 export const OPEN_MAX = 20;
@@ -283,6 +283,11 @@ export async function stream(
   let pending: Promise<Brief | undefined>[] = [];
   const placements = inboxPlacements();
   let out: Promise<void> = Promise.resolve();
+  // The output, in order. A step that fails is said on stderr and the next one still runs: one brief that throws never
+  // stops every later line (its positions aren't saved, so its events come again at the next start).
+  const queue = (step: () => Promise<void>) => {
+    out = out.then(step).catch((error: unknown) => void process.stderr.write(`board stream: a brief failed: ${error instanceof Error ? error.message : String(error)}\n`));
+  };
   let timer: NodeJS.Timeout | undefined;
   // How far each lane's lines went out, and under which agent its position is kept.
   const reached = new Map<string, { seq: number; key: string }>();
@@ -301,7 +306,7 @@ export async function stream(
     const upTo = new Map(reached);
     const marks = opened;
     opened = [];
-    out = out.then(async () => {
+    queue(async () => {
       for (const line of lines((await Promise.all(batch)).filter((b): b is Brief => !!b))) write(line);
       for (const [prefix, { seq, key }] of upTo) savePosition(prefix, key, seq);
       for (const mark of marks) mark();
@@ -371,7 +376,7 @@ export async function stream(
               // Past MISSED_MAX: a recap file in their place, one line, and the position at the newest.
               const waiting = await inboxOf([board]).then((i) => i.found.map(itemLine), () => []);
               const downMs = Date.now() - restarted!.stoppedAt;
-              const path = writeRecap(replaying!, { downMs, waiting, missed: briefs.flatMap((b) => lines([b]).map((line) => ({ board: board.prefix, line }))) });
+              const path = writeRecap(replaying!, { downMs, waiting, board: board.prefix, missed: briefs.flatMap((b) => lines([b])) });
               pending.push(Promise.resolve({ seq: got.seq, board: board.prefix, type: "missed.recap", text: recapLine(downMs, briefs.length, path), next: `read ${path}` }));
             } else for (const b of briefs) pending.push(Promise.resolve({ ...b, missed: true } as Brief));
             if (got.started) {
@@ -430,7 +435,7 @@ export async function stream(
                   // A follow-up of an entry placed before this stream started: where that one went is read once.
                   const said = placements.briefOf(lane, board.client as InboxClient);
                   if (options.json) {
-                    out = out.then(async () => {
+                    queue(async () => {
                       const brief = await said;
                       if (brief) write(JSON.stringify({ kind: "event", board: board.prefix, seq: event.seq, event, brief }));
                     });
@@ -444,7 +449,7 @@ export async function stream(
                 replies.seen(event);
                 const made = replies.context(event).then((context) => brief(event, board.prefix, names, context));
                 if (options.json) {
-                  out = out.then(async () => write(JSON.stringify({ kind: "event", board: board.prefix, seq: event.seq, event, brief: await made })));
+                  queue(async () => write(JSON.stringify({ kind: "event", board: board.prefix, seq: event.seq, event, brief: await made })));
                   return;
                 }
                 pending.push(made);

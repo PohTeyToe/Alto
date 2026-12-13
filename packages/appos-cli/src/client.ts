@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/client.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/client.ts at 194ba9dc5fea8581f3971a52cf21477239bee7bb: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * The board over HTTP: every call is one request to the actor's `/api/board/…` (docs/contract.md).
  * `x-board-agent` and `x-board-session` name the agent; the member is the sign-in's.
@@ -43,13 +43,11 @@ const neverSent = (error: unknown) => {
 
 /** A write whose outcome stayed unknown after every try: it may have happened. */
 class WriteUnknown extends Error {
-  constructor(method: string, path: string, cause: unknown) {
+  constructor(cause: unknown) {
     super(
       `The board didn't answer (${cause instanceof Error ? cause.message : String(cause)}), so this may or may not have happened. Check before doing it again (board show <KEY>, board thread <KEY>); the same command again is safe only once you know it didn't.`,
     );
     this.name = "WriteUnknown";
-    void method;
-    void path;
   }
 }
 
@@ -142,7 +140,7 @@ export class BoardClient {
    * and answers a repeat with the first answer. Still unknown at the end: WriteUnknown, which says it may have happened.
    * `unlessUnsent`: a try that never reached anything (neverSent) fails at once, as it is: nothing happened.
    */
-  async #untilAnswered(method: string, path: string, send: () => Promise<Response>, unlessUnsent = false): Promise<Response> {
+  async #untilAnswered(send: () => Promise<Response>, unlessUnsent = false): Promise<Response> {
     const end = Math.min(Date.now() + this.retry.budgetMs, writesUntil);
     for (let wait = 500; ; wait = Math.min(wait * 2, 8_000)) {
       let lost: unknown;
@@ -155,7 +153,7 @@ export class BoardClient {
         if (error instanceof SignedOut || (unlessUnsent && neverSent(error))) throw error;
         lost = error;
       }
-      if (Date.now() + wait > end) throw new WriteUnknown(method, path, lost);
+      if (Date.now() + wait > end) throw new WriteUnknown(lost);
       await this.retry.sleep(wait);
     }
   }
@@ -171,7 +169,7 @@ export class BoardClient {
         headers: await this.headers({ ...(body !== undefined && { "content-type": "application/json" }), ...(key && { "idempotency-key": key }) }),
         ...(body !== undefined && { body: JSON.stringify(body) }),
       });
-    const response = key ? await this.#untilAnswered(method, path, send) : await send();
+    const response = key ? await this.#untilAnswered(send) : await send();
     if (response.status === 401 && !retried && this.entry.dev === undefined) {
       forgetToken(this.entry);
       return this.request(method, path, body, true, key);
@@ -215,7 +213,6 @@ export class BoardClient {
       if (!response.ok || !parsed?.id) throw refusedOf(response.status, parsed, text);
       file = { id: parsed.id, name: parsed.name ?? name, type: parsed.type ?? "application/octet-stream", size: parsed.size ?? part.byteLength };
       started(file.id);
-      if (!bytes.byteLength) break;
     }
     return file;
   }
@@ -281,8 +278,6 @@ export class BoardClient {
     const key = options.key ?? crypto.randomUUID();
     // Most of these commands only read: a board that can't be reached at all says so at once, as a read does.
     const response = await this.#untilAnswered(
-      "POST",
-      "cli",
       async () =>
         this.fetcher(`${this.entry.url.replace(/\/$/, "")}/cli`, {
           method: "POST",
@@ -424,7 +419,8 @@ export class BoardClient {
     };
     try {
       for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
-        buffer += decoder.decode(chunk, { stream: true }).replace(/\r\n/g, "\n");
+        // CRLF is made LF on the whole buffer, so one split across two chunks still is (a lone CR waits for its LF).
+        buffer = (buffer + decoder.decode(chunk, { stream: true })).replace(/\r\n/g, "\n");
         let end: number;
         while ((end = buffer.indexOf("\n\n")) >= 0) {
           dispatch(buffer.slice(0, end));

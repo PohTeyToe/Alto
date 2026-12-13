@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/join.ts at 44fe70e9683370d92c1d6b8fda229f60ca661c2a: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/join.ts at 194ba9dc5fea8581f3971a52cf21477239bee7bb: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * A session with the board plugin is dormant until it joins (AUI-489; Simon: "install the plugin but have sessions be
  * dormant unless some sort of activation command runs"). With the plugin on for every session (scripts/install.sh turns
@@ -38,6 +38,7 @@
 import { existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { configDir, readJson, sessionState, writeJson } from "./config.ts";
+import { skillOf } from "./connect.ts";
 import { appos } from "./edition.ts";
 
 /** Named agents by working directory: a new session started there attaches as that agent. */
@@ -54,6 +55,14 @@ export function saveNamed(cwd: string, named: { id: string; name: string; bosun?
   const all = readJson<NamedFile>(namedFile(), {});
   if (named) all[cwd] = named;
   else delete all[cwd];
+  writeJson(namedFile(), all);
+}
+/** `board rename`: every entry of the named agent `id` is called `name` now; with none, one of its own. */
+export function renameNamed(id: string, name: string) {
+  const all = readJson<NamedFile>(namedFile(), {});
+  const mine = Object.keys(all).filter((k) => all[k]!.id === id);
+  for (const k of mine) all[k] = { ...all[k]!, name };
+  if (!mine.length) all[`agent:${id}`] = { id, name };
   writeJson(namedFile(), all);
 }
 
@@ -148,7 +157,7 @@ export function pluginMonitor(root: string): string | undefined {
     const all = JSON.parse(readFileSync(join(root, "monitors", "monitors.json"), "utf8")) as { name?: string; when?: string }[];
     const monitor = all.find((m) => m.name === monitorName());
     if (!monitor) return undefined;
-    const skill = joinSkill(monitor.when);
+    const skill = skillOf(monitor.when);
     if (skill && !existsSync(join(root, "skills", skill.slice(skill.indexOf(":") + 1), "SKILL.md"))) return undefined;
     return monitor.when ?? "always";
   } catch {
@@ -156,8 +165,6 @@ export function pluginMonitor(root: string): string | undefined {
   }
 }
 
-/** The skill that starts the plugin's monitor ("board:connect"), when it starts with one. */
-export const joinSkill = (monitor: string | undefined): string | undefined => (monitor?.startsWith("on-skill-invoke:") ? monitor.slice("on-skill-invoke:".length) : undefined);
 
 /** How long a mark outlives a session that never ended (a crash): it goes at a later session's end. */
 export const MARKS_KEPT_MS = 30 * 24 * 3600_000;
