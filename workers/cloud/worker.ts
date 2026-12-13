@@ -4120,6 +4120,8 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     const version = clientVersion(request.headers.get("x-appos-client-version") ?? url.searchParams.get("appos_v") ?? "");
     const build = clientBuild(request.headers.get("x-appos-client-build") ?? url.searchParams.get("appos_b") ?? "");
     const hash = request.headers.get("x-appos-client-hash") ?? url.searchParams.get("appos_h") ?? "";
+    // The platform's, as the x-appos-client-* headers are (forwardedHeaders): app code never sees them in its URL.
+    for (const p of ["appos_v", "appos_b", "appos_h"]) url.searchParams.delete(p);
     if (target.kind === "server") return this.#server(request, url, claims, hash, target.path);
     let instance: InstanceTarget;
     if (target.kind === "create") {
