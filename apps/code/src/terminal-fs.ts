@@ -2,9 +2,9 @@
 // serves to the guest over 9p, on the page's store.ts. Paths come normalised, with no "." or "..", so a guest path
 // joined to the folder never leaves it. The store keeps whole files, so an open file is read once and written back
 // when the guest syncs or closes it; every fid on one path shares that copy. The extension's file system reports its
-// own changes, so the guest's are reported here (`changed`), for the page to pass on (workbench.ts).
+// own changes, so the guest's are reported here (`changed`), for the page to pass on (options/store-port.ts).
 import type { Fs, FsAttr, FsFile } from "unkernel";
-import { CHANGED, type ChangeType, CREATED, createDirectory, DELETED, DIRECTORY, type Entry, readDirectory, readFile, remove, rename, stat, StoreError, type StoreErrorCode, writeFile } from "./store";
+import { CHANGED, type ChangeType, CREATED, createDirectory, DELETED, DIRECTORY, type Entry, readDirectory, readFileEntry, remove, rename, stat, StoreError, type StoreErrorCode, writeFile } from "./store";
 
 const ERRNO: Record<StoreErrorCode, string> = { FileNotFound: "ENOENT", FileExists: "EEXIST", FileNotADirectory: "ENOTDIR", FileIsADirectory: "EISDIR", NoPermissions: "EACCES" };
 
@@ -25,6 +25,7 @@ interface Open {
   path: string;
   buffer: Uint8Array;
   size: number;
+  ctime: number;
   mtime: number;
   refs: number;
   dirty: boolean;
@@ -33,7 +34,7 @@ interface Open {
 }
 
 const attrOf = (entry: Entry): FsAttr => ({ type: entry.type === DIRECTORY ? "dir" : "file", size: entry.size, mtimeMs: entry.mtime, ctimeMs: entry.ctime });
-const openAttrOf = (file: Open): FsAttr => ({ type: "file", size: file.size, mtimeMs: file.mtime, ctimeMs: file.mtime });
+const openAttrOf = (file: Open): FsAttr => ({ type: "file", size: file.size, mtimeMs: file.mtime, ctimeMs: file.ctime });
 
 /** The folder `root` of the store in `db` as an Fs. `changed` hears each change the guest makes, by store path. */
 export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeType, path: string) => void): Fs {
@@ -87,11 +88,12 @@ export function storeFs(db: IDBDatabase, root: string, changed: (type: ChangeTyp
   const acquire = async (path: string, data?: Uint8Array): Promise<Open> => {
     let file = open.get(path);
     if (!file) {
-      const bytes = data ?? (await guard(() => readFile(db, path)));
+      const now = Date.now();
+      const stored = data ? { data, ctime: now, mtime: now } : await guard(() => readFileEntry(db, path));
       // Another open of this path may have made its copy during the read: share that one.
       file = open.get(path);
       if (!file) {
-        file = { path, buffer: bytes, size: bytes.length, mtime: Date.now(), refs: 0, dirty: false, gone: false };
+        file = { path, buffer: stored.data, size: stored.data.length, ctime: stored.ctime, mtime: stored.mtime, refs: 0, dirty: false, gone: false };
         open.set(path, file);
       }
     }
