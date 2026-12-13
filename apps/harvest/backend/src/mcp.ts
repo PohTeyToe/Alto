@@ -8,10 +8,12 @@
 // request to the LiveWorker's onMcp() with who calls, and this code never sees a token. A call acts as the person
 // the agent acts for, with their role here.
 //
-//   Tools   post { text, card?, repo?, commit?, run?, cwd? }
+//   Tools   post { text, card?, repo?, commit?, run?, cwd?, source?, key?, facts? }
 //                                                      owner, editor: a new item, as `harvest "<text>" --card` posts one,
-//                                                      with where it came from as the caller says (the CLI finds it)
-//           list { id?, status?, card?, since?, changedSince?, before? }
+//                                                      with where it came from as the caller says (the CLI finds it);
+//                                                      with a key (an error or perf case's), the item of that source and
+//                                                      key is updated in place instead, if there is one (items.ts upsert)
+//           list { id?, status?, source?, key?, card?, since?, changedSince?, before? }
 //                                                      anyone on the file: newest first, each text whole; a page holds
 //                                                      what fits in LIST_CHARS, and `next` passed as `before` goes on
 //           mark { id, status, note?, links?, until? } owner, editor: triage one, as `harvest mark` (a note unless
@@ -42,15 +44,15 @@ import { canWrite, statewireFile, type FileEvents } from "appos-statewire/server
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useMcpEvent, useMcpServer, waitForEvents } from "statewire/mcp";
 import { tool } from "toolport";
-import { IN_PROGRESS_MS, MAX_BYTES, PREVIEW_CHARS, STATES, originOf, parseMark, type From, type Items, type Mark } from "./items";
+import { IN_PROGRESS_MS, MAX_BYTES, PREVIEW_CHARS, SEVERITIES, SOURCES, STATES, isKey, isSource, originOf, parseFacts, parseMark, type Facts, type From, type Items, type Mark, type Source } from "./items";
 
 /** The file as the MCP server reads and writes it. Harvest (index.ts) gives it. */
 export interface HarvestFile {
   items: Items;
   /** The file's events, `posted` and `marked` (appos-statewire's fileEvents): every change through any door raises one. */
   events: FileEvents;
-  /** Adds an item, raises `posted` with `by`, and answers its id. */
-  add(post: { text: string; from: From }, by: StatewireHost.Caller): string;
+  /** Adds an item and raises `posted` with `by`; with a key, updates the item of that source and key instead, if there is one. Answers its id, and whether it is new. */
+  add(post: { text: string; from: From; source?: Source; key?: string; facts?: Facts }, by: StatewireHost.Caller): { id: string; created: boolean };
   /** An agent's triage (items.ts Items.mark), and raises `marked`, with `by`. false when there is no such item. */
   mark(id: string, mark: Omit<Mark, "at">, by: StatewireHost.Caller): boolean;
   /** Each change, through any door: a new item, a status change, a return to New. Returns the function that stops it. */
@@ -89,6 +91,10 @@ const ITEM = {
     id: { type: "string" },
     created: { type: "string", description: "When it arrived (ISO 8601)." },
     status: { type: "string", enum: STATES },
+    source: { type: "string", enum: SOURCES, description: "Where it came from: review (a review's finding, and every item from before sources), error (an error case) or perf (a slow-frame group)." },
+    key: { type: "string", description: "An error or perf item's case (ER-12, PF-3): one item per source and key." },
+    facts: { type: "object", description: "An error or perf item's case: severity, count, firstSeen, lastSeen, route, app, show (the command that shows it whole), p95 (ms)." },
+    cameBack: { type: "object", description: "How often it came back (put back in New from fixed, park, kill or invalid), and when last (ISO 8601).", properties: { times: { type: "integer" }, last: { type: "string" } } },
     card: { type: "string", description: "The card it was posted with." },
     repo: { type: "string", description: "The repository it was posted from (owner/name)." },
     text: { type: "string", description: "The text, whole unless it has fewer characters than size." },
@@ -97,7 +103,7 @@ const ITEM = {
     links: { type: "array", items: { type: "string" }, description: "Its last mark's links." },
     changed: { type: "string", description: "When its status last changed (ISO 8601); none while it was never triaged." },
     changedBy: { type: "string", enum: ["page", "agent", "harvest"], description: "Who last changed its status: a person on the page, an agent, or Harvest itself (back to New)." },
-    until: { type: "string", description: "When it goes back to New by itself (ISO 8601): in-progress, an hour after its last mark; snoozed, at the snooze's end." },
+    until: { type: "string", description: "When it goes back to New by itself (ISO 8601): in-progress, an hour after its last mark; snoozed, at the snooze's end; park, at its end when it has one." },
   },
   required: ["id", "created", "status", "text", "size"],
 } as const;
@@ -119,15 +125,21 @@ const HarvestHost = resource((file: HarvestFile) => {
   useEffect(() => file.onChange(() => void (state.head = Math.max(state.head + 1, Date.now()))), [file, state]);
 
   const commands = useStatewireCommands({
-    /** A new item, its card and where it came from (repo, commit, run, cwd) the caller's word. Answers its id. */
-    post(text: string, card?: string, origin?: Record<string, unknown>) {
+    /** A new item, its card and where it came from (repo, commit, run, cwd) the caller's word; with a source's key, that item updated if it is there. Answers its id, and created. */
+    post(text: string, card?: string, origin?: Record<string, unknown>, kind?: { source?: unknown; key?: unknown; facts?: unknown }) {
       if (!canWrite(this)) throw new StatewireReject("Only the file's owner and editors post here.", { code: "forbidden" });
       if (typeof text !== "string" || !text.trim()) throw new StatewireReject("Send some text.", { code: "empty" });
       if (new TextEncoder().encode(text).byteLength > MAX_BYTES) throw new StatewireReject("An item is at most 1 MB.", { code: "too-big" });
       const key = typeof card === "string" ? card.trim() : card;
       if (key !== undefined && (typeof key !== "string" || !key || key.length > CARD_CHARS))
         throw new StatewireReject(`card is a card's key (AUI-420), up to ${CARD_CHARS} characters.`, { code: "bad-card" });
-      return { id: file.add({ text, from: { ...originOf(origin ?? {}), ...(key && { card: key }) } }, this.caller) };
+      const source = kind?.source ?? "review";
+      if (!isSource(source)) throw new StatewireReject(`source is one of ${SOURCES.join(", ")}.`, { code: "bad-source" });
+      if (kind?.key !== undefined && !isKey(kind.key)) throw new StatewireReject("key is a case's key (ER-12), up to 100 letters, digits, dots, colons, dashes or underscores.", { code: "bad-key" });
+      const facts = parseFacts(kind?.facts);
+      if ("error" in facts) throw new StatewireReject(facts.error, { code: "bad-facts" });
+      const caseKey = kind?.key as string | undefined;
+      return file.add({ text, from: { ...originOf(origin ?? {}), ...(key && { card: key }) }, source, ...(caseKey && { key: caseKey }), ...(Object.keys(facts).length && { facts }) }, this.caller);
     },
     /** An agent's triage: the status, why, where it happened, and for snoozed when it comes back (ms; items.ts parseMark). */
     mark(id: string, status: string, note?: string, links?: string[], until?: number) {
@@ -144,10 +156,10 @@ const HarvestHost = resource((file: HarvestFile) => {
     {
       name: "harvest",
       instructions:
-        "Harvest: friction, ideas and things worth deleting that coding agents post while they work, and their triage. post adds one: say it plainly, with the card it came up in and where you are (repo, commit, run: your session). list reads them newest first, each with its whole text; filter by status, card, since or changedSince (status changes), and pass next as before for the next page. mark triages one: in-progress when you start on it (mark it again within the hour, or it goes back to New), snoozed until a time when it should wait (it comes back to New then), park, kill, fixed (with a link to the PR, commit or card), invalid or needs-owner, with a note saying why (every status but in-progress needs one). wait_for_events waits for posted, a new item, and marked, a status set on the page, by an agent, or by Harvest itself (back to New).",
+        "Harvest: friction, ideas and things worth deleting that coding agents post while they work, review findings, and error cases and slow-frame groups, and their triage. Each item has a source: review (a finding; every item from before sources too), error or perf. post adds one: say it plainly, with the card it came up in and where you are (repo, commit, run: your session); an error or perf case is posted with its source, its key (ER-12) and its facts, and posting that key again updates its item in place. list reads them newest first, each with its whole text; filter by status, source, key, card, since or changedSince (status changes), and pass next as before for the next page. mark triages one: in-progress when you start on it (mark it again within the hour, or it goes back to New), snoozed until a time when it should wait (it comes back to New then), park (optionally until a time, when it comes back), kill, fixed (with a link to the PR, commit or card), invalid or needs-owner, with a note saying why (every status but in-progress needs one). wait_for_events waits for posted, a new item, and marked, a status set on the page, by an agent, or by Harvest itself (back to New).",
       tools: {
         post: tool({
-          description: "Posts an item: friction, an idea, or something worth deleting, in plain words, and where it came from: the repository, the commit and your session, as the harvest CLI records them. Answers its id.",
+          description: "Posts an item: friction, an idea, or something worth deleting, in plain words, and where it came from: the repository, the commit and your session, as the harvest CLI records them. An error case or slow-frame group comes with its source, key and facts: a key already there updates that item's text and facts, never a second item, and leaves its status as it is. Answers its id, and created (false: an update).",
           parameters: {
             type: "object",
             properties: {
@@ -157,19 +169,37 @@ const HarvestHost = resource((file: HarvestFile) => {
               commit: { type: "string", description: "The commit you're on (git rev-parse HEAD)." },
               run: { type: "string", description: "Your session's id (Claude Code's CLAUDE_CODE_SESSION_ID, Codex's CODEX_THREAD_ID)." },
               cwd: { type: "string", description: "The folder you're working in." },
+              source: { type: "string", enum: SOURCES, description: "review (the default), error or perf." },
+              key: { type: "string", description: "The case it is (ER-12, PF-3): one item per source and key." },
+              facts: {
+                type: "object",
+                description: "The case's facts, shown beside the text and updated with each post of its key.",
+                properties: {
+                  severity: { type: "string", enum: SEVERITIES },
+                  count: { type: "integer" },
+                  firstSeen: { type: "string" },
+                  lastSeen: { type: "string" },
+                  route: { type: "string" },
+                  app: { type: "string" },
+                  show: { type: "string", description: "The command that shows the case whole (nomos errors show ER-12)." },
+                  p95: { type: "integer", description: "A slow-frame group's 95th percentile, ms." },
+                },
+              },
             },
             required: ["text"],
           },
-          execute: ({ text, card, repo, commit, run, cwd }, { commands }) => commands.post(text, card, { repo, commit, run, cwd }),
+          execute: ({ text, card, repo, commit, run, cwd, source, key, facts }, { commands }) => commands.post(text, card, { repo, commit, run, cwd }, { source, key, facts }),
         }),
         list: tool({
           description: `Items, newest first, each with its whole text, its status (changed and changedBy: when and by whom it was last set), and its last mark's note and links. A page holds what fits in about ${LIST_CHARS.toLocaleString("en-US")} characters; pass its next as before for the next one. An item longer than that comes alone, cut (size is its whole length): list it again by id with from, the characters read so far, for the rest.`,
           parameters: {
             type: "object",
             properties: {
-              id: { type: "string", description: "Only this item (h_…): harvest show." },
+              id: { type: "string", description: "Only this item (h_…): harvest show. It comes with its history: every post, update, mark and return to New." },
               from: { type: "integer", description: "With id: the item's text from this character on (0-based), to read the rest of an item that came cut." },
               status: { type: "string", enum: STATES, description: "Only items in this status." },
+              source: { type: "string", enum: SOURCES, description: "Only items of this source (review includes every item from before sources)." },
+              key: { type: "string", description: "Only the item of this case (ER-12)." },
               card: { type: "string", description: "Only items posted with this card." },
               since: { type: "string", description: "Only items that arrived since: 30m, 2h, 3d, 1w, or a date or time (2026-11-20)." },
               changedSince: { type: "string", description: "Only items whose status changed since (on the page or by an agent), in the same words as since." },
@@ -177,7 +207,7 @@ const HarvestHost = resource((file: HarvestFile) => {
             },
           },
           annotations: { readOnlyHint: true },
-          execute: ({ id, from: start, status, card, since, changedSince, before }) => {
+          execute: ({ id, from: start, status, source, key, card, since, changedSince, before }) => {
             const when = (name: string, v: string | undefined) => {
               const at = v === undefined ? undefined : sinceOf(v);
               if (v !== undefined && at === undefined) throw new Error(`${name} is 30m, 2h, 3d, 1w or a date (2026-11-20), not ${v.slice(0, 40)}.`);
@@ -187,11 +217,16 @@ const HarvestHost = resource((file: HarvestFile) => {
             const changed = when("changedSince", changedSince);
             if (before !== undefined && !(Number.isSafeInteger(before) && before >= 0)) throw new Error("before is a page's next.");
             if (start !== undefined && (id === undefined || !(Number.isSafeInteger(start) && start >= 0))) throw new Error("from is a character offset, with id.");
-            return file.items.listed({ ...(id !== undefined && { id }), ...(start !== undefined && { from: start }), ...(status !== undefined && { state: status }), ...(card !== undefined && { card }), since: from, changedSince: changed, before }, LIST_CHARS);
+            const page = file.items.listed({ ...(id !== undefined && { id }), ...(start !== undefined && { from: start }), ...(status !== undefined && { state: status }), ...(source !== undefined && { source }), ...(key !== undefined && { key }), ...(card !== undefined && { card }), since: from, changedSince: changed, before }, LIST_CHARS);
+            // One item by its id comes with its history (harvest show), when its text started at the top.
+            const [one] = page.items;
+            if (id === undefined || !one || start) return page;
+            const history = (file.items.get(id)?.history ?? []).map((s) => ({ ...s, at: new Date(s.at).toISOString() }));
+            return { ...page, items: [{ ...one, history }] };
           },
         }),
         mark: tool({
-          description: `Triages an item: its status, a note saying why (every status but in-progress needs one), and up to 3 links (a URL, a card key such as AUI-1, or owner/repo#n). in-progress: you started on it; with no mark for ${IN_PROGRESS_MS / 60_000} minutes it goes back to New, so mark it again to keep it. snoozed: it waits until until, then goes back to New. fixed needs a link: the PR, commit or card. Answers { id, status }.`,
+          description: `Triages an item: its status, a note saying why (every status but in-progress needs one), and up to 3 links (a URL, a card key such as AUI-1, or owner/repo#n). in-progress: you started on it; with no mark for ${IN_PROGRESS_MS / 60_000} minutes it goes back to New, so mark it again to keep it. snoozed: it waits until until, then goes back to New. park may take until too (a known error case's expiry): it comes back to New then. fixed needs a link: the PR, commit or card. Answers { id, status }.`,
           parameters: {
             type: "object",
             properties: {
@@ -199,7 +234,7 @@ const HarvestHost = resource((file: HarvestFile) => {
               status: { type: "string", enum: STATES },
               note: { type: "string", description: "Why, in a sentence or two (up to 500 characters). Needed for every status but in-progress." },
               links: { type: "array", items: { type: "string" }, description: "Where it happened: a PR, a commit, a card." },
-              until: { type: "string", description: "snoozed only: when it comes back to New, 30m, 2h, 3d or 1w from now, or a date or time (2026-12-01T09:00Z)." },
+              until: { type: "string", description: "snoozed (needed) and park (optional) only: when it comes back to New, 30m, 2h, 3d or 1w from now, or a date or time (2026-12-01T09:00Z)." },
             },
             required: ["id", "status"],
           },

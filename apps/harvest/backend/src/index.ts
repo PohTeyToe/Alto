@@ -5,8 +5,10 @@
 // triages (AUI-540).
 //
 //   Through appOS, signed in (the page):
-//     GET  /items?state=<state>&before=<n>   newest first
-//     GET  /items/<id>                       one, its whole text
+//     GET  /items?state=<state>&source=<source>&before=<n>   newest first (sort=severity: most severe, then most
+//                                            recently seen, next an offset)
+//     GET  /dashboard?source=<source>        a source's counts, what's open (most severe first), what came back, what's parked
+//     GET  /items/<id>                       one, its whole text and its history
 //     POST /items/<id> { state, note?, links?, until? }   triage (owner, editor)
 //     /sw/stream, /sw/frames                 the file's state ({ head }, mcp.ts) over Statewire: it moves with every
 //                                            change, and the page reads again when it does
@@ -25,7 +27,7 @@
 //   in-progress an hour after its last mark, a snoozed one at its until. Its
 //   status is then Harvest's own (changedBy "harvest"), and `marked` says so.
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
-import { Items, PREVIEW_CHARS, STATES, isState, parseMark, type By, type From, type Listed, type Mark, type Told } from "./items";
+import { Items, PREVIEW_CHARS, SOURCES, STATES, isSource, isState, parseMark, type By, type Facts, type From, type Listed, type Mark, type Source, type Told } from "./items";
 import { canWrite, fileEvents, type FileEvents } from "appos-statewire/server";
 import type { StatewireHost } from "statewire/host";
 import { harvestHost } from "./mcp";
@@ -91,11 +93,20 @@ export class Harvest extends DurableObject<Env> {
     }
   }
 
-  /** A new item (MCP's post, by its caller); the MCP server hears it. */
-  #add(post: { text: string; from: From }, caller?: Caller): string {
-    const id = this.#items.add(post);
-    this.#tell("posted", id, "post", undefined, caller);
-    return id;
+  /**
+   * A new item (MCP's post, by its caller); the MCP server hears it. With a key, the item of that source and key is
+   * updated instead when it's there: no event (its status didn't change), but the page's head moves.
+   */
+  #add(post: { text: string; from: From; source?: Source; key?: string; facts?: Facts }, caller?: Caller): { id: string; created: boolean } {
+    if (post.key === undefined) {
+      const id = this.#items.add(post);
+      this.#tell("posted", id, "post", undefined, caller);
+      return { id, created: true };
+    }
+    const done = this.#items.upsert({ ...post, source: post.source ?? "review", key: post.key });
+    if (done.created) this.#tell("posted", done.id, "post", undefined, caller);
+    else for (const changed of this.#changed) changed();
+    return done;
   }
 
   /** A triage through any door (the page, MCP's mark, by its caller); the MCP server hears it. false: no such item. */
@@ -150,12 +161,17 @@ export class Harvest extends DurableObject<Env> {
     if (!caller?.user) return error(401, "signed-out", "Sign in through appOS.");
     if (path.startsWith("/sw/")) return this.#serve(request);
     const roles = caller.roles;
+    const source = url.searchParams.get("source");
+    if (source !== null && !isSource(source)) return error(400, "bad-source", `source is one of ${SOURCES.join(", ")}.`);
     if (path === "/items" && request.method === "GET") {
       const state = url.searchParams.get("state");
       const before = url.searchParams.get("before");
+      const severity = url.searchParams.get("sort") === "severity";
       if (state !== null && !isState(state)) return error(400, "bad-state", `state is one of ${states}.`);
-      return json(this.#items.list({ ...(state !== null && { state }), ...(before && /^\d+$/.test(before) && { before: Number(before) }) }));
+      const at = before && /^\d+$/.test(before) ? Number(before) : undefined;
+      return json(this.#items.list({ ...(state !== null && { state }), ...(source !== null && { source }), ...(severity ? { sort: "severity" as const, offset: at } : at !== undefined && { before: at }) }));
     }
+    if (path === "/dashboard" && request.method === "GET") return json(this.#items.dashboard(source ?? "error"));
     const one = /^\/items\/([A-Za-z0-9_-]{1,64})$/.exec(path);
     if (one) {
       const id = one[1]!;

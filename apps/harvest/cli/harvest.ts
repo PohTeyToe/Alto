@@ -5,8 +5,8 @@
 //
 //   harvest "<text>" [--card <KEY>]   post it; prints the item's id
 //   harvest - [--card <KEY>]          the text from stdin (a log, a diff)
-//   harvest list [--status <s>] [--card <KEY>] [--since <when>] [--changed-since <when>] [--json]
-//   harvest show <id> [--json]        one item, its whole text and its mark
+//   harvest list [--status <s>] [--source review|error|perf] [--card <KEY>] [--since <when>] [--changed-since <when>] [--json]
+//   harvest show <id> [--json]        one item, its whole text, its mark and its history
 //   harvest mark <id> <status> [--note "<why>"] [--link <url|KEY>]... [--until <when>]
 //   harvest login <link>              the file to post to (its link from Share in appOS, or its address), signed in
 //
@@ -32,7 +32,7 @@ import { SignedOut, auth, hostOf, signIn, signInAt, userName } from "../../../pa
 import { connect, type McpFile } from "../../../packages/appos-cli/src/mcp-app.ts";
 import pkg from "./package.json" with { type: "json" };
 import { lookupFile } from "../../../packages/appos-cli/src/surface.ts";
-import { MAX_BYTES, STATES, type Listed } from "../backend/src/items.ts";
+import { MAX_BYTES, SOURCES, STATES, type Listed } from "../backend/src/items.ts";
 
 /** Who calls Harvest's MCP server: this CLI, its version put in at its build (vite inlines package.json). */
 const CALLER = { name: "harvest", version: pkg.version };
@@ -42,10 +42,13 @@ const ID = /^[A-Za-z0-9_-]{6,64}$/;
 const USAGE = `usage:
   harvest "<text>" [--card <KEY>]   post it (quoted); prints the item's id
   harvest - [--card <KEY>]          the text from stdin
-  harvest list [--status <s>] [--card <KEY>] [--since <2h|3d|date>] [--changed-since <when>] [--json]
+  harvest list [--status <s>] [--source <source>] [--card <KEY>] [--since <2h|3d|date>] [--changed-since <when>] [--json]
                                     items, newest first, with their whole text;
-                                    --changed-since: only those whose status changed since
-  harvest show <id> [--json]        one item, with its whole text and its mark
+                                    --source: review (findings, and every item from
+                                    before sources), error or perf (error cases and
+                                    slow-frame groups); --changed-since: only those
+                                    whose status changed since
+  harvest show <id> [--json]        one item, with its whole text, its mark and its history
   harvest mark <id> <status> [--note "<why>"] [--link <url|KEY>]... [--until <2h|3d|date>]
                                     triage one: every status but in-progress needs
                                     a --note; fixed also needs a --link (up to 3);
@@ -53,7 +56,8 @@ const USAGE = `usage:
                                     marked again; snoozed needs --until, when it comes back
   harvest login <link>              sign in, and post to the Harvest file at this link
                                     (Share in appOS, Copy link)
-statuses: ${STATUSES}`;
+statuses: ${STATUSES}
+sources: ${SOURCES.join(" ")}`;
 
 type Result = { content?: { type: string; text?: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
 
@@ -149,13 +153,21 @@ async function readStdin(): Promise<string> {
 /** Characters as Harvest counts them (code points). */
 const chars = (s: string) => [...s].length;
 
+const minute = (iso: string) => iso.slice(0, 16).replace("T", " ");
+
 function print(items: Listed[]) {
   const indent = (s: string) => s.replace(/\s+$/, "").replace(/^/gm, "  ");
   for (const i of items) {
-    const head = [i.id, i.status, i.until && `until ${i.until.slice(0, 16).replace("T", " ")}`, i.card, i.created.slice(0, 16).replace("T", " ")].filter(Boolean).join("  ");
+    // An item from before sources has none: it reads as review.
+    const source = i.source ?? "review";
+    const f = i.facts;
+    const head = [i.id, i.status, source !== "review" && source, i.key, f?.severity, i.until && `until ${minute(i.until)}`, i.card, minute(i.created)].filter(Boolean).join("  ");
+    const facts = f ? `\n  [${[f.count !== undefined && `×${f.count}`, f.p95 !== undefined && `p95 ${f.p95} ms`, f.lastSeen && `last seen ${minute(f.lastSeen)}`, f.route, f.app, f.show].filter(Boolean).join(" · ")}]` : "";
+    const back = i.cameBack ? `\n  [came back ${i.cameBack.times === 1 ? "once" : `${i.cameBack.times} times`}, last ${minute(i.cameBack.last)}]` : "";
     const cut = chars(i.text) < i.size ? `\n  [… cut: ${i.size} characters in all]` : "";
     const mark = i.note || i.links ? `\n  -> ${i.status}:${i.note ? ` ${i.note}` : ""}${i.links ? ` (${i.links.join(", ")})` : ""}` : "";
-    process.stdout.write(`${head}\n${indent(i.text)}${cut}${mark}\n\n`);
+    const history = i.history?.length ? `\n  history:\n${i.history.map((s) => `    ${minute(s.at)}  ${s.what}${s.state && s.what !== "posted" ? ` ${s.state}` : ""}${s.by ? ` (${s.by})` : ""}${s.note ? `: ${s.note}` : ""}`).join("\n")}` : "";
+    process.stdout.write(`${head}${facts}${back}\n${indent(i.text)}${cut}${mark}${history}\n\n`);
   }
 }
 
@@ -244,7 +256,7 @@ async function main(argv: string[]) {
     const [flag, inline] = a.startsWith("--") ? a.slice(2).split(/=(.*)/s) : [];
     if (flag === "json") flags.json = true;
     else if (flag === "link") flags.link.push(inline ?? value(++i));
-    else if (flag && ["card", "status", "since", "changed-since", "note", "until"].includes(flag)) flags[flag] = inline ?? value(++i);
+    else if (flag && ["card", "status", "source", "since", "changed-since", "note", "until"].includes(flag)) flags[flag] = inline ?? value(++i);
     else if (a === "-h" || a === "--help" || a === "help") return void process.stdout.write(`${USAGE}\n`);
     else if (a.startsWith("--")) die(`harvest doesn't take ${a}.\n${USAGE}`, 2);
     else words.push(a);
@@ -257,8 +269,8 @@ async function main(argv: string[]) {
   const str = (f: string) => flags[f] as string | undefined;
   const json = flags.json === true;
   if (command === "list" && words.length === 1) {
-    only("status", "card", "since", "changed-since", "json");
-    const items = await listAll({ status: str("status"), card: str("card"), since: str("since"), changedSince: str("changed-since") });
+    only("status", "source", "card", "since", "changed-since", "json");
+    const items = await listAll({ status: str("status"), source: str("source"), card: str("card"), since: str("since"), changedSince: str("changed-since") });
     if (json) return void process.stdout.write(`${JSON.stringify(items, null, 2)}\n`);
     if (!items.length) return void process.stderr.write("No items.\n");
     return print(items);
