@@ -28,6 +28,8 @@ const BoardHost = resource((restored: unknown) => {
     draw(stroke: Stroke) {
       const me = writer(this);
       if (!validStroke(stroke)) throw new StatewireReject("Not a stroke.");
+      // A draw that lands after its own commit would show the stroke live again until it expires.
+      if (state.strokes.some((s) => s.id === stroke.id)) return;
       const now = Date.now();
       for (const [by, s] of Object.entries(state.live)) if (now - (s.at ?? 0) > LIVE_MS) delete state.live[by];
       // One stroke in progress per person: a new one replaces the last.
