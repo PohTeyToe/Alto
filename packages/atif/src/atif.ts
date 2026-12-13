@@ -6,7 +6,8 @@
 import type { AtifTrajectoriesDocument, DocumentMeta, FinalMetrics, Session, SessionRecord, StepMetrics, TrajectoryWithSteps } from "atif-ui/atif";
 
 /** The draft this package follows: RFC 0004 at this commit of its pull request (Dec 5, 2026), the one atif-ui's types
- * follow. A sync of atif-ui that moves the draft moves this with it. */
+ * follow. packages/atif-ui/sync.mjs doesn't touch this file: when a sync moves atif-ui to another revision, a person
+ * moves this one by hand. */
 export const RFC = {
   rfc: "0004",
   url: "https://github.com/harbor-framework/harbor/pull/4134",
@@ -46,7 +47,6 @@ export function finish(t: TrajectoryWithSteps, reported?: FinalMetrics): Traject
   sum("cache_read_tokens", "total_cache_read_tokens");
   sum("cache_write_tokens", "total_cache_write_tokens");
   sum("reasoning_tokens", "total_reasoning_tokens");
-  fm.total_llm_calls = t.steps.filter((s) => s.metrics || (s.source === "agent" && (s.content?.some((c) => c.type !== "action") || s.stop_reason))).length;
   if (sorted.length) fm.total_duration_ms = sorted[sorted.length - 1]![0] - sorted[0]![0];
   tr.final_metrics = { ...fm, ...reported };
   if (!tr.status) {
@@ -83,7 +83,7 @@ export function link(doc: AtifTrajectoriesDocument): AtifTrajectoriesDocument {
 export function sessionOf(session_id: string, title: string | undefined, trajectories: TrajectoryWithSteps[], reported?: FinalMetrics): SessionRecord {
   const all = trajectories.filter((t) => t.session_id === session_id);
   const fm: FinalMetrics = {};
-  for (const key of ["total_input_tokens", "total_output_tokens", "total_cache_read_tokens", "total_cache_write_tokens", "total_reasoning_tokens", "total_steps", "total_llm_calls"] as const) {
+  for (const key of ["total_input_tokens", "total_output_tokens", "total_cache_read_tokens", "total_cache_write_tokens", "total_reasoning_tokens", "total_steps"] as const) {
     const values = all.map((t) => t.trajectory.final_metrics?.[key]).filter((v): v is number => typeof v === "number");
     if (values.length) fm[key] = values.reduce((a, b) => a + b, 0);
   }
