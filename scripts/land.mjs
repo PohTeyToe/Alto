@@ -8,7 +8,7 @@
 // checks; it leaves out the typecheck of a commit this script just typechecked (APPOS_LAND_TYPECHECKED).
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { affected, changedFiles, exec, names, programs, ROOT_CONFIG, TSC, typecheck } from "./typecheck-changed.mjs";
+import { affected, changedFiles, exec, names, readers, TSC, typecheck } from "./typecheck-changed.mjs";
 
 const TRIES = 5;
 const ROOT = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
@@ -97,10 +97,13 @@ try {
     await rebase(main);
     phase("rebase", `onto ${main.slice(0, 8)}`);
     await installIfMoved(before, "HEAD");
-    // Typecheck again only the checked programs that what came in touches.
-    const incoming = await changedFiles(oldMain, main);
-    if (incoming.some((f) => ROOT_CONFIG.test(f))) checkedList = programs();
-    const again = (await affected(incoming)).list.filter((p) => checkedList.some((c) => c.name === p.name));
+    // What the commits can break on the new main (what came in may have made another program read them), checked
+    // again where what came in touches it too, and wherever it wasn't checked before.
+    const tree = await readers();
+    const now = (await affected(await changedFiles(main, "HEAD"), tree)).list;
+    const touched = (await affected(await changedFiles(oldMain, main), tree)).list;
+    const again = now.filter((p) => touched.some((c) => c.name === p.name) || !checkedList.some((c) => c.name === p.name));
+    checkedList = now;
     if (again.length) {
       await typecheck(again);
       phase("typecheck", names(again));

@@ -79,12 +79,16 @@ async function withFiles(list, packages) {
   );
 }
 
-/** The programs changed files can break: all of them for a root config. */
-export async function affected(changed) {
-  const list = programs();
-  if (changed.some((f) => ROOT_CONFIG.test(f))) return { list, why: "root config changed" };
+/** The programs, each with what it reads in this tree: what affected() takes, to read the tree once for several. */
+export async function readers() {
   const packages = workspacePackages();
-  const read = await withFiles(list, packages);
+  return { packages, read: await withFiles(programs(), packages) };
+}
+
+/** The programs changed files can break: all of them for a root config. */
+export async function affected(changed, tree) {
+  if (changed.some((f) => ROOT_CONFIG.test(f))) return { list: programs(), why: "root config changed" };
+  const { packages, read } = tree ?? (await readers());
   // A file no program reads (added, removed, or no program's yet) is its package's: every program that reads that package.
   const unread = changed.filter((f) => (CODE.test(f) || f.endsWith("package.json")) && !read.some((p) => p.files?.has(f)));
   const hit = read.filter((p) => p.all || changed.some((f) => p.files.has(f)) || unread.some((f) => p.packages.has(packageOf(f, packages))));
