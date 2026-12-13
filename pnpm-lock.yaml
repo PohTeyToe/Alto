@@ -29,9 +29,6 @@ importers:
       '@atcute/oauth-node-client':
         specifier: 3.0.0
         version: 3.0.0(@atcute/identity-resolver@3.0.0(@atcute/identity@3.0.0(@atcute/lexicons@3.0.0)(typescript@7.0.2))(@atcute/lexicons@3.0.0)(typescript@7.0.2))(@atcute/lexicons@3.0.0)(typescript@7.0.2)
-      '@statewire/cloudflare':
-        specifier: 0.9.1
-        version: 0.9.1(@cloudflare/workers-types@5.20261207.1)(@modelcontextprotocol/server@2.5.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.1)
       '@xterm/addon-fit':
         specifier: 0.11.0
         version: 0.11.0
@@ -1988,14 +1985,6 @@ packages:
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
-
-  '@statewire/cloudflare@0.9.1':
-    resolution: {integrity: sha512-6bvw6f684my4R85q9OHZgTrknjiwhnp0NjH8T0qBBqFkey+2d039RvZ41DQPMx0syoc/6ArWM8w5xKNAVgVwfg==}
-    peerDependencies:
-      '@cloudflare/workers-types': '>=4'
-    peerDependenciesMeta:
-      '@cloudflare/workers-types':
-        optional: true
 
   '@statewire/signature@0.2.0':
     resolution: {integrity: sha512-4UACH12XGDITzjf70zbgGGBTHiLjFJiZ+pWB3NBLV5RO2oo9HKyvxm7CGl2w+wgpphRFjsyWLYODmAvVfwv2fQ==}
@@ -5124,18 +5113,6 @@ snapshots:
   '@speed-highlight/core@1.2.24': {}
 
   '@standard-schema/spec@1.1.0': {}
-
-  '@statewire/cloudflare@0.9.1(@cloudflare/workers-types@5.20261207.1)(@modelcontextprotocol/server@2.5.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.1)':
-    dependencies:
-      '@assistant-ui/tap': 0.9.27(@types/react@19.3.3)(react@19.3.1)
-      statewire: 0.34.2(@modelcontextprotocol/server@2.5.0)(@types/react@19.3.3)(react@19.3.1)(ws@8.23.1)
-    optionalDependencies:
-      '@cloudflare/workers-types': 5.20261207.1
-    transitivePeerDependencies:
-      - '@modelcontextprotocol/server'
-      - '@types/react'
-      - react
-      - ws
 
   '@statewire/signature@0.2.0':
     dependencies:

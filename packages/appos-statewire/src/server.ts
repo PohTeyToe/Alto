@@ -61,7 +61,7 @@ const refused = () => new Response(null, { status: 403 });
  *   - allowedOrigins: an attach that carries an Origin must come from one of the shell's (env.appos.origins); with no
  *     list, none is let in (a CLI or an agent sends no Origin, so it isn't asked).
  */
-export function appOSStatewireOptions(env: unknown): Pick<StatewireHost.Config, "authorize" | "allowedOrigins"> {
+function appOSStatewireOptions(env: unknown): Pick<StatewireHost.Config, "authorize" | "allowedOrigins"> {
   const appos = () => (env as AppOSEnv | undefined)?.appos;
   return {
     authorize: async ({ httpHeaders }) => {
