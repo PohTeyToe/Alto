@@ -20,8 +20,8 @@ in 1 MB parts (`backend/sqlfs.ts`), written through isomorphic-git
   push is receive-pack, its pack stored as it came, refs moved by
   compare-and-swap in one transaction (`backend/smart-http.ts`). Bodies
   are read with a cap, gunzipped as they stream (`backend/body.ts`): a push
-  up to 12 MB, or 24 MB one at a time (what storing and indexing its pack fits
-  in a Worker's 128 MB; past it, refused in git's words), a fetch's
+  up to 99 MB, its pack streamed into storage as it comes (past it, refused
+  in git's words), a fetch's
   negotiation and the app's own calls up to 8 MB, an upload part 1 MB; past
   it, 413, so a small gzip bomb stops at the cap. A pushed file may be up to
   100 MB: past 16 MB it's hashed as it inflates, never held whole, and clones
@@ -51,7 +51,7 @@ in 1 MB parts (`backend/sqlfs.ts`), written through isomorphic-git
   contributors); folders with breadcrumbs; files with line numbers,
   highlighting, Raw, Copy and their history; edits, uploads and deletes
   collected as changes, one commit. Commits by day, with diffs. Branches.
-  Insights: commits over time, contributors, languages (`src/insights.ts`).
+  Insights: commits over time, contributors, languages (`src/insights.tsx`).
   Clone (the URL with Copy, Make clonable, tokens), Repositories. The read
   queries behind these (each row's last commit, a path's history, activity,
   languages) are in `src/git.ts` and run on the server. Uploads past the 1 MB a request
