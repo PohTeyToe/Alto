@@ -49,7 +49,7 @@ import {
   type ClientKind,
   type Via,
 } from "./oauth";
-import { readJson } from "./bodies";
+import { readJson, readRequestCapped } from "./bodies";
 import { instanceName } from "./routing";
 import { CLIENT_IP_HEADER } from "../dashboard/src/lib/cloud-headers";
 import { WORKSPACE_SECRET_APP, parseWorkspaceResource } from "./workspace";
@@ -101,10 +101,10 @@ function runnerOf(exports: any, app: string, id: string) {
   return { stub: exports.AppRunner.getByName(instanceName(app, { kind: "actor", className: ref.name, name: ref.key, path: "/" })), className: ref.name };
 }
 
+/** A body as text, at most `max` bytes of it, capped as it arrives (a chunked body declares no length). */
 async function readText(request: Request, max: number): Promise<string | undefined> {
-  if (Number(request.headers.get("content-length")) > max) return undefined;
-  const text = await request.text();
-  return text.length > max ? undefined : text;
+  const bytes = await readRequestCapped(request, max).catch(() => undefined);
+  return bytes && new TextDecoder().decode(bytes);
 }
 
 /** A form body (application/x-www-form-urlencoded) with no parameter twice; undefined otherwise. */

@@ -12,6 +12,7 @@ import { parseDid } from "../dashboard/src/lib/swbn/identity";
 import { fromBase64, toBase64Url } from "../dashboard/src/lib/swbn/keys";
 import { cleanImage, cleanName } from "./token";
 import { handleFrom } from "./handles";
+import { readRequestCapped } from "./bodies";
 import { isMember } from "../dashboard/store";
 import { AGENT_SCOPES, agentScopes, type AgentScope } from "../dashboard/src/lib/agent-scopes";
 
@@ -353,7 +354,9 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
       if (request.method !== "POST") return oauthError(405, "method_not_allowed");
       // Never from a page: a site can't start or finish a device login through someone's browser.
       if (request.headers.get("origin") !== null && request.headers.get("origin") !== origin) return oauthError(403, "cross_origin");
-      const form = new URLSearchParams(await request.text());
+      const body = await readRequestCapped(request, 16 * 1024).catch(() => undefined);
+      if (!body) return oauthError(413, "invalid_request");
+      const form = new URLSearchParams(new TextDecoder().decode(body));
       if (path === "/device/code") {
         const all = await devices();
         if (Object.keys(all).length >= 20) return oauthError(429, "slow_down");
