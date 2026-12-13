@@ -16,7 +16,7 @@ import { cloudModel } from "../ai-account";
 import { addLocalSpend, limitOf, localSpent } from "../ai-budget";
 import { callMeter, claudeModel, DEFAULT_MODEL, holdSpend, limitMicros, overLimitMessage, withCost } from "../ai-spend";
 // The same option rules as every @assistant-ui/appos-host shell.
-import { AiError, sanitizeAiOptions } from "../../../../../packages/appos-host/src/ai-call";
+import { plainAiError, sanitizeAiOptions } from "../../../../../packages/appos-host/src/ai-call";
 
 /** A model the shell can call: the AI SDK's LanguageModelV4, loosely typed. */
 export interface ShellModel {
@@ -38,12 +38,12 @@ async function keyModel(hint: string | undefined): Promise<ShellModel> {
   return provider(claudeModel(hint)) as unknown as ShellModel;
 }
 
-/** Errors as plain data: the AI SDK's carry functions and responses. */
+/** Errors as plain data: the AI SDK's carry functions and responses. Anthropic's 401, 429 and 400 by their codes. */
 function plainError(e: unknown): { code: string; message: string } {
-  if (e instanceof CapabilityError || e instanceof AiError) return { code: e.code, message: e.message };
-  const err = e as { statusCode?: number; message?: string; name?: string };
-  if (err?.statusCode === 401) return { code: "not-configured", message: "The AI provider refused the key. Check it in appOS Settings." };
-  return { code: "provider", message: String(err?.message ?? e).slice(0, 2000) };
+  const status = (e as { statusCode?: unknown } | undefined)?.statusCode;
+  if (status === 401) return { code: "not-configured", message: "The AI provider refused the key. Check it in appOS Settings." };
+  const { code, message } = plainAiError(e);
+  return { code: status === 429 ? "rate-limited" : status === 400 ? "bad-request" : code, message };
 }
 
 function plainPart(part: Record<string, unknown>): Record<string, unknown> | undefined {
