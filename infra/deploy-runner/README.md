@@ -5,14 +5,21 @@ Deploys appOS's main on every push from one warm machine, in seconds: the same d
 fallback: it waits up to 45 s for the runner to put its commit live, and deploys it itself only when the runner hasn't.
 
 - `runner.mjs`: the runner: events, the warm checkout, the install (only when the lockfile, a package.json or pnpm
-  moved) and the secrets. One deploy at a time, at most one more queued, always of the newest main. The deploy's steps
-  are the commit's own `scripts/deploy.mjs` (build, sign, deploy), the workflow's too, so a changed step ships with its
+  moved) and the secrets. One deploy at a time, at most one more queued, of the newest main. The deploy's steps are
+  the commit's own `scripts/deploy.mjs` (build, sign, deploy), the workflow's too, so a changed step ships with its
   commit to both; it deploys newest-wins. Every command has a time limit.
+- The pre-push path, for a push from this Mac: appOS's pre-push hook (`scripts/pre-push.sh`, shared by every
+  worktree of the clone) POSTs the commit to `/prepush` as the push starts. The runner fetches it from the Mac's clone
+  (mounted read-only at `/host/appos.git`) and builds it, with no secret. Once GitHub's main is that commit (its push
+  event, or an ls-remote every 300 ms), it signs and deploys as for any push. Refused, or main moving elsewhere, and
+  it's dropped within 20 s, with its node_modules. A commit not in that clone, or a push from elsewhere, takes the
+  webhook path.
 - `relay/`: `appos-deploy-hook`, the Worker GitHub's push webhook calls, which hands each delivery to the runner over
   the WebSocket the runner keeps open to it, so the runner needs no public address. It holds no secret; the runner
   checks each delivery's signature. Deployed by hand (`relay/wrangler.jsonc` says how).
 - `Dockerfile`, `compose.yaml`: the container. Its volumes: `appos-deploy-runner-data` (the checkout, node_modules,
-  pnpm's store) and `appos-deploy-runner-secrets`. Its logs are a folder on the host.
+  pnpm's store) and `appos-deploy-runner-secrets`; the Mac's appOS clone's `.git` (`~/code/appos/.git`, or
+  `APPOS_GIT`), read-only at `/host/appos.git`. Its logs are a folder on the host.
 - `install.sh`: on Simon's Mac mini, builds and (re)starts it with its secrets from nomOS's store, and installs the
   launchd job `com.yonom.appos-deploy-runner`, which starts OrbStack and the container at login.
 
@@ -25,7 +32,8 @@ fallback: it waits up to 45 s for the runner to put its commit live, and deploys
 | `cloudflare_api_token`  | `APPOS_DEPLOY_CLOUDFLARE_TOKEN`      | deploys appos, appos-cloud and appos-sandbox       |
 | `appos_cli_release_key` | `APPOS_CLI_RELEASE_KEY`              | signs the CLI's release                            |
 
-Elsewhere: put the four files in a volume mounted at `/run/secrets` (mode 0600, owner root) and run the image.
+Elsewhere: put the four files in a volume mounted at `/run/secrets` (mode 0600, owner root) and run the image. The
+pre-push path needs the pushing clone's `.git` mounted at `/host/appos.git`; without it, every push takes the webhook.
 
 ## Running it
 

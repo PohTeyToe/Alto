@@ -2,7 +2,7 @@
 # Refuses a push to main whose published exports differ from public-exports.json (scripts/check-exports.mjs), or
 # whose appOS CLI has an edited copy of the Board CLI (packages/appos-cli/scripts/sync-board.mjs --verify).
 # A push to appOS's main that passes tells this Mac's deploy runner (infra/deploy-runner) its commit, so it builds and
-# uploads while the push goes; never waited on, and a runner that isn't there changes nothing.
+# builds while the push goes; never waited on, and a runner that isn't there changes nothing.
 #   sh scripts/pre-push.sh install   writes the git hook (pnpm install runs it)
 set -u
 
@@ -41,7 +41,7 @@ done
 [ "$status" = 0 ] || echo "pre-push: refused, a check above failed. Fix it and push again." >&2
 if [ "$status" = 0 ] && [ -n "${main_sha-}" ]; then
   case ${2-} in
-  *assistant-ui/appOS | *assistant-ui/appOS.git) (curl -s -m 2 --data "$main_sha" http://127.0.0.1:47870/prepush </dev/null >/dev/null 2>&1 &) ;;
+  *assistant-ui/appOS | *assistant-ui/appOS.git) (curl -s -m 2 -H "x-appos-prepush: 1" --data "$main_sha" http://127.0.0.1:47870/prepush </dev/null >/dev/null 2>&1 &) ;;
   esac
 fi
 exit "$status"

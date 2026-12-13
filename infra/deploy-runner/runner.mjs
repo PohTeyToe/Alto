@@ -12,10 +12,10 @@
 //
 // A push from this Mac starts sooner: appOS's pre-push hook (scripts/pre-push.sh) POSTs the commit to /prepush as git
 // starts sending it. The commit is fetched from the Mac's appOS clone (its .git mounted read-only at /host/appos.git:
-// builder worktrees share its objects), built, and uploaded, nothing live; it's promoted once GitHub says main is that
-// commit, by its push event or an ls-remote every 300 ms, whichever comes first. A push GitHub refused, or main moving
-// to another commit, drops it within 20 s: the versions it uploaded stay unused, nothing pointing at them. A commit
-// that isn't in that clone waits for its push event.
+// builder worktrees share its objects) and built, with no secret; once GitHub says main is that commit, by its push
+// event or an ls-remote every 300 ms, whichever comes first, it's signed and deployed as any push is. A push GitHub
+// refused, or main moving to another commit, drops it within 20 s, and its node_modules go (the next deploy installs
+// anew), since code that never became main ran in them. A commit that isn't in that clone waits for its push event.
 //
 // Every git, install, build and deploy runs as the node user (uid 1000); this process runs as root only to read the
 // secrets, which stay root's alone in /run/secrets, and hands each step only the one it needs, as the workflow does:
@@ -231,6 +231,22 @@ async function installKey() {
   return createHash("sha256").update(`${process.env.PNPM_VERSION ?? ""}\n${lines.join("\n")}`).digest("hex").slice(0, 24);
 }
 
+/** What else was asked alongside a pre-push that's dropped (a push, a kick) is asked again. */
+function requeue(reasons) {
+  const rest = reasons.filter((r) => !r.prepush);
+  if (rest.length) {
+    pending.unshift(...rest);
+    dirty = true;
+  }
+}
+
+/** node_modules go, and the next deploy installs: a commit that never became main ran its build in them. */
+async function dropInstall(out) {
+  state = { ...state, installed: undefined };
+  saveState(state);
+  await run("rm", ["-rf", join(TREE, "node_modules")], { cwd: DATA, out, limit: 120_000 });
+}
+
 /** Push events by commit, for a pre-push run waiting on its own. */
 const pushSeen = new Map();
 
@@ -276,6 +292,7 @@ async function deploy(reasons) {
   if (prepush) {
     if ((await run("git", ["-C", HOST_GIT, "cat-file", "-e", `${prepush}^{commit}`], { cwd: DATA, quiet: true, limit: 5000 })).code !== 0) {
       log(`pre-push ${prepush.slice(0, 8)}: not in ${HOST_GIT}; its push event deploys it`);
+      requeue(reasons);
       return;
     }
     sha = prepush;
@@ -324,6 +341,8 @@ async function deploy(reasons) {
     // 3-5. The deploy itself is the commit's own scripts/deploy.mjs, the workflow's too: build (no secret), sign (the
     // release key alone), deploy (the Cloudflare token alone). Meanwhile main is looked at again: when it moved, this
     // commit isn't deployed and the newest is next.
+    // Which commits get a secret: only one GitHub's main has been (fetched from GitHub as main, or a pre-push GitHub
+    // confirmed as main). Anything else runs build alone, with none.
     const base = { APPOS_DEPLOY_SHA: sha, CLOUDFLARE_ACCOUNT_ID: ACCOUNT };
     const step = async (name, env) => {
       current.phase = name;
@@ -337,27 +356,26 @@ async function deploy(reasons) {
       return summary;
     };
     await step("build", {});
+    if (prepush) {
+      current.phase = "confirm";
+      const c = await confirmed.promise;
+      lap("confirm");
+      if (!c.ok) {
+        log(`pre-push ${sha.slice(0, 8)} dropped: ${c.why}`);
+        Object.assign(record, { dropped: c.why, total: Date.now() - t0 });
+        await dropInstall(out);
+        requeue(reasons);
+        return;
+      }
+      record.confirmedBy = c.by;
+      record.confirmedAt = new Date(c.at).toISOString();
+    }
     const releaseKey = secret("appos_cli_release_key");
     if (releaseKey) await step("sign", { APPOS_CLI_RELEASE_KEY: releaseKey });
     const token = secret("cloudflare_api_token");
     if (!token) throw new Error(`no cloudflare_api_token in ${SECRETS}`);
     // deploy.mjs asks this runner for main's head (GET /main) before deploying and again right before the promote.
-    const deployEnv = { CLOUDFLARE_API_TOKEN: token, APPOS_DEPLOY_MAIN_URL: `http://127.0.0.1:${PORT}/main` };
-    let deployed;
-    if (prepush) {
-      await step("upload", deployEnv);
-      current.phase = "confirm";
-      const c = await confirmed.promise;
-      lap("confirm");
-      if (!c.ok) {
-        log(`pre-push ${sha.slice(0, 8)} dropped: ${c.why}; its uploaded versions stay unused`);
-        Object.assign(record, { dropped: c.why, total: Date.now() - t0 });
-        return;
-      }
-      record.confirmedBy = c.by;
-      record.confirmedAt = new Date(c.at).toISOString();
-      deployed = await step("promote", deployEnv);
-    } else deployed = await step("deploy", deployEnv);
+    const deployed = await step("deploy", { CLOUDFLARE_API_TOKEN: token, APPOS_DEPLOY_MAIN_URL: `http://127.0.0.1:${PORT}/main` });
     if (deployed.olderUnder) {
       log(`${sha.slice(0, 8)}'s cloud or sandbox may be live under a newer dashboard (${(deployed.live ?? deployed.main)?.slice(0, 8)}): deploying main again`);
       record.superseded = deployed.live ?? deployed.main;
@@ -485,8 +503,10 @@ const server = createServer((req, res) => {
     return reply(202, { queued: true });
   }
   if (req.method === "POST" && req.url === "/prepush") {
-    // Only a commit, from the Mac (the port is bound to its loopback): it's built from the Mac's own clone, and goes
-    // live only once GitHub's main is it, so nothing here needs trusting.
+    // A commit, from the Mac's pre-push hook (the port is bound to its loopback). It must carry the hook's header,
+    // which a web page can't send without a CORS preflight this never answers. Its commit is only built, with no
+    // secret, until GitHub's main is it.
+    if (req.headers["x-appos-prepush"] !== "1") return reply(403);
     let body = "";
     req.on("data", (c) => (body += c).length > 100 && req.destroy());
     req.on("end", () => {

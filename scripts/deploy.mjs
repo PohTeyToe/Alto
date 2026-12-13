@@ -6,16 +6,13 @@
 //                                          No secret.
 //   node scripts/deploy.mjs sign <dir>     signs the CLI's release: APPOS_CLI_RELEASE_KEY. Runs only site.mjs --sign,
 //                                          no installed package.
-//   node scripts/deploy.mjs upload <dir>   CLOUDFLARE_API_TOKEN: uploads new versions of cloud, sandbox (each only when
-//                                          it changed: deploy-worker.mjs) and the dashboard, none live yet.
-//   node scripts/deploy.mjs promote <dir>  CLOUDFLARE_API_TOKEN: puts cloud and sandbox live, then the dashboard, since it
-//                                          calls them. The runner uploads while a push from this Mac is on its way, and
-//                                          promotes once GitHub has it.
-//   node scripts/deploy.mjs deploy <dir>   upload, then promote.
+//   node scripts/deploy.mjs deploy <dir>   CLOUDFLARE_API_TOKEN: uploads new versions of cloud, sandbox (each only when
+//                                          it changed: deploy-worker.mjs) and the dashboard, none live yet; then puts
+//                                          cloud and sandbox live, then the dashboard, since it calls them.
 // APPOS_DEPLOY_SHA is the commit (each Worker version's message, which nomOS's prod watcher reads).
 //
 // Newest wins: the CLI's release build and the dashboard version's tag are the commit's time, and before deploying
-// and again right before the dashboard's promote, deploy and promote look at the live dashboard's tag and at main's head (APPOS_DEPLOY_MAIN_URL,
+// and again right before the dashboard's promote, deploy looks at the live dashboard's tag and at main's head (APPOS_DEPLOY_MAIN_URL,
 // below). When main moved on, or a newer commit is live (the runner and the workflow both deploy, and either can be
 // late), it stops: exit 0 ("superseded"), as the newer commit's deploy follows; but 3 when that's found after this
 // one's cloud or sandbox deployed: whoever ran this deploys main again (runner.mjs, deploy.yml).
@@ -30,8 +27,8 @@ import { join, resolve } from "node:path";
 import { readJsonc } from "./jsonc.mjs";
 
 const [step, dirArg] = process.argv.slice(2);
-if (!["build", "sign", "upload", "promote", "deploy"].includes(step) || !dirArg) {
-  console.error("Usage: node scripts/deploy.mjs build|sign|upload|promote|deploy <dir>");
+if (!["build", "sign", "deploy"].includes(step) || !dirArg) {
+  console.error("Usage: node scripts/deploy.mjs build|sign|deploy <dir>");
   process.exit(2);
 }
 const dir = resolve(dirArg);
@@ -170,11 +167,11 @@ const uploads = () => [
   ["dashboard upload", "node", ["scripts/deploy-dashboard.mjs", "upload", versions, "--cli", cli]],
 ];
 
-if (step === "upload" || step === "deploy") {
+if (step === "deploy") {
   if (!process.env.CLOUDFLARE_API_TOKEN) finish({ errors: ["no CLOUDFLARE_API_TOKEN"] }, 1);
   mkdirSync(versions, { recursive: true });
-  // The newest-wins check goes alongside: an upload puts nothing live, and a superseded deploy promotes nothing.
-  const [r, before, moved] = await Promise.all([parts(uploads()), step === "deploy" ? newerLive() : undefined, step === "deploy" ? mainMoved() : undefined]);
+  // The newest-wins check goes alongside the uploads, which put nothing live: a superseded deploy promotes nothing.
+  const [r, before, moved] = await Promise.all([parts(uploads()), newerLive(), mainMoved()]);
   if (!r.ok) {
     if (gh) console.log("::error::An upload failed: nothing went live.");
     finish({ parts: r.parts, errors: r.errors }, 1);
@@ -183,18 +180,7 @@ if (step === "upload" || step === "deploy") {
     console.log(before ? `${before.sha} (from ${new Date(before.time * 1000).toISOString()}) is live, newer than this commit: not deploying it.` : `main is ${moved} now: not deploying this commit, the newer one deploys.`);
     finish({ parts: r.parts, superseded: true, live: before?.sha, main: moved });
   }
-  if (step === "upload") finish({ parts: r.parts });
   await promoteAll(r.parts);
-}
-
-if (step === "promote") {
-  if (!process.env.CLOUDFLARE_API_TOKEN) finish({ errors: ["no CLOUDFLARE_API_TOKEN"] }, 1);
-  const [before, moved] = await Promise.all([newerLive(), mainMoved()]);
-  if (before || moved) {
-    console.log(before ? `${before.sha} (from ${new Date(before.time * 1000).toISOString()}) is live, newer than this commit: not deploying it.` : `main is ${moved} now: not deploying this commit, the newer one deploys.`);
-    finish({ superseded: true, live: before?.sha, main: moved });
-  }
-  await promoteAll({});
 }
 
 /** Cloud and sandbox live, then (main and the live dashboard checked again) the dashboard. */

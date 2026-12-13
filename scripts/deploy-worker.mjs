@@ -4,7 +4,6 @@
 //   node scripts/deploy-worker.mjs <wrangler config>                 upload, then promote
 //   node scripts/deploy-worker.mjs <wrangler config> upload <plan>   uploads a new version, not live; writes <plan>
 //   node scripts/deploy-worker.mjs <wrangler config> promote <plan>  puts what <plan> says live
-// The deploy runner uploads while a push from this Mac is still on its way, and promotes once GitHub has it.
 //
 // The fingerprint is wrangler's own bundle (a --dry-run, minus its source map and README), the static assets, the
 // config file and wrangler's version. Each deploy stores it as the version's tag; the live version's tag is read back
@@ -13,8 +12,10 @@
 // The tag's last 8 characters are the config's alone (the file and wrangler's version). When they match the live
 // version's, nothing wrangler deploys besides the code changed (bindings, migrations, routes, compatibility): the dry
 // run's bundle is uploaded as a new version as it is, and promoted over the API (promote.mjs). A Worker without static
-// assets is uploaded with one API call, its bindings inherited from the live version (`bindings_inherit=strict`); one
-// with assets by `wrangler versions upload --no-bundle`. Otherwise, or if the upload fails, the promote is a plain
+// assets is uploaded with one API call, each binding inherited by name (`bindings_inherit=strict`), which Cloudflare
+// resolves against the newest uploaded version, not the live one: so only when the newest's tag ends in this config's
+// hash too (a rollback can leave them apart). Else, and for one with assets, `wrangler versions upload --no-bundle`,
+// which sends the bindings from the config. Otherwise, or if the upload fails, the promote is a plain
 // `wrangler deploy`, which uploads and goes live in one.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -103,8 +104,9 @@ async function upload() {
     return { action: "deploy", fingerprint };
   }
   const main = bundle.find((f) => /\.m?js$/.test(f));
+  const inherit = !rawConfig.assets && bundle.length === 1 && live.newestTag?.slice(16) === configHash;
   try {
-    const versionId = rawConfig.assets || bundle.length !== 1 ? wranglerUpload(main, fingerprint, out) : await apiUpload(main, fingerprint, live);
+    const versionId = inherit ? await apiUpload(main, fingerprint, live) : wranglerUpload(main, fingerprint, out);
     console.log(`${rawConfig.name}: ${fingerprint} uploaded as version ${versionId}, not live yet (live ${live.tag}).`);
     return { action: "version", fingerprint, versionId };
   } catch (e) {
@@ -113,20 +115,21 @@ async function upload() {
   }
 }
 
-/** The live version: its tag and its bindings' names, or why they couldn't be read. */
+/** The live version's tag and bindings' names, and the newest uploaded version's tag; or why they couldn't be read. */
 async function liveVersion() {
   if (!token || !account) return { error: "no CLOUDFLARE_API_TOKEN" };
   try {
-    const [deployment] = (await api("deployments")).deployments;
+    const [{ deployments: [deployment] }, newest] = await Promise.all([api("deployments"), api("versions", {}, "?per_page=1").then((r) => r.items?.[0])]);
     if (deployment?.versions.length !== 1) return { error: "no single live version" };
     const version = await api(`versions/${deployment.versions[0].version_id}`);
-    return { tag: version.annotations?.["workers/tag"] ?? "untagged", bindings: version.resources?.bindings ?? [] };
+    const tag = (v) => v?.annotations?.["workers/tag"] ?? "untagged";
+    return { tag: tag(version), bindings: version.resources?.bindings ?? [], newestTag: newest?.id === version.id ? tag(version) : tag(newest) };
   } catch (e) {
     return { error: String(e) };
   }
 }
 
-/** One POST of the bundle as a version; every binding, secrets too, is the live version's (the config is the same). */
+/** One POST of the bundle as a version; every binding, secrets too, the newest version's, whose config is this one. */
 async function apiUpload(main, fingerprint, live) {
   const metadata = {
     main_module: basename(main),
