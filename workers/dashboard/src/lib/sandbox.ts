@@ -105,6 +105,18 @@ function mayAct(appId: string, now = Date.now()): boolean {
   return ok;
 }
 
+const NEEDS_GESTURE = "Settings opens only from the person's click or key press in the app, within a few seconds of it.";
+
+/**
+ * Whether the person just clicked or typed in `iframe`: this page has transient user activation (a click or key press
+ * in a frame gives it to every frame above, for a few seconds) and the focus is in that frame, not elsewhere in the
+ * shell. A browser without navigator.userActivation goes by the focus alone.
+ */
+function clickedIn(iframe: HTMLIFrameElement): boolean {
+  const activation = (navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation;
+  return (activation?.isActive ?? true) && document.activeElement === iframe;
+}
+
 const RATE_LIMITED = `Too many requests to appOS at once: at most ${SHELL_ACTIONS_MAX} every ${SHELL_ACTION_WINDOW_MS / 1000} seconds.`;
 
 /** What the appos-client SDK in an app's frame asks its shell. `embed`: the frame is a page another app shows. */
@@ -1138,6 +1150,11 @@ export function launch(
       case "appos:open-settings": {
         const msg = event.data as { id?: unknown };
         const id = typeof msg.id === "string" ? msg.id : "";
+        if (!clickedIn(iframe)) {
+          pushLog(app.id, { level: "warn", text: `appos.openSettings() was refused: ${NEEDS_GESTURE}`, time: Date.now() });
+          post({ type: "appos:open-settings:reply", id, error: "needs-user-gesture", message: NEEDS_GESTURE });
+          break;
+        }
         if (!mayAct(app.id)) {
           post({ type: "appos:open-settings:reply", id, error: "rate-limited", message: RATE_LIMITED });
           break;

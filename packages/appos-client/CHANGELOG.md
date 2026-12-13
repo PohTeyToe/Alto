@@ -1,5 +1,11 @@
 # @assistant-ui/appos
 
+## 0.0.25
+
+- `appos.openSettings()` opens Settings only from the person's click or key press in the app, within a few seconds of
+  it. A call without one (on load, from a timer, after an error the app wasn't asked about) rejects with code
+  `"needs-user-gesture"` and nothing opens. Call it from a button's handler, as after a `"not-configured"` error.
+
 ## 0.0.24
 
 - `appos.launchData()` is deprecated: nothing makes file links (`#d=`) any more. It goes in the next release, with the

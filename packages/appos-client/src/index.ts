@@ -1830,7 +1830,11 @@ export const appos = {
   async install(bundle: ArrayBuffer): Promise<{ name: string; did: string }> {
     return (await ask<{ app: { name: string; did: string } }>("appos:install", { bundle }, 600_000, [bundle])).app;
   },
-  /** Opens appOS Settings (AI & voice, permissions), e.g. after a "not-configured" error. */
+  /**
+   * Opens appOS Settings (AI & voice, permissions), e.g. after a "not-configured" error. Call it from the person's
+   * click or key press in the app (a button's onClick), within a few seconds of it: without one it rejects with code
+   * "needs-user-gesture" and nothing opens, so an app can't put Settings in front of the person on its own.
+   */
   async openSettings(): Promise<void> {
     await ask("appos:open-settings");
   },
