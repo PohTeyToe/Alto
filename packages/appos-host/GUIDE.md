@@ -3,8 +3,8 @@
 Embed an appOS app in your website. Your page becomes the app's shell: it
 loads the app's bundle, runs it in appOS's sandbox on an origin made for your page,
 answers the app's capability calls with services you provide, and sets the
-default permissions. The app needs no changes. It calls `appos.LanguageModel` (or
-`apposModel()` from `@assistant-ui/appos/ai-sdk`) exactly as it does inside appOS.
+default permissions. The app needs no changes. It calls `appos.LanguageModel` exactly as it does
+inside appOS.
 
 ```tsx
 import { aiGateway } from "@assistant-ui/appos-host";

@@ -99,9 +99,8 @@ Linux and BusyBox; `LICENSE-MIT` for unkernel's SDK; `THIRD-PARTY.md`) and
 GPL-2.0 written offer (`@assistant-ui/appos/linux/vite` puts them there, from
 `linux.json`). The offer names
 `contact` from `linux.json` (contact@assistant-ui.com). `node packages/appos-client/src/linux/source.ts apps/code/linux.json` downloads
-that source, checked, into `apps/code/linux-source/<unkernel version>/` (in
-parts under 24 MiB, gitignored): the copy the offer is answered from, and what
-to publish beside the bundle if `linux.json` names a `sourceUrl`. A copy of it
+that source, checked, into `apps/code/linux-source/<unkernel version>/`
+(gitignored): the copy the offer is answered from. A copy of it
 for the published image is kept as one tar in appOS's R2 bucket (`appos-blobs`,
 `linux-source/code/<unkernel version>.tar`, put there with
 `wrangler r2 object put`): keep one for every image that is published.

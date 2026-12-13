@@ -19,7 +19,6 @@ export default defineConfig({
     lib: {
       entry: {
         index: here("./src/index.ts"),
-        "ai-sdk": here("./src/ai-sdk.ts"),
         pack: here("./src/pack.ts"),
         // The appos-pack bin (Node).
         "appos-pack": here("./src/pack-cli.ts"),

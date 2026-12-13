@@ -11,7 +11,7 @@
 // expectedInputs/expectedOutputs, responseConstraint (a JSON schema: the answer is JSON text), thinkingEffort,
 // signal, and tools ({ name, description, inputSchema, execute }), whose calls the session runs itself, feeding each
 // result back until the model answers. Prompts run one at a time, in order. The conversation is kept here, in the app:
-// each prompt sends it whole over the shell's "appos:ai" port, the call apposModel() (appos-client/ai-sdk) makes.
+// each prompt sends it whole over the shell's "appos:ai" port, as aiCall().
 //
 // appOS's additions, which change none of the standard fields: `model` on create(), a hint the shell's provider maps
 // or ignores; `usage` on a session, what it has used so far (tokens and cost), and its "usage" event after each model
@@ -31,16 +31,16 @@ export function bindShell(s: NonNullable<typeof shell>) {
 }
 
 export type Availability = "unavailable" | "downloadable" | "downloading" | "available";
-export type Role = "system" | "user" | "assistant";
-export type ContentType = "text" | "image" | "audio";
-export type ThinkingEffort = "none" | "low" | "medium" | "high";
+type Role = "system" | "user" | "assistant";
+type ContentType = "text" | "image" | "audio";
+type ThinkingEffort = "none" | "low" | "medium" | "high";
 
-export interface ExpectedIO {
+interface ExpectedIO {
   type: ContentType | "tool-call" | "tool-response" | "thought";
   languages?: string[];
 }
 
-export interface MessageContent {
+interface MessageContent {
   type: ContentType;
   /** Text, or an image as a Blob, ArrayBuffer or typed array. */
   value: string | Blob | ArrayBuffer | ArrayBufferView;
@@ -64,7 +64,7 @@ export interface Tool {
   execute: (args: any) => unknown;
 }
 
-export interface CreateMonitor extends EventTarget {}
+interface CreateMonitor extends EventTarget {}
 
 export interface CreateOptions {
   initialPrompts?: Message[];

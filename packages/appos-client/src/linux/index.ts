@@ -17,7 +17,7 @@ export interface LinuxOptions {
 }
 
 /** A new shell of `size`; `status` gets lines to show before the shell's own output (booting, a missing disk). */
-export type LinuxShells = (size: { cols: number; rows: number }, status: (text: string) => void) => Promise<Pty>;
+type LinuxShells = (size: { cols: number; rows: number }, status: (text: string) => void) => Promise<Pty>;
 
 export function linuxShells({ name, mounts, cwd, base = new URL("/linux/", location.href).href }: LinuxOptions): LinuxShells {
   let kernel: Promise<WorkerKernel> | undefined;

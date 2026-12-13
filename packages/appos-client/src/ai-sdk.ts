@@ -1,8 +1,7 @@
-// appos-client/ai-sdk: the "ai" capability as an AI SDK language model.
-//
-//   import { streamText } from "ai";
-//   import { apposModel } from "@assistant-ui/appos/ai-sdk";
-//   const result = streamText({ model: apposModel("claude-haiku-5-5"), prompt: "Hi" });
+// appos-client/ai-sdk: the "ai" capability as an AI SDK language model. Not published since 0.0.22 (apps call
+// appos.LanguageModel): the Next.js adapter's in-page server answers AI SDK gateway calls with it (next/page.ts), and
+// in this repo Riff and PR Summaries still run on it, for the prompt caching, step control and output size their
+// agents use, which LanguageModel doesn't offer.
 //
 // The shell that runs the app (appOS, or a site embedding it with
 // @assistant-ui/appos) serves the call: it picks the provider, holds the key and

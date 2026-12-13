@@ -445,7 +445,7 @@ function closeSheet() {
 }
 
 /** A small modal sheet inside the app's frame. */
-export function showSheet(opts: {
+function showSheet(opts: {
   title: string;
   text: string;
   actions?: { label: string; primary?: boolean; run: () => void | Promise<void> }[];
@@ -911,11 +911,6 @@ export class LiveWorker {
     return (await liveWorkerJson<{ result: T }>(`${this.path}/_rpc`, { method: "POST", json: { method, args } })).result;
   }
 
-  /** A WebSocket to the LiveWorker's fetch handler. */
-  websocket(sub = "/", protocols: string | string[] = []): Promise<BackendSocket> {
-    return backend.connect(this.path + (sub.startsWith("/") ? sub : `/${sub}`), protocols);
-  }
-
   /**
    * The owner and members to show: [{ id, role, name?, image? }]. `name` and
    * `image` (an https avatar URL) come from each person's assistant-ui
@@ -965,12 +960,7 @@ const liveWorkers = {
   async list(): Promise<LiveWorkerEntry[]> {
     return (await liveWorkerJson<{ actors: LiveWorkerEntry[] }>("/actors")).actors;
   },
-  /** Owner only: gives `user` a role in LiveWorker `id`. */
-  /** Owner only: gives `user` (their appOS ID) a role in LiveWorker `id`. */
-  async grant(id: string, user: string, role: "editor" | "viewer"): Promise<void> {
-    await liveWorkerJson(`${new LiveWorker(id).path}/_members`, { method: "POST", json: { user, role } });
-  },
-  /** Owner only: takes `user`'s role in LiveWorker `id` away. A share link doesn't let them back in; only grant() does. */
+  /** Owner only: takes `user`'s role in LiveWorker `id` away. A share link doesn't let them back in. */
   async revoke(id: string, user: string): Promise<void> {
     await liveWorkerJson(`${new LiveWorker(id).path}/_members`, { method: "DELETE", json: { user } });
   },
@@ -1056,7 +1046,6 @@ export class LiveText {
   readonly url: string;
   #port: MessagePort;
   #data: string | undefined;
-  #rev = 0;
   /** The newest local write the cloud hasn't confirmed. */
   #pending: string | undefined;
   #sent = 0;
@@ -1079,9 +1068,6 @@ export class LiveText {
   /** The file's text as this frame last saw it; undefined until loaded(). */
   get data(): string | undefined {
     return this.#data;
-  }
-  get rev(): number {
-    return this.#rev;
   }
   get status(): LiveTextStatus {
     return this.#status;
@@ -1142,7 +1128,6 @@ export class LiveText {
       case "welcome": {
         // A new connection: what was sent before may be lost.
         this.#sent = this.#acked = 0;
-        this.#rev = m.rev as number;
         const data = m.data as string;
         const first = this.#data === undefined;
         if (this.#pending !== undefined && this.#pending !== data) this.#put(this.#pending);
@@ -1156,11 +1141,9 @@ export class LiveText {
         break;
       }
       case "ack":
-        this.#rev = m.rev as number;
         if (++this.#acked >= this.#sent) this.#pending = undefined;
         break;
       case "data":
-        this.#rev = m.rev as number;
         // A write that reached the cloud before ours: ours replaces it.
         if (this.#pending === undefined) this.#changed(m.data as string);
         break;
@@ -1421,9 +1404,6 @@ const connections = {
 };
 
 // --- GitHub: the "github" connection (01-spec/09-github.md)
-
-/** @deprecated The same as ConnectionInit. */
-export type GithubInit = ConnectionInit;
 
 const GITHUB_API = "https://api.github.com";
 
@@ -1800,8 +1780,7 @@ export const appos = {
   permissions,
   /**
    * Language models through the shell (the "ai" capability), in the shape of the browser's Prompt API:
-   * `const s = await appos.LanguageModel.create(); await s.prompt("Hi")`. For the AI SDK, apposModel() from
-   * appos-client/ai-sdk.
+   * `const s = await appos.LanguageModel.create(); await s.prompt("Hi")`. The one way an app calls a model.
    */
   LanguageModel,
   /** Live transcription through the shell (the "microphone" capability). */

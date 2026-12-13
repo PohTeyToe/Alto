@@ -262,7 +262,7 @@ function declareServer(out: string, linked: string, routes: string[]): void {
   writeFileSync(file, JSON.stringify(manifest));
 }
 
-export async function writeApp(
+async function writeApp(
   ctx: BuildContext,
   { manifest: writeManifest = true }: Pick<AppOSNextOptions, "manifest"> = {},
 ): Promise<{ out: string; routes: string[]; warnings: string[] }> {

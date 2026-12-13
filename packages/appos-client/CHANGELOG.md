@@ -1,5 +1,16 @@
 # @assistant-ui/appos
 
+## Unreleased
+
+### Removed: exports no app uses (Simon's export cleanup, AUI-892)
+
+- `@assistant-ui/appos/ai-sdk` and `apposModel()` are gone: `appos.LanguageModel` is how an app calls a model.
+- `showSheet`, the deprecated `GithubInit` type (use `ConnectionInit`; 0.0.7's note said it was gone, it is now),
+  `LiveWorker.websocket()`, `appos.liveWorkers.grant()` (a share link gives a role; `revoke()` stays),
+  `LiveText.rev`, and `writeApp` from `./next` (the adapter still runs it).
+- Types that were exported from their modules but never reachable from the package: `DefaultManifest`, and the
+  LanguageModel helpers `Role`, `ContentType`, `ThinkingEffort`, `ExpectedIO`, `MessageContent`, `CreateMonitor`.
+
 ## 0.0.21
 
 ### The appos() Vite plugin writes no note again

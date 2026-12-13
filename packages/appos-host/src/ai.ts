@@ -1,5 +1,4 @@
-// The "ai" service a host gives an embedded app. The app calls appos.LanguageModel (or
-// apposModel() from appos-client/ai-sdk) exactly as inside appOS; each call
+// The "ai" service a host gives an embedded app. The app calls appos.LanguageModel exactly as inside appOS; each call
 // reaches the host as one AiService invocation.
 import { AiError, plainAiError, plainPart, sanitizeAiOptions, type AiErrorData, type AiStreamPart } from "./ai-call.ts";
 import { callMeter, formatLimit, holdSpend, limitMicros, utcDay, withCost, type SpendLimit } from "../../../workers/dashboard/src/lib/ai-spend.ts";
@@ -133,7 +132,7 @@ export function browserSpendStore(): SpendStore {
  * price (workers/dashboard/src/lib/ai-spend.ts), per UTC day. A call starts only while the app
  * is under its limit, counting what the calls still running hold.
  */
-export interface AiBudget {
+interface AiBudget {
   /**
    * Starts a call that holds `held` micro-dollars while it runs: throws AiError("over-limit") once the app spent its
    * limit today. Returns the call's end, which charges what it cost.

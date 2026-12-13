@@ -1,8 +1,7 @@
 // The complete corresponding source of an app's Linux (index.ts), for GPL-2.0 section 3: unkernel's kernel is Linux
 // with unkernel's patches, its base system carries Alpine's static BusyBox, and the app's distro image (image.ts) holds
 // Alpine packages, some under a GPL. The app's build puts sourceOffer() in the bundle as linux/SOURCE.md, beside the
-// licenses (vite.ts); this script assembles the source it names, to be published beside the bundle at the app's
-// sourceUrl:
+// licenses (vite.ts); this script assembles the source it names, the copy the written offer is answered from:
 //
 //   node packages/appos-client/src/linux/source.ts <app>/linux.json
 //       downloads and checks each file into <app>/linux-source/<unkernel version>/ (Docker reads the distro image's
@@ -24,28 +23,24 @@ const APORTS_COMMIT = "c3ef5d10e6ef6528852c51f0564963e2f8c1be19";
 
 /**
  * An app's Linux, from its linux.json: `name` names its distro image (<name>.erofs) and data disk, `packages` are what
- * the image adds to Alpine, `contact` is the address the written offer of source names, and `sourceUrl`, if the
- * source is published beside the app's bundle, is where (this unkernel's version is a folder under it). `dir` is the app's folder, where linux-packages.txt, public/linux/ and linux-source/
- * live.
+ * the image adds to Alpine and `contact` is the address the written offer of source names. `dir` is the
+ * app's folder, where linux-packages.txt, public/linux/ and linux-source/ live.
  */
 export interface LinuxConfig {
   name: string;
   packages: string[];
   contact: string;
-  sourceUrl?: string;
   dir: string;
 }
 
 export function readConfig(file: string): LinuxConfig {
-  const { name, packages, contact, sourceUrl } = JSON.parse(readFileSync(file, "utf8")) as Omit<LinuxConfig, "dir">;
+  const { name, packages, contact } = JSON.parse(readFileSync(file, "utf8")) as Omit<LinuxConfig, "dir">;
   if (typeof contact !== "string" || !contact.includes("@")) throw new Error(`${file}: "contact" is the address the written offer of source names.`);
-  return { name, packages, contact, ...(sourceUrl && { sourceUrl }), dir: dirname(resolve(file)) };
+  return { name, packages, contact, dir: dirname(resolve(file)) };
 }
 
 /** The app's distro image's packages, written by image.ts. */
 export const packageList = ({ dir }: Pick<LinuxConfig, "dir">) => join(dir, "linux-packages.txt");
-
-const sourceUrlOf = ({ sourceUrl }: LinuxConfig) => (sourceUrl ? `${sourceUrl}${UNKERNEL_VERSION}/` : undefined);
 
 /** Each file of the source: where it comes from, its SHA-256 where upstream publishes one, and what it is. */
 const FILES: { name: string; url: string; sha256?: string; what: string }[] = [
@@ -92,9 +87,6 @@ export function gplPackages(list: string): { name: string; version: string; orig
 /** Alpine's mirror of every package's upstream sources, by file name. */
 const DISTFILES = "https://distfiles.alpinelinux.org/distfiles/v3.24/";
 
-/** Parts stay under the dashboard Worker's 25 MiB limit for a static file. */
-const PART = 24 * 2 ** 20;
-
 /** The unkernel installed, or a throw when the pins here are for another one. */
 export function checkUnkernel(): string {
   const dir = join(createRequire(import.meta.url).resolve("unkernel/package.json"), "..");
@@ -109,7 +101,7 @@ export const sourceOffer = (config: LinuxConfig): string => `# Source for this a
 This app runs unkernel ${UNKERNEL_VERSION}: Linux 7.3.4 compiled to WebAssembly, with BusyBox 1.37.0 in its base
 system. Both are under the GNU General Public License, version 2 (LICENSE, beside this file).
 
-The complete corresponding source is these files${sourceUrlOf(config) ? `, published beside this app's bundle at ${sourceUrlOf(config)}` : ", which the written offer below gets you"}:
+The complete corresponding source is these files, which the written offer below gets you:
 
 ${FILES.map((f) => `- \`${f.name}\`: ${f.what}${f.sha256 ? ` (SHA-256 ${f.sha256})` : ""}.`).join("\n")}
 
@@ -123,7 +115,7 @@ build of it (its aports folder at the commit the package was built from) and the
 ${packages.map((p) => `- ${p.name} ${p.version} (${p.license}), from \`alpine/${p.origin}/\` at aports ${p.commit}.`).join("\n")}
 
 `;
-})()}Files over 24 MiB are split into parts; \`cat <name>.part* > <name>\` joins them. SHA256SUMS lists every file.
+})()}SHA256SUMS lists every file.
 
 For at least three years after this version of the app was last distributed, AgentbaseAI Inc. will give any third
 party who asks a complete machine-readable copy of this source, on a medium customarily used for software interchange,
@@ -143,18 +135,12 @@ function assemble(config: LinuxConfig) {
     writeFileSync(join(out, name), bytes);
     sums.push(`${sha256(bytes)}  ${name}`);
   };
-  /** A file whole, or over PART in parts; SHA256SUMS lists it whole too. */
-  const store = (name: string, bytes: Uint8Array) => {
-    if (bytes.length <= PART) return write(name, bytes);
-    sums.push(`${sha256(bytes)}  ${name}`);
-    for (let i = 0; i * PART < bytes.length; i++) write(`${name}.part${String(i).padStart(2, "0")}`, bytes.subarray(i * PART, (i + 1) * PART));
-  };
   // curl, not fetch: Alpine's GitLab answers Node's fetch with 406.
   const download = (url: string) => new Uint8Array(execFileSync("curl", ["-sSfL", url], { maxBuffer: 2 ** 30 }));
   for (const file of FILES) {
     const bytes = download(file.url);
     if (file.sha256 && sha256(bytes) !== file.sha256) throw new Error(`${file.name} doesn't match its SHA-256.`);
-    store(file.name, bytes);
+    write(file.name, bytes);
     console.log(`${file.name}: ${bytes.length} bytes`);
   }
   // The image's GPL packages: each origin's aports folder at its commit, and the sources its APKBUILD names.
@@ -164,7 +150,7 @@ function assemble(config: LinuxConfig) {
     const url = tried.find((u) => execFileSync("curl", ["-sfIL", "-o", "/dev/null", "-w", "%{http_code}", u], { encoding: "utf8" }) === "200");
     if (!url) throw new Error(`No aports folder for ${origin} at ${commit}.`);
     const aports = download(url);
-    store(`alpine/${origin}/aports-${commit}.tar.gz`, aports);
+    write(`alpine/${origin}/aports-${commit}.tar.gz`, aports);
     const work = mkdtempSync(join(out, ".aports-"));
     writeFileSync(join(work, "a.tar.gz"), aports);
     execFileSync("tar", ["-xzf", "a.tar.gz", "--strip-components=3"], { cwd: work });
@@ -184,13 +170,13 @@ function assemble(config: LinuxConfig) {
       } catch {
         bytes = download(from);
       }
-      store(`alpine/${origin}/${name}`, bytes);
+      write(`alpine/${origin}/${name}`, bytes);
       console.log(`alpine/${origin}/${name}: ${bytes.length} bytes`);
     }
   }
   writeFileSync(join(out, "SHA256SUMS"), `${sums.join("\n")}\n`);
   writeFileSync(join(out, "SOURCE.md"), sourceOffer(config));
-  console.log(`\n→ ${out}: ${sourceUrlOf(config) ? `publish it at ${sourceUrlOf(config)}` : `keep it: the written offer (${config.contact}) is answered from it`}`);
+  console.log(`\n→ ${out}: keep it: the written offer (${config.contact}) is answered from it`);
 }
 
 if (import.meta.main) assemble(readConfig(process.argv[2] ?? "linux.json"));

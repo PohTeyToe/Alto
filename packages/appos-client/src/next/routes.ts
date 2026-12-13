@@ -1,7 +1,7 @@
 // Next.js route paths ("/api/items/[id]", "/docs/[...slug]", "/[[...all]]")
 // as matchers, shared by the page shim and the in-page server.
 
-export type Params = Record<string, string | string[]>;
+type Params = Record<string, string | string[]>;
 
 export function compile(pathname: string): (path: string) => Params | undefined {
   const names: { name: string; many: boolean }[] = [];
