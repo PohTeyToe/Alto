@@ -7,15 +7,11 @@
 // Every app builds with React and Tailwind v4, so one that imports appos-ui (its
 // components, and appos-ui/styles.css from its own CSS) looks like nomOS and the
 // Board; an app that uses neither builds as it would without them.
-// Either an entry file, bundled as it is, or a package folder (its own
-// package.json, tsconfig.json and src/, as apps/harvest/backend), which
-// aui-build from @assistant-ui/x-buildutils (its devDependency) builds first,
-// so a backend on @assistant-ui/tap gets the rules tap's own packages are
-// built with ("react" read as tap's react-shim). Its dist/index.js is then
-// bundled; the declarations aui-build writes beside it never reach the app.
-import { spawnSync } from "node:child_process";
-import { copyFileSync, cpSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+// Either an entry file, or a package folder (its own package.json, tsconfig.json and src/, as apps/harvest/backend),
+// whose src/index.ts is bundled with "react" read as tap's react-shim (backendReactShim), the rule tap's own packages
+// are built with.
+import { readFileSync, statSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { build, defineConfig, type Plugin } from "vite";
@@ -23,52 +19,8 @@ import { startupAssets } from "../packages/appos-client/src/startup.ts";
 import { reactRuntime } from "../scripts/react-runtime.ts";
 
 /**
- * Builds the backend package at `dir` with aui-build and returns the folder it built in; the caller removes it.
- * aui-build writes dist/ in the folder it runs in and empties it first, so it runs in a fresh copy of the package
- * inside `dir` (where its imports and tsconfig's `extends` resolve as they do for the package): two builds at once
- * never share one dist/.
- */
-function auiBuild(dir: string) {
-  const work = mkdtempSync(join(dir, ".aui-build-"));
-  try {
-    cpSync(join(dir, "src"), join(work, "src"), { recursive: true });
-    copyFileSync(join(dir, "package.json"), join(work, "package.json"));
-    writeFileSync(join(work, "tsconfig.json"), JSON.stringify({ extends: "../tsconfig.json", include: ["src"] }));
-    const run = spawnSync(join(dir, "node_modules/.bin/aui-build"), { cwd: work, encoding: "utf8" });
-    if (run.status !== 0) throw new Error(`aui-build failed for ${dir}:\n${run.error ?? ""}${run.stdout}${run.stderr}`);
-    return work;
-  } catch (error) {
-    rmSync(work, { recursive: true, force: true });
-    throw error;
-  }
-}
-
-/**
- * Reads the modules aui-build wrote in `work` as the package's own dist/ (`dir`/dist), so backend.js is the same in
- * every build: its comments name each module's path. Their packages resolve from where the modules really are.
- */
-function builtAt(dir: string, work: string): Plugin {
-  const dist = join(dir, "dist");
-  const real = (id: string) => join(work, relative(dir, id));
-  return {
-    name: "aui-build-dist",
-    enforce: "pre",
-    resolveId(source, importer, options) {
-      if (source.startsWith(`${dist}/`)) return source;
-      if (!importer?.startsWith(`${dist}/`)) return null;
-      if (source.startsWith(".")) return join(dirname(importer), source);
-      return this.resolve(source, real(importer), { ...options, skipSelf: true });
-    },
-    load(id) {
-      return id.startsWith(`${dist}/`) ? readFileSync(real(id), "utf8") : null;
-    },
-  };
-}
-
-/**
- * For code that runs a package backend from its src/ (scripts/app-stub.mjs): "react" there reads as
- * tap's react-shim, as aui-build builds it, so a hook inside a tap resource runs as tap's. A resolver rather than an
- * alias: the shim itself imports react.
+ * For a package backend's src/ (its build here, and scripts/app-stub.mjs): "react" there reads as tap's react-shim, so
+ * a hook inside a tap resource runs as tap's. A resolver rather than an alias: the shim itself imports react.
  */
 export function backendReactShim(): Plugin {
   const src = /\/apps\/[^/]+\/backend\/src\//;
@@ -117,27 +69,22 @@ export function staticApp(root: string, port: number, { backend }: { backend?: s
       apply: "build",
       async closeBundle() {
         const path = resolve(root, backend);
-        const work = statSync(path).isDirectory() ? auiBuild(path) : undefined;
-        try {
-          await build({
-            configFile: false,
-            logLevel: "warn",
-            root,
-            plugins: work ? [builtAt(path, work)] : [],
-            define: { "process.env.NODE_ENV": JSON.stringify("production") },
-            build: {
-              outDir,
-              emptyOutDir: false,
-              target: "es2022",
-              minify: true,
-              copyPublicDir: false,
-              lib: { entry: work ? join(path, "dist/index.js") : path, formats: ["es"], fileName: () => "backend.js" },
-              rollupOptions: { external: [/^cloudflare:/, /^node:/] },
-            },
-          });
-        } finally {
-          if (work) rmSync(work, { recursive: true, force: true });
-        }
+        await build({
+          configFile: false,
+          logLevel: "warn",
+          root,
+          plugins: [backendReactShim()],
+          define: { "process.env.NODE_ENV": JSON.stringify("production") },
+          build: {
+            outDir,
+            emptyOutDir: false,
+            target: "es2022",
+            minify: true,
+            copyPublicDir: false,
+            lib: { entry: statSync(path).isDirectory() ? join(path, "src/index.ts") : path, formats: ["es"], fileName: () => "backend.js" },
+            rollupOptions: { external: [/^cloudflare:/, /^node:/] },
+          },
+        });
       },
     };
   }

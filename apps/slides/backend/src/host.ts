@@ -18,8 +18,8 @@
 // same stretch, the person's typing wins and the agent hears `changed`. That is why the one-slide commands change only their slide's part of the
 // deck. Its events live in the file's SQLite too (appos-statewire's fileEvents), so a cursor resumes after the
 // LiveWorker restarts or upgrades. A command names its caller (`by`), so the MCP session that made a change doesn't
-// hear it back. Hooks come from "react", which aui-build (this package's
-// build) and scripts/app-stub.mjs read as tap's react-shim, so a hook inside the resource below runs as tap's.
+// hear it back. Hooks come from "react", which this package's build
+// (apps/static-app.vite.ts) and scripts/app-stub.mjs read as tap's react-shim, so a hook inside the resource below runs as tap's.
 import { resource } from "@assistant-ui/tap";
 import { canWrite, statewireFile, type FileEvents } from "appos-statewire/server";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";

@@ -34,7 +34,7 @@ export function newApp({ repo, name, title = name[0].toUpperCase() + name.slice(
   for (const taken of [app, feed]) if (existsSync(taken)) throw new Error(`app:new: ${taken} exists already.`);
   if (existsSync(key)) throw new Error(`app:new: a key exists at ${key} already; pick another name, or another --key.`);
 
-  cpSync(join(repo, "apps/baseline"), app, { recursive: true, filter: (src) => !SKIP.has(src.split("/").pop()) && !src.split("/").pop().startsWith(".aui-build-") });
+  cpSync(join(repo, "apps/baseline"), app, { recursive: true, filter: (src) => !SKIP.has(src.split("/").pop()) });
   // Not after a hyphen: a class name such as items-baseline is CSS, not the app.
   const rename = (text) => text.replace(/(?<!-)\bBaseline\b/g, title).replace(/(?<!-)\bbaseline\b/g, name);
   const walk = (dir) => {
