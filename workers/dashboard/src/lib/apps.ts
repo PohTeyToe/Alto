@@ -13,6 +13,7 @@ import { hostedBy } from "./remote";
 import { tabMemo } from "./tab-memo";
 import { readMintDid } from "../../../cloud/mint-did";
 import { appBytes, installFrom, type StoredRanges } from "./hosted";
+import type { RoleName } from "./roles";
 
 /** An installed app, kept in the dashboard's IndexedDB. */
 export interface InstalledApp {
@@ -65,6 +66,8 @@ export interface InstalledApp {
   embeddable?: string[];
   /** The signed manifest's appos.connections: what the app uses through appOS (appos-examples/gallery/docs/01-spec/10-connections.md). */
   connections?: ConnectionsInfo;
+  /** The signed manifest's appos.roles: the OS roles it can fill, which Settings offers it for (src/lib/roles.ts). */
+  roles?: RoleName[];
   /** The signed manifest's appos.multiple: the picker picks several files, saved as a workspace (src/lib/picker.ts). */
   multiple?: true;
   /** The signed manifest's appos.extension: shown after its files' names, never part of them. */
@@ -574,7 +577,7 @@ export async function getApp(id: string): Promise<InstalledApp | undefined> {
 /** What an app record keeps of its build's manifest: every install and update writes these together. */
 export function manifestFields(m: ManifestInfo): Pick<
   InstalledApp,
-  "version" | "build" | "updateUrl" | "channels" | "home" | "multiple" | "extension" | "placement" | "permissions" | "apis" | "network" | "embeddable" | "connections"
+  "version" | "build" | "updateUrl" | "channels" | "home" | "multiple" | "extension" | "placement" | "permissions" | "apis" | "network" | "embeddable" | "connections" | "roles"
 > {
   return {
     version: m.version,
@@ -590,6 +593,7 @@ export function manifestFields(m: ManifestInfo): Pick<
     network: m.network,
     embeddable: m.embeddable,
     connections: m.connections,
+    roles: m.roles,
   };
 }
 

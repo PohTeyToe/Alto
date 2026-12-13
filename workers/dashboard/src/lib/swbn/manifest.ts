@@ -27,8 +27,11 @@
 // "appos.apis" lists the appOS APIs the app may use (APIS): a ceiling, not a
 // grant. A manifest without it is from before it, and every API stays open
 // to the app.
+// "appos.roles" names the OS roles the app can fill, such as "ai-gateway" (src/lib/roles.ts): the person may pick
+// it for one in Settings. It grants nothing by itself.
 // No DOMParser: this runs in the sandbox's boot page, workers and Node.
 import { bootManifestInfo, findWbnManifest, type BootManifestInfo, type ManifestJson } from "./boot-manifest.ts";
+import { parseRoles, type RoleName } from "../roles.ts";
 
 export { manifestPath, manifestPaths } from "./boot-manifest.ts";
 
@@ -82,6 +85,8 @@ export interface ManifestInfo extends BootManifestInfo {
   permissions?: FramePermission[];
   /** appos.embeddable: the pages of the app other apps may show inside theirs (appos.embed), by path. */
   embeddable?: string[];
+  /** appos.roles: the OS roles the app can fill (src/lib/roles.ts), which the person may give it in Settings. */
+  roles?: RoleName[];
   /**
    * appos.connections: the person's accounts at other services the app uses through appOS (appos-examples/gallery/docs/01-spec/10-connections.md),
    * which holds each credential and makes the calls; the app never sees one. `github`: their GitHub, with these
@@ -425,6 +430,8 @@ export function manifestInfo(m: ManifestJson | undefined): ManifestInfo {
     if (embeddable) out.embeddable = embeddable;
     const connections = parseConnections(appos.connections);
     if (connections) out.connections = connections;
+    const roles = parseRoles(appos.roles);
+    if (roles) out.roles = roles;
   }
   const description = typeof m.description === "string" ? m.description.replace(/\s+/g, " ").trim().slice(0, DESCRIPTION_MAX) : "";
   if (description) out.description = description;

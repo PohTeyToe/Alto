@@ -1,5 +1,15 @@
 # @assistant-ui/appos
 
+## Unreleased
+
+- OS roles: one app per person does a job for every other app, picked in appOS Settings under Roles and nowhere
+  else. The first is `ai-gateway`, which serves every app's AI calls. An app declares the roles it can fill in its
+  manifest (`"appos": { "roles": ["ai-gateway"] }`); as shipped, appOS offers only allowlisted developers' apps, and
+  any other with developer mode on. The holder's home file gets the host's calls with `env.appos.caller().serving`,
+  `{ role, app }`, naming the app that called. Nothing changes for apps that call AI: `appos.LanguageModel` and the AI
+  SDK in an app's server keep working, served by the person's AI gateway app when they picked one, else by appOS's
+  own. A gateway app's missing setup fails a call with `not-configured`.
+
 ## 0.0.30
 
 - An app's manifest lists the appOS APIs it may use in `appos.apis`: `"ai"`, `"microphone"`, `"files"` and

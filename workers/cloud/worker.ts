@@ -16,7 +16,8 @@
 //   Inbox           one per user: notifications apps sent them, the apps they have files of, their profile
 //   Drive           one per user: their folders, and the name and folder of each file they own (drive.ts)
 //   Directory       one: handles, each person's unique name here (handles.ts)
-//   Workspace       one per user: their webhook relays' count, and which files they let an agent into
+//   Workspace       one per user: their webhook relays' count, which files they let an agent into, and which app
+//                   holds each of their OS roles (roles.ts)
 //   AiAccount       one per user: their AI key (encrypted) and each app's spend limit (ai-account.ts)
 //   GithubAccount   one per user: their connections (ConnectionsAccount, connections-account.ts)
 //   LiveFile        one per live file: no owner, the link is the key; text + live sync (livefile.ts)
@@ -43,6 +44,8 @@ import { invocationLine, logText, routeOf, type TracedInvocation } from "./invoc
 import { readJson } from "./bodies";
 import { gatewayResponse, isApposGatewayCall, type CallBudget, type Refusal } from "./ai";
 import { AiAccount } from "./ai-account";
+import { aiByRole } from "./roles";
+import { mayHoldRole, type RoleName, type RolesState } from "../dashboard/src/lib/roles";
 import { MintStore, mintOrigin, mintPublic } from "./mint";
 import { parseMintPath } from "./mint-core";
 import { ConnectionsAccount } from "./connections-account";
@@ -563,6 +566,32 @@ export class Workspace extends DurableObject<Env> {
   forgetFileAgent(n: { app: string; lw: string; grant: string }) {
     this.ctx.storage.kv.delete(`fileagent:${n.app}\n${n.lw}\n${n.grant}`);
   }
+
+  /** Which app holds each of this person's OS roles (none: the built-in one), and developer mode (roles.ts). */
+  roles(): RolesState {
+    const kv = this.ctx.storage.kv;
+    return { holders: kv.get<RolesState["holders"]>("roles") ?? {}, devMode: kv.get<boolean>("roles-dev") === true };
+  }
+  /** Gives `role` to `app`, or with null back to the built-in one. The checks are pickHolder's (roles.ts). */
+  setRole(role: RoleName, app: string | null): RolesState {
+    const holders = this.roles().holders;
+    if (app) holders[role] = app;
+    else delete holders[role];
+    this.ctx.storage.kv.put("roles", holders);
+    return this.roles();
+  }
+  /** Developer mode on or off; off, each role held by an app that needs it goes back to the built-in one. */
+  setRolesDevMode(on: boolean): RolesState {
+    const kv = this.ctx.storage.kv;
+    if (on) kv.put("roles-dev", true);
+    else {
+      kv.delete("roles-dev");
+      const holders = this.roles().holders;
+      for (const [role, app] of Object.entries(holders)) if (!mayHoldRole(app, false)) delete holders[role as RoleName];
+      kv.put("roles", holders);
+    }
+    return this.roles();
+  }
 }
 
 /** What appOS knows of a person besides their id: a display name and an avatar URL. Never an email. */
@@ -579,6 +608,14 @@ const REFUSALS: Record<string, (limit?: number | null) => Refusal> = {
   "no-key": () => ({ status: 403, type: "invalid_request_error", code: "no-key", message: NO_KEY_MESSAGE }),
   "over-limit": (limit) => ({ status: 429, type: "rate_limit_exceeded", code: "over-limit", message: overLimitMessage(limit ?? null) }),
 };
+
+/** The person's AI grant for `app` alone, for a call their AI gateway app serves (roles.ts aiByRole): its refusal, if any. */
+export function aiGrant(exports: any, user: string, app: string): () => Promise<Refusal | undefined> {
+  return async () => {
+    const r: { refused: string } | { ok: true } = await exports.AiAccount.getByName(user).grant(app);
+    return "refused" in r ? REFUSALS[r.refused]!() : undefined;
+  };
+}
 
 /**
  * One user's call for one app: their policy and key, its hold while it runs, and its spend after. `waitUntil` is the
@@ -614,6 +651,17 @@ export class Gateway extends WorkerEntrypoint<Env> {
     const { allow, app, user } = this.ctx.props as { allow: Network; app: string; user?: string };
     const url = new URL(request.url);
     if (user && isApposGatewayCall(request)) {
+      // The person's AI gateway app, when one holds the role, with this server's app as the caller.
+      const byRole = /^\/v\d+\/ai\/language-model$/.test(url.pathname) && request.method === "POST"
+        ? await aiByRole(
+            this.ctx.exports,
+            user,
+            app,
+            { modelId: request.headers.get("ai-language-model-id"), streaming: request.headers.get("ai-language-model-streaming") === "true", body: request, signal: request.signal },
+            aiGrant(this.ctx.exports, user, app),
+          )
+        : undefined;
+      if (byRole) return byRole;
       const res = await gatewayResponse(request, aiBudget(this.ctx.exports, user, app, (p) => this.ctx.waitUntil(p)));
       log("ai", { app, status: res.status, model: request.headers.get("ai-language-model-id") });
       return res;
@@ -741,6 +789,11 @@ export interface Call {
    * the build declares for git.
    */
   agent?: { grant: string; client: string; role: Role; resource: string; exp: number; gitPush?: true };
+  /**
+   * The host's own call to the person's holder of an OS role (roles.ts toHolder), for `app`, the caller the host
+   * vouches for: the holder sees it as env.appos.caller().serving. Never from a client.
+   */
+  serving?: { role: RoleName; app: string };
 }
 
 // --- AppEntry: requests an app made through its backend handle (through the dashboard worker)

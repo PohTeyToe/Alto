@@ -7,6 +7,7 @@ import { allowedKeys, checkIdentity, labelForId, parseDid, type VerifiedIdentity
 import { parseSignedBundle, verifyOne } from "../dashboard/src/lib/swbn/integrity";
 import { parseKey } from "../dashboard/src/lib/swbn/keys";
 import { manifestInfo, type BackendInfo, type ConnectionsInfo, type OpenWebInfo, type ServerInfo } from "../dashboard/src/lib/swbn/manifest";
+import type { RoleName } from "../dashboard/src/lib/roles";
 import { BundleRangeError, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../dashboard/src/lib/swbn/range";
 import { hex } from "../dashboard/src/lib/swbn/digest";
 import { asRelease, compareReleases, type Release } from "../dashboard/src/lib/swbn/release";
@@ -59,6 +60,8 @@ export interface Deployed {
   embeddable?: string[];
   /** appos.connections: what the build uses through env.appos.connections (workers/cloud/connections.ts, appos-examples/gallery/docs/01-spec/10-connections.md). */
   connections?: ConnectionsInfo;
+  /** appos.roles: the OS roles the build can fill (workers/dashboard/src/lib/roles.ts). */
+  roles?: RoleName[];
   /** SHA-256 of the LiveWorkers' module text, hex; checked again before it runs ("" without LiveWorkers). */
   codeHash: string;
   deployedAt: number;
@@ -293,6 +296,7 @@ async function deployed(
       ...(manifest.home ? { home: true as const } : {}),
       ...(manifest.embeddable ? { embeddable: manifest.embeddable } : {}),
       ...(manifest.connections ? { connections: manifest.connections } : {}),
+      ...(manifest.roles ? { roles: manifest.roles } : {}),
       network: manifest.network ?? [],
       codeHash: liveWorkers ? await sha256Hex(liveWorkers.file) : "",
       deployedAt: now,

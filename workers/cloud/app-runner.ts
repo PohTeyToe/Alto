@@ -20,6 +20,7 @@ import { storageWarning } from "./storage-warning";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
 import { FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isRestart, resetAnswer } from "./runner-reset";
 import { cappedStream, leaving, readRequestCapped } from "./bodies";
+import { MAX_AI_REQUEST } from "../dashboard/src/lib/ai-call";
 import { BLOB_LIMITS, BlobError, Blobs, type BlobObjects, type BlobRoom } from "./blobs";
 import { mintCall } from "./mint";
 import { MintError } from "./mint-core";
@@ -365,6 +366,8 @@ export class AppRunner extends DurableObject<Env> {
     if (trashCall) return this.#trashCall(request, meta, target.call!, isOwner);
     // A share link is joined in the shell, once the person said yes (ShareOpen), never by an app's own call.
     if (target.call === "_join") return call.shell ? this.#join(request, user, isMember) : fail("shell-only", "A share link is joined in appOS, once you say yes.", 403);
+    // A role's call reaches the holder's home file only for its owner, as the host sends it (roles.ts toHolder).
+    if (call.serving && (!isOwner || target.call !== undefined)) return fail("bad-call", "A role's call goes to its holder's own file.", 400);
     if (!isMember) {
       // Leaving again: a leave whose index call failed (#setRole) sends it again, so the file leaves their lists.
       if (target.call === "_members" && request.method === "DELETE") {
@@ -471,6 +474,9 @@ export class AppRunner extends DurableObject<Env> {
     else headers.delete("x-appos-grant");
     // Only a personal host's sign-in names an agent (x-appos-agent); the cloud's never does.
     headers.delete("x-appos-agent");
+    // The OS role this call serves and the app it serves (Call.serving): env.appos.caller().serving.
+    if (call.serving) headers.set("x-appos-serving", `${call.serving.role} ${call.serving.app}`);
+    else headers.delete("x-appos-serving");
     // env.appos.connections' ticket for this request (#callerTicket), for a build that declares appos.connections.
     const ticket = this.#callerTicket(user, roles[0]!);
     if (ticket) headers.set("x-appos-ticket", ticket);
@@ -486,6 +492,10 @@ export class AppRunner extends DurableObject<Env> {
     if (pushLimit && pushLimit > LIMITS.requestBytes) {
       body = await this.#streamIn(request, pushLimit);
       if (body === "over") return tooBig(pushLimit);
+    } else if (call.serving) {
+      // An AI call (roles.ts aiByRole read it up to MAX_AI_REQUEST already).
+      body = (await readRequestCapped(request, MAX_AI_REQUEST)) as BodyInit | undefined;
+      if (body === undefined) return tooBig(MAX_AI_REQUEST);
     } else {
       body = await bodyBytes(request);
       if (body === undefined) return tooBig(LIMITS.requestBytes);
@@ -684,7 +694,8 @@ export class AppRunner extends DurableObject<Env> {
     const { version, build, hash } = call.client;
     const client: Release = { version, build };
     // A CLI carries no bundle: the build the LiveWorker runs serves it, and it never starts one (#followFeeds may have moved it to its feed's newest).
-    if ((call.via === "cli" || call.agent) && !hash) {
+    // The host's own call for an OS role (Call.serving) carries none either.
+    if ((call.via === "cli" || call.agent || call.serving) && !hash) {
       if (this.#running()) return;
       return fail("not-started", "Open this file in appOS once; a CLI can't start its LiveWorker.", 409);
     }
