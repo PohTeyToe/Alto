@@ -242,8 +242,7 @@ async function importAll(remote: Remote, files: LocalFile[], options: { machine:
         } catch (error) {
           if (error instanceof Full) {
             report.full = error.message;
-            // held is from before this run: what it sent is part of that count, and no longer to send.
-            report.left = Math.max(0, pendingRaw(files, held, options.since) - report.raw);
+            report.left = pendingRaw(files, held, options.since);
             return report;
           }
           throw error;
@@ -254,6 +253,9 @@ async function importAll(remote: Remote, files: LocalFile[], options: { machine:
           continue;
         }
         start += raw;
+        // What the file holds now, so what is still to send (pendingRaw) counts from it, a file sent again from 0 too.
+        const key = `${file.agent}\n${file.path}`;
+        held.set(key, { agent: file.agent, path: file.path, tail: "", ...held.get(key), size: start });
         report.frames++;
         report.raw += raw;
         report.sent += frame.length;
