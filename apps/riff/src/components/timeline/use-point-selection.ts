@@ -164,7 +164,8 @@ export function usePointSelection(
       if (!current.empty) onJump(points[current.from]!);
     };
     const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") return clear();
+      // Not an Escape a dialog, menu or hover card already took to close itself (Radix marks it handled).
+      if (event.key === "Escape") return event.defaultPrevented ? undefined : clear();
       // Ctrl/Cmd+C copies the selected points, unless the keys are meant for a text field or selected text.
       const target = event.target as HTMLElement | null;
       const typing = !!target?.closest("input, textarea, [contenteditable='true']");
