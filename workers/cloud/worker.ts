@@ -1837,18 +1837,19 @@ interface Pending {
 
 export class AppRunner extends DurableObject<Env> {
   /**
-   * The build the facet was started on (its runtime config's version and the app's bundle hash), kept in storage too: whether a facet can outlive this instance of its
-   * supervisor (hibernated WebSockets, a code reset) isn't known, and one that did must still be ended as "upgraded".
+   * The build the facet was started on (its runtime config's version and the app's bundle hash), kept in storage too
+   * (under its old key, "facet-hash"): a facet can outlive this instance of its supervisor, across a deploy for one, and
+   * one that did must still be ended as "upgraded".
    */
-  #facetBuild?: string | null;
-  get #facetHash(): string | undefined {
-    if (this.#facetBuild === undefined) this.#facetBuild = this.#kv.get<string>("facet-hash") ?? null;
-    return this.#facetBuild ?? undefined;
+  #facetBuildMemo?: string | null;
+  get #facetBuild(): string | undefined {
+    if (this.#facetBuildMemo === undefined) this.#facetBuildMemo = this.#kv.get<string>("facet-hash") ?? null;
+    return this.#facetBuildMemo ?? undefined;
   }
-  set #facetHash(hash: string | undefined) {
-    if (hash === this.#facetHash) return;
-    this.#facetBuild = hash ?? null;
-    if (hash) this.#kv.put("facet-hash", hash);
+  set #facetBuild(build: string | undefined) {
+    if (build === this.#facetBuild) return;
+    this.#facetBuildMemo = build ?? null;
+    if (build) this.#kv.put("facet-hash", build);
     else this.#kv.delete("facet-hash");
   }
   #attached = false;
@@ -2235,7 +2236,7 @@ export class AppRunner extends DurableObject<Env> {
 
   #stopFacet() {
     this.#endFacet("deleted");
-    this.#facetHash = undefined;
+    this.#facetBuild = undefined;
   }
 
   /** Ends the running facet, and the streams it answered (#cutStreams). */
@@ -2555,23 +2556,23 @@ export class AppRunner extends DurableObject<Env> {
       limits: { cpuMs: LIMITS.cpuMs, subRequests: FACET_BUDGET.subRequests },
     });
     // The build a facet runs is its runtime's config and the app's bundle: a facet that outlived a deploy of another
-    // runtime (its loaded modules, appos-prims.js among them) is ended like one of an older bundle.
+    // runtime (its loaded modules, appos-prims.js among them) is ended like one of an older bundle. It is the loader id
+    // too: the whole config is in it (the app's code as its bundle's hash), so a warm isolate loaded from any other one,
+    // another wrapper, quota or cap, is not reused.
     const build = `${configVersion(config(""))}:${running.bundleHash}`;
-    if (this.#facetHash && this.#facetHash !== build) {
+    if (this.#facetBuild && this.#facetBuild !== build) {
       this.#endFacet("upgraded");
     } else if (this.#attached && this.#budget.restartDue(this.#busy)) {
       // Near or over its subrequest cap: a new facet, which ends the streams the old one was charging.
       log("facet-restarted", { app: meta.app, calls: this.#budget.calls });
       this.#endFacet("The LiveWorker restarted; try again.");
     }
-    this.#facetHash = build;
+    this.#facetBuild = build;
     const facet = this.ctx.facets.get("app", async () => {
       // The runtime starts the facet: on its own too (its isolate evicted, an abort), under a supervisor that attached
       // the one before. This one has nothing attached yet.
       this.#attached = false;
-      // The whole config is in the id (the app's code as its bundle's hash): a warm isolate loaded from any other one,
-      // another wrapper, quota or cap, is not reused.
-      const worker = this.env.LOADER.get(`appos:${configVersion(config(""))}:${running.bundleHash}`, async () => {
+      const worker = this.env.LOADER.get(`appos:${build}`, async () => {
         const stored: { record: Deployed; code: string } | null = await this.#store(running.did).code(running.bundleHash);
         if (!stored || (await sha256Hex(new TextEncoder().encode(stored.code))) !== running.codeHash) {
           throw new Error("The stored backend does not match its verified hash.");
@@ -2676,7 +2677,7 @@ export class AppRunner extends DurableObject<Env> {
    */
   #noteChange() {
     // Only the facet running now, never one this would start or restart (#facet): the answer may still be streaming.
-    if (!this.#attached || !this.#facetHash?.endsWith(`:${this.#running()?.bundleHash}`) || this.#budget.restartDue(this.#busy)) return;
+    if (!this.#attached || !this.#facetBuild?.endsWith(`:${this.#running()?.bundleHash}`) || this.#budget.restartDue(this.#busy)) return;
     void (async () => {
       const n: unknown = await this.#withFacet((facet) => facet.__apposWrites());
       if (typeof n !== "number" || n === this.#changes) return;
@@ -5205,7 +5206,8 @@ async function aiRoute(request: Request, path: string, user: string, env: Env, e
       const url = new URL(request.url);
       const app = url.searchParams.get("app") ?? "";
       const since = Number(url.searchParams.get("since"));
-      if (!aiApp(app) || !Number.isFinite(since)) return fail("bad-request", "Name the app and a time.", 400);
+      // Only an app server's calls are refused here, and an app from a URL has none (aiApp).
+      if (!parseDid(app) || !Number.isFinite(since)) return fail("bad-request", "Name the app and a time.", 400);
       return json({ refused: await account.refusedSince(app, since) });
     }
     if (path === "/ai/key" && request.method === "PUT") {
