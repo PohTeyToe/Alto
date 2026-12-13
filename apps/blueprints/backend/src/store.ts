@@ -185,8 +185,8 @@ const tidy = (text: string) =>
     .replace(/^\n+/, "")
     .replace(/\n+$/, "")}\n`;
 
-/** The first `# ` heading. */
-export const titleOf = (text: string): string | undefined => /^#[ \t]+(.+?)[ \t#]*$/m.exec(text)?.[1]?.trim() || undefined;
+/** The first `# ` heading; a closing run of #s goes only after a space (`# Build C#` keeps its #). */
+export const titleOf = (text: string): string | undefined => /^#[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/m.exec(text)?.[1]?.trim() || undefined;
 
 /** A line that names itself a constraint (a list item too): how constraints were written before they were records. */
 const CONSTRAINT_LINE = /^[ \t]*(?:[-*+][ \t]+)?Constraint:[ \t]+(.*)$/gm;
@@ -585,6 +585,8 @@ export class Store {
     const id = typeof o.blueprint === "string" && o.blueprint.trim() ? o.blueprint.trim().toLowerCase() : idOf(title);
     if (!ID.test(id)) refuse(400, "bad-id", "A blueprint's id is lowercase letters, digits and dashes, up to 40 (harvest, appos-cloud).");
     const bp = this.get(id);
+    // An id made from a new title that another blueprint has (long titles cut at 40, punctuation dropped): never an edit of it.
+    if (bp && !(typeof o.blueprint === "string" && o.blueprint.trim()) && (titleOf(bp.text) ?? bp.title) !== title) refuse(409, "id-taken", `${id} is "${bp.title}", another blueprint. To edit it, name it (blueprint: ${id}); for a new one, give it an id of its own.`);
     if (bp && !bp.text) refuse(409, "removed", `${id} was removed in version ${bp.version}, and its versions stay in its history. A new blueprint takes another id.`);
     if (o.kind !== undefined && o.kind !== null && !(KINDS as readonly unknown[]).includes(o.kind)) refuse(400, "bad-kind", `kind is ${KINDS.join(" or ")}.`);
     const kind = bp?.kind ?? (o.kind as Kind | undefined) ?? refuse(400, "no-kind", `${id} is a new blueprint: say its kind, philosophy (only Simon changes it) or spec (agents edit it).`);
