@@ -19,7 +19,7 @@ const INTERVAL_MS = 30 * 60 * 1000;
 
 /** A validated feed, or throws. `url` comes back absolute. */
 function parseFeed(text, feedUrl) {
-  const raw = typeof text === "string" ? JSON.parse(text) : text;
+  const raw = JSON.parse(text);
   if (!raw || typeof raw !== "object") throw new Error("feed is not an object");
   const { version, build, url, sha256, notes } = raw;
   if (typeof version !== "string" || !version) throw new Error("feed: bad version");
@@ -207,4 +207,4 @@ function startUpdater(opts) {
   return { check };
 }
 
-module.exports = { DEFAULT_FEED, parseFeed, isNewer, compareVersions, bundleOf, startUpdater };
+module.exports = { DEFAULT_FEED, startUpdater };

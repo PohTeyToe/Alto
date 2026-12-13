@@ -33,7 +33,7 @@ import { useMcpEvent, useMcpServer, waitForEvents } from "statewire/mcp";
 import { tool, toolResult } from "toolport";
 import { LOG_DETAIL_CHARS, LOG_SHOWN, MAX_CONNECTIONS, parseConnectionUrl, slugFor, type Connection, type LogEntry, type Store } from "./store";
 import type { FetchLike } from "@modelcontextprotocol/client";
-import { connectionFetch, mcpUpstream, NOT_CONNECTED, UpstreamError, type CallToolResult, type Connections, type Tool, type Upstream } from "./upstream";
+import { connectionFetch, mcpUpstream, NOT_CONNECTED, UpstreamError, type CallToolResult, type Connections, type Upstream } from "./upstream";
 
 /** A connection on the page: its tools by name only (their schemas are the agents'). */
 export type ShownConnection = Omit<Connection, "tools"> & { tools: { name: string; title?: string; description?: string }[] };
@@ -308,4 +308,3 @@ function passThrough(result: CallToolResult) {
  */
 export const switchboardHost = (file: SwitchboardFile, env: unknown): ((request: Request) => Promise<Response>) => statewireFile(() => SwitchboardHost(file), env);
 
-export type { Tool };

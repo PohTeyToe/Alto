@@ -19,7 +19,7 @@
 // A resource is a file's address (or a URL under it), or a person's workspace, <handle> or <handle>/mcp
 // (workers/cloud/workspace.ts): its grants live in that person's Workspace rather than on a file's runner, and its tokens are
 // workspace tokens (WORKSPACE_TOKEN_TYPE). Only the workspace's own person may allow an agent there.
-import { liveWorkerId, parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
+import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
 import {
   APPOS_CLIENTS,
   DEVICE_GRANT,
@@ -758,4 +758,3 @@ async function revoke(request: Request, deps: OAuthDeps): Promise<Response> {
   return new Response(null, { status: 200, headers: { "Cache-Control": "no-store" } });
 }
 
-export { liveWorkerId };
