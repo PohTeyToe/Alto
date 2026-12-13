@@ -95,10 +95,10 @@ export function reportOpenRefusal(app: Pick<InstalledApp, "bundleId" | "key" | "
   if (!navigator.onLine) return;
   // A string code only: a DOMException's is a number.
   const reason = (typeof code === "string" && code ? code : "unknown").toLowerCase().replace(/[^a-z0-9_-]/g, "-").slice(0, 40);
-  // An app that can no longer open is how things are, not a fault: filed as a warning, which nomOS counts as info,
-  // with no words from the check.
+  // An app that can no longer open is how things are, not a fault: filed under its own code, app-retired, which nomOS
+  // counts as info on the cloud's log and a person's host alike, with no words from the check.
   if (noLongerOpens(code)) {
-    fileAppErrorReport(app, actor, { code: "console-warn", message: `${app.name} can no longer open: ${reason} (shell ${shellBuild()})` });
+    fileAppErrorReport(app, actor, { code: "app-retired", message: `${app.name} can no longer open: ${reason} (shell ${shellBuild()})` });
     return;
   }
   // No route: a report's route is the app's own page, and the shell's address may name another open file.
