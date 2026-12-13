@@ -25,11 +25,11 @@
 import type { Action, AtifTrajectoriesDocument, Step, TrajectoryWithSteps } from "atif-ui/atif";
 import { NAMESPACE, documentMeta, finish, link, sessionOf, type ConvertOptions, type Converter, type FileRole, type FileSummary } from "./atif.ts";
 
-export const CONVERTER = "antigravity-cli@1";
+const CONVERTER = "antigravity-cli@1";
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LOG = ".system_generated/logs/transcript_full.jsonl";
 
-export function roleOf(path: string): FileRole | undefined {
+function roleOf(path: string): FileRole | undefined {
   const parts = path.split("/");
   if (parts.some((p) => !p || p === "." || p === "..")) return undefined;
   if (parts[0] === "conversations" && parts.length === 2) {
@@ -48,7 +48,7 @@ const isObj = (v: unknown): v is Json => typeof v === "object" && v !== null && 
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 
-export function summarize(s: FileSummary, line: string): void {
+function summarize(s: FileSummary, line: string): void {
   if (!line.trim()) return;
   let o: Json;
   try {

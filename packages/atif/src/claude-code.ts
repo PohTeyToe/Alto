@@ -40,12 +40,12 @@ import type { Action, AtifTrajectoriesDocument, CanonicalAction, ContentPart, Fi
 import { NAMESPACE, documentMeta, emptySummary, finish, link, sessionOf, type ConvertOptions, type Converter, type FileRole, type FileSummary, type Usage } from "./atif.ts";
 
 /** The converter's version: a document records which one wrote it. */
-export const CONVERTER = "claude-code@1";
+const CONVERTER = "claude-code@1";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** How many messages a summary keeps open: lines of one message come close together, but not always next to each other. */
 const OPEN = 16;
 
-export function roleOf(path: string): FileRole | undefined {
+function roleOf(path: string): FileRole | undefined {
   const parts = path.split("/");
   if (parts.length < 2 || parts.some((p) => !p || p === "." || p === "..")) return undefined;
   const [, second, ...rest] = parts;
@@ -61,7 +61,7 @@ const str = (v: unknown): string | undefined => (typeof v === "string" ? v : und
 const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 
 /** An Anthropic usage as the draft counts it: input inclusive of the cache reads and writes. */
-export function usageFrom(u: unknown): Usage | undefined {
+function usageFrom(u: unknown): Usage | undefined {
   if (!isObj(u)) return undefined;
   const input = num(u.input_tokens) ?? 0;
   const cacheRead = num(u.cache_read_input_tokens) ?? 0;
@@ -80,7 +80,7 @@ const field = (line: string, name: string): string | undefined => {
 };
 
 /** Folds one line of a log into its summary. Reads JSON only for the lines it needs (messages and titles). */
-export function summarize(s: FileSummary, line: string): void {
+function summarize(s: FileSummary, line: string): void {
   if (!line.trim()) return;
   s.lines++;
   const at = field(line, "timestamp");
