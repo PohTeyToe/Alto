@@ -12,10 +12,10 @@
 //
 // A push from this Mac starts sooner: appOS's pre-push hook (scripts/pre-push.sh) POSTs the commit to /prepush as git
 // starts sending it. The commit is fetched from the Mac's appOS clone (its .git mounted read-only at /host/appos.git:
-// builder worktrees share its objects) and built, with no secret; once GitHub says main is that commit, by its push
-// event or an ls-remote every 300 ms, whichever comes first, it's signed and deployed as any push is. A push GitHub
-// refused, or main moving to another commit, drops it within 20 s, and its node_modules go (the next deploy installs
-// anew), since code that never became main ran in them. A commit that isn't in that clone waits for its push event.
+// builder worktrees share its objects), and nothing more until GitHub says main is that commit, by its push event or
+// an ls-remote every 300 ms, whichever comes first: then it's checked out, installed, built, signed and deployed as any
+// push is, without the push event's ~1.5 s or a fetch from GitHub. A push GitHub refused, or main moving to another
+// commit, drops it within 20 s, none of it having run. A commit that isn't in that clone waits for its push event.
 //
 // Every git, install, build and deploy runs as the node user (uid 1000); this process runs as root only to read the
 // secrets, which stay root's alone in /run/secrets, and hands each step only the one it needs, as the workflow does:
@@ -53,7 +53,6 @@ const WORK = join(DATA, "work"); // node's: scripts/deploy.mjs's folder (the CLI
 const STATE_FILE = join(DATA, "state.json");
 const HOST_GIT = process.env.HOST_GIT ?? "/host/appos.git"; // the Mac's clone, read-only (compose.yaml)
 const CONFIRM_MS = 20_000;
-const UNCONFIRMED_HOME = join(DATA, "unconfirmed-home"); // the home and caches of a pre-push's build, before GitHub has it
 const SSH_KEY = join(DATA, "ssh", "deploy_key");
 
 const secret = (name) => {
@@ -241,18 +240,6 @@ function requeue(reasons) {
   }
 }
 
-/**
- * After a pre-push GitHub didn't confirm, whatever the outcome: nothing it built or ran survives into the next
- * deploy. The work tree is cleaned whole, every workspace's node_modules too (the next deploy installs anew), and the
- * build's own home goes.
- */
-async function dropUnconfirmed(out) {
-  state = { ...state, installed: undefined };
-  saveState(state);
-  if (existsSync(join(TREE, ".git"))) await run("git", ["clean", "-qffdx"], { out, limit: 120_000 });
-  await run("rm", ["-rf", UNCONFIRMED_HOME, join(WORK, "run")], { cwd: DATA, out, limit: 60_000 });
-}
-
 /** Push events by commit, for a pre-push run waiting on its own. */
 const pushSeen = new Map();
 
@@ -321,12 +308,24 @@ async function deploy(reasons) {
   writeFileSync(out, `${new Date().toISOString()} deploying ${sha} for ${JSON.stringify(reasons)}\n`);
   current = { sha, startedAt: new Date(t0).toISOString(), phase: "fetch", ...(prepush && { prepush: true }) };
   const record = { sha, startedAt: new Date(t0).toISOString(), reasons, times, parts: {}, ...(prepush && { prepush: true }) };
-  // Whether this commit is (or was) GitHub's main: a pre-push isn't until GitHub confirms it.
-  let trusted = !prepush;
   try {
     if (!existsSync(join(TREE, ".git"))) await must("git init", "git", ["init", "-q", TREE], { out });
-    if (prepush) await must("git fetch", "git", ["fetch", "-q", "--depth=1", "--no-tags", "--upload-pack=git -c uploadpack.allowAnySHA1InWant=true upload-pack", HOST_GIT, sha], { out });
-    else await must("git fetch", "git", ["fetch", "-q", "--depth=1", "--no-tags", MIRROR, `+refs/heads/${BRANCH}:refs/remotes/mirror/${BRANCH}`], { out });
+    if (prepush) {
+      await must("git fetch", "git", ["fetch", "-q", "--depth=1", "--no-tags", "--upload-pack=git -c uploadpack.allowAnySHA1InWant=true upload-pack", HOST_GIT, sha], { out });
+      // Nothing of the commit runs, nor is checked out or installed, until GitHub's main is it.
+      lap("fetch");
+      current.phase = "confirm";
+      const c = await confirmed.promise;
+      lap("confirm");
+      if (!c.ok) {
+        log(`pre-push ${sha.slice(0, 8)} dropped: ${c.why}`);
+        Object.assign(record, { dropped: c.why, total: Date.now() - t0 });
+        requeue(reasons);
+        return;
+      }
+      record.confirmedBy = c.by;
+      record.confirmedAt = new Date(c.at).toISOString();
+    } else await must("git fetch", "git", ["fetch", "-q", "--depth=1", "--no-tags", MIRROR, `+refs/heads/${BRANCH}:refs/remotes/mirror/${BRANCH}`], { out });
     await must("git checkout", "git", ["checkout", "-qf", "--detach", sha], { out });
     // Everything the last run built or left goes; the installed node_modules (and the caches in them) stay.
     await must("git clean", "git", ["clean", "-qffdx", "-e", "node_modules"], { out });
@@ -349,15 +348,13 @@ async function deploy(reasons) {
     // 3-5. The deploy itself is the commit's own scripts/deploy.mjs, the workflow's too: build (no secret), sign (the
     // release key alone), deploy (the Cloudflare token alone). Meanwhile main is looked at again: when it moved, this
     // commit isn't deployed and the newest is next.
-    // Which commits get a secret: only one GitHub's main has been (fetched from GitHub as main, or a pre-push GitHub
-    // confirmed as main). Anything else runs build alone, with none.
+    // Only a commit GitHub's main has been gets here (fetched from GitHub as main, or a pre-push GitHub confirmed as
+    // main): nothing of any other commit runs, so nothing of one is left for the steps that get a secret.
     const base = { APPOS_DEPLOY_SHA: sha, CLOUDFLARE_ACCOUNT_ID: ACCOUNT };
     const step = async (name, env) => {
       current.phase = name;
-      // An unconfirmed commit's build gets a home and caches of its own, removed after (dropUnconfirmed).
-      const home = trusted ? {} : (mkdirSync(UNCONFIRMED_HOME, { recursive: true }), chownSync(UNCONFIRMED_HOME, UID, GID), { HOME: UNCONFIRMED_HOME, XDG_CACHE_HOME: join(UNCONFIRMED_HOME, "cache") });
       // Longer than deploy.mjs's own deadline (4 min), which kills its parts first.
-      const r = await run("node", ["scripts/deploy.mjs", name, join(WORK, "run")], { env: { ...base, ...home, ...env }, out, limit: 300_000 });
+      const r = await run("node", ["scripts/deploy.mjs", name, join(WORK, "run")], { env: { ...base, ...env }, out, limit: 300_000 });
       const summary = JSON.parse(/^deploy\.mjs: (.*)$/m.exec(r.text)?.[1] ?? "{}");
       Object.assign(record.parts, summary.parts ?? {});
       if (r.code === 3) return { ...summary, olderUnder: true };
@@ -366,19 +363,6 @@ async function deploy(reasons) {
       return summary;
     };
     await step("build", {});
-    if (prepush) {
-      current.phase = "confirm";
-      const c = await confirmed.promise;
-      lap("confirm");
-      if (!c.ok) {
-        log(`pre-push ${sha.slice(0, 8)} dropped: ${c.why}`);
-        Object.assign(record, { dropped: c.why, total: Date.now() - t0 });
-        return;
-      }
-      trusted = true;
-      record.confirmedBy = c.by;
-      record.confirmedAt = new Date(c.at).toISOString();
-    }
     const releaseKey = secret("appos_cli_release_key");
     if (releaseKey) await step("sign", { APPOS_CLI_RELEASE_KEY: releaseKey });
     const token = secret("cloudflare_api_token");
@@ -417,10 +401,6 @@ async function deploy(reasons) {
     log(`deploy failed: ${sha.slice(0, 8)} at ${current?.phase}: ${record.error} (logs/runs/${sha}.log)`);
   } finally {
     confirmed?.stop();
-    if (!trusted) {
-      await dropUnconfirmed(out).catch((e) => log(`pre-push ${sha.slice(0, 8)}: cleaning up after it failed: ${e.message}`));
-      requeue(reasons);
-    }
     appendFileSync(join(LOGS, "runs.jsonl"), `${JSON.stringify(record)}\n`);
     recent.unshift(record);
     recent.length = Math.min(recent.length, 20);
@@ -517,8 +497,8 @@ const server = createServer((req, res) => {
   }
   if (req.method === "POST" && req.url === "/prepush") {
     // A commit, from the Mac's pre-push hook (the port is bound to its loopback). It must carry the hook's header,
-    // which a web page can't send without a CORS preflight this never answers. Its commit is only built, with no
-    // secret, until GitHub's main is it.
+    // which a web page can't send without a CORS preflight this never answers. Its commit is only fetched until
+    // GitHub's main is it.
     if (req.headers["x-appos-prepush"] !== "1") return reply(403);
     let body = "";
     req.on("data", (c) => (body += c).length > 100 && req.destroy());

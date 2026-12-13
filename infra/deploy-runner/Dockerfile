@@ -15,9 +15,10 @@ RUN apt-get update \
   && pnpm --version
 
 # node fetches from root's mirror of the repo and from the Mac's clone (runner.mjs), neither its own: a local fetch
-# passes no -c, so it's the system config.
+# passes no -c, so it's the system config. No git here runs a hook: none a build left in a checkout's .git/hooks.
 RUN git config --system --add safe.directory /data/mirror.git \
-  && git config --system --add safe.directory /host/appos.git
+  && git config --system --add safe.directory /host/appos.git \
+  && git config --system core.hooksPath /dev/null
 COPY known_hosts /app/known_hosts
 COPY runner.mjs /app/runner.mjs
 

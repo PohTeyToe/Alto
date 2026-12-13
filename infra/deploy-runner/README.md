@@ -10,9 +10,9 @@ fallback: it waits up to 45 s for the runner to put its commit live, and deploys
   commit to both; it deploys newest-wins. Every command has a time limit.
 - The pre-push path, for a push from this Mac: appOS's pre-push hook (`scripts/pre-push.sh`, shared by every
   worktree of the clone) POSTs the commit to `/prepush` as the push starts. The runner fetches it from the Mac's clone
-  (mounted read-only at `/host/appos.git`) and builds it, with no secret. Once GitHub's main is that commit (its push
-  event, or an ls-remote every 300 ms), it signs and deploys as for any push. Refused, or main moving elsewhere, and
-  it's dropped within 20 s, with its node_modules. A commit not in that clone, or a push from elsewhere, takes the
+  (mounted read-only at `/host/appos.git`), and nothing of it runs until GitHub's main is that commit (its push
+  event, or an ls-remote every 300 ms): then it's deployed as for any push, without waiting for the event. Refused, or
+  main moving elsewhere, and it's dropped within 20 s. A commit not in that clone, or a push from elsewhere, takes the
   webhook path.
 - `relay/`: `appos-deploy-hook`, the Worker GitHub's push webhook calls, which hands each delivery to the runner over
   the WebSocket the runner keeps open to it, so the runner needs no public address. It holds no secret; the runner
