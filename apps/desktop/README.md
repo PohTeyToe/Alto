@@ -30,10 +30,11 @@ ad-hoc signs it, zips it, and writes `appOS-Desktop-0.0.1-b<N>.zip`,
 shows "0.0.1 (build N)". `pnpm -C apps/desktop icon` rebuilds
 `build/icon.icns` from `build/icon.svg`.
 
-The feed is signed: `release` needs `APPOS_DESKTOP_RELEASE_KEY`, the Ed25519
-private key (PEM) whose public half `release-key.cjs` pins (`nomos secret run
-APPOS_DESKTOP_RELEASE_KEY -- pnpm -C apps/desktop release`), and writes its
-signature into `latest.json`. A build installs only a feed one of
+The feed is signed, in a step of its own: `release` builds with no key in its
+environment and writes `latest.unsigned.json`; then `nomos secret run
+APPOS_DESKTOP_RELEASE_KEY -- node apps/desktop/sign-feed.cjs` signs it into
+`latest.json` with the Ed25519 key whose public half `release-key.cjs` pins.
+Only that script sees the key. A build installs only a feed one of
 its pinned keys signed, so the feed's host can't name another zip or hash.
 
 The packaged app checks `latest.json` (`{version, build, url, sha256,

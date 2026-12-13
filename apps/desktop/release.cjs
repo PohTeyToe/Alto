@@ -2,7 +2,8 @@
 // sign it, zip it, and publish it to the update feed directory:
 //   <out>/appOS-Desktop-<version>-b<build>.zip   this build
 //   <out>/appOS-Desktop.zip                      the latest (first installs)
-//   <out>/latest.json                            the feed (written last)
+//   <out>/latest.unsigned.json                   the feed, unsigned (written last): sign-feed.cjs signs it into
+//                                                latest.json, the one the updater reads, in a step of its own
 // Flags: --out=<dir> (default ~/.appos/desktop-dl, or APPOS_DESKTOP_DL),
 // --build=<n> (default: the feed's build + 1), --notes=<text>,
 // --install=<path.app> (also copy the built app there).
@@ -11,7 +12,6 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { RELEASE_KEYS, signFeed } = require("./release-key.cjs");
 
 const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const out = path.resolve(arg("out") ?? process.env.APPOS_DESKTOP_DL ?? path.join(os.homedir(), ".appos/desktop-dl"));
@@ -28,13 +28,9 @@ function feedBuild() {
 const build = arg("build") ? Number(arg("build")) : feedBuild() + 1;
 if (!Number.isInteger(build) || build < 1) throw new Error(`bad build ${build}`);
 const notes = arg("notes") ?? `appOS Desktop ${version} (build ${build})`;
-// The feed is signed (release-key.cjs) with the private half of a pinned key, checked before anything is built:
-// APPOS_DESKTOP_RELEASE_KEY is the key's PEM (`nomos secret run APPOS_DESKTOP_RELEASE_KEY -- pnpm -C apps/desktop release`).
-const pem = process.env.APPOS_DESKTOP_RELEASE_KEY;
-if (!pem) throw new Error("Set APPOS_DESKTOP_RELEASE_KEY to the release key (PEM): the updater installs only a signed feed.");
-const releaseKey = crypto.createPrivateKey(pem);
-const publicKey = crypto.createPublicKey(releaseKey).export({ type: "spki", format: "der" }).toString("base64");
-if (!RELEASE_KEYS.includes(publicKey)) throw new Error(`APPOS_DESKTOP_RELEASE_KEY isn't pinned in release-key.cjs's RELEASE_KEYS (${RELEASE_KEYS.length} pinned).`);
+// The build never holds the release key: electron-builder and every command here inherit this environment.
+// sign-feed.cjs signs the feed afterwards, alone with the key.
+if (process.env.APPOS_DESKTOP_RELEASE_KEY) throw new Error("Build without APPOS_DESKTOP_RELEASE_KEY: only sign-feed.cjs reads the key.");
 
 const sh = (cmd, args) => execFileSync(cmd, args, { cwd: __dirname, stdio: "inherit" });
 
@@ -63,8 +59,8 @@ const put = (src, dest) => {
 put(zip, path.join(out, name));
 put(zip, path.join(out, "appOS-Desktop.zip"));
 const feed = { version, build, url: name, sha256, notes };
-fs.writeFileSync(path.join(tmp, "latest.json"), `${JSON.stringify({ ...feed, signature: signFeed(feed, releaseKey) }, null, 2)}\n`);
-put(path.join(tmp, "latest.json"), path.join(out, "latest.json"));
+fs.writeFileSync(path.join(tmp, "latest.unsigned.json"), `${JSON.stringify(feed, null, 2)}\n`);
+put(path.join(tmp, "latest.unsigned.json"), path.join(out, "latest.unsigned.json"));
 // Keep the last three versioned zips.
 const old = fs
   .readdirSync(out)
@@ -78,4 +74,4 @@ if (install) {
   sh("ditto", [app, install]);
   console.log(`installed ${install}`);
 }
-console.log(`published ${name} (sha256 ${sha256})`);
+console.log(`built ${name} (sha256 ${sha256}); now sign the feed: nomos secret run APPOS_DESKTOP_RELEASE_KEY -- node apps/desktop/sign-feed.cjs`);
