@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/signing.ts at fc616300a7b22cd4df3ba3d0eb7963abe5ae3954: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/signing.ts at d497aa319e1cd8d13ca7990b03276d204efe28ca: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * Signed owner words (AUI-465, AUI-738): what a device signs and how a signature is read. Pure WebCrypto, no Node: the
  * board's page signs with it (apps/board/src/ui/device-key.ts) and this CLI checks with it (trust.ts), so both read the
@@ -46,12 +46,13 @@ export type Signature = SignedWords | LegacySignature;
 
 /**
  * What a step asks, as the page and the CLI both read it, for an answer's `asked`: an ask's question, a review's look, an
- * approval's summary, a choice's prompt with each option (`<id>: <label>`, a line each).
+ * approval's summary and, when it has one, its detail on the lines after (a tool approval's input), a choice's prompt
+ * with each option (`<id>: <label>`, a line each).
  */
 export function askedOf(step: { type: string; data: Record<string, unknown> }): string {
   const d = step.data;
   const s = (v: unknown) => (typeof v === "string" ? v : "");
-  if (step.type === "user.approve") return s(d.summary);
+  if (step.type === "user.approve") return s(d.detail) ? `${s(d.summary)}\n${s(d.detail)}` : s(d.summary);
   if (step.type === "user.review") return s(d.look);
   if (step.type === "user.choose") return [s(d.prompt), ...((Array.isArray(d.options) ? d.options : []) as { id?: unknown; label?: unknown }[]).map((o) => `${s(o.id)}: ${s(o.label)}`)].join("\n");
   return s(d.question);

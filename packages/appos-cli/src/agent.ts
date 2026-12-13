@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/agent.ts at fc616300a7b22cd4df3ba3d0eb7963abe5ae3954: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/agent.ts at d497aa319e1cd8d13ca7990b03276d204efe28ca: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board agent [--claude | --codex | --antigravity] [--channels] [<agent arguments>]`: a coding agent on the board. In a
  * terminal with no flag it asks which (AUI-488, @clack/prompts): Claude Code, Codex or Antigravity, each marked installed or not, the last one

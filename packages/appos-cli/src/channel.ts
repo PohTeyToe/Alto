@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/channel.ts at fc616300a7b22cd4df3ba3d0eb7963abe5ae3954: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/channel.ts at d497aa319e1cd8d13ca7990b03276d204efe28ca: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * `board channel` (AUI-455, a trial): the board's events pushed into a Claude Code session through Claude Code's
  * channels (a research preview: https://code.claude.com/docs/en/channels-reference). A stdio MCP server that declares
@@ -129,7 +129,8 @@ export async function reply(args: Record<string, unknown>, identity: Identity): 
 type PermissionRequest = { request_id: string; tool_name: string; description: string; input_preview?: string };
 /** The events whose task is the one the session works next: an approval goes there when its own run names none. */
 const WORK = new Set(["task.assigned", "message", "step.outcome"]);
-type Pending = { request: string; board: Attached; key: string; step: string };
+/** An approval out: where it is, and the question as this machine asked it (summary, detail), which a yes must be for. */
+type Pending = { request: string; board: Attached; key: string; step: string; summary: string; detail?: string };
 
 /**
  * Permission relay: each tool approval Claude Code asks for, as a user.approve step on the task the session works (its
@@ -155,10 +156,11 @@ function relayOf(options: { identity: () => Identity | undefined; lastTask: () =
       const board = boardFor({ key }, identity);
       const of = `cc_${params.request_id}`;
       const summary = clip(`Let Claude Code run ${params.tool_name}: ${params.description}`, 200);
-      const { value } = await board.client.op(key, [{ op: "step.add", steps: [{ type: "user.approve", data: { of: { kind: "agent", id: of }, summary, ...(params.input_preview && { detail: clip(params.input_preview, 2000) }) } }] }]);
+      const detail = params.input_preview ? clip(params.input_preview, 2000) : undefined;
+      const { value } = await board.client.op(key, [{ op: "step.add", steps: [{ type: "user.approve", data: { of: { kind: "agent", id: of }, summary, ...(detail && { detail }) } }] }]);
       const step = value.steps.find((s) => (s.data.of as { id?: string } | undefined)?.id === of);
       if (!step) return;
-      pending.set(step.id, { request: params.request_id, board, key, step: step.id });
+      pending.set(step.id, { request: params.request_id, board, key, step: step.id, summary, ...(detail && { detail }) });
       options.log({ kind: "relay.asked", request: params.request_id, task: key, step: value.steps.indexOf(step) + 1 });
     },
     /** An outcome on a task with an approval out: its verdict when it is one of them (true: no news for the agent). */
@@ -182,10 +184,18 @@ function relayOf(options: { identity: () => Identity | undefined; lastTask: () =
           continue;
         }
         const behavior = s.outcome.kind === "done" ? "allow" : "deny";
-        // With devices paired here, a yes counts only signed by one of them on this step, as every answer the board
-        // relays does (stream.ts): a board that says the owner allowed it must show it. A no needs no proof.
+        // A yes is for the question this machine asked, never the board's copy of it: a board that showed the owner
+        // another one gets no allow for this request.
+        if (behavior === "allow" && (s.data.summary !== p.summary || (s.data.detail ?? undefined) !== p.detail)) {
+          await close(p, "The approval's question changed after it was asked: the terminal answers it.");
+          continue;
+        }
+        // With devices paired here, a yes counts only signed by one of them on this step for that question, as every
+        // answer the board relays does (stream.ts): a board that says the owner allowed it must show it. A no needs no
+        // proof.
         if (behavior === "allow" && checking()) {
-          const { verdict } = await verifyAnswer(s, p.key, p.board.prefix, { live: Date.now() }).catch(() => ({ verdict: { ok: false as const } }));
+          const asked = { ...s, data: { ...s.data, summary: p.summary, detail: p.detail } };
+          const { verdict } = await verifyAnswer(asked, p.key, p.board.prefix, { live: Date.now() }).catch(() => ({ verdict: { ok: false as const } }));
           if (!verdict.ok) {
             await close(p, "No paired device signed this yes: the terminal answers it.");
             continue;
