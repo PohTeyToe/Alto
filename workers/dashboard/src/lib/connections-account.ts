@@ -10,10 +10,9 @@
 //   (appos.connections.add), removed in Settings.
 import { shownName } from "./shown-name";
 import { accountResource, signedIn } from "./account-resource";
-import { onPermissionsChanged, grantsOf, isProvider, type Grant, type ProviderCapability } from "./permissions";
-import { listApps } from "./apps";
+import { allowedScopes, onPermissionsChanged, grantsOf, isProvider, type ProviderCapability } from "./permissions";
 import { parseCustomUrl, type ConnectionAnswer, type ConnectionInfo } from "../../../cloud/connections";
-import { connectionsOf, type ConnectionsInfo } from "./swbn/manifest";
+import { type ConnectionsInfo } from "./swbn/manifest";
 
 
 export interface ConnectionPolicy {
@@ -114,13 +113,7 @@ export async function disconnect(provider: ProviderCapability): Promise<void> {
   await loadCloudConnections(true);
 }
 
-/** The account's decision for an app, as a grant, when there is one (another device made it, or Settings did). */
-export async function accountGrant(provider: ProviderCapability, did: string): Promise<Grant | undefined> {
-  const p = (await loadCloudProvider(provider))?.apps[did];
-  return p ? (p.allowed ? "granted" : "denied") : undefined;
-}
-
-/** Sends an app's decision to the account: allowed or not, for the scopes it declares. Null forgets it (ask again). */
+/** Sends an app's decision to the account: allowed or not, for the scopes the person allowed. Null forgets it (ask again). */
 export async function pushPolicy(provider: ProviderCapability, did: string, policy: ConnectionPolicy | null): Promise<void> {
   if (!(await signedIn())) return;
   const res = await call(`/${provider}/apps`, { method: "PUT", body: JSON.stringify({ [did]: policy }) }).catch(() => undefined);
@@ -271,19 +264,16 @@ export async function finishSignIn(query: URLSearchParams): Promise<{ ok: boolea
   }
 }
 
-// A provider's grant changed here (the prompt, App info, Settings): the account follows, with the scopes the app
-// declares, one change after another. A grant copied from the account is already there: sent back, it would carry
-// this device's build's scopes (or none, for an app not installed here) in place of the ones the person allowed.
+// A provider's grant changed here (the prompt, App info, Settings): the account follows, one change after another,
+// with the scopes the person allowed (allowedScopes: those its prompt named), never the ones the app declares now. A
+// grant copied from the account is already there.
 let following: Promise<void> = Promise.resolve();
 onPermissionsChanged((did, cap, fromAccount) => {
   if (fromAccount || !isProvider(cap)) return;
   following = following.then(async () => {
     const grant = (await grantsOf(did))[cap];
     if (!grant) return pushPolicy(cap, did, null);
-    // An app not installed here declares nothing here: the account keeps the scopes the person allowed before.
-    const app = (await listApps()).find((a) => a.bundleId === did);
-    const scopes = connectionsOf(app)?.[cap]?.scopes ?? (await loadCloudProvider(cap))?.apps[did]?.scopes ?? (cap === "github" ? ["read"] : []);
-    await pushPolicy(cap, did, { allowed: grant === "granted", scopes });
+    await pushPolicy(cap, did, { allowed: grant === "granted", scopes: grant === "granted" ? await allowedScopes(did, cap) : [] });
   }).catch(() => {});
 });
 

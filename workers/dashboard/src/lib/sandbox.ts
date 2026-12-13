@@ -29,7 +29,7 @@ import { logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, holdBuild, installCloudBuild, updateNow } from "./updates";
 import { prioritizeApp } from "./pwa";
 import { forwardPinch, pinchInPage, readInnerPinch } from "../canvas/pinch";
-import { askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, PROVIDERS, requestPermission } from "./permissions";
+import { allowedScopes, askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, PROVIDERS, requestPermission } from "./permissions";
 import { pushPolicies } from "./ai-account";
 import { ConnectionError, connectionCall, connectionList, loadCloudProvider, policiesSettled, pushPolicy, removeConnection, requestConnection } from "./connections-account";
 import { connectionsOf } from "./swbn/manifest";
@@ -992,7 +992,7 @@ export function launch(
             } catch (e) {
               // Allowed here, not yet in the account (it was offline): send the grant, then once more.
               if (!(provider && e instanceof ConnectionError && e.code === "ask")) throw e;
-              await pushPolicy(provider, a.bundleId, { allowed: true, scopes: declared![provider]!.scopes });
+              await pushPolicy(provider, a.bundleId, { allowed: true, scopes: await allowedScopes(a.bundleId, provider) });
               answer = await connectionCall(a.bundleId, declared, id, msg.request);
             }
             reply({ answer });
