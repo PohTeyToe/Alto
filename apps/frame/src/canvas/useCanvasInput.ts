@@ -289,7 +289,8 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
       const moved = apply(g.startDoc, g.ops).doc;
       const target = g.drop ? moved.nodes[g.drop] : undefined;
       const isLayout = target?.type === "frame" && target.layoutDirection !== "none";
-      const leaving = g.ids.filter((id) => owningFrame(moved, id) !== g.drop || isLayout);
+      // In an auto layout frame its direct children are reordered by the drop; a group's child stays in its group.
+      const leaving = g.ids.filter((id) => owningFrame(moved, id) !== g.drop || (isLayout && moved.nodes[id]?.parentId === g.drop));
       const position = isLayout && target ? layoutPosition(moved, target, toWorld(screen), new Set(g.ids)) : undefined;
       editor.commit([...g.ops, ...(leaving.length ? reparentOps(moved, leaving, g.drop, position) : [])]);
     }
