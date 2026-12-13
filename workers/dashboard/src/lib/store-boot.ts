@@ -2,6 +2,7 @@
 // lookup (never the worker: this frame may still be dropped). It receives neither app bytes nor a connection to the shell until launch() takes it.
 import type { InstalledApp } from "./apps";
 import { writeFragment } from "./fragment";
+import { BOOT_PATH } from "../../../sandbox/src/config";
 import { getSalt, runsOn } from "./origins";
 import { frameAllowFor } from "./permissions";
 import { sandboxOrigin } from "./sandbox";
@@ -62,7 +63,7 @@ export function startStoreBoot(did: string): () => void {
       },
     };
     frame.setOrigin(origin);
-    frame.openBoot(`${origin}/__appos/boot.html${writeFragment({ k: key })}`, { allow: frameAllowFor(undefined, {}) });
+    frame.openBoot(`${origin}${BOOT_PATH}${writeFragment({ k: key })}`, { allow: frameAllowFor(undefined, {}) });
     document.body.append(iframe);
   })().catch(cancel);
   return cancel;

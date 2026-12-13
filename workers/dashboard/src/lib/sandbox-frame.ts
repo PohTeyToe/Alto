@@ -5,6 +5,7 @@
 // Shared by dashboard and @assistant-ui/appos-host, so it imports only from lightweight local/swbn helpers.
 import { watchColorScheme, type ColorSchemePreference } from "./color-scheme.ts";
 import { openExternal } from "./external-link.ts";
+import { OPEN_PATH, WARM_PATH } from "../../../sandbox/src/config.ts";
 import { forwardFramePinch } from "./frame-pinch.ts";
 import { HttpRangeSource, KeptSource, rangeHash as rangeHashOf, readHead, verifyHead } from "./swbn/range.ts";
 import { hex } from "./swbn/digest.ts";
@@ -36,7 +37,7 @@ export interface BootLoadedData {
  */
 export function directOpenUrl(origin: string, bundleHash: string, path: string, keys: readonly string[] = []): string {
   const key = keys.map((k) => `&key=${encodeURIComponent(k)}`).join("");
-  return `${origin}/__appos/open?bundle=${encodeURIComponent(bundleHash)}&path=${encodeURIComponent(path)}${key}`;
+  return `${origin}${OPEN_PATH}?bundle=${encodeURIComponent(bundleHash)}&path=${encodeURIComponent(path)}${key}`;
 }
 
 const warmedOrigins = new Set<string>();
@@ -70,7 +71,7 @@ export function warmSandboxOrigin(keepOrigin: string): void {
   const timer = setTimeout(cleanup, 5_000);
   iframe.addEventListener("load", cleanup, { once: true });
   iframe.addEventListener("error", cleanup, { once: true });
-  iframe.src = `${keepOrigin}/__appos/warm`;
+  iframe.src = `${keepOrigin}${WARM_PATH}`;
   root.append(iframe);
 }
 

@@ -25,7 +25,7 @@ import { toBase64Url } from "./swbn/keys";
 import { copyKey, labelIn, labelInSalted } from "./swbn/identity";
 import { sandboxOrigin } from "./sandbox";
 import { hiddenBootFrame } from "./sandbox-frame";
-import { KEEP_LABEL } from "../../../sandbox/src/config";
+import { BOOT_PATH, KEEP_LABEL } from "../../../sandbox/src/config";
 
 const SALT_KEY = "origin-salt";
 /** Set once the keep origin holds this salt, so it isn't framed again on every start. */
@@ -147,7 +147,7 @@ async function markKept() {
 
 /** Gives the keep origin `value` unless it holds one already; resolves to the one it holds. */
 async function keepSalt(value: string): Promise<string | undefined> {
-  const answer = await hiddenBootFrame(`${sandboxOrigin(KEEP_LABEL)}/__appos/boot.html`, (post) => post({ type: "appos:keep-salt", salt: value }), ["appos:salt"]).done;
+  const answer = await hiddenBootFrame(`${sandboxOrigin(KEEP_LABEL)}${BOOT_PATH}`, (post) => post({ type: "appos:keep-salt", salt: value }), ["appos:salt"]).done;
   return (answer as { salt?: string }).salt;
 }
 
@@ -161,5 +161,5 @@ export async function bootTarget<T extends Placeable>(app: T): Promise<{ app: T;
   const placed = await placeApp(app);
   const origin = sandboxOrigin(runsOn(placed));
   const key = placed.runsOn && salts(placed) ? writeFragment({ k: await copyKeyFor(await getSalt(), placed.bundleId) }) : "";
-  return { app: placed, origin, url: `${origin}/__appos/boot.html${key}` };
+  return { app: placed, origin, url: `${origin}${BOOT_PATH}${key}` };
 }

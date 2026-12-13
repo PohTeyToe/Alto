@@ -18,6 +18,12 @@ export const SW_PATH = `${RESERVED_PREFIX}sw.js`;
 /** The boot page (boot.ts). */
 export const BOOT_PATH = `${RESERVED_PREFIX}boot.html`;
 
+/** The boot page's inline script hash, for its CSP (worker.ts). */
+export const BOOT_HASH_PATH = `${RESERVED_PREFIX}boot-hash.txt`;
+
+/** A direct open of a stored app's page, which the service worker serves (sw.ts; the shell's directOpenUrl). */
+export const OPEN_PATH = `${RESERVED_PREFIX}open`;
+
 /** The sandbox's built scripts (the "no app here" page's, companion.ts's). */
 export const ASSETS_PREFIX = `${RESERVED_PREFIX}assets/`;
 

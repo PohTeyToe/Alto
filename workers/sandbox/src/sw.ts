@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { ASSETS_PREFIX, BOOT_PATH, COMPANION_PARAM, COMPANION_PATH, COMPANION_RELAY, FONTS_PREFIX, RESERVED_PREFIX, companionApp, companionOrigin, originLabel } from "./config";
+import { ASSETS_PREFIX, BOOT_PATH, COMPANION_PARAM, COMPANION_PATH, COMPANION_RELAY, FONTS_PREFIX, OPEN_PATH, RESERVED_PREFIX, companionApp, companionOrigin, originLabel } from "./config";
 import { agentScript, companionRelayScript, injectIntoHtml } from "./inject";
 import {
   bundleDigests,
@@ -626,7 +626,6 @@ async function relayToPage(event: FetchEvent): Promise<Response> {
 // The boot page (self-contained: its script and style are inline) and appos-ui's fonts are served cache-first, then
 // the page is refreshed in the background, so opening an app never waits on the network for them.
 const BOOT_CACHE = "appos-boot";
-const OPEN_PATH = `${RESERVED_PREFIX}open`;
 
 /** Fetches boot.html and drops anything else the cache holds but the fonts. */
 async function refreshBoot(): Promise<void> {

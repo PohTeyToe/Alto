@@ -8,7 +8,7 @@ import { toBase64Url } from "../../../workers/dashboard/src/lib/swbn/keys.ts";
 import { confirmTrust, hiddenBootFrame, warmSandboxOrigin } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
 import { innerBundle } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { readManifest } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
-import { KEEP_LABEL } from "../../../workers/sandbox/src/config.ts";
+import { BOOT_PATH, KEEP_LABEL } from "../../../workers/sandbox/src/config.ts";
 
 /** The hosted sandbox: one origin per app and page. */
 export const DEFAULT_SANDBOX = "https://{key}.apps.auiusercontent.com";
@@ -66,7 +66,7 @@ export async function copyOf(id: string, sandbox: string | undefined, salt: stri
   const key = salt ? await copyKey(salt, id) : undefined;
   const label = key ? await labelInKeyed(id, location.origin, key) : await labelIn(id, location.origin);
   const origin = sandboxOrigin(templateOf(sandbox), label);
-  return { origin, boot: `${origin}/__appos/boot.html${key ? writeFragment({ k: key }) : ""}` };
+  return { origin, boot: `${origin}${BOOT_PATH}${key ? writeFragment({ k: key }) : ""}` };
 }
 
 /**
@@ -166,7 +166,7 @@ export interface KeepSaltOptions {
 export async function keepSalt(fresh?: string, options: KeepSaltOptions = {}): Promise<string> {
   const salt = checkSalt(fresh) ?? toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
   const origin = sandboxOrigin(templateOf(options.sandbox), KEEP_LABEL);
-  const answer = await hiddenBoot(`${origin}/__appos/boot.html`, (post) => post({ type: "appos:keep-salt", salt }), ["appos:salt"]).done;
+  const answer = await hiddenBoot(`${origin}${BOOT_PATH}`, (post) => post({ type: "appos:keep-salt", salt }), ["appos:salt"]).done;
   const kept = answer.salt;
   return typeof kept === "string" && SALT_RE.test(kept) ? kept : salt;
 }

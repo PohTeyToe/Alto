@@ -5,13 +5,12 @@
 // Once the service worker is installed it answers app paths itself.
 import { handleApi } from "./api";
 import { cachedResponse, type CachedAsset } from "../dashboard/src/lib/cached-asset";
-import { ASSETS_PREFIX, BOOT_PATH, CLOUD_PREFIX, EMBEDDER_SOURCES, FONTS_PREFIX, RESERVED_PREFIX, SW_PATH, companionApp, companionOrigin } from "./src/config";
+import { ASSETS_PREFIX, BOOT_HASH_PATH, BOOT_PATH, CLOUD_PREFIX, EMBEDDER_SOURCES, FONTS_PREFIX, SW_PATH, companionApp, companionOrigin } from "./src/config";
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 
-const BOOT_HASH_PATH = `${RESERVED_PREFIX}boot-hash.txt`;
 
 /**
  * A sandbox page's CSP on `origin`. Its frame-ancestors are any page that may embed an app (appOS, sites and apps,
@@ -106,8 +105,9 @@ export default {
           (await Promise.all([loadCachedAsset(env, pathname, request.url), pathname === BOOT_PATH && loadBootHash(env, request.url)]))[0]
         : undefined;
     const res = cached ? cachedResponse(cached, request) : await env.ASSETS.fetch(request);
-    // appos-ui's fonts (vite.config.ts): a name that isn't one is a 404, never the "no app here" page in its place.
-    if (pathname.startsWith(FONTS_PREFIX) && (res.headers.get("Content-Type") ?? "").startsWith("text/html")) {
+    // The sandbox's assets and appos-ui's fonts: a name that isn't one (an old hashed name after a deploy) is a 404,
+    // never the "no app here" page in its place, cached for a year.
+    if ((pathname.startsWith(ASSETS_PREFIX) || pathname.startsWith(FONTS_PREFIX)) && (res.headers.get("Content-Type") ?? "").startsWith("text/html")) {
       return new Response("Not found.\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
     }
     const out = new Response(res.body, res);

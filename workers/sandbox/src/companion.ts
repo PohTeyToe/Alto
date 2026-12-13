@@ -8,7 +8,7 @@
 import { rangeHash } from "../../dashboard/src/lib/swbn/range";
 import { sha512Hex } from "../../dashboard/src/lib/swbn/digest";
 import { verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
-import { COMPANION_PARAM, RESERVED_PREFIX, companionOrigin } from "./config";
+import { COMPANION_PARAM, SW_PATH, companionOrigin } from "./config";
 import { eraseOrigin } from "./erase";
 import { type CompanionBundle, companionPin, openStore, parseBundle, readRange, readUrlBundle, writeRange, writeUrlBundle } from "./store";
 
@@ -38,7 +38,7 @@ async function install(db: IDBDatabase, { kind, meta }: CompanionBundle, bytes: 
 export async function startCompanion(app: string, say: (text: string) => void): Promise<void> {
   say("This page runs only inside its app.");
   if (window.parent === window) return;
-  const registration = navigator.serviceWorker.register(`${RESERVED_PREFIX}sw.js`, { scope: "/" }).then(() => navigator.serviceWorker.ready);
+  const registration = navigator.serviceWorker.register(SW_PATH, { scope: "/" }).then(() => navigator.serviceWorker.ready);
   const db = await openStore();
   const have = (await readRange(db))?.hash ?? (await readUrlBundle(db))?.bundleHash;
   const answer = await new Promise<Answer>((resolve) => {
