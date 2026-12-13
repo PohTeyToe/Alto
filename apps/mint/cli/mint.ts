@@ -44,6 +44,15 @@ const USAGE = `usage:
   mint rollback <app>                production goes back to the build before
 add --json for the cloud's answer as it is`;
 
+/**
+ * Mint's own code, for a crash's line (failure-log.js crashText): from the repository (mint.ts run as it is), the
+ * repository, whose files it imports; installed, the one bundled file it is (dist/mint.mjs, wherever it was put).
+ */
+function ownCode(): string {
+  const self = fileURLToPath(import.meta.url);
+  return self.endsWith("/apps/mint/cli/mint.ts") ? self.slice(0, -"/apps/mint/cli/mint.ts".length) : self;
+}
+
 function die(message: string, code = 1): never {
   process.stderr.write(`${message}\n`);
   // A failed command (1) goes in the machine's failure log (failure-log.js), by its name only; the caller's mistake (2) doesn't.
@@ -201,6 +210,6 @@ async function main() {
 }
 
 await main().catch((error: unknown) => {
-  logFailure("mint", process.argv.slice(2), crashText(error, fileURLToPath(new URL("../../..", import.meta.url)).replace(/\/$/, "")));
+  logFailure("mint", process.argv.slice(2), crashText(error, ownCode()));
   throw error;
 });

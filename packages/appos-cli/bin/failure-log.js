@@ -6,7 +6,7 @@
 // not logged). pnpm land (scripts/land.mjs) writes its failed lands through appendFailure too.
 import { appendFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 /** The command's name: up to two leading words that look like subcommands. */
 export function commandName(tool, argv) {
@@ -19,22 +19,31 @@ export function commandName(tool, argv) {
 }
 
 /**
- * A crash as a line says it: the error's class, and the file of its first frame inside the CLI's own package (`root`,
- * its folder), relative to it: never a dependency's, wherever the CLI is installed (an npm install's is under
- * node_modules too).
+ * A crash as a line says it: the error's class, and the file of its first frame inside the CLI's own package (`root`:
+ * its folder, or the one file a bundled CLI is), relative to it: never a dependency's, wherever the CLI is installed
+ * (an npm install's is under node_modules too). The home folder, wherever it still shows, is ~: a line never carries
+ * the person's name.
  */
 export function crashText(error, root) {
   const name = error instanceof Error ? error.name || "Error" : typeof error;
   let frame;
-  for (const line of error instanceof Error ? (error.stack ?? "").split("\n") : []) {
+  // A root above the home folder (/Users, /) would name the home folder: no frame then.
+  const home = process.env.HOME || homedir();
+  const lines = root && !(home && `${home}/`.startsWith(`${root.replace(/\/$/, "")}/`)) && error instanceof Error ? (error.stack ?? "").split("\n") : [];
+  for (const line of lines) {
     const path = /(?:\(|at |@)(?:file:\/\/)?(\/[^\s()]+?)(?::\d+){1,2}\)?$/.exec(line.trim())?.[1];
-    const rest = path?.startsWith(`${root}/`) ? path.slice(root.length + 1) : undefined;
+    const rest = path === root ? basename(root) : path?.startsWith(`${root}/`) ? path.slice(root.length + 1) : undefined;
     if (rest && !rest.includes("node_modules/")) {
       frame = rest;
       break;
     }
   }
-  return `crashed: ${name}${frame ? ` at ${frame}` : ""}`;
+  return withoutHome(`crashed: ${name}${frame ? ` at ${frame}` : ""}`);
+}
+
+/** `text` with the home folder as ~. */
+export function withoutHome(text, home = process.env.HOME || homedir()) {
+  return home && home !== "/" ? text.split(home).join("~") : text;
 }
 
 /** Whether failures are logged: not under tests (NOMOS_NO_REPORT=1, which nomOS's test runner sets; node --test's NODE_TEST_CONTEXT, NODE_ENV=test, VITEST). */
@@ -46,7 +55,7 @@ export function appendFailure(tool, file, line) {
   try {
     const dir = join(process.env.XDG_STATE_HOME || join(homedir(), ".local", "state"), tool);
     mkdirSync(dir, { recursive: true });
-    appendFileSync(join(dir, file), `${new Date().toISOString()} ${line}\n`);
+    appendFileSync(join(dir, file), `${new Date().toISOString()} ${withoutHome(line)}\n`);
   } catch {}
 }
 
