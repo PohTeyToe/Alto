@@ -74,14 +74,16 @@ function useAutosave(editor: Editor, storage: Storage, kept: Kept) {
       const now = kept(editor.getState());
       if (sameKept(now, saved)) return;
       const changed = Object.keys(now).filter((k) => now[k] !== saved[k]);
+      const before = saved;
       saved = now;
       const json = JSON.stringify(now);
       // Only the viewport moved: the document saved there (maybe another tab's, newer than this one) stays.
       const write = storage.patch && changed.length === 1 && changed[0] === "viewport" ? storage.patch({ viewport: now.viewport }, json) : storage.save(json);
       write.catch((error: unknown) => {
         console.error("[frame] save failed", error);
-        // Not saved: the next flush (an edit, the page hiding) tries again.
-        if (saved === now) saved = {};
+        // Not saved: the next flush (an edit, the page hiding) tries again, from what was saved before, so a viewport
+        // that didn't save is again a viewport-only write, never this tab's (maybe older) document over another's.
+        if (saved === now) saved = before;
       });
     };
     const unsubscribe = editor.subscribe(() => {
