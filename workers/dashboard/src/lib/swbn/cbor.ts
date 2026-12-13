@@ -54,13 +54,6 @@ function length(arg: bigint, bytes: Uint8Array, at: number): number {
   return Number(arg);
 }
 
-function keyId(v: CborValue): string {
-  if (typeof v === "string") return `s:${v}`;
-  if (typeof v === "number" || typeof v === "bigint") return `n:${v}`;
-  if (v instanceof Uint8Array) return `b:${[...v].join(",")}`;
-  return `o:${JSON.stringify(v)}`;
-}
-
 function readItem(bytes: Uint8Array, at: number, depth: number): CborItem {
   if (depth > MAX_DEPTH) throw new CborError("CBOR: nested too deeply");
   const { major, arg, next } = head(bytes, at);
@@ -105,7 +98,8 @@ function readItem(bytes: Uint8Array, at: number, depth: number): CborItem {
       for (let i = 0; i < count; i++) {
         const k = readItem(bytes, pos, depth + 1);
         const v = readItem(bytes, k.end, depth + 1);
-        const id = keyId(k.value);
+        // A key is its encoding: shortest form only, so two keys are equal exactly when their bytes are.
+        const id = bytes.subarray(k.start, k.end).join(",");
         if (seen.has(id)) throw new CborError("CBOR: duplicate map key");
         seen.add(id);
         map.set(k.value, v.value);
