@@ -73,8 +73,6 @@ export interface Env {
   ACCOUNTS_CLIENT_ID?: string;
   /** Secret: that client's Ed25519 key, which the worker-key job registers and writes. Unset: refreshes read kept sign-ins only. */
   AUI_CLIENT_KEY?: string;
-  /** "1": appOS is for members only (as the dashboard's APPOS_MEMBERS_ONLY): agent refreshes are checked (oauth-routes.ts notAMemberNow). */
-  APPOS_MEMBERS_ONLY?: string;
   /** The shell origins (space-separated) whose page may use app backends. */
   APPOS_SHELL_ORIGINS: string;
   /**

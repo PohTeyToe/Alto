@@ -79,8 +79,6 @@ interface OAuthDeps {
   log(event: string, fields: Record<string, unknown>): void;
   /** Asks accounts about a person (accounts-membership.ts); unset until the cloud's client key is in place. */
   accounts?: (user: string) => Promise<AccountsAnswer | undefined>;
-  /** Whether this cloud is for members only (wrangler.jsonc APPOS_MEMBERS_ONLY, as the dashboard's): then a refresh is checked even without the dashboard's header. */
-  membersOnly?: boolean;
 }
 
 /**
@@ -556,13 +554,13 @@ const MEMBERSHIP_FRESH_MS = 60 * 60 * 1000;
  * While appOS is for members only (the dashboard names the extra members, auth.ts MEMBERS_ONLY): whether `user` is
  * no longer one, by their latest sign-in (handles.ts memberNow) and today's list. A refresh has no sign-in of its own,
  * so this is what stops an ex-member's agent. When what's kept is over an hour old (or nothing is), accounts is asked
- * again and its answer kept: a disabled or deleted account is no member. It fails closed: accounts out of reach (no
- * key yet, a failed call, an answer of the wrong shape), what's kept decides, and someone with nothing kept is no
- * member; on a members-only cloud, a refresh without the dashboard's list of extra members is refused.
+ * again and its answer kept: a disabled or deleted account is no member. Accounts out of reach (no key yet, a failed
+ * call, an answer of the wrong shape): what's kept decides, and with nothing kept it is "unknown", which refuses this
+ * refresh and keeps the grant (an outage at accounts never ends anyone's agents).
  */
-async function notAMemberNow(request: Request, user: string, deps: OAuthDeps): Promise<boolean> {
+async function membershipNow(request: Request, user: string, deps: OAuthDeps): Promise<"member" | "not-member" | "unknown"> {
   const members = request.headers.get(MEMBERS_ONLY);
-  if (members === null) return !!deps.membersOnly;
+  if (members === null) return "member";
   const dir = deps.exports.Directory.getByName("all");
   if (deps.accounts) {
     const at: number | null = await dir.membershipAt(user);
@@ -574,8 +572,11 @@ async function notAMemberNow(request: Request, user: string, deps: OAuthDeps): P
       }
     }
   }
-  return (await dir.memberNow(user, members)) !== true;
+  const now: boolean | undefined = await dir.memberNow(user, members);
+  return now === undefined ? "unknown" : now ? "member" : "not-member";
 }
+
+const MEMBERSHIP_UNKNOWN = "appOS couldn't check your membership just now: try again in a minute.";
 
 /** POST /oauth/token: authorization_code (PKCE S256), refresh_token and the device grant (RFC 8628), for public clients. */
 async function token(request: Request, deps: OAuthDeps): Promise<Response> {
@@ -631,12 +632,19 @@ async function token(request: Request, deps: OAuthDeps): Promise<Response> {
     const runner = rt && runnerOf(exports, rt.app, rt.id);
     if (!rt || !runner) return oauthError("invalid_grant", "This refresh token is not valid.");
     secret = rt;
-    answer = await runner.stub.platformAgentRefresh({ app: rt.app, className: runner.className, grant: rt.grant, secret: rt.secret, client, ...(resource ? { resource } : {}) });
-    if (!("error" in answer) && (await notAMemberNow(request, answer.user, deps))) {
+    // Membership first, before the refresh token rotates: a refusal for not knowing leaves the client's token good.
+    const user: string | undefined = await runner.stub.platformAgentUser({ app: rt.app, className: runner.className, grant: rt.grant, secret: rt.secret, client });
+    const membership = user === undefined ? "member" : await membershipNow(request, user, deps);
+    if (membership === "not-member") {
       await runner.stub.platformAgentRevoke(rt.grant, client, { verified: true });
       deps.log("oauth-refresh-not-member", {});
       return oauthError("invalid_grant", NOT_A_MEMBER);
     }
+    if (membership === "unknown") {
+      deps.log("oauth-refresh-membership-unknown", {});
+      return oauthError("temporarily_unavailable", MEMBERSHIP_UNKNOWN, 503);
+    }
+    answer = await runner.stub.platformAgentRefresh({ app: rt.app, className: runner.className, grant: rt.grant, secret: rt.secret, client, ...(resource ? { resource } : {}) });
   } else {
     return oauthError("unsupported_grant_type", "appOS takes authorization_code, refresh_token and the device grant.");
   }

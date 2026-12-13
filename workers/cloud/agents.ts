@@ -174,6 +174,14 @@ export class AgentGrants {
     return { grant: next, role: capRole(g.role, role), refresh };
   }
 
+  /** Whose grant `id` is, for its current refresh token `secret` and its `client`; it changes nothing. */
+  async userOf(id: string, secret: string, client: string): Promise<string | undefined> {
+    const hash = await sha256B64(secret);
+    const g = this.get(id);
+    if (!g?.refresh || g.client !== client || g.refresh.expiresAt <= Date.now() || !timingSafeEqual(g.refresh.hash, hash)) return undefined;
+    return g.user;
+  }
+
   /** The refresh_token grant: rotates the refresh token. Any one rotated out, presented again, revokes the grant. */
   async refresh(input: { grant: string; secret: string; client: string; resource?: string; roleOf: (user: string) => Role | null }): Promise<{ grant: AgentGrant; role: Role; refresh: string } | Refusal> {
     const hash = await sha256B64(input.secret);

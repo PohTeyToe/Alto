@@ -2222,6 +2222,12 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /** The token endpoint's refresh_token grant, against this file's grant; a file that is gone as a token that isn't valid. */
+  /** Whose grant a refresh token is, when it is the grant's current one for `client`: nothing rotates or is revoked. */
+  async platformAgentUser(input: { app: string; className: string; grant: string; secret: string; client: string }): Promise<string | undefined> {
+    if (!this.#agentFile(input.app, input.className)) return undefined;
+    return this.#agents().userOf(input.grant, input.secret, input.client);
+  }
+
   async platformAgentRefresh(input: { app: string; className: string; grant: string; secret: string; client: string; resource?: string }): Promise<AgentTokens | AgentRefusal> {
     return this.#agentTokens(input, "refresh", "This refresh token is not valid.");
   }

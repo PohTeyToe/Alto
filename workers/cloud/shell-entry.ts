@@ -678,7 +678,6 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
       exports: this.ctx.exports,
       keys: () => platformKeys(this.ctx.exports),
       accounts: accountsMembership(this.env, log),
-      membersOnly: this.env.APPOS_MEMBERS_ONLY === "1",
       fetchDoc: (u, max) => getPublicWith(this.env, u, max, 5000, false),
       ownHost: (h) => {
         const hostOf = (o: string | undefined) => {
