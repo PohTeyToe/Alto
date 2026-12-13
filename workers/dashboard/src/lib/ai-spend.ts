@@ -95,25 +95,65 @@ const measured = (u: unknown): u is AiUsage =>
  * under the limit. `cost(model)` is what it spent: its finish part's usage, or, for a call stopped or cut off before
  * that part, its prompt and what it streamed, counted from their characters (the provider bills those either way).
  * A stream cut off upstream still ends with a finish part, without counts: that call is cut off too. It is priced at
- * the model that answered (response-metadata's modelId, a fallback's too) once the stream named one, else at `model`,
- * the one called: so what a limit is charged and what the app is told (withCost) are one number.
+ * the model that answered once the stream named one, else at `model`, the one called: so what a limit is charged and
+ * what the app is told (withCost) are one number. The model that answered is response-metadata's modelId, unless
+ * Anthropic's server-side fallback took over (its `anthropic.fallback` part's to.model): a decline mid-answer has
+ * already named the model that declined. A finish served by a fallback lists each attempt
+ * (providerMetadata.anthropic.iterations), and is priced attempt by attempt, each at its own model: the fallback's,
+ * and every declined one that wrote output, which Anthropic bills too though the top-level usage leaves it out.
  */
 export function callMeter(options: { prompt?: unknown; tools?: unknown; maxOutputTokens?: unknown }) {
   const input = tokensIn(JSON.stringify([options.prompt ?? null, options.tools ?? null]).length);
   let output = 0;
   let usage: AiUsage | undefined;
   let answeredBy: string | undefined;
+  let fallbackTo: string | undefined;
+  let attempts: Attempt[] | undefined;
   return {
     held: (model: string) => costMicros(model, { inputTokens: input, outputTokens: n(options.maxOutputTokens) || HELD_OUTPUT_TOKENS }),
-    part(part: { type: string; usage?: unknown; delta?: unknown; modelId?: unknown }) {
+    part(part: { type: string; usage?: unknown; delta?: unknown; modelId?: unknown; kind?: unknown; providerMetadata?: unknown }) {
       if (part.type === "response-metadata" && typeof part.modelId === "string" && part.modelId) answeredBy = part.modelId;
-      else if (part.type === "finish" && measured(part.usage)) usage = part.usage;
-      else if (typeof part.delta === "string") output += part.delta.length;
+      else if (part.type === "custom" && part.kind === "anthropic.fallback") fallbackTo = anthropicOf(part.providerMetadata)?.to?.model ?? fallbackTo;
+      else if (part.type === "finish") {
+        if (measured(part.usage)) usage = part.usage;
+        attempts = fallbackAttempts(part.providerMetadata) ?? attempts;
+      } else if (typeof part.delta === "string") output += part.delta.length;
     },
-    cost: (model: string) => costMicros(answeredBy ?? model, usage ?? { inputTokens: input, outputTokens: tokensIn(output) }),
+    cost(model: string) {
+      const answered = fallbackTo ?? answeredBy ?? model;
+      if (attempts) return attempts.reduce((sum, a) => sum + costMicros(a.model ?? (a.type === "fallback_message" ? answered : answeredBy ?? model), a.usage), 0);
+      return costMicros(answered, usage ?? { inputTokens: input, outputTokens: tokensIn(output) });
+    },
     /** The model that answered, once the stream named one. */
-    answeredBy: () => answeredBy,
+    answeredBy: () => fallbackTo ?? answeredBy,
   };
+}
+
+/** One attempt of a call Anthropic's server-side fallback served: its model when named, and what it used. */
+type Attempt = { type: string; model?: string; usage: AiUsage };
+
+const anthropicOf = (meta: unknown) =>
+  (meta && typeof meta === "object" ? (meta as { anthropic?: unknown }).anthropic : undefined) as { to?: { model?: string }; iterations?: unknown } | undefined;
+
+/**
+ * The attempts a finish part's providerMetadata.anthropic.iterations lists, when a fallback served it (a
+ * "fallback_message" among them): the fallback's, and each declined "message" that wrote output. Else undefined.
+ */
+function fallbackAttempts(meta: unknown): Attempt[] | undefined {
+  const list = anthropicOf(meta)?.iterations;
+  if (!Array.isArray(list) || !list.some((i) => i && (i as { type?: unknown }).type === "fallback_message")) return undefined;
+  const out: Attempt[] = [];
+  for (const raw of list) {
+    const i = raw as { type?: unknown; model?: unknown; inputTokens?: unknown; outputTokens?: unknown; cacheReadInputTokens?: unknown; cacheCreationInputTokens?: unknown };
+    const type = String(i?.type);
+    if (type !== "fallback_message" && !(type === "message" && n(i.outputTokens) > 0)) continue;
+    out.push({
+      type,
+      ...(typeof i.model === "string" && i.model ? { model: i.model } : {}),
+      usage: { inputTokens: { noCache: n(i.inputTokens), cacheRead: n(i.cacheReadInputTokens), cacheWrite: n(i.cacheCreationInputTokens) }, outputTokens: n(i.outputTokens) } as AiUsage,
+    });
+  }
+  return out;
 }
 
 /** What each app's running calls hold against its limit, on this page (callMeter's held). */

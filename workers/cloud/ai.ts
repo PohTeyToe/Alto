@@ -15,7 +15,7 @@
 // Embedding, image and the other model kinds answer not_found.
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { sanitizeAiOptions } from "../../packages/appos-host/src/ai-call";
-import { callMeter, costMicros, type AiUsage } from "../dashboard/src/lib/ai-spend";
+import { callMeter } from "../dashboard/src/lib/ai-spend";
 import { readRequestCapped } from "./bodies";
 
 /** The host @ai-sdk/gateway calls by default (https://ai-gateway.vercel.sh/v4/ai). */
@@ -138,8 +138,11 @@ export async function modelCall(
   try {
     if (!call.streaming) {
       const { content, finishReason, usage, providerMetadata, warnings, response } = await model.doGenerate(opts);
-      // At the model that answered, a fallback's too, as a stream is (callMeter).
-      await end(costMicros(response?.modelId || modelId, usage as AiUsage));
+      // Priced by the meter as a stream is: at the model that answered, a fallback's attempt by attempt.
+      if (response?.modelId) meter.part({ type: "response-metadata", modelId: response.modelId });
+      for (const part of content) if (part.type === "custom") meter.part(part);
+      meter.part({ type: "finish", usage, providerMetadata });
+      await end(meter.cost(modelId));
       return Response.json({ content, finishReason, usage, providerMetadata, warnings }, { headers: { "cache-control": "no-store" } });
     }
     const { stream } = await model.doStream(opts);
