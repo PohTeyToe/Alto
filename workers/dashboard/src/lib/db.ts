@@ -5,7 +5,6 @@
 //   v4  live files the user's files: app instances that reference app code in `apps`
 //   v5  liveFiles  v4's `grains`, renamed (the LiveFile rename): its records move over; in meta,
 //       "grains-removed:<app>" keys become "live-files-removed:<app>" and "actor-hosts" becomes "hosts"
-// Apps from v1/v2 hold unsigned bundles; apps.ts signs them on first read.
 
 const DB_NAME = "appos";
 export const APPS = "apps";

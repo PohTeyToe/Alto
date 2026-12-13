@@ -42,12 +42,6 @@ async function signWithKey(bytes: Uint8Array, did: string): Promise<Uint8Array> 
   return signBundle(bytes, did, [signer]);
 }
 
-/** Signs an unsigned bundle with a brand-new key. */
-export async function signWithNewKey(bytes: Uint8Array): Promise<{ bundle: Uint8Array; did: string }> {
-  const did = await createSigningKey();
-  return { bundle: await signWithKey(bytes, did), did };
-}
-
 /**
  * The next build for the key `did`, kept beside it: above the last one signed with it, and at least `own`, the
  * manifest's. (None yet: above `own`, which a bundle signed before may have had.)

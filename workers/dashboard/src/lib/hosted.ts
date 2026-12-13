@@ -239,7 +239,7 @@ export async function saveHosted(
     followsUrl: followsUrl || undefined,
     manifest: m,
     ...manifestFields(m),
-    // An Open by URL follows the URL, not a feed (and these keys mark the record as read: updates.ts withManifest).
+    // An Open by URL follows the URL, not a feed.
     ...(followsUrl && { updateUrl: undefined, channels: undefined }),
     github: undefined,
     ...(prev?.bundleHash !== read.hash && { sandbox: undefined, problem: undefined }),

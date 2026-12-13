@@ -12,7 +12,7 @@ import { labelForId } from "./swbn/identity";
 export interface DevApp {
   id: string;
   /** did:key the dev viewer signs live builds with. */
-  signingKey?: string;
+  signingKey: string;
   /** did:key the home screen copy is signed with. A second key, so the
    * preview and the installed app keep separate origins and data. */
   releaseKey?: string;
@@ -261,19 +261,12 @@ function packDevApp(app: DevApp): Uint8Array {
   return packFiles(Object.entries(app.files).map(([path, body]) => ({ path, body })));
 }
 
-/**
- * The dev app's preview or release key. Dev apps from before signing get
- * them now (the preview moves to its did:key origin).
- */
-async function ensureKey(app: DevApp, which: "signingKey" | "releaseKey"): Promise<string> {
-  const existing = app[which];
-  if (existing) return existing;
+/** The dev app's release key, made on its first promotion. */
+async function releaseKey(app: DevApp): Promise<string> {
+  if (app.releaseKey) return app.releaseKey;
   const did = await createSigningKey();
-  const current = await mustGet(app.id);
-  const patch: Partial<DevApp> =
-    which === "signingKey" ? { signingKey: did } : { releaseKey: did };
-  await put({ ...current, ...patch });
-  Object.assign(app, patch);
+  await put({ ...(await mustGet(app.id)), releaseKey: did });
+  app.releaseKey = did;
   return did;
 }
 
@@ -282,11 +275,11 @@ async function ensureKey(app: DevApp, which: "signingKey" | "releaseKey"): Promi
  * refuses a second bundle under a build it ran, so saves can't share the manifest's.
  */
 export async function bundleDevApp(app: DevApp): Promise<{ bundle: Uint8Array; did: string; key: string }> {
-  const did = await ensureKey(app, "signingKey");
+  const did = app.signingKey;
   return { bundle: await signBuild(packDevApp(app), did), did, key: await labelForId(did) };
 }
 
 /** Bundles and signs a dev app for the home screen, with its release key: the next build of that key. */
 export async function promotionBundle(app: DevApp): Promise<Uint8Array> {
-  return signBuild(packDevApp(app), await ensureKey(app, "releaseKey"));
+  return signBuild(packDevApp(app), await releaseKey(app));
 }

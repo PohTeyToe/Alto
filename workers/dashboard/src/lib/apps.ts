@@ -1,7 +1,7 @@
 import { sha256Hex } from "./swbn/digest";
 import { readBundleMeta } from "./bundle-meta";
 import { APPS, db, META, req, store } from "./db";
-import { createSigningKey, hasKey, signBuild, signWithNewKey } from "./signing";
+import { createSigningKey, hasKey, signBuild } from "./signing";
 import { labelForId, parseDid, type Trust } from "./swbn/identity";
 import { isSigned, isWebBundle, parseSignedBundle } from "./swbn/integrity";
 import { manifestDid, type ConnectionsInfo, type FramePermission, type GithubInfo, type ManifestInfo } from "./swbn/manifest";
@@ -178,10 +178,7 @@ export type AppSummary = Omit<InstalledApp, "bundle" | "pendingBundle">;
 
 /** Text for where an app came from, falling back to its name. */
 export function sourceLabel(app: Pick<InstalledApp, "name" | "source">): string {
-  const source = app.source as AppSource | string | undefined;
-  // Early builds stored the source as a bare string.
-  if (typeof source === "string") return source || app.name;
-  return source?.value || app.name;
+  return app.source?.value || app.name;
 }
 
 type Provenance = "created" | "imported";
@@ -480,7 +477,6 @@ export async function installOrUpdate(
     (id && apps.find((a) => a.bundleId === id)) ||
     apps.find(
       (a) =>
-        typeof a.source === "object" &&
         a.source?.kind === source.kind &&
         a.source.value === source.value,
     );
@@ -519,8 +515,6 @@ export async function openFile(file: File): Promise<string> {
   return liveFile.id;
 }
 
-let migration: Promise<void> | undefined;
-
 /** A stored app as read: one installed before appos.network lost "none" may hold it, which lists no host. */
 const stored = (app: InstalledApp): InstalledApp => ((app.network as unknown) === "none" ? { ...app, network: [] } : app);
 
@@ -534,51 +528,7 @@ export async function appWithBundleId(bundleId: string): Promise<InstalledApp | 
   return (await readApps()).find((a) => a.bundleId === bundleId);
 }
 
-/**
- * Apps installed before signing hold unsigned bundles on random origins.
- * Each is signed once with a new key and moves to its did:key origin; data on
- * the old origin is left behind.
- * Only the first caller can reuse the scan, and only if nothing needed migrating.
- * The shared promise keeps no bundle bytes and later callers read fresh records.
- */
-async function migrated(): Promise<InstalledApp[] | void> {
-  if (migration) return migration;
-  let current: InstalledApp[] | undefined;
-  migration = (async () => {
-    const all = await readApps();
-    const unsigned = all.filter((a) => !a.bundleId);
-    if (!unsigned.length) current = all;
-    for (const app of unsigned) {
-      try {
-        const { bundle, did } = await signWithNewKey(new Uint8Array(app.bundle));
-        const buf = toBuffer(bundle);
-        const next: InstalledApp = {
-          ...app,
-          key: await labelForId(did),
-          bundleId: did,
-          signedHere: did,
-          bundle: buf,
-          size: buf.byteLength,
-          hash: await sha256Hex(buf),
-          sandbox: undefined,
-        };
-        await req((await store("readwrite")).put(next));
-      } catch (error) {
-        console.warn(`[appos] could not sign ${app.name}; removing it`, error);
-        await req((await store("readwrite")).delete(app.id));
-      }
-    }
-  })().catch((error) => {
-    migration = undefined;
-    throw error;
-  });
-  await migration;
-  return current;
-}
-
 const appsMemo = tabMemo("apps", async (): Promise<AppSummary[]> => {
-  const first = await migrated();
-  if (first) return sortApps(first.map(summarize), await getAppOrder());
   const tx = (await db()).transaction([APPS, META], "readonly");
   const [all, order] = await Promise.all([readApps(tx.objectStore(APPS)), req(tx.objectStore(META).get(ORDER_KEY))]);
   return sortApps(all.map(summarize), Array.isArray(order) ? (order as string[]) : []);
@@ -620,12 +570,9 @@ async function getAppOrder(): Promise<string[]> {
 }
 
 export async function getApp(id: string): Promise<InstalledApp | undefined> {
-  const first = await migrated();
-  if (first) return first.find((app) => app.id === id);
   const app = (await req((await store("readonly")).get(id))) as InstalledApp | undefined;
   return app && stored(app);
 }
-
 
 /** What an app record keeps of its build's manifest: every install and update writes these together. */
 export function manifestFields(m: ManifestInfo): Pick<

@@ -162,26 +162,6 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** Fills version/build/updateUrl/channels for apps installed before they were recorded. */
-async function withManifest(app: InstalledApp): Promise<InstalledApp> {
-  if ("version" in app && "updateUrl" in app && "build" in app && "channels" in app) return app;
-  let version: string | undefined;
-  let build: number | undefined;
-  let updateUrl: string | undefined;
-  let channels: Record<string, string> | undefined;
-  try {
-    const m = readManifest(parseSignedBundle(new Uint8Array(app.bundle)).bundle);
-    version = m.version;
-    build = m.build;
-    updateUrl = m.update;
-    channels = m.channels;
-  } catch {
-    // Not readable; treat as an app without updates.
-  }
-  await updateApp(app.id, { version, build, updateUrl, channels });
-  return { ...app, version, build, updateUrl, channels };
-}
-
 /**
  * appOS's two addresses (AUI-602, AUI-853): the page lived on app-os for a while and is back on appos, where
  * app-os redirects. An App Store app's folder answers only a member's sign-in (workers/dashboard/store.ts), which the page has on
@@ -468,9 +448,8 @@ async function recordFailure(id: string, error: unknown): Promise<CheckResult> {
 /** A manual check also checks an app whose automatic checks are off. `install` applies what it finds now, in any mode. */
 export function checkForUpdate(id: string, { manual = false, install = false } = {}): Promise<CheckResult> {
   return once(id, async () => {
-    const stored = await getApp(id);
-    if (!stored) return { status: "skipped" };
-    const app = await withManifest(stored);
+    const app = await getApp(id);
+    if (!app) return { status: "skipped" };
     const mode = updateMode(app);
     const feed = feedUrl(app);
     if (!feed || (mode === "off" && !manual)) return { status: "skipped" };
@@ -551,7 +530,7 @@ export async function installUpdate(id: string): Promise<CheckResult> {
     const entry = app?.updates?.available;
     if (!app || !entry) return { status: "none" };
     try {
-      return await apply(await withManifest(app), entry);
+      return await apply(app, entry);
     } catch (error) {
       return recordFailure(id, error);
     }
@@ -659,9 +638,7 @@ export function startUpdateChecks(): () => void {
     for (const app of apps) {
       if (stopped) return;
       const due = Date.now() - (app.updates?.lastCheck ?? 0) >= CHECK_INTERVAL_MS;
-      // Apps installed before updates existed have no updateUrl field yet.
-      const unknown = !("updateUrl" in app);
-      if (due && (takesUpdates(app) || unknown) && updateMode(app) !== "off") {
+      if (due && takesUpdates(app) && updateMode(app) !== "off") {
         await checkForUpdate(app.id);
       }
     }
