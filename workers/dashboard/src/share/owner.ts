@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
-import { getCanvas, HOME_ID, raiseWindow, setWindowRect } from "../canvas/store";
+import { getCanvas, raiseWindow, setWindowRect } from "../canvas/store";
+import { canvasViewport } from "../canvas/viewport";
 import { addNote, checkpoint, getNotes, moveNote, newId, noteBounds, textNoteAt, updateNotes, type Note } from "../canvas/notes";
-import type { Rect } from "../canvas/geometry";
+import { TITLE_H, withTitle, type Rect } from "../canvas/geometry";
 import { getTabInfo, getTabs } from "../lib/tabs";
 import { desktop, isBrowserId, isStoreId, isTerminalId } from "../terminal/bridge";
 import { terminalTexts } from "../terminal/TerminalPane";
@@ -28,7 +29,6 @@ import {
 // the frame only. Shares are remembered in localStorage, by frame note id,
 // and reconnect after a reload.
 
-export const TITLE_H = 30;
 const KEY = "appos:shares";
 const SHOT_MS = 2000;
 
@@ -186,8 +186,8 @@ function windowsIn(frame: Rect): SceneWindow[] {
   const open = new Set(getTabs());
   const out: SceneWindow[] = [];
   for (const [id, r] of Object.entries(windows)) {
-    if (id === HOME_ID || !open.has(id)) continue;
-    if (!inside(frame, centre({ x: r.x, y: r.y - TITLE_H, w: r.w, h: r.h + TITLE_H }))) continue;
+    if (!open.has(id)) continue;
+    if (!inside(frame, centre(withTitle(r)))) continue;
     const info = getTabInfo(id);
     out.push({
       id,
@@ -265,7 +265,7 @@ export function applyOp(frameId: string, raw: GuestOp, from: string): boolean {
         canvasHooks.focus?.(w.id);
         return true;
       }
-      const { dx, dy } = clampIn(centre({ x: w.x, y: w.y - TITLE_H, w: w.w, h: w.h + TITLE_H }), op.dx, op.dy);
+      const { dx, dy } = clampIn(centre(withTitle(w)), op.dx, op.dy);
       setWindowRect(w.id, { x: w.x + dx, y: w.y + dy, w: w.w, h: w.h });
       return true;
     }
@@ -447,13 +447,13 @@ function syncShotTimer(frameId: string) {
 function clearOnScreen(w: SceneWindow): DOMRect | undefined {
   if (document.hidden || document.querySelector("dialog[open], [role=menu], .canvas-launcher")) return undefined;
   const body = document.querySelector(`.canvas-window[data-window-id="${CSS.escape(w.id)}"] .canvas-window-body`);
-  const view = document.querySelector("[data-testid=canvas]")?.getBoundingClientRect();
+  const view = canvasViewport()?.getBoundingClientRect();
   const r = body?.getBoundingClientRect();
   if (!r || !view || r.width < 120 || r.height < 80) return undefined;
   if (r.left < view.left || r.top < view.top || r.right > view.right || r.bottom > view.bottom) return undefined;
   const { windows } = getCanvas();
   const covered = Object.entries(windows).some(([id, o]) => {
-    if (id === w.id || id === HOME_ID || o.order <= w.order || !getTabs().includes(id)) return false;
+    if (id === w.id || o.order <= w.order || !getTabs().includes(id)) return false;
     return o.x < w.x + w.w && w.x < o.x + o.w && o.y - TITLE_H < w.y + w.h && w.y < o.y + o.h;
   });
   return covered ? undefined : r;

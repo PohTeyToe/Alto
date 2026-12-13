@@ -18,14 +18,14 @@ import {
   clampZoom,
   fitRect,
   overlaps,
-  placeWindow,
+  TITLE_H,
   visibleFraction,
+  withTitle,
   zoomAt,
   type Camera,
   type Rect,
 } from "./geometry";
 import {
-  HOME_ID,
   freshCanvas,
   getCanvas,
   pruneWindows,
@@ -34,6 +34,7 @@ import {
   setWindowRect,
   useCanvas,
 } from "./store";
+import { canvasViewport, setCanvasViewport } from "./viewport";
 import { CANVAS_PINCH, pinchFactor, type CanvasPinch } from "./pinch";
 import { Launcher, openLauncher, takePlacement } from "./Launcher";
 import { PlaceTool } from "./PlaceTool";
@@ -48,21 +49,11 @@ import "./annotate.css";
 
 const NEW_WINDOW = { w: 900, h: 640 };
 const getCamera = () => getCanvas().camera;
-const getViewport = () => document.querySelector<HTMLElement>("[data-testid=canvas]");
+const getViewport = canvasViewport;
 const MIN_W = 280;
 const MIN_H = 180;
 const FLY_MS = 320;
-/** The title bar sits above a window's rect (the rect is the app's own size). */
-const TITLE_H = 30;
-const withTitle = (r: Rect): Rect => ({ x: r.x, y: r.y - TITLE_H, w: r.w, h: r.h + TITLE_H });
-
 type Corner = "nw" | "ne" | "sw" | "se";
-
-/** The windows on screen: the store keeps Home's rect only as an anchor. */
-const shownWindows = (windows: Record<string, Rect>) =>
-  Object.entries(windows)
-    .filter(([id]) => id !== HOME_ID)
-    .map(([, r]) => r);
 
 /**
  * A new window's rect: centred on `at`, or the nearest free slot around it
@@ -96,13 +87,12 @@ function placeNear(at: { x: number; y: number }, taken: Rect[]): Rect {
 const viewCentre = (cam: Camera, size: { w: number; h: number }) =>
   size.w ? { x: (size.w / 2 - cam.x) / cam.z, y: (size.h / 2 - cam.y) / cam.z } : undefined;
 
-/** Keyboard focus is in a window (an app frame, a terminal, Home's controls). */
 /** Keyboard focus is in a window (an app frame, a terminal) or a note being edited. */
 const focusInWindow = () => !!document.activeElement?.closest(".canvas-window, .canvas-note-editing");
 
 /**
- * The canvas window manager: Home and every open tab as windows on one
- * zoomable, pannable plane. One world element carries the camera as a CSS
+ * The canvas window manager: every open tab as a window on one zoomable,
+ * pannable plane, with Home as its launcher (Cmd+K). One world element carries the camera as a CSS
  * transform, so app frames stay alive (and laid out at their own size)
  * while the view moves. A frame takes pointer and keyboard input when its
  * window is focused and no gesture is running, at any zoom; other windows
@@ -139,23 +129,19 @@ export function Canvas({ hidden }: { hidden: boolean }) {
     setFlying(false);
   };
 
-  // Viewport size.
+  // Viewport size; and the element, for code outside the canvas (viewport.ts).
   useLayoutEffect(() => {
     const el = viewport.current;
     if (!el) return;
+    setCanvasViewport(el);
     const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
     ro.observe(el);
     setSize({ w: el.clientWidth, h: el.clientHeight });
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      setCanvasViewport(null);
+    };
   }, []);
-
-  // First run: show Home.
-  const fittedFresh = useRef(false);
-  useEffect(() => {
-    if (!freshCanvas || fittedFresh.current || size.w === 0) return;
-    fittedFresh.current = true;
-    setCamera(fitRect(withTitle(getCanvas().windows[HOME_ID]), size.w, size.h, 32, 1));
-  }, [size]);
 
   // Every tab has a window. One picked in the launcher (or App Store) is
   // drawn: the place tool arms, and the window waits for it. Others centre
@@ -186,14 +172,9 @@ export function Canvas({ hidden }: { hidden: boolean }) {
       }
       // No camera move to a window that just opened.
       flownTo.current = id;
-      const at = p?.at ?? viewCentre(getCanvas().camera, sizeRef.current);
-      if (!at) {
-        const taken = Object.values(getCanvas().windows);
-        setWindowRect(id, placeWindow(getCanvas().windows[HOME_ID], taken, NEW_WINDOW.w, NEW_WINDOW.h, TITLE_H + 32));
-        continue;
-      }
-      const others = shownWindows(getCanvas().windows).map(withTitle);
-      setWindowRect(id, placeNear(at, others));
+      // Not measured yet (hidden): around the world's origin.
+      const at = p?.at ?? viewCentre(getCanvas().camera, sizeRef.current) ?? { x: NEW_WINDOW.w / 2, y: NEW_WINDOW.h / 2 };
+      setWindowRect(id, placeNear(at, Object.values(getCanvas().windows).map(withTitle)));
     }
   }, [tabs]);
 
@@ -233,7 +214,7 @@ export function Canvas({ hidden }: { hidden: boolean }) {
       const id = placingRef.current;
       setPlacingNow(undefined);
       const at = viewCentre(getCanvas().camera, sizeRef.current) ?? { x: 0, y: 0 };
-      setWindowRect(id, placeNear(at, shownWindows(getCanvas().windows).map(withTitle)));
+      setWindowRect(id, placeNear(at, Object.values(getCanvas().windows).map(withTitle)));
     }
   }, [hidden]);
 
@@ -277,7 +258,7 @@ export function Canvas({ hidden }: { hidden: boolean }) {
       if (id === focused) return;
       selfNav.current = true;
       flownTo.current = undefined;
-      navigate(id === HOME_ID ? "/" : `/apps/${id}`);
+      navigate(`/apps/${id}`);
     },
     [focused, navigate],
   );
@@ -297,7 +278,7 @@ export function Canvas({ hidden }: { hidden: boolean }) {
 
   const fitAll = useCallback(() => {
     const notes = notesBounds(getNotes().notes);
-    const b = bounds([...shownWindows(getCanvas().windows).map(withTitle), ...(notes ? [notes] : [])]);
+    const b = bounds([...Object.values(getCanvas().windows).map(withTitle), ...(notes ? [notes] : [])]);
     if (b && size.w) fly(fitRect(b, size.w, size.h, 56, 1));
   }, [size, fly]);
 
@@ -312,7 +293,7 @@ export function Canvas({ hidden }: { hidden: boolean }) {
   // Wheel: trackpad scroll pans; pinch (ctrlKey) and Cmd/Ctrl+wheel zoom at
   // the pointer, anywhere, even over a focused window. A focused window
   // scrolls itself. Zoom is caught on the way down, so what is inside a
-  // window (xterm, Home's lists) never takes it. Pinches inside app frames
+  // window (xterm, an app's scroll) never takes it. Pinches inside app frames
   // and Browser views arrive as CANVAS_PINCH (./pinch.ts).
   useEffect(() => {
     const el = viewport.current;
@@ -401,9 +382,7 @@ export function Canvas({ hidden }: { hidden: boolean }) {
     camera: () => getCanvas().camera,
     windows: () =>
       Object.fromEntries(
-        Object.entries(getCanvas().windows)
-          .filter(([id]) => id !== HOME_ID)
-          .map(([id, r]) => [id, withTitle(r)]),
+        Object.entries(getCanvas().windows).map(([id, r]) => [id, withTitle(r)]),
       ),
     moveWindow: (id, r) => setWindowRect(id, { x: r.x, y: r.y + TITLE_H, w: r.w, h: r.h - TITLE_H }),
     onDraft: setDraft,
@@ -473,7 +452,6 @@ export function Canvas({ hidden }: { hidden: boolean }) {
     <div
       ref={viewport}
       className={`canvas tool-${tool} bg-${background}${hidden ? " hidden" : ""}${gesture ? " gesturing" : ""}`}
-      data-testid="canvas"
       tabIndex={-1}
       aria-hidden={hidden || undefined}
       inert={hidden}
@@ -503,7 +481,7 @@ export function Canvas({ hidden }: { hidden: boolean }) {
         const cam = getCanvas().camera;
         startText({ x: (e.clientX - box.left - cam.x) / cam.z, y: (e.clientY - box.top - cam.y) / cam.z }, cam.z);
       }}
-      style={{ "--grid": `${24 * camera.z}px`, "--gx": `${camera.x}px`, "--gy": `${camera.y}px` } as React.CSSProperties}
+      style={{ "--grid": `${24 * camera.z}px`, "--gx": `${camera.x}px`, "--gy": `${camera.y}px`, "--title-base": `${TITLE_H}px` } as React.CSSProperties}
     >
       <div
         className={`canvas-world${flying ? " flying" : ""}`}
@@ -599,8 +577,7 @@ function CanvasWindow({
   children: ReactNode;
 }) {
   const info = useTabInfo(id);
-  const home = id === HOME_ID;
-  const name = home ? PRODUCT_NAME : (info?.name ?? "…");
+  const name = info?.name ?? "…";
   const drag = useRef<{ x: number; y: number; rect: Rect; corner?: Corner } | null>(null);
 
   const start = (e: ReactPointerEvent, corner?: Corner) => {
@@ -645,9 +622,9 @@ function CanvasWindow({
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = section.current;
-    if (!focused || home || !el || el.contains(document.activeElement)) return;
+    if (!focused || !el || el.contains(document.activeElement)) return;
     el.querySelector<HTMLIFrameElement>("iframe.app-frame")?.focus({ preventScroll: true });
-  }, [focused, home]);
+  }, [focused]);
 
   // Keep the title bar readable when zoomed out: it scales up as the zoom drops.
   const chrome = Math.min(3, Math.max(1, 0.6 / zoom));
@@ -655,7 +632,7 @@ function CanvasWindow({
   return (
     <section
       ref={section}
-      className={`canvas-window${focused ? " focused" : ""}${interactive ? " interactive" : ""}${home ? " home-window" : ""}`}
+      className={`canvas-window${focused ? " focused" : ""}${interactive ? " interactive" : ""}`}
       data-window-id={id}
       aria-label={name}
       style={
@@ -677,23 +654,21 @@ function CanvasWindow({
         onPointerCancel={end}
         onDoubleClick={() => onFit(id)}
       >
-        {!home && (
-          <button
-            className="canvas-window-close"
-            aria-label={`Close ${name}`}
-            onPointerDown={(e) => e.stopPropagation()}
-            onDoubleClick={(e) => e.stopPropagation()}
-            onClick={() => onClose(id)}
-          >
-            <span className="canvas-window-dot" aria-hidden>
-              <svg viewBox="0 0 12 12" width="12" height="12">
-                <path d="M4 4l4 4M8 4l-4 4" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-              </svg>
-            </span>
-          </button>
-        )}
-        <AppIcon name={name} icon={home ? "/icons/icon.svg" : info?.icon} appKey={home ? "appos" : (info?.appKey ?? id)} />
-        <span className="canvas-window-name">{home ? "Home" : name}</span>
+        <button
+          className="canvas-window-close"
+          aria-label={`Close ${name}`}
+          onPointerDown={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onClick={() => onClose(id)}
+        >
+          <span className="canvas-window-dot" aria-hidden>
+            <svg viewBox="0 0 12 12" width="12" height="12">
+              <path d="M4 4l4 4M8 4l-4 4" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+            </svg>
+          </span>
+        </button>
+        <AppIcon name={name} icon={info?.icon} appKey={info?.appKey ?? id} />
+        <span className="canvas-window-name">{name}</span>
       </header>
       <div className="canvas-window-body">
         {children}
@@ -748,7 +723,7 @@ function Minimap({ size, onJump }: { size: { w: number; h: number }; onJump: (ca
   const { camera, windows } = useCanvas();
   const notes = notesBounds(useNotes().notes);
   const view: Rect = { x: -camera.x / camera.z, y: -camera.y / camera.z, w: size.w / camera.z, h: size.h / camera.z };
-  const all = bounds([...shownWindows(windows), view, ...(notes ? [notes] : [])])!;
+  const all = bounds([...Object.values(windows), view, ...(notes ? [notes] : [])])!;
   const pad = Math.max(all.w, all.h) * 0.04;
   const world = { x: all.x - pad, y: all.y - pad, w: all.w + pad * 2, h: all.h + pad * 2 };
   const s = Math.min(MINI_W / world.w, MINI_H / world.h);
@@ -776,7 +751,6 @@ function Minimap({ size, onJump }: { size: { w: number; h: number }; onJump: (ca
       onPointerMove={(e) => e.buttons && jump(e)}
     >
       {Object.entries(windows).map(([id, r]) => {
-        if (id === HOME_ID) return null;
         const m = toMini(r);
         return <rect key={id} className="mini-window" x={m.x} y={m.y} width={m.w} height={m.h} rx={2} />;
       })}

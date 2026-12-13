@@ -1,14 +1,11 @@
 import { useSyncExternalStore } from "react";
 import type { Camera, Rect } from "./geometry";
 
-// The canvas's saved state: the camera and each window's rect and stacking
-// order, by tab id ("home" is the home screen's card). In localStorage, so
-// the layout comes back after a reload; camera writes are debounced.
+// The canvas's saved state: the camera and each open tab's window rect and
+// stacking order, by tab id. In localStorage, so the layout comes back after
+// a reload; camera writes are debounced.
 
-export const HOME_ID = "home";
-export const HOME_RECT: Rect = { x: 0, y: 0, w: 760, h: 820 };
-
-export interface CanvasState {
+interface CanvasState {
   camera: Camera;
   windows: Record<string, Rect & { order: number }>;
 }
@@ -28,14 +25,10 @@ function load(): CanvasState | undefined {
 }
 
 const saved = typeof localStorage === "undefined" ? undefined : load();
-/** True when there was no saved layout: the canvas fits Home on first show. */
+/** True when there was no saved layout. */
 export const freshCanvas = !saved;
 
-let state: CanvasState = saved ?? {
-  camera: { x: 40, y: 40, z: 1 },
-  windows: { [HOME_ID]: { ...HOME_RECT, order: 0 } },
-};
-if (!state.windows[HOME_ID]) state.windows[HOME_ID] = { ...HOME_RECT, order: 0 };
+let state: CanvasState = saved ?? { camera: { x: 0, y: 0, z: 1 }, windows: {} };
 
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -103,16 +96,16 @@ export function moveWindow(from: string, to: string) {
   set({ ...state, windows });
 }
 
-/** Forgets windows whose tabs closed (Home stays). */
+/** Forgets windows whose tabs closed (and Home's old rect in layouts saved before it was the launcher). */
 export function pruneWindows(open: string[]) {
-  const keep = new Set([HOME_ID, ...open]);
+  const keep = new Set(open);
   const ids = Object.keys(state.windows);
   if (ids.every((id) => keep.has(id))) return;
   set({ ...state, windows: Object.fromEntries(Object.entries(state.windows).filter(([id]) => keep.has(id))) });
 }
 
 /** Flushes the debounced write now (page hide). */
-export function flushCanvas() {
+function flushCanvas() {
   if (timer === undefined) return;
   clearTimeout(timer);
   timer = undefined;

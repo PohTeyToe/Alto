@@ -47,8 +47,8 @@ export function Menu({ label, items, x, y, onClose }: { label: string; items: Me
     };
   }, [x, y, onClose]);
 
-  // In <body>: on the canvas layout Home sits in a transformed window, which
-  // would make position: fixed relative to that window.
+  // In <body>: on the canvas layout Home sits in the launcher, which its
+  // open animation transforms, and that would make position: fixed relative to it.
   return createPortal(
     <div ref={ref} className="menu" role="menu" aria-label={label} style={{ left: pos.left, top: pos.top }}>
       {items.map((item) => (

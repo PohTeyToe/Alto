@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { installFromFile, openFile } from "../lib/apps";
 import { consumeLaunchQueue } from "../lib/pwa";
+import { canvasShowing } from "../canvas/viewport";
 
 const INSTALL_FILES = "appos:install-files";
 
@@ -11,8 +12,7 @@ export function installFiles(files: File[]) {
 }
 
 /** appOS Desktop's canvas is showing: dropped folders become icons there. */
-const canvasTakesFolders = () =>
-  !!window.apposDesktop?.files && !!document.querySelector("[data-testid=canvas]:not(.hidden)");
+const canvasTakesFolders = () => !!window.apposDesktop?.files && canvasShowing();
 
 /** Only images are dragged and the canvas shows: they become image notes there, no overlay. */
 const imagesForCanvas = (e: DragEvent) => {
@@ -20,7 +20,7 @@ const imagesForCanvas = (e: DragEvent) => {
   return (
     items.length > 0 &&
     items.every((i) => i.kind === "file" && i.type.startsWith("image/")) &&
-    !!document.querySelector("[data-testid=canvas]:not(.hidden)")
+    canvasShowing()
   );
 };
 

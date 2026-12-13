@@ -85,7 +85,7 @@
   flex-direction: column;
   border-radius: 0 0 12px 12px;
   background: var(--bg);
-  --title-h: calc(30px * var(--chrome, 1));
+  --title-h: calc(var(--title-base) * var(--chrome, 1));
 }
 
 .canvas-window::before {
@@ -104,13 +104,14 @@
 }
 
 /* Above the rect, so the app keeps its size; scales up when zoomed out so
-   names stay readable. 30px tall, plus 6px of invisible grab area above. */
+   names stay readable. --title-base (TITLE_H, set by Canvas.tsx) tall, plus
+   6px of invisible grab area above. */
 .canvas-window-title {
   position: absolute;
   left: 0;
   bottom: 100%;
   width: calc(100% / var(--chrome, 1));
-  height: 30px;
+  height: var(--title-base);
   transform: scale(var(--chrome, 1));
   transform-origin: bottom left;
   display: flex;
@@ -134,10 +135,6 @@
   right: 0;
   bottom: 100%;
   height: 6px;
-}
-
-.home-window .canvas-window-title {
-  padding-left: 10px;
 }
 
 .canvas-window.focused .canvas-window-title {
@@ -209,11 +206,6 @@
   border-radius: 0 0 12px 12px;
   user-select: text;
   -webkit-user-select: text;
-}
-
-.home-window .canvas-window-body {
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 /* App panes fill their window and are always shown there. */
@@ -323,11 +315,6 @@
 
 .canvas-minimap .mini-window {
   fill: var(--border);
-}
-
-.canvas-minimap .mini-home {
-  fill: var(--muted);
-  opacity: 0.35;
 }
 
 .canvas-minimap .mini-view {

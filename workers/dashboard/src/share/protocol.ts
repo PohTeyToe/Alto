@@ -42,7 +42,7 @@ export interface Peer {
 
 export type WindowKind = "app" | "browser" | "terminal" | "store";
 
-/** A window in the frame: its app area (the title bar sits above it, 30 px). */
+/** A window in the frame: its app area (the title bar, TITLE_H in canvas/geometry.ts, sits above it). */
 export interface SceneWindow {
   id: string;
   x: number;

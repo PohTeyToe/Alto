@@ -52,19 +52,10 @@ export function overlaps(a: Rect, b: Rect, gap = 0): boolean {
   return a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
 }
 
-/**
- * Where a new window of size w×h goes: the first free slot in a grid
- * `cols` wide right of `anchor`, row by row, so windows tile out from Home.
- */
-export function placeWindow(anchor: Rect, taken: Rect[], w: number, h: number, gap = 40, cols = 2): Rect {
-  for (let row = 0; row < 24; row++) {
-    for (let col = 0; col < cols; col++) {
-      const r = { x: anchor.x + anchor.w + gap + col * (w + gap), y: anchor.y + row * (h + gap), w, h };
-      if (!taken.some((t) => overlaps(r, t, gap / 2))) return r;
-    }
-  }
-  return { x: anchor.x + anchor.w + gap, y: anchor.y + anchor.h + gap, w, h };
-}
+/** A window's title bar height, in world px: it sits above the window's rect (the rect is the app's own size). */
+export const TITLE_H = 30;
+/** A window's rect with its title bar. */
+export const withTitle = (r: Rect): Rect => ({ x: r.x, y: r.y - TITLE_H, w: r.w, h: r.h + TITLE_H });
 
 /** How much of `rect` the camera shows, 0–1. */
 export function visibleFraction(rect: Rect, cam: Camera, vw: number, vh: number): number {

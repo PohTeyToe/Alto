@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useParams } from "react-router";
 import { AppIcon } from "../components/AppIcon";
 import { NotesLayer } from "../canvas/Annotations";
-import { fitRect, type Camera } from "../canvas/geometry";
+import { TITLE_H, fitRect, type Camera } from "../canvas/geometry";
 import { moveNote, textNoteAt, type Note } from "../canvas/notes";
 import { imagesFromOwnerOnly, provideImageUrl } from "../canvas/images";
 import { useAccount } from "../lib/cloud";
@@ -355,7 +355,7 @@ export function ShareViewer() {
       <div
         ref={stage}
         className={`canvas tool-select bg-${shown?.background ?? "plain"}`}
-        style={{ "--grid": `${24 * camera.z}px`, "--gx": `${camera.x}px`, "--gy": `${camera.y}px` } as React.CSSProperties}
+        style={{ "--grid": `${24 * camera.z}px`, "--gx": `${camera.x}px`, "--gy": `${camera.y}px`, "--title-base": `${TITLE_H}px` } as React.CSSProperties}
         onPointerMove={pointerMove}
         onPointerDown={pointerDown}
         onPointerUp={pointerUp}

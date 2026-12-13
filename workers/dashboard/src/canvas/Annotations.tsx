@@ -29,8 +29,8 @@ import {
   type Tool,
 } from "./notes";
 
-// The whiteboard under the windows: text, pen strokes, rectangles and
-// arrows in world coordinates (notes.ts keeps them). The canvas routes
+// The whiteboard under the windows: text, Post-its, pen strokes, rectangles,
+// arrows and images in world coordinates (notes.ts keeps them). The canvas routes
 // pointer input here first (useNoteInput); what this doesn't take pans.
 
 /**

@@ -44,8 +44,8 @@ export function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
   const inApp = Boolean(activeAppId(location.pathname));
-  // Canvas layout (src/canvas): Home and the open apps as windows on one
-  // plane, for Home and app routes. Other pages (Dev, share links) show
+  // Canvas layout (src/canvas): the open apps as windows on one plane, with
+  // Home as its launcher, for Home and app routes. Other pages (Dev, share links) show
   // over it while it stays mounted, so its frames survive, with the header
   // back to leave them.
   const canvas = useLayoutMode() === "canvas";

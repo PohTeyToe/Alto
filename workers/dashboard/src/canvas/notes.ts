@@ -2,9 +2,9 @@ import { useSyncExternalStore } from "react";
 import type { Rect } from "./geometry";
 import { pruneImages } from "./images";
 
-// Notes on the canvas: text, pen strokes, rectangles and arrows, in world
-// coordinates under the windows, like a whiteboard. Plus the canvas
-// background. Kept in localStorage like the canvas layout (store.ts); writes
+// Notes on the canvas: text, Post-its, pen strokes, rectangles, arrows and
+// images, in world coordinates under the windows, like a whiteboard. Plus
+// the canvas background. Kept in localStorage like the canvas layout (store.ts); writes
 // are debounced and flushed on page hide.
 
 export type Note =
