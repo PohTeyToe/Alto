@@ -4973,7 +4973,8 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   /**
    * The person's file tree (workers/cloud/drive.ts). GET /drive: their folders and files' names. POST /drive { op, … }:
    * rename, move, mkdir, folder (rename or move one), rmdir. POST /drive/migrate { dry?, names? }: names the files
-   * they owned before the Drive (names: an app's name by DID, else the class), dry by default.
+   * they owned before the Drive (names: an app's name by DID, else the class), dry by default. Nothing in the repo calls
+   * it: remove it on Jan 12, 2027, with AppStore.ownedBy, Drive.migrate and Tree.migrate.
    */
   async #drive(request: Request, path: string, user: string): Promise<Response> {
     const drive = this.ctx.exports.Drive.getByName(user);

@@ -32,8 +32,8 @@ export function manifestPath(html: string, primary: string): string | undefined 
 /**
  * Where an app's manifest may be, in order: the page's link (manifestPath), then /manifest.webmanifest and
  * /manifest.json. Only for builds already installed that link none (Board 0.0.429 and before, and the did:key Board):
- * new builds are signed and minted only with the link (scripts/appos.mjs, workers/cloud/mint-core.ts). It goes once no
- * install runs such a build (AUI-843).
+ * new builds are signed and minted only with the link (scripts/appos.mjs, workers/cloud/mint-core.ts). Remove the two
+ * fallbacks on Jan 12, 2027 (AUI-843), with store-uploads.ts UNLISTED.
  */
 export function manifestPaths(html: string, primary: string): string[] {
   const linked = manifestPath(html, primary);

@@ -14,7 +14,10 @@ export interface Upload {
   hash: string;
 }
 
-/** The Board before its did:web DID, which the catalog no longer lists: its last build, 0.0.14, still runs installed. */
+/**
+ * The Board before its did:web DID, which the catalog no longer lists: its last build, 0.0.14, still runs installed.
+ * Remove on Jan 12, 2027, with boot-manifest.ts's fallback paths.
+ */
 const UNLISTED = [{ id: "did:key:z6MktEmoxXEPsrSB5N5F9UiskX3i1iA623mS3u6818AcyUag", feed: "board/updates.json", bundle: "board/board.swbn" }];
 const LISTED = [...catalog.apps, ...UNLISTED].filter((a) => !/^[a-z]+:/i.test(a.feed));
 
