@@ -97,6 +97,7 @@ import { OAUTH, capRole, parseResource, parseResourcePath, resourceMetadataUrl, 
 import { LIMITS_ACL, keyHash, linkForKey, linkKey, linkState, liveLinks, makeLink, newLinkId, type AccessEvent, type AccessType, type Link, type Via } from "./acl";
 import { FileQuota, LiveFile, liveFileRoute } from "./livefile";
 import { HookRelay, relayRoute } from "./relay";
+import { RELAY_LIMITS } from "./relay-client";
 import { SignInRenewals } from "./renewals";
 import { loggedAlarm } from "./alarm-error";
 import { COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, backendModules, configVersion, isUnattached } from "./runtime";
@@ -1486,6 +1487,20 @@ type WorkspaceAgent = ReturnType<AgentGrants["list"]>[number] & { files: Attachm
 const FILE_AGENTS = 200;
 
 export class Workspace extends DurableObject<Env> {
+  /**
+   * The webhook relays this person made (relay.ts), by id: false, and none noted, when they have RELAY_LIMITS.perAccount
+   * already. A relay that expires or is removed drops itself (relayGone).
+   */
+  relayMade(id: string): boolean {
+    const kv = this.ctx.storage.kv;
+    if ([...kv.list({ prefix: "relay:" })].length >= RELAY_LIMITS.perAccount) return false;
+    kv.put(`relay:${id}`, Date.now());
+    return true;
+  }
+  relayGone(id: string): void {
+    this.ctx.storage.kv.delete(`relay:${id}`);
+  }
+
   #grants() {
     return new AgentGrants(this.ctx.storage.kv);
   }
