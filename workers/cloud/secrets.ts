@@ -37,8 +37,9 @@ export class SecretsError extends Error {
 export async function verifySecrets(
   body: unknown,
   did: string,
-  { fetcher, now = Date.now() }: { fetcher?: (url: string) => Promise<Response>; now?: number } = {},
+  { fetcher }: { fetcher?: (url: string) => Promise<Response> } = {},
 ): Promise<{ secrets: Record<string, string>; iat: number }> {
+  const now = Date.now();
   const b = body as { payload?: unknown; sig?: unknown; key?: unknown } | null;
   if (typeof b?.payload !== "string" || typeof b.sig !== "string" || typeof b.key !== "string") {
     throw new SecretsError("Send { payload, sig, key }.");

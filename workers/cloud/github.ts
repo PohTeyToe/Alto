@@ -220,7 +220,8 @@ function authorizeUrl(app: Pick<OAuthApp, "clientId">, redirectUri: string, stat
 }
 
 /** A token answer from GitHub's access_token endpoint, as tokens; throws on its error. */
-function tokensOf(body: unknown, now = Date.now()): Tokens {
+function tokensOf(body: unknown): Tokens {
+  const now = Date.now();
   const b = body as { access_token?: unknown; expires_in?: unknown; refresh_token?: unknown; refresh_token_expires_in?: unknown; error?: unknown; error_description?: unknown } | null;
   if (!b || typeof b.access_token !== "string" || !b.access_token) {
     const why = typeof b?.error_description === "string" ? b.error_description : typeof b?.error === "string" ? b.error : "no token";

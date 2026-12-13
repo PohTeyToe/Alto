@@ -234,7 +234,7 @@ export interface Tokens {
 }
 
 /** Whether access should be refreshed before a call. */
-export const needsRefresh = (t: Tokens, now = Date.now()) => t.expiresAt !== undefined && t.expiresAt - now < REFRESH_EARLY_MS;
+export const needsRefresh = (t: Tokens) => t.expiresAt !== undefined && t.expiresAt - Date.now() < REFRESH_EARLY_MS;
 
 /** appOS's own OAuth client at a provider: its id and secret are Worker secrets. */
 export interface OAuthApp {

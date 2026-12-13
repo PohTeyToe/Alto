@@ -758,10 +758,10 @@ export class ConnectionsAccount extends DurableObject<ConnectionsEnv> {
 }
 
 /** An OAuth token answer (RFC 6749) as appOS keeps tokens. */
-function tokensOf(t: { access_token: string; expires_in?: number; refresh_token?: string }, now = Date.now()): Tokens {
+function tokensOf(t: { access_token: string; expires_in?: number; refresh_token?: string }): Tokens {
   return {
     access: t.access_token,
-    ...(typeof t.expires_in === "number" && t.expires_in > 0 ? { expiresAt: now + t.expires_in * 1000 } : {}),
+    ...(typeof t.expires_in === "number" && t.expires_in > 0 ? { expiresAt: Date.now() + t.expires_in * 1000 } : {}),
     ...(t.refresh_token ? { refresh: t.refresh_token } : {}),
   };
 }
