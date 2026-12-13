@@ -62,7 +62,7 @@ export interface ConnectionPolicy {
   scopes: string[];
 }
 
-export interface ProviderSummary {
+interface ProviderSummary {
   /** appOS can sign people in there: it has its OAuth client, or the provider needs none. */
   configured: boolean;
   /** Who the user is connected as; null when not connected. */
@@ -90,7 +90,7 @@ export interface CustomSummary {
  * A custom connection someone else added for a file of this person's: the file's owner sees it in Settings and can
  * take it off the file. The credential is the other person's, in their account.
  */
-export interface SharedSummary {
+interface SharedSummary {
   id: string;
   label: string;
   url: string;

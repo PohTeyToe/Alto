@@ -78,13 +78,11 @@ export interface CallBudget {
   end(micros: number): Promise<void>;
 }
 
-export type GatewayOptions = CallBudget;
-
 const refusalResponse = (r: Refusal) =>
   Response.json({ error: { message: r.message, type: r.type, code: r.code } }, { status: r.status, headers: { "cache-control": "no-store" } });
 
 /** Answers one request to the gateway protocol. */
-export async function gatewayResponse(request: Request, opts: GatewayOptions): Promise<Response> {
+export async function gatewayResponse(request: Request, opts: CallBudget): Promise<Response> {
   const url = new URL(request.url);
   if (!/^\/v\d+\/ai\/language-model$/.test(url.pathname)) {
     return gatewayError(404, "not_found", `appOS's AI gateway serves language models only, not ${url.pathname}.`);
@@ -112,7 +110,7 @@ export async function gatewayResponse(request: Request, opts: GatewayOptions): P
  */
 export async function modelCall(
   call: { modelId: string | null; streaming: boolean; options: unknown; signal?: AbortSignal },
-  budget: GatewayOptions,
+  budget: CallBudget,
 ): Promise<Response> {
   let options: Record<string, unknown>;
   try {

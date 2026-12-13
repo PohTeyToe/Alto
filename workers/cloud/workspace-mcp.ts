@@ -225,7 +225,7 @@ function workspaceServer(deps: WorkspaceDeps): Server {
 }
 
 /** The longest body the workspace reads: what the platform takes at any address. */
-export const WORKSPACE_MCP_BODY = 1024 * 1024;
+const WORKSPACE_MCP_BODY = 1024 * 1024;
 
 /** Serves one request at <handle>/mcp. */
 export function workspaceMcp(request: Request, deps: WorkspaceDeps): Promise<Response> {
@@ -241,7 +241,7 @@ export function workspaceMcp(request: Request, deps: WorkspaceDeps): Promise<Res
 }
 
 /** How long a file's tool may take through the workspace (Harvest's wait_for_events waits). */
-export const FILE_CALL_MS = 5 * 60_000;
+const FILE_CALL_MS = 5 * 60_000;
 
 /** What one request to the workspace may still read from files in all (tools/list: WORKSPACE_LIMITS.listReadBytes). */
 export interface ReadBudget {
@@ -254,7 +254,7 @@ export interface ReadBudget {
  * errors there, its source cancelled. Then `signal` aborts, so whatever is still waiting on this file (a call on a
  * stream that will never finish) fails at once instead of at its timeout.
  */
-export function cappedFetch(fetch: FetchLike, limit: number, budget?: ReadBudget): { fetch: FetchLike; over(): boolean; signal: AbortSignal } {
+function cappedFetch(fetch: FetchLike, limit: number, budget?: ReadBudget): { fetch: FetchLike; over(): boolean; signal: AbortSignal } {
   let left = limit;
   const tripped = new AbortController();
   const tooLarge = () => {

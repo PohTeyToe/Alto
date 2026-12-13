@@ -49,7 +49,7 @@ export const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 /** How an agent reaches a file, as the app sees it in x-appos-via. */
 export const VIAS = ["mcp", "cli", "git"] as const;
 export type Via = (typeof VIAS)[number];
-export const isVia = (v: unknown): v is Via => typeof v === "string" && (VIAS as readonly string[]).includes(v);
+const isVia = (v: unknown): v is Via => typeof v === "string" && (VIAS as readonly string[]).includes(v);
 
 /** RFC 8414 metadata for the issuer `origin`. */
 export function serverMetadata(origin: string) {
@@ -84,7 +84,7 @@ export function resourceMetadataUrl(resource: string): string {
 
 // --- The resource: a URL at or under a file's address
 
-export interface ResourcePath {
+interface ResourcePath {
   /** The address's handle. */
   handle: string;
   /** Its decoded segments after the handle: the file's folders and name, then anything under the file. */
@@ -271,7 +271,7 @@ const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 export const isLoopback = (u: URL) => u.protocol === "http:" && LOOPBACK.has(u.hostname);
 
 /** A redirect URI a client may register: https, or http on a loopback host; no fragment, no credentials. */
-export function checkRedirectUri(raw: unknown): string | undefined {
+function checkRedirectUri(raw: unknown): string | undefined {
   if (typeof raw !== "string" || raw.length > 2048) return undefined;
   let u: URL;
   try {

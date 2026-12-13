@@ -1459,7 +1459,7 @@ export class Drive extends DurableObject<Env> {
   }
 }
 
-export type DriveOp =
+type DriveOp =
   | { op: "rename"; app: string; id: string; name: unknown; auto?: boolean }
   | { op: "move"; app: string; id: string; folder: string }
   | { op: "mkdir"; name: unknown; parent: string }
@@ -1501,7 +1501,7 @@ export class Directory extends DurableObject<Env> {
 // --- Workspace: one person's workspace MCP server (workspace.ts)
 
 /** A workspace agent as the person's own pages list it: the grant (no secrets) and the files attached to it. */
-export type WorkspaceAgent = ReturnType<AgentGrants["list"]>[number] & { files: Attachment[] };
+type WorkspaceAgent = ReturnType<AgentGrants["list"]>[number] & { files: Attachment[] };
 
 /**
  * One person's workspace: the agents they let in at <handle>/mcp (workers/cloud/agents.ts grants, kept as a file keeps its

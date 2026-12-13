@@ -64,7 +64,7 @@ import {
   type VerifyingKey,
 } from "./token";
 
-export interface OAuthDeps {
+interface OAuthDeps {
   /** The issuer: the dashboard's origin (the first shell origin). */
   origin: string;
   exports: any;

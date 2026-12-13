@@ -725,8 +725,8 @@ __EXPORTS__
 const PRIMS = String.raw`
 export const { apply, construct, getPrototypeOf, setPrototypeOf, ownKeys, getOwnPropertyDescriptor, defineProperty } = Reflect;
 export const { hasOwn, freeze, create } = Object;
-export const OBJECT_PROTO = Object.prototype;
-export const PROMISE = Promise;
+const OBJECT_PROTO = Object.prototype;
+const PROMISE = Promise;
 export const REJECT = Promise.reject;
 export const ERROR = Error;
 `;
