@@ -71,14 +71,6 @@ export class Directory {
     return isMember({ staff: r.staff === 1, email: (r.email as string | null) ?? null, emailVerified: r.verified === 1 }, extraMembers);
   }
 
-  /** Every user it knows (a handle or a kept sign-in), and whether each is staff by their latest sign-in. */
-  users(): { user: string; staff: boolean }[] {
-    return this.sql
-      .exec(`SELECT u.user AS user, COALESCE(m.staff, 0) AS staff FROM (SELECT user FROM handles UNION SELECT user FROM membership) u LEFT JOIN membership m ON m.user = u.user`)
-      .toArray()
-      .map((r) => ({ user: r.user as string, staff: r.staff === 1 }));
-  }
-
   /** Who a handle was released by, while it's still held for them (RELEASED_MS). */
   #heldFor(handle: string, now: number): string | null {
     this.sql.exec(`DELETE FROM released WHERE until <= ?`, now);

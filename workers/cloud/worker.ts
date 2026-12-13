@@ -1459,9 +1459,6 @@ export class Directory extends DurableObject<Env> {
   userOf(handle: string): string | null {
     return this.#dir.userOf(handle);
   }
-  users(): { user: string; staff: boolean }[] {
-    return this.#dir.users();
-  }
   noteMembership(user: string, m: Membership): void {
     this.#dir.noteMembership(user, m, Date.now());
   }
@@ -4269,6 +4266,15 @@ export class AppEntry extends WorkerEntrypoint<Env> {
         if (home) return json({ id: liveWorkerId({ host: "cloud", name: home.className, key: home.name }), name: home.className, role: "owner", home: true });
       }
       instance = { kind: "actor", className: target.className, name: randomId(16), call: "_create", path: "/" };
+      // Its Drive entry first, named after its app or what New was told (?name=), in ?folder= (the top when absent or
+      // gone): a Drive that fails then fails the create before any file exists, so no file is ever left unnamed.
+      const id = liveWorkerId({ host: "cloud", name: instance.className, key: instance.name });
+      try {
+        await this.ctx.exports.Drive.getByName(claims.sub).add(claims.aud, id, baseName(url.searchParams.get("name"), instance.className), url.searchParams.get("folder") ?? ROOT);
+      } catch {
+        log("drive-add-failed", { app: claims.aud });
+        return fail("drive-unavailable", "Couldn't make the file. Try again.", 503);
+      }
     } else instance = target;
     const call: Call = {
       app: claims.aud,
@@ -4285,19 +4291,27 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     // Nothing the frame sent about identity reaches the app.
     const headers = forwardedHeaders(request);
     headers.set("x-appos-call", JSON.stringify(call));
-    const res: Response = await toRunner(
-      () => this.ctx.exports.AppRunner.getByName(instanceName(claims.aud, instance)),
-      () => new Request(url, { method: request.method, headers, body: request.body, redirect: "manual" }),
-    );
-    if (target.kind === "create" && res.ok) await this.ctx.exports.Inbox.getByName(claims.sub).noteApp(claims.aud);
-    if (target.kind === "create" && res.status === 201) {
-      // A new file: named after its app or what New was told (?name=), in ?folder= (the top when absent or gone). The
-      // file exists already, so a Drive that fails here costs it its name, not the person their 201 (a retry would make
-      // a second file).
+    // No file after all (the runner wrote no room): its Drive entry goes, so the name is free again.
+    const unmake = async () => {
+      if (target.kind !== "create") return;
+      const made: Role | null = await this.ctx.exports.AppStore.getByName(claims.aud).roleOf(instance.className, instance.name, claims.sub).catch(() => "owner" as const);
+      if (made) return;
       await this.ctx.exports.Drive.getByName(claims.sub)
-        .add(claims.aud, liveWorkerId({ host: "cloud", name: instance.className, key: instance.name }), baseName(url.searchParams.get("name"), instance.className), url.searchParams.get("folder") ?? ROOT)
-        .catch((e: unknown) => log("drive-add-failed", { app: claims.aud, message: e instanceof Error ? e.message : String(e) }));
+        .forget(claims.aud, liveWorkerId({ host: "cloud", name: instance.className, key: instance.name }))
+        .catch(() => log("drive-forget-failed", { app: claims.aud }));
+    };
+    let res: Response;
+    try {
+      res = await toRunner(
+        () => this.ctx.exports.AppRunner.getByName(instanceName(claims.aud, instance)),
+        () => new Request(url, { method: request.method, headers, body: request.body, redirect: "manual" }),
+      );
+    } catch (e) {
+      await unmake();
+      throw e;
     }
+    if (res.status !== 201) await unmake();
+    if (target.kind === "create" && res.ok) await this.ctx.exports.Inbox.getByName(claims.sub).noteApp(claims.aud);
     if (target.kind === "create" && url.searchParams.has("home") && res.status === 201) {
       // Two first opens at once: the one marked first is the home file.
       const home = await this.ctx.exports.AppStore.getByName(claims.aud).setHome(claims.sub, instance.className, instance.name);
