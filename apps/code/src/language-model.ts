@@ -4,6 +4,7 @@
 // extension's first request. Nothing of it enters the extension host, where every extension shares one realm.
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { aiCall } from "@assistant-ui/appos";
+import { MAX_OUTPUT_TOKENS } from "../../../workers/dashboard/src/lib/ai-spend";
 import { type CallOptions, estimateTokens, fromStreamPart, languageModelError, type Message, type RequestOptions, toCallOptions } from "./chat-request";
 
 /**
@@ -35,9 +36,9 @@ const MODEL = {
   family: "appos",
   version: "1",
   // The shell's provider picks the model; these are what its default (a Claude model) takes, and the most the cloud lets
-  // a call write (workers/cloud/ai.ts MAX_OUTPUT_TOKENS).
+  // a call write.
   maxInputTokens: 200_000,
-  maxOutputTokens: 4_096,
+  maxOutputTokens: MAX_OUTPUT_TOKENS,
   toolCalling: true,
 };
 

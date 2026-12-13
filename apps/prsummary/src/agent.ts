@@ -3,6 +3,7 @@
 // capability, so every call runs on the person's own Anthropic key under the app's daily spend limit.
 import { generateText, jsonSchema, stepCountIs, tool, type LanguageModel, type ModelMessage } from "ai";
 import { Bash } from "just-bash";
+import { MAX_OUTPUT_TOKENS } from "../../../workers/dashboard/src/lib/ai-spend";
 import { checkSummary } from "../vendor/src/check";
 import { BLOCKS_DOC } from "../vendor/src/docs";
 import { fetchPr, type PrRef } from "../vendor/src/github";
@@ -77,8 +78,8 @@ export async function runAgent(
       system: SYSTEM_PROMPT,
       messages,
       tools,
-      // appOS's cloud returns at most 4,096 output tokens a call; a page is well under that.
-      maxOutputTokens: 4096,
+      // The most appOS's cloud lets a call write; a page is well under that.
+      maxOutputTokens: MAX_OUTPUT_TOKENS,
       stopWhen: [stepCountIs(MAX_STEPS - steps), () => done !== undefined],
       // Anthropic's automatic prompt caching, as pr-summary sets it: each turn reads the last one's prefix.
       providerOptions: { anthropic: { cacheControl: { type: "ephemeral" } } },

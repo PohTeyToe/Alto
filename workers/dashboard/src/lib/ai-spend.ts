@@ -106,8 +106,8 @@ export function costMicros(model: string, usage: AiUsage | undefined): number {
   return Math.ceil(fresh * p.input + read * p.cacheRead + write * p.cacheWrite + out * p.output);
 }
 
-/** Output tokens a running call is held for when it sets no maxOutputTokens. */
-const HELD_OUTPUT_TOKENS = 4096;
+/** The most output tokens appOS's cloud lets one AI call write, and what a running call is held for when it sets no maxOutputTokens. */
+export const MAX_OUTPUT_TOKENS = 4096;
 /** Text as tokens, a token per 3 characters: more than most text has, so an estimate rarely under-counts. */
 const tokensIn = (chars: number) => Math.ceil(chars / 3);
 /**
@@ -289,7 +289,7 @@ export function callMeter(options: { prompt?: unknown; tools?: unknown; maxOutpu
   let fallbackTo: string | undefined;
   let attempts: Attempt[] | undefined;
   return {
-    held: (model: string) => costMicros(model, { inputTokens: input(model), outputTokens: n(options.maxOutputTokens) || HELD_OUTPUT_TOKENS }),
+    held: (model: string) => costMicros(model, { inputTokens: input(model), outputTokens: n(options.maxOutputTokens) || MAX_OUTPUT_TOKENS }),
     part(part: { type: string; usage?: unknown; delta?: unknown; modelId?: unknown; kind?: unknown; providerMetadata?: unknown }) {
       if (part.type === "response-metadata" && typeof part.modelId === "string" && part.modelId) answeredBy = part.modelId;
       else if (part.type === "custom" && part.kind === "anthropic.fallback") fallbackTo = anthropicOf(part.providerMetadata)?.to?.model ?? fallbackTo;

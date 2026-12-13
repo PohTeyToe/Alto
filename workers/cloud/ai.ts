@@ -15,7 +15,7 @@
 // Embedding, image and the other model kinds answer not_found.
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { MAX_AI_REQUEST, sanitizeAiOptions } from "../../packages/appos-host/src/ai-call";
-import { callMeter, claudeModel } from "../dashboard/src/lib/ai-spend";
+import { callMeter, claudeModel, MAX_OUTPUT_TOKENS } from "../dashboard/src/lib/ai-spend";
 import { readRequestCapped } from "./bodies";
 
 /** The host @ai-sdk/gateway calls by default (https://ai-gateway.vercel.sh/v4/ai). */
@@ -25,7 +25,6 @@ const VERCEL_GATEWAY_HOST = "ai-gateway.vercel.sh";
  * the gateway binding already knows the app, so it is not a secret.
  */
 export const APPOS_GATEWAY_KEY = "appos";
-const MAX_OUTPUT_TOKENS = 4096;
 
 /** "anthropic/claude-…" picks that Claude model (claudeModel); any other id is a hint for the default. */
 function modelFor(id: string | null): string {
