@@ -58,14 +58,17 @@ const shellBuild = () => document.querySelector<HTMLMetaElement>('meta[name="app
  * build and what the person saw, in parentheses, which error grouping leaves out; nothing from the bundle's files.
  * Only refusals: a prompt the person declined never gets here. Offline, nothing is filed (the network, not the app).
  */
-export function reportOpenRefusal(app: Pick<InstalledApp, "bundleId" | "key" | "remote" | "name">, code: string | undefined, shown: string, actor?: string): void {
+export function reportOpenRefusal(app: Pick<InstalledApp, "bundleId" | "key" | "remote" | "name">, code: unknown, shown: string, actor?: string): void {
   if (!navigator.onLine) return;
-  const reason = (code || "unknown").toLowerCase().replace(/[^a-z0-9_-]/g, "-").slice(0, 40);
-  fileAppErrorReport(app, actor, {
-    code: `open-refused/${reason}`,
-    message: `${app.name} can't open: ${reason} (shell ${shellBuild()}; ${shown})`,
-    route: location.pathname,
-  });
+  // A string code only: a DOMException's is a number.
+  const reason = (typeof code === "string" && code ? code : "unknown").toLowerCase().replace(/[^a-z0-9_-]/g, "-").slice(0, 40);
+  // No route: a report's route is the app's own page, and the shell's address may name another open file.
+  fileAppErrorReport(app, actor, { code: `open-refused/${reason}`, message: `${app.name} can't open: ${reason} (shell ${shellBuild()}; ${shown})` });
+}
+
+/** One of the shell's own errors, filed as app "appos-shell" with the shell's route. */
+export function fileShellError(code: string, message: string): void {
+  fileErrorReport({ host: CLOUD, app: SHELL_APP }, { code, message, route: location.pathname });
 }
 
 /**
@@ -73,7 +76,7 @@ export function reportOpenRefusal(app: Pick<InstalledApp, "bundleId" | "key" | "
  * the page hides (another tab, the app in the background) or goes away, so closing it within the wait loses none.
  */
 export function watchShellErrors(): void {
-  const file = (code: string, message: string) => fileErrorReport({ host: CLOUD, app: SHELL_APP }, { code, message, route: location.pathname });
+  const file = fileShellError;
   // A chunk that failed to load is stale-chunks.ts's: it files the ones that aren't a deploy or the network.
   watchStaleChunks((message) => file("chunk", message));
   window.addEventListener("error", (e) => !isStaleChunk(e.error ?? e.message) && file("uncaught", errorMessage(e.error ?? e.message)));

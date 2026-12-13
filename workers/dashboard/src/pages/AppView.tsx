@@ -1,5 +1,6 @@
 import { setFileAddress, tabAt } from "../lib/file-addresses";
-import { reportOpenRefusal } from "../lib/error-filing";
+import { fileShellError, reportOpenRefusal } from "../lib/error-filing";
+import { errorMessage } from "../lib/error-reports";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import {
@@ -401,8 +402,11 @@ function AppPane({ id, active, side, behind }: PaneProps) {
       .catch((e: Error) => {
         if (cancelled) return;
         setError(e.message);
-        // Read or update failed before the frame launched: a refusal too (launch files its own).
-        if (appId) void getApp(appId).then((a) => a && reportOpenRefusal(a, (e as { code?: string }).code, e.message, id));
+        // Read or update failed before the frame launched: a refusal too (launch files its own). Before the file named
+        // its app, or with the app unreadable, it is the shell's own.
+        const shell = () => fileShellError("open-failed", errorMessage(e));
+        if (!appId) return shell();
+        getApp(appId).then((a) => (a ? reportOpenRefusal(a, (e as { code?: unknown }).code, e.message, id) : shell()), shell);
       });
     // A push or promote can replace the bundle while the app is open: reload.
     const offApps = onAppsChanged(() => {
