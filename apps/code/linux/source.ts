@@ -3,11 +3,11 @@
 // Alpine packages, some under a GPL. The app's build puts sourceOffer() in the bundle as linux/SOURCE.md, beside the
 // licenses (vite.ts); this script assembles the source it names, the copy the written offer is answered from:
 //
-//   node packages/appos-client/src/linux/source.ts <app>/linux.json
+//   node apps/code/linux/source.ts <app>/linux.json
 //       downloads and checks each file into <app>/linux-source/<unkernel version>/ (Docker reads the distro image's
 //       packages' APKBUILDs)
 //
-// The pins follow the unkernel appos-client installs: its kernel/build.sh (LINUX_BASE, Linux v7.3.4) and
+// The pins follow the unkernel the repo installs: its kernel/build.sh (LINUX_BASE, Linux v7.3.4) and
 // guest/base/pins.sh (busybox-static-1.37.0-r31 from Alpine 3.24) at the commit in its version. Bumping unkernel
 // fails the build until they're updated here.
 import { execFileSync } from "node:child_process";
@@ -91,7 +91,7 @@ const DISTFILES = "https://distfiles.alpinelinux.org/distfiles/v3.24/";
 export function checkUnkernel(): string {
   const dir = join(createRequire(import.meta.url).resolve("unkernel/package.json"), "..");
   const { version } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { version: string };
-  if (version !== UNKERNEL_VERSION) throw new Error(`unkernel is ${version}; update the source pins in packages/appos-client/src/linux/source.ts (${UNKERNEL_VERSION}).`);
+  if (version !== UNKERNEL_VERSION) throw new Error(`unkernel is ${version}; update the source pins in apps/code/linux/source.ts (${UNKERNEL_VERSION}).`);
   return dir;
 }
 

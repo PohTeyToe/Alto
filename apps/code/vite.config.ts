@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { build, type InlineConfig, type Plugin } from "vite";
-import { linux } from "@assistant-ui/appos/linux/vite";
+import { linux } from "./linux/vite.ts";
 import { staticApp } from "../static-app.vite.ts";
 import { type BuiltinAssets, collectBuiltins, type LocalBuiltin, workbenchBuiltins } from "./builtins.ts";
 import { EXTENSION_HOST_PAGE, extensionHostPage } from "./workbench/extension-host-page.ts";

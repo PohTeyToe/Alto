@@ -1,4 +1,4 @@
-// appos-client/linux: Linux shells in an app's page. unkernel (Linux compiled to WebAssembly, no network) boots at
+// Code's Linux shells, in its page. unkernel (Linux compiled to WebAssembly, no network) boots at
 // the first shell, in a Web Worker so a busy guest never stalls the page, from what the app's build put in linux/
 // (vite.ts): the kernel, gzipped, and the app's distro image (image.ts), which the kernel's worker reads a 1 MiB Range
 // request at a time through the app's service worker. The app's own data goes in as mounts (an unkernel Fs each);
@@ -32,7 +32,7 @@ export function linuxShells({ name, mounts, cwd }: LinuxOptions): LinuxShells {
       disks: [{ kind: "data", template: "bundled", backend: "opfs", name, optional: true }],
       mounts,
     });
-    console.info(`[appos-client/linux] Linux booted in ${Math.round(performance.now() - started)} ms`);
+    console.info(`[linux] Linux booted in ${Math.round(performance.now() - started)} ms`);
     // `poweroff` and the like: the next shell boots it again.
     void vm.exited.then(() => (kernel = undefined));
     return vm;

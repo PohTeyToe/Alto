@@ -22,6 +22,7 @@
     "apps/*/vite.config.ts",
     "apps/codestorage/bench",
     "apps/code/workbench",
+    "apps/code/linux",
     "apps/code/extensions/runner/assets.mts",
     "scripts"
   ],

@@ -75,8 +75,7 @@ them from appOS needs a wildcard origin and its own service worker.
 
 The terminal is Linux: [unkernel](https://github.com/pithings/unkernel),
 Linux compiled to WebAssembly, booting Alpine with git and Node.js, with no
-network, from `@assistant-ui/appos/linux` (`packages/appos-client/src/linux/`), which
-any app can use the same way. The page boots it at the first terminal, in a
+network, from the app's own `linux/`. The page boots it at the first terminal, in a
 Web Worker (`src/linux.ts`, `linux.json` names the image),
 with the window's folder at `/workspace` (`src/terminal-fs.ts`, served to the
 guest over 9p from the store), and each terminal is a login shell of its own
@@ -91,9 +90,9 @@ terminal) and Ctrl+Shift+` to its New Linux Terminal. The kernel ships gzipped
 in `linux/` (12.7 MB, 4.8 MB so) next to its licenses (`LICENSE`, GPL-2.0, for
 Linux and BusyBox; `LICENSE-MIT` for unkernel's SDK; `THIRD-PARTY.md`) and
 `SOURCE.md`, which names the complete corresponding source and carries the
-GPL-2.0 written offer (`@assistant-ui/appos/linux/vite` puts them there, from
+GPL-2.0 written offer (`linux/vite.ts` puts them there, from
 `linux.json`). The offer names
-`contact` from `linux.json` (contact@assistant-ui.com). `node packages/appos-client/src/linux/source.ts apps/code/linux.json` downloads
+`contact` from `linux.json` (contact@assistant-ui.com). `node apps/code/linux/source.ts apps/code/linux.json` downloads
 that source, checked, into `apps/code/linux-source/<unkernel version>/`
 (gitignored): the copy the offer is answered from. A copy of it
 for the published image is kept as one tar in appOS's R2 bucket (`appos-blobs`,
@@ -105,14 +104,14 @@ frame isn't cross-origin isolated. Files keep no modes, so `chmod +x` doesn't
 stick.
 
 The distro image is `linux/code.erofs` in the bundle: Alpine 3.24 aarch64
-with git, Node.js and npm, built by `node packages/appos-client/src/linux/image.ts apps/code/linux.json`
+with git, Node.js and npm, built by `node apps/code/linux/image.ts apps/code/linux.json`
 (appos-client's `linux/image.ts`, Docker on an arm64 host) into `public/linux/`
 (gitignored) the way unkernel builds its own Alpine image. The kernel's worker
 reads it a 1 MiB Range request at a time, through the app's service worker,
 from either kind of bundle: a range-loaded one checks each read against its
 chunk table, and a whole one answers Range from the stored file. The build
 also writes `linux-packages.txt`, each package with its license and the
-aports commit it was built from, and `SOURCE.md` and `node packages/appos-client/src/linux/source.ts apps/code/linux.json`
+aports commit it was built from, and `SOURCE.md` and `node apps/code/linux/source.ts apps/code/linux.json`
 take the GPL ones' source from it. What the guest changes outside `/workspace`
 (installed packages, its home, npm's cache) is kept on a data disk in the app
 origin's OPFS. One window holds it at a time; another boots without it and
@@ -123,7 +122,7 @@ In the App Store, as "Code". Release: `pnpm app publish code`, signed with
 At 106 MiB the app goes to the App Store in parts (`pnpm app publish code`,
 `workers/dashboard/src/lib/swbn/parts.ts`) and opens read by Range: the image is
 never downloaded whole, only the 1 MiB chunks the guest reads. Build the
-workbench (`node apps/code/workbench/build.ts`) and the image (`node packages/appos-client/src/linux/image.ts apps/code/linux.json`)
+workbench (`node apps/code/workbench/build.ts`) and the image (`node apps/code/linux/image.ts apps/code/linux.json`)
 first; both are gitignored, and the publish packs what is there. A site's
 embed (`@assistant-ui/appos-host`) and the local dev relay (`appos push`,
 `appos dev`) take the bundle whole.

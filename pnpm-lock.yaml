@@ -496,9 +496,6 @@ importers:
       '@ai-sdk/provider':
         specifier: 4.0.40
         version: 4.0.40
-      unkernel:
-        specifier: 0.3.0-261130-3ef745b
-        version: 0.3.0-261130-3ef745b
 
   packages/appos-host:
     dependencies:

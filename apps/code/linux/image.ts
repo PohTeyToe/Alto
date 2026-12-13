@@ -2,7 +2,7 @@
 // erofs image labelled kwroot that unkernel mounts read-only under the guest's root overlay. The guest has no network,
 // so what it runs has to be in the image. Needs Docker on an arm64 host (Apple Silicon runs it natively).
 //
-//   node packages/appos-client/src/linux/image.ts <app>/linux.json
+//   node apps/code/linux/image.ts <app>/linux.json
 //       writes <app>/public/linux/<name>.erofs (gitignore it), which the app's `vite build` puts in the bundle, and
 //       <app>/linux-packages.txt: what the image holds and the aports commit each package was built from, for its
 //       source (source.ts)
