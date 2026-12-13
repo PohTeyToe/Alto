@@ -173,7 +173,7 @@ export function Authorize({ device = false }: { device?: boolean }) {
         <h1>Allow {req.device ? "this program" : req.client.name}?</h1>
         {req.workspace ? (
           <p className="consent-lede">
-            {req.client.name} wants to connect to <strong>your workspace</strong>: one address for your files' tools.
+            {req.client.name} wants to connect to <strong>your workspace</strong>. A workspace agent reaches no files.
           </p>
         ) : (
           <p className="consent-lede">
