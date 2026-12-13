@@ -140,14 +140,14 @@ export function minimumBuildError(minimumBuild: unknown, build: number | undefin
 /**
  * What a copy's origin keeps of the builds that ran there (workers/sandbox/src/store.ts, boot.ts), which only goes up:
  * `floor`, the lowest build it may run now (the highest of each stored build's appos.minimumBuild, or its build), and
- * `top`, the highest build that ran with the hash of its .wbn, so that build number names one bundle; `last`, the build
- * stored last with its hash, so that a build below `top` that ran after a rollback names one bundle too. `legacy`: the
+ * `top`, the highest build that ran; `hashes`, the hash of the .wbn of every build at or above `floor` that ran, so that
+ * a build number names one bundle, below `top` too (after a rollback). Entries below `floor` go as it rises. `legacy`: the
  * highest dot-version that ran, for apps without builds, which keep the old ordering and nothing else.
  */
 export interface RanBuilds {
   floor?: number;
   top?: { build: number; hash: string };
-  last?: { build: number; hash: string };
+  hashes?: Record<string, string>;
   legacy?: string;
 }
 
@@ -155,14 +155,22 @@ export interface RanBuilds {
 export function asRanBuilds(raw: unknown): RanBuilds | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   type Pin = { build?: unknown; hash?: unknown } | null | undefined;
-  const r = raw as { floor?: unknown; top?: Pin; last?: Pin; legacy?: unknown };
+  const r = raw as { floor?: unknown; top?: Pin; last?: Pin; hashes?: unknown; legacy?: unknown };
   const pin = (p: Pin) => (p && parseBuild(p.build) !== undefined && typeof p.hash === "string" ? { build: p.build as number, hash: p.hash } : undefined);
   const floor = parseBuild(r.floor);
   const top = pin(r.top);
-  const last = pin(r.last);
+  // A record from before `hashes` kept the build stored last as `last`.
+  const kept: Record<string, string> = {};
+  if (r.hashes && typeof r.hashes === "object") {
+    for (const [b, h] of Object.entries(r.hashes as Record<string, unknown>)) {
+      if (parseBuild(Number(b)) !== undefined && String(Number(b)) === b && typeof h === "string") kept[b] = h;
+    }
+  }
+  for (const p of [pin(r.last), top]) if (p && !(String(p.build) in kept)) kept[String(p.build)] = p.hash;
+  const hashes = Object.keys(kept).length ? kept : undefined;
   const legacy = typeof r.legacy === "string" && parseVersion(r.legacy) ? r.legacy : undefined;
   if (floor === undefined && !top && legacy === undefined) return undefined;
-  return { ...(floor !== undefined ? { floor } : {}), ...(top ? { top } : {}), ...(last ? { last } : {}), ...(legacy !== undefined ? { legacy } : {}) };
+  return { ...(floor !== undefined ? { floor } : {}), ...(top ? { top } : {}), ...(hashes ? { hashes } : {}), ...(legacy !== undefined ? { legacy } : {}) };
 }
 
 /** Why a copy that ran `ran` refuses `release` (its .wbn's SHA-512, hex, `hash`), with the code; undefined if it may run it. */
@@ -182,7 +190,8 @@ export function ranRefuses(ran: RanBuilds | undefined, release: Release, hash: s
   if (ran.floor !== undefined && build < ran.floor) {
     return { message: `This is ${releaseLabel(release)}: this copy runs no build below ${ran.floor} now. Downgrades are refused.`, code: "rollback" };
   }
-  if ((ran.top?.build === build && ran.top.hash !== hash) || (ran.last?.build === build && ran.last.hash !== hash)) {
+  const ranAs = Object.hasOwn(ran.hashes ?? {}, String(build)) ? ran.hashes![String(build)] : ran.top?.build === build ? ran.top.hash : undefined;
+  if (ranAs !== undefined && ranAs !== hash) {
     return { message: `Build ${build} already ran here as another bundle: a build number names one bundle.`, code: "same-build" };
   }
   return undefined;
@@ -198,5 +207,10 @@ export function ranAfter(ran: RanBuilds | undefined, release: Release, hash: str
   }
   const floor = Math.max(ran?.floor ?? 0, minimumBuild ?? build);
   const top = ran?.top && ran.top.build > build ? ran.top : { build, hash };
-  return { ...ran, floor, top, last: { build, hash } };
+  const hashes: Record<string, string> = {};
+  for (const [b, h] of Object.entries(ran?.hashes ?? {})) if (Number(b) >= floor) hashes[b] = h;
+  if (top.build >= floor) hashes[String(top.build)] = top.hash;
+  hashes[String(build)] = hash;
+  const { last: _last, ...rest } = (ran ?? {}) as RanBuilds & { last?: unknown };
+  return { ...rest, floor, top, hashes };
 }
