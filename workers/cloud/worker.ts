@@ -175,10 +175,10 @@ export interface Env {
    * (workers/cloud/ai-keys.ts). Replacing it makes both unreadable.
    */
   APPOS_AI_KEYS_SECRET?: string;
-  /** appOS's GitHub App (cloud/github-account.ts): client id and secret, Worker secrets. Without them GitHub is off. */
+  /** appOS's GitHub App (workers/cloud/github.ts): client id and secret, Worker secrets. Without them GitHub is off. */
   GITHUB_CLIENT_ID?: string;
   GITHUB_CLIENT_SECRET?: string;
-  /** appOS's GitHub App's slug (a var), for Settings' install link. */
+  /** appOS's GitHub App's slug, for Settings' install link: a Worker secret, so a deploy's vars block leaves it. */
   GITHUB_APP_SLUG?: string;
   /**
    * The hosted dashboard's origins, space separated (appos, and app-os, whose folders builds still name). Their
