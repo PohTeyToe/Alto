@@ -12,7 +12,8 @@ import type { DOMPurify } from "dompurify";
 
 /** Where GitHub keeps what PR bodies show: attachments, camo (its image proxy, signed URLs only), avatars. */
 const MEDIA_HOSTS = new Set(["camo.githubusercontent.com", "private-user-images.githubusercontent.com", "user-images.githubusercontent.com", "avatars.githubusercontent.com"]);
-const MEDIA_TAGS = new Set(["IMG", "VIDEO", "AUDIO", "SOURCE", "TRACK", "PICTURE"]);
+/** The media elements ALLOWED_TAGS keeps: each one's src must pass allowedMedia. */
+const MEDIA_TAGS = new Set(["IMG", "VIDEO"]);
 
 /** Whether an image or media src may load: https from GitHub's media hosts, or a data: image. */
 export function allowedMedia(src: string | null): boolean {
