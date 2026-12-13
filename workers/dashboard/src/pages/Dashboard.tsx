@@ -41,7 +41,7 @@ import {
 import { hiddenLiveWorkers, listLiveFiles, onLiveFilesChanged, removeAppWithFiles, separateWorkspace, type LiveFile } from "../lib/live-files";
 import { OPEN_SHARE, eraseAppData } from "../lib/sandbox";
 import { hover, openWhenReady, press, unhover, unpress } from "../lib/opening";
-import { CLOUD } from "../lib/live-workers/model";
+import { CLOUD, TRASH_DAYS } from "../lib/live-workers/model";
 import { releaseLabel } from "../lib/swbn/release";
 import { useTabs } from "../lib/tabs";
 import { desktop, isBrowserId, isTerminalId, newBrowserId, newTerminalId, STORE_ID } from "../terminal/bridge";
@@ -78,16 +78,10 @@ function builtinApps(): Builtin[] {
   return desktop() ? BUILTINS : [];
 }
 
-/**
- * What Home shows first. App-centric (decision 26): the apps; opening one
- * goes straight into it. "files" is the files-first Home from before it,
- * kept as Recent files.
- */
-export const HOME_VIEW: "apps" | "files" = "apps";
 const AppInfo = lazy(() => import("../components/AppInfo").then((m) => ({ default: m.AppInfo })));
 
-/** The view Home was left on: until a reload, Home comes back to it. */
-let lastView: "apps" | "files" = HOME_VIEW;
+/** The view Home was left on (the apps first, then Recent files): until a reload, Home comes back to it. */
+let lastView: "apps" | "files" = "apps";
 
 /**
  * Home: the user's apps (decision 26), and behind Recent files, their files
@@ -306,7 +300,7 @@ export function Dashboard({ query = "" }: { query?: string } = {}) {
     const text = f.workspace
       ? `Only the workspace goes. Its ${f.workspace.length} files stay on their hosts.`
       : kind === "trash"
-        ? `It's deleted for good after 30 days. This removes it from ${hostLabel(f.host)} for everyone who has access.`
+        ? `It's deleted for good after ${TRASH_DAYS} days. This removes it from ${hostLabel(f.host)} for everyone who has access.`
         : f.liveWorker
           ? `This removes it from ${hostLabel(f.host)} for everyone who has access.`
           : f.liveFile?.live

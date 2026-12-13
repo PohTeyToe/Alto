@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { AppIcon } from "./AppIcon";
 import { useTabInfo } from "../lib/tabs";
 import { type TrashFile } from "../lib/files";
-import { daysLeft } from "../lib/live-workers/model";
+import { daysLeft, TRASH_DAYS } from "../lib/live-workers/model";
 
 /** Asks Home to show "Open by URL" (appOS's menu sends it). */
 export const OPEN_URL = "appos:open-url";
@@ -261,7 +261,7 @@ export function TrashSheet({
   return (
     <dialog {...sheet} className="app-info sheet launcher trash" aria-labelledby="trash-title">
       <h2 id="trash-title">Trash</h2>
-      <p className="sheet-text">Files here are deleted for good after 30 days.</p>
+      <p className="sheet-text">Files here are deleted for good after {TRASH_DAYS} days.</p>
       {files.length === 0 ? (
         <p className="sheet-empty">Trash is empty.</p>
       ) : (
