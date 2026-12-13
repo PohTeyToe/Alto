@@ -214,7 +214,7 @@ export const APPOS_CLIENTS: Readonly<Record<string, ClientInfo>> = {
     appos_via: "git",
   },
   /**
-   * An app's own command-line tool (packages/appos-cli fileSignIn): it signs in to one
+   * An app's own command-line tool (packages/appos-cli/src/file-grant.ts signInToFile): it signs in to one
    * file with the device grant, so the person approves on appOS's page from any device, and an agent with no browser
    * or terminal can ask. It names the program and the machine as `device_name`, which the page shows as the CLI's own
    * words.

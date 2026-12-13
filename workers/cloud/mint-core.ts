@@ -49,7 +49,6 @@ export function mintUrls(origin: string, store: string, app: string) {
   const base = `${origin}/mint/${store}/${app}`;
   return {
     did: `did:web:${host}:mint:${store}:${app}`,
-    didDocument: `${base}/did.json`,
     feed: `${base}/updates.json`,
   };
 }
