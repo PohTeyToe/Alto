@@ -1125,7 +1125,7 @@ async function secrets(target, opts) {
   const did = resolveDid(opts.did, key, built ? declaredDid(wbnManifest(pack(built, true))) : undefined);
   const payload = Buffer.from(JSON.stringify({ type: "appos-secrets", did, iat: Date.now(), secrets: values }));
   const b64 = (b) => Buffer.from(b).toString("base64url");
-  const cloud = (opts.cloud ?? process.env.APPOS_CLOUD_URL ?? "https://appos.assistant-ui.workers.dev").replace(/\/+$/, "");
+  const cloud = (opts.cloud ?? process.env.APPOS_SITE ?? "https://appos.assistant-ui.workers.dev").replace(/\/+$/, "");
   const res = await fetch(`${cloud}/api/cloud/secrets/${encodeURIComponent(did)}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -1707,7 +1707,7 @@ function helpersFor(origin) {
  * config, or in a repository's) still gets git's `store`, with the token: it says which.
  */
 function gitSetup(target) {
-  const raw = (target ?? process.env.APPOS_CLOUD_URL ?? DEFAULT_CLOUD).replace(/\/+$/, "");
+  const raw = (target ?? process.env.APPOS_SITE ?? DEFAULT_CLOUD).replace(/\/+$/, "");
   let u;
   try {
     u = new URL(raw);

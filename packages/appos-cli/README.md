@@ -55,7 +55,7 @@ in Trash too; `--json`). `appos drive rename <file> <new name>` renames one, nam
 plan`) or its name; a name taken in its folder is refused, as in appOS. `appos drive rm <file>` moves one to Trash,
 where it is deleted for good after 30 days, and `appos drive restore <file>` takes it back (`appos drive ls --all`
 lists Trash); only appOS itself deletes a file at once. All use your sign-in with the cloud (`appos
-login <host>`), at `https://appos.assistant-ui.workers.dev` unless `--host` or `APPOS_CLOUD_URL` names another
+login <host>`), at `https://appos.assistant-ui.workers.dev` unless `--host` or `APPOS_SITE` names another
 (`src/drive.ts`).
 
 ## What waits, and when it is handled

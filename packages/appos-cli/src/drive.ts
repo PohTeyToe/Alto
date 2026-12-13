@@ -12,14 +12,14 @@
  * ones appOS's Files app makes, so only the file's owner may. Deleting for good (`_purge`) stays a person's act in
  * appOS: the cloud refuses it from a CLI.
  *
- * All take `--host <host>`: the cloud at https://appos.assistant-ui.workers.dev by default (APPOS_CLOUD_URL: another).
+ * All take `--host <host>`: the appOS site this CLI updates from by default (self-update.ts siteOf, APPOS_SITE: another).
  * Renaming onto a name taken in the file's folder is refused (`name-taken`), as in appOS; the file's address changes.
  */
 import { Usage, flag, has, parseArgs } from "./args.ts";
 import { SignedOut, bearer, deviceToken, forgetToken } from "./auth.ts";
 import { Refused, hostOrigin, type Out } from "./host.ts";
+import { DEFAULT_SITE, siteOf } from "./self-update.ts";
 
-export const DEFAULT_CLOUD = "https://appos.assistant-ui.workers.dev";
 const ROUTE = "/api/cloud/cli/drive";
 
 
@@ -38,8 +38,8 @@ async function answerOf(host: string, res: Response): Promise<unknown> {
   return answer;
 }
 
-/** The cloud host: --host, else APPOS_CLOUD_URL, else appOS's cloud. */
-const cloudHost = (given: string | undefined) => hostOrigin(given ?? process.env.APPOS_CLOUD_URL ?? DEFAULT_CLOUD);
+/** The cloud host: --host, else the appOS site (APPOS_SITE, else appOS's own). */
+const cloudHost = (given: string | undefined) => hostOrigin(given ?? siteOf());
 
 async function call(host: string, init: RequestInit): Promise<unknown> {
   const token = await deviceToken(host);
@@ -147,7 +147,7 @@ export const DRIVE_HELP = `  appos drive [ls] [--all] [--json]
   appos drive rm <file>           Move one of your files to Trash; it is deleted for good after 30 days there. Only
                                   appOS itself deletes a file at once.
   appos drive restore <file>      Take one of your files back out of Trash (appos drive ls --all lists them).
-                                  All take --host <host> (default: APPOS_CLOUD_URL, else ${DEFAULT_CLOUD}), on
+                                  All take --host <host> (default: APPOS_SITE, else ${DEFAULT_SITE}), on
                                   your sign-in there (appos login <host>).`;
 
 /** `appos drive …`. */
