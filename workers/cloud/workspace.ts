@@ -9,17 +9,12 @@
 //
 // An attachment names a file and the grant linked on that file for this agent (AgentGrant.workspace): the file keeps
 // the truth about access, as for any agent. The workspace only says where to look.
-import { slugFor as slug } from "../../packages/appos-statewire/src/slug";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import type { Role } from "../dashboard/src/lib/live-workers/model";
 import { OAUTH } from "./oauth";
 import type { Kv } from "./agents";
 
 export const WORKSPACE_LIMITS = {
-  /** Files one agent of a workspace reaches. */
-  files: 50,
-  /** A file's name in the workspace, which starts its tools' names. */
-  slugChars: 32,
   /**
    * The most the workspace reads from one file's MCP server for one request to it (its tool list, or a call's
    * answer, every response together), and the most tools/list answers in all. AppEntry is shared by everyone's
@@ -121,8 +116,6 @@ export interface Attachment {
   at: number;
 }
 
-/** A file's name in the workspace (appOS's slug rule, appos-statewire/slug): "file" when nothing is left of it. */
-export const slugFor = (name: string, taken: ReadonlySet<string>) => slug(name, taken, { max: WORKSPACE_LIMITS.slugChars, fallback: "file" });
 
 const FILES = "files:";
 
@@ -132,27 +125,6 @@ export class WorkspaceFiles {
 
   list(grant: string): Attachment[] {
     return this.kv.get<Attachment[]>(FILES + grant) ?? [];
-  }
-
-  /**
-   * Attaches a file to agent `grant`: the same file again keeps its name in the workspace and takes the linked grant
-   * and role it has now. Refused past WORKSPACE_LIMITS.files.
-   */
-  attach(grant: string, file: Omit<Attachment, "slug" | "at">): Attachment | { error: string; message: string } {
-    const all = this.list(grant);
-    const had = all.find((a) => a.app === file.app && a.id === file.id);
-    if (had) {
-      const next: Attachment = { ...had, grant: file.grant, role: file.role, kind: file.kind };
-      this.kv.put(
-        FILES + grant,
-        all.map((a) => (a === had ? next : a)),
-      );
-      return next;
-    }
-    if (all.length >= WORKSPACE_LIMITS.files) return { error: "too-many", message: `An agent reaches at most ${WORKSPACE_LIMITS.files} files through your workspace.` };
-    const made: Attachment = { ...file, slug: slugFor(file.name, new Set(all.map((a) => a.slug))), at: Date.now() };
-    this.kv.put(FILES + grant, [...all, made]);
-    return made;
   }
 
   /** Takes one file off agent `grant`; answers it, or undefined when it wasn't on. */

@@ -157,25 +157,6 @@ export class AgentGrants {
   }
 
   /**
-   * The person attached this file to an agent connected to their workspace (workspace grant `workspace`): a linked
-   * grant for that agent, with their role here now. The same workspace grant again gets the one it has, with the role
-   * brought up to date. As consent, it makes room (`evicted`).
-   */
-  link(input: Pick<AgentGrant, "user" | "client" | "name" | "kind" | "role" | "resource"> & { workspace: string }): { grant: AgentGrant; evicted: AgentGrant[] } {
-    const all = this.#all();
-    const had = all.find((g) => g.workspace === input.workspace && g.user === input.user && g.client === input.client);
-    if (had) {
-      const next: AgentGrant = { ...had, role: input.role, resource: input.resource, name: input.name };
-      this.#put(next);
-      return { grant: next, evicted: [] };
-    }
-    const evicted = this.#makeRoom(input.user);
-    const grant: AgentGrant = { ...input, id: newGrantId(), via: "mcp", at: Date.now() };
-    this.#put(grant);
-    return { grant, evicted };
-  }
-
-  /**
    * The token endpoint's authorization_code grant. `roleOf` answers a person's role here now (null: none), read with
    * the grant. Answers the
    * grant, the role its token carries, and a new refresh token; or a refusal, which for a code presented twice, or a

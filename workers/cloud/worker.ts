@@ -1517,8 +1517,8 @@ const FILE_AGENTS = 200;
 
 /**
  * One person's workspace: the agents they let in at <handle>/mcp (workers/cloud/agents.ts grants, kept as a file keeps its
- * own, every one theirs) and the files they attached to each. Each attachment names the grant linked on that file
- * (AppRunner platformAgentLink), which the file checks on every forward; ending an agent here ends those too.
+ * own, every one theirs) and the files attached to each before attaching went. Each attachment names the grant linked on
+ * that file, which the file checks on every forward; ending an agent here ends those too.
  */
 export class Workspace extends DurableObject<Env> {
   /**
@@ -1636,12 +1636,6 @@ export class Workspace extends DurableObject<Env> {
   agent(id: string): { id: string; client: string; name: string; kind: ClientKind; resource: string } | undefined {
     const g = this.#grants().list().find((a) => a.id === id);
     return g && { id: g.id, client: g.client, name: g.name, kind: g.kind, resource: g.resource };
-  }
-
-  /** Notes a file attached (its linked grant made on the file first); refused when the agent is gone or has too many. */
-  attach(id: string, file: Omit<Attachment, "slug" | "at">): Attachment | { error: string; message: string } {
-    if (!this.agent(id)) return { error: "no-agent", message: "No such agent in your workspace." };
-    return this.#files().attach(id, file);
   }
 
   /** Takes a file off an agent: answers it, for the caller to end its linked grant. */
@@ -3994,25 +3988,6 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * The person attached this file to an agent of their workspace (ShellEntry /workspace): a grant linked from that
-   * workspace grant (workers/cloud/agents.ts link), with their role here now, for the workspace's resource. Refused for someone
-   * with no role here, a file in Trash, and a build that serves no MCP (appos.mcp). Answers the linked grant and what
-   * the workspace shows of the file.
-   */
-  async platformAgentLink(input: { app: string; className: string; user: string; client: string; name: string; kind: ClientKind; resource: string; workspace: string }): Promise<{ grant: string; role: Role; name: string } | AgentRefusal> {
-    const meta = this.#agentFile(input.app, input.className);
-    const role = meta && this.#roleNow(input.user);
-    if (!meta || !role) return { error: "no-file", description: "You don't have access to this file." };
-    if (this.#running()?.mcp !== true) return { error: "no-mcp", description: "This file's app serves no MCP (appos.mcp), or the file hasn't run yet: open it in appOS once." };
-    const { app: _a, className: _c, ...rest } = input;
-    const { grant, evicted } = this.#agents().link({ ...rest, role });
-    for (const g of evicted) await this.#agentGone(g);
-    const named = await this.#named(meta);
-    log("agent-link", { app: input.app });
-    return { grant: grant.id, role, name: named?.name ?? meta.className };
-  }
-
-  /**
    * Whether the grant a workspace linked here still lets its agent in, and with which role: the lowest of the grant's
    * and the person's role now; null when it doesn't (list_files leaves the file out). Wakes no LiveWorker.
    */
@@ -5062,8 +5037,6 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
   /**
    * The person's workspace (workers/cloud/workspace.ts), as they manage it:
    *   GET    /workspace                          { address, mcp, agents: [{ id, client, name, kind, via, resource, at, used?, files }] }
-   *   POST   /workspace/files { agent, app, id }  attaches one of their files to an agent: its runner links a grant
-   *                                              for that agent, with their role there now (none, no MCP: refused)
    *   DELETE /workspace/files { agent, app, id }  takes it off, and that grant ends
    *   DELETE /workspace/agents { id }            ends an agent: its tokens, and every grant it linked
    */
@@ -5080,38 +5053,17 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (path === "/workspace/agents" && request.method === "DELETE") {
       return (await ws.revoke(str("id"))) ? json({ revoked: str("id") }) : fail("no-agent", "No such agent in your workspace.", 404);
     }
-    if (path !== "/workspace/files" || (request.method !== "POST" && request.method !== "DELETE")) return fail("not-found", "Not found", 404);
+    // Attaching (POST) is gone: nothing called it. Files attached before stay listed and can be taken off.
+    if (path !== "/workspace/files" || request.method !== "DELETE") return fail("not-found", "Not found", 404);
     const agent: { id: string; client: string; name: string; kind: ClientKind; resource: string } | undefined = await ws.agent(str("agent"));
     if (!agent) return fail("no-agent", "No such agent in your workspace.", 404);
     const app = str("app");
     const ref = parseLiveWorkerId(str("id"));
     if (!parseDid(app) || !ref || ref.host !== "cloud") return fail("bad-request", "Send { agent, app, id }: the agent's id and a cloud file's app DID and id.", 400);
-    if (request.method === "DELETE") {
-      const gone: Attachment | undefined = await ws.detach(agent.id, app, str("id"));
-      if (!gone) return fail("not-attached", "That file isn't attached to this agent.", 404);
-      await unlinkFile(exports, gone, agent.id);
-      return json({ detached: gone });
-    }
-    const runner = exports.AppRunner.getByName(instanceName(app, { className: ref.name, name: ref.key }));
-    const link: { grant: string; role: Role; name: string } | AgentRefusal = await runner.platformAgentLink({
-      app,
-      className: ref.name,
-      user,
-      client: agent.client,
-      name: agent.name,
-      kind: agent.kind,
-      resource: agent.resource,
-      workspace: agent.id,
-    });
-    if ("error" in link) return fail(link.error, link.description, link.error === "no-mcp" ? 409 : 404);
-    const made: Attachment | { error: string; message: string } = await ws.attach(agent.id, { app, id: str("id"), kind: ref.name, grant: link.grant, role: link.role, name: link.name });
-    if ("error" in made) {
-      // The agent went meanwhile, or has too many files: the grant just linked goes too.
-      await unlinkFile(exports, { app, id: str("id"), grant: link.grant }, agent.id);
-      return fail(made.error, made.message, made.error === "too-many" ? 429 : 404);
-    }
-    log("workspace-attach", { app });
-    return json({ file: made });
+    const gone: Attachment | undefined = await ws.detach(agent.id, app, str("id"));
+    if (!gone) return fail("not-attached", "That file isn't attached to this agent.", 404);
+    await unlinkFile(exports, gone, agent.id);
+    return json({ detached: gone });
   }
 
   async fetch(request: Request): Promise<Response> {
