@@ -1,5 +1,13 @@
 # @assistant-ui/appos-host
 
+## 0.0.38
+
+- An image is estimated by its size, width times height over 750 (Anthropic's formula), at most 4,784 tokens, and
+  only where the provider reads one: an inline image file part of a message, or a file item of a tool result's
+  content. Anything else counts by its length, so text labeled as an image (type "image" in a tool result's JSON, or
+  a file whose bytes aren't a PNG, JPEG, GIF or WebP) no longer gets past the limit when the app stops the call
+  before its usage.
+
 ## 0.0.37
 
 - A call's held estimate counts each image as at most 4,784 tokens (Anthropic's largest image), not by its base64

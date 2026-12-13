@@ -108,23 +108,97 @@ const tokensIn = (chars: number) => Math.ceil(chars / 3);
  */
 const IMAGE_TOKENS = 4784;
 
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+
+/** An inline file's bytes: a Uint8Array, or base64 (as sanitizeAiOptions lets through: data.type "data"). */
+function bytesOf(data: unknown): Uint8Array | undefined {
+  if (data instanceof Uint8Array) return data;
+  if (typeof data !== "string") return undefined;
+  try {
+    const bin = atob(data.replace(/^data:[^,]*,/, ""));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A PNG, JPEG, GIF or WebP's width and height from its header (the formats Anthropic reads), else nothing. */
+function imageSize(b: Uint8Array): { width: number; height: number } | undefined {
+  const be16 = (i: number) => (b[i]! << 8) | b[i + 1]!;
+  const le16 = (i: number) => b[i]! | (b[i + 1]! << 8);
+  const be32 = (i: number) => be16(i) * 65536 + be16(i + 2);
+  const le24 = (i: number) => le16(i) | (b[i + 2]! << 16);
+  const ascii = (i: number, n: number) => String.fromCharCode(...b.subarray(i, i + n));
+  const size = (width: number, height: number) => (width > 0 && height > 0 ? { width, height } : undefined);
+  if (b.length >= 24 && be32(0) === 0x89504e47 && be32(4) === 0x0d0a1a0a && ascii(12, 4) === "IHDR") return size(be32(16), be32(20));
+  if (b.length >= 10 && ascii(0, 4) === "GIF8") return size(le16(6), le16(8));
+  if (b.length >= 30 && ascii(0, 4) === "RIFF" && ascii(8, 4) === "WEBP") {
+    const chunk = ascii(12, 4);
+    if (chunk === "VP8X") return size(le24(24) + 1, le24(27) + 1);
+    if (chunk === "VP8 ") return size(le16(26) & 0x3fff, le16(28) & 0x3fff);
+    if (chunk === "VP8L" && b[20] === 0x2f) {
+      const bits = le16(21) + le16(23) * 65536;
+      return size((bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1);
+    }
+    return undefined;
+  }
+  if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return undefined;
+  // JPEG: walk the markers to the first start of frame (SOF0 to SOF15 but DHT, JPG and DAC), which holds the size.
+  let i = 2;
+  while (i + 9 <= b.length) {
+    if (b[i] !== 0xff) return undefined;
+    const marker = b[i + 1]!;
+    if (marker === 0xff) {
+      i++;
+      continue;
+    }
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) return size(be16(i + 7), be16(i + 5));
+    if (marker === 0xd9 || marker === 0xda) return undefined;
+    i += marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7) ? 2 : 2 + be16(i + 2);
+  }
+  return undefined;
+}
+
 /**
- * A prompt and its tools as tokens: text by its characters (tokensIn), and each image part (an AI SDK file or image
- * part with an image/* mediaType) as IMAGE_TOKENS, not by its base64, which would count a photo as a long prompt.
+ * An image file part's tokens: its width times height over 750 (Anthropic's vision formula), at most IMAGE_TOKENS.
+ * Nothing when it isn't an inline image whose size its header gives: then it counts by its length, as text does.
+ */
+function imageTokens(part: Record<string, unknown>): number | undefined {
+  if (part.type !== "file" || typeof part.mediaType !== "string" || !/^image(\/|$)/.test(part.mediaType)) return undefined;
+  if (!isRecord(part.data) || part.data.type !== "data") return undefined;
+  const bytes = bytesOf(part.data.data);
+  const size = bytes && imageSize(bytes);
+  return size ? Math.min(IMAGE_TOKENS, Math.ceil((size.width * size.height) / 750)) : undefined;
+}
+
+/**
+ * A prompt and its tools as tokens: text by its characters (tokensIn), and each image where the provider reads one
+ * (a file part of a message, or a file item of a tool result's content output) by imageTokens, not by its base64,
+ * which would count a photo as a long prompt. Anything else that looks like an image (an app's own JSON with
+ * type "image", a file whose bytes aren't an image) counts by its length.
  */
 function promptTokens(prompt: unknown, tools: unknown): number {
   let images = 0;
-  const text = JSON.stringify([prompt ?? null, tools ?? null], (_key, v) => {
-    if (v && typeof v === "object" && ((v as { type?: unknown }).type === "file" || (v as { type?: unknown }).type === "image")) {
-      const media = (v as { mediaType?: unknown; mimeType?: unknown }).mediaType ?? (v as { mimeType?: unknown }).mimeType;
-      if ((v as { type?: unknown }).type === "image" || (typeof media === "string" && media.startsWith("image/"))) {
-        images++;
-        return null;
-      }
-    }
-    return v;
-  });
-  return tokensIn(text.length) + images * IMAGE_TOKENS;
+  const counted = (part: unknown) => {
+    const tokens = isRecord(part) ? imageTokens(part) : undefined;
+    if (tokens === undefined) return part;
+    images += tokens;
+    return null;
+  };
+  const messages = Array.isArray(prompt)
+    ? prompt.map((m) => {
+        if (!isRecord(m) || !Array.isArray(m.content)) return m;
+        const content = m.content.map((p) => {
+          if (isRecord(p) && p.type === "tool-result" && isRecord(p.output) && p.output.type === "content" && Array.isArray(p.output.value))
+            return { ...p, output: { ...p.output, value: p.output.value.map(counted) } };
+          return counted(p);
+        });
+        return { ...m, content };
+      })
+    : prompt;
+  return tokensIn(JSON.stringify([messages ?? null, tools ?? null]).length) + images;
 }
 /** A token count, plain or as the AI SDK's { total }. */
 const total = (v: unknown) => (typeof v === "object" && v ? (v as { total?: unknown }).total : v);
