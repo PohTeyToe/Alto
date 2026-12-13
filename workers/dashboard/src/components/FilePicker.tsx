@@ -246,7 +246,8 @@ function PickerDialog({ pick }: { pick: PickRequest }) {
       const named = name.trim() || app.name;
       const id = await newOnHost(app, at.host, kind, { name: named, ...(folder ? { folder } : {}) });
       remember(at);
-      answer([id], keepsNames ? named : undefined, true);
+      // The naming rule of where the file was made (Create on server makes it on the server while the device shows).
+      answer([id], at.host === CLOUD ? named : undefined, true);
     } catch (e) {
       setError(why(e));
       setBusy(false);
