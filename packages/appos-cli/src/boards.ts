@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/boards.ts at 644f29407e54246c9c5a147eb3bda1b29e8418fa: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/boards.ts at e78e26fbb5451d9c8d68bc4a79282d0ede678ccc: change it there, then pnpm -C packages/appos-cli sync:board.
 /** The boards attached on this machine and a client for each. A key's prefix picks its board. */
 import { BoardClient, type Identity } from "./client.ts";
 import { boards, type BoardEntry } from "./config.ts";
@@ -7,6 +7,9 @@ import { identityOf } from "./identity.ts";
 import { TASK_KEY_PATTERN } from "./protocol.ts";
 
 export type Attached = { prefix: string; entry: BoardEntry; client: BoardClient };
+
+/** Whether two URLs name the same board: a workspace links one by its URL without a trailing slash, boards.json may have one. */
+export const sameBoardUrl = (a: string, b: string) => a.replace(/\/+$/, "") === b.replace(/\/+$/, "");
 
 export function attached(identity: Identity = identityOf()): Attached[] {
   return Object.entries(boards()).map(([prefix, entry]) => ({ prefix, entry, client: new BoardClient(entry, identity) }));

@@ -1,11 +1,11 @@
-// A copy of assistant-ui/board packages/cli/src/cli.ts at 644f29407e54246c9c5a147eb3bda1b29e8418fa: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/cli.ts at e78e26fbb5451d9c8d68bc4a79282d0ede678ccc: change it there, then pnpm -C packages/appos-cli sync:board.
 import { spawn } from "node:child_process";
 import { readFileSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { BOOLEANS, Usage, flag, has, parseArgs, refuseUnknownFlags, usageIn, type Args } from "./args.ts";
 import { textFromStdin } from "./stdin-text.ts";
 import { SignedOut, auth, bearer, hostOf, isLoopback, saveToken, signIn, signInAt, userName } from "./auth.ts";
-import { NONE, attached, boardFor, boardLine, boardsFor, fullKey, severalAttached, type Attached } from "./boards.ts";
+import { NONE, attached, boardFor, boardLine, boardsFor, fullKey, sameBoardUrl, severalAttached, type Attached } from "./boards.ts";
 import { BoardClient, Refused } from "./client.ts";
 import { boards, configDir, dropSessionState, forgetPositions, position, readJson, saveBoards, sessionState, updateSessionState, type BoardEntry } from "./config.ts";
 import { agentIn, register, registerAt, runHook, stepForRun } from "./hooks.ts";
@@ -25,7 +25,7 @@ import { TomlError } from "./codex-toml.ts";
 import { settledSteps } from "./settled.ts";
 import { INBOX_LANE, InboxClient, copyId, entriesText, inboxClient, personalInbox, savePersonalInbox, sourceOf, type InboxEntry } from "./inbox.ts";
 import { WorkspaceClient, actorOfUrl, findWorkspace, workspaceText, type ProjectRef, type WorkspaceInfo } from "./workspace.ts";
-import { datesText, dayOf, startOf as dayStart, withNamedDates, type Moved } from "./dates.ts";
+import { datesText, startOf as dayStart, withNamedDates, type Moved } from "./dates.ts";
 import { STAYS_IN_SESSION, citeQuote, docHeader, sessionName, sessionText, sessionsText, severalOpen, withSection, type OpenSession, type Session, type SessionDoc, type SessionMessage, type SessionView } from "./session.ts";
 import { filePlaces, findAttachment } from "./attachment.ts";
 import { NO_WORKSPACE } from "./places.ts";
@@ -764,7 +764,7 @@ async function workspaceCommand(io: Out, args: Args): Promise<number> {
     for (const linked of info.boards) {
       const all = boards();
       const here = all[linked.prefix];
-      if (here?.url.replace(/\/+$/, "") === linked.url) {
+      if (here && sameBoardUrl(here.url, linked.url)) {
         io.out(`${linked.prefix}  ${linked.name}: attached already.`);
         continue;
       }
@@ -897,21 +897,22 @@ async function datesCommand(io: Out, args: Args): Promise<number> {
   // Each board of the workspace attached here (its prefix at its URL; another board here with that prefix is not it), or
   // every attached board while it links none: what follows the date there moves with it, or keeps its time.
   const until = sub === "set" && date ? dayStart(date.date).toISOString() : null;
+  // The days as named, for what the boards and their agents say: a time's day depends on where it is read.
+  const days = sub === "set" ? { ...(date && { day: date.date }), ...(r.was && { was: r.was.date }) } : date ? { was: date.date } : {};
   const info = await client.workspaceInfo().catch(() => undefined);
   const here = attached();
-  const sameUrl = (b: Attached, url: string) => b.entry.url.replace(/\/+$/, "") === url.replace(/\/+$/, "");
   const links = info?.boards ?? [];
-  const boards = !info ? [] : links.length ? here.filter((b) => links.some((l) => l.prefix === b.prefix && sameUrl(b, l.url))) : here;
+  const boards = !info ? [] : links.length ? here.filter((b) => links.some((l) => l.prefix === b.prefix && sameBoardUrl(b.entry.url, l.url))) : here;
   const results: ({ board: string; moved: Moved[] } | { board: string; error: string })[] = await Promise.all(
     boards.map((b) =>
-      b.client.command<{ moved: Moved[] }>("dates.move", { name: dateName, until }).then(
+      b.client.command<{ moved: Moved[] }>("dates.move", { name: dateName, until, ...days }).then(
         (x) => ({ board: b.prefix, moved: x.value.moved }),
         (e: unknown) => ({ board: b.prefix, error: e instanceof Error ? e.message : String(e) }),
       ),
     ),
   );
   if (!info) results.push({ board: "Your workspace", error: "its boards couldn't be read" });
-  for (const l of links) if (here.some((b) => b.prefix === l.prefix && !sameUrl(b, l.url))) results.push({ board: l.prefix, error: "the board attached here with that prefix is another one" });
+  for (const l of links) if (here.some((b) => b.prefix === l.prefix && !sameBoardUrl(b.entry.url, l.url))) results.push({ board: l.prefix, error: "the board attached here with that prefix is another one" });
   const moved = results.flatMap((x) => ("moved" in x ? x.moved : []));
   const failed = results.filter((x): x is { board: string; error: string } => "error" in x);
   if (!date && !moved.length && !failed.length) {
@@ -922,7 +923,7 @@ async function datesCommand(io: Out, args: Args): Promise<number> {
     [
       !date ? `No named date "${name}" in your workspace any more.` : sub === "remove" ? `Removed '${date.name}' (${date.date}).` : r.was && r.was.date !== date.date ? `'${date.name}' is ${date.date} now (was ${r.was.date}).` : `'${date.name}' is ${date.date}${date.why ? ` (${date.why})` : ""}.`,
       ...(moved.length
-        ? [sub === "remove" ? "These keep their time as a plain date:" : "Moved with it:", ...moved.map((m) => `  ${m.key}  ${m.until ? `to ${dayOf(m.until)} (was ${dayOf(m.from)})` : `stays ${dayOf(m.from)}`}`), "Each task's agent is asked to check it still holds."]
+        ? [sub === "remove" ? "These keep their time as a plain date:" : "Moved with it:", ...moved.map((m) => `  ${m.key}  ${m.until ? `to ${m.day ?? date?.date ?? m.until}${m.was ? ` (was ${m.was})` : ""}` : `stays ${m.was ?? m.from}`}`), "Each task's agent is asked to check it still holds."]
         : sub === "set" && r.changed && !r.was
           ? [`Nothing follows it yet: board snooze <KEY> --until '${dateName}'`]
           : []),

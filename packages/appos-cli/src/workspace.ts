@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/workspace.ts at 644f29407e54246c9c5a147eb3bda1b29e8418fa: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/workspace.ts at e78e26fbb5451d9c8d68bc4a79282d0ede678ccc: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * A person's board workspace (apps/board/src/actor/workspace.ts): one actor that links the boards they work across and
  * holds their Inbox. Attaching it here attaches its Inbox (inbox.json, as `board inbox attach` does) and every board it
@@ -11,6 +11,7 @@
  *   board project link|unlink|links  projects on different boards linked into one (AUI-157), kept in the workspace
  */
 import { bearer } from "./auth.ts";
+import { sameBoardUrl } from "./boards.ts";
 import { BoardClient } from "./client.ts";
 import type { BoardEntry } from "./config.ts";
 import type { NamedDate } from "./dates.ts";
@@ -92,7 +93,7 @@ export async function findWorkspace(board: BoardEntry): Promise<string | undefin
 export function workspaceText(info: WorkspaceInfo, attachedHere: Record<string, { url: string }>): string {
   const lines = info.boards.map((b) => {
     const here = attachedHere[b.prefix];
-    const mark = !here ? "  (not attached here: board workspace attach adds it)" : here.url.replace(/\/+$/, "") === b.url ? "" : "  (another board is attached here under this prefix)";
+    const mark = !here ? "  (not attached here: board workspace attach adds it)" : sameBoardUrl(here.url, b.url) ? "" : "  (another board is attached here under this prefix)";
     return `  ${b.prefix}  ${b.name}${mark}`;
   });
   const inbox = info.unplaced === 1 ? "1 entry waits in its Inbox" : `${info.unplaced} entries wait in its Inbox`;
