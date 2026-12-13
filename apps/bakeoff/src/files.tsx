@@ -8,7 +8,7 @@ import { highlight } from "appos-ui/highlight";
 import { ChevronDown, ChevronRight, FileCode, Folder, GitCommitHorizontal, GitCompare, LoaderCircle } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import type { Detail, File, Run } from "../backend/src/store";
+import { LIMITS, type Detail, type File, type Run } from "../backend/src/store";
 import { compare, isBinary, totals, type Base, type Change, type Compared } from "./compare";
 import { makerOf, size, titleOf, took } from "./words";
 
@@ -297,6 +297,7 @@ function FileDiff({ c }: { c: Compared }) {
     return () => clearTimeout(task);
   }, [before, after]);
   const [whole, setWhole] = useState(false);
+  if (c.omitted) return <Omitted c={c} />;
   if (before === undefined || after === undefined) return <Unshown c={c} />;
   if (whole) return <FileBody file={c.file} />;
   // A running run's file that changes keeps its last diff until the new one is made.
@@ -317,11 +318,19 @@ function FileDiff({ c }: { c: Compared }) {
   );
 }
 
+/** A base file the run may still have (compare.ts omitted): why it isn't counted as removed. */
+function Omitted({ c }: { c: Compared }) {
+  const text =
+    c.omitted === "seed"
+      ? `${isBinary(c.file) ? "A binary file" : "Too large to show here"}: ${size(c.file.size)}. Kept without its text, so this conversion started without it: not a file it removed.`
+      : `This run holds as many files as Bakeoff keeps (${LIMITS.files.toLocaleString("en")}), so it may still have this one past that: not counted as removed.`;
+  return <p className="px-4 py-3 text-meta text-muted-foreground">{text}</p>;
+}
+
 /** A changed or removed file whose texts aren't kept on both sides (binary, too large): what is known of the change. */
 function Unshown({ c }: { c: Compared }) {
   const was = c.before!;
   const what = isBinary(c.file, was) ? "A binary file" : "Too large to show here";
-  if (c.omitted) return <p className="px-4 py-3 text-meta text-muted-foreground">{`${what}: ${size(was.size)}. Kept without its text, so this conversion started without it: not a file it removed.`}</p>;
   const now = c.change === "removed" ? "none now" : `${size(c.file.size)} now`;
   return <p className="px-4 py-3 text-meta text-muted-foreground">{`${what}: ${size(was.size)} before, ${now}.`}</p>;
 }
