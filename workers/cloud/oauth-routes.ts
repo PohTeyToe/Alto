@@ -79,6 +79,8 @@ interface OAuthDeps {
   log(event: string, fields: Record<string, unknown>): void;
   /** Asks accounts about a person (accounts-membership.ts); unset until the cloud's client key is in place. */
   accounts?: (user: string) => Promise<AccountsAnswer | undefined>;
+  /** Whether this cloud is for members only (wrangler.jsonc APPOS_MEMBERS_ONLY, as the dashboard's): then a refresh is checked even without the dashboard's header. */
+  membersOnly?: boolean;
 }
 
 /**
@@ -554,12 +556,13 @@ const MEMBERSHIP_FRESH_MS = 60 * 60 * 1000;
  * While appOS is for members only (the dashboard names the extra members, auth.ts MEMBERS_ONLY): whether `user` is
  * no longer one, by their latest sign-in (handles.ts memberNow) and today's list. A refresh has no sign-in of its own,
  * so this is what stops an ex-member's agent. When what's kept is over an hour old (or nothing is), accounts is asked
- * again and its answer kept: a disabled or deleted account is no member. Accounts out of reach: what's kept decides,
- * and someone with nothing kept passes.
+ * again and its answer kept: a disabled or deleted account is no member. It fails closed: accounts out of reach (no
+ * key yet, a failed call, an answer of the wrong shape), what's kept decides, and someone with nothing kept is no
+ * member; on a members-only cloud, a refresh without the dashboard's list of extra members is refused.
  */
 async function notAMemberNow(request: Request, user: string, deps: OAuthDeps): Promise<boolean> {
   const members = request.headers.get(MEMBERS_ONLY);
-  if (members === null) return false;
+  if (members === null) return !!deps.membersOnly;
   const dir = deps.exports.Directory.getByName("all");
   if (deps.accounts) {
     const at: number | null = await dir.membershipAt(user);
@@ -571,7 +574,7 @@ async function notAMemberNow(request: Request, user: string, deps: OAuthDeps): P
       }
     }
   }
-  return (await dir.memberNow(user, members)) === false;
+  return (await dir.memberNow(user, members)) !== true;
 }
 
 /** POST /oauth/token: authorization_code (PKCE S256), refresh_token and the device grant (RFC 8628), for public clients. */
