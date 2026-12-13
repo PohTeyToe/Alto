@@ -819,6 +819,11 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     });
   } else {
     res = await shellFile(request, env, ctx);
+    // A chunk this deploy doesn't have, which the assets' page fallback answers with the page's HTML: a 404, never
+    // kept, so no browser stores the page as the chunk (src/lib/stale-chunks.ts).
+    if (pathname.startsWith("/assets/") && (res.headers.get("Content-Type") ?? "").startsWith("text/html")) {
+      res = new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+    }
   }
   const out = new Response(res.body, res);
   const h = out.headers;
