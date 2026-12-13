@@ -98,12 +98,6 @@ function parseCatalog(json: unknown, base: string): CatalogApp[] {
   return out;
 }
 
-declare global {
-  interface Window {
-    apposCatalog?: Promise<Response>;
-  }
-}
-
 export async function loadCatalog(): Promise<CatalogApp[]> {
   const abs = new URL(CATALOG_URL, location.href).href;
   // A direct Store navigation starts this request in index.html. A later visit or retry always makes its own.

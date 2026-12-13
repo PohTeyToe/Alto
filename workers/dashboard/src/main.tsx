@@ -78,6 +78,9 @@ createRoot(document.getElementById("root")!).render(
   </StrictMode>,
 );
 
+// The entry and its imports ran. The inline startup check can leave this page alone.
+window.apposStarted = true;
+
 requestAnimationFrame(() => {
   startUpdateChecks();
   void startHosts();
