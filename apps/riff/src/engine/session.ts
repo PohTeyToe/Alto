@@ -19,9 +19,9 @@ const REORGANIZE_EVERY_MS = 180_000;
 const REORGANIZE_MIN_RUNS = 4;
 /** A failed run holds off the next one this long, doubling with each failure in a row, */
 const BACKOFF_MS = 5_000;
-/** and after this many in a row the updater stops until the person acts (see resume). */
-const MAX_FAILURES = 5;
-/** AI errors no retry can fix: AI isn't set up, is turned off for Riff, or is over its daily limit. */
+/** up to this; the updater never gives up, so it catches up once the model answers again. */
+const MAX_BACKOFF_MS = 60_000;
+/** AI errors only the person can fix (AI isn't set up, is turned off for Riff, or is over its daily limit): retried at the longest wait, or when they come back to the page. */
 export const AI_SETUP_ERRORS = new Set(["not-configured", "denied", "over-limit"]);
 const MAX_RUNS = 50;
 
@@ -46,6 +46,7 @@ const initialSessionState = (): SessionState => ({
   runs: [],
   processed: 0,
   updaterModel: DEFAULT_UPDATER_MODEL,
+  failing: null,
 });
 
 /** Picks up a stored snapshot, or starts empty when there is none. */
@@ -84,8 +85,6 @@ export class Session {
   private backoffUntil = 0;
   /** Updater runs that failed in a row. */
   private failures = 0;
-  /** The updater gave up (too many failures, or an AI error only the person can fix) until resume(). */
-  private stopped = false;
   /** Length of the in-progress text the last run saw; it only starts another run once it has grown well past this. */
   private seenPartialChars = 0;
   private reorganizing = false;
@@ -152,7 +151,7 @@ export class Session {
   /** Picks the model for the live updater; the next run starts a fresh conversation with it. */
   setUpdaterModel(model: string) {
     this.state.updaterModel = model;
-    this.resume();
+    this.retry();
   }
 
   /** Records one model request of a run, with its price. */
@@ -178,17 +177,19 @@ export class Session {
     this.schedule();
   }
 
-  /** Lets a stopped updater try again, after something the person did (recording again, picking a model). */
-  resume() {
-    this.stopped = false;
-    this.failures = 0;
+  /**
+   * While runs are failing, tries again now instead of at the end of the wait: Try again, recording again, picking a
+   * model, or the person coming back to the page (from appOS Settings, say). The wait keeps growing if it fails again.
+   */
+  retry() {
+    if (!this.state.failing) return;
     this.backoffUntil = 0;
     this.schedule();
   }
 
   /** Wakes the session right away when there is something for a run, unless one is busy; it checks again when done. */
   schedule() {
-    if (this.busy || this.stopped || !this.hasNewText()) return;
+    if (this.busy || !this.hasNewText()) return;
     void this.scheduler.setAlarm(Math.max(Date.now(), this.backoffUntil));
   }
 
@@ -253,7 +254,7 @@ export class Session {
 
   /** Runs the updater once, when the timer schedule() set fires. */
   async tick() {
-    if (this.busy || this.stopped) return;
+    if (this.busy) return;
     if (Date.now() < this.backoffUntil) return this.schedule();
     if (!this.hasNewText()) return;
     this.busy = true;
@@ -273,14 +274,16 @@ export class Session {
       this.patchRun(runId, { from, upTo });
       this.markProcessed(upTo, partial?.text.length ?? 0);
       this.failures = 0;
+      this.state.failing = null;
       if (this.state.subjectsText !== before) this.runsSinceReorganize++;
       this.maybeReorganize();
     } catch (error) {
       console.error("[session] run failed", error);
       this.failures++;
-      const code = (error as { code?: unknown } | null)?.code;
-      if (this.failures >= MAX_FAILURES || (typeof code === "string" && AI_SETUP_ERRORS.has(code))) this.stopped = true;
-      else this.backoffUntil = Date.now() + BACKOFF_MS * 2 ** (this.failures - 1);
+      const { errorCode: code } = errorCode(error);
+      const wait = code && AI_SETUP_ERRORS.has(code) ? MAX_BACKOFF_MS : Math.min(MAX_BACKOFF_MS, BACKOFF_MS * 2 ** (this.failures - 1));
+      this.backoffUntil = Date.now() + wait;
+      this.state.failing = { error: errorMessage(error), ...(code ? { errorCode: code } : {}), failures: this.failures, retryAt: this.backoffUntil };
     } finally {
       this.busy = false;
       this.schedule();

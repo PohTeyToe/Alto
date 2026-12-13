@@ -10,7 +10,7 @@ import { MapLayout } from "@/components/map-layout";
 import { ModelPicker } from "@/components/model-picker";
 import { RecordButton } from "@/components/record-button";
 import { RecordingAlert } from "@/components/recording-alert";
-import { AiAlert, RecordingMenu } from "@/components/recording-menu";
+import { RecordingMenu, UpdaterAlert } from "@/components/recording-menu";
 import { SubjectTimeline } from "@/components/timeline/subject-timeline";
 import { VocabularyDialog } from "@/components/vocabulary-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +19,6 @@ import { useTranscription } from "@/hooks/use-transcription";
 import { useVocabulary } from "@/hooks/use-vocabulary";
 import { buildTimeline } from "@/lib/timeline";
 import { parse } from "@/engine/subjects-file";
-import { AI_SETUP_ERRORS } from "@/engine/session";
 import { type Recording, useRecording, useRecordingState } from "@/engine/store";
 
 /** The subject with the most talk time names the recording. */
@@ -44,7 +43,7 @@ const exportDate = new Intl.DateTimeFormat([], { month: "short", day: "numeric" 
 function SessionView({ recording }: { recording: Recording }) {
   const state = useRecordingState(recording);
   const session = recording.session;
-  const { runs, transcript, partial, processed, updaterModel, subjectsText } = state;
+  const { runs, transcript, partial, processed, updaterModel, subjectsText, failing } = state;
   const file = useMemo(() => parse(subjectsText), [subjectsText]);
   // The stretch being talked about now ends at the latest thing heard.
   const heardUntil = Math.max(transcript.at(-1)?.end ?? 0, partial?.end ?? 0);
@@ -72,6 +71,17 @@ function SessionView({ recording }: { recording: Recording }) {
     return () => clearInterval(timer);
   }, [status]);
 
+  // Coming back to the page (from appOS Settings, say) tries a failing updater again at once.
+  useEffect(() => {
+    const back = () => document.visibilityState === "visible" && session.retry();
+    window.addEventListener("focus", back);
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      window.removeEventListener("focus", back);
+      document.removeEventListener("visibilitychange", back);
+    };
+  }, [session]);
+
   // The file is named after what it is about.
   const title = mainSubjectTitle(subjects);
   useEffect(() => {
@@ -84,15 +94,12 @@ function SessionView({ recording }: { recording: Recording }) {
   const blocks = useMemo(() => buildTimeline(subjects, file.timeline), [subjects, file]);
   const timelineScroll = useStickToBottom<HTMLDivElement>(blocks);
   const updating = runs.some((run) => run.status === "running");
-  // A run that failed for want of AI (no key, turned off for Riff, over the limit) says so, with the way to fix it.
-  const lastRun = runs.at(-1);
-  const aiProblem = lastRun?.status === "error" && lastRun.errorCode && AI_SETUP_ERRORS.has(lastRun.errorCode) ? lastRun.error! : null;
   const active = status === "listening" || status === "connecting";
   // One page is one session: stopping pauses the clock, and starting again continues after the last thing heard.
   const recorded = Math.max(elapsed, transcript.at(-1)?.end ?? 0);
   const clock = startedAt && active ? (now - startedAt) / 1000 : recorded;
   const record = () => {
-    session.resume();
+    session.retry();
     void start(recorded);
   };
 
@@ -127,9 +134,9 @@ function SessionView({ recording }: { recording: Recording }) {
                 {notice}
               </p>
             )}
-            {aiProblem && !error && (
+            {failing && !error && (
               <div className="pointer-events-auto flex basis-full justify-end">
-                <AiAlert message={aiProblem} />
+                <UpdaterAlert failing={failing} onRetry={() => session.retry()} />
               </div>
             )}
             {error && (

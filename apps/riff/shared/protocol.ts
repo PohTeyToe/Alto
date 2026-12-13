@@ -138,4 +138,6 @@ export type SessionState = {
   processed: number;
   /** The model the live updater runs on (see UPDATER_MODELS). */
   updaterModel: string;
+  /** Set while updater runs fail: the last error, and when the next try is. The page shows it with Try again. */
+  failing: { error: string; errorCode?: string; failures: number; retryAt: number } | null;
 };
