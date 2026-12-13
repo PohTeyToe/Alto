@@ -38,7 +38,10 @@ export const canWrite = (who: StatewireHost.Ctx | readonly string[]): boolean =>
   return roles.includes("owner") || roles.includes("editor");
 };
 
-/** The part of env.appos this package reads. An older host runtime may have neither field. */
+/**
+ * The part of env.appos this package reads. Every host's runtime has passport (appOS's platform module, which the cloud
+ * and nomOS's host both load); origins is undefined where the host doesn't name its shell origins (nomOS's host).
+ */
 interface AppOSEnv {
   appos?: {
     origins?: readonly string[];
@@ -61,25 +64,20 @@ export function appOSStatewireOptions(env: unknown): Pick<StatewireHost.Config, 
   const appos = () => (env as AppOSEnv | undefined)?.appos;
   return {
     authorize: async ({ httpHeaders }) => {
+      // No passport, no attach: identity comes only from the platform's check, never from headers read here.
       const passport = appos()?.passport;
-      if (passport) {
-        let principal: { sub: string; scopes: string[] } | null;
-        try {
-          principal = await passport.validate(new Request("https://appos.invalid/", { headers: httpHeaders }));
-        } catch {
-          throw refused();
-        }
-        if (!principal) throw refused();
-        return credential(principal.sub, { claims: { roles: principal.scopes as AppOSClaims["roles"] } satisfies AppOSClaims });
+      if (!passport) throw refused();
+      let principal: { sub: string; scopes: string[] } | null;
+      try {
+        principal = await passport.validate(new Request("https://appos.invalid/", { headers: httpHeaders }));
+      } catch {
+        throw refused();
       }
-      // A host whose runtime predates env.appos.passport: the supervisor's headers, read the same way.
-      const user = httpHeaders["x-appos-user"] ?? httpHeaders["X-Appos-User"];
-      if (!user) throw refused();
-      const roles = (httpHeaders["x-appos-roles"] ?? httpHeaders["X-Appos-Roles"] ?? "").split(",").filter(Boolean) as AppOSClaims["roles"];
-      return credential(user, { claims: { roles } satisfies AppOSClaims });
+      if (!principal) throw refused();
+      return credential(principal.sub, { claims: { roles: principal.scopes as AppOSClaims["roles"] } satisfies AppOSClaims });
     },
-    // A host that doesn't name its origins (an older runtime) gets the check it had before: the platform strips
-    // cookies, so statewire's default let every attach through there.
+    // A host that doesn't name its origins (nomOS's host: it sets the Origin to the shell's itself) lets every
+    // attach through, as statewire's default did: the platform strips cookies, and authorize still needs a user.
     allowedOrigins: (origin) => {
       const origins = appos()?.origins;
       return origins === undefined || origins.includes(origin);
