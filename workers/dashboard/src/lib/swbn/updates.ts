@@ -74,9 +74,9 @@ const PUBLISHED = {
 /**
  * An update manifest or bundle read straight from its publisher, in the browser: no credentials, no referrer, no
  * cache, no redirects, a size cap and a timeout. The host must send UPDATE_CORS_HEADER. There is no proxy (AUI-856):
- * a proxy any page may use is one anyone may use. Rejects with a message that says what is wrong.
+ * a proxy any page may use is one anyone may use. Resolves with its bytes; rejects with a message that says what is wrong.
  */
-export async function fetchPublished(url: URL, type: "manifest" | "bundle"): Promise<Response> {
+export async function fetchPublished(url: URL, type: "manifest" | "bundle"): Promise<Uint8Array> {
   const limit = PUBLISHED[type];
   let res: Response;
   try {
@@ -99,7 +99,7 @@ export async function fetchPublished(url: URL, type: "manifest" | "bundle"): Pro
       throw new Error(`${url.href} timed out or broke off.`);
     });
     if (!bytes) throw new Error(`${type === "manifest" ? "The update manifest" : "The bundle"} is over ${limit.label}.`);
-    return new Response(bytes as BodyInit, { headers: { "Content-Type": type === "manifest" ? "application/json" : "application/octet-stream" } });
+    return bytes;
   } finally {
     await res.body?.cancel().catch(() => {});
   }

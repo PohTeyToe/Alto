@@ -208,7 +208,7 @@ export function updateLocation(url: string): string {
   return `${location.origin}${u.pathname}${u.search}`;
 }
 
-async function publishedFetch(type: "manifest" | "bundle", raw: string): Promise<Response> {
+async function publishedFetch(type: "manifest" | "bundle", raw: string): Promise<Uint8Array> {
   // A feed on this dashboard's own origin goes with the sign-in: App Store apps' feeds are for signed-in members only
   // (workers/dashboard/store.ts). Everything else is read straight from its host, which must send CORS (no proxy: AUI-856).
   const url = updateLocation(raw);
@@ -235,7 +235,7 @@ async function publishedFetch(type: "manifest" | "bundle", raw: string): Promise
       .catch(() => undefined);
     throw new UpdateError(detail ?? `The update server answered ${res.status}.`);
   }
-  return res;
+  return new Uint8Array(await res.arrayBuffer());
 }
 
 interface Staged {
@@ -296,8 +296,7 @@ export async function copyTakes(app: InstalledApp, bundle: ArrayBuffer): Promise
 
 /** Downloads `entry` and runs the checks that need no sandbox. */
 async function download(app: InstalledApp, entry: UpdateEntry): Promise<ArrayBuffer> {
-  const bundle = await (await publishedFetch("bundle", entry.src)).arrayBuffer();
-  const bytes = new Uint8Array(bundle);
+  const bytes = await publishedFetch("bundle", entry.src);
   if (!isSigned(bytes)) throw new UpdateError(`${entry.src} is not a signed bundle (.swbn).`);
   const signed = parseSignedBundle(bytes);
   if (signed.webBundleId !== app.bundleId) {
@@ -310,7 +309,7 @@ async function download(app: InstalledApp, entry: UpdateEntry): Promise<ArrayBuf
     throw new UpdateError(`The update manifest says ${releaseLabel(entry)}, but the bundle is ${releaseLabel(got)}.`);
   }
   checkNewer(got, app);
-  return bundle;
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
 /** Refuses a release that is not above the installed one. */
@@ -455,8 +454,8 @@ async function feedEntries(app: InstalledApp, url: string, opening: boolean) {
       return [entry];
     }
   }
-  const res = await publishedFetch("manifest", url);
-  return parseUpdateManifest(await res.json(), url, DEV_ORIGINS);
+  const bytes = await publishedFetch("manifest", url);
+  return parseUpdateManifest(JSON.parse(new TextDecoder().decode(bytes)), url, DEV_ORIGINS);
 }
 
 const running = new Map<string, Promise<CheckResult>>();

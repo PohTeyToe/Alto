@@ -50,13 +50,13 @@ async function fromFeed(did: string, link: string): Promise<AppSummary | ArrayBu
     if (typeof feedUrl === "string") continue;
     const m = await fetchPublished(feedUrl, "manifest").catch(() => undefined);
     if (!m) continue;
-    const best = pickUpdate(parseUpdateManifest(await m.json(), feed), undefined);
+    const best = pickUpdate(parseUpdateManifest(JSON.parse(new TextDecoder().decode(m)), feed), undefined);
     if (!best) continue;
     const hosted = servedFrom(best.src) ? await installHosted(best.src, { kind: "url", value: link }, did).catch(() => null) : null;
     if (hosted) return hosted;
     const bundleUrl = checkUpdateUrl(best.src);
     const b = typeof bundleUrl === "string" ? undefined : await fetchPublished(bundleUrl, "bundle").catch(() => undefined);
-    if (b) return b.arrayBuffer();
+    if (b) return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
   }
   return undefined;
 }
