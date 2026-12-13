@@ -45,8 +45,8 @@ add --json for the cloud's answer as it is`;
 
 function die(message: string, code = 1): never {
   process.stderr.write(`${message}\n`);
-  // A failed command goes in the machine's failure log (failure-log.js), by its name only; a usage line doesn't.
-  if (code === 1 && message !== USAGE) logFailure("mint", process.argv.slice(2), "exit 1");
+  // A failed command (1) goes in the machine's failure log (failure-log.js), by its name only; the caller's mistake (2) doesn't.
+  if (code === 1) logFailure("mint", process.argv.slice(2), "exit 1");
   process.exit(code);
 }
 
@@ -62,9 +62,9 @@ function parse(argv: string[]) {
     const a = argv[i]!;
     if (a === "--json") flags.json = true;
     else if (a.startsWith("--")) {
-      if (!VALUED.includes(a.slice(2))) die(`mint doesn't take ${a}.\n${USAGE}`);
+      if (!VALUED.includes(a.slice(2))) die(`mint doesn't take ${a}.\n${USAGE}`, 2);
       const v = argv[i + 1];
-      if (v === undefined || v.startsWith("--")) die(`${a} needs a value.\n${USAGE}`);
+      if (v === undefined || v.startsWith("--")) die(`${a} needs a value.\n${USAGE}`, 2);
       flags[a.slice(2)] = v;
       i++;
     } else args.push(a);
@@ -78,7 +78,7 @@ async function token(): Promise<string> {
   try {
     return await deviceToken(HOST);
   } catch (e) {
-    if (e instanceof SignedOut) die(`Not signed in to appOS. Run: mint login`);
+    if (e instanceof SignedOut) die(`Not signed in to appOS. Run: mint login`, 2);
     throw e;
   }
 }
@@ -150,7 +150,7 @@ async function main() {
     case "deploy": {
       const { bytes, from, folder } = buildAt(args[0] ?? ".");
       const app = typeof flags.app === "string" ? flags.app : appName(folder);
-      if (!app) die("Name the app: mint deploy --app <name>.");
+      if (!app) die("Name the app: mint deploy --app <name>.", 2);
       const q = new URLSearchParams({ app });
       if (typeof flags.note === "string") q.set("note", flags.note);
       if (typeof flags.store === "string") q.set("store", flags.store);
@@ -171,7 +171,7 @@ async function main() {
       });
     }
     case "deploys": {
-      if (!args[0]) die(USAGE);
+      if (!args[0]) die(USAGE, 2);
       const answer = await call("app", { app: args[0] });
       const production = answer.app.production?.id;
       return out(answer, () => {
@@ -183,7 +183,7 @@ async function main() {
     }
     case "promote":
     case "rollback": {
-      if (!args[0] || (command === "promote" && !args[1])) die(USAGE);
+      if (!args[0] || (command === "promote" && !args[1])) die(USAGE, 2);
       const answer = command === "promote" ? await call("promote", { app: args[0], deployment: args[1] }) : await call("rollback", { app: args[0] });
       const p = answer.production;
       return out(answer, () =>
@@ -195,7 +195,7 @@ async function main() {
       );
     }
     default:
-      die(USAGE, command ? 1 : 0);
+      die(USAGE, command ? 2 : 0);
   }
 }
 

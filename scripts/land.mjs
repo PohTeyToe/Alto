@@ -11,9 +11,8 @@
 // It never stashes, force-pushes or skips the pre-push hook. The hook (scripts/pre-push.sh) still runs its other
 // checks; it leaves out the typecheck of a commit this script just typechecked (APPOS_LAND_TYPECHECKED).
 import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { appendFailure } from "../packages/appos-cli/bin/failure-log.js";
 import { affected, changedFiles, exec, names, readers, TSC, typecheck } from "./typecheck-changed.mjs";
 
 const TRIES = 5;
@@ -30,16 +29,13 @@ process.chdir(ROOT);
 /** The step land is at, for its failure's line. */
 let step = "";
 
-/** A failed land, one line in the machine's failure log; never throws. */
+/**
+ * A failed land, one line in the machine's failure log (failure-log.js): the repository and the step are the case;
+ * the first error line and the run, in parentheses, are its sample's.
+ */
 function logFailure(message) {
-  try {
-    const dir = join(process.env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "appos");
-    mkdirSync(dir, { recursive: true });
-    const first = message.split("\n").find((l) => /\berror\b/i.test(l)) ?? message.split("\n", 1)[0];
-    appendFileSync(join(dir, "land-failures.log"), `${new Date().toISOString()} appOS ${step}: ${first.trim().slice(0, 300)}${TRAILER.length ? ` (run ${argv[1]})` : ""}\n`);
-  } catch {
-    // Nowhere to write: the terminal still says it.
-  }
+  const first = (message.split("\n").find((l) => /\berror\b/i.test(l)) ?? message.split("\n", 1)[0]).trim().replace(/[()]/g, "").slice(0, 300);
+  appendFailure("appos", "land-failures.log", `appOS ${step} failed (${first}${TRAILER.length ? `; run ${argv[1]}` : ""})`);
 }
 
 async function git(args, env) {
