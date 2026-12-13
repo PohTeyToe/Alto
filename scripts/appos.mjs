@@ -30,6 +30,7 @@ import { basename, delimiter, dirname, join, relative, resolve, sep } from "node
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { packFiles, withBuild } from "../workers/dashboard/src/lib/pack.ts";
+import { packWalk } from "../packages/appos-client/src/pack-walk.ts";
 import { manifestPath } from "../workers/dashboard/src/lib/swbn/boot-manifest.ts";
 import { readWbn, wbnText } from "../workers/dashboard/src/lib/swbn/wbn.ts";
 import { didKeyFor, labelIn, parseDid } from "../workers/dashboard/src/lib/swbn/identity.ts";
@@ -143,24 +144,6 @@ function findToken(flag) {
     if (existsSync(f)) return readFileSync(f, "utf8").trim();
   }
   die("No token. Set APPOS_TOKEN (see .appos-token in the appOS repo) or pass --token.");
-}
-
-/**
- * The files under `dir`. A symlink is neither file nor folder here (readdir describes the link, not its target), so
- * none leads out of `dir` (a pnpm install is all links). A node_modules is an install and stays out, except below the
- * top of a build's output (`built`), where it is a library the app serves as files (the Code app's workbench). In
- * a folder packed as it is, any node_modules is an install, a subproject's too.
- */
-function walk(dir, built, top = true) {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-    if (top && e.name === ".vite" && e.isDirectory()) {
-      const vite = join(dir, e.name);
-      return readdirSync(vite, { withFileTypes: true }).filter((f) => f.name === "appos-startup.json" && f.isFile()).map((f) => join(vite, f.name));
-    }
-    if (e.name.startsWith(".") || (e.name === "node_modules" && (top || !built))) return [];
-    const full = join(dir, e.name);
-    return e.isDirectory() ? walk(full, built, false) : e.isFile() ? [full] : [];
-  });
 }
 
 function run(cmd, args, cwd, env) {
@@ -462,7 +445,7 @@ function counterBuild(did, own) {
 
 /** Packs a folder into a .wbn with the app's own packer (workers/dashboard/src/lib/pack.ts). `built`: `root` is a build's output (appRoot). */
 function pack(root, built) {
-  const files = walk(root, built).map((f) => ({
+  const files = packWalk(root, built).map((f) => ({
     path: "/" + relative(root, f).split(sep).join("/"),
     body: readFileSync(f),
   }));

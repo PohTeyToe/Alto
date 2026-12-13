@@ -1,5 +1,10 @@
 # @assistant-ui/appos
 
+## Unreleased
+
+- `pack()` and `appos-pack` leave out dot files and folders (`.env`, `.well-known` and the like) and all of `.vite` but
+  `appos-startup.json`, as `appos pack` does, so a folder packs into the same bundle whichever command packed it.
+
 ## 0.0.23
 
 - The optional peer dependency on `@ai-sdk/provider` is gone: only 0.0.22's removed `./ai-sdk` needed it, and npm

@@ -1,0 +1,25 @@
+// The files of a folder that a pack takes: `appos pack` (scripts/appos.mjs) and @assistant-ui/appos's pack() and
+// appos-pack (pack.ts) all walk with this, so one folder packs into one bundle whichever command packed it.
+// Node only. Imports carry .ts so Node can run this file with type stripping.
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+
+/**
+ * The files under `dir`. Dot names stay out (.git, .DS_Store, .env and the like), but the build's
+ * `.vite/appos-startup.json`, which packFiles reads (workers/dashboard/src/lib/pack.ts). A symlink is neither file nor
+ * folder here (readdir describes the link, not its target), so none leads out of `dir` (a pnpm install is all links).
+ * A node_modules is an install and stays out, except below the top of a build's output (`built`), where it is a
+ * library the app serves as files (the Code app's workbench). In a project folder packed as it is, any node_modules
+ * is an install, a subproject's too.
+ */
+export function packWalk(dir: string, built: boolean, top = true): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    if (top && e.name === ".vite" && e.isDirectory()) {
+      const vite = join(dir, e.name);
+      return readdirSync(vite, { withFileTypes: true }).filter((f) => f.name === "appos-startup.json" && f.isFile()).map((f) => join(vite, f.name));
+    }
+    if (e.name.startsWith(".") || (e.name === "node_modules" && (top || !built))) return [];
+    const path = join(dir, e.name);
+    return e.isDirectory() ? packWalk(path, built, false) : e.isFile() ? [path] : [];
+  });
+}
