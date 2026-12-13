@@ -562,9 +562,15 @@ export class Reviews {
 
   // Writes.
 
-  /** The principles of a philosophy as it is now, or of the pending proposal a review read before its first version. */
+  /**
+   * The principles of a philosophy as it is now, or of the pending proposal of it that a review read before its first
+   * version. A spec, or a proposal of another blueprint, has none.
+   */
   principles(blueprint: string, proposal?: number): string[] {
-    return principlesOf(this.#store.get(blueprint)?.text ?? (proposal ? this.#store.proposal(proposal)?.text : undefined) ?? "");
+    const bp = this.#store.get(blueprint);
+    if (bp) return bp.kind === "philosophy" ? principlesOf(bp.text) : [];
+    const p = proposal ? this.#store.proposal(proposal) : undefined;
+    return p?.blueprint === blueprint && p.kind === "philosophy" ? principlesOf(p.text) : [];
   }
 
   /** An agent files a review: each hunch names a principle of the philosophy as it is now. Its change on the feed is `reviewed`. */
