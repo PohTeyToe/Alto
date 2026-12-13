@@ -37,7 +37,7 @@ export const isUnattached = (e: unknown) => (e instanceof Error ? e.message : St
 const RUNTIME = String.raw`
 import { AsyncLocalStorage } from "node:async_hooks";
 import { DurableObject } from "cloudflare:workers";
-import { OBJECT_PROTO, PROMISE, REJECT, ERROR, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, made, ownKeys, pin, setPrototypeOf, stamped } from "./appos-prims.js";
+import { OBJECT_PROTO, PROMISE, REJECT, ERROR, ADD, HAS, WEAK_SET, apply, construct, create, defineProperty, freeze, getOwnPropertyDescriptor, getPrototypeOf, hasOwn, ownKeys, pin, setPrototypeOf } from "./appos-prims.js";
 import * as app from "./app.js";
 
 const RESERVED = new Set(__RESERVED__);
@@ -209,6 +209,10 @@ function sealCtx(ctx) {
  * none (Bare), and the object then takes the app's prototype and the sealed ctx.
  */
 let unsealing = null;
+// The objects SealedBase made, before any app code saw them. Here, not in appos-prims.js: app.js may import that
+// module, and nothing this module exports reaches these.
+const MADE = construct(WEAK_SET, []);
+const stamped = (o) => (typeof o === "object" || typeof o === "function") && o !== null && apply(HAS, MADE, [o]);
 function Bare() {}
 Bare.prototype = create(null);
 class SealedBase extends DurableObject {
@@ -217,7 +221,7 @@ class SealedBase extends DurableObject {
     unsealing = null;
     if (pair === null) throw new ERROR("appos: a LiveWorker's class is made by the platform only.");
     const self = construct(DurableObject, [pair.real, env], Bare);
-    made(self);
+    apply(ADD, MADE, [self]);
     setPrototypeOf(self, new.target.prototype);
     defineProperty(self, "ctx", { __proto__: null, value: pair.sealed, writable: true, configurable: true, enumerable: true });
     return self;
@@ -733,9 +737,12 @@ __EXPORTS__
 /**
  * Source of appos-prims.js: the built-ins the platform's code calls with the runtime's own objects, as they are before
  * app.js runs (appos.js imports it first). App code may replace a global, but never sees what the platform hands these.
+ * app.js can import this module too, so nothing it exports is a capability: built-ins any code has, the guarded
+ * setPrototypeOf, and pin, which only ever takes a way away.
  */
 const PRIMS = String.raw`
-export const { apply, construct, getPrototypeOf, setPrototypeOf, ownKeys, getOwnPropertyDescriptor, defineProperty } = Reflect;
+export const { apply, construct, getPrototypeOf, ownKeys, getOwnPropertyDescriptor, defineProperty } = Reflect;
+const rawSetPrototypeOf = Reflect.setPrototypeOf;
 export const { hasOwn, freeze, create } = Object;
 export const OBJECT_PROTO = Object.prototype;
 export const PROMISE = Promise;
@@ -746,18 +753,16 @@ const TYPE_ERROR = TypeError;
 // object itself, so the supervisor's calls (__apposSize, __apposCloseUser) reach the platform's code only while that
 // chain is the one it made. Every way to change an object's prototype refuses for these; the platform keeps its own.
 const PINNED = new WeakSet();
-const ADD = WeakSet.prototype.add;
-const HAS = WeakSet.prototype.has;
+export const WEAK_SET = WeakSet;
+export const ADD = WeakSet.prototype.add;
+export const HAS = WeakSet.prototype.has;
 export const pin = (o) => apply(ADD, PINNED, [o]);
-// The objects the platform itself made for a backend (SealedBase), before any app code saw them.
-const MADE = new WeakSet();
-export const made = (o) => apply(ADD, MADE, [o]);
-export const stamped = (o) => (typeof o === "object" || typeof o === "function") && o !== null && apply(HAS, MADE, [o]);
 const pinned = (o) => (typeof o === "object" || typeof o === "function") && o !== null && apply(HAS, PINNED, [o]);
 const NOT_YOURS = "appos: a LiveWorker's prototype is the platform's.";
 const objectSet = Object.setPrototypeOf;
 const protoDesc = getOwnPropertyDescriptor(OBJECT_PROTO, "__proto__");
-defineProperty(Reflect, "setPrototypeOf", { __proto__: null, value: (o, p) => (pinned(o) ? false : setPrototypeOf(o, p)), writable: true, configurable: true });
+export const setPrototypeOf = (o, p) => (pinned(o) ? false : rawSetPrototypeOf(o, p));
+defineProperty(Reflect, "setPrototypeOf", { __proto__: null, value: setPrototypeOf, writable: true, configurable: true });
 defineProperty(Object, "setPrototypeOf", {
   __proto__: null,
   value: (o, p) => {
