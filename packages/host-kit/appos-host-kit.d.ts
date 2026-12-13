@@ -434,6 +434,8 @@ export interface BlobObjects {
   put(name: string, bytes: Uint8Array): Promise<void>;
   get(name: string): Promise<Uint8Array | null>;
   delete(names: string[]): Promise<void>;
+  /** Optional: moves bytes kept in an older layout, given every blob the index holds; run before the store's first use. */
+  migrate?(blobs: { key: string; parts: number; size: number }[]): Promise<void>;
 }
 export interface BlobInfo {
   key: string;

@@ -21,6 +21,11 @@ export interface BlobObjects {
   put(name: string, bytes: Uint8Array): Promise<void>;
   get(name: string): Promise<Uint8Array | null>;
   delete(names: string[]): Promise<void>;
+  /**
+   * Optional: moves bytes kept in an older layout, given every blob the index holds. Blobs runs it before its first
+   * use of the store, and again on the next use if it threw.
+   */
+  migrate?(blobs: { key: string; parts: number; size: number }[]): Promise<void>;
 }
 
 export const BLOB_LIMITS = {
@@ -135,6 +140,17 @@ export class Blobs {
     return run;
   }
 
+  /** The store's migrate, once it has run without throwing. */
+  #migrated?: Promise<void>;
+  #ready(): Promise<void> {
+    if (!this.#objects.migrate) return Promise.resolve();
+    this.#migrated ??= this.#objects.migrate(this.#exec(`SELECT key, parts, size FROM blobs`) as { key: string; parts: number; size: number }[]).catch((e) => {
+      this.#migrated = undefined;
+      throw e;
+    });
+    return this.#migrated;
+  }
+
   #row(key: string): BlobInfo | null {
     const r = this.#exec(`SELECT key, size, type, parts, at FROM blobs WHERE key = ?`, key)[0];
     return r ? { key: r.key as string, size: r.size as number, type: r.type as string, parts: r.parts as number, at: r.at as number } : null;
@@ -152,6 +168,7 @@ export class Blobs {
   }
 
   async #put(key: string, bytes: Uint8Array, options: { type?: unknown; append?: unknown }): Promise<BlobInfo> {
+    await this.#ready();
     const existing = this.#row(key);
     const append = options.append === true;
     if (append && !existing) throw new BlobError("no-blob", "Nothing to append to: write the first part without append.");
@@ -185,6 +202,7 @@ export class Blobs {
     if (typeof key !== "string" || typeof n !== "number" || !Number.isInteger(n) || n < 0) return null;
     const info = this.#row(key);
     if (!info || n >= info.parts) return null;
+    await this.#ready();
     return this.#objects.get(`${key}/${n}`);
   }
 
@@ -194,6 +212,7 @@ export class Blobs {
   }
 
   async #delete(key: string): Promise<boolean> {
+    await this.#ready();
     const info = this.#row(key);
     if (!info) return false;
     this.#exec(`DELETE FROM blobs WHERE key = ?`, key);
@@ -220,6 +239,7 @@ export class Blobs {
 
   /** Deletes every blob and its room (the LiveWorker was deleted for good). */
   async clear(): Promise<void> {
+    await this.#ready();
     const all = this.#exec(`SELECT key, parts FROM blobs`) as { key: string; parts: number }[];
     this.#exec(`DELETE FROM blobs`);
     this.#exec(`UPDATE blob_totals SET bytes = 0, count = 0`);
