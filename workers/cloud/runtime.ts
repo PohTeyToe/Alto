@@ -1002,21 +1002,27 @@ const open = Object.create(null);
 let opened = 0;
 /** The sockets the app accepted that are still open: a frozen [socket, run in its accept's context] each, a copy. */
 export function acceptedSockets() {
+  sweep();
   const out = [];
   const keys = KEYS(open);
   for (let i = 0; i < keys.length; i++) {
     const record = open[keys[i]];
-    // Gone once closed, as the socket's own state says: never on a close event, which the app can dispatch itself.
-    if (APPLY(READY_STATE, record.ws, []) === 3) delete open[keys[i]];
-    else DEFINE(out, i, { __proto__: null, value: freeze([record.ws, record.run]), enumerable: true });
+    DEFINE(out, i, { __proto__: null, value: freeze([record.ws, record.run]), enumerable: true });
   }
   return out;
+}
+/** Drops the closed sockets, as each one's own state says: never on a close event, which the app can dispatch itself. */
+function sweep() {
+  const keys = KEYS(open);
+  for (let i = 0; i < keys.length; i++) if (APPLY(READY_STATE, open[keys[i]].ws, []) === 3) delete open[keys[i]];
 }
 const method = (name, value) => DEFINE(WebSocket.prototype, name, { __proto__: null, value, writable: true, configurable: true });
 method("accept", function accept(...args) {
   const out = APPLY(ACCEPT, this, args);
   const run = APPLY(SNAPSHOT, AsyncLocalStorage, []);
   APPLY(WM_SET, contexts, [this, run]);
+  // Each accept clears out the closed ones, so they don't pile up between revocations.
+  sweep();
   const id = "s" + opened++;
   // The platform's own record, never handed out: acceptedSockets gives the app a frozen copy of it.
   open[id] = { __proto__: null, ws: this, run };
