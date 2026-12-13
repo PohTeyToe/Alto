@@ -451,8 +451,13 @@ function once(id: string, fn: () => Promise<CheckResult>): Promise<CheckResult> 
  * result (App info's Update button would do nothing), so it waits for it, then runs.
  */
 async function after(id: string, fn: () => Promise<CheckResult>): Promise<CheckResult> {
-  for (let r = running.get(id); r; r = running.get(id)) await r.catch(() => undefined);
+  await idle(id);
   return once(id, fn);
+}
+
+/** Resolves once no update operation runs for the app. */
+async function idle(id: string) {
+  for (let r = running.get(id); r; r = running.get(id)) await r.catch(() => undefined);
 }
 
 async function recordFailure(id: string, error: unknown): Promise<CheckResult> {
@@ -537,8 +542,12 @@ export function installCloudBuild(id: string, hash: string): Promise<CheckResult
 }
 
 /** Installs the update App info offers ("ask" mode or a manual check). */
-export function installUpdate(id: string): Promise<CheckResult> {
-  return after(id, async () => {
+export async function installUpdate(id: string): Promise<CheckResult> {
+  await idle(id);
+  // The check waited for may have queued the build itself (auto mode): applied now, as asked.
+  const queued = (await getApp(id))?.updates;
+  if (!queued?.available && queued?.pending) return applyPending(id);
+  return once(id, async () => {
     const app = await getApp(id);
     const entry = app?.updates?.available;
     if (!app || !entry) return { status: "none" };
