@@ -406,9 +406,11 @@ async function idle(id: string) {
   for (let r = running.get(id); r; r = running.get(id)) await r.catch(() => undefined);
 }
 
-async function recordFailure(id: string, error: unknown, when?: (app: InstalledApp) => boolean): Promise<CheckResult> {
+/** `check`: a feed check's start and its test that its answer is still the latest (checkForUpdate). */
+async function recordFailure(id: string, error: unknown, check?: { started: number; current: (app: InstalledApp) => boolean }): Promise<CheckResult> {
   const text = message(error);
-  await updateApp(id, { updates: { lastError: text, lastCheck: Date.now() } }, { notify: true, when }).catch(() => {});
+  // A feed check stamps its start, as its success does, so a check that started after it still counts.
+  await updateApp(id, { updates: { lastError: text, lastCheck: check?.started ?? Date.now() } }, { notify: true, when: check?.current }).catch(() => {});
   return { status: "failed", error: text };
 }
 
@@ -451,7 +453,7 @@ export function checkForUpdate(id: string, { manual = false, install = false } =
       }
       return await apply(app, best, true);
     } catch (error) {
-      return recordFailure(id, error, current);
+      return recordFailure(id, error, { started, current });
     }
   });
 }
