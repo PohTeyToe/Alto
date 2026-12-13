@@ -1,18 +1,42 @@
 // Blob objects as plain files: the object store of a host that keeps its data on its own disk (a Mac).
 // One folder per LiveWorker; the host picks it (under its data directory, beside the LiveWorker's SQLite file).
 // Node only: the host kit exports it; the cloud never loads it.
-import { mkdir, readFile, rename, rm, rmdir, writeFile } from "node:fs/promises";
+//
+// A key's folder is "_" and the key in lowercase base32: a Mac's disk ignores case, so "Photo" and "photo" as folder
+// names were one folder (base32, not hex: a 128-character key in hex is past a file name's 255 bytes). Blobs kept
+// before are read, and deleted, where they are, under the key itself (a key never starts with "_"); none is moved.
+import { mkdir, readFile, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import type { BlobObjects } from "../../workers/cloud/blobs";
+
+const BASE32 = "abcdefghijklmnopqrstuvwxyz234567";
+
+function base32(text: string): string {
+  let out = "";
+  let bits = 0;
+  let value = 0;
+  for (const byte of new TextEncoder().encode(text)) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) out += BASE32[(value >>> (bits -= 5)) & 31];
+  }
+  return bits ? out + BASE32[(value << (5 - bits)) & 31] : out;
+}
 
 export function fileBlobObjects(dir: string): BlobObjects {
   const root = resolve(dir);
   // Names are "<key>/<part>" with keys the Blobs class has already checked; this only makes sure nothing leaves the folder.
-  const at = (name: string) => {
-    const p = resolve(root, name);
+  const inside = (p: string) => {
     if (p !== root && !p.startsWith(root + sep)) throw new Error("A blob's name stays inside its folder.");
     return p;
   };
+  const at = (name: string) => {
+    const cut = name.indexOf("/");
+    return inside(resolve(root, cut < 0 ? `_${base32(name)}` : `_${base32(name.slice(0, cut))}${name.slice(cut)}`));
+  };
+  /** Where a blob kept before the encoded folders is. */
+  const before = (name: string) => inside(resolve(root, name));
+  const exists = (file: string) => stat(file).then(() => true, () => false);
   return {
     async put(name, bytes) {
       const file = at(name);
@@ -37,17 +61,20 @@ export function fileBlobObjects(dir: string): BlobObjects {
       }
     },
     async get(name) {
-      try {
-        return new Uint8Array(await readFile(at(name)));
-      } catch (e) {
-        if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
-        throw e;
+      for (const file of [at(name), before(name)]) {
+        try {
+          return new Uint8Array(await readFile(file));
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+        }
       }
+      return null;
     },
     async delete(names) {
       const folders = new Set<string>();
       for (const name of names) {
-        const file = at(name);
+        // The part where it is: in its encoded folder, else where it was kept before.
+        const file = (await exists(at(name))) ? at(name) : before(name);
         await rm(file, { force: true });
         if (dirname(file) !== root) folders.add(dirname(file));
       }
