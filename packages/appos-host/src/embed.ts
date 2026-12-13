@@ -27,18 +27,18 @@
 //   frame -> host appos:empty   the direct open found nothing stored: the boot page below, from the source
 //   boot -> host  appos:ready
 //   host -> boot  appos:prepare { did }   a first visit's early boot page, while the bundle still streams: the DID read starts
-//   host -> boot  appos:remote { url, start, ack }   an app from a URL (`src: { remote }`)
-//   host -> boot  appos:load-range { url, did, hash, seed, ack, trust, recheck?, takeover?, path? }   a signed bundle at a URL, read by range
+//   host -> boot  appos:remote { url, start }   an app from a URL (`src: { remote }`)
+//   host -> boot  appos:load-range { url, did, hash, seed, trust, recheck?, takeover?, path? }   a signed bundle at a URL, read by range
 //                 on appos:error with no code (the sandbox couldn't read the URL): appos:open, then the whole bundle, as below
-//   host -> boot  appos:open { hash, bundleHash, ack, trust, recheck? }   the origin may hold it already (that build)
+//   host -> boot  appos:open { hash, bundleHash, trust, recheck? }   the origin may hold it already (that build)
 //   boot -> host  appos:need-bundle
-//   host -> boot  appos:load { bundle, ack, trust }   (unsigned: appos:load-url { bundle, url, ack })
+//   host -> boot  appos:load { bundle, trust }   (unsigned: appos:load-url { bundle, url })
 //   boot -> host  appos:loaded { identity, trust }   `trust` (a signed app's): what the copy is checked against next,
 //                 kept in this page (TrustStore), never on the app's origin, and sent with every open. `recheck` once
 //                 this page found the app's DID no longer lists its keys (checkKeys): the boot page reads it and refuses
 //   boot -> host  appos:error { code: "keys-changed" }   `onKeysChanged` may answer yes: the same load again with
 //                 `takeover`, which erases this page's copy first
-//   host -> boot  appos:loaded:reply         `ack`: the boot page waits for it, then navigates to the app
+//   host -> boot  appos:loaded:reply         the boot page waits for it (up to a second), then navigates to the app
 //   app  -> host  appos:ai [port], appos:permission { id, cap, request? }, appos:log …
 //   app  -> host  appos:error-report { report }   filed to `forwardErrors`, when set (workers/dashboard/src/lib/error-reports.ts)
 //   app  -> host  appos:location, appos:restart (it opens again where it was), appos:open-settings, appos:voice
@@ -642,27 +642,27 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
   const sendBundleNow = () => {
     if (!bundle || !("bytes" in bundle)) return;
     const bytes = bundle.bytes.slice(0);
-    if (bundle.signed) frame.post({ type: "appos:load", bundle: bytes, ack: true, trust, ...(takeover && { takeover }), ...landing() }, [bytes]);
-    else frame.post({ type: "appos:load-url", bundle: bytes, url: bundle.id, ack: true, ...landing() }, [bytes]);
+    if (bundle.signed) frame.post({ type: "appos:load", bundle: bytes, trust, ...(takeover && { takeover }), ...landing() }, [bytes]);
+    else frame.post({ type: "appos:load-url", bundle: bytes, url: bundle.id, ...landing() }, [bytes]);
   };
 
   const openInBoot = () => void trustReady().then(openInBootNow);
   const openInBootNow = () => {
     if (!bundle) return;
     if ("remote" in bundle) {
-      frame.post({ type: "appos:remote", url: bundle.id, start: bundle.start, ack: true, ...landing() });
+      frame.post({ type: "appos:remote", url: bundle.id, start: bundle.start, ...landing() });
       return;
     }
     if ("bytes" in bundle) {
       if (takeover) sendBundleNow();
       // `bundleHash` pins the build: `hash` is only the label the copy keeps it under, which the app's code can write.
-      else frame.post({ type: "appos:open", hash: bundle.hash, bundleHash: bundle.build, ack: true, ...trusted(), ...rechecked(), ...landing() });
+      else frame.post({ type: "appos:open", hash: bundle.hash, bundleHash: bundle.build, ...trusted(), ...rechecked(), ...landing() });
       return;
     }
     // As appOS opens an app its host serves (workers/dashboard/src/lib/sandbox.ts): pinned to the build this page read, from the bytes it read.
     const seed = bundle.seed.map((p) => ({ start: p.start, bytes: p.bytes.slice().buffer as ArrayBuffer }));
     frame.post(
-      { type: "appos:load-range", url: bundle.url, did: bundle.id, hash: bundle.build, seed, ack: true, trust, ...rechecked(), ...(takeover && { takeover }), ...landing() },
+      { type: "appos:load-range", url: bundle.url, did: bundle.id, hash: bundle.build, seed, trust, ...rechecked(), ...(takeover && { takeover }), ...landing() },
       seed.map((p) => p.bytes),
     );
   };

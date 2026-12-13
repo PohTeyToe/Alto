@@ -40,20 +40,18 @@ import { cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS } from "./range";
 //   an app runs here only when this origin's label is labelIn(its id, the parent's origin), or
 //   labelInKeyed(id, parent's origin, key) with the app's key from the parent's salt in this page's fragment (labelFor).
 //   parent -> boot    appos:prepare { did }       optional work during the parent's download, no reply or launch
-//   parent -> boot    appos:open { hash, bundleHash?, path?, ack? }  (or appos:load { bundle })
+//   parent -> boot    appos:open { hash, bundleHash?, path? }  (or appos:load { bundle })
 //                     `bundleHash` pins the build (SHA-512 of its .wbn, as its signed list says): the stored head
 //                     must be that build, whatever label the origin keeps it under (the app's code writes those).
 //   boot   -> parent  appos:need-bundle           if the stored hash or build differs
-//   parent -> boot    appos:load { bundle, path?, takeover?, ack? }
+//   parent -> boot    appos:load { bundle, path?, takeover? }
 //   `path` (optional) is where to land instead of the primary document; dev
 //   reloads use it to stay on the page the app was showing.
 //   `takeover: true` accepts a bundle signed by keys this origin hasn't
 //   trusted before (the user chose to replace the app); the origin's data
 //   is erased first.
-//   `ack: true` (on appos:open, appos:load, appos:load-url, appos:remote):
-//   the parent answers appos:loaded with appos:loaded:reply.
 //   boot   -> parent  appos:loaded { hash, primaryPath, identity }, then
-//                     navigates; with `ack`, only once the parent answers
+//                     navigates once the parent answers
 //   parent -> boot    appos:loaded:reply   the parent took it (or LOADED_WAIT_MS passed)
 //   boot   -> parent  appos:error { message, code }   code "keys-changed" can be
 //                     retried with takeover
@@ -72,7 +70,7 @@ import { cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS } from "./range";
 //                     own origin, https (or http on localhost or 127.0.0.1), and this
 //                     origin's label labelIn(url, parent). Whoever controls that
 //                     URL controls the app. appos:open finds it again by hash.
-//   parent -> boot    appos:load-range { url, hash?, path?, takeover?, ack? }
+//   parent -> boot    appos:load-range { url, hash?, path?, takeover? }
 //                     a signed .swbn at `url`, on any host that answers Range
 //                     requests (workers/dashboard/src/lib/swbn/range.ts): its head is read fresh and
 //                     checked like appos:load (signatures over its signed file
@@ -118,7 +116,7 @@ if (sent) history.replaceState(history.state, "", `${location.pathname}${locatio
 /** The app's key from the parent's salt (copyKey), when the parent opened this origin as an app's salted copy. */
 const key = sent?.k;
 
-/** With `ack`, how long the boot page waits for appos:loaded:reply before it navigates anyway. */
+/** How long the boot page waits for appos:loaded:reply before it navigates anyway. */
 const LOADED_WAIT_MS = 1000;
 
 function say(text: string) {
@@ -212,16 +210,15 @@ async function warmServiceWorker(reg: ServiceWorkerRegistration, hash: string, w
 
 /**
  * Says appos:loaded, then goes to the app (`path`, else its primary document).
- * With `ack`, only once the parent has taken the message: one that reaches a
- * busy parent after this page is gone comes with no source, and the parent
- * drops it, so the frame would stay hidden and the launch would lose its
- * identity. A parent that doesn't ask for it gets no wait.
+ * Only once the parent has taken the message (or LOADED_WAIT_MS passed): one
+ * that reaches a busy parent after this page is gone comes with no source, and
+ * the parent drops it, so the frame would stay hidden and the launch would lose
+ * its identity.
  */
 async function navigate(
   origin: string,
   loaded: Loaded,
   path: string | undefined,
-  ack: boolean,
   known?: OriginBinding,
   warm?: WarmHandoff,
 ) {
@@ -233,12 +230,10 @@ async function navigate(
         openStore().then((db) => writeBinding(db, delta).finally(() => db.close()))
       : Promise.resolve();
   const [, reg] = await Promise.all([writeMeta, workerReady(), pageLoaded]);
-  const taken = ack
-    ? new Promise<void>((r) => {
-        loadedTaken = r;
-        setTimeout(r, LOADED_WAIT_MS);
-      })
-    : undefined;
+  const taken = new Promise<void>((r) => {
+    loadedTaken = r;
+    setTimeout(r, LOADED_WAIT_MS);
+  });
   reply(origin, { type: "appos:loaded", ...loaded });
   await Promise.all([taken, warm ? warmServiceWorker(reg, loaded.hash, warm) : undefined]);
   markFrame(origin);
@@ -582,7 +577,6 @@ async function handle(origin: string, message: unknown) {
     takeover?: unknown;
     apply?: unknown;
     current?: unknown;
-    ack?: unknown;
     trust?: unknown;
     recheck?: unknown;
   };
@@ -590,7 +584,6 @@ async function handle(origin: string, message: unknown) {
   // What a bundle is checked against: the parent's Trust, and nothing this origin stores, which is the app's to write. A
   // parent that sends none, or one with no identity, opens nothing stored: the bundle is checked as on a first install.
   const trust = asTrust(data?.trust);
-  const ack = data?.ack === true;
   const forceRecheck = data?.recheck === true;
   if (busy) return;
 
@@ -662,7 +655,6 @@ async function handle(origin: string, message: unknown) {
         origin,
         { hash: `remote:${base}`, primaryPath: startPath, bundleHash: `remote:${base}` },
         path,
-        ack,
         appliedBinding(origin),
       );
     } catch (error) {
@@ -684,7 +676,7 @@ async function handle(origin: string, message: unknown) {
         forceRecheck,
         origin,
       );
-      await navigate(origin, loaded, path, ack, known, warm);
+      await navigate(origin, loaded, path, known, warm);
     } catch (error) {
       fail(origin, error);
     }
@@ -720,14 +712,14 @@ async function handle(origin: string, message: unknown) {
         const { head, release } = kept;
         const identity = await recheck(db, stored, head, previous, forceRecheck).finally(() => db.close());
         const loaded = { hash: stored.hash, primaryPath: head.list.primary, identity: identitySummary(identity), bundleHash: hex(head.list.wbn) };
-        await navigate(origin, { ...loaded, ...(trust ? { trust: nextTrust(identity, release) } : {}) }, path, ack, known);
+        await navigate(origin, { ...loaded, ...(trust ? { trust: nextTrust(identity, release) } : {}) }, path, known);
       } else {
         const unsigned = meta.urlBundle;
         db.close();
         if (unsigned?.hash === data.hash && (!pin || unsigned.bundleHash === pin)) {
           await urlBundleAllowed(unsigned.url, origin);
           const identity = { id: unsigned.url, method: "url" };
-          await navigate(origin, { hash: unsigned.hash, primaryPath: unsigned.primaryPath, identity, bundleHash: unsigned.bundleHash }, path, ack, known);
+          await navigate(origin, { hash: unsigned.hash, primaryPath: unsigned.primaryPath, identity, bundleHash: unsigned.bundleHash }, path, known);
           return;
         }
         busy = false;
@@ -818,7 +810,6 @@ async function handle(origin: string, message: unknown) {
         origin,
         { hash, primaryPath: parsed.primaryPath, identity: { id: url, method: "url" }, bundleHash },
         path,
-        ack,
         appliedBinding(origin),
       );
     } catch (error) {
@@ -888,7 +879,7 @@ async function handle(origin: string, message: unknown) {
       bundleHash: res.verified.bundleHash,
       ...(trust ? { trust: nextTrust(res.verified.identity, release) } : {}),
     };
-    await navigate(origin, loaded, path, ack, appliedBinding(origin, known));
+    await navigate(origin, loaded, path, appliedBinding(origin, known));
   } catch (error) {
     // A keys-changed reply can be retried in this very frame. Its first connection must not block the reset.
     db?.close();

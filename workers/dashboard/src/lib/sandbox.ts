@@ -660,12 +660,11 @@ export function launch(
   /** The boot page's appos:ready: what it should load. */
   let bootGen = 0;
   const answerReady = async (gen: number) => {
-    // `ack`: this shell answers appos:loaded.
     hash ??= await sha256Hex(app.bundle);
     if (disposed || gen !== bootGen) return;
     if (app.remote) {
       // An app from a URL: the boot page checks the origin is its URL's.
-      frame.post({ type: "appos:remote", url: app.remote.url, start: app.remote.start, path: startPath, ack: true });
+      frame.post({ type: "appos:remote", url: app.remote.url, start: app.remote.start, path: startPath });
     } else if (app.bundleUrl) {
       // An app its host serves (src/lib/hosted.ts): the boot page reads its head (streamed when cold), checks it like an install,
       // and the service worker serves the rest. Pinned to its build (`hash`) unless it follows its URL.
@@ -690,7 +689,6 @@ export function launch(
           path: startPath,
           ...(takeover ? { takeover: true } : {}),
           ...(verifyKeys ? { recheck: true } : {}),
-          ack: true,
           trust: sandboxTrust(app),
         },
         seed?.map((p) => p.bytes) ?? [],
@@ -698,12 +696,12 @@ export function launch(
     } else if (takeover) {
       path = "boot-transfer";
       const bundle = app.bundle.slice(0);
-      frame.post({ type: "appos:load", bundle, path: startPath, takeover: true, ack: true, trust: sandboxTrust(app) }, [bundle]);
+      frame.post({ type: "appos:load", bundle, path: startPath, takeover: true, trust: sandboxTrust(app) }, [bundle]);
     } else {
       // `bundleHash` pins the build: `hash` is only the label the origin keeps it under, which the app's code can write.
       const bundleHash = await appHash(app);
       if (disposed || gen !== bootGen) return;
-      frame.post({ type: "appos:open", hash, bundleHash, path: startPath, ...(verifyKeys ? { recheck: true } : {}), ack: true, trust: sandboxTrust(app) });
+      frame.post({ type: "appos:open", hash, bundleHash, path: startPath, ...(verifyKeys ? { recheck: true } : {}), trust: sandboxTrust(app) });
     }
   };
 
@@ -1208,7 +1206,7 @@ export function launch(
       path = "boot-transfer";
       // Copy, so the stored bundle is not detached by the transfer.
       const bundle = app.bundle.slice(0);
-      post({ type: "appos:load", bundle, path: startPath, ack: true, trust: sandboxTrust(app) }, [bundle]);
+      post({ type: "appos:load", bundle, path: startPath, trust: sandboxTrust(app) }, [bundle]);
     },
     onBootLoaded: handleBootLoaded,
     onBootError: (data) => void handleBootError(data),
