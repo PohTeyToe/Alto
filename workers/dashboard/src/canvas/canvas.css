@@ -383,7 +383,15 @@
   padding-right: 18px;
 }
 
-.canvas-home kbd,
+.canvas-home kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--subtle);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+}
 
 /* The launcher (Launcher.tsx): Home in a panel over the canvas. */
 .canvas-launcher-backdrop {
