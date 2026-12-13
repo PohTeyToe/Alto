@@ -8,10 +8,7 @@
 //                                    to App Store members only (workers/dashboard/store.ts). Its
 //                                    manifest's update feed is that folder's
 //                                    updates.json, where the page and its sign-in
-//                                    are (builds 0.0.7 to this one name app-os,
-//                                    which the shell reads from its own address:
-//                                    workers/dashboard/src/lib/updates.ts updateLocation), and its dev
-//                                    channel the local feed.
+//                                    are, and its dev channel the local feed.
 //   pnpm app publish riff            a dev build to the local feed. Nothing public:
 //                                    ~/.appos/docs-feed/riff, which `pnpm feed:serve`
 //                                    (the Mac mini's feed server on 127.0.0.1:10061,
@@ -56,11 +53,6 @@ if (compare && !release) {
 const key = resolve(flag("--key") ?? join(homedir(), ".config/appos/keys/riff.pem"));
 const out = release ? mkdtempSync(join(tmpdir(), "riff-publish-")) : resolve(flag("--out") ?? FEED_DIR);
 const feedUrl = release ? RELEASE_URL : FEED_URL;
-if (!existsSync(key)) {
-  console.error(`app publish riff: no key at ${key}. Make one with: pnpm appos keygen ${key}`);
-  process.exit(1);
-}
-
 async function highestBuild() {
   let max = (await releasedBuild(DID)).build;
   for (const dir of new Set([out, FEED_DIR])) {
@@ -89,6 +81,12 @@ function buildAs(version, build) {
 async function publishOnce() {
   if (compare && (!(await changedSinceNewest(DID, app, "Riff", buildAs)) || args.includes("--check"))) {
     return rmSync(out, { recursive: true, force: true });
+  }
+  // Asked for only now: --check and an unchanged --if-changed sign nothing.
+  if (!existsSync(key)) {
+    if (release) rmSync(out, { recursive: true, force: true });
+    console.error(`app publish riff: no key at ${key}. Make one with: pnpm appos keygen ${key}`);
+    process.exit(1);
   }
   const build = (await highestBuild()) + 1;
   const version = `0.0.${build}`;
