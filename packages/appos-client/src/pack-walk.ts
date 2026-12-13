@@ -1,8 +1,17 @@
 // The files of a folder that a pack takes: `appos pack` (scripts/appos.mjs) and @assistant-ui/appos's pack() and
 // appos-pack (pack.ts) all walk with this, so one folder packs into one bundle whichever command packed it.
 // Node only. Imports carry .ts so Node can run this file with type stripping.
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+
+/**
+ * Whether `root`, packed for a folder someone named (`named`), is a build's output, as packWalk's `built` takes it: a
+ * folder found inside the named one (its dist/ or the like), or one with no package.json at its top (`appos sign
+ * app/dist`). A package.json there makes it a project folder.
+ */
+export function isBuildOutput(root: string, named: string = root): boolean {
+  return root !== named || !existsSync(join(root, "package.json"));
+}
 
 /**
  * The files under `dir`. Dot names stay out (.git, .DS_Store, .env and the like), but the build's

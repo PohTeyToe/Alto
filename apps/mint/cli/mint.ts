@@ -27,7 +27,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
 import { deviceToken, signIn, SignedOut } from "../../../packages/appos-cli/src/auth.ts";
 import { packFiles } from "../../../workers/dashboard/src/lib/pack.ts";
-import { packWalk } from "../../../packages/appos-client/src/pack-walk.ts";
+import { isBuildOutput, packWalk } from "../../../packages/appos-client/src/pack-walk.ts";
 
 const HOST = process.env.MINT_HOST || "https://appos.assistant-ui.workers.dev";
 const USAGE = `usage:
@@ -105,8 +105,7 @@ function buildAt(target: string): { bytes: Uint8Array; from: string; folder: str
     if (existsSync(join(path, packed))) return { bytes: readFileSync(join(path, packed)), from: join(path, packed), folder: path };
   }
   for (const dir of [join(path, "dist"), path]) {
-    // dist/ is a build's output (its node_modules a library it serves); the folder itself, a project.
-    if (existsSync(join(dir, "index.html"))) return { bytes: packFiles(filesIn(dir, dir !== path)), from: `${dir} (packed here)`, folder: path };
+    if (existsSync(join(dir, "index.html"))) return { bytes: packFiles(filesIn(dir, isBuildOutput(dir, path))), from: `${dir} (packed here)`, folder: path };
   }
   return die(`${target} has no build: no .wbn, no dist/app.wbn, and no index.html in it or its dist/. Build your app first.`);
 }

@@ -30,7 +30,7 @@ import { basename, delimiter, dirname, join, relative, resolve, sep } from "node
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { packFiles, withBuild } from "../workers/dashboard/src/lib/pack.ts";
-import { packWalk } from "../packages/appos-client/src/pack-walk.ts";
+import { isBuildOutput, packWalk } from "../packages/appos-client/src/pack-walk.ts";
 import { manifestPath } from "../workers/dashboard/src/lib/swbn/boot-manifest.ts";
 import { readWbn, wbnText } from "../workers/dashboard/src/lib/swbn/wbn.ts";
 import { didKeyFor, labelIn, parseDid } from "../workers/dashboard/src/lib/swbn/identity.ts";
@@ -469,8 +469,7 @@ async function load(target, opts) {
     return { path, bytes, slot: basename(path).replace(/\.s?wbn$/i, ""), declared: declaredDid(manifest), manifest };
   }
   const root = (opts.build && build(path)) || appRoot(path);
-  // A build's output: appRoot's dist/ (or the like), or a folder without a package.json (`appos sign app/dist`).
-  const bytes = pack(root, root !== path || !existsSync(join(root, "package.json")));
+  const bytes = pack(root, isBuildOutput(root, path));
   const manifest = wbnManifest(bytes);
   return { path, bytes, slot: slotFor(path, manifest), declared: declaredDid(manifest), manifest };
 }

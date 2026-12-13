@@ -8,10 +8,10 @@
 //
 // Imports carry .ts so Node can run this file with type stripping.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, relative, resolve, sep } from "node:path";
 import { packFiles } from "../../../workers/dashboard/src/lib/pack.ts";
-import { packWalk } from "./pack-walk.ts";
+import { isBuildOutput, packWalk } from "./pack-walk.ts";
 
 export interface PackOptions {
   /** The built app: index.html at its root, plus its assets and manifest. */
@@ -32,8 +32,7 @@ export interface PackResult {
 /** Packs `dir` into a .wbn at `out`. `/index.html` is also served at `/`, the primary URL. */
 export async function pack({ dir, out }: PackOptions): Promise<PackResult> {
   const root = resolve(dir);
-  // A package.json at the top: a project folder, not a build's output.
-  const files = packWalk(root, !existsSync(join(root, "package.json"))).map((f) => ({ path: "/" + relative(root, f).split(sep).join("/"), body: new Uint8Array(readFileSync(f)) }));
+  const files = packWalk(root, isBuildOutput(root)).map((f) => ({ path: "/" + relative(root, f).split(sep).join("/"), body: new Uint8Array(readFileSync(f)) }));
   const wbn = packFiles(files);
   const hash = createHash("sha256").update(wbn).digest("hex");
   const target = resolve(out.replaceAll("[hash]", hash.slice(0, 12)));
