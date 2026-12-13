@@ -130,6 +130,8 @@ export class Board extends DurableObject {
   constructor(...args: ConstructorParameters<typeof DurableObject>) {
     super(...args);
     // The synchronous kv reads what @statewire/cloudflare wrote with storage.put (one key store in workerd).
+    // statewire:snapshot is the board's backup from before this move: nothing writes or deletes it, and it stays until
+    // Simon decides otherwise.
     this.#strokes.migrate(this.ctx.storage.kv.get(OLD_SNAPSHOT));
   }
 
