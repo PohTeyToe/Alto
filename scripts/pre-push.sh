@@ -1,8 +1,8 @@
 #!/bin/sh
 # Refuses a push to main whose published exports differ from public-exports.json (scripts/check-exports.mjs), or
 # whose appOS CLI has an edited copy of the Board CLI (packages/appos-cli/scripts/sync-board.mjs --verify).
-# A push to appOS's main that passes tells this Mac's deploy runner (infra/deploy-runner) its commit, so it builds and
-# builds while the push goes; never waited on, and a runner that isn't there changes nothing.
+# A push to appOS's main that passes tells this Mac's deploy runner (infra/deploy-runner) its commit, so it builds
+# while the push goes; never waited on, and a runner that isn't there changes nothing.
 #   sh scripts/pre-push.sh install   writes the git hook (pnpm install runs it)
 set -u
 

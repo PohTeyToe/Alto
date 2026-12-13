@@ -53,6 +53,7 @@ const WORK = join(DATA, "work"); // node's: scripts/deploy.mjs's folder (the CLI
 const STATE_FILE = join(DATA, "state.json");
 const HOST_GIT = process.env.HOST_GIT ?? "/host/appos.git"; // the Mac's clone, read-only (compose.yaml)
 const CONFIRM_MS = 20_000;
+const UNCONFIRMED_HOME = join(DATA, "unconfirmed-home"); // the home and caches of a pre-push's build, before GitHub has it
 const SSH_KEY = join(DATA, "ssh", "deploy_key");
 
 const secret = (name) => {
@@ -240,11 +241,16 @@ function requeue(reasons) {
   }
 }
 
-/** node_modules go, and the next deploy installs: a commit that never became main ran its build in them. */
-async function dropInstall(out) {
+/**
+ * After a pre-push GitHub didn't confirm, whatever the outcome: nothing it built or ran survives into the next
+ * deploy. The work tree is cleaned whole, every workspace's node_modules too (the next deploy installs anew), and the
+ * build's own home goes.
+ */
+async function dropUnconfirmed(out) {
   state = { ...state, installed: undefined };
   saveState(state);
-  await run("rm", ["-rf", join(TREE, "node_modules")], { cwd: DATA, out, limit: 120_000 });
+  if (existsSync(join(TREE, ".git"))) await run("git", ["clean", "-qffdx"], { out, limit: 120_000 });
+  await run("rm", ["-rf", UNCONFIRMED_HOME, join(WORK, "run")], { cwd: DATA, out, limit: 60_000 });
 }
 
 /** Push events by commit, for a pre-push run waiting on its own. */
@@ -315,6 +321,8 @@ async function deploy(reasons) {
   writeFileSync(out, `${new Date().toISOString()} deploying ${sha} for ${JSON.stringify(reasons)}\n`);
   current = { sha, startedAt: new Date(t0).toISOString(), phase: "fetch", ...(prepush && { prepush: true }) };
   const record = { sha, startedAt: new Date(t0).toISOString(), reasons, times, parts: {}, ...(prepush && { prepush: true }) };
+  // Whether this commit is (or was) GitHub's main: a pre-push isn't until GitHub confirms it.
+  let trusted = !prepush;
   try {
     if (!existsSync(join(TREE, ".git"))) await must("git init", "git", ["init", "-q", TREE], { out });
     if (prepush) await must("git fetch", "git", ["fetch", "-q", "--depth=1", "--no-tags", "--upload-pack=git -c uploadpack.allowAnySHA1InWant=true upload-pack", HOST_GIT, sha], { out });
@@ -346,8 +354,10 @@ async function deploy(reasons) {
     const base = { APPOS_DEPLOY_SHA: sha, CLOUDFLARE_ACCOUNT_ID: ACCOUNT };
     const step = async (name, env) => {
       current.phase = name;
+      // An unconfirmed commit's build gets a home and caches of its own, removed after (dropUnconfirmed).
+      const home = trusted ? {} : (mkdirSync(UNCONFIRMED_HOME, { recursive: true }), chownSync(UNCONFIRMED_HOME, UID, GID), { HOME: UNCONFIRMED_HOME, XDG_CACHE_HOME: join(UNCONFIRMED_HOME, "cache") });
       // Longer than deploy.mjs's own deadline (4 min), which kills its parts first.
-      const r = await run("node", ["scripts/deploy.mjs", name, join(WORK, "run")], { env: { ...base, ...env }, out, limit: 300_000 });
+      const r = await run("node", ["scripts/deploy.mjs", name, join(WORK, "run")], { env: { ...base, ...home, ...env }, out, limit: 300_000 });
       const summary = JSON.parse(/^deploy\.mjs: (.*)$/m.exec(r.text)?.[1] ?? "{}");
       Object.assign(record.parts, summary.parts ?? {});
       if (r.code === 3) return { ...summary, olderUnder: true };
@@ -363,10 +373,9 @@ async function deploy(reasons) {
       if (!c.ok) {
         log(`pre-push ${sha.slice(0, 8)} dropped: ${c.why}`);
         Object.assign(record, { dropped: c.why, total: Date.now() - t0 });
-        await dropInstall(out);
-        requeue(reasons);
         return;
       }
+      trusted = true;
       record.confirmedBy = c.by;
       record.confirmedAt = new Date(c.at).toISOString();
     }
@@ -408,6 +417,10 @@ async function deploy(reasons) {
     log(`deploy failed: ${sha.slice(0, 8)} at ${current?.phase}: ${record.error} (logs/runs/${sha}.log)`);
   } finally {
     confirmed?.stop();
+    if (!trusted) {
+      await dropUnconfirmed(out).catch((e) => log(`pre-push ${sha.slice(0, 8)}: cleaning up after it failed: ${e.message}`));
+      requeue(reasons);
+    }
     appendFileSync(join(LOGS, "runs.jsonl"), `${JSON.stringify(record)}\n`);
     recent.unshift(record);
     recent.length = Math.min(recent.length, 20);
