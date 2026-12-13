@@ -10,9 +10,9 @@ import { Popover, PopoverContent } from "./popover"
  * second follows the chip; with `tapOpens` (a task's pill: Simon, Nov 25, a tap opens its thread at once) a tap follows
  * it and a long press previews. Escape or a click elsewhere closes it. Focus stays on the chip, which names the preview
  * as its description while it's open. `content` is drawn only while it's open, so whatever it fetches is asked on the
- * first hover. It moves as the popover does, and not at all for reduced motion. The popover itself mounts on the chip's
- * first hover, focus or touch and stays after: a page of chips draws none of them until one is used (AUI-903, PF-105:
- * a popover on every chip drew each chip twice).
+ * first hover. It moves as the popover does, and not at all for reduced motion. The popover itself mounts the first
+ * time it opens, and stays after: a page of chips, or a pointer sweeping across them, draws none until one is used
+ * (AUI-903, PF-105: a popover on every chip drew each chip twice).
  */
 
 const OPEN_MS = 350
@@ -44,9 +44,10 @@ function HoverPreview({
   const pointer = React.useRef({ touch: false, wasOpen: false, held: false })
   const id = React.useId()
   React.useEffect(() => () => (clearTimeout(timer.current), clearTimeout(press.current)), [])
+  // Opening mounts the popover (arm): a pointer that crosses the chip before the wait is up mounts nothing.
   const later = (next: boolean, ms: number) => {
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => setOpen(next), ms)
+    timer.current = setTimeout(() => (next && arm(), setOpen(next)), ms)
   }
   const show = () => {
     clearTimeout(timer.current)
@@ -61,11 +62,10 @@ function HoverPreview({
         aria-describedby={open ? id : undefined}
         // A long press is the preview's, not the browser's link menu.
         style={tapOpens ? { WebkitTouchCallout: "none" } : undefined}
-        onPointerEnter={(e) => mouse(e) && (arm(), later(true, OPEN_MS))}
+        onPointerEnter={(e) => mouse(e) && later(true, OPEN_MS)}
         onPointerLeave={(e) => mouse(e) && later(false, CLOSE_MS)}
         onPointerDown={(e) => {
           const touch = e.pointerType === "touch"
-          if (touch) arm()
           pointer.current = { touch, wasOpen: open, held: false }
           clearTimeout(press.current)
           if (tapOpens && touch) press.current = setTimeout(() => ((pointer.current.held = true), show()), LONG_PRESS_MS)
@@ -78,7 +78,7 @@ function HoverPreview({
         }}
         onContextMenu={(e) => tapOpens && pointer.current.touch && e.preventDefault()}
         // Keyboard focus only: a mouse click focuses the chip too, and hovering already opened it.
-        onFocus={(e) => e.currentTarget.matches(":focus-visible") && (arm(), later(true, OPEN_MS))}
+        onFocus={(e) => e.currentTarget.matches(":focus-visible") && later(true, OPEN_MS)}
         onBlur={() => later(false, CLOSE_MS)}
         // Before the chip's own onClick: a tap that only previews (or ends a long press) never reaches it.
         onClickCapture={(e) => {
