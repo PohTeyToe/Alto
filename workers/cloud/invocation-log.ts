@@ -33,24 +33,13 @@ export function invocationLine(e: TracedInvocation, cpuLimitMs: number) {
 }
 
 /**
- * A console line's arguments as one line of text: strings as they are, an Error (or what the runtime made of one) by
- * its name and message, anything else as JSON. An Error as JSON is `{}`, which left app errors with no words.
+ * A console line's arguments as one line of text: strings as they are, anything else as JSON. What a Tail gets, as a run
+ * in workerd 1.20261207.1 found: a top-level Error arrives already a string ("TypeError: boom"), a plain object as itself, and
+ * an Error nested inside an object as `{}`.
  */
 export function logText(message: unknown): string {
   const one = (v: unknown): string => {
     if (typeof v === "string") return v;
-    if (v && typeof v === "object" && typeof (v as { message?: unknown }).message === "string") {
-      // Its name and message first, then its other fields (a status, a request id) as JSON; the stack stays out.
-      const { name, message, stack: _, ...rest } = v as { name?: unknown; message: string; stack?: unknown };
-      const head = typeof name === "string" ? `${name}: ${message}` : message;
-      let more = "";
-      try {
-        more = Object.keys(rest).length ? ` ${JSON.stringify(rest)}` : "";
-      } catch {
-        // Not JSON: the words alone.
-      }
-      return head + more;
-    }
     try {
       return JSON.stringify(v) ?? String(v);
     } catch {
