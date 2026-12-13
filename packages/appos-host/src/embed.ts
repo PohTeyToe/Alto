@@ -53,6 +53,7 @@ import { sha256Hex, sha512Hex } from "../../../workers/dashboard/src/lib/swbn/di
 import { checkUpdateUrl } from "../../../workers/dashboard/src/lib/swbn/updates.ts";
 import { BUNDLES_ORIGIN } from "../../../workers/dashboard/src/lib/bundle-url.ts";
 import { readBundleAt, type BundleAt, type CachedBundleMeta } from "../../../workers/dashboard/src/lib/read-hosted.ts";
+import { type Release } from "../../../workers/dashboard/src/lib/swbn/release.ts";
 import { readBundleMeta } from "../../../workers/dashboard/src/lib/bundle-meta.ts";
 import { BASE_FRAME_ALLOW, frameAllow, readManifest, type FramePermission } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
 import { type ColorSchemePreference } from "../../../workers/dashboard/src/lib/color-scheme.ts";
@@ -211,6 +212,8 @@ export interface LoadedBundle {
   key: string;
   name: string;
   icon?: string;
+  /** The release its signed manifest names (appos.version, appos.build): what a copy that runs it ran (Trust.highest). */
+  release?: Release;
   /** The manifest's appos.permissions: what the frame is delegated. */
   permissions?: FramePermission[];
 }
@@ -407,6 +410,7 @@ async function openBundle(
           name: cached.name ?? "This app",
           icon: cached.icon,
           permissions: cached.manifest.permissions,
+          release: releaseOf(cached.manifest),
         };
       }
     }
@@ -439,13 +443,18 @@ async function ranged(read: BundleAt): Promise<RangedBundle> {
     name: read.name ?? "This app",
     icon: read.icon,
     permissions: read.manifest.permissions,
+    release: releaseOf(read.manifest),
   };
 }
 
-function nameOf(wbn: Uint8Array): { name: string; icon?: string; permissions?: FramePermission[] } {
+/** A manifest's release, as Trust.highest keeps it. */
+const releaseOf = (m: { version?: string; build?: number }): Release => ({ version: m.version ?? "0", ...(m.build !== undefined ? { build: m.build } : {}) });
+
+function nameOf(wbn: Uint8Array): { name: string; icon?: string; permissions?: FramePermission[]; release?: Release } {
   try {
     const meta = readBundleMeta(wbn);
-    return { name: meta.name ?? "This app", icon: meta.icon, permissions: readManifest(wbn).permissions };
+    const manifest = readManifest(wbn);
+    return { name: meta.name ?? "This app", icon: meta.icon, permissions: manifest.permissions, release: releaseOf(manifest) };
   } catch {
     // The sandbox refuses a bundle it can't read; the name is cosmetic.
     return { name: "This app" };
@@ -687,8 +696,11 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       if (answered && trustOrigin && bundle) {
         // The boot page's origin is the app's, whose code can answer in its place: only what this page's own read of
         // the DID confirms is kept (confirmTrust).
+        // The release it runs is this page's own read of the bundle it sent (stageApp's not-newer check reads it).
         const keepAt = trustOrigin;
-        void confirmTrust(bundle.id, trust, answered, takeover).then((next) => {
+        const release = "release" in bundle ? bundle.release : undefined;
+        void confirmTrust(bundle.id, trust, answered, takeover).then((confirmed) => {
+          const next = confirmed && release ? { ...confirmed, highest: release } : confirmed;
           if (!next || next === trust || destroyed) return;
           trust = next;
           void keepTrust(trustStore, keepAt, next);
