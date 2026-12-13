@@ -173,8 +173,7 @@ const kindLine = (kind: "philosophy" | "spec" | undefined) => (kind === "philoso
 /** The change that waits after `id` in the order you go through them (`was`), as `now` has them; else the first. */
 function nextOf(was: Summary[], now: Summary[], id: number): Summary | undefined {
   const at = was.findIndex((w) => w.id === id);
-  const left = new Set(now.map((w) => w.id));
-  return (at < 0 ? [] : was.slice(at + 1)).map((w) => now.find((x) => x.id === w.id)).find((w) => w && left.has(w.id)) ?? now.find((w) => w.id !== id);
+  return (at < 0 ? [] : was.slice(at + 1)).map((w) => now.find((x) => x.id === w.id)).find(Boolean) ?? now.find((w) => w.id !== id);
 }
 const open = (p: Pick<Summary, "blueprint" | "id">) => go(`/b/${p.blueprint}?p=${p.id}`, true);
 
