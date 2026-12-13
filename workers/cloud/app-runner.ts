@@ -166,7 +166,7 @@ interface Pending {
 }
 
 /** Why a CLI's or an agent's call to change who a file is shared with is refused. */
-const SHELL_SHARES = "Only appOS's Share sheet changes who a file is shared with: a CLI or an agent can't.";
+const SHELL_SHARES = "Only appOS's Share sheet changes who a file is shared with: an app, a CLI or an agent can't.";
 
 export class AppRunner extends DurableObject<Env> {
   /**
@@ -351,7 +351,8 @@ export class AppRunner extends DurableObject<Env> {
       return fail("no-actor", "This file was deleted.", 404);
     }
     if (trashCall) return this.#trashCall(request, meta, target.call!, isOwner);
-    if (target.call === "_join") return this.#join(request, user, isMember);
+    // A share link is joined in the shell, once the person said yes (ShareOpen), never by an app's own call.
+    if (target.call === "_join") return call.shell ? this.#join(request, user, isMember) : fail("shell-only", "A share link is joined in appOS, once you say yes.", 403);
     if (!isMember) {
       // Leaving again: a leave whose index call failed (#setRole) sends it again, so the file leaves their lists.
       if (target.call === "_members" && request.method === "DELETE") {
@@ -369,8 +370,8 @@ export class AppRunner extends DurableObject<Env> {
       case "_members":
         return this.#membersCall(request, meta, call, user, isOwner);
       case "_links":
-        // A link is a way in (and GET shows live ones' keys): never a CLI's or an agent's to make or read.
-        if (call.via || call.agent) return fail("shell-only", SHELL_SHARES, 403);
+        // A link is a way in (and GET shows live ones' keys): the shell's Share sheet's alone.
+        if (!call.shell) return fail("shell-only", SHELL_SHARES, 403);
         return this.#linksCall(request, user, isOwner);
       case "_people": {
         if (request.method !== "GET") return fail("method", "GET.", 405);
@@ -385,7 +386,7 @@ export class AppRunner extends DurableObject<Env> {
         if (request.method !== "GET") return fail("method", "GET.", 405);
         return json({ profiles: await this.#profiles() });
       case "_invite":
-        if (call.via || call.agent) return fail("shell-only", SHELL_SHARES, 403);
+        if (!call.shell) return fail("shell-only", SHELL_SHARES, 403);
         return this.#invite(request, roles, user);
       case "_info":
         return json(await this.#info(meta, user));
@@ -1355,8 +1356,9 @@ export class AppRunner extends DurableObject<Env> {
       return json({ left: true });
     }
     if (!isOwner) return fail("forbidden", "Only the live file's owner can change members.", 403);
-    // Who a file is shared with changes in appOS's Share sheet, as opening it to the web does (#openWebCall).
-    if (call.via || call.agent) return fail("shell-only", SHELL_SHARES, 403);
+    // Who a file is shared with changes in appOS's Share sheet alone (Simon, Dec 12): never an app frame's call, a
+    // CLI's or an agent's.
+    if (!call.shell) return fail("shell-only", SHELL_SHARES, 403);
     // POST { user, role? } grants (an editor by default); DELETE { user } revokes.
     const g = this.#grants();
     let next: Grants;

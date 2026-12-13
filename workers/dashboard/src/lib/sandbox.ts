@@ -256,7 +256,8 @@ async function cloudRequest(
     }
     case "appos:share-link": {
       // appos.share() before SDK 0.0.24 made its own link (the cloud's _invite) and asked for its URL here; 0.0.24's opens
-      // the Share sheet. Kept while app builds on older SDKs run (Draw's live build); it goes with _invite.
+      // the Share sheet. An app frame's _invite is refused now and opens the Share sheet (backend.ts shareCallOf), so
+      // nothing reaches this but a key an app already had. It goes once no build older than 0.0.24 runs.
       const liveWorker = typeof msg.actor === "string" ? msg.actor : "";
       const key = typeof msg.key === "string" ? msg.key : "";
       if (!parseLiveWorkerId(liveWorker) || !/^[A-Za-z0-9_-]{16,64}$/.test(key)) {
@@ -934,6 +935,10 @@ export function launch(
               if (access.state !== "ok") {
                 if (own) found(access.state);
               } else if (problem !== "not-member" || own) found(null);
+            },
+            // The app asked to change who a file is shared with: the Share sheet opens for the person instead.
+            (liveWorker) => {
+              if (parseLiveWorkerId(liveWorker)?.host === "cloud") window.dispatchEvent(new CustomEvent(OPEN_SHARE, { detail: { appId: app.id, liveWorker } }));
             },
           ),
         );

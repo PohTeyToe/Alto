@@ -22,10 +22,15 @@ import { closeTab, getTabs, setStartPath } from "../lib/tabs";
 import { installCloudBuild } from "../lib/updates";
 import { appHash, installFrom } from "../lib/hosted";
 import { bundleUrl } from "../lib/bundle-url";
+import { backendApp, noteShellJoin, shareCall } from "../lib/backend";
+import { signIn } from "../lib/cloud";
+import { useArmed } from "../components/useArmed";
 
 // A share link: /a/<app DID>/<LiveWorker id>?h=<bundle hash>#k=<invite key>
 //
-// Opening it just runs it: the LiveWorker becomes a live file
+// Joining is the person's yes, asked here and joined by the shell (never by the app, which the cloud refuses): then
+// the app opens on it, and its own join with the link's key (liveWorkers.launched()) is answered as done
+// (backend.ts noteShellJoin). Opening it runs it: the LiveWorker becomes a live file
 // in Recent, or the one this device already has, and opens in a tab. No
 // install step. `h` names the build to fetch when this device has no copy
 // of the app; it is a hint, never a requirement, and the newest build the
@@ -129,6 +134,10 @@ export function ShareOpen() {
   const location = useLocation();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
+  // A share link's question: join the file, as the app it opens in. `answer` says yes or no.
+  const [asking, setAsking] = useState<{ app: string; answer: (yes: boolean) => void } | null>(null);
+  const [signedOut, setSignedOut] = useState(false);
+  const armed = useArmed();
 
   const hint = new URLSearchParams(location.search).get("h") ?? undefined;
   // From a file's own address (PathOpen): the app's page it named, if any.
@@ -153,6 +162,19 @@ export function ShareOpen() {
       if (fileLink && !LINK_ID.test(fileLink)) throw new Error("This link's id is malformed.");
       if (!fileLink && id && !parseLiveWorkerId(id)) throw new Error("This link doesn't name a shared file.");
       const app = await appForLink(did, hint, link);
+      if (key && id && !fileLink) {
+        if (dead) return;
+        const yes = await new Promise<boolean>((answer) => setAsking({ app: app.name ?? "this app", answer }));
+        setAsking(null);
+        if (!yes) return void navigate("/", { replace: true });
+        try {
+          await shareCall(backendApp((await getApp(app.id))!), id, "_join", "POST", { key });
+        } catch (e) {
+          if (e instanceof CloudError && e.code === "signed-out") return void setSignedOut(true);
+          throw e;
+        }
+        noteShellJoin(id, key);
+      }
       // Found or made in one step: this effect runs twice in development, and two at once made two files of one link.
       const liveFile = fileLink
         ? await findOrCreateLiveFile(app, (files) => files.find((g) => g.kind === "local" && g.link === fileLink), { link: fileLink, from: "link" })
@@ -182,6 +204,31 @@ export function ShareOpen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [did, hint]);
 
+  if (signedOut) {
+    return (
+      <div className="share-open" role="alert">
+        <h2>Sign in to join this file</h2>
+        <p>Someone shared it with you through appOS.</p>
+        <button type="button" onClick={() => signIn()}>
+          Sign in
+        </button>
+      </div>
+    );
+  }
+  if (asking) {
+    return (
+      <div className="share-open" role="dialog" aria-labelledby="share-open-ask">
+        <h2 id="share-open-ask">Join this shared file?</h2>
+        <p>It opens in {asking.app}, and you get the role its link gives. Only join links from people you know.</p>
+        <button type="button" disabled={!armed} onClick={() => asking.answer(true)}>
+          Join
+        </button>{" "}
+        <button type="button" onClick={() => asking.answer(false)}>
+          Not now
+        </button>
+      </div>
+    );
+  }
   if (error) {
     return (
       <div className="share-open" role="alert">
