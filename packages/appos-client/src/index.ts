@@ -155,13 +155,6 @@ export interface EmbeddedSelection extends Selection {
   app: { did: string; name: string };
 }
 
-/**
- * The file this frame runs: one instance of the app. Local live files of one
- * app share its origin's storage, so keep each one's data under its id.
- * The primary live file (the app's first) owns what the origin held before
- * live files existed. A cloud live file is a LiveWorker someone shared: open it with
- * appos.liveWorkers.open(liveFile.actor).
- */
 /** One file in appos.files.all(): where it is and what it is, never its data. */
 export interface IndexedFile {
   key: string;
@@ -242,6 +235,13 @@ export interface TrashedFile {
   purgeAt: number;
 }
 
+/**
+ * The file this frame runs: one instance of the app. Local live files of one
+ * app share its origin's storage, so keep each one's data under its id.
+ * The primary live file (the app's first) owns what the origin held before
+ * live files existed. A cloud live file is a LiveWorker someone shared: open it with
+ * appos.liveWorkers.open(liveFile.actor).
+ */
 export interface LiveFile {
   id: string;
   kind: "local" | "cloud";
