@@ -17,7 +17,7 @@ const WHY = "TraceHub shows a repository's traces to people with write access to
 const REASONS: Record<string, string> = {
   "not-connected": `Connect GitHub in appOS Settings. ${WHY}`,
   ask: `Open TraceHub in appOS and allow it to use your GitHub. ${WHY}`,
-  denied: `GitHub is turned off for TraceHub: turn it on in appOS Settings. ${WHY}`,
+  denied: `GitHub is turned off for TraceHub: reset it for TraceHub in appOS Settings, then open TraceHub and allow it. ${WHY}`,
   reconnect: `GitHub no longer accepts appOS's sign-in: connect GitHub again in appOS Settings. ${WHY}`,
 };
 
