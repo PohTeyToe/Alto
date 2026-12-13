@@ -12,6 +12,7 @@
 // bundle's head) it saved nothing measurable, 0 to 3 ms of a 40 to 250 ms open, since that round trip never leaves the
 // browser (AUI-844, step 6).
 
+import { fromBase64, toBase64Url } from "./swbn/keys.ts";
 export const FRAGMENT_KEY = "appos";
 export const FRAGMENT_VERSION = 1;
 /** The most of a fragment the boot page reads. */
@@ -25,23 +26,10 @@ export interface Fragment {
   h?: string;
 }
 
-export function toBase64url(bytes: Uint8Array): string {
-  let bin = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function fromBase64url(text: string): Uint8Array {
-  const bin = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
 /** `#appos=…` for `fragment`. */
 export function writeFragment(fragment: Omit<Fragment, "v">): string {
   const json = JSON.stringify({ v: FRAGMENT_VERSION, ...fragment });
-  return `#${FRAGMENT_KEY}=${toBase64url(new TextEncoder().encode(json))}`;
+  return `#${FRAGMENT_KEY}=${toBase64Url(new TextEncoder().encode(json))}`;
 }
 
 /** The fragment in `hash` (location.hash), or undefined when it isn't one of appOS's or doesn't parse. */
@@ -50,7 +38,7 @@ export function readFragment(hash: string): Fragment | undefined {
   if (!m || m[1].length > FRAGMENT_MAX) return undefined;
   let raw: unknown;
   try {
-    raw = JSON.parse(new TextDecoder().decode(fromBase64url(m[1])));
+    raw = JSON.parse(new TextDecoder().decode(fromBase64(m[1])));
   } catch {
     return undefined;
   }

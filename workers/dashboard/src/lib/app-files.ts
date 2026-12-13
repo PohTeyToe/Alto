@@ -12,7 +12,7 @@ import { fileUrl, homeFiles, hostLabel, type HomeFile, type HostFolder, type Hos
 import { hiddenLiveWorkers, liveFilesOf, type LiveFile } from "./live-files";
 import type { LiveWorkerEntry } from "./live-workers/hosts";
 import { CLOUD } from "./live-workers/model";
-import { base64url } from "./room-keys";
+import { toBase64Url } from "./swbn/keys";
 
 /** One of the app's files, as appos.files.list() and recent() answer: what it is and where, never its data. */
 export interface AppFile {
@@ -43,7 +43,7 @@ export interface Own {
  */
 export async function standIn(did: string, key: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${did}\n${key}`));
-  return `appos:file:${base64url(new Uint8Array(digest).slice(0, 16))}`;
+  return `appos:file:${toBase64Url(new Uint8Array(digest).slice(0, 16))}`;
 }
 
 /** A folder's path from its host's top ("Work/Plans"), "" at the top or for a folder it doesn't know. */

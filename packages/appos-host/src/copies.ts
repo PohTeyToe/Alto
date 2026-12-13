@@ -3,7 +3,8 @@
 // lets every page do these to its own copy, and only to its own (workers/sandbox/src/frame-policy.ts): the copy on the origin
 // made for this page's origin, and its salt when it brings one.
 import { asTrust, copyKey, labelIn, labelInKeyed, type Trust } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
-import { SALT_RE, toBase64url, writeFragment } from "../../../workers/dashboard/src/lib/fragment.ts";
+import { SALT_RE, writeFragment } from "../../../workers/dashboard/src/lib/fragment.ts";
+import { toBase64Url } from "../../../workers/dashboard/src/lib/swbn/keys.ts";
 import { confirmTrust, hiddenBootFrame, warmSandboxOrigin } from "../../../workers/dashboard/src/lib/sandbox-frame.ts";
 import { innerBundle } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { readManifest } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
@@ -163,7 +164,7 @@ export interface KeepSaltOptions {
  * Browsers keep the sandbox's copy per top-level site, as they keep the apps' data.
  */
 export async function keepSalt(fresh?: string, options: KeepSaltOptions = {}): Promise<string> {
-  const salt = checkSalt(fresh) ?? toBase64url(crypto.getRandomValues(new Uint8Array(32)));
+  const salt = checkSalt(fresh) ?? toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
   const origin = sandboxOrigin(templateOf(options.sandbox), KEEP_LABEL);
   const answer = await hiddenBoot(`${origin}/__appos/boot.html`, (post) => post({ type: "appos:keep-salt", salt }), ["appos:salt"]).done;
   const kept = answer.salt;

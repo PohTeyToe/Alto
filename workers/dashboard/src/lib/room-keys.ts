@@ -2,17 +2,12 @@
 // (livefile/protocol.ts): random base64url tokens whose SHA-256 the cloud keeps,
 // offered on a WebSocket in a subprotocol. Pure, so the cloud's rooms and the
 // shell use one copy.
+import { toBase64Url } from "./swbn/keys.ts";
 
-export function base64url(bytes: Uint8Array): string {
-  let s = "";
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-export const randomToken = (n: number) => base64url(crypto.getRandomValues(new Uint8Array(n)));
+export const randomToken = (n: number) => toBase64Url(crypto.getRandomValues(new Uint8Array(n)));
 
 export async function hashKey(key: string): Promise<string> {
-  return base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key))));
+  return toBase64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key))));
 }
 
 /** Constant-time string comparison (both are hashes of the same length). */

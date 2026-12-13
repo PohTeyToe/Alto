@@ -19,7 +19,8 @@
 import { updateApp, type InstalledApp } from "./apps";
 import { COPY_LABEL_CHARS } from "./swbn/identity";
 import { db, META, req } from "./db";
-import { SALT_RE, toBase64url, writeFragment } from "./fragment";
+import { SALT_RE, writeFragment } from "./fragment";
+import { toBase64Url } from "./swbn/keys";
 import { copyKey, labelIn, labelInSalted } from "./swbn/identity";
 import { sandboxOrigin } from "./sandbox";
 import { hiddenBootFrame } from "./sandbox-frame";
@@ -114,7 +115,7 @@ export function getSalt(): Promise<string> {
       return stored;
     }
     // appOS's storage was cleared, or this is a new install: the keep origin may still hold the salt its apps use.
-    const fresh = toBase64url(crypto.getRandomValues(new Uint8Array(32)));
+    const fresh = toBase64Url(crypto.getRandomValues(new Uint8Array(32)));
     const kept = await keepSalt(fresh).catch(() => undefined);
     const chosen = kept && SALT_RE.test(kept) ? kept : fresh;
     const tx = (await db()).transaction(META, "readwrite");
