@@ -5,7 +5,8 @@
 // watch.mjs read runner.log, runs.jsonl and runs/<sha>.log.
 //
 // Each second, what each log gained is appended to its copy, in whole lines (watch.mjs appends its own to the Mac's
-// runner.log). A log started fresh (a run's log, run again: it shrank, or its first bytes are others) is copied anew.
+// runner.log), except a last line with no end that has stood QUIET_MS: a run that timed out or crashed mid-line
+// ends that way, and that line is the one wanted. A log started fresh (a run's log, run again: it shrank, or its first bytes are others) is copied anew.
 // How far each was copied, and its first bytes, are kept in
 // .mirror-offsets.json there, so a restart copies on from where it was; with none kept, from each log's end.
 import { closeSync, constants, existsSync, fstatSync, ftruncateSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, writeFileSync, writeSync } from "node:fs";
@@ -15,6 +16,9 @@ const SRC = process.env.SRC_DIR ?? "/src";
 const DST = process.env.LOG_DIR ?? "/logs";
 const STATE = join(DST, ".mirror-offsets.json");
 const CHUNK = 1 << 20;
+const QUIET_MS = Number(process.env.QUIET_MS ?? 5000);
+/** When each log last grew, by this process's clock. */
+const grew = new Map();
 const { O_APPEND, O_CREAT, O_NOFOLLOW, O_RDONLY, O_WRONLY } = constants;
 
 /** The logs in SRC, by their path in it: its regular files and runs/'s. */
@@ -67,6 +71,9 @@ function copy(rel) {
     const fresh = size < at || headOf(src, Math.min(at, 64)) !== kept.head;
     if (fresh) at = 0;
     if (size === at && !fresh) return false;
+    const seen = grew.get(rel);
+    if (!seen || seen.size !== size) grew.set(rel, { size, at: Date.now() });
+    const quiet = Date.now() - grew.get(rel).at >= QUIET_MS;
     const dst = openSync(join(DST, rel), O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW, 0o644);
     try {
       if (fresh) ftruncateSync(dst, 0);
@@ -76,7 +83,7 @@ function copy(rel) {
         if (n <= 0) break;
         const end = buf.subarray(0, n).lastIndexOf(10) + 1;
         // A line still being written waits for its end (unless it alone fills a chunk).
-        const take = end > 0 ? end : n === CHUNK ? n : 0;
+        const take = end > 0 ? end : n === CHUNK || quiet ? n : 0;
         if (!take) break;
         writeSync(dst, buf, 0, take);
         at += take;
