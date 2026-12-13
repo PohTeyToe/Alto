@@ -15,6 +15,7 @@ import { handleFrom } from "./handles";
 import { readRequestCapped } from "./bodies";
 import { isMember } from "../dashboard/store";
 import { AGENT_SCOPES, agentScopes, type AgentScope } from "../dashboard/src/lib/agent-scopes";
+import { json } from "./answers";
 
 /** A person as a host knows them: an opaque id, and what to show. Never an email. */
 export interface Person {
@@ -174,7 +175,6 @@ const LOGIN_ID = /^[A-Za-z0-9_-]{16}$/;
 const enc = new TextEncoder();
 const b64 = (v: unknown) => toBase64Url(enc.encode(JSON.stringify(v)));
 const sha = async (s: string) => toBase64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(s))));
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const oauthError = (status: number, error: string) => json({ error, error_description: error }, status);
 
 type Grant = { agent: string; app: string } | { agent: string; scopes: AgentScope[] };

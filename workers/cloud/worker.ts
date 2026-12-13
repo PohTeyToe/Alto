@@ -151,6 +151,7 @@ import {
   type SigningKey,
   type VerifyingKey,
 } from "./token";
+import { NO_STORE, fail, json } from "./answers";
 
 export interface Env {
   LOADER: WorkerLoader;
@@ -289,14 +290,6 @@ export const LIMITS = {
 /** The longest a request's env.appos.connections ticket lives, even while the request still runs (AppRunner #callerTicket). */
 const CALLER_TICKET_MS = 5 * 60_000;
 
-const NO_STORE = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
-
-function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json", ...NO_STORE, ...headers },
-  });
-}
 
 /** What every request without the platform's sign-in gets, unless it reaches a file its owner opened to the web. */
 const signedOut = () => fail("signed-out", "Sign in to appOS to use this app's cloud.", 401);
@@ -336,10 +329,6 @@ function agentRefused(): Response {
   const r = fail("bad-token", "This token's grant is revoked or gone.", 401);
   r.headers.set(AGENT_REFUSED, "1");
   return r;
-}
-
-function fail(error: string, message: string, status: number, extra: Record<string, unknown> = {}): Response {
-  return json({ error, message, ...extra }, status);
 }
 
 function log(event: string, fields: Record<string, unknown>) {

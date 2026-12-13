@@ -38,6 +38,7 @@ import {
   type FileMessage,
 } from "../dashboard/src/livefile/protocol";
 import { hashKey, keyFromProtocols, randomToken, sameHash } from "../dashboard/src/lib/room-keys";
+import { fail, json } from "./answers";
 
 interface Meta {
   app: string;
@@ -48,10 +49,6 @@ interface Meta {
 }
 
 
-const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers } });
-const fail = (error: string, message: string, status: number, headers: Record<string, string> = {}) =>
-  json({ error, message }, status, headers);
 const TOO_BIG = `Files are capped at ${MAX_FILE_BYTES / 1024} KB.`;
 const tooBig = () => fail("too-big", TOO_BIG, 413);
 /**
@@ -219,7 +216,7 @@ export async function liveFileRoute(request: Request, path: string, exports: any
     const ip = request.headers.get(CLIENT_IP_HEADER) ?? "unknown";
     const quota = await exports.FileQuota.getByName(ipBucket(ip)).take();
     if (!quota.ok) {
-      return fail("rate-limited", "Too many new files from this network. Try again later.", 429, { "Retry-After": String(quota.retryAfter ?? 3600) });
+      return json({ error: "rate-limited", message: "Too many new files from this network. Try again later." }, 429, { "Retry-After": String(quota.retryAfter ?? 3600) });
     }
     const key = randomToken(FILE_KEY_BYTES);
     const keyHash = await hashKey(key);

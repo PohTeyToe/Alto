@@ -17,13 +17,12 @@ import { RELAY_LIMITS } from "./relay-client";
 import { loggedAlarm } from "./alarm-error";
 import { b64, randomId, timingSafeEqual } from "./b64";
 import { readJson, readRequestCapped } from "./bodies";
+import { fail, json } from "./answers";
 
 
 /** Headers of the sender that reach the LiveWorker: its own, never credentials or anything the platform sets. */
 const DROPPED = /^(authorization|cookie|host|content-length|connection|cf-.*|x-appos-.*|x-forwarded-.*|x-real-ip)$/i;
 
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
-const fail = (error: string, message: string, status: number) => json({ error, message }, status);
 
 
 const RELAY_ID = /^[A-Za-z0-9_-]{16,32}$/;

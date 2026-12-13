@@ -66,6 +66,7 @@ import {
   type SigningKey,
   type VerifyingKey,
 } from "./token";
+import { json } from "./answers";
 
 interface OAuthDeps {
   /** The issuer: the dashboard's origin (the first shell origin). */
@@ -88,8 +89,8 @@ interface OAuthDeps {
  */
 export const OAUTH_FRONT = "x-appos-oauth-front";
 
-const HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store", Pragma: "no-cache", "X-Content-Type-Options": "nosniff" };
-const ok = (body: unknown, status = 200, extra: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { ...HEADERS, ...extra } });
+/** OAuth's answers (RFC 6749 §5.1 asks for Pragma too). */
+const ok = (body: unknown, status = 200, extra: Record<string, string> = {}) => json(body, status, { Pragma: "no-cache", ...extra });
 const oauthError = (error: string, description: string, status = 400) => ok({ error, error_description: description }, status);
 /** The consent page's API answers in the cloud's own { error, message } shape. */
 const pageError = (error: string, message: string, status = 400, extra: Record<string, unknown> = {}) => ok({ error, message, ...extra }, status);
