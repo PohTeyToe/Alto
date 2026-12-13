@@ -6,7 +6,7 @@
  *
  * The first command on a machine that ran the Board CLI copies its config folder (setup.ts migrateConfig).
  */
-import { Usage } from "./args.ts";
+import { Usage, flag, has, parseArgs } from "./args.ts";
 import { SignedOut } from "./auth.ts";
 import { main as board } from "./cli.ts";
 import { runMcp } from "./mcp-app.ts";
@@ -15,11 +15,10 @@ import { attached } from "./boards.ts";
 import { commandOf, files, isBoard, lookupFile, saveFiles, surfaceOf, type FileEntry } from "./surface.ts";
 import { migrateConfig, setup, setupDone } from "./setup.ts";
 import { CLI_VERSION } from "./update.ts";
-import { HOST_HELP, HostRefused, hostCommand } from "./host.ts";
-import { DRIVE_HELP, DriveRefused, driveCommand } from "./drive.ts";
+import { HOST_HELP, Refused, hostCommand, type Out } from "./host.ts";
+import { DRIVE_HELP, driveCommand } from "./drive.ts";
 import { DEV_COMMANDS, DEV_HELP, runDevTool } from "./dev-tool.ts";
 
-type Out = { out: (text: string) => void; err: (text: string) => void };
 const std: Out = { out: (text) => void process.stdout.write(`${text}\n`), err: (text) => void process.stderr.write(`${text}\n`) };
 
 /**
@@ -76,7 +75,8 @@ ${HOST_HELP}
 ${DRIVE_HELP}
   appos stream                    The attached files' events, as the plugin's monitor runs it.
   appos events | ping | hook <Event> | skill | connect | rename '<name>' | leave
-  appos pair <code> | devices     The devices whose signed words this machine trusts (~/.config/appos/devices.json).
+  appos pair <code> | devices     The devices whose signed words this machine trusts (harness-launcher's list,
+                                  /etc/harness-launcher/paired-keys.json).
   appos agent [--claude | --codex | --antigravity] [<agent arguments>]
                                   A coding agent on the board: Claude Code with the appos plugin for that run, Codex or
                                   Antigravity's CLI (in a terminal with no flag, it asks which).
@@ -167,7 +167,7 @@ export async function appos(given: string[], io: Out = std): Promise<number> {
       return 1;
     }
   } catch (error) {
-    if (error instanceof Usage || error instanceof SignedOut || error instanceof HostRefused || error instanceof DriveRefused) {
+    if (error instanceof Usage || error instanceof SignedOut || error instanceof Refused) {
       io.err(error.message);
       return 2;
     }
@@ -198,11 +198,11 @@ const TAKEN = new Set([...OWN, ...APPS, ...DEV_COMMANDS, "host", "hosts", "drive
  * command. A board, or a URL this can't tell is anything else: undefined, and the Board module attaches it as before.
  */
 async function attachFile(argv: string[], io: Out): Promise<number | undefined> {
-  const url = argv.find((a) => !a.startsWith("--") && argv[argv.indexOf(a) - 1] !== "--as");
+  const parsed = parseArgs(argv, ["on-demand"]);
+  const url = parsed._[0];
   if (!url || !/^https?:\/\//.test(url)) return undefined;
-  const as = argv[argv.indexOf("--as") + 1];
-  const named = argv.includes("--as") ? as : undefined;
-  if (argv.includes("--as") && (!as || as.startsWith("--"))) throw new Usage("--as takes a name: appos attach <url> --as <name>.");
+  const named = flag(parsed, "as");
+  if (has(parsed, "as") && !named) throw new Usage("--as takes a name: appos attach <url> --as <name>.");
   // Signed out of the file's host (on a personal host, for its app): the Board module's sign-in (appos login <url>), then
   // once more.
   const signedIn = async <T>(at: string, work: () => Promise<T>): Promise<T> => {
@@ -235,7 +235,7 @@ async function attachFile(argv: string[], io: Out): Promise<number | undefined> 
     command,
     surface: surface.surface,
     endpoint: surface.surface === "mcp" ? surface.mcp : surface.cli,
-    follow: argv.includes("--on-demand") ? "on-demand" : "always",
+    follow: has(parsed, "on-demand") ? "on-demand" : "always",
     attachedAt: all[command]?.attachedAt ?? Date.now(),
   };
   saveFiles({ ...all, [command]: entry });

@@ -15,46 +15,36 @@
  * All take `--host <host>`: the cloud at https://appos.assistant-ui.workers.dev by default (APPOS_CLOUD_URL: another).
  * Renaming onto a name taken in the file's folder is refused (`name-taken`), as in appOS; the file's address changes.
  */
-import { Usage } from "./args.ts";
+import { Usage, flag, has, parseArgs } from "./args.ts";
 import { SignedOut, bearer, deviceToken, forgetToken } from "./auth.ts";
-import { hostOrigin } from "./host.ts";
+import { Refused, hostOrigin, type Out } from "./host.ts";
 
 export const DEFAULT_CLOUD = "https://appos.assistant-ui.workers.dev";
 const ROUTE = "/api/cloud/cli/drive";
 
-type Out = { out: (text: string) => void; err: (text: string) => void };
 
 type DriveFolder = { id: string; name: string; parent: string };
 type DriveFile = { id: string; app: string; name: string; folder: string; named?: true; trashed?: number };
 export type Drive = { folders: DriveFolder[]; files: DriveFile[] };
 
-export class DriveRefused extends Error {
-  readonly code: string;
-  constructor(code: string, message: string) {
-    super(message);
-    this.code = code;
+/** The cloud's answer to a drive call, or why it refused. */
+async function answerOf(host: string, res: Response): Promise<unknown> {
+  const answer = (await res.json().catch(() => null)) as { error?: unknown; message?: unknown } | null;
+  if (res.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: appos login ${host}`);
+  if (!res.ok) {
+    const code = typeof answer?.error === "string" ? answer.error : `http-${res.status}`;
+    throw new Refused(code, typeof answer?.message === "string" ? answer.message : `${host} answered ${res.status} (${code}).`);
   }
+  return answer;
 }
 
 /** The cloud host: --host, else APPOS_CLOUD_URL, else appOS's cloud. */
 const cloudHost = (given: string | undefined) => hostOrigin(given ?? process.env.APPOS_CLOUD_URL ?? DEFAULT_CLOUD);
 
 async function call(host: string, init: RequestInit): Promise<unknown> {
-  let token: string;
-  try {
-    token = await deviceToken(host);
-  } catch (error) {
-    if (error instanceof SignedOut) throw new SignedOut(host, `Not signed in to ${host}. Run: appos login ${host}`);
-    throw error;
-  }
+  const token = await deviceToken(host);
   const res = await fetch(`${host}${ROUTE}`, { ...init, headers: { authorization: `Bearer ${token}`, accept: "application/json", ...(init.headers as Record<string, string>) } });
-  const answer = (await res.json().catch(() => null)) as { error?: unknown; message?: unknown } | null;
-  if (res.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: appos login ${host}`);
-  if (!res.ok) {
-    const code = typeof answer?.error === "string" ? answer.error : `http-${res.status}`;
-    throw new DriveRefused(code, typeof answer?.message === "string" ? answer.message : `${host} answered ${res.status} (${code}).`);
-  }
-  return answer;
+  return answerOf(host, res);
 }
 
 async function readDrive(host: string): Promise<Drive> {
@@ -108,13 +98,7 @@ function findFile(drive: Drive, which: string, inTrash = false): DriveFile {
 async function fileCall(host: string, file: DriveFile, op: "_delete" | "_restore", body: unknown): Promise<unknown> {
   const entry = { url: `${host}/api/cloud/cli/app/${encodeURIComponent(file.app)}/actor/${file.id}`, name: file.name };
   const send = async () => {
-    let token: string;
-    try {
-      token = await bearer(entry);
-    } catch (error) {
-      if (error instanceof SignedOut) throw new SignedOut(host, `Not signed in to ${host}. Run: appos login ${host}`);
-      throw error;
-    }
+    const token = await bearer(entry);
     return fetch(`${entry.url}/${op}`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body) });
   };
   let res = await send();
@@ -123,13 +107,7 @@ async function fileCall(host: string, file: DriveFile, op: "_delete" | "_restore
     forgetToken(entry);
     res = await send();
   }
-  const answer = (await res.json().catch(() => null)) as { error?: unknown; message?: unknown } | null;
-  if (res.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: appos login ${host}`);
-  if (!res.ok) {
-    const code = typeof answer?.error === "string" ? answer.error : `http-${res.status}`;
-    throw new DriveRefused(code, typeof answer?.message === "string" ? answer.message : `${host} answered ${res.status} (${code}).`);
-  }
-  return answer;
+  return answerOf(host, res);
 }
 
 /** Moves one of the person's files to Trash, where it stays 30 days. */
@@ -152,10 +130,10 @@ async function renameFile(host: string, which: string, name: string): Promise<{ 
   try {
     // The cloud answers { file } (workers/cloud/worker.ts Drive.change).
     const answer = (await call(host, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "rename", app: from.app, id: from.id, name }) })) as { file?: DriveFile } | null;
-    if (!answer?.file || typeof answer.file.name !== "string") throw new DriveRefused("bad-answer", `${host} renamed it but didn't say to what: appos drive ls shows it.`);
+    if (!answer?.file || typeof answer.file.name !== "string") throw new Refused("bad-answer", `${host} renamed it but didn't say to what: appos drive ls shows it.`);
     return { from, to: answer.file };
   } catch (error) {
-    if (error instanceof DriveRefused && (error.code === "name-taken" || error.code === "bad-name")) throw new Usage(error.message);
+    if (error instanceof Refused && (error.code === "name-taken" || error.code === "bad-name")) throw new Usage(error.message);
     throw error;
   }
 }
@@ -172,26 +150,17 @@ export const DRIVE_HELP = `  appos drive [ls] [--all] [--json]
                                   All take --host <host> (default: APPOS_CLOUD_URL, else ${DEFAULT_CLOUD}), on
                                   your sign-in there (appos login <host>).`;
 
-const option = (argv: string[], name: string) => {
-  const at = argv.findIndex((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-  if (at === -1) return { argv, value: undefined };
-  const inline = argv[at]!.startsWith(`--${name}=`);
-  const value = inline ? argv[at]!.slice(name.length + 3) : argv[at + 1];
-  if (!value || value.startsWith("--")) throw new Usage(`--${name} takes a value.`);
-  return { argv: [...argv.slice(0, at), ...argv.slice(at + (inline ? 1 : 2))], value };
-};
-
 /** `appos drive …`. */
 export async function driveCommand(given: string[], io: Out): Promise<number> {
-  const { argv, value } = option(given, "host");
-  const host = cloudHost(value);
-  const json = argv.includes("--json");
-  const args = argv.filter((a) => a !== "--json" && a !== "--all");
-  const [sub = "ls", ...rest] = args;
+  const parsed = parseArgs(given, ["json", "all"]);
+  if (has(parsed, "host") && !flag(parsed, "host")) throw new Usage("--host takes a value.");
+  const host = cloudHost(flag(parsed, "host"));
+  const json = has(parsed, "json");
+  const [sub = "ls", ...rest] = parsed._;
   switch (sub) {
     case "ls": {
       const drive = await readDrive(host);
-      const all = argv.includes("--all");
+      const all = has(parsed, "all");
       const files = drive.files.filter((f) => all || f.trashed === undefined);
       if (json) {
         io.out(JSON.stringify({ host, folders: drive.folders.map((f) => ({ ...f, path: folderPath(drive, f.id) })), files: files.map((f) => ({ ...f, path: filePath(drive, f) })) }));

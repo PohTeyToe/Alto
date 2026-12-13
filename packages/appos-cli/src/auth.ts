@@ -22,6 +22,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { cli, defaultCredentialsFile } from "aui-auth/cli";
 import { configDir, readJson, writeJson, type BoardEntry } from "./config.ts";
+import { edition } from "./edition.ts";
 
 const REFRESH_BEFORE_MS = 5 * 60_000;
 const CLI_PATH = "/api/cloud/cli/";
@@ -213,13 +214,13 @@ export async function unstoppable<T>(work: () => Promise<T>): Promise<T> {
 }
 
 export class SignedOut extends Error {
-  constructor(host?: string, message = host ? `Not signed in to ${host}. Run: board login ${host}` : "Not signed in. Run: board login") {
+  constructor(host?: string, message = host ? `Not signed in to ${host}. Run: ${edition.cli} login ${host}` : `Not signed in. Run: ${edition.cli} login`) {
     super(message);
   }
 }
 
 /** Signed out because the host refused to renew the login just now. */
-const ended = (url: string) => new SignedOut(hostOf(url), `${hostOf(url)} ended this sign-in: it refused to renew it. Sign in again: board login ${signInAt(url)}`);
+const ended = (url: string) => new SignedOut(hostOf(url), `${hostOf(url)} ended this sign-in: it refused to renew it. Sign in again: ${edition.cli} login ${signInAt(url)}`);
 
 /** The device login's access token for a URL's host and app (`auth`), renewed when due: what the host's CLI routes take. */
 export async function deviceToken(url: string, fetcher: typeof fetch = fetch, sleep?: (ms: number) => Promise<void>): Promise<string> {
@@ -244,10 +245,10 @@ export async function bearer(entry: BoardEntry, fetcher: typeof fetch = fetch, s
     headers: { authorization: `Bearer ${access}`, "content-type": "application/json" },
     body: JSON.stringify({ url: entry.url }),
   });
-  if (response.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: board login ${signInAt(entry.url)}`);
+  if (response.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: ${edition.cli} login ${signInAt(entry.url)}`);
   // A personal host's sign-in is for one app: the one kept for the host before may be another app's.
   if (response.status === 403 && ((await response.clone().json().catch(() => null)) as { error?: unknown } | null)?.error === "wrong-app") {
-    throw new SignedOut(host, `Not signed in to ${host} for this app. Run: board login ${signInAt(entry.url)}`);
+    throw new SignedOut(host, `Not signed in to ${host} for this app. Run: ${edition.cli} login ${signInAt(entry.url)}`);
   }
   if (!response.ok) throw new Error(`${host} refused a token for this board (${response.status}): ${(await response.text()).slice(0, 200)}`);
   const body = (await response.json()) as { token?: string; expiresAt?: number | string; expires_in?: number };

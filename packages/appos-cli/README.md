@@ -32,7 +32,7 @@ npm i -g --allow-remote=all 'https://appos.assistant-ui.workers.dev/appos-cli.tg
 ```
 
 The first appos command on a machine that ran the Board CLI copies `~/.config/board` to `~/.config/appos` (the boards
-attached, app tokens, paired devices, sessions) and leaves the old folder as it was (`src/setup.ts` migrateConfig).
+attached, app tokens, sessions) and leaves the old folder as it was (`src/setup.ts` migrateConfig).
 
 ## Every session
 

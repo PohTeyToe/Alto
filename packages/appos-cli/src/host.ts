@@ -16,10 +16,10 @@
  * The sign-in is kept as every login of this CLI is (aui-auth/cli, ~/.config/aui/credentials, 0600), in its own file
  * per host, beside any app sign-in on the same host. Nothing here prints a token.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { cli, defaultCredentialsFile } from "aui-auth/cli";
-import { Usage } from "./args.ts";
+import { Usage, flag, has, parseArgs } from "./args.ts";
 import { SignedOut, discoverIssuer, guardRefresh, hostIssuer, isLoopback } from "./auth.ts";
 import { configDir, readJson } from "./config.ts";
 import { siteOf } from "./self-update.ts";
@@ -30,7 +30,8 @@ const SCOPE = ["openid", "profile", "offline_access", ...HOST_SCOPES].join(" ");
 const ACTIONS = "/api/cloud/cli/host";
 const MAX_BUNDLE = 64 * 1024 * 1024;
 
-type Out = { out: (text: string) => void; err: (text: string) => void };
+/** Where a command writes its lines. */
+export type Out = { out: (text: string) => void; err: (text: string) => void };
 
 /** A host's origin from what was typed: `home.example.com` or its URL; https, or http on this machine only. */
 export function hostOrigin(raw: string | undefined): string {
@@ -68,11 +69,12 @@ async function call(host: string, method: string, path: string, body: BodyInit |
   const res = await fetch(`${host}${ACTIONS}${path}`, { method, headers: { authorization: `Bearer ${token}`, ...headers }, ...(body !== undefined && { body }) });
   const answer = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
   if (res.status === 401) throw new SignedOut(host, `${host} no longer takes this sign-in (${answer?.message ?? "signed out"}). Run: appos host login ${host}`);
-  if (!res.ok) throw new HostRefused(answer?.error ?? `http-${res.status}`, answer?.message ?? `${host} answered ${res.status}.`);
+  if (!res.ok) throw new Refused(answer?.error ?? `http-${res.status}`, answer?.message ?? `${host} answered ${res.status}.`);
   return answer;
 }
 
-export class HostRefused extends Error {
+/** A host or the cloud refused a call: its error code and what it said. */
+export class Refused extends Error {
   readonly code: string;
   constructor(code: string, message: string) {
     super(message);
@@ -98,7 +100,9 @@ export function bundleSource(app: string): { url: string } | { file: string } | 
     const named = url.searchParams.get("install");
     return { url: named ? new URL(named, url.origin).href : url.href };
   }
-  if (app.endsWith(".swbn") || existsSync(app)) return { file: app };
+  // A bundle file: a .swbn, or a regular file named as a path (./bakeoff); a bare word (bakeoff) is an app's name, even
+  // where a folder or file of that name is here.
+  if (app.endsWith(".swbn") || (/[\\/]/.test(app) && existsSync(app) && statSync(app).isFile())) return { file: app };
   return undefined;
 }
 
@@ -139,20 +143,11 @@ async function newFile(host: string, app: string, options: { className?: string 
   try {
     made = (await call(host, "POST", "/files", JSON.stringify({ app: did, ...(options.className && { className: options.className }), ...(hash && { hash }) }), { "content-type": "application/json" })) as Omit<Made, "link">;
   } catch (error) {
-    if (error instanceof HostRefused && error.code === "bundle-unknown") throw new Usage(`${host} has no build of ${did}. Give its bundle instead (a .swbn URL, an install link or a file).`);
+    if (error instanceof Refused && error.code === "bundle-unknown") throw new Usage(`${host} has no build of ${did}. Give its bundle instead (a .swbn URL, an install link or a file).`);
     throw error;
   }
   return { ...made, link: `${siteOf().replace(/\/+$/, "")}/apps/${made.id}` };
 }
-
-const flag = (argv: string[], name: string) => {
-  const at = argv.indexOf(`--${name}`);
-  if (at === -1) return undefined;
-  const value = argv[at + 1];
-  if (!value || value.startsWith("--")) throw new Usage(`--${name} takes a value.`);
-  return value;
-};
-const positional = (argv: string[]) => argv.filter((a, i) => !a.startsWith("--") && !(i > 0 && argv[i - 1] === "--class"));
 
 export const HOST_HELP = `  appos host login <host>         Sign this machine's agent in to a personal host for host actions (${HOST_SCOPES.join(", ")}):
                                   prints the host's approve link and code, then waits for the person to approve it there.
@@ -171,9 +166,9 @@ export async function hostCommand(command: "host" | "hosts", argv: string[], io:
     io.out(hosts.length ? hosts.join("\n") : "No host sign-ins here. Sign in to one: appos host login <host>.");
     return 0;
   }
-  const [sub, ...rest] = argv;
-  const args = positional(rest);
-  const json = rest.includes("--json");
+  const parsed = parseArgs(argv, ["json"]);
+  const [sub, ...args] = parsed._;
+  const json = has(parsed, "json");
   switch (sub) {
     case "login": {
       const host = hostOrigin(args[0]);
@@ -202,7 +197,8 @@ export async function hostCommand(command: "host" | "hosts", argv: string[], io:
     case "new": {
       const host = hostOrigin(args[0]);
       if (!args[1]) throw new Usage("Usage: appos host new <host> <app> [--class <Class>]: the app by its DID or name, or its bundle (a .swbn URL, an install link or a file).");
-      const className = flag(rest, "class");
+      if (has(parsed, "class") && !flag(parsed, "class")) throw new Usage("--class takes a value.");
+      const className = flag(parsed, "class");
       const made = await newFile(host, args[1], { ...(className && { className }) });
       io.out(json ? JSON.stringify(made) : `Made ${made.id} on ${host}${made.home ? ", its home file there" : ""}. Open it: ${made.link}`);
       return 0;
