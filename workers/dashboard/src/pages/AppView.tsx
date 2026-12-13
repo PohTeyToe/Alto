@@ -160,6 +160,9 @@ function tabInfoOf(
  * what shows when selected. Rendered by Layout so route changes never unmount
  * awake frames.
  */
+/** How long a closed or sleeping tab's frame lives on, hidden, before it is removed (AppHost). */
+const LINGER_MS = 1200;
+
 export function AppHost({ side }: { side?: string }) {
   const tabs = useTabs();
   const awake = useAwakeTabs();
@@ -217,9 +220,23 @@ export function AppHost({ side }: { side?: string }) {
   }
   for (const id of rawOpenings) wanted.add(id);
   const orderRef = useRef<string[]>([]);
-  const mounted = orderRef.current.filter((id) => wanted.has(id));
+  // A pane that goes (its tab closed or put to sleep) stays mounted, hidden, for LINGER_MS: the app's own autosave
+  // (Markdown's, Frame's, half a second after the last edit) runs and commits while its frame is alive. Some browsers
+  // (WebKit) drop a write the page starts as its frame is removed.
+  const lingering = useRef(new Map<string, number>());
+  const [, wake] = useState(0);
+  const now = Date.now();
+  for (const id of orderRef.current) if (!wanted.has(id) && !lingering.current.has(id)) lingering.current.set(id, now + LINGER_MS);
+  for (const [id, until] of lingering.current) if (wanted.has(id) || until <= now) lingering.current.delete(id);
+  const mounted = orderRef.current.filter((id) => wanted.has(id) || lingering.current.has(id));
   for (const id of wanted) if (!mounted.includes(id)) mounted.push(id);
   orderRef.current = mounted;
+  useEffect(() => {
+    if (!lingering.current.size) return;
+    const next = Math.min(...lingering.current.values());
+    const timer = setTimeout(() => wake((n) => n + 1), Math.max(0, next - Date.now()) + 10);
+    return () => clearTimeout(timer);
+  });
 
   return (
     <div className={`app-host${active ? " active" : ""}`} aria-hidden={active ? undefined : true}>
