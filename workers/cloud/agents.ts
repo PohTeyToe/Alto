@@ -282,11 +282,12 @@ export class AgentGrants {
     return gone;
   }
 
+  /** Deletes a grant, and returns it as read (asRead), so what logs the revoke names the via the rule gives. */
   #revoke(id: string): AgentGrant | undefined {
     const g = this.kv.get<AgentGrant>(PREFIX + id);
     if (!g) return undefined;
     this.kv.delete(PREFIX + id);
-    return g;
+    return asRead(g);
   }
 }
 
