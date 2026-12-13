@@ -15,6 +15,16 @@ export function isCodeReset(e: unknown): boolean {
   return e instanceof Error && (e as { overloaded?: unknown }).overloaded !== true && e.message.includes("reset because its code was updated");
 }
 
+/**
+ * Why a runner ends its facet for a new one (AppRunner #endFacet): a newer build, or its subrequest cap. A call the
+ * facet was running rejects with this message, and is answered as a reset: the next try reaches the new facet.
+ */
+export const FACET_UPGRADED = "upgraded";
+export const FACET_RESTARTED = "The LiveWorker restarted; try again.";
+
+/** A reset, or the runner's own replacement of its facet, cut this request off. */
+export const isRestart = (e: unknown): boolean => isCodeReset(e) || (e instanceof Error && (e.message === FACET_UPGRADED || e.message === FACET_RESTARTED));
+
 /** The answer to a request a reset cut off: appOS was updating; try again in a second. */
 export function resetAnswer(): Response {
   return Response.json(

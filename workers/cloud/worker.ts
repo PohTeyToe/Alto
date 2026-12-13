@@ -105,7 +105,7 @@ import { SCHEDULE_LIMITS, Schedules } from "./schedules";
 import { storageWarning } from "./storage-warning";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
 import { invocationLine, type TracedInvocation } from "./invocation-log";
-import { RUNNER_RESET, isCodeReset, resetAnswer, toRunner } from "./runner-reset";
+import { FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isRestart, resetAnswer, toRunner } from "./runner-reset";
 import { cappedStream, leaving, readJson, readRequestCapped } from "./bodies";
 import { BLOB_LIMITS, BlobError, Blobs, type BlobObjects, type BlobRoom } from "./blobs";
 import { APPOS_GATEWAY_KEY, gatewayError, gatewayResponse, isApposGatewayCall, modelCall, type CallBudget, type Refusal } from "./ai";
@@ -1912,8 +1912,9 @@ export class AppRunner extends DurableObject<Env> {
     }
     const res = await this.#handle(request, call).catch((e) => {
       log("runner-error", { app: call.app, message: e instanceof Error ? e.stack : String(e) });
-      // A deploy reset this object mid-request: the edge tries a read again (workers/cloud/runner-reset.ts).
-      if (isCodeReset(e)) return resetAnswer();
+      // A deploy reset this object, or its facet was replaced for a new build, mid-request: the edge tries a read again
+      // (workers/cloud/runner-reset.ts).
+      if (isRestart(e)) return resetAnswer();
       return fail(e instanceof UpgradeFailed ? "upgrade-failed" : "backend-error", e instanceof Error ? e.message : String(e), 500);
     });
     // A person's call hears their role now (none: not on it), whatever the app's answer says: the shell tells the app's
@@ -2076,7 +2077,7 @@ export class AppRunner extends DurableObject<Env> {
         this.#noteChange();
         return json({ result: result === undefined ? null : result });
       } catch (e) {
-        if (e instanceof UpgradeFailed || isCodeReset(e)) throw e;
+        if (e instanceof UpgradeFailed || isRestart(e)) throw e;
         const message = e instanceof Error ? e.message : String(e);
         // A write over the storage quota (runtime.ts sealCtx) keeps the platform's code.
         if (message.startsWith("storage-full: ")) return fail("storage-full", message.slice("storage-full: ".length), 507);
@@ -2569,11 +2570,11 @@ export class AppRunner extends DurableObject<Env> {
     // another wrapper, quota or cap, is not reused.
     const build = `${configVersion(config(""))}:${running.bundleHash}`;
     if (this.#facetBuild && this.#facetBuild !== build) {
-      this.#endFacet("upgraded");
+      this.#endFacet(FACET_UPGRADED);
     } else if (this.#attached && this.#budget.restartDue(this.#busy)) {
       // Near or over its subrequest cap: a new facet, which ends the streams the old one was charging.
       log("facet-restarted", { app: meta.app, calls: this.#budget.calls });
-      this.#endFacet("The LiveWorker restarted; try again.");
+      this.#endFacet(FACET_RESTARTED);
     }
     this.#facetBuild = build;
     const facet = this.ctx.facets.get("app", async () => {
@@ -3568,7 +3569,7 @@ export class AppRunner extends DurableObject<Env> {
     } catch (e) {
       log("webhook-error", { app: meta.app, message: e instanceof Error ? e.message : String(e) });
       // A deploy's reset: the sender retries a 503 (workers/cloud/runner-reset.ts).
-      res = isCodeReset(e) ? resetAnswer() : fail("backend-error", "The LiveWorker's webhook handler failed.", 500);
+      res = isRestart(e) ? resetAnswer() : fail("backend-error", "The LiveWorker's webhook handler failed.", 500);
     }
     log("request", { app: meta.app, kind: "webhook", class: meta.className, status: res.status, ms: Date.now() - started });
     // The sender learns the status and a short body; nothing the app set in headers goes out.
