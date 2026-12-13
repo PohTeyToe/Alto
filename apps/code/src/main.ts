@@ -32,7 +32,6 @@ if (!devHost) askForClipboardOnPaste();
 if (devHost) {
   // The folder its terminals' Linux mounts (options/store-port.ts).
   await ensureDirectory(db, DEV_HOST_FOLDER);
-  document.getElementById("waiting")?.remove();
   await startWorkbench(db, undefined, [], devHost);
 } else if (file === "site") {
   const parentOrigin = location.ancestorOrigins?.[0] ?? "*";
@@ -41,8 +40,7 @@ if (devHost) {
   await serveEmbed(db, url.searchParams.get("folder"), {
     async start(folder, open) {
       await ensureDirectory(db, `/${folder}`);
-      document.getElementById("waiting")?.remove();
-      workbench = await startWorkbench(db, folder, open);
+          workbench = await startWorkbench(db, folder, open);
     },
     run: async (command) => workbench?.run(command),
     reopen() {
@@ -59,6 +57,5 @@ if (devHost) {
   // Under the id, so the Explorer and the title show a name rather than the id.
   const folder = new URL(location.href).searchParams.get("folder") || (file ? `${file.id}/${DEFAULT_FOLDER}` : DEFAULT_FOLDER);
   await ensureDirectory(db, `/${folder}`);
-  document.getElementById("waiting")?.remove();
   await startWorkbench(db, folder);
 }
