@@ -6,6 +6,7 @@
 // content: it relays the owner's scene, window previews and cursor to
 // guests, and guests' cursors (and, with "write" access, their edits) back
 // to the owner, who applies edits only inside the shared frame.
+import { cleanText } from "../lib/shown-name";
 import type { Note } from "../canvas/notes";
 
 export type Access = "read" | "write";
@@ -144,12 +145,7 @@ export function parseGuestOp(v: unknown): GuestOp | undefined {
   return undefined;
 }
 
-export const cleanName = (v: unknown): string | undefined => {
-  if (typeof v !== "string") return undefined;
-  // eslint-disable-next-line no-control-regex
-  const s = v.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40);
-  return s || undefined;
-};
+export const cleanName = (v: unknown): string | undefined => cleanText(v, 40);
 
 /** A guest's message, checked; undefined if it is not one. */
 export function parseGuestMessage(raw: string): GuestMessage | undefined {

@@ -11,6 +11,7 @@ import { createVerifier } from "aui-auth/verify";
 import { parseDid } from "../dashboard/src/lib/swbn/identity";
 import { fromBase64, toBase64Url } from "../dashboard/src/lib/swbn/keys";
 import { cleanImage, cleanName } from "./token";
+import { cleanText } from "../dashboard/src/lib/shown-name";
 import { handleFrom } from "./handles";
 import { readRequestCapped } from "./bodies";
 import { isMember } from "../dashboard/store";
@@ -368,7 +369,7 @@ export function singleUserAuth(options: SingleUserOptions): SingleUserAuth {
         if (Object.keys(all).length >= 20) return oauthError(429, "slow_down");
         const deviceCode = randomId(32);
         const code = userCode();
-        const deviceName = form.get("device_name")?.trim().slice(0, 64) || undefined;
+        const deviceName = cleanText(form.get("device_name"), 64);
         // The app the CLI signs in for, as RFC 8707 names a token's resource; a CLI from before names the host's origin.
         const resource = form.get("resource") ?? "";
         const app = resource.length <= 512 && parseDid(resource) ? resource : undefined;

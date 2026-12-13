@@ -14,6 +14,7 @@
 //
 // A token is good only for its app's own origin: the cloud checks lbl
 // against the label of the host the request arrived on (routing.ts).
+import { cleanText } from "../dashboard/src/lib/shown-name";
 import { toBase64Url, fromBase64 } from "../dashboard/src/lib/swbn/keys";
 
 export const TOKEN_ISSUER = "appos-cloud";
@@ -42,11 +43,7 @@ export interface AppTokenClaims {
 }
 
 /** A display name as the cloud keeps it: control characters out, spaces collapsed, at most 100 characters; undefined when empty. */
-export function cleanName(v: unknown): string | undefined {
-  if (typeof v !== "string") return undefined;
-  const t = v.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 100);
-  return t || undefined;
-}
+export const cleanName = (v: unknown): string | undefined => cleanText(v, 100);
 
 /** An avatar URL as the cloud keeps it: https, at most 512 characters. */
 export function cleanImage(v: unknown): string | undefined {

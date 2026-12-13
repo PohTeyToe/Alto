@@ -6,6 +6,7 @@
 // The issuer is the dashboard's origin (the first shell origin). A token is for one file: its `resource` is a URL at
 // the file's address or under it (…/<name>/mcp), and the token stays bound to that file and to the grant the person
 // consented to, so a rename, a revoke or losing access ends it.
+import { cleanText } from "../dashboard/src/lib/shown-name";
 import { randomId, timingSafeEqual } from "./b64";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { isPublicHost } from "../dashboard/src/lib/swbn/identity";
@@ -325,11 +326,6 @@ export function redirectMatches(registered: readonly string[], given: unknown, n
   });
 }
 
-const cleanText = (v: unknown, max: number) => {
-  if (typeof v !== "string") return undefined;
-  const t = v.replace(/[\u0000-\u001f\u007f​-‏‪-‮⁦-⁩]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
-  return t || undefined;
-};
 const httpsUrl = (v: unknown) => {
   if (typeof v !== "string" || v.length > 512) return undefined;
   try {
