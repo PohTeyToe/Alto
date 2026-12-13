@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An embed's boot that a restart, a key revoke or an empty direct open starts again supersedes the one in flight: the
+  older one stops at its next step instead of also setting the bundle and opening the frame.
 - An embed answers the app's hello, so `appos.ready()`, `appos.liveFile()` and `appos.markSpace()` resolve as their
   docs say (no file, 0) instead of rejecting "unavailable"; the app can tell it runs on a site with `appos.onSite()`.
 - The boot commands no longer carry `ack`: the sandbox always waits for `appos:loaded:reply`.

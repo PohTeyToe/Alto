@@ -717,7 +717,8 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
         const from = bundle;
         void loadBundle(from.url, abort.signal)
           .then((whole) => {
-            if (destroyed) return;
+            // A boot that began since (a restart, a revoke) has its own bundle.
+            if (destroyed || bundle !== from) return;
             if (whole.id !== from.id) throw new EmbedError("bad-identity", `${from.url} is no longer ${from.id}.`);
             bundle = whole;
             // appos:open first: the copy the sandbox verified and stored on an earlier visit opens as it is.
@@ -852,16 +853,20 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
 
   const matchesDid = (did: string) => !options.did || did === options.did;
 
+  /** Counts bootFromSource runs: a run that a later one (a restart, a revoke, an empty direct open) began after stops at its next await. */
+  let boots = 0;
   async function bootFromSource() {
+    const run = ++boots;
+    const stale = () => destroyed || run !== boots;
     bootingSource = true;
     try {
       const cached = cachedUrl ? readEmbedCache(cachedUrl) : undefined;
       let reading = true;
       earlyState = undefined;
       const startEarly = async (did: string, permissions?: FramePermission[]) => {
-        if (!reading || destroyed || !matchesDid(did) || !parseDid(did) || earlyState?.did === did) return;
+        if (!reading || stale() || !matchesDid(did) || !parseDid(did) || earlyState?.did === did) return;
         const early = await copyOf(did, options.sandbox, checkedSalt).catch(() => undefined);
-        if (!reading || destroyed || !early || earlyState?.did === did) return;
+        if (!reading || stale() || !early || earlyState?.did === did) return;
         earlyState = { origin: early.origin, did, permissions, ready: false };
         frame.setOrigin(early.origin);
         frame.openBoot(early.boot, { allow: allowFor(permissions) });
@@ -873,17 +878,17 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
       } else if (!isRemote(options.src)) {
         preconnectSandbox(options.sandbox);
       }
-      if (destroyed) return;
+      if (stale()) return;
       // A late appos:ready opens whatever is in bundle. Keep the candidate private until its DID and origin are checked.
       const candidate = await openBundle(options.src, abort.signal, startEarly, cached).finally(() => {
         reading = false;
       });
-      if (destroyed) return;
+      if (stale()) return;
       if (!matchesDid(candidate.id)) throw new EmbedError("wrong-app", `This bundle is ${candidate.id}, not ${options.did}.`);
       // An app from a URL takes no salt: it runs on labelIn(its URL, this page), which its boot page checks.
       const salt = "remote" in candidate ? undefined : checkedSalt;
       const { origin, boot } = await copyOf(candidate.id, options.sandbox, salt);
-      if (destroyed) return;
+      if (stale()) return;
       bundle = candidate;
       bootUrl = boot;
       copy = { id: bundle.id, salt };
@@ -906,8 +911,10 @@ export function embedApp(iframe: HTMLIFrameElement, options: EmbedOptions): Embe
         frame.openBoot(boot, { allow: allowFor(bundle.permissions) });
       }
     } finally {
-      earlyState = undefined;
-      bootingSource = false;
+      if (run === boots) {
+        earlyState = undefined;
+        bootingSource = false;
+      }
     }
   }
 
