@@ -2,11 +2,10 @@
  * `appos setup`, which `appos attach` runs the first time: the appos plugin in
  * Claude Code for every session, and the `board` shim.
  *   - The plugin: this package is its own marketplace (`.claude-plugin/marketplace.json`, the plugin in `plugin/`), so
- *     `claude plugin marketplace add <this package>` then `claude plugin install appos@appos --scope user`. Claude Code
- *     runs its own copy (~/.claude/plugins/cache/appos/appos/<version>), keyed by plugin/.claude-plugin/plugin.json's
- *     version, so a self-update doesn't reach it: the plugin is only shims that run `appos hook` and `appos stream`,
- *     whose code does update. A change to plugin/ itself bumps that version, and reaches a machine at its next
- *     `appos setup` (marketplace update, then install).
+ *     `claude plugin marketplace add <this package>` then `claude plugin install appos@appos --scope user`. The
+ *     marketplace is this package's folder, so Claude Code loads the plugin in place from <package>/plugin: a package
+ *     update reaches it at the next session start or /reload-plugins. The plugin is only shims that run `appos hook`
+ *     and `appos stream`.
  *   - The shim: a `board` command beside `appos` that runs `appos board …`, so `board …` and the Board's texts keep
  *     working. Only when no `board` is on the PATH (the Board CLI installed, say): a taken name is never replaced.
  *   - The board plugin (board@agentbase), once `board` is this shim: its hooks
