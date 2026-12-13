@@ -93,12 +93,17 @@ export class DeployError extends Error {
 export { sha256Hex };
 
 /**
- * Verifies a signed bundle for deployment over `previous` (the deployed
- * version, if any): integrity block and every signature, appos.did ===
- * webBundleId, label(DID), the DID's current keys with the deployed keys
- * pinned (no takeover in the cloud), and a version not lower than the
- * highest deployed. The bundle must declare well-formed appos.actors or
- * appos.server whose main module exists.
+ * Verifies a signed bundle for deployment: integrity block and every
+ * signature, appos.did === webBundleId, label(DID) and the DID's current
+ * keys. The bundle must declare well-formed appos.actors or appos.server
+ * whose main module exists (unless `frontendOnly`).
+ *
+ * With `previous` (a personal host's one deployed build, through
+ * packages/host-kit) the deployed keys are pinned too and the version may
+ * not be lower than the highest deployed. The cloud's AppStore passes none:
+ * it keeps every build of a DID by hash, so the DID's keys now decide, and
+ * a LiveWorker moves to a build only when its keys follow from the running
+ * one's and its release is higher (AppRunner #upgradeTo).
  */
 export async function verifyDeploy(
   bytes: Uint8Array,
