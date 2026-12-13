@@ -82,11 +82,6 @@ export interface BundleUrl {
   url: string | URL;
   did?: string;
   hash?: string;
-  /**
-   * false: this page reads it whole and sends its bytes, for a host the sandbox can't read. One on a private address
-   * is such a host in Chrome, which keeps a public site's frames (the sandbox's) from the local network.
-   */
-  range?: boolean;
 }
 
 /** The app to load: a bundle at a URL, a bundle's bytes, or an app from a URL. */
@@ -331,6 +326,27 @@ function setEmbedPrimaryPath(key: string, primaryPath: string | undefined) {
 }
 
 /**
+ * Hosts whose bundles the sandbox couldn't read (appos:error with no code), as this page saw it: read whole from then
+ * on, not by range first. Chrome keeps a public site's frames, the sandbox's, from a host on a private address, and
+ * a range read there costs the head's stream and then the whole bundle.
+ */
+const UNREAD_KEY = "appos:embed:v1:unread:";
+function sandboxCantRead(origin: string): boolean {
+  try {
+    return localStorage.getItem(UNREAD_KEY + origin) !== null;
+  } catch {
+    return false;
+  }
+}
+function markUnread(origin: string) {
+  try {
+    localStorage.setItem(UNREAD_KEY + origin, "1");
+  } catch {
+    // Storage blocked: tried by range again next time.
+  }
+}
+
+/**
  * The bundle at `src`, read by range when it can be (a signed bundle at a public https URL, with a file list), else
  * whole (loadBundle), which also says what is wrong with a bad one. A host without Range support answers each range
  * with the whole file: it is still never stored whole, and the sandbox reads it once per service worker run.
@@ -345,10 +361,9 @@ async function openBundle(
 ): Promise<LoadedBundle | RangedBundle | RemoteApp> {
   if (isRemote(src)) return remoteApp(src);
   if (!isUrl(src)) return loadBundle(src.bytes, signal, fetcher);
-  if (src.range === false) return loadBundle(src.url, signal, fetcher);
   // The sandbox reads only https URLs on public hosts (workers/sandbox/src/range.ts): others go whole.
   const url = checkUpdateUrl(new URL(src.url, location.href).href);
-  if (typeof url !== "string") {
+  if (typeof url !== "string" && !sandboxCantRead(url.origin)) {
     // Warm the frame once the head checks out, while the same GET is still streaming the files.
     const read = await readBundleAt(url.href, {
       fetcher: (input, init) => fetcher(input, { ...init, signal }),
@@ -660,6 +675,7 @@ export function loadApp(iframe: HTMLIFrameElement, options: LoadOptions): Loaded
         // The sandbox couldn't read the bundle's URL (its host's CORS doesn't let the sandbox's origin read it, or
         // it is gone offline with nothing kept): this page sends it whole, as for a host without Range.
         const from = bundle;
+        markUnread(new URL(from.url).origin);
         void loadBundle(from.url, abort.signal, fetcher)
           .then((whole) => {
             // A boot that began since (a restart, a revoke) has its own bundle.

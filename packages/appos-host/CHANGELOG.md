@@ -1,5 +1,11 @@
 # @assistant-ui/appos-host
 
+## 0.0.45
+
+- `range: false` is gone from `loadApp`'s `bundle`: the loader already reads a bundle whole when the sandbox can't read
+  its URL, and now remembers that host, so the next open reads it whole at once instead of by range first. A whole
+  bundle from a URL of one build (`hash`) opens directly next time, as a ranged one does.
+
 ## 0.0.44
 
 - `@assistant-ui/appos-host/loader`: `loadApp(iframe, options)`, the loader alone, for a page that is an app's whole

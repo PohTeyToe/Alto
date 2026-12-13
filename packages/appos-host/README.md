@@ -191,9 +191,9 @@ It does what appOS's shell does to open an app: the bundle read (by range from i
 the app's page when this page saw its sandbox store that build, the boot page started beside the read when `did` is
 known, the build pin, the trust record (`trustStore`, kept from an answer only as this page's own read of the DID
 confirms it, and the DID read again while the app runs), and the frame shown at the page's first paint. `bundle` is
-`{ url, did?, hash?, range? }`, `{ bytes, did? }` or `{ remote, start? }`. `hash` (the build, SHA-512 of the inner
-`.wbn`) is for a URL that serves one build: only it runs. `range: false` reads the URL whole, for a host the sandbox
-can't read: Chrome keeps a public site's frames, the sandbox's among them, from hosts on a private address. Everything
+`{ url, did?, hash? }`, `{ bytes, did? }` or `{ remote, start? }`. `hash` (the build, SHA-512 of the inner
+`.wbn`) is for a URL that serves one build: only it runs. A host the sandbox couldn't read (Chrome keeps a public
+site's frames, the sandbox's among them, from hosts on a private address) is read whole by this page from then on. Everything
 the loader doesn't take itself (the boot, `appos:painted`, `appos:hold`, `appos:release`, `appos:location`,
 `appos:restart`) goes to `onMessage`; answer what waits on an answer. Also: `onReady(app)` once the bundle checks out,
 `onKeysChanged`, `onLocation(path)`, `onUnload()` when the frame is pointed elsewhere (end what you held for the page),
