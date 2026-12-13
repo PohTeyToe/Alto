@@ -1,6 +1,7 @@
 // How long ago a time was, as every appOS page says it: Intl's words ("5 minutes ago", "yesterday", "last week").
 
-const RELATIVE = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+// In English, as the sentences around it are, until appOS's UI itself is localized.
+const RELATIVE = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 
 /** Each unit, its length in seconds, and the length below which it is the one used. */
 const UNITS: [Intl.RelativeTimeFormatUnit, number, number][] = [
