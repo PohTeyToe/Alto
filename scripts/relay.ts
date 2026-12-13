@@ -45,7 +45,6 @@ export function loadToken(file: string): string {
 }
 
 interface Client {
-  id: string;
   res: ServerResponse;
 }
 
@@ -219,7 +218,7 @@ export function createRelay(
       case "initialize": {
         const asked = msg.params?.protocolVersion;
         return ok({
-          protocolVersion: MCP_VERSIONS.includes(asked) ? asked : MCP_VERSIONS[1],
+          protocolVersion: MCP_VERSIONS.includes(asked) ? asked : MCP_VERSIONS[0],
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "appos", title: "appOS", version: "0.0.1" },
           instructions:
@@ -301,7 +300,7 @@ export function createRelay(
           "x-accel-buffering": "no",
         });
         res.write(": appos relay\n\n");
-        const client: Client = { id: randomUUID(), res };
+        const client: Client = { res };
         clients.push(client);
         const ping = setInterval(() => res.write(": ping\n\n"), 15_000);
         req.on("close", () => {
@@ -309,7 +308,6 @@ export function createRelay(
           const i = clients.indexOf(client);
           if (i >= 0) clients.splice(i, 1);
         });
-        send(client, "hello", { clientId: client.id });
         // Deliver pushes that came in while no dashboard was open.
         while (queued.length) {
           const push = queued.shift()!;
@@ -350,7 +348,7 @@ export function createRelay(
     }
   }
 
-  return { handle, clientCount: () => clients.length };
+  return { handle };
 }
 
 /** Vite plugin: mounts the relay on the dev server and prints the token. */
