@@ -7,11 +7,12 @@
 //   node scripts/typecheck-changed.mjs <base> [<head>]   what base..head changed (head: the working tree); all of them
 //                                                        when base isn't a commit here
 import { execFile, execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
+// The on-disk spelling: a worktree reached through ~/Code on a case-insensitive disk would give tsc two names per file (TS1149).
+const ROOT = realpathSync.native(execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim());
 
 /** A command's exit code and output; never throws. */
 export function exec(cmd, args, env) {
