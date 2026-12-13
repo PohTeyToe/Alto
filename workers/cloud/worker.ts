@@ -4175,7 +4175,8 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     if (res.status === 101 && res.webSocket) {
       const offered = (request.headers.get("sec-websocket-protocol") ?? "").split(",").map((s) => s.trim());
       const h = new Headers(res.headers);
-      if (offered.includes(APP_PROTOCOL)) h.set("Sec-WebSocket-Protocol", APP_PROTOCOL);
+      // The app's backend may pick one of the page's own subprotocols; else the shell's.
+      if (offered.includes(APP_PROTOCOL) && !h.get("Sec-WebSocket-Protocol")) h.set("Sec-WebSocket-Protocol", APP_PROTOCOL);
       return new Response(null, { status: 101, webSocket: res.webSocket, headers: h });
     }
     const out = new Response(res.body, res);
