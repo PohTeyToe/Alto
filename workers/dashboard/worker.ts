@@ -872,7 +872,7 @@ async function answer(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     h.set("Cache-Control", "public, max-age=31536000, immutable");
   }
   // A publisher's CLI (any script under /apps/) is a file to download and run on Node, never one this origin runs: its
-  // script-src 'self' would take it.
-  if (/^\/apps\/.*\.[cm]?js$/.test(normalize(pathname))) h.set("Content-Type", "text/plain; charset=utf-8");
+  // script-src 'self' would take it. The shell's own page, for an open app whose page path ends in .js, stays HTML.
+  if (/^\/apps\/.*\.[cm]?js$/.test(normalize(pathname)) && !(h.get("Content-Type") ?? "").startsWith("text/html")) h.set("Content-Type", "text/plain; charset=utf-8");
   return out;
 }
