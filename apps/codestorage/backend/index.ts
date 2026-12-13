@@ -464,8 +464,7 @@ export class Repo extends DurableObject<Env> {
         return new Response(body, { headers: { "content-type": "application/octet-stream", "cache-control": "no-store" } });
       });
     }
-    if (path === "/name") {
-      if (method === "GET") return json({ name: this.title() ?? null });
+    if (method === "POST" && path === "/name") {
       const denied = needWrite();
       if (denied) return denied;
       const { name } = (await request.json()) as { name?: unknown };
