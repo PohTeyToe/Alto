@@ -90,7 +90,10 @@ again with the line above.
 The Board module is a copy of the Board CLI's code: its `src` (but the tests, and the files this CLI has its own of:
 `edition.ts`, which says this is the appOS CLI; `auth.ts`, the sign-in, which the Board copies from here with its `pnpm sync:appos`; `self-update.ts` and `release.ts`,
 how this CLI updates), its `docs` (`docs/contract.md`, what it needs from a board, is the one contract) and its README
-(`docs/board-cli.md`, which says what the module does: where it says `board`, read `appos board`). Each file names the
+(`docs/board-cli.md`, which says what the module does: where it says `board`, read `appos board`). That manual is the
+Board CLI's, so in the appOS edition read it with these changes: the config folder is `~/.config/appos`
+(`APPOS_CONFIG_DIR`), updates come from the appOS site (above, Install; not npm), a session follows the attached files
+from its start (no dormant sessions, no `board:connect` skill), and its install lines are this README's. Each file names the
 Board commit it was copied at, and `board.json` has the commit and each file's SHA-256. Where the two CLIs differ (the
 config folder, updates, every session following the boards, the agent inbox's Stop hold, the replay), the code asks
 `src/edition.ts`.
