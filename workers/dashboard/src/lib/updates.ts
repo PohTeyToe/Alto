@@ -551,6 +551,8 @@ export function holdBuild(id: string, signal: AbortSignal) {
 export async function appForLaunch(id: string, preloaded?: InstalledApp): Promise<InstalledApp | undefined> {
   const app = preloaded ?? (await getApp(id));
   if (!app?.updates?.pending || !navigator.onLine || runningApps().includes(id)) return app;
+  // Dashboards of Dec 12 queued a hosted update with no stored ranges; this prepares one (remove after Dec 19, 2026,
+  // with the "prepare" action and queueUpdate's last `when` clause).
   if (app.updates.pending.src && !app.pendingBundle) {
     void applyPending(id, "prepare").catch(() => {});
     return app;
