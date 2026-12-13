@@ -86,7 +86,7 @@ const BATCH_BYTES = 700 * 1024;
  */
 const WAIT_MS = 2 * 60_000;
 export const IMAGE = `bakeoff-agent:${createHash("sha256").update(dockerfile).digest("hex").slice(0, 12)}`;
-export const HOME = process.env.BAKEOFF_HOME || join(homedir(), ".bakeoff");
+const HOME = process.env.BAKEOFF_HOME || join(homedir(), ".bakeoff");
 export const RUNS = join(HOME, "runs");
 /** The shell a run's container starts with: its firewall, then its own script. */
 export const withFirewall = (script: string) => `${firewall}\n${script}`;
@@ -196,7 +196,7 @@ export const redactor =
   (secrets: Record<string, string>) =>
   (text: string): string =>
     Object.entries(secrets).reduce((t, [name, secret]) => (secret.length >= 8 ? t.replaceAll(secret, `[${name}]`) : t), text);
-export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 export const cut = (text: string, max: number) => ([...text].length <= max ? text : `${[...text].slice(0, max - 1).join("")}…`);
 
 /** One stream-json line of Claude Code as the output's entries. */
@@ -242,7 +242,7 @@ function toolText(name: string, input: Record<string, unknown>): string {
 }
 
 /** What one line of an agent's stream-json says: the output's entries, the model it runs on, and why it failed. */
-export type Parsed = { entries: Omit<Entry, "at">[]; model?: string; failed?: string };
+type Parsed = { entries: Omit<Entry, "at">[]; model?: string; failed?: string };
 
 /** Claude Code's stream-json, a line at a time. */
 const claudeParser = () => (line: string): Parsed => {
@@ -747,7 +747,7 @@ export async function signApp(file: Pick<Bakeoff, "call">, id: number, dir: stri
 }
 
 /** Takes queued runs for good: claims one, runs it, and when none waits, waits for `queued`. */
-export async function serve(file: Bakeoff, runner: string, token: string, agents: readonly string[]): Promise<never> {
+async function serve(file: Bakeoff, runner: string, token: string, agents: readonly string[]): Promise<never> {
   let cursor: string | undefined;
   for (;;) {
     try {
