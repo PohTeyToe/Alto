@@ -1,5 +1,5 @@
 import { installBundle, installFromUrl, listApps, replaceBundle, sourceLabel } from "./apps";
-import { installQuestion } from "./install-question";
+import { askToInstallFrom } from "./install-question";
 import { createLiveFile, liveFilesOf } from "./live-files";
 import type { Template } from "./dev-apps";
 import { getLogs } from "./logs";
@@ -131,7 +131,7 @@ export function createTools(host: ToolHost): Record<string, ToolImpl> {
     async install_app_from_url(args) {
       // An agent may be acting on text someone else wrote: the person says yes first, as for an install link.
       const url = str(args, "url");
-      if (!confirm(installQuestion(url, "An agent"))) throw new ToolError("The person declined the install.");
+      if (!(await askToInstallFrom(url, "agent"))) throw new ToolError("appOS installs only from an https URL, once the person says yes, and this install wasn't allowed.");
       const app = await installFromUrl(url);
       return { installedAppId: app.id, name: app.name, size: app.size };
     },

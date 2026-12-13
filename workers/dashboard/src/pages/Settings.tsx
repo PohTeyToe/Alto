@@ -437,8 +437,8 @@ export function GrantList({ did, appName, grants }: { did: string; appName: stri
           <span>{CAPABILITIES[cap].label}</span>
           <span className="settings-saved">
             <span className="settings-hint">{GRANT_LABEL[grants[cap]!]}</span>
-            {/* A provider's yes carries the scopes its prompt names: only that prompt gives it (Reset, then the app asks). */}
-            {!(isProvider(cap) && grants[cap] !== "granted") && (
+            {/* A yes whose prompt has a choice (a provider's scopes, AI's daily limit) only that prompt gives: Turn off and Reset here, then the app asks. */}
+            {!((isProvider(cap) || cap === "ai") && grants[cap] !== "granted") && (
               <button
                 type="button"
                 className="ghost"

@@ -16,6 +16,7 @@ import {
 import { OPEN_SETTINGS } from "../lib/sandbox";
 import { answerOwnerPrompt, currentOwnerPrompt, onOwnerPrompts, type OwnerPrompt } from "../lib/owner-prompts";
 import { answerInstallPrompt, currentInstallPrompt, onInstallPrompts, type InstallPrompt } from "../lib/app-install";
+import { answerUrlInstallPrompt, currentUrlInstallPrompt, onUrlInstallPrompts, type UrlInstallPrompt } from "../lib/install-question";
 import { addWithKey, addWithSignIn, answerConnectionPrompt, currentConnectionPrompt, onConnectionPrompts, type ConnectionPrompt } from "../lib/connections-account";
 import { gb } from "../../../cloud/blobs";
 import { DEFAULT_LIMIT, type SpendLimit } from "../lib/ai-spend";
@@ -44,11 +45,13 @@ export function PermissionPrompts() {
   useEffect(() => onOwnerPrompts(() => setOwner(currentOwnerPrompt())), []);
   const [install, setInstall] = useState<InstallPrompt | undefined>(currentInstallPrompt);
   useEffect(() => onInstallPrompts(() => setInstall(currentInstallPrompt())), []);
+  const [fromUrl, setFromUrl] = useState<UrlInstallPrompt | undefined>(currentUrlInstallPrompt);
+  useEffect(() => onUrlInstallPrompts(() => setFromUrl(currentUrlInstallPrompt())), []);
   const [connection, setConnection] = useState<ConnectionPrompt | undefined>(currentConnectionPrompt);
   useEffect(() => onConnectionPrompts(() => setConnection(currentConnectionPrompt())), []);
   return (
     <>
-      {prompt ? <PromptDialog key={prompt.id} prompt={prompt} /> : setup ? <SetupDialog notice={setup} /> : owner ? <OwnerDialog key={owner.id} prompt={owner} /> : install ? <InstallDialog key={install.id} prompt={install} /> : connection ? <ConnectionDialog key={connection.id} prompt={connection} /> : null}
+      {prompt ? <PromptDialog key={prompt.id} prompt={prompt} /> : setup ? <SetupDialog notice={setup} /> : owner ? <OwnerDialog key={owner.id} prompt={owner} /> : install ? <InstallDialog key={install.id} prompt={install} /> : fromUrl ? <UrlInstallDialog key={fromUrl.id} prompt={fromUrl} /> : connection ? <ConnectionDialog key={connection.id} prompt={connection} /> : null}
       <LimitNoticeBar />
     </>
   );
@@ -308,6 +311,40 @@ function OwnerDialog({ prompt }: { prompt: OwnerPrompt }) {
  * app hands appOS a bundle (appos.install); appOS asks, never the app. Escape, Cancel or OK on that notice: nothing is
  * installed.
  */
+/**
+ * "Install an app from cdn.example?": an install link, or an agent, named a bundle's address. The address shows whole
+ * in a box of its own, as text: the question's words are appOS's, never the URL's.
+ */
+function UrlInstallDialog({ prompt }: { prompt: UrlInstallPrompt }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const answered = useRef(false);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const armed = useArmed();
+  const answer = (install: boolean) => {
+    if (answered.current) return;
+    answered.current = true;
+    answerUrlInstallPrompt(prompt.id, install);
+  };
+  return (
+    <dialog ref={ref} className="app-info permission-prompt" aria-labelledby="url-install-title" onClose={() => answer(false)}>
+      <h2 id="url-install-title">Install an app from {prompt.url.host}?</h2>
+      <p className="notice">{prompt.asker === "agent" ? "An agent using appOS" : "A link"} asked appOS to install the app at this address:</p>
+      <code className="install-address">{prompt.url.href}</code>
+      <p className="notice">Install apps only from publishers you trust. It runs in its own sandbox, apart from your other apps and their data.</p>
+      <div className="app-info-actions permission-actions">
+        <button type="button" className="ghost" autoFocus onClick={() => answer(false)}>
+          Cancel
+        </button>
+        <button type="button" disabled={!armed} onClick={() => answer(true)}>
+          Install and open
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
 function InstallDialog({ prompt }: { prompt: InstallPrompt }) {
   const { installed } = prompt;
   const ref = useRef<HTMLDialogElement>(null);

@@ -2165,6 +2165,20 @@ button.file-row-open {
   font-size: 15px;
 }
 
+/* An install's address (UrlInstallDialog): whole, as text, apart from the question's words. */
+.install-address {
+  display: block;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: 12px/1.5 ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  max-height: 8em;
+  overflow-y: auto;
+}
+
 .permission-actions {
   display: flex;
   justify-content: flex-end;

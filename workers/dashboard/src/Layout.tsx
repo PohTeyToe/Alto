@@ -12,6 +12,7 @@ import { OPEN_LIVE_FILE, OPEN_SETTINGS, OPEN_SHARE } from "./lib/sandbox";
 import { currentLimitNotice, currentPrompt, currentSetupNotice, onPrompts } from "./lib/permissions";
 import { currentOwnerPrompt, onOwnerPrompts } from "./lib/owner-prompts";
 import { currentInstallPrompt, onInstallPrompts } from "./lib/app-install";
+import { currentUrlInstallPrompt, onUrlInstallPrompts } from "./lib/install-question";
 import { currentConnectionPrompt, onConnectionPrompts } from "./lib/connections-account";
 import { currentPick, onPicks } from "./lib/picker";
 import { AppHost, activeAppId } from "./pages/AppView";
@@ -33,11 +34,12 @@ const hasActivePrompt = () =>
       currentLimitNotice() ||
       currentOwnerPrompt() ||
       currentInstallPrompt() ||
+      currentUrlInstallPrompt() ||
       currentConnectionPrompt(),
   );
 
 function subscribePrompts(fn: () => void) {
-  const offs = [onPrompts(fn), onOwnerPrompts(fn), onInstallPrompts(fn), onConnectionPrompts(fn)];
+  const offs = [onPrompts(fn), onOwnerPrompts(fn), onInstallPrompts(fn), onUrlInstallPrompts(fn), onConnectionPrompts(fn)];
   return () => offs.forEach((off) => off());
 }
 

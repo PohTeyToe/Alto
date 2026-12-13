@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { installFromUrl } from "../lib/apps";
 import { openApp } from "../lib/files";
 import { openWhenReady } from "../lib/opening";
-import { installQuestion } from "../lib/install-question";
+import { askToInstallFrom } from "../lib/install-question";
 
 /**
  * /?install=<url> gets an app and opens it (install links), once the person says so: any page can link here. In
@@ -22,13 +22,15 @@ export function InstallLink() {
     setParams({}, { replace: true });
     if (handled.current.has(installUrl)) return;
     handled.current.add(installUrl);
-    if (!confirm(installQuestion(installUrl, "A link"))) return;
-    installFromUrl(installUrl)
+    void askToInstallFrom(installUrl, "link").then((yes) => {
+      if (!yes) return;
+      installFromUrl(installUrl)
       .then((app) => openApp(app.id))
       .then(
         (id) => openWhenReady(id, () => navigate(`/apps/${id}`)),
         (e: Error) => alert(`Could not install ${installUrl}: ${e.message}`),
       );
+    });
   }, [installUrl, setParams, navigate]);
   return null;
 }
