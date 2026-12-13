@@ -104,7 +104,7 @@ import { COMPATIBILITY_DATE, COMPATIBILITY_FLAGS, backendModules, configVersion,
 import { SCHEDULE_LIMITS, Schedules } from "./schedules";
 import { storageWarning } from "./storage-warning";
 import { FACET_BUDGET, FacetBudget } from "./facet-budget";
-import { invocationLine, type TracedInvocation } from "./invocation-log";
+import { invocationLine, logText, routeOf, type TracedInvocation } from "./invocation-log";
 import { FACET_RESTARTED, FACET_UPGRADED, RUNNER_RESET, isRestart, resetAnswer, toRunner } from "./runner-reset";
 import { cappedStream, leaving, readJson, readRequestCapped } from "./bodies";
 import { BLOB_LIMITS, BlobError, Blobs, type BlobObjects, type BlobRoom } from "./blobs";
@@ -1701,8 +1701,14 @@ export class Tail extends WorkerEntrypoint<Env> {
   async tail(events: ({ logs?: { level: string; message: unknown }[]; exceptions?: { message: string }[] } & TracedInvocation)[]) {
     const { app } = this.ctx.props as { app: string };
     for (const e of events) {
-      for (const l of e.logs ?? []) log("app-log", { app, level: l.level, message: l.message });
-      for (const x of e.exceptions ?? []) log("app-exception", { app, message: x.message });
+      const route = routeOf(e.event);
+      for (const l of e.logs ?? []) {
+        // An app's console.error is an `app-error` line, with its words and route, which error reports read. Its text is
+        // one string: Workers Logs takes a line's `level` and `message` fields as its own, and an array message read as none.
+        if (l.level === "error") log("app-error", { app, message: logText(l.message), ...(route && { route }) });
+        else log("app-log", { app, level: l.level, message: logText(l.message) });
+      }
+      for (const x of e.exceptions ?? []) log("app-exception", { app, message: x.message, ...(route && { route }) });
       const invocation = invocationLine(e, LIMITS.cpuMs);
       if (invocation) log("app-invocation", { app, ...invocation });
     }

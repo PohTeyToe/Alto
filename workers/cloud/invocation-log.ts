@@ -13,7 +13,7 @@ export interface TracedInvocation {
 const LOGGED_OUTCOMES = new Set(["exceededCpu", "exceededMemory", "exception"]);
 
 /** The path a traced invocation answered (no query: it may carry tokens), or the RPC method it ran. */
-function routeOf(event: unknown): string | undefined {
+export function routeOf(event: unknown): string | undefined {
   const e = event as { request?: { url?: unknown }; rpcMethod?: unknown } | null | undefined;
   if (typeof e?.request?.url === "string") {
     try {
@@ -30,4 +30,25 @@ export function invocationLine(e: TracedInvocation, cpuLimitMs: number) {
   const logged = (e.outcome !== undefined && LOGGED_OUTCOMES.has(e.outcome)) || (e.cpuTime ?? 0) >= cpuLimitMs / 2;
   if (!logged) return undefined;
   return { outcome: e.outcome, cpuMs: e.cpuTime, wallMs: e.wallTime, route: routeOf(e.event) };
+}
+
+/**
+ * A console line's arguments as one line of text: strings as they are, an Error (or what the runtime made of one) by
+ * its name and message, anything else as JSON. An Error as JSON is `{}`, which left app errors with no words.
+ */
+export function logText(message: unknown): string {
+  const one = (v: unknown): string => {
+    if (typeof v === "string") return v;
+    if (v instanceof Error) return `${v.name}: ${v.message}`;
+    if (v && typeof v === "object" && typeof (v as { message?: unknown }).message === "string") {
+      const e = v as { name?: unknown; message: string };
+      return typeof e.name === "string" ? `${e.name}: ${e.message}` : e.message;
+    }
+    try {
+      return JSON.stringify(v) ?? String(v);
+    } catch {
+      return String(v);
+    }
+  };
+  return (Array.isArray(message) ? message : [message]).map(one).join(" ").slice(0, 2000);
 }
