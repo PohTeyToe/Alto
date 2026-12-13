@@ -11,17 +11,19 @@
 // newest-wins: main having moved meanwhile, or a newer commit being live, stops it. Every command has a time limit.
 //
 // A push from this Mac starts sooner: appOS's pre-push hook (scripts/pre-push.sh) POSTs the commit to /prepush as git
-// starts sending it. The commit is fetched from the Mac's appOS clone (its .git mounted read-only at /host/appos.git:
-// builder worktrees share its objects), and nothing more until GitHub says main is that commit, by its push event or
-// an ls-remote every 300 ms, whichever comes first: then it's checked out, installed, built, signed and deployed as any
+// starts sending it. Nothing of it is fetched until GitHub says main is that commit, by its push event or an ls-remote
+// every 300 ms, whichever comes first: then it's fetched from the Mac's appOS clone (its .git mounted read-only at
+// /host/appos.git: builder worktrees share its objects), checked out, installed, built, signed and deployed as any
 // push is, without the push event's ~1.5 s or a fetch from GitHub. A push GitHub refused, or main moving to another
 // commit, drops it within 20 s, none of it having run. A commit that isn't in that clone waits for its push event.
 //
-// Install and build run as builder (uid 1001), sign and deploy as node (uid 1000), each in a checkout of its own; this
-// process runs as root only to read the secrets, which stay root's alone in /run/secrets, to copy the build's output
-// across, and to hand each step only the one it needs:
+// Install and build run as builder (uid 1001), sign and deploy as node (uid 1000), each in a checkout of its own; every
+// process of builder's is ended before the build's output is copied. This process runs as root only to read the
+// secrets, which stay root's alone in /run/secrets, to copy the build's output across, and to hand each step only the
+// one it needs:
 //   deploy_key             read-only SSH deploy key of assistant-ui/appOS
-//   webhook_secret         the GitHub webhook's secret (checked here, and handed to the relay, which checks it too)
+//   webhook_secret         the GitHub webhook's secret (checked here, and handed to the relay on each connect, which
+//                          keeps it in its storage and checks it too)
 //   cloudflare_api_token   deploys appos, appos-cloud and appos-sandbox
 //   appos_cli_release_key  signs the CLI's release (only the sign step has it)
 //   github_app_id, github_app_key  the assistant-ui-harvest GitHub App, which posts each deploy's check
@@ -32,7 +34,7 @@
 // main's head on GitHub (scripts/deploy.mjs asks it); POST /prepush with a sha is the pre-push hook's.
 import { spawn } from "node:child_process";
 import { createHash, createHmac, createSign, timingSafeEqual } from "node:crypto";
-import { appendFileSync, chmodSync, chownSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, chownSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 
@@ -284,6 +286,37 @@ function confirmation(sha) {
 }
 
 /**
+ * Ends every process of builder's (any of its real, effective, saved or filesystem uids), so nothing the install or
+ * build started outlives it: such a process could swap a file for a link while it's copied. Fails when some remain.
+ */
+async function stopBuilder() {
+  const uid = String(USERS.builder.uid);
+  const left = () =>
+    readdirSync("/proc").filter((pid) => {
+      if (!/^\d+$/.test(pid)) return false;
+      try {
+        const status = readFileSync(`/proc/${pid}/status`, "utf8");
+        // A zombie holds nothing; init (tini) reaps it.
+        if (/^State:\s+Z/m.test(status)) return false;
+        return /^Uid:(.*)$/m.exec(status)?.[1].trim().split(/\s+/).includes(uid) ?? false;
+      } catch {
+        return false; // gone meanwhile
+      }
+    });
+  for (let i = 0; i < 50; i++) {
+    const pids = left();
+    if (!pids.length) return;
+    for (const pid of pids) {
+      try {
+        process.kill(Number(pid), "SIGKILL");
+      } catch {}
+    }
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  throw new Error(`builder's processes won't stop: ${left().slice(0, 5).join(", ")}`);
+}
+
+/**
  * The build's output into deployer's checkout and folder, copied by root (neither user can read the other's): only
  * plain files and folders, so a link the build left can't make root read anything else. Each is deployer's after.
  */
@@ -299,6 +332,9 @@ async function copyArtifacts(out) {
     mkdirSync(dirname(to), { recursive: true });
     await must("copy", "cp", ["-RP", "--no-preserve=all", from, to], { as: "root", out });
     await must("chown", "chown", ["-R", `${USERS.deployer.uid}:${USERS.deployer.uid}`, to], { as: "root", out });
+    // What deployer opens with a secret: the copy itself, checked again.
+    const copied = await must("find", "find", [to, "!", "-type", "f", "!", "-type", "d"], { as: "root", out });
+    if (copied.trim()) throw new Error(`the copy has something that isn't a file or folder: ${copied.trim().split("\n")[0]}`);
   }
   chownSync(dirname(join(d.work, "run", "cli")), USERS.deployer.uid, USERS.deployer.uid);
 }
@@ -410,11 +446,21 @@ async function deploy(reasons) {
     const deployer = (async () => {
       await checkout("deployer");
       await install("deployer");
-    })();
-    await builder;
-    lap("checkout and install");
-    const built = step("build", "builder", {});
-    await Promise.all([built, deployer]);
+    })().catch((e) => {
+      throw Object.assign(e, { phase: "deployer's checkout or install" });
+    });
+    // Each failure is this deploy's; neither part is left running into the next.
+    const settled = async (...parts) => {
+      const results = await Promise.allSettled(parts);
+      const failed = results.find((r) => r.status === "rejected");
+      if (failed) throw failed.reason;
+    };
+    await settled(builder.then(async () => {
+      lap("checkout and install");
+      await step("build", "builder", {});
+    }), deployer);
+    current.phase = "copy";
+    await stopBuilder();
     await copyArtifacts(out);
     lap("copy");
     const releaseKey = secret("appos_cli_release_key");
@@ -448,12 +494,14 @@ async function deploy(reasons) {
     const since = push ? ` (push to live ${secs(record.pushToLive)})` : record.confirmedAt ? ` (pre-push; on GitHub to live ${secs(record.confirmedToLive)}, seen by ${record.confirmedBy})` : "";
     log(`deployed ${sha.slice(0, 8)} in ${secs(record.total)}${since}: ${Object.entries(times).map(([k, v]) => `${k} ${secs(v)}`).join(", ")}; ${summarize(record.parts)}`);
   } catch (e) {
+    if (current && e?.phase) current.phase = e.phase;
     lap(current?.phase ?? "fail");
     Object.assign(record, { ok: false, total: Date.now() - t0, error: e instanceof Error ? e.message : String(e) });
     state = { ...state, failed: sha };
     saveState(state);
     log(`deploy failed: ${sha.slice(0, 8)} at ${current?.phase}: ${record.error} (logs/runs/${sha}.log)`);
   } finally {
+    await stopBuilder().catch((e) => log(`after ${sha?.slice(0, 8)}: ${e.message}`));
     confirmed?.stop();
     // A pre-push GitHub didn't confirm, dropped or failed (its fetch, say): what came with it is asked again.
     if (prepush && !record.confirmedAt) requeue(reasons);

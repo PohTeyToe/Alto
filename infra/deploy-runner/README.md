@@ -12,7 +12,8 @@ from elsewhere while the Mac is down: `node scripts/deploy.mjs build|sign|deploy
 - Two users, so build code can't reach a secret: `builder` (uid 1001) installs and builds, with no secret, in a tree,
   pnpm store and home of its own; `node` signs and deploys from its own checkout of the same commit, with its own
   install, and only the build's output (the dashboard's and sandbox's `dist`, the packed CLI) copied in by root, plain
-  files only. Neither can read or write the other's; the build can't change what runs with a secret.
+  files only. Neither can read or write the other's, and every process of builder's is ended before the copy, so
+  nothing the build starts outlives it: the build can't change what runs with a secret, nor read it.
 - The pre-push path, for a push from this Mac: appOS's pre-push hook (`scripts/pre-push.sh`, shared by every
   worktree of the clone) POSTs the commit to `/prepush` as the push starts. The runner fetches it from the Mac's clone
   (mounted read-only at `/host/appos.git`), and nothing of it runs until GitHub's main is that commit (its push
