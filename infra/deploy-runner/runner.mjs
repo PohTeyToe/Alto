@@ -30,7 +30,7 @@
 //
 // Each run is a line of logs/runs.jsonl (its phases' times) and a line of logs/runner.log; its whole output is
 // logs/runs/<sha>.log. A failed deploy's line says "deploy failed", which nomOS's error sources read from the Mac.
-// GET / is the runner's state and last runs; POST /kick deploys main now (even when deployed already); GET /main is
+// GET / is the runner's state and last runs; POST /kick deploys main now (even when deployed already, with the pre-push hook's header); GET /main is
 // main's head on GitHub (scripts/deploy.mjs asks it); POST /prepush with a sha is the pre-push hook's.
 import { spawn } from "node:child_process";
 import { createHash, createHmac, createSign, timingSafeEqual } from "node:crypto";
@@ -703,7 +703,9 @@ const server = createServer((req, res) => {
     );
     return;
   }
+  // Both POSTs carry the hook's header, which a web page can't send without a CORS preflight this never answers.
   if (req.method === "POST" && req.url === "/kick") {
+    if (req.headers["x-appos-prepush"] !== "1") return reply(403);
     kick({ why: "kick", force: true });
     return reply(202, { queued: true });
   }
