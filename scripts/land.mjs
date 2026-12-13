@@ -44,9 +44,13 @@ async function fetchMain() {
   return (await git(["rev-parse", "refs/remotes/origin/main"])).trim();
 }
 
-/** Rebases onto origin/main (with the Run trailer, when named). A conflict stops land with the rebase left in progress. */
+/**
+ * Rebases onto origin/main. With a run named, each rebased commit ends with exactly one Run trailer, this run's: one
+ * already there (another run's land that stopped after its rebase) is replaced (trailer.Run.ifExists=replace). A
+ * conflict stops land with the rebase left in progress.
+ */
 async function rebase(onto) {
-  const r = await exec("git", ["rebase", "-q", ...TRAILER, onto]);
+  const r = await exec("git", ["-c", "trailer.Run.ifExists=replace", "rebase", "-q", ...TRAILER, onto]);
   if (r.code === 0) return;
   const conflicted = (await exec("git", ["diff", "--name-only", "--diff-filter=U"])).stdout.split("\n").filter(Boolean);
   if (!conflicted.length) throw new Error(`git rebase failed:\n${r.out.trim()}`);
