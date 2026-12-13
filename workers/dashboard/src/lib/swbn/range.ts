@@ -96,8 +96,6 @@ export function hex(bytes: Uint8Array): string {
   return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// --- Where each response sits in a .wbn (version b2)
-
 // --- Building the list (sign time)
 
 /**

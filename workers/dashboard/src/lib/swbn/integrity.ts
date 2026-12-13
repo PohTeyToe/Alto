@@ -279,9 +279,10 @@ export async function verifyOne(key: PublicKey, signature: Uint8Array, data: Uin
  * valid. Returns the signing keys as "ed25519:<base64url>" strings. Says
  * nothing about whether the keys may sign for the bundle's id.
  *
- * `wbnHash` stands in for the .wbn's SHA-512 when the .wbn was never read
- * whole: a range-loaded bundle takes it from its signed file list (range.ts),
- * and checks each file it reads against that list instead.
+ * `wbnHash` is the .wbn's SHA-512 when the caller has it: computed already
+ * (verifyBundle hashes the .wbn once), or taken from the signed file list by a
+ * range-loaded bundle (range.ts), which checks each file it reads against that
+ * list instead.
  */
 export async function verifySignatures(signed: SignedBundle, wbnHash?: Uint8Array): Promise<string[]> {
   const hash = wbnHash ?? (await sha512(signed.bundle));
