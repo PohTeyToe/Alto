@@ -11,7 +11,7 @@ import type { Tool } from "./upstream";
 
 type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
 
-export type ConnectionStatus = "ok" | "error";
+type ConnectionStatus = "ok" | "error";
 
 /** A connection as the page and agents see it: never a key. */
 export type Connection = {

@@ -4,7 +4,7 @@ import { checkUpdateUrl } from "../../dashboard/src/lib/swbn/updates";
 import { type ByteCache } from "../../dashboard/src/lib/swbn/range";
 
 /** Caches of checked bytes are named for one bundle: this, then its hash. */
-export const RANGE_CACHE_PREFIX = "appos-range-";
+const RANGE_CACHE_PREFIX = "appos-range-";
 
 /** Checked bytes in Cache Storage, one cache per bundle (keyed by its hash), so a new version starts clean. */
 export function cacheStorageBytes(bundleKey: string): ByteCache {

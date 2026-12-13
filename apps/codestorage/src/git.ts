@@ -16,7 +16,7 @@ import { indexPack, OBJECT_COST, type ObjectType, type PackEntries } from "./pac
 export type { ObjectType };
 
 /** The file system a repository lives in: isomorphic-git's promise fs, and flush() to save what changed. */
-export interface GitFs {
+interface GitFs {
   promises: RepoFs["promises"];
   flush(): Promise<void>;
 }
@@ -31,7 +31,7 @@ export interface Author {
 }
 
 /** A blob the repository holds already (uploaded before a commit on the server). */
-export interface BlobRef {
+interface BlobRef {
   oid: string;
 }
 

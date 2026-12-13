@@ -11,7 +11,7 @@ export interface StoredResponse {
   body: Uint8Array;
 }
 
-export interface ParsedBundle {
+interface ParsedBundle {
   primaryPath: string;
   records: StoredResponse[];
 }
@@ -92,7 +92,7 @@ export async function writeRange(
   return done(tx);
 }
 
-export interface UrlBundleMeta {
+interface UrlBundleMeta {
   /** The bundle's URL (bundleUrlId); this origin's label is its hash. */
   url: string;
   /** SHA-256 of the .wbn (the parent's cache key). */
@@ -191,7 +191,7 @@ export function parseBundle(bytes: Uint8Array): ParsedBundle {
  * What a response must be to be served: its status, its headers and the
  * SHA-256 of its body. Equal only for the same response.
  */
-export async function recordDigest(record: Pick<StoredResponse, "status" | "headers" | "body">): Promise<string> {
+async function recordDigest(record: Pick<StoredResponse, "status" | "headers" | "body">): Promise<string> {
   const headers = Object.entries(record.headers).map(([k, v]) => [k.toLowerCase(), v]).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   return `${record.status} ${JSON.stringify(headers)} ${await sha256Hex(record.body)}`;
 }

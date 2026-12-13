@@ -9,11 +9,11 @@ import { noteActivity, startWork } from "./work";
 // mounted ("awake"); the rest hibernate with zero iframe or process cost and
 // wake behind the current view when selected.
 
-export const MAX_TABS = 16;
+const MAX_TABS = 16;
 /** Maximum mounted sandboxed app frames kept alive at once (excluding extra visible/held panes). */
-export const MAX_AWAKE_APPS = 3;
+const MAX_AWAKE_APPS = 3;
 /** Background idle time after which an unpinned, unheld app frame hibernates. */
-export const IDLE_HIBERNATE_MS = 10 * 60 * 1000;
+const IDLE_HIBERNATE_MS = 10 * 60 * 1000;
 
 const KEY = "appos:tabs";
 

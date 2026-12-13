@@ -42,8 +42,6 @@ import { releaseError } from "./release.ts";
 import { CHUNK_CUTOFF, CHUNK_SIZE, CHUNKS_PREFIX, STARTUP_MARKER, chunkTable } from "./chunks.ts";
 import { pathOfUrl, readWbn, type WbnResponse } from "./wbn.ts";
 
-export { CHUNK_CUTOFF, CHUNK_SIZE, CHUNKS_PREFIX, chunkTable } from "./chunks.ts";
-export { pathOfUrl, type WbnResponse } from "./wbn.ts";
 
 export const FILES_ATTRIBUTE = "apposFiles";
 /** The first read of a bundle: enough for the integrity block of most apps. */
@@ -52,7 +50,7 @@ export const HEAD_READ = 64 * 1024;
 export const MAX_HEAD = 16 * 1024 * 1024;
 const MAX_FILES = 100_000;
 
-export interface FileTable {
+interface FileTable {
   offset: number;
   length: number;
   sha256: Uint8Array;
@@ -68,7 +66,7 @@ export interface FileEntry {
   table?: FileTable;
 }
 
-export interface FileList {
+interface FileList {
   /** SHA-512 of the .wbn. */
   wbn: Uint8Array;
   version: string;
@@ -101,7 +99,7 @@ export function hex(bytes: Uint8Array): string {
 // --- Where each response sits in a .wbn (version b2)
 
 /** Every response of a b2 .wbn with its payload's position, and the primary path. */
-export function wbnResponses(wbn: Uint8Array): { primary?: string; responses: WbnResponse[] } {
+function wbnResponses(wbn: Uint8Array): { primary?: string; responses: WbnResponse[] } {
   try {
     const { primary, responses } = readWbn(wbn);
     return { primary, responses };
@@ -153,7 +151,7 @@ export async function buildFileList(wbn: Uint8Array): Promise<Map<string, CborVa
 const uint = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
 
 /** The list from an integrity block's attributes, checked for shape. Undefined if it has none. */
-export function decodeFileList(attributes: Map<CborValue, CborValue>): FileList | undefined {
+function decodeFileList(attributes: Map<CborValue, CborValue>): FileList | undefined {
   const raw = attributes.get(FILES_ATTRIBUTE);
   if (raw === undefined) return undefined;
   const bad = (why: string): never => {
@@ -487,13 +485,13 @@ export interface ByteCache {
 }
 
 /** A chunked file's checked table, and its chunk `index`, checked against it. */
-export interface CheckedChunk {
+interface CheckedChunk {
   table: Uint8Array;
   index: number;
   bytes: Uint8Array;
 }
 
-export interface ByteRange {
+interface ByteRange {
   start: number;
   /** Exclusive. */
   end: number;
@@ -525,7 +523,7 @@ export const bundleKey = (head: RangeHead): string => hex(head.list.wbn).slice(0
 const READ_AHEAD = 4;
 
 /** What a first open reads in one go (prefetch): the app's small files, up to this many bytes. */
-export const PREFETCH_BYTES = 4 * 1024 * 1024;
+const PREFETCH_BYTES = 4 * 1024 * 1024;
 /** Files closer than this in the bundle are read in one range, gap and all. */
 const PREFETCH_GAP = 64 * 1024;
 /** Untrusted seed parts handed over a postMessage boundary (appos:load-range, appos:warm-range): capped at 16 MiB. */

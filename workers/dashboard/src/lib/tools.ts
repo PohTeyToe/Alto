@@ -7,17 +7,17 @@ import { TOOL_DEFS, type ToolDef } from "./tool-defs";
 const devApps = () => import("./dev-apps");
 
 /** What the tools need from the page around them. */
-export interface ToolHost {
+interface ToolHost {
   /** Client-side navigation within appOS, e.g. "/dev/<id>". */
   navigate: (path: string) => void;
   /** Ids of apps currently running in this tab (for log hints). */
   runningApps?: () => string[];
 }
 
-export type ToolArgs = Record<string, unknown>;
+type ToolArgs = Record<string, unknown>;
 export type ToolImpl = (args: ToolArgs) => Promise<unknown>;
 
-export class ToolError extends Error {}
+class ToolError extends Error {}
 
 function str(args: ToolArgs, key: string): string {
   const v = args[key];

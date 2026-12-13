@@ -26,7 +26,7 @@ import { backendReactShim } from "../apps/static-app.vite.ts";
 const repo = resolve(import.meta.dirname, "..");
 const OWNER = "simon";
 
-export async function startStub(app) {
+async function startStub(app) {
   const root = join(repo, "apps", app);
   const manifest = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8"));
   const [className] = Object.keys(manifest.appos.actors ?? {});

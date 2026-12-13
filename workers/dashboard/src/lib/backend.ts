@@ -192,7 +192,7 @@ export async function listLiveWorkers(app: BackendApp): Promise<LiveWorkerEntry[
  * prompt, App info, Files; src/lib/open-web.ts) and giving it room (src/lib/storage.ts): never an app frame's.
  */
 export type ShellCall = "_delete" | "_restore" | "_purge";
-export const shellOnly = (path: string) => /^\/trash(?:[/?]|$)|^\/actor\/[^/?]+\/_(?:delete|restore|purge|openweb|agents|storage)(?:[/?]|$)/.test(path);
+const shellOnly = (path: string) => /^\/trash(?:[/?]|$)|^\/actor\/[^/?]+\/_(?:delete|restore|purge|openweb|agents|storage)(?:[/?]|$)/.test(path);
 
 /** A shell call on one LiveWorker, on the host its id names. Throws the host's refusal, as a CloudError. */
 export async function liveWorkerCall(app: BackendApp, id: string, call: ShellCall, body?: unknown): Promise<void> {
@@ -296,7 +296,7 @@ async function aiRefusedSince(did: string, since: string): Promise<string | null
  * now, or not a member. `liveWorker`: the LiveWorker the call went to. Other refusals say nothing of it. `role`: their
  * role in it now, on an answer that says it (the cloud's x-appos-role; a WebSocket's opening can't).
  */
-export type Access = { state: "ok" | "signed-out" | "unreachable" | "not-member"; liveWorker?: string; role?: Role };
+type Access = { state: "ok" | "signed-out" | "unreachable" | "not-member"; liveWorker?: string; role?: Role };
 
 const liveWorkerOf = (path: string) => {
   const m = /^\/actor\/([^/?]+)/.exec(path);

@@ -91,7 +91,7 @@ function provider<Method extends string>(name: string, methods: readonly Method[
   return Object.assign(make, Object.fromEntries(methods.map((method) => [method, make])) as Record<Method, typeof make>);
 }
 
-export const createAnthropic = () => provider("anthropic", ["languageModel", "chat", "messages"]);
-export const createOpenAI = () => provider("openai", ["languageModel", "chat", "responses", "completion"]);
+const createAnthropic = () => provider("anthropic", ["languageModel", "chat", "messages"]);
+const createOpenAI = () => provider("openai", ["languageModel", "chat", "responses", "completion"]);
 export const anthropic = createAnthropic();
 export const openai = createOpenAI();

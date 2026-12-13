@@ -42,7 +42,7 @@ export const FLUSH = enc.encode("0000");
 export const DELIM = enc.encode("0001");
 
 /** A data line's `text` is its bytes decoded (its newline off) when first asked for: a line nobody reads costs no string. */
-export type Line = { kind: "data"; readonly text: string; bytes: Uint8Array } | { kind: "flush" } | { kind: "delim" };
+type Line = { kind: "data"; readonly text: string; bytes: Uint8Array } | { kind: "flush" } | { kind: "delim" };
 
 /**
  * The most pkt-lines read of one fetch, flushes, delimiters and empty lines among them: each is an object while it's
@@ -103,7 +103,7 @@ export function readLines(bytes: Uint8Array, at = 0, most = PKT_LINES_MAX): { li
   return { lines, end: at };
 }
 
-export interface Command {
+interface Command {
   old: string;
   new: string;
   ref: string;
@@ -230,7 +230,7 @@ export function sideband(data: Uint8Array, band = 1): Uint8Array[] {
 
 export class GitError extends Error {}
 
-export interface Server {
+interface Server {
   repo: Repo<SqlFs>;
   fs: SqlFs;
   /** Where the repository's packed objects are (the repo reads them from it too). */

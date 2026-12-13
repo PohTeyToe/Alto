@@ -4,7 +4,7 @@
 // with it. No imports, so the cloud worker and the page share it as is.
 
 /** US dollars per million tokens. */
-export interface ModelPrice {
+interface ModelPrice {
   input: number;
   output: number;
   cacheRead: number;
@@ -43,9 +43,9 @@ export const AI_PRICES: Record<string, ModelPrice> = {
 };
 
 /** A model the table doesn't know costs as much as the dearest one, so a limit never under-counts. */
-export const UNKNOWN_MODEL_PRICE: ModelPrice = price(10, 50);
+const UNKNOWN_MODEL_PRICE: ModelPrice = price(10, 50);
 
-export function priceOf(model: string): ModelPrice {
+function priceOf(model: string): ModelPrice {
   let best: string | undefined;
   for (const k of Object.keys(AI_PRICES)) if (model.startsWith(k) && (!best || k.length > best.length)) best = k;
   return best ? AI_PRICES[best] : UNKNOWN_MODEL_PRICE;
@@ -149,7 +149,7 @@ export function parseLimit(v: unknown): SpendLimit | undefined {
 export const limitMicros = (limit: SpendLimit) => (limit === null ? Infinity : Math.round(limit * 1_000_000));
 
 /** "$5", "$2.50", "$0.004". */
-export function formatUsd(dollars: number): string {
+function formatUsd(dollars: number): string {
   if (dollars === 0) return "$0";
   if (dollars < 0.01) return `$${dollars.toFixed(3)}`;
   return Number.isInteger(dollars) ? `$${dollars}` : `$${dollars.toFixed(2)}`;

@@ -98,7 +98,7 @@ export interface Listed {
 }
 
 /** An item as the `marked` event carries it: as listed, and the status it had before (keep: an item kept before Keep went away, in build 11, back in New). */
-export type Marked = Listed & { from: State | "keep" };
+type Marked = Listed & { from: State | "keep" };
 
 /** A change as the MCP server's events tell it: `posted` a new item, `marked` a status change. */
 export type Told = { event: "posted"; item: Listed } | { event: "marked"; item: Marked };
@@ -118,7 +118,7 @@ export interface Query {
 }
 
 /** A SQL call as a Durable Object's `ctx.storage.sql.exec(...).toArray()` makes it. */
-export type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
+type Sql = (query: string, ...bindings: unknown[]) => Record<string, unknown>[];
 
 export const isState = (v: unknown): v is State => typeof v === "string" && (STATES as readonly string[]).includes(v);
 

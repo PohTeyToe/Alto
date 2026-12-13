@@ -35,10 +35,10 @@ export const EFFORTS: Record<Agent, { levels: readonly string[]; default: string
 };
 
 /** How long a runner's word on the agents it runs holds: past it, a runner not heard from is taken as gone. */
-export const RUNNER_TTL_MS = 24 * 60 * 60_000;
+const RUNNER_TTL_MS = 24 * 60 * 60_000;
 export const isEffort = (agent: Agent, effort: unknown): effort is string => typeof effort === "string" && EFFORTS[agent].levels.includes(effort);
 
-export type Status = "queued" | "running" | "done" | "failed";
+type Status = "queued" | "running" | "done" | "failed";
 
 /**
  * What a run does: build, an agent on a prompt in an empty repository; convert, an agent that makes another run's
@@ -49,7 +49,7 @@ export type Kind = "build" | "convert" | "craft";
 export const KINDS_OF_RUN: readonly Kind[] = ["build", "convert", "craft"];
 
 /** The app a convert or craft run made: its name, its DID (a did:key of its own) and its bundle's size. Its bundle is the blob appKey(run). */
-export interface App {
+interface App {
   name: string;
   did: string;
   size: number;

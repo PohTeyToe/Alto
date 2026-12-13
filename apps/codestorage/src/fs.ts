@@ -6,7 +6,7 @@
 
 import { checkNewRef } from "./refs";
 
-export type Save = (puts: Map<string, Uint8Array>, dels: Set<string>) => Promise<void>;
+type Save = (puts: Map<string, Uint8Array>, dels: Set<string>) => Promise<void>;
 
 const fail = (code: string, path: string) => Object.assign(new Error(`${code}: ${path}`), { code });
 const clean = (p: string) => (`/${p}`.replace(/\/+/g, "/").replace(/\/$/, "") || "/");

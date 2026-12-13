@@ -68,7 +68,7 @@ interface Gesture {
   out?: boolean;
 }
 
-export interface ReorderOptions<T> {
+interface ReorderOptions<T> {
   items: T[];
   getId: (item: T) => string;
   /** A touch held still long enough: the icon is up, show its menu. */

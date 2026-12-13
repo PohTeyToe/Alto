@@ -54,7 +54,7 @@ export class DriveError extends Error {
 }
 
 /** A name as a person may give it: one line, no "/", at most 120 characters. Throws DriveError bad-name. */
-export function cleanName(raw: unknown): string {
+function cleanName(raw: unknown): string {
   const name = typeof raw === "string" ? raw.replace(/\s+/g, " ").trim() : "";
   if (!name) throw new DriveError("Give it a name.", "bad-name");
   if (name.length > DRIVE_LIMITS.name) throw new DriveError(`Names are at most ${DRIVE_LIMITS.name} characters.`, "bad-name");

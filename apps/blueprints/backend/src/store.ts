@@ -29,9 +29,9 @@
 import { merge3 } from "./diff";
 
 export const KINDS = ["philosophy", "spec"] as const;
-export type Kind = (typeof KINDS)[number];
+type Kind = (typeof KINDS)[number];
 /** What a change is to: a blueprint's text (the blueprint's kind), or its constraints list. */
-export type Of = Kind | "constraint";
+type Of = Kind | "constraint";
 export const STATUSES = ["pending", "returned", "applied", "acknowledged", "rejected", "withdrawn"] as const;
 export type Status = (typeof STATUSES)[number];
 
@@ -56,7 +56,7 @@ export const READS_DAYS = 7;
 const DAY = 86_400_000;
 export const ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
-export interface Source {
+interface Source {
   /** owner/name on GitHub. */
   repo: string;
   /** Paths in it: folders or files. */
@@ -73,7 +73,7 @@ export interface Constraint {
 }
 
 /** What the gardener keeps about its last look at a blueprint (its own words; the store only keeps them). */
-export type Garden = Record<string, unknown>;
+type Garden = Record<string, unknown>;
 
 export interface Blueprint {
   id: string;

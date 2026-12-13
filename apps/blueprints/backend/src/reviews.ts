@@ -19,7 +19,7 @@
 import { Refusal, type Store } from "./store";
 
 export const VERDICTS = ["fine", "problem", "exception"] as const;
-export type Verdict = (typeof VERDICTS)[number];
+type Verdict = (typeof VERDICTS)[number];
 export const STATES = ["open", "merged", "closed", "landed"] as const;
 
 export interface Evidence {
@@ -55,7 +55,7 @@ export interface Hunch {
   evidence: Evidence[];
 }
 
-export interface Subject {
+interface Subject {
   kind: "pr" | "commits";
   /** owner/name on GitHub. */
   repo: string;

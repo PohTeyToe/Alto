@@ -49,7 +49,7 @@ import { PROVIDERS, providerOf } from "./providers";
 import { isPlatformHost, isPublicHost } from "../dashboard/src/lib/swbn/identity";
 import type { ConnectionsInfo } from "../dashboard/src/lib/swbn/manifest";
 
-export interface ConnectionsEnv {
+interface ConnectionsEnv {
   APPOS_AI_KEYS_SECRET?: string;
   APPOS_ENV?: string;
   /** Each provider's own: its OAuth client's id and secret (Worker secrets). */
@@ -115,7 +115,7 @@ export interface ConnectionsSummary {
 }
 
 /** What one call of an app's carries besides the request. */
-export interface Caller {
+interface Caller {
   app: string;
   /** What the app's signed manifest declares (appos.connections). */
   declared: ConnectionsInfo | undefined;

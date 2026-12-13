@@ -144,7 +144,7 @@ export async function verifyDeploy(
 }
 
 /** A big file's SHA-512 from byte `from` on, read as a stream: how a store hashes a bundle it never holds whole. */
-export type HashFrom = (from: number) => Promise<Uint8Array>;
+type HashFrom = (from: number) => Promise<Uint8Array>;
 
 /**
  * verifyDeploy for a bundle a store holds but never reads whole (one sent in parts): the same checks, by ranges. Its

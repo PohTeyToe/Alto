@@ -39,13 +39,13 @@ export interface WorkspaceFile {
 }
 
 /** One file's MCP server, open as the agent's person. */
-export interface FileServer {
+interface FileServer {
   tools(): Promise<Tool[]>;
   call(tool: string, args: Record<string, unknown> | undefined, signal?: AbortSignal): Promise<CallToolResult>;
   close(): Promise<void>;
 }
 
-export interface WorkspaceDeps {
+interface WorkspaceDeps {
   /** The files attached to this agent that it may reach now (each one checked). */
   files(): Promise<WorkspaceFile[]>;
   /** One of them by its name in the workspace, checked alone; undefined when it isn't attached or no longer lets it in. */
@@ -147,7 +147,7 @@ function failed(f: WorkspaceFile, e: unknown): CallToolResult {
  * in the workspace (letters, digits and dashes only), then its own name quoted as JSON, so no name can close the
  * quote and speak as the workspace.
  */
-export function shown(f: WorkspaceFile, t: Tool): Tool {
+function shown(f: WorkspaceFile, t: Tool): Tool {
   const from = `[${f.file}] From the file ${JSON.stringify(f.name)} (${f.kind}) in your workspace.`;
   return { ...t, name: toolName(f.file, t.name), description: t.description ? `${from} ${t.description}` : from };
 }
