@@ -186,8 +186,26 @@ async function publishedFetch(type: "manifest" | "bundle", url: string): Promise
       .catch(() => undefined);
     throw new UpdateError(detail ?? `The update server answered ${res.status}.`);
   }
-  return new Uint8Array(await res.arrayBuffer());
+  if (type === "bundle") return new Uint8Array(await res.arrayBuffer());
+  // A manifest is small: one whose body stalls after its headers gives up after MANIFEST_BODY_MS, as a cross-origin
+  // read does (fetchPublished), so it never holds up the other apps' checks behind it.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return new Uint8Array(
+      await Promise.race([
+        res.arrayBuffer(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new UpdateError("The update server stopped sending the manifest.")), MANIFEST_BODY_MS);
+        }),
+      ]),
+    );
+  } finally {
+    clearTimeout(timer);
+  }
 }
+
+/** How long a manifest's body may take on this origin, once its headers came. */
+const MANIFEST_BODY_MS = 10_000;
 
 interface Staged {
   hash: string;

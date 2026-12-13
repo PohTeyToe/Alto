@@ -376,11 +376,17 @@ export class HttpRangeSource implements RangeSource {
     this.#download = undefined;
   }
 
-  /** The whole answer's bytes [start, end). One that failed (a dropped connection) goes, so the next read asks again. */
+  /**
+   * The whole answer's bytes [start, end). One that failed (a dropped connection) goes, so the next read asks again; so
+   * does one that ended before `end` (cut short with a clean end, or a read past a small bundle's end, which then reads
+   * it once more).
+   */
   async #fromWhole(start: number, end: number): Promise<Uint8Array> {
     const whole = this.#whole!;
     try {
-      return (await whole).slice(start, end);
+      const bytes = await whole;
+      if (bytes.length < end && this.#whole === whole) this.#whole = undefined;
+      return bytes.slice(start, end);
     } catch (error) {
       if (this.#whole === whole) this.#whole = undefined;
       throw error;

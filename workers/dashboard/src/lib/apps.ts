@@ -431,29 +431,31 @@ export async function replaceBundle(
       });
     }
   }
-  const app: InstalledApp = {
-    ...existing,
+  const hash = await sha256Hex(ready.bundle);
+  /** The app as this build makes it, over its record `base`: its settings (updates' mode, trust) are the record's. */
+  const of = (base: InstalledApp): InstalledApp => ({
+    ...base,
     // Another id is another app, on another origin (placed below).
-    ...(ready.bundleId !== existing.bundleId ? { runsOn: undefined, trust: undefined } : {}),
+    ...(ready.bundleId !== base.bundleId ? { runsOn: undefined, trust: undefined } : {}),
     key: ready.label,
     bundleId: ready.bundleId,
     signedHere: ready.signedHere,
     provenance:
-      existing.provenance ??
-      (ready.signedNow ? provenanceFor(source ?? existing.source) : undefined),
-    name: ready.meta.name ?? existing.name,
+      base.provenance ??
+      (ready.signedNow ? provenanceFor(source ?? base.source) : undefined),
+    name: ready.meta.name ?? base.name,
     icon: ready.meta.icon,
-    source: source ?? existing.source,
+    source: source ?? base.source,
     size: ready.bundle.byteLength,
     bundle: ready.bundle,
-    hash: await sha256Hex(ready.bundle),
+    hash,
     sandbox: undefined,
     problem: undefined,
     ...manifestFields(ready.manifest),
     // A re-push or a newer install supersedes what updates had found.
-    updates: (existing.updates || followChannel(existing, ready.manifest)) && {
-      ...existing.updates,
-      ...followChannel(existing, ready.manifest),
+    updates: (base.updates || followChannel(base, ready.manifest)) && {
+      ...base.updates,
+      ...followChannel(base, ready.manifest),
       available: undefined,
       pending: undefined,
     },
@@ -463,9 +465,16 @@ export async function replaceBundle(
     bundleHash: undefined,
     followsUrl: undefined,
     manifest: undefined,
-  };
-  if (ready.bundleId !== existing.bundleId) Object.assign(app, await (await import("./origins")).newPlacement(app));
-  await committed((await store("readwrite")).put(app));
+  });
+  const placement = ready.bundleId !== existing.bundleId ? await (await import("./origins")).newPlacement(of(existing)) : undefined;
+  // Written over the record as it is now, in one transaction: one removed meanwhile stays removed, one another build
+  // replaced meanwhile keeps that build, and a setting changed meanwhile (updates Off) stays.
+  const s = await store("readwrite");
+  const current = (await req(s.get(id))) as InstalledApp | undefined;
+  if (!current) throw new Error(`${existing.name} was removed while its new build was going in.`);
+  if (current.hash !== existing.hash) throw new Error(`${existing.name} got another build while this one was going in; it keeps that one.`);
+  const app = { ...of(current), ...placement };
+  await committed(s.put(app));
   notifyAppsChanged();
   return summarize(app);
 }
