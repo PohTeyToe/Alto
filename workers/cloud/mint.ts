@@ -46,7 +46,7 @@ interface AppStoreStub {
 }
 
 /** An app as Mint lists it. */
-interface MintApp {
+export interface MintApp {
   slug: string;
   name: string;
   description?: string;
@@ -57,7 +57,7 @@ interface MintApp {
   deployments: number;
 }
 
-interface Links {
+export interface Links {
   /** The signed build, public by hash. */
   bundle: string;
   /** Opens this build in appOS. */

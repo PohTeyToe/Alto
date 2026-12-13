@@ -8,10 +8,11 @@ import { Button, CommandLine, Input } from "appos-ui";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 
-type Links = { bundle: string; open: string };
-type Deployment = { id: string; app: string; build: number; version: string; hash: string; created: number; by: string; note?: string; rollbackOf?: string; links: Links };
-type Promotion = { deployment: string; build: number; at: number; by: string };
-type App = { slug: string; name: string; description?: string; did: string; feed: string; created: number; production: (Deployment & { promoted: number }) | null; deployments: number };
+import type { Links, MintApp as App } from "../../../workers/cloud/mint";
+import type { Deployment as Deployed, Promotion } from "../../../workers/cloud/mint-core";
+
+// The cloud's answers (workers/cloud/mint.ts).
+type Deployment = Deployed & { links: Links };
 type Store = { slug: string; created: number; catalog: string };
 
 const errorText = (e: unknown) => (e instanceof CloudError || e instanceof Error ? e.message : String(e));
