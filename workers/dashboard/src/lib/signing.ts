@@ -11,34 +11,16 @@ interface StoredKey {
   did: string;
   privateKey: CryptoKey;
   publicRaw: Uint8Array;
-  createdAt: number;
   /** The last build signed with it (signBuild). */
   build?: number;
 }
 
-/**
- * A new Ed25519 key pair. Playwright's WebKit on Linux (the CI's iPhone tests) fails about one generateKey in 130 with
- * an OperationError (3 of 400 in a probe), so an unsigned app dropped there sometimes didn't install: "The operation
- * failed for an operation-specific reason". Nothing holds a key that wasn't made, so another try is as good.
- */
-async function newEd25519Pair(
-  generate = () => crypto.subtle.generateKey({ name: "Ed25519" }, false, ["sign", "verify"]),
-): Promise<CryptoKeyPair> {
-  for (let tries = 1; ; tries++) {
-    try {
-      return (await generate()) as CryptoKeyPair;
-    } catch (error) {
-      if (tries >= 5 || (error as { name?: unknown } | null)?.name !== "OperationError") throw error;
-    }
-  }
-}
-
 /** Makes a new signing key. Returns its did:key. */
 export async function createSigningKey(): Promise<string> {
-  const pair = await newEd25519Pair();
+  const pair = (await crypto.subtle.generateKey({ name: "Ed25519" }, false, ["sign", "verify"])) as CryptoKeyPair;
   const publicRaw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
   const did = didKeyFor(publicRaw);
-  const record: StoredKey = { did, privateKey: pair.privateKey, publicRaw, createdAt: Date.now() };
+  const record: StoredKey = { did, privateKey: pair.privateKey, publicRaw };
   await req((await store("readwrite", KEYS)).put(record));
   return did;
 }

@@ -6,7 +6,7 @@
 import { watchColorScheme, type ColorSchemePreference } from "./color-scheme.ts";
 import { openExternal } from "./external-link.ts";
 import { forwardFramePinch } from "./frame-pinch.ts";
-import { HttpRangeSource, KeptSource, rangeHash as rangeHashOf, readHead, verifyHead, type RangeHead } from "./swbn/range.ts";
+import { HttpRangeSource, KeptSource, rangeHash as rangeHashOf, readHead, verifyHead } from "./swbn/range.ts";
 import { hex } from "./swbn/digest.ts";
 import { checkIdentity, IdentityError, KEYS_RECHECK_MS, type Trust, type VerifiedIdentity } from "./swbn/identity.ts";
 
@@ -395,9 +395,6 @@ export function hiddenBootFrame(
   return { done, cancel };
 }
 
-type HostedHeadCheck =
-  | { status: "same" | "offline" }
-  | { status: "changed"; head: RangeHead; did: string; hash: string; rangeHash: string };
 
 /**
  * Offline-first background check for a URL-hosted signed bundle: reads only the 64 KiB head range and checks whether
@@ -407,12 +404,11 @@ type HostedHeadCheck =
 export async function checkHostedHead(
   url: string,
   expected: { did: string; hash?: string; rangeHash?: string },
-  options?: { signal?: AbortSignal; fetcher?: typeof fetch },
-): Promise<HostedHeadCheck> {
+  options?: { signal?: AbortSignal },
+): Promise<{ status: "same" | "offline" | "changed" }> {
   if (typeof navigator !== "undefined" && !navigator.onLine) return { status: "offline" };
   try {
-    const baseFetch = options?.fetcher ?? fetch;
-    const fetcher: typeof fetch = (input, init) => baseFetch(input, { ...init, signal: options?.signal ?? init?.signal });
+    const fetcher: typeof fetch = (input, init) => fetch(input, { ...init, signal: options?.signal ?? init?.signal });
     const http = new HttpRangeSource(url, fetcher);
     const head = await readHead(new KeptSource(http)).finally(() => http.stop());
     const did = head.signed.webBundleId;
@@ -425,7 +421,7 @@ export async function checkHostedHead(
     if (sameDid && sameHash) return { status: "same" };
     // Only report a newer/changed build if its head signature checks out, so a broken origin never wipes local cache.
     await verifyHead(head);
-    return { status: "changed", head, did, hash, rangeHash };
+    return { status: "changed" };
   } catch {
     return { status: "offline" };
   }

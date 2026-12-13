@@ -18,7 +18,7 @@ import {
 import { clearLogs, getLogs, onLogs, pushLog, type LogEntry } from "../lib/logs";
 import { isIos } from "../lib/pwa";
 import { launch } from "../lib/sandbox";
-import { createTools } from "../lib/tools";
+import { promoteDevApp } from "../lib/tools";
 
 /**
  * iOS greys out files whose type it doesn't know when `accept` lists custom
@@ -127,7 +127,6 @@ function DevWorkspace({ id }: { id: string }) {
   const [selected, setSelected] = useState<string>("/index.html");
   const [status, setStatus] = useState<string | null>(null);
   const [newPath, setNewPath] = useState("");
-  const tools = useMemo(() => createTools({ navigate }), [navigate]);
 
   useEffect(() => {
     const load = () => getDevApp(id).then((a) => setApp(a ?? null));
@@ -144,10 +143,10 @@ function DevWorkspace({ id }: { id: string }) {
 
   async function promote() {
     setStatus("Promoting…");
-    const r = (await tools.promote_dev_app({ appId: id }).catch((e: Error) => {
+    const r = await promoteDevApp(id).catch((e: Error) => {
       setStatus(e.message);
       return null;
-    })) as { installedAppId: string; updated: boolean } | null;
+    });
     if (r) setStatus(r.updated ? "Updated on the home screen" : "Added to the home screen");
   }
 

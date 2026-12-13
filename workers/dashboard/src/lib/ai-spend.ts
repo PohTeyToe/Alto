@@ -387,7 +387,7 @@ export function formatLimit(limit: SpendLimit): string {
 }
 
 /** Limits are per UTC day, on every path. */
-export const utcDay = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
+export const utcDay = () => new Date().toISOString().slice(0, 10);
 
 /** What an app sees when it is over its limit. */
 export function overLimitMessage(limit: SpendLimit): string {

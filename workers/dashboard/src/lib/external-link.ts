@@ -26,9 +26,9 @@ export function externalUrl(value: unknown): string | undefined {
 }
 
 /** Opens `url` as a fresh top-level page: no opener, no referrer. Returns false when the URL was refused. */
-export function openExternal(value: unknown, open: typeof window.open = window.open.bind(window)): boolean {
+export function openExternal(value: unknown): boolean {
   const url = externalUrl(value);
   if (!url) return false;
-  open(url, "_blank", "noopener,noreferrer");
+  window.open(url, "_blank", "noopener,noreferrer");
   return true;
 }

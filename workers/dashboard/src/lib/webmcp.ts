@@ -38,8 +38,8 @@ type WebMcpMode = "registerTool" | "provideContext" | "none";
 /** Registers `tools`; returns how, and a function that removes them. */
 export function registerWebMcpTools(
   tools: (ToolDef & { execute: ToolImpl })[],
-  mc: ModelContext | undefined = findModelContext(),
 ): { mode: WebMcpMode; dispose: () => void } {
+  const mc = findModelContext();
   if (!mc) return { mode: "none", dispose: () => {} };
   const wrapped: ModelContextTool[] = tools.map((t) => ({
     name: t.name,

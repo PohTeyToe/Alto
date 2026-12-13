@@ -11,8 +11,6 @@ import { labelForId } from "./swbn/identity";
  */
 export interface DevApp {
   id: string;
-  /** The dev viewer's origin label, from `signingKey`. */
-  key: string;
   /** did:key the dev viewer signs live builds with. */
   signingKey?: string;
   /** did:key the home screen copy is signed with. A second key, so the
@@ -63,7 +61,7 @@ interface DevChange {
   id: string;
   /** The file that changed, if one did. */
   path?: string;
-  kind: "created" | "file" | "deleted" | "removed" | "updated";
+  kind: "created" | "file" | "removed" | "updated";
 }
 
 function notify(change: DevChange) {
@@ -176,7 +174,6 @@ export async function createDevApp(
   const signingKey = await createSigningKey();
   const app: DevApp = {
     id: `dev-${crypto.randomUUID()}`,
-    key: await labelForId(signingKey),
     signingKey,
     name: clean,
     createdAt: now,
@@ -274,7 +271,7 @@ async function ensureKey(app: DevApp, which: "signingKey" | "releaseKey"): Promi
   const did = await createSigningKey();
   const current = await mustGet(app.id);
   const patch: Partial<DevApp> =
-    which === "signingKey" ? { signingKey: did, key: await labelForId(did) } : { releaseKey: did };
+    which === "signingKey" ? { signingKey: did } : { releaseKey: did };
   await put({ ...current, ...patch });
   Object.assign(app, patch);
   return did;

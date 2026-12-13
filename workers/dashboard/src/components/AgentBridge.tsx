@@ -30,7 +30,7 @@ export function AgentBridge() {
   useEffect(() => {
     const host = { navigate: (p: string) => nav.current(p), runningApps };
     const impls = createTools(host);
-    const webmcp = registerWebMcpTools(toolList(host));
+    const webmcp = registerWebMcpTools(toolList(impls));
     window.appos = {
       tools: Object.keys(impls),
       call: (name, args = {}) => callTool(impls, name, args),

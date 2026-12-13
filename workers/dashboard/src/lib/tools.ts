@@ -124,22 +124,7 @@ export function createTools(host: ToolHost): Record<string, ToolImpl> {
     },
 
     async promote_dev_app(args) {
-      const { getDevApp, promotionBundle, updateDevApp } = await devApps();
-      const id = str(args, "appId");
-      const dev = await getDevApp(id);
-      if (!dev) throw new ToolError(`No dev app with id ${id}`);
-      const bytes = await promotionBundle(dev);
-      const bundle = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-      // Promoting again updates the app this dev app was promoted to before.
-      const source = { kind: "dev", value: dev.name } as const;
-      const previous =
-        dev.promotedAppId && (await listApps()).some((a) => a.id === dev.promotedAppId);
-      const updated = Boolean(previous);
-      const app = previous
-        ? await replaceBundle(dev.promotedAppId!, bundle, source)
-        : await installBundle(bundle, source);
-      if (dev.promotedAppId !== app.id) await updateDevApp(dev.id, { promotedAppId: app.id });
-      return { installedAppId: app.id, name: app.name, size: app.size, updated };
+      return promoteDevApp(str(args, "appId"));
     },
 
     async install_app_from_url(args) {
@@ -149,9 +134,25 @@ export function createTools(host: ToolHost): Record<string, ToolImpl> {
   };
 }
 
-/** Tool defs paired with their implementations, in TOOL_DEFS order. */
-export function toolList(host: ToolHost): (ToolDef & { execute: ToolImpl })[] {
-  const impls = createTools(host);
+/**
+ * Puts a dev app on the home screen: installs its release build, or updates the app it was promoted to before. The Dev
+ * page's Promote and the promote_dev_app tool.
+ */
+export async function promoteDevApp(id: string): Promise<{ installedAppId: string; name: string; size: number; updated: boolean }> {
+  const { getDevApp, promotionBundle, updateDevApp } = await devApps();
+  const dev = await getDevApp(id);
+  if (!dev) throw new ToolError(`No dev app with id ${id}`);
+  const bytes = await promotionBundle(dev);
+  const bundle = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  const source = { kind: "dev", value: dev.name } as const;
+  const updated = !!dev.promotedAppId && (await listApps()).some((a) => a.id === dev.promotedAppId);
+  const app = updated ? await replaceBundle(dev.promotedAppId!, bundle, source) : await installBundle(bundle, source);
+  if (dev.promotedAppId !== app.id) await updateDevApp(dev.id, { promotedAppId: app.id });
+  return { installedAppId: app.id, name: app.name, size: app.size, updated };
+}
+
+/** Tool defs paired with the implementations createTools made, in TOOL_DEFS order. */
+export function toolList(impls: Record<string, ToolImpl>): (ToolDef & { execute: ToolImpl })[] {
   return TOOL_DEFS.map((def) => ({ ...def, execute: impls[def.name] }));
 }
 
