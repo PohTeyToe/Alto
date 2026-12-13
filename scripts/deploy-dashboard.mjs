@@ -13,8 +13,10 @@
 // goes out with a plain deploy, which carries the live site's CLI release over (the build has none: only the deploy
 // packs one), so the install line and installed CLIs keep finding it.
 // Each version's message is APPOS_DEPLOY_SHA when set, and its tag APPOS_DEPLOY_TIME.
+// An upload carries the last day's builds' hashed files over (keepAssets): a version serves only its own static assets, and a page
+// loaded before a deploy still asks for its lazy chunks by their old names.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { promote, uploadedVersion } from "./promote.mjs";
 
@@ -57,8 +59,45 @@ if (mode === "promote") {
   if (mode === "deploy") wrangler(["deploy", ...message, ...tag]);
   else {
     mkdirSync(resolve(dirArg), { recursive: true });
+    keepAssets(join(resolve(dirArg), "..", "kept-assets"));
     // Wrangler appends. The deploy runner reuses this directory, so only this upload may supply the version to promote.
     rmSync(versionFile, { force: true });
     wrangler(["versions", "upload", ...message, ...tag], { WRANGLER_OUTPUT_FILE_PATH: versionFile });
   }
+}
+
+/**
+ * Keeps each build's hashed files (dist/assets) for a day and a bit after the last upload that had them, in `kept` (the
+ * deploy runner keeps the folder beside its versions, scripts/deploy.mjs's <dir>), and puts the kept ones this build
+ * lacks into its dist/assets: the newest first, at most MAX_CARRIED, under Workers' per-version file limit. Their names
+ * are content hashes, so none clashes with a new file, and an upload sends only files Cloudflare doesn't have yet.
+ */
+function keepAssets(kept) {
+  const KEEP_MS = 26 * 60 * 60_000;
+  const MAX_CARRIED = 5000;
+  const assets = "workers/dashboard/dist/assets";
+  if (!existsSync(assets)) return;
+  mkdirSync(kept, { recursive: true });
+  const now = new Date();
+  const own = new Set(readdirSync(assets));
+  const old = readdirSync(kept)
+    .filter((name) => !own.has(name))
+    .map((name) => ({ name, path: join(kept, name), stat: statSync(join(kept, name)) }))
+    .filter((f) => f.stat.isFile())
+    .sort((a, b) => b.stat.mtimeMs - a.stat.mtimeMs);
+  let carried = 0;
+  for (const f of old) {
+    if (now.getTime() - f.stat.mtimeMs > KEEP_MS || carried >= MAX_CARRIED) rmSync(f.path, { force: true });
+    else {
+      copyFileSync(f.path, join(assets, f.name));
+      carried++;
+    }
+  }
+  for (const name of own) {
+    const from = join(assets, name);
+    if (!statSync(from).isFile()) continue;
+    copyFileSync(from, join(kept, name));
+    utimesSync(join(kept, name), now, now);
+  }
+  console.log(`deploy-dashboard: ${carried} older hashed file(s) carried into this version (kept 26 h after their last build).`);
 }
