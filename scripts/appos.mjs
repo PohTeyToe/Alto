@@ -46,44 +46,62 @@ const pathArg = (path) => resolve(typedIn, path);
 /** This CLI's version (appOS's own, as in package.json). */
 const CLI_VERSION = "0.0.1";
 
+const USAGE =
+  "usage:\n" +
+  "  appos push <dir|file.wbn|file.swbn> [--name <slot>] [--key <keyfile>] [--did <did>]\n" +
+  "             [--url <appos-url>] [--token <token>] [--no-build]\n" +
+  "  appos dev <dir> [--name <slot>] [--url <appos-url>] [--token <token>] [--no-build] [--no-open]\n" +
+  "             push, open it in appOS, then rebuild and push again on every change\n" +
+  "  appos sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.swbn>] [--build <n>] [--no-build]\n" +
+  "             --build: the build, for a manifest with no appos.build and no update feed\n" +
+  "  appos resign <file.swbn> --key <keyfile> [--out <file.swbn>]\n" +
+  "             sign a published bundle again with the key that signed it, adding its signed file list\n" +
+  "  appos pack <dir> [--out <file.wbn>] [--no-build]\n" +
+  "             an unsigned .wbn, for a site that embeds it (@assistant-ui/appos)\n" +
+  "  appos publish <dir> --key <keyfile> [--did <did>] --out <dir> [--channel <name>] [--feed <file>]\n" +
+  "                [--keep <n>] [--no-build]\n" +
+  "             a manifest without appos.build gets 1 + the highest build its feeds list\n" +
+  "  appos prune <dir|feed.json> --keep <n>\n" +
+  "             a feed keeps its newest n builds and those marked \"pinned\": true; the others' bundles go\n" +
+  "  appos promote <dir> --from <channel|feed.json> --to <channel|feed.json> [--build <n>]\n" +
+  "  appos keygen [<keyfile>] [--did did:web:<host>[:path]]\n" +
+  "  appos origin <did> --parent <origin> [--sandbox <origin template>]\n" +
+  "             the app's origin in the page at <origin> that embeds it (a page with a salt: only it knows);\n" +
+  "             in appOS, App info shows it\n" +
+  "  appos secrets <dir> --key <keyfile> [--did <did>] [--env <file>] [--cloud <dashboard-url>]\n" +
+  "             the app server's env (not NEXT_PUBLIC_*), for its server Worker in the appOS cloud\n" +
+  "  appos git-setup [<appOS origin>]\n" +
+  "             git signs in to appOS's files (git clone <appOS>/<handle>/<name>.git) through appos git-credential\n" +
+  "  appos git-credential --origin <appOS origin> <get|store|erase>\n" +
+  "             git's credential helper (git runs it)\n" +
+  "  appos --version\n" +
+  "  token: --token, $APPOS_TOKEN, or .appos-token in the appOS repo\n" +
+  "  url:   --url, $APPOS_URL, default http://localhost:10031\n" +
+  "  APPOS_NO_BROWSER=1: git's sign-in (git-credential) asks you to paste the page it lands on, opening no browser\n" +
+  "  did:   the key's did:key by default; did:web:… or did:plc:… for published apps\n" +
+  "  build: appos.build in the manifest; appos.minimumBuild (1 to the build) lets a copy that ran this build\n" +
+  "         go back to any build from it; one build number names one bundle";
+
 function usage(code = 1) {
-  console.error(
-    "usage:\n" +
-      "  appos push <dir|file.wbn|file.swbn> [--name <slot>] [--key <keyfile>] [--did <did>]\n" +
-      "             [--url <appos-url>] [--token <token>] [--no-build]\n" +
-      "  appos dev <dir> [--name <slot>] [--url <appos-url>] [--token <token>] [--no-build] [--no-open]\n" +
-      "             push, open it in appOS, then rebuild and push again on every change\n" +
-      "  appos sign <dir|file.wbn> --key <keyfile> [--did <did>] [--out <file.swbn>] [--build <n>] [--no-build]\n" +
-      "             --build: the build, for a manifest with no appos.build and no update feed\n" +
-      "  appos resign <file.swbn> --key <keyfile> [--out <file.swbn>]\n" +
-      "             sign a published bundle again with the key that signed it, adding its signed file list\n" +
-      "  appos pack <dir> [--out <file.wbn>] [--no-build]\n" +
-      "             an unsigned .wbn, for a site that embeds it (@assistant-ui/appos)\n" +
-      "  appos publish <dir> --key <keyfile> [--did <did>] --out <dir> [--channel <name>] [--feed <file>]\n" +
-      "                [--keep <n>] [--no-build]\n" +
-      "             a manifest without appos.build gets 1 + the highest build its feeds list\n" +
-      "  appos prune <dir|feed.json> --keep <n>\n" +
-      "             a feed keeps its newest n builds and those marked \"pinned\": true; the others' bundles go\n" +
-      "  appos promote <dir> --from <channel|feed.json> --to <channel|feed.json> [--build <n>]\n" +
-      "  appos keygen [<keyfile>] [--did did:web:<host>[:path]]\n" +
-      "  appos origin <did> --parent <origin> [--sandbox <origin template>]\n" +
-      "             the app's origin in the page at <origin> that embeds it (a page with a salt: only it knows);\n" +
-      "             in appOS, App info shows it\n" +
-      "  appos secrets <dir> --key <keyfile> [--did <did>] [--env <file>] [--cloud <dashboard-url>]\n" +
-      "             the app server's env (not NEXT_PUBLIC_*), for its server Worker in the appOS cloud\n" +
-      "  appos git-setup [<appOS origin>]\n" +
-      "             git signs in to appOS's files (git clone <appOS>/<handle>/<name>.git) through appos git-credential\n" +
-      "  appos git-credential --origin <appOS origin> <get|store|erase>\n" +
-      "             git's credential helper (git runs it)\n" +
-      "  appos --version\n" +
-      "  token: --token, $APPOS_TOKEN, or .appos-token in the appOS repo\n" +
-      "  url:   --url, $APPOS_URL, default http://localhost:10031\n" +
-      "  APPOS_NO_BROWSER=1: git's sign-in (git-credential) asks you to paste the page it lands on, opening no browser\n" +
-      "  did:   the key's did:key by default; did:web:… or did:plc:… for published apps\n" +
-      "  build: appos.build in the manifest; appos.minimumBuild (1 to the build) lets a copy that ran this build\n" +
-      "         go back to any build from it; one build number names one bundle",
-  );
+  console.error(USAGE);
   process.exit(code);
+}
+
+/** The flags that take a value: each one USAGE names with its value (`--key <keyfile>`). */
+const VALUE_FLAGS = new Set([...USAGE.matchAll(/--([a-z]+) </g)].map((m) => m[1]));
+
+/** A flag no command takes: says which, and the command's own lines of USAGE (all of it for an unknown command). */
+function unknownFlag(flag, cmd) {
+  const lines = USAGE.split("\n");
+  const at = lines.findIndex((l) => l.startsWith(`  appos ${cmd} `));
+  let own = [];
+  if (at >= 0) {
+    own = [lines[at]];
+    for (let i = at + 1; i < lines.length && /^ {5,}/.test(lines[i]); i++) own.push(lines[i]);
+  }
+  console.error(`appos: ${cmd ?? ""} takes no ${flag}.`.replace(":  ", ": "));
+  console.error(own.length ? `usage:\n${own.join("\n")}` : USAGE);
+  process.exit(1);
 }
 
 /** Set by `appos dev`: errors throw (and the watch goes on) instead of exiting. */
@@ -95,7 +113,7 @@ function die(message) {
   process.exit(1);
 }
 
-function parseArgs(argv) {
+function parseArgs(argv, cmd) {
   const out = { _: [], build: true };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -109,6 +127,7 @@ function parseArgs(argv) {
     else if (a === "-h" || a === "--help") usage(0);
     else if (a.startsWith("--")) {
       const [k, v] = a.includes("=") ? a.slice(2).split(/=(.*)/s) : [a.slice(2), argv[++i]];
+      if (!VALUE_FLAGS.has(k)) unknownFlag(`--${k}`, cmd);
       if (v === undefined) usage();
       out[k] = v;
     } else out._.push(a);
@@ -1726,7 +1745,7 @@ if (cmd === "--version" || cmd === "version") {
   console.log(CLI_VERSION);
   process.exit(0);
 }
-const opts = parseArgs(rest);
+const opts = parseArgs(rest, cmd);
 if (cmd === "push" && opts._.length === 1) await push(opts._[0], opts);
 else if (cmd === "dev" && opts._.length === 1) await dev(opts._[0], opts);
 else if (cmd === "sign" && opts._.length === 1) await sign(opts._[0], opts);
