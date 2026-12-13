@@ -16,7 +16,7 @@
 // is safe to run on a schedule. It parses nothing: converting is the app's (packages/atif), so a converter fix needs
 // no reimport. Antigravity's files are skipped while the conversation is active (changed in the last 2 minutes).
 //
-// The sign-in is for this one file wherever its host offers that (the appOS cloud: packages/appos-cli/src/file-grant.ts
+// The sign-in is for this one file wherever its host offers that (the appOS cloud: file-grant.ts
 // and workers/cloud/oauth.ts): `tracelake login <address>` asks for the file's /api, prints the link and the
 // code to approve, and waits; the person approves on appOS's page from any device. Nothing else of theirs is reached:
 // no other file, and in this one only its /api. So an agent can sign in for its owner with no terminal and no browser.
@@ -36,7 +36,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { constants, zstdCompressSync } from "node:zlib";
 import { converters, type Converter } from "../../../packages/atif/src/index.ts";
 import { SignedOut, auth, bearer, forgetToken, hostOf, signIn, signInAt, userName } from "../../../packages/appos-cli/src/auth.ts";
-import { FileSignedOut, fileFetch, fileHost, signInToFile, signedInToFile } from "../../../packages/appos-cli/src/file-grant.ts";
+import { FileSignedOut, fileFetch, fileHost, signInToFile, signedInToFile } from "./file-grant.ts";
 import { lookupFile } from "../../../packages/appos-cli/src/surface.ts";
 
 const USAGE = `usage:

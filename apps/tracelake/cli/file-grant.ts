@@ -11,24 +11,27 @@
  *   "Open <link> and confirm the code <code>. Waiting…".
  * - `fileFetch(resource)`: a fetch for paths under the resource, with its token, renewed when due. A 401 on a token
  *   that was good means the grant ended (revoked, the file renamed or moved, the person's access gone): `FileSignedOut`.
- * - `signOutOfFile(resource)`: ends the grant at the host (RFC 7009) and forgets it here.
  *
  * Kept in `<config>/files/<hash of the resource>.json` (0600, its folder 0700): the token endpoint, the refresh token
  * and the access token with its expiry. A refresh token rotates on every use, and one used twice ends the grant, so
  * renewing runs under a lock (`<file>.lock`, an exclusive create holding the pid) and reads the file again inside it:
  * two imports at once renew once.
+ *
+ * Tracelake's CLI is its one user, so it lives beside it (the appOS CLI doesn't ship it). The git credential helper in
+ * scripts/appos.mjs keeps its own tokens the same way, for git.
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, openSync, closeSync, readFileSync, rmSync, statSync, writeSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import { unstoppable } from "./auth.ts";
-import { configDir, readJson, writeJson } from "./config.ts";
+import { unstoppable } from "../../../packages/appos-cli/src/auth.ts";
+import { configDir, readJson, writeJson } from "../../../packages/appos-cli/src/config.ts";
 
 /** appOS's own client for CLIs (workers/cloud/oauth.ts APPOS_CLIENTS). */
-export const CLI_CLIENT = "appos-cli";
+const CLI_CLIENT = "appos-cli";
 const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 const RENEW_BEFORE_MS = 5 * 60_000;
+const BLANK_LOCK_MS = 10_000;
 
 /** The file's grant ended, or there is none here: sign in again. */
 export class FileSignedOut extends Error {}
@@ -37,13 +40,11 @@ interface Metadata {
   issuer: string;
   token_endpoint: string;
   device_authorization_endpoint: string;
-  revocation_endpoint?: string;
 }
 
 interface Kept {
   resource: string;
   tokenEndpoint: string;
-  revocationEndpoint?: string;
   refresh: string;
   access?: string;
   /** ms */
@@ -68,7 +69,7 @@ export async function fileHost(url: string): Promise<Metadata | undefined> {
     const m = (await res.json()) as Partial<Metadata>;
     const on = (u: unknown) => typeof u === "string" && URL.canParse(u) && new URL(u).origin === origin;
     if (m.issuer !== origin || !on(m.token_endpoint) || !on(m.device_authorization_endpoint)) return undefined;
-    return { issuer: origin, token_endpoint: m.token_endpoint!, device_authorization_endpoint: m.device_authorization_endpoint!, ...(on(m.revocation_endpoint) && { revocation_endpoint: m.revocation_endpoint! }) };
+    return { issuer: origin, token_endpoint: m.token_endpoint!, device_authorization_endpoint: m.device_authorization_endpoint! };
   } catch {
     return undefined;
   }
@@ -84,12 +85,11 @@ const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
  */
 export async function signInToFile(
   resource: string,
-  options: { name: string; say: (line: string) => void; sleep?: (ms: number) => Promise<void>; device?: string },
+  options: { name: string; say: (line: string) => void },
 ): Promise<void> {
-  const sleep = options.sleep ?? pause;
   const meta = await fileHost(resource);
   if (!meta) throw new Error(`${new URL(resource).origin} doesn't sign a CLI in to one file.`);
-  const device = options.device ?? `${options.name} on ${hostname().split(".")[0]}`;
+  const device = `${options.name} on ${hostname().split(".")[0]}`;
   const res = await fetch(meta.device_authorization_endpoint, form({ client_id: CLI_CLIENT, resource, device_name: device }));
   const started = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok || typeof started.device_code !== "string") throw new Error(`${meta.issuer} didn't start the sign-in: ${String(started.error_description ?? started.error ?? res.status)}`);
@@ -98,14 +98,13 @@ export async function signInToFile(
   let interval = Math.max(1, Number(started.interval) || 5) * 1000;
   const until = Date.now() + (Number(started.expires_in) || 1800) * 1000;
   while (Date.now() < until) {
-    await sleep(interval);
+    await pause(interval);
     const t = await fetch(meta.token_endpoint, form({ grant_type: DEVICE_GRANT, device_code: started.device_code, client_id: CLI_CLIENT }));
     const body = (await t.json().catch(() => ({}))) as Record<string, unknown>;
     if (t.ok && typeof body.access_token === "string" && typeof body.refresh_token === "string") {
       writeJson(fileOf(resource), {
         resource,
         tokenEndpoint: meta.token_endpoint,
-        ...(meta.revocation_endpoint && { revocationEndpoint: meta.revocation_endpoint }),
         refresh: body.refresh_token,
         access: body.access_token,
         expiresAt: Date.now() + (Number(body.expires_in) || 3600) * 1000,
@@ -124,7 +123,11 @@ export async function signInToFile(
   throw new Error("The code expired before anyone approved it. Start again.");
 }
 
-/** Holds `<file>.lock` while `work` runs: an exclusive create with this pid; one left by a dead process, or older than two minutes, is taken over. */
+/**
+ * Holds `<file>.lock` while `work` runs: an exclusive create with this pid; one left by a dead process, or older than
+ * two minutes, is taken over. A lock with no pid yet is one being made (the pid is written after the create): held,
+ * until it is a few seconds old.
+ */
 async function locked<T>(file: string, work: () => Promise<T>): Promise<T> {
   const lock = `${file}.lock`;
   mkdirSync(join(configDir(), "files"), { recursive: true, mode: 0o700 });
@@ -138,8 +141,9 @@ async function locked<T>(file: string, work: () => Promise<T>): Promise<T> {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST" || tries > 600) throw error;
       let stale = false;
       try {
-        const pid = Number(readFileSync(lock, "utf8"));
-        stale = statSync(lock).mtimeMs < Date.now() - 120_000 || !alive(pid);
+        const text = readFileSync(lock, "utf8");
+        const age = Date.now() - statSync(lock).mtimeMs;
+        stale = age > 120_000 || (text === "" ? age > BLANK_LOCK_MS : !alive(Number(text)));
       } catch {
         stale = false;
       }
@@ -165,7 +169,7 @@ function alive(pid: number): boolean {
 }
 
 /** The access token for `resource`, renewed when it has less than five minutes left (`force`: now). */
-export async function fileToken(resource: string, options: { force?: boolean } = {}): Promise<string> {
+async function fileToken(resource: string, options: { force?: boolean } = {}): Promise<string> {
   const fresh = (k: Kept | undefined) => k?.access && (k.expiresAt ?? 0) - RENEW_BEFORE_MS > Date.now();
   const before = kept(resource);
   if (!before) throw new FileSignedOut("Not signed in to this file.");
@@ -212,12 +216,4 @@ export function fileFetch(resource: string): (path: string, init?: RequestInit) 
       }
     }
   };
-}
-
-/** Ends the grant at the host (RFC 7009, best effort) and forgets it here. */
-export async function signOutOfFile(resource: string): Promise<void> {
-  const k = kept(resource);
-  if (!k) return;
-  if (k.revocationEndpoint) await fetch(k.revocationEndpoint, form({ token: k.refresh, client_id: CLI_CLIENT })).catch(() => undefined);
-  rmSync(fileOf(resource), { force: true });
 }
