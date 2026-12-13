@@ -12,7 +12,7 @@
 // (check), and it lives until the workspace, the Share sheet or the person losing their role ends it. The same class
 // keeps the workspace's own grants, in the person's Workspace.
 import type { Role } from "../dashboard/src/lib/live-workers/model";
-import { OAUTH, capRole, newGrantId, newSecret, sha256B64, timingSafeEqual, type ClientKind, type Via } from "./oauth";
+import { APPOS_CLIENTS, OAUTH, capRole, newGrantId, newSecret, sha256B64, timingSafeEqual, type ClientKind, type Via } from "./oauth";
 
 export interface AgentGrant {
   id: string;
@@ -65,6 +65,23 @@ export interface Kv {
   list<T>(options: { prefix: string }): Iterable<[string, T]>;
 }
 
+/**
+ * A stored grant as it is read: only appOS's own clients (APPOS_CLIENTS) choose their via; any other client's grant
+ * reaches a .git resource as git and anything else as mcp (oauth.ts viaFor), whatever via it was stored with. A grant
+ * made before 8e99f945 kept a via its client declared; it loses it here, and the stored row isn't rewritten.
+ */
+function asRead(g: AgentGrant): AgentGrant {
+  if (Object.hasOwn(APPOS_CLIENTS, g.client)) return g;
+  let git = false;
+  try {
+    git = new URL(g.resource).pathname.split("/").some((s) => decodeURIComponent(s).toLowerCase().endsWith(".git"));
+  } catch {
+    // Not a URL: not a git resource.
+  }
+  const via: Via = git ? "git" : "mcp";
+  return g.via === via ? g : { ...g, via };
+}
+
 export type Refusal = { error: string; description: string; revoked?: AgentGrant };
 export const isRefusal = (r: unknown): r is Refusal => typeof (r as Refusal | null)?.error === "string";
 
@@ -79,7 +96,7 @@ export class AgentGrants {
   ) {}
 
   #all(): AgentGrant[] {
-    return [...this.kv.list<AgentGrant>({ prefix: PREFIX })].map(([, g]) => g);
+    return [...this.kv.list<AgentGrant>({ prefix: PREFIX })].map(([, g]) => asRead(g));
   }
   #put(g: AgentGrant) {
     this.kv.put(PREFIX + g.id, g);
@@ -106,7 +123,8 @@ export class AgentGrants {
   }
 
   get(id: string): AgentGrant | undefined {
-    return typeof id === "string" && /^[A-Za-z0-9_-]{16}$/.test(id) ? this.kv.get<AgentGrant>(PREFIX + id) : undefined;
+    const g = typeof id === "string" && /^[A-Za-z0-9_-]{16}$/.test(id) ? this.kv.get<AgentGrant>(PREFIX + id) : undefined;
+    return g && asRead(g);
   }
 
   /**

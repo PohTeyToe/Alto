@@ -155,7 +155,7 @@ export async function oauthRoute(request: Request, path: string, deps: OAuthDeps
     }
     const ip = ipKey(request.headers.get("x-appos-client-ip") ?? "unknown");
     if (!(await exports.OAuthClients.getByName("dcr").register(info, ip))) return oauthError("too_many_requests", "Too many registrations from here; try again in an hour.", 429);
-    deps.log("oauth-register", { via: info.appos_via ?? null });
+    deps.log("oauth-register", {});
     return ok(
       {
         client_id: info.client_id,

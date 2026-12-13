@@ -49,7 +49,6 @@ export const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 /** How an agent reaches a file, as the app sees it in x-appos-via. */
 export const VIAS = ["mcp", "cli", "git"] as const;
 export type Via = (typeof VIAS)[number];
-const isVia = (v: unknown): v is Via => typeof v === "string" && (VIAS as readonly string[]).includes(v);
 
 /** RFC 8414 metadata for the issuer `origin`. */
 export function serverMetadata(origin: string) {
@@ -150,8 +149,7 @@ export function underResource(granted: readonly string[], request: readonly stri
  * for nothing, a record stored before clientFrom dropped it too: a stranger's client can't pose as appOS's CLI or git.
  */
 export function clientVia(client: ClientInfo): Via | undefined {
-  const own = Object.hasOwn(APPOS_CLIENTS, client.client_id) ? APPOS_CLIENTS[client.client_id] : undefined;
-  return client.kind === "appos" && own && isVia(own.appos_via) ? own.appos_via : undefined;
+  return Object.hasOwn(APPOS_CLIENTS, client.client_id) ? APPOS_CLIENTS[client.client_id]!.appos_via : undefined;
 }
 
 /** How `client` reaches `resource`, as the app sees it: clientVia, else a git resource (…/<name>.git or under it) as git and anything else as mcp. */
