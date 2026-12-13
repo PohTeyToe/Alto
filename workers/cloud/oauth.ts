@@ -47,8 +47,7 @@ export const OAUTH = {
 export const DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code";
 
 /** How an agent reaches a file, as the app sees it in x-appos-via. */
-export const VIAS = ["mcp", "cli", "git"] as const;
-export type Via = (typeof VIAS)[number];
+export type Via = "mcp" | "cli" | "git";
 
 /** RFC 8414 metadata for the issuer `origin`. */
 export function serverMetadata(origin: string) {
