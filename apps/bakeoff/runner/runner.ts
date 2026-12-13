@@ -734,7 +734,7 @@ async function runOne(file: Bakeoff, run: Run, token: string): Promise<void> {
       await flush();
     }
     await sendBuilt(built);
-    if (pending.length) await flush();
+    await flush();
     if (kit && !failed) {
       // The app: packed and signed in a container of its own.
       try {
