@@ -5,7 +5,7 @@
 // The instance "device" keeps device authorizations instead (RFC 8628): what a CLI
 // asked for, by its device code's hash and by its user code, until the person decides on appOS's page and the CLI
 // collects its tokens, or it expires.
-import { DurableObject } from "cloudflare:workers";
+import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { OAUTH, newUserCode, type ClientInfo } from "./oauth";
 
 /** What a CLI asked for with the device grant, as the page shows it and the grant is made of it. */
@@ -33,19 +33,19 @@ export type DevicePoll =
 const UNUSED_REGISTRATION_MS = 24 * 3600_000;
 
 export class OAuthClients extends DurableObject {
-  #ready = false;
+  constructor(ctx: DurableObjectState, env: unknown) {
+    super(ctx, env as never);
+    const sql = ctx.storage.sql;
+    sql.exec(`CREATE TABLE IF NOT EXISTS dcr (id TEXT PRIMARY KEY, info TEXT NOT NULL, registered INTEGER NOT NULL, used INTEGER)`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS rate (ip TEXT PRIMARY KEY, hour INTEGER NOT NULL, n INTEGER NOT NULL)`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS cimd (url TEXT PRIMARY KEY, info TEXT NOT NULL, until INTEGER NOT NULL)`);
+    sql.exec(
+      `CREATE TABLE IF NOT EXISTS device (id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, ask TEXT NOT NULL, until INTEGER NOT NULL, polled INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL DEFAULT 'pending', made TEXT)`,
+    );
+  }
+
   get #sql() {
-    const sql = this.ctx.storage.sql;
-    if (!this.#ready) {
-      sql.exec(`CREATE TABLE IF NOT EXISTS dcr (id TEXT PRIMARY KEY, info TEXT NOT NULL, registered INTEGER NOT NULL, used INTEGER)`);
-      sql.exec(`CREATE TABLE IF NOT EXISTS rate (ip TEXT PRIMARY KEY, hour INTEGER NOT NULL, n INTEGER NOT NULL)`);
-      sql.exec(`CREATE TABLE IF NOT EXISTS cimd (url TEXT PRIMARY KEY, info TEXT NOT NULL, until INTEGER NOT NULL)`);
-      sql.exec(
-        `CREATE TABLE IF NOT EXISTS device (id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, ask TEXT NOT NULL, until INTEGER NOT NULL, polled INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL DEFAULT 'pending', made TEXT)`,
-      );
-      this.#ready = true;
-    }
-    return sql;
+    return this.ctx.storage.sql;
   }
 
   /**
