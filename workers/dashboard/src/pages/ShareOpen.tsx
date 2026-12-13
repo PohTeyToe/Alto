@@ -112,13 +112,12 @@ export async function appForLink(did: string, hint: string | undefined, link: st
 }
 
 export function ShareOpen() {
-  const { did: rawDid = "", id = "" } = useParams();
+  // The router has decoded the segment already; a second decode would throw on a stray '%'.
+  const { did = "", id = "" } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
 
-  // The router has decoded the segment already; decode only if it hasn't.
-  const did = rawDid.startsWith("did:") ? rawDid : decodeURIComponent(rawDid);
   const hint = new URLSearchParams(location.search).get("h") ?? undefined;
   // Back from sign-in, the #k the redirect dropped comes back first.
   const [{ key, data, link }] = useState(() => {
