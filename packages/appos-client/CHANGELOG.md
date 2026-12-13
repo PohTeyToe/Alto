@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `liveWorkers.open(id)` joins the share link that launched the app on `id` first, so someone new to the file can open
+  it. Every `open()` of it shares that one join, and the link is spent only once the join succeeds or is refused.
 - `Capability` names `"local-network"`, which the shell already answers, so `appos.permissions.query("local-network")` compiles.
 - `appos.onSite()`: whether a site runs the page (appos-host's embed) rather than appOS.
 - `pack()` and `appos-pack` leave out dot files and folders (`.env`, `.well-known` and the like) and all of `.vite` but

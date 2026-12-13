@@ -992,12 +992,24 @@ const liveWorkers = {
    */
   async launched(): Promise<LiveWorker | undefined> {
     const l = launchLink;
-    launchLink = undefined;
     if (!l) return undefined;
-    const a = new LiveWorker(l.actor);
-    await liveWorkerJson(`${a.path}/_join`, { method: "POST", json: { key: l.key } });
-    await a.info();
-    return a;
+    // One join for the link, however many open() it: the link is spent once the join succeeds, or once the file
+    // refuses it for good (a 4xx: revoked, expired, removed). A join that failed otherwise is tried again next time.
+    joining ??= (async () => {
+      const a = new LiveWorker(l.actor);
+      try {
+        await liveWorkerJson(`${a.path}/_join`, { method: "POST", json: { key: l.key } });
+      } catch (e) {
+        const status = (e as { status?: unknown }).status;
+        if (typeof status === "number" && status >= 400 && status < 500 && status !== 429) launchLink = undefined;
+        joining = undefined;
+        throw e;
+      }
+      launchLink = undefined;
+      await a.info();
+      return a;
+    })();
+    return joining;
   },
 };
 
@@ -1455,6 +1467,8 @@ async function githubPermission(owner: string, repo: string): Promise<GithubPerm
 const github = { fetch: githubFetch, permission: githubPermission };
 
 let launchLink = launchLinkOnce();
+/** The share link's join while it runs or once it has (liveWorkers.launched). */
+let joining: Promise<LiveWorker> | undefined;
 let launchedData = launchDataOnce();
 
 export const appos = {
