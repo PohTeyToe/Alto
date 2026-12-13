@@ -2999,6 +2999,9 @@ export class AppRunner extends DurableObject<Env> {
    * A key from before links keeps working until revoked or rotated; with none live, the owner gets a new one
    * (7 days) and anyone else a refusal, since only the owner makes links. Viewers get only the viewer link.
    */
+  // Only SDKs before 0.0.24 call it (their appos.share made the link; 0.0.24's opens the Share sheet). It goes, with the
+  // invite-link slots (#revokeLink's wasInvite, #membersCall's standing links), once no live app build is on one:
+  // Draw's re-signed release is the last.
   async #invite(request: Request, roles: Role[], user: string): Promise<Response> {
     if (request.method !== "GET") return fail("method", "GET.", 405);
     const role = new URL(request.url).searchParams.get("role") ?? "editor";

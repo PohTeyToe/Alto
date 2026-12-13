@@ -3,7 +3,6 @@ import { useStatewire } from "statewire";
 import { appos, CloudError, type AppFile, type LiveWorker } from "@assistant-ui/appos";
 import { cloudTransport } from "appos-statewire/client";
 import { ago } from "appos-ui/ago";
-import { copyText } from "appos-ui/clipboard";
 import { COLORS, MAX_POINTS, SIZES, type BoardCommands, type BoardState, type Stroke } from "./board";
 
 appos.setName("Draw");
@@ -90,8 +89,6 @@ function Board({ board }: { board: LiveWorker }) {
   const [color, setColor] = useState(COLORS[0]);
   const [size, setSize] = useState(SIZES[1]);
   const [toast, setToast] = useState<string | null>(null);
-  /** The link Share made, shown to copy by hand when the clipboard refused it. */
-  const [link, setLink] = useState<string | null>(null);
   // A viewer watches: only the owner and editors draw (the backend refuses the rest).
   const [writer, setWriter] = useState(() => canDraw(board.roles));
   useEffect(() => appos.onAccess(({ actor, role }) => actor === board.id && setWriter(role === "owner" || role === "editor")), [board.id]);
@@ -173,12 +170,7 @@ function Board({ board }: { board: LiveWorker }) {
   };
   const share = async () => {
     try {
-      const url = await appos.share(board.id);
-      // App frames can't show window.prompt, so a refused copy shows the link here instead.
-      await copyText(url).then(
-        () => flash("Share link copied"),
-        () => setLink(url),
-      );
+      await appos.share(board.id);
     } catch (e) {
       flash(e instanceof Error ? e.message : String(e));
     }
@@ -224,13 +216,6 @@ function Board({ board }: { board: LiveWorker }) {
           Share
         </button>
       </header>
-      {link && (
-        <div className="link" role="dialog" aria-label="Share link">
-          <span>Copy this link:</span>
-          <input readOnly value={link} autoFocus onFocus={(e) => e.currentTarget.select()} />
-          <button onClick={() => setLink(null)}>Done</button>
-        </div>
-      )}
       {boards && <Boards onOpened={() => setBoards(false)} />}
       <canvas
         ref={canvas}

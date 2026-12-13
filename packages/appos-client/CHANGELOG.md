@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `appos.share(id)` opens appOS's Share sheet for the file (as `appos.openShare(id)`) and resolves once it shows. It no
+  longer makes a link of its own or takes a role, and answers nothing: the person makes and copies links in the sheet.
 - `LiveWorkerInfo.storage`: the room a file's blobs have, `{ bytes, blobs, most }`, as the cloud already sent it (null
   on a host that keeps no blobs).
 - `liveWorkers.open(id)` joins the share link that launched the app on `id` first, so someone new to the file can open

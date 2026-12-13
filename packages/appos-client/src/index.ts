@@ -6,7 +6,7 @@
 //   const board = await appos.liveWorkers.open(id);
 //   await board.call("addStroke", stroke);              // RPC to a method of the class
 //   await board.fetch("/hello");                        // the class's fetch()
-//   const url = await appos.share(id, "viewer");        // a link that lets others join
+//   await appos.share(id);                              // appOS's Share sheet: people and links
 //
 // The backend has no URL. `fetch()` never reaches it, whatever URL it is
 // given: requests go through the backend handle (`backend.fetch`,
@@ -1019,13 +1019,11 @@ const liveWorkers = {
 };
 
 /**
- * A link that opens this app on LiveWorker `id` and gives whoever opens it `role`
- * (editor by default; viewers can share only as viewers). The app shows it
- * in its own share sheet.
+ * Shares LiveWorker `id`: opens appOS's Share sheet for it (openShare), where the person invites people and makes,
+ * copies and revokes its links. Resolves once the sheet shows.
  */
-async function share(id: string, role: "editor" | "viewer" = "editor"): Promise<string> {
-  const { key } = await liveWorkerJson<{ key: string }>(`${new LiveWorker(id).path}/_invite?role=${role}`);
-  return (await ask<{ url: string }>("appos:share-link", { actor: id, key })).url;
+async function share(id: string): Promise<void> {
+  await openShare(id);
 }
 
 /**
@@ -1481,7 +1479,7 @@ export const appos = {
   backend,
   /** The app's LiveWorkers: create, open, list, revoke, launched (appos.actors in the manifest). */
   liveWorkers,
-  /** A share link to a LiveWorker for a role: share(id, "viewer"). */
+  /** Shares a LiveWorker: appOS's Share sheet for it, as openShare(id). */
   share,
   /** appOS's Share sheet for a LiveWorker: openShare(id). */
   openShare,

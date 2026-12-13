@@ -243,6 +243,8 @@ async function cloudRequest(app: InstalledApp, liveFile: LiveFile | undefined, m
       return {};
     }
     case "appos:share-link": {
+      // appos.share() before SDK 0.0.24 made its own link (the cloud's _invite) and asked for its URL here; 0.0.24's opens
+      // the Share sheet. Kept while app builds on older SDKs run (Draw's live build); it goes with _invite.
       const liveWorker = typeof msg.actor === "string" ? msg.actor : "";
       const key = typeof msg.key === "string" ? msg.key : "";
       if (!parseLiveWorkerId(liveWorker) || !/^[A-Za-z0-9_-]{16,64}$/.test(key)) {
