@@ -15,7 +15,7 @@
 import { shownName } from "./shown-name";
 import { META, req, store } from "./db";
 import { onBudgetChanged, setLimit } from "./ai-budget";
-import type { SpendLimit } from "./ai-spend";
+import { utcDay, type SpendLimit } from "./ai-spend";
 import { BASE_FRAME_ALLOW, connectionsOf, frameAllow, type ConnectionsInfo, type FramePermission, type GithubInfo } from "./swbn/manifest";
 
 export type Capability = "ai" | "microphone" | "github" | "atproto" | "clipboard" | "local-network";
@@ -226,9 +226,10 @@ export function answerPrompt(id: number, grant: Grant | undefined, limit?: Spend
 /**
  * `${did} setup` and `${did} limit`: AI notices the person closed ("Not now", "Dismiss", Escape) in this page. Like a
  * dismissed permission prompt, an app's retries don't bring one back; it shows again once the person acts: opens the
- * app again (forgetAiNotNow, from AppView), or changes the app's AI grant or limit.
+ * app again or brings it into view (forgetAiNotNow, from AppView), or changes the app's AI grant or limit. A limit
+ * notice's holds for the UTC day it was closed on (the value), since limits reset at midnight UTC.
  */
-const aiNotNow = new Set<string>();
+const aiNotNow = new Map<string, string>();
 
 /** The person opened the app, or changed its AI: its AI notices may show again. */
 export function forgetAiNotNow(did: string) {
@@ -274,8 +275,14 @@ export function askToConnect(app: { name: string; icon?: string; key: string }, 
   changed();
 }
 
+/** "Not now" or Escape on the setup notice: an AI one is remembered for its app (aiNotNow). */
 export function dismissSetupNotice() {
-  if (setup?.did && !setup.kind) aiNotNow.add(`${setup.did} setup`);
+  if (setup?.did && !setup.kind) aiNotNow.set(`${setup.did} setup`, "");
+  closeSetupNotice();
+}
+
+/** The setup notice closes because the person went to Settings: no "Not now", so the app's next failure shows it. */
+export function closeSetupNotice() {
   setup = undefined;
   changed();
 }
@@ -299,14 +306,14 @@ export function currentLimitNotice(): LimitNotice | undefined {
 }
 
 export function askToRaiseLimit(app: { bundleId: string; name: string; icon?: string; key: string }) {
-  if (limitNotice || aiNotNow.has(`${app.bundleId} limit`)) return;
+  if (limitNotice || aiNotNow.get(`${app.bundleId} limit`) === utcDay()) return;
   limitChanged = false;
   limitNotice = { did: app.bundleId, appName: shownName(app.name), icon: app.icon, appKey: app.key };
   changed();
 }
 
 export function dismissLimitNotice() {
-  if (limitNotice && !limitChanged) aiNotNow.add(`${limitNotice.did} limit`);
+  if (limitNotice && !limitChanged) aiNotNow.set(`${limitNotice.did} limit`, utcDay());
   limitNotice = undefined;
   changed();
 }

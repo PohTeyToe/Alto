@@ -348,10 +348,11 @@ function AppPane({ id, active, windowed, side, behind }: PaneProps) {
   const grants = held && held.did === bundleDid ? held.grants : undefined;
   const grantsRead = grants !== undefined;
   const heldDid = held?.did;
-  // The person opened the app: an AI notice they closed may show again (an app's own restart keeps this pane).
+  // The person opened the app, or brought its pane back into view (a recent app's pane stays mounted, hidden): an AI
+  // notice they closed may show again. An app's own restart keeps this pane, and its visibility.
   useEffect(() => {
-    if (bundleDid) forgetAiNotNow(bundleDid);
-  }, [bundleDid]);
+    if (active && bundleDid) forgetAiNotNow(bundleDid);
+  }, [active, bundleDid]);
   useEffect(() => {
     if (!app || !bundleDid) return;
     let cancelled = false;

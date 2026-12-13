@@ -6,6 +6,7 @@ import {
   atprotoDetail,
   answerPrompt,
   currentPrompt,
+  closeSetupNotice,
   currentSetupNotice,
   dismissSetupNotice,
   onPrompts,
@@ -160,7 +161,7 @@ function SetupDialog({ notice }: { notice: SetupNotice }) {
     ref.current?.showModal();
   }, []);
   const open = () => {
-    dismissSetupNotice();
+    closeSetupNotice();
     window.dispatchEvent(new CustomEvent(OPEN_SETTINGS));
   };
   return (
