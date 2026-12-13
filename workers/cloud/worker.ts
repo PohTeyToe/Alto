@@ -1072,7 +1072,7 @@ export class AppStore extends DurableObject<Env> {
    * recorded bundle is served; one that fails is deleted. An object is written only here, under #checking and with no
    * record, so a stored bundle is never replaced.
    */
-  async putParts(did: string, hash: string, uploadId: string | undefined, etags: string[], { frontendOnly = false, list = false, proven }: { frontendOnly?: boolean; list?: boolean; proven?: () => Promise<boolean> } = {}): Promise<Deployed> {
+  async putParts(did: string, hash: string, uploadId: string | undefined, etags: string[], { frontendOnly = false, list = false, proven, by = "" }: { frontendOnly?: boolean; list?: boolean; proven?: () => Promise<boolean>; by?: string } = {}): Promise<Deployed> {
     const bucket = this.env.BLOBS;
     if (!bucket) throw new DeployError("This host takes bundles of at most 32 MB.", "host-limit", 409);
     const key = bundleKey(did, hash);
@@ -1083,7 +1083,10 @@ export class AppStore extends DurableObject<Env> {
       if (list && !(await proven?.())) throw new DeployError("Sign the upload with the app's key, now (pnpm app publish does).", "no-proof", 403);
       return existing;
     }
-    if (!uploadId || !this.partOpen(hash, uploadId, etags.length)) throw new DeployError("That upload isn't open: start it again.", "no-upload", 404);
+    // An upload ends where it began, by whoever began it: into the App Store only one the publisher's proof opened
+    // (beginParts), never a signed-in person's upload of a build the cloud doesn't list.
+    const opened = this.#uploads().find((u) => u.hash === hash && u.upload === uploadId);
+    if (!uploadId || !opened || opened.by !== by || !this.partOpen(hash, uploadId, etags.length)) throw new DeployError("That upload isn't open: start it again.", "no-upload", 404);
     if (this.#checking.has(hash)) throw new DeployError("This bundle is being checked already. Try again in a moment.", "busy", 409);
     this.#checking.add(hash);
     // Finishing ends the upload either way: R2 completes it, or it is aborted with its parts.
@@ -1305,7 +1308,7 @@ export class AppStore extends DurableObject<Env> {
         if (parts) {
           const etags = (await jsonBody(request)) as unknown;
           if (!HASH.test(hash!) || !Array.isArray(etags) || etags.some((e) => typeof e !== "string")) return fail("bad-request", "Send the parts' etags, in order.", 400);
-          record = await this.putParts(did, hash!, q.get("upload") ?? undefined, etags as string[], { frontendOnly: publish, list: publish, proven: () => proven(Number(q.get("size"))) });
+          record = await this.putParts(did, hash!, q.get("upload") ?? undefined, etags as string[], { frontendOnly: publish, list: publish, proven: () => proven(Number(q.get("size"))), by: publish ? "" : (q.get("by") ?? "") });
         } else {
           if (publish && !(await proven(body!.length))) return fail("no-proof", "Sign the upload with the app's key, now (pnpm app publish does).", 403);
           record = await this.put(body!, did, { frontendOnly: publish, list: publish });
