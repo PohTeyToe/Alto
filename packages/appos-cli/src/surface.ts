@@ -91,12 +91,12 @@ function endpointOf(raw: unknown, file: string, fallback: string): string | unde
  * The MCP server is called at the file's CLI URL (`<file>/mcp`), whatever address the answer names it by: that is the
  * path this CLI's sign-in covers.
  */
-export async function surfaceOf(file: string, fetcher: typeof fetch = fetch, retried = false): Promise<Surface | undefined> {
+export async function surfaceOf(file: string, retried = false): Promise<Surface | undefined> {
   const entry: BoardEntry = { url: file, name: "" };
-  const response = await fetcher(`${file.replace(/\/+$/, "")}/agent`, { headers: { authorization: `Bearer ${await bearer(entry, fetcher)}`, accept: "application/json" } });
+  const response = await fetch(`${file.replace(/\/+$/, "")}/agent`, { headers: { authorization: `Bearer ${await bearer(entry)}`, accept: "application/json" } });
   if (response.status === 401 && !retried) {
     forgetToken(entry);
-    return surfaceOf(file, fetcher, true);
+    return surfaceOf(file, true);
   }
   if (response.status === 404) return undefined;
   if (!response.ok) throw new Error(`${new URL(file).origin} didn't say how to reach this file (${response.status}).`);

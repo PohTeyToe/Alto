@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/session.ts at 87bed1f7603a04a1427c57b13aff3d3a538cf9c2: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/session.ts at 7ee696fbeee8551be0ca16235e20c4988f1728e2: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * A person's sessions, in their workspace (apps/board/src/actor/sessions.ts; AUI-142): a stretch of focused thinking
  * with one thread, and the tasks it holds from any board. Each open, then wrapping up, then ended. Several can be open

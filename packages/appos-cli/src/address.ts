@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/address.ts at 87bed1f7603a04a1427c57b13aff3d3a538cf9c2: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/address.ts at 7ee696fbeee8551be0ca16235e20c4988f1728e2: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * A board by its file's address (AUI-432). appOS gives every file one: its owner's handle, its folders and its name on
  * the host's origin, `https://appos.assistant-ui.workers.dev/simon/Work/Team.board` (the extension is optional; appOS
@@ -55,12 +55,12 @@ export function pageCliUrl(url: URL): string | undefined {
  * The board's CLI URL from its address. Not a board, or not one shared with the person: NO_BOARD_THERE, as appOS
  * answers the same for a path that names nothing. A host that refuses the sign-in: SignedOut, which signs in again.
  */
-export async function resolveAddress(url: URL, fetcher: typeof fetch = fetch): Promise<string> {
+export async function resolveAddress(url: URL): Promise<string> {
   const path = addressOf(url);
   if (!path) throw new Usage(NO_BOARD_THERE);
   const host = url.origin;
-  const response = await fetcher(`${host}/api/cloud/cli/path?p=${encodeURIComponent(path)}`, {
-    headers: { authorization: `Bearer ${await deviceToken(host, fetcher)}`, accept: "application/json" },
+  const response = await fetch(`${host}/api/cloud/cli/path?p=${encodeURIComponent(path)}`, {
+    headers: { authorization: `Bearer ${await deviceToken(host)}`, accept: "application/json" },
   });
   if (response.status === 401) throw new SignedOut(host, `${host} refused your sign-in. Run: board login ${host}`);
   if (response.status === 404) throw new Usage(NO_BOARD_THERE);

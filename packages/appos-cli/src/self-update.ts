@@ -301,7 +301,7 @@ type Verified = { bytes: Uint8Array; to: Cli; build: number; sha256: string };
  * tried again.
  */
 export async function selfUpdate(
-  options: { background?: boolean; cliDir?: string; fetcher?: typeof fetch; npm?: Npm; now?: number; keys?: readonly string[]; site?: string } = {},
+  options: { background?: boolean; cliDir?: string; npm?: Npm; now?: number; keys?: readonly string[]; site?: string } = {},
 ): Promise<UpdateResult> {
   const cliDir = options.cliDir ?? CLI_DIR;
   const keys = options.keys ?? RELEASE_KEYS;
@@ -316,7 +316,7 @@ export async function selfUpdate(
   try {
     const mine = onDisk(cliDir);
     if (!mine) return { done: "failed", why: `The CLI in ${cliDir} can't be read now (being installed?).`, notes };
-    const fetcher = options.fetcher ?? timed(20_000);
+    const fetcher = timed(20_000);
     const answer = await offerOf(site, fetcher).catch((error: unknown) => `${site} couldn't be reached: ${error instanceof Error ? error.message : String(error)}`);
     if (typeof answer === "string") return { done: "skipped", why: answer, notes };
     if (!answer) return { done: "skipped", why: `${site} serves no appOS CLI to update from.`, notes };

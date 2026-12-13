@@ -323,7 +323,7 @@ const signInFirst = (url: string) => `Not signed in to this Tracelake file. Sign
 
 /** The Tracelake file at `resource` (`<address>/api`), signed in to that file alone (file-grant.ts). */
 const remoteOfFile = (resource: string): Remote => {
-  const call = fileFetch(resource, fetch);
+  const call = fileFetch(resource);
   return remoteOver((path, init) => call(path.replace(/^\/api/, ""), init));
 };
 

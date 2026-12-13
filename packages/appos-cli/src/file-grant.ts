@@ -60,10 +60,10 @@ const kept = (resource: string): Kept | undefined => {
  * Whether the host of `url` signs a CLI in to one file (its OAuth metadata names a device authorization endpoint), and
  * its endpoints. Undefined for a host that doesn't, or doesn't answer as one: its own CLI sign-in is the way there.
  */
-export async function fileHost(url: string, fetcher: typeof fetch = fetch): Promise<Metadata | undefined> {
+export async function fileHost(url: string): Promise<Metadata | undefined> {
   const origin = new URL(url).origin;
   try {
-    const res = await fetcher(`${origin}/.well-known/oauth-authorization-server`, { headers: { accept: "application/json" } });
+    const res = await fetch(`${origin}/.well-known/oauth-authorization-server`, { headers: { accept: "application/json" } });
     if (!res.ok) return undefined;
     const m = (await res.json()) as Partial<Metadata>;
     const on = (u: unknown) => typeof u === "string" && URL.canParse(u) && new URL(u).origin === origin;
@@ -84,14 +84,13 @@ const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
  */
 export async function signInToFile(
   resource: string,
-  options: { name: string; say: (line: string) => void; fetcher?: typeof fetch; sleep?: (ms: number) => Promise<void>; device?: string },
+  options: { name: string; say: (line: string) => void; sleep?: (ms: number) => Promise<void>; device?: string },
 ): Promise<void> {
-  const fetcher = options.fetcher ?? fetch;
   const sleep = options.sleep ?? pause;
-  const meta = await fileHost(resource, fetcher);
+  const meta = await fileHost(resource);
   if (!meta) throw new Error(`${new URL(resource).origin} doesn't sign a CLI in to one file.`);
   const device = options.device ?? `${options.name} on ${hostname().split(".")[0]}`;
-  const res = await fetcher(meta.device_authorization_endpoint, form({ client_id: CLI_CLIENT, resource, device_name: device }));
+  const res = await fetch(meta.device_authorization_endpoint, form({ client_id: CLI_CLIENT, resource, device_name: device }));
   const started = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok || typeof started.device_code !== "string") throw new Error(`${meta.issuer} didn't start the sign-in: ${String(started.error_description ?? started.error ?? res.status)}`);
   const link = String(started.verification_uri_complete ?? started.verification_uri);
@@ -100,7 +99,7 @@ export async function signInToFile(
   const until = Date.now() + (Number(started.expires_in) || 1800) * 1000;
   while (Date.now() < until) {
     await sleep(interval);
-    const t = await fetcher(meta.token_endpoint, form({ grant_type: DEVICE_GRANT, device_code: started.device_code, client_id: CLI_CLIENT }));
+    const t = await fetch(meta.token_endpoint, form({ grant_type: DEVICE_GRANT, device_code: started.device_code, client_id: CLI_CLIENT }));
     const body = (await t.json().catch(() => ({}))) as Record<string, unknown>;
     if (t.ok && typeof body.access_token === "string" && typeof body.refresh_token === "string") {
       writeJson(fileOf(resource), {
@@ -166,8 +165,7 @@ function alive(pid: number): boolean {
 }
 
 /** The access token for `resource`, renewed when it has less than five minutes left (`force`: now). */
-export async function fileToken(resource: string, options: { fetcher?: typeof fetch; force?: boolean } = {}): Promise<string> {
-  const fetcher = options.fetcher ?? fetch;
+export async function fileToken(resource: string, options: { force?: boolean } = {}): Promise<string> {
   const fresh = (k: Kept | undefined) => k?.access && (k.expiresAt ?? 0) - RENEW_BEFORE_MS > Date.now();
   const before = kept(resource);
   if (!before) throw new FileSignedOut("Not signed in to this file.");
@@ -179,7 +177,7 @@ export async function fileToken(resource: string, options: { fetcher?: typeof fe
       if (!k) throw new FileSignedOut("Not signed in to this file.");
       // Another process renewed it while this one waited for the lock.
       if (fresh(k) && (!options.force || k.access !== before.access)) return k.access!;
-      const res = await fetcher(k.tokenEndpoint, form({ grant_type: "refresh_token", refresh_token: k.refresh, client_id: CLI_CLIENT, resource }));
+      const res = await fetch(k.tokenEndpoint, form({ grant_type: "refresh_token", refresh_token: k.refresh, client_id: CLI_CLIENT, resource }));
       const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       if (res.ok && typeof body.access_token === "string" && typeof body.refresh_token === "string") {
         writeJson(file, { ...k, refresh: body.refresh_token, access: body.access_token, expiresAt: Date.now() + (Number(body.expires_in) || 3600) * 1000 } satisfies Kept);
@@ -202,11 +200,11 @@ export const signedInToFile = (resource: string) => kept(resource) !== undefined
  * A fetch for `<resource><path>` with its token. A 401 renews the token once and tries again; a second 401 is
  * FileSignedOut (and the sign-in here is forgotten).
  */
-export function fileFetch(resource: string, fetcher: typeof fetch = fetch): (path: string, init?: RequestInit) => Promise<Response> {
+export function fileFetch(resource: string): (path: string, init?: RequestInit) => Promise<Response> {
   return async (path, init = {}) => {
     for (let attempt = 0; ; attempt++) {
-      const token = await fileToken(resource, { fetcher, force: attempt > 0 });
-      const res = await fetcher(`${resource}${path}`, { ...init, headers: { ...(init.headers as Record<string, string>), authorization: `Bearer ${token}` } });
+      const token = await fileToken(resource, { force: attempt > 0 });
+      const res = await fetch(`${resource}${path}`, { ...init, headers: { ...(init.headers as Record<string, string>), authorization: `Bearer ${token}` } });
       if (res.status !== 401) return res;
       if (attempt > 0) {
         rmSync(fileOf(resource), { force: true });
@@ -217,9 +215,9 @@ export function fileFetch(resource: string, fetcher: typeof fetch = fetch): (pat
 }
 
 /** Ends the grant at the host (RFC 7009, best effort) and forgets it here. */
-export async function signOutOfFile(resource: string, fetcher: typeof fetch = fetch): Promise<void> {
+export async function signOutOfFile(resource: string): Promise<void> {
   const k = kept(resource);
   if (!k) return;
-  if (k.revocationEndpoint) await fetcher(k.revocationEndpoint, form({ token: k.refresh, client_id: CLI_CLIENT })).catch(() => undefined);
+  if (k.revocationEndpoint) await fetch(k.revocationEndpoint, form({ token: k.refresh, client_id: CLI_CLIENT })).catch(() => undefined);
   rmSync(fileOf(resource), { force: true });
 }
