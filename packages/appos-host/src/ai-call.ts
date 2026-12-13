@@ -161,9 +161,20 @@ export function plainAiError(e: unknown): AiErrorData {
 /** An AI SDK LanguageModelV4 stream part, loosely typed (no AI SDK import). */
 export type AiStreamPart = { type: string; [key: string]: unknown };
 
-/** A part as plain data: no raw chunks, errors as { code, message }. */
-export function plainPart(part: AiStreamPart): AiStreamPart | undefined {
+/** A part as plain data: no raw chunks, errors as { code, message } (`plainError`: a shell's own codes). */
+export function plainPart(part: AiStreamPart, plainError: (e: unknown) => AiErrorData = plainAiError): AiStreamPart | undefined {
   if (part.type === "raw") return undefined;
-  if (part.type === "error") return { type: "error", error: plainAiError(part.error) };
+  if (part.type === "error") return { type: "error", error: plainError(part.error) };
   return part;
+}
+
+/** Posts on an app's AI port; a message the port can't clone (a part carrying a class) goes as its JSON copy. */
+export function portSender(port: MessagePort): (m: unknown) => void {
+  return (m) => {
+    try {
+      port.postMessage(m);
+    } catch {
+      port.postMessage(JSON.parse(JSON.stringify(m)));
+    }
+  };
 }

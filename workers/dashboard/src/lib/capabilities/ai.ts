@@ -16,7 +16,7 @@ import { cloudModel } from "../ai-account";
 import { addLocalSpend, limitOf, localSpent } from "../ai-budget";
 import { callMeter, claudeModel, DEFAULT_MODEL, holdSpend, limitMicros, overLimitMessage, withCost } from "../ai-spend";
 // The same option rules as every @assistant-ui/appos-host shell.
-import { plainAiError, sanitizeAiOptions } from "../../../../../packages/appos-host/src/ai-call";
+import { plainAiError, plainPart, portSender, sanitizeAiOptions } from "../../../../../packages/appos-host/src/ai-call";
 
 /** A model the shell can call: the AI SDK's LanguageModelV4, loosely typed. */
 export interface ShellModel {
@@ -44,12 +44,6 @@ function plainError(e: unknown): { code: string; message: string } {
   if (status === 401) return { code: "not-configured", message: "The AI provider refused the key. Check it in appOS Settings." };
   const { code, message } = plainAiError(e);
   return { code: status === 429 ? "rate-limited" : status === 400 ? "bad-request" : code, message };
-}
-
-function plainPart(part: Record<string, unknown>): Record<string, unknown> | undefined {
-  if (part.type === "raw") return undefined;
-  if (part.type === "error") return { type: "error", error: plainError(part.error) };
-  return part;
 }
 
 export interface AiHooks {
@@ -106,13 +100,7 @@ async function modelFor(
 export function serveAi(port: MessagePort, did: string, { allowed, onNotConfigured, onOverLimit, hold, ended }: AiHooks): () => void {
   const abort = new AbortController();
   let releaseHold: (() => void) | undefined;
-  const send = (m: unknown) => {
-    try {
-      port.postMessage(m);
-    } catch {
-      port.postMessage(JSON.parse(JSON.stringify(m)));
-    }
-  };
+  const send = portSender(port);
   port.onmessage = async (e: MessageEvent) => {
     const msg = e.data as { op?: string; options?: unknown; model?: unknown };
     if (msg?.op === "abort") return abort.abort();
@@ -136,7 +124,7 @@ export function serveAi(port: MessagePort, did: string, { allowed, onNotConfigur
           const { done, value } = await reader.read();
           if (done) break;
           meter.part(value as { type: string });
-          const p = plainPart(withCost(value as { type: string }, meter, called));
+          const p = plainPart(withCost(value as { type: string }, meter, called), plainError);
           if (p) send({ part: p });
         }
       } finally {

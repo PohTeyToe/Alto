@@ -1,6 +1,6 @@
 // The "ai" service a host gives an embedded app. The app calls appos.LanguageModel exactly as inside appOS; each call
 // reaches the host as one AiService invocation.
-import { AiError, plainAiError, plainPart, sanitizeAiOptions, type AiErrorData, type AiStreamPart } from "./ai-call.ts";
+import { AiError, plainAiError, plainPart, portSender, sanitizeAiOptions, type AiErrorData, type AiStreamPart } from "./ai-call.ts";
 import { callMeter, formatLimit, holdSpend, limitMicros, utcDay, withCost, type SpendLimit } from "../../../workers/dashboard/src/lib/ai-spend.ts";
 
 export type { AiStreamPart };
@@ -191,13 +191,7 @@ export function serveAiPort(
   budget?: AiBudget,
 ): () => void {
   const abort = new AbortController();
-  const send = (m: unknown) => {
-    try {
-      port.postMessage(m);
-    } catch {
-      port.postMessage(JSON.parse(JSON.stringify(m)));
-    }
-  };
+  const send = portSender(port);
   port.onmessage = async (e: MessageEvent) => {
     const msg = e.data as { op?: string; options?: unknown; model?: unknown };
     if (msg?.op === "abort") return abort.abort();
