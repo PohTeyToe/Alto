@@ -216,7 +216,7 @@ export async function verifyPartsHead(
   fetcher?: (url: string) => Promise<Response>,
   proof?: { text: string; signature: Uint8Array },
 ): Promise<{ did: string; hash: string; build?: number }> {
-  const { head, did, label } = await deployHead(source);
+  const { head, did } = await deployHead(source);
   let keys: string[];
   try {
     ({ keys } = await checkIdentity(did, await verifyHead(head), { fetcher }));

@@ -7,7 +7,7 @@
 // the file's address or under it (…/<name>/mcp), and the token stays bound to that file and to the grant the person
 // consented to, so a rename, a revoke or losing access ends it.
 import { cleanText } from "../dashboard/src/lib/shown-name";
-import { randomId, timingSafeEqual } from "./b64";
+import { randomId } from "./b64";
 import { cleanHandle } from "../dashboard/src/lib/handles";
 import { isPublicHost } from "../dashboard/src/lib/swbn/identity";
 import { fromBase64, toBase64Url } from "../dashboard/src/lib/swbn/keys";

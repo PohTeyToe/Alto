@@ -37,7 +37,7 @@
 // src/harbor/agents/installed/claude_code.py at 88861296): input tokens as input + cache read + cache creation,
 // OpenRouter's plain reasoning inside redacted_thinking, and how a tool result's content becomes text.
 import type { Action, AtifTrajectoriesDocument, CanonicalAction, ContentPart, FinalMetrics, OutputContentPart, Step, StepMetrics, TrajectoryWithSteps } from "atif-ui/atif";
-import { NAMESPACE, documentMeta, emptySummary, finish, link, sessionOf, type Converter, type FileRole, type FileSummary, type Usage } from "./atif.ts";
+import { NAMESPACE, documentMeta, finish, link, sessionOf, type Converter, type FileRole, type FileSummary, type Usage } from "./atif.ts";
 
 /** The converter's version: a document records which one wrote it. */
 const CONVERTER = "claude-code@1";

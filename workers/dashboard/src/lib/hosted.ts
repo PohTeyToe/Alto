@@ -20,7 +20,6 @@ import { innerBundle, isSigned, parseSignedBundle, verifySignatures } from "./sw
 import { readManifest, type ManifestInfo } from "./swbn/manifest";
 import { compareReleases, releaseLabel } from "./swbn/release";
 import { BundleRangeError, HttpRangeSource, KeptSource, RangeBundle, rangeHash, readHead, type KeptPart } from "./swbn/range";
-import { hex } from "./swbn/digest";
 import { supplyReact } from "./react-runtime";
 import { readBundleAt, type BundleAt } from "./read-hosted";
 import { verifyRangeHead } from "./swbn/verify";

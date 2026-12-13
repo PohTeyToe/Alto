@@ -563,12 +563,6 @@ function sortApps<T extends Pick<AppSummary, "id" | "addedAt">>(
 
 const ORDER_KEY = "home-order";
 
-/** App ids in home screen order, as last saved. */
-async function getAppOrder(): Promise<string[]> {
-  const ids = await req((await store("readonly", META)).get(ORDER_KEY));
-  return Array.isArray(ids) ? ids : [];
-}
-
 export async function getApp(id: string): Promise<InstalledApp | undefined> {
   const app = (await req((await store("readonly")).get(id))) as InstalledApp | undefined;
   return app && stored(app);

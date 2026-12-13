@@ -25,7 +25,7 @@ import {
 } from "@atcute/identity-resolver";
 import { parseAtproto } from "../dashboard/src/lib/swbn/manifest";
 import { atprotoClientMetadata } from "./atproto-client";
-import { CONNECT_TTL_MS, MAX_ANSWER, MAX_REQUEST_BODY, PROVIDER_REFUSALS, Refusal, type CheckedRequest, type ProviderSession, type Provider, type RefusalCode, type SessionStore, type Who } from "./connections";
+import { CONNECT_TTL_MS, MAX_REQUEST_BODY, PROVIDER_REFUSALS, Refusal, type CheckedRequest, type ProviderSession, type Provider, type RefusalCode, type SessionStore, type Who } from "./connections";
 
 const REFUSALS = PROVIDER_REFUSALS.atproto;
 
