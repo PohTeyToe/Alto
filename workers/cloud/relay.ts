@@ -14,6 +14,7 @@
 //   DELETE /cli/relay/<id>                (the owner)                   → 204
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { RELAY_LIMITS } from "./relay-client";
+import { loggedAlarm } from "./alarm-error";
 import { b64 } from "./b64";
 import { readRequestCapped } from "./bodies";
 
@@ -114,10 +115,12 @@ export class HookRelay extends DurableObject {
 
   /** Drops deliveries older than keepMs, and comes again for the oldest left. */
   async alarm(): Promise<void> {
-    const sql = this.ctx.storage.sql;
-    sql.exec(`DELETE FROM deliveries WHERE at < ?`, Date.now() - RELAY_LIMITS.keepMs);
-    const oldest = sql.exec(`SELECT min(at) AS at FROM deliveries`).one().at as number | null;
-    if (oldest !== null) await this.ctx.storage.setAlarm(oldest + RELAY_LIMITS.keepMs);
+    await loggedAlarm("HookRelay", async () => {
+      const sql = this.ctx.storage.sql;
+      sql.exec(`DELETE FROM deliveries WHERE at < ?`, Date.now() - RELAY_LIMITS.keepMs);
+      const oldest = sql.exec(`SELECT min(at) AS at FROM deliveries`).one().at as number | null;
+      if (oldest !== null) await this.ctx.storage.setAlarm(oldest + RELAY_LIMITS.keepMs);
+    });
   }
 
   async remove(user: string): Promise<{ status: number }> {
