@@ -12,11 +12,10 @@ import { hex } from "../dashboard/src/lib/swbn/digest";
 import { asRelease, compareReleases, type Release } from "../dashboard/src/lib/swbn/release";
 import { verifyBundle, verifyRangeHead, VerifyError, type VerifiedBundle } from "../dashboard/src/lib/swbn/verify";
 import { pathOfUrl, readWbn } from "../dashboard/src/lib/swbn/wbn";
+import { BUNDLE_MAX_BYTES } from "../dashboard/src/lib/swbn/updates";
 
 /** A backend module is one bundled ES module; this is its cap. */
 const MAX_BACKEND_BYTES = 4 * 1024 * 1024;
-/** The cap on a signed bundle sent whole, in one request, and checked in memory (same as updates). */
-export const MAX_BUNDLE_BYTES = 32 * 1024 * 1024;
 /**
  * The cap on a signed bundle sent in parts (verifyDeployRange): it is never held whole, so this is only what a store
  * is willing to keep of one build.
@@ -113,7 +112,7 @@ export async function verifyDeploy(
     frontendOnly?: boolean;
   } = {},
 ): Promise<DeployResult> {
-  if (bytes.length > MAX_BUNDLE_BYTES) throw new DeployError("The bundle is over 32 MB: send it in parts.", "too-big", 413);
+  if (bytes.length > BUNDLE_MAX_BYTES) throw new DeployError("The bundle is over 32 MB: send it in parts.", "too-big", 413);
   let did: string;
   try {
     did = parseSignedBundle(bytes).webBundleId;

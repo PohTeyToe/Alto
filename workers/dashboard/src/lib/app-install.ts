@@ -19,11 +19,9 @@ import { readBundleMeta } from "./bundle-meta";
 import { CloudError } from "./cloud";
 import { isSigned } from "./swbn/integrity";
 import { type ManifestInfo } from "./swbn/manifest";
+import { BUNDLE_MAX_BYTES } from "./swbn/updates";
 import { compareReleases, releaseLabel } from "./swbn/release";
 import { promptQueue } from "./prompt-queue";
-
-/** The largest bundle an app may hand over: the cloud's own cap on a bundle. */
-const MAX_INSTALL_BYTES = 32 * 1024 * 1024;
 
 export interface InstallPrompt {
   id: number;
@@ -55,7 +53,7 @@ export const answerInstallPrompt = prompts.answer;
  */
 async function describeBundle(bytes: unknown): Promise<Omit<InstallPrompt, "id" | "appName" | "icon" | "appKey" | "answer">> {
   if (!(bytes instanceof ArrayBuffer)) throw new CloudError("bad-request", "install(bundle) takes the bundle's bytes (an ArrayBuffer).");
-  if (bytes.byteLength > MAX_INSTALL_BYTES) throw new CloudError("too-big", "Bundles are at most 32 MB.");
+  if (bytes.byteLength > BUNDLE_MAX_BYTES) throw new CloudError("too-big", "Bundles are at most 32 MB.");
   const input = new Uint8Array(bytes);
   if (!isSigned(input)) throw new CloudError("unsigned", "Only signed bundles (.swbn) can be installed this way.");
   let did: string, name: string, manifest: ManifestInfo;

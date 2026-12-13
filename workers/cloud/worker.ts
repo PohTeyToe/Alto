@@ -43,7 +43,6 @@ import { BUNDLE_MAX_BYTES, MANIFEST_MAX_BYTES, checkUpdateUrl, parseUpdateManife
 import {
   BUNDLE_PART_BYTES,
   DeployError,
-  MAX_BUNDLE_BYTES,
   MAX_PARTS_BUNDLE_BYTES,
   releaseLess,
   releaseOf,
@@ -244,7 +243,7 @@ const storeOrigins = (env: Env) => (env.APPOS_STORE_ORIGIN ?? "").split(/\s+/).f
 const BUNDLES_AFTER_PRUNE = 40;
 /** The newest builds a store never prunes: pages a few builds behind still find theirs. */
 const BUNDLES_KEPT_NEWEST = 10;
-/** The App Store uploads an app's feed lists (AppStore.publish). */
+/** The App Store uploads an app's feed lists (AppStore.fetch's /publish). */
 const STORE_FEED_KEPT = 5;
 // One AppStore instance reserved for the Store's derived index. App instances are named by DID.
 const STORE_CATALOG = "store-catalog";
@@ -1176,15 +1175,6 @@ export class AppStore extends DurableObject<Env> {
   }
 
   /**
-   * An App Store upload: a signed bundle (put() checks it against the DID's keys) with a build above the last upload,
-   * with a backend or without (every app is released this way: `pnpm app publish`). The same bundle as the last upload
-   * again is a retry and answers the same. The feed keeps the newest STORE_FEED_KEPT.
-   */
-  async publish(bytes: Uint8Array, did: string): Promise<Upload> {
-    return this.#list(await this.put(bytes, did, { frontendOnly: true, list: true }), did);
-  }
-
-  /**
    * Throws unless the feed takes this build: it has one, above the live build's, or it is the live build again (a retry).
    * After a removal, above the last build it listed: installed copies never go down a build.
    */
@@ -1287,12 +1277,12 @@ export class AppStore extends DurableObject<Env> {
       const publish = url.pathname === "/publish" || url.searchParams.has("publish");
       const hash = url.searchParams.get("hash");
       const parts = url.pathname === "/parts";
-      const body = parts && hash ? undefined : await readRequestCapped(request, parts ? MAX_HEAD : MAX_BUNDLE_BYTES);
+      const body = parts && hash ? undefined : await readRequestCapped(request, parts ? MAX_HEAD : BUNDLE_MAX_BYTES);
       if (body === undefined && !(parts && hash)) return fail("too-big", parts ? "Send only the bundle's first bytes: its integrity block." : "The bundle is over 32 MB: send it in parts.", 413);
       const q = url.searchParams;
       let signature: Uint8Array | undefined;
       try {
-        signature = Uint8Array.from(atob((q.get("sig") ?? "").replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+        signature = fromBase64(q.get("sig") ?? "");
       } catch {
         /* no proof */
       }
@@ -1337,7 +1327,6 @@ export class AppStore extends DurableObject<Env> {
 
 export interface Notice {
   app: string;
-  instance: string;
   title: string;
   body?: string;
   at: number;
@@ -1350,9 +1339,6 @@ export class Inbox extends DurableObject<Env> {
   }
   list(): Notice[] {
     return this.ctx.storage.kv.get<Notice[]>("list") ?? [];
-  }
-  clear() {
-    this.ctx.storage.kv.put("list", []);
   }
   /** The apps the user has LiveWorkers of here (ShellEntry GET /actors reads them): noted when they list or make one. */
   noteApp(did: string) {
@@ -2786,7 +2772,6 @@ export class AppRunner extends DurableObject<Env> {
     log("storage-warning", { app: meta.app, className: meta.className, name: meta.name, size, limit: LIMITS.storageBytes });
     await this.ctx.exports.Inbox.getByName(meta.owner).add({
       app: meta.app,
-      instance: this.#id(meta),
       title: `A live file is ${Math.round(share * 100)}% full`,
       body: `It holds ${mb(size)} MB of its ${mb(LIMITS.storageBytes)} MB. When it's full, it refuses whatever would add to it until something in it is removed.`,
       at: Date.now(),
@@ -3289,7 +3274,6 @@ export class AppRunner extends DurableObject<Env> {
     if (this.#over("notify-rate", 3600_000, LIMITS.notifyPerHour)) throw new Error(`notify(): at most ${LIMITS.notifyPerHour} an hour.`);
     await this.ctx.exports.Inbox.getByName(user).add({
       app: meta.app,
-      instance: this.#id(meta),
       title: m.title.slice(0, 200),
       ...(typeof m.body === "string" ? { body: m.body.slice(0, 1000) } : {}),
       at: Date.now(),
@@ -5223,10 +5207,6 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     if (path === "/connections" || path.startsWith("/connections/")) return connectionsRoute(request, path, user, this.env, this.ctx.exports);
     if (path === "/notifications" && request.method === "GET") {
       return json({ notifications: await this.ctx.exports.Inbox.getByName(user).list() });
-    }
-    if (path === "/notifications/clear" && request.method === "POST") {
-      await this.ctx.exports.Inbox.getByName(user).clear();
-      return json({ ok: true });
     }
     return fail("not-found", "Not found", 404);
   }
