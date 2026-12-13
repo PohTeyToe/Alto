@@ -1685,8 +1685,8 @@ export class AppRunner extends DurableObject<Env> {
       throw e;
     }
   }
-  platformBlobPut(key: unknown, bytes: ArrayBuffer, options: unknown) {
-    return this.#blobCall((b) => b.put(key, new Uint8Array(bytes), (options ?? {}) as { type?: unknown; append?: unknown }));
+  platformBlobPut(key: unknown, bytes: unknown, options: unknown) {
+    return this.#blobCall((b) => b.put(key, bytes, (options ?? {}) as { type?: unknown; append?: unknown }));
   }
   platformBlobHead(key: unknown) {
     return this.#blobCall((b) => b.head(key));

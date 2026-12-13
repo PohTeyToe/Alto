@@ -724,7 +724,7 @@ export class InstanceApi extends WorkerEntrypoint<Env> {
   signUrl(path: unknown, options: unknown) {
     return this.#runner().platformSignUrl(path, options);
   }
-  blobPut(key: unknown, bytes: ArrayBuffer, options: unknown) {
+  blobPut(key: unknown, bytes: unknown, options: unknown) {
     return this.#runner().platformBlobPut(key, bytes, options);
   }
   blobHead(key: unknown) {
