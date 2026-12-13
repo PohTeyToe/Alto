@@ -115,7 +115,7 @@ const IMAGE_TIERS = { high: { maxEdge: 2576, maxTokens: 4784 }, standard: { maxE
  */
 function imageTier(model: string) {
   const m = /^claude-(?:(opus|sonnet|haiku)-(\d+)(?:-(\d)(?!\d))?|\d)/.exec(model);
-  if (!m || /fable|mythos/.test(model)) return IMAGE_TIERS.high;
+  if (!m) return IMAGE_TIERS.high; // claude-fable-…, claude-mythos-…, and ids that aren't Claude's
   if (!m[1]) return IMAGE_TIERS.standard; // claude-3-5-sonnet and the like
   const major = Number(m[2]);
   return major > 4 || (major === 4 && Number(m[3] ?? 0) >= 7) ? IMAGE_TIERS.high : IMAGE_TIERS.standard;
