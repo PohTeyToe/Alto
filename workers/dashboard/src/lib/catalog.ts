@@ -143,7 +143,7 @@ export async function storeApp(c: CatalogApp): Promise<AppSummary> {
   }
   const build = await newestBuild(c);
   const src = build?.entry.src ?? c.bundle;
-  const app = await installFrom(src, { did: c.id, hash: build?.entry.hash, followsUrl: !build, mismatch: () => "The bundle does not match the Store listing." });
+  const app = await installFrom(src, { did: c.id, hash: build?.entry.hash, followsUrl: !build });
   if (build && servedFrom(src)) await storeChecked(app.id, build.entry, build.checked);
   return app;
 }

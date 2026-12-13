@@ -309,6 +309,12 @@ export async function saveHosted(
  * here to that build: an app installed here from its bundle too, whose stored copy then goes (its data stays, on the
  * same origin). A build below the one here is refused, and so is a bundle signed without a file list.
  */
+/** A build got from `url` is the app `did` names and the build `hash` names, when they are given: else the one error. */
+function mustBe(url: string, want: { did?: string; hash?: string }, got: { did: string; hash: string | undefined }): void {
+  if (want.did && got.did !== want.did) throw new Error(`${url} isn't ${want.did}.`);
+  if (want.hash && want.hash !== got.hash) throw new Error("The bundle does not match the published hash.");
+}
+
 export async function installHosted(
   url: string,
   source: AppSource = { kind: "url", value: url },
@@ -318,8 +324,7 @@ export async function installHosted(
   const picker = did && expectedHash && !followsUrl ? new AbortController() : undefined;
   try {
     const read = await readHosted(url, did, { picker: picker?.signal });
-    if (did && read.did !== did) throw new Error(`${url} isn't ${did}.`);
-    if (expectedHash && expectedHash !== read.hash) throw new Error("The bundle does not match the published hash.");
+    mustBe(url, { did, hash: expectedHash }, read);
     const { bundle: _, ...summary } = await saveHosted(read, source, { followsUrl });
     if (picker) finishPicker(summary, read, picker);
     return summary;
@@ -332,12 +337,12 @@ export async function installHosted(
 /**
  * The one way an app is got from a URL: read by range where its host serves apps (installHosted), so nothing is
  * downloaded; else downloaded whole (`download`, fetchBundle by default) and installed. Either way it must be the app
- * `did` names and the build `hash` names, when they are given (`mismatch`: what a wrong one says, given the DID it is). `fallBack`: a range
+ * `did` names and the build `hash` names, when they are given (mustBe). `fallBack`: a range
  * read that fails is downloaded whole instead (else its error is the answer).
  */
 export async function installFrom(
   url: string,
-  options: { did?: string; hash?: string; source?: AppSource; followsUrl?: boolean; fallBack?: boolean; download?: () => Promise<ArrayBuffer>; mismatch?: (got: string) => string } = {},
+  options: { did?: string; hash?: string; source?: AppSource; followsUrl?: boolean; fallBack?: boolean; download?: () => Promise<ArrayBuffer> } = {},
 ): Promise<AppSummary> {
   const { did, hash, source = { kind: "url", value: url }, followsUrl, fallBack = false, download = () => fetchBundle(url) } = options;
   if (servedFrom(url)) {
@@ -347,9 +352,8 @@ export async function installFrom(
   }
   const bytes = await download();
   if (did || hash) {
-    const got = isSigned(new Uint8Array(bytes)) ? parseSignedBundle(new Uint8Array(bytes)).webBundleId : "an unsigned bundle";
-    if (did && got !== did) throw new Error(options.mismatch?.(got) ?? `${url} isn't ${did}.`);
-    if (hash && hash !== (await bundleHash(bytes))) throw new Error(options.mismatch?.(got) ?? "The bundle does not match the published hash.");
+    const signed = isSigned(new Uint8Array(bytes));
+    mustBe(url, { did, hash }, { did: signed ? parseSignedBundle(new Uint8Array(bytes)).webBundleId : "", hash: signed && hash ? await bundleHash(bytes) : undefined });
   }
   return installBundle(bytes, source);
 }

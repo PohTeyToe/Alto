@@ -193,19 +193,18 @@ const bundlePath = (url: string) => /(\.swbn|\/bundles\/[^/]+\/[0-9a-f]{128})$/i
  */
 async function installRef(ref: AppRef): Promise<AppSummary> {
   // Only the app the host named: its file runs under that DID.
-  const mismatch = (src: string) => () => `${src} isn't ${ref.name ?? ref.did}.`;
-  if (ref.bundle && servedFrom(ref.bundle)) return installFrom(ref.bundle, { did: ref.did, mismatch: mismatch(ref.bundle) });
+  if (ref.bundle && servedFrom(ref.bundle)) return installFrom(ref.bundle, { did: ref.did });
   const src = ref.src;
-  if (bundlePath(src) && servedFrom(src)) return installFrom(src, { did: ref.did, mismatch: mismatch(src) });
+  if (bundlePath(src) && servedFrom(src)) return installFrom(src, { did: ref.did });
   const res = await fetch(src, { credentials: "omit" });
   if (!res.ok) throw new Error(`Couldn't get ${ref.name ?? "the app"} from ${src} (${res.status}).`);
   if ((res.headers.get("content-type") ?? "").includes("json")) {
     const newest = pickUpdate(parseUpdateManifest(await res.json(), src), undefined);
     if (!newest) throw new Error(`${src} lists no build of ${ref.name ?? "the app"}.`);
-    return installFrom(newest.src, { did: ref.did, hash: newest.hash, mismatch: mismatch(newest.src) });
+    return installFrom(newest.src, { did: ref.did, hash: newest.hash });
   }
   const bytes = await res.arrayBuffer();
-  return installFrom(src, { did: ref.did, mismatch: mismatch(src), download: async () => bytes });
+  return installFrom(src, { did: ref.did, download: async () => bytes });
 }
 
 // --- Delete (appos-examples/gallery/docs/01-spec/01-app-files.md, "Delete")

@@ -75,7 +75,6 @@ async function linkedApp(did: string, url: string, hash: string | undefined, lin
       source: { kind: "url", value: link },
       fallBack: true,
       download: () => download().catch((e: unknown) => ((failed = e), Promise.reject(e))),
-      mismatch: (got) => (got === did ? "The bundle does not match the link's build." : `The link names ${did}, but the bundle is ${got}.`),
     });
   } catch (e) {
     // A copy that isn't the build its hash names is an error, not a reason to look elsewhere.
