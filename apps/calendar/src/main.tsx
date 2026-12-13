@@ -27,6 +27,11 @@ const daysAfter = (d: Date, days: number) => new Date(d.getFullYear(), d.getMont
 
 /** The day an event starts on, here: an all-day event's date as written, a timed one's in local time. */
 const eventDay = (e: CalendarEvent) => (e.allDay ? e.start.slice(0, 10) : dayKey(new Date(e.start)));
+/** The event overlaps [from, to), the days the list was read for: an all-day one by date (its end date is the day after). */
+const within = (e: CalendarEvent, from: Date, to: Date) =>
+  e.allDay
+    ? e.end.slice(0, 10) > dayKey(from) && e.start.slice(0, 10) < dayKey(to)
+    : new Date(e.end).getTime() > from.getTime() && new Date(e.start).getTime() < to.getTime();
 
 function dayTitle(key: string): string {
   const today = startOfToday();
@@ -69,13 +74,17 @@ function EventRow({ event, onFresh }: { event: CalendarEvent; onFresh: (event: C
   const [open, setOpen] = useState(false);
   const [fetched, setFetched] = useState(false);
   const [problem, setProblem] = useState<Problem>();
+  /** The latest read: an earlier one answering late (opened, closed, opened again) is dropped, not shown over it. */
+  const reading = useRef(0);
   const toggle = async () => {
     setOpen(!open);
     // Read once; a failed read is tried again on the next open.
     if (open || fetched) return;
     setProblem(undefined);
+    const mine = ++reading.current;
     const r = await fetch(`/api/event?id=${encodeURIComponent(event.id)}`).catch(() => undefined);
     const body = r ? await r.json().catch(() => ({ error: "bad-answer", message: "The server's answer wasn't JSON." })) : { error: "offline", message: "Calendar's server didn't answer." };
+    if (mine !== reading.current) return;
     if (r?.ok && body.event?.id) {
       setFetched(true);
       onFresh(body.event);
@@ -115,10 +124,13 @@ function Calendar() {
   const [problem, setProblem] = useState<Problem>();
   /** The day the list was read for: past midnight it's read again, so Today is today's. */
   const loadedDay = useRef<string>(undefined);
+  /** The days the list was read for: an event read again that moved out of them leaves the list. */
+  const range = useRef<[Date, Date]>(undefined);
   const load = useCallback(async () => {
     const from = startOfToday();
     const to = daysAfter(from, DAYS);
     loadedDay.current = dayKey(from);
+    range.current = [from, to];
     try {
       const r = await fetch(`/api/events?${new URLSearchParams({ from: from.toISOString(), to: to.toISOString() })}`);
       const body = await r.json().catch(() => ({ error: "bad-answer", message: `The server answered ${r.status}.` }));
@@ -154,10 +166,12 @@ function Calendar() {
       window.removeEventListener("focus", back);
     };
   }, [load]);
-  /** An event read again: in place of the listed one, at its own time (it may have moved). */
+  /** An event read again: in place of the listed one, at its own time (it may have moved, even out of the days listed). */
   const fresh = useCallback((event: CalendarEvent) => {
     const at = (e: CalendarEvent) => `${eventDay(e)} ${e.allDay ? "" : new Date(e.start).toISOString()}`;
-    setEvents((list) => list?.map((e) => (e.id === event.id ? event : e)).sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : 0)));
+    const [from, to] = range.current ?? [startOfToday(), daysAfter(startOfToday(), DAYS)];
+    const kept = within(event, from, to);
+    setEvents((list) => list?.flatMap((e) => (e.id !== event.id ? [e] : kept ? [event] : [])).sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : 0)));
   }, []);
   // Waiting for the person to connect (in the connector's page shown here): look again now and then.
   const waiting = problem && ["not-connected", "not-set-up"].includes(problem.error);
