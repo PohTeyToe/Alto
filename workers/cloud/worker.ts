@@ -1865,7 +1865,8 @@ export class AppRunner extends DurableObject<Env> {
   #newestChecked = 0;
   /** Feed entries whose bundle or keys were refused: not fetched again this wake. */
   #feedRefused = new Set<string>();
-  #schedules: Schedules;
+  /** Made on first use, as Blobs is: most files never schedule, and its constructor checks its table. */
+  #schedulesOnce?: Schedules;
   /** What the running facet called through env.appos, and when to restart it (workers/cloud/facet-budget.ts). */
   #budget: FacetBudget;
   /**
@@ -1889,11 +1890,15 @@ export class AppRunner extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.#budget = new FacetBudget();
-    this.#schedules = new Schedules({
-      exec: (query, ...params) => ctx.storage.sql.exec(query, ...params).toArray() as Record<string, unknown>[],
-      setAlarm: (at) => (at === null ? ctx.storage.deleteAlarm() : ctx.storage.setAlarm(at)),
+  }
+
+  get #schedules() {
+    const storage = this.ctx.storage;
+    return (this.#schedulesOnce ??= new Schedules({
+      exec: (query, ...params) => storage.sql.exec(query, ...params).toArray() as Record<string, unknown>[],
+      setAlarm: (at) => (at === null ? storage.deleteAlarm() : storage.setAlarm(at)),
       log: (event, fields) => log(event, { app: this.#meta()?.app, ...fields }),
-    });
+    }));
   }
 
   get #kv() {
