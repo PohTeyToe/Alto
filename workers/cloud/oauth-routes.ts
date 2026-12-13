@@ -317,22 +317,23 @@ async function authorizeRequest(body: Record<string, unknown> | null, person: { 
     },
     OAUTH.requestS,
   );
-  const ru = new URL(redirect);
-  return ok({
-    request,
-    client: {
-      name: client.client_name,
-      kind: client.kind,
-      ...(client.kind === "cimd" ? { url: client.client_id } : {}),
-      redirectHost: ru.host,
-      localhost: isLoopback(ru),
-    },
-    file: fileView(hit, resource),
-    role,
-    via,
-    user: { ...(person.handle ? { handle: person.handle } : {}), ...(person.name ? { name: person.name } : {}) },
-  });
+  return ok({ request, client: consentClient(client, redirect), file: fileView(hit, resource), role, via, user: consentUser(person) });
 }
+
+/** The client as the consent page shows it: who asks, and where the answer goes. */
+const consentClient = (client: ClientInfo, redirect: string) => {
+  const ru = new URL(redirect);
+  return {
+    name: client.client_name,
+    kind: client.kind,
+    ...(client.kind === "cimd" ? { url: client.client_id } : {}),
+    redirectHost: ru.host,
+    localhost: isLoopback(ru),
+  };
+};
+
+/** The person as the consent page greets them. */
+const consentUser = (person: { name?: string; handle?: string }) => ({ ...(person.handle ? { handle: person.handle } : {}), ...(person.name ? { name: person.name } : {}) });
 
 type Hit = { app: string; id: string; name: string; rest: string[] };
 
@@ -443,7 +444,7 @@ async function deviceRequest(body: Record<string, unknown> | null, person: { sub
     file: fileView(hit, resource),
     role,
     via,
-    user: { ...(person.handle ? { handle: person.handle } : {}), ...(person.name ? { name: person.name } : {}) },
+    user: consentUser(person),
   });
 }
 
@@ -497,21 +498,7 @@ async function authorizeWorkspace(
     { sub: person.sub, cid: client.client_id, cname: client.client_name, ckind: client.kind, ru: r.redirect, cc: r.challenge, ...(r.state !== undefined ? { st: r.state } : {}), res: resource.url, ws: 1, via },
     OAUTH.requestS,
   );
-  const ru = new URL(r.redirect);
-  return ok({
-    request,
-    client: {
-      name: client.client_name,
-      kind: client.kind,
-      ...(client.kind === "cimd" ? { url: client.client_id } : {}),
-      redirectHost: ru.host,
-      localhost: isLoopback(ru),
-    },
-    workspace: { path: resource.url },
-    role: "owner",
-    via,
-    user: { ...(person.handle ? { handle: person.handle } : {}), ...(person.name ? { name: person.name } : {}) },
-  });
+  return ok({ request, client: consentClient(client, r.redirect), workspace: { path: resource.url }, role: "owner", via, user: consentUser(person) });
 }
 
 /** A client kind as an authorization request carries it (`ckind`). */
