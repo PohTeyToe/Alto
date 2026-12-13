@@ -62,27 +62,21 @@ export const CAPABILITIES: Record<Capability, { label: string; ask: string; deta
 };
 
 /**
- * A provider's words, for every place the shell names it: the prompt, the Connect notice, Settings and the refusals an
- * app's call gets (src/lib/sandbox.ts). `name` sits inside a sentence, `title` starts one.
+ * A provider's words, for every place the shell names it: the prompt, the Connect notice and Settings. The refusals an
+ * app's call gets are the cloud's own (PROVIDER_REFUSALS). `name` sits inside a sentence, `title` starts one.
  */
-export const PROVIDERS: Record<ProviderCapability, { name: string; title: string; use: string; connect: string; undeclared: string; unset: string; off: string }> = {
+export const PROVIDERS: Record<ProviderCapability, { name: string; title: string; use: string; connect: string }> = {
   github: {
     name: "GitHub",
     title: "GitHub",
     use: "use your GitHub",
     connect: "Connect GitHub",
-    undeclared: "This app doesn't declare appos.connections.github in its manifest, so appOS makes no GitHub calls for it.",
-    unset: "GitHub isn't set up on this appOS yet.",
-    off: "GitHub is turned off for this app. Turn it on in appOS Settings.",
   },
   atproto: {
     name: "your Atmosphere account",
     title: "Your Atmosphere account",
     use: "publish to your Atmosphere account",
     connect: "Connect account",
-    undeclared: "This app doesn't declare appos.connections.atproto in its manifest, so appOS publishes nothing for it.",
-    unset: "Atmosphere accounts aren't set up on this appOS yet.",
-    off: "The Atmosphere account is turned off for this app. Turn it on in appOS Settings.",
   },
 };
 

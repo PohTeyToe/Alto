@@ -8,7 +8,7 @@
 // go out and come back, and GitHub's OAuth calls (sign-in, refresh, revoke). `github` at the end is its row of the
 // provider table.
 import { parseGithub, type GithubScope } from "../dashboard/src/lib/swbn/manifest";
-import { CONNECT_TTL_MS, MAX_ANSWER, MAX_REQUEST_BODY, Refusal, needsRefresh, withCredential, type OAuthApp, type Provider, type ProviderEnv, type ProviderSession, type RefusalCode, type SessionStore, type Tokens } from "./connections";
+import { CONNECT_TTL_MS, MAX_ANSWER, MAX_REQUEST_BODY, PROVIDER_REFUSALS, Refusal, needsRefresh, withCredential, type OAuthApp, type Provider, type ProviderEnv, type ProviderSession, type RefusalCode, type SessionStore, type Tokens } from "./connections";
 import { randomId } from "./b64";
 
 const GITHUB_API = "https://api.github.com";
@@ -25,22 +25,7 @@ interface GithubRequest {
   body?: string | null;
 }
 
-/** The words each refusal goes out with: what the person or the app can do about it. */
-const REFUSAL_MESSAGES: Record<RefusalCode, string> = {
-  "bad-request": "That isn't a GitHub API request appOS sends.",
-  "not-configured": "GitHub isn't set up on this appOS yet.",
-  "not-connected": "Connect GitHub in appOS Settings first.",
-  "not-declared": "This app doesn't declare appos.connections.github in its manifest, so appOS makes no GitHub calls for it.",
-  ask: "The user hasn't allowed this app to use their GitHub yet. Ask with appos.permissions.request(\"github\"), or they allow it in appOS Settings.",
-  denied: "GitHub is turned off for this app. The user can turn it on in appOS Settings.",
-  scope: "This app may only read from GitHub: the user allowed it read access, or it declares only \"read\".",
-  reconnect: "GitHub no longer accepts appOS's sign-in for this user. Connect GitHub again in appOS Settings.",
-  "too-large": `GitHub's answer is over ${MAX_ANSWER >> 20} MB.`,
-  unavailable: "GitHub didn't answer. Try again.",
-  "no-caller": "env.appos.github calls GitHub as the person a request comes from, while it runs: there is none here (a schedule, a webhook, the open web).",
-  "not-found": "GitHub is the connection \"github\".",
-  host: "GitHub's token goes only to api.github.com.",
-};
+const REFUSAL_MESSAGES = PROVIDER_REFUSALS.github;
 
 const refusal = (code: RefusalCode, message = REFUSAL_MESSAGES[code]) => new Refusal(code, message);
 

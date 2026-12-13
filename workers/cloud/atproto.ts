@@ -25,23 +25,9 @@ import {
 } from "@atcute/identity-resolver";
 import { parseAtproto } from "../dashboard/src/lib/swbn/manifest";
 import { atprotoClientMetadata } from "./atproto-client";
-import { CONNECT_TTL_MS, MAX_ANSWER, MAX_REQUEST_BODY, Refusal, type CheckedRequest, type ProviderSession, type Provider, type RefusalCode, type SessionStore, type Who } from "./connections";
+import { CONNECT_TTL_MS, MAX_ANSWER, MAX_REQUEST_BODY, PROVIDER_REFUSALS, Refusal, type CheckedRequest, type ProviderSession, type Provider, type RefusalCode, type SessionStore, type Who } from "./connections";
 
-const REFUSALS: Record<RefusalCode, string> = {
-  "bad-request": "That isn't a request appOS sends to an Atmosphere account.",
-  "not-configured": "Atmosphere accounts connect on appOS's own https pages only.",
-  "not-connected": "Connect your Atmosphere account in appOS Settings first.",
-  "not-declared": "This app doesn't declare appos.connections.atproto in its manifest, so appOS publishes nothing for it.",
-  ask: 'The user hasn\'t allowed this app to publish to their Atmosphere account yet. Ask with appos.permissions.request("atproto"), or they allow it in appOS Settings.',
-  denied: "The Atmosphere account is turned off for this app. The user can turn it on in appOS Settings.",
-  scope: "appOS only publishes for apps: createRecord, putRecord and deleteRecord, in a collection the app declares and the user allowed.",
-  reconnect: "The Atmosphere account no longer accepts appOS's sign-in. Connect it again in appOS Settings.",
-  "too-large": `The answer is over ${MAX_ANSWER >> 20} MB.`,
-  unavailable: "The Atmosphere account's server didn't answer. Try again.",
-  "no-caller": "env.appos.connections publishes as the person a request comes from, while it runs: there is none here (a schedule, a webhook, the open web).",
-  "not-found": 'The Atmosphere account is the connection "atproto".',
-  host: "The Atmosphere account's requests go only to its own server: connections.list() names it (url).",
-};
+const REFUSALS = PROVIDER_REFUSALS.atproto;
 
 const refusal = (code: RefusalCode, message = REFUSALS[code]) => new Refusal(code, message);
 

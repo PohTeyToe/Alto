@@ -30,6 +30,7 @@ import { logFromMessage, markRunning, pushLog } from "./logs";
 import { appForLaunch, holdBuild, installCloudBuild, updateNow } from "./updates";
 import { prioritizeApp } from "./pwa";
 import { forwardPinch, pinchInPage, readInnerPinch } from "../canvas/pinch";
+import { PROVIDER_REFUSALS } from "../../../cloud/connections";
 import { allowedScopes, askToConnect, askToRaiseLimit, askToSetUpAi, frameAllowFor, grantsOf, isCapability, isProvider, PROVIDERS, requestPermission } from "./permissions";
 import { pushPolicies } from "./ai-account";
 import { ConnectionError, connectionCall, connectionList, loadCloudProvider, policiesSettled, pushPolicy, removeConnection, requestConnection } from "./connections-account";
@@ -988,7 +989,7 @@ export function launch(
         const releaseHold = hold?.();
         try {
           if (provider ? !declared?.[provider] : !declared) {
-            throw new ConnectionError("not-declared", words ? words.undeclared : "This app doesn't declare appos.connections in its manifest, so appOS keeps no connections for it.");
+            throw new ConnectionError("not-declared", provider ? PROVIDER_REFUSALS[provider]["not-declared"] : "This app doesn't declare appos.connections in its manifest, so appOS keeps no connections for it.");
           }
           if ((await loadAccount()).status !== "signed-in") throw new ConnectionError("not-connected", words ? `Sign in to appOS and connect ${words.name} in Settings.` : "Sign in to appOS first.");
           if (op === "list") {
@@ -1011,9 +1012,9 @@ export function launch(
               await policiesSettled();
               let p = await loadCloudProvider(provider);
               if (!p?.connected) p = await loadCloudProvider(provider, true);
-              if (p && !p.configured) throw new ConnectionError("not-configured", words.unset);
+              if (p && !p.configured) throw new ConnectionError("not-configured", PROVIDER_REFUSALS[provider]["not-configured"]);
               if (!p?.connected) throw new ConnectionError("not-connected", `Connect ${words.name} in appOS Settings first.`);
-              const denied = new ConnectionError("denied", words.off);
+              const denied = new ConnectionError("denied", PROVIDER_REFUSALS[provider].denied);
               // A yes is for the scopes its prompt named (GitHub's write, the Atmosphere's kinds of records): an app
               // that now declares more is asked again, with the prompt that names them.
               const policy = p.apps[a.bundleId];

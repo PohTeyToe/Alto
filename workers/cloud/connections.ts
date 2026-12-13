@@ -86,7 +86,7 @@ export const MAX_CUSTOM_PER_FILE = 50;
 export const MAX_LABEL_CHARS = 60;
 export const MAX_KEY_CHARS = 4096;
 
-/** The words a custom connection's refusals go out with. A provider has its own (workers/cloud/github.ts). */
+/** The words a custom connection's refusals go out with. A provider has its own (PROVIDER_REFUSALS). */
 export const CUSTOM_REFUSALS: Record<RefusalCode, string> = {
   "bad-request": "That isn't a request appOS sends for a connection.",
   "not-configured": "This appOS can't keep connections yet.",
@@ -101,6 +101,43 @@ export const CUSTOM_REFUSALS: Record<RefusalCode, string> = {
   "no-caller": "env.appos.connections works for the person a request comes from, while it runs: there is none here (a schedule, a webhook, the open web).",
   "not-found": "No such connection for this app here: it was never added for it, or the person removed it.",
   host: "A connection's requests go only to its own server.",
+};
+
+/**
+ * The words a provider's refusals go out with: what the person or the app can do about it. The cloud's provider calls
+ * (workers/cloud/github.ts, atproto.ts) and the shell's own refusals (workers/dashboard/src/lib/sandbox.ts) send them.
+ */
+export const PROVIDER_REFUSALS: Record<"github" | "atproto", Record<RefusalCode, string>> = {
+  github: {
+    "bad-request": "That isn't a GitHub API request appOS sends.",
+    "not-configured": "GitHub isn't set up on this appOS yet.",
+    "not-connected": "Connect GitHub in appOS Settings first.",
+    "not-declared": "This app doesn't declare appos.connections.github in its manifest, so appOS makes no GitHub calls for it.",
+    ask: "The user hasn't allowed this app to use their GitHub yet. Ask with appos.permissions.request(\"github\"), or they allow it in appOS Settings.",
+    denied: "GitHub is turned off for this app. The user can turn it on in appOS Settings.",
+    scope: "This app may only read from GitHub: the user allowed it read access, or it declares only \"read\".",
+    reconnect: "GitHub no longer accepts appOS's sign-in for this user. Connect GitHub again in appOS Settings.",
+    "too-large": `GitHub's answer is over ${MAX_ANSWER >> 20} MB.`,
+    unavailable: "GitHub didn't answer. Try again.",
+    "no-caller": "env.appos.github calls GitHub as the person a request comes from, while it runs: there is none here (a schedule, a webhook, the open web).",
+    "not-found": "GitHub is the connection \"github\".",
+    host: "GitHub's token goes only to api.github.com.",
+  },
+  atproto: {
+    "bad-request": "That isn't a request appOS sends to an Atmosphere account.",
+    "not-configured": "Atmosphere accounts connect on appOS's own https pages only.",
+    "not-connected": "Connect your Atmosphere account in appOS Settings first.",
+    "not-declared": "This app doesn't declare appos.connections.atproto in its manifest, so appOS publishes nothing for it.",
+    ask: 'The user hasn\'t allowed this app to publish to their Atmosphere account yet. Ask with appos.permissions.request("atproto"), or they allow it in appOS Settings.',
+    denied: "The Atmosphere account is turned off for this app. The user can turn it on in appOS Settings.",
+    scope: "appOS only publishes for apps: createRecord, putRecord and deleteRecord, in a collection the app declares and the user allowed.",
+    reconnect: "The Atmosphere account no longer accepts appOS's sign-in. Connect it again in appOS Settings.",
+    "too-large": `The answer is over ${MAX_ANSWER >> 20} MB.`,
+    unavailable: "The Atmosphere account's server didn't answer. Try again.",
+    "no-caller": "env.appos.connections publishes as the person a request comes from, while it runs: there is none here (a schedule, a webhook, the open web).",
+    "not-found": 'The Atmosphere account is the connection "atproto".',
+    host: "The Atmosphere account's requests go only to its own server: connections.list() names it (url).",
+  },
 };
 
 export const customRefusal = (code: RefusalCode, message = CUSTOM_REFUSALS[code]) => new Refusal(code, message);
