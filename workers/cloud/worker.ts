@@ -2158,7 +2158,7 @@ export class AppRunner extends DurableObject<Env> {
     const init = capped ? capped.stream : (body as BodyInit | null);
     let res: Response;
     try {
-      res = await this.#withFacet((facet) => facet.fetch(new Request(url, { method, headers, body: init, redirect: "manual" })));
+      res = appAnswer(await this.#withFacet((facet) => facet.fetch(new Request(url, { method, headers, body: init, redirect: "manual" }))));
     } catch (e) {
       await capped?.rest();
       if (capped?.over()) return "over";
@@ -3554,7 +3554,7 @@ export class AppRunner extends DurableObject<Env> {
     url.search = "";
     const headers = appHeaders(request.headers);
     headers.set("x-appos-signed", "1");
-    const res = await this.#withFacet((facet) => facet.fetch(new Request(url, { method: request.method, headers, redirect: "manual" })));
+    const res = appAnswer(await this.#withFacet((facet) => facet.fetch(new Request(url, { method: request.method, headers, redirect: "manual" }))));
     // An event stream ends when the URL does, as an agent's ends with its token, or when the file is closed to the web.
     return this.#webAnswer(res, grant.at, exp * 1000);
   }
@@ -4581,6 +4581,19 @@ function appHeaders(from: Headers, keep: { authorization?: boolean } = {}): Head
  * An app's answer without the platform's headers (x-appos-*). Its cookies go in AppEntry's withoutCookies (cookies.ts),
  * on every answer there.
  */
+/**
+ * The app's own answer as it leaves its facet: no x-appos-* header of its own. Those are the platform's to set (the
+ * role, an agent's refusal, a reset the edge retries, the AI prompt), and the runner sets its own after this. A
+ * WebSocket's 101 keeps its socket.
+ */
+function appAnswer(res: Response): Response {
+  if (![...res.headers.keys()].some((k) => k.toLowerCase().startsWith("x-appos-"))) return res;
+  if (res.status !== 101) return withoutPlatformHeaders(res);
+  const headers = new Headers(res.headers);
+  for (const k of [...headers.keys()]) if (k.toLowerCase().startsWith("x-appos-")) headers.delete(k);
+  return new Response(null, { status: 101, headers, webSocket: res.webSocket });
+}
+
 function withoutPlatformHeaders(res: Response): Response {
   const out = new Response(res.body, res);
   for (const k of [...out.headers.keys()]) if (k.toLowerCase().startsWith("x-appos-")) out.headers.delete(k);
