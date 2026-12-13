@@ -365,7 +365,7 @@ function keptBuild(head: RangeHead, ran: RanBuilds | undefined, pin?: string) {
 }
 
 /** The Trust to answer with: the identity checked now, and (for pages that still keep it) the build that runs. */
-// `sources: []` is for appos-host 0.0.41 and earlier, whose asTrust refuses an identity without it (0.0.42 reads none):
+// `sources: []` is for appos-host 0.0.42 and earlier, whose asTrust refuses an identity without it (0.0.43 reads none):
 // it goes with `highest`, after Dec 19 2026.
 const nextTrust = (identity: VerifiedIdentity, release: Release): Trust => ({ identity: Object.assign({ sources: [] as string[] }, identity), highest: release });
 
