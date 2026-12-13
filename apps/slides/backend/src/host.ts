@@ -21,7 +21,7 @@
 // hear it back. Hooks come from "react", which this package's build
 // (apps/static-app.vite.ts) and scripts/app-stub.mjs read as tap's react-shim, so a hook inside the resource below runs as tap's.
 import { resource } from "@assistant-ui/tap";
-import { canWrite, statewireFile, type FileEvents } from "appos-statewire/server";
+import { canWrite, statewireFile, type FileEvents, type Sql as FileSql } from "appos-statewire/server";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect } from "react";
 import { useMcpEvent, useMcpServer, waitForEvents } from "statewire/mcp";
@@ -235,4 +235,4 @@ const SlidesHost = resource((file: SlidesFile) => {
  * The file's Statewire host as one fetch handler (appos-statewire's statewireFile): its state for the page at /sw, and
  * its MCP server for onMcp's request. Built once per LiveWorker, on its first request; `env` is the LiveWorker's.
  */
-export const slidesHost = (file: SlidesFile, env: unknown): ((request: Request) => Promise<Response>) => statewireFile(() => SlidesHost(file), env);
+export const slidesHost = (file: SlidesFile, env: unknown, sql: FileSql): ((request: Request) => Promise<Response>) => statewireFile(() => SlidesHost(file), env, sql);

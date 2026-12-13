@@ -47,7 +47,7 @@
 // A runner (runner/runner.ts) is an agent on the file like any other, signed in as its owner: it waits for `queued`,
 // claims a run, runs the agent in a container, and sends what came of it.
 import { resource } from "@assistant-ui/tap";
-import { canWrite, statewireFile, type AppOSClaims, type FileEvents } from "appos-statewire/server";
+import { canWrite, statewireFile, type AppOSClaims, type FileEvents, type Sql as FileSql } from "appos-statewire/server";
 import { StatewireReject, getStateHost, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { useMcpEvent, useMcpServer, waitForEvents } from "statewire/mcp";
@@ -781,4 +781,4 @@ const BakeoffHost = resource((file: BakeoffFile) => {
 });
 
 /** The file's Statewire host as one fetch handler: its state for the page at /sw, and its MCP server at /mcp. */
-export const bakeoffHost = (file: BakeoffFile, env: unknown): ((request: Request) => Promise<Response>) => statewireFile(() => BakeoffHost(file), env);
+export const bakeoffHost = (file: BakeoffFile, env: unknown, sql: FileSql): ((request: Request) => Promise<Response>) => statewireFile(() => BakeoffHost(file), env, sql);

@@ -26,7 +26,7 @@
 // file holds only the appOS connection's id. A file made when Switchboard kept keys itself loses them when it opens
 // (store.ts): its connections wait to be connected again.
 import { resource } from "@assistant-ui/tap";
-import { canWrite, statewireFile, type AppOSClaims, type FileEvents } from "appos-statewire/server";
+import { canWrite, statewireFile, type AppOSClaims, type FileEvents, type Sql as FileSql } from "appos-statewire/server";
 import { StatewireReject, useStatewireCommands, useStatewireState, type StatewireHost } from "statewire/host";
 import { useEffect, useState } from "react";
 import { useMcpEvent, useMcpServer, waitForEvents } from "statewire/mcp";
@@ -348,5 +348,5 @@ function passThrough(result: CallToolResult) {
  * The file's Statewire host as one fetch handler (appos-statewire's statewireFile): its state for the page at /sw, and
  * its MCP server for onMcp's request. Built once per LiveWorker, on its first request; `env` is the LiveWorker's.
  */
-export const switchboardHost = (file: SwitchboardFile, env: unknown): ((request: Request) => Promise<Response>) => statewireFile(() => SwitchboardHost(file), env);
+export const switchboardHost = (file: SwitchboardFile, env: unknown, sql: FileSql): ((request: Request) => Promise<Response>) => statewireFile(() => SwitchboardHost(file), env, sql);
 

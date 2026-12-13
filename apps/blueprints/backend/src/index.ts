@@ -135,6 +135,7 @@ export class Blueprints extends DurableObject<Env> {
         view: (p) => this.#view(p),
       },
       this.env,
+      this.ctx.storage.sql,
     );
     return this.#host(request);
   }
