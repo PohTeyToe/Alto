@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/address.ts at d9c4990f1c71db218a93de064e748d7f5d6d9652: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/address.ts at 87bed1f7603a04a1427c57b13aff3d3a538cf9c2: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * A board by its file's address (AUI-432). appOS gives every file one: its owner's handle, its folders and its name on
  * the host's origin, `https://appos.assistant-ui.workers.dev/simon/Work/Team.board` (the extension is optional; appOS
@@ -85,10 +85,10 @@ const keptByAddress = (url: string) => {
  * URL from the next command on, once, saying nothing. One the host can't look up now (signed out, offline, no such
  * board) stays as it is, for a later command to try again; it never asks for a sign-in.
  */
-export async function keepByCliUrl(fetcher: typeof fetch = fetch): Promise<void> {
+export async function keepByCliUrl(): Promise<void> {
   const stale = Object.entries(boards()).filter(([, entry]) => entry.dev === undefined && keptByAddress(entry.url));
   if (!stale.length) return;
-  const found = await Promise.all(stale.map(async ([prefix, entry]) => ({ prefix, was: entry.url, url: await resolveAddress(new URL(entry.url), fetcher).catch(() => undefined) })));
+  const found = await Promise.all(stale.map(async ([prefix, entry]) => ({ prefix, was: entry.url, url: await resolveAddress(new URL(entry.url)).catch(() => undefined) })));
   const all = boards();
   let changed = false;
   for (const { prefix, was, url } of found) {

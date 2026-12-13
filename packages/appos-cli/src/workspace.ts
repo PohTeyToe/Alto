@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/workspace.ts at d9c4990f1c71db218a93de064e748d7f5d6d9652: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/workspace.ts at 87bed1f7603a04a1427c57b13aff3d3a538cf9c2: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * A person's board workspace (apps/board/src/actor/workspace.ts): one actor that links the boards they work across and
  * holds their Inbox. Attaching it here attaches its Inbox (inbox.json, as `board inbox attach` does) and every board it
@@ -72,10 +72,10 @@ const WORKSPACE_CLASSES = ["Workspace", "Inbox"];
  * finds it in), and theirs of class Workspace is it (an older one of class Inbox is the same; a Workspace first). None:
  * a URL of another form (a board on this machine), a host that lists nothing there, or no workspace of theirs yet.
  */
-export async function findWorkspace(board: BoardEntry, fetcher: typeof fetch = fetch): Promise<string | undefined> {
+export async function findWorkspace(board: BoardEntry): Promise<string | undefined> {
   const base = /^(.*\/api\/cloud\/cli\/app\/[^/]+)\/actor\/[^/?#]+\/?$/.exec(board.url)?.[1];
   if (!base || board.dev !== undefined) return undefined;
-  const response = await fetcher(`${base}/actors`, { headers: { authorization: `Bearer ${await bearer(board, fetcher)}` } });
+  const response = await fetch(`${base}/actors`, { headers: { authorization: `Bearer ${await bearer(board)}` } });
   if (!response.ok) return undefined;
   const listed = ((await response.json().catch(() => null)) as { actors?: unknown } | null)?.actors;
   const own = (Array.isArray(listed) ? listed : []).filter(
