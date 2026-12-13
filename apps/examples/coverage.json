@@ -1,7 +1,7 @@
 {
   "packages": [
-    "@assistant-ui/appos@0.0.7",
-    "@assistant-ui/appos-host@0.0.7"
+    "@assistant-ui/appos@0.0.8",
+    "@assistant-ui/appos-host@0.0.14"
   ],
   "covered": {
     "@assistant-ui/appos": [
@@ -9,9 +9,7 @@
       "LanguageModel",
       "appos"
     ],
-    "@assistant-ui/appos/ai-sdk": [
-      "apposModel"
-    ],
+    "@assistant-ui/appos/ai-sdk": [],
     "@assistant-ui/appos/vite": [
       "appos"
     ],

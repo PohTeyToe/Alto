@@ -27,7 +27,7 @@ export const ESSENTIALS: Record<string, Record<string, readonly Essential[]>> = 
   "04-ai/02-ai-gateway": {
     "host/src/host.tsx": ['aiGateway({ url: "/api/ai" })', "services={{ ai }}"],
     "host/api/ai.ts": ["export async function POST", 'aiErrorResponse(503, "unavailable"', "return aiResponse("],
-    "app/main.tsx": ['import { apposModel } from "@assistant-ui/appos/ai-sdk";', "streamText({ model: apposModel("],
+    "app/main.tsx": ["appos.LanguageModel.create(", "session.promptStreaming("],
   },
   "05-permissions-and-spend/01-permissions": {
     "host/src/host.tsx": [

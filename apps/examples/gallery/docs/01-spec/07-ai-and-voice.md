@@ -59,23 +59,11 @@ if ((await appos.LanguageModel.availability()) === "available") {
 - appOS's additions, which change none of the standard fields: `model` on `create()`; `session.usage` (`inputTokens`, `outputTokens`, `reasoningTokens`, `costUsd` so far); a `usage` event after each model call (`e.usage`, with the `model` that answered) and a `reasoning` event as the model thinks (`e.delta`).
 - It never sets the page's global `LanguageModel`.
 
-`apposModel(id)`, from `@assistant-ui/appos/ai-sdk`, is a language model in the AI SDK's shape (LanguageModelV4), so `streamText` and tools work as usual:
+`appos.LanguageModel` is the one way an app calls a model.
 
-```js
-import { streamText } from "ai";
-import { apposModel } from "@assistant-ui/appos/ai-sdk";
-
-const result = streamText({
-  model: apposModel("claude-haiku-5-5"),
-  system: "Answer in one line.",
-  prompt: "What is appOS?",
-});
-for await (const text of result.textStream) show(text);
-```
-
-- The id is a hint. The provider maps it, or uses its default.
+- The `model` id on `create()` is a hint. The provider maps it, or uses its default.
 - Calls go out from appOS, not the app's frame. The app never sees a key.
-- Each call's `finish` part carries what it cost: `providerMetadata.appos` = `{ model, costUsd }`, the model that answered and its list price, as the spend limit counts it.
+- Each model call's `usage` event carries what it cost: `e.usage.costUsd` at the list price of `e.usage.model`, the model that answered, as the spend limit counts it.
 - Errors carry a `code`. `not-configured`: no AI key is set up; appOS itself then offers "Set up AI", which opens Settings, so the app needs no button for it. `denied`: the user turned AI off for this app. `over-limit`: the app spent its daily limit; appOS shows a notice with "Raise limit". `rate-limited`: a gateway refused the call for now.
 
 ## Spend limits
@@ -87,7 +75,6 @@ for await (const text of result.textStream) show(text);
 - Signed in, the account meters both paths together. Signed out, appOS meters the app's calls on that device.
 - There are no call caps: every call runs on the user's own key, so the spend limit is the only daily limit. In the cloud, a call returns at most 4,096 output tokens.
 - An app embedded on another site (@assistant-ui/appos-host) gets the same limit, set by the host page (`spendLimit`, $5/day unless it says otherwise, `null` for none). The embed meters it per visitor in that browser. The visitor's appOS account isn't used: an embed has no appOS sign-in.
-- `@assistant-ui/appos/ai-sdk` is its own subpath so the core SDK needs no AI SDK. `@ai-sdk/provider` is an optional peer, for types.
 
 ## Voice
 

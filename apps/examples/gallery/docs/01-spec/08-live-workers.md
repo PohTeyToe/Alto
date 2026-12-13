@@ -215,7 +215,6 @@ const line = await appos.cliLine("tracelake", ["login", address]);
 
 ```js
 const url = await appos.share(id, "viewer"); // the app's own share sheet shows it
-await appos.liveWorkers.grant(id, appOSId, "editor");
 await appos.liveWorkers.revoke(id, appOSId);
 
 const board = await appos.liveWorkers.launched(); // opened from a link: joined, with its role
@@ -225,8 +224,8 @@ const stop = appos.onAccess(({ actor, role }) => (role === null ? closeFile(acto
 ```
 
 - `share(id, role)` makes a link that gives `role` (`editor` by default). Each role has its own key.
-- Only the owner grants and revokes. Viewers can share only viewer links.
-- A share link doesn't undo the owner. Someone the owner removed can't join again by a link until the owner grants them a role. Someone the owner lowered to viewer joins again by any link as a viewer, until the owner makes them an editor.
+- Only the owner gives roles (in appOS's Share sheet, `appos.openShare`) and revokes them. Viewers can share only viewer links.
+- A share link doesn't undo the owner. Someone the owner removed can't join again by a link until the owner gives them a role again in the Share sheet. Someone the owner lowered to viewer joins again by any link as a viewer, until the owner makes them an editor.
 - There is no OS prompt. The app draws the sheet, or uses appOS's.
 - `appos.openShare(id)` opens appOS's Share sheet for the LiveWorker, the one Home and the Files app open: who is on it and their roles, and for the owner, inviting people, changing roles and the file's links. It resolves once the sheet shows. Only files in the appOS cloud; any other id is CloudError `bad-request`.
 - `appos.onAccess(fn)` calls `fn({ actor, role })` when the person's role in a LiveWorker changed: `owner`, `editor` or `viewer` when they were granted one or the owner changed theirs, `null` once they lost access (their role was taken away, or they left on another device). It returns the unsubscribe.
