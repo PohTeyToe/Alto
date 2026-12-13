@@ -18,6 +18,21 @@ import { isMember } from "../dashboard/store";
 import { AGENT_SCOPES, agentScopes, type AgentScope } from "../dashboard/src/lib/agent-scopes";
 import { json } from "./answers";
 
+/** What isMember (workers/dashboard/store.ts) reads of a sign-in. */
+export interface Membership {
+  staff: boolean;
+  email: string | null;
+  emailVerified: boolean;
+}
+
+const memberships = new WeakMap<Person, Membership>();
+
+/**
+ * What member() reads of an accounts sign-in, as it said it: the cloud keeps it (handles.ts Directory noteMembership)
+ * so an agent's refresh, which has no sign-in, asks the same question again (memberNow). Never shown or sent anywhere.
+ */
+export const membershipOf = (p: Person): Membership | undefined => memberships.get(p);
+
 /** A person as a host knows them: an opaque id, and what to show. Never an email. */
 export interface Person {
   id: string;
@@ -60,7 +75,7 @@ export function accountsAuth(config: { issuer: string; audience: string | string
     async verify(token) {
       const p = await verifier.verify(token);
       if (!p || p.kind !== "user" || p.actor) return null;
-      return {
+      const person: Person = {
         id: p.sub,
         ...(cleanName(p.name) ? { name: cleanName(p.name) } : {}),
         ...(cleanImage(p.picture) ? { image: cleanImage(p.picture) } : {}),
@@ -68,6 +83,8 @@ export function accountsAuth(config: { issuer: string; audience: string | string
         web: !!p.sessionId,
         member: (extraMembers) => isMember({ staff: p.staff, email: p.email, emailVerified: p.claims.email_verified === true }, extraMembers),
       };
+      memberships.set(person, { staff: !!p.staff, email: p.email ?? null, emailVerified: p.claims.email_verified === true });
+      return person;
     },
   };
 }

@@ -673,6 +673,8 @@ async function oauth(request: Request, env: Env): Promise<Response> {
   headers.set(CLIENT_IP_HEADER, ip);
   // The cloud serves registration, tokens and revocation only with this (workers/cloud/oauth-routes.ts OAUTH_FRONT).
   headers.set(OAUTH_FRONT, "1");
+  // Members only: an agent's refresh is asked again against today's list (workers/cloud/oauth-routes.ts notAMemberNow).
+  for (const [k, v] of Object.entries(membersOnly(env))) headers.set(k, v);
   // Registration takes no sign-in: counted here, per address (an IPv6 /64), before it reaches the cloud's one store.
   // So does a device authorization (RFC 8628), which keeps a code for its person to approve.
   if ((url.pathname === "/oauth/register" || url.pathname === "/oauth/device_authorization") && env.REGISTER_LIMIT && !(await env.REGISTER_LIMIT.limit({ key: ipKey(ip) })).success) {

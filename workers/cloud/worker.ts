@@ -28,7 +28,7 @@
 //   MintStore       one per Mint store (mint.ts)
 import { randomId, timingSafeEqual } from "./b64";
 import { DurableObject, WorkerEntrypoint, type DurableObjectState, type FacetStub } from "cloudflare:workers";
-import { MEMBERS_ONLY, NotAMember, SignInUnavailable, accountsAuth, sharedVerify } from "./auth";
+import { MEMBERS_ONLY, NotAMember, SignInUnavailable, accountsAuth, sharedVerify, membershipOf, type Membership } from "./auth";
 import { fetchDidDocument, readCapped } from "../dashboard/src/lib/swbn/did-fetch";
 import {
   checkIdentity,
@@ -1418,6 +1418,12 @@ export class Directory extends DurableObject<Env> {
   }
   userOf(handle: string): string | null {
     return this.#dir.userOf(handle);
+  }
+  noteMembership(user: string, m: Membership): void {
+    this.#dir.noteMembership(user, m, Date.now());
+  }
+  memberNow(user: string, extraMembers: string): boolean | undefined {
+    return this.#dir.memberNow(user, extraMembers);
   }
   /** The handles of those of `users` who have one: the Share sheet shows each person's. */
   handlesOf(users: string[]): Record<string, string> {
@@ -4611,6 +4617,8 @@ function forwardedHeaders(request: Request): Headers {
 // --- ShellEntry: the dashboard (through the dashboard worker)
 
 let verifyShared: ReturnType<typeof sharedVerify> | undefined;
+/** Each person's membership as this isolate last kept it in the Directory (#person): it is written only when it changes. */
+const membershipSeen = new Map<string, string>();
 
 // The person's connections. Bound under the name it began with: renaming a Durable Object class is a migration of
 // every person's account (wrangler's renamed_classes), which is Simon's to run.
@@ -4687,6 +4695,15 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // sign-in only the cloud verifies. Only the dashboard's binding reaches this entrypoint, with headers it wrote.
     const members = request.headers.get(MEMBERS_ONLY);
     if (p && members !== null && !p.member?.(members)) throw new NotAMember();
+    // Kept for agents' refreshes (oauth-routes.ts memberNow), when it changed: once per person per isolate otherwise.
+    const membership = p && membershipOf(p);
+    if (p && membership) {
+      const seen = JSON.stringify(membership);
+      if (membershipSeen.get(p.id) !== seen) {
+        await this.ctx.exports.Directory.getByName("all").noteMembership(p.id, membership);
+        membershipSeen.set(p.id, seen);
+      }
+    }
     return p ? { sub: p.id, name: p.name, image: p.image, handle: p.handle } : undefined;
   }
 

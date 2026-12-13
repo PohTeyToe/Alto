@@ -6,6 +6,8 @@
 // The auth adapter derives it (handleFrom); the email itself never gets past it. Pure over a Durable Object's SQL (one Directory for the host, worker.ts).
 import type { Sql } from "./drive";
 import { HANDLE_RE, HandleError, RESERVED, cleanHandle } from "../dashboard/src/lib/handles";
+import { isMember } from "../dashboard/store";
+import type { Membership } from "./auth";
 
 export { HandleError, cleanHandle, handleFrom } from "../dashboard/src/lib/handles";
 
@@ -24,6 +26,25 @@ export class Directory {
     sql.exec(`CREATE TABLE IF NOT EXISTS handles (handle TEXT PRIMARY KEY, user TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS released (handle TEXT PRIMARY KEY, user TEXT NOT NULL, until INTEGER NOT NULL)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS renames (user TEXT NOT NULL, at INTEGER NOT NULL)`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS membership (user TEXT PRIMARY KEY, staff INTEGER NOT NULL, email TEXT, verified INTEGER NOT NULL, at INTEGER NOT NULL)`);
+  }
+
+  /** Keeps what the person's latest sign-in said of their membership (auth.ts Membership). */
+  noteMembership(user: string, m: Membership, now: number): void {
+    this.sql.exec(
+      `INSERT INTO membership (user, staff, email, verified, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (user) DO UPDATE SET staff = excluded.staff, email = excluded.email, verified = excluded.verified, at = excluded.at`,
+      user, m.staff ? 1 : 0, m.email, m.emailVerified ? 1 : 0, now,
+    );
+  }
+
+  /**
+   * Whether the person is a member now, by their latest sign-in and today's extra members: what an agent's refresh asks
+   * (oauth-routes.ts). Undefined for someone with no sign-in kept yet (all before this was kept), who is let through.
+   */
+  memberNow(user: string, extraMembers: string): boolean | undefined {
+    const r = this.sql.exec(`SELECT staff, email, verified FROM membership WHERE user = ?`, user).toArray()[0];
+    if (!r) return undefined;
+    return isMember({ staff: r.staff === 1, email: (r.email as string | null) ?? null, emailVerified: r.verified === 1 }, extraMembers);
   }
 
   /** Who a handle was released by, while it's still held for them (RELEASED_MS). */

@@ -67,6 +67,7 @@ import {
   type VerifyingKey,
 } from "./token";
 import { json } from "./answers";
+import { MEMBERS_ONLY } from "./auth";
 
 interface OAuthDeps {
   /** The issuer: the dashboard's origin (the first shell origin). */
@@ -599,6 +600,19 @@ async function decideDevice(r: Record<string, unknown>, runner: { stub: any; cla
   return ok({ allowed: true });
 }
 
+const NOT_A_MEMBER = "You are no longer an appOS member, so this agent's access ended.";
+
+/**
+ * While appOS is for members only (the dashboard names the extra members, auth.ts MEMBERS_ONLY): whether `user` is
+ * no longer one, by their latest sign-in (handles.ts memberNow) and today's list. A refresh has no sign-in of its own,
+ * so this is what stops an ex-member's agent. Someone with no sign-in kept yet passes.
+ */
+async function notAMemberNow(request: Request, user: string, deps: OAuthDeps): Promise<boolean> {
+  const members = request.headers.get(MEMBERS_ONLY);
+  if (members === null) return false;
+  return (await deps.exports.Directory.getByName("all").memberNow(user, members)) === false;
+}
+
 /** POST /oauth/token: authorization_code (PKCE S256) and refresh_token, for public clients. */
 async function token(request: Request, deps: OAuthDeps): Promise<Response> {
   const { origin, exports } = deps;
@@ -616,7 +630,7 @@ async function token(request: Request, deps: OAuthDeps): Promise<Response> {
   const kind = grantType === "authorization_code" ? "ac" : "rt";
   const named = parseSecret(f.get(kind === "ac" ? "code" : "refresh_token"), kind);
   if (named?.app === WORKSPACE_SECRET_APP && (grantType === "authorization_code" || grantType === "refresh_token")) {
-    return workspaceToken(f, named, client, resource, deps);
+    return workspaceToken(request, f, named, client, resource, deps);
   }
   let secret: { app: string; id: string; grant: string } | undefined;
   let answer: { user: string; role: Role; via: Via; resource: string; refresh?: string } | { error: string; description: string };
@@ -657,6 +671,11 @@ async function token(request: Request, deps: OAuthDeps): Promise<Response> {
     if (!rt || !runner) return oauthError("invalid_grant", "This refresh token is not valid.");
     secret = rt;
     answer = await runner.stub.platformAgentRefresh({ app: rt.app, className: runner.className, grant: rt.grant, secret: rt.secret, client, ...(resource ? { resource } : {}) });
+    if (!("error" in answer) && (await notAMemberNow(request, answer.user, deps))) {
+      await runner.stub.platformAgentRevoke(rt.grant, client, { verified: true });
+      deps.log("oauth-refresh-not-member", {});
+      return oauthError("invalid_grant", NOT_A_MEMBER);
+    }
   } else {
     return oauthError("unsupported_grant_type", "appOS takes authorization_code, refresh_token and the device grant.");
   }
@@ -681,7 +700,7 @@ async function token(request: Request, deps: OAuthDeps): Promise<Response> {
  * The token endpoint for a workspace's code or refresh token (workers/cloud/workspace.ts): its grant is in the person's
  * Workspace, and the access token is a workspace token, for that person, that client and the resource they allowed.
  */
-async function workspaceToken(f: URLSearchParams, secret: { kind: "ac" | "rt"; id: string; grant: string; secret: string }, client: string, resource: string | undefined, deps: OAuthDeps): Promise<Response> {
+async function workspaceToken(request: Request, f: URLSearchParams, secret: { kind: "ac" | "rt"; id: string; grant: string; secret: string }, client: string, resource: string | undefined, deps: OAuthDeps): Promise<Response> {
   const ws = deps.exports.Workspace.getByName(secret.id);
   const answer: { user: string; via: "mcp" | "cli"; resource: string; refresh: string } | { error: string; description: string } =
     secret.kind === "ac"
@@ -690,6 +709,11 @@ async function workspaceToken(f: URLSearchParams, secret: { kind: "ac" | "rt"; i
   if ("error" in answer) return oauthError(answer.error, answer.description);
   // The person the grant is for owns the Workspace it was found in: one person's code never names another's.
   if (answer.user !== secret.id) return oauthError("invalid_grant", "This grant is not valid.");
+  if (secret.kind === "rt" && (await notAMemberNow(request, answer.user, deps))) {
+    await ws.revokeWith(secret.grant, client, { verified: true });
+    deps.log("oauth-refresh-not-member", { workspace: true });
+    return oauthError("invalid_grant", NOT_A_MEMBER);
+  }
   const { signing } = await deps.keys();
   const { token: access } = await signPlatformJwt(
     signing,
