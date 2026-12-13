@@ -21,13 +21,14 @@ import { isStoreMember, isStorePath, normalize, STORE_PAGE } from "./store";
 import { isProgramFile, refusal, SIGN_IN_JS, SIGN_IN_SCRIPT } from "./members-only";
 import { parseMintPath } from "../cloud/mint-core";
 import { appFileAt, feedPath, storeCatalog, uploadsFeed, type Upload } from "./store-uploads";
-import { BUNDLE_BY_HASH, bundleUrl } from "./src/lib/bundle-url";
+import { BUNDLE_BY_HASH, BUNDLE_FILES, bundleUrl } from "./src/lib/bundle-url";
 import { CLIENT_IP_HEADER } from "./src/lib/cloud-headers";
 import { FILE_KEY_HEADER } from "./src/livefile/protocol";
 import { cachedResponse, type CachedAsset } from "./src/lib/cached-asset";
 import { leaving } from "../cloud/bodies";
 import { withoutCookies } from "../cloud/cookies";
-import { HttpRangeSource, RangeBundle, readHead } from "./src/lib/swbn/range";
+import { batchFiles, HttpRangeSource, RangeBundle, readHead } from "./src/lib/swbn/range";
+import { hex } from "./src/lib/swbn/digest";
 import { renewOnce, withoutBody, type RenewalStore, type TokenNames } from "./renewal";
 import { parseGitAddress } from "./src/lib/address";
 import { parseResourcePath } from "../cloud/oauth";
@@ -214,6 +215,43 @@ function toBundle(did: string, hash: string, permanent: boolean): Response {
     status: permanent ? 301 : 302,
     headers: { Location: bundleUrl(did, hash), "Cache-Control": permanent ? "public, max-age=31536000, immutable" : "no-cache", "Access-Control-Allow-Origin": "*" },
   });
+}
+
+/**
+ * Files of a build, in one compressed response (AUI-913, range.ts BatchRead): what a sandbox lacks of a new build. Read
+ * by range from the build's public copy and checked against its signed list; text/plain, so the zone compresses it.
+ * Immutable: a build's files never change. Kept in the edge cache by URL.
+ */
+async function buildFiles(request: Request, did: string, hash: string, ctx: Ctx): Promise<Response> {
+  const cors = { "Access-Control-Allow-Origin": "*" };
+  const at = new URL(request.url).searchParams.get("at") ?? "";
+  const cache = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
+  const key = new Request(request.url);
+  const hit = request.method === "GET" ? await cache?.match(key).catch(() => undefined) : undefined;
+  if (hit) return hit;
+  const source = new HttpRangeSource(bundleUrl(did, hash));
+  let body: Uint8Array | undefined;
+  try {
+    const head = await readHead(source);
+    if (hex(head.list.wbn) !== hash) return Response.json({ error: "not-found" }, { status: 404, headers: cors });
+    body = await batchFiles(source, head, at);
+  } catch (e) {
+    const gone = (e as { code?: string }).code === "gone";
+    return Response.json({ error: gone ? "not-found" : "read-failed" }, { status: gone ? 404 : 502, headers: cors });
+  } finally {
+    source.stop();
+  }
+  if (!body) return Response.json({ error: "bad-files" }, { status: 400, headers: cors });
+  const res = new Response(body as BodyInit, {
+    headers: {
+      ...cors,
+      "Content-Type": "text/plain; charset=x-user-defined",
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "public, max-age=31536000, immutable",
+    },
+  });
+  if (cache) ctx.waitUntil(cache.put(key, res.clone()).catch(() => {}));
+  return request.method === "HEAD" ? new Response(null, res) : res;
 }
 
 /** A store path's answer: the file for a member, else 401 or 403. */
@@ -472,6 +510,17 @@ async function appBackend(request: Request, env: Env): Promise<Response> {
 async function cloud(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   if (!env.CLOUD) return Response.json({ error: "no-cloud" }, { status: 404 });
   const url = new URL(request.url);
+  // A build's files, as a sandbox asks for those it lacks: public, no session or cookies.
+  const files = (request.method === "GET" || request.method === "HEAD") && BUNDLE_FILES.exec(url.pathname);
+  if (files) {
+    let did: string;
+    try {
+      did = decodeURIComponent(files[1]!);
+    } catch {
+      return Response.json({ error: "bad-did" }, { status: 400 });
+    }
+    return buildFiles(request, did, files[2]!, ctx);
+  }
   // A build by hash: public, no session or cookies, served from the bucket.
   const byHash = (request.method === "GET" || request.method === "HEAD") && BUNDLE_BY_HASH.exec(url.pathname);
   if (byHash) {
