@@ -80,7 +80,7 @@ export interface AuthAdapter {
 const dpopReplay = createMemoryReplayStore();
 
 /** assistant-ui accounts: access tokens for this host's audience, verified against accounts' key set. */
-export function accountsAuth(config: { issuer: string; audience: string | string[] }): AuthAdapter {
+export function accountsAuth(config: { issuer: string; audience: string | string[] }): RequestAdapter {
   const verifier = createVerifier({ ...config, dpopReplay });
   const person = (p: Principal | null): Person | null => {
     if (!p || p.kind !== "user" || p.actor) return null;
@@ -113,12 +113,13 @@ export class SignInUnavailable extends Error {}
  * and a verify that throws is tried once more on a new adapter, which replaces the shared one once it answered.
  * Throws SignInUnavailable when that fails too.
  */
-export function sharedVerify(make: () => AuthAdapter, onRetry?: (error: string) => void) {
-  let shared: AuthAdapter | undefined;
+type RequestAdapter = AuthAdapter & Required<Pick<AuthAdapter, "verifyRequest">>;
+
+export function sharedVerify(make: () => RequestAdapter, onRetry?: (error: string) => void) {
+  let shared: RequestAdapter | undefined;
   return async (request: Request, keep: (promise: Promise<unknown>) => void): Promise<Person | null> => {
-    const verify = (adapter: AuthAdapter) => {
-      const bearer = /^Bearer\s+(\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1];
-      const verifying = adapter.verifyRequest ? adapter.verifyRequest(request) : bearer ? adapter.verify(bearer) : Promise.resolve(null);
+    const verify = (adapter: RequestAdapter) => {
+      const verifying = adapter.verifyRequest(request);
       keep(verifying.catch(() => {}));
       return verifying;
     };

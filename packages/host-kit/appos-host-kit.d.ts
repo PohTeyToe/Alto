@@ -319,6 +319,8 @@ export interface Person {
 }
 export interface AuthAdapter {
   verify(accessToken: string): Promise<Person | null>;
+  /** The person a request's Authorization names, Bearer or DPoP: a DPoP-bound token stands only with its proof. */
+  verifyRequest?(request: Request): Promise<Person | null>;
   handle?(request: Request): Promise<Response | null>;
 }
 export interface AuthStore {
