@@ -118,7 +118,7 @@ export function AppGrid({ items, className = "" }: { items: AppsItem[]; classNam
   return (
     <ul className={`app-grid ${className}`.trim()} aria-label="Apps">
       {items.map((a) => (
-        <li key={a.key} data-id={a.key}>
+        <li key={a.key}>
           <button
             type="button"
             className="app-icon"

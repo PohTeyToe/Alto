@@ -201,7 +201,6 @@ function AppTabs() {
       for (const id of tabs) cancelPreload(id);
     },
     onReorder: reorderTabs,
-    axis: "x",
   });
   return (
     <ul
