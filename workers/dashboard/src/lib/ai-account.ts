@@ -7,7 +7,6 @@
 import { loadAccount } from "./cloud";
 import { allGrants, grantsOf, onPermissionsChanged } from "./permissions";
 import { allLimits, limitOf, onBudgetChanged } from "./ai-budget";
-import { loadAiSettings } from "./capabilities/settings";
 import { CapabilityError } from "./capabilities/errors";
 import type { SpendLimit } from "./ai-spend";
 import type { ShellModel } from "./capabilities/ai";
@@ -191,8 +190,9 @@ export async function pushPolicies(dids?: string[], known?: CloudAi["apps"]): Pr
 }
 
 /**
- * Once per page, signed in: the key on this device goes to the account if
- * the account has none, and each app's grant and limit go there if the account has none for it.
+ * Once per page, signed in: each app's grant and limit go to the account if it has none for it. The key on this device
+ * never goes there unasked: only Settings saves it to the account, so a key removed there stays removed even where
+ * another device still holds a copy.
  */
 let synced: Promise<void> | undefined;
 export function syncAi(): Promise<void> {
@@ -201,8 +201,6 @@ export function syncAi(): Promise<void> {
     await pushPending();
     const cloud = await loadCloudAi(true);
     if (!cloud) return;
-    const local = (await loadAiSettings()).anthropicKey;
-    if (local && !cloud.key.saved) await saveCloudKey(local).catch(() => {});
     // Then the answers the account lacks.
     await pushPolicies(undefined, cloud.apps);
   })().catch(() => {});
@@ -255,7 +253,7 @@ function parseSse(body: ReadableStream<Uint8Array>): ReadableStream<Record<strin
 /**
  * A model served by the account: the cloud calls the provider with the
  * user's key, within this app's limit, and meters it. A first refusal that
- * this shell can fix (the key or the grant not synced yet) syncs and retries.
+ * this shell can fix (the grant not synced yet) syncs and retries.
  */
 export function cloudModel(did: string, hint: string | undefined): ShellModel {
   return {
@@ -266,11 +264,8 @@ export function cloudModel(did: string, hint: string | undefined): ShellModel {
       let res = await send();
       if (!res.ok) {
         let err = await failure(res);
-        const local = (await loadAiSettings()).anthropicKey;
-        const fixable = (err.code === "no-key" && local) || (err.code === "ask" && (await localPolicy(did)));
-        if (fixable) {
-          if (err.code === "no-key") await saveCloudKey(local!);
-          else await pushPolicies([did]);
+        if (err.code === "ask" && (await localPolicy(did))) {
+          await pushPolicies([did]);
           res = await send();
           if (!res.ok) err = await failure(res);
         }
