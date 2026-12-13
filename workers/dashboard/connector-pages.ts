@@ -19,6 +19,8 @@
 // the provider, Google unless a local dummy for testing (examples/calendar). Never framed (frame-ancestors 'none'), and no
 // Cross-Origin-Opener-Policy, so the popup keeps its opener, the proxy. workers/dashboard/worker.ts serves them.
 
+import { AUTH_PROXY_URL, LOCAL_AUTH_PROXY_URL } from "../sandbox/src/config";
+
 /** The apps this developer lets sign in here, by DID: the consent names them. */
 export const APPS: Record<string, string> = {
   "did:web:appos.assistant-ui.workers.dev:apps:gcal": "Google Calendar connector",
@@ -30,9 +32,9 @@ export const CONNECTOR_PAGES = { signin: "/apps/gcal/signin", callback: "/apps/g
 const GOOGLE_AUTHORIZE = "https://accounts.google.com/o/oauth2/v2/auth";
 const SCOPE = "https://www.googleapis.com/auth/calendar.readonly";
 
-/** The auth proxy's origins: the hosted one, and the local sandbox's for a page on localhost (workers/sandbox/src/config.ts). */
-const PROXY = "https://appos-auth.apps.auiusercontent.com";
-const LOCAL_PROXY = "http://appos-auth.localhost:10032";
+/** The auth proxy's origins: the hosted one, and the local sandbox's for a page on localhost. */
+const PROXY = new URL(AUTH_PROXY_URL).origin;
+const LOCAL_PROXY = new URL(LOCAL_AUTH_PROXY_URL).origin;
 
 // The script, as the page runs it: plain JS, inline with the response's nonce.
 const SCRIPT = String.raw`

@@ -10,12 +10,11 @@ import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { Button } from "appos-ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { AUTH_PROXY_URL, LOCAL_AUTH_PROXY_URL } from "../../../workers/sandbox/src/config";
 import type { Status } from "../backend/index";
 
-/** appOS's auth proxy (workers/sandbox/src/config.ts): the local sandbox's for a copy on the local one. */
-const AUTH_PROXY = location.hostname.endsWith(".localhost")
-  ? "http://appos-auth.localhost:10032/__appos/auth.html"
-  : "https://appos-auth.apps.auiusercontent.com/__appos/auth.html";
+/** appOS's auth proxy: the local sandbox's for a copy on the local one. */
+const AUTH_PROXY = location.hostname.endsWith(".localhost") ? LOCAL_AUTH_PROXY_URL : AUTH_PROXY_URL;
 const PROXY_ORIGIN = new URL(AUTH_PROXY).origin;
 const embedded = location.pathname === "/connect";
 

@@ -963,8 +963,9 @@ export class AppRunner extends DurableObject<Env> {
       // Near or over its subrequest cap: a new facet, which ends the streams the old one was charging.
       log("facet-restarted", { app: meta.app, calls: this.#budget.calls });
       this.#endFacet(FACET_RESTARTED);
-    } else if (this.#attached && this.#secretsRev !== undefined && this.#secretsRev >= 0 && Date.now() - this.#secretsChecked > SECRETS_RECHECK_MS) {
-      // The publisher set new secrets (`appos secrets`): a new facet, with them, within a minute.
+    } else if (this.#attached && this.#secretsRev !== undefined && Date.now() - this.#secretsChecked > SECRETS_RECHECK_MS) {
+      // The publisher set new secrets (`appos secrets`): a new facet, with them, within a minute. Secrets that didn't
+      // open (rev -1) never match the store's revision, so the next facet reads them again, a minute later.
       this.#secretsChecked = Date.now();
       const rev: number = await this.#store(running.did).secretsRev().catch(() => this.#secretsRev);
       if (rev !== this.#secretsRev && this.#attached) {

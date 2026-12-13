@@ -100,7 +100,8 @@ async function authProxy(request: Request, env: Env, pathname: string, isAuthOri
   if (pathname.startsWith(ASSETS_PREFIX) || pathname.startsWith(FONTS_PREFIX)) return undefined;
   if (pathname !== AUTH_PATH || (request.method !== "GET" && request.method !== "HEAD")) return notFound();
   const res = await env.ASSETS.fetch(request);
-  if (!res.ok) return notFound();
+  // A browser opening the page again revalidates it: 304 is its answer too.
+  if (!res.ok && res.status !== 304) return notFound();
   const out = new Response(res.body, res);
   out.headers.set("Content-Security-Policy", AUTH_CSP);
   out.headers.set("Cache-Control", "no-cache");
