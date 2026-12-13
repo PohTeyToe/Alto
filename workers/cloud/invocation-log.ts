@@ -1,6 +1,7 @@
 // What the cloud's Tail (worker.ts) logs about one invocation of app code, beside its console output: an
-// `app-invocation` line for one that ran out of CPU or memory, threw, or used half its CPU limit or more, so a CPU
-// problem is one query by app and route.
+// `app-invocation` line for one that ran out of CPU or memory, threw (except an event stream whose reader went away,
+// readerGone), or used half its CPU limit or more, so a CPU problem is one query by app and route.
+// This file alone decides which invocations get that line: the Tail logs whatever invocationLine returns.
 
 /** The parts of a Workers trace item this reads. */
 export interface TracedInvocation {
@@ -49,9 +50,14 @@ export function routeOf(event: unknown): string | undefined {
   return typeof e?.rpcMethod === "string" ? `rpc ${e.rpcMethod}` : undefined;
 }
 
-/** The `app-invocation` line's fields for `e`, or undefined when it went fine and well inside `cpuLimitMs`. */
-export function invocationLine(e: TracedInvocation, cpuLimitMs: number) {
-  const logged = (e.outcome !== undefined && LOGGED_OUTCOMES.has(e.outcome)) || (e.cpuTime ?? 0) >= cpuLimitMs / 2;
+/**
+ * The `app-invocation` line's fields for `e`, or undefined when it went fine and well inside `cpuLimitMs`. A closed
+ * stream (readerGone) has its own app-stream-closed line, so its outcome doesn't count here: it gets this line only for
+ * using half its CPU limit or more.
+ */
+export function invocationLine(e: TracedInvocation & { exceptions?: { message?: string }[] }, cpuLimitMs: number) {
+  const outcomeLogged = e.outcome !== undefined && LOGGED_OUTCOMES.has(e.outcome) && !readerGone(e);
+  const logged = outcomeLogged || (e.cpuTime ?? 0) >= cpuLimitMs / 2;
   if (!logged) return undefined;
   return { outcome: e.outcome, cpuMs: e.cpuTime, wallMs: e.wallTime, route: routeOf(e.event) };
 }

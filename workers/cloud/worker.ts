@@ -710,12 +710,10 @@ export class Tail extends WorkerEntrypoint<Env> {
         else log("app-log", { app, level: l.level, message: logText(l.message) });
       }
       // A stream that lost its connection (its client left, or the app's upstream dropped) is its own non-error line
-      // (invocation-log.ts readerGone), carrying its CPU too: it gets an app-invocation line only for using half its CPU
-      // limit or more, not for the exception it ended with.
-      const gone = readerGone(e);
-      if (gone) log("app-stream-closed", { app, cpuMs: e.cpuTime, wallMs: e.wallTime, ...(route && { route }) });
+      // (invocation-log.ts readerGone), carrying its CPU too; invocationLine decides whether it also gets an app-invocation line.
+      if (readerGone(e)) log("app-stream-closed", { app, cpuMs: e.cpuTime, wallMs: e.wallTime, ...(route && { route }) });
       else for (const x of e.exceptions ?? []) log("app-exception", { app, message: x.message, ...(route && { route }) });
-      const invocation = gone && (e.cpuTime ?? 0) < LIMITS.cpuMs / 2 ? undefined : invocationLine(e, LIMITS.cpuMs);
+      const invocation = invocationLine(e, LIMITS.cpuMs);
       if (invocation) log("app-invocation", { app, ...invocation });
     }
   }
