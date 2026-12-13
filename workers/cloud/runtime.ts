@@ -994,16 +994,22 @@ const ACCEPT = WebSocket.prototype.accept;
 const ADD = WebSocket.prototype.addEventListener;
 const REMOVE = WebSocket.prototype.removeEventListener;
 const SNAPSHOT = AsyncLocalStorage.snapshot;
+const READY_STATE = Reflect.getOwnPropertyDescriptor(WebSocket.prototype, "readyState").get;
 const { apply: APPLY, defineProperty: DEFINE, ownKeys: KEYS } = Reflect;
 const contexts = new WM();
 const wrappers = new WM();
 const open = Object.create(null);
 let opened = 0;
-/** The sockets the app accepted and hasn't seen close: [socket, run in its accept's context] each. */
+/** The sockets the app accepted that are still open: a frozen [socket, run in its accept's context] each, a copy. */
 export function acceptedSockets() {
   const out = [];
   const keys = KEYS(open);
-  for (let i = 0; i < keys.length; i++) DEFINE(out, i, { __proto__: null, value: open[keys[i]], enumerable: true });
+  for (let i = 0; i < keys.length; i++) {
+    const record = open[keys[i]];
+    // Gone once closed, as the socket's own state says: never on a close event, which the app can dispatch itself.
+    if (APPLY(READY_STATE, record.ws, []) === 3) delete open[keys[i]];
+    else DEFINE(out, i, { __proto__: null, value: freeze([record.ws, record.run]), enumerable: true });
+  }
   return out;
 }
 const method = (name, value) => DEFINE(WebSocket.prototype, name, { __proto__: null, value, writable: true, configurable: true });
@@ -1012,8 +1018,8 @@ method("accept", function accept(...args) {
   const run = APPLY(SNAPSHOT, AsyncLocalStorage, []);
   APPLY(WM_SET, contexts, [this, run]);
   const id = "s" + opened++;
-  open[id] = [this, run];
-  APPLY(ADD, this, ["close", () => delete open[id]]);
+  // The platform's own record, never handed out: acceptedSockets gives the app a frozen copy of it.
+  open[id] = { __proto__: null, ws: this, run };
   return out;
 });
 /** A listener that runs in its socket's accept context, once accepted: one per socket and listener, so a remove finds it. */
