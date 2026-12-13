@@ -17,7 +17,6 @@
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./ai-sdk": "./src/ai-sdk.ts",
     "./vite": "./src/vite.ts",
     "./next": "./src/next/adapter.ts",
     "./pack": "./src/pack.ts"
@@ -45,9 +44,6 @@
   "dependencies": {
     "esbuild-wasm": "0.28.2",
     "wbn": "0.0.10"
-  },
-  "devDependencies": {
-    "@ai-sdk/provider": "4.0.40"
   },
   "peerDependencies": {
     "vite": "^8.0.0"

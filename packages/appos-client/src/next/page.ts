@@ -12,7 +12,6 @@
 //   payloads, so client navigation works between static pages.
 // appos-client loads on first use: it reads the document when it starts.
 const client = () => import("../index.ts");
-const aiSdk = () => import("../ai-sdk.ts");
 
 type Server = { fetch(request: Request): Promise<Response> };
 
@@ -70,20 +69,20 @@ async function gatewayFetch(request: Request): Promise<Response> {
     return gatewayError(404, "not_found", "appOS's AI gateway serves language models only.");
   }
   // "anthropic/claude-…" names the shell's own models; others are a hint it maps to its default.
-  const { apposModel } = await aiSdk();
-  const model = apposModel((request.headers.get("ai-language-model-id") ?? "default").replace(/^anthropic\//, ""));
-  const options = (await request.json()) as Parameters<typeof model.doStream>[0];
+  const id = (request.headers.get("ai-language-model-id") ?? "default").replace(/^anthropic\//, "");
+  // Signals and headers stay on this side; the rest is the call.
+  const { abortSignal: _signal, headers: _headers, includeRawChunks: _raw, ...options } = (await request.json()) as Record<string, unknown>;
+  const { aiCall } = await client();
+  const stream = aiCall(options, id === "default" ? undefined : id, request.signal);
   if (request.headers.get("ai-language-model-streaming") !== "true") {
     try {
-      const { content, finishReason, usage, providerMetadata, warnings } = await model.doGenerate(options);
-      return Response.json({ content, finishReason, usage, providerMetadata, warnings });
+      return Response.json(await collect(stream));
     } catch (e) {
       const err = e as { code?: string; message?: string };
       const type = err.code === "rate-limited" ? "rate_limit_exceeded" : err.code === "bad-request" ? "invalid_request_error" : "failed_dependency";
       return gatewayError(err.code === "rate-limited" ? 429 : err.code === "bad-request" ? 400 : 424, type, err.message ?? String(e));
     }
   }
-  const { stream } = await model.doStream(options);
   const enc = new TextEncoder();
   const body = stream.pipeThrough(
     new TransformStream<{ type: string; error?: unknown }, Uint8Array>({
@@ -94,6 +93,35 @@ async function gatewayFetch(request: Request): Promise<Response> {
     }),
   );
   return new Response(body, { headers: { "content-type": "text/event-stream" } });
+}
+
+type Part = { type: string; [key: string]: unknown };
+
+/** A call's stream parts as the gateway's generate result: its content, finish and warnings. */
+async function collect(stream: ReadableStream<Part>) {
+  const content: Part[] = [];
+  const open = new Map<string, { type: "text" | "reasoning"; text: string }>();
+  let finish: Part | undefined;
+  let warnings: unknown = [];
+  const reader = stream.getReader();
+  for (let r = await reader.read(); !r.done; r = await reader.read()) {
+    const p = r.value;
+    if (p.type === "text-start" || p.type === "reasoning-start" || p.type === "text-delta" || p.type === "reasoning-delta") {
+      const type = p.type.startsWith("text") ? "text" : "reasoning";
+      let part = open.get(type + String(p.id));
+      if (!part) {
+        part = { type, text: "" };
+        open.set(type + String(p.id), part);
+        content.push(part);
+      }
+      if (typeof p.delta === "string") part.text += p.delta;
+    } else if (p.type === "stream-start") warnings = p.warnings;
+    else if (p.type === "finish") finish = p;
+    else if (p.type === "error") throw p.error;
+    else if (p.type === "tool-call" || p.type === "tool-result" || p.type === "file" || p.type === "source") content.push(p);
+  }
+  if (!finish) throw Object.assign(new Error("The model stream ended without finishing."), { code: "unavailable" });
+  return { content, finishReason: finish.finishReason, usage: finish.usage, providerMetadata: finish.providerMetadata, warnings };
 }
 
 /** Answers one request the service worker relayed, streaming the response back on its port. */

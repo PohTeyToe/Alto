@@ -33,7 +33,7 @@ export default defineConfig({
       formats: ["es"],
     },
     rolldownOptions: {
-      external: [/^node:/, /^vite(\/|$)/, /^@ai-sdk\//, "wbn", "esbuild-wasm"],
+      external: [/^node:/, /^vite(\/|$)/, "wbn", "esbuild-wasm"],
       output: { chunkFileNames: "chunks/[name].js" },
     },
   },

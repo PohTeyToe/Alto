@@ -3,7 +3,6 @@
 // in this app's storage on this device; Claude runs through appOS (src/agent.ts).
 import "./styles.css";
 import { appos } from "@assistant-ui/appos";
-import { apposModel } from "@assistant-ui/appos/ai-sdk";
 import { ArrowUpRight, GitPullRequest, KeyRound, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -155,11 +154,11 @@ function App() {
     let viaAppos = !needToken || !token;
     try {
       // Opening a saved summary needs neither the AI SDK nor the agent's shell.
-      const { MODEL, summarize } = await import("./agent");
+      const { summarize } = await import("./agent");
       if (opts.signal.aborted) return;
       let s;
       try {
-        s = await summarize(ref, viaAppos ? APPOS_TOKEN : token, apposModel(MODEL), opts);
+        s = await summarize(ref, viaAppos ? APPOS_TOKEN : token, opts);
       } catch (e) {
         if (!viaAppos || !isUnavailable(e)) throw e;
         viaAppos = false;
@@ -168,7 +167,7 @@ function App() {
           return;
         }
         setNeedToken("appOS has no GitHub connected for PR Summaries, so it uses your pasted token.");
-        s = await summarize(ref, token, apposModel(MODEL), opts);
+        s = await summarize(ref, token, opts);
       }
       const entry: Saved = { key: `${name}@${s.headSha}`, ref: name, title: s.title, url: s.url, headSha: s.headSha, markdown: s.markdown, at: Date.now() };
       setSaved((prev) => [entry, ...prev.filter((p) => p.ref !== name)]);

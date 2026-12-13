@@ -1,4 +1,4 @@
-import { jsonSchema, type StopCondition, tool } from "ai";
+import type { LanguageModelStep, LanguageModelTool } from "@assistant-ui/appos";
 import { z } from "zod";
 import type { Session } from "./session.ts";
 import { applyEdit, EditError, type FileEdit, unescapeQuotesIn } from "./subjects-file.ts";
@@ -21,16 +21,20 @@ function checkedTool<T extends z.ZodType>(
   run: (input: z.infer<T>) => string,
   reject: (message: string) => string,
   raw = false,
-) {
-  return tool({
+): Omit<LanguageModelTool, "name"> {
+  return {
     description,
-    inputSchema: jsonSchema<unknown>(z.toJSONSchema(schema) as Parameters<typeof jsonSchema>[0]),
-    execute: async (input: unknown) => {
+    inputSchema: z.toJSONSchema(schema) as Record<string, unknown>,
+    execute: (input: unknown) => {
       const parsed = schema.safeParse(raw ? input : unescapeQuotesIn(input));
       return parsed.success ? run(parsed.data) : reject(z.prettifyError(parsed.error).replace(/^✖ /, ""));
     },
-  });
+  };
 }
+
+/** A name-to-tool map as LanguageModel's list. */
+export const toolList = (tools: Record<string, Omit<LanguageModelTool, "name">>): LanguageModelTool[] =>
+  Object.entries(tools).map(([name, t]) => ({ name, ...t }));
 
 /**
  * The tools the updater and the reorganize pass edit the file with, plus a stop condition that treats each model
@@ -78,9 +82,9 @@ export function editTools(session: Session, runId: string, fallbackAt: number, o
   };
   /** Stops when `done` says so, but never right after a failed batch, unless it has failed too often. */
   const stopWhen =
-    (done: (steps: { toolCalls: { toolName: string }[] }[]) => boolean): StopCondition<any> =>
-    ({ steps }) => {
-      if (!endBatch()) return done(steps);
+    (done: (step: LanguageModelStep) => boolean) =>
+    (step: LanguageModelStep) => {
+      if (!endBatch()) return done(step);
       failedBatches++;
       gaveUp = failedBatches >= MAX_FAILED_BATCHES;
       return gaveUp;
@@ -140,11 +144,11 @@ export function editTools(session: Session, runId: string, fallbackAt: number, o
         ),
       reject,
     ),
-    read_file: tool({
+    read_file: {
       description: "Returns the file exactly as it is now, to copy oldText for edit_file from.",
-      inputSchema: z.object({}),
-      execute: async () => session.subjectsText,
-    }),
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      execute: () => session.subjectsText,
+    },
     edit_file: checkedTool(
       "Replaces exact text in the file with new text, like editing it by hand: for anything the other tools can't do, such as merging points, deleting or rewording older ones, fixing a misheard name everywhere (with all), or removing several entries at once. Copy oldText from the file exactly; keep the at and segmentId of entries you keep. Calls apply in order, so a later call's oldText must match the file as the earlier calls left it.",
       z.object({
@@ -157,7 +161,7 @@ export function editTools(session: Session, runId: string, fallbackAt: number, o
       true,
     ),
   };
-  if (!reorganize) return { tools, stopWhen, assertApplied };
+  if (!reorganize) return { tools: toolList(tools), stopWhen, assertApplied };
 
   // The reorganize pass may rework any point, but never moves it in time or off its transcript line.
   const reorganizeTools = {
@@ -182,5 +186,5 @@ export function editTools(session: Session, runId: string, fallbackAt: number, o
       reject,
     ),
   };
-  return { tools: reorganizeTools, stopWhen, assertApplied };
+  return { tools: toolList(reorganizeTools), stopWhen, assertApplied };
 }

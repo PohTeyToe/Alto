@@ -1,6 +1,6 @@
 // Riff as an appOS app: the store apps' static bundle (apps/static-app.vite.ts), published with
 // scripts/app-publish.mjs. Everything runs in the app's frame; AI and transcription come from the shell
-// (apposModel, appos.voice).
+// (appos.LanguageModel, appos.voice).
 import path from "node:path";
 import { mergeConfig } from "vite";
 import { staticApp } from "../static-app.vite.ts";
