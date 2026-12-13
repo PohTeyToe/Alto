@@ -24,7 +24,7 @@ export function documentMeta(converter: string): DocumentMeta {
 
 /**
  * Phase 3 of the draft's consolidation for one trajectory whose steps are final: step ids 1..N, start and end time,
- * step count, the rollup of the steps' metrics, and a status from the last step when none was set.
+ * the rollup of the steps' metrics, and a status from the last step when none was set.
  */
 export function finish(t: TrajectoryWithSteps, reported?: FinalMetrics): TrajectoryWithSteps {
   t.steps.forEach((s, i) => (s.step_id = i + 1));
@@ -35,8 +35,6 @@ export function finish(t: TrajectoryWithSteps, reported?: FinalMetrics): Traject
     tr.start_time = sorted[0]![1];
     tr.end_time = sorted[sorted.length - 1]![1];
   }
-  tr.step_count = t.steps.length;
-  if (t.steps.length) tr.first_step_id = 1;
   const fm: FinalMetrics = { total_steps: t.steps.length };
   const sum = (key: keyof StepMetrics, into: keyof FinalMetrics) => {
     const values = t.steps.map((s) => s.metrics?.[key]).filter((v): v is number => typeof v === "number");
@@ -58,23 +56,16 @@ export function finish(t: TrajectoryWithSteps, reported?: FinalMetrics): Traject
 }
 
 /**
- * Lineage the draft derives across a document's trajectories: each one's ancestors, depth and direct children, and
- * the step of its parent that started it (the step holding parent_action_id).
+ * The step of a trajectory's parent that started it (the step holding parent_action_id): the one piece of the draft's
+ * lineage a reader can't work out from parent_trajectory_id alone (atif-ui's atifLineage derives ancestors, depth and
+ * children itself).
  */
 export function link(doc: AtifTrajectoriesDocument): AtifTrajectoriesDocument {
   const byId = new Map(doc.trajectories.map((t) => [t.trajectory_id, t]));
   for (const t of doc.trajectories) {
-    const ancestors: string[] = [];
-    for (let p = t.trajectory.parent_trajectory_id; p && byId.has(p) && !ancestors.includes(p); p = byId.get(p)!.trajectory.parent_trajectory_id) ancestors.unshift(p);
-    t.trajectory.ancestor_trajectory_ids = ancestors;
-    t.trajectory.trajectory_depth = ancestors.length;
     const parent = t.trajectory.parent_trajectory_id ? byId.get(t.trajectory.parent_trajectory_id) : undefined;
     const at = parent && t.trajectory.parent_action_id ? parent.steps.find((s) => s.actions?.some((a) => a.action_id === t.trajectory.parent_action_id)) : undefined;
     if (at) t.trajectory.parent_step_id = at.step_id;
-  }
-  for (const t of doc.trajectories) {
-    const children = doc.trajectories.filter((c) => c.trajectory.parent_trajectory_id === t.trajectory_id).sort((a, b) => (a.trajectory.start_time ?? "").localeCompare(b.trajectory.start_time ?? ""));
-    if (children.length) t.trajectory.child_trajectory_ids = children.map((c) => c.trajectory_id);
   }
   return doc;
 }
