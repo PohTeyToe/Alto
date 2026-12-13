@@ -1,7 +1,12 @@
 # @assistant-ui/appos-host
 
-## Unreleased
+## 0.0.42
 
+- The embed sends the sandbox the build it means to run (`bundleHash` with `appos:open`): the sandbox opens its stored
+  copy only when that copy is this build, so a copy an old build left in the app's own storage can't outlive an update
+  or its key's revocation.
+- What the embed keeps of a copy's trust (its keys, its highest release) comes from its own reading of the bundle it
+  sent, never from what the app's frame answers. `stageBundle` likewise answers the release read from the bytes given.
 - An embed's boot that a restart, a key revoke or an empty direct open starts again supersedes the one in flight: the
   older one stops at its next step instead of also setting the bundle and opening the frame.
 - An embed answers the app's hello, so `appos.ready()`, `appos.liveFile()` and `appos.markSpace()` resolve as their
