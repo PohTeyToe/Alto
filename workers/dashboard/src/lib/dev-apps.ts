@@ -1,7 +1,7 @@
 import { req } from "./db";
 import { normalizePath, packFiles } from "./pack";
 import { reactSource } from "./react-runtime";
-import { createSigningKey, signBuild } from "./signing";
+import { createSigningKey, deleteKey, signBuild } from "./signing";
 import { labelForId } from "./swbn/identity";
 
 /**
@@ -251,8 +251,18 @@ export async function updateDevApp(
   notify({ id, kind: "updated" });
 }
 
+/**
+ * Removes the dev app and its preview key. Its release key stays while the app it was promoted to is installed, which
+ * still signs as it (removeApp deletes it with that app).
+ */
 export async function removeDevApp(id: string) {
+  const app = await getDevApp(id);
   await req((await store("readwrite")).delete(id));
+  if (app) {
+    await deleteKey(app.signingKey);
+    const release = app.releaseKey;
+    if (release && !(await (await import("./apps")).listApps()).some((a) => a.bundleId === release)) await deleteKey(release);
+  }
   notify({ id, kind: "removed" });
 }
 

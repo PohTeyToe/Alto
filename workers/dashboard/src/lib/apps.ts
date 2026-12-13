@@ -1,7 +1,8 @@
 import { sha256Hex } from "./swbn/digest";
 import { readBundleMeta } from "./bundle-meta";
 import { APPS, db, META, req, store } from "./db";
-import { createSigningKey, hasKey, signBuild } from "./signing";
+import { createSigningKey, deleteKey, hasKey, signBuild } from "./signing";
+import { listDevApps } from "./dev-apps";
 import { labelForId, parseDid, type Trust } from "./swbn/identity";
 import { isSigned, isWebBundle, parseSignedBundle } from "./swbn/integrity";
 import { manifestDid, type ConnectionsInfo, type FramePermission, type ManifestInfo } from "./swbn/manifest";
@@ -626,8 +627,15 @@ export async function updateApp(
   if (notify) notifyAppsChanged();
 }
 
+/**
+ * Removes the app's record. A key this device signed it with goes too (an unsigned install's), unless a dev app
+ * still holds it as its release key: that dev app's next promotion is the same app.
+ */
 export async function removeApp(id: string): Promise<void> {
+  const app = (await req((await store("readonly")).get(id))) as InstalledApp | undefined;
   await req((await store("readwrite")).delete(id));
+  const key = app?.signedHere;
+  if (key && !(await listDevApps()).some((d) => d.releaseKey === key)) await deleteKey(key);
   notifyAppsChanged();
 }
 

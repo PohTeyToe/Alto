@@ -30,6 +30,11 @@ async function getSigner(did: string): Promise<Signer | undefined> {
   return record && webCryptoSigner(record.privateKey, record.publicRaw);
 }
 
+/** Deletes the key of `did` and its build counter: an app made with it is gone, and nothing signs as it again. */
+export async function deleteKey(did: string): Promise<void> {
+  await req((await store("readwrite", KEYS)).delete(did));
+}
+
 /** True if this device holds the private key of a did:key. */
 export async function hasKey(did: string): Promise<boolean> {
   return (await req((await store("readonly", KEYS)).count(did))) > 0;
