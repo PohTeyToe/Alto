@@ -1,6 +1,6 @@
 import { sha256Hex } from "./swbn/digest";
 import { readBundleMeta } from "./bundle-meta";
-import { APPS, db, META, req, store } from "./db";
+import { APPS, committed, db, META, req, store } from "./db";
 import { createSigningKey, deleteKey, hasKey, signBuild } from "./signing";
 import { labelForId, parseDid, type Trust } from "./swbn/identity";
 import { isSigned, isWebBundle, parseSignedBundle } from "./swbn/integrity";
@@ -375,7 +375,7 @@ export async function installBundle(bytes: ArrayBuffer, source: AppSource): Prom
     ...manifestFields(ready.manifest),
   };
   Object.assign(app, await (await import("./origins")).newPlacement(app));
-  await req((await store("readwrite")).put(app));
+  await committed((await store("readwrite")).put(app));
   notifyAppsChanged();
   return summarize(app);
 }
@@ -465,7 +465,7 @@ export async function replaceBundle(
     manifest: undefined,
   };
   if (ready.bundleId !== existing.bundleId) Object.assign(app, await (await import("./origins")).newPlacement(app));
-  await req((await store("readwrite")).put(app));
+  await committed((await store("readwrite")).put(app));
   notifyAppsChanged();
   return summarize(app);
 }
