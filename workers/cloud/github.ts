@@ -238,10 +238,9 @@ function tokensOf(body: unknown, now = Date.now()): Tokens {
 }
 
 async function tokenCall(app: OAuthApp, form: Record<string, string>): Promise<Tokens> {
-  const f = app.fetch ?? fetch;
   let res: Response;
   try {
-    res = await f(`${app.bases.web}/login/oauth/access_token`, {
+    res = await fetch(`${app.bases.web}/login/oauth/access_token`, {
       method: "POST",
       headers: { accept: "application/json", "content-type": "application/x-www-form-urlencoded", "user-agent": "appOS" },
       body: new URLSearchParams({ client_id: app.clientId, client_secret: app.clientSecret, ...form }),
@@ -260,9 +259,8 @@ const refreshTokens = (app: OAuthApp, refresh: string) => tokenCall(app, { grant
 
 /** Ends the user's authorization of appOS's App at GitHub: every token it gave appOS stops working. Best effort. */
 async function revokeGrant(app: OAuthApp, access: string): Promise<boolean> {
-  const f = app.fetch ?? fetch;
   try {
-    const res = await f(`${app.bases.api}/applications/${encodeURIComponent(app.clientId)}/grant`, {
+    const res = await fetch(`${app.bases.api}/applications/${encodeURIComponent(app.clientId)}/grant`, {
       method: "DELETE",
       headers: {
         authorization: `Basic ${btoa(`${app.clientId}:${app.clientSecret}`)}`,
@@ -279,10 +277,9 @@ async function revokeGrant(app: OAuthApp, access: string): Promise<boolean> {
 }
 
 /** Who the token signs in as: their login, id and avatar (never an email). */
-async function whoIs(app: Pick<OAuthApp, "bases" | "fetch">, access: string): Promise<{ login: string; id: number; avatar?: string }> {
-  const f = app.fetch ?? fetch;
+async function whoIs(app: Pick<OAuthApp, "bases">, access: string): Promise<{ login: string; id: number; avatar?: string }> {
   const headers = withCredential(new URL(`${GITHUB_API}/user`), HOSTS, outgoingHeaders({}), access);
-  const res = await f(`${app.bases.api}/user`, { headers }).catch(() => undefined);
+  const res = await fetch(`${app.bases.api}/user`, { headers }).catch(() => undefined);
   if (!res?.ok) throw refusal(res?.status === 401 ? "reconnect" : "unavailable");
   const u = (await res.json()) as { login?: unknown; id?: unknown; avatar_url?: unknown };
   if (typeof u.login !== "string" || typeof u.id !== "number") throw refusal("unavailable");
@@ -290,9 +287,9 @@ async function whoIs(app: Pick<OAuthApp, "bases" | "fetch">, access: string): Pr
 }
 
 /** The GitHub App this cloud signs in to (its client id and secret are Worker secrets), or undefined while it has none. */
-function githubApp(env: { GITHUB_CLIENT_ID?: unknown; GITHUB_CLIENT_SECRET?: unknown }, f?: typeof fetch): OAuthApp | undefined {
+function githubApp(env: { GITHUB_CLIENT_ID?: unknown; GITHUB_CLIENT_SECRET?: unknown }): OAuthApp | undefined {
   if (typeof env.GITHUB_CLIENT_ID !== "string" || !env.GITHUB_CLIENT_ID || typeof env.GITHUB_CLIENT_SECRET !== "string" || !env.GITHUB_CLIENT_SECRET) return undefined;
-  return { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET, bases: BASES, ...(f ? { fetch: f } : {}) };
+  return { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET, bases: BASES };
 }
 
 /** How appOS signs people in to its GitHub App. */

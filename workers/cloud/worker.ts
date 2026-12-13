@@ -162,8 +162,6 @@ export interface Env {
    * Only AppStore writes it, and only a bundle it verified.
    */
   BUNDLES?: R2BucketLike;
-  /** "production" | "dev". */
-  APPOS_ENV: string;
   /** The accounts origin whose access tokens the shell presents. */
   AUI_ISSUER: string;
   /** The dashboards' resources (space-separated): each one's origin client id. */
@@ -352,12 +350,11 @@ function log(event: string, fields: Record<string, unknown>) {
  * (workers/cloud/mint.ts) are read from its store here, not over the internet: the same document the public route serves.
  */
 function didFetcher(env: Env, exports?: any) {
-  const pf = (url: string, init?: RequestInit) => fetch(url, init);
   const origin = mintOrigin(env);
-  const fetcher: typeof pf = async (url, init) => {
+  const fetcher = async (url: string, init?: RequestInit) => {
     const u = new URL(url);
     const m = exports && u.origin === origin ? parseMintPath(u.pathname) : undefined;
-    if (!m || m.file !== "did.json") return pf(url, init);
+    if (!m || m.file !== "did.json") return fetch(url, init);
     const doc = await mintPublic(exports, m.store, m.app, m.file);
     return doc ? new Response(JSON.stringify(doc), { headers: { "content-type": "application/did+json" } }) : new Response("Not found", { status: 404 });
   };

@@ -51,7 +51,6 @@ import type { ConnectionsInfo } from "../dashboard/src/lib/swbn/manifest";
 
 interface ConnectionsEnv {
   APPOS_AI_KEYS_SECRET?: string;
-  APPOS_ENV?: string;
   /** Each provider's own: its OAuth client's id and secret (Worker secrets). */
   [name: string]: unknown;
 }

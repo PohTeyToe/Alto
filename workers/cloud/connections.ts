@@ -236,7 +236,7 @@ export interface Tokens {
 /** Whether access should be refreshed before a call. */
 export const needsRefresh = (t: Tokens, now = Date.now()) => t.expiresAt !== undefined && t.expiresAt - now < REFRESH_EARLY_MS;
 
-/** Where a provider's web and API are: the real ones, or a test's mock. */
+/** Where a provider's web and API are. */
 export interface Bases {
   api: string;
   web: string;
@@ -247,7 +247,6 @@ export interface OAuthApp {
   clientId: string;
   clientSecret: string;
   bases: Bases;
-  fetch?: typeof fetch;
 }
 
 /** What the provider's Worker secrets are read from. */
@@ -393,7 +392,7 @@ export function clientSession(c: ClientSpec, store: SessionStore, env: ProviderE
       const headers = withCredential(req.url, c.hosts, req.headers, await access());
       let res: Response;
       try {
-        // The request's own URL, or the same path on a test's mock.
+        // The request's own path, at the provider's API.
         res = await fetch(`${app.bases.api}${req.url.pathname}${req.url.search}`, { method: req.method, headers, body: req.body, redirect: "manual" });
       } catch {
         throw refuse("unavailable");

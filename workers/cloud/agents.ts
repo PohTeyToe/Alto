@@ -89,10 +89,7 @@ const BAD_CODE = { error: "invalid_grant", description: "This authorization code
 const BAD_REFRESH = { error: "invalid_grant", description: "This refresh token is not valid." } as const;
 
 export class AgentGrants {
-  constructor(
-    private readonly kv: Kv,
-    private readonly now: () => number = Date.now,
-  ) {}
+  constructor(private readonly kv: Kv) {}
 
   #all(): AgentGrant[] {
     return [...this.kv.list<AgentGrant>({ prefix: PREFIX })].map(([, g]) => asRead(g));
@@ -107,7 +104,7 @@ export class AgentGrants {
    */
   #live(g: AgentGrant): boolean {
     if (g.workspace !== undefined) return true;
-    const t = this.now();
+    const t = Date.now();
     if (g.codeUsed === undefined) return g.code !== undefined && g.code.expiresAt > t;
     if (g.refresh) return g.refresh.expiresAt > t;
     return (g.used ?? g.at) + OAUTH.accessS * 1000 > t;
@@ -146,10 +143,10 @@ export class AgentGrants {
     for (const g of evicted) this.kv.delete(PREFIX + g.id);
     if ("deviceCode" in input) {
       const { deviceCode, ...rest } = input;
-      this.#put({ ...rest, id, at: this.now(), code: { hash, challenge: "", redirect: "", expiresAt: deviceCode.expiresAt, device: true } });
+      this.#put({ ...rest, id, at: Date.now(), code: { hash, challenge: "", redirect: "", expiresAt: deviceCode.expiresAt, device: true } });
     } else {
       const { challenge, redirect, ...rest } = input;
-      this.#put({ ...rest, id, at: this.now(), code: { hash, challenge, redirect, expiresAt: this.now() + OAUTH.codeS * 1000 } });
+      this.#put({ ...rest, id, at: Date.now(), code: { hash, challenge, redirect, expiresAt: Date.now() + OAUTH.codeS * 1000 } });
     }
     return { grant: id, secret, evicted };
   }
@@ -171,7 +168,7 @@ export class AgentGrants {
     const mine = all.filter((g) => g.user === input.user && this.#live(g)).sort((a, b) => (a.used ?? a.at) - (b.used ?? b.at));
     evicted.push(...mine.slice(0, Math.max(0, mine.length - OAUTH.grantsPerUser + 1)));
     for (const g of evicted) this.kv.delete(PREFIX + g.id);
-    const grant: AgentGrant = { ...input, id: newGrantId(), via: "mcp", at: this.now() };
+    const grant: AgentGrant = { ...input, id: newGrantId(), via: "mcp", at: Date.now() };
     this.#put(grant);
     return { grant, evicted };
   }
@@ -195,7 +192,7 @@ export class AgentGrants {
       if (g.codeUsed !== undefined && timingSafeEqual(g.codeUsed, hash)) return { ...BAD_CODE, revoked: this.#revoke(g.id) };
       return BAD_CODE;
     }
-    if (!timingSafeEqual(g.code.hash, hash) || g.code.expiresAt <= this.now()) return BAD_CODE;
+    if (!timingSafeEqual(g.code.hash, hash) || g.code.expiresAt <= Date.now()) return BAD_CODE;
     if (g.client !== input.client) return { error: "invalid_grant", description: "This code was issued to another client." };
     // A device code only through the device grant, and an authorization code never through it.
     if (g.code.device !== input.device) return BAD_CODE;
@@ -206,7 +203,7 @@ export class AgentGrants {
     if (input.resource !== undefined && input.resource !== g.resource) return { error: "invalid_target", description: "resource is not the one consented to." };
     const role = input.roleOf(g.user);
     if (role === null) return { error: "invalid_grant", description: "You no longer have access to this file.", revoked: this.#revoke(g.id) };
-    const next: AgentGrant = { ...g, codeUsed: g.code.hash, used: this.now(), refresh: { hash: refreshHash, expiresAt: this.now() + OAUTH.refreshS * 1000 } };
+    const next: AgentGrant = { ...g, codeUsed: g.code.hash, used: Date.now(), refresh: { hash: refreshHash, expiresAt: Date.now() + OAUTH.refreshS * 1000 } };
     delete next.code;
     this.#put(next);
     return { grant: next, role: capRole(g.role, role), refresh };
@@ -224,12 +221,12 @@ export class AgentGrants {
       if (this.#spent(g, hash)) return { ...BAD_REFRESH, revoked: this.#revoke(g.id) };
       return BAD_REFRESH;
     }
-    if (g.refresh.expiresAt <= this.now()) return BAD_REFRESH;
+    if (g.refresh.expiresAt <= Date.now()) return BAD_REFRESH;
     if (g.client !== input.client) return { error: "invalid_grant", description: "This refresh token was issued to another client." };
     if (input.resource !== undefined && input.resource !== g.resource) return { error: "invalid_target", description: "resource is not the one consented to." };
     const role = input.roleOf(g.user);
     if (role === null) return { error: "invalid_grant", description: "You no longer have access to this file.", revoked: this.#revoke(g.id) };
-    const t = this.now();
+    const t = Date.now();
     const spent = [...(g.spent ?? []).filter((s) => s.until > t), { hash: g.refresh.hash, until: g.refresh.expiresAt }].slice(-OAUTH.spentRefresh);
     const next: AgentGrant = { ...g, used: t, refresh: { hash: refreshHash, expiresAt: t + OAUTH.refreshS * 1000 }, spent };
     this.#put(next);
@@ -238,7 +235,7 @@ export class AgentGrants {
 
   /** Whether `hash` is one of the grant's refresh tokens rotated out (and not yet past when it would have expired). */
   #spent(g: AgentGrant, hash: string): boolean {
-    const t = this.now();
+    const t = Date.now();
     return (g.spent ?? []).some((s) => s.until > t && timingSafeEqual(s.hash, hash));
   }
 
@@ -252,7 +249,7 @@ export class AgentGrants {
     const g = this.get(id);
     if (!g || g.user !== user || g.client !== client || g.resource !== resource || !this.#live(g)) return undefined;
     if (g.workspace !== workspace || (workspace === undefined && g.codeUsed === undefined)) return undefined;
-    if ((g.used ?? 0) < this.now() - 60_000) this.#put({ ...g, used: this.now() });
+    if ((g.used ?? 0) < Date.now() - 60_000) this.#put({ ...g, used: Date.now() });
     return g;
   }
 

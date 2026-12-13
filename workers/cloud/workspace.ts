@@ -146,10 +146,7 @@ const FILES = "files:";
 
 /** The files attached to each agent of a workspace, kept by its grant's id. Pure over the Workspace's KV. */
 export class WorkspaceFiles {
-  constructor(
-    private readonly kv: Kv,
-    private readonly now: () => number = Date.now,
-  ) {}
+  constructor(private readonly kv: Kv) {}
 
   list(grant: string): Attachment[] {
     return this.kv.get<Attachment[]>(FILES + grant) ?? [];
@@ -171,7 +168,7 @@ export class WorkspaceFiles {
       return next;
     }
     if (all.length >= WORKSPACE_LIMITS.files) return { error: "too-many", message: `An agent reaches at most ${WORKSPACE_LIMITS.files} files through your workspace.` };
-    const made: Attachment = { ...file, slug: slugFor(file.name, new Set(all.map((a) => a.slug))), at: this.now() };
+    const made: Attachment = { ...file, slug: slugFor(file.name, new Set(all.map((a) => a.slug))), at: Date.now() };
     this.kv.put(FILES + grant, [...all, made]);
     return made;
   }
