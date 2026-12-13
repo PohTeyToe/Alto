@@ -170,6 +170,7 @@ export function AppHost({ side }: { side?: string }) {
   const awake = useAwakeTabs();
   const rawOpenings = useOpenings();
   const active = activeAppId(useLocation().pathname);
+  const navigate = useNavigate();
   const awakeSet = new Set(awake);
   // Files opening or hibernated tabs waking (src/lib/opening.ts): their panes load behind what shows.
   const openings = rawOpenings.filter((id) => id !== active && id !== side && !awakeSet.has(id));
@@ -190,6 +191,9 @@ export function AppHost({ side }: { side?: string }) {
           const g = byFile.get(t);
           if (!g) {
             closeTab(t);
+            // The route's own tab: its pane goes with it, so Home (an /apps/ link from another device, Back onto a
+            // deleted file).
+            if (activeAppId(window.location.pathname) === t) navigate("/", { replace: true });
             continue;
           }
           if (!isAwake(t) || !getTabInfo(t)) {
