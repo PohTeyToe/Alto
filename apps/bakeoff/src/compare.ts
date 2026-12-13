@@ -63,13 +63,13 @@ export function compare(files: readonly File[], base: readonly File[], seeded = 
     before.delete(file.path);
     if (!was) return { path: file.path, change: "added", file, add: file.lines, del: 0 };
     if (file.text !== undefined && was.text !== undefined) {
-      if (file.text === was.text) return { path: file.path, change: "same", file, before: was, add: 0, del: 0 };
+      if (file.text === was.text && file.mode === was.mode) return { path: file.path, change: "same", file, before: was, add: 0, del: 0 };
       return { path: file.path, change: "changed", file, before: was, ...lineCounts(was.text, file.text) };
     }
     // A file kept without its text (binary, too large) on either side: the same when both have one blob id, else
     // changed if anything known of it did (files sent before blob ids were kept have none). With a binary side it's
     // binary, which has no lines. A text one too large to keep has them, but which changed isn't known: not every one did.
-    const same = file.oid && was.oid ? file.oid === was.oid : file.size === was.size && file.lines === was.lines && file.text === was.text;
+    const same = file.mode === was.mode && (file.oid && was.oid ? file.oid === was.oid : file.size === was.size && file.lines === was.lines && file.text === was.text);
     if (same) return { path: file.path, change: "same", file, before: was, add: 0, del: 0 };
     if (isBinary(file, was)) return { path: file.path, change: "changed", file, before: was, add: 0, del: 0 };
     return { path: file.path, change: "changed", file, before: was };
@@ -80,10 +80,14 @@ export function compare(files: readonly File[], base: readonly File[], seeded = 
   return out.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-/** How many files changed each way, the lines added and removed, and how many files' lines weren't counted. */
+/**
+ * How many files changed each way, the lines added and removed, and how many files' lines weren't counted. A file a
+ * convert run never had (omitted) isn't one it removed: it counts nowhere here, and its card says why.
+ */
 export function totals(compared: readonly Compared[]): Record<Change, number> & { add: number; del: number; uncounted: number } {
   const t = { added: 0, changed: 0, removed: 0, same: 0, add: 0, del: 0, uncounted: 0 };
   for (const c of compared) {
+    if (c.omitted) continue;
     t[c.change]++;
     t.add += c.add ?? 0;
     t.del += c.del ?? 0;

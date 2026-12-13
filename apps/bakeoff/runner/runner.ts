@@ -401,7 +401,7 @@ type Traced = Record<string, [number, string, number]>;
 export interface Built {
   files: File[];
   removed: string[];
-  tree: Record<string, [string, number]>;
+  tree: Record<string, [string, number, string?]>;
   commits: Commit[];
   more: number;
   trace: TraceRead[];
@@ -482,15 +482,16 @@ export function output(file: Pick<Bakeoff, "call">, id: number, redact: (text: s
   return { pending, flush, model: (said: string) => void (model = said) };
 }
 
-/** Sends files that changed in batches under the request cap (`redact` applied to each text), and the paths that went with the first. */
+/**
+ * Sends the paths gone, then the files that changed (`redact` applied to each text), each in batches under the request
+ * cap: the removals first, so a long list of them never pushes a batch of files past it.
+ */
 export async function sendFiles(file: Pick<Bakeoff, "call">, id: number, files: File[], removed: string[], redact: (text: string) => string): Promise<void> {
-  let gone = removed.length ? removed : undefined;
-  const send = async (batch: File[]) => {
-    await file.call("add_files", { id, files: batch, ...(gone && { removed: gone }) });
-    gone = undefined;
-  };
-  await inBatches(files.map((f) => (f.text === undefined ? f : { ...f, text: redact(f.text) })), send);
-  if (gone) await send([]);
+  await inBatches(removed, (batch) => file.call("add_files", { id, files: [], removed: batch }));
+  await inBatches(
+    files.map((f) => (f.text === undefined ? f : { ...f, text: redact(f.text) })),
+    (batch) => file.call("add_files", { id, files: batch }),
+  );
 }
 
 /**

@@ -52,15 +52,17 @@ function Counts({ c, className }: { c: Compared; className?: string }) {
 export function Files({ run, runs, detail, base, fallback, baseRun, baseFiles, onBase }: { run: Run; runs: Run[]; detail: Detail; base: Base; fallback: Base; baseRun?: Run; baseFiles?: File[]; onBase: (base: Base) => void }) {
   /** The files opened or closed by hand; the rest are as openAtFirst says. */
   const [toggled, setToggled] = useState<Map<string, boolean>>(() => new Map());
-  // Nothing to compare until the run has files: against a base, none would read as all of the base's removed.
+  // Nothing to compare until the run has files: against a base, none would read as all of the base's removed. A done
+  // run's files are its whole final tree, so a done run with none removed every file of its base.
   const seeded = run.from !== undefined && base === run.from;
-  const compared = useMemo(() => (detail.files.length && baseFiles ? compare(detail.files, baseFiles, seeded) : undefined), [detail.files, baseFiles, seeded]);
+  const comparable = detail.files.length > 0 || run.status === "done";
+  const compared = useMemo(() => (comparable && baseFiles ? compare(detail.files, baseFiles, seeded) : undefined), [comparable, detail.files, baseFiles, seeded]);
   // The boxes in the page's order, and those that start open: changed files only, by appos-ui/diff-counts' rule.
   const tree = useMemo(() => (compared ? treeOf(compared) : undefined), [compared]);
   const ordered = useMemo(() => (tree ? inOrder(tree) : []), [tree]);
   const opened = useMemo(() => openAtFirst(ordered.filter((c) => c.change !== "same").map(counted)), [ordered]);
   const running = run.status === "running";
-  if (!detail.files.length) {
+  if (!detail.files.length && !(run.status === "done" && (baseFiles === undefined || baseFiles.length > 0))) {
     return (
       <p className="py-10 text-center text-muted-foreground">
         {running ? "No files yet. They show here as the agent writes them." : run.status === "queued" ? "The run waits for a runner." : "The agent left no files."}

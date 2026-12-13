@@ -387,8 +387,10 @@ const BakeoffHost = resource((file: BakeoffFile) => {
       file.events.emit("queued", { ...queued }, this.caller);
       return { id: queued.id };
     },
-    craft(request: string, target?: string, mode: Mode = "clean", on: Place = "local") {
+    craft(request: string, target?: string | null, mode: Mode = "clean", on: Place = "local") {
       writer(this, "start runs");
+      // The page leaves a blank address out, which JSON carries as null.
+      if (target === null) target = undefined;
       text(request, LIMITS.prompt, "A request");
       if (!request.trim()) reject("Say what to make.", "empty");
       if (!OFFERED.includes(on)) reject(`A new run runs on ${OFFERED.join(" or ")}.`, "bad-place");

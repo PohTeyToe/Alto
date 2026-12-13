@@ -3,7 +3,7 @@
 // fileText, runText, traceText } (the limits), `final` and `start`. With
 // `start`, a folder that isn't a repository yet (a craft run's app/: Craft Anything keeps no git there) becomes one
 // with one empty commit, so everything in it is what came after. stdin is
-// JSON: { tree, trace }, what the run's file holds now: the tree, { <path>: [<blob id>, <characters kept>] }, and of
+// JSON: { tree, trace }, what the run's file holds now: the tree, { <path>: [<blob id>, <characters kept>, <git mode>] }, and of
 // each trace file, { <path>: [<bytes read>, <its sha1, or "" for a log>] }. It prints one JSON line:
 //
 //   { files, removed, tree, commits, more, trace }
@@ -153,14 +153,15 @@ const read = (bytes) => {
   }
   return { text, lines: text === undefined || !text ? 0 : text.split("\n").length - (text.endsWith("\n") ? 1 : 0) };
 };
-// A file is read again when it changed, or when it was left out for the run's room before (kept -1): it may fit now.
-const stale = (path, oid) => known.get(path)?.[0] !== oid || known.get(path)[1] < 0;
-const changed = blobReader(taken.filter(({ path, oid }) => stale(path, oid)));
+// A file is read again when it changed (its bytes, or only its mode), or when it was left out for the run's room before
+// (kept -1): it may fit now.
+const stale = (path, oid, mode) => known.get(path)?.[0] !== oid || known.get(path)[1] < 0 || (known.get(path)[2] ?? "100644") !== mode;
+const changed = blobReader(taken.filter(({ path, oid, mode }) => stale(path, oid, mode)));
 // Unchanged files kept before that no longer fit the run's room: too large now, their lines read after.
 const unfit = [];
 for (const { path, oid, size, mode } of taken) {
   const was = known.get(path);
-  if (!stale(path, oid)) {
+  if (!stale(path, oid, mode)) {
     if (chars + was[1] <= limits.runText) {
       // Unchanged, and kept as it was.
       now.set(path, was);
@@ -187,7 +188,7 @@ for (const { path, oid, size, mode } of taken) {
     chars += kept;
     files.push({ ...as, text });
   }
-  now.set(path, [oid, kept]);
+  now.set(path, [oid, kept, mode]);
 }
 const unchanged = blobReader(unfit);
 for (const { file, oid } of unfit) file.lines = read(unchanged(oid)).lines;
