@@ -7,7 +7,7 @@ import { watchColorScheme, type ColorSchemePreference } from "./color-scheme.ts"
 import { openExternal } from "./external-link.ts";
 import { forwardFramePinch } from "./frame-pinch.ts";
 import { hex, HttpRangeSource, KeptSource, readHead, sha256, verifyHead, type RangeHead } from "./swbn/range.ts";
-import { checkIdentity, IdentityError, labelForId, type Trust, type VerifiedIdentity } from "./swbn/identity.ts";
+import { checkIdentity, IdentityError, type Trust, type VerifiedIdentity } from "./swbn/identity.ts";
 
 /**
  * The iframe's sandbox flags: shared by appOS app frames, hidden boot frames, and @assistant-ui/appos-host embeds.
@@ -446,7 +446,7 @@ export async function checkKeys(trust: Trust | undefined): Promise<KeysCheck> {
   const age = Date.now() - identity.verifiedAt;
   if (age >= 0 && age < KEYS_RECHECK_MS) return { revoked: false };
   try {
-    const next = await checkIdentity(identity.id, identity.signers, await labelForId(identity.id), { previous: identity });
+    const next = await checkIdentity(identity.id, identity.signers, { previous: identity });
     return { revoked: false, ...(next.offline ? {} : { identity: next }) };
   } catch (error) {
     return error instanceof IdentityError ? { revoked: true, message: error.message } : { revoked: false };
@@ -500,7 +500,7 @@ export async function confirmTrust(did: string, kept: Trust | undefined, answere
   if (!answered || !said || said.id !== did) return kept;
   if (known && !takeover && sameKeys(known, said)) return { ...answered, identity: known };
   try {
-    const own = await checkIdentity(did, said.signers, await labelForId(did), { previous: known, takeover });
+    const own = await checkIdentity(did, said.signers, { previous: known, takeover });
     return own.offline ? kept : { ...answered, identity: own };
   } catch {
     return kept;

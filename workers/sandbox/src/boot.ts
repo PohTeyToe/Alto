@@ -292,7 +292,8 @@ async function recheck(db: IDBDatabase, stored: RangeMeta, head: RangeHead, prev
     canOpenCached(id, identity) && identity.signers.length === signers.length && signers.every((key, i) => key === identity.signers[i]);
   if (!force && stored.bundleHash === hex(head.list.wbn) && fresh(previous) && fresh(stored.identity)) return previous;
   try {
-    const next = await checkIdentity(id, signers, await labelFor(id), { previous });
+    await labelFor(id);
+    const next = await checkIdentity(id, signers, { previous });
     if (next.offline) throw new VerifyError(PUBLISHER_REQUIRED, "publisher-unavailable");
     await writeIdentity(db, stored, next);
     return next;
@@ -405,13 +406,13 @@ async function verifyWholeSigned(
     );
   }
   const head = await wholeHead(bytes);
-  const expectedLabel = await labelFor(head.signed.webBundleId);
+  await labelFor(head.signed.webBundleId);
   const source = new KeptSource(undefined, [{ start: 0, bytes }]);
   // The manifest is already in memory. Open the cache only when installing, after any approved key change has
   // cleared the old origin. A Cache opened before that reset can no longer take writes.
   const bundle = new RangeBundle(source, head);
   const manifest = bootManifestInfo(await rangeManifest(bundle));
-  const verified = await verifyRangeHead(head, manifest, expectedLabel, { ...options, fetcher: browserDidFetch });
+  const verified = await verifyRangeHead(head, manifest, { ...options, fetcher: browserDidFetch });
   return { head, bundle, verified, swbn: head.signed.blockAttributes.has(FILES_ATTRIBUTE) ? undefined : bytes };
 }
 /**
@@ -464,7 +465,8 @@ async function loadRange(
     const kept = stored?.url === url && previous ? stored : undefined;
     const reopen = async (why?: unknown) => {
       if (!kept || !previous) throw why;
-      const head = await verifyStoredHead(kept.block, await labelFor(previous.id), previous);
+      await labelFor(previous.id);
+      const head = await verifyStoredHead(kept.block, previous);
       const release = keptBuild(head, ran, pin);
       const identity = await recheck(db, kept, head, previous, forceRecheck);
       const loaded = { hash: kept.hash, primaryPath: head.list.primary, identity: identitySummary(identity), ...release, bundleHash: hex(head.list.wbn) };
@@ -506,7 +508,7 @@ async function loadRange(
       const done = await reopened();
       if (done) return done;
     }
-    const expectedLabel = await labelFor(head.signed.webBundleId);
+    await labelFor(head.signed.webBundleId);
     // On a missing or wrong hint, resolve the actual publisher alongside the file reads.
     const fetcher = head.signed.webBundleId === hint ? hinted : prefetchDid(head.signed.webBundleId);
     const bundle = new RangeBundle(source, head, cacheStorageBytes(bundleKey(head)));
@@ -518,10 +520,10 @@ async function loadRange(
     let verified;
     let persisted = false;
     try {
-      verified = await verifyRangeHead(head, manifest, expectedLabel, options);
+      verified = await verifyRangeHead(head, manifest, options);
     } catch (error) {
       if (!(takeover && error instanceof KeysChangedError)) throw error;
-      verified = await verifyRangeHead(head, manifest, expectedLabel, { ...options, takeover });
+      verified = await verifyRangeHead(head, manifest, { ...options, takeover });
       // Whole: this page's own connection goes first, or the store couldn't be deleted.
       db.close();
       await eraseAppData();
@@ -717,7 +719,8 @@ async function handle(origin: string, message: unknown) {
       const kept =
         stored?.hash === data.hash && previous
           ? await (async () => {
-              const head = await verifyStoredHead(stored.block, await labelFor(previous.id), previous, await readSignedBundle(db, stored.bundleHash));
+              await labelFor(previous.id);
+              const head = await verifyStoredHead(stored.block, previous, await readSignedBundle(db, stored.bundleHash));
               return { head, release: keptBuild(head, ran) };
             })().catch(() => undefined)
           : undefined;

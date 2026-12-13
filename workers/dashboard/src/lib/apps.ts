@@ -276,8 +276,7 @@ function readMetaOrThrow(bundle: Uint8Array) {
 export async function verifySigned(bytes: Uint8Array): Promise<VerifiedBundle> {
   const did = parseSignedBundle(bytes).webBundleId;
   if (!parseDid(did)) throw new Error(`"${did}" is not a supported DID (did:key, did:web or did:plc).`);
-  const label = await labelForId(did);
-  return verifyBundle(bytes, label);
+  return verifyBundle(bytes);
 }
 
 /**

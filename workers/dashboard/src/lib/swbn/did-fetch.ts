@@ -106,7 +106,7 @@ export const DID_CORS_HEADER = "Access-Control-Allow-Origin: *";
 
 /**
  * A DID document read straight from its publisher, in a browser: for a `/__appos/did?id=<did>` style request (the
- * resolvers' contract, identity.ts). No credentials, no referrer, no cache, no redirects.
+ * fetcher allowedKeys takes, identity.ts). No credentials, no referrer, no cache, no redirects.
  */
 export function browserDidFetch(u: string): Promise<Response> {
   return fetchDidDocument(new URL(u, "https://did.invalid"), (href, init) =>

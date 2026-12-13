@@ -112,8 +112,7 @@ export async function readHosted(
     fetcher: signal ? (input, init) => fetch(input, { ...init, signal }) : undefined,
   });
   if (!parseDid(read.did)) throw new Error(`"${read.did}" is not a supported DID (did:key, did:web or did:plc).`);
-  const label = await labelForId(read.did);
-  await verifyRangeHead(read.head, read.manifest, label, { fetcher, previous: trust?.identity });
+  await verifyRangeHead(read.head, read.manifest, { fetcher, previous: trust?.identity });
   if (!defer) keepSeed(read.hash, read.parts);
   return read;
 }

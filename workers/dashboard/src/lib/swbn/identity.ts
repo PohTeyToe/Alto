@@ -268,48 +268,24 @@ interface PublisherKeys {
   reached: boolean;
 }
 
-/** Answers "which keys may sign for this DID right now?" for one method. */
-interface KeyResolver {
-  resolveAllowedKeys(
-    identity: AppIdentity,
-    fetcher?: (url: string) => Promise<Response>,
-  ): Promise<PublisherKeys>;
-}
-
 /**
- * Resolves did:web and did:plc documents for a `/__appos/did?id=<did>` request: by default straight from the publisher,
- * in the browser (did-fetch.ts browserDidFetch), so no server of appOS's learns which app runs; the cloud passes its
- * own.
+ * Which keys may sign for this DID right now. A did:key needs no network: the DID is the key. A did:web or did:plc
+ * document is read for a `/__appos/did?id=<did>` request: by default straight from the publisher, in the browser
+ * (did-fetch.ts browserDidFetch), so no server of appOS's learns which app runs; the cloud passes its own.
  */
-const didDocumentResolver: KeyResolver = {
-  async resolveAllowedKeys(identity, fetcher = browserDidFetch) {
-    const source = identity.method === "key" ? identity.id : identity.url;
-    try {
-      const res = await fetcher(`/__appos/did?id=${encodeURIComponent(identity.id)}`);
-      // 5xx: the publisher could not be asked. 4xx (no document) is an answer.
-      if (res.status >= 500) return { keys: [], sources: [], reached: false };
-      if (!res.ok) return { keys: [], sources: [], reached: true };
-      const keys = keysFromDidDocument(await res.json(), identity.id);
-      return { keys, sources: keys.length ? [source] : [], reached: true };
-    } catch {
-      return { keys: [], sources: [], reached: false };
-    }
-  },
-};
-
-/** did:key needs no network: the DID is the key. */
-const didKeyResolver: KeyResolver = {
-  async resolveAllowedKeys(identity) {
-    if (identity.method !== "key") return { keys: [], sources: [], reached: true };
-    return { keys: [formatKey(identity.key)], sources: [], reached: true };
-  },
-};
-
-export const RESOLVERS: Record<DidMethod, KeyResolver> = {
-  key: didKeyResolver,
-  web: didDocumentResolver,
-  plc: didDocumentResolver,
-};
+export async function allowedKeys(identity: AppIdentity, fetcher: (url: string) => Promise<Response> = browserDidFetch): Promise<PublisherKeys> {
+  if (identity.method === "key") return { keys: [formatKey(identity.key)], sources: [], reached: true };
+  try {
+    const res = await fetcher(`/__appos/did?id=${encodeURIComponent(identity.id)}`);
+    // 5xx: the publisher could not be asked. 4xx (no document) is an answer.
+    if (res.status >= 500) return { keys: [], sources: [], reached: false };
+    if (!res.ok) return { keys: [], sources: [], reached: true };
+    const keys = keysFromDidDocument(await res.json(), identity.id);
+    return { keys, sources: keys.length ? [identity.url] : [], reached: true };
+  } catch {
+    return { keys: [], sources: [], reached: false };
+  }
+}
 
 // --- The decision the sandbox makes
 
@@ -335,10 +311,10 @@ export interface VerifiedIdentity {
 
 /** Only an already verified copy may run while its publisher is unreachable. A did:key is self-contained. */
 const OFFLINE_LIMIT_MS = 7 * 24 * 60 * 60 * 1000;
-export function canOpenCached(id: string, identity: VerifiedIdentity | undefined, now = Date.now()): boolean {
+export function canOpenCached(id: string, identity: VerifiedIdentity | undefined): boolean {
   if (!identity || identity.id !== id) return false;
   if (identity.method === "key") return id.startsWith("did:key:");
-  const age = now - identity.verifiedAt;
+  const age = Date.now() - identity.verifiedAt;
   return identity.verifiedAt > 0 && age >= 0 && age < OFFLINE_LIMIT_MS;
 }
 
@@ -369,7 +345,7 @@ export interface Trust {
 const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((s) => typeof s === "string");
 
 /** A Trust from a message, or undefined when the parent sent none. A check time not yet come counts as never. */
-export function asTrust(raw: unknown, now = Date.now()): Trust | undefined {
+export function asTrust(raw: unknown): Trust | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const { identity: i, highest } = raw as { identity?: Partial<VerifiedIdentity> | null; highest?: unknown };
   const did = typeof i?.id === "string" ? parseDid(i.id) : undefined;
@@ -383,7 +359,7 @@ export function asTrust(raw: unknown, now = Date.now()): Trust | undefined {
           pinnedKeys: i.pinnedKeys,
           keysChanged: i.keysChanged === true,
           sources: i.sources,
-          verifiedAt: i.verifiedAt >= 0 && i.verifiedAt <= now ? i.verifiedAt : 0,
+          verifiedAt: i.verifiedAt >= 0 && i.verifiedAt <= Date.now() ? i.verifiedAt : 0,
           ...(i.offline === true ? { offline: true } : {}),
           ...(typeof i.handle === "string" ? { handle: i.handle } : {}),
         }
@@ -416,17 +392,15 @@ function sameSet(a: string[], b: string[]) {
 }
 
 /**
- * Decides whether `signers` may run as the DID `id` on the origin `label`.
+ * Decides whether `signers` may run as the DID `id`. The caller has checked that `id` runs on its origin.
  * `previous` is what the origin stored last time, for pinning and offline use.
  */
 export async function checkIdentity(
   id: string,
   signers: string[],
-  label: string | undefined,
   {
     previous,
     fetcher,
-    resolvers = RESOLVERS,
     takeover = false,
     now = Date.now(),
   }: {
@@ -434,22 +408,14 @@ export async function checkIdentity(
     /** The user chose to replace the app (its data is erased): accept new keys. */
     takeover?: boolean;
     fetcher?: (url: string) => Promise<Response>;
-    resolvers?: Partial<Record<DidMethod, KeyResolver>>;
     now?: number;
   } = {},
 ): Promise<VerifiedIdentity> {
   const did = parseDid(id);
   if (!did) throw new IdentityError(`"${id}" is not a supported DID (did:key, did:web or did:plc).`);
-  if (!label) throw new IdentityError("This origin does not belong to any app.");
-  const expected = await labelForId(id);
-  if (expected !== label) {
-    throw new IdentityError(`This bundle is signed as ${id}, which does not run on this origin (${label}).`);
-  }
-  const resolver = { ...RESOLVERS, ...resolvers }[did.method];
-  if (!resolver) throw new IdentityError(`${did.method} DIDs are not supported yet.`);
   const prev = previous?.id === id ? previous : undefined;
 
-  const found = await resolver.resolveAllowedKeys(did, fetcher);
+  const found = await allowedKeys(did, fetcher);
   let { keys, sources } = found;
   let offline = false;
   if (!found.reached) {

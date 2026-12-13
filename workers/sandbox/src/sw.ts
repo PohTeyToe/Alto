@@ -326,10 +326,9 @@ function maybeRecheck(checked: RangeMeta, waitUntil: (p: Promise<unknown>) => vo
   if (age >= 0 && age < RECHECK_MS) return;
   const job = (async () => {
     const database = await getDb();
-    const expected = await labelFor(identity.id, await readOriginMeta(database));
-    if (!expected) return;
+    if (!(await labelFor(identity.id, await readOriginMeta(database)))) return;
     try {
-      const next = await checkIdentity(identity.id, identity.signers, expected, { previous: identity });
+      const next = await checkIdentity(identity.id, identity.signers, { previous: identity });
       if (!next.offline) await writeIdentity(database, checked, next);
     } catch (error) {
       if (error instanceof IdentityError && await clearBundle(database, checked)) {
@@ -376,7 +375,8 @@ async function rangeApp(
   try {
     // A bundle signed without a file list is kept whole: its list and its files come from that.
     const swbn = meta.url ? undefined : await readSignedBundle(database, meta.bundleHash);
-    const head = await verifyStoredHead(meta.block, await labelFor(meta.identity.id, origin), meta.identity, swbn);
+    if (!(await labelFor(meta.identity.id, origin))) throw new Error(`${meta.identity.id} does not run on this origin.`);
+    const head = await verifyStoredHead(meta.block, meta.identity, swbn);
     const source = meta.url
       ? tellingGone(sourceFor(bundleUrl(meta.url), meta.hash))
       : swbn

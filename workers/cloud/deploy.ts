@@ -2,7 +2,7 @@
 // runs before it stores a bundle (workers/dashboard/src/lib/swbn/verify.ts), then reads the
 // backend out of the verified bytes. Nothing reaches the Worker Loader that
 // did not pass here.
-import { RESOLVERS, checkIdentity, labelForId, parseDid, type VerifiedIdentity } from "../dashboard/src/lib/swbn/identity";
+import { allowedKeys, checkIdentity, labelForId, parseDid, type VerifiedIdentity } from "../dashboard/src/lib/swbn/identity";
 import { parseSignedBundle, verifyOne } from "../dashboard/src/lib/swbn/integrity";
 import { parseKey } from "../dashboard/src/lib/swbn/keys";
 import { manifestInfo, type BackendInfo, type ConnectionsInfo, type GithubInfo, type OpenWebInfo, type ServerInfo } from "../dashboard/src/lib/swbn/manifest";
@@ -131,7 +131,7 @@ export async function verifyDeploy(
   }
   let verified;
   try {
-    verified = await verifyBundle(bytes, label, {
+    verified = await verifyBundle(bytes, {
       previous: previous?.identity,
       highest: previous?.highest,
       fetcher,
@@ -168,7 +168,7 @@ export async function verifyDeployRange(
   const bundle = new RangeBundle(source, head);
   let verified;
   try {
-    verified = await verifyRangeHead(head, manifestInfo(await rangeManifest(bundle)), label, { fetcher });
+    verified = await verifyRangeHead(head, manifestInfo(await rangeManifest(bundle)), { fetcher });
   } catch (e) {
     const code = e instanceof VerifyError || e instanceof BundleRangeError ? e.code : ((e as { code?: string }).code ?? "verify");
     throw new DeployError(e instanceof Error ? e.message : String(e), code);
@@ -216,7 +216,7 @@ export async function verifyPartsHead(
   const { head, did, label } = await deployHead(source);
   let keys: string[];
   try {
-    ({ keys } = await checkIdentity(did, await verifyHead(head), label, { fetcher }));
+    ({ keys } = await checkIdentity(did, await verifyHead(head), { fetcher }));
   } catch (e) {
     throw new DeployError(e instanceof Error ? e.message : String(e), (e as { code?: string }).code ?? "verify");
   }
@@ -240,7 +240,7 @@ export async function verifyPartsHead(
 export async function signedByDid(did: string, text: string, signature: Uint8Array, fetcher?: (url: string) => Promise<Response>): Promise<boolean> {
   const id = parseDid(did);
   if (!id || !signature.length) return false;
-  const { keys, reached } = await RESOLVERS[id.method].resolveAllowedKeys(id, fetcher);
+  const { keys, reached } = await allowedKeys(id, fetcher);
   if (!reached) return false;
   const data = new TextEncoder().encode(text);
   for (const k of keys) {

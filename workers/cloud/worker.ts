@@ -2501,7 +2501,7 @@ export class AppRunner extends DurableObject<Env> {
     if (!record || !releaseLess(running.highest, releaseOf(record))) return false;
     let identity;
     try {
-      identity = await checkIdentity(record.did, record.identity.signers, record.label, {
+      identity = await checkIdentity(record.did, record.identity.signers, {
         previous: running.identity,
         fetcher: didFetcher(this.env, this.ctx.exports),
       });

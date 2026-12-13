@@ -9,7 +9,7 @@
 //
 // The key must be one the DID allows now (checkIdentity, as for bundles).
 // Each upload replaces every secret, and its iat must be newer than the last.
-import { checkIdentity, labelForId } from "../dashboard/src/lib/swbn/identity";
+import { checkIdentity } from "../dashboard/src/lib/swbn/identity";
 import { formatKey, fromBase64 } from "../dashboard/src/lib/swbn/keys";
 
 const SECRETS_TYPE = "appos-secrets";
@@ -76,7 +76,7 @@ export async function verifySecrets(
     }
   }
   try {
-    await checkIdentity(did, [formatKey({ type: "ed25519", raw })], await labelForId(did), { fetcher, now });
+    await checkIdentity(did, [formatKey({ type: "ed25519", raw })], { fetcher, now });
   } catch (e) {
     throw new SecretsError(e instanceof Error ? e.message : String(e), 403);
   }
