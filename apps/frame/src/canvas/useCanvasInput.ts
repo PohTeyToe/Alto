@@ -67,14 +67,16 @@ type DrawType = Exclude<NodeType, "path" | "text" | "group">;
 type Gesture =
   | { kind: "pan"; startScreen: Vec; startViewport: Viewport }
   | { kind: "pinch"; startDistance: number; startMid: Vec; startViewport: Viewport }
-  | { kind: "marquee"; startWorld: Vec; base: string[] }
-  | { kind: "move"; startScreen: Vec; startWorld: Vec; startDoc: Doc; ids: string[]; clickedId: string; bounds: Rect; targets: Rect[]; moved: boolean; ops: Op[]; drop: string | null }
+  | { kind: "marquee"; startWorld: Vec; base: string[]; selectionBefore: string[] }
+  | { kind: "move"; selectionBefore: string[]; startScreen: Vec; startWorld: Vec; startDoc: Doc; ids: string[]; clickedId: string; bounds: Rect; targets: Rect[]; moved: boolean; ops: Op[]; drop: string | null }
   | { kind: "resize"; handle: HandleId; frame: SelectionFrame; ids: string[]; startDoc: Doc; targets: Rect[]; ops: Op[] }
   | { kind: "line-end"; end: "start" | "end"; node: LineNode; startDoc: Doc; ops: Op[] }
   | { kind: "rotate"; pivot: Vec; startAngle: number; baseRotation: number; ids: string[]; startDoc: Doc; ops: Op[] }
   | { kind: "draw"; type: DrawType; startScreen: Vec; startWorld: Vec; toParent: Matrix; node: SceneNode; startDoc: Doc; moved: boolean }
   | { kind: "text"; world: Vec; parentId: string | null }
-  | { kind: "pen-handle"; anchor: Vec; startScreen: Vec };
+  | { kind: "pen-handle"; anchor: Vec; startScreen: Vec; penBefore: EditorState["pen"] }
+  /** On the path's first point: the path closes when the pointer lifts, so a pinch that begins here saves nothing. */
+  | { kind: "pen-close" };
 
 interface GestureEvent extends UIEvent {
   scale: number;
@@ -110,9 +112,6 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
     const touches = new Map<number, Vec>();
     let lastDown = { time: 0, at: { x: 0, y: 0 } };
     let gestureStartZoom = 1;
-    // The pen and selection as the first finger found them: it runs its tool at once, and a second finger turns the
-    // touch into a pinch, which puts them back.
-    let beforeTouch: Pick<EditorState, "pen" | "selection"> | null = null;
 
     const local = (e: { clientX: number; clientY: number }): Vec => {
       const r = el.getBoundingClientRect();
@@ -121,9 +120,16 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
     const toWorld = (p: Vec) => screenToWorld(editor.getState().viewport, p);
     const threshold = () => SNAP_THRESHOLD_PX / editor.getState().viewport.zoom;
 
+    /**
+     * Drops the gesture and puts back what its pointer-down changed (a pen point, the selection): a second finger turns
+     * a touch into a pinch, and the first finger's tool must leave no trace. Nothing is committed before pointer-up.
+     */
     function cancelGesture() {
-      if (gesture?.kind === "marquee") editor.set({ marquee: null });
+      const g = gesture;
       gesture = null;
+      if (g?.kind === "marquee") editor.set({ marquee: null, selection: g.selectionBefore });
+      if (g?.kind === "move") editor.select(g.selectionBefore);
+      if (g?.kind === "pen-handle") editor.set({ pen: g.penBefore });
       editor.cancelPreview();
     }
 
@@ -158,7 +164,7 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
       const hit = labelId ? doc.nodes[labelId] : hitTest(doc, world, HIT_TOLERANCE_PX / viewport.zoom);
       if (!hit) {
         if (!e.shiftKey) editor.select([]);
-        gesture = { kind: "marquee", startWorld: world, base: e.shiftKey ? selection : [] };
+        gesture = { kind: "marquee", startWorld: world, base: e.shiftKey ? selection : [], selectionBefore: selection };
         return;
       }
       const picked = selectionTarget(doc, hit, selection, isDouble);
@@ -175,7 +181,7 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
       const ids = topLevelIds(doc, next).filter((id) => !doc.nodes[id]?.locked);
       const bounds = selectionBounds(doc, ids);
       if (!bounds) return;
-      gesture = { kind: "move", startScreen: screen, startWorld: world, startDoc: doc, ids, clickedId: picked.id, bounds, targets: snapTargets(doc, ids), moved: false, ops: [], drop: null };
+      gesture = { kind: "move", selectionBefore: selection, startScreen: screen, startWorld: world, startDoc: doc, ids, clickedId: picked.id, bounds, targets: snapTargets(doc, ids), moved: false, ops: [], drop: null };
     }
 
     function pointerDownPen(e: PointerEvent, screen: Vec) {
@@ -183,11 +189,14 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
       const world = toWorld(screen);
       const current = pen ?? { points: [], parentId: frameAt(doc, world, new Set())?.id ?? null, cursor: world };
       const first = current.points[0];
-      if (first && current.points.length >= 2 && distance(worldToScreen(viewport, first), screen) < PEN_CLOSE_PX) return finishPen(editor, true);
+      if (first && current.points.length >= 2 && distance(worldToScreen(viewport, first), screen) < PEN_CLOSE_PX) {
+        gesture = { kind: "pen-close" };
+        return;
+      }
       const last = current.points.at(-1);
       const p = e.shiftKey && last ? constrainAngle(last, world, ANGLE_STEP) : world;
       editor.set({ pen: { ...current, points: [...current.points, { x: p.x, y: p.y }], cursor: p } });
-      gesture = { kind: "pen-handle", anchor: p, startScreen: screen };
+      gesture = { kind: "pen-handle", anchor: p, startScreen: screen, penBefore: pen };
     }
 
     function onPointerDown(e: PointerEvent) {
@@ -195,13 +204,8 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
       const screen = local(e);
       if (e.pointerType === "touch") {
         touches.set(e.pointerId, screen);
-        if (touches.size === 1) {
-          const { pen, selection } = editor.getState();
-          beforeTouch = { pen, selection };
-        }
         if (touches.size === 2) {
           cancelGesture();
-          if (beforeTouch) editor.set(beforeTouch);
           startPinch();
         }
         if (touches.size >= 2) return;
@@ -444,6 +448,8 @@ export function useCanvasInput(editor: Editor, ref: RefObject<HTMLDivElement | n
         case "text":
           startTextEdit(editor, newTextNode(editor, g.world, g.parentId), true);
           return;
+        case "pen-close":
+          return finishPen(editor, true);
         case "pen-handle":
         case "pan":
           return;
