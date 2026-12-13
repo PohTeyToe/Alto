@@ -4147,13 +4147,12 @@ export class AppEntry extends WorkerEntrypoint<Env> {
     );
     if (target.kind === "create" && res.ok) await this.ctx.exports.Inbox.getByName(claims.sub).noteApp(claims.aud);
     if (target.kind === "create" && res.status === 201) {
-      // A new file: named after its app or what New was told (?name=), in ?folder= (the top when absent or gone).
-      await this.ctx.exports.Drive.getByName(claims.sub).add(
-        claims.aud,
-        liveWorkerId({ host: "cloud", name: instance.className, key: instance.name }),
-        baseName(url.searchParams.get("name"), instance.className),
-        url.searchParams.get("folder") ?? ROOT,
-      );
+      // A new file: named after its app or what New was told (?name=), in ?folder= (the top when absent or gone). The
+      // file exists already, so a Drive that fails here costs it its name, not the person their 201 (a retry would make
+      // a second file).
+      await this.ctx.exports.Drive.getByName(claims.sub)
+        .add(claims.aud, liveWorkerId({ host: "cloud", name: instance.className, key: instance.name }), baseName(url.searchParams.get("name"), instance.className), url.searchParams.get("folder") ?? ROOT)
+        .catch((e: unknown) => log("drive-add-failed", { app: claims.aud, message: e instanceof Error ? e.message : String(e) }));
     }
     if (target.kind === "create" && url.searchParams.has("home") && res.status === 201) {
       // Two first opens at once: the one marked first is the home file.
