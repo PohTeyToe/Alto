@@ -143,11 +143,14 @@ const SwitchboardHost = resource((file: SwitchboardFile) => {
    */
   const current = (slug: string, u: Upstream | undefined) => upstreams.get(slug) === u;
 
-  /** A connection that failed through `u`: its error on the page, out of the catalog, and its client closed. */
-  const markFailed = async (slug: string, error: string, u: Upstream | undefined) => {
+  /**
+   * A connection that failed through `u`: its error on the page and out of the catalog. The upstream stays, so a
+   * refresh still running on it can store its answer: only a change or removal replaces it, and the upstream itself
+   * retires a session that failed in transport.
+   */
+  const markFailed = (slug: string, error: string, u: Upstream | undefined) => {
     if (!current(slug, u)) return;
     store.read(slug, { error });
-    await forget(slug);
   };
 
   /** Reads a connection's tools into the catalog; answers how many, or why not. */
@@ -161,7 +164,7 @@ const SwitchboardHost = resource((file: SwitchboardFile) => {
       return { slug, tools: tools.length };
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e);
-      await markFailed(slug, error, u);
+      markFailed(slug, error, u);
       return { slug, tools: 0, error };
     } finally {
       changed();
@@ -235,7 +238,7 @@ const SwitchboardHost = resource((file: SwitchboardFile) => {
         // The server no longer takes the key or sign-in: the page says to connect it again, and its tools leave the
         // catalog (unless the connection was changed meanwhile, and the refusal was for its old address or sign-in).
         if (e instanceof UpstreamError && e.code === "unauthorized" && current(c.slug, u)) {
-          await markFailed(c.slug, e.message, u);
+          markFailed(c.slug, e.message, u);
           changed();
         }
         throw new StatewireReject(error, { code: "connection" });
