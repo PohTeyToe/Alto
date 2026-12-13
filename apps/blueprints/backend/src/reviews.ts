@@ -16,7 +16,7 @@
 //
 // Agents file reviews (owner or editor, never the owner in person: index.ts); only the owner in person answers and adds
 // misses. A review is kept as filed; the owner's answers and misses are its own rows.
-import { Refusal, type Store } from "./store";
+import { Refusal, type Sql, type Store } from "./store";
 
 const VERDICTS = ["fine", "problem", "exception"] as const;
 type Verdict = (typeof VERDICTS)[number];
@@ -374,12 +374,12 @@ type Body = Pick<Review, "subject" | "philosophy" | "summary" | "needsSimon" | "
 
 export class Reviews {
   readonly #store: Store;
-  readonly #sql: Store["sql"];
+  readonly #sql: Sql;
 
-  constructor(store: Store) {
+  /** `sql` is the file's SQL, the store's too, for the reviews' own tables. */
+  constructor(store: Store, sql: Sql) {
     this.#store = store;
-    this.#sql = store.sql;
-    const sql = this.#sql;
+    this.#sql = sql;
     sql(`CREATE TABLE IF NOT EXISTS reviews (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       ref TEXT NOT NULL,

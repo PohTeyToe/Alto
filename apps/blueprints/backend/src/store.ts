@@ -275,13 +275,10 @@ export const ruleText = (rule: string) => (rule ? `${rule}\n` : "");
 export class Store {
   readonly #sql: Sql;
   readonly #told: (change: Change) => void;
-  /** The file's SQL, for the reviews' own tables (reviews.ts). */
-  readonly sql: Sql;
 
   /** `told` hears each change as it is recorded (the MCP server's events, the page's live state). */
   constructor(sql: Sql, told: (change: Change) => void = () => {}) {
     this.#sql = sql;
-    this.sql = sql;
     this.#told = told;
     sql(`CREATE TABLE IF NOT EXISTS blueprints (
       id TEXT PRIMARY KEY,

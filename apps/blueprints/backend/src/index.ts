@@ -52,7 +52,7 @@
 import { DurableObject, type DurableObjectState } from "cloudflare:workers";
 import { canWrite, fileEvents, type FileEvents } from "appos-statewire/server";
 import { blueprintsHost, callerNow, eventOf } from "./mcp";
-import { Refusal, STATUSES, Store, byOf, ruleText, seenOf, titleOf, type Change, type Proposal, type Status } from "./store";
+import { Refusal, STATUSES, Store, byOf, ruleText, seenOf, titleOf, type Change, type Proposal, type Sql, type Status } from "./store";
 import { unified } from "./diff";
 import { Reviews, UNWRITTEN, lineOf, principleKey } from "./reviews";
 
@@ -101,15 +101,16 @@ export class Blueprints extends DurableObject<Env> {
     super(ctx, env);
     const sql = ctx.storage.sql;
     this.#events = fileEvents(sql);
+    const run: Sql = (query, ...bindings) => sql.exec(query, ...bindings).toArray();
     this.#store = new Store(
-      (query, ...bindings) => sql.exec(query, ...bindings).toArray(),
+      run,
       (change) => {
         const event = eventOf(change);
         if (event) this.#events.emit(event, change as unknown as Record<string, unknown>, callerNow());
         for (const l of this.#changed) l(change);
       },
     );
-    this.#reviews = new Reviews(this.#store);
+    this.#reviews = new Reviews(this.#store, run);
   }
 
   /** The file's name in appOS's Open sheet. */
