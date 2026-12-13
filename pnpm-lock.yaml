@@ -506,18 +506,12 @@ importers:
         specifier: 0.3.0
         version: 0.3.0(react@19.3.1)
     devDependencies:
-      '@modelcontextprotocol/server':
-        specifier: 2.5.0
-        version: 2.5.0
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
       typescript:
         specifier: 7.0.2
         version: 7.0.2
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
 
   packages/appos-client:
     dependencies:
