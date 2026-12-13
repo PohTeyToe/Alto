@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { liveFileInfo, restoreReturnHash } from "../lib/cloud";
+import { liveFileInfo } from "../lib/cloud";
 import { findOrCreateLiveFile, updateLiveFile } from "../lib/live-files";
 import { launchLinks } from "../lib/sandbox";
 import { parseDid } from "../lib/swbn/identity";
@@ -19,11 +19,8 @@ export function FileOpen() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
-  // Back from the members-only sign-in, the #k the redirect dropped comes back first.
-  const [key] = useState(() => {
-    restoreReturnHash();
-    return /^#k=([A-Za-z0-9_-]+)$/.exec(window.location.hash)?.[1];
-  });
+  // Back from a sign-in, main.tsx has already put back the #k the redirect dropped.
+  const [key] = useState(() => /^#k=([A-Za-z0-9_-]+)$/.exec(window.location.hash)?.[1]);
 
   useEffect(() => {
     let dead = false;

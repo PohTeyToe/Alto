@@ -10,7 +10,6 @@ import {
   latestCloudBundle,
   liveWorkerStartPath,
   LINK_ID,
-  restoreReturnHash,
 } from "../lib/cloud";
 import { findOrCreateLiveFile } from "../lib/live-files";
 import { parseLiveWorkerId } from "../lib/live-workers/model";
@@ -120,9 +119,8 @@ export function ShareOpen() {
   const [error, setError] = useState<string | null>(null);
 
   const hint = new URLSearchParams(location.search).get("h") ?? undefined;
-  // Back from sign-in, the #k the redirect dropped comes back first.
+  // Back from sign-in, main.tsx has already put back the #k the redirect dropped.
   const [{ key, data, link }] = useState(() => {
-    restoreReturnHash();
     return {
       key: /^#k=([A-Za-z0-9_-]{16,64})$/.exec(window.location.hash)?.[1],
       data: FILE_LINK_DATA.exec(window.location.hash)?.[1],

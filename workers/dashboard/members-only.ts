@@ -21,7 +21,7 @@ export function isProgramFile(pathname: string): boolean {
 
 /**
  * The refusal page's one script (script-src 'self'): Sign in keeps the #fragment (a link's key, #k=…) where the shell's
- * own signIn() does, since the sign-in redirect drops it; the shell's restoreReturnHash puts it back (src/lib/cloud.ts).
+ * own signIn() does, since the sign-in redirect drops it; the shell puts it back as it starts, for every page (restoreReturnHash, src/main.tsx).
  */
 export const SIGN_IN_SCRIPT = "/members-only.js";
 export const SIGN_IN_JS = `document.getElementById("sign-in")?.addEventListener("click", () => {

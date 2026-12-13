@@ -9,7 +9,7 @@ import { startPwa } from "./lib/pwa";
 import { pinViewport } from "./lib/viewport";
 import { startHosts } from "./lib/live-workers/saved-hosts";
 import { warmSandbox } from "./lib/sandbox";
-import { loadAccount } from "./lib/cloud";
+import { loadAccount, restoreReturnHash } from "./lib/cloud";
 import { syncAi } from "./lib/ai-account";
 import { watchShellErrors } from "./lib/error-filing";
 import { ErrorBoundary, errorText } from "./components/ErrorBoundary";
@@ -25,6 +25,8 @@ const ShareOpen = lazy(() => import("./pages/ShareOpen").then((m) => ({ default:
 const ShareViewer = lazy(() => import("./share/Viewer").then((m) => ({ default: m.ShareViewer })));
 const Authorize = lazy(() => import("./pages/Authorize").then((m) => ({ default: m.Authorize })));
 
+// Back from a sign-in, the #fragment the redirect dropped (a link's key, #k=…) comes back before any page reads it.
+restoreReturnHash();
 watchShellErrors();
 pinViewport();
 startPwa();
