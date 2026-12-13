@@ -78,7 +78,8 @@ async function bodyBytes(request: Request): Promise<BodyInit | null | undefined>
 const FEED_MEMO_MS = 60_000;
 /** How often a running facet's secrets are compared with the app's newest (AppStore.secretsRev). */
 const SECRETS_RECHECK_MS = 60_000;
-/** The longest wait between two tries at secrets that didn't open (the wait doubles from SECRETS_RECHECK_MS). */
+/** The longest wait between two tries at secrets that didn't open, while their revision stays the same (the wait doubles
+ * from SECRETS_RECHECK_MS). */
 const SECRETS_RETRY_MAX_MS = 60 * 60_000;
 
 /**
@@ -965,18 +966,25 @@ export class AppRunner extends DurableObject<Env> {
       // Near or over its subrequest cap: a new facet, which ends the streams the old one was charging.
       log("facet-restarted", { app: meta.app, calls: this.#budget.calls });
       this.#endFacet(FACET_RESTARTED);
-    } else if (this.#attached && this.#secretsRev !== undefined && Date.now() - this.#secretsChecked > this.#secretsWait) {
-      this.#secretsChecked = Date.now();
+    } else if (this.#attached && this.#secretsRev !== undefined && Date.now() - this.#secretsChecked > SECRETS_RECHECK_MS) {
+      const now = (this.#secretsChecked = Date.now());
       const store = this.#store(running.did);
       if (this.#secretsRev < 0) {
         // Secrets that didn't open are read again here, the facet left running: only once they open does a new facet
-        // start with them. Until then each try waits twice as long as the one before, up to an hour.
-        const opened = await store.secrets().then(() => true, () => false);
-        if (opened && this.#attached && this.#secretsRev < 0) {
-          log("facet-restarted", { app: meta.app, why: "secrets" });
-          this.#endFacet(FACET_RESTARTED);
-        } else if (!opened) {
-          this.#secretsWait = Math.min(this.#secretsWait * 2, SECRETS_RETRY_MAX_MS);
+        // start with them. Their revision is compared every minute, and secrets set again (the fix for ones that
+        // can't open) are tried at once; the same ones again only after a wait that doubles each time, up to an hour.
+        const rev: number | undefined = await store.secretsRev().catch(() => undefined);
+        const moved = rev !== undefined && rev !== this.#secretsTriedRev;
+        if (moved || now >= this.#secretsRetryAt) {
+          const opened = await store.secrets().then(() => true, () => false);
+          if (opened && this.#attached && this.#secretsRev < 0) {
+            log("facet-restarted", { app: meta.app, why: "secrets" });
+            this.#endFacet(FACET_RESTARTED);
+          } else if (!opened) {
+            if (moved) this.#secretsTriedRev = rev;
+            this.#secretsRetryWait = moved ? SECRETS_RECHECK_MS : Math.min(this.#secretsRetryWait * 2, SECRETS_RETRY_MAX_MS);
+            this.#secretsRetryAt = now + this.#secretsRetryWait;
+          }
         }
       } else {
         // The publisher set new secrets (`appos secrets`): a new facet, with them, within a minute.
@@ -1007,7 +1015,11 @@ export class AppRunner extends DurableObject<Env> {
         });
       this.#secretsRev = secrets.rev;
       this.#secretsChecked = Date.now();
-      if (secrets.rev >= 0) this.#secretsWait = SECRETS_RECHECK_MS;
+      if (secrets.rev >= 0) {
+        this.#secretsTriedRev = undefined;
+        this.#secretsRetryWait = SECRETS_RECHECK_MS;
+        this.#secretsRetryAt = 0;
+      }
       const worker = this.env.LOADER.get(`appos:${build}:${secrets.rev}:${this.ctx.id.toString()}`, async () => {
         const stored: { record: Deployed; code: string } | null = await this.#store(running.did).code(running.bundleHash);
         if (!stored || (await sha256Hex(new TextEncoder().encode(stored.code))) !== running.codeHash) {
@@ -1029,8 +1041,10 @@ export class AppRunner extends DurableObject<Env> {
   /** The secrets' revision the facet started with (-1: they didn't open), and when it was last compared with the store's. */
   #secretsRev?: number;
   #secretsChecked = 0;
-  /** How long after #secretsChecked they are compared or tried again: longer each time they don't open. */
-  #secretsWait = SECRETS_RECHECK_MS;
+  /** Secrets that didn't open: the revision last tried, the wait before trying it again, and when that is. */
+  #secretsTriedRev?: number;
+  #secretsRetryWait = SECRETS_RECHECK_MS;
+  #secretsRetryAt = 0;
 
   /** The attach in flight (#attach): one at a time, whoever asked first. */
   #attaching?: Promise<void>;
