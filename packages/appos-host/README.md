@@ -85,9 +85,11 @@ stops the app and keeps its data. A `did:key` has no remote key list or expiry.
 Falls back to the whole bundle, downloaded by your page and stored in the
 sandbox as before (fine for small apps; browsers may refuse to store a
 very big one): a bundle given as bytes, an unsigned `.wbn`, a URL on
-`localhost` or another non-public host, a bundle signed before signed
-file lists (`appos resign` adds one), and a host whose CORS lets only your
-page read it.
+`localhost` or another non-public host, and a host whose CORS lets only
+your page read it.
+
+A bundle signed without a file list doesn't load, by URL or as bytes:
+sign it again with `appos resign`, which adds one.
 
 ### Serving an app from a URL: CORS
 
