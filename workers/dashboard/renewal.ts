@@ -70,10 +70,7 @@ function withPlainCookies(request: Request): Request {
   if (header === null) return request;
   const kept = cookies(header);
   if (kept.length === header.split(";").filter((p) => p.indexOf("=") > 0).length) return request;
-  const headers = new Headers(request.headers);
-  if (kept.length) headers.set("cookie", kept.map(([n, v]) => `${n}=${v}`).join("; "));
-  else headers.delete("cookie");
-  return new Request(request, { headers });
+  return withCookieHeader(request, kept.map(([n, v]) => `${n}=${v}`).join("; "));
 }
 
 /** The request's token cookies: the first of each name, as aui-auth reads them. */
