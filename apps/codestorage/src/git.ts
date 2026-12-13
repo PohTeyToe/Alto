@@ -827,6 +827,17 @@ export class Repo<F extends GitFs = GitFs> {
     this.packed?.added(name, entries);
   }
 
+  /**
+   * Moves loose objects `oids` into one pack (storePack) and deletes them: each reads the same from the pack, and the
+   * repository holds two files for them instead of one each (backend/sqlfs.ts FILES_MAX).
+   */
+  async packLoose(oids: string[]): Promise<void> {
+    if (!oids.length) return;
+    await this.storePack(await this.pack(oids));
+    for (const oid of oids) await this.fs.promises.unlink(`${GITDIR}/objects/${oid.slice(0, 2)}/${oid.slice(2)}`).catch(() => {});
+    await this.fs.flush();
+  }
+
   /** Fills an empty repository from a git bundle (`git bundle create x.bundle --all`): its branches, tags and history. */
   async importBundle(bytes: Uint8Array): Promise<void> {
     const { refs, pack } = parseBundle(bytes);

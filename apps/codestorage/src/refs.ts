@@ -16,7 +16,10 @@ export function validRef(ref: string): boolean {
 /** A new file past what a repository may hold (backend/sqlfs.ts FILES_MAX): loose objects and refs are files. */
 export class StoreFull extends Error {
   constructor(max: number) {
-    super(`This repository holds ${max.toLocaleString("en-US")} files at most (loose objects and refs). Push the rest with git, as one pack.`);
+    super(
+      `This repository holds ${max.toLocaleString("en-US")} files at most (loose objects and refs), and its loose objects are packed as it nears that. ` +
+        "To make room, delete branches or tags you don't need, or push your changes with git: a push, a new branch's included, still goes.",
+    );
     this.name = "StoreFull";
   }
 }

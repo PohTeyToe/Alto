@@ -26,8 +26,10 @@ export interface Sql {
 
 /**
  * The files a repository may hold, loose objects and refs: every one is in memory while it's open (Index), and 600,000
- * tiny blobs left one unopenable in a 128 MB isolate. Every new file is checked here, whichever route makes it. A
- * push's pack and its index have PACK_ROOM past it, so a full repository can still take a push that repacks it.
+ * tiny blobs left one unopenable in a 128 MB isolate. Every new file is checked here, whichever route makes it. Packs,
+ * their indexes and refs have PACK_ROOM past it, so a full repository still takes a push, a new branch included; and
+ * the backend packs loose objects as a repository nears it (index.ts, Repo.packLoose), so it rarely gets there. Deletes
+ * and changes to a file that's there always go.
  */
 export const FILES_MAX = 100_000;
 const PACK_ROOM = 1_000;
@@ -194,9 +196,33 @@ export class SqlFs {
     for (const r of this.sql.exec(`SELECT path FROM git_unfinished WHERE at < ?`, before).toArray()) this.dropPartsSync(r.path as string);
   }
 
-  /** Throws StoreFull when a new file at `path` would pass FILES_MAX (a pack's, FILES_MAX and PACK_ROOM). */
+  /** How many files there are (FILES_MAX bounds it). */
+  get count(): number {
+    return this.index.files.size;
+  }
+
+  /** Loose objects' ids, up to `limit` of them and about `bytes` (as stored, compressed), for Repo.packLoose. */
+  looseSync(limit: number, bytes: number): string[] {
+    const oids: string[] = [];
+    let total = 0;
+    const root = `${GITDIR}/objects`;
+    for (const dir of this.listSync(root)) {
+      if (!/^[0-9a-f]{2}$/.test(dir)) continue;
+      for (const name of this.listSync(`${root}/${dir}`)) {
+        if (!/^[0-9a-f]{38}$/.test(name)) continue;
+        const size = this.index.files.get(`${root}/${dir}/${name}`) ?? 0;
+        if (oids.length && (oids.length >= limit || total + size > bytes)) return oids;
+        oids.push(dir + name);
+        total += size;
+      }
+    }
+    return oids;
+  }
+
+  /** Throws StoreFull when a new file at `path` would pass FILES_MAX (a pack's or a ref's, FILES_MAX and PACK_ROOM). */
   #room(path: string) {
-    const max = FILES_MAX + (path.startsWith(`${GITDIR}/objects/pack/`) ? PACK_ROOM : 0);
+    const roomy = path.startsWith(`${GITDIR}/objects/pack/`) || path.startsWith(`${GITDIR}/refs/`);
+    const max = FILES_MAX + (roomy ? PACK_ROOM : 0);
     if (this.index.files.size >= max) throw new StoreFull(FILES_MAX);
   }
 

@@ -36,7 +36,12 @@ import { objectsToSend, packOf } from "./fetch";
 import { Reach, StillWalking } from "./reach";
 import { Budget, PackObjects, READ_BUDGET, ReadTooMuch, TooBigToRead, withBudget } from "./objects";
 import { advertise, asksForPack, concat, hasCommands, PushBody, receivePack, refuseFetch, refusePush, refuseService, uploadPack } from "./smart-http";
-import { SqlFs } from "./sqlfs";
+import { FILES_MAX, SqlFs } from "./sqlfs";
+
+/** How near FILES_MAX a write first packs loose objects, and how many (about how many bytes) it packs at once. */
+const PACK_AT = 10_000;
+const PACK_BATCH = 2_000;
+const PACK_BATCH_BYTES = 16 * 1024 * 1024;
 import { PackIntake, UNFINISHED_MS } from "./intake";
 import { parseBundleHead } from "../src/bundle";
 
@@ -408,6 +413,11 @@ export class Repo extends DurableObject<Env> {
 
   async #api(request: Request, url: URL, path: string, caller: Caller & { user: string }): Promise<Response> {
     const repo = await this.#git();
+    // Near FILES_MAX, a write first packs a batch of loose objects (each commit through the API writes some), so the
+    // repository stays under it instead of refusing writes for good.
+    if (request.method !== "GET" && canWrite(caller.roles) && this.#fs.count > FILES_MAX - PACK_AT) {
+      await repo.packLoose(this.#fs.looseSync(PACK_BATCH, PACK_BATCH_BYTES));
+    }
     const q = (k: string) => url.searchParams.get(k) ?? "";
     const write = canWrite(caller.roles);
     const method = request.method;
