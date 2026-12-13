@@ -1,10 +1,11 @@
-// A copy of assistant-ui/tracehub tracehub/src/web/views.tsx at 4be5677064a68aa5585bcb4e0f47f839a73616ab: change it there, then pnpm tracehub:sync.
+// A copy of assistant-ui/tracehub tracehub/src/web/views.tsx at 730b10940fcf429da6a6eca06c324b1a1a9d24f2: change it there, then pnpm tracehub:sync.
 import { Fragment, type ReactNode } from "react";
 import {
   mergeConversations,
   type ContextConversation,
 } from "../../../src/protocol/context.js";
 import { harnessEvent } from "../../../src/protocol/harness.js";
+import { AGENTS } from "../../../src/protocol/sessionRef.js";
 import type { Message, Run, Turn } from "../../../src/protocol/trace.js";
 import type {
   CommitTraces,
@@ -726,7 +727,7 @@ const GROUP_MS = 5 * 60_000;
 const sameAuthor = (a: Author, b: Author) =>
   a.kind === b.kind && JSON.stringify(a) === JSON.stringify(b);
 
-const BRANDS = new Set(["claude", "codex", "opencode"]);
+const BRANDS = new Set<string>(AGENTS);
 
 // An agent's own mark; anyone else, whose kind the data does not say, is
 // their initial.

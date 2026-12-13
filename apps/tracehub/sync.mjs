@@ -11,7 +11,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-export const FILES = [
+const FILES = [
   "src/protocol/context.ts",
   "src/protocol/harness.ts",
   "src/protocol/pages.ts",
@@ -29,8 +29,8 @@ export const FILES = [
   "tracehub/src/web/styles.ts",
   "tracehub/src/web/views.tsx",
 ];
-/** As they are: the pages' fonts, and TraceHub's icon, which is the app's. */
-export const ASSETS = ["tracehub/public/fonts/public-sans.woff2", "tracehub/public/fonts/jetbrains-mono.woff2", "tracehub/public/icon.svg"];
+/** As they are: the pages' fonts. */
+const ASSETS = ["tracehub/public/fonts/public-sans.woff2", "tracehub/public/fonts/jetbrains-mono.woff2"];
 
 const repo = process.env.TRACEHUB_REPO ?? join(homedir(), "code/tracehub");
 const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "buffer", maxBuffer: 64 << 20 });

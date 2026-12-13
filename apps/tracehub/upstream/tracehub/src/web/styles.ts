@@ -1,9 +1,14 @@
-// A copy of assistant-ui/tracehub tracehub/src/web/styles.ts at 4be5677064a68aa5585bcb4e0f47f839a73616ab: change it there, then pnpm tracehub:sync.
+// A copy of assistant-ui/tracehub tracehub/src/web/styles.ts at 730b10940fcf429da6a6eca06c324b1a1a9d24f2: change it there, then pnpm tracehub:sync.
 // The assistant-ui design law at reading density, in plain CSS: every
 // neutral on one low chroma tint, no hue in the chrome, no shadows, and
 // hairlines only between objects of different kinds.
 
-import { CLAUDE_MARK, CODEX_MARK, OPENCODE_MARK } from "./marks.js";
+import {
+  ANTIGRAVITY_MARK,
+  CLAUDE_MARK,
+  CODEX_MARK,
+  OPENCODE_MARK,
+} from "./marks.js";
 
 const svg = (body: string) =>
   "data:image/svg+xml," +
@@ -65,7 +70,7 @@ main>p{margin:8px 0 0;max-width:36rem}main>h1+p{font-size:14px;line-height:22px}
 .conv{display:grid;grid-template-columns:minmax(0,760px) minmax(0,260px);justify-content:space-between;column-gap:48px;align-items:start}.conv[hidden]{display:none}.stage>.linemap{max-width:760px}
 .main>.meta{margin-top:4px}.main>.timeline:first-child>.day:first-child{margin-top:4px}
 .mark{display:inline-block;flex:none;width:20px;height:20px;background:center/contain no-repeat}
-.mark-claude{background-image:url("${uri(CLAUDE_MARK)}")}.mark-codex{background-image:url("${uri(CODEX_MARK)}")}.mark-opencode{background:var(--fg);-webkit-mask:url("${uri(OPENCODE_MARK)}") center/contain no-repeat;mask:url("${uri(OPENCODE_MARK)}") center/contain no-repeat}
+.mark-claude{background-image:url("${uri(CLAUDE_MARK)}")}.mark-codex{background-image:url("${uri(CODEX_MARK)}")}.mark-opencode{background:var(--fg);-webkit-mask:url("${uri(OPENCODE_MARK)}") center/contain no-repeat;mask:url("${uri(OPENCODE_MARK)}") center/contain no-repeat}.mark-antigravity{background-image:url("${uri(ANTIGRAVITY_MARK)}")}
 .mark.initial{border-radius:50%;background:var(--field);font-size:11px;line-height:20px;font-weight:600;text-align:center;color:var(--muted)}
 .meta .mark,.item .mark,.facts .mark{width:14px;height:14px;margin-right:6px;vertical-align:-2px}.meta .mark.initial,.item .mark.initial,.facts .mark.initial{font-size:9px;line-height:14px}.facts .user{font-weight:400}.facts .mark{margin-right:0}
 .commit-icon{display:inline-block;flex:none;width:16px;height:16px;background:var(--muted);-webkit-mask:url("${COMMIT}") center/contain no-repeat;mask:url("${COMMIT}") center/contain no-repeat}

@@ -1,4 +1,4 @@
-// A copy of assistant-ui/tracehub src/protocol/trailers.ts at 4be5677064a68aa5585bcb4e0f47f839a73616ab: change it there, then pnpm tracehub:sync.
+// A copy of assistant-ui/tracehub src/protocol/trailers.ts at 730b10940fcf429da6a6eca06c324b1a1a9d24f2: change it there, then pnpm tracehub:sync.
 export const WEB_URL = "https://tracehub.aui.dev";
 const ID = /^[0-9a-f]{16}$/;
 const LINE = /^[ \t]*Assisted-by:[ \t]*(?:\S*\/)?([0-9a-f]{16})[ \t]*$/gm;
