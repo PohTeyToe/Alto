@@ -1,4 +1,4 @@
-// A copy of assistant-ui/board packages/cli/src/pairing.ts at da181e770681feba896b2845b64376540beb69e3: change it there, then pnpm -C packages/appos-cli sync:board.
+// A copy of assistant-ui/board packages/cli/src/pairing.ts at 6032ce60c339f74f8c87ce7b1f0ea699b7f999ec: change it there, then pnpm -C packages/appos-cli sync:board.
 /**
  * Pairing the owner's devices with this machine (AUI-465, AUI-738): `board pair <code>`, `board attach <url> --pair
  * <code>`, `board devices [remove <code>]`. A device's page registers its public key on the board (`device.register`)
@@ -77,7 +77,6 @@ let ownerHere = 0;
  */
 export const setRootOwner = (uid: number) => void (ownerHere = uid);
 
-/** A word as a shell reads it back: bare when it is plain, else single-quoted. */
 /**
  * Why root shouldn't run `file` (a real path, links followed): it or a folder above it is someone's other than root's
  * (or `owner`'s, which only tests set), or others may write to it (a sticky folder, as /tmp, lets nobody replace what is
