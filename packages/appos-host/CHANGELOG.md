@@ -1,5 +1,11 @@
 # @assistant-ui/appos-host
 
+## 0.0.37
+
+- A call's held estimate counts each image as at most 4,784 tokens (Anthropic's largest image), not by its base64
+  length: since 0.0.36 one photo put a Haiku 5.5 call over the long-prompt threshold, held at 5x. A finish's reported
+  usage still prices the call.
+
 ## 0.0.36
 
 - A Haiku 5.5 call whose prompt (all its input tokens, cache reads and writes too) is over 100,000 tokens is priced at

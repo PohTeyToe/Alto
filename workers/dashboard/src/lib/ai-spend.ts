@@ -102,6 +102,30 @@ export function costMicros(model: string, usage: AiUsage | undefined): number {
 const HELD_OUTPUT_TOKENS = 4096;
 /** Text as tokens, a token per 3 characters: more than most text has, so an estimate rarely under-counts. */
 const tokensIn = (chars: number) => Math.ceil(chars / 3);
+/**
+ * An image's tokens at most: Anthropic's high-resolution tier (Claude 4.7 and later) downscales any image to 4,784
+ * visual tokens or fewer, the standard tier to 1,568 (platform.claude.com/docs/en/build-with-claude/vision).
+ */
+const IMAGE_TOKENS = 4784;
+
+/**
+ * A prompt and its tools as tokens: text by its characters (tokensIn), and each image part (an AI SDK file or image
+ * part with an image/* mediaType) as IMAGE_TOKENS, not by its base64, which would count a photo as a long prompt.
+ */
+function promptTokens(prompt: unknown, tools: unknown): number {
+  let images = 0;
+  const text = JSON.stringify([prompt ?? null, tools ?? null], (_key, v) => {
+    if (v && typeof v === "object" && ((v as { type?: unknown }).type === "file" || (v as { type?: unknown }).type === "image")) {
+      const media = (v as { mediaType?: unknown; mimeType?: unknown }).mediaType ?? (v as { mimeType?: unknown }).mimeType;
+      if ((v as { type?: unknown }).type === "image" || (typeof media === "string" && media.startsWith("image/"))) {
+        images++;
+        return null;
+      }
+    }
+    return v;
+  });
+  return tokensIn(text.length) + images * IMAGE_TOKENS;
+}
 /** A token count, plain or as the AI SDK's { total }. */
 const total = (v: unknown) => (typeof v === "object" && v ? (v as { total?: unknown }).total : v);
 /** Usage with the provider's input and output counts. */
@@ -124,7 +148,8 @@ const measured = (u: unknown): u is AiUsage =>
  * doesn't pass on, so this counts every attempt: costUsd can be higher than the bill, never lower.
  */
 export function callMeter(options: { prompt?: unknown; tools?: unknown; maxOutputTokens?: unknown }) {
-  const input = tokensIn(JSON.stringify([options.prompt ?? null, options.tools ?? null]).length);
+  // An estimate, for what a call is held for and for a call that ends with no usage; a finish's reported usage prices it.
+  const input = promptTokens(options.prompt, options.tools);
   let output = 0;
   let usage: AiUsage | undefined;
   let answeredBy: string | undefined;
