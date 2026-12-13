@@ -83,7 +83,7 @@ export function staticApp(root: string, port: number, { backend, startup = [] }:
             minify: true,
             copyPublicDir: false,
             lib: { entry: statSync(path).isDirectory() ? join(path, "src/index.ts") : path, formats: ["es"], fileName: () => "backend.js" },
-            rollupOptions: { external: [/^cloudflare:/, /^node:/] },
+            rolldownOptions: { external: [/^cloudflare:/, /^node:/] },
           },
         });
       },

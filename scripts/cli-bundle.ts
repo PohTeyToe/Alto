@@ -17,7 +17,7 @@ export async function bundleCli(): Promise<string> {
       write: false,
       target: "node20",
       minify: false,
-      rollupOptions: { output: { format: "es", entryFileNames: "appos.mjs" } },
+      rolldownOptions: { output: { format: "es", entryFileNames: "appos.mjs" } },
     },
   });
   const [{ output }] = (Array.isArray(out) ? out : [out]) as Rolldown.RolldownOutput[];

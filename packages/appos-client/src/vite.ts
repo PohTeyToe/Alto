@@ -190,7 +190,7 @@ async function buildServer(config: ResolvedConfig, server: { main: string; route
       copyPublicDir: false,
       minify: config.build.minify,
       lib: { entry, formats: ["es"], fileName: () => "server.js" },
-      rollupOptions: { output: { codeSplitting: false } },
+      rolldownOptions: { output: { codeSplitting: false } },
     },
   });
   const html = readFileSync(join(outDir, "index.html"), "utf8");

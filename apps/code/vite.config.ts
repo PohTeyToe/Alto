@@ -29,7 +29,7 @@ const extension = (builtin: LocalBuiltin, write: boolean): InlineConfig => ({
     copyPublicDir: false,
     target: "es2022",
     lib: { entry: builtin.entry, formats: ["cjs"], fileName: () => "extension.js" },
-    rollupOptions: { external: ["vscode"] },
+    rolldownOptions: { external: ["vscode"] },
   },
 });
 

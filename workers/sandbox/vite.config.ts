@@ -99,7 +99,7 @@ function inlineBootPage(): Plugin {
           outDir,
           emptyOutDir: false,
           modulePreload: false,
-          rollupOptions: {
+          rolldownOptions: {
             input: { boot: resolve(root, "__appos/boot.html") },
             output: {
               entryFileNames: "__appos/assets/[name]-[hash].js",
@@ -123,7 +123,7 @@ export default defineConfig({
   build: {
     outDir: resolve(root, "dist"),
     emptyOutDir: true,
-    rollupOptions: {
+    rolldownOptions: {
       input: {
         index: resolve(root, "index.html"),
       },
