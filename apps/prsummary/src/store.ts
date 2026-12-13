@@ -18,4 +18,19 @@ export function loadSummaries(): Saved[] {
   }
 }
 
-export const saveSummaries = (list: Saved[]) => localStorage.setItem(SUMMARIES, JSON.stringify(list.slice(0, MAX)));
+/**
+ * Changes the summaries as saved now, not as this window last read them, so two windows can't undo each other's
+ * saves and removals. Answers the list as saved.
+ */
+export function updateSummaries(change: (list: Saved[]) => Saved[]): Saved[] {
+  const next = change(loadSummaries()).slice(0, MAX);
+  localStorage.setItem(SUMMARIES, JSON.stringify(next));
+  return next;
+}
+
+/** Calls `onChange` with the list when another window changes it; answers the unsubscribe. */
+export function watchSummaries(onChange: (list: Saved[]) => void): () => void {
+  const listener = (e: StorageEvent) => e.key === SUMMARIES && onChange(loadSummaries());
+  window.addEventListener("storage", listener);
+  return () => window.removeEventListener("storage", listener);
+}

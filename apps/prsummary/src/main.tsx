@@ -7,7 +7,7 @@ import { ArrowUpRight, GitPullRequest, KeyRound, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { APPOS_TOKEN, isUnavailable, routeGithubThroughAppos } from "./github";
-import { loadSummaries, loadToken, saveSummaries, saveToken, type Saved } from "./store";
+import { loadSummaries, loadToken, saveToken, updateSummaries, watchSummaries, type Saved } from "./store";
 import { fetchPr, parsePrRef, type PrRef } from "../vendor/src/github";
 import { Markdown } from "../vendor/web/src/markdown";
 
@@ -131,7 +131,7 @@ function App() {
   const [problem, setProblem] = useState<string>();
   const abort = useRef<AbortController>(undefined);
 
-  useEffect(() => saveSummaries(saved), [saved]);
+  useEffect(() => watchSummaries(setSaved), []);
   useEffect(() => {
     void appos.setTitle(saved.find((s) => s.key === shown)?.ref ?? "PR Summaries").catch(() => {});
   }, [shown, saved]);
@@ -182,7 +182,7 @@ function App() {
       const markdown = await runAgent(pr.files, `Summarize ${name}.`, { shell, log, signal });
       signal.throwIfAborted();
       const entry: Saved = { key: `${name}@${pr.meta.headSha}`, ref: name, ...pr.meta, markdown, at: Date.now() };
-      setSaved((prev) => [entry, ...prev.filter((p) => p.ref !== name)]);
+      setSaved(updateSummaries((list) => [entry, ...list.filter((p) => p.ref !== name)]));
       setShown(entry.key);
     } catch (e) {
       if (!signal.aborted) setProblem(githubProblem(e, ref, viaAppos));
@@ -253,7 +253,7 @@ function App() {
                     <span className="block truncate text-[13.5px] font-medium">{s.markdown.match(/^# (.+)$/m)?.[1] ?? s.title}</span>
                     <span className="block truncate font-mono text-[12px] text-muted-foreground">{s.ref}</span>
                   </button>
-                  <button type="button" aria-label={`Remove ${s.ref}`} onClick={() => setSaved((prev) => prev.filter((p) => p.key !== s.key))} className="text-muted-foreground hover:text-foreground">
+                  <button type="button" aria-label={`Remove ${s.ref}`} onClick={() => setSaved(updateSummaries((list) => list.filter((p) => p.key !== s.key)))} className="text-muted-foreground hover:text-foreground">
                     <Trash2 className="size-3.5" />
                   </button>
                 </li>
