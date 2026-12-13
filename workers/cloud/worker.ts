@@ -31,9 +31,9 @@ import { fetchDidDocument, readCapped } from "../dashboard/src/lib/swbn/did-fetc
 import { isStorePath } from "../dashboard/store";
 import { MANIFEST_MAX_BYTES, checkUpdateUrl, parseUpdateManifest, type UpdateEntry } from "../dashboard/src/lib/swbn/updates";
 import { BUNDLES_ORIGIN, BUNDLE_BY_HASH, bundleObject } from "../dashboard/src/lib/bundle-url";
-import { instanceName, type InstanceTarget } from "./routing";
+import { type InstanceTarget } from "./routing";
 import { checkEgress, type Network } from "./egress";
-import { parseLiveWorkerId, type GrantRole, type Role } from "../dashboard/src/lib/live-workers/model";
+import { type GrantRole, type Role } from "../dashboard/src/lib/live-workers/model";
 import { OAuthClients } from "./oauth-clients";
 import { FileQuota, LiveFile } from "./livefile";
 import { HookRelay } from "./relay";
