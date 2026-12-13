@@ -238,7 +238,7 @@ function tryActivate() {
 }
 let releaseActivation = () => {};
 
-/** Reload on the banner: the person asked for the update here, so this tab's own use doesn't hold it back. */
+/** Reload on the banner, for the pending version: asked for here, so this tab's own use doesn't hold it back. */
 let asked = false;
 /** Still agreeing at the moment of activation: hidden, or visible and quiet; with no work in flight either way. */
 const inUseNow = () => !asked && (working() || (document.visibilityState === "visible" && inUse()));
@@ -298,6 +298,8 @@ function pending(sw: ServiceWorker | null) {
   if (sw !== waiting) {
     agreed = false;
     activating = false;
+    // A Reload clicked for the old version: not for this one.
+    asked = false;
     clearTimeout(retry);
     releaseActivation();
     if (sw) holdShell();
@@ -317,8 +319,10 @@ function activate() {
 export function applyUpdate() {
   if (!waiting) return location.reload();
   asked = true;
+  const clicked = waiting;
   agree();
-  setTimeout(() => activating || location.reload(), 1000);
+  // Only for the version clicked: one that a newer version has replaced meanwhile isn't this click's.
+  setTimeout(() => activating || waiting !== clicked || location.reload(), 1000);
 }
 
 /** Shows Chromium's install dialog. */
