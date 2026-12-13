@@ -14,13 +14,11 @@
 //             build's contents as a new, higher build ("rollback of …") and promotes that.
 import { BundleBuilder, Bundle } from "wbn";
 import { mintDid, SLUG } from "./mint-did";
-export { readMintDid } from "./mint-did";
 import { chunkTable, CHUNKS_PREFIX } from "../dashboard/src/lib/swbn/chunks";
 import { toMultikey } from "../dashboard/src/lib/swbn/keys";
 import { manifestPath } from "../dashboard/src/lib/swbn/manifest";
 import { pathOfUrl } from "../dashboard/src/lib/swbn/wbn";
 
-/** A store's or an app's name: what its DID and its URLs carry. */
 /** A deployment's id: d_ and 20 base32 characters (100 random bits). */
 export const DEPLOYMENT_ID = /^d_[a-z2-7]{20}$/;
 /** The biggest build Mint takes: the cloud's bundle cap, less room for the integrity block. */
