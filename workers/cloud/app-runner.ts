@@ -1270,8 +1270,9 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * Whether `who` has a link to the file's owner, so a share to them is instant: a role on one of the owner's files (any
-   * app's, AppStore hasRoleFrom), or the owner's org (Directory sameOrg).
+   * Whether `who` has a link to the file's owner, so a share to them is instant: an invite of the owner's they accepted
+   * (any app's, AppStore acceptedFrom), or the owner's org (Directory sameOrg). Joining by a share link is no link: it
+   * takes no answer from them to the owner.
    */
   async #linked(meta: Meta, who: string): Promise<boolean> {
     const [org, apps]: [boolean, string[]] = await Promise.all([
@@ -1279,7 +1280,7 @@ export class AppRunner extends DurableObject<Env> {
       this.ctx.exports.Inbox.getByName(who).apps(),
     ]);
     if (org) return true;
-    const has: boolean[] = await Promise.all([...new Set([meta.app, ...apps])].map((did) => this.ctx.exports.AppStore.getByName(did).hasRoleFrom(meta.owner, who)));
+    const has: boolean[] = await Promise.all([...new Set([meta.app, ...apps])].map((did) => this.ctx.exports.AppStore.getByName(did).acceptedFrom(meta.owner, who)));
     return has.includes(true);
   }
 
@@ -1288,11 +1289,11 @@ export class AppRunner extends DurableObject<Env> {
     const all = this.#invites();
     const had = all[who];
     if (!had && Object.keys(this.#grants().grants).length + Object.keys(all).length >= LIMITS.membersPerLiveWorker) return fail("quota", "This live file is full.", 429);
+    if (!(await this.ctx.exports.Inbox.getByName(meta.owner).sendInvite())) return fail("rate-limited", `At most ${LIMITS.invitesPerHour} invites an hour.`, 429);
     const id = this.#id(meta);
     const directory = this.ctx.exports.Directory.getByName("all");
-    const [named, ownerProfile, ownerHandle, handle, profile]: [(DriveFile | null)[], Profile | null, string | null, string | null, Profile | null] = await Promise.all([
+    const [named, ownerHandle, handle, profile]: [(DriveFile | null)[], string | null, string | null, Profile | null] = await Promise.all([
       this.ctx.exports.Drive.getByName(meta.owner).names([{ app: meta.app, id }]).catch(() => [null]),
-      this.ctx.exports.Inbox.getByName(meta.owner).profile().catch(() => null),
       directory.handleOf(meta.owner),
       directory.handleOf(who),
       this.ctx.exports.Inbox.getByName(who).profile().catch(() => null),
@@ -1301,11 +1302,11 @@ export class AppRunner extends DurableObject<Env> {
     const at = had?.at ?? now;
     const expiresAt = had?.expiresAt ?? now + INVITE_MS;
     this.#kv.put("invites", { ...all, [who]: { role, at, expiresAt, ...(handle ? { handle } : {}), ...(profile?.name ? { name: profile.name } : {}) } });
-    const byName = ownerProfile?.name ?? (ownerHandle ? `@${ownerHandle}` : undefined);
+    // The sender as their verified account (their handle), never a name they chose: a profile name can say anything.
     const title = named[0]?.name;
     const inbox = this.ctx.exports.Inbox.getByName(who);
-    await inbox.addInvite({ app: meta.app, id, role, by: meta.owner, ...(byName ? { byName } : {}), ...(title ? { title } : {}), at, expiresAt } satisfies Invite);
-    if (!had) await inbox.add({ app: meta.app, title: `${byName ?? "Someone"} invited you to ${title ?? "a file"}`, body: "Accept or decline it in appOS Home.", at: now } satisfies Notice);
+    await inbox.addInvite({ app: meta.app, id, role, by: meta.owner, ...(ownerHandle ? { byHandle: ownerHandle } : {}), ...(title ? { title } : {}), at, expiresAt } satisfies Invite);
+    if (!had) await inbox.add({ app: meta.app, title: `${ownerHandle ? `@${ownerHandle}` : "Someone"} invited you to ${title ?? "a file"}`, body: "Accept or decline it in appOS Home.", at: now } satisfies Notice);
     return undefined;
   }
 
@@ -1339,6 +1340,8 @@ export class AppRunner extends DurableObject<Env> {
     else if (user in caps) caps[user] = invite.role;
     this.#kv.put("join-cap", caps);
     await this.#setRole(meta, user, invite.role);
+    // Their answer links them to the owner: the owner's next share to them is instant (#linked).
+    this.#store(meta.app).acceptInvite(meta.owner, user);
     return { ok: true };
   }
 

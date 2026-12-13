@@ -149,6 +149,8 @@ export const LIMITS = {
   subRequests: 50,
   /** Notifications per instance per hour. */
   notifyPerHour: 30,
+  /** Invites one person sends per hour, across their files: a flood can't push real ones out of an Inbox. */
+  invitesPerHour: 30,
   membersPerLiveWorker: 100,
   /** Access events waiting for an app that doesn't take them (oldest dropped). */
   accessQueue: 200,
@@ -335,6 +337,9 @@ export interface Invite {
   id: string;
   role: GrantRole;
   by: string;
+  /** The sender's handle: their verified account, never a name they chose. */
+  byHandle?: string;
+  /** Before byHandle: the sender's profile name. Shown no more. */
   byName?: string;
   title?: string;
   at: number;
@@ -351,6 +356,15 @@ export class Inbox extends DurableObject<Env> {
     const all = this.ctx.storage.kv.get<Invite[]>("invites") ?? [];
     const rest = all.filter((x) => !(x.app === app && x.id === id));
     if (rest.length !== all.length) this.ctx.storage.kv.put("invites", rest);
+  }
+  /** Counts one invite this person sends: false once they sent LIMITS.invitesPerHour in this hour. */
+  sendInvite(): boolean {
+    const hour = Math.floor(Date.now() / 3600_000);
+    const sent = this.ctx.storage.kv.get<{ hour: number; n: number }>("invites-sent");
+    const n = sent?.hour === hour ? sent.n + 1 : 1;
+    if (n > LIMITS.invitesPerHour) return false;
+    this.ctx.storage.kv.put("invites-sent", { hour, n });
+    return true;
   }
   /** The invites still open, newest first. */
   invites(): Invite[] {

@@ -88,6 +88,8 @@ export class AppStore extends DurableObject<Env> {
     sql.exec(`CREATE INDEX IF NOT EXISTS grants_user ON grants (user)`);
     // Each user's home file of this app (appos-examples/gallery/docs/01-spec/01-app-files.md, "Home files").
     sql.exec(`CREATE TABLE IF NOT EXISTS homes (owner TEXT PRIMARY KEY, class TEXT, name TEXT)`);
+    // Who accepted an invite from whom (acceptInvite): what makes a later share between them instant.
+    sql.exec(`CREATE TABLE IF NOT EXISTS accepted (owner TEXT, user TEXT, PRIMARY KEY (owner, user))`);
     // Trash: when the owner deleted it (null: not deleted) and the title it had on Home.
     // size: its storage in bytes, as its runner last measured it (the Files app shows it).
     // open_web: 1 while its owner has it open to the web (its runner holds the grant; this is for listing it).
@@ -289,9 +291,14 @@ export class AppStore extends DurableObject<Env> {
     this.ctx.storage.sql.exec(`UPDATE rooms SET updated = ? WHERE class = ? AND name = ?`, at, className, name);
   }
 
-  /** Whether `user` holds a role on a file of `owner`'s here: a prior link, so a share to them needs no invite (#membersCall). */
-  hasRoleFrom(owner: string, user: string): boolean {
-    return this.ctx.storage.sql.exec(`SELECT 1 FROM grants g JOIN rooms r ON r.class = g.class AND r.name = g.name WHERE g.user = ? AND r.owner = ? AND r.deleted IS NULL LIMIT 1`, user, owner).toArray().length > 0;
+  /** `user` accepted an invite of `owner`'s to one of this app's files (AppRunner platformAnswerInvite). */
+  acceptInvite(owner: string, user: string) {
+    this.ctx.storage.sql.exec(`INSERT OR IGNORE INTO accepted (owner, user) VALUES (?, ?)`, owner, user);
+  }
+
+  /** Whether `user` accepted an invite of `owner`'s here: a link to them, so a share to them needs no invite (#membersCall). */
+  acceptedFrom(owner: string, user: string): boolean {
+    return this.ctx.storage.sql.exec(`SELECT 1 FROM accepted WHERE owner = ? AND user = ? LIMIT 1`, owner, user).toArray().length > 0;
   }
 
   /**
