@@ -16,8 +16,7 @@
 //   Inbox           one per user: notifications apps sent them, the apps they have files of, their profile
 //   Drive           one per user: their folders, and the name and folder of each file they own (drive.ts)
 //   Directory       one: handles, each person's unique name here (handles.ts)
-//   Workspace       one per user: the agents connected to their workspace MCP server (<handle>/mcp), the files
-//                   attached to each (workspace.ts), and their webhook relays' count
+//   Workspace       one per user: their webhook relays' count, and which files they let an agent into
 //   AiAccount       one per user: their AI key (encrypted) and each app's spend limit (ai-account.ts)
 //   GithubAccount   one per user: their connections (ConnectionsAccount, connections-account.ts)
 //   LiveFile        one per live file: no owner, the link is the key; text + live sync (livefile.ts)
@@ -35,9 +34,7 @@ import { BUNDLES_ORIGIN, BUNDLE_BY_HASH, bundleObject } from "../dashboard/src/l
 import { instanceName, type InstanceTarget } from "./routing";
 import { checkEgress, type Network } from "./egress";
 import { parseLiveWorkerId, type GrantRole, type Role } from "../dashboard/src/lib/live-workers/model";
-import { AgentGrants, isRefusal, type AgentGrant, type Refusal as AgentRefusal } from "./agents";
 import { OAuthClients } from "./oauth-clients";
-import { type ClientKind } from "./oauth";
 import { FileQuota, LiveFile } from "./livefile";
 import { HookRelay } from "./relay";
 import { RELAY_LIMITS } from "./relay-client";
@@ -53,8 +50,6 @@ import { NO_KEY_MESSAGE, overLimitMessage } from "../dashboard/src/lib/ai-spend"
 import { DriveError, ROOT, Tree, type DriveFile, type Folder } from "./drive";
 import { Directory as HandleDirectory } from "./handles";
 import { HandleError } from "../dashboard/src/lib/handles";
-import { WorkspaceFiles, type Attachment } from "./workspace";
-// The MCP SDK comes in with the workspace's first request (#asWorkspace), not with every isolate's start.
 import { importUrlKey } from "./signed-url";
 import { generatePlatformKey, importSigningKey, importVerifyingKey, type SigningKey, type VerifyingKey } from "./token";
 import { fail } from "./answers";
@@ -99,6 +94,8 @@ export interface Env {
   STORE_FILES: { fetch(request: Request): Promise<Response> };
   /** "delete": the scheduled cleanup deletes what it finds; anything else, unset included, is a dry run that only counts. */
   OAUTH_RETENTION?: string;
+  /** "drop": the scheduled cleanup deletes what workspace agents left; anything else, unset included, only counts it. */
+  WORKSPACE_AGENTS?: string;
   /** Mint: the Mint app's DID, the one app whose LiveWorkers may call env.appos.host.call("mint", …). */
   MINT_APP?: string;
 }
@@ -484,6 +481,10 @@ export class Directory extends DurableObject<Env> {
   userOf(handle: string): string | null {
     return this.#dir.userOf(handle);
   }
+  /** Everyone who has or had a handle: who could have let a workspace agent in (the scheduled cleanup). */
+  everyone(): string[] {
+    return this.#dir.everyone();
+  }
   noteMembership(user: string, m: Membership): void {
     this.#dir.noteMembership(user, m, Date.now());
   }
@@ -515,18 +516,25 @@ export class Directory extends DurableObject<Env> {
   }
 }
 
-// --- Workspace: one person's workspace MCP server (workspace.ts)
-
-/** A workspace agent as the person's own pages list it: the grant (no secrets) and the files attached to it. */
-type WorkspaceAgent = ReturnType<AgentGrants["list"]>[number] & { files: Attachment[] };
+// --- Workspace: one person's own bookkeeping
 
 /** The files with an agent of theirs a person's Workspace keeps pointers to, for the Accounts page. */
 const FILE_AGENTS = 200;
 
+/** What a person's Workspace still held of workspace agents, which went (Workspace.dropWorkspaceAgents). */
+interface WorkspaceAgentsLeft {
+  grants: number;
+  /** Grants consented to or used in the last 30 days and 7 days, and the clients of the 30 days' ones. */
+  used30: number;
+  used7: number;
+  clients30: string[];
+  /** Files attached to them, each with a grant linked on that file. */
+  attachments: number;
+}
+
 /**
- * One person's workspace: the agents they let in at <handle>/mcp (workers/cloud/agents.ts grants, kept as a file keeps its
- * own, every one theirs) and the files attached to each before attaching went. Each attachment names the grant linked on
- * that file, which the file checks on every forward; ending an agent here ends those too.
+ * One person's own bookkeeping: their webhook relays' count, and pointers to the files they let an agent into. Its
+ * name is from workspace agents, which went; what they left is dropped by dropWorkspaceAgents.
  */
 export class Workspace extends DurableObject<Env> {
   /**
@@ -553,13 +561,6 @@ export class Workspace extends DurableObject<Env> {
     this.ctx.storage.kv.delete(`relay:${id}`);
   }
 
-  #grants() {
-    return new AgentGrants(this.ctx.storage.kv);
-  }
-  #files() {
-    return new WorkspaceFiles(this.ctx.storage.kv);
-  }
-
   /**
    * The files this person let an agent into (the consent page's or the device page's Allow, ShellEntry decide): which
    * file and which grant, so the Accounts page can list their agents there and end them. Only a pointer: each file
@@ -578,106 +579,40 @@ export class Workspace extends DurableObject<Env> {
     this.ctx.storage.kv.delete(`fileagent:${n.app}\n${n.lw}\n${n.grant}`);
   }
 
-  /** The consent page's Allow, for this Workspace's person. Grants that made room end with their files. */
-  async consent(input: { user: string; client: string; name: string; kind: ClientKind; via: "mcp" | "cli"; resource: string; redirect: string; challenge: string }): Promise<{ grant: string; secret: string }> {
-    const { evicted, ...made } = await this.#grants().consent({ ...input, role: "owner" });
-    for (const g of evicted) await this.#ended(g);
-    log("agent-consent", { workspace: true, via: input.via, kind: input.kind });
-    return made;
-  }
-
-  /** The token endpoint's authorization_code grant: the person's own workspace, so their role is the owner's. */
-  async redeem(input: { grant: string; secret: string; client: string; redirect: unknown; verifier: unknown; resource?: string }): Promise<{ user: string; via: "mcp" | "cli"; resource: string; refresh: string } | AgentRefusal> {
-    const r = await this.#grants().redeem({ ...input, roleOf: () => "owner" });
-    if (isRefusal(r)) {
-      if (r.revoked) await this.#ended(r.revoked);
-      return { error: r.error, description: r.description };
+  /**
+   * What is left here of workspace agents (their grants, kept under agent:, and the files attached to each, under
+   * files:), counted; with `drop`, deleted, and the grant each attachment linked on its file with it. The scheduled
+   * cleanup asks every person's.
+   */
+  async dropWorkspaceAgents(drop: boolean): Promise<WorkspaceAgentsLeft> {
+    const kv = this.ctx.storage.kv;
+    const grants = [...kv.list<{ id: string; client: string; at: number; used?: number }>({ prefix: "agent:" })];
+    const files = [...kv.list<{ app: string; id: string; grant: string }[]>({ prefix: "files:" })];
+    const t = Date.now();
+    const day = 24 * 60 * 60 * 1000;
+    const recent = (days: number) => grants.filter(([, g]) => (g.used ?? g.at) > t - days * day);
+    const left: WorkspaceAgentsLeft = {
+      grants: grants.length,
+      used30: recent(30).length,
+      used7: recent(7).length,
+      clients30: [...new Set(recent(30).map(([, g]) => g.client))],
+      attachments: files.reduce((n, [, list]) => n + list.length, 0),
+    };
+    if (!drop) return left;
+    for (const [key, list] of files) {
+      const workspaceGrant = key.slice("files:".length);
+      for (const f of list) {
+        const ref = parseLiveWorkerId(f.id);
+        if (!ref || ref.host !== "cloud") continue;
+        await this.ctx.exports.AppRunner.getByName(instanceName(f.app, { className: ref.name, name: ref.key }))
+          .platformAgentUnlink({ app: f.app, className: ref.name, grant: f.grant, workspace: workspaceGrant })
+          .catch(() => log("workspace-unlink-error", {}));
+      }
+      kv.delete(key);
     }
-    return { user: r.grant.user, via: r.grant.via === "cli" ? "cli" : "mcp", resource: r.grant.resource, refresh: r.refresh };
+    for (const [key] of grants) kv.delete(key);
+    return left;
   }
-
-  async refresh(input: { grant: string; secret: string; client: string; resource?: string }): Promise<{ user: string; via: "mcp" | "cli"; resource: string; refresh: string } | AgentRefusal> {
-    const r = await this.#grants().refresh({ ...input, roleOf: () => "owner" });
-    if (isRefusal(r)) {
-      if (r.revoked) await this.#ended(r.revoked);
-      return { error: r.error, description: r.description };
-    }
-    return { user: r.grant.user, via: r.grant.via === "cli" ? "cli" : "mcp", resource: r.grant.resource, refresh: r.refresh };
-  }
-
-  /** RFC 7009 with one of the grant's tokens as proof (workers/cloud/agents.ts revokeWith). True when one went. */
-  async revokeWith(grant: string, client: string, proof: { secret: string } | { verified: true }): Promise<boolean> {
-    const g = await this.#grants().revokeWith(grant, client, proof);
-    if (!g) return false;
-    await this.#ended(g);
-    return true;
-  }
-
-  /**
-   * A workspace token's grant (AppEntry #asWorkspace): live, this person's, this client's, for exactly this resource.
-   * Answers the files attached to it, or null.
-   */
-  check(grant: string, user: string, client: string, resource: string): { files: Attachment[] } | null {
-    const g = this.#grants().check(grant, user, client, resource);
-    return g ? { files: this.#files().list(g.id) } : null;
-  }
-
-  /** The person's agents here and their files (their own pages: ShellEntry /workspace). */
-  agents(): WorkspaceAgent[] {
-    const files = this.#files();
-    return this.#grants()
-      .list()
-      .map((g) => ({ ...g, files: files.list(g.id) }));
-  }
-
-  /**
-   * The person ends an agent: its tokens are refused from the next request on, and its files' linked grants end.
-   */
-  async revoke(id: string): Promise<boolean> {
-    const g = this.#grants().revoke(id);
-    if (!g) return false;
-    await this.#ended(g);
-    return true;
-  }
-
-  /** The agent a person attaches a file to: a live, redeemed grant here, or undefined. */
-  agent(id: string): { id: string; client: string; name: string; kind: ClientKind; resource: string } | undefined {
-    const g = this.#grants().list().find((a) => a.id === id);
-    return g && { id: g.id, client: g.client, name: g.name, kind: g.kind, resource: g.resource };
-  }
-
-  /** Takes a file off an agent: answers it, for the caller to end its linked grant. */
-  detach(id: string, app: string, lw: string): Attachment | undefined {
-    return this.#files().detach(id, app, lw);
-  }
-
-  /**
-   * Whether the grant a file holds for this workspace (`grant`, linked from workspace grant `id`) still hangs on
-   * something: that agent here, live, with that file attached through that very grant. A file whose unlink never
-   * reached it (#ended, a detach) asks when it lists its agents, and ends the link when it doesn't.
-   */
-  holds(id: string, app: string, lw: string, grant: string): boolean {
-    if (!this.agent(id)) return false;
-    return this.#files()
-      .list(id)
-      .some((a) => a.app === app && a.id === lw && a.grant === grant);
-  }
-
-  /** An agent's grant ended: so do the grants linked on its files (best effort; each is usable only through it). */
-  async #ended(g: AgentGrant) {
-    log("agent-revoked", { workspace: true, via: g.via });
-    const files = this.#files().drop(g.id);
-    for (const f of files) await unlinkFile(this.ctx.exports, f, g.id);
-  }
-}
-
-/** Ends the grant a workspace agent's attachment links on its file. */
-export async function unlinkFile(exports: any, f: Pick<Attachment, "app" | "id" | "grant">, workspaceGrant: string) {
-  const ref = parseLiveWorkerId(f.id);
-  if (!ref || ref.host !== "cloud") return;
-  await exports.AppRunner.getByName(instanceName(f.app, { className: ref.name, name: ref.key }))
-    .platformAgentUnlink({ app: f.app, className: ref.name, grant: f.grant, workspace: workspaceGrant })
-    .catch((e: unknown) => log("workspace-unlink-error", { message: e instanceof Error ? e.message : String(e) }));
 }
 
 /** What appOS knows of a person besides their id: a display name and an avatar URL. Never an email. */
@@ -849,10 +784,9 @@ export interface Call {
   /**
    * An agent's file token at the file's address (AppEntry #atAddress): the grant it came from, and its
    * aud. `gitPush`: git's push at the repository (POST …/<name>.git/git-receive-pack), whose body may be as large as
-   * the build declares for git. `workspace`: the workspace's forward for that workspace grant (AppEntry #asWorkspace),
-   * through the grant it linked here; `resource` is then the workspace's.
+   * the build declares for git.
    */
-  agent?: { grant: string; client: string; role: Role; resource: string; exp: number; gitPush?: true; workspace?: string };
+  agent?: { grant: string; client: string; role: Role; resource: string; exp: number; gitPush?: true };
 }
 
 
@@ -959,11 +893,34 @@ export default {
   },
   /**
    * The cloud's cleanup (wrangler.jsonc triggers): OAuth client registrations no consent page has used for 90 days
-   * go. A dry run (OAUTH_RETENTION anything but "delete") only counts them, in the log.
+   * go. A dry run (OAUTH_RETENTION anything but "delete") only counts them, in the log. And what workspace agents left
+   * in each person's Workspace, counted, and deleted with WORKSPACE_AGENTS "drop".
    */
   async scheduled(_event: unknown, env: Env, ctx: { exports: any }): Promise<void> {
     const dry = env.OAUTH_RETENTION !== "delete";
     const r = await ctx.exports.OAuthClients.getByName("dcr").sweep(dry);
     log("retention", { what: "oauth-registrations", dry, ...r });
+    const drop = env.WORKSPACE_AGENTS === "drop";
+    const people: string[] = await ctx.exports.Directory.getByName("all").everyone();
+    const total = { people: people.length, holding: 0, grants: 0, used30: 0, used7: 0, attachments: 0, failed: 0 };
+    const clients = new Set<string>();
+    for (let i = 0; i < people.length; i += 20) {
+      await Promise.all(
+        people.slice(i, i + 20).map(async (user) => {
+          try {
+            const left: WorkspaceAgentsLeft = await ctx.exports.Workspace.getByName(user).dropWorkspaceAgents(drop);
+            if (left.grants || left.attachments) total.holding++;
+            total.grants += left.grants;
+            total.used30 += left.used30;
+            total.used7 += left.used7;
+            total.attachments += left.attachments;
+            for (const c of left.clients30) clients.add(c);
+          } catch {
+            total.failed++;
+          }
+        }),
+      );
+    }
+    log("retention", { what: "workspace-agents", dry: !drop, ...total, clients30: clients.size });
   },
 };

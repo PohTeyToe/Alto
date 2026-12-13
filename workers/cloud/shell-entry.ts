@@ -11,7 +11,6 @@ import { API_PREFIX, cliUrlApp, isPlatformHost, instanceName, parseTarget } from
 import { parseLiveWorkerId, type Role } from "../dashboard/src/lib/live-workers/model";
 import { oauthRoute } from "./oauth-routes";
 import { accountsMembership } from "./accounts-membership";
-import { type ClientKind } from "./oauth";
 import { liveFileRoute } from "./livefile";
 import { relayRoute } from "./relay";
 import { toRunner } from "./runner-reset";
@@ -34,11 +33,10 @@ import { cleanHandle } from "../dashboard/src/lib/handles";
 import { addressPath } from "../dashboard/src/lib/address";
 import { MAX_REPORTS, MAX_REPORTS_BYTES, SHELL_APP, isReportApp, readErrorReports, urlAppReportId } from "../dashboard/src/lib/error-reports";
 import { MAX_PERF, MAX_PERF_BYTES, readPerfReports, reportVersion } from "../dashboard/src/lib/perf-reports";
-import { type Attachment } from "./workspace";
 import { TOKEN_LIFETIME_S, mintAppToken } from "./token";
 import { fail, json } from "./answers";
 import type { AppStore } from "./app-store";
-import { Drive, type DriveOp, type Env, HASH, LIMITS, type Profile, STORE_CATALOG, aiBudget, bundleKey, didFetcher, getPublicWith, jsonBody, log, platformKeys, safeDecode, shellOrigins, storeOrigins, unlinkFile } from "./worker";
+import { Drive, type DriveOp, type Env, HASH, LIMITS, type Profile, STORE_CATALOG, aiBudget, bundleKey, didFetcher, getPublicWith, jsonBody, log, platformKeys, safeDecode, shellOrigins, storeOrigins } from "./worker";
 
 class BodyTooBig extends Error {}
 
@@ -496,37 +494,6 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     return fail("not-found", "Not found", 404);
   }
 
-  /**
-   * The person's workspace (workers/cloud/workspace.ts), as they manage it:
-   *   GET    /workspace                          { address, mcp, agents: [{ id, client, name, kind, via, resource, at, used?, files }] }
-   *   DELETE /workspace/files { agent, app, id }  takes it off, and that grant ends
-   *   DELETE /workspace/agents { id }            ends an agent: its tokens, and every grant it linked
-   */
-  async #workspace(request: Request, path: string, user: string): Promise<Response> {
-    const exports = this.ctx.exports;
-    const ws = exports.Workspace.getByName(user);
-    if (path === "/workspace" && request.method === "GET") {
-      const handle: string | null = await exports.Directory.getByName("all").handleOf(user);
-      const origin = shellOrigins(this.env)[0] ?? "";
-      return json({ ...(handle ? { address: `${origin}/${handle}`, mcp: `${origin}/${handle}/mcp` } : {}), agents: await ws.agents() });
-    }
-    const body = (await jsonBody(request)) as Record<string, unknown> | null;
-    const str = (k: string) => (typeof body?.[k] === "string" ? (body[k] as string) : "");
-    if (path === "/workspace/agents" && request.method === "DELETE") {
-      return (await ws.revoke(str("id"))) ? json({ revoked: str("id") }) : fail("no-agent", "No such agent in your workspace.", 404);
-    }
-    if (path !== "/workspace/files" || request.method !== "DELETE") return fail("not-found", "Not found", 404);
-    const agent: { id: string; client: string; name: string; kind: ClientKind; resource: string } | undefined = await ws.agent(str("agent"));
-    if (!agent) return fail("no-agent", "No such agent in your workspace.", 404);
-    const app = str("app");
-    const ref = parseLiveWorkerId(str("id"));
-    if (!parseDid(app) || !ref || ref.host !== "cloud") return fail("bad-request", "Send { agent, app, id }: the agent's id and a cloud file's app DID and id.", 400);
-    const gone: Attachment | undefined = await ws.detach(agent.id, app, str("id"));
-    if (!gone) return fail("not-attached", "That file isn't attached to this agent.", 404);
-    await unlinkFile(exports, gone, agent.id);
-    return json({ detached: gone });
-  }
-
   async fetch(request: Request): Promise<Response> {
     return leaving(request, () => this.#answer(request));
   }
@@ -770,9 +737,6 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
     // The person's file tree (workers/cloud/drive.ts): the page's, or a CLI's on their device login.
     const drive = path === "/drive" || path.startsWith("/drive/") ? path : path === "/cli/drive" || path.startsWith("/cli/drive/") ? path.slice(4) : undefined;
     if (drive) return this.#drive(request, drive, user);
-    // The person's workspace: their page's, or a CLI's on their device login.
-    const workspace = path === "/workspace" || path.startsWith("/workspace/") ? path : path === "/cli/workspace" || path.startsWith("/cli/workspace/") ? path.slice(4) : undefined;
-    if (workspace) return this.#workspace(request, workspace, user);
     // /token: the shell's, per app. /cli/token: the same for a CLI signed in by
     // device login (the dashboard worker sends it here only without an Origin);
     // its token says via: "cli", which AppEntry refuses from any browser.

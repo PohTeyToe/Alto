@@ -54,11 +54,6 @@ const CALLER_TICKET_MS = 5 * 60_000;
 const NOT_OPEN =
   "not-allowed: the file's owner hasn't allowed connections from the open web to it. The app asks with appos.requestOpenWeb() on its page.";
 
-/**
- * A grant a workspace linked on a file is this old before the file's Share sheet may sweep it as hanging on nothing
- * (AppRunner #withoutDeadLinks): an attach links the file first, then notes it in the workspace.
- */
-const LINK_SETTLE_MS = 60_000;
 
 function agentRefused(): Response {
   const r = fail("bad-token", "This token's grant is revoked or gone.", 401);
@@ -335,10 +330,8 @@ export class AppRunner extends DurableObject<Env> {
         }
         return agentRefused();
       }
-      agent = this.#agents().check(call.agent.grant, user, call.agent.client, call.agent.resource, call.agent.workspace);
+      agent = this.#agents().check(call.agent.grant, user, call.agent.client, call.agent.resource);
       if (!agent) return agentRefused();
-      // The workspace reaches a file's MCP server and nothing else of it.
-      if (call.agent.workspace !== undefined && target.path !== "/mcp") return agentRefused();
       roles = [capRole(capRole(agent.role, roles[0]!), call.agent.role)];
     }
 
@@ -2239,11 +2232,11 @@ export class AppRunner extends DurableObject<Env> {
   async #agentsCall(request: Request, call: Call, user: string, isOwner: boolean): Promise<Response> {
     if (call.via || call.agent) return fail("forbidden", "Agents are managed in appOS's Share sheet.", 403);
     const agents = this.#agents();
-    if (request.method === "GET") return json({ agents: await this.#withoutDeadLinks(agents.list().filter((g) => isOwner || g.user === user)) });
+    if (request.method === "GET") return json({ agents: agents.list().filter((g) => isOwner || g.user === user) });
     if (request.method !== "DELETE") return fail("method", "GET or DELETE.", 405);
     const body = (await jsonBody(request)) as { id?: unknown } | null;
     const g = typeof body?.id === "string" ? agents.get(body.id) : undefined;
-    if (!g || (g.codeUsed === undefined && g.workspace === undefined)) return fail("no-agent", "No such agent.", 404);
+    if (!g || g.codeUsed === undefined) return fail("no-agent", "No such agent.", 404);
     if (!isOwner && g.user !== user) return fail("forbidden", "Only the file's owner revokes someone else's agent.", 403);
     agents.revoke(g.id);
     await this.#agentGone(g);
@@ -2251,53 +2244,14 @@ export class AppRunner extends DurableObject<Env> {
   }
 
   /**
-   * The Share sheet's agents less the links that hang on nothing: a grant a workspace linked here whose agent there
-   * ended, or whose attachment went, while this file couldn't be reached (Workspace #ended, a detach: unlinkFile is
-   * best effort). Each is asked of its person's Workspace and revoked here when it says so. A link younger than
-   * LINK_SETTLE_MS is left alone (a file is linked before the workspace notes it attached), and so is one whose
-   * Workspace doesn't answer. Only ever takes access away.
+   * Workspace agents went (Workspace.dropWorkspaceAgents): the grant one linked here, for workspace grant `workspace`,
+   * goes, with what it has open. No token was ever issued for such a grant.
    */
-  async #withoutDeadLinks(shown: AgentView[]): Promise<AgentView[]> {
-    const meta = this.#meta();
-    const settled = Date.now() - LINK_SETTLE_MS;
-    const linked = shown.flatMap((v) => {
-      const g = v.workspace ? this.#agents().get(v.id) : undefined;
-      return g?.workspace !== undefined && g.at <= settled ? [g] : [];
-    });
-    if (!meta || !linked.length) return shown;
-    const lw = this.#id(meta);
-    const dead = new Set<string>();
-    await Promise.all(
-      linked.map(async (g) => {
-        const held: boolean = await this.ctx.exports.Workspace.getByName(g.user)
-          .holds(g.workspace!, meta.app, lw, g.id)
-          .catch(() => true);
-        if (held || !this.#agents().revoke(g.id)) return;
-        dead.add(g.id);
-        log("agent-link-swept", { app: meta.app });
-        await this.#agentGone(g);
-      }),
-    );
-    return shown.filter((v) => !dead.has(v.id));
-  }
-
-  /**
-   * Whether the grant a workspace linked here still lets its agent in, and with which role: the lowest of the grant's
-   * and the person's role now; null when it doesn't (list_files leaves the file out). Wakes no LiveWorker.
-   */
-  platformAgentLinked(input: { app: string; className: string; grant: string; user: string; client: string; resource: string; workspace: string }): Role | null {
-    if (!this.#agentFile(input.app, input.className)) return null;
-    const now = this.#roleNow(input.user);
-    const g = now && this.#agents().check(input.grant, input.user, input.client, input.resource, input.workspace);
-    return now && g ? capRole(g.role, now) : null;
-  }
-
-  /** The workspace took this file off its agent, or ended the agent: the grant it linked here goes, with what it has open. */
   async platformAgentUnlink(input: { app: string; className: string; grant: string; workspace: string }): Promise<boolean> {
     // In Trash too: its agents go all the same.
     const meta = this.#meta();
     if (!meta || meta.app !== input.app || meta.className !== input.className) return false;
-    const g = this.#agents().get(input.grant);
+    const g = this.#agents().get(input.grant) as (AgentGrant & { workspace?: string }) | undefined;
     if (!g || g.workspace !== input.workspace) return false;
     this.#agents().revoke(g.id);
     await this.#agentGone(g);

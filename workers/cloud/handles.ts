@@ -81,6 +81,11 @@ export class Directory {
     return (this.sql.exec(`SELECT handle FROM handles WHERE user = ?`, user).toArray()[0]?.handle as string | undefined) ?? null;
   }
 
+  /** Everyone who has a handle, or had one that is still held for them. */
+  everyone(): string[] {
+    return this.sql.exec(`SELECT user FROM handles UNION SELECT user FROM released`).toArray().map((r) => r.user as string);
+  }
+
   userOf(handle: string): string | null {
     return (this.sql.exec(`SELECT user FROM handles WHERE handle = ?`, handle).toArray()[0]?.user as string | undefined) ?? null;
   }
