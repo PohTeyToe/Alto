@@ -103,7 +103,8 @@ function sanitizePrompt(prompt: unknown[]): unknown[] {
         if (!isObject(p)) throw new AiError("bad-request", "A message's content is a list of parts.");
         const part = withPromptOptions(p);
         if (part.type === "file") inlineFile(part);
-        const output = part.type === "tool-result" ? part.output : undefined;
+        // Any part's output, whatever its type: a tool result's today, a new part type's tomorrow.
+        const output = part.output;
         if (isObject(output) && output.type === "content" && Array.isArray(output.value)) {
           part.output = {
             ...output,
