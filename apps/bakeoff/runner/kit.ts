@@ -2,7 +2,7 @@
 // fetched from the examples site when the kit is made, its SDK's guide and sources, two example apps, and its CLI with the packer it uses, from this runner's own build of the repo.
 // Files only: the agent gets no access to appOS's repositories.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 
@@ -116,7 +116,12 @@ export async function ensureKit({ docs = true }: { docs?: boolean } = {}): Promi
   const files = { ...kitFiles(), ...(docs ? await docsOrLast(join(HOME, "docs.json")) : {}) };
   const hash = createHash("sha256").update(JSON.stringify(files)).digest("hex").slice(0, 12);
   const kit = join(HOME, `kit-${hash}`);
-  if (existsSync(kit)) return kit;
+  if (existsSync(kit)) {
+    // Its age counts from its last use, which the cleanup below goes by.
+    const now = new Date();
+    utimesSync(kit, now, now);
+    return kit;
+  }
   const making = `${kit}.${process.pid}`;
   rmSync(making, { recursive: true, force: true });
   for (const [path, text] of Object.entries(files)) {
@@ -129,8 +134,8 @@ export async function ensureKit({ docs = true }: { docs?: boolean } = {}): Promi
   // The packer the image installs (Dockerfile), where appOS's CLI looks for it.
   symlinkSync("/usr/local/lib/node_modules", join(making, "node_modules"));
   renameSync(making, kit);
-  // A kit is a new folder each time the docs or the kit's files change. One a day old is no run's: a run makes or
-  // finds its kit as it starts.
+  // A kit is a new folder each time the docs or the kit's files change. One last used a day ago is no run's: a run
+  // makes or finds (and so touches) its kit as it starts, and runs a day at most.
   for (const name of readdirSync(HOME)) {
     const old = join(HOME, name);
     if (/^kit-[0-9a-f]{12}$/.test(name) && old !== kit && Date.now() - statSync(old).mtimeMs > 86_400_000) rmSync(old, { recursive: true, force: true });
