@@ -8,7 +8,9 @@ import { appos, backend, LiveWorker, type LiveFile, type Selection } from "../pa
 export * from "../packages/appos-client/src/index.ts";
 export { default } from "../packages/appos-client/src/index.ts";
 
-const file: LiveFile = { id: "stub", kind: "cloud", primary: true, actor: "stub" };
+/** Whether the app has a LiveWorker (app-stub.mjs defines it): its file is then the stub's LiveWorker, else a local one. */
+declare const __APPOS_STUB_ACTOR__: boolean;
+const file: LiveFile = __APPOS_STUB_ACTOR__ ? { id: "stub", kind: "cloud", primary: true, actor: "stub" } : { id: "stub", kind: "local", primary: true };
 const stub = { embeds: [] as { app: string; path: string }[], selection: null as Selection | null };
 Object.assign(window, { apposStub: stub });
 
@@ -17,7 +19,7 @@ backend.fetch = async (path, init) => {
   return fetch(`/__appos${path}`, init);
 };
 appos.liveFile = async () => file;
-appos.files.open = (async () => ({ ids: [file.actor!] })) as typeof appos.files.open;
+appos.files.open = (async () => ({ ids: [file.actor ?? file.id] })) as typeof appos.files.open;
 // The stub's LiveWorker takes the page's requests as its owner (app-stub.mjs), so the page holds that role, as open() says.
 appos.liveWorkers.open = async (id) => Object.assign(new LiveWorker(id), { roles: ["owner" as const] });
 appos.markSpace = async () => 0;

@@ -13,6 +13,8 @@
 //     cloud's do ("<code>: <message>"); they are gone when the stub stops.
 //   - Its schedules never come due, and signUrl() has no address to sign at.
 //
+// An app with no LiveWorker in its manifest gets its page alone, on a local file (appos.liveFile() has no actor).
+//
 // It listens on the app's dev port, or the next free one, and prints the page's URL. A check script can import
 // startStub(app) instead, which answers { url, close }.
 import { existsSync, readFileSync } from "node:fs";
@@ -29,8 +31,8 @@ const OWNER = "simon";
 export async function startStub(app) {
   const root = join(repo, "apps", app);
   const manifest = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8"));
+  // An app with no LiveWorker (appos.actors) is its page alone, on a local file of its own.
   const [className] = Object.keys(manifest.appos.actors ?? {});
-  if (!className) throw new Error(`apps/${app} has no LiveWorker (appos.actors in its manifest.json).`);
   const entry = ["backend/src/index.ts", "backend/index.ts"].map((p) => join(root, p)).find((p) => existsSync(p));
 
   // The platform's module (appos.js) around the app's (app.js), as workers/cloud/runtime.ts's backendModules() makes them.
@@ -86,8 +88,13 @@ export async function startStub(app) {
     logLevel: "warn",
     server: { strictPort: false },
     resolve: { alias: [{ find: /^@assistant-ui\/appos$/, replacement: join(repo, "scripts/app-stub-client.ts") }] },
-    plugins: [backendReactShim(), cloudflareWorkers, facetModules, doors],
+    define: { __APPOS_STUB_ACTOR__: JSON.stringify(className !== undefined) },
+    plugins: [backendReactShim(), cloudflareWorkers, facetModules, ...(className ? [doors] : [])],
   });
+  if (!className) {
+    await server.listen();
+    return { url: `http://127.0.0.1:${server.httpServer.address().port}`, close: () => server.close() };
+  }
   const { backendModules } = await server.ssrLoadModule(join(repo, "workers/cloud/runtime.ts"));
   const { durableStorage } = await server.ssrLoadModule(join(repo, "scripts/durable-sql.ts"));
   const { Blobs, BlobError, memoryBlobObjects } = await server.ssrLoadModule(join(repo, "workers/cloud/blobs.ts"));
@@ -127,9 +134,9 @@ export async function startStub(app) {
 if (import.meta.main) {
   const app = process.argv[2];
   if (!app) {
-    console.error("pnpm app:stub <app>: an app in apps/ with a LiveWorker (blueprints, harvest)");
+    console.error("pnpm app:stub <app>: an app in apps/ (blueprints, harvest, riff)");
     process.exit(2);
   }
   const { url } = await startStub(app);
-  console.log(`${app} on ${url}; its LiveWorker at ${url}/__appos/actor/stub`);
+  console.log(`${app} on ${url}`);
 }
