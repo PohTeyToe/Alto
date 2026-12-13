@@ -45,6 +45,10 @@ interface Caller {
   user?: string;
   roles: Role[];
   web?: true;
+  /** "cli", "mcp" or "git": a token's call, not the person on the page. */
+  via?: string;
+  /** An agent of the person's, where the host names one. */
+  agent?: string;
 }
 interface Env {
   appos: {
@@ -472,7 +476,12 @@ export class Repo extends DurableObject<Env> {
       this.ctx.storage.kv.put("name", name.replace(/\s+/g, " ").trim().slice(0, 80));
       return json({ name: this.title() });
     }
-    if (parts[0] === "tokens") return this.#tokens(request, parts[1], caller.user);
+    if (parts[0] === "tokens") {
+      // A git token acts with its person's whole role, for as long as they hold it: only they make one, on this page,
+      // never an agent or a CLI acting for them (it would outlast its grant and its cap).
+      if (caller.via || caller.agent) return error(403, "forbidden", "Git access tokens are made on CodeStorage's page, by their person.");
+      return this.#tokens(request, parts[1], caller.user);
+    }
     if (method === "POST" && path === "/description") {
       const denied = needWrite();
       if (denied) return denied;
