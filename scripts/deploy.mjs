@@ -2,7 +2,8 @@
 // appOS's deploy, in three steps, the same for the deploy runner (infra/deploy-runner) and the Deploy workflow: each
 // runs them from the commit it deploys, so a step changed here ships with its commit, to both.
 //   node scripts/deploy.mjs build <dir>    packs the CLI into <dir>/cli and builds the dashboard and sandbox, side by
-//                                          side. No secret.
+//                                          side, and links the app backends' runtime modules (check-runtime.mjs).
+//                                          No secret.
 //   node scripts/deploy.mjs sign <dir>     signs the CLI's release: APPOS_CLI_RELEASE_KEY. Runs only site.mjs --sign,
 //                                          no installed package.
 //   node scripts/deploy.mjs deploy <dir>   CLOUDFLARE_API_TOKEN: deploys cloud and sandbox (each only when it changed:
@@ -147,6 +148,8 @@ if (step === "build") {
     ["cli pack", "node", ["packages/appos-cli/scripts/site.mjs", cli]],
     ["dashboard build", "pnpm", ["dashboard:build"]],
     ["sandbox build", "pnpm", ["sandbox:build"]],
+    // The app backends' modules, which live in strings no build reads, link (check-runtime.mjs).
+    ["runtime check", "node", ["--experimental-vm-modules", "--no-warnings", "scripts/check-runtime.mjs"]],
   ]);
   finish({ parts: r.parts, errors: r.errors }, r.ok ? 0 : 1);
 }
