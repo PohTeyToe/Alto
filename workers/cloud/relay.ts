@@ -68,6 +68,8 @@ export class HookRelay extends DurableObject {
     sql.exec(`DELETE FROM deliveries WHERE at < ?`, Date.now() - RELAY_LIMITS.keepMs);
     if ((sql.exec(`SELECT count(*) AS n FROM deliveries`).one().n as number) >= RELAY_LIMITS.waiting) return { status: 429, error: "backlog" };
     sql.exec(`INSERT INTO deliveries (at, headers, body) VALUES (?, ?, ?)`, Date.now(), JSON.stringify(headers.filter(([k]) => !DROPPED.test(k))), body);
+    // Unpulled deliveries go after keepMs even if no sender comes again (alarm).
+    if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now() + RELAY_LIMITS.keepMs);
     for (const wake of this.#waiters) wake();
     return { status: 202 };
   }
@@ -110,8 +112,17 @@ export class HookRelay extends DurableObject {
     return { status: 200 };
   }
 
+  /** Drops deliveries older than keepMs, and comes again for the oldest left. */
+  async alarm(): Promise<void> {
+    const sql = this.ctx.storage.sql;
+    sql.exec(`DELETE FROM deliveries WHERE at < ?`, Date.now() - RELAY_LIMITS.keepMs);
+    const oldest = sql.exec(`SELECT min(at) AS at FROM deliveries`).one().at as number | null;
+    if (oldest !== null) await this.ctx.storage.setAlarm(oldest + RELAY_LIMITS.keepMs);
+  }
+
   async remove(user: string): Promise<{ status: number }> {
     if (!this.#owned(user)) return { status: 404 };
+    await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
     // A pull waiting here answers 404 now, not later on a table that is gone.
     for (const wake of this.#waiters) wake();
