@@ -203,7 +203,7 @@ export interface ClientInfo {
 /**
  * appOS's own clients, built in with fixed ids: the consent page shows them as appOS's, and Deny returns to them. Its
  * own hosts can't publish a metadata document (clientOf), and its own tools don't register themselves. The git
- * credential helper (scripts/appos.mjs) is a native client on a loopback port.
+ * credential helper (packages/appos-cli/dev/commands.mjs) is a native client on a loopback port.
  */
 export const APPOS_CLIENTS: Readonly<Record<string, ClientInfo>> = {
   "appos-git": {

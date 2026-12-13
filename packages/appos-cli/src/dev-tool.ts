@@ -1,55 +1,69 @@
 /**
- * The developer commands: `appos push`, `appos dev`, `appos publish` and the rest
- * are appOS's scripts/appos.mjs, so one `appos` does both. This runs that script with the same arguments: the one in
- * the appOS checkout this CLI itself runs from (its own build of the tools, as `node scripts/appos.mjs` there), else
- * the copy this package ships (dev-tool/appos.mjs: the same script built into one file with no dependencies at pack time, as
- * /__appos/cli.mjs serves it), which works anywhere.
+ * The developer commands: `appos push`, `appos dev`, `appos publish` and the rest are dev/commands.mjs (once appOS's
+ * scripts/appos.mjs), run in this process with the same arguments. Whose copy runs is devCommandsFile()'s one rule.
  */
-import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 /** The script's commands, as its usage() lists them; git runs git-credential, so help leaves it out. */
 const LISTED = ["push", "dev", "sign", "resign", "pack", "publish", "promote", "prune", "keygen", "origin", "secrets", "git-setup"];
 export const DEV_COMMANDS = new Set([...LISTED, "git-credential"]);
-/** What appos help says of them, beside devTool(), which it describes. */
+/** What appos help says of them, beside devCommandsFile(), which it describes. */
 export const DEV_HELP = `appos ${LISTED.join(" | ")} …
                                   The developer commands: appOS's scripts/appos.mjs (the checkout's when this CLI runs
                                   from one, else the copy this install ships), as node scripts/appos.mjs runs them.`;
 
-const SHIPPED = resolve(dirname(fileURLToPath(import.meta.url)), "../dev-tool/appos.mjs");
+type DevCommands = { devCommand(argv: string[]): Promise<void> };
+
+const here = dirname(fileURLToPath(import.meta.url));
+/** The copy an install ships: the whole CLI as one file, the commands built in (scripts/cli-bundle.ts, scripts/site.mjs). */
+const SHIPPED = resolve(here, "../dev-tool/appos.mjs");
+
+/** The commands the one-file CLI has built in (dev/one-file.mjs): it runs those, and looks for no file. */
+let builtIn: DevCommands | undefined;
+export function builtInDevCommands(commands: DevCommands): void {
+  builtIn = commands;
+}
 
 /**
- * The script to run: the appOS checkout's own when this CLI runs from that checkout (its source, or a link to it), else
- * the shipped copy; undefined when there is neither. Never a script found from the folder it runs in: any folder can
- * hold a scripts/appos.mjs and a package.json named "appos", and running the CLI there would run that folder's code.
+ * Where the developer commands' code comes from, the one rule for it. Simon (AUI-892): in an appOS checkout the CLI
+ * runs the checkout's own code, so appOS's developers try their changes as they make them. So a CLI that runs from a
+ * checkout (its source, its build, or a link to either) runs the checkout's dev/commands.mjs from source; any other
+ * install runs the copy it ships. Never a file found from the folder the command is typed in: any folder can hold a
+ * package.json named "appos", and running the CLI there would run that folder's code.
  */
-function devTool(): string | undefined {
-  for (let dir = dirname(fileURLToPath(import.meta.url)); ; dir = dirname(dir)) {
-    const script = join(dir, "scripts/appos.mjs");
-    if (existsSync(script)) {
+function devCommandsFile(): string | undefined {
+  const checkout = checkoutOf(here);
+  if (checkout) return join(checkout, "packages/appos-cli/dev/commands.mjs");
+  return existsSync(SHIPPED) ? SHIPPED : undefined;
+}
+
+/** The appOS checkout `dir` is in: the folder above it with appOS's package.json and the developer commands' source. */
+function checkoutOf(dir: string): string | undefined {
+  for (; ; dir = dirname(dir)) {
+    if (existsSync(join(dir, "packages/appos-cli/dev/commands.mjs"))) {
       try {
-        if ((JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: string }).name === "appos") return script;
+        if ((JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: string }).name === "appos") return dir;
       } catch {
         // Not the appOS repo's package.json: keep looking up.
       }
     }
-    if (dirname(dir) === dir) break;
+    if (dirname(dir) === dir) return undefined;
   }
-  return existsSync(SHIPPED) ? SHIPPED : undefined;
 }
 
-/** Runs it with the command and its arguments, its output as its own; its exit code. */
+/** Runs the command with its arguments, its output as its own; its exit code. A command that fails exits the process. */
 export async function runDevTool(argv: string[], io: { err: (text: string) => void }): Promise<number> {
-  const script = devTool();
-  if (!script) {
-    io.err("appos: this install has no developer tool. Run it from an appOS checkout (node scripts/appos.mjs), or reinstall the appOS CLI.");
-    return 1;
+  let commands = builtIn;
+  if (!commands) {
+    const file = devCommandsFile();
+    if (!file) {
+      io.err("appos: this install has no developer tool. Run it from an appOS checkout (node scripts/appos.mjs), or reinstall the appOS CLI.");
+      return 1;
+    }
+    commands = (await import(pathToFileURL(file).href)) as DevCommands;
   }
-  const child = spawn(process.execPath, [script, ...argv], { stdio: "inherit" });
-  return new Promise((done) => {
-    child.on("error", (error) => (io.err(`appos: ${error.message}`), done(1)));
-    child.on("exit", (code, signal) => done(code ?? (signal ? 1 : 0)));
-  });
+  await commands.devCommand(argv);
+  return 0;
 }

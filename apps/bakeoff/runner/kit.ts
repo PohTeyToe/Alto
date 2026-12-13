@@ -27,14 +27,24 @@ const KIT_FILES = import.meta.glob(
     "!**/node_modules/**",
     "!**/dist/**",
     "./apps/static-app.vite.ts",
-    "./scripts/appos.mjs",
+    // appOS's CLI's developer commands, the kit's CLI (KIT_CLI runs them).
+    "./packages/appos-cli/dev/commands.mjs",
     "./workers/dashboard/src/lib/pack.ts",
-    // The signing code scripts/appos.mjs and pack.ts import from source.
+    // The signing code the commands and pack.ts import from source.
     "./workers/dashboard/src/lib/swbn/*.ts",
     "./apps/bakeoff/runner/kit/README.md",
   ],
   { base: "../../../", query: "?raw", import: "default", eager: true },
 ) as Record<string, string>;
+/**
+ * The kit's CLI, scripts/appos.mjs: the appOS CLI's developer commands alone (its whole CLI needs its packages
+ * installed, which the kit has none of), as appOS's scripts/appos.mjs ran them before they moved into the CLI.
+ */
+const KIT_CLI = `#!/usr/bin/env node
+// appOS's CLI in this kit: its developer commands (pack, sign, keygen and the rest; --help lists them).
+import { devCommand } from "../packages/appos-cli/dev/commands.mjs";
+await devCommand(process.argv.slice(2));
+`;
 /** Each kit file at its path in the kit. */
 function kitFiles(): Record<string, string> {
   const moves: [RegExp, string][] = [
@@ -43,7 +53,7 @@ function kitFiles(): Record<string, string> {
     [/^\.\/apps\/draw\//, "examples/draw/"],
     [/^\.\//, ""],
   ];
-  return Object.fromEntries(
+  const files = Object.fromEntries(
     Object.entries(KIT_FILES).map(([path, text]) => {
       const [re, to] = moves.find(([re]) => re.test(path))!;
       const at = path.replace(re, to);
@@ -51,6 +61,7 @@ function kitFiles(): Record<string, string> {
       return [at, at === "packages/appos-statewire/package.json" ? text.replace('"@assistant-ui/appos": "workspace:*"', '"@assistant-ui/appos": "file:../appos-client"') : text];
     }),
   );
+  return { ...files, "scripts/appos.mjs": KIT_CLI };
 }
 /**
  * appOS's docs for app authors, as the examples site serves them (assistant-ui/appos-examples, gallery/docs/): the

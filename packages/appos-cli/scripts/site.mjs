@@ -27,7 +27,7 @@ import { createPrivateKey } from "node:crypto";
 
 const cli = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /** What goes in the package beside the compiled src. */
-const PACKAGE_FILES = ["bin/appos.js", "plugin", "channel-plugin", ".claude-plugin", "README.md", "LICENSE"];
+const PACKAGE_FILES = ["bin", "plugin", "channel-plugin", ".claude-plugin", "README.md", "LICENSE"];
 
 /**
  * The folder as npm pack writes it, without starting npm: each file under package/, 0755 when executable and 0644
@@ -72,7 +72,8 @@ async function pack() {
     const dir = join(work, "package");
     execFileSync(join(cli, "node_modules/.bin/tsc"), ["-p", "tsconfig.json", "--outDir", join(dir, "dist")], { cwd: cli, stdio: ["ignore", "inherit", "inherit"] });
     for (const name of PACKAGE_FILES) cpSync(join(cli, name), join(dir, name), { recursive: true });
-    // The developer commands' script (src/dev-tool.ts) as one file, as appOS serves it at /__appos/cli.mjs.
+    // The whole CLI as one file, as appOS's dev server serves it at /__appos/cli.mjs: the install's developer commands run
+    // from it (src/dev-tool.ts), and git credential helpers that appos git-setup set up before name it.
     mkdirSync(join(dir, "dev-tool"), { recursive: true });
     // Imported here, not at the top: it loads vite, and --sign (which holds the release key) must load only node's own
     // modules and src/release.ts.

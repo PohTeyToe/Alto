@@ -43,7 +43,7 @@ export function migrateConfig(): string | undefined {
   if (process.env.APPOS_CONFIG_DIR) return undefined;
   const to = join(configHome(), "appos");
   const from = join(configHome(), "board");
-  // keys/ is appOS's developer keys (scripts/appos.mjs), there before this CLI: its folder counts as new without boards.json.
+  // keys/ is appOS's developer keys (dev/commands.mjs), there before this CLI: its folder counts as new without boards.json.
   if (existsSync(join(to, "boards.json")) || existsSync(join(to, "migrated.json")) || !existsSync(join(from, "boards.json"))) return undefined;
   try {
     mkdirSync(to, { recursive: true, mode: 0o700 });

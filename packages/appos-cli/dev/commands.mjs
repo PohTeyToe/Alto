@@ -1,11 +1,9 @@
-#!/usr/bin/env node
-// appos: sign apps and send them to a running appOS. In a checkout it runs
-// from source, with the app's own signing code (workers/dashboard/src/lib/swbn). Machines
-// without this repo get it as one file with that code built in and no
-// dependencies (Node 20+; scripts/cli-bundle.ts):
+// The appOS CLI's developer commands (`appos push`, `appos dev`, `appos publish` and the rest: usage() below,
+// `appos push --help`, the one list of them and their flags): sign apps and send them to a running appOS. The CLI runs
+// them through src/dev-tool.ts, which says whose copy runs: in an appOS checkout this file from source, with the app's
+// own signing code (workers/dashboard/src/lib/swbn). Machines without this repo get the whole CLI as one file with that
+// code built in and no dependencies (scripts/cli-bundle.ts):
 //   curl -fsSL "$APPOS_URL/__appos/cli.mjs" -o appos.mjs && node appos.mjs push .
-//
-// Its commands and flags: usage() below (`appos --help`), the one list of them.
 //
 // A folder is built first if it has a package.json "build" script (or a
 // vite.config.* when run from the appOS repo), then dist/ (or build/, out/,
@@ -29,22 +27,23 @@ import { ReadStream, isatty } from "node:tty";
 import { basename, delimiter, dirname, join, relative, resolve, sep } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { packFiles, withBuild } from "../workers/dashboard/src/lib/pack.ts";
-import { isBuildOutput, packWalk } from "../packages/appos-client/src/pack-walk.ts";
-import { manifestPath } from "../workers/dashboard/src/lib/swbn/boot-manifest.ts";
-import { readWbn, wbnText } from "../workers/dashboard/src/lib/swbn/wbn.ts";
-import { didKeyFor, labelIn, parseDid } from "../workers/dashboard/src/lib/swbn/identity.ts";
-import { isSigned, isWebBundle, parseSignedBundle, signBundle as signSwbn } from "../workers/dashboard/src/lib/swbn/integrity.ts";
-import { toMultikey } from "../workers/dashboard/src/lib/swbn/keys.ts";
-import { CHANNEL_NAME } from "../workers/dashboard/src/lib/swbn/manifest.ts";
-import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, minimumBuildError, parseBuild, releaseLabel, sameRelease } from "../workers/dashboard/src/lib/swbn/release.ts";
+import { packFiles, withBuild } from "../../../workers/dashboard/src/lib/pack.ts";
+import { isBuildOutput, packWalk } from "../../appos-client/src/pack-walk.ts";
+import { manifestPath } from "../../../workers/dashboard/src/lib/swbn/boot-manifest.ts";
+import { readWbn, wbnText } from "../../../workers/dashboard/src/lib/swbn/wbn.ts";
+import { didKeyFor, labelIn, parseDid } from "../../../workers/dashboard/src/lib/swbn/identity.ts";
+import { isSigned, isWebBundle, parseSignedBundle, signBundle as signSwbn } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
+import { toMultikey } from "../../../workers/dashboard/src/lib/swbn/keys.ts";
+import { CHANNEL_NAME } from "../../../workers/dashboard/src/lib/swbn/manifest.ts";
+import { asRelease, compareReleases, isDisplayVersion, MAX_BUILD, minimumBuildError, parseBuild, releaseLabel, sameRelease } from "../../../workers/dashboard/src/lib/swbn/release.ts";
 
-const here = dirname(fileURLToPath(import.meta.url));
+/** The appOS repo this file is in (packages/appos-cli/dev/), when it runs from source; elsewhere a folder nothing is found in. */
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 /** The folder the command was typed in: pnpm runs this script in the repo root and names that folder INIT_CWD. */
 const typedIn = process.env.INIT_CWD ?? process.cwd();
 /** A path argument, as typed in that folder. */
 const pathArg = (path) => resolve(typedIn, path);
-/** This CLI's version (appOS's own, as in package.json). */
+/** What `--version` printed when these commands were a script of their own (scripts/appos.mjs): appOS's version. */
 const CLI_VERSION = "0.0.1";
 
 const USAGE =
@@ -139,7 +138,7 @@ function parseArgs(argv, cmd) {
 function findToken(flag) {
   if (flag) return flag;
   if (process.env.APPOS_TOKEN) return process.env.APPOS_TOKEN.trim();
-  for (const dir of [resolve(here, ".."), process.cwd()]) {
+  for (const dir of [repo, process.cwd()]) {
     const f = join(dir, ".appos-token");
     if (existsSync(f)) return readFileSync(f, "utf8").trim();
   }
@@ -162,10 +161,10 @@ let adapterPath;
  * run), so it is never out of date; else (the CLI as installed) the app's own install of it.
  */
 function nextAdapter(dir) {
-  if (existsSync(resolve(here, "../packages/appos-client/src/next/adapter.ts"))) {
+  if (existsSync(resolve(repo, "packages/appos-client/src/next/adapter.ts"))) {
     if (!adapterPath) {
-      run("pnpm", ["client:build"], resolve(here, ".."));
-      adapterPath = resolve(here, "../packages/appos-client/dist/next.js");
+      run("pnpm", ["client:build"], repo);
+      adapterPath = resolve(repo, "packages/appos-client/dist/next.js");
     }
     return adapterPath;
   }
@@ -214,7 +213,7 @@ function build(dir) {
   const config = ["vite.config.ts", "vite.config.js", "vite.config.mjs"]
     .map((f) => join(dir, f))
     .find(existsSync);
-  const vite = resolve(here, "../node_modules/vite/bin/vite.js");
+  const vite = resolve(repo, "node_modules/vite/bin/vite.js");
   if (config && existsSync(vite)) run(process.execPath, [vite, "build", "--config", config, "--logLevel", "warn"], dir);
 }
 
@@ -1698,7 +1697,9 @@ function gitSetup(target) {
   }
   if (u.origin !== raw) die(`Give appOS's origin only, like ${DEFAULT_CLOUD}.`);
   if (u.protocol !== "https:" && !(u.protocol === "http:" && LOOPBACK_HOSTS.has(u.hostname))) die("git signs in to appOS over https (or http to this machine).");
-  const helper = `!${shellQuote(nodePath())} ${shellQuote(realpathSync(fileURLToPath(import.meta.url)))} git-credential --origin ${shellQuote(u.origin)}`;
+  // The CLI that runs now, as git will run it: the script node started (this file is a module of it).
+  const cli = realpathSync(process.argv[1] ?? fileURLToPath(import.meta.url));
+  const helper = `!${shellQuote(nodePath())} ${shellQuote(cli)} git-credential --origin ${shellQuote(u.origin)}`;
   const key = `credential.${u.origin}`;
   const git = (...args) => execFileSync("git", ["config", "--global", ...args], { stdio: ["ignore", "pipe", "pipe"] });
   try {
@@ -1722,23 +1723,29 @@ function gitSetup(target) {
   }
 }
 
-const [cmd, ...rest] = process.argv.slice(2);
-if (cmd === "--version" || cmd === "version") {
-  console.log(CLI_VERSION);
-  process.exit(0);
+/**
+ * One developer command, as `appos <command> …` runs it: argv is the command and its arguments. A command that fails
+ * exits the process (die, usage); `appos dev` keeps it running.
+ */
+export async function devCommand(argv) {
+  const [cmd, ...rest] = argv;
+  if (cmd === "--version" || cmd === "version") {
+    console.log(CLI_VERSION);
+    process.exit(0);
+  }
+  const opts = parseArgs(rest, cmd);
+  if (cmd === "push" && opts._.length === 1) await push(opts._[0], opts);
+  else if (cmd === "dev" && opts._.length === 1) await dev(opts._[0], opts);
+  else if (cmd === "sign" && opts._.length === 1) await sign(opts._[0], opts);
+  else if (cmd === "resign" && opts._.length === 1) await resign(opts._[0], opts);
+  else if (cmd === "pack" && opts._.length === 1) await packCmd(opts._[0], opts);
+  else if (cmd === "publish" && opts._.length === 1) await publish(opts._[0], opts);
+  else if (cmd === "promote" && opts._.length === 1) promote(opts._[0], opts);
+  else if (cmd === "prune" && opts._.length === 1) prune(opts._[0], opts);
+  else if (cmd === "keygen" && opts._.length <= 1) keygen(opts._[0], opts);
+  else if (cmd === "origin" && opts._.length === 1) await origin(opts._[0], opts);
+  else if (cmd === "secrets" && opts._.length === 1) await secrets(opts._[0], opts);
+  else if (cmd === "git-credential" && opts._.length === 1) await gitCredential(opts._[0], opts);
+  else if (cmd === "git-setup" && opts._.length <= 1) gitSetup(opts._[0]);
+  else usage();
 }
-const opts = parseArgs(rest, cmd);
-if (cmd === "push" && opts._.length === 1) await push(opts._[0], opts);
-else if (cmd === "dev" && opts._.length === 1) await dev(opts._[0], opts);
-else if (cmd === "sign" && opts._.length === 1) await sign(opts._[0], opts);
-else if (cmd === "resign" && opts._.length === 1) await resign(opts._[0], opts);
-else if (cmd === "pack" && opts._.length === 1) await packCmd(opts._[0], opts);
-else if (cmd === "publish" && opts._.length === 1) await publish(opts._[0], opts);
-else if (cmd === "promote" && opts._.length === 1) promote(opts._[0], opts);
-else if (cmd === "prune" && opts._.length === 1) prune(opts._[0], opts);
-else if (cmd === "keygen" && opts._.length <= 1) keygen(opts._[0], opts);
-else if (cmd === "origin" && opts._.length === 1) await origin(opts._[0], opts);
-else if (cmd === "secrets" && opts._.length === 1) await secrets(opts._[0], opts);
-else if (cmd === "git-credential" && opts._.length === 1) await gitCredential(opts._[0], opts);
-else if (cmd === "git-setup" && opts._.length <= 1) gitSetup(opts._[0]);
-else usage();
