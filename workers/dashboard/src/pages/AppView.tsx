@@ -1,3 +1,4 @@
+import { setFileAddress, tabAt } from "../lib/file-addresses";
 import { reportOpenRefusal } from "../lib/error-filing";
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -14,7 +15,8 @@ import {
 import { launch, launchLinks, sandboxOrigin, type AccessProblem, type OpenTiming } from "../lib/sandbox";
 import { primeSalt, runsOn } from "../lib/origins";
 import { APPS, db, LIVE_FILES, META } from "../lib/db";
-import { loadAccount, signIn, useAccount, type Account } from "../lib/cloud";
+import { loadAccount, ownCloudTree, signIn, useAccount, type Account } from "../lib/cloud";
+import { CLOUD, parseLiveWorkerId } from "../lib/live-workers/model";
 import {
   closeTab,
   getTabInfo,
@@ -96,8 +98,9 @@ async function readPaneRecord(id: string): Promise<{
 /** The /apps/:id route: selects (or opens) that live file's tab. `id` is a
  * live file id; an app's first live file has the app's id, so links from before
  * live files still open. The app itself runs in AppHost, outside the routes. */
-export function AppRoute() {
-  const { id } = useParams();
+export function AppRoute({ tab }: { tab?: string } = {}) {
+  const params = useParams();
+  const id = tab ?? params.id;
   // Before the route paints: its tab shows in the same frame as its pane.
   useLayoutEffect(() => {
     if (!id) return;
@@ -116,7 +119,7 @@ export function AppRoute() {
 
 /** The id of the app tab the route points at, if any: /apps/<id>, then the page its app is on (src/lib/app-url.ts). */
 export function activeAppId(pathname: string): string | undefined {
-  return /^\/apps\/([^/]+)(?:\/|$)/.exec(pathname)?.[1];
+  return tabAt(pathname)?.id;
 }
 
 function tabInfoOf(
@@ -534,6 +537,23 @@ function AppPane({ id, active, windowed, inView, side, behind }: PaneProps) {
   // app's.
   const shown = app ?? installed;
   const verified = identity ?? shown?.sandbox?.identity;
+  // A cloud file's tab shows its own address (src/lib/file-addresses.ts), once the cloud names it.
+  const actor = liveFile?.actor;
+  const extension = shown?.extension;
+  useEffect(() => {
+    if (!actor || parseLiveWorkerId(actor)?.host !== CLOUD) return;
+    let dead = false;
+    void ownCloudTree().then(({ named }) => {
+      const path = named.get(actor)?.path;
+      if (dead || !path) return;
+      const shownPath = extension && !path.toLowerCase().endsWith(`.${extension.toLowerCase()}`) ? `${path}.${extension}` : path;
+      setFileAddress(id, { path, shown: shownPath });
+      showInUrl(id, at.current, navigateNow.current);
+    });
+    return () => {
+      dead = true;
+    };
+  }, [id, actor, extension]);
   useEffect(() => {
     if (!shown) return;
     setTabInfo(id, tabInfoOf(shown, liveFile, { verified, timing, error }));

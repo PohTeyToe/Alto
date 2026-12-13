@@ -1,3 +1,4 @@
+import { tabAt } from "./file-addresses";
 import { useSyncExternalStore } from "react";
 import * as wm from "./wm";
 
@@ -17,7 +18,7 @@ const WIDE = 1024;
 export const isWide = () => window.innerWidth >= WIDE;
 
 const screenOf = (id: string) => `/apps/${id}`;
-const idOf = (url: string | null) => (url ? /^\/apps\/([^/?#]+)/.exec(url)?.[1] : undefined);
+const idOf = (url: string | null) => (url ? tabAt(url.split(/[?#]/, 1)[0])?.id : undefined);
 
 function load(): wm.Wm {
   const fresh = wm.start("/");
