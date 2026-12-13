@@ -7,7 +7,7 @@ import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
 import { cloudTransport } from "appos-statewire/client";
 import { Button, cn } from "appos-ui";
 import { Markdown } from "appos-ui/markdown";
-import { findAgain } from "appos-ui/find-again";
+import { beginAt, findAgain } from "appos-ui/find-again";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { StatewireSendError, useStatewire } from "statewire";
@@ -36,8 +36,12 @@ function stretch(a: string, b: string) {
  * inside, found again by the text it had and around it (findAgain). Not found once, it closes up where the change ends.
  */
 function kept(was: string, now: string, start: number, end: number): [number, number] {
-  const d = stretch(was, now);
-  const outside = (i: number) => (i <= d.from ? i : i >= d.to ? i + d.toB - d.to : undefined);
+  const changed = stretch(was, now);
+  // Text put in right at a selection's start (or after a start it shares: "- Limes" before a selected "- Beans") goes
+  // before it, not into it; a caret stays before such text.
+  const d = start < end && start < changed.from ? beginAt(was, now, changed, start) : changed;
+  const before = start < end && d.to === d.from && start === d.from;
+  const outside = (i: number) => (i <= d.from && !(before && i === start) ? i : i >= d.to ? i + d.toB - d.to : undefined);
   const [from, to] = [outside(start), outside(end)];
   if (from !== undefined && to !== undefined) return [from, to];
   const found = findAgain(was, now, start, end);

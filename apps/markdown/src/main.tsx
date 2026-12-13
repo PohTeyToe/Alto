@@ -8,7 +8,7 @@
 import "./styles.css";
 import { appos, type LiveText } from "@assistant-ui/appos";
 import { copyText, Button } from "appos-ui";
-import { findAgain } from "appos-ui/find-again";
+import { beginAt, findAgain } from "appos-ui/find-again";
 import { useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { decodeDoc } from "./link";
@@ -78,7 +78,11 @@ function moved(was: string, now: string, start: number, end: number): [number, n
   while (from < n && was[from] === now[from]) from++;
   let same = 0;
   while (same < n - from && was[was.length - 1 - same] === now[now.length - 1 - same]) same++;
-  const to = was.length - same;
+  let to = was.length - same;
+  // Text put in after a start it shares with the selection ("- Limes" before a selected "- Beans") begins at the
+  // selection, so it goes before it.
+  if (start < end && start < from) ({ from, to } = beginAt(was, now, { from, to, toB: now.length - same }, start));
+  same = was.length - to;
   const at = (offset: number, isStart: boolean) =>
     offset < from || (offset === from && !(isStart && start < end && to === from)) ? offset : offset >= to ? offset + now.length - was.length : undefined;
   const [a, b] = [at(start, true), at(end, false)];
