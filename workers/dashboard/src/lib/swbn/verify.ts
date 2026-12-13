@@ -15,10 +15,11 @@
 // (cloud/), which runs these same checks before it stores or runs an app's
 // backend. WebCrypto only, no IndexedDB.
 import { checkIdentity, publisherUnreachable, type VerifiedIdentity } from "./identity.ts";
-import { isSigned, isWebBundle, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
+import { innerBundle, isSigned, isWebBundle, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
 import { type BootManifestInfo } from "./boot-manifest.ts";
 import { readManifest, type ManifestInfo } from "./manifest.ts";
-import { hex, parseHead, verifyHead, wholeHead, type RangeHead } from "./range.ts";
+import { parseHead, verifyHead, wholeHead, type RangeHead } from "./range.ts";
+import { hex, sha512, sha512Hex } from "./digest.ts";
 import {
   asRelease,
   compareReleases,
@@ -29,9 +30,15 @@ import {
   type Release,
 } from "./release.ts";
 
-export async function sha512Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-512", bytes as BufferSource);
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const hashes = new WeakMap<ArrayBuffer, Promise<string>>();
+/** SHA-512 of a signed bundle's inner .wbn, hex: what the cloud and share links call its hash. Kept per buffer. */
+export function bundleHash(swbn: ArrayBuffer): Promise<string> {
+  let h = hashes.get(swbn);
+  if (!h) {
+    h = sha512Hex(innerBundle(new Uint8Array(swbn)));
+    hashes.set(swbn, h);
+  }
+  return h;
 }
 
 export interface VerifiedBundle {
@@ -79,7 +86,7 @@ export async function verifyBundle(bytes: Uint8Array, options: VerifyOptions = {
   }
   const signed = parseSignedBundle(bytes);
   // One SHA-512 of the .wbn: the signatures sign it, and it is the bundle's hash.
-  const wbnHash = new Uint8Array(await crypto.subtle.digest("SHA-512", signed.bundle as BufferSource));
+  const wbnHash = await sha512(signed.bundle);
   const signers = await verifySignatures(signed, wbnHash);
   const manifest = readManifest(signed.bundle);
   checkDid(signed, manifest);

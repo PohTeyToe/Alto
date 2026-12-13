@@ -1,3 +1,4 @@
+import { sha256Hex } from "./swbn/digest";
 import { readBundleMeta } from "./bundle-meta";
 import { APPS, db, META, req, store } from "./db";
 import { createSigningKey, hasKey, signBuild, signWithNewKey } from "./signing";
@@ -652,12 +653,7 @@ export async function getApp(id: string): Promise<InstalledApp | undefined> {
   return app && stored(app);
 }
 
-export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return [...new Uint8Array(digest)]
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
+export { sha256Hex };
 
 /** Merges fields into a stored app, leaving the bundle as it is. */
 export async function updateApp(

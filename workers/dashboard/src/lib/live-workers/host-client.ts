@@ -87,7 +87,7 @@
 // Pure: no DOM, no IndexedDB. The shell's wiring is saved-hosts.ts.
 import { CLOUD, HOST_RE, liveWorkerId, hostLiveWorkerId, parseHostLiveWorkerId, type LiveWorkerRef } from "./model";
 import type { LiveWorkerEntry, LiveWorkerHost, LiveWorkerHostRequest, HostFile, HostedApp } from "./hosts";
-import { innerBundle, sha512 } from "../swbn/integrity";
+import { bundleHash } from "../swbn/verify";
 import { dialLimit } from "../dial";
 import type { ErrorReport } from "../error-reports";
 import { withKeepalive } from "../keepalive";
@@ -367,16 +367,6 @@ export async function revokeHostToken(host: string, token: string, key: CryptoKe
   if (!res.ok && res.status !== 401) throw await errorOf(res);
 }
 
-const hashes = new WeakMap<ArrayBuffer, Promise<string>>();
-async function hashOf(bundle: ArrayBuffer): Promise<string> {
-  let h = hashes.get(bundle);
-  if (!h) {
-    h = sha512(innerBundle(new Uint8Array(bundle))).then((d) => [...d].map((b) => b.toString(16).padStart(2, "0")).join(""));
-    hashes.set(bundle, h);
-  }
-  return h;
-}
-
 /** One of the person's agents signed in to a host by device login. */
 export interface HostLogin {
   id: string;
@@ -574,7 +564,7 @@ export class LiveWorkerHostClient implements LiveWorkerHost {
 
   /** A request that runs the app's code: sends the bundle once if the host asks for it. */
   async #withBundle(app: HostedApp, method: string, path: string, req?: LiveWorkerHostRequest): Promise<Response> {
-    const hash = app.hosted ? app.hosted.hash : app.bundle ? await hashOf(app.bundle) : undefined;
+    const hash = app.hosted ? app.hosted.hash : app.bundle ? await bundleHash(app.bundle) : undefined;
     const go = () => this.#send(app, method, path, req, hash);
     let res = await go();
     if (res.status === 409 && (app.bundle || app.hosted) && hash) {

@@ -35,6 +35,7 @@
 //
 // WebCrypto only: the sandbox's boot page and service worker, the dashboard
 // and Node share this file.
+import { equal, hex, sha256, sha256Hex, sha512 } from "./digest.ts";
 import { type CborValue } from "./cbor.ts";
 import { FormatError, parseSignedBundle, verifySignatures, type SignedBundle } from "./integrity.ts";
 import { bootManifestInfo, findManifestAsync, findWbnManifest, type ManifestJson } from "./boot-manifest.ts";
@@ -84,21 +85,6 @@ export class BundleRangeError extends Error {
   }
 }
 
-export async function sha256(bytes: Uint8Array): Promise<Uint8Array> {
-  return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as BufferSource));
-}
-
-function equal(a: Uint8Array, b: Uint8Array) {
-  return a.length === b.length && a.every((x, i) => x === b[i]);
-}
-
-export function hex(bytes: Uint8Array): string {
-  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/** SHA-256 of `bytes`, hex. */
-export const sha256Hex = async (bytes: Uint8Array | ArrayBuffer): Promise<string> => hex(await sha256(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)));
-
 /** A range-loaded build's name, the shell's and the sandbox's alike: "range:" and the SHA-256 of its integrity block, hex. */
 export const rangeHash = async (block: Uint8Array): Promise<string> => `range:${await sha256Hex(block)}`;
 
@@ -136,7 +122,7 @@ export async function buildFileList(wbn: Uint8Array, wbnHash?: Uint8Array): Prom
   }
   return new Map<string, CborValue>([
     ["v", 1],
-    ["wbn", wbnHash ?? new Uint8Array(await crypto.subtle.digest("SHA-512", wbn as BufferSource))],
+    ["wbn", wbnHash ?? (await sha512(wbn))],
     ["version", version],
     ...(manifest.build !== undefined ? ([["build", manifest.build]] as [string, CborValue][]) : []),
     ["primary", primary ?? (byPath.has("/") ? "/" : "/index.html")],

@@ -6,7 +6,8 @@
 import { watchColorScheme, type ColorSchemePreference } from "./color-scheme.ts";
 import { openExternal } from "./external-link.ts";
 import { forwardFramePinch } from "./frame-pinch.ts";
-import { hex, HttpRangeSource, KeptSource, rangeHash as rangeHashOf, readHead, verifyHead, type RangeHead } from "./swbn/range.ts";
+import { HttpRangeSource, KeptSource, rangeHash as rangeHashOf, readHead, verifyHead, type RangeHead } from "./swbn/range.ts";
+import { hex } from "./swbn/digest.ts";
 import { checkIdentity, IdentityError, KEYS_RECHECK_MS, type Trust, type VerifiedIdentity } from "./swbn/identity.ts";
 
 /**

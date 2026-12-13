@@ -67,10 +67,6 @@ export function parseKey(text: unknown): PublicKey | undefined {
   return { type, raw };
 }
 
-export async function sha256(bytes: Uint8Array): Promise<Uint8Array> {
-  return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes as BufferSource));
-}
-
 const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 const B58_INDEX = new Map([...B58].map((c, i) => [c, BigInt(i)]));
 

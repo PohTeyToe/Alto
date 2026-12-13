@@ -27,8 +27,9 @@ import {
   type RangeMeta,
 } from "./store";
 import { asRelease, ranAfter, ranRefuses, type RanBuilds, type Release } from "../../dashboard/src/lib/swbn/release";
-import { identitySummary, sha512Hex, verifyRangeHead, verifyStoredHead, VerifyError } from "../../dashboard/src/lib/swbn/verify";
-import { bundleKey, FILES_ATTRIBUTE, hex, HttpRangeSource, KeptSource, RangeBundle, rangeHash, rangeManifest, readHead, seedParts, sha256Hex, wholeHead, BundleRangeError, type KeptPart, type RangeHead } from "../../dashboard/src/lib/swbn/range";
+import { identitySummary, verifyRangeHead, verifyStoredHead, VerifyError } from "../../dashboard/src/lib/swbn/verify";
+import { bundleKey, FILES_ATTRIBUTE, HttpRangeSource, KeptSource, RangeBundle, rangeHash, rangeManifest, readHead, seedParts, wholeHead, BundleRangeError, type KeptPart, type RangeHead } from "../../dashboard/src/lib/swbn/range";
+import { hex, sha256Hex, sha512Hex } from "../../dashboard/src/lib/swbn/digest";
 import { bootManifestInfo } from "../../dashboard/src/lib/swbn/boot-manifest";
 import { cacheStorageBytes, checkedBundleUrl, DEV_ORIGINS } from "./range";
 

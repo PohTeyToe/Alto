@@ -45,7 +45,7 @@ import { parseSignedBundle } from "../../workers/dashboard/src/lib/swbn/integrit
  * Throws for bytes that aren't a signed bundle.
  */
 export const signedBundleId = (bytes: Uint8Array): string => parseSignedBundle(bytes).webBundleId;
-export { sha512Hex } from "../../workers/dashboard/src/lib/swbn/verify";
+export { sha512Hex } from "../../workers/dashboard/src/lib/swbn/digest";
 export { packFiles } from "../../workers/dashboard/src/lib/pack";
 
 // What every appOS host gives a LiveWorker, from one source: schedules delivered at

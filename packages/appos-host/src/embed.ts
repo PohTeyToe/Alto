@@ -49,6 +49,7 @@ import { normalizeAppUrl } from "../../../workers/dashboard/src/lib/remote.ts";
 import { browserTrustStore, checkSalt, copyOf, eraseCopy, keepTrust, ownSandbox, preconnectSandbox, readTrust, stageBundle, EmbedError, type StageOptions, type TrustStore } from "./copies.ts";
 import { isSigned, isWebBundle, parseSignedBundle, verifySignatures } from "../../../workers/dashboard/src/lib/swbn/integrity.ts";
 import { verifyHead, type KeptPart } from "../../../workers/dashboard/src/lib/swbn/range.ts";
+import { sha256Hex } from "../../../workers/dashboard/src/lib/swbn/digest.ts";
 import { checkUpdateUrl } from "../../../workers/dashboard/src/lib/swbn/updates.ts";
 import { BUNDLES_ORIGIN } from "../../../workers/dashboard/src/lib/bundle-url.ts";
 import { readBundleAt, type BundleAt, type CachedBundleMeta } from "../../../workers/dashboard/src/lib/read-hosted.ts";
@@ -212,10 +213,6 @@ export interface LoadedBundle {
   permissions?: FramePermission[];
 }
 
-async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-  return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 /**
  * Fetches a bundle and checks it as far as the host can. Signed: a valid

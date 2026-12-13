@@ -19,10 +19,11 @@ import {
   type RemoteMeta,
   type StoredResponse,
 } from "./store";
-import { sha512Hex, verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
+import { verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
 import { formatKey } from "../../dashboard/src/lib/swbn/keys";
 import { CHUNK_SIZE } from "../../dashboard/src/lib/swbn/chunks";
-import { BundleRangeError, bundleKey, hex, HttpRangeSource, KeptSource, NULL_BODY, parseHead, parseRangeHeader, RangeBundle, rangeHash, rangeManifest, seedParts, sha256Hex, type FileEntry, type RangeSource, type WaitUntil } from "../../dashboard/src/lib/swbn/range";
+import { BundleRangeError, bundleKey, HttpRangeSource, KeptSource, NULL_BODY, parseHead, parseRangeHeader, RangeBundle, rangeHash, rangeManifest, seedParts, type FileEntry, type RangeSource, type WaitUntil } from "../../dashboard/src/lib/swbn/range";
+import { hex, sha256Hex, sha512Hex } from "../../dashboard/src/lib/swbn/digest";
 import { cacheStorageBytes, checkedBundleUrl, pruneRangeCaches } from "./range";
 import { canOpenCached, checkIdentity, IdentityError, KEYS_RECHECK_MS, labelIn } from "../../dashboard/src/lib/swbn/identity";
 import { fetchOnAppServer } from "../../dashboard/src/lib/remote";

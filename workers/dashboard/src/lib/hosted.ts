@@ -8,7 +8,8 @@
 // the same URL and checked like an install (appBytes). A bundle signed before file lists existed can't be read by
 // range: it installs as before (installHosted answers null).
 import { appWithBundleId, notifyAppsChanged, type AppSource, type AppSummary, type InstalledApp } from "./apps";
-import { bundleHash, sha512Hex } from "./cloud";
+import { bundleHash } from "./swbn/verify";
+import { sha512Hex } from "./swbn/digest";
 import { req, store } from "./db";
 import { isStorePath } from "../../store";
 import { DEV_ORIGINS } from "./remote-apps";
@@ -18,7 +19,8 @@ import { checkUpdateUrl } from "./swbn/updates";
 import { innerBundle, isSigned, parseSignedBundle, verifySignatures } from "./swbn/integrity";
 import { readManifest, type ManifestInfo } from "./swbn/manifest";
 import { compareReleases, releaseLabel } from "./swbn/release";
-import { BundleRangeError, hex, HttpRangeSource, KeptSource, RangeBundle, rangeHash, readHead, type KeptPart } from "./swbn/range";
+import { BundleRangeError, HttpRangeSource, KeptSource, RangeBundle, rangeHash, readHead, type KeptPart } from "./swbn/range";
+import { hex } from "./swbn/digest";
 import { supplyReact } from "./react-runtime";
 import { readBundleAt, type BundleAt } from "./read-hosted";
 import { verifyRangeHead } from "./swbn/verify";

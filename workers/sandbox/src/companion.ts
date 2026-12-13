@@ -6,7 +6,8 @@
 // with the bundle hash the app sent, and goes back to the URL it was opened with. When the app's boot page erases the
 // app (boot.ts), it answers with appos:companion-erase instead, and this origin's storage goes too.
 import { rangeHash } from "../../dashboard/src/lib/swbn/range";
-import { sha512Hex, verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
+import { sha512Hex } from "../../dashboard/src/lib/swbn/digest";
+import { verifyStoredHead } from "../../dashboard/src/lib/swbn/verify";
 import { COMPANION_PARAM, RESERVED_PREFIX, companionOrigin } from "./config";
 import { eraseOrigin } from "./erase";
 import { type CompanionBundle, companionPin, openStore, parseBundle, readRange, readUrlBundle, writeRange, writeUrlBundle } from "./store";

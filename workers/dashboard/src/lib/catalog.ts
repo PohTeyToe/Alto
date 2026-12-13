@@ -19,7 +19,7 @@ import { DEV_ORIGINS } from "./remote-apps";
 import { parseDid } from "./swbn/identity";
 import { bundleUrl } from "./bundle-url";
 import { parseSignedBundle } from "./swbn/integrity";
-import { sha512Hex } from "./swbn/verify";
+import { sha512Hex } from "./swbn/digest";
 import { parseUpdateManifest, pickUpdate, type UpdateEntry } from "./swbn/updates";
 import { storeChecked } from "./updates";
 

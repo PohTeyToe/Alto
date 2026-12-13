@@ -6,7 +6,7 @@
 // /api/auth/* (aui-auth, host-only cookies the page never reads) and
 // /api/cloud/* (forwarded to the cloud with the access token). The Vite dev
 // server has neither, so a dev dashboard shows the cloud as unavailable.
-import { innerBundle } from "./swbn/integrity";
+import { bundleHash } from "./swbn/verify";
 import { uploadParts } from "./swbn/parts";
 import { startWork } from "./work";
 import { HttpRangeSource } from "./swbn/range";
@@ -223,21 +223,6 @@ export function signOut(doc: Pick<Document, "createElement" | "body"> = document
 
 // --- Bundles
 
-export async function sha512Hex(bytes: Uint8Array): Promise<string> {
-  const d = await crypto.subtle.digest("SHA-512", bytes as BufferSource);
-  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-const hashes = new WeakMap<ArrayBuffer, Promise<string>>();
-/** SHA-512 of a signed bundle's inner .wbn: what the cloud and share links call its hash. */
-export function bundleHash(swbn: ArrayBuffer): Promise<string> {
-  let h = hashes.get(swbn);
-  if (!h) {
-    h = sha512Hex(innerBundle(new Uint8Array(swbn)));
-    hashes.set(swbn, h);
-  }
-  return h;
-}
 
 export class CloudError extends Error {
   constructor(

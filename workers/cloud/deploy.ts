@@ -2,11 +2,13 @@
 // runs before it stores a bundle (workers/dashboard/src/lib/swbn/verify.ts), then reads the
 // backend out of the verified bytes. Nothing reaches the Worker Loader that
 // did not pass here.
+import { sha256Hex } from "../dashboard/src/lib/swbn/digest";
 import { allowedKeys, checkIdentity, labelForId, parseDid, type VerifiedIdentity } from "../dashboard/src/lib/swbn/identity";
 import { parseSignedBundle, verifyOne } from "../dashboard/src/lib/swbn/integrity";
 import { parseKey } from "../dashboard/src/lib/swbn/keys";
 import { manifestInfo, type BackendInfo, type ConnectionsInfo, type GithubInfo, type OpenWebInfo, type ServerInfo } from "../dashboard/src/lib/swbn/manifest";
-import { BundleRangeError, hex, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../dashboard/src/lib/swbn/range";
+import { BundleRangeError, RangeBundle, rangeManifest, readHead, truncated, verifyHead, type RangeHead, type RangeSource } from "../dashboard/src/lib/swbn/range";
+import { hex } from "../dashboard/src/lib/swbn/digest";
 import { asRelease, compareReleases, parseVersion, type Release } from "../dashboard/src/lib/swbn/release";
 import { verifyBundle, verifyRangeHead, VerifyError, type VerifiedBundle } from "../dashboard/src/lib/swbn/verify";
 import { pathOfUrl, readWbn } from "../dashboard/src/lib/swbn/wbn";
@@ -88,10 +90,7 @@ export class DeployError extends Error {
   }
 }
 
-export async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const d = await crypto.subtle.digest("SHA-256", bytes as BufferSource);
-  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
+export { sha256Hex };
 
 /**
  * Verifies a signed bundle for deployment over `previous` (the deployed

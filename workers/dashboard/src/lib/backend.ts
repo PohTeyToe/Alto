@@ -9,7 +9,8 @@
 // (src/lib/live-workers/hosts.ts): it picks a new LiveWorker's host and sends requests
 // for LiveWorkers on other hosts there.
 import type { InstalledApp } from "./apps";
-import { CloudError, liveWorkerLink, appToken, bundleHash, ensureUploaded, loadAccount, type LazyBundle } from "./cloud";
+import { CloudError, liveWorkerLink, appToken, ensureUploaded, loadAccount, type LazyBundle } from "./cloud";
+import { bundleHash } from "./swbn/verify";
 import { appBytes, isHosted } from "./hosted";
 import { isRole, parseLiveWorkerId, type Role } from "./live-workers/model";
 import { createLiveWorker, liveWorkerHosts, routeLiveWorker, type LiveWorkerEntry, type CloudSide } from "./live-workers/hosts";

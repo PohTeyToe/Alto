@@ -43,7 +43,7 @@ export class UpdateError extends Error {}
  * and apps it may load from a URL (workers/sandbox/src/range.ts); production builds
  * never do. The sandbox reads no feeds.
  */
-export const DEFAULT_DEV_UPDATE_ORIGINS = ["https://mac-mini.taile68139.ts.net:10061", "http://127.0.0.1:10061"];
+const DEFAULT_DEV_UPDATE_ORIGINS = ["https://mac-mini.taile68139.ts.net:10061", "http://127.0.0.1:10061"];
 
 export function devUpdateOrigins(value: string | undefined): string[] {
   if (value === undefined) return DEFAULT_DEV_UPDATE_ORIGINS;

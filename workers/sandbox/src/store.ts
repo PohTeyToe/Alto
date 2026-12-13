@@ -1,5 +1,6 @@
 import type { VerifiedIdentity } from "../../dashboard/src/lib/swbn/identity";
-import { bundlePaths, NULL_BODY, parseRangeHeader, sha256Hex } from "../../dashboard/src/lib/swbn/range";
+import { bundlePaths, NULL_BODY, parseRangeHeader } from "../../dashboard/src/lib/swbn/range";
+import { sha256Hex } from "../../dashboard/src/lib/swbn/digest";
 import { asRanBuilds, type RanBuilds } from "../../dashboard/src/lib/swbn/release";
 import { readWbn } from "../../dashboard/src/lib/swbn/wbn";
 

@@ -36,12 +36,13 @@ import {
   type VerifiedSummary,
 } from "./apps";
 import { runningApps } from "./logs";
-import { bundleHash, fetchCloudBundle, signedInFetch } from "./cloud";
+import { fetchCloudBundle, signedInFetch } from "./cloud";
 import { bundleUrl } from "./bundle-url";
 import { isHosted, readHosted, saveHosted, servedFrom, storeRanges, type StoredRanges } from "./hosted";
 import { BundleRangeError } from "./swbn/range";
 import { asTrust, PublisherUnavailableError } from "./swbn/identity";
-import { identitySummary, sha512Hex, VerifyError, type VerifiedBundle } from "./swbn/verify";
+import { bundleHash, identitySummary, VerifyError, type VerifiedBundle } from "./swbn/verify";
+import { sha512Hex } from "./swbn/digest";
 import { confirmTrust, hiddenBootFrame } from "./sandbox-frame";
 import { bootTarget } from "./origins";
 import { DEV_ORIGINS } from "./remote-apps";

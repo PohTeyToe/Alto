@@ -39,11 +39,12 @@ import {
   formatKey,
   parseJwk,
   parseMultikey,
-  sha256,
+  toBase64Url,
   toMultikey,
   type PublicKey,
 } from "./keys.ts";
 import { browserDidFetch } from "./did-fetch.ts";
+import { sha256 } from "./digest.ts";
 import { asRelease, type Release } from "./release.ts";
 
 type DidMethod = "key" | "web" | "plc";
@@ -167,7 +168,7 @@ export async function copyKey(salt: string, id: string): Promise<string> {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", enc.encode(salt), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(`appos:copy-key\n${id}`)));
-  return btoa(String.fromCharCode(...mac)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return toBase64Url(mac);
 }
 
 /**

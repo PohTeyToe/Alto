@@ -14,6 +14,7 @@
 // and that signature's attributes map.
 //
 // Verification uses only WebCrypto, so the sandbox runs it in the browser.
+import { equal, sha512 } from "./digest.ts";
 import { CborError, encodeCbor, readCbor, type CborItem, type CborValue } from "./cbor.ts";
 import { formatKey, type KeyType, type PublicKey } from "./keys.ts";
 import { buildFileList, FILES_ATTRIBUTE } from "./range.ts";
@@ -52,10 +53,6 @@ export interface SignedBundle {
   blockAttributes: Map<CborValue, CborValue>;
   /** The integrity block's length in bytes. */
   blockLength: number;
-}
-
-function equal(a: Uint8Array, b: Uint8Array) {
-  return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
 /** True if the bytes start with the integrity block magic. */
@@ -166,10 +163,6 @@ function dataToBeSigned(
     at += 8 + p.length;
   }
   return out;
-}
-
-export async function sha512(bytes: Uint8Array): Promise<Uint8Array> {
-  return new Uint8Array(await crypto.subtle.digest("SHA-512", bytes as BufferSource));
 }
 
 // --- ECDSA P-256 helpers: WebCrypto wants uncompressed points and raw r||s.
@@ -318,14 +311,12 @@ export function webCryptoSigner(privateKey: CryptoKey, publicRaw: Uint8Array): S
 /**
  * Signs a .wbn (or re-signs a .swbn's inner bundle) into a .swbn. The
  * integrity block carries the signed file list (range.ts) so the bundle can
- * also be loaded from a static host by range reads; `files: false` leaves
- * it out (only webBundleId, byte for byte what wbn-sign writes).
+ * also be loaded from a static host by range reads.
  */
 export async function signBundle(
   bytes: Uint8Array,
   webBundleId: string,
   signers: Signer[],
-  { files = true }: { files?: boolean } = {},
 ): Promise<Uint8Array> {
   if (signers.length === 0) throw new Error("No signing key");
   const bundle = innerBundle(bytes);
@@ -333,7 +324,7 @@ export async function signBundle(
   const attributes = new Map<string, CborValue>([["webBundleId", webBundleId]]);
   // One SHA-512 of the .wbn: the list carries it, and the signatures sign it.
   const hash = await sha512(bundle);
-  if (files) attributes.set(FILES_ATTRIBUTE, await buildFileList(bundle, hash));
+  attributes.set(FILES_ATTRIBUTE, await buildFileList(bundle, hash));
   const stripped = encodeCbor([MAGIC, VERSION, attributes, []]);
   const sigs = [];
   for (const signer of signers) {
