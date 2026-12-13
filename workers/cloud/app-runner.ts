@@ -1301,11 +1301,12 @@ export class AppRunner extends DurableObject<Env> {
     const now = Date.now();
     const at = had?.at ?? now;
     const expiresAt = had?.expiresAt ?? now + INVITE_MS;
-    this.#kv.put("invites", { ...all, [who]: { role, at, expiresAt, ...(handle ? { handle } : {}), ...(profile?.name ? { name: profile.name } : {}) } });
     // The sender as their verified account (their handle), never a name they chose: a profile name can say anything.
     const title = named[0]?.name;
     const inbox = this.ctx.exports.Inbox.getByName(who);
-    await inbox.addInvite({ app: meta.app, id, role, by: meta.owner, ...(ownerHandle ? { byHandle: ownerHandle } : {}), ...(title ? { title } : {}), at, expiresAt } satisfies Invite);
+    const put = await inbox.addInvite({ app: meta.app, id, role, by: meta.owner, ...(ownerHandle ? { byHandle: ownerHandle } : {}), ...(title ? { title } : {}), at, expiresAt } satisfies Invite);
+    if (!put) return fail("too-many-invites", `They have ${LIMITS.invitesPendingFromOne} of your invites waiting already: wait for their answer.`, 429);
+    this.#kv.put("invites", { ...this.#invites(), [who]: { role, at, expiresAt, ...(handle ? { handle } : {}), ...(profile?.name ? { name: profile.name } : {}) } });
     if (!had) await inbox.add({ app: meta.app, title: `${ownerHandle ? `@${ownerHandle}` : "Someone"} invited you to ${title ?? "a file"}`, body: "Accept or decline it in appOS Home.", at: now } satisfies Notice);
     return undefined;
   }

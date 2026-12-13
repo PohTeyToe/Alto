@@ -153,6 +153,8 @@ export const LIMITS = {
   notifyPerHour: 30,
   /** Invites one person sends per hour, across their files: a flood can't push real ones out of an Inbox. */
   invitesPerHour: 30,
+  /** Invites one person may have waiting in another's Invited at once: one sender can't fill it. */
+  invitesPendingFromOne: 5,
   membersPerLiveWorker: 100,
   /** Access events waiting for an app that doesn't take them (oldest dropped). */
   accessQueue: 200,
@@ -341,18 +343,21 @@ export interface Invite {
   by: string;
   /** The sender's handle: their verified account, never a name they chose. */
   byHandle?: string;
-  /** Before byHandle: the sender's profile name. Shown no more. */
-  byName?: string;
   title?: string;
   at: number;
   expiresAt: number;
 }
 
 export class Inbox extends DurableObject<Env> {
-  /** Puts an invite in, in place of one for the same file. */
-  addInvite(i: Invite) {
+  /**
+   * Puts an invite in, in place of one for the same file: false, and nothing put, when its sender already has
+   * LIMITS.invitesPendingFromOne others waiting here.
+   */
+  addInvite(i: Invite): boolean {
     const rest = this.invites().filter((x) => !(x.app === i.app && x.id === i.id));
+    if (rest.filter((x) => x.by === i.by).length >= LIMITS.invitesPendingFromOne) return false;
     this.ctx.storage.kv.put("invites", [i, ...rest].slice(0, 200));
+    return true;
   }
   removeInvite(app: string, id: string) {
     const all = this.ctx.storage.kv.get<Invite[]>("invites") ?? [];
