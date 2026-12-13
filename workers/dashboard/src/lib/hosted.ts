@@ -157,6 +157,13 @@ function keepSeed(hash: string, parts: KeptPart[]): Seed | undefined {
   return seed;
 }
 
+/** A late icon must still belong to the installed build. */
+function saveIcon(id: string, read: HostedRead, icon: string) {
+  return updateApp(id, { icon }, {
+    notify: true, when: (current) => !current.icon && current.bundleHash === read.hash && current.bundleId === read.did,
+  });
+}
+
 /** The picker has the verified head. Complete its seed in place, even if the first file is opening already. */
 function finishPicker(app: AppSummary, read: HostedRead, abort: AbortController) {
   if (!read.startup) return;
@@ -164,15 +171,14 @@ function finishPicker(app: AppSummary, read: HostedRead, abort: AbortController)
   const timer = setTimeout(() => abort.abort(), 10_000);
   const done = read.startup.then(({ parts, icon }) => {
     if (seed && fitsSeed(parts)) seed.parts = parts;
-    if (icon) void updateApp(app.id, { icon }, {
-      notify: true, when: (current) => current.bundleHash === read.hash && current.bundleId === read.did,
-    }).catch(() => {});
+    if (icon) void saveIcon(app.id, read, icon).catch(() => {});
   }, () => {
-    // Keep the head. The sandbox reads and verifies missing files on demand. The icon rode on the stream that was cut
-    // off: it is read alone, without holding up the seed.
-    if (read.iconFile) void readIcon(read.url, read.head, read.iconFile).then((icon) => icon ? updateApp(app.id, { icon }, {
-      notify: true, when: (current) => !current.icon && current.bundleHash === read.hash && current.bundleId === read.did,
-    }) : undefined).catch(() => {});
+    // Keep the head. WebKit also cancels the stream during navigation, before pagehide, when it refuses
+    // new fetches. Retry the icon only if this page paints again. Otherwise fillMissingIcons handles it.
+    const file = read.iconFile;
+    if (file) requestAnimationFrame(() => {
+      void readIcon(read.url, read.head, file).then((icon) => icon ? saveIcon(app.id, read, icon) : undefined).catch(() => {});
+    });
   }).finally(() => {
     clearTimeout(timer);
     if (seed) seed.loading = undefined;
@@ -342,9 +348,7 @@ export async function fillMissingIcons(): Promise<void> {
       // Only the head, HTML, manifest and icon. Don't download the app's code or displace an opening app's seed.
       const read = await readHosted(app.bundleUrl, app.bundleId, { trust: sandboxTrust(app), iconOnly: true });
       if (read.hash !== app.bundleHash || read.did !== app.bundleId) continue;
-      if (read.icon) await updateApp(app.id, { icon: read.icon }, {
-        notify: true, when: (current) => !current.icon && current.bundleHash === read.hash && current.bundleId === read.did,
-      });
+      if (read.icon) await saveIcon(app.id, read, read.icon);
       else {
         checked = [...checked, read.hash].slice(-50);
         try {
