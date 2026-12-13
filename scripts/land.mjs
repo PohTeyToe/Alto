@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+// pnpm land: puts this worktree's commits on main. Run it from a builder's worktree, with everything committed.
+//   1. fetch main, and rebase onto it (a conflict stops it, naming the files; the rebase is left for you to finish)
+//   2. typecheck what the branch's commits can break (scripts/typecheck-changed.mjs), and install first when the lockfile moved
+//   3. push HEAD to main. Main having moved meanwhile: fetch, rebase and push again, up to 5 times, typechecking again
+//      only when what came in touches what was checked
+// It never stashes, force-pushes or skips the pre-push hook. The hook (scripts/pre-push.sh) still runs its other
+// checks; it leaves out the typecheck of a commit this script just typechecked (APPOS_LAND_TYPECHECKED).
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { affected, changedFiles, exec, names, programs, ROOT_CONFIG, TSC, typecheck } from "./typecheck-changed.mjs";
+
+const TRIES = 5;
+const ROOT = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
+process.chdir(ROOT);
+
+async function git(args, env) {
+  const r = await exec("git", args, env);
+  if (r.code !== 0) throw new Error(`git ${args[0]} failed:\n${r.out.trim()}`);
+  return r.stdout;
+}
+
+let t = Date.now();
+/** One line per phase, with its time. */
+function phase(name, what = "") {
+  const now = Date.now();
+  console.log(`land: ${name} ${((now - t) / 1000).toFixed(1)}s${what ? `: ${what}` : ""}`);
+  t = now;
+}
+
+// ---- land
+
+async function fetchMain() {
+  await git(["fetch", "-q", "origin", "main"]);
+  return (await git(["rev-parse", "refs/remotes/origin/main"])).trim();
+}
+
+/** Rebases onto origin/main. A conflict stops land with the rebase left in progress. */
+async function rebase(onto) {
+  const r = await exec("git", ["rebase", "-q", onto]);
+  if (r.code === 0) return;
+  const conflicted = (await exec("git", ["diff", "--name-only", "--diff-filter=U"])).stdout.split("\n").filter(Boolean);
+  if (!conflicted.length) throw new Error(`git rebase failed:\n${r.out.trim()}`);
+  throw new Error(
+    `land: rebasing onto main conflicts in:\n${conflicted.map((f) => `  ${f}`).join("\n")}\n` +
+      "Resolve them, git add them and git rebase --continue, then pnpm land again (or git rebase --abort).",
+  );
+}
+
+/** pnpm install, when the lockfile changed between two commits. */
+async function installIfMoved(from, to) {
+  if (!(await changedFiles(from, to)).includes("pnpm-lock.yaml")) return;
+  const r = await exec("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"]);
+  if (r.code !== 0) throw new Error(`pnpm install failed:\n${r.out.trim()}`);
+  phase("install", "the lockfile moved");
+}
+
+/** Pushes HEAD to main: "landed", "moved" (main moved first: try again), or throws. */
+async function push(checked) {
+  const r = await exec("git", ["push", "--porcelain", "origin", "HEAD:refs/heads/main"], { APPOS_LAND_TYPECHECKED: checked });
+  if (r.code === 0) return "landed";
+  if (/\[rejected\].*\((fetch first|non-fast-forward)\)|\[remote rejected\].*(cannot lock|incorrect old value|failed to update ref)/.test(r.out)) return "moved";
+  throw new Error(`git push failed:\n${r.out.trim()}`);
+}
+
+try {
+  if ((await git(["status", "--porcelain", "--untracked-files=no"])).trim()) {
+    throw new Error("land: this worktree has uncommitted changes; commit them (or discard them) first.");
+  }
+  if (!existsSync(TSC)) throw new Error("land: no node_modules here; pnpm install first.");
+  const start = (await git(["rev-parse", "HEAD"])).trim();
+  let main = await fetchMain();
+  phase("fetch", main.slice(0, 8));
+  if ((await git(["rev-list", "--count", `${main}..HEAD`])).trim() === "0") throw new Error("land: nothing to land; HEAD is on main already.");
+  await rebase(main);
+  phase("rebase", `${(await git(["rev-list", "--count", `${main}..HEAD`])).trim()} commit(s) onto main`);
+  await installIfMoved(start, "HEAD");
+
+  const first = await affected(await changedFiles(main, "HEAD"));
+  let checkedList = first.list;
+  await typecheck(checkedList);
+  phase("typecheck", `${names(checkedList)}${first.why ? ` (${first.why})` : ""}`);
+
+  for (let attempt = 1; ; attempt++) {
+    const head = (await git(["rev-parse", "HEAD"])).trim();
+    const result = await push(head);
+    if (result === "landed") {
+      phase("push", attempt > 1 ? `try ${attempt}` : "");
+      console.log(`land: landed ${head}`);
+      break;
+    }
+    phase("push", `main moved (try ${attempt} of ${TRIES})`);
+    if (attempt === TRIES) throw new Error(`land: main kept moving; ${TRIES} pushes refused. Run pnpm land again.`);
+    const before = head;
+    const oldMain = main;
+    main = await fetchMain();
+    await rebase(main);
+    phase("rebase", `onto ${main.slice(0, 8)}`);
+    await installIfMoved(before, "HEAD");
+    // Typecheck again only the checked programs that what came in touches.
+    const incoming = await changedFiles(oldMain, main);
+    if (incoming.some((f) => ROOT_CONFIG.test(f))) checkedList = programs();
+    const again = (await affected(incoming)).list.filter((p) => checkedList.some((c) => c.name === p.name));
+    if (again.length) {
+      await typecheck(again);
+      phase("typecheck", names(again));
+    }
+  }
+} catch (e) {
+  console.error(e.message);
+  process.exit(1);
+}

@@ -8,6 +8,7 @@
   },
   "scripts": {
     "appos": "node scripts/appos.mjs",
+    "land": "node scripts/land.mjs",
     "prepare": "sh scripts/pre-push.sh install",
     "dev": "vite -c workers/dashboard/vite.config.ts",
     "build": "vite build -c workers/dashboard/vite.config.ts && pnpm sandbox:build",
