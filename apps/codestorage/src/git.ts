@@ -729,6 +729,8 @@ export class Repo<F extends GitFs = GitFs> {
     for (const [name, data] of files) {
       const had = entries.get(name);
       if (had?.type === "tree") throw new Error(`${prefix}${name} is a folder, so it can't be a file too. Delete what's in it first.`);
+      // A submodule isn't shown, but its path is taken: a file doesn't replace it unseen.
+      if (had?.type === "commit") throw new Error(`${prefix}${name} is a submodule, so it can't be a file too.`);
       let oid: string;
       if (data instanceof Uint8Array) oid = await git.writeBlob({ fs: this.fs, gitdir: GITDIR, blob: data });
       else if ((await this.typeOf(data.oid)) === "blob") oid = data.oid;
@@ -927,11 +929,26 @@ export class Repo<F extends GitFs = GitFs> {
    */
   async fillFromBundle(refs: [string, string][], store: () => Promise<unknown>): Promise<void> {
     if ((await this.branches()).length || (await git.listTags({ fs: this.fs, gitdir: GITDIR })).length) throw new Error("Bundles go into a new, empty repository.");
-    const branches = refs.filter(([, r]) => r.startsWith("refs/heads/")).map(([oid, r]) => [oid, r.slice(11)] as const);
+    const kept = refs.filter(([, r]) => r.startsWith("refs/heads/") || r.startsWith("refs/tags/"));
+    // A clone's other branches are only under refs/remotes/<remote>/: each becomes a branch of its name, unless the
+    // bundle has one by that name. And a HEAD on a commit no branch is at (a detached checkout) gets a branch, so
+    // neither its commits nor the checkout git clone would give are lost.
+    const named = new Set(kept.map(([, r]) => r));
+    for (const [oid, r] of refs) {
+      const name = /^refs\/remotes\/[^/]+\/(.+)$/.exec(r)?.[1];
+      if (!name || name === "HEAD" || named.has(`refs/heads/${name}`)) continue;
+      named.add(`refs/heads/${name}`);
+      kept.push([oid, `refs/heads/${name}`]);
+    }
+    const head = refs.find(([, r]) => r === "HEAD")?.[0];
+    if (head && !kept.some(([oid, r]) => oid === head && r.startsWith("refs/heads/"))) {
+      const name = `refs/heads/detached-${head.slice(0, 7)}`;
+      if (!named.has(name)) kept.push([head, name]);
+    }
+    const branches = kept.filter(([, r]) => r.startsWith("refs/heads/")).map(([oid, r]) => [oid, r.slice(11)] as const);
     if (!branches.length) throw new Error("This bundle has no branches.");
     // Every ref checked before any is written, so a bad bundle leaves no refs (a ref git refuses, one above or below
     // another, or one naming an object its pack lacks): only its pack, which nothing reaches.
-    const kept = refs.filter(([, r]) => r.startsWith("refs/heads/") || r.startsWith("refs/tags/"));
     for (const [, ref] of kept) if (!validRef(ref)) throw new Error(`The bundle names a ref git refuses: ${ref}.`);
     // A ref above another is one of its folders: each ref's folders looked up in the set of names (not a sort: a-b
     // sorts between a and a/b).
@@ -947,7 +964,6 @@ export class Repo<F extends GitFs = GitFs> {
       if (ref.startsWith("refs/heads/") && type !== "commit") throw new Error(`The bundle's branch ${ref.slice(11)} names a ${type}, not a commit.`);
     }
     for (const [oid, ref] of kept) await git.writeRef({ fs: this.fs, gitdir: GITDIR, ref, value: oid, force: true });
-    const head = refs.find(([, r]) => r === "HEAD")?.[0];
     const pick =
       branches.find(([oid, b]) => oid === head && (b === "main" || b === "master")) ??
       branches.find(([oid]) => oid === head) ??
