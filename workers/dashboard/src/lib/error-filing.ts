@@ -34,7 +34,7 @@ async function send(dest: ErrorDest, reports: ErrorReport[]): Promise<void> {
 const filer = errorFiler(send);
 
 /** Files one report: `raw` as an app page's appos:error-report carries it. Its host readies a send for each batch held. */
-export function fileErrorReport(dest: ErrorDest, raw: unknown): void {
+function fileErrorReport(dest: ErrorDest, raw: unknown): void {
   filer.file(dest, raw);
   if (dest.host !== CLOUD) hostOf(dest.host)?.prepareErrorReports?.(filer.batches(dest.host));
 }

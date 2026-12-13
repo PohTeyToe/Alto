@@ -30,10 +30,10 @@ export const FILE_KEY_HEADER = "x-appos-file-key";
 /** A file's text, UTF-8: 512 KB. */
 export const MAX_FILE_BYTES = 512 * 1024;
 /** One WebSocket message: the text plus its JSON envelope and escapes. */
-export const MAX_MESSAGE_BYTES = 1024 * 1024;
+const MAX_MESSAGE_BYTES = 1024 * 1024;
 /** New files per client IP (IPv6: per /64), per hour and per day. */
-export const CREATES_PER_HOUR = 30;
-export const CREATES_PER_DAY = 200;
+const CREATES_PER_HOUR = 30;
+const CREATES_PER_DAY = 200;
 /** A file nobody opened for this long is deleted. */
 export const GC_DAYS = 90;
 export const GC_MS = GC_DAYS * 24 * 60 * 60 * 1000;
@@ -51,7 +51,7 @@ export type FileMessage =
   | { t: "peers"; peers: number }
   | { t: "error"; code: string; message: string };
 
-export type ClientMessage = { t: "put"; data: string };
+type ClientMessage = { t: "put"; data: string };
 
 export const byteLength = (s: string) => new TextEncoder().encode(s).length;
 

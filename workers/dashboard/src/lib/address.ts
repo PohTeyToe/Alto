@@ -11,8 +11,8 @@ export function addressPath(handle: string, segments: readonly string[]): string
 }
 
 /** Git's smart HTTP routes, as git asks for them under a repository's URL. */
-export const GIT_ROUTES = ["/info/refs", "/git-upload-pack", "/git-receive-pack"] as const;
-export type GitRoute = (typeof GIT_ROUTES)[number];
+const GIT_ROUTES = ["/info/refs", "/git-upload-pack", "/git-receive-pack"] as const;
+type GitRoute = (typeof GIT_ROUTES)[number];
 
 /**
  * Git at a file's address: /<handle>/<folders>/<name>.git/<git's route>, as git asks for a clone URL that is the

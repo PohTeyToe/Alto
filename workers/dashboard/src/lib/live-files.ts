@@ -48,7 +48,7 @@ const liveFilesMemo = tabMemo("live-files", async () => (await req((await store(
 const invalidateLiveFilesCache = liveFilesMemo.invalidate;
 
 /** After live files or Home change: every shell tab's list reads afresh and onLiveFilesChanged runs. */
-export const notifyLiveFilesChanged = liveFilesMemo.notify;
+const notifyLiveFilesChanged = liveFilesMemo.notify;
 
 /** Calls `fn` whenever live files or Home change, in any shell tab. */
 export const onLiveFilesChanged = liveFilesMemo.onChange;
@@ -70,7 +70,7 @@ export async function liveFilesOf(appId: string): Promise<LiveFile[]> {
   return sortRecent((await listLiveFiles()).filter((g) => g.app === appId));
 }
 
-export function sortRecent(liveFiles: LiveFile[]): LiveFile[] {
+function sortRecent(liveFiles: LiveFile[]): LiveFile[] {
   return [...liveFiles].sort((a, b) => (b.openedAt ?? b.createdAt) - (a.openedAt ?? a.createdAt));
 }
 

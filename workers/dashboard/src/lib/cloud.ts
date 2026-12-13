@@ -19,7 +19,7 @@ import { forgetKeys } from "./kept";
 import { useSyncExternalStore } from "react";
 
 /** How long a signed-in request waits for its answer to start before it is sent again. */
-export const SIGNED_IN_ANSWER_MS = 10_000;
+const SIGNED_IN_ANSWER_MS = 10_000;
 
 /**
  * A request that goes with the sign-in may renew it: the answer carries the new sign-in cookies, and the refresh
@@ -47,7 +47,7 @@ export async function signedInFetch(url: string, init: RequestInit = {}, answerM
   }
 }
 
-export interface AccountUser {
+interface AccountUser {
   id: string;
   email: string | null;
   name: string | null;
@@ -120,9 +120,9 @@ function set(next: Account) {
  * backend call waits on it, so it is bounded: an answer that never came left a Board saying "Connecting to the
  * board…" for good (AUI-323).
  */
-export const SESSION_ANSWER_MS = 3_000;
+const SESSION_ANSWER_MS = 3_000;
 /** A sign-in that couldn't be read is read again by the next ask this long after. */
-export const SESSION_RETRY_MS = 3_000;
+const SESSION_RETRY_MS = 3_000;
 
 /** The sign-in state: read once, again on loadAccount(true), and again soon after a read that couldn't reach it. */
 export function loadAccount(force = false): Promise<Account> {

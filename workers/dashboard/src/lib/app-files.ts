@@ -41,7 +41,7 @@ export interface Own {
  * A file without an address yet (on another host, or on this device): a stand-in only open() takes, made from its
  * app and its id (the same on every device for a LiveWorker), but not the id: nothing opens it but the shell.
  */
-export async function standIn(did: string, key: string): Promise<string> {
+async function standIn(did: string, key: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${did}\n${key}`));
   return `appos:file:${toBase64Url(new Uint8Array(digest).slice(0, 16))}`;
 }
@@ -63,7 +63,7 @@ function folderPath(folders: readonly HostFolder[], id: string | undefined, host
  * The app's files the person can reach, from its Home files (appHomeFiles): its type (DID), and on a host only those a
  * host lists for them (a LiveWorker this device only remembers may be gone or no longer shared). No workspaces.
  */
-export async function ownFiles(did: string, files: readonly HomeFile[], folders: readonly HostFolder[], origin: string): Promise<Own[]> {
+async function ownFiles(did: string, files: readonly HomeFile[], folders: readonly HostFolder[], origin: string): Promise<Own[]> {
   const reachable = files.filter((f) => f.app.bundleId === did && !f.workspace && !f.install && (!f.liveWorker || f.role !== undefined));
   return Promise.all(
     reachable.map(async (f) => ({
@@ -94,7 +94,7 @@ export function listOwn(own: readonly Own[], folder?: string): AppFile[] {
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }) || a.host.localeCompare(b.host));
 }
 
-export const RECENT_LIMIT = { default: 10, max: 50 };
+const RECENT_LIMIT = { default: 10, max: 50 };
 
 /** appos.files.recent(): those opened on this device, newest first, at most `limit`. */
 export function recentOwn(own: readonly Own[], limit: unknown = RECENT_LIMIT.default): AppFile[] {
@@ -107,7 +107,7 @@ export function recentOwn(own: readonly Own[], limit: unknown = RECENT_LIMIT.def
 }
 
 /** How many files an app's start page lists under Recent. */
-export const START_RECENT = 8;
+const START_RECENT = 8;
 
 /**
  * An app's start page (src/start): Recent, the files opened on this device, newest first, at most START_RECENT; and
@@ -131,7 +131,7 @@ export function ownAt(own: readonly Own[], address: unknown): HomeFile | undefin
  * One app's files as Home lists them, but each on its own: a workspace (a file on this device naming several) doesn't
  * stand in for the files it names here.
  */
-export function appHomeFiles(
+function appHomeFiles(
   app: AppSummary,
   liveFiles: readonly LiveFile[],
   liveWorkers: LiveWorkerEntry[],

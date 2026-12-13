@@ -21,7 +21,7 @@ import { getTabs } from "./tabs";
 import { startId } from "./tab-ids";
 
 /** Where a file lives, for Home: "device", "cloud" or a host's name. */
-export type FileHost = string;
+type FileHost = string;
 export const DEVICE = "device";
 
 export interface HomeFile {
@@ -190,7 +190,7 @@ const bundlePath = (url: string) => /(\.swbn|\/bundles\/[^/]+\/[0-9a-f]{128})$/i
  * Gets the app a host named for one of its files: the build the host keeps, its bundle, or the newest build its update
  * feed lists. Read by range where it is served (src/lib/hosted.ts), so nothing is downloaded; else installed whole.
  */
-export async function installRef(ref: AppRef): Promise<AppSummary> {
+async function installRef(ref: AppRef): Promise<AppSummary> {
   const source = (value: string) => ({ kind: "url" as const, value });
   const hosted = (url: string) => (servedFrom(url) ? installHosted(url, source(url), ref.did) : Promise.resolve(null));
   const kept = ref.bundle && (await hosted(ref.bundle));
@@ -315,7 +315,7 @@ function firstClass(app: InstalledApp): string | undefined {
  * Where opening a file-based app goes (01-spec/01-app-files.md, "Apps and files"): its tab when one is open, its start
  * page's or else its file's used last; else its start page, a new tab. `tabs`: the open tabs' ids.
  */
-export function fileAppTab(appId: string, liveFiles: readonly LiveFile[], tabs: readonly string[]): string {
+function fileAppTab(appId: string, liveFiles: readonly LiveFile[], tabs: readonly string[]): string {
   const start = startId(appId);
   if (tabs.includes(start)) return start;
   const open = liveFiles.filter((g) => g.app === appId && tabs.includes(g.id));

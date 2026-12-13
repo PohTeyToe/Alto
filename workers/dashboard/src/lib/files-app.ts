@@ -15,7 +15,7 @@ import { createAnyFile } from "./picker";
 import { updateLiveFile, type Eraser } from "./live-files";
 import { setOpenWeb } from "./open-web";
 
-export const FILES_APP_DID = "did:web:appos.assistant-ui.workers.dev:apps:files";
+const FILES_APP_DID = "did:web:appos.assistant-ui.workers.dev:apps:files";
 
 /** Whether the app with this DID may list every file (appos.files.all) and open one in its app. */
 export function mayListFiles(did: string): boolean {
@@ -58,7 +58,7 @@ const str = (v: unknown) => (typeof v === "string" ? v : undefined);
 const gone = () => new CloudError("no-file", "That file is gone.");
 
 /** What the Files app may do to the files it lists (appos.files.*), given the shell's eraser and Share sheet. */
-export interface FilesOps {
+interface FilesOps {
   erase: Eraser;
   /** Opens the shell's Share sheet on a cloud file of an app on this device. */
   share(appId: string, liveWorker: string, title: string): void;

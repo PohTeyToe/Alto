@@ -40,9 +40,9 @@ const URL_APP_RE = /^https?:\/\/[a-z0-9.-]+(?::\d{1,5})?#[a-z2-7]{52}$/;
 export const isReportApp = (app: unknown): app is string =>
   typeof app === "string" && (app === SHELL_APP || URL_APP_RE.test(app) || !!parseDid(app));
 export const MAX_REPORTS = 20;
-export const MAX_CODE = 60;
-export const MAX_MESSAGE = 300;
-export const MAX_ROUTE = 200;
+const MAX_CODE = 60;
+const MAX_MESSAGE = 300;
+const MAX_ROUTE = 200;
 /**
  * A request's body at most, in bytes as sent (the cloud refuses a bigger one): the shell splits a batch to fit, since
  * fields are clipped by characters and a control character is sent as 6 bytes, a non-ASCII one as 2 to 4.
@@ -105,11 +105,11 @@ export function readErrorReports(body: unknown): ErrorReport[] | undefined {
 }
 
 /** A new report's wait before it goes, with any others that came meanwhile. */
-export const FIRST_MS = 5_000;
+const FIRST_MS = 5_000;
 /** Repeats of a report sent already go as a count, at most this often. */
 const REPEAT_MS = 60_000;
 /** Distinct reports one tab files; past it, new ones aren't. */
-export const MAX_KEPT = 500;
+const MAX_KEPT = 500;
 
 /**
  * Files reports, each app's code and message once: the first within FIRST_MS, batched by where it goes; repeats

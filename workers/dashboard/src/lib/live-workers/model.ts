@@ -26,7 +26,7 @@ export const HOST_RE = /^(?=.{1,259}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5
 export const CLASS_RE = /^[A-Z][A-Za-z0-9_]{0,63}$/;
 const KEY_RE = /^[A-Za-z0-9_-]{1,64}$/;
 /** The longest id: host, class and key with their two dashes. */
-export const MAX_LIVE_WORKER_ID = 259 + 1 + 64 + 1 + 64;
+const MAX_LIVE_WORKER_ID = 259 + 1 + 64 + 1 + 64;
 
 export interface LiveWorkerRef {
   /** The host it runs on: "cloud", or a host's name ("home.example.com"). */

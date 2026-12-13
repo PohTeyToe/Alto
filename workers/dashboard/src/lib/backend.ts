@@ -46,7 +46,7 @@ const DROPPED = /^(authorization|cookie|origin|referer|host|connection|content-l
  * The URL a backend path goes to, or undefined if it leaves the app's
  * backend namespace (after dot segments and %2e are resolved).
  */
-export function backendUrl(path: unknown): URL | undefined {
+function backendUrl(path: unknown): URL | undefined {
   if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//") || path.length > 4096) return undefined;
   if (/[\\\u0000-\u001f]/.test(path)) return undefined;
   let url: URL;

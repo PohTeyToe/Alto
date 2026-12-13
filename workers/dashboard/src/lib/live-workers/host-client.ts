@@ -106,7 +106,7 @@ const REPORT_PROOF_USE_MS = 180_000;
 export const DISCOVERY_PATH = "/.well-known/oauth-authorization-server";
 export const APP_HEADER = "x-appos-app";
 
-export interface HostConfig {
+interface HostConfig {
   /** The host's origin, https (http only for localhost or 127.0.0.1). */
   url: string;
   /** This shell's host token. */
@@ -115,7 +115,7 @@ export interface HostConfig {
   key: CryptoKeyPair;
 }
 
-export interface HostDeps {
+interface HostDeps {
   fetch?: typeof fetch;
 }
 
@@ -385,7 +385,7 @@ const shortText = (v: unknown, max = 200): string | undefined => (typeof v === "
 const time = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : undefined);
 
 /** A host's answer to GET /logins, checked: only well-formed logins, at most 50, each with at most 20 actions. */
-export function cleanLogins(raw: unknown): HostLogin[] {
+function cleanLogins(raw: unknown): HostLogin[] {
   const list = (raw as { logins?: unknown } | null)?.logins;
   if (!Array.isArray(list)) return [];
   const out: HostLogin[] = [];

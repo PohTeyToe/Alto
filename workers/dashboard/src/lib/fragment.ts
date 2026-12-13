@@ -12,10 +12,10 @@
 // browser (AUI-844, step 6).
 
 import { fromBase64, toBase64Url } from "./swbn/keys.ts";
-export const FRAGMENT_KEY = "appos";
-export const FRAGMENT_VERSION = 1;
+const FRAGMENT_KEY = "appos";
+const FRAGMENT_VERSION = 1;
 /** The most of a fragment the boot page reads. */
-export const FRAGMENT_MAX = 32 * 1024;
+const FRAGMENT_MAX = 32 * 1024;
 /** A salt (32 random bytes), or an app's key from one (copyKey): base64url. */
 export const SALT_RE = /^[A-Za-z0-9_-]{43}$/;
 
