@@ -110,13 +110,14 @@ const { hosts, files, folders } = await appos.files.all(); // the Files app only
 await appos.files.openInApp(files[0].key);                 // opens it in its own app, in a tab
 await appos.files.rename(key, "Plan");                     // "name-taken" when the folder has one
 await appos.files.move(key, folders[0].id);                // "" for the top
-await appos.files.delete(key);                             // "trash" | "delete" | "remove"
+await appos.files.delete(key, { expect: "trash" });       // "trash" | "delete" | "remove"; "changed" if it would now do another
 await appos.files.share(key);                              // the shell's Share sheet
 const trash = await appos.files.trash();                   // then restore(key), purge(key) or emptyTrash()
 await appos.files.folders.create("cloud", "Work");         // rename, move, delete
 ```
 
 - `appos.files.all()` is read-only: each file's key, title, app (DID, name, icon, extension), host, folder, address, where it is stored, size, when it was opened, the user's role, and whether it is shared; each host's folders. Never its data, link keys or tokens. The Files app's own files are left out.
+- `appos.files.delete(key, { expect })`: `expect` is what the menu showed the person. When the shell would now do something else (the file's app was installed in another tab meanwhile), it does nothing and rejects with `changed`, `details.kind` saying what Delete does now; Files asks again with that. Without `expect` it just does it.
 - `appos.files.openInApp(key)` asks the shell to open the file in its app, as Recent files does. It gives the caller nothing. The other calls change only where a file is and what it's called, through its host, which enforces who may.
 - Only the Files app's DID gets any of these; every other app gets `forbidden`. There is no prompt and no grant in Settings: the shell gives it by DID, and the DID is a did:web on appOS's own domain, so only appOS's key signs a bundle that passes as it.
 - Why an app, not a built-in: it shows the capability model can carry a system view (a signed DID, a scoped read-only API), and it ships and updates through the store like any app.
