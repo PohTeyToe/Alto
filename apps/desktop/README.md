@@ -30,9 +30,14 @@ ad-hoc signs it, zips it, and writes `appOS-Desktop-0.0.1-b<N>.zip`,
 shows "0.0.1 (build N)". `pnpm -C apps/desktop icon` rebuilds
 `build/icon.icns` from `build/icon.svg`.
 
+The feed is signed: `release` needs `APPOS_DESKTOP_RELEASE_KEY`, the path of
+an Ed25519 private key (PEM) whose public half `release-key.cjs` pins, and
+writes its signature into `latest.json`. A build installs only a feed one of
+its pinned keys signed, so the feed's host can't name another zip or hash.
+
 The packaged app checks `latest.json` (`{version, build, url, sha256,
-notes}`) on launch, every 30 minutes, and from "Check for Updates…" in the
-app menu. A newer build is downloaded, checked against its sha256, unzipped
+notes, signature}`) on launch, every 30 minutes, and from "Check for Updates…" in the
+app menu. A signed, newer build is downloaded, checked against its sha256, unzipped
 and un-quarantined; then "Restart Now" swaps the running .app for it and
 relaunches, and "Later" swaps it on quit (a detached `/bin/sh` script waits
 for the app to exit). There is no Developer ID, so no Squirrel. Failures are
