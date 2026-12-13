@@ -11,7 +11,8 @@ export { HandleError, cleanHandle, handleFrom } from "../dashboard/src/lib/handl
 
 /**
  * How long a handle someone changed away from stays theirs to take back, and nobody else's: git remotes, addresses and
- * invites still name it, and whoever took it next would get them.
+ * invites still name it, and whoever took it next would get them. Only their latest one: another change frees the one
+ * held before, so renaming locks up no more than one name.
  */
 export const RELEASED_MS = 30 * 24 * 3600_000;
 
@@ -53,7 +54,7 @@ export class Directory {
 
   /**
    * Changes the person's handle. Refused when someone else has it, or gave it up less than RELEASED_MS ago. The old one
-   * is held for them as long: theirs to take back, nobody else's.
+   * is held for them as long, theirs to take back and nobody else's, and any held before it is free.
    */
   set(user: string, raw: unknown, now: number): string {
     const h = cleanHandle(raw);
@@ -63,6 +64,7 @@ export class Directory {
     const held = this.#heldFor(h, now);
     if (held && held !== user) throw new HandleError(`@${h} was someone's until lately, and stays theirs for a while.`, "handle-taken", 409);
     const old = this.handleOf(user);
+    this.sql.exec(`DELETE FROM released WHERE user = ?`, user);
     if (old) this.sql.exec(`INSERT OR REPLACE INTO released (handle, user, until) VALUES (?, ?, ?)`, old, user, now + RELEASED_MS);
     this.sql.exec(`DELETE FROM released WHERE handle = ?`, h);
     this.sql.exec(`DELETE FROM handles WHERE user = ?`, user);
