@@ -24,7 +24,7 @@
 // src/harbor/agents/installed/antigravity_cli.py at 88861296) reads agy 1.1.x transcripts, whose records differ; only
 // its mapping of run_command to a shell action carries over.
 import type { Action, AtifTrajectoriesDocument, Step, TrajectoryWithSteps } from "atif-ui/atif";
-import { NAMESPACE, documentMeta, finish, link, sessionOf, type ConvertOptions, type Converter, type FileRole, type FileSummary } from "./atif.ts";
+import { NAMESPACE, documentMeta, finish, link, sessionOf, type Converter, type FileRole, type FileSummary } from "./atif.ts";
 
 const CONVERTER = "antigravity-cli@1";
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -73,8 +73,7 @@ function summarize(s: FileSummary, line: string): void {
   if (model) s.models[model] = (s.models[model] ?? 0) + (output ?? 0);
 }
 
-export function convert(files: ReadonlyMap<string, string>, options: ConvertOptions = {}): AtifTrajectoriesDocument {
-  const parse = options.parse ?? JSON.parse;
+export function convert(files: ReadonlyMap<string, string>): AtifTrajectoriesDocument {
   const trajectories: TrajectoryWithSteps[] = [];
   for (const [path, text] of files) {
     const role = roleOf(path);
@@ -88,7 +87,7 @@ export function convert(files: ReadonlyMap<string, string>, options: ConvertOpti
       if (!lines[i]!.trim()) continue;
       let o: Json;
       try {
-        const v = parse(lines[i]!);
+        const v: unknown = JSON.parse(lines[i]!);
         if (!isObj(v)) continue;
         o = v;
       } catch {

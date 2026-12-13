@@ -162,10 +162,6 @@ export interface Converter {
   /** Folds one line of a log file into its summary. */
   summarize(summary: FileSummary, line: string): void;
   /** A session's files (path in the store, their bytes as text), in any number: the document of what's there. */
-  convert(files: ReadonlyMap<string, string>, options?: ConvertOptions): AtifTrajectoriesDocument;
+  convert(files: ReadonlyMap<string, string>): AtifTrajectoriesDocument;
 }
 
-export interface ConvertOptions {
-  /** How a line becomes a value: JSON.parse unless given (the loss report passes one that watches what is read). */
-  parse?: (line: string) => unknown;
-}
