@@ -1,4 +1,7 @@
-import type { LanguageModelStep, LanguageModelTool } from "@assistant-ui/appos";
+import type { LanguageModelPromptOptions, LanguageModelTool } from "@assistant-ui/appos";
+
+/** One step of a prompt's tool loop, as stopWhen gets it. */
+export type LanguageModelStep = Parameters<NonNullable<LanguageModelPromptOptions["stopWhen"]>>[0];
 import { z } from "zod";
 import type { Session } from "./session.ts";
 import { applyEdit, EditError, type FileEdit, unescapeQuotesIn } from "./subjects-file.ts";

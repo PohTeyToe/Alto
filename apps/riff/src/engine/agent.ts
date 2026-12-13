@@ -1,11 +1,11 @@
 // The models come from appOS (appos.LanguageModel): the shell holds the key, picks the provider and caches each
 // prompt, so this file names a model only as a hint.
-import { LanguageModel, type LanguageModelCallUsage, type LanguageModelStep, type LanguageModelTool } from "@assistant-ui/appos";
+import { LanguageModel, type LanguageModelCallUsage, type LanguageModelTool } from "@assistant-ui/appos";
 import { DEFAULT_SPEAKER_NAME, type Segment, type Utterance } from "@shared/protocol.ts";
 import { formatSegments } from "./format.ts";
 import { modelCall } from "./pricing.ts";
 import type { Session } from "./session.ts";
-import { editTools } from "./edit-tools.ts";
+import { editTools, type LanguageModelStep } from "./edit-tools.ts";
 import { SUBJECTS_PATH } from "./subjects-file.ts";
 
 type Effort = "low" | "medium" | "high";
