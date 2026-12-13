@@ -870,6 +870,11 @@ export interface LiveWorkerInfo {
    * names the file by (appos.cliLine). It changes when the file is renamed or moved. None while it has none.
    */
   address?: string;
+  /**
+   * The room its blobs have (LiveWorker.blobs): `bytes` and `blobs` (how many) now, and `most`, the most bytes its
+   * host gives one file (appos.requestStorage asks for more, up to it). Null on a host that keeps no blobs.
+   */
+  storage?: { bytes: number; blobs: number; most: number } | null;
 }
 
 /** A person in a LiveWorker, to show: never an email. */

@@ -7,7 +7,7 @@
 // Where the page is: / the sessions, /s/<machine>/<agent>/<session> one session. Real paths, so appOS's address bar
 // shows them and a reload or a copied link lands on the same session.
 import "./styles.css";
-import { appos, CloudError, type LiveWorker } from "@assistant-ui/appos";
+import { appos, CloudError, type LiveWorker, type LiveWorkerInfo } from "@assistant-ui/appos";
 import { cloudTransport } from "appos-statewire/client";
 import { Button, CommandLine, cn } from "appos-ui";
 import { ChevronLeft, LoaderCircle, RotateCcw, Terminal } from "lucide-react";
@@ -24,27 +24,29 @@ import { agentName, projectOf, size, tokens } from "./words";
 const NAME = manifest.name;
 document.title = NAME;
 const GB = 1024 ** 3;
-/** What a file's blobs may hold: 1 GB and 10,000 blobs until its owner gives more. */
-type Room = { bytes: number; blobs: number; most: number };
-const BASE_ROOM: Room = { bytes: GB, blobs: 10_000, most: GB };
+/** What a file's blobs may hold (LiveWorkerInfo.storage): bytes, how many blobs, and the most its host gives. */
+type Room = NonNullable<LiveWorkerInfo["storage"]>;
 
-/** The file's room for blobs now, and whether this person may give it more (its owner). */
-function useRoom(worker: LiveWorker): [Room & { owner: boolean }, (room: Room) => void] {
-  const [room, setRoom] = useState<Room & { owner: boolean }>({ ...BASE_ROOM, owner: false });
+/**
+ * The file's room for blobs, as its host says (worker.info()), whether this person may give it more (its owner), and
+ * a reload for after a grant. None while unread, or on a host that keeps no blobs.
+ */
+function useRoom(worker: LiveWorker): [(Room & { owner: boolean }) | undefined, (most: number) => void, () => void] {
+  const [room, setRoom] = useState<Room & { owner: boolean }>();
+  const [reads, setReads] = useState(0);
   useEffect(() => {
     let live = true;
     worker
       .info()
       .then((info) => {
-        const storage = (info as { storage?: Room | null }).storage;
-        if (live) setRoom({ ...(storage ?? BASE_ROOM), owner: info.isOwner });
+        if (live) setRoom(info.storage ? { ...info.storage, owner: info.isOwner } : undefined);
       })
       .catch(() => {});
     return () => {
       live = false;
     };
-  }, [worker]);
-  return [room, (r) => setRoom((was) => ({ ...r, owner: was.owner }))];
+  }, [worker, reads]);
+  return [room, (most) => setRoom((was) => was && { ...was, most }), () => setReads((n) => n + 1)];
 }
 
 /**
@@ -52,7 +54,7 @@ function useRoom(worker: LiveWorker): [Room & { owner: boolean }, (room: Room) =
  * least), up to the most the host gives. Asked once by itself when the page opens on a file 90% full; after that, on
  * the button. A host that gives no more (the personal host: 1 GB) says so, and imports go on until the file is full.
  */
-function MakeRoom({ room, used, onRoom }: { room: Room; used: number; onRoom: (room: Room) => void }) {
+function MakeRoom({ room, used, onMost, onGrant }: { room: Room; used: number; onMost: (most: number) => void; onGrant: () => void }) {
   const [problem, setProblem] = useState<string>();
   const [asked, setAsked] = useState(false);
   const want = Math.min(room.most, Math.max(5 * GB, room.bytes * 2));
@@ -61,12 +63,12 @@ function MakeRoom({ room, used, onRoom }: { room: Room; used: number; onRoom: (r
     appos.requestStorage(want).then(
       (r) => {
         setProblem(r.allowed ? undefined : "Not now: imports stop when the file is full.");
-        if (r.allowed) onRoom({ ...room, bytes: r.bytes, blobs: Math.max(room.blobs, Math.round((r.bytes / GB) * 10_000)) });
+        if (r.allowed) onGrant();
       },
       (e) => {
         if (e instanceof CloudError && e.code === "host-limit") {
           const most = typeof e.details.most === "number" ? e.details.most : room.bytes;
-          onRoom({ ...room, most });
+          onMost(most);
         } else setProblem(errorText(e));
       },
     );
@@ -117,18 +119,24 @@ function usePlace(): Place {
 
 function Sessions({ state, worker }: { state: State; worker: LiveWorker }) {
   const [shown, setShown] = useState(200);
-  const [room, setRoom] = useRoom(worker);
+  const [room, setMost, reloadRoom] = useRoom(worker);
   const { sessions } = state;
-  const full = Math.max(state.stored / room.bytes, state.blobs / room.blobs);
+  const full = room ? Math.max(state.stored / room.bytes, state.blobs / room.blobs) : 0;
   return (
     <div className="mx-auto max-w-5xl">
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 py-4 text-meta text-muted-foreground">
         <span>{`${sessions.length.toLocaleString("en")} sessions`}</span>
-        <span>{`${size(state.stored)} of ${size(room.bytes)} stored, ${state.blobs.toLocaleString("en")} of ${room.blobs.toLocaleString("en")} files`}</span>
-        <span aria-hidden className="h-1.5 w-24 overflow-hidden rounded-full bg-foreground/[0.08]">
-          <span className={cn("block h-full rounded-full", full > 0.9 ? "bg-destructive" : "bg-foreground/40")} style={{ width: `${Math.min(100, full * 100)}%` }} />
-        </span>
-        {room.owner && full > 0.8 && <MakeRoom room={room} used={state.stored} onRoom={setRoom} />}
+        {room ? (
+          <>
+            <span>{`${size(state.stored)} of ${size(room.bytes)} stored, ${state.blobs.toLocaleString("en")} of ${room.blobs.toLocaleString("en")} files`}</span>
+            <span aria-hidden className="h-1.5 w-24 overflow-hidden rounded-full bg-foreground/[0.08]">
+              <span className={cn("block h-full rounded-full", full > 0.9 ? "bg-destructive" : "bg-foreground/40")} style={{ width: `${Math.min(100, full * 100)}%` }} />
+            </span>
+            {room.owner && full > 0.8 && <MakeRoom room={room} used={state.stored} onMost={setMost} onGrant={reloadRoom} />}
+          </>
+        ) : (
+          <span>{`${size(state.stored)} stored, ${state.blobs.toLocaleString("en")} files`}</span>
+        )}
       </p>
       <table className="w-full table-fixed border-t text-left">
         <thead className="text-meta text-muted-foreground">

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `LiveWorkerInfo.storage`: the room a file's blobs have, `{ bytes, blobs, most }`, as the cloud already sent it (null
+  on a host that keeps no blobs).
 - `liveWorkers.open(id)` joins the share link that launched the app on `id` first, so someone new to the file can open
   it. Every `open()` of it shares that one join, and the link is spent only once the join succeeds or is refused.
 - `Capability` names `"local-network"`, which the shell already answers, so `appos.permissions.query("local-network")` compiles.
