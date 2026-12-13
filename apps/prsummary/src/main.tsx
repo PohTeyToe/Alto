@@ -153,7 +153,7 @@ function App() {
     // appOS's GitHub first; a pasted token only when appOS has none to offer (it then shows Connect GitHub itself).
     let viaAppos = !needToken || !token;
     try {
-      // Opening a saved summary needs neither the AI SDK nor the agent's shell.
+      // Opening a saved summary needs neither the agent nor its shell (just-bash).
       const { summarize } = await import("./agent");
       if (opts.signal.aborted) return;
       let s;

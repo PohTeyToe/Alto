@@ -11,10 +11,11 @@
 // serves (workers/dashboard/src/lib/read-hosted.ts): this page reads its head and small files
 // from one stream, seeking by Range when needed. The sandbox reads the rest
 // from the same URL, file by file, each checked against its signed file list.
-// A bundle given as bytes, an unsigned one, one
-// signed before file lists, or one whose host doesn't let the sandbox read
-// it (CORS) goes whole, as before. A host without Range answers the whole
-// file to each read: it works, slowly, and nothing is stored whole.
+// A bundle given as bytes, an unsigned one, or one whose host doesn't let
+// the sandbox read it (CORS) goes whole, as before; one signed without a
+// file list is refused (appos resign adds one). A host without Range
+// answers the whole file to each read: it works, slowly, and nothing is
+// stored whole.
 //
 // A host page that is itself framed (an appOS app's page, or a site inside
 // another) runs the app the same way (workers/sandbox/src/frame-policy.ts and
