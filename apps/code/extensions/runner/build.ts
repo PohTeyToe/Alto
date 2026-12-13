@@ -222,7 +222,11 @@ export async function runBuild(workspace: Workspace, log: (text: string) => void
 
   const listed = await workspace.list(() => true);
   const isDependency = (path: string) => path.startsWith("node_modules/");
-  const isOutput = (path: string) => path === stamp || outputs.includes(path) || places.some((place) => (place.endsWith("/") ? path.startsWith(place) : path === place));
+  // An --outdir's folder is all output; an --outfile is that file (and its map), not the folder it's in, which may hold the sources too.
+  const isOutput = (path: string) =>
+    path === stamp ||
+    outputs.includes(path) ||
+    steps.some((step, i) => (step.options.outfile === undefined ? path.startsWith(places[i]) : [step.output.replace(/^\.\//, ""), `${step.output.replace(/^\.\//, "")}.map`].includes(path)));
   // A dependency's own files would mean reading all of node_modules on every build; its manifest changes with its
   // version, and node_modules' top files (npm's .package-lock.json, pnpm's .modules.yaml) with any install.
   const isManifest = (path: string) => path.endsWith("/package.json") || !path.slice("node_modules/".length).includes("/");
@@ -273,6 +277,8 @@ export async function runBuild(workspace: Workspace, log: (text: string) => void
     for (const file of result.outputFiles) {
       const path = file.path.slice(workspace.root.length + 1);
       await workspace.write(path, file.contents);
+      // A later step may read it.
+      files.set(file.path, file.contents);
       written.push(path);
       log(`  ${path}  ${(file.contents.byteLength / 1024).toFixed(1)} KB`);
     }
