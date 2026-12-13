@@ -1,7 +1,7 @@
 import { jsonSchema, type StopCondition, tool } from "ai";
 import { z } from "zod";
 import type { Session } from "./session.ts";
-import { applyEdit, EditError, type FileEdit, parse, unescapeQuotesIn } from "./subjects-file.ts";
+import { applyEdit, EditError, type FileEdit, unescapeQuotesIn } from "./subjects-file.ts";
 
 /** A response whose edits fail is rolled back and retried; after this many failed responses the run gives up. */
 const MAX_FAILED_BATCHES = 3;
@@ -11,29 +11,22 @@ const EDITABLE_POINT_SECONDS = 45;
 const atField = z.number().nonnegative().optional().describe("Seconds from the session start, from the t= of the line it was said in.");
 
 /**
- * Whether a point is framed around the person running the session ("Simon wants…", "Simon's idea…") instead of
- * stating the idea. The prompt asks for the idea itself, but models slip back into it, so such points are rejected.
- */
-function personFramed(text: string, speakerName: string) {
-  const names = new Set([speakerName, speakerName.split(/\s+/)[0]!].filter((n) => n.length > 1).map((n) => n.toLowerCase()));
-  const start = text.trimStart().toLowerCase();
-  return [...names].some((name) => start.startsWith(name) && PERSON_FRAMING.test(start.slice(name.length)));
-}
-
-/** What follows a name in a point about the person rather than the idea: a possessive, or a verb of wanting or saying. */
-const PERSON_FRAMING =
-  /^(?:['’]s\b|,|:|\s+(?:wants|wanted|thinks|thought|feels|felt|prefers|preferred|likes|liked|dislikes|wishes|hopes|suggests|suggested|says|said|agrees|agreed|notes|noted|mentions|mentioned|believes|plans|needs|asks|asked|finds|found|is|was|will|would|should|doesn['’]t|does|did|has|had)\b)/;
-
-/**
  * A tool whose input is checked inside the tool rather than by the SDK, so a malformed call fails like any other edit:
- * its whole response is rolled back and the model sees the error.
+ * its whole response is rolled back and the model sees the error. Its strings lose the backslashes models leave before
+ * quotes, unless they are `raw` file text, where a backslash-quote is JSON's own escape.
  */
-function checkedTool<T extends z.ZodType>(description: string, schema: T, run: (input: z.infer<T>) => string, reject: (message: string) => string) {
+function checkedTool<T extends z.ZodType>(
+  description: string,
+  schema: T,
+  run: (input: z.infer<T>) => string,
+  reject: (message: string) => string,
+  raw = false,
+) {
   return tool({
     description,
     inputSchema: jsonSchema<unknown>(z.toJSONSchema(schema) as Parameters<typeof jsonSchema>[0]),
     execute: async (input: unknown) => {
-      const parsed = schema.safeParse(unescapeQuotesIn(input));
+      const parsed = schema.safeParse(raw ? input : unescapeQuotesIn(input));
       return parsed.success ? run(parsed.data) : reject(z.prettifyError(parsed.error).replace(/^✖ /, ""));
     },
   });
@@ -61,7 +54,7 @@ export function editTools(session: Session, runId: string, fallbackAt: number, o
     snapshot ??= session.subjectsText;
     try {
       const next = applyEdit(session.subjectsText, edit);
-      session.setSubjects(next.text, next.data);
+      session.setSubjects(next.text);
       onEdit?.(next.text);
       session.addEdit(runId, { command: edit.op === "subject" ? "update_subject" : edit.op === "replace" ? "edit_file" : edit.op, ok: true, detail: detail.slice(0, 80) });
       return next.output;
@@ -71,19 +64,11 @@ export function editTools(session: Session, runId: string, fallbackAt: number, o
     }
   };
   const stamp = (at: number | undefined, text?: string) => session.stamp(at, fallbackAt, text);
-  /** Rejects point text framed around the session's owner; undefined when it is fine. */
-  const framed = (text: string | undefined) =>
-    text !== undefined && personFramed(text, session.speakerName)
-      ? reject(
-          `"${text}" is framed around ${session.speakerName}. State the idea itself without the name, e.g. "Tune transcription to the user's voice" rather than "${session.speakerName} wants to tune transcription".`,
-        )
-      : undefined;
-
   /** Closes one response's batch, rolling it back if any call failed; true when it failed. */
   const endBatch = () => {
     const bad = failed;
     if (bad && snapshot !== null && session.subjectsText !== snapshot) {
-      session.setSubjects(snapshot, parse(snapshot));
+      session.setSubjects(snapshot);
       onEdit?.(snapshot);
       session.addEdit(runId, { command: "rollback", ok: false, detail: "Rolled back this response's edits; the model is retrying." });
     }
@@ -136,7 +121,7 @@ export function editTools(session: Session, runId: string, fallbackAt: number, o
         at: atField,
       }),
       ({ subjectId, text, sub, at }) =>
-        framed(text) ?? apply({ op: "point", subjectId, text, sub, stamp: stamp(at, text) }, `${subjectId}: ${sub ? "  " : ""}${text}`),
+        apply({ op: "point", subjectId, text, sub, stamp: stamp(at, text) }, `${subjectId}: ${sub ? "  " : ""}${text}`),
       reject,
     ),
     mark_point: checkedTool(
@@ -149,7 +134,6 @@ export function editTools(session: Session, runId: string, fallbackAt: number, o
       "Corrects or removes a point added moments ago, found by its exact current text. Older points are the record; add a new point instead.",
       z.object({ subjectId: z.string().min(1), oldText: z.string(), text: z.string().min(1).optional(), remove: z.boolean().optional() }),
       (input) =>
-        framed(input.text) ??
         apply(
           { op: "edit_point", ...input, editableFrom: (session.transcript.at(-1)?.end ?? 0) - EDITABLE_POINT_SECONDS },
           `${input.subjectId}: ${input.remove ? "removed" : input.text ?? ""}`,
@@ -168,10 +152,9 @@ export function editTools(session: Session, runId: string, fallbackAt: number, o
         newText: z.string().describe("What replaces it; empty deletes it."),
         all: z.boolean().optional().describe("Replace every match instead of exactly one."),
       }),
-      (input) =>
-        framed(input.newText.match(/"text":\s*"([^"]*)"/)?.[1]) ??
-        apply({ op: "replace", ...input }, `${input.all ? "every " : ""}${input.oldText.slice(0, 30)} → ${input.newText.slice(0, 30)}`),
+      (input) => apply({ op: "replace", ...input }, `${input.all ? "every " : ""}${input.oldText.slice(0, 30)} → ${input.newText.slice(0, 30)}`),
       reject,
+      true,
     ),
   };
   if (!reorganize) return { tools, stopWhen, assertApplied };
@@ -183,7 +166,6 @@ export function editTools(session: Session, runId: string, fallbackAt: number, o
       "Rewords or removes a point, found by its exact current text; it keeps its time and transcript line.",
       z.object({ subjectId: z.string().min(1), oldText: z.string(), text: z.string().min(1).optional(), remove: z.boolean().optional() }),
       (input) =>
-        framed(input.text) ??
         apply({ op: "edit_point", ...input, editableFrom: -Infinity }, `${input.subjectId}: ${input.remove ? "removed" : input.text ?? ""}`),
       reject,
     ),

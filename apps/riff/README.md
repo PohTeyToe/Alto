@@ -1,7 +1,7 @@
 # Riff
 
 `apps/riff` is Riff (live conversation map) as an appOS app: each recording
-is a local file, Riff's server engine runs in the page, AI and voice come
+is a local file, Riff's engine runs in the page, AI and voice come
 from the shell. `pnpm app publish riff` signs a dev build (did:key,
 `~/.config/appos/keys/riff.pem`) into `~/.appos/docs-feed/riff`, which the
 local feed server (`pnpm feed:serve`) serves on the tailnet. Install link:

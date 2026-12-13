@@ -14,13 +14,11 @@ import {
 } from "@/components/ui/sheet"
 import { PanelLeftIcon } from "lucide-react"
 
-const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
 const SIDEBAR_WIDTH_MOBILE = "18rem"
 /** How far the rail must be dragged before it resizes instead of toggling. */
 const RAIL_DRAG_THRESHOLD = 3
 
 type SidebarContextProps = {
-  name: string
   state: "expanded" | "collapsed"
   open: boolean
   setOpen: (open: boolean) => void
@@ -38,33 +36,21 @@ type SidebarContextProps = {
   setResizing: (resizing: boolean) => void
 }
 
-/** The nearest sidebar. */
 const SidebarContext = React.createContext<SidebarContextProps | null>(null)
-/** Every sidebar above this point by name, so a control can reach one that isn't the nearest. */
-const SidebarRegistryContext = React.createContext<Record<string, SidebarContextProps>>({})
 
-/** The nearest sidebar, or the one with this name when several are nested. */
-function useSidebar(name?: string) {
-  const nearest = React.useContext(SidebarContext)
-  const registry = React.useContext(SidebarRegistryContext)
-  const context = name === undefined ? nearest : registry[name]
-  if (!context) {
-    throw new Error(name === undefined ? "useSidebar must be used within a SidebarProvider." : `No sidebar named "${name}" above this component.`)
-  }
-
+function useSidebar() {
+  const context = React.useContext(SidebarContext)
+  if (!context) throw new Error("useSidebar must be used within a SidebarProvider.")
   return context
 }
 
 /**
- * State for one sidebar, on the right, controlled by its owner (open and width). Providers can be nested: each sidebar
- * has its own keyboard shortcut and mobile sheet, and remembers its open state (in `cookieName`) and width (in
- * localStorage, `${cookieName}_width`).
+ * State for one sidebar, on the right, controlled by its owner (open and width, which the owner may remember), with
+ * its keyboard shortcut and its sheet on a phone.
  */
 function SidebarProvider({
-  name = "sidebar",
   open,
   onOpenChange,
-  cookieName,
   keyboardShortcut = null,
   width,
   onWidthChange,
@@ -75,10 +61,8 @@ function SidebarProvider({
   children,
   ...props
 }: React.ComponentProps<"div"> & {
-  name?: string
   open: boolean
   onOpenChange: (open: boolean) => void
-  cookieName: string
   /** Toggles with Ctrl/Cmd and this key; null for none. */
   keyboardShortcut?: string | null
   width: number
@@ -91,26 +75,8 @@ function SidebarProvider({
   const [openMobile, setOpenMobile] = React.useState(false)
 
   const setOpen = React.useCallback(
-    (value: boolean | ((value: boolean) => boolean)) => {
-      const openState = typeof value === "function" ? value(open) : value
-      onOpenChange(openState)
-      // Remembers the sidebar's state.
-      document.cookie = `${cookieName}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
-    },
-    [onOpenChange, open, cookieName]
-  )
-
-  const widthKey = `${cookieName}_width`
-  const setWidth = React.useCallback(
-    (next: number) => {
-      onWidthChange(next)
-      try {
-        localStorage.setItem(widthKey, String(Math.round(next)))
-      } catch {
-        // Not remembered, but still applied.
-      }
-    },
-    [onWidthChange, widthKey]
+    (value: boolean | ((value: boolean) => boolean)) => onOpenChange(typeof value === "function" ? value(open) : value),
+    [onOpenChange, open]
   )
   const maxWidthFn = React.useCallback(() => (typeof maxWidth === "function" ? maxWidth() : maxWidth), [maxWidth])
   const [resizing, setResizing] = React.useState(false)
@@ -145,7 +111,6 @@ function SidebarProvider({
 
   const contextValue = React.useMemo<SidebarContextProps>(
     () => ({
-      name,
       state,
       open,
       setOpen,
@@ -154,19 +119,15 @@ function SidebarProvider({
       setOpenMobile,
       toggleSidebar,
       width,
-      setWidth,
+      setWidth: onWidthChange,
       minWidth,
       maxWidth: maxWidthFn,
       resizing,
       setResizing,
     }),
-    [name, state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar, width, setWidth, minWidth, maxWidthFn, resizing]
+    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar, width, onWidthChange, minWidth, maxWidthFn, resizing]
   )
-  const registry = React.useContext(SidebarRegistryContext)
-  const registryValue = React.useMemo(() => ({ ...registry, [name]: contextValue }), [registry, name, contextValue])
-
   return (
-    <SidebarRegistryContext.Provider value={registryValue}>
       <SidebarContext.Provider value={contextValue}>
         <div
           data-slot="sidebar-wrapper"
@@ -185,7 +146,6 @@ function SidebarProvider({
           {children}
         </div>
       </SidebarContext.Provider>
-    </SidebarRegistryContext.Provider>
   )
 }
 
@@ -256,16 +216,12 @@ function Sidebar({ className, children, dir, ...props }: React.ComponentProps<"d
 }
 
 function SidebarTrigger({
-  sidebar,
   className,
   onClick,
   children,
   ...props
-}: React.ComponentProps<typeof Button> & {
-  /** The sidebar to toggle, by name; the nearest one by default. */
-  sidebar?: string
-}) {
-  const { toggleSidebar } = useSidebar(sidebar)
+}: React.ComponentProps<typeof Button>) {
+  const { toggleSidebar } = useSidebar()
 
   return (
     <Button

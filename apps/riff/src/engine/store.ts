@@ -1,7 +1,6 @@
 // One recording = one appOS live file. Its whole state (transcript, map,
 // agent runs) is one record in this origin's IndexedDB, keyed by the
-// live file's id. The Session (session.ts, ported from Riff's Durable Object)
-// runs here in the page: it mutates the state in place, so the state sits
+// live file's id. The Session (session.ts) runs here in the page: it mutates the state in place, so the state sits
 // behind a proxy that marks it dirty; the page re-renders from snapshots,
 // and the record is saved a moment after each change.
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -89,10 +88,9 @@ export class Recording {
     this.snapshot = plain(raw);
     this.state = watch(raw, () => this.changed());
     this.session = new Session(this.state, {
-      // The Durable Object's alarm, as a timer: it lives as long as the page.
       setAlarm: (at) => {
         clearTimeout(this.alarm);
-        this.alarm = setTimeout(() => void this.session.alarm(), Math.max(0, at - Date.now()));
+        this.alarm = setTimeout(() => void this.session.tick(), Math.max(0, at - Date.now()));
       },
     });
     // Segments may have arrived just before the page closed.

@@ -1,17 +1,15 @@
-// Ported from Riff's server (server/agent.ts). The models come from appOS (apposModel, appos-client/ai-sdk): the shell holds the key and
+// The models come from appOS (apposModel, appos-client/ai-sdk): the shell holds the key and
 // picks the provider, so this file names a model only as a hint.
 import { apposModel } from "@assistant-ui/appos/ai-sdk";
 import { type ModelMessage, streamText, tool } from "ai";
 import { z } from "zod";
-import type { Segment } from "@shared/protocol.ts";
+import { DEFAULT_SPEAKER_NAME, type Segment, type Utterance } from "@shared/protocol.ts";
 import { formatSegments } from "./format.ts";
 import { modelCall } from "./pricing.ts";
 import type { Session } from "./session.ts";
 import { editTools } from "./edit-tools.ts";
 import { SUBJECTS_PATH } from "./subjects-file.ts";
 
-/** "omitted" (thinks, shows nothing), "summarized" (shown in the transcript's run details, a little slower), or "off" (fastest). */
-const UPDATER_THINKING: string = "omitted";
 type Effort = "low" | "medium" | "high";
 const UPDATER_EFFORT: Effort = "low";
 /** The conversation starts over, seeded with the file and recent transcript, once a request reaches this many tokens. */
@@ -64,13 +62,10 @@ How this conversation works:
 - Each of your responses is applied as a whole: if any call in it fails, all of its edits are rolled back and you get the errors. Then send a corrected response with every edit again.
 - When the file already reflects the transcript, call stop right away. When you edit, send all your edits and the stop call together in one response, so no further round trip is needed. Respond only with tool calls, never with text.`;
 
-const thinkingOff = UPDATER_THINKING === "off";
-
 const updaterOptions = (modelId: string) =>
   ({
-    thinking: thinkingOff
-      ? ({ type: "disabled" } as const)
-      : ({ type: "adaptive", display: UPDATER_THINKING === "omitted" ? "omitted" : "summarized" } as const),
+    // Thinks, but shows nothing: a summary would be a little slower.
+    thinking: { type: "adaptive", display: "omitted" } as const,
     effort: UPDATER_EFFORT,
     // Haiku has no server-side refusal fallback; the larger models do.
     ...(modelId.includes("haiku") ? {} : { fallbacks: "default" as const }),
@@ -80,15 +75,14 @@ const updaterOptions = (modelId: string) =>
 const cached = { anthropic: { cacheControl: { type: "ephemeral" } } } as const;
 
 /** The new transcript, with the words still being spoken marked as such. */
-function formatNew(pending: Segment[], partial: Segment | null, speakerName: string) {
-  if (!partial) return formatSegments(pending, speakerName);
-  const inProgress = `${formatSegments([partial], speakerName)} (still being spoken)`;
-  return pending.length > 0 ? `${formatSegments(pending, speakerName)}\n${inProgress}` : inProgress;
+function formatNew(pending: Segment[], partial: Utterance | null) {
+  if (!partial) return formatSegments(pending);
+  const inProgress = `${formatSegments([partial])} (still being spoken)`;
+  return pending.length > 0 ? `${formatSegments(pending)}\n${inProgress}` : inProgress;
 }
 
 /** Tells the model who is talking, so it can tell speakers apart without making the notes about them. */
-const speakerNote = (name: string) =>
-  `Transcript lines are labeled with who said them; "${name}" is the person running this session, and these notes are theirs, so leave their name out of points. When you do need to name someone, use their label, not "the speaker".`;
+const SPEAKER_NOTE = `Transcript lines are labeled with who said them; "${DEFAULT_SPEAKER_NAME}" is the person running this session, and these notes are theirs, so leave their name out of points. When you do need to name someone, use their label, not "the speaker".`;
 
 /** Streams one model run into the session's activity log, and logs where its time went. */
 async function drain(session: Session, runId: string, result: ReturnType<typeof streamText<any, any>>, label: string) {
@@ -121,7 +115,6 @@ async function drain(session: Session, runId: string, result: ReturnType<typeof 
   }
   timing.total = Date.now() - t0;
   console.log(`[${label}] timing`, JSON.stringify(timing));
-  return timing;
 }
 
 /**
@@ -143,7 +136,7 @@ export class Updater {
   constructor(private readonly session: Session) {}
 
   /**
-   * For changes the conversation is told about in its instructions, such as the server extending span ends: when the
+   * For changes the conversation is told about in its instructions, such as Session linking entries to their lines: when the
    * file was as the conversation knew it before the change, it still is after.
    */
   acknowledge(before: string, after: string) {
@@ -151,9 +144,8 @@ export class Updater {
   }
 
   /** Runs one update. `earlier` is already-handled transcript, used only when the conversation starts over. */
-  async run(runId: string, pending: Segment[], partial: Segment | null, earlier: Segment[]) {
+  async run(runId: string, pending: Segment[], partial: Utterance | null, earlier: Segment[]) {
     const session = this.session;
-    const speaker = session.speakerName;
     const modelId = session.updaterModel;
     if (this.modelId !== modelId) {
       // Another model cannot read this conversation's prompt cache, so it starts from the file instead.
@@ -177,23 +169,21 @@ export class Updater {
         chars += earlier[i]!.text.length;
       }
       parts.push(`Current contents of ${SUBJECTS_PATH}:\n${session.subjectsText}`);
-      if (seed.length > 0) parts.push(`Recent transcript, already reflected in the file:\n${formatSegments(seed, speaker)}`);
+      if (seed.length > 0) parts.push(`Recent transcript, already reflected in the file:\n${formatSegments(seed)}`);
     } else if (session.subjectsText !== this.knownText) {
       parts.push(`The file was changed outside this conversation. Current contents of ${SUBJECTS_PATH}:\n${session.subjectsText}`);
     }
-    parts.push(`${fresh ? "New transcript" : "Transcript"} since the last update:\n${formatNew(pending, partial, speaker)}`);
+    parts.push(`${fresh ? "New transcript" : "Transcript"} since the last update:\n${formatNew(pending, partial)}`);
     const user: ModelMessage = { role: "user", content: parts.join("\n\n") };
     this.knownText = session.subjectsText;
 
     const edits = editTools(session, runId, pending[0]?.start ?? partial?.start ?? 0, (text) => (this.knownText = text));
     const result = streamText({
       model: apposModel(modelId),
-      instructions: { role: "system", content: `${UPDATER_INSTRUCTIONS}\n- ${speakerNote(speaker)}`, providerOptions: cached },
+      instructions: { role: "system", content: `${UPDATER_INSTRUCTIONS}\n- ${SPEAKER_NOTE}`, providerOptions: cached },
       // Only the newest message carries a breakpoint (the API allows four); the next request reads up to it.
       messages: [...this.messages, { ...user, providerOptions: cached }],
       stopWhen: edits.stopWhen((steps) => steps.length >= 12 || !!steps.at(-1)?.toolCalls.some((call) => call.toolName === "stop")),
-      // Without thinking, Haiku can be forced to call a tool, which skips the sentence it otherwise writes first.
-      ...(thinkingOff && modelId.includes("haiku") ? { toolChoice: "required" as const } : {}),
       maxOutputTokens: 32000,
       providerOptions: { anthropic: updaterOptions(modelId) },
       tools: {
@@ -207,9 +197,8 @@ export class Updater {
       },
     });
 
-    let timing: Record<string, number | string>;
     try {
-      timing = await drain(session, runId, result, "updater");
+      await drain(session, runId, result, "updater");
       edits.assertApplied();
     } catch (error) {
       // Leave the conversation as it was: the same transcript comes back in the next run, and any edits this run
@@ -224,7 +213,6 @@ export class Updater {
     this.messages.push(user, ...messages);
     // The last request's input is the whole conversation so far.
     this.lastInputTokens = (await result.steps).at(-1)?.usage.inputTokens ?? 0;
-    return timing;
   }
 }
 
@@ -256,12 +244,12 @@ export async function runReorganize(session: Session, runId: string, reason: str
   const edits = editTools(session, runId, session.transcript.at(-1)?.start ?? 0, undefined, true);
   const result = streamText({
     model: apposModel(REORGANIZE_MODEL),
-    instructions: { role: "system", content: `${REORGANIZE_INSTRUCTIONS}\n${speakerNote(session.speakerName)}`, providerOptions: cached },
+    instructions: { role: "system", content: `${REORGANIZE_INSTRUCTIONS}\n${SPEAKER_NOTE}`, providerOptions: cached },
     messages: [
       {
         role: "user",
         content: [
-          { type: "text", text: `Transcript so far:\n${formatSegments([...session.transcript], session.speakerName)}`, providerOptions: cached },
+          { type: "text", text: `Transcript so far:\n${formatSegments([...session.transcript])}`, providerOptions: cached },
           {
             type: "text",
             text: `${instruction ? commandNote(instruction) : `Why this pass: ${reason}`}\n\nCurrent contents of ${SUBJECTS_PATH}:\n${session.subjectsText}`,
@@ -283,7 +271,6 @@ export async function runReorganize(session: Session, runId: string, reason: str
       }),
     },
   });
-  const timing = await drain(session, runId, result, "reorganize");
+  await drain(session, runId, result, "reorganize");
   edits.assertApplied();
-  return timing;
 }

@@ -14,7 +14,7 @@ export const emptyFile = (): SubjectsFile => ({ subjects: [], timeline: [] });
  */
 const unescapeQuotes = (text: string) => text.replace(/\\+(["'])/g, "$1");
 
-/** The same, for every string in a value: a tool call's input, or a stored file. */
+/** The same, for every string in a value: a tool call's input, or a file an edit_file call produced. */
 export function unescapeQuotesIn<T>(value: T): T {
   if (typeof value === "string") return unescapeQuotes(value) as T;
   if (Array.isArray(value)) return value.map(unescapeQuotesIn) as T;
@@ -64,76 +64,7 @@ export function parse(text: string): SubjectsFile {
   return check(parsed);
 }
 
-/**
- * Reads a stored file in either format. Files from before the timeline listed each subject with its spans and key
- * points; each span becomes a span entry, and each key point is stamped with its subject's first span start.
- */
-export function migrate(text: string): SubjectsFile {
-  try {
-    return mergeSameTitles(load(text));
-  } catch {
-    return emptyFile();
-  }
-}
-
 const titleKey = (title: string) => title.trim().toLowerCase();
-
-/**
- * Folds subjects that share a title into the first of them, as merge_subjects would. The updater sometimes created a
- * new subject instead of returning to an existing one; the timeline then showed one subject as two blocks in a row.
- */
-function mergeSameTitles(file: SubjectsFile): SubjectsFile {
-  const first = new Map<string, SubjectEntry>();
-  const into = new Map<string, string>();
-  for (const s of file.subjects) {
-    const kept = first.get(titleKey(s.title));
-    if (!kept) {
-      first.set(titleKey(s.title), s);
-      continue;
-    }
-    into.set(s.id, kept.id);
-    if (!kept.summary) kept.summary = s.summary;
-    if (s.status === "active") kept.status = "active";
-  }
-  if (into.size === 0) return file;
-  const subjects = file.subjects.filter((s) => !into.has(s.id));
-  for (const s of subjects) {
-    if (s.parentId === undefined) continue;
-    const parentId = into.get(s.parentId) ?? s.parentId;
-    const parent = subjects.find((p) => p.id === parentId);
-    if (parentId === s.id || parent?.parentId !== undefined) delete s.parentId;
-    else s.parentId = parentId;
-  }
-  const timeline = file.timeline.map((e) => (into.has(e.subjectId) ? { ...e, subjectId: into.get(e.subjectId)! } : e));
-  return check({ subjects, timeline: normalizeTimeline(sortTimeline(timeline)) });
-}
-
-/** Parses the file, converting it first if it is still in the format from before the timeline. */
-function load(text: string): SubjectsFile {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch (error) {
-    throw new EditError(`The file is not valid JSON (${(error as Error).message}).`);
-  }
-  const old = raw as { subjects?: unknown[]; timeline?: unknown };
-  if (!Array.isArray(old?.subjects) || old.timeline !== undefined) {
-    const file = check(raw);
-    return { ...file, timeline: normalizeTimeline(file.timeline) };
-  }
-  type Old = SubjectEntry & { keyPoints?: string[]; spans?: { start: number; end: number }[] };
-  const subjects = old.subjects as Old[];
-  const timeline: TimelineEntry[] = [];
-  for (const s of subjects) {
-    const spans = s.spans?.length ? s.spans : [{ start: 0, end: 0 }];
-    for (const span of spans) timeline.push({ kind: "span", at: span.start, subjectId: s.id });
-    for (const text of s.keyPoints ?? []) timeline.push({ kind: "point", at: spans[0]!.start, subjectId: s.id, text });
-  }
-  return check({
-    subjects: subjects.map(({ id, title, summary, status }) => ({ id, title, summary, status })),
-    timeline: sortTimeline(timeline),
-  });
-}
 
 /** Orders by time; at the same moment a span comes before the points made in it, otherwise insertion order holds. */
 function sortTimeline(timeline: TimelineEntry[]) {
@@ -141,6 +72,11 @@ function sortTimeline(timeline: TimelineEntry[]) {
     .map((entry, i) => ({ entry, i }))
     .sort((a, b) => a.entry.at - b.entry.at || (a.entry.kind === b.entry.kind ? 0 : a.entry.kind === "span" ? -1 : 1) || a.i - b.i)
     .map(({ entry }) => entry);
+}
+
+/** Puts the timeline in time order and tidies its stretches (see normalizeTimeline), after anything moved an entry. */
+export function tidy(file: SubjectsFile) {
+  file.timeline = normalizeTimeline(sortTimeline(file.timeline));
 }
 
 /** Where an entry goes on the timeline: `at` in seconds, and the transcript segment it came from when known. */
@@ -214,8 +150,8 @@ function findPoint(timeline: TimelineEntry[], subjectId: string, text: string) {
 
 /** Applies one edit and returns the new file; the result is checked, and a rejected edit leaves the file unchanged. */
 export function applyEdit(current: string, edit: FileEdit): { output: string; text: string; data: SubjectsFile } {
-  // A file still in the old format (a session that outlived a code change) is converted rather than rejected.
-  const data = load(edit.op === "replace" ? replaceText(current, edit) : current);
+  // edit_file's text is taken as written, so it can match the file's own escapes; the result loses stray ones.
+  const data = edit.op === "replace" ? unescapeQuotesIn(parse(replaceText(current, edit))) : parse(current);
   const subject = (id: string) => {
     const found = data.subjects.find((s) => s.id === id);
     if (!found) throw new EditError(`No subject has the id "${id}". Create it with update_subject first.`);
@@ -324,7 +260,7 @@ export function applyEdit(current: string, edit: FileEdit): { output: string; te
       break;
     }
   }
-  data.timeline = normalizeTimeline(sortTimeline(data.timeline));
+  tidy(data);
   const text = serialize(data);
   return { output, text, data: parse(text) };
 }
