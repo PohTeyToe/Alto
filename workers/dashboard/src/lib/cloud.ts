@@ -17,6 +17,7 @@ import { CLOUD } from "./live-workers/model";
 import { FILE_KEY_HEADER } from "../livefile/protocol";
 import { forgetKeys } from "./kept";
 import { useSyncExternalStore } from "react";
+import { SESSION_ANSWER_MS } from "../../startup";
 
 /** How long a signed-in request waits for its answer to start before it is sent again. */
 const SIGNED_IN_ANSWER_MS = 10_000;
@@ -75,7 +76,8 @@ const userOf = (a: Account) => (a.status === "signed-in" ? a.user.id : a.status 
  * signing out says so first ({ signingOut }): until a tab reads who is signed in after it (the signing-out tab's next
  * page, once the logout cleared the cookies), the others mint no app token, since the old sign-in still works.
  */
-const accountChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("appos-account") : undefined;
+const accountChannel = globalThis.window?.apposHome?.changes ??
+  (typeof BroadcastChannel === "function" ? new BroadcastChannel("appos-account") : undefined);
 /** A sign-out under way in some tab: no app token is minted meanwhile (or for SIGN_OUT_MS at most). */
 let signingOut: ReturnType<typeof setTimeout> | undefined;
 const SIGN_OUT_MS = 60_000;
@@ -115,42 +117,42 @@ function set(next: Account) {
   for (const fn of listeners) fn();
 }
 
-/**
- * How long the sign-in read waits for its answer to start (then once more at once: signedInFetch). An app's every
- * backend call waits on it, so it is bounded: an answer that never came left a Board saying "Connecting to the
- * board…" for good (AUI-323).
- */
-const SESSION_ANSWER_MS = 3_000;
 /** A sign-in that couldn't be read is read again by the next ask this long after. */
 const SESSION_RETRY_MS = 3_000;
+
+async function readAccount(): Promise<Account> {
+  try {
+    // Home started the same bounded read in index.html. A backend call can be waiting on it (AUI-323).
+    const res = await (globalThis.window?.apposHome?.session ?? signedInFetch("/api/auth/session", { cache: "no-store" }, SESSION_ANSWER_MS));
+    const type = res.headers.get("content-type") ?? "";
+    if (!res.ok || !type.includes("json")) {
+      // A server error is a moment's (a deploy); anything else means there's no sign-in here.
+      const configured = (await res.clone().json().catch(() => null))?.error !== "sign-in-not-configured";
+      return res.status >= 500 && configured ? { status: "unavailable", unreachable: true } : { status: "unavailable" };
+    }
+    const body = (await res.json()) as { user: AccountUser | null };
+    return body.user ? { status: "signed-in", user: body.user } : { status: "signed-out" };
+  } catch {
+    return { status: "unavailable", unreachable: true };
+  }
+}
 
 /** The sign-in state: read once, again on loadAccount(true), and again soon after a read that couldn't reach it. */
 export function loadAccount(force = false): Promise<Account> {
   const retry = !reading && account.status === "unavailable" && account.unreachable && Date.now() - readAt >= SESSION_RETRY_MS;
   if (loading && !force && !retry) return loading;
+  if (force || retry) delete globalThis.window?.apposHome;
   reading = true;
-  loading = (async () => {
-    try {
-      // It may renew the sign-in: an answer that never arrives is asked for again at once (signedInFetch).
-      const res = await signedInFetch("/api/auth/session", { cache: "no-store" }, SESSION_ANSWER_MS);
-      const type = res.headers.get("content-type") ?? "";
-      if (!res.ok || !type.includes("json")) {
-        // A server error is a moment's (a deploy); anything else means there's no sign-in here.
-        const configured = (await res.clone().json().catch(() => null))?.error !== "sign-in-not-configured";
-        set(res.status >= 500 && configured ? { status: "unavailable", unreachable: true } : { status: "unavailable" });
-        return account;
-      }
-      const body = (await res.json()) as { user: AccountUser | null };
-      set(body.user ? { status: "signed-in", user: body.user } : { status: "signed-out" });
-    } catch {
-      set({ status: "unavailable", unreachable: true });
-    } finally {
-      reading = false;
-      readAt = Date.now();
-    }
-    return account;
-  })();
-  return loading;
+  const run: Promise<Account> = readAccount().then((next) => {
+    // A forced read (e.g. another tab signed out) supersedes even a response already in flight.
+    if (loading !== run) return loading!;
+    reading = false;
+    readAt = Date.now();
+    set(next);
+    return next;
+  });
+  loading = run;
+  return run;
 }
 
 const subscribeAccount = (fn: () => void) => {

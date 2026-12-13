@@ -161,7 +161,10 @@ let access: { key: string; open: Promise<boolean> } | undefined;
 /** Whether this person may open the App Store: the catalog loads. Checked once per sign-in state. */
 function storeAccess(key: string): Promise<boolean> {
   if (access?.key !== key) {
-    const open = fetch(new URL(CATALOG_URL, location.href), { method: "HEAD", cache: "no-cache", credentials: "same-origin" }).then(
+    // Only the session Home started can use its access check. A session refresh drops both (cloud.ts).
+    const initial = window.apposHome?.store;
+    delete window.apposHome;
+    const open = initial ?? fetch(new URL(CATALOG_URL, location.href), { method: "HEAD", cache: "no-cache", credentials: "same-origin" }).then(
       (res) => res.ok,
       () => false,
     );
