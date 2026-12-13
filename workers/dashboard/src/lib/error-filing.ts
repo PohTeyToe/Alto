@@ -8,6 +8,7 @@ import { CLOUD, parseLiveWorkerId } from "./live-workers/model";
 import { liveWorkerHosts } from "./live-workers/hosts";
 import { SHELL_APP, errorFiler, errorMessage, urlAppReportId, type ErrorDest, type ErrorReport } from "./error-reports";
 import { withKeepalive } from "./keepalive";
+import { isStaleChunk, watchStaleChunks } from "./stale-chunks";
 
 const hostOf = (id: string) => liveWorkerHosts().find((h) => h.id === id);
 
@@ -73,8 +74,10 @@ export function reportOpenRefusal(app: Pick<InstalledApp, "bundleId" | "key" | "
  */
 export function watchShellErrors(): void {
   const file = (code: string, message: string) => fileErrorReport({ host: CLOUD, app: SHELL_APP }, { code, message, route: location.pathname });
-  window.addEventListener("error", (e) => file("uncaught", errorMessage(e.error ?? e.message)));
-  window.addEventListener("unhandledrejection", (e) => file("rejection", errorMessage(e.reason)));
+  // A chunk that failed to load is stale-chunks.ts's: it files the ones that aren't a deploy or the network.
+  watchStaleChunks((message) => file("chunk", message));
+  window.addEventListener("error", (e) => !isStaleChunk(e.error ?? e.message) && file("uncaught", errorMessage(e.error ?? e.message)));
+  window.addEventListener("unhandledrejection", (e) => !isStaleChunk(e.reason) && file("rejection", errorMessage(e.reason)));
   window.addEventListener("pagehide", filer.flushNow);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") filer.flushNow();

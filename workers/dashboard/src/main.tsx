@@ -12,7 +12,6 @@ import { warmSandbox } from "./lib/sandbox";
 import { loadAccount, restoreReturnHash } from "./lib/cloud";
 import { syncAi } from "./lib/ai-account";
 import { watchShellErrors } from "./lib/error-filing";
-import { watchStaleChunks } from "./lib/stale-chunks";
 import { ErrorBoundary, errorText } from "./components/ErrorBoundary";
 import "./styles.css";
 
@@ -28,7 +27,6 @@ const Authorize = lazy(() => import("./pages/Authorize").then((m) => ({ default:
 
 // Back from a sign-in, the #fragment the redirect dropped (a link's key, #k=…) comes back before any page reads it.
 restoreReturnHash();
-watchStaleChunks();
 watchShellErrors();
 pinViewport();
 startPwa();
