@@ -172,9 +172,14 @@ export async function routeLiveWorker(app: HostedApp, req: LiveWorkerHostRequest
     const theirs = await Promise.all(others.map((h) => h.list(app).catch(() => [])));
     let remote: LiveWorkerEntry[] = [];
     if (signedIn) {
-      const res = await cloud.fetch("/actors", { method: "GET", signal: req.signal });
-      if (!res.ok) return res;
-      remote = ((await res.json()) as { actors: LiveWorkerEntry[] }).actors;
+      // The cloud is one host among the others here: when it fails, the others' files still list. Its error is the
+      // answer only when there is no other host to list.
+      const res = await cloud.fetch("/actors", { method: "GET", signal: req.signal }).catch((e: unknown) => {
+        if (others.length === 0) throw e;
+        return undefined;
+      });
+      if (res?.ok) remote = ((await res.json()) as { actors: LiveWorkerEntry[] }).actors;
+      else if (res && others.length === 0) return res;
     }
     return json({ actors: await withLinks([...remote, ...theirs.flat()], cloud) });
   }
