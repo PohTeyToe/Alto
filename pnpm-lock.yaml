@@ -42,8 +42,8 @@ importers:
         specifier: workspace:*
         version: link:packages/atif-ui
       aui-auth:
-        specifier: 0.4.0
-        version: 0.4.0(react@19.3.1)
+        specifier: 0.5.0
+        version: 0.5.0(react@19.3.1)
       cmdfold:
         specifier: 0.1.0
         version: 0.1.0
@@ -2348,8 +2348,8 @@ packages:
       react:
         optional: true
 
-  aui-auth@0.4.0:
-    resolution: {integrity: sha512-2xVH2dE4cINkupufZiDBf+6lyiREB98Zzmb282OmuR6RRxOxJ9EaL1N/xEY9G3mDXibCy9jmC+XJBfvraAjzzw==}
+  aui-auth@0.5.0:
+    resolution: {integrity: sha512-6JZD24gTHcluCl1qDdOduNB3Gmar7zZu4TkJ4G64BhqFmYIc6ATvpQTrwtUgbarrkrms7w/hbrojlLyKQbAlYQ==}
     peerDependencies:
       hono: '>=4'
       next: '>=16.3'
@@ -5347,7 +5347,7 @@ snapshots:
     optionalDependencies:
       react: 19.3.1
 
-  aui-auth@0.4.0(react@19.3.1):
+  aui-auth@0.5.0(react@19.3.1):
     dependencies:
       authical: 0.0.4
     optionalDependencies:

@@ -575,6 +575,10 @@ async function cli(request: Request, env: Env): Promise<Response> {
     return Response.json({ error: "browser", message: "This route is for CLIs signed in by device login." }, { status: 403, headers: noStore });
   }
   const auth = h.get("authorization");
+  // A device login's token: `Bearer`, or `DPoP` with its proof (`dpop`) when the login is bound to a key, which the
+  // cloud holds it to (workers/cloud/auth.ts verifyRequest): both go on as they came.
+  const device = /^(Bearer|DPoP) /.test(auth ?? "");
+  const dpop = h.get("dpop");
   const write = isWrite(request);
   const app = /^\/api\/cloud\/cli\/app\/([^/]+)\/(.+)$/.exec(url.pathname);
   if (app) {
@@ -587,19 +591,21 @@ async function cli(request: Request, env: Env): Promise<Response> {
   // The webhook relay's host side (workers/cloud/relay.ts), the person's file tree (workers/cloud/drive.ts), a file's address
   // ("File paths") and Mint: the owner's accounts token, as on the token route.
   if (/^\/api\/cloud\/cli\/(relay|drive|path|mint)(\/|$)/.test(url.pathname)) {
-    if (!auth?.startsWith("Bearer ")) return Response.json({ error: "signed-out", message: "Send the device login's access token as a bearer." }, { status: 401, headers: noStore });
-    const headers = new Headers({ Authorization: auth, ...membersOnly(env) });
+    if (!device) return Response.json({ error: "signed-out", message: "Send the device login's access token as a bearer." }, { status: 401, headers: noStore });
+    const headers = new Headers({ Authorization: auth!, ...membersOnly(env) });
+    if (dpop) headers.set("dpop", dpop);
     const type = h.get("content-type");
     if (type) headers.set("content-type", type);
     return env.CLOUD.fetch(new Request(url, { method: request.method, headers, body: write ? request.body : undefined }));
   }
   if (url.pathname !== "/api/cloud/cli/token") return Response.json({ error: "not-found" }, { status: 404, headers: noStore });
   if (request.method !== "POST") return Response.json({ error: "method" }, { status: 405, headers: noStore });
-  if (!auth?.startsWith("Bearer ")) {
+  if (!device) {
     return Response.json({ error: "signed-out", message: "Send the device login's access token as a bearer." }, { status: 401, headers: noStore });
   }
   const headers = pickHeaders(request, ["content-type", "content-length"]);
-  headers.set("Authorization", auth);
+  headers.set("Authorization", auth!);
+  if (dpop) headers.set("dpop", dpop);
   for (const [k, v] of Object.entries(membersOnly(env))) headers.set(k, v);
   return env.CLOUD.fetch(new Request(url, { method: "POST", headers, body: request.body }));
 }

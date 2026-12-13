@@ -352,12 +352,12 @@ export class ShellEntry extends WorkerEntrypoint<Env> {
 
   /** The person a verified accounts token names, with the name and avatar it carries. */
   async #person(request: Request): Promise<({ sub: string; handle?: string } & Profile) | undefined> {
-    const auth = request.headers.get("authorization");
-    if (!auth?.startsWith("Bearer ")) return undefined;
+    // `Bearer`, or `DPoP` with its proof: a CLI's login bound to a key (workers/cloud/auth.ts, verifyRequest).
+    if (!/^(Bearer|DPoP) /.test(request.headers.get("authorization") ?? "")) return undefined;
     // This host's auth adapter (workers/cloud/auth.ts): assistant-ui accounts.
     // Shared between requests, safely (workers/cloud/auth.ts, sharedVerify): this request is kept alive until its verify is done.
     verifyShared ??= sharedVerify(() => accountsAuth({ issuer: this.env.AUI_ISSUER, audience: this.env.AUI_AUDIENCE.split(/\s+/).filter(Boolean) }), (error) => log("verify-retry", { error }));
-    const p = await verifyShared(auth.slice(7), (promise) => this.ctx.waitUntil(promise));
+    const p = await verifyShared(request, (promise) => this.ctx.waitUntil(promise));
     // Kept for agents' refreshes (oauth-routes.ts memberNow), from every verified sign-in, a refused one too (first, so
     // a sign-in that no longer passes replaces a record that did); written when it changed, once per person per isolate.
     const membership = p && membershipOf(p);
