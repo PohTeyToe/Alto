@@ -1,17 +1,23 @@
 // A page loaded before a deploy can ask for a lazy chunk by a hash the new deploy no longer has. The deploy keeps old
 // chunks for a day (scripts/deploy-dashboard.mjs), so this is rare. When a chunk fails to load, the shell asks for it
-// once more: gone (404, or the page's HTML in its place) means a newer appOS is live, and the page reloads onto it, the
-// URL holding the person's place; or, while an app is open (its unsaved work is the app's, not the shell's), a notice
+// once more: gone (404) means a newer appOS is live, and the page reloads onto it, the URL holding the person's place.
+// An error that names no chunk (WebKit's) asks the page instead: another build there means the same. Then the page
+// reloads; or, while an app is open (its unsaved work is the app's, not the shell's), a notice
 // offers the reload. A chunk that answers is a real error, filed as one; a request that fails is the network, and
 // nothing is filed or reloaded. A reload done in the last 10 minutes refuses another, so it can't loop.
 
 const KEY = "appos:stale-chunk-reload";
 const WINDOW_MS = 10 * 60_000;
 
-/** A failed dynamic import or module preload, in Chromium's, WebKit's or Firefox's words, or Vite's. */
+/**
+ * A failed dynamic import or module preload, in Chromium's, WebKit's or Firefox's words, or Vite's; or WebKit's for a
+ * chunk answered with a page (a deploy from before the dashboard Worker answered 404).
+ */
 export function isStaleChunk(error: unknown): boolean {
   const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
-  return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS/i.test(message);
+  return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS|'text\/html' is not a valid JavaScript MIME type/i.test(
+    message,
+  );
 }
 
 let report: (message: string) => void = () => {};
@@ -47,14 +53,28 @@ function showNotice() {
   document.body.append(box);
 }
 
-/** Whether the chunk an error names is gone from this origin: true, false (it answers), or undefined (no answer). */
+/** The build this page runs (the deployed commit in index.html, vite.config.ts), or "dev". */
+const BUILD_META = /<meta name="appos-build" content="([^"]*)"/;
+const thisBuild = () => document.querySelector<HTMLMetaElement>('meta[name="appos-build"]')?.content || "dev";
+
+/**
+ * Whether the chunk an error names (a URL, or Vite's path) is gone from this origin: true, false (it answers), or
+ * undefined (no answer). An error that names none: whether the page now serves another build.
+ */
 async function chunkGone(error: unknown): Promise<boolean | undefined> {
   const message = error instanceof Error ? error.message : String(error);
-  const url = /https?:\/\/[^\s'"]+?\.(?:js|css)\b/.exec(message)?.[0];
-  if (!url || new URL(url).origin !== location.origin) return undefined;
+  const named = /(?:https?:\/\/[^\s'"]+?|\/assets\/[^\s'"]+?)\.(?:js|css)\b/.exec(message)?.[0];
   try {
+    if (!named) {
+      const page = await fetch("/", { cache: "no-store" });
+      if (!page.ok) return undefined;
+      const live = BUILD_META.exec(await page.text())?.[1];
+      return live === undefined ? undefined : live !== thisBuild();
+    }
+    const url = new URL(named, location.href);
+    if (url.origin !== location.origin) return undefined;
     const res = await fetch(url, { method: "HEAD", cache: "no-store" });
-    if (res.status === 404 || (res.ok && (res.headers.get("content-type") ?? "").includes("text/html"))) return true;
+    if (res.status === 404) return true;
     return res.ok ? false : undefined;
   } catch {
     return undefined;
