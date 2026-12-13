@@ -9,7 +9,7 @@
 // - Custom connections: a server the person chose, added in appOS's own dialog (ConnectionDialog) when an app asks
 //   (appos.connections.add), removed in Settings.
 import { shownName } from "./shown-name";
-import { loadAccount } from "./cloud";
+import { accountResource, signedIn } from "./account-resource";
 import { onPermissionsChanged, grantsOf, isProvider, type Grant, type ProviderCapability } from "./permissions";
 import { listApps } from "./apps";
 import { parseCustomUrl, type ConnectionAnswer, type ConnectionInfo } from "../../../cloud/connections";
@@ -71,16 +71,8 @@ export class ConnectionError extends Error {
   }
 }
 
-const signedIn = async () => (await loadAccount()).status === "signed-in";
-
-function call(path: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(`/api/cloud/connections${path}`, {
-    credentials: "same-origin",
-    cache: "no-store",
-    ...init,
-    headers: init.body ? { "content-type": "application/json" } : undefined,
-  });
-}
+const connections = accountResource<CloudConnections>("connections");
+const call = connections.call;
 
 async function failure(res: Response): Promise<ConnectionError> {
   const body = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
@@ -93,23 +85,9 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return (await res.json()) as T;
 }
 
-let cached: CloudConnections | null | undefined;
-const listeners = new Set<() => void>();
-export function onCloudConnectionsChanged(fn: () => void): () => void {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
-const changed = () => listeners.forEach((fn) => fn());
-
+export const onCloudConnectionsChanged = connections.onChanged;
 /** The account's connections. Null signed out. */
-export async function loadCloudConnections(force = false): Promise<CloudConnections | null> {
-  if (cached !== undefined && !force) return cached;
-  if (!(await signedIn())) return (cached = null);
-  const res = await call("").catch(() => undefined);
-  cached = res?.ok ? ((await res.json()) as CloudConnections) : null;
-  changed();
-  return cached;
-}
+export const loadCloudConnections = connections.load;
 
 /** One provider in the account: set up?, connected as whom, each app's decision. Null signed out. */
 export const loadCloudProvider = async (provider: ProviderCapability, force = false): Promise<CloudProvider | null> => (await loadCloudConnections(force))?.providers[provider] ?? null;

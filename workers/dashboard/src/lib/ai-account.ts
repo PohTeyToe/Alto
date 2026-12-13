@@ -5,6 +5,7 @@
 // one limit per app; signed out, the shell calls the provider with the key
 // on this device and meters locally (src/lib/ai-budget.ts).
 import { loadAccount } from "./cloud";
+import { accountResource, signedIn } from "./account-resource";
 import { allGrants, grantsOf, onPermissionsChanged } from "./permissions";
 import { allLimits, limitOf, onBudgetChanged } from "./ai-budget";
 import { CapabilityError } from "./capabilities/errors";
@@ -22,16 +23,8 @@ export interface CloudAi {
   apps: Record<string, { policy: CloudPolicy | null; spent: number }>;
 }
 
-const signedIn = async () => (await loadAccount()).status === "signed-in";
-
-async function call(path: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(`/api/cloud/ai${path}`, {
-    credentials: "same-origin",
-    cache: "no-store",
-    ...init,
-    headers: init.body ? { "content-type": "application/json" } : undefined,
-  });
-}
+const ai = accountResource<CloudAi>("ai");
+const call = ai.call;
 
 async function failure(res: Response): Promise<{ code: string; message: string }> {
   const body = (await res.json().catch(() => null)) as { error?: string | { code?: string; type?: string; message?: string }; message?: string } | null;
@@ -40,23 +33,9 @@ async function failure(res: Response): Promise<{ code: string; message: string }
   return { code: body?.error ?? "unavailable", message: body?.message ?? `The cloud answered ${res.status}.` };
 }
 
-let cached: CloudAi | null | undefined;
-const listeners = new Set<() => void>();
-export function onCloudAiChanged(fn: () => void): () => void {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
-const changed = () => listeners.forEach((fn) => fn());
-
+export const onCloudAiChanged = ai.onChanged;
 /** The account's AI: key saved?, policies and spend today. Null signed out. */
-export async function loadCloudAi(force = false): Promise<CloudAi | null> {
-  if (cached !== undefined && !force) return cached;
-  if (!(await signedIn())) return (cached = null);
-  const res = await call("").catch(() => undefined);
-  cached = res?.ok ? ((await res.json()) as CloudAi) : null;
-  changed();
-  return cached;
-}
+export const loadCloudAi = ai.load;
 
 /** Saves the key in the account (encrypted there). Throws the cloud's refusal. */
 export async function saveCloudKey(key: string): Promise<void> {
